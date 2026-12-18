@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useState, type KeyboardEvent } from 'react'
 import { SignInExpiredError } from '../api/session'
 import { writeFailureText } from '../api/writeFailure'
 import { CannotSignError, useSigningState } from '../device/useDecide'
@@ -10,11 +10,13 @@ import { useI18n } from '../i18n'
 import { IconButton } from '../icons/IconButton'
 import { isMessageIn, messageKey } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
+import { isSendKey, sendKeyOf } from '../shared/sendKey'
 import { useToast } from '../shared/Toasts'
 import { CannotSignNote } from './CannotSignNote'
 import { onWriteAgain } from './writeAgain'
-import { spokenInto } from './voice/spokenInto'
-import { useComposerVoice } from './voice/useComposerVoice'
+import FieldMic from './voice/FieldMic'
+import { stopListening } from './voice/listening'
+import { useSpokenCursor } from './voice/useSpokenCursor'
 import './talk.css'
 import '../i18n/areas/talk'
 
@@ -29,9 +31,6 @@ interface Props {
 
 /** From this many characters on, the box says how many it holds of the most a message may: below it, nothing (the last 400 of the 4,000). */
 const COUNT_FROM = 3_600
-
-/** The key that sends with Enter, as this machine calls it: Command on an Apple one, Control on the others. */
-const sendKeyOf = (): string => (/Mac|iPhone|iPad/.test(typeof navigator === 'undefined' ? '' : navigator.platform) ? '⌘' : 'Ctrl')
 
 /** What a draft of a conversation is filed under, which no request's draft is. */
 const draftKey = (org: string, team: string, talkWith: string): string => `talk:${org}:${team}:${talkWith}`
@@ -52,35 +51,12 @@ export function Composer({ org, team, talkWith, label }: Props) {
   const key = draftKey(org, team, talkWith)
   const [drafts, setDrafts, draftStorage] = useStoredDrafts()
   const [isSigning, setIsSigning] = useState(false)
-  const field = useRef<HTMLTextAreaElement>(null)
   const text = draftOf(drafts, key).text
   // What was spoken goes into the field where the cursor is, as plain text: the same draft the owner types into, checked as typed words are, and sent only by the owner.
-  const textNow = useRef(text)
-  textNow.current = text
-  const cursor = useRef(text.length)
-  const cursorAfterWords = useRef<number | undefined>(undefined)
-  const { recognition, choices, voice, press } = useComposerVoice((spoken, language) => {
-    const placed = spokenInto(textNow.current, cursor.current, spoken, language)
-    textNow.current = placed.text
-    cursor.current = placed.cursor
-    cursorAfterWords.current = placed.cursor
-    setDrafts((now) => withDraft(now, key, { text: placed.text }))
-  })
-  // This composer is not remounted when the page shows another agent's conversation, and what is heard goes into the draft of the key it renders: so listening
-  // stops with the conversation it was started in, and the cursor starts again at the end of the draft shown.
-  useEffect(() => {
-    voice.abort()
-    cursor.current = textNow.current.length
-  }, [key, voice.abort])
-  // Why voice did not work is told as a notice, not under the field: typing goes on as it was.
-  useEffect(() => {
-    if (voice.problem !== undefined) toast(t.talk.voice.problems[voice.problem], 'error')
-  }, [voice.problem, toast, t])
-  useLayoutEffect(() => {
-    if (cursorAfterWords.current === undefined) return
-    field.current?.setSelectionRange(cursorAfterWords.current, cursorAfterWords.current)
-    cursorAfterWords.current = undefined
-  })
+  // This composer is not remounted when the page shows another agent's conversation: listening stops with the conversation it was started in.
+  const voice = useSpokenCursor(text, key)
+  const [heard, setHeard] = useState('') // stand-in-ok(device): what this browser's recognizer still guesses at, nothing before it listens
+  const field = voice.ref
   // Words that come back to the field, in front of what is there: a message the owner gives up before the node took it (what was signed, not a copy of it), and the words
   // of a message the node holds as expired or refused, which the owner sends again as a new message.
   const putBack = useCallback(
@@ -117,7 +93,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
   const send = async (): Promise<void> => {
     if (!canSend) return
     // What is still being listened to is dropped, not sent: the owner sends what is in the field.
-    voice.abort()
+    stopListening()
     setIsSigning(true)
     try {
       const signed = await sign({ org, team, to: talkWith, text: trimmed })
@@ -148,9 +124,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-    // A key event inside a composition confirms a conversion (keyCode 229 on some browsers); it is never a send.
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+    if (isSendKey(event.nativeEvent)) {
       event.preventDefault()
       void send()
     }
@@ -159,9 +133,9 @@ export function Composer({ org, team, talkWith, label }: Props) {
   return (
     <form className="talk-composer" onSubmit={(event) => { event.preventDefault(); void send() }}>
       <CannotSignNote signing={signing} org={org} />
-      {voice.interim === '' ? null : (
+      {heard === '' ? null : (
         <p className="talk-interim" aria-live="polite">
-          {voice.interim}
+          {heard}
         </p>
       )}
       <div className="talk-composer-row">
@@ -173,17 +147,22 @@ export function Composer({ org, team, talkWith, label }: Props) {
           rows={1}
           value={text}
           onChange={(event) => {
-            cursor.current = event.target.selectionStart
+            voice.onTyped(event.target.selectionStart)
             setDrafts((now) => withDraft(now, key, { text: event.target.value }))
           }}
-          onSelect={(event) => {
-            cursor.current = event.currentTarget.selectionStart
-          }}
+          onSelect={voice.onSelect}
           onKeyDown={onKeyDown}
           aria-invalid={problem === 'tooLong' || problem === 'hidden'}
           aria-describedby="talk-composer-note"
         />
-        {recognition === undefined ? null : <IconButton icon="mic" {...(choices.settings.isOff ? { label: t.talk.voice.offTitle } : {})} className={voice.state === 'listening' ? 'is-listening' : ''} aria-pressed={voice.state === 'listening'} disabled={voice.state === 'starting'} onClick={press} />}
+        <FieldMic
+          place={key}
+          onWords={(spoken, language) => {
+            const placed = voice.put(spoken, language)
+            setDrafts((now) => withDraft(now, key, { text: placed }))
+          }}
+          onInterim={setHeard}
+        />
         <IconButton icon="send" type="submit" className="talk-send" label={isSigning ? words.sending : words.sendWith(sendKeyOf())} disabled={!canSend} aria-busy={isSigning} />
       </div>
       <div className="talk-composer-row talk-composer-note" id="talk-composer-note">

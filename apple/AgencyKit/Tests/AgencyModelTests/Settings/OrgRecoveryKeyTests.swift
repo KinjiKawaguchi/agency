@@ -118,6 +118,21 @@ struct OrgRecoveryKeyTests {
         #expect(store.isOffered && SettingsRecoveryKey(store) == .state(.notMade))
     }
 
+    @Test("until the node has answered the row keeps its place, so that the rows below do not move; a failed first read lets it go, and an answer with no org holds none")
+    func keepsItsPlace() async throws {
+        let source = ScriptedMe()
+        let store = OrgRecoveryKeysStore(source: source)
+        #expect(store.isPending && SettingsGroups.offering(speed: nil, people: nil, history: nil, plugins: nil, recoveryKeys: store).first?.rows == [.devices, .confirm, .recoveryKey])
+        await store.refresh()
+        #expect(!store.isPending && SettingsGroups.offering(speed: nil, people: nil, history: nil, plugins: nil, recoveryKeys: store).first?.rows == [.devices, .confirm], "a read that failed is not waited for")
+        source.set(.success(try me([org("member", isRoot: false)])))
+        await store.refresh()
+        #expect(!store.isPending && !store.isOffered, "the node answered: this viewer holds no root key")
+        source.set(.success(try me([org("acme", key: #"{"isSet":true}"#)])))
+        await store.refresh()
+        #expect(!store.isPending && store.isOffered)
+    }
+
     @Test("a read that fails leaves what was shown, and shows nothing when there was nothing")
     func failure() async throws {
         let source = ScriptedMe()

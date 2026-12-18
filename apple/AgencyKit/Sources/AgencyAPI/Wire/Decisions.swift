@@ -23,6 +23,9 @@ public struct DecisionEntry: Decodable, Equatable, Sendable {
     public let relayedFor: RelayedFor?
     public let decidedAt: Instant
     public let state: DecisionState
+    /// The request the decision answered, as the node read it when the decision was made, so that it can be shown once the request has left the team's view. Only in the answer for
+    /// one decision (`NodeClient.decision(id:)`), never in the log; left out for a priority, a new ticket, a request the node had not read, and a decision logged before the node kept it.
+    public let request: Request?
 
     /// A comment: text and no choice. Nothing was decided.
     public var isComment: Bool { choice == nil }

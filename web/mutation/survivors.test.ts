@@ -1,4 +1,4 @@
-import { counts, exitCodeOf, FIRST_RUN_TIMED_OUT, judgement, summary, survivorsOf, unfinishedSummary, untestedSummary, type MutantReport, type Report } from './survivors'
+import { counts, exitCodeOf, FIRST_RUN_TIMED_OUT, judgement, summary, survivorsOf, unfinishedSecondPass, unfinishedSummary, untestedSummary, type MutantReport, type Report } from './survivors'
 
 const mutant = (status: string, line: number, replacement: string, columns: [number, number] = [5, 12]): MutantReport => ({
   mutatorName: 'ConditionalExpression',
@@ -88,6 +88,19 @@ describe('which tests the mutants were put to', () => {
   it('names the changed files that no chosen test reaches, so that a survivor there is read for what it is', () => {
     const text = summary(caught, { lines: 3, leftOut: 0, testFiles: 1, untested: ['src/talk/a.ts', 'src/talk/b.ts'] })
     expect(text).toContain('No test is near `src/talk/a.ts`, `src/talk/b.ts`, so its mutants are not put to one.')
+  })
+
+  it('says that what the nearest tests let through was put to every test, and then names no file as one no test is near', () => {
+    const text = summary(caught, { lines: 3, leftOut: 0, testFiles: 1, untested: ['src/talk/a.ts'], againstEveryTest: 4 })
+    expect(text).toContain('The 4 mutants they let through were put again to every test that reaches them, and a survivor below survived those too.')
+    expect(text).not.toContain('No test is near')
+  })
+
+  it('says the second pass did not finish, and why when its first run of the tests ran out of time', () => {
+    expect(unfinishedSecondPass(1, `x ${FIRST_RUN_TIMED_OUT} y`)).toBe(
+      '**The second pass did not finish** (exit 1: its first run of all the tests took longer than `dryRunTimeoutMinutes` in `web/stryker.config.json` allows): the survivors below were put to the nearest tests only, and a test elsewhere may pin them.\n',
+    )
+    expect(unfinishedSecondPass(null, 'killed')).toContain('(exit null: the log of the run says why)')
   })
 
   it('names the untested files even when it says nothing of the chosen ones', () => {

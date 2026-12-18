@@ -75,8 +75,8 @@ struct EnterNumberSheet: View {
     @ViewBuilder
     private func messageText(_ message: Message) -> some View {
         switch message {
-        case .saved(let text): Text(text).font(.subheadline).foregroundStyle(.green).wrapping()
-        case .problem(let text): Text(text).font(.subheadline).foregroundStyle(Theme.danger).wrapping()
+        case .saved(let text): Text(text).font(.subheadline).wrapping().notice(Theme.good)
+        case .problem(let text): Text(text).font(.subheadline).wrapping().notice(Theme.danger)
         }
     }
 

@@ -35,7 +35,7 @@ IMPLIES = {'web': 'e2e', 'rust': 'e2e', 'desktop': 'desktop-words'}
 # test_pick_checks_windows.py, which reads them for this.
 WINDOWS_MARKER = re.compile(r'cfg\(windows\)|target_os\s*=\s*"windows"')
 
-# What the Windows checks of the desktop build or run that the Linux checks do not: the Windows key provider (a crate that is empty on every other system), the key book's file store (its replacement of a file is Windows code), the sources
+# What the Windows checks of the desktop build or run that the Linux checks do not: the Windows key provider (a crate that is empty on every other system), the key book's file store (its replacement of a file is Windows code), the system's notifications (a toast on Windows), the sources
 # that hold a Windows branch of their own, the installer with its stand-in app and its icon, the Windows-only import check, the lock the Windows build resolves, and the
 # workflows that run them. A pull request that changes one of these runs the Windows checks (`desktop-on-windows`: the desktop's checks on windows-2025 and the installer), and so does
 # a merge train whose pull requests changed one (a train picks by the files it changes, as a pull request does). A change to anything else of the desktop waits for Linux only, and the
@@ -43,6 +43,7 @@ WINDOWS_MARKER = re.compile(r'cfg\(windows\)|target_os\s*=\s*"windows"')
 DESKTOP_WINDOWS = (
     'desktop/crates/desktop-cng/**',
     'desktop/crates/desktop-keybook/**',
+    'desktop/crates/desktop-notify/**',
     'desktop/crates/desktop-client/src/identity.rs', 'desktop/crates/desktop-client/tests/compatibility.rs', 'desktop/crates/agency-desktop/src/startup_tests.rs',
     'desktop/release/**', 'desktop/packaging/**', 'desktop/ci/check_windows_imports.py',
     'desktop/Cargo.toml', 'desktop/Cargo.lock',
@@ -103,11 +104,11 @@ CLIENTS = ('web', 'apple', 'android')
 DESKTOP_READS = ('testdata/client/**', 'testdata/about.sample.json', 'testdata/label-hidden-chars.json', 'testdata/conversation-text.json')
 
 # The web's words the desktop generates its own from (desktop/tools/inbox-words.mjs): a change to one runs the desktop's word check, not its build.
-DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'ja') for name in ('inbox', 'shell', 'rootChanges', 'desk', 'talk', 'talkRefusal'))
+DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'ja') for name in ('inbox', 'shell', 'rootChanges', 'desk', 'talk', 'talkRefusal', 'notices'))
 
 # The files of words the Android tools (android/tools/*-words.mjs) read from the web client, in every language: the tools import them, and the checks of the
 # Android inbox compare the generated copies with them. scripts/test/test_pick_checks_reach.py reads the tools and fails when one reads a file that is not here.
-ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgUnits', 'settingsScreen', 'settingsPlugins', 'notices', 'members', 'history', 'list', 'unitState', 'unitTasks', 'projectProgress', 'durationUnits', 'talkRefusal', 'unitBudget', 'unitGoal', 'unitResults', 'outcomes', 'funding', 'costs', 'unitPerson', 'unitPlugins', 'devicesPage', 'metrics', 'convergence', 'pagePlaces')
+ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgUnits', 'settingsScreen', 'settingsPlugins', 'notices', 'members', 'history', 'list', 'unitState', 'unitTasks', 'projectProgress', 'durationUnits', 'talkRefusal', 'unitBudget', 'unitGoal', 'unitTargetEditor', 'unitResults', 'outcomes', 'funding', 'costs', 'unitPerson', 'unitPlugins', 'devicesPage', 'metrics', 'convergence', 'pagePlaces')
 
 # The code each model of spec/ stands for, by the folder of the model: a change to that code checks the models, so that a model counts in pr-result for a
 # change to what it models and not only for a change to the model (agency#2013). The rules below that select `proofs` for code read their paths from here, and
@@ -175,7 +176,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.github/workflows/apple-page-tests.yml',), ('apple-page-tests', 'workflows', 'repo'), "the workflow that runs the page folder's tests on a Mac: it runs, and is linted"),
     (('.github/workflows/**',), ('workflows', 'repo'), 'a workflow: linted, and read by the release checks of the scripts'),
     (('.github/actionlint.yaml', '.github/zizmor.yml', '.github/actionlint/**'), ('workflows',), 'the settings of the workflow linters'),
-    (('.github/**',), ('repo',), 'repository settings'),
+    (('.github/**', '.claude/**'), ('repo',), 'repository settings, and the settings of the agents that work in it'),
 
     # Git attributes change how every check reads the files below them (what `git grep` skips, line endings, filters).
     (('.gitattributes', '**/.gitattributes'), AREAS, 'attributes change how every check reads the files below'),
@@ -245,9 +246,9 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
      "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read (the desk words)"),
     (('web/src/i18n/*/desk.ts',), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
      "words that the Android words tools, the desktop's word check and the word check read (the desk words)"),
-    (('web/src/i18n/ja/talk.ts', 'web/src/i18n/ja/talkRefusal.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
+    (('web/src/i18n/ja/talk.ts', 'web/src/i18n/ja/talkRefusal.ts', 'web/src/i18n/ja/notices.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
      "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read (the talk words)"),
-    (('web/src/i18n/*/talk.ts', 'web/src/i18n/*/talkRefusal.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
+    (('web/src/i18n/*/talk.ts', 'web/src/i18n/*/talkRefusal.ts', 'web/src/i18n/*/notices.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
      "words that the Android words tools, the desktop's word check and the word check read (the talk words)"),
     (('web/src/i18n/format.ts',), ('web', 'mutation', 'desktop-words', 'repo'), "words and their formats that the desktop's word check and the word check read"),
     (tuple(f'web/src/i18n/ja/{name}.ts' for name in ANDROID_WORDS), ('web', 'mutation', 'android', 'repo', 'apple'),
@@ -308,7 +309,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('docs/proto-proofs.md',), ('proofs', 'proofs-rules', 'repo'), 'what the proofs cover'),
     (('docs/protocol.md',), ('rust', 'web', 'repo', 'apple'), 'read by Rust tests, by the web test of the age after which a decision is not sent, and by the Apple tests that pin a number of the protocol to its text'),
     (('docs/compatibility.md', 'docs/data.md'), ('rust', 'repo'), 'read by Rust tests (the routes, the stored files, the earlier versions)'),
-    (('docs/request-page-guide.md',), ('rust', 'repo'), 'given by the page_guide tool of agency mcp, whose Rust tests read it'),
+    (('docs/request-page-guide.md', 'docs/request-page-examples/**'), ('rust', 'repo'), 'given by the page_guide tool and the request-page skill of agency mcp, whose Rust tests read them'),
     (('docs/**', '*.md'), ('repo',), 'documents: their translations and words are checked'),
     (('release-please-config.json', '.release-please-manifest.json', 'renovate.json'), ('repo',), 'release and dependency settings'),
 

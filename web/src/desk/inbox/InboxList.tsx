@@ -199,7 +199,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
           <Skeleton kind="box" />
         </Loading>
       ) : null}
-      <RecentDecisions me={me} conditions={conditions} isFolded={folded.recent === true} onToggle={toggle('recent')} />
+      <RecentDecisions me={me} conditions={conditions} isFolded={folded.recent === true} onToggle={toggle('recent')} selected={selected} onOpen={onSelect} />
       {others.length === 0 ? null : (
         <section>
           <GroupHead label={text.others} count={others.length} isFolded={isFolded('others')} onToggle={toggle('others')} />

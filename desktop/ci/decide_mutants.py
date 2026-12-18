@@ -388,7 +388,7 @@ cases = [
      'where_to_approve_is_the_orgs_that_do_not_list_the_key_with_the_labels_of_their_devices'),
     ('approval-checked', 'pairing.rs', [('approval: Some(Approval::of(&list, &self.public)),', 'approval: self.approval.clone(),')],
      'a_list_that_cannot_be_read_says_nothing_of_where_to_approve_and_the_request_still_waits'),
-    ('screen-name-unchecked', 'desktop-pairing:screen.rs', [('if let Some(problem) = name_problem(name) {', 'if let Some(problem) = name_problem(name).filter(|_| false) {')],
+    ('screen-name-unchecked', 'desktop-pairing:screen.rs', [('name_problem(name).map(|problem| Self::NotAdded {', 'name_problem(name).filter(|_| false).map(|problem| Self::NotAdded {')],
      'a_name_the_node_would_refuse_asks_nothing_and_says_which_problem_it_is'),
     ('screen-name-limit', 'desktop-pairing:screen.rs', [('if name.chars().count() > MOST_NAME_CHARACTERS {', 'if name.chars().count() > MOST_NAME_CHARACTERS + 1 {')],
      'a_name_the_node_would_refuse_asks_nothing_and_says_which_problem_it_is'),

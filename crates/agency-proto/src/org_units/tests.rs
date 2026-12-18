@@ -225,6 +225,7 @@ fn units_exist_nest_without_a_cycle_and_not_too_deep() {
         talk: None,
         owner: None,
         participants: Default::default(),
+        practices: None,
     }))
     .contains("node URL"));
     let deep = |levels: usize| {

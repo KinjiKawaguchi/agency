@@ -4,7 +4,7 @@ use super::{
     Shared,
 };
 use agency_core::about;
-use agency_core::client::{decision_entry, home_nodes, me};
+use agency_core::client::{decision_entry_of, home_nodes, me};
 use agency_core::Error;
 use agency_proto::client::Session;
 use agency_proto::Timestamp;
@@ -23,7 +23,7 @@ pub(super) const ROUTES: &[Route] = &[
     Route::get("/api/me").for_guests().reported(),
     Route::get("/api/session").for_guests().reported(),
     Route::get("/api/decisions").for_guests().reported(),
-    Route::get("/api/decisions/{id}"),
+    Route::get("/api/decisions/{id}").for_guests().reported(),
 ];
 
 pub(super) fn routes() -> Router<Arc<ClientApi>> {
@@ -78,6 +78,13 @@ async fn get_me(State(api): Shared, Extension(admitted): Extension<Admitted>) ->
         };
         answer.root_changes =
             (!held.is_empty()).then(|| held.iter().map(|one| one.as_ref_for_desk()).collect());
+        let approved = match agency_core::held_approvals::used(&api.node) {
+            Ok(approved) => approved,
+            Err(error) => return refuse_error(&error),
+        };
+        // Given to the owner even when empty: its presence is how a client knows this node takes held approvals
+        // (there is no capability for it, agency#4771).
+        answer.root_approvals = Some(approved);
     }
     json_response(StatusCode::OK, &answer)
 }
@@ -100,8 +107,12 @@ async fn get_decisions(
     ))
 }
 
-/// One decision of the account with where it is now, which a client that sent it reads until it is applied,
-/// delivered, or refused.
-async fn get_decision(State(api): Shared, Path(id): Path<String>) -> Response {
-    respond(decision_entry(&api.node, &id))
+/// One decision of the caller with where it is now, which a client that sent it reads until it is applied,
+/// delivered, or refused, and with the request it answered, which a client shows once the request is gone.
+async fn get_decision(
+    State(api): Shared,
+    Extension(admitted): Extension<Admitted>,
+    Path(id): Path<String>,
+) -> Response {
+    respond(decision_entry_of(&api.node, &caller_of(&admitted), &id))
 }

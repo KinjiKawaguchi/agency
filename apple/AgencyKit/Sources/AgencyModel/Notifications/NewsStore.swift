@@ -64,6 +64,9 @@ public final class NewsStore {
     /// The kinds the visible screen already shows by itself, such as the devices while the devices screen is open.
     public var suppressedKinds: Set<EventKind> = []
 
+    /// The kinds that make a banner now: the ones the owner wants, less the ones the visible screen shows by itself.
+    public var shownKinds: Set<EventKind> { Set(EventKind.allCases).intersection(enabledKinds).subtracting(suppressedKinds) }
+
     @ObservationIgnored private let source: any NewsSource
     @ObservationIgnored private let own: @MainActor () -> NotificationOwn
     @ObservationIgnored private var engine = EventEngine()
@@ -133,8 +136,7 @@ public final class NewsStore {
     // MARK: The banners
 
     private func makeBanners(_ events: [NotificationEvent]) -> [NewsBanner] {
-        let shown = Set(EventKind.allCases).intersection(enabledKinds).subtracting(suppressedKinds)
-        let grouped = Dictionary(grouping: events.filter { shown.contains($0.kind) }, by: \.kind)
+        let grouped = Dictionary(grouping: events.filter { shownKinds.contains($0.kind) }, by: \.kind)
         return EventKind.allCases.compactMap { kind in grouped[kind].map { banner(kind, $0) } }.prefix(Self.maxBanners).map { $0 }
     }
 

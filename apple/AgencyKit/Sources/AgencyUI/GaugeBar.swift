@@ -27,21 +27,24 @@ struct GaugeBar: View {
     let spoken: String
 
     private static let trackHeight: CGFloat = 12
-    private static let namesHeight: CGFloat = 16
     private static let gap: CGFloat = 3
     private static let markOverhang: CGFloat = 6
+
+    /// The rooms of the words above and under the track grow with the text, so that a name at a large text size is not clipped by the room it stands in.
+    @ScaledMetric(relativeTo: .caption) private var namesHeight: CGFloat = 16
+    @ScaledMetric(relativeTo: .caption) private var scaleHeight: CGFloat = GaugeScale.baseHeight
 
     static func clamped(_ value: Double) -> Double { min(max(value, 0), 1) }
 
     /// A mark may have no name here when the words beside the bar say what it is; room is kept above the track only for names.
     private var hasNames: Bool { marks.contains { !$0.name.isEmpty } }
 
-    private var totalHeight: CGFloat { (hasNames ? Self.namesHeight + Self.gap : 0) + Self.trackHeight + (showsScale ? Self.gap + GaugeScale.height : 0) }
+    private var totalHeight: CGFloat { (hasNames ? namesHeight + Self.gap : 0) + Self.trackHeight + (showsScale ? Self.gap + scaleHeight : 0) }
 
     var body: some View {
         GeometryReader { proxy in
             VStack(alignment: .leading, spacing: Self.gap) {
-                if hasNames { names(width: proxy.size.width).frame(height: Self.namesHeight) }
+                if hasNames { names(width: proxy.size.width).frame(height: namesHeight) }
                 track(width: proxy.size.width).frame(height: Self.trackHeight)
                 if showsScale { GaugeScale(start: start, end: end) }
             }
@@ -84,6 +87,7 @@ struct GaugeBar: View {
                     .overlay(alignment: .leading) {
                         Text(mark.name)
                             .font(.caption)
+                            .monospacedDigit()
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .fixedSize()
@@ -97,9 +101,10 @@ struct GaugeBar: View {
 
 /// The words of a bar's start and its end, the end heavier: under a bar, or once under several bars of one scale.
 struct GaugeScale: View {
-    static let height: CGFloat = 16
+    static let baseHeight: CGFloat = 16
     var start = "0"
     let end: String
+    @ScaledMetric(relativeTo: .caption) private var height: CGFloat = baseHeight
 
     var body: some View {
         HStack(spacing: 8) {
@@ -110,7 +115,7 @@ struct GaugeScale: View {
         .font(.caption)
         .foregroundStyle(.secondary)
         .monospacedDigit()
-        .frame(height: Self.height)
+        .frame(height: height)
     }
 }
 #endif

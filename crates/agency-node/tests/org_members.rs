@@ -84,6 +84,7 @@ fn hold_a_device_removal(alice: &Running, org: &str, id_of_change: &str) {
         },
         signed_version: None,
         signing: None,
+        approvals: vec![],
     };
     alice.node.store().put_pending_root(&held).unwrap();
 }

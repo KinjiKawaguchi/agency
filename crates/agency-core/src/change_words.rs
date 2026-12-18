@@ -6,6 +6,8 @@
 use agency_proto::org::{printable, Person, Role, Root};
 use agency_proto::{Id, OrgDefinition};
 
+mod settings;
+
 /// The most changes named one by one; the rest are counted by kind. Claims, removals and any change to a team are
 /// named whatever their number: a long list of changes cannot hide the one that takes something away.
 const MOST_NAMED: usize = 4;
@@ -13,10 +15,12 @@ const MOST_NAMED: usize = 4;
 /// The kind of a member taking or giving up an id in its `formerly`: never only counted.
 const CLAIM: &str = "claim";
 
-/// Whether the prompt names `change` whatever else the version does: a claim, any change to a team (a harness's
-/// place and its head), and the removal of anything but a seat, which a claim already names.
+/// Whether the prompt names `change` whatever else the version does: a claim, a change to how an agent or a team
+/// works, any change to a team (a harness's place and its head), and the removal of anything but a seat, which a claim
+/// already names.
 fn is_always_named(change: &Change) -> bool {
     change.kind == CLAIM
+        || change.kind == settings::SETTINGS
         || change.kind == "team"
         || (change.kind != "seat" && change.words.starts_with("remove "))
 }
@@ -305,6 +309,7 @@ fn same_shape_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Chan
     );
     head_changes(before, after, &mut changes);
     budget_changes(before, after, &mut changes);
+    settings::settings_changes(before, after, &mut changes);
     let revoked = after
         .revoked
         .iter()

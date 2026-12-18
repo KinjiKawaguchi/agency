@@ -7,7 +7,8 @@
 //  2. on `{ kind: 'probe' }` from the app, keeps its own thread busy for PROBE_MS and then says `probe-done`: the app times its own thread meanwhile, and it stays free only if this frame's
 //     thread is not the app's, which is the only thing that makes "a page that hangs freezes only its frame" true; where it is the same thread the app never sends the page;
 //  3. on `{ kind: 'page', html, fallback, scripts, libraries }` from the app, cleans the page in a document that is never drawn, puts the policy, the switch that turns the DNS prefetch off and
-//     the guard script first in its head, and puts the result in the nested frame. The author's HTML is never put into this page;
+//     the guard script first in its head, inserts the guard's step into the head of each loop of the page's code (so that a loop that keeps the page from answering is stopped after LOOP_MS), and
+//     puts the result in the nested frame. The author's HTML is never put into this page;
 //  4. once the frame is drawn, says `drawn` and then the page's places: each element of the cleaned page with an `id` of the place form and a heading of its own, by its id and the heading's words;
 //  5. while the frame is drawn, says `beat` once a second for as long as the frame answers a `ping` (the guard script answers it): a frame that hangs stops answering, and the app ends it;
 //  6. while the frame is drawn with its scripts, takes three commands from the app: `pick` (the guard lets the owner press one of the places, and the relay says which), `pick-end`, and `show` (the
@@ -78,6 +79,12 @@
   var isDone = false
   var isProbed = false
 
+  // The prototypes of this realm cannot change from here on, before anything of a page is read: no name a page's code holds (`__proto__`, `constructor`) can reach a check of the relay's through
+  // them, whatever reads it. Nothing of the page's runs in this realm; this keeps the relay's own reading of it from changing them.
+  Object.freeze(Object.prototype)
+  Object.freeze(Array.prototype)
+  Object.freeze(Function.prototype)
+
   function each(list, step) {
     Array.prototype.slice.call(list).forEach(step)
   }
@@ -98,6 +105,40 @@
         // A name this browser does not have, or one it will not let go: the frames below are the other half.
       }
     })
+    // A loop of the page's that keeps the thread from answering is stopped. The relay put a call of `__agencyStep` in the head of each loop of the page's code (`stepped` below); the step throws
+    // once the thread has run for more than LOOP_MS without being free to take a message, which is the turn that ends when a message posted at its first step is taken. LOOP_MS is the gap after
+    // which the app ends a page with no beat (5 s) less 2 s: a beat is said each second, and the stopped page answers the next ping. The clock is read every `stride` steps, a stride that doubles,
+    // up to MOST_STRIDE, while the steps come less than 1 ms apart, so that a quick loop pays little and a slow one is seen at once. A page can step around it (code it makes at run time with `eval`,
+    // a name of its own that hides the step): this is a net against an accident, and the app's watch of the beat is behind it.
+    var LOOP_MS = 3000
+    var MOST_STRIDE = 32
+    var clock = Performance.prototype.now
+    var timing = performance
+    var turnEnds = new MessageChannel()
+    var turnStart = -1
+    var left = 0
+    var stride = 1
+    var lastRead = 0
+    turnEnds.port1.onmessage = function () {
+      turnStart = -1
+      left = 0
+      stride = 1
+    }
+    function step() {
+      left -= 1
+      if (left > 0) return true
+      var now = clock.call(timing)
+      if (turnStart < 0) {
+        turnStart = now
+        turnEnds.port2.postMessage(0)
+      } else stride = now - lastRead < 1 ? Math.min(stride * 2, MOST_STRIDE) : 1
+      lastRead = now
+      left = stride
+      if (now - turnStart <= LOOP_MS) return true
+      left = 0
+      throw new RangeError('A loop of this page ran for more than ' + LOOP_MS / 1000 + ' s and was stopped')
+    }
+    define(window, '__agencyStep', { value: step, writable: false, configurable: false })
     var FRAMES = 'iframe,frame,object,embed,portal,fencedframe'
     var remove = Element.prototype.remove
     var matches = Element.prototype.matches
@@ -415,6 +456,239 @@
     return map
   }
 
+  // The step of the guard, as the relay inserts it into the head of a loop: alone where a `for` has no test, and otherwise before the test, which it puts in parentheses.
+  var STEP = '__agencyStep()'
+  var STEP_BEFORE = STEP + '&&('
+  var STEP_AFTER = ')'
+  // The deepest the brackets of a page's code may nest (the parentheses, brackets, braces and the `${` of a template, together), past which the code is refused and the page is drawn as its words.
+  var MOST_DEPTH = 256
+  // What would end a script early (`</script`), or open or end a comment of the markup inside it, which then hides the script's end (`<!--`, `-->`). `<!--`, and a `-->` that begins a line or follows
+  // a block comment, are also comments of a classic script, which the reader would read as code. Code that holds one is refused.
+  var UNSAFE_CODE = /<\/script|<!--|(^|[\n\r\u2028\u2029]|\*\/)[ \t]*-->/i
+  var SPACE = /\s/
+  var NUMBER = /(?:0[xXbBoO][0-9a-fA-F_]+|(?:\d[\d_]*\.?[\d_]*|\.\d[\d_]*)(?:[eE][+-]?\d[\d_]*)?)n?/y
+  var WORD = /(?:[A-Za-z_$\u0080-\uffff]|\\u[0-9a-fA-F{])(?:[\w$\u0080-\uffff]|\\u[0-9a-fA-F{}]+)*/y
+  var LINE_END = /[\n\r\u2028\u2029]/
+
+  /** A set of words as a table that has no prototype and cannot change, so that no word of a page (`constructor`, `__proto__`) finds anything in it that the set does not hold. */
+  function frozenSet(words) {
+    // Stryker disable next-line all: a word is looked up as `=== true`, so a table with a prototype would find nothing more; the table has none so that no lookup can, whatever reads it later.
+    var table = Object.create(null)
+    words.forEach(function (word) {
+      table[word] = true
+    })
+    return Object.freeze(table)
+  }
+
+  // The words after which a `/` begins a regular expression and not a division.
+  var BEFORE_EXPRESSION = frozenSet(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await'])
+  var CLOSER = Object.freeze(Object.assign(Object.create(null), { '(': ')', '[': ']', '{': '}', '${': '}' }))
+
+  function refused() {
+    throw new Error('The code of the page is refused')
+  }
+
+  /**
+   * Reads a page's code into its tokens, as far as the inserting needs: strings, templates, regular expressions and comments are read whole, so that no word in them counts, and each opening bracket
+   * knows the index of the token that closes it. Code it cannot read to its end (a string, comment, template or expression left open, a bracket that does not match, nesting past MOST_DEPTH) is
+   * refused. It reads with no `eval`, no `Function` and no worker: only the text.
+   */
+  function Reader(code) {
+    this.code = code
+    this.at = 0
+    this.tokens = []
+    this.open = []
+    this.isExpressionNext = true
+  }
+
+  Reader.prototype.push = function (kind, start, isExpressionNext) {
+    this.tokens.push({ kind: kind, text: this.code.slice(start, this.at), start: start, end: this.at, match: -1 })
+    this.isExpressionNext = isExpressionNext
+  }
+
+  /** Reads up to the `end` of a string, a template's part or an expression, past the escapes; a line's end refuses the code where `isOneLine`, and its end where `end` never comes. */
+  Reader.prototype.skipTo = function (isEnd, isOneLine) {
+    var code = this.code
+    var inClass = false
+    for (this.at += 1; this.at < code.length; this.at += 1) {
+      var character = code[this.at]
+      if (character === '\\') this.at += 1
+      else if (isOneLine && LINE_END.test(character)) break
+      else if (isEnd(character, inClass)) return
+      else if (character === '[') inClass = true
+      else if (character === ']') inClass = false
+    }
+    refused()
+  }
+
+  Reader.prototype.string = function (quote) {
+    var start = this.at
+    this.skipTo(function (character) {
+      return character === quote
+    }, true)
+    this.at += 1
+    this.push('string', start, false)
+  }
+
+  function isTemplateStop(character) {
+    return character === '`' || character === '$'
+  }
+
+  /** A template from its start or from the `}` that ends one of its `${`: up to its end, or up to its next `${`, which opens like a bracket. */
+  Reader.prototype.template = function () {
+    var start = this.at
+    var code = this.code
+    do this.skipTo(isTemplateStop, false)
+    while (code[this.at] === '$' && code[this.at + 1] !== '{')
+    if (code[this.at] === '`') {
+      this.at += 1
+      return this.push('template', start, false)
+    }
+    this.at += 2
+    this.push('template', start, true)
+    this.opened('${')
+  }
+
+  Reader.prototype.expression = function () {
+    var start = this.at
+    this.skipTo(function (character, inClass) {
+      return character === '/' && !inClass
+    }, true)
+    this.at += 1
+    WORD.lastIndex = this.at
+    if (WORD.test(this.code)) this.at = WORD.lastIndex
+    this.push('expression', start, false)
+  }
+
+  Reader.prototype.opened = function (bracket) {
+    if (this.open.length >= MOST_DEPTH) refused()
+    this.open.push({ bracket: bracket, index: this.tokens.length - 1 })
+  }
+
+  Reader.prototype.closed = function (closer) {
+    var opener = this.open.pop()
+    if (opener === undefined || CLOSER[opener.bracket] !== closer) refused()
+    // The token that closes is the next one: a `}` of a template's `${` is the start of the template's next part.
+    this.tokens[opener.index].match = this.tokens.length
+    if (opener.bracket === '${') return this.template()
+    this.at += 1
+    this.push('punctuator', this.at - 1, closer === '}')
+  }
+
+  Reader.prototype.word = function (pattern, kind) {
+    var start = this.at
+    pattern.lastIndex = start
+    if (!pattern.test(this.code)) return false
+    this.at = pattern.lastIndex
+    var before = this.tokens[this.tokens.length - 1]
+    var isProperty = before !== undefined && before.text === '.'
+    this.push(kind, start, kind === 'word' && !isProperty && BEFORE_EXPRESSION[this.code.slice(start, this.at)] === true)
+    return true
+  }
+
+  Reader.prototype.punctuator = function (character) {
+    var start = this.at
+    var pair = this.code.slice(start, start + 2)
+    if (character === ')' || character === ']' || character === '}') return this.closed(character)
+    this.at += pair === '++' || pair === '--' ? 2 : 1
+    this.push('punctuator', start, pair !== '++' && pair !== '--')
+    if (character === '(' || character === '[' || character === '{') this.opened(character)
+  }
+
+  /** Comments and spaces: skipped, and they change nothing of what comes next. */
+  Reader.prototype.skipped = function (character) {
+    var code = this.code
+    if (SPACE.test(character)) this.at += 1
+    else if (code.startsWith('//', this.at)) {
+      var line = code.slice(this.at).search(LINE_END)
+      this.at = line < 0 ? code.length : this.at + line
+    } else if (code.startsWith('/*', this.at)) {
+      var end = code.indexOf('*/', this.at + 2)
+      if (end < 0) refused()
+      this.at = end + 2
+    } else return false
+    return true
+  }
+
+  Reader.prototype.read = function () {
+    var code = this.code
+    while (this.at < code.length) {
+      var character = code[this.at]
+      if (this.skipped(character)) continue
+      if (character === '"' || character === "'") this.string(character)
+      else if (character === '`') this.template()
+      else if (character === '/' && this.isExpressionNext) this.expression()
+      else if (!this.word(NUMBER, 'number') && !this.word(WORD, 'word')) this.punctuator(character)
+    }
+    if (this.open.length > 0) refused()
+    return this.tokens
+  }
+  // Stryker disable next-line all: no page reaches the relay's realm, so nothing could change the reader; it is frozen so that nothing of the relay's own can either.
+  Object.freeze(Reader.prototype)
+  Object.freeze(Reader)
+
+  /** Where the step goes in a loop's head, from the end of `from` to the start of `to`: nowhere when it is there already, so that a page stepped once is stepped again to the same text. */
+  function stepAt(code, tokens, from, to) {
+    var at = tokens[from].end
+    if (code.startsWith(STEP, at)) return []
+    if (to === from + 1) return [{ at: at, text: STEP }]
+    return [{ at: at, text: STEP_BEFORE }, { at: tokens[to].start, text: STEP_AFTER }]
+  }
+
+  /** The step of each loop whose head holds a test: a `while` (the end of a `do` too) and a `for` of three parts. A `for` over the items of something (`in`, `of`, `await`) ends when they do. */
+  function loopSteps(code, tokens) {
+    var steps = []
+    tokens.forEach(function (token, index) {
+      var head = tokens[index + 1]
+      var before = tokens[index - 1]
+      if (token.kind !== 'word' || head === undefined || head.text !== '(' || (before !== undefined && before.text === '.')) return
+      if (token.text === 'while') steps.push.apply(steps, stepAt(code, tokens, index + 1, head.match))
+      if (token.text !== 'for') return
+      var parts = []
+      // What a bracket or a template's `${` holds is skipped: only a `;` of the head itself parts it. A template's next part may open a `${` of its own, so it is looked at in turn.
+      for (var at = index + 2; at < head.match; at = tokens[at].match > at ? tokens[at].match : at + 1) {
+        if (tokens[at].text === ';') parts.push(at)
+      }
+      if (parts.length === 2) steps.push.apply(steps, stepAt(code, tokens, parts[0], parts[1]))
+    })
+    return steps
+  }
+
+  /**
+   * A page's code with the guard's step in the head of each of its loops, and nothing else changed: every character of the page's stays, in its order, and the step is inserted between them. Code
+   * that holds what UNSAFE_CODE names, or that the reader cannot read, is refused.
+   */
+  function stepped(code) {
+    if (UNSAFE_CODE.test(code)) refused()
+    var steps = loopSteps(code, new Reader(code).read())
+      .map(function (step, order) {
+        return { at: step.at, text: step.text, order: order }
+      })
+      .sort(function (one, other) {
+        return one.at - other.at || one.order - other.order
+      })
+    var parts = []
+    var from = 0
+    steps.forEach(function (step) {
+      parts.push(code.slice(from, step.at), step.text)
+      from = step.at
+    })
+    parts.push(code.slice(from))
+    return parts.join('')
+  }
+
+  /** The page's code, stepped: every script that is left (its own inline code and the libraries put in its place) and every handler in an attribute. */
+  function stepCode(root) {
+    each(root.querySelectorAll('script'), function (element) {
+      element.textContent = stepped(element.textContent)
+    })
+    each(root.querySelectorAll('*'), function (element) {
+      each(element.attributes, function (attribute) {
+        if (attribute.name.toLowerCase().indexOf('on') === 0) element.setAttribute(attribute.name, stepped(attribute.value))
+      })
+    })
+  }
+
   /** The scripts and the styles the page names by address: a listed library becomes inline code, and every other one is taken out. `root` is the document or the content of a template in it. */
   function settleCode(doc, root, libraries, scripts) {
     each(root.querySelectorAll('script'), function (element) {
@@ -478,6 +752,7 @@
         element.remove()
       })
       cleanAttributes(root, scripts)
+      if (scripts) stepCode(root)
     })
     var policy = doc.createElement('meta')
     policy.setAttribute('http-equiv', 'Content-Security-Policy')

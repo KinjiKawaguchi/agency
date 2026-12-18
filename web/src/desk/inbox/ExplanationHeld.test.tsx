@@ -119,6 +119,20 @@ describe('an explanation that was replaced after the owner opened the request', 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('sends nothing from the keyboard while that confirmation is open: only its button signs', async () => {
+    const { user, node, replaceBy } = await openWithAnOptionPicked()
+    await replaceBy('Decide this instead.')
+    await user.click(await screen.findByRole('button', { name: 'I have read it' }))
+    await user.click(decide())
+    const sheet = await screen.findByRole('dialog', { name: 'Send this?' })
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(node.decisions()).toHaveLength(0)
+    expect(sheet).toBeInTheDocument()
+    await user.click(within(sheet).getByRole('button', { name: 'Sign and send' }))
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+  })
+
   it('confirms a comment too, the first time after it was read', async () => {
     const { user, node, replaceBy } = await openWithAnOptionPicked()
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'A question.')

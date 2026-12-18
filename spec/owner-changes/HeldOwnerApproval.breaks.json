@@ -1,0 +1,70 @@
+[
+  {
+    "invariant": "OnlyTheRootApplies",
+    "break": "a run signs every waiting change, not only those the owner listed",
+    "edits": [
+      [
+        "SignFrom(Last, Ordered(S), 0)",
+        "SignFrom(Last, Ordered(Waiting), 0)"
+      ]
+    ]
+  },
+  {
+    "invariant": "OnlyTheRootApplies",
+    "break": "an approval signs a waiting change other than the one it names",
+    "edits": [
+      [
+        "    /\\ LET h == approval[a].h\n       IN /\\ h \\in Waiting\n",
+        "    /\\ \\E h \\in Waiting :\n          /\\ h \\in Waiting\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "ApprovalOnce",
+    "break": "an approval is taken again once its version is out: the change reads as waiting, the approval binds no version, and its spending is not looked at (each alone keeps it to one version)",
+    "edits": [
+      [
+        "Waiting == {h \\in Handles : held[h].state = \"waiting\" /\\ ~SignedByMark(h)}",
+        "Waiting == {h \\in Handles : held[h].state = \"waiting\"}"
+      ],
+      [
+        "          /\\ approval[a].after = Len(versions)\n",
+        ""
+      ],
+      [
+        "          /\\ a \\notin held[h].used\n",
+        ""
+      ]
+    ]
+  },
+  {
+    "invariant": "ApprovalSpent",
+    "break": "the approval is not spent in the write of the mark",
+    "edits": [
+      [
+        "                             ![Next1.h].used = IF run.via = 0 THEN @ ELSE @ \\cup {run.via}]",
+        "                             ![Next1.h].used = @]"
+      ]
+    ]
+  },
+  {
+    "invariant": "ApprovalBound",
+    "break": "an approval is taken from a device the newest version took out",
+    "edits": [
+      [
+        "          /\\ Last.dev\n",
+        ""
+      ]
+    ]
+  },
+  {
+    "invariant": "ApprovalBound",
+    "break": "an approval is taken after another version than the one it binds",
+    "edits": [
+      [
+        "          /\\ approval[a].after = Len(versions)\n",
+        ""
+      ]
+    ]
+  }
+]

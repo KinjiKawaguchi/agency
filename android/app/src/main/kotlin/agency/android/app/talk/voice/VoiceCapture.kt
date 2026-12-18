@@ -2,14 +2,13 @@ package agency.android.app.talk.voice
 
 import agency.android.talk.voice.VoiceMode
 
-import agency.android.client.talk.ConversationKey
 import agency.android.talk.voice.VoiceLanguage
 import android.speech.RecognitionListener
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-internal data class VoiceTarget(val home: String, val account: String, val session: String,
-    val conversation: ConversationKey, val draftRevision: Long, val cursor: Int, val language: VoiceLanguage)
+/** The field speech is for: what it writes for (a conversation, or a request's answer), its revision and cursor, and the spoken language. */
+internal data class VoiceTarget(val place: Any, val draftRevision: Long, val cursor: Int, val language: VoiceLanguage)
 internal data class VoiceGate(val target: VoiceTarget?, val selections: VoiceSelections, val enabled: Boolean,
     val availability: VoiceAvailability, val microphoneAllowed: Boolean, val servicePackage: String? = null)
 internal enum class VoicePress { UNAVAILABLE, SETTINGS, PERMISSION, STARTED, STOPPED }

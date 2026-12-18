@@ -252,6 +252,7 @@ fn a_route_is_in_the_group_of_its_template_and_a_call_in_the_group_of_its_first_
         ("GET /api/me", "desk"),
         ("GET /api/session", "desk"),
         ("GET /api/decisions", "desk"),
+        ("GET /api/decisions/{id}", "desk"),
         ("GET /api/about", "desk"),
         ("GET /api/orgs/{org}", "teams"),
         ("GET /api/orgs/{org}/teams/{team}/view", "teams"),

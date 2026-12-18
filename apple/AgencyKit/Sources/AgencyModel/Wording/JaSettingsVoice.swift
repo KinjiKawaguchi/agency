@@ -8,6 +8,7 @@ extension Ja.Settings {
         public static let language = "話す言語"
         public static let agree = "同意する"
         public static let agreed = "この言語について、同意しました。"
+        public static let withdraw = "同意を取り消す"
         public static let unavailable = "話した言葉を、文字にできません。入力は続けられます。"
         public static let onDevice = "話した言葉を、外へ送らず、この iPhone や Mac の中で文字にします。"
         public static let note = "この言語は、話した言葉を文字にするため、Apple のサーバーへ送ります。音声が Agency に届くことはなく、メッセージを送るまで何も送られません。"

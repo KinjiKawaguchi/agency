@@ -2,7 +2,7 @@
 //! CLI device. The home node checks each one as the team's node will, then applies or sends it. It never
 //! signs them itself.
 use crate::decisions::{
-    accept_envelope_for, send_envelope, Accepted, Decided, DecisionNote, DecisionRecord,
+    accept_envelope_for, send_envelope, Accepted, Answered, Decided, DecisionNote, DecisionRecord,
 };
 use crate::devices::DeviceSigner;
 use crate::error::{Error, ErrorKind, Result};
@@ -107,66 +107,69 @@ pub async fn decide_signed(
     let is_local = node.runs_here(org, team);
     let record = DecisionRecord::of(&signed, note, is_local);
     if !is_local {
-        let record = DecisionRecord {
-            // The replica is read as the node's own account's: for anyone else it says nothing of them.
-            relayed_for: (account == &node.account())
-                .then(|| remote_relayed_for(node, &doc.body, org, team, envelope))
-                .transpose()?
-                .flatten(),
-            ..record
+        // The replica is read as the node's own account's: for anyone else it says nothing of them.
+        let answered = if account == &node.account() {
+            remote_answered(node, &doc.body, org, team, envelope)?
+        } else {
+            Answered::default()
         };
+        let record = record.with_answered(answered);
         return send_envelope(node, place.node, signed, record).await;
     }
-    let (accepted, relayed_for) = accept_envelope_for(node, org, team, signed).await?;
+    let (accepted, answered) = accept_envelope_for(node, org, team, signed).await?;
     if accepted == Accepted::Applied {
-        let record = DecisionRecord {
-            relayed_for,
-            ..record
-        };
+        let record = record.with_answered(answered);
         node.store().append_decision(&record)?;
     }
     Ok(Decided::Applied)
 }
 
-/// Whom a decision for a team on another node answers for, as this node's last replica of the team and its
-/// definition of the org have it: the seat or external party the decided request is addressed to, when the
-/// team's node said the signer answers for it. The team's node decides whether to accept the decision; this
-/// is only what the decision log says it was made for.
-pub(crate) fn remote_relayed_for(
+/// What a decision for a team on another node answered, as this node's last replica of the team and its definition of
+/// the org have it: the request it answers, and the seat or external party that request is addressed to, when the
+/// team's node said the signer answers for it. The team's node decides whether to accept the decision; this is only
+/// what the decision log says it was made for.
+pub(crate) fn remote_answered(
     node: &Node,
     definition: &OrgDefinition,
     org: &Id,
     team: &Id,
     envelope: &Envelope,
-) -> Result<Option<RelayedFor>> {
+) -> Result<Answered> {
     let Some(replica) = node.store().load_replica(org, team)? else {
-        return Ok(None);
+        return Ok(Answered::default());
     };
-    Ok(relayed_for_in(&replica, definition, envelope))
+    Ok(answered_in(&replica, definition, envelope))
 }
 
-fn relayed_for_in(
+fn answered_in(
     replica: &crate::views::Replica,
     definition: &OrgDefinition,
     envelope: &Envelope,
-) -> Option<RelayedFor> {
+) -> Answered {
     let reader = Reader::of_replica(replica);
-    let view = replica.view.as_ref()?;
-    let request = view.requests.iter().find(|request| {
-        request.answer_with.kind == envelope.kind
-            && request.answer_with.target == envelope.target
-            && is_addressed_to(&reader, request)
-    })?;
-    let (id, label) = remote_addressed_party(
+    let Some(request) = replica.view.as_ref().and_then(|view| {
+        view.requests.iter().find(|request| {
+            request.answer_with.kind == envelope.kind
+                && request.answer_with.target == envelope.target
+                && is_addressed_to(&reader, request)
+        })
+    }) else {
+        return Answered::default();
+    };
+    let relayed_for = remote_addressed_party(
         definition,
         &replica.answers_for,
         &envelope.account,
         request.to.as_deref(),
-    )?;
-    Some(RelayedFor {
+    )
+    .map(|(id, label)| RelayedFor {
         id: id.clone(),
         label: label.to_owned(),
-    })
+    });
+    Answered {
+        relayed_for,
+        request: Some(request.clone()),
+    }
 }
 
 /// Decides with the CLI device: builds the envelope, signs it with the device key, and relays it.

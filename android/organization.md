@@ -202,10 +202,47 @@ org's, not the unit's), the number written as the Results tab writes it, the day
 the same trend. While the numbers are read the cards hold bars and no number; a KPI with no number
 says so; a KPI the answer carries no series for draws nothing. A node that refuses the numbers (not the
 owner, or the org not its own) and a page with no source draw nothing and say nothing; a failed read is
-said once above the cards and the cards hold no number. Entering a number and the history of the
-numbers are not drawn.
+said once above the cards and the cards hold no number. For the owner, whose numbers these are,
+each card also ends with the two buttons of "Entering the owner's numbers" below.
 
-Not drawn yet: the owner's buttons that set or take out a target. The words are the web's (`unitGoal`), read by `android/tools/org-words.mjs`.
+### Setting a target
+
+The owner sets, changes and takes out a unit's target from the tab (`docs/protocol.md`, "A target, from
+the owner's client"). The app asks; it signs nothing. The node that holds the org's root key holds the
+change (202) until the root key signs it, at `agency root-sign` or from the app's approval of a held
+change, or signs it at once (200) when the root key asks for no presence.
+
+- **Who is offered it.** Only the owner's session toward a node that lists `targetChanges`, and only for an
+  org whose `isRoot` is true in `/api/me`. Nothing is offered until the tab's read has answered: `/api/me`
+  read again (the owner of the root, and the held changes) and the org's definition (`GET /api/orgs/<org>`,
+  for its KPIs, since the chart lists only the KPIs a target names). A guest, another org, a node that says
+  no (403, 404) or an identity that no longer says the owner of the root get no button and no sentence; a
+  first read that fails offers nothing, and a later one that fails keeps what the earlier one answered.
+  The read is made again every 15 seconds while the tab is in front.
+- **What it draws.** 「目標を決める」 beside the heading, while a KPI of the definition has no target on
+  the unit and no change of it waits; 「編集」 on each card with the unit's own target, off while a change
+  of that KPI waits. Either opens the sheet on the tab under the heading (not a window: back closes it):
+  the KPI (chosen among those, or the card's), the value in its one form with the KPI's unit beside it, the
+  deadline as `YYYY-MM-DD`, and 「変更を送る」, 「やめる」, and, for the own target, 「目標を外す」. A value
+  that ends in 0 after the dot, a value in another form and a day the calendar does not have are said
+  under their field, and the request is sent only for a complete draft that changes something.
+- **What waits.** One line for each change of this unit's targets that the node holds, ruled at its left
+  like a budget notice: what it asks, what the target stays until it is signed (the chart's target, or
+  none), and that it is under 「署名が必要」 in the inbox. The change just asked for has its line at once,
+  until a read lists it. The asked target is never drawn as made. When a change stops waiting (signed,
+  refused, lapsed), and when the root key signed at once, the org chart is read again, and the old chart
+  stays on screen until the new one is read.
+- **A request that did not end in a change.** It is said in the sheet in the plugin writes' words, after
+  「目標は変更されませんでした。」: the node's reason for a 400 or 409, its word for a 403, 404, 413 or 429,
+  "not known" for one whose answer did not come (it may have been taken), and nothing is drawn as waiting.
+  A 403 or 404 leaves the sheet's controls off.
+
+The requests are two lines of the write routes (`POST /api/orgs/<org>/units/<unit>/targets` and
+`…/targets/clear`), and each is checked before it is sent: the ids as path parts, the KPI id, the value
+in the definition's one form and the day. A 202 is held by the handle it names and is never read as a
+change made; a 200 is a change only for the org and the unit asked, with a version.
+
+The words are the web's (`unitGoal` and `unitTargetEditor`), read by `android/tools/org-words.mjs`.
 
 ## Outcomes reads
 
@@ -219,6 +256,36 @@ not a day of the calendar, an answer for another org, or a KPI with no id or lab
 unit or a `goodWhen` the app does not know is kept as unknown, and a key that is null is absent.
 Nothing is filled in: a day with no number stays a gap, never 0. `AdmittedOutcomes` puts it under
 the same boundary as the other organization reads (`spec/android-organization-reads`).
+
+## Entering the owner's numbers
+
+`UnitPageReads.outcomeNumbers` (`OutcomeNumbers`) lists and enters the numbers of a KPI. The owner's
+alone, as the reads above are: the node answers anyone else 403 and a guest or an org of no account is
+not sent. The buttons of a card (「履歴を見る」, 「数値を入れる」) are there only when the numbers' own
+reading answered with that KPI, so a refusal, a failure and a reading still going show none.
+
+- **The write** is `POST /api/orgs/<org>/outcomes/observations`, the account's session write (the
+  write token read first, asked again once for the node's refusal of a stale one), not a decision a
+  device signs. Its body is the KPI, the day and the number and no other member: the node sets who
+  entered it and when, and a note and a connector are not sent. The number is written as the decimal
+  that was typed, never through a floating-point number (`1.0E7`). The route is in `WRITE_ROUTES`.
+- **An entry is not repeatable**: a second one for the day is another entry (it wins in every
+  reading, and the first stays in the history). So a write whose answer did not come, or came as
+  another KPI, day or number than was asked, is `NotKnown`, never a failure and never done, and the
+  app never sends it again by itself. One entry is under way at a time; the save button is disabled
+  while it is, so a double tap makes one entry. After an entry that may have gone out (saved or not
+  known) the page reads the numbers again, and the history, when it is open.
+- **What is typed** is checked as the node checks it before it is sent (`checkNumber`): a day not
+  more than one day ahead of the node's today (the `until` of its numbers, never the phone's clock)
+  and not older than ten years, which is also all the date picker offers; a number of digits, a sign
+  and a point, at most 1e15 in size. The node still decides. Nothing typed is kept when the form is
+  left, and the number is cleared once the node has saved it.
+- **The history** (`GET …/outcomes/observations?kpi=<id>&limit=100`) is read once it is unfolded:
+  newest first, an entry a later one for its day replaced is greyed and marked, not hidden. Each
+  entry must be of the KPI asked for, and a list longer than the limit refuses the answer.
+- **What is said** is the web's words (`outcomes.enter`, `outcomes.history`): a full measure (409) and
+  a non-owner (403) in the form's own words, the node's reason for a 400, the status's sentence for
+  any other refusal, and that it is not known whether it took effect.
 
 ## Results tab
 

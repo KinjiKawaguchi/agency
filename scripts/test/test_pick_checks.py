@@ -60,7 +60,7 @@ EXAMPLES = {
     "the TLA+ models' workflow: it runs, and is linted": ('.github/workflows/tla-model.yml', {'proofs', 'proofs-rules', 'workflows', 'repo'}),
     'a workflow: linted, and read by the release checks of the scripts': ('.github/workflows/release.yml', {'workflows', 'repo'}),
     'the settings of the workflow linters': ('.github/zizmor.yml', {'workflows'}),
-    'repository settings': ('.github/advisory-checks', {'repo'}),
+    'repository settings, and the settings of the agents that work in it': ('.github/advisory-checks', {'repo'}),
     'compares the generated bindings with the Rust types': ('scripts/check-bindings.sh', {'rust', 'repo'}),
     'the test runner of Rust on Linux (nextest), its settings and the parts it runs in': ('scripts/ci/rust_test_parts.py', {'rust', 'repo', 'mutation-python'}),
     'the test runners of Rust (on Linux and on macOS) and web': ('scripts/ci/flaky-summary.sh', {'rust', 'web', 'repo', 'macos'}),
@@ -152,7 +152,7 @@ EXAMPLES = {
     'what the proofs cover': ('docs/proto-proofs.md', {'proofs', 'proofs-rules', 'repo'}),
     'read by Rust tests, by the web test of the age after which a decision is not sent, and by the Apple tests that pin a number of the protocol to its text': ('docs/protocol.md', {'rust', 'web', 'repo', 'apple'}),
     'read by Rust tests (the routes, the stored files, the earlier versions)': ('docs/data.md', {'rust', 'repo'}),
-    'given by the page_guide tool of agency mcp, whose Rust tests read it': ('docs/request-page-guide.md', {'rust', 'repo'}),
+    'given by the page_guide tool and the request-page skill of agency mcp, whose Rust tests read them': ('docs/request-page-examples/screen-mock.html', {'rust', 'repo'}),
     'checks the models of the proofs': ('scripts/ci/check_tla.py', {'proofs', 'proofs-rules', 'repo', 'mutation-python'}),
     'documents: their translations and words are checked': ('docs/install.ja.md', {'repo'}),
     'release and dependency settings': ('renovate.json', {'repo'}),
@@ -430,7 +430,7 @@ class RulesTest(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         source = (root / 'desktop' / 'tools' / 'inbox-words.mjs').read_text()
         read = {f'web/src/i18n/{locale}/{name}.ts' for name in re.findall(r'src/i18n/\$\{locale\}/(\w+)\.ts', source) for locale in ('en', 'ja')}
-        self.assertEqual(len(read), 12, 'the generator reads six files of each language')
+        self.assertEqual(len(read), 14, 'the generator reads seven files of each language')
         self.assertEqual(read, set(PICK.DESKTOP_WORDS))
 
     def test_the_end_to_end_runs_follow_the_web_client_and_the_node_they_drive(self):

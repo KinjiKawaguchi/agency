@@ -3,7 +3,9 @@
 The Kani harnesses in `crates/agency-proto/src/proofs/` call the production
 `verify_successor`, `verify_root_successor`, `unit_keys::check_unmarked` (through
 `verify_successor`), `Signed::completed`, and the envelope's age checks
-(`envelope::is_within_its_life`, `envelope::is_past_its_life`). They are compiled
+(`envelope::is_within_its_life`, `envelope::is_past_its_life`), and the check of an owner device's approval of a
+draft (`root_approval::check_root_approval`, `root_approval::approving_device`) and of a held change
+(`held_approval::check_held_approval`, `held_approval::approving_held_device`). They are compiled
 only with `cfg(kani)`; normal builds have no verifier dependency. The message
 serializer and verification stubs are also compiled in unit tests, which pin their
 bounded truth tables independently of the solver. They are bounded proofs of the
@@ -17,6 +19,8 @@ checks #1740 names, not a proof of the whole protocol:
 | A signature by another key than the one the check needs is refused | the two chain harnesses (the current root key, never the candidate's), `message_completion_binds_body_kind_and_key` and `completion_requires_a_valid_signature` |
 | The node a member sends to after a recovery is taken only from a finish the recovery key signed, and is the one its start named | the seven `the_root_node_…` harnesses (`root_node_after`) |
 | An envelope past its expiry is refused | `an_envelope_is_taken_exactly_within_its_life` and `an_envelope_is_expired_exactly_after_its_life` |
+| An owner device's approval of a draft is taken only for this org, root, newest version, draft and words, signed for the approval kind by a listed, unrevoked device of the root's account that it names (agency#4220) | `an_approval_is_taken_only_for_this_org_root_version_and_draft` and `an_approval_is_taken_only_by_the_unrevoked_device_of_the_root_it_names` |
+| An owner device's approval of a held change is taken only for this org, root, newest version, handle and change, signed for the held-approval kind (never the draft-approval kind) by a listed, unrevoked device of the root's account that it names; and the node's table never lets a device approve a version an agent's unit key signed, nor less than the hardware put a key in the org or let browsers write (agency#2794) | `a_held_approval_is_taken_only_for_this_org_root_version_and_change` and `a_held_approval_is_taken_only_by_the_unrevoked_device_of_the_root_it_names`; the table, a finite map over the held kinds, by the unit test `every_kind_is_in_the_table_and_none_arms_below_the_hardware` over every kind |
 
 ## Properties
 
@@ -34,6 +38,10 @@ checks #1740 names, not a proof of the whole protocol:
 | `the_root_node_…` (seven harnesses: `the_root_node_is_taken_from_a_finish_the_recovery_key_signed_and_the_start_named_it_in` and six that refuse) | The current version (fixed: its number is the chain harnesses' input) has a recovery key and a start that waits, naming the node `n` or none. The candidate is signed by the recovery key, the root key or neither; follows the current version or not; has the change of a finish or another (the sequencer key set); and carries a pending of its own naming another node `m`, or none | `root_node_after` returns a node exactly when the start named one and the candidate is signed by the recovery key, follows the version, has the change of a finish and carries no pending; that node is the start's (`n`), never the candidate's (`m`); and a node returned means `verify_successor` took the candidate as `RecoveryFinish`. A version the root key signed, one no current key signed (in a run of its own for a finish-shaped one, which is the one that reaches the rule after the signature check), and a version that is not a finish return none. |
 | `an_envelope_is_taken_exactly_within_its_life` | Every age, to the nanosecond: whole seconds over all of `i64`, and a fraction of a second of the same sign | `is_within_its_life` holds exactly when the age, truncated to whole seconds, is from 5 minutes ahead to 7 days old; at a whole second or more past 7 days it is refused. |
 | `an_envelope_is_expired_exactly_after_its_life` | The same ages | `is_past_its_life` holds exactly when the age in whole seconds is more than 7 days, and an expired age is never within its life. |
+| `an_approval_is_taken_only_for_this_org_root_version_and_draft` | The newest version of org `a`, root key one, root account `a`, which lists the device `a` (key two), signed `p`; an approval by that device, named as its signer and signed for the approval kind, whose org, root key, account, `after`, `afterDigest`, `draft` and `words` are each the newest version's and the draft's or not, and in time or not as the verifier picks | `check_root_approval` takes it only when all seven are the newest version's and the draft's, and then answers the device `a`. An approval taken and one refused only for its time are both reached (`kani::cover!`). |
+| `an_approval_is_taken_only_by_the_unrevoked_device_of_the_root_it_names` | The same version, which revokes key two or nothing; an approval of this draft that names the device `a` or `b` (a device the version does not list under the root's account), names it as its signer or names `c`, and is signed by key two, a third key or the root key, for the approval kind or the envelope's | `approving_device`, which `check_root_approval` calls once the bound fields agree, answers a device exactly when the approval names `a` as its signer, key two is not revoked, and key two signed it for the approval kind; that device is `a`. |
+| `a_held_approval_is_taken_only_for_this_org_root_version_and_change` | The same newest version; the held change `h` of org `a`, whose fields digest to `c`; an approval by the device `a`, named as its signer and signed for the held-approval kind, whose org, root key, account, `after`, `afterDigest`, `handle` and `change` are each the newest version's and the change's or not, and in time or not as the verifier picks | `check_held_approval` takes it only when all seven are the newest version's and the change's, and then answers the device `a`. An approval taken and one refused only for its time are both reached (`kani::cover!`). |
+| `a_held_approval_is_taken_only_by_the_unrevoked_device_of_the_root_it_names` | The same version, which revokes key two or nothing; an approval of the change that names the device `a` or `b` (a device the version does not list under the root's account), names it as its signer or names `c`, and is signed by key two, a third key or the root key, for the held-approval kind, the draft-approval kind or the envelope's | `approving_held_device` answers a device exactly when the approval names `a` as its signer, key two is not revoked, and key two signed it for the held-approval kind: a signature for an approval of a draft is no approval of a held change. |
 
 The two chain harnesses are one proof divided by one input, whether the signer is the
 current root account. They share a body (`check_chain` in `proofs/succession.rs`) that takes
@@ -144,6 +152,33 @@ Kani's stubs replace expensive dependencies, not the acceptance gates:
   (`accept_envelope_for` in `agency-core`) by `crates/agency-node/tests/envelope_life.rs`, and the home node that
   relays a decision (`signed_decisions`) by `refusal_codes.rs`.
 
+- The approval harnesses read every time as one instant (`clock::parse`) and replace `root_approval::check_time`
+  with a function that takes or refuses as the verifier picks: the arithmetic of the 60-second skew and the 10-minute
+  life is pinned by the unit tests of `root_approval` (`an_approval_lives_at_most_ten_minutes_and_ends_on_the_nodes_clock`),
+  each line checked by a mutant. `is_once` answers that the one-time id is well formed; its form is pinned by
+  `the_digests_are_of_the_canonical_text` and a mutant. What the harnesses prove is that no approval is taken, whatever
+  the time and the id say, when a bound field, the device or the signature is wrong.
+- `OrgDefinition::device` (the lookup of a member's device, which envelopes use too) is replaced by one that reads the
+  fixture's members by place: the device `a` of the account `a`, or `b` of `b` where the version has that member, and
+  none for any other pair; and `root_approval::is_revoked` by one that compares the key with the first key of
+  `revoked` by its first byte (the fixture revokes at most one key, and its keys, `[n; 65]`, differ in every byte).
+  Their searches, unwound to the bound of 66 that comparing 65-byte keys needs, with such a comparison at each step,
+  took a harness past 30 GB and the ten minutes of a job; with them replaced the group takes under a minute and 2.3 GB.
+  The searches are pinned by the unit tests (`only_a_listed_device_of_the_roots_account_approves`: another member's
+  device, a device the draft adds, the account key and the root key under a device's id;
+  `a_revoked_key_approves_nothing_even_where_the_newest_still_lists_it`), each checked by a mutant. The fixtures are
+  leaked, not dropped: their drop runs loops over every list of the definition, which decide nothing. Which device
+  names which key, that the lookup is asked under the root's account, and that a revoked key refuses are in the proof.
+- Which custody a draft needs (`approval_custody_needed`) is a rule over two whole bodies, held by the unit tests of
+  each row of its table, each line checked by a mutant; the node compares it with the custody of the device the check
+  answers.
+- The held-approval harnesses use the same replacements, and `held_approval::held_change_digest` answers `c`: the
+  canonical text of a held change's fields and its SHA-256 are pinned by the unit tests of `held_approval`
+  (`the_digest_is_the_canonical_text_of_the_fields`, `a_held_change_that_differs_in_any_field_is_another_change`) and by
+  the vectors (`heldApproval`), which Kotlin, Swift and the web read. `root_approval::check_times` is replaced as
+  `check_time` is. What the node does with a taken approval (spent once, under the versions' lock, with the version
+  bound) is the TLA+ model's (`HeldOwnerApproval.cfg`) and the node's tests' (`crates/agency-node/tests/held_approvals.rs`).
+
 Recovery, genesis, version exhaustion at `u64::MAX`, parsing unbounded data,
 replay state, storage, the node's clocks, and concurrent updates are outside this
 slice. Existing Rust tests and protocol vectors remain necessary.
@@ -168,7 +203,7 @@ that is too low fails the harness. The bound is also about memory: at 66 the
 second harness of an agent's key needed 21 GB and a 16 GB runner was shut down
 under it; at 10 both need under 2 GB and under a minute.
 
-The proofs run as the jobs `area-proofs-kani / proto-kani (completion)`, `proto-kani (chains)`, `proto-kani (recovery-node)`, `proto-kani (recovery-node-refused)` and `proto-kani (desktop-decide)` of `pr.yml` when a change picks the `kani` area (what the
+The proofs run as the jobs `area-proofs-kani / proto-kani (completion)`, `proto-kani (chains)`, `proto-kani (recovery-node)`, `proto-kani (recovery-node-refused)`, `proto-kani (approval)` and `proto-kani (desktop-decide)` of `pr.yml` when a change picks the `kani` area (what the
 proofs read: the protocol crate, the desktop's crate of decisions and the desktop workspace's manifests, the workspace's `Cargo.toml` and `Cargo.lock`, `.cargo/config.toml`, their groups, their workflow and the
 actions it uses, and a line with `#[kani::proof]` added or removed in any Rust file) or when the pull request is a merge train (`train/...`), and `pr-result` counts them: a proof that fails stops the pull request (agency#2013). The harnesses of a group run in one `cargo kani` on parallel
 threads (`-j 5`, one for each harness of the largest group): the set-up, the install of the verifier and the compile of the crate are paid once for the group, and the job

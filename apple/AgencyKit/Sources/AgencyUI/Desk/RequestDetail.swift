@@ -34,8 +34,12 @@ struct RequestDetail: View {
     var layout: InboxLayout = .phone
     /// The box to decide is drawn here, above the posts; in the widest layout it has a column of its own and is left out.
     var showsAnswer = true
+    /// Only the thread: no heading, no notice, no box and no page. A request with a page has them in the screen's main pane and its menu, and the comments on the page in a tab of their own.
+    var isThreadOnly = false
     /// Which older posts are shown from the start (a rendering shows them all).
     var startsExpanded = false
+    /// The owner's comments the node has not taken yet: the thread shows them at once, as the owner's own posts.
+    var pendingComments: [PendingDecision] = []
     let onText: @MainActor @Sendable (String) -> Void
     let onPick: (String) -> Void
     let onDecide: () -> Void
@@ -55,20 +59,26 @@ struct RequestDetail: View {
     static let scrollSpace = "request-detail"
 
     private var request: Request { item.request }
-    private var feed: PostFeed { PostFeed(item: item, isExpanded: isExpanded || startsExpanded) }
+    private var feed: PostFeed { PostFeed(item: item, isExpanded: isExpanded || startsExpanded, pending: pendingComments) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
-            header
-            if isExplanationChanged { ExplanationChangedNotice(onRead: onReadExplanation) }
-            if showsAnswer {
-                AnswerSlot(
-                    item: item, draft: draft, status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isStatic: isStatic, isHeld: isExplanationChanged,
-                    onText: onText, onPick: onPick, onDecide: onDecide, onComment: onComment, pageReport: pageReport, onPlace: onPlace
-                )
-                .background(GeometryReader { box in Color.clear.preference(key: DecideBoxBottomKey.self, value: box.frame(in: .named(Self.scrollSpace)).maxY) })
-            }
+            if !isThreadOnly { heading }
             posts
+        }
+    }
+
+    /// What stands above the posts: the heading, the notice that the explanation changed, and the box to decide.
+    @ViewBuilder
+    private var heading: some View {
+        header
+        if isExplanationChanged { ExplanationChangedNotice(onRead: onReadExplanation) }
+        if showsAnswer {
+            AnswerSlot(
+                item: item, draft: draft, status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isStatic: isStatic, isHeld: isExplanationChanged,
+                onText: onText, onPick: onPick, onDecide: onDecide, onComment: onComment, pageReport: pageReport, onPlace: onPlace
+            )
+            .background(GeometryReader { box in Color.clear.preference(key: DecideBoxBottomKey.self, value: box.frame(in: .named(Self.scrollSpace)).maxY) })
         }
     }
 
@@ -107,24 +117,16 @@ struct RequestDetail: View {
                 Button(Ja.InboxItem.foldOlder) { isExpanded = false }.buttonStyle(.bordered).frame(maxWidth: .infinity)
             }
             firstPost(feed.first)
-            placeComments(pageReport.commentsByPlace(Array(feed.all.reversed())))
+            if !isThreadOnly { PlaceCommentsView(groups: pageReport.commentsByPlace(Array(feed.all.reversed())), now: now) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Ja.InboxItem.threadLabel)
     }
 
-    private func who(_ name: String, at: Instant) -> some View {
-        HStack(spacing: 8) {
-            Text(name).font(.footnote.weight(.bold))
-            Text(Ago.text(from: at.date, now: now)).font(.footnote).foregroundStyle(.secondary)
-            Spacer(minLength: 0)
-        }
-    }
-
     /// A message after the first explanation: the same shape for the owner's and for the one who drafted it, a post told from the next by a hairline; the owner's has a rule in the margin at its left.
     private func post(_ post: Post) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            who(post.who, at: post.at)
+            PostWho(name: post.who, at: post.at, now: now)
             if let choice = post.choice { Text(Ja.InboxItem.chose(choice)).font(.body).wrapping() }
             if let place = post.place {
                 Text(Ja.InboxItem.aboutPlace(NodeLabel.shown(pageReport.shown(place).heading))).font(.footnote).foregroundStyle(.secondary).wrapping()
@@ -139,41 +141,26 @@ struct RequestDetail: View {
     /// The drafter's first explanation: what the request is about, and the document when it has one.
     private func firstPost(_ post: Post) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            who(post.who, at: post.at)
+            PostWho(name: post.who, at: post.at, now: now)
             // What the author wrote in parts, when the node served it; otherwise `context`, which says the same as text.
             if showsExplanation, let explanation = request.explanation {
                 ExplanationView(explanation: explanation, author: post.who, columns: layout.isSplit ? 2 : 1)
             } else if !post.text.isEmpty {
                 AuthoredText(text: post.text).font(.body).wrapping()
             }
+            if showsExplanation, !isThreadOnly, let page = request.explanation?.page { pageBlock(page, author: post.who) }
             if let document = request.document, !document.isEmpty { documentSection(document) }
         }
         .card()
         .id(Self.firstPostID)
     }
 
-    /// The comments on the page's places, by place: each place's heading (marked when the page as it is now does not have it), then its comments, oldest first. Shown once a post names a place.
+    /// The author's page, when the explanation has one and the app can run pages (the Apple platforms with WebKit); the words of the explanation stand as they are above it.
     @ViewBuilder
-    private func placeComments(_ groups: [PlaceComments]) -> some View {
-        if !groups.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(Ja.InboxItem.placeComments).font(.headline).accessibilityAddTraits(.isHeader)
-                ForEach(groups) { group in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(NodeLabel.shown(group.place.heading)).font(.subheadline.weight(.semibold)).wrapping()
-                        if !group.isInPage { Text(Ja.InboxItem.placeNotInPage).font(.caption).foregroundStyle(.secondary).wrapping() }
-                        ForEach(group.comments) { comment in
-                            VStack(alignment: .leading, spacing: 2) {
-                                who(comment.who, at: comment.at)
-                                AuthoredText(text: comment.text).font(.body).wrapping()
-                            }
-                        }
-                    }
-                }
-            }
-            .card()
-            .accessibilityElement(children: .contain)
-        }
+    private func pageBlock(_ page: Explanation.Page, author: String) -> some View {
+        #if canImport(WebKit) && canImport(Network)
+        PageBlock(author: author, page: page)
+        #endif
     }
 
     private func documentSection(_ document: String) -> some View {

@@ -15,11 +15,15 @@ extension Ja {
         public static func commentLabel(from name: String) -> String {
             "コメント（任意）。質問も、ここに書きます。決めずに送ると、\(name) に届き、返信を待ちます。決めるときに書くと、補足になります。"
         }
+        /// Over the box that opens once an option is chosen: what is written goes with the decision.
+        public static let decisionComment = "コメント（任意）。決めるときの補足になります。"
         public static let decide = "決める"
         public static let reply = "返信する"
         public static func decideWith(_ option: String) -> String { "「\(option)」で決める" }
         public static func replyWith(_ option: String) -> String { "「\(option)」で返信する" }
         public static let comment = "コメントを送る"
+        /// A button's help: what it does, and the keys that do it from the note (the web's `box.withSendKey`, with the key of an Apple keyboard).
+        public static func withSendKey(_ action: String) -> String { "\(action)（⌘ Enter）" }
         /// Next to the box, once the note passes what the node takes.
         public static func commentOverLimit(_ over: Int) -> String {
             "コメントは \(JaFormat.integer(CommentLimit.characters)) 文字までです。\(JaFormat.integer(over)) 文字超えています。"
@@ -44,6 +48,15 @@ extension Ja {
         public static func explanationCaution(author: String) -> String { "\(author) の注意" }
         /// The heading of the author's mock, a design's page the author made, drawn in a frame of its own: whose it is is said.
         public static func explanationMock(author: String) -> String { "\(author) のモック" }
+        /// The band over the author's page, which runs in a frame of its own: whose it is is said, and that it is not a screen of the app (the web's words, `inbox.page`).
+        public static func page(author: String) -> String { "\(author) のページ" }
+        public static let pageNotApp = "アプリの画面ではありません"
+        public static let pageDrawing = "ページを表示しています…"
+        /// What stands in the page's place, over the author's words for what it shows, when it cannot be drawn here or was closed.
+        public static let pageNotDrawn = "ここではページを表示できませんでした。内容は次のとおりです。"
+        public static let pageEnded = "ページが応答しなくなったため、閉じました。内容は次のとおりです。"
+        /// Under the page: a page that is hidden is not drawn and may be ended.
+        public static let pageHiddenNote = "隠れたまま 60 秒を超えたページは、閉じることがあります。"
         /// The column the author recommends in a table, and which way the author says a change goes: said in words as well as in a colour.
         public static let explanationRecommended = "起案者のおすすめ"
         public static let explanationEffectBetter = "起案者は、良い変化としています。"
@@ -99,5 +112,11 @@ extension Ja {
             "\(author) のページは「\(option)」を推奨しています。これだけでは決まりません。決めるのは、このアプリで署名する、ここの「決める」だけです。"
         }
         public static let pageRecommendsMark = "ページの推奨"
+
+        // A request with a page: the page is the main pane, and its thread and comments are in a drawer (docs/glossary.md, "Pin", "Comments on the page")
+        public static let drawer = "スレッドとページへのコメント"
+        public static func openDrawer(messages: Int, comments: Int) -> String { "スレッド（\(messages)）とページへのコメント（\(comments)）" }
+        public static func thread(_ count: Int) -> String { count == 0 ? "スレッド" : "スレッド（\(count)）" }
+        public static func pageComments(_ count: Int) -> String { count == 0 ? "ページへのコメント" : "ページへのコメント（\(count)）" }
     }
 }

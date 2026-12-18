@@ -2,13 +2,20 @@ package agency.android.client.fuzz
 
 import agency.android.client.about as goodAbout
 import agency.android.client.fixture
+import agency.android.client.held.HeldApprovalResult
+import agency.android.client.held.HeldTermsResult
 import agency.android.client.inbox.InboxSnapshot
 import agency.android.client.inbox.explanation.Explanation
 import agency.android.client.inbox.explanation.Part
 import agency.android.client.inbox.explanation.partRows
 import agency.android.client.inbox.explanation.readExplanation
 import agency.android.client.inbox.explanation.searchTexts
+import agency.android.client.inbox.places.placesFrom
 import agency.android.client.node.*
+import agency.android.client.organization.outcomes.NumberHistoryRead
+import agency.android.client.organization.outcomes.NumberInput
+import agency.android.client.organization.outcomes.NumberWrite
+import agency.android.client.organization.outcomes.replacedIn
 import agency.android.client.pairing.PairingIdentity
 import agency.android.client.pairing.pairingStatus
 import agency.android.client.release
@@ -19,6 +26,8 @@ import agency.android.client.text.shownLabel
 import agency.android.client.text.shownText
 import agency.android.client.text.trimNodeWhitespace
 import java.io.File
+import java.math.BigDecimal
+import java.time.LocalDate
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.*
 
@@ -37,6 +46,10 @@ internal class Surface(
 )
 
 private const val ME = "GET /api/me"
+private const val HANDLE = "Abc_123-xyz"
+private const val HELD_TERMS = "GET /api/orgs/acme/root-changes/$HANDLE/approval"
+private const val HELD_APPROVE = "POST /api/orgs/acme/root-changes/$HANDLE/approve"
+private const val PLACES = """[{"id":"intro","heading":"Introduction"},{"id":"plan-2","heading":"The plan"}]"""
 private const val VIEW = "GET /api/orgs/acme/teams/app/view"
 private const val DECISIONS = "GET /api/decisions?limit=20"
 private const val CONVERSATIONS = "GET /api/conversations"
@@ -45,6 +58,8 @@ private const val ONE_CONVERSATION = "GET /api/orgs/acme/teams/app/conversations
 private const val READ = "POST /api/orgs/acme/teams/app/conversations/Agent_1/read"
 private const val DEVICE_REQUEST = "POST /api/devices/requests"
 private const val ENVELOPES = "POST /api/orgs/acme/teams/app/envelopes"
+private const val NUMBER_HISTORY = "GET /api/orgs/acme/outcomes/observations?kpi=revenue&limit=100"
+private const val NUMBER_ENTRY = "POST /api/orgs/acme/outcomes/observations"
 
 private val agentRow = """{"org":"acme","team":"app","teamLabel":"App","talkWith":"Agent_1","label":"Agent","isAwaitingReply":true,"unread":2,"last":{"at":"2026-01-01T00:00:00Z","kind":"reply","text":"Hello"}}"""
 private val entryRow = """{"id":"reply-1","at":"2026-01-01T00:00:00Z","kind":"reply","text":"Hello","inReplyTo":[]}"""
@@ -54,6 +69,8 @@ private val aboutBody = """{"contracts":{"clientApi":{"current":1,"oldest":1}},"
 private val envelope = """{"body":{"kind":"answer","org":"acme","team":"app"},"signature":"s"}"""
 private const val REFUSED_LOG = """{"entries":[{"id":"00000000000000000000000000000009","org":"acme","team":"app","kind":"answer","target":"r-1","title":"Release","text":"","decidedAt":"2026-11-24T12:00:00Z","state":{"kind":"refused","message":"not a member"}}]}"""
 private val key = ConversationKey("acme", "app", "Agent_1")
+private const val NUMBER_ENTRY_BODY = """{"kpi":"revenue","date":"2026-12-04","value":12.5,"source":{"kind":"manual"},"enteredAt":"2026-12-04T09:00:00Z","enteredBy":"owner"}"""
+private val numberHistoryBody = """[$NUMBER_ENTRY_BODY,{"kpi":"revenue","date":"2026-12-03","value":10,"source":{"kind":"connector","name":"delivery"},"enteredAt":"2026-12-03T09:00:00Z","enteredBy":"owner","note":"n"}]"""
 
 /** The answer of a node that is well: what every path but the one under test says. */
 private fun good(path: String): String = when (path) {
@@ -149,6 +166,22 @@ internal val surfaces: List<Surface> = listOf(
     Surface("WriteToken", { listOf(client("session")) }) { body, status ->
         client("GET /api/session", body, status).requestHardwareDevice("Pixel", identity)
     },
+    // The terms of a held change are text the owner signs over: a read that is not one JSON object is a failure, and what is read is one.
+    Surface("HeldTerms", { listOf(inline("""{"org":"acme","version":3}""")) }) { body, status ->
+        when (val read = client(HELD_TERMS, body, status).heldApprovals()!!.terms("acme", HANDLE)) {
+            is HeldTermsResult.Failed -> throw NodeFailure(read.reason)
+            is HeldTermsResult.Read -> check(Json.parseToJsonElement(read.json) is JsonObject) { "the terms read are not one object" }
+            is HeldTermsResult.Refused -> Unit
+        }
+    },
+    // An approval gives a value whatever came: the version the node signed in (above zero), or that it is not known; only a sign-in that ended is a failure.
+    Surface("HeldApproval", { listOf(inline("""{"org":"acme","version":3}""")) }, canRefuse = false) { body, status ->
+        when (val sent = client(HELD_APPROVE, body, status).heldApprovals()!!.approve("acme", HANDLE, envelope)) {
+            is HeldApprovalResult.Failed -> throw NodeFailure(sent.reason)
+            is HeldApprovalResult.Signed -> check(sent.version > 0) { "a version of ${sent.version} is not one" }
+            is HeldApprovalResult.Refused, HeldApprovalResult.NotKnown -> Unit
+        }
+    },
     Surface("DecisionReply", { listOf("decision-result", "decision-result-kept", "decision-result-queued", "error").map(::client) }, canRefuse = false) { body, status ->
         client(ENVELOPES, body, status).sendDecision(SignedDecisionSubmission(envelope, "Title", "Choice"))
     },
@@ -157,9 +190,28 @@ internal val surfaces: List<Surface> = listOf(
     Surface("ConversationSearch", { listOf(inline(listBody)) }) { body, status -> client(SEARCH, body, status).conversations().search("agent").agents.forEach { it.key } },
     Surface("Conversation", { listOf(inline(conversationBody)) }) { body, status -> client(ONE_CONVERSATION, body, status).conversations().conversation(key) },
     Surface("ReadMarked", { listOf(inline("""{"unread":0}""")) }) { body, status -> client(READ, body, status).conversations().markRead(key, "reply-1") },
+    // The history of a KPI is a list the node sends; a bad one is a failure and never an empty history (a refusal of the owner's route is a value: nothing to show).
+    Surface("OutcomeNumberHistory", { listOf(inline(numberHistoryBody), inline("[]")) }) { body, status ->
+        when (val read = client(NUMBER_HISTORY, body, status).organizations().unitPage.outcomeNumbers!!.history("acme", "revenue")) {
+            is NumberHistoryRead.Failed -> throw NodeFailure(read.reason)
+            is NumberHistoryRead.Ready -> { read.entries.forEach { it.kpi; it.date; it.value; it.enteredAt }; replacedIn(read.entries) }
+            NumberHistoryRead.Denied -> Unit
+        }
+    },
+    // An entry gives a value whatever came: the entry as the node has it, or that it is not known; only a sign-in that ended is a failure.
+    Surface("OutcomeNumberEntry", { listOf(inline(NUMBER_ENTRY_BODY)) }, canRefuse = false) { body, status ->
+        val input = NumberInput("revenue", LocalDate.of(2026, 12, 4), BigDecimal("12.5"))
+        when (val write = client(NUMBER_ENTRY, body, status).organizations().unitPage.outcomeNumbers!!.enter("acme", input)) {
+            is NumberWrite.Failed -> throw NodeFailure(write.reason)
+            is NumberWrite.Done -> write.entry.let { it.kpi; it.date; it.value; it.enteredAt }
+            is NumberWrite.Refused, NumberWrite.NotKnown -> Unit
+        }
+    },
     Surface("SignInToken", { listOf(inline("""{"token":"abc.def-123"}""")) }) { body, status ->
         redeem(NodeTransport { _, _, _ -> NodeResponse(status, body) }, "c".repeat(43), "v".repeat(43), release)
     },
+    // The places a page lists are text the node passes on: a list that is wrong in part is none, never an exception.
+    Surface("PagePlaces", { listOf(inline(PLACES)) }, canRefuse = false) { body, _ -> placesFrom(body)?.forEach { it.id; it.heading } },
     Surface("NodeText", { emptyList() }) { body, _ ->
         shownLabel(body); shownText(body); trimNodeWhitespace(body); hasHidden(body)
     },
