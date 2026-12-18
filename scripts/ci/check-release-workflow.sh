@@ -241,6 +241,21 @@ if [ "$reached_secrets" -eq 0 ]; then
   echo "the 'macos-signed' job of release.yml has no step that reads the secrets, after the steps it may run before it." >&2
   failures=$((failures + 1))
 fi
+# The job's own keys reach every step, the one with the secrets too (a job `env` with BASH_ENV, `defaults` with another shell, a container):
+# they are exactly these, as written. YAML takes a job's keys in any order, after `steps` too, so every line at the job's indentation is read.
+signed_job_keys="$(cat <<'KEYS'
+    if: inputs.tag != ''
+    needs: [resolve, macos-signed-build]
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment: macos-signing
+    steps:
+KEYS
+)"
+if [ "$(grep -E '^    [^ #]' <<<"$macos_signed" || true)" != "$signed_job_keys" ]; then
+  echo "the 'macos-signed' job of release.yml has keys of its own other than if, needs, runs-on, timeout-minutes, environment and steps as written: a job env (BASH_ENV), defaults (another shell) or a container would reach the step that reads the secrets." >&2
+  failures=$((failures + 1))
+fi
 # It checks out the commit that `resolve` named (the loop of the checkouts below) and no other ref: not one from the input, the tag or the event.
 refs_named="$(grep -cE '^[[:space:]]+ref:' <<<"$macos_signed" || true)"
 refs_resolved="$(grep -cE '^[[:space:]]+ref: \$\{\{ needs\.resolve\.outputs\.sha \}\}[[:space:]]*$' <<<"$macos_signed" || true)"
