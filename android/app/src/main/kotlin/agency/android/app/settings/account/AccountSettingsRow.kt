@@ -8,14 +8,11 @@ import agency.android.settings.SettingsWords
 import agency.android.settings.account.AccountPane
 
 /**
- * The account's row: the name the home node gives the signed-in account, read the way the node's row is (the inbox read the host already made: only a whole one says it, a bar stands while it
- * is read, and any other says it could not be read), and below it the way to change the home node.
+ * The account's row: the name the home node gives the signed-in account, from the inbox read the host already made, and below it the way to change the home node. There is no row
+ * until that read is whole, and none for a guest, who has no account to name: a bar or a failure in this row would stand for a name the node has not given.
  */
-internal fun accountSettingsRow(state: HostState, words: SettingsWords, onChangeHome: () -> Unit): SettingsRow {
-    val name: Reading<String, Nothing> = when (val read = state.read) {
-        is Reading.Complete -> Reading.Complete(shownLabel(read.value.me.account.label))
-        Reading.Loading -> Reading.Loading
-        is Reading.Partial, is Reading.Unreadable -> Reading.Unreadable(emptyList())
-    }
+internal fun accountSettingsRow(state: HostState, words: SettingsWords, onChangeHome: () -> Unit): SettingsRow? {
+    val me = (state.read as? Reading.Complete)?.value?.me?.takeUnless { it.isGuest } ?: return null
+    val name = Reading.Complete(shownLabel(me.account.label))
     return SettingsRow("account", words.text("rows.account"), null, name) { AccountPane(name, words, onChangeHome) }
 }
