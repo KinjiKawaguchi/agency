@@ -9,4 +9,7 @@ protocol PushPlatform {
 
     /// Asks Apple for a device token; `didRegister` follows on the coordinator.
     func registerForRemoteNotifications()
+
+    /// Opens the system's settings of this app's notifications, where the owner turns them on once the system has been told no.
+    func openNotificationSettings()
 }
