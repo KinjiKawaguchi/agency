@@ -47,6 +47,15 @@ pub struct RootChangeRef {
     /// The device's id (`addDevice`, `removeDevice`), so a client knows the device it approved is held.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device: Option<Id>,
+    /// The key the change puts in the org: a joiner's account key (`addMember`), the key of a device added
+    /// (`addDevice`) or of a seat's claiming device (`claimSeat`). An approval binds it (`held_approval`), so an approval
+    /// of "add device iPhone" is good for that key only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<crate::keys::PublicKey>,
+    /// Where that key is kept, as the device says (`addDevice`, `claimSeat`): an approval of a device of a better custody
+    /// needs a device of that custody (`held_approval::rank_needed`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_custody: Option<crate::org::Custody>,
     /// The team an aim is of (`setAim`, `clearAim`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub team: Option<Id>,

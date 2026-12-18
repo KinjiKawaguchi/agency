@@ -141,6 +141,7 @@ pub fn me(node: &Node) -> Result<Me> {
         node_id: agency_proto::client::node_id(&config.url),
         home_nodes: None,
         root_changes: None,
+        root_approvals: None,
         guest: None,
     })
 }

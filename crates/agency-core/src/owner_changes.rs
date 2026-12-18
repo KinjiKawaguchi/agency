@@ -409,6 +409,7 @@ mod quoted_tests {
             }),
             signed_version: None,
             signing: None,
+            approvals: vec![],
         };
         assert_eq!(held.as_ref_for_desk().epic.as_deref(), Some("app?#10?next"));
     }
