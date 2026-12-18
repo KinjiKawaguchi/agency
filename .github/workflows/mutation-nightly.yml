@@ -5,8 +5,8 @@ name: mutation-nightly
 #
 # One run a day, by this workflow's own `schedule` at 03:00 JST (18:00 UTC; GitHub may start a scheduled run hours late, which a night's work can take): the Rust lines `main` changed since the last run
 # (scripts/ci/mutants_nightly.py orders the files by what they decide, takes them while the 600-mutant budget lasts, and keeps the rest for the next night), in six
-# shards of at most six hours each (a hosted job ends at six hours), and the web client's changed lines (100 of them, Stryker). A survivor becomes an issue for the pull request that changed its line, for the person on its
-# `Owner of this change` line (scripts/ci/mutants_survivors.py). The run reports and blocks nothing: no check of a pull request reads it.
+# shards of at most six hours each (a hosted job ends at six hours), and the web client's changed lines (100 of them, Stryker). A survivor is a line of the open issue of its area (a crate, the web client):
+# the run edits that issue, adds its new lines and ticks the ones now caught, and opens one only for an area with none (scripts/ci/mutants_survivors.py). The run reports and blocks nothing: no check of a pull request reads it.
 #
 # What a night leaves is one small file, `state.json`, an artifact of the run (30 days): the commit it judged up to, and the files it did not judge
 # with the commit their changes are judged from. A night with no such file (the first, or one after the 30 days) judges the last 24 hours.
