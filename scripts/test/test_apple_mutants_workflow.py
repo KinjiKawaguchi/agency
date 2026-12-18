@@ -26,5 +26,13 @@ class TheLimitItGives(unittest.TestCase):
         self.assertLess(limit / 60 + 15, JOB['timeout-minutes'], 'the job must outlast the limit by the time the build of Muter and the summary take')
 
 
+class TheMuterItRuns(unittest.TestCase):
+    def test_the_cache_of_muter_is_kept_for_each_image(self) -> None:
+        restore = next(step for step in JOB['steps'] if step.get('name') == 'Restore Muter')
+        self.assertIn('${{ steps.image.outputs.os }}', restore['with']['key'], 'a binary built on one image must not be restored on another')
+        name = next(step for step in JOB['steps'] if step.get('id') == 'image')
+        self.assertEqual(name['if'], restore['if'], 'the key must be named in every run that restores it')
+
+
 if __name__ == '__main__':
     unittest.main()
