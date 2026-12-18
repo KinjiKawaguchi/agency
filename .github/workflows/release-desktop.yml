@@ -146,7 +146,8 @@ jobs:
   # does not start); the AppImage is started after the same libraries were put in place by installing and removing that
   # package. The app is started with --smoke under a virtual display with a software renderer: it opens its window, draws
   # the first frame, and exits 0, or says why not. A clean ubuntu:24.04 container, not the runner, which has the build's
-  # development libraries.
+  # development libraries. The image comes from Docker's official-image mirror on ECR Public, pinned by digest: Docker Hub refuses
+  # runners without an account past its rate limit (agency#4721).
   smoke:
     needs: [resolve, build]
     runs-on: ubuntu-latest
@@ -164,14 +165,14 @@ jobs:
         run: |
           deb="$(ls dist/*.deb)"
           docker run --rm --volume "$PWD/desktop/release:/release:ro" --volume "$PWD/dist:/dist:ro" \
-            ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b \
+            public.ecr.aws/docker/library/ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b \
             /release/smoke-linux.sh deb "/dist/$(basename "$deb")"
       - name: Start the AppImage
         run: |
           deb="$(ls dist/*.deb)"
           image="$(ls dist/*.AppImage)"
           docker run --rm --volume "$PWD/desktop/release:/release:ro" --volume "$PWD/dist:/dist:ro" \
-            ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b \
+            public.ecr.aws/docker/library/ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b \
             /release/smoke-linux.sh appimage "/dist/$(basename "$image")" "/dist/$(basename "$deb")"
 
   # The Windows installer (Inno Setup: per person, no administrator), built unsigned from the same commit. The app is built

@@ -4,6 +4,20 @@
   "id": "01010101010101010101010101010101",
   "kind": "answer",
   "org": "acme",
+  "request": {
+    "answerWith": {
+      "kind": "answer",
+      "target": "r-2"
+    },
+    "blocks": [],
+    "context": "",
+    "createdAt": "2026-01-01T00:00:00Z",
+    "from": "lead",
+    "id": "r-2",
+    "kind": "question",
+    "options": [],
+    "title": "Ship it?"
+  },
   "signer": "d-dbc298251c51",
   "state": {
     "kind": "applied"

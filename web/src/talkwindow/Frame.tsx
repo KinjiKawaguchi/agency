@@ -1,16 +1,20 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { useI18n } from '../i18n'
+import { SidebarEdge } from '../shared/sidebar/SidebarEdge'
+import type { SidebarControl } from '../shared/sidebar/useSidebar'
 import { Content, type FrameProps } from './Content'
 import { ResizeHandles } from './ResizeHandles'
 import { useDragging, type Letting } from './useDragging'
 import { useCloseOnEscape, useFocusOnPresence, useShut } from './windowKeys'
 import { HEAD_HEIGHT, lowestBottom, placed, type Placed, type Viewport } from './windowPlace'
-import { docked, floated, moved, resized, type WindowState } from './windowState'
+import { docked, floated, minimized, moved, resized, type WindowState } from './windowState'
 import '../i18n/areas/talkWindow'
 
 interface WhereProps {
   viewport: Viewport
   reserved: number
+  /** The sidebar the window is while it is docked: how wide it was left, and the edge that changes it. */
+  dock: SidebarControl
 }
 
 /** What a window that is let go becomes: docked at the right edge, or floating where it was let go (a docked one taken from the side floats). */
@@ -26,6 +30,8 @@ function floatingStyle(shown: Placed, isMinimized: boolean, viewport: Viewport, 
   return { right: shown.right, top, width: shown.width }
 }
 
+const WINDOW_ID = 'talk-window'
+
 /** The place the window takes at the right edge, drawn while it is held there: let go, it docks into it. */
 const DockTarget = () => <div className="tw-dock-target" aria-hidden="true" />
 
@@ -38,7 +44,7 @@ const Ghost = ({ at }: { at: Placed }) => <div className="tw-ghost" style={{ rig
  */
 export function Frame(props: FrameProps & WhereProps) {
   const { t } = useI18n()
-  const { state, change, viewport, reserved, takesFocus } = props
+  const { state, change, viewport, reserved, takesFocus, dock } = props
   const at = placed(state.position, state.size, viewport, reserved)
   const isDocked = state.layout === 'docked'
   const isMinimized = state.presence === 'minimized'
@@ -47,17 +53,19 @@ export function Frame(props: FrameProps & WhereProps) {
   const held = dragging.held
   const isShownDocked = isDocked && held === null
   const shown = live ?? held?.now ?? at
-  const style = isShownDocked ? undefined : floatingStyle(shown, isMinimized, viewport, reserved)
+  const style = isShownDocked ? { width: dock.width } : floatingStyle(shown, isMinimized, viewport, reserved)
   const frame = useRef<HTMLElement>(null)
   useCloseOnEscape(frame, useShut(change, props.onChoosing), !isMinimized)
   useFocusOnPresence(frame, isMinimized, takesFocus)
   const classes = ['tw-window', isShownDocked ? 'is-docked' : 'is-floating', isMinimized ? 'is-minimized' : '', held === null ? '' : 'is-held'].filter((name) => name !== '').join(' ')
+  const minimize = (): void => change(minimized)
   return (
     <>
       {held?.origin === undefined || held.origin === null ? null : <Ghost at={held.origin} />}
       {held?.isOverDock === true ? <DockTarget /> : null}
-      <aside ref={frame} tabIndex={-1} className={classes} style={style} aria-label={t.talkWindow.name}>
+      <aside ref={frame} id={WINDOW_ID} tabIndex={-1} className={classes} style={style} aria-label={t.talkWindow.name}>
         <Content {...props} layout={state.layout} grip={dragging.grip} />
+        {isShownDocked && !isMinimized ? <SidebarEdge sidebar={dock} controls={WINDOW_ID} onToggle={minimize} /> : null}
         {isShownDocked || isMinimized || held !== null ? null : (
           <ResizeHandles at={at} viewport={viewport} reserved={reserved} onLive={setLive} onResized={(made) => change((now) => resized(now, { right: made.right, bottom: made.bottom }, { width: made.width, height: made.height }))} />
         )}

@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { enrolBrowser, pageScrollsSideways, resetNode, stickingOut, trackErrors, screenshot } from './helpers'
+import { hearInPage, withStandInRecognition } from './standInRecognition'
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [
@@ -26,40 +27,6 @@ async function withTalkableAgent(page: Page): Promise<void> {
   )
 }
 
-/**
- * A stand-in for the browser's speech recognition, which a headless browser does not have: the page starts it and the test makes it hear. It says it
- * recognizes on the device, so the page asks nothing before it listens.
- */
-async function withStandInRecognition(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    type Result = { isFinal: boolean; 0: { transcript: string } }
-    const control: { current: { onresult: ((event: unknown) => void) | null; onend: (() => void) | null } | null; started: number } = { current: null, started: 0 }
-    class StandIn {
-      static available = async () => 'available'
-      onresult: ((event: unknown) => void) | null = null
-      onerror: ((event: unknown) => void) | null = null
-      onend: (() => void) | null = null
-      start() {
-        control.current = this
-        control.started += 1
-      }
-      stop() {
-        this.onend?.()
-      }
-      abort() {}
-    }
-    // As the browser's continuous recognition: the event holds every result of the session, and `resultIndex` is where the changed ones start.
-    let session: Result[] = []
-    const say = (text: string, isFinal: boolean) => {
-      const open = session.findIndex((one) => !one.isFinal)
-      const resultIndex = open === -1 ? session.length : open
-      session = [...session.slice(0, resultIndex), Object.assign([{ transcript: text }], { isFinal }) as unknown as Result]
-      control.current?.onresult?.({ resultIndex, results: Object.assign([...session], { length: session.length }) })
-    }
-    Object.assign(window, { SpeechRecognition: StandIn, __speech: { say, control } })
-  })
-}
-
 for (const theme of ['light', 'dark'] as const) {
   for (const viewport of VIEWPORTS) {
     test(`speaks into the message field and sends only what the owner sends, in ${theme} at ${viewport.name} width`, async ({ page, request }) => {
@@ -78,8 +45,8 @@ for (const theme of ['light', 'dark'] as const) {
       await field.fill('Please')
       await page.getByRole('button', { name: 'Voice input' }).click()
       await expect(page.getByRole('button', { name: 'Voice input' })).toHaveAttribute('aria-pressed', 'true')
-      await page.evaluate(() => (window as unknown as { __speech: { say: (text: string, isFinal: boolean) => void } }).__speech.say(' check the build', true))
-      await page.evaluate(() => (window as unknown as { __speech: { say: (text: string, isFinal: boolean) => void } }).__speech.say('and tell me what fai', false))
+      await hearInPage(page, ' check the build', true)
+      await hearInPage(page, 'and tell me what fai', false)
       await expect(field).toHaveValue('Please check the build')
       await expect(page.locator('.talk-interim')).toHaveText('and tell me what fai')
       expect(await pageScrollsSideways(page)).toBe(false)

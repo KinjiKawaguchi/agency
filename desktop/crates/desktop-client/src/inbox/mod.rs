@@ -12,6 +12,9 @@ pub struct Me {
     pub orgs: Vec<Org>,
     pub root_changes: Vec<RootChange>,
     pub is_guest: bool,
+    /// The node keeps titles and labels off every notification (`hidesTitles`): a notification the app shows names
+    /// none either. Only `true` says so; a node that leaves it out does not hide them.
+    pub hides_titles: bool,
 }
 
 #[derive(Deserialize)]
@@ -28,6 +31,7 @@ impl Me {
             made_printable(serde_json::from_slice(bytes).map_err(|_| Error::InvalidResponse)?);
         let object = value.as_object().ok_or(Error::InvalidResponse)?;
         let is_guest = object.contains_key("guest");
+        let hides_titles = object.get("hidesTitles") == Some(&Value::Bool(true));
         // Any guest field, including null or an unknown shape, removes owner-only data.
         let readable: serde_json::Map<_, _> = object
             .iter()
@@ -49,6 +53,7 @@ impl Me {
             orgs: wire.orgs,
             root_changes: wire.root_changes.unwrap_or_default(),
             is_guest,
+            hides_titles,
         })
     }
 }

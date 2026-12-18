@@ -6,6 +6,7 @@
 mod change;
 mod labels;
 mod placement;
+mod practices;
 mod restore;
 mod seats;
 mod validate;

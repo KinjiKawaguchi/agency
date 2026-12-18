@@ -39,10 +39,35 @@ private final class Signer: DeskSigner, @unchecked Sendable {
 private final class Submitter: DecisionSubmitter, @unchecked Sendable {
     private let lock = NSLock()
     private var seen: [SignedDecision] = []
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    private var holds = false
     var sent: [SignedDecision] { lock.withLock { seen } }
+
+    /// From now on a submit waits until `release()`: the entries it is sending stay kept, so that a test reads them and not what a flush that is running beside it has already taken out.
+    func hold() { lock.withLock { holds = true } }
+
+    func release() {
+        let resumed = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+            holds = false
+            defer { waiting = [] }
+            return waiting
+        }
+        resumed.forEach { $0.resume() }
+    }
 
     func submit(_ decision: SignedDecision, org: String, team: String) async throws -> DecisionResult {
         lock.withLock { seen.append(decision) }
+        if lock.withLock({ holds }) {
+            await withCheckedContinuation { continuation in
+                // A release that came while this was being set up lets it go at once.
+                let isHeld = lock.withLock { () -> Bool in
+                    guard holds else { return false }
+                    waiting.append(continuation)
+                    return true
+                }
+                if !isHeld { continuation.resume() }
+            }
+        }
         return DecisionResult(outcome: .applied, message: nil)
     }
 }
@@ -146,6 +171,9 @@ struct NewTaskCreateTests {
         let outbox = outbox()
         let store = store(outbox)
         await store.refresh()
+        // Each ask starts a flush beside the test; held, it does not take the entries out before they are read.
+        submitter.hold()
+        defer { submitter.release() }
         _ = await store.createTicket(title: "T", priority: .low, at: place, org: "acme", team: "app")
         _ = await store.createTicket(title: "U", priority: nil, at: place, org: "acme", team: "app")
         let entries = outbox.entries

@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// One entry of the thread, flat as on the web: the face of who wrote it, who and when, the words, and under them where a message of the owner's stands. A hairline
+/// One entry of the thread, flat as on the web: the face of who wrote it, who and when, the words (an agent's reply as simple Markdown, the owner's as written), and under them where a message of the owner's stands. A hairline
 /// separates entries (dashed for one kept on this device), the owner's own are marked by a rule at their left, and a message the node refused or let expire, or one
 /// refused for good here, says so in a rule of the warning colour. For a message kept on this device the buttons send it again or let go of it.
 struct MessageRow: View {
@@ -30,8 +30,8 @@ struct MessageRow: View {
             owner(text: text, time: at.date, kept: nil)
         case .item(.reply(let item)):
             reply(item.at.date, note: item.isWrittenAgain ? Ja.Talk.writtenAgain : nil) {
-                // Never read as Markdown or HTML: an address in it is a link only as `LinkedText` allows, opened in the default browser; what hides or reorders text is already `?`.
-                AuthoredText(text: item.text).font(.body).multilineTextAlignment(.leading).wrapping()
+                // Simple Markdown, as the web draws a reply: only the blocks `MarkdownBlock` knows, code in monospace, HTML as text, links as `LinkedText` allows, selectable.
+                SafeMarkdownView(document: item.text)
             }
         case .item(.held(_, let at, _)):
             reply(at.date) { held }

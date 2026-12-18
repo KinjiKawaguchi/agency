@@ -3,7 +3,7 @@
 use crate::SignInScreen;
 use desktop_client::{
     ClientIdentity, Error, NodeOrigin, ReadClient, Result,
-    inbox::InboxSnapshot,
+    inbox::{InboxSnapshot, Me},
     signin::{StoredTransport, TokenKey, TokenStore},
     talk::{Conversation, ConversationList, MessageAnswer, TalkWith},
 };
@@ -66,6 +66,16 @@ pub fn read(
     identity: ClientIdentity,
 ) -> Result<InboxSnapshot> {
     with_client(origin, store, key, identity, |client| client.inbox())
+}
+
+/// One read of the signed-in account's `/api/me`: what the node says of the account and of itself.
+pub fn read_me(
+    origin: &NodeOrigin,
+    store: Arc<dyn TokenStore>,
+    key: &TokenKey,
+    identity: ClientIdentity,
+) -> Result<Me> {
+    with_client(origin, store, key, identity, |client| client.me())
 }
 
 /// One read of the agents the signed-in account may talk to; `None` is a node that has no talk.

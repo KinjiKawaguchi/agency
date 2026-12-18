@@ -16,16 +16,10 @@ import { useOutbox } from '../outbox/OutboxProvider'
 import { isWaitingForSignIn, pauseSaid } from '../outbox/signInPause'
 import { isInPlaces, needleOf, type Conditions } from './inbox/conditions'
 import { GroupHead } from './inbox/GroupHead'
+import { decidedKeyOf, teamLabelOf } from './decided'
 
 /** How many decisions show before the rest fold away. */
 const FOLD_AT = 6
-
-function teamLabelOf(me: Me, entry: { org: string; team: string }): string {
-  const org = me.orgs.find((one) => one.id === entry.org)
-  const team = org?.teams.find((one) => one.id === entry.team)
-  const teamLabel = team?.label ?? entry.team
-  return me.orgs.length > 1 ? `${org?.label ?? entry.org} / ${teamLabel}` : teamLabel
-}
 
 /** What the node says about a decision it refused. A decision it holds and has not delivered is not told: it is on its way, and the owner has nothing to do. */
 function StateDetail({ state }: { state: DecisionState }) {
@@ -49,13 +43,23 @@ function newTicketLine(t: ReturnType<typeof useI18n>['t'], entry: DecisionEntry)
   return named === undefined ? t.desk.recent.newTicket : t.desk.recent.newTicketWith(t.desk.recent.priorityNames[named])
 }
 
-function DecidedRow({ entry, teamLabel }: { entry: DecisionEntry; teamLabel: string }) {
+/** Whether a decision answered a request, which opens to be read: a priority and a new task answer none. */
+const answersRequest = (entry: DecisionEntry): boolean => entry.kind === 'answer' || entry.kind === 'judge'
+
+function DecidedRow({ entry, teamLabel, isOpen, onOpen }: { entry: DecisionEntry; teamLabel: string; isOpen: boolean; onOpen: (key: string) => void }) {
   const { t, fmt } = useI18n()
   const isRefused = entry.state.kind === 'refused'
+  const title = entry.title ?? entry.target
   return (
-    <li className={`decided${isRefused ? ' is-failed' : ''}`}>
+    <li className={`decided${isRefused ? ' is-failed' : ''}${isOpen ? ' is-open' : ''}`}>
       <div className="decided-top">
-        <span className="decided-title">{entry.title ?? entry.target}</span>
+        {answersRequest(entry) ? (
+          <button type="button" className="decided-title decided-open" aria-current={isOpen ? 'true' : undefined} onClick={() => onOpen(decidedKeyOf(entry.id))}>
+            {title}
+          </button>
+        ) : (
+          <span className="decided-title">{title}</span>
+        )}
         {isRefused ? <span className="decided-tag tag-failed">{t.desk.inbox.decided.failed}</span> : null}
       </div>
       <p className="decided-answer">
@@ -154,10 +158,14 @@ interface RecentDecisionsProps {
   conditions: Conditions
   isFolded: boolean
   onToggle: () => void
+  /** The key of what is open beside the list: a decision opened from here is marked. */
+  selected: string | undefined
+  /** Opens a decision by its key, to read the request it answered. */
+  onOpen: (key: string) => void
 }
 
 /** The decisions made lately, with where each one stands: the answered requests have left the pile. */
-export function RecentDecisions({ me, conditions, isFolded, onToggle }: RecentDecisionsProps) {
+export function RecentDecisions({ me, conditions, isFolded, onToggle, selected, onOpen }: RecentDecisionsProps) {
   const { t } = useI18n()
   const api = useApi()
   const log = useRead(decisionsQuery(api))
@@ -186,7 +194,7 @@ export function RecentDecisions({ me, conditions, isFolded, onToggle }: RecentDe
           <KeptRow key={entry.id} entry={entry} teamLabel={teamLabelOf(me, entry)} saysPause={pause.where === 'row'} />
         ))}
         {shown.map((entry) => (
-          <DecidedRow key={entry.id} entry={entry} teamLabel={teamLabelOf(me, entry)} />
+          <DecidedRow key={entry.id} entry={entry} teamLabel={teamLabelOf(me, entry)} isOpen={selected === decidedKeyOf(entry.id)} onOpen={onOpen} />
         ))}
       </ol>
       )}

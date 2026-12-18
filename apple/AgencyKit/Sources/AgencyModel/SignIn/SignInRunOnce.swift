@@ -57,10 +57,18 @@ public final class OneAtATime<Value: Sendable> {
 /// Waits for what a sign-in needs before it starts: a window to open over. A web authentication session started with no window to present in is refused, so the
 /// sign-in that is asked for at launch (before the first window is on screen) waits for one, and starts when it is.
 public enum WaitUntil {
+    /// The wait ran out before the condition held.
+    public struct TimedOut: Error, Equatable {}
+
+    /// Waits until `isReady` holds, and for no longer than `timeout` when one is given: a sign-in that waits for a window that never comes would hold every later tap behind it
+    /// (`OneAtATime`) and say nothing.
     @MainActor
-    public static func ready(poll: Duration = .milliseconds(250), _ isReady: @MainActor () -> Bool) async throws {
+    public static func ready(poll: Duration = .milliseconds(250), timeout: Duration? = nil, _ isReady: @MainActor () -> Bool) async throws {
+        var waited = Duration.zero
         while !isReady() {
+            if let timeout, waited >= timeout { throw TimedOut() }
             try await Task.sleep(for: poll)
+            waited += poll
         }
     }
 }
