@@ -5,9 +5,6 @@ use agency_proto::{clock, Id, Kind, PublicKey, Signed, Timestamp};
 use serde::Serialize;
 use std::sync::Arc;
 
-/// The most bytes of terms read: a held change is a few hundred bytes, its lines of words included.
-const MOST_TERMS_BYTES: usize = 65_536;
-
 /// The fields of a held change that an approval binds, as the library read them: the sheet is drawn from these and
 /// the digest is computed from the same parse, so what the owner sees is what the device signs. The node's own words
 /// (`what`) and when the change came are not here: the first is never approvable, the second binds nothing.
@@ -73,7 +70,8 @@ fn written_option<T: Serialize>(value: &Option<T>) -> Result<Option<String>, Pro
 }
 
 fn parse_terms(json: &str) -> Result<HeldApprovalTerms, ProtocolError> {
-    if json.len() > MOST_TERMS_BYTES {
+    // A held change is a few hundred bytes, its lines of words included: more than 64 KiB is not one.
+    if json.len() > 65_536 {
         return Err(invalid());
     }
     let terms: HeldApprovalTerms = serde_json::from_str(json).map_err(|_| invalid())?;
@@ -191,33 +189,36 @@ fn check_life(at: &Timestamp, ends: &Timestamp) -> Result<(), ProtocolError> {
     Ok(())
 }
 
+/// Exact UTF-8 bytes, including the protocol kind line; the caller signs them without re-encoding.
 #[uniffi::export]
-impl PreparedHeldApproval {
-    /// Exact UTF-8 bytes, including the protocol kind line; the caller signs them without re-encoding.
-    pub fn signing_text(&self) -> Vec<u8> {
-        self.text.clone()
-    }
+pub fn held_approval_signing_text(prepared: Arc<PreparedHeldApproval>) -> Vec<u8> {
+    prepared.text.clone()
+}
 
-    /// The digest of the change's fields that the approval names: hex SHA-256 of their canonical text.
-    pub fn change_digest(&self) -> String {
-        self.body.change.clone()
-    }
+/// The digest of the change's fields that the approval names: hex SHA-256 of their canonical text.
+#[uniffi::export]
+pub fn held_approval_change_digest(prepared: Arc<PreparedHeldApproval>) -> String {
+    prepared.body.change.clone()
+}
 
-    /// A standard padded-base64 signature: 64 Ed25519 bytes or 64 P-256 r || s bytes (low s), never DER.
-    /// Returns the signed approval as canonical JSON, the body of `POST /api/orgs/<org>/root-changes/<id>/approve`.
-    /// Cancelling the platform prompt requires no call to this method and produces no document.
-    pub fn completed(&self, signature: String) -> Result<String, ProtocolError> {
-        if signature.len() != 88 {
-            return Err(ProtocolError::InvalidSignature);
-        }
-        let signed = Signed::completed(
-            Kind::HeldApproval,
-            self.body.clone(),
-            self.signer.clone(),
-            signature,
-            &self.key,
-        )
-        .map_err(|_| ProtocolError::InvalidSignature)?;
-        agency_proto::canonical::canonical_of(&signed).map_err(|_| invalid())
+/// Completes the approval with a standard padded-base64 signature: 64 Ed25519 bytes or 64 P-256 r || s bytes (low s), never DER.
+/// Returns the signed approval as canonical JSON, the body of `POST /api/orgs/<org>/root-changes/<id>/approve`.
+/// Cancelling the platform prompt requires no call to this function and produces no document.
+#[uniffi::export]
+pub fn complete_held_approval(
+    prepared: Arc<PreparedHeldApproval>,
+    signature: String,
+) -> Result<String, ProtocolError> {
+    if signature.len() != 88 {
+        return Err(ProtocolError::InvalidSignature);
     }
+    let signed = Signed::completed(
+        Kind::HeldApproval,
+        prepared.body.clone(),
+        prepared.signer.clone(),
+        signature,
+        &prepared.key,
+    )
+    .map_err(|_| ProtocolError::InvalidSignature)?;
+    agency_proto::canonical::canonical_of(&signed).map_err(|_| invalid())
 }
