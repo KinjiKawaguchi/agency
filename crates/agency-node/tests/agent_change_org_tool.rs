@@ -138,3 +138,47 @@ async fn the_tool_is_listed_only_for_a_server_that_holds_a_unit() {
     let answer = plain.handle(call).await.unwrap()["result"].clone();
     assert_eq!(answer["isError"], true, "no tool without the unit's key");
 }
+
+/// alice's node runs the delegated unit `dev` as a team of its own, whose runtime names map to the org's ids as `people`
+/// says: the org names no owner for the team, so the node reads its own entry.
+fn dev_runs_on(alice: &Running, people: &[(&str, &str)]) {
+    let url = alice.node.config().url.clone();
+    let place: agency_core::reorganize::Reorganization =
+        serde_json::from_value(json!({ "units": [{ "id": "dev", "node": url }] })).unwrap();
+    agency_core::reorganize::reorganize(&alice.node, &acme(), &place).unwrap();
+    let people = people
+        .iter()
+        .map(|(name, who)| ((*name).to_owned(), id(who)))
+        .collect();
+    alice
+        .node
+        .update_config(|config| {
+            let runtime = config.teams[0].runtime.clone();
+            let dev = agency_core::config::HostedTeam::new(acme(), id("dev"), id("alice"), runtime)
+                .with_people(people);
+            config.teams = config.teams.iter().cloned().chain([dev]).collect();
+        })
+        .unwrap();
+}
+
+/// The id the server acts as is the one the team's `people` maps its name to, never the name read as an id: a team that
+/// maps `scout` to `worker` has a server started as `scout` act as `worker`, which holds no delegation, and one that maps
+/// `lead` to `scout` has a server started as `lead` act as the holder.
+#[tokio::test]
+async fn the_agent_a_server_acts_as_is_the_one_the_teams_people_map_its_name_to() {
+    let (alice, _bob) = delegated(5, 0).await;
+    dev_runs_on(&alice, &[("scout", "worker"), ("lead", "scout")]);
+    let mapped = alice.node.hosted(&acme(), &id("dev")).unwrap().people;
+    assert_eq!(mapped.get("scout"), Some(&id("worker")), "the node reads the mapping");
+    let refused = HeldUnit::new(on(&alice), &acting_as("scout"), id("dev"), agent_key())
+        .err()
+        .unwrap();
+    assert!(
+        refused.contains("delegated to scout") && refused.contains("(worker of the org)"),
+        "{refused}"
+    );
+    assert!(
+        HeldUnit::new(on(&alice), &acting_as("lead"), id("dev"), agent_key()).is_ok(),
+        "lead is the holder on this team"
+    );
+}
