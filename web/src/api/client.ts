@@ -3,11 +3,11 @@ import { statusOf, wholeMs, type Sample } from '../telemetry/samples'
 import { featureCalls, type FeatureCalls } from './calls'
 import { TELEMETRY_ROUTE } from './calls/telemetry'
 import { checked, type Transport } from './calls/transport'
-import type { About, DecisionLog, DecisionResult, Me, OrgDefinition, SignedDecisionInput, TeamSnapshot } from './clientApi'
+import type { About, DecisionEntry, DecisionLog, DecisionResult, Me, OrgDefinition, SignedDecisionInput, TeamSnapshot } from './clientApi'
 import { ApiError } from './errors'
 import { MalformedAnswer } from './malformedAnswer'
 import { readAbout, readMe } from './meAnswers'
-import { readDecisionLog } from './decisionsAnswers'
+import { readDecisionEntry, readDecisionLog } from './decisionsAnswers'
 import { readSession } from './sessionAnswers'
 import { readTeamSnapshot } from './teamSnapshotAnswers'
 import { parseAnswer } from './wellFormed'
@@ -39,6 +39,8 @@ export interface CoreCalls {
   orgDefinition: (org: string) => Promise<OrgDefinition>
   /** The account's recent decisions, newest first. */
   decisions: (limit: number) => Promise<DecisionLog>
+  /** One decision of the account, with the request it answered as the node read it then. */
+  decision: (id: string) => Promise<DecisionEntry>
   /** Sends a decision already signed by one of this account's devices. */
   decideSigned: (org: string, team: string, input: SignedDecisionInput) => Promise<DecisionResult>
 }
@@ -197,10 +199,14 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
       throw error
     }
   }
-  const get = <T>(target: Target<`GET ${string}`>, signal?: AbortSignal): Promise<T> => {
-    const request = new Request(url(target.path), { headers: { accept: 'application/json' }, ...(signal === undefined ? {} : { signal }) })
-    return measured(target, request, () => dispatch(request).then((response) => readJson<T>(response, true)))
+  const fetchAnswer = <T>(target: Target<`GET ${string}`>, accept: string, read: (response: Response) => Promise<T>, signal?: AbortSignal): Promise<T> => {
+    const request = new Request(url(target.path), { headers: { accept }, ...(signal === undefined ? {} : { signal }) })
+    return measured(target, request, () => dispatch(request).then(read))
   }
+  /** A file as the node gave it, byte for byte: it is not read as JSON, so no character of it is changed. A refusal is read as any answer's. */
+  const readBytes = (response: Response): Promise<ArrayBuffer> => (response.ok ? response.arrayBuffer() : readJson<never>(response, true))
+  const get = <T>(target: Target<`GET ${string}`>, signal?: AbortSignal, as: 'json' | 'bytes' = 'json'): Promise<T> =>
+    as === 'bytes' ? (fetchAnswer(target, 'application/octet-stream', readBytes, signal) as Promise<T>) : fetchAnswer(target, 'application/json', (response) => readJson<T>(response, true), signal)
   /** The page's token goes stale when the node starts again: a token read from `/api/session` after that is kept for the writes that follow. */
   let renewedToken: string | undefined
 
@@ -242,6 +248,7 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
     // Read by the evaluation and by a project's aim, not by every page: the reader is fetched with them.
     orgDefinition: async (org) => checked((await import('./orgDefinitionAnswers')).readOrgDefinition)(await get<unknown>(at('GET /api/orgs/{org}', { org }))),
     decisions: async (limit) => checked(readDecisionLog)(await get<unknown>(at('GET /api/decisions', {}, { limit }))),
+    decision: async (id) => checked(readDecisionEntry)(await get<unknown>(at('GET /api/decisions/{id}', { id }))),
     decideSigned: (org, team, { envelope, title, choiceLabel }) => {
       // The label travels only with a choice, and both notes are trimmed and cut for the log.
       const label = envelope.body.payload.choice === undefined || choiceLabel === undefined || forLog(choiceLabel) === '' ? {} : { choiceLabel: forLog(choiceLabel) }

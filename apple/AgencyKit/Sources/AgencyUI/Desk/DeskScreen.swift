@@ -52,7 +52,7 @@ public struct DeskScreen: View {
                 .navigationDestination(for: String.self) { id in
                     RequestDetailScreen(
                         store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\.hasAnswer) ?? true,
-                        itemID: id, onMoveOn: moveOn
+                        itemID: id, onMoveOn: { moveOn(to: $0, in: layout) }
                     )
                     #if os(iOS)
                     .toolbar(.visible, for: .navigationBar)
@@ -86,8 +86,8 @@ public struct DeskScreen: View {
     }
 
     /// A decision of the open item is kept: the next item opens at once, or the pile shows when no other waits for the owner.
-    private func moveOn(to next: String?) {
-        open.select(next, among: store.items)
+    private func moveOn(to next: String?, in layout: InboxLayout) {
+        open.select(InboxSelection.opens(afterDeciding: next, in: layout), among: store.items)
     }
 
     private func keepOpen() {
@@ -136,7 +136,7 @@ public struct DeskScreen: View {
         if let id = open.itemID {
             RequestDetailScreen(
                 store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\.hasAnswer) ?? true,
-                itemID: id, layout: layout, onMoveOn: moveOn
+                itemID: id, layout: layout, onMoveOn: { moveOn(to: $0, in: layout) }
             )
             .id(id)
         } else {

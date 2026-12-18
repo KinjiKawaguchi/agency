@@ -36,6 +36,24 @@ pub struct PendingRootChange {
     /// stops between the version and `signed_version` reads it signed by this, never as waiting to be signed again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signing: Option<SigningMark>,
+    /// The approvals from the owner's devices spent on it (`held_approvals`): each one's one-time id and device, written
+    /// in the same write as `signing` and before the version is published, so that an approval signs one version at
+    /// most, a node that stops in between included.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub approvals: Vec<UsedApproval>,
+}
+
+/// An approval from one of the owner's devices that a held change was signed on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UsedApproval {
+    /// The approval's one-time id (`HeldApproval::once`), never its signature: a P-256 signature has two forms that
+    /// both verify, its body one.
+    pub once: String,
+    /// The approving device's id.
+    pub device: Id,
+    /// The version it was spent on.
+    pub version: u64,
 }
 
 /// The version a held change is about to be published in: its number and its digest, so that a version a command
@@ -193,8 +211,7 @@ impl PendingRootChange {
     /// handle itself is how a joiner fetches its version, so it never goes to a push service, and the derivation
     /// is its own, so the id shares nothing with the key the store keeps the change under.
     pub fn notice_id(&self) -> String {
-        let text = format!("agency/push-id/v1{}", self.id);
-        agency_proto::digest::sha256_hex(text.as_bytes())[..16].to_owned()
+        notice_id_of(&self.id)
     }
 
     /// The account the change is for: the joiner, or the member whose device it is.
@@ -237,6 +254,17 @@ impl PendingRootChange {
             ),
             RootChange::Unit { .. } => (RootChangeKind::UnitChange, None, None),
         };
+        let (key, key_custody) = match &self.change {
+            RootChange::Join { request } => (Some(request.body.public_key.clone()), None),
+            RootChange::Device { change } => match &change.body.op {
+                DeviceOp::Add { device } => (Some(device.public_key.clone()), device.custody),
+                DeviceOp::Remove { .. } | DeviceOp::Rename { .. } => (None, None),
+            },
+            RootChange::ClaimSeat { device, .. } => {
+                (Some(device.public_key.clone()), device.custody)
+            }
+            RootChange::Owner(_) | RootChange::Unit { .. } => (None, None),
+        };
         let desk = match &self.change {
             RootChange::Owner(change) => change.desk(),
             RootChange::Join { .. }
@@ -259,6 +287,8 @@ impl PendingRootChange {
             member: self.account().clone(),
             label,
             device,
+            key,
+            key_custody,
             team: desk.team,
             epic: desk.epic,
             kpi: desk.kpi,
@@ -277,6 +307,12 @@ impl PendingRootChange {
 }
 
 use agency_proto::org::printable;
+
+/// `PendingRootChange::notice_id` of the change whose handle is `handle`.
+pub(crate) fn notice_id_of(handle: &str) -> String {
+    let text = format!("agency/push-id/v1{handle}");
+    agency_proto::digest::sha256_hex(text.as_bytes())[..16].to_owned()
+}
 
 /// The account a change is for: the joiner, the member whose device it is, or the seat that becomes a member.
 fn account_of(change: &RootChange) -> &Id {
@@ -369,6 +405,7 @@ pub(crate) fn hold(node: &Node, org: &Id, change: RootChange) -> Result<RootAnsw
         change,
         signed_version: None,
         signing: None,
+        approvals: vec![],
     })?;
     Ok(RootAnswer::Pending(PendingRootAnswer {
         pending: id,
@@ -518,8 +555,27 @@ pub async fn sign_held(node: &Node, org: &Id, ids: &[String]) -> Result<SignRun>
             ..SignRun::default()
         });
     }
-    let mut run = run_signatures(node, &current, &held)?;
+    let mut run = run_signatures(node, &current, &held, &|_| Ok(()))?;
     run.waiting = waiting;
+    publish_run(node, org, &run, None)?;
+    Ok(run)
+}
+
+/// The approval a run of one change is signed on: written with the change's signing mark (`UsedApproval`).
+#[derive(Clone, Debug)]
+pub(crate) struct ApprovalSpent {
+    pub once: String,
+    pub device: Id,
+}
+
+/// Publishes what a run signed, each change in turn: its mark (and the approval it was signed on, if any) first, then the
+/// version, then the change settled; then drops what the run dropped.
+pub(crate) fn publish_run(
+    node: &Node,
+    org: &Id,
+    run: &SignRun,
+    approval: Option<&ApprovalSpent>,
+) -> Result<()> {
     for (one, doc) in &run.signed {
         // A claim's sign-in is kept before its version is published, as `host_seat` does; the claim is marked confirmed
         // only once the version is out, so a failure in between leaves what `claims::confirm` recognises and marks.
@@ -531,17 +587,24 @@ pub async fn sign_held(node: &Node, org: &Id, ids: &[String]) -> Result<SignRun>
             crate::claims::keep_sign_in(node, org, seat, key)?;
         }
         // The mark goes first: a node that stops after the version is out and before `settle` reads the change as
-        // signed, and does not list it to be signed a second time (AppliedOnce in spec/owner-changes).
+        // signed, and does not list it to be signed a second time (AppliedOnce in spec/owner-changes). The approval is
+        // spent in the same write, so that it never signs a second version (ApprovalOnce).
+        let spent = approval.map(|approval| UsedApproval {
+            once: approval.once.clone(),
+            device: approval.device.clone(),
+            version: doc.body.version,
+        });
         let marked = PendingRootChange {
             signing: Some(SigningMark {
                 version: doc.body.version,
                 digest: doc.digest(),
             }),
+            approvals: one.approvals.iter().cloned().chain(spent).collect(),
             ..one.clone()
         };
         node.store().put_pending_root(&marked)?;
         crate::orgs::publish(node, doc)?;
-        settle(node, one, Some(doc.body.version))?;
+        settle(node, &marked, Some(doc.body.version))?;
         if let Some((seat, key)) = claimed {
             crate::claims::mark_confirmed(node, org, seat, key)?;
         }
@@ -549,7 +612,7 @@ pub async fn sign_held(node: &Node, org: &Id, ids: &[String]) -> Result<SignRun>
     for (one, _) in &run.dropped {
         settle(node, one, None)?;
     }
-    Ok(run)
+    Ok(())
 }
 
 /// Why this node may not sign a held change, or `None` when it may. A change that adds or removes a key kept better than
@@ -577,18 +640,32 @@ pub fn cannot_sign_here(
     why.filter(|_| !must_hold(node, current))
 }
 
-fn run_signatures(node: &Node, current: &SignedOrg, held: &[PendingRootChange]) -> Result<SignRun> {
+/// Signs each of `held` as its own version after `current`, in order, with the root key: one presence prompt for the run
+/// when the key asks one. `vet` sees each body before it is signed, and its refusal stops the run, unsigned.
+pub(crate) fn run_signatures(
+    node: &Node,
+    current: &SignedOrg,
+    held: &[PendingRootChange],
+    vet: &dyn Fn(&agency_proto::OrgDefinition) -> Result<()>,
+) -> Result<SignRun> {
     let org = &current.body.org;
     let key = current.body.root.public_key.clone();
     let mut run = SignRun::default();
     let mut unreadable = None;
+    let mut refused = None;
     let mut work = |sign: &crate::ports::RootSigner| -> std::result::Result<(), String> {
         let mut doc = current.clone();
         // The addresses that claims signed earlier in this run make a sign-in: their records are kept only after the
         // run, so a later claim for the same address is checked against these too.
         let mut taken: Vec<String> = vec![];
         for one in held {
-            let next = next_body(node, &doc, one, &taken).and_then(|(body, address)| {
+            let next = next_body(node, &doc, one, &taken);
+            if let Err(error) = next.as_ref().map_or(Ok(()), |(body, _)| vet(body)) {
+                let why = error.message.clone();
+                refused = Some(error);
+                return Err(why);
+            }
+            let next = next.and_then(|(body, address)| {
                 crate::orgs::sign_by(node, body, sign).map(|signed| (signed, address))
             });
             match next {
@@ -617,7 +694,7 @@ fn run_signatures(node: &Node, current: &SignedOrg, held: &[PendingRootChange]) 
         node.root_keys()
             .with_signer(org, &key, &purpose_of(&current.body, held), &mut work)
     };
-    if let Some(error) = unreadable {
+    if let Some(error) = unreadable.or(refused) {
         return Err(error);
     }
     answer.map_err(|why| {

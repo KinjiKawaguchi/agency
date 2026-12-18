@@ -10,9 +10,10 @@ const PENDING = 'Drop support for the old export format?'
 
 const cards = () => screen.queryAllByRole('option').filter((one) => one.tagName === 'BUTTON')
 const cardTitles = () => cards().map((card) => card.querySelector('.inbox-title')?.textContent)
-/** The search box that takes words: the one of the placeholder shape, which is disabled, is gone once the cards are there. */
+/** The search box that takes words, opened from the list's heading: the one of the placeholder shape, which is disabled, is gone once the cards are there. */
 const ready = async () => {
   await waitFor(() => expect(cards().length).toBeGreaterThan(0))
+  await userEvent.click(screen.getByRole('button', { name: 'Search and narrow' }))
   return screen.getByRole('searchbox', { name: 'Search requests' })
 }
 
@@ -52,7 +53,7 @@ describe('the inbox, narrowed by words', () => {
     expect(document.querySelector('.inbox-results')).toHaveClass('sr-only')
     await user.click(screen.getByRole('button', { name: 'Remove all conditions' }))
     expect(cardTitles()).toHaveLength(3)
-    expect(await ready()).toHaveValue('')
+    expect(screen.getByRole('searchbox', { name: 'Search requests' })).toHaveValue('')
   })
 
   it('applies the same words to the recent decisions, and keeps in sight the one that did not get through, whatever narrows the list', async () => {

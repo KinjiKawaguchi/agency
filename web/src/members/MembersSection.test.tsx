@@ -39,7 +39,7 @@ describe('the owner’s members, in the settings', () => {
     expect(externals.getByText('Erin (outside counsel)')).toBeInTheDocument()
     expect(externals.getByText('Answered by ALICE')).toBeInTheDocument()
     const held = await section('Waiting for the root key')
-    expect(held.getByText(/^remove device d-2ad2694ace04 of carol, received /)).toBeInTheDocument()
+    expect(held.getByText(/^Remove device d-2ad2694ace04 of carol, received /)).toBeInTheDocument()
   })
 
   it('says a hosted member is hosted by this node, with whether a sign-in is set, and never an address', async () => {

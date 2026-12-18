@@ -2,17 +2,36 @@ import { Suspense, lazy, useState } from 'react'
 import { useI18n } from '../../i18n'
 import { personOf } from '../../people/viewer'
 import { printable } from '../../shared/printable'
+import type { TeamView } from '../../api/teamview'
 import type { DeskItem } from '../items'
 import { FirstPostBody } from './explanation/FirstPostBody'
+import { placedOf } from './places/placedComment'
+import type { Place } from './places/placeId'
 
 /** The Markdown renderer is large and only needed once a document body is opened. */
 const Markdown = lazy(() => import('../../markdown/Markdown').then((module) => ({ default: module.Markdown })))
 
+/** A post's words, and the place of the page they are about: by its heading in the page as it is now, else by the heading its line names. */
+function PostText({ text, places }: { text: string; places: readonly Place[] | undefined }) {
+  const { t } = useI18n()
+  const { place, body } = placedOf(text)
+  const heading = place === undefined ? undefined : (places?.find((one) => one.id === place.id)?.heading ?? place.heading)
+  return (
+    <>
+      {heading === undefined ? null : <span className="inbox-post-place">{t.desk.inbox.thread.aboutPlace(printable(heading))}</span>}
+      {body === '' ? null : <span className="inbox-post-text">{body}</span>}
+    </>
+  )
+}
+
 /** How many of the newest posts show before the older ones fold. */
 const SHOWN = 6
 
+/** What the posts are drawn from: an open request, or the request a recent decision answered, whose team's view may not have been read (its names are then the runtime's). */
+export type FeedItem = Pick<DeskItem, 'key' | 'request' | 'drafter'> & { view: TeamView | undefined }
+
 /** The posts of a request, the newest first (a post is the reader's own when its `by` is the reader's account id, their member id in every org), with the first explanation last as the first post: what the author wrote at the start, then every reply and comment above it. */
-export function Feed({ item, viewerId }: { item: DeskItem; viewerId: string }) {
+export function Feed({ item, viewerId, places, isPageApart = false }: { item: FeedItem; viewerId: string; places?: readonly Place[] | undefined; isPageApart?: boolean }) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox.thread
   const [isOpen, setIsOpen] = useState(false)
@@ -21,7 +40,7 @@ export function Feed({ item, viewerId }: { item: DeskItem; viewerId: string }) {
   const shown = isOpen ? messages : messages.slice(0, SHOWN)
   const hidden = messages.length - shown.length
   const firstId = `first-post-${item.key}`
-  const nameOf = (from: string): string => personOf(item.view, from)?.label ?? printable(from)
+  const nameOf = (from: string): string => (item.view === undefined ? undefined : personOf(item.view, from))?.label ?? printable(from)
   const raisedBy = item.drafter?.label ?? printable(request.from)
   return (
     <ol className="inbox-thread" aria-label={text.label}>
@@ -39,7 +58,7 @@ export function Feed({ item, viewerId }: { item: DeskItem; viewerId: string }) {
             {message.choice === undefined ? null : <span>{text.chose(request.options.find((option) => option.key === message.choice)?.text ?? message.choice)}</span>}
             <span>{fmt.relative(message.at, t.time.justNow)}</span>
           </span>
-          {message.text === '' ? null : <span className="inbox-post-text">{message.text}</span>}
+          <PostText text={message.text} places={places} />
         </li>
       ))}
       {hidden > 0 ? (
@@ -60,7 +79,7 @@ export function Feed({ item, viewerId }: { item: DeskItem; viewerId: string }) {
           <b>{raisedBy}</b>
           <span>{fmt.relative(request.createdAt, t.time.justNow)}</span>
         </span>
-        <FirstPostBody request={request} author={raisedBy} />
+        <FirstPostBody request={request} author={raisedBy} isPageApart={isPageApart} />
         {request.document === undefined ? null : (
           <details className="doc-body">
             <summary>{text.readDocument(fmt.integer(request.document.length))}</summary>

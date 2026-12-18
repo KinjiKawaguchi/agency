@@ -42,7 +42,7 @@ pub struct TalkView {
     read: TalkRead,
     opener: ConversationOpener,
     /// The conversation the person opened, drawn in place of the list until they go back.
-    open: Option<(Entity<ConversationView>, [Subscription; 3])>,
+    open: Option<(Place, Entity<ConversationView>, [Subscription; 3])>,
     /// The boxes the person wrote in, for each conversation opened: kept while the page lives, so that what was written
     /// and a send under way stay with their conversation.
     composers: HashMap<Place, Entity<ComposerView>>,
@@ -153,7 +153,7 @@ impl TalkView {
         cx: &mut Context<Self>,
     ) {
         let composer = self.composer_for(&place, &label, window, cx);
-        let read = (self.opener)(place);
+        let read = (self.opener)(place.clone());
         let words = self.words;
         let view =
             cx.new(|cx| ConversationView::new(label, read, words, cx).with_composer(composer, cx));
@@ -166,7 +166,7 @@ impl TalkView {
         let add = cx.subscribe(&view, |_, _, _: &crate::pair::AddThisApp, cx| {
             cx.emit(crate::pair::AddThisApp)
         });
-        self.open = Some((view, [back, gone, add]));
+        self.open = Some((place, view, [back, gone, add]));
         cx.notify();
     }
 
@@ -177,16 +177,21 @@ impl TalkView {
 
     /// Stops the reads of the open conversation while the person is on another page; it stays open.
     pub(crate) fn pause_conversation(&mut self, cx: &mut Context<Self>) {
-        if let Some((view, _)) = &self.open {
+        if let Some((_, view, _)) = &self.open {
             view.update(cx, |view, _| view.pause());
         }
     }
 
     /// Reads the open conversation again when the person comes back to talk.
     pub(crate) fn resume_conversation(&mut self, cx: &mut Context<Self>) {
-        if let Some((view, _)) = &self.open {
+        if let Some((_, view, _)) = &self.open {
             view.update(cx, |view, cx| view.resume(cx));
         }
+    }
+
+    /// The conversation open on the page, if one is.
+    pub(crate) fn open_place(&self) -> Option<&Place> {
+        self.open.as_ref().map(|(place, _, _)| place)
     }
 
     pub fn access(&self) -> Access<'_> {
@@ -216,7 +221,7 @@ impl Render for TalkView {
             Access::Loading => page.child(self.loading(cx)),
             Access::Unknown(failure) => page.child(self.failed(failure, cx)),
             Access::Available(_) if self.open.is_some() => {
-                page.children(self.open.as_ref().map(|(view, _)| view.clone()))
+                page.children(self.open.as_ref().map(|(_, view, _)| view.clone()))
             }
             Access::Available(list) => page.child(self.list(list, cx)),
             // The frame does not draw talk for a node that has none.

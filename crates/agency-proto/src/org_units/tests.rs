@@ -223,6 +223,9 @@ fn units_exist_nest_without_a_cycle_and_not_too_deep() {
     assert!(edited(&|org| org.units[2].team = Some(UnitTeam {
         node: "file:///etc".into(),
         talk: None,
+        owner: None,
+        participants: Default::default(),
+        practices: None,
     }))
     .contains("node URL"));
     let deep = |levels: usize| {

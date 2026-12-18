@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { askToBeAdded, askWithoutStatingCustody, startTalkingNode, type TestNode } from './harness'
 
 // What the conversation runs stand on (#833): a real node whose team has an agent that takes messages, with the stand-in runtime answering
-// `message` and `conversation`, and a team that takes messages from a browser's key. The run of a message and its reply is talk.spec.ts.
+// `message` and `conversation`, and a team left at the node's default, which takes messages from a phone's key alone. The run of a message and its
+// reply from a browser's key is talk-reply.spec.ts.
 let node: TestNode
 
 test.beforeAll(async () => {
@@ -15,7 +16,7 @@ test.afterAll(async () => {
   await node.stop()
 })
 
-test('the team offers its agent to talk to, and takes messages from a browser’s key', async ({ request }) => {
+test('the team offers its agent to talk to, and the node has nothing to say about who may write to it', async ({ request }) => {
   const view = (await (await request.get(`${node.url}/api/orgs/acme/teams/app/view`)).json()) as { view: { people: Array<{ label: string; talkWith?: string }> } }
   expect(view.view.people).toEqual([expect.objectContaining({ label: 'Lead', talkWith: 'lead' })])
   const status = node.agency('status')

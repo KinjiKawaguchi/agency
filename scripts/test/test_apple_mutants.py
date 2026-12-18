@@ -509,9 +509,9 @@ class Running(unittest.TestCase):
     def test_a_process_that_outlives_the_limit_is_killed_with_what_it_started(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             marker = Path(directory) / 'grandchild-lived'
-            script = f'(sleep 3; touch {marker}) & wait'
+            script = f'(sleep 1.5; touch {marker}) & wait'
             self.assertEqual(AM.run_muter(['sh', '-c', script], directory, 1), (None, True))
-            subprocess.run(['sleep', '3.5'], check=True)
+            subprocess.run(['sleep', '1.2'], check=True)
             self.assertFalse(marker.exists())
 
     def test_the_process_runs_in_the_directory_given(self) -> None:

@@ -77,9 +77,11 @@ android {
         test.testLogging { events("passed", "failed") }
         // Gradle gives a class to one JVM, so two forks only help while no class holds most of the time: the screens' Robolectric classes are split for that (each about ten tests).
         test.maxParallelForks = 2
+        // A job of CI that runs a part of the tests names what it leaves out: -PappTestExclude=<ant pattern>,<ant pattern> (class files, e.g. agency/android/app/talk/host/**).
+        providers.gradleProperty("appTestExclude").orNull?.split(",")?.filter { it.isNotBlank() }?.let { test.exclude(it) }
     }
 }
-kotlin { jvmToolchain(17) }
+kotlin { jvmToolchain(25) }
 // The plugin builds the unit tests of the tested build type only; the release build's own (what a release build admits) run too.
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { builder ->
@@ -92,7 +94,7 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     testImplementation("junit:junit:4.13.2")

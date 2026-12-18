@@ -26,10 +26,22 @@ exclude_re = [
   # `done_tasks` picks each task's last move by the latest (moment, text, id); the feed gives every event its own id (`project_progress` joins pages by it), so two
   # moves of one task never compare equal and `>` and `>=` choose the same move.
   'project_progress\.rs:.*replace > with >= in done_tasks',
+  # `versions_since` reads the versions after the take-back's target. Starting at the target or before it only puts
+  # versions in front whose numbers the next one does not follow, and the take-back reads a removal only from two
+  # versions that follow each other (agent_unit_keys/restore.rs, `lost`), so the same ids go back into the lists.
+  'unit_take_back\.rs:.*replace \+ with (-|\*) in versions_since',
 ]
 
 # cfg(kani) harnesses are checked by Kani and their covers, not cargo test.
 exclude_globs = ["crates/agency-proto/src/proofs/**"]
+
+# Equivalent manual mutant (C2): crates/agency-core/src/held_approvals.rs, approve_held: remove the first
+# `check_rank(custody, needed)?;`, the table's rank (`rank_needed`) checked before the version is built.
+# `vet` then checks `approval_custody_needed` over the very body the node signs, which asks for the hardware wherever
+# the table does (a member or device added, a seat claimed, browsers let write, a budget raised) and, for a device
+# removed or renamed, at least that device's custody and never less than browser: no approval fails the table and passes
+# the body's rule. The table's check stays so that loosening either rule later cannot lower what the other asks.
+# No exclude_re entry: cargo-mutants replaces `check_rank` itself, which both calls use, and that mutant is caught.
 
 # Equivalent manual mutant: crates/agency-client-protocol/src/message.rs and device_change.rs,
 # PreparedMessage::completed and PreparedDeviceChange::completed: remove `if signature.len() != 88` and its error return.

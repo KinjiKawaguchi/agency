@@ -26,6 +26,17 @@ struct AuthoredTextTests {
         #expect(run?.inlinePresentationIntent == .stronglyEmphasized && run?.link != nil)
     }
 
+    @Test("inline code in a reply is marked as code, and inline HTML stays its characters")
+    func codeAndHTML() {
+        let code = InlineMarkdown.attributed("run `make test` now")
+        let marked = code.runs.filter { $0.inlinePresentationIntent?.contains(.code) == true }.map { String(code[$0.range].characters) }
+        #expect(marked == ["make test"])
+        #expect(String(code.characters) == "run make test now")
+        let html = InlineMarkdown.attributed("<b>bold</b> <script>alert(1)</script>")
+        #expect(String(html.characters) == "<b>bold</b> <script>alert(1)</script>")
+        #expect(links(html).isEmpty)
+    }
+
     @Test("copying a message puts its exact words on the pasteboard, and nothing else")
     func copy() {
         let board = NSPasteboard(name: NSPasteboard.Name("agency.test.\(UUID().uuidString)"))

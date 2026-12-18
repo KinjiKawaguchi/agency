@@ -54,3 +54,26 @@ struct RootChangesWireTests {
         #expect(try result(#"{"outcome":"later","message":"m"}"#) == DeviceChangeResult(outcome: .unknown("later"), message: "m"))
     }
 }
+
+@Suite("A held change's other fields")
+struct RootChangeOtherFieldsTests {
+    private func change(_ fields: String) throws -> RootChangeRef {
+        try JSONDecoder().decode(RootChangeRef.self, from: Data(#"{"id":"c","org":"acme","receivedAt":"2026-11-26T09:00:00Z"\#(fields)}"#.utf8))
+    }
+
+    @Test("the team, the project, the KPIs, the target, the custodies and the lines of an agent's change are read, and shown without what hides or reorders text")
+    func read() throws {
+        let read = try change(#","kind":"setAim","team":"app","epic":"P\u202E-12","kpi":"k","replaces":"j","unit":"web","value":"500","by":"2026-12-31","weeklyBudgetUsd":7,"custody":["hardware","browser"],"changes":["add member erin (Erin)","line\u202E two"]"#)
+        #expect(read.team == "app" && read.epic == "P?-12" && read.kpi == "k" && read.replaces == "j" && read.unit == "web" && read.value == "500" && read.by == "2026-12-31")
+        #expect(read.weeklyBudgetUsd == 7 && read.custody == ["hardware", "browser"] && read.changes == ["add member erin (Erin)", "line? two"])
+    }
+
+    @Test("a field in a form the app does not expect is left out, and does not take the change or the others away")
+    func odd() throws {
+        let read = try change(#","kind":"setTalkCustody","team":7,"custody":"hardware","changes":[1,"a"],"epic":"","by":null,"value":"5""#)
+        #expect(read.kind == "setTalkCustody" && read.value == "5")
+        #expect(read.team == nil && read.custody == nil && read.changes == nil && read.epic == nil && read.by == nil)
+        #expect(try change(#","custody":[],"changes":[]"#).custody == nil)
+        #expect(try change("").changes == nil)
+    }
+}

@@ -14,6 +14,8 @@ struct Composer: View {
     /// person writes. What is written is the store's draft and is not touched by either.
     @Binding var isFieldFocused: Bool
     @FocusState private var isFocused: Bool
+    /// Whether the field had the keyboard when the send was pressed: the field waits while the words are signed, which takes its focus, and it gets it back after.
+    @State private var focusAcrossSigning = ComposerFocus()
 
     init(store: ConversationStore, access: TalkAccess, voice: VoiceInputStore? = nil, isFieldFocused: Binding<Bool> = .constant(false)) {
         self.store = store
@@ -63,6 +65,10 @@ struct Composer: View {
             .focused($isFocused)
             .onChange(of: isFocused) { _, focused in isFieldFocused = focused }
             .onChange(of: isFieldFocused) { _, focused in isFocused = focused }
+            .onChange(of: store.isSigning) { _, signing in
+                if focusAcrossSigning.refocuses(isSigning: signing) { isFocused = true }
+                focusAcrossSigning = focusAcrossSigning.after(isSigning: signing)
+            }
     }
 
     /// How many characters are written against the limit: said only near it, where it is something to act on.
@@ -72,7 +78,10 @@ struct Composer: View {
     }
 
     private var sendButton: some View {
-        Button { Task { await store.send() } } label: {
+        Button {
+            focusAcrossSigning = .sending(fieldFocused: isFocused)
+            Task { await store.send() }
+        } label: {
             Group {
                 if store.isSigning { ProgressView() } else { Icon(.send) }
             }

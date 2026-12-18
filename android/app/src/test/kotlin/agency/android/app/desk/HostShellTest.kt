@@ -43,7 +43,7 @@ class HostShellTest {
             }
             val model = open(node)
             compose.onNodeWithText("Organization").performClick()
-            compose.waitUntil(5_000) { compose.onAllNodesWithText("Nothing yet").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitForText("Nothing yet")
             compose.onNodeWithText("Make a key?").assertDoesNotExist()
             compose.onNodeWithText("Settings").performClick()
             compose.onNodeWithText(TalkWords.forLanguage("en").text("voice.use")).assertExists()
@@ -67,9 +67,34 @@ class HostShellTest {
         compose.onNodeWithText("Home node").assertExists()
         assertEquals(0, asked)
         compose.onNodeWithText("Home node").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("0.8.0").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForText("0.8.0")
         assertEquals(1, asked)
         compose.onNodeWithText("127.0.0.1:4700").assertExists()
+    }
+    @Test fun aNodeThatGivesAPagesLibrariesGivesThemToTheInboxThroughTheState() {
+        val asked = mutableListOf<String>()
+        val node = object : HomeNode by FakeNode(), PageLibrariesHomeNode {
+            override fun pageLibraryBytes(url: String): ByteArray? { asked += url; return "var x = 1".toByteArray() }
+        }
+        val model = open(node)
+        compose.waitForText("Settings")
+        assertEquals("var x = 1", String(model.state.value.pageLibraries!!.bytesOf("https://unpkg.com/acme@1.0.0/a.js")!!))
+        assertEquals(listOf("https://unpkg.com/acme@1.0.0/a.js"), asked)
+    }
+    @Test fun aGuestIsGivenNoLibrariesEvenByANodeThatGivesThem() {
+        val fake = FakeNode()
+        fake.snapshot = fake.snapshot.copy(me = fake.snapshot.me.copy(isGuest = true))
+        val node = object : HomeNode by fake, PageLibrariesHomeNode {
+            override fun pageLibraryBytes(url: String): ByteArray? = "var x = 1".toByteArray()
+        }
+        val model = open(node)
+        compose.waitForText("Settings")
+        assertNull(model.state.value.pageLibraries)
+    }
+    @Test fun aNodeThatGivesNoLibrariesGivesTheInboxNone() {
+        val model = open(FakeNode())
+        compose.waitForText("Settings")
+        assertNull(model.state.value.pageLibraries)
     }
     @Test fun anOwnerHasThePeopleRowInTheSettingsWithTheirCountAndTheOpenRowShowsThem() {
         val asked = mutableListOf<String>()
@@ -91,7 +116,7 @@ class HostShellTest {
         }
         open(node)
         compose.onNodeWithText("Settings").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("2 people").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForText("2 people")
         assertEquals(listOf("acme"), asked)
         compose.onNodeWithText("Members").performClick()
         compose.onNodeWithText("Alice").assertExists()
@@ -104,8 +129,8 @@ class HostShellTest {
             agency.android.client.pairing.OrgDevices("globex", listOf(agency.android.client.pairing.Device("d1", "k1", "Phone")))), emptyList())
         open(fake)
         compose.onNodeWithText("Settings").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Browsers and apps that sign").fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("2").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForText("Browsers and apps that sign")
+        compose.waitForText("2")
         compose.onNodeWithText("Browsers and apps that sign").performClick()
         compose.onNodeWithText("Phone").assertExists()
         compose.onNodeWithText("Laptop").assertExists()
@@ -118,8 +143,8 @@ class HostShellTest {
         val member = object : HomeNode by FakeNode(), DestinationsHomeNode { override fun destinations() = places }
         open(member)
         compose.onNodeWithText("Settings").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Where notices are sent").fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("2").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForText("Where notices are sent")
+        compose.waitForText("2")
         compose.onNodeWithText("Where notices are sent").performClick()
         compose.onNodeWithText("Chrome (MacBook)").assertExists()
         compose.onNodeWithText("Pixel").assertExists()
@@ -150,11 +175,11 @@ class HostShellTest {
         }
         open(member)
         compose.onNodeWithText("Settings").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("0 on").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForText("0 on")
         compose.onNodeWithText("Plugins").performClick()
         compose.onNodeWithText("Maintenance").assertExists()
         compose.onNodeWithTag("plugin-switch-maintenance").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Turn off Maintenance").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForText("Turn off Maintenance")
         assertTrue(isOn)
     }
     @Test fun aGuestHasNoPluginsRowAndTheNodeIsNotAsked() {
@@ -179,9 +204,23 @@ class HostShellTest {
         }
         open(node)
         compose.onNodeWithText("Settings").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Plugins").fetchSemanticsNodes().isEmpty() }
+        compose.waitForText("Plugins", present = false)
         compose.onNodeWithText("Plugins").assertDoesNotExist()
     }
+    @Test fun addingThisAppToAnOrgFromTheSettingsSelectsThatOrgInThePairingCardAndShowsTheInbox() {
+        val fake = FakeNode()
+        val acme = fake.snapshot.teams.first()
+        fake.snapshot = fake.snapshot.copy(me = fake.snapshot.me.copy(orgs = fake.snapshot.me.orgs + agency.android.client.inbox.Org("studio", "Studio", listOf(agency.android.client.inbox.Team("app", "App")))),
+            teams = fake.snapshot.teams + acme.copy(view = acme.view.copy(org = "studio", requests = emptyList()), mine = emptyList()))
+        val model = open(fake)
+        compose.waitForText("Make a key?")
+        assertEquals("acme", model.state.value.org)
+        val shown = mutableListOf<agency.android.shell.AppEntry>()
+        addThisAppTo(model, { shown += it })("studio")
+        compose.waitUntil(5_000) { model.state.value.org == "studio" }
+        assertEquals(listOf(agency.android.shell.AppEntry.INBOX), shown)
+    }
+
     @Test fun aGuestHasNoDevicesRow() {
         val fake = FakeNode()
         fake.snapshot = agency.android.client.inbox.InboxSnapshot(

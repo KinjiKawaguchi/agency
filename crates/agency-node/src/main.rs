@@ -2,6 +2,7 @@
 //! Each area's subcommands and handlers are in their own module; this file parses the command line and hands
 //! each command to its module.
 mod agent_key_cli;
+mod agent_message_cli;
 mod agent_message_record_cli;
 mod audit_cli;
 mod budget_cli;
@@ -31,14 +32,17 @@ mod plan_suggest_cli;
 mod progress_cli;
 mod prompt;
 mod recovery_cli;
+mod root_approvals_cli;
 mod root_sign_cli;
 mod seat_cli;
 mod seen_cli;
 mod serve_cli;
 mod status_cli;
 mod talk_check_cli;
+mod talk_custody_cli;
 mod target_cli;
 mod team_cli;
+mod team_parties_cli;
 mod unit_agent_key_cli;
 mod unit_cli;
 mod unit_holder_cli;
@@ -78,6 +82,7 @@ enum Command {
     OrgApply(unit_cli::OrgApply),
     UnitAdd(unit_cli::UnitAdd),
     UnitSet(unit_cli::UnitSet),
+    TalkCustody(talk_custody_cli::TalkCustody),
     UnitBudget(unit_cli::UnitBudgetArgs),
     UnitRemove(unit_cli::UnitRemove),
     AgentAdd(unit_cli::AgentAdd),
@@ -122,9 +127,11 @@ enum Command {
     PlanUnaim(kpi_cli::PlanUnaim),
     TargetSet(target_cli::TargetSet),
     TargetClear(target_cli::TargetClear),
+    TeamParties(team_parties_cli::TeamParties),
     TeamSet(team_cli::TeamSet),
     TeamRemove(team_cli::TeamRemove),
     RootSign(root_sign_cli::RootSign),
+    RootApprovals(root_approvals_cli::RootApprovals),
     RootRecovery(recovery_cli::RootRecovery),
     RootRecover(recovery_cli::RootRecover),
     RootCancelRecovery(recovery_cli::RootCancelRecovery),
@@ -203,6 +210,12 @@ async fn run(cli: Cli) -> Result<()> {
     {
         return agent_key_cli::new_key(args);
     }
+    if let Command::AgentKey {
+        command: agent_key_cli::AgentKeyCommand::SendMessage(args),
+    } = &cli.command
+    {
+        return agent_message_cli::run(&data, args).await;
+    }
     data.check_format()?;
     if let Command::AgentKey { command } = &cli.command {
         return agent_key_cli::run(&data, command);
@@ -264,6 +277,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::OrgApply(args) => unit_cli::org_apply(&node, args).await?,
         Command::UnitAdd(args) => unit_cli::unit_add(&node, args)?,
         Command::UnitSet(args) => unit_cli::unit_set(&node, args).await?,
+        Command::TalkCustody(args) => talk_custody_cli::talk_custody(&node, args)?,
         Command::UnitBudget(args) => unit_cli::unit_budget(&node, args)?,
         Command::UnitRemove(args) => unit_cli::unit_remove(&node, args)?,
         Command::AgentAdd(args) => unit_cli::agent_add(&node, args)?,
@@ -308,9 +322,11 @@ async fn run(cli: Cli) -> Result<()> {
         Command::PlanUnaim(args) => kpi_cli::plan_unaim(&node, args)?,
         Command::TargetSet(args) => target_cli::target_set(&node, args)?,
         Command::TargetClear(args) => target_cli::target_clear(&node, args)?,
+        Command::TeamParties(args) => team_parties_cli::team_parties(&node, args)?,
         Command::TeamSet(args) => team_cli::team_set(&node, args)?,
         Command::TeamRemove(args) => team_cli::team_remove(&node, args)?,
         Command::RootSign(args) => root_sign_cli::root_sign(&node, args).await?,
+        Command::RootApprovals(args) => root_approvals_cli::root_approvals(&node, args)?,
         Command::RootRecovery(args) => recovery_cli::root_recovery(&node, args).await?,
         Command::RootRecover(args) => recovery_cli::root_recover(&node, args).await?,
         Command::RootCancelRecovery(args) => recovery_cli::root_cancel_recovery(&node, args)?,

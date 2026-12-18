@@ -20,6 +20,8 @@ extension Ja {
         public static let unavailable = "このノードはエージェントとの会話に対応していません。"
         public static let empty = "メッセージを受け取るエージェントはまだありません。メッセージを受け付けるようにするのは、チームのノードの管理者で、そのノードの設定ファイルで行います。"
         public static let teamsMissing = "次のチームを読めませんでした。そのエージェントは一覧にありません:"
+        /// The button that reads again the teams that could not be read, or that are shown as a copy.
+        public static let readAgain = "もう一度読み込む"
         public static let awaitingReply = "返信待ち"
         public static let noConversation = "まだ何も書かれていません"
         public static func team(_ label: String) -> String { "チーム \(label)" }

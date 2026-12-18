@@ -54,6 +54,10 @@ pub(crate) fn keep_org(node: &Node, doc: &SignedOrg) -> Result<()> {
     node.store().save_org(doc)?;
     let follow_ups = [
         (
+            "note of when the version was taken",
+            crate::convergence::note_taken(node, doc),
+        ),
+        (
             "readers of departed members",
             crate::read_auth::drop_departed_readers(node),
         ),

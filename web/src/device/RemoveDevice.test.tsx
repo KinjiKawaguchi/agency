@@ -144,6 +144,78 @@ describe('removing one of the account’s devices', () => {
     expect(await listedBy(node)).toEqual([['acme', ['Browser', 'Work laptop']]])
   })
 
+  describe('when the node hands the removal to the root key’s node (delivered)', () => {
+    const CHANGES = '/api/devices/changes'
+    const pathOf = (request: Request): string => new URL(request.url, 'http://mock.local').pathname
+    const delivered = () => new Response(JSON.stringify({ outcome: 'delivered' }), { status: 200, headers: { 'content-type': 'application/json' } })
+    /** A node that answers `delivered`: `isCaughtUp` applies the change at once, as a node that has already caught up lists it; `failsAfter` refuses the list read after the change. */
+    const handingOn = (node: ReturnType<typeof createTestNode>, { isCaughtUp = false, failsAfter = false } = {}) => {
+      let isSent = false
+      return createApiClient(async (request) => {
+        if (pathOf(request) === CHANGES) {
+          isSent = true
+          if (isCaughtUp) await node.handle(request)
+          return delivered()
+        }
+        if (failsAfter && isSent && pathOf(request) === '/api/devices') return new Response(JSON.stringify({ error: 'down' }), { status: 503, headers: { 'content-type': 'application/json' } })
+        return node.handle(request)
+      })
+    }
+
+    it('says it was handed on, not that the device is removed, while this node still lists it', async () => {
+      const user = userEvent.setup()
+      const node = withLaptop()
+      renderApp({ path: '/devices', node, client: handingOn(node), enrolled: true })
+      await user.click(await screen.findByRole('button', { name: 'Remove Work laptop' }))
+      await confirmRemoval(user)
+      expect(await screen.findByText('Handed to the root key’s node. The list shows it once this node has caught up.')).toBeInTheDocument()
+      expect(screen.queryByText('Work laptop is removed. It can never sign again.')).not.toBeInTheDocument()
+    })
+
+    it('says the device is removed when the list read again no longer has it', async () => {
+      const user = userEvent.setup()
+      const node = withLaptop()
+      renderApp({ path: '/devices', node, client: handingOn(node, { isCaughtUp: true }), enrolled: true })
+      await user.click(await screen.findByRole('button', { name: 'Remove Work laptop' }))
+      await confirmRemoval(user)
+      expect(await screen.findByText('Work laptop is removed. It can never sign again.')).toBeInTheDocument()
+      expect(screen.queryByText(/Handed to the root key’s node/)).not.toBeInTheDocument()
+    })
+
+    it('says it was handed on when the list cannot be read again', async () => {
+      const user = userEvent.setup()
+      const node = withLaptop()
+      renderApp({ path: '/devices', node, client: handingOn(node, { isCaughtUp: true, failsAfter: true }), enrolled: true })
+      await user.click(await screen.findByRole('button', { name: 'Remove Work laptop' }))
+      await confirmRemoval(user)
+      expect(await screen.findByText('Handed to the root key’s node. The list shows it once this node has caught up.')).toBeInTheDocument()
+      expect(screen.queryByText('Work laptop is removed. It can never sign again.')).not.toBeInTheDocument()
+    })
+
+    it('says it was handed on for an applied removal the list read again still has', async () => {
+      const user = userEvent.setup()
+      const node = withLaptop()
+      const applied = createApiClient(async (request) => (pathOf(request) === CHANGES ? new Response(JSON.stringify({ outcome: 'applied' }), { status: 200, headers: { 'content-type': 'application/json' } }) : node.handle(request)))
+      renderApp({ path: '/devices', node, client: applied, enrolled: true })
+      await user.click(await screen.findByRole('button', { name: 'Remove Work laptop' }))
+      await confirmRemoval(user)
+      expect(await screen.findByText('Handed to the root key’s node. The list shows it once this node has caught up.')).toBeInTheDocument()
+      expect(screen.queryByText('Work laptop is removed. It can never sign again.')).not.toBeInTheDocument()
+    })
+
+    it('keeps this browser’s key while its own removal is handed on and still listed', async () => {
+      const user = userEvent.setup()
+      const node = withLaptop()
+      renderApp({ path: '/devices', node, client: handingOn(node), enrolled: true })
+      const before = (await screen.findByLabelText('Pairing code of this device')).textContent
+      await user.click(await screen.findByRole('button', { name: 'Remove Browser' }))
+      await confirmRemoval(user)
+      await screen.findByText(/Handed to the root key’s node/)
+      expect(screen.getByLabelText('Pairing code of this device').textContent).toBe(before)
+      expect(screen.queryByText(/This device is removed/)).not.toBeInTheDocument()
+    })
+  })
+
   it('says the node’s refusal, and the device stays', async () => {
     const user = userEvent.setup()
     const node = withLaptop()

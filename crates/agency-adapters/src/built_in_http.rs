@@ -157,6 +157,8 @@ impl Origin {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unread {
     TimedOut,
+    /// The body passed the client's limit (`Https::with_max_body`, `MAX_BODY` by default).
+    TooLarge,
     Failed,
 }
 
@@ -178,6 +180,8 @@ impl Reply {
 pub struct Https {
     origin: Origin,
     client: reqwest::Client,
+    /// The most bytes of a body read, `MAX_BODY` unless `with_max_body` says otherwise.
+    max_body: usize,
 }
 
 impl Https {
@@ -191,8 +195,19 @@ impl Https {
     /// (a name that answers differently the second time is the way round the check). None when the name does not
     /// resolve or an address is not public. The stand-in origin of a test is connected to as it is.
     pub async fn to_public(origin: Origin, lookup: &Lookup, within: Duration) -> Option<Self> {
+        Self::to_public_connecting_within(origin, lookup, within, within).await
+    }
+
+    /// `to_public`, with the connection itself limited to `connect` and every call to `within`.
+    pub async fn to_public_connecting_within(
+        origin: Origin,
+        lookup: &Lookup,
+        connect: Duration,
+        within: Duration,
+    ) -> Option<Self> {
+        let builder = reqwest::Client::builder().connect_timeout(connect);
         if !origin.requires_https() {
-            return Self::new(origin, within);
+            return Self::built(origin, builder, within);
         }
         let port = origin.fixed.2.unwrap_or(443);
         let addresses = match origin.literal_address() {
@@ -202,13 +217,24 @@ impl Https {
                 .await
                 .ok()?,
         };
-        Self::connecting_to(origin, &addresses, within)
+        Self::connecting_to(origin, builder, &addresses, within)
     }
 
     /// A client of `origin` that connects to `addresses` and resolves the origin's name to nothing else.
-    fn connecting_to(origin: Origin, addresses: &[SocketAddr], within: Duration) -> Option<Self> {
-        let builder = reqwest::Client::builder().resolve_to_addrs(origin.host(), addresses);
+    fn connecting_to(
+        origin: Origin,
+        builder: reqwest::ClientBuilder,
+        addresses: &[SocketAddr],
+        within: Duration,
+    ) -> Option<Self> {
+        let builder = builder.resolve_to_addrs(origin.host(), addresses);
         Self::built(origin, builder, within)
+    }
+
+    /// The same client, reading a body of at most `max_body` bytes: a longer one is `Unread::TooLarge`.
+    #[must_use]
+    pub fn with_max_body(self, max_body: usize) -> Self {
+        Self { max_body, ..self }
     }
 
     fn built(origin: Origin, builder: reqwest::ClientBuilder, within: Duration) -> Option<Self> {
@@ -217,7 +243,11 @@ impl Https {
             .timeout(within)
             .build()
             .ok()?;
-        Some(Self { origin, client })
+        Some(Self {
+            origin,
+            client,
+            max_body: MAX_BODY,
+        })
     }
 
     /// `GET` of the path made of the origin's base path and `segments` (each one a segment, so that a `/` or `..` in a
@@ -249,7 +279,7 @@ impl Https {
             .send()
             .await
             .map_err(unread)?;
-        read_reply(response).await
+        read_reply(response, self.max_body).await
     }
 
     /// The url of the origin with its path and query set, checked against the origin before it is used.
@@ -279,9 +309,9 @@ fn unread(error: reqwest::Error) -> Unread {
     }
 }
 
-/// The reply, its body counted as it arrives: one over `MAX_BODY`, or one that is encoded (no encoding was asked
-/// for, and a body that is compressed would count as its bytes before it is decoded), is a failure.
-async fn read_reply(mut response: reqwest::Response) -> Result<Reply, Unread> {
+/// The reply, its body counted as it arrives: one over `max_body` is too large, and one that is encoded (no encoding was
+/// asked for, and a body that is compressed would count as its bytes before it is decoded) is a failure.
+async fn read_reply(mut response: reqwest::Response, max_body: usize) -> Result<Reply, Unread> {
     let is_encoded = response
         .headers()
         .get(reqwest::header::CONTENT_ENCODING)
@@ -293,8 +323,8 @@ async fn read_reply(mut response: reqwest::Response) -> Result<Reply, Unread> {
     let headers = response.headers().clone();
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(unread)? {
-        if body.len() + chunk.len() > MAX_BODY {
-            return Err(Unread::Failed);
+        if body.len() + chunk.len() > max_body {
+            return Err(Unread::TooLarge);
         }
         body.extend_from_slice(&chunk);
     }

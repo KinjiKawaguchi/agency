@@ -46,7 +46,7 @@ jobs:
         if: steps.classes.outputs.classes != ''
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
       # The entry of compose-inbox, as android-client.yml restores it (agency#3471): the dependencies of the client are in it, and so are PIT and what it needs, which a
       # step of compose-inbox on main fetches for it (agency#3840), so that this job asks Maven Central for nothing.
       - id: gradle-key

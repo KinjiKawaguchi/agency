@@ -53,6 +53,15 @@ public struct ThreadEntry: Identifiable, Equatable, Sendable {
         }
     }
 
+    /// Whether the owner wrote it: their message as the node holds it, or one kept on this device. A reply, and one held back, is the agent's.
+    public var isOwners: Bool {
+        switch content {
+        case .item(.message): true
+        case .kept: true
+        case .item(.reply), .item(.held): false
+        }
+    }
+
     /// A message of the owner's that did not get through for good: the node refused it or let it expire, or it was refused for good before it was kept as the node's.
     /// Its line is said in the warning colour, apart from the lines that only say where a message waits.
     public var hasProblem: Bool {

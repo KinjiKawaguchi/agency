@@ -1,0 +1,156 @@
+name: apple-page-spike
+
+# The measurement of what a request's page can reach when an Apple app draws it with scripts on (agency#4111, part of the Epic agency#4105). The spike is a suite of the package's
+# AgencyUITests (`PageSpike`): it runs every attempt of `testdata/page-attempts.json` in the app's web view under each configuration of the plan, against sinks on this machine
+# (a TCP listener, a UDP listener, a listener that plays a proxy), and writes one table to a file. It does nothing unless `AGENCY_PAGE_SPIKE=1`, so that no other run of the package
+# (apple.yml, apple-optimized.yml) pays for it. The two jobs are the two WebKits: macOS's, run by `swift test`, and iOS's, run in a simulator by `xcodebuild test`.
+# The table lists every attempt that reaches a sink, and the runs and artifacts of a public repository can be read by anyone who is signed in to GitHub: so the table is in no summary, no log
+# and no plain artifact. It is encrypted on the runner to the public certificate `.github/spike-table.crt` (the key is held by the lead), and only the encrypted file is uploaded.
+# By hand only: a Mac minute costs ten Linux ones, and a measurement is read by people, not judged by a check.
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: The suite of AgencyUITests to run.
+        type: string
+        default: PageSpikeTests
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/select-xcode
+        with:
+          series: '26'
+      # The suite's own names (`<where>-<attempt>.probe.example`) are sent to the resolver it starts on 127.0.0.1:5301, which counts the lookups of each name: a hosted Mac runner has sudo.
+      - name: Send the suite's names to its own resolver
+        run: |
+          sudo mkdir -p /etc/resolver
+          printf 'nameserver 127.0.0.1\nport 5301\n' | sudo tee /etc/resolver/probe.example > /dev/null
+          scutil --dns | grep -B1 -A4 'probe.example' || true
+      # The suite writes its table to the file it is given. What WebKit, Network.framework and the build tool write is not the suite's to say, so the log is kept whole in the encrypted file and the screen shows only the lines of three fixed shapes (the test run's verdict, the build tool's verdict, the suite's count of lines) and the exit status, between stop-commands so that no line is read as a workflow command.
+      - name: Run the suite on macOS
+        working-directory: apple/AgencyKit
+        env:
+          AGENCY_PAGE_SPIKE: '1'
+          AGENCY_PAGE_SPIKE_OUT: ${{ runner.temp }}/page-spike-macos.txt
+          SUITE: ${{ inputs.suite }}
+        run: |
+          log="$RUNNER_TEMP/swift-test.log"
+          status=0
+          swift test --filter "$SUITE" > "$log" 2>&1 || status=$?
+          token=$(uuidgen)
+          echo "::stop-commands::$token"
+          grep -E '^[^ ]+ Test run with [0-9]+ tests? in [0-9]+ suites? (passed|failed) after [0-9.]+ seconds\.$|^\*\* TEST (SUCCEEDED|FAILED) \*\*$|^page spike: table (written, [0-9]+ lines|not written)$' "$log" || true
+          echo "exit status: $status"
+          echo "::$token::"
+          exit "$status"
+      # The table and the whole log are encrypted together before anything else reads them, and the plain files are deleted. The summary says how many lines of table were written, and nothing of what they say.
+      - name: Encrypt the table
+        if: always()
+        run: |
+          openssl version
+          table="$RUNNER_TEMP/page-spike-macos.txt"
+          log="$RUNNER_TEMP/swift-test.log"
+          bundle="$RUNNER_TEMP/page-spike-macos.bundle"
+          lines=0
+          if [ -s "$table" ]; then lines=$(wc -l < "$table" | tr -d ' '); fi
+          { echo '=== table ==='; cat "$table" 2>/dev/null || true; echo '=== log ==='; cat "$log" 2>/dev/null || true; } > "$bundle"
+          openssl cms -encrypt -aes256 -binary -outform DER -in "$bundle" -out "$RUNNER_TEMP/page-spike-macos.cms" .github/spike-table.crt
+          rm -f "$table" "$log" "$bundle"
+          if [ "$lines" -gt 0 ]; then
+            echo "macOS: table written, encrypted, $lines lines" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "macOS: no table was written" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Keep the encrypted table
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: page-spike-macos
+          if-no-files-found: warn
+          retention-days: 14
+          path: ${{ runner.temp }}/page-spike-macos.cms
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/select-xcode
+        with:
+          series: '26'
+      # The newest iPhone of the newest iOS runtime the image has, by its id: a name would change with the image.
+      - name: Choose a simulator
+        id: simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          for runtime in sorted(runtimes, key=lambda name: [int(part) for part in name.rsplit("iOS-", 1)[-1].split("-")] if "iOS-" in name else [0], reverse=True):
+              for device in runtimes[runtime]:
+                  if device["name"].startswith("iPhone") and device.get("isAvailable", True):
+                      print(device["udid"]); sys.exit(0)
+          sys.exit("no available iPhone simulator")
+          ')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available | grep -F "$udid"
+      # The suite's own names (`<where>-<attempt>.probe.example`) are sent to the resolver it starts on 127.0.0.1:5301, which counts the lookups of each name: a hosted Mac runner has sudo.
+      - name: Send the suite's names to its own resolver
+        run: |
+          sudo mkdir -p /etc/resolver
+          printf 'nameserver 127.0.0.1\nport 5301\n' | sudo tee /etc/resolver/probe.example > /dev/null
+          scutil --dns | grep -B1 -A4 'probe.example' || true
+      # The test process of a simulator reads the variables that start with TEST_RUNNER_ (without the prefix).
+      - name: Run the suite in the simulator
+        working-directory: apple/AgencyKit
+        env:
+          TEST_RUNNER_AGENCY_PAGE_SPIKE: '1'
+          TEST_RUNNER_AGENCY_PAGE_SPIKE_OUT: ${{ runner.temp }}/page-spike-ios.txt
+          SUITE: ${{ inputs.suite }}
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          log="$RUNNER_TEMP/xcodebuild-test.log"
+          status=0
+          xcodebuild test -scheme AgencyKit-Package -destination "id=$UDID" -only-testing:"AgencyUITests/$SUITE" CODE_SIGNING_ALLOWED=NO > "$log" 2>&1 || status=$?
+          token=$(uuidgen)
+          echo "::stop-commands::$token"
+          grep -E '^[^ ]+ Test run with [0-9]+ tests? in [0-9]+ suites? (passed|failed) after [0-9.]+ seconds\.$|^\*\* TEST (SUCCEEDED|FAILED) \*\*$|^page spike: table (written, [0-9]+ lines|not written)$' "$log" || true
+          echo "exit status: $status"
+          echo "::$token::"
+          exit "$status"
+      # The table and the whole log are encrypted together before anything else reads them, and the plain files are deleted. The summary says how many lines of table were written, and nothing of what they say.
+      - name: Encrypt the table
+        if: always()
+        run: |
+          openssl version
+          table="$RUNNER_TEMP/page-spike-ios.txt"
+          log="$RUNNER_TEMP/xcodebuild-test.log"
+          bundle="$RUNNER_TEMP/page-spike-ios.bundle"
+          lines=0
+          if [ -s "$table" ]; then lines=$(wc -l < "$table" | tr -d ' '); fi
+          { echo '=== table ==='; cat "$table" 2>/dev/null || true; echo '=== log ==='; cat "$log" 2>/dev/null || true; } > "$bundle"
+          openssl cms -encrypt -aes256 -binary -outform DER -in "$bundle" -out "$RUNNER_TEMP/page-spike-ios.cms" .github/spike-table.crt
+          rm -f "$table" "$log" "$bundle"
+          if [ "$lines" -gt 0 ]; then
+            echo "iOS simulator: table written, encrypted, $lines lines" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "iOS simulator: no table was written" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Keep the encrypted table
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: page-spike-ios
+          if-no-files-found: warn
+          retention-days: 14
+          path: ${{ runner.temp }}/page-spike-ios.cms

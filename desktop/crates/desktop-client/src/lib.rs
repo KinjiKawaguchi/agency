@@ -12,7 +12,7 @@ pub mod signin;
 pub mod talk;
 mod transport;
 
-pub use about::{About, Compatibility};
+pub use about::{About, Compatibility, MAX_CAPABILITIES};
 pub use error::{Error, Result};
 pub use identity::{CLIENT_API, ClientIdentity, Platform};
 pub use origin::NodeOrigin;

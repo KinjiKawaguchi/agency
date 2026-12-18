@@ -102,7 +102,7 @@ async fn a_body_is_read_up_to_its_bound_and_one_byte_over_is_a_failure() {
     let at = https.get(&["at"], &[], None, "text/plain").await.unwrap();
     assert_eq!(at.body.len(), MAX_BODY);
     let over = https.get(&["over"], &[], None, "text/plain").await;
-    assert_eq!(over.unwrap_err(), Unread::Failed);
+    assert_eq!(over.unwrap_err(), Unread::TooLarge);
 }
 
 #[tokio::test]
@@ -255,7 +255,13 @@ async fn the_client_connects_to_the_addresses_it_was_given() {
         }
     });
     let named = origin(&format!("https://pinned.invalid:{}", address.port()));
-    let https = Https::connecting_to(named, &[address], Duration::from_secs(2)).unwrap();
+    let https = Https::connecting_to(
+        named,
+        reqwest::Client::builder(),
+        &[address],
+        Duration::from_secs(2),
+    )
+    .unwrap();
     let _ = https.get(&["repos"], &[], None, "text/plain").await;
     assert_eq!(accepted.load(Ordering::SeqCst), 1);
 }

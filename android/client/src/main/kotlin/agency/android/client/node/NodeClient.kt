@@ -1,6 +1,12 @@
 package agency.android.client.node
 
 import agency.android.client.inbox.*
+import agency.android.client.inbox.explanation.PAGE_LIBRARY_LIMIT_BYTES
+import agency.android.client.inbox.explanation.PageLibraryClient
+import agency.android.client.inbox.explanation.withoutPage
+import agency.android.client.metrics.METRICS_PERIODS
+import agency.android.client.metrics.MetricsRead
+import agency.android.client.metrics.readMetrics
 import agency.android.client.notices.*
 import agency.android.client.organization.OrganizationClient
 import agency.android.client.organization.plugins.*
@@ -41,17 +47,24 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
     }
 
     fun inbox(): InboxSnapshot {
-        val richRequests = "richRequests" in about().capabilities
+        val capabilities = about().capabilities
+        val richRequests = "richRequests" in capabilities
+        val requestPages = "requestPages" in capabilities
         val me = me()
         val teams = me.orgs.flatMap { org -> org.teams.map { team ->
             decode<TeamSnapshot>(get("/api/orgs/${pathId(org.id)}/teams/${pathId(team.id)}/view"))
                 .also { requireNode(it.view.org == org.id && it.view.team == team.id) }
-                .let { snapshot -> if (richRequests) snapshot else snapshot.copy(view = snapshot.view.copy(
-                    requests = snapshot.view.requests.map { it.copy(explanation = null) })) }
+                .let { snapshot -> snapshot.copy(view = snapshot.view.copy(requests = snapshot.view.requests.map {
+                    it.copy(explanation = if (!richRequests) null else if (requestPages) it.explanation else withoutPage(it.explanation))
+                })) }
         } }
         val log = decode<DecisionLogWire>(get("/api/decisions?limit=$RECENT_DECISIONS"))
         return InboxSnapshot(me, teams, refusedLater(log, me))
     }
+
+    /** The libraries of a request's page, from this home node; none when the node does not list `requestPages`. Recreate it when admission changes. */
+    fun pageLibraries(): PageLibraryClient? =
+        if ("requestPages" in about().capabilities) PageLibraryClient { path -> transport.bytes(path, headers, PAGE_LIBRARY_LIMIT_BYTES) } else null
 
     fun devices(): DeviceList = decode(get("/api/devices"))
 
@@ -71,6 +84,26 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
         val response = transport.exchange("/api/plugins", headers, null)
         return if (response.status == 403 || response.status == 404) deniedPlugins() else PluginListRead.Ready(readPluginEntries(accepted(response)))
     }
+
+    /**
+     * The node's own measurements over the last `days` days (one of [METRICS_PERIODS]), the owner's alone. A guest is not asked, and a node that answers 403 (the viewer is not the owner) has none
+     * to give: that is remembered for this client, so that it is not asked again, and a refusal of the owner's route is never taken for the end of the sign-in. A node that answers 404 does not
+     * measure: that is an answer, and it is asked again for another period.
+     */
+    fun metrics(days: Int): MetricsRead {
+        require(days in METRICS_PERIODS)
+        if (metricsDenied.get()) return MetricsRead.Denied
+        if (me().isGuest) return deniedMetrics()
+        val response = transport.exchange("/api/metrics?days=$days", headers, null)
+        return when (response.status) {
+            403 -> deniedMetrics()
+            404 -> MetricsRead.Unmeasured
+            else -> MetricsRead.Ready(readMetrics(accepted(response)))
+        }
+    }
+
+    private val metricsDenied = java.util.concurrent.atomic.AtomicBoolean(false)
+    private fun deniedMetrics(): MetricsRead { metricsDenied.set(true); return MetricsRead.Denied }
 
     private val pluginsDenied = java.util.concurrent.atomic.AtomicBoolean(false)
     private fun deniedPlugins(): PluginListRead { pluginsDenied.set(true); return PluginListRead.Denied }

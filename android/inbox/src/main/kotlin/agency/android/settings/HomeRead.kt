@@ -13,8 +13,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** What the settings hold of a read of the home node, and the way to ask again after a failure. */
-class HomeReadState<T>(val reading: Reading<T, Nothing>, val retry: () -> Unit)
+/** What the settings hold of a read of the home node, and the way to ask again after a failure ([retry], which shows the bar again) or to read once more under what is shown ([refresh]). */
+class HomeReadState<T>(val reading: Reading<T, Nothing>, val refresh: () -> Unit = {}, val retry: () -> Unit)
 
 /**
  * A read of the home node for a row of the settings: made when the settings are shown and again when the app returns to them, never in the background and never polled. A sign-in end stops the
@@ -35,7 +35,7 @@ fun <T> rememberHomeRead(source: () -> T, reads: CoroutineContext = Dispatchers.
             }
         }
     }
-    return HomeReadState(reading) { if (!isEnded) { reading = Reading.Loading; attempt++ } }
+    return HomeReadState(reading, { if (!isEnded) attempt++ }) { if (!isEnded) { reading = Reading.Loading; attempt++ } }
 }
 
 /** One read: the reading, and whether the node ended the sign-in. */

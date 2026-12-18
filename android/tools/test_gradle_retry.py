@@ -69,33 +69,55 @@ class RetryTests(unittest.TestCase):
     LIMITED = ("* What went wrong:\nCould not resolve org.robolectric:robolectric:4.18.1.\n"
                "Could not GET 'https://repo.maven.apache.org/maven2/a/b.pom'. Received status code 429 from server: Too Many Requests\n* Try:\n")
 
-    def test_a_429_is_waited_out_and_the_same_command_is_run_again(self):
+    MIRROR = ['-PcentralMirror=google']
+
+    def test_a_429_is_retried_at_once_on_the_mirror_of_central(self):
+        # Central kept answering 429 for six minutes of waits on two pull requests in one day (agency#4493); the mirror does not limit a runner's address.
         with patch.object(gradle_retry, 'wait_for', side_effect=lambda address, fallback: fallback):
             status, attempts, summary, output, sleeps, calls = self.invoke(self.LIMITED)
         self.assertEqual((status, attempts), (0, 2))
-        self.assertEqual([call.args for call in sleeps], [(60,)])
-        self.assertEqual([call[2:] for call in calls], [[], []], 'no --refresh-dependencies: it would ask again for everything the cache holds')
+        self.assertEqual(sleeps, [], 'the mirror is not the address that was throttled')
+        self.assertEqual([call[2:] for call in calls], [[], self.MIRROR], 'no --refresh-dependencies: it would ask again for everything the cache holds')
         self.assertIn('answered 429', summary)
         self.assertIn('Recovered on retry.', summary)
 
-    def test_a_repository_that_keeps_answering_429_is_waited_for_three_times_and_then_the_check_fails(self):
+    def test_a_mirror_that_fails_to_fetch_is_waited_for_three_times_and_then_the_check_fails(self):
         with patch.object(gradle_retry, 'wait_for', side_effect=lambda address, fallback: fallback):
             status, attempts, summary, _, sleeps, calls = self.invoke(self.LIMITED, second=23, fails=9)
-        self.assertEqual((status, attempts), (7, 4))
+        self.assertEqual((status, attempts), (7, 5))
         self.assertEqual([call.args for call in sleeps], [(60,), (120,), (180,)])
-        self.assertTrue(all('--refresh-dependencies' not in call for call in calls))
+        self.assertEqual([call[2:] for call in calls], [[]] + [self.MIRROR] * 4)
         self.assertIn('Retry failed; failing the check.', summary)
+
+    def test_a_mirror_that_recovers_after_a_wait_ends_the_retries(self):
+        with patch.object(gradle_retry, 'wait_for', side_effect=lambda address, fallback: fallback):
+            status, attempts, summary, _, sleeps, _ = self.invoke(self.LIMITED, fails=2)
+        self.assertEqual((status, attempts), (0, 3))
+        self.assertEqual([call.args for call in sleeps], [(60,)])
+        self.assertIn('Recovered on retry.', summary)
 
     def test_a_retry_that_fails_for_another_reason_stops_the_waiting(self):
         with patch.object(gradle_retry, 'wait_for', side_effect=lambda address, fallback: fallback):
             status, attempts, _, _, sleeps, _ = self.invoke(self.LIMITED, fails=9, later='* What went wrong:\nThere were failing tests.\n* Try:\n')
         self.assertEqual((status, attempts), (7, 2))
-        self.assertEqual([call.args for call in sleeps], [(60,)])
+        self.assertEqual(sleeps, [])
 
-    def test_a_repository_that_answers_at_once_is_asked_again_at_once(self):
+    def test_a_mirror_that_answers_at_once_after_a_failure_is_asked_again_at_once(self):
         with patch.object(gradle_retry, 'wait_for', return_value=0):
-            status, attempts, _, _, sleeps, _ = self.invoke(self.LIMITED)
-        self.assertEqual((status, attempts, sleeps), (0, 2, []))
+            status, attempts, _, _, sleeps, _ = self.invoke(self.LIMITED, fails=2)
+        self.assertEqual((status, attempts, sleeps), (0, 3, []))
+
+    def test_the_mirror_is_a_repository_whose_refusal_is_waited_for(self):
+        address = 'https://maven-central.storage-download.googleapis.com/maven2/a/b.pom'
+        failure = f"* What went wrong:\nCould not GET '{address}'. Received status code 429 from server\n* Try:\n"
+        self.assertEqual(gradle_retry.throttled_address(failure), address)
+
+    def test_the_build_asks_the_mirror_for_what_it_asks_central_for_when_told(self):
+        settings = (Path(__file__).resolve().parents[1] / 'settings.gradle.kts').read_text()
+        self.assertEqual(gradle_retry.CENTRAL_MIRROR, '-PcentralMirror=google')
+        self.assertEqual(settings.count('providers.gradleProperty("centralMirror").orNull == "google"'), 2, 'the plugins and the libraries')
+        self.assertEqual(settings.count('maven("https://maven-central.storage-download.googleapis.com/maven2/")'), 2)
+        self.assertEqual(settings.count('mavenCentral {'), 2)
 
     def test_the_address_that_was_refused_is_read_from_the_failure_and_only_when_it_is_a_repository_of_the_build(self):
         self.assertEqual(gradle_retry.throttled_address(self.LIMITED), 'https://repo.maven.apache.org/maven2/a/b.pom')

@@ -95,6 +95,10 @@ When the decision is about how something looks, show it: a `mock` part is a stat
 - The `fallback` stands for the page on a screen that does not draw it. When you leave `context` empty, the node puts the fallback in it, so the command line, a push and an older app show it too; when you write `context` yourself, say there what the mock shows. Write the fallback as you would describe the screen to someone on the phone.
 - The page shows a layout; it is not the app. Say in a `caution` what it leaves out (real data, colors, states) when that matters to the decision.
 
+## A page as the request's main body
+
+A request's main body is a page by default: unless the request is a plain question that a line of text answers, put it in `explanation.page` (figures to explore, options side by side in tabs, a design that runs): one whole HTML page with its CSS and scripts, and a `fallback` that says in words what it shows. The app draws it inside your request, under your name, in a frame that reaches nothing of the app and nothing of the network. How to write one, from the decision on its first screen to the rules it runs under, is in [request-page-guide.md](request-page-guide.md), which `agency mcp` also gives as the tool `page_guide`. The summary and the options stay as above: the page explains, and the member decides with the app's own control.
+
 ## What an app that draws no parts shows
 
 An app that does not list the capability `richRequests`, the command line and a push show `context` alone. When `context` is empty the node writes it from the summary, the three background texts that are not empty, the text of each `caution`, the `fallback` of each `mock`, and the terms, as far as 4,000 characters go. The `delta`, `table`, `bars`, `checklist` and `source` parts are not in it. So say the figures that decide the matter in the `summary` or in each option's `detail`, and do not keep them for a part only.

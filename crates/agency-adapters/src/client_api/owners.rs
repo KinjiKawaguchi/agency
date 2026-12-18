@@ -143,6 +143,10 @@ mod tests {
                     "only the node's owner may read the org's agent messages"
                 ),
                 (
+                    "GET /api/orgs/{org}/convergence".to_owned(),
+                    "only the node's owner may read which version each node holds"
+                ),
+                (
                     "GET /api/orgs/{org}/history".to_owned(),
                     "only the node's owner may read the org's history"
                 ),
@@ -164,6 +168,10 @@ mod tests {
                 (
                     "GET /api/orgs/{org}/progress/projects".to_owned(),
                     "only the node's owner may read the org's progress"
+                ),
+                (
+                    "GET /api/orgs/{org}/root-changes/{id}/approval".to_owned(),
+                    "only the node's owner approves a change held for the root key"
                 ),
                 (
                     "GET /api/orgs/{org}/teams/{team}/agents/{name}/agent-messages".to_owned(),
@@ -206,6 +214,10 @@ mod tests {
                 (
                     "POST /api/orgs/{org}/outcomes/observations".to_owned(),
                     numbers
+                ),
+                (
+                    "POST /api/orgs/{org}/root-changes/{id}/approve".to_owned(),
+                    "only the node's owner approves a change held for the root key"
                 ),
                 (
                     "POST /api/orgs/{org}/teams/{team}/agents/{name}/agent-messages".to_owned(),

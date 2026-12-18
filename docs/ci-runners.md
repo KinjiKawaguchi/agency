@@ -23,8 +23,10 @@ macOS, Windows and Xcode jobs name their image the same way (`macos-26`, `macos-
   plain edit of a pull request's title or body (`pr-result` of `pr.yml`, `pr-changes` of `pr-changes.yml`) only waits for the run of the same commit that it follows, for as long as that run lasts
   (up to three hours, `WAIT_SECONDS` of `scripts/ci/pr_result.py`: a run of an Apple change takes more than a quarter of an hour, agency#2222), and its job allows 200 minutes.
 - **Maven Central answers `429 Too Many Requests`** to an address that asks too often, and a hosted runner's address is shared. A job that runs Gradle therefore reads the cache of the dependencies that
-  `compose-inbox` saves on main (`android-inbox.yml`), holding what each Gradle job needs (the previews, the WebView tests and PIT among them), and runs through `android/tools/gradle_retry.py`, which
-  waits as the repository asks (`Retry-After`, at most three minutes) and tries again. Caching one artifact does not help: any artifact the cache lacks fails the same way.
+  `compose-inbox` saves on main (`android-inbox.yml`), holding what each Gradle job needs (the app's shards, the previews, the WebView tests and PIT among them), and runs through
+  `android/tools/gradle_retry.py`, which retries a 429 at once on Google's mirror of Central (`-PcentralMirror=google`; the mirror does not limit a runner's address, and what it serves is checked
+  against `android/gradle/verification-metadata.xml` as Central's is), then waits as the repository asks (`Retry-After`, at most three minutes) and tries again. Caching one artifact does not
+  help: any artifact the cache lacks fails the same way, so a job whose Gradle call resolves something no fetch step of `compose-inbox` resolves gets a fetch step there.
   The key and the prefixes of the entry are computed in one place, `.github/actions/android-gradle-key`, which every job that restores it calls. The entry's key starts with the generation, the Gradle version and the plugin versions, and a run restores the entry of its own generation by prefix and no other: after a bump the saved entry would
   otherwise carry the previous version's files, which nothing reads, into every later save (agency#3927). A bump builds from nothing once; a change of any other Gradle file starts from the entry before.
 - **A hosted runner has root, Docker and the packages of its image**, and nothing it writes outlives the job. A job that needs a package installs it (`.github/actions/apt-setup`).

@@ -36,6 +36,22 @@ pub struct LoopbackNode {
     timeout: Duration,
 }
 
+/// How the words of a call that got no answer begin when no connection was made.
+const CANNOT_REACH: &str = "cannot reach the node at ";
+
+/// Whether what a failed call says is that the request never left this machine (no connection was made): the node has not seen it, and the call may be made again.
+pub fn was_not_sent(why: &str) -> bool {
+    why.starts_with(CANNOT_REACH)
+}
+
+/// Whether what a failed call says is that the request may have reached the node: it took the call and did not answer in time, the answer was cut, or the
+/// connection failed on the way. The node may hold what was sent, so a call that is not safe to make twice is not made again at once.
+pub fn may_have_been_taken(why: &str) -> bool {
+    (why.starts_with("the node at ") && why.contains(" took the call but did not answer"))
+        || why.starts_with("the node did not answer")
+        || why.starts_with("the node's answer was cut")
+}
+
 /// What a call to the node at `base` that failed says. A node that was not reached is not running (or not there); one
 /// that was reached and answered late is running and busy, which a reader must not mistake for the first.
 fn failure(base: &str, timeout: Duration, error: &reqwest::Error) -> String {
@@ -45,7 +61,7 @@ fn failure(base: &str, timeout: Duration, error: &reqwest::Error) -> String {
             timeout.as_secs()
         )
     } else if error.is_connect() {
-        format!("cannot reach the node at {base}: is it running? ({error})")
+        format!("{CANNOT_REACH}{base}: is it running? ({error})")
     } else {
         format!("the node did not answer: {error}")
     }
@@ -191,6 +207,39 @@ mod tests {
             }
         });
         base
+    }
+
+    #[tokio::test]
+    async fn a_failed_call_says_whether_the_node_may_have_taken_it() {
+        // No connection: the request never left, and may be made again.
+        let closed = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", closed.local_addr().unwrap());
+        drop(closed);
+        let node = LoopbackNode::waiting(base, Duration::from_millis(500)).unwrap();
+        let said = node.get("/api/orgs/acme/progress").await.unwrap_err();
+        assert!(was_not_sent(&said) && !may_have_been_taken(&said), "{said}");
+
+        // The node took the call and was too slow to answer.
+        let base = slow_node(Duration::from_millis(600)).await;
+        let node = LoopbackNode::waiting(base, Duration::from_millis(150)).unwrap();
+        let said = node.get("/api/orgs/acme/progress").await.unwrap_err();
+        assert!(may_have_been_taken(&said) && !was_not_sent(&said), "{said}");
+
+        // The node answered and the answer was cut.
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                let mut buffer = [0u8; 1024];
+                let _ = socket.read(&mut buffer).await;
+                let _ = socket
+                    .write_all(b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 100\r\nconnection: close\r\n\r\n{}")
+                    .await;
+            }
+        });
+        let node = LoopbackNode::waiting(base, Duration::from_millis(500)).unwrap();
+        let said = node.get("/api/orgs/acme/progress").await.unwrap_err();
+        assert!(may_have_been_taken(&said) && !was_not_sent(&said), "{said}");
     }
 
     #[tokio::test]

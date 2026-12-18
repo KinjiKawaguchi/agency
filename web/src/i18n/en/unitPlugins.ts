@@ -51,8 +51,9 @@ export const unitPlugins = {
     scope: 'This unit’s goal is not to raise a number but to keep the rules of its plugins.',
     states: { kept: 'Kept', broken: 'Not kept', off: 'No limit set', unknown: 'Not read' },
     now: (value: string) => `Now ${value}`,
-    limit: (value: string) => `Limit ${value}`,
-    noLimit: 'No limit',
+    /** The limit in force, by the rule's kind: a maximum (`atMost`) is a limit, a minimum (`atLeast`) is a minimum. */
+    limit: { atMost: (value: string) => `Limit ${value}`, atLeast: (value: string) => `Minimum ${value}` },
+    noLimit: { atMost: 'No limit', atLeast: 'No minimum' },
     /** Under a broken rule: the names of the items that break it, as the plugin gave them, and how many there are in all. */
     beyond: { label: 'Not kept:', separator: ', ', count: (count: number) => `${count} in all` },
     value: {

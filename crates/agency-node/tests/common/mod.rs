@@ -43,8 +43,9 @@ use tokio::task::JoinHandle;
 /// The write token every test node embeds in its page.
 pub const TOKEN: &str = "test-token-0123456789abcdef";
 
-/// Web client files for tests: an index page, one script, and a stand-in for the mock's relay page
-/// (it holds the token placeholder, which the node fills in `index.html` only) and its script.
+/// Web client files for tests: an index page, one script, and a stand-in for the relay pages of a mock and of a
+/// request's page (they hold the token placeholder, which the node fills in `index.html` only) and their scripts, and
+/// the web client's own landing page of a claim link with its style and script.
 pub struct TestWeb;
 
 impl Assets for TestWeb {
@@ -60,6 +61,14 @@ impl Assets for TestWeb {
                 b"<!doctype html><meta name=\"agency-token\" content=\"__AGENCY_TOKEN__\"><script src=\"mock.js\"></script>" as &[u8],
             ),
             ("frame/mock.js", b"console.log(2)"),
+            (
+                "frame/page.html",
+                b"<!doctype html><meta name=\"agency-token\" content=\"__AGENCY_TOKEN__\"><script src=\"page.js\"></script>" as &[u8],
+            ),
+            ("frame/page.js", b"console.log(3)"),
+            ("claim.html", include_bytes!("../../../../web/public/claim.html")),
+            ("landing/claim.css", include_bytes!("../../../../web/public/landing/claim.css")),
+            ("landing/claim.js", include_bytes!("../../../../web/public/landing/claim.js")),
         ]);
         files.get(path).map(|bytes| Cow::Borrowed(*bytes))
     }

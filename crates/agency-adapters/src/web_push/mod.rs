@@ -3,13 +3,14 @@
 //! node sends only where `check_endpoint` allows, never follows a redirect, never connects to an address
 //! that is not on the public internet, and sends no credentials besides the VAPID header.
 mod ece;
+mod fit;
 pub(crate) mod network;
 mod vapid;
 
 use crate::public_address::{direct, system_lookup};
 use crate::push_facts::recovery_facts;
 use agency_core::config::WebPushConfig;
-use agency_core::notice::{recovery_text, root_change_text, shortened, unit_text};
+use agency_core::notice::{approved_text, recovery_text, root_change_text, shortened, unit_text};
 use agency_core::ports::{Clock, Notifier};
 use agency_core::push::{Notice, NoticeKind, PushError};
 use agency_core::web_push::{check_endpoint, WebSubscription};
@@ -17,11 +18,13 @@ use agency_proto::client::{PushToken, VapidKey};
 use async_trait::async_trait;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
 use base64::Engine;
+use hkdf::Hkdf;
 use p256::elliptic_curve::Generate;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
+use sha2::Sha256;
 use std::path::Path;
 use std::sync::Arc;
+use time::{OffsetDateTime, UtcOffset};
 use vapid::Vapid;
 
 /// How long a push service keeps a message for a browser that is off.
@@ -174,6 +177,19 @@ pub fn payload(notice: &Notice) -> Value {
             ),
             json!({ "detail": title.as_deref().map(cut) }),
         ),
+        NoticeKind::RootApproved {
+            org,
+            id,
+            device,
+            version,
+            what,
+        } => {
+            let (title, body) = approved_text(org, device, what.as_deref());
+            (
+                json!({ "type": "approved", "org": org, "id": id, "device": device, "version": version }),
+                json!({ "title": cut(&title), "body": cut(&body) }),
+            )
+        }
         NoticeKind::Recovery {
             org,
             started_at,
@@ -265,10 +281,32 @@ pub fn payload(notice: &Notice) -> Value {
     message
 }
 
-/// A topic of at most 32 base64url characters that names the notice, so that a push service replaces an
-/// earlier message about the same thing. It is a hash: the request's name is not shown to the service.
-fn topic(notice: &Notice) -> String {
-    B64.encode(&Sha256::digest(notice.collapse_id().as_bytes())[..18])
+/// What a topic's HKDF info starts with, so that it is no other function of the subscription's secret (RFC 8291's
+/// keys are derived with infos of their own).
+const TOPIC_INFO: &[u8] = b"agency web push topic\0";
+
+/// A topic of 24 base64url characters that names the notice for one subscription on one UTC day, so that its push
+/// service replaces an earlier message about the same thing. It is keyed with the subscription's `auth` secret, which
+/// the browser shares with the node and never with its push service (RFC 8291): the service, which reads the topic in
+/// the clear, cannot compute it from the org's, team's, or unit's names, and the header does not link one notice
+/// across two subscriptions. The day (`YYYY-MM-DD`, 10 octets) in the info gives the same thing another topic each
+/// day; a message lives an hour (`TTL_SECONDS`), so only a pair sent across midnight UTC is not replaced.
+fn topic(auth: &[u8], now: OffsetDateTime, notice: &Notice) -> String {
+    let day = now.to_offset(UtcOffset::UTC).date();
+    let day = format!(
+        "{:04}-{:02}-{:02}",
+        day.year(),
+        u8::from(day.month()),
+        day.day()
+    );
+    let key = Hkdf::<Sha256>::new(None, auth);
+    let mut topic = [0u8; 18];
+    key.expand_multi_info(
+        &[TOPIC_INFO, day.as_bytes(), notice.collapse_id().as_bytes()],
+        &mut topic,
+    )
+    .expect("18 octets is within what HKDF-SHA-256 gives");
+    B64.encode(topic)
 }
 
 fn urgency(notice: &Notice) -> &'static str {
@@ -284,6 +322,25 @@ fn origin(endpoint: &str) -> String {
     format!("{scheme}://{}", rest.split('/').next().unwrap_or(rest))
 }
 
+/// A subscription's keys as octets. Keys that do not decode make the subscription gone: no message will ever be taken
+/// by it.
+struct Keys {
+    p256dh: Vec<u8>,
+    auth: Vec<u8>,
+}
+
+impl Keys {
+    fn of(subscription: &WebSubscription) -> Result<Self, PushError> {
+        match (
+            B64.decode(&subscription.p256dh),
+            B64.decode(&subscription.auth),
+        ) {
+            (Ok(p256dh), Ok(auth)) => Ok(Self { p256dh, auth }),
+            _ => Err(PushError::Gone),
+        }
+    }
+}
+
 impl WebPush {
     fn endpoint(&self, subscription: &WebSubscription) -> Result<String, PushError> {
         if self.is_open_for_tests {
@@ -292,27 +349,25 @@ impl WebPush {
         check_endpoint(&subscription.endpoint, &self.extra_hosts).map_err(|_| PushError::Gone)
     }
 
-    /// The encrypted body of the notice for one subscription. Keys that cannot be a browser's make the
-    /// subscription gone: no message will ever be taken by it.
-    fn body(&self, subscription: &WebSubscription, notice: &Notice) -> Result<Vec<u8>, PushError> {
-        let keys = (
-            B64.decode(&subscription.p256dh),
-            B64.decode(&subscription.auth),
-        );
-        let (Ok(ua_public), Ok(auth)) = keys else {
-            return Err(PushError::Gone);
-        };
+    /// The encrypted body of the notice for one subscription, of `ece::BODY_LEN` octets whatever the notice. Keys
+    /// that cannot be a browser's make the subscription gone: no message will ever be taken by it.
+    fn body(&self, keys: &Keys, notice: &Notice) -> Result<Vec<u8>, PushError> {
         let mut salt = [0u8; 16];
         getrandom::fill(&mut salt).expect("the operating system gives random bytes");
         let secret = p256::SecretKey::generate();
-        let message = payload(notice).to_string();
-        ece::encrypt(message.as_bytes(), &ua_public, &auth, &secret, salt).map_err(|error| {
-            match error {
-                ece::EceError::BadSubscriptionKeys => PushError::Gone,
-                ece::EceError::TooLong => {
-                    PushError::Failed("a push message is too long".to_owned())
-                }
-            }
+        let message = fit::fitted(&payload(notice), ece::PADDED_MESSAGE)
+            .ok_or_else(|| PushError::Failed("a push message is too long".to_owned()))?;
+        ece::encrypt(
+            message.as_bytes(),
+            ece::PADDED_MESSAGE,
+            &keys.p256dh,
+            &keys.auth,
+            &secret,
+            salt,
+        )
+        .map_err(|error| match error {
+            ece::EceError::BadSubscriptionKeys => PushError::Gone,
+            ece::EceError::TooLong => PushError::Failed("a push message is too long".to_owned()),
         })
     }
 }
@@ -336,11 +391,13 @@ impl WebPush {
         notice: &Notice,
     ) -> Result<(), PushError> {
         let endpoint = self.endpoint(subscription)?;
-        let body = self.body(subscription, notice)?;
+        let keys = Keys::of(subscription)?;
+        let body = self.body(&keys, notice)?;
+        let now = self.clock.now();
         let host = origin(&endpoint);
-        let authorization =
-            self.vapid
-                .authorization(&host, &self.subject, self.clock.now().unix_timestamp());
+        let authorization = self
+            .vapid
+            .authorization(&host, &self.subject, now.unix_timestamp());
         let response = self
             .http
             .post(&endpoint)
@@ -349,7 +406,7 @@ impl WebPush {
             .header("content-type", "application/octet-stream")
             .header("ttl", TTL_SECONDS)
             .header("urgency", urgency(notice))
-            .header("topic", topic(notice))
+            .header("topic", topic(&keys.auth, now, notice))
             .body(body)
             .send()
             .await

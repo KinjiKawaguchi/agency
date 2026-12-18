@@ -8,8 +8,13 @@ import agency.android.app.enrollment.PairingCard
 import agency.android.client.inbox.RequestKey
 import agency.android.inbox.*
 import agency.android.inbox.item.*
+import agency.android.inbox.item.explanation.LocalPageLibraries
 import agency.android.inbox.decision.*
 import agency.android.inbox.layout.InboxLayoutScreen
+import agency.android.app.talk.host.rememberFieldVoice
+import agency.android.talk.voice.FieldVoice
+import agency.android.talk.voice.LocalFieldVoice
+import agency.android.talk.voice.SpokenField
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -66,7 +71,7 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
                     val orgTalk = remember(organizations, state.canTalk, talk.denied) { model.organizationTalk()?.takeIf { !talk.denied } }
                     HostOrganizations(organizations, orgTalk, onSelect = null)
                 }
-                AppEntry.SETTINGS -> HostSettings(interactive, state)
+                AppEntry.SETTINGS -> HostSettings(interactive, state, { select(AppEntry.INBOX) }, addThisAppTo(model, ::select))
             }
         }
     }
@@ -76,7 +81,8 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
 private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Boolean, modifier: Modifier) {
     val snapshot = state.read.snapshotSoFar()
     val words = InboxWords.forLanguage(LocalConfiguration.current.locales[0].language)
-    val entry = snapshot?.entries(words)?.firstOrNull { it.key == state.selected }
+    val heldNames = rememberHeldNames(state)
+    val entry = snapshot?.entries(words, heldNames)?.firstOrNull { it.key == state.selected }
     val item = entry?.request?.let { request ->
         entry.team?.let { snapshot.requestItem(RequestKey(entry.org, it, request.id)) }
     }
@@ -88,7 +94,9 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
         if (state.selected != null) model.back()
         else decisions?.session?.let { it.change(it.state.copy(selected = null, confirmation = null)) }
     }
-    Column(modifier) {
+    // The answer field of a request speaks as talk's composer does: the same microphone, recognition and settings.
+    val voice = remember(interactive) { inboxVoice(interactive) }
+    CompositionLocalProvider(LocalPageLibraries provides state.pageLibraries, LocalFieldVoice provides voice) { Column(modifier) {
         if (snapshot != null) PairingCard(state.enrollment, snapshot.me.orgs, state.org, state.busy || !interactive,
             model::selectOrg, model::requestDevice, model::refresh)
         if (state.recoveryAddress != null) CredentialRecovery(state, model, interactive)
@@ -97,17 +105,20 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
             DecisionInboxScreen(decisions.session, DecisionInboxRead(decisions.session.state.scope, state.read),
                 ready = !state.busy && interactive, onRetry = model::refresh, onRootChange = model::open,
                 modifier = Modifier.weight(1f), canSign = { it.org in decisions.readyOrgs },
-                extraSelection = rootSelection, onRequestOpen = model::back)
+                extraSelection = rootSelection, onRequestOpen = model::back, heldNames = heldNames)
         } else InboxLayoutScreen(hasSelection = entry != null, modifier = Modifier.weight(1f), list = { layout ->
-            InboxScreen(state.read, state.list, model::listChanged, model::refresh, model::open, showExcerpt = layout.isSplit)
+            InboxScreen(state.read, state.list, model::listChanged, model::refresh, model::open, showExcerpt = layout.isSplit, heldNames = heldNames)
         }, item = { layout ->
             if (item != null) InboxItemScreen(item, state.drafts[item.key] ?: ItemDraft(item.key), canSend = false,
                 onDraftChange = model::draftChanged, onRespond = {}, onBack = model::back,
                 onTeam = { model.filterTeam(item.key) }, onRetry = model::refresh, layout = layout)
             else if (entry?.change != null) RootChangeScreen(entry, model::back)
         })
-    }
+    } }
 }
+
+private fun inboxVoice(interactive: Boolean): @Composable (SpokenField) -> FieldVoice? =
+    { field -> rememberFieldVoice(field, observed = null, visible = { interactive }) }
 
 @Composable
 internal fun ProblemText(problem: HostProblem) {
@@ -130,4 +141,10 @@ internal fun ProblemText(problem: HostProblem) {
     Text(stringResource(message),
         modifier = if (discard) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
         color = if (discard) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+}
+
+/** What 「この端末を追加」 in the settings does (agency#2478): the inbox's pairing card is on that org, and the inbox is what is shown. */
+internal fun addThisAppTo(model: HostModel, select: (AppEntry) -> Unit): (String) -> Unit = { org ->
+    model.selectOrg(org)
+    select(AppEntry.INBOX)
 }

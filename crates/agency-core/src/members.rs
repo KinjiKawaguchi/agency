@@ -16,8 +16,9 @@ use agency_proto::{Id, OrgDefinition};
 /// answers for, a department it heads, a team it owns or that addresses it, or a seat it took, by a runtime name.
 /// Removing the member while one of them names it would leave a request there addressed to no one, so each must be
 /// changed first. A member who becomes a seat leaves the ids a team addresses (their own and the seats they took)
-/// addressed to the seats that take them over, so a team that only addresses those ids is not named. Teams on other
-/// nodes are named in those nodes' configuration, which this node does not see.
+/// addressed to the seats that take them over, so a team that only addresses those ids is not named. A team the
+/// definition describes is named from it; the other teams on other nodes are named in those nodes' configuration,
+/// which this node does not see.
 fn still_named(node: &Node, org: &OrgDefinition, member: &Id, becomes_seat: bool) -> Vec<String> {
     let seats = org
         .seats
@@ -41,15 +42,31 @@ fn still_named(node: &Node, org: &OrgDefinition, member: &Id, becomes_seat: bool
         .flat_map(|person| &person.formerly)
         .collect();
     let is_theirs = |id: &Id| id == member || taken.contains(&id);
+    let names = |owner: &Id, named: &[&Id]| {
+        owner == member || (!becomes_seat && named.iter().any(|id| is_theirs(id)))
+    };
+    // A team the definition describes is named there, wherever it runs; another is named in its node's configuration.
+    let defined = org
+        .units()
+        .filter(|unit| {
+            org.team_parties(&unit.id).is_some_and(|parties| {
+                let named: Vec<&Id> = parties.participants.values().collect();
+                names(parties.owner, &named)
+            })
+        })
+        .map(|unit| format!("the org names it among the parties of team {}", unit.id));
     let hosted = node.config().teams;
     let teams = hosted
         .iter()
-        .filter(|team| team.org == org.org)
-        .filter(|team| {
-            &team.owner == member || (!becomes_seat && team.people.values().any(is_theirs))
-        })
+        .filter(|team| team.org == org.org && !team.is_described(Some(org)))
+        .filter(|team| names(&team.owner, &team.people.values().collect::<Vec<_>>()))
         .map(|team| format!("team {} on this node names it", team.team));
-    seats.chain(externals).chain(heads).chain(teams).collect()
+    seats
+        .chain(externals)
+        .chain(heads)
+        .chain(defined.collect::<Vec<_>>())
+        .chain(teams)
+        .collect()
 }
 
 /// On the root's node: signs the next version of `org` without `member`, with the public keys of its devices added to

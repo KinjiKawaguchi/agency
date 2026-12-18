@@ -2,6 +2,7 @@
 //! asked for, and the post of a message. Each is made with the kept sign-in, and says so when it is gone.
 use crate::{
     inbox::Read,
+    replies::HidesTitles,
     talk::{ConversationOpener, ConversationRead, PostMessage, PostOpener, TalkRead},
 };
 use desktop_client::{
@@ -9,7 +10,8 @@ use desktop_client::{
     signin::{TokenKey, TokenStore},
 };
 use desktop_inbox::{
-    post_message_signed_in, read_conversation_signed_in, read_signed_in, read_talk_signed_in,
+    post_message_signed_in, read_conversation_signed_in, read_me_signed_in, read_signed_in,
+    read_talk_signed_in,
 };
 use desktop_talk::Place;
 use std::sync::Arc;
@@ -19,6 +21,7 @@ pub struct SignedInReads {
     pub talk: TalkRead,
     pub opener: ConversationOpener,
     pub post: PostOpener,
+    pub hides_titles: HidesTitles,
 }
 
 fn identity() -> desktop_client::Result<ClientIdentity> {
@@ -38,8 +41,14 @@ pub fn signed_in_reads(
     let talk: TalkRead = Arc::new(move || {
         read_talk_signed_in(&talk_origin, talk_store.clone(), &talk_key, identity()?)
     });
+    let (me_origin, me_store, me_key) = (origin.clone(), store.clone(), key.clone());
+    let hides_titles: HidesTitles = Arc::new(move || {
+        read_me_signed_in(&me_origin, me_store.clone(), &me_key, identity()?)
+            .map(|me| me.hides_titles)
+    });
     SignedInReads {
         inbox,
+        hides_titles,
         talk,
         opener: conversation_opener(origin, store, key),
         post: post_opener(origin, store, key),

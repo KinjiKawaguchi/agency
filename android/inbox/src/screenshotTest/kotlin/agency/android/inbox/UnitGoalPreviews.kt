@@ -1,7 +1,10 @@
 package agency.android.inbox
 
 import android.content.res.Configuration
+import agency.android.client.node.Failure
 import agency.android.client.organization.*
+import agency.android.client.organization.outcomes.*
+import agency.android.client.reading.Reading
 import agency.android.organization.goal.UnitGoalPanel
 import agency.android.organization.state.UnitPageFrame
 import androidx.compose.runtime.Composable
@@ -20,16 +23,32 @@ private val goalChart = OrganizationChart("acme", "Acme", 1, 2, null, null, list
     ChartKpi("revenue", "売上", KpiUnit.MONEY, "JPY"), ChartKpi("activation", "利用開始率", KpiUnit.PERCENT, null),
     ChartKpi("response", "返信までの時間", KpiUnit.SECONDS, null)))
 
-@Composable private fun ShowGoal(chart: OrganizationChart, unit: String) {
+@Composable private fun ShowGoal(chart: OrganizationChart, unit: String, numbers: Reading<OutcomesRead, Nothing>? = null) {
     InboxTheme {
-        UnitPageFrame(chart, unit, true, {}, selectedTab = "goal", tabs = listOf("state", "tasks", "budget", "goal")) { UnitGoalPanel(chart, unit) }
+        UnitPageFrame(chart, unit, true, {}, selectedTab = "goal", tabs = listOf("state", "tasks", "budget", "goal")) {
+            UnitGoalPanel(chart, unit, outcomes = numbers)
+        }
     }
 }
+
+private fun number(date: String, value: Double) = NumberOnDay(date, value, null)
+
+// The owner's numbers of the two KPIs Product aims at: revenue with gaps between its days, activation falling; the third KPI has no number yet.
+private val goalNumbers = Reading.Complete(OutcomesRead.Ready(Outcomes("acme", 90, "2026-08-27", "2026-11-24", "2026-11-24T12:00:00Z", listOf(
+    KpiSeries(OutcomeKpi("revenue", "売上", KpiUnit.MONEY, "JPY", GoodWhen.HIGHER),
+        listOf(number("2026-09-30", 1_090_000.0), number("2026-10-31", 1_200_000.0), number("2026-11-12", 1_240_000.0), number("2026-11-20", 1_350_000.0)),
+        number("2026-08-31", 1_010_000.0)),
+    KpiSeries(OutcomeKpi("activation", "利用開始率", KpiUnit.PERCENT, null, GoodWhen.HIGHER),
+        listOf(number("2026-09-15", 47.0), number("2026-10-20", 45.0), number("2026-11-17", 43.2), number("2026-11-24", 41.5)), number("2026-08-30", 48.0)),
+    KpiSeries(OutcomeKpi("response", "返信までの時間", KpiUnit.SECONDS, null, GoodWhen.LOWER), emptyList(), null)))))
 
 @PreviewTest @PhonePreviews @Composable fun UnitGoalOwn() = ShowGoal(goalChart, "product")
 @PreviewTest @PhonePreviews @Composable fun UnitGoalAbove() = ShowGoal(goalChart, "dev")
 @PreviewTest @PhonePreviews @Composable fun UnitGoalNearestAbove() = ShowGoal(goalChart, "app")
 @PreviewTest @PhonePreviews @Composable fun UnitGoalNone() = ShowGoal(goalChart, "lab")
+@PreviewTest @PhonePreviews @Composable fun UnitGoalNumbers() = ShowGoal(goalChart, "product", goalNumbers)
+@PreviewTest @PhonePreviews @Composable fun UnitGoalNumbersLoading() = ShowGoal(goalChart, "product", Reading.Loading)
+@PreviewTest @PhonePreviews @Composable fun UnitGoalNumbersUnread() = ShowGoal(goalChart, "product", Reading.Complete(OutcomesRead.Failed(Failure.TRANSPORT)))
 
 @PreviewTest @Preview(name = "phone-en", widthDp = 390, heightDp = 844, locale = "en", uiMode = Configuration.UI_MODE_NIGHT_NO)
 // The same targets as the Japanese ones, with the labels in English: the language changes how a figure is written, never its currency or amount.

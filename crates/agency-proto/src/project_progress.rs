@@ -33,7 +33,7 @@ pub struct ProjectsProgress {
 }
 
 /// One project that moved: how many progress items fell in each window, when the last one did, and how many of its
-/// tasks became done.
+/// tasks became done, in all and in each window.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -49,6 +49,13 @@ pub struct ProjectProgress {
     /// and not when it was moved on from done again. It is not the project's done tasks in all (the org's tickets
     /// have those), and a reader that joins the two takes the smaller of the two as the part done in the 24 hours.
     pub done_in_24_hours: u32,
+    /// The same tasks by the window each became done in, one count for each of `windowHours`, the most recent first:
+    /// they add up to `doneIn24Hours`. A task counts once, in the window of its last move to done. Given only
+    /// by a node that lists the capability `projectDoneWindows`; left out, never null, by one that does not, which a
+    /// reader takes as "not given", never as zeros.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub done_counts: Option<Vec<u32>>,
 }
 
 /// The window an event `age_seconds` old falls in, or none when it is 24 hours old or older. An event the clock puts

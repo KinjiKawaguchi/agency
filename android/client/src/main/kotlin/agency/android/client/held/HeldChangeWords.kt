@@ -1,0 +1,106 @@
+package agency.android.client.held
+
+import agency.android.client.text.shownLabel
+
+/**
+ * The fields a held change (a change others asked the root key to sign) is worded from, as the node wrote them. Every field but the kind and the node's own words may be missing, and a
+ * kind or a field this client does not know is not an error: the change is then said in the node's own words.
+ */
+data class HeldFields(
+    val kind: String?, val org: String, val what: String?, val member: String? = null, val label: String? = null, val device: String? = null,
+    val team: String? = null, val epic: String? = null, val kpi: String? = null, val replaces: String? = null, val unit: String? = null,
+    val value: String? = null, val by: String? = null, val weeklyBudgetUsd: Long? = null, val custody: List<String>? = null, val changes: List<String>? = null,
+)
+
+/** The words of a screen for a held change: [has] tells whether the language words a kind (English shows the node's own English for the kinds beyond the first four). */
+interface HeldWords {
+    fun has(key: String): Boolean
+    fun text(key: String, vararg values: Pair<String, Any>): String
+}
+
+/**
+ * What a held change does, in the screen's words from its kind and fields; the node's own words for a kind that is not known, for a language that does not word it, and for a change that
+ * has lost a field its sentence needs, and a plain empty text when it has neither. A name (a unit, a team, a KPI) is said as the org gives it, or by its id; a project and a label are
+ * somebody's text, made printable. The present value of a target or a budget is said only when the org holds it. `names` is none while the org's names are still being read for the first
+ * time: a change that is worded from them then keeps the node's own words, and is not said with ids that a moment later become names.
+ */
+fun describeHeldChange(change: HeldFields, names: HeldNames?, words: HeldWords): String {
+    val said = held(change, names, words)
+    return said ?: shownLabel(change.what.orEmpty())
+}
+
+private fun held(change: HeldFields, read: HeldNames?, words: HeldWords): String? {
+    val kind = change.kind ?: return null
+    // A talk custody change has two sentences, by whether the browser is in the list; the kind itself has no key.
+    if (!words.has(if (kind == "setTalkCustody") "root.talkWithBrowsers" else "root.$kind")) return null
+    val names = read ?: if (HeldNames.needsNames(kind)) return null else HeldNames.NONE
+    val org = change.org
+    fun shown(text: String?) = text?.let(::shownLabel)
+    val member = shown(change.member)
+    val label = shown(change.label)
+    val team = change.team?.let { shownLabel(names.team(org, it) ?: it) }
+    val unit = change.unit?.let { shownLabel(names.unit(org, it) ?: it) }
+    fun kpi(id: String) = shownLabel(names.kpi(org, id) ?: id)
+    val key = "root.$kind"
+    return when (kind) {
+        "addMember", "addDevice" -> if (member != null && label != null) words.text(key, "label" to label, "member" to member) else null
+        "removeDevice" -> {
+            val device = shown(change.device)
+            if (member != null && device != null) words.text(key, "device" to device, "member" to member) else null
+        }
+        "renameDevice" -> {
+            val device = shown(change.device)
+            if (member != null && device != null && label != null) words.text(key, "device" to device, "label" to label, "member" to member) else null
+        }
+        "claimSeat" -> if (member != null && label != null) words.text(key, "seat" to member, "label" to label) else null
+        "setAim" -> {
+            val epic = shown(change.epic)
+            val to = change.kpi
+            val from = change.replaces
+            when {
+                team == null || epic == null || to == null -> null
+                from == null -> words.text(key, "team" to team, "epic" to epic, "kpi" to kpi(to))
+                else -> words.text("root.changeAim", "team" to team, "epic" to epic, "from" to kpi(from), "to" to kpi(to))
+            }
+        }
+        "clearAim" -> {
+            val epic = shown(change.epic)
+            val id = change.kpi
+            if (team != null && epic != null && id != null) words.text(key, "team" to team, "epic" to epic, "kpi" to kpi(id)) else null
+        }
+        "setTarget" -> {
+            val id = change.kpi
+            val unitId = change.unit
+            val value = shown(change.value)
+            val by = shown(change.by)
+            if (unit == null || unitId == null || id == null || value == null || by == null) null
+            else names.target(org, unitId, id)?.let { current ->
+                words.text("root.changeTarget", "unit" to unit, "kpi" to kpi(id), "currentValue" to shownLabel(current.value), "currentBy" to shownLabel(current.by), "value" to value, "by" to by)
+            } ?: words.text(key, "unit" to unit, "kpi" to kpi(id), "value" to value, "by" to by)
+        }
+        "clearTarget" -> change.kpi?.let { id -> if (unit != null) words.text(key, "unit" to unit, "kpi" to kpi(id)) else null }
+        "setUnitBudget" -> {
+            val usd = change.weeklyBudgetUsd
+            val unitId = change.unit
+            if (unit == null || unitId == null || usd == null) null
+            else names.budget(org, unitId)?.let { before -> words.text("root.changeUnitBudget", "unit" to unit, "from" to before, "to" to usd) }
+                ?: words.text(key, "unit" to unit, "usd" to usd)
+        }
+        // The wire does not carry the amount that is taken away: it is said from what the org holds, and the node's words stand where that cannot be read.
+        "clearUnitBudget" -> change.unit?.let { id -> names.budget(org, id)?.let { usd -> if (unit != null) words.text(key, "unit" to unit, "usd" to usd) else null } }
+        "setTalkCustody" -> {
+            val custody = change.custody
+            when {
+                team == null || custody == null -> null
+                "browser" in custody -> words.text("root.talkWithBrowsers", "team" to team)
+                "hardware" in custody -> words.text("root.talkWithHardwareOnly", "team" to team)
+                else -> null
+            }
+        }
+        "unitChange" -> {
+            val lines = change.changes
+            if (member != null && unit != null && lines != null) words.text(key, "agent" to member, "unit" to unit, "changes" to lines.joinToString("; ") { shownLabel(it) }) else null
+        }
+        else -> null
+    }
+}

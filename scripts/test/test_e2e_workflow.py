@@ -57,6 +57,16 @@ class TheSuiteInParts(unittest.TestCase):
                 self.assertNotIn('e2e:browsers', candidate.get('run', ''))
                 self.assertNotIn('firefox', str(candidate.get('with', {})))
 
+    def test_the_names_a_request_page_looks_up_are_counted_once_in_the_job_that_installs_a_whole_chromium(self) -> None:
+        engines = DOCUMENT['jobs']['engines']
+        runs = ' '.join(candidate.get('run', '') for candidate in engines['steps'])
+        self.assertEqual(runs.count('npm run e2e:names'), 1)
+        action = next(candidate for candidate in engines['steps'] if candidate.get('uses') == './.github/actions/playwright')
+        self.assertIn('chromium', action['with']['browsers'].split(), 'the headless shell has no part that looks names up ahead of time and counts 0 for any page')
+        for candidate in JOB['steps']:
+            with self.subTest(step=candidate.get('name')):
+                self.assertNotIn('e2e:names', candidate.get('run', ''))
+
     def test_the_parts_keep_their_artifacts_apart(self) -> None:
         names = [candidate['with']['name'] for candidate in JOB['steps'] if str(candidate.get('uses', '')).startswith('actions/upload-artifact@')]
         self.assertEqual(len(names), 2)

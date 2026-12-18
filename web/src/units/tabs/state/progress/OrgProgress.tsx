@@ -8,6 +8,7 @@ import { useI18n } from '../../../../i18n'
 import { Icon } from '../../../../icons/Icon'
 import { IconButton } from '../../../../icons/IconButton'
 import { useRead } from '../../../../reading/useRead'
+import { knownReasonCode } from '../../../../shared/reasonCode'
 import { Skeleton } from '../../../../shared/Skeleton'
 import { teamsUnder } from '../../../subtree'
 import { daysOf, teamRowsOf } from './progressModel'
@@ -37,6 +38,11 @@ export function OrgProgress({ org, chart, unit }: { org: string; chart: OrgChart
   if (reading.status === 'unreadable' && reading.failures.some((failure) => isRefused(failure.cause))) return null
   const progress = reading.status === 'complete' ? reading.value : reading.status === 'partial' ? reading.readSoFar : undefined
   const unavailable = reading.status === 'partial' ? reading.missing.flatMap((one) => (one.state === 'unreadable' ? [one.part] : [])) : []
+  // The line of a team that could not report: the code's sentence when the node gave a code this client knows, and never the node's own text.
+  const failedLine = (team: string): string => {
+    const code = knownReasonCode(progress?.unavailable.find((one) => one.team === team)?.code)
+    return code === undefined ? t.unitState.progress.teamFailed(labelOf(team)) : t.unitState.progress.teamFailedFor(labelOf(team), t.app.reasonCodes[code])
+  }
   return (
     <section className="op" aria-label={t.unitState.progress.title}>
       <div className="op-period" role="group" aria-label={t.unitState.progress.period}>
@@ -58,7 +64,7 @@ export function OrgProgress({ org, chart, unit }: { org: string; chart: OrgChart
           <Teams progress={progress} labelOf={labelOf} />
           {unavailable.map((team) => (
             <div key={team} className="op-fail" role="status">
-              <span>{t.unitState.progress.teamFailed(labelOf(team))}</span>
+              <span>{failedLine(team)}</span>
               <IconButton icon="refresh" onClick={readAgain} />
             </div>
           ))}

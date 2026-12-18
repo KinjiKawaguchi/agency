@@ -14,7 +14,9 @@ use crate::talk::{PostMessage, PostOpener, TalkReady, TalkSigning};
 use agency_proto::PublicKey;
 use desktop_client::{ReadTransport, WriteTransport, signin::KeptFor};
 use desktop_components::Prose;
-use desktop_decide::{BookStore, DeviceKey, DeviceNode, KeyStore, RawKey, replace_device_key};
+use desktop_decide::{
+    BookStore, DeviceKey, DeviceNode, Hold, KeyStore, RawKey, replace_device_key,
+};
 use desktop_pairing::HttpDeviceNode;
 use desktop_pairing::{Failure, NameProblem, Screen, name_problem};
 use desktop_talk::Place;
@@ -75,6 +77,10 @@ pub struct KeyAndNode<K, N> {
     /// backend holds, never from what the node said, and cleared by any other answer.
     refused: Option<PublicKey>,
     replacement: Option<Replacement<K>>,
+    /// The pair's hold, taken before the key was opened or made and kept for as long as this backend lives, so that a run
+    /// that forgets pending keys finds the pair held while a page may ask with the key, an ask is in flight, or a request
+    /// of this key is yet to be read.
+    hold: Option<Hold>,
 }
 
 /// What makes the new key of a pair: given the public key that was refused, the key that takes its place, or `None`.
@@ -87,7 +93,16 @@ impl<K, N> KeyAndNode<K, N> {
             node,
             refused: None,
             replacement: None,
+            hold: None,
         }
+    }
+
+    /// The backend that holds the pair of its key until it is dropped: when the page closes, the backend goes with it and
+    /// the pair is let go.
+    #[must_use]
+    pub fn holding(mut self, hold: Hold) -> Self {
+        self.hold = Some(hold);
+        self
     }
 
     /// The backend that makes a new key through `store`, kept in `books`, for the pair of its key.

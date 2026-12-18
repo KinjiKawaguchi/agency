@@ -4,7 +4,8 @@
 use crate::push_facts::{recovery_facts, unit_facts};
 use agency_core::config::PushConfig;
 use agency_core::notice::{
-    recovery_text, request_text, root_change_text, team_node_key, team_node_name, unit_text,
+    approved_text, recovery_text, request_text, root_change_text, team_node_key, team_node_name,
+    unit_text,
 };
 use agency_core::ports::{Clock, Notifier};
 use agency_core::push::{Notice, NoticeKind, PushError};
@@ -204,6 +205,19 @@ pub fn payload(notice: &Notice, node: Option<&str>) -> Value {
             ),
             json!({ "type": "decision", "org": org, "team": team, "id": id }),
         ),
+        NoticeKind::RootApproved {
+            org,
+            id,
+            device,
+            version,
+            what,
+        } => {
+            let (title, body) = approved_text(org, device, what.as_deref());
+            (
+                json!({ "title": title, "body": body }),
+                json!({ "type": "approved", "org": org, "id": id, "device": device, "version": version }),
+            )
+        }
         NoticeKind::Recovery {
             org,
             started_at,

@@ -7,16 +7,20 @@ use agency_proto::{
     AccountKey, Device, DeviceChange, DeviceOp, EnvelopeId, Kind, Signed, Timestamp,
 };
 mod common;
+use common::agent_settings_vectors::{org_with_agent_settings, org_with_refused_agent_settings};
 use common::agent_unit_key_vectors::{
-    agent_unit_keys_vectors, agent_unit_limits_optional_vectors, label_fold_vectors,
+    agent_unit_keys_vectors, agent_unit_limits_optional_vectors, agent_unit_whole_subtree_vectors,
+    label_fold_vectors,
 };
 use common::device_vectors::*;
+use common::held_approval_vectors::held_approval_vectors;
 use common::org_vectors::*;
 use common::plugin_vectors::{
     part_tones, plugin_kept_key, plugin_malformed_known_part, plugin_rule_items,
     plugin_translations, plugin_vectors,
 };
 use common::read_vectors::*;
+use common::root_approval_vectors::root_approval_vectors;
 use common::unit_key_vectors::unit_keys_vectors;
 use common::weak_key_vectors::weak_keys_vectors;
 use common::*;
@@ -139,6 +143,10 @@ fn vectors_match_testdata() {
                 "orgWithTeamTalk",
                 org_with_team_talk(&key, &in_units_signed),
             ),
+            (
+                "orgWithTeamParticipants",
+                org_with_team_participants(&key, &in_units_signed),
+            ),
             ("rootRecoveryNode", root_recovery_node(&key, &org)),
             ("pluginRuleItems", plugin_rule_items()),
             ("partTones", part_tones()),
@@ -153,6 +161,24 @@ fn vectors_match_testdata() {
                 "agentUnitLimitsOptional",
                 agent_unit_limits_optional_vectors(&key, &org),
             ),
+            (
+                "orgWithTeamParticipantsRefused",
+                org_with_refused_team_participants(&key, &in_units_signed),
+            ),
+            ("rootApproval", root_approval_vectors(&key)),
+            (
+                "agentUnitWholeSubtree",
+                agent_unit_whole_subtree_vectors(&key, &org),
+            ),
+            (
+                "orgWithAgentSettings",
+                org_with_agent_settings(&key, &in_units_signed),
+            ),
+            (
+                "orgWithAgentSettingsRefused",
+                org_with_refused_agent_settings(&key, &in_units_signed),
+            ),
+            ("heldApproval", held_approval_vectors(&key)),
         ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");

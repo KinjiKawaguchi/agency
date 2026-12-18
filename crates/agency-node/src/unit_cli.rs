@@ -331,10 +331,15 @@ pub async fn unit_set(node: &Node, args: UnitSet) -> Result<()> {
         format!("Changed unit {} of org {}", args.unit, args.org),
         &doc,
     );
-    if is_placed_here && node.config().hosted(&org, &unit).is_none() {
-        println!(
-            "No harness runs it here yet: add team {unit} of org {org} to the teams of config.json and restart the node."
-        );
+    if is_placed_here && node.hosted(&org, &unit).is_none() {
+        let unserved = node.served_teams().unserved;
+        let why = unserved
+            .iter()
+            .find(|one| one.org == org && one.team == unit);
+        match why {
+            Some(why) => println!("{}", why.line()),
+            None => println!("No harness runs it here yet."),
+        }
     }
     Ok(())
 }

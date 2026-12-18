@@ -24,8 +24,9 @@ const CLOSE: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/close";
 const AGENT_MESSAGE_ROUTE: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/agent-messages";
 const ORG_AGENT_MESSAGES: &str = "/api/orgs/{org}/agent-messages";
 
-/// A request's document is up to 40,000 characters, which is more than the Client API's 64 KiB in most scripts.
-const ASK_BODY_LIMIT: usize = 256 * 1024;
+/// A request's document is up to 40,000 characters, its explanation's two mocks 60,000 each and its page 200,000, which
+/// are up to 4 bytes each in UTF-8: far more than the Client API's 64 KiB.
+const ASK_BODY_LIMIT: usize = 2 * 1024 * 1024;
 
 const OWNER_ONLY: &str =
     "only the node's owner, and the agents on its machine, use an agent's tools";

@@ -71,7 +71,7 @@ class UnitTasksHostTest {
             private val progress = ProjectProgressReads { org ->
                 assertEquals("acme", org); reads.incrementAndGet()
                 ProgressRead.Ready(ProjectsProgress("acme", "2026-11-24T12:00:00Z", listOf(1, 3, 5, 12, 24),
-                    listOf(ProjectProgress("app", "10", listOf(1, 0, 2, 0, 0), "2026-11-24T11:00:00Z", 0)), emptyList(), emptyList()))
+                    listOf(ProjectProgress("app", "10", listOf(1, 0, 2, 0, 0), "2026-11-24T11:00:00Z", 0, null)), emptyList(), emptyList()))
             }
             private val states = object : UnitStates {
                 override fun view(org: String, team: String) = teamViewOf(agents = { UnitRead.Ready(emptyList()) })
@@ -89,7 +89,7 @@ class UnitTasksHostTest {
         compose.waitUntil(5000) { compose.onAllNodesWithText("Projects 1").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(0, reads.get())
         compose.onNodeWithText("Projects 1").performClick()
-        compose.waitUntil(5000) { compose.onAllNodesWithContentDescription("Readable screens: 3 progress items").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5000) { compose.onAllNodesWithContentDescription("Readable screens: 0 of 0 tasks done").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, reads.get())
     }
 }

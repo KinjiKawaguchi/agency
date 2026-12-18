@@ -15,5 +15,11 @@ public struct Instant: Decodable, Equatable, Hashable, Comparable, Sendable {
         self.date = date
     }
 
+    /// The moment `date`, as the text the node says it in.
+    public init(_ date: Date) {
+        text = Timestamp.string(from: date)
+        self.date = date
+    }
+
     public static func < (left: Instant, right: Instant) -> Bool { left.date < right.date }
 }

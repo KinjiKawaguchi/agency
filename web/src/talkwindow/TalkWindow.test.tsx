@@ -188,6 +188,31 @@ describe('what the window keeps', () => {
     expect(await within(window).findByRole('textbox', { name: 'Message to Lead' })).toBeInTheDocument()
   })
 
+  it('docked, is a sidebar: its edge makes it wider with the keys, the page leaves it that room, the width is kept, and Enter on the edge minimizes it', async () => {
+    const user = userEvent.setup()
+    window.innerWidth = 2000
+    keep({ ...OPEN_LEAD, layout: 'docked' })
+    renderApp({ path: '/settings', node: nodeWith(), enrolled: true })
+    const window_ = await frame()
+    const edge = within(window_).getByRole('separator', { name: 'Width of Talk' })
+    expect(edge).toHaveAttribute('aria-valuenow', '330')
+    expect(window_.style.width).toBe('330px')
+    edge.focus()
+    await user.keyboard('{ArrowLeft}{ArrowLeft}')
+    expect(window_.style.width).toBe('362px')
+    expect(document.documentElement.style.getPropertyValue('--talk-docked-w')).toBe('362px')
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.talk') ?? '{}')).toMatchObject({ width: 362 })
+    await user.keyboard('{Enter}')
+    expect(kept().presence).toBe('minimized')
+    expect(within(window_).queryByRole('separator', { name: 'Width of Talk' })).toBeNull()
+  })
+
+  it('floating, has no sidebar edge', async () => {
+    keep(OPEN_LEAD)
+    renderApp({ path: '/settings', node: nodeWith(), enrolled: true })
+    expect(within(await frame()).queryByRole('separator', { name: 'Width of Talk' })).toBeNull()
+  })
+
   it('does not take the keyboard from the page when it is found open', async () => {
     keep(OPEN_LEAD)
     renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
@@ -317,6 +342,7 @@ describe('the states of the window', () => {
     keep(OPEN_LEAD)
     renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
     await within(await frame()).findByRole('textbox', { name: 'Message to Lead' })
+    await user.click(await screen.findByRole('button', { name: 'Search and narrow' }))
     await user.click(await screen.findByRole('searchbox', { name: 'Search requests' }))
     await user.keyboard('{Escape}')
     await frame()

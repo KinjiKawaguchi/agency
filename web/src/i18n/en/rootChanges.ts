@@ -1,5 +1,6 @@
 // Changes held for the signature of the root key, as the inbox and the budget of a unit tell them.
 // A file of its own with no runtime import, so that the word generator of the desktop can read it.
+import type { HeldChangeWords } from '../heldWords'
 import type { Around } from './around'
 
 export const rootChanges = {
@@ -12,4 +13,6 @@ export const rootChanges = {
   removeDevice: (device: string, member: string) => `Remove device ${device} of ${member}`,
   renameDevice: (device: string, label: string, member: string) => `Rename device ${device} of ${member} to ${label}`,
   command: ['Sign them together on the root key’s node: run ', ' there.'] satisfies Around,
+  /** English shows the node's own English for the kinds beyond the four above; only a language that words them has these. */
+  held: undefined as HeldChangeWords | undefined,
 }

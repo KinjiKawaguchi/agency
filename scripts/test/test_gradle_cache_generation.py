@@ -124,7 +124,8 @@ class TheKeyIsComputedInOnePlace(unittest.TestCase):
                 self.assertEqual(cache['with']['path'], '${{ env.GRADLE_USER_HOME }}/caches')
                 # The job that saves on main is the one whose cache step does not say `save: 'false'`, and only it tells the action so.
                 saves = cache['with'].get('save') != 'false'
-                self.assertEqual((key.get('with') or {}).get('saves') == 'true', saves)
+                # compose-inbox is three shards: the cache step and the key say `${{ matrix.saves }}`, and test_android_inbox_workflow.py has one shard say 'true'.
+                self.assertEqual((key.get('with') or {}).get('saves') in ('true', '${{ matrix.saves }}'), saves)
                 self.assertEqual((key.get('with') or {}).get('project', 'inbox'), 'protocol' if name == 'android-protocol.yml' else 'inbox')
                 self.assertEqual(key.get('if'), cache.get('if'), 'a job that skips the cache does not compute its key')
 
