@@ -158,7 +158,7 @@ struct UnitsPage: View {
                 ),
                 member: stack(isSplit: isSplit).showsMember ? opened.map { opened in memberPage(opened, chart: chart, tree: tree, grouped: grouped, org: org, isSplit: isSplit) } : nil,
                 page: { unit in
-                    UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { access(of: $0, org: org, unit: unit?.id) }, requested: $tab, actions: { one in
+                    UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { access(of: $0, org: org, unit: unit?.id) }, requested: $tab, crumbs: crumbs(of: unit, in: tree), onOpenUnit: { choose($0) }, onOpenHead: { openHead($0, of: unit) }, actions: { one in
                         NewTaskHeadAction(tickets: tickets, org: org, unit: one.id, tree: tree)
                     }) { tab in
                         frame(of: tab, unit: unit, chart: chart, tree: tree, org: org)
@@ -355,6 +355,19 @@ struct UnitsPage: View {
     private func head(of unit: ChartUnit?, in chart: OrgChartAnswer) -> ChartMember? {
         guard let id = unit?.head else { return nil }
         return chart.members.first { $0.id == id }
+    }
+
+    /// The crumbs over a unit's page; none for a unit the chart does not have.
+    private func crumbs(of unit: ChartUnit?, in tree: UnitTree) -> UnitCrumbs {
+        guard let unit else { return UnitCrumbs(path: []) }
+        return UnitCrumbs(path: tree.pathOf(unit.id))
+    }
+
+    /// The unit's head, whose page opens as it does from a row of the tree, and whose way back leads to this unit.
+    private func openHead(_ head: ChartMember, of unit: ChartUnit?) {
+        guard let unit else { return }
+        heldStart = nil
+        opened = OpenedMember(id: head.id, place: unit.id)
     }
 
     private func open(_ agent: TalkableAgent) { talk?.open(TalkTarget(agent)) }
