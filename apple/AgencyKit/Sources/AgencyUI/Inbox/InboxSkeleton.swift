@@ -5,8 +5,15 @@ import SwiftUI
 /// The inbox before the node has answered: the words the app knows, and a bar where a number, a name, a time or a title will be. The shape of
 /// the cards is the shape of the real ones. No number is made up.
 struct InboxSkeleton: View {
+    /// Whether the band of the filter and search icons stands above the kinds, as it does over the loaded list, so that nothing moves down when the answer comes. A single decided
+    /// request has no band, and says so.
+    var holdsFilterBand = true
+
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
+            if holdsFilterBand {
+                InboxFilterBand(query: .constant(InboxQuery()), line: "", isFilterOpen: .constant(false), isEnabled: false)
+            }
             InboxKindChips(filter: .constant(.all), isEnabled: false)
             ForEach(0..<3, id: \.self) { _ in card }
         }

@@ -58,6 +58,7 @@ struct FlatThemeGuardTests {
     static let switches = [
         "AgencyKit/Sources/AgencyUI/Evaluation/NodeSpeedView.swift",
         "AgencyKit/Sources/AgencyUI/Settings/VoiceLanguageTabs.swift",
+        "AgencyKit/Sources/AgencyUI/OrgUnits/UnitTasksTab.swift",
     ]
 
     /// The screens whose bars are `GaugeBar`s, each of which draws no capsule track of its own.

@@ -49,6 +49,7 @@ struct UnitTreeGuardTests {
         ("UnitBudgetTab.swift", "UnitBudgetChangeControls(change: change, budgets: budgets, org: org, unit: unit, tree: tree)", "the owner's controls stand under the weekly amounts, drawn only once the node has given them"),
         ("UnitBudgetTab.swift", "await change.refresh(org: org)", "what the root's node holds for the owner to sign is read again with the rest of the tab"),
         ("UnitBudgetChangeControls.swift", "if change.canChange(org: org), answer != nil {", "the controls are drawn only for the owner of the org's root key on a node that takes the change, and never before the budgets are read"),
+        ("UnitBudgetChangeControls.swift", "ScrollView { content } .scrollDismissesKeyboard(.interactively) .presentationDetents([.medium, .large])", "the budget sheet scrolls, so that its buttons are reached at the largest text size with the number pad up, and a drag puts the pad away"),
         ("UnitBudgetChangeControls.swift", ".disabled(isWaiting)", "a second change is not sent while one waits for the signature"),
         ("UnitBudgetChangeControls.swift", "if parent != nil {", "the button is drawn only when the sheet can say what stands above the unit"),
         ("UnitBudgetChangeControls.swift", "let before = answer guard await change.send(org: org, unit: unit, value: value)", "the budgets the amounts are worked out from are those read before the change is sent, not after"),
@@ -142,7 +143,7 @@ struct UnitTreeGuardTests {
         ("UnitTaskRows.swift", "{ asked += UnitTaskItems.page }", "each ask for more adds one page of rows"),
         ("UnitTaskRows.swift", "ForEach(UnitTaskList.rows(of: projects)) { project in", "the projects are by state, then priority"),
         ("UnitTaskRows.swift", "let (done, total) = UnitTaskItems.progress(of: project)", "a project shows how many of its tasks are done, out of all of them"),
-        ("UnitTasksTab.swift", "Button(Ja.UnitTasks.Filters.remove) { filters = .none }.font(.subheadline).buttonStyle(.plain).foregroundStyle(Color.accentColor)", "the button that takes the narrowings off is the size and colour of the choices beside it"),
+        ("UnitTasksTab.swift", "Button(Ja.UnitTasks.Filters.remove) { filters = .none } .font(.subheadline).buttonStyle(.plain).foregroundStyle(Color.accentColor)", "the button that takes the narrowings off is the size and colour of the choices beside it"),
         ("UnitTasksTab.swift", ".overlay(Theme.controlCorner.stroke(Theme.hairline, lineWidth: 1))", "the placeholder of a switch has the corner of a control"),
         ("UnitTaskRows.swift", ".overlay(Theme.controlCorner.stroke(Theme.hairline, lineWidth: 1))", "a tag has the corner of a control"),
         ("UnitTasksTab.swift", "let teamName: ((String) -> String)? = scoped.teams.count > 1 ?", "the team is named on a row only where tasks come from more than one team"),
@@ -197,6 +198,12 @@ struct UnitTreeGuardTests {
         ("UnitTreeRows.swift", "if let agent = member.talk { TalkToButton(agentLabel: member.member.label) { onTalk(agent) } }", "the talk bubble is only for an agent the node lists a conversation for, and it opens that agent's conversation"),
         ("UnitTreeRows.swift", "if depth >= UnitLayout.saysLevelFrom {", "a deep row says its level, since the steps no longer do"),
         ("UnitTreeRows.swift", "case .unknown: Color.clear.frame(width: 20, height: 20)", "a member of a kind this app does not know is not taken for a person"),
+        ("UnitTreeView.swift", ".frame(maxWidth: .infinity, alignment: .leading) .contentShape(Rectangle()) } .buttonStyle(.plain)", "a line of the pinned stack is touched along its whole width, not only on its words"),
+        ("UnitTreeRows.swift", ".contentShape(ReachLeft(by: Self.foldReach))", "the fold's touch grows to a target's width to the left, so that a near miss does not open the unit"),
+        ("UnitTreeRows.swift", ".frame(minHeight: Theme.minTarget) .contentShape(Rectangle()) } .buttonStyle(.plain) .accessibilityAddTraits(.isLink)", "a member's name is a target of 44 points"),
+        ("UnitTreeRows.swift", ".padding(.trailing, Theme.rowInset) .frame(minHeight: Theme.minTarget)", "a member's row is as high as a target"),
+        ("MemberPageView.swift", ".frame(minHeight: Theme.minTarget, alignment: .leading).contentShape(Rectangle())", "a unit of the member's places is a target of 44 points"),
+        ("MemberPageView.swift", ".frame(minHeight: Theme.minTarget) .contentShape(Rectangle())", "a held task of the member is a target of 44 points"),
     ]
 
     @Test("every line that draws the tree from the model's rows is there")

@@ -57,10 +57,10 @@ struct FlatStyleSnapshotTests {
             let tabs = UnderlineTabs(items: ["A", "B", "C"], title: { $0 }, selection: .constant("B"))
             let pixels = Pixels(Snapshot.capture("flat-tabs", tabs, scheme: scheme))
             let centers: [CGFloat] = [16 + 59.7, 16 + 179, 16 + 298.3]
-            #expect(pixels.isDrawn(centers[1], 16 + 38.5), "the shown tab is underlined (\(scheme))")
-            #expect(pixels.at(centers[1], 16 + 38.5) != pixels.at(centers[1], 16 + 39.6), "in the ink, not in the hairline's color (\(scheme))")
-            #expect(pixels.isBackground(centers[0], 16 + 38.5) && pixels.isBackground(centers[2], 16 + 38.5), "the others are not (\(scheme))")
-            #expect(centers.allSatisfy { pixels.isDrawn($0, 16 + 39.6) }, "one hairline under all (\(scheme))")
+            #expect(pixels.isDrawn(centers[1], 16 + 42.5), "the shown tab is underlined (\(scheme))")
+            #expect(pixels.at(centers[1], 16 + 42.5) != pixels.at(centers[1], 16 + 43.6), "in the ink, not in the hairline's color (\(scheme))")
+            #expect(pixels.isBackground(centers[0], 16 + 42.5) && pixels.isBackground(centers[2], 16 + 42.5), "the others are not (\(scheme))")
+            #expect(centers.allSatisfy { pixels.isDrawn($0, 16 + 43.6) }, "one hairline under all (\(scheme))")
             #expect(centers.allSatisfy { pixels.isBackground($0, 16 + 8) }, "no fill and no tray behind a tab (\(scheme))")
         }
     }
@@ -75,9 +75,9 @@ struct FlatStyleSnapshotTests {
         for scheme in Self.schemes {
             for shown in [0, 1, 4] {
                 let pixels = Pixels(Snapshot.capture("flat-tabs-long-\(shown)", UnderlineTabs(items: words, title: { $0 }, selection: .constant(words[shown])), scheme: scheme))
-                let drawn = stride(from: CGFloat(16), through: 373, by: 1).contains { x in stride(from: CGFloat(16), through: 54, by: 1).contains { pixels.isDrawn(x, $0) } }
+                let drawn = stride(from: CGFloat(16), through: 373, by: 1).contains { x in stride(from: CGFloat(16), through: 58, by: 1).contains { pixels.isDrawn(x, $0) } }
                 #expect(!drawn, "no tab of an equal row is drawn (\(scheme), \(words[shown]) shown)")
-                #expect(pixels.isDrawn(200, 16 + 39.6), "the hairline is under the whole row all the same (\(scheme))")
+                #expect(pixels.isDrawn(200, 16 + 43.6), "the hairline is under the whole row all the same (\(scheme))")
             }
         }
     }
