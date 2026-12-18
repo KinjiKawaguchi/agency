@@ -202,8 +202,8 @@ org's, not the unit's), the number written as the Results tab writes it, the day
 the same trend. While the numbers are read the cards hold bars and no number; a KPI with no number
 says so; a KPI the answer carries no series for draws nothing. A node that refuses the numbers (not the
 owner, or the org not its own) and a page with no source draw nothing and say nothing; a failed read is
-said once above the cards and the cards hold no number. Entering a number and the history of the
-numbers are not drawn.
+said once above the cards and the cards hold no number. For the owner, whose numbers these are,
+each card also ends with the two buttons of "Entering the owner's numbers" below.
 
 ### Setting a target
 
@@ -256,6 +256,36 @@ not a day of the calendar, an answer for another org, or a KPI with no id or lab
 unit or a `goodWhen` the app does not know is kept as unknown, and a key that is null is absent.
 Nothing is filled in: a day with no number stays a gap, never 0. `AdmittedOutcomes` puts it under
 the same boundary as the other organization reads (`spec/android-organization-reads`).
+
+## Entering the owner's numbers
+
+`UnitPageReads.outcomeNumbers` (`OutcomeNumbers`) lists and enters the numbers of a KPI. The owner's
+alone, as the reads above are: the node answers anyone else 403 and a guest or an org of no account is
+not sent. The buttons of a card (「履歴を見る」, 「数値を入れる」) are there only when the numbers' own
+reading answered with that KPI, so a refusal, a failure and a reading still going show none.
+
+- **The write** is `POST /api/orgs/<org>/outcomes/observations`, the account's session write (the
+  write token read first, asked again once for the node's refusal of a stale one), not a decision a
+  device signs. Its body is the KPI, the day and the number and no other member: the node sets who
+  entered it and when, and a note and a connector are not sent. The number is written as the decimal
+  that was typed, never through a floating-point number (`1.0E7`). The route is in `WRITE_ROUTES`.
+- **An entry is not repeatable**: a second one for the day is another entry (it wins in every
+  reading, and the first stays in the history). So a write whose answer did not come, or came as
+  another KPI, day or number than was asked, is `NotKnown`, never a failure and never done, and the
+  app never sends it again by itself. One entry is under way at a time; the save button is disabled
+  while it is, so a double tap makes one entry. After an entry that may have gone out (saved or not
+  known) the page reads the numbers again, and the history, when it is open.
+- **What is typed** is checked as the node checks it before it is sent (`checkNumber`): a day not
+  more than one day ahead of the node's today (the `until` of its numbers, never the phone's clock)
+  and not older than ten years, which is also all the date picker offers; a number of digits, a sign
+  and a point, at most 1e15 in size. The node still decides. Nothing typed is kept when the form is
+  left, and the number is cleared once the node has saved it.
+- **The history** (`GET …/outcomes/observations?kpi=<id>&limit=100`) is read once it is unfolded:
+  newest first, an entry a later one for its day replaced is greyed and marked, not hidden. Each
+  entry must be of the KPI asked for, and a list longer than the limit refuses the answer.
+- **What is said** is the web's words (`outcomes.enter`, `outcomes.history`): a full measure (409) and
+  a non-owner (403) in the form's own words, the node's reason for a 400, the status's sentence for
+  any other refusal, and that it is not known whether it took effect.
 
 ## Results tab
 
