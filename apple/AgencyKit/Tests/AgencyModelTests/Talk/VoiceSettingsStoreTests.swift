@@ -9,6 +9,7 @@ private struct Places: SpeechInput {
     func availability(of language: SpeechLanguage) -> SpeechAvailability { places[language] ?? .unavailable(.languageNotSupported) }
     func listen(in language: SpeechLanguage, mayUseServers: Bool) -> AsyncStream<SpeechEvent> { AsyncStream { $0.finish() } }
     func stop() {}
+    func leave() {}
 }
 
 @Suite("VoiceSettingsStore")
