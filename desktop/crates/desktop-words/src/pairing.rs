@@ -270,6 +270,16 @@ impl Words {
         }
     }
 
+    /// The key kept could not be opened, or none could be made: nothing was sent.
+    pub const fn pairing_key_unusable(self) -> &'static str {
+        match self {
+            Self::English => "This app’s key could not be opened or made, so nothing was sent.",
+            Self::Japanese => {
+                "このアプリの鍵を開けなかったか、作れなかったため、何も送っていません。"
+            }
+        }
+    }
+
     /// The node did not answer: nothing was asked.
     pub const fn pairing_unreachable(self) -> &'static str {
         match self {
@@ -337,6 +347,7 @@ mod tests {
             words.pairing_keys_changed().to_owned(),
             words.pairing_keys_not_written().to_owned(),
             words.pairing_keys_not_confirmed().to_owned(),
+            words.pairing_key_unusable().to_owned(),
             words.pairing_entry_decide().to_owned(),
             words.pairing_entry_talk().to_owned(),
             words.pairing_first_name(PairingSystem::Windows).to_owned(),
@@ -438,6 +449,11 @@ mod tests {
                 assert!(text.ends_with(way_on), "{text}");
                 assert!(!text.contains('{') && !text.contains(':'), "{text}");
             }
+            let nothing_sent = match words {
+                Words::English => "nothing was sent",
+                Words::Japanese => "何も送っていません",
+            };
+            assert!(words.pairing_key_unusable().contains(nothing_sent));
             assert!(!words.pairing_keys_unread().contains("deleted"));
             let (deleted, kept) = match words {
                 Words::English => ("was deleted", "was kept"),
