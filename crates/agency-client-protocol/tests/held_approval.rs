@@ -282,15 +282,36 @@ fn terms_that_are_not_exactly_what_the_node_answers_are_refused() {
     }
 }
 
+/// The terms as the node answers them, padded in one note to exactly `size` bytes.
+fn terms_of_size(size: usize) -> String {
+    let mut padded = terms();
+    padded["change"]["changes"] = json!([""]);
+    let base = padded.to_string().len();
+    padded["change"]["changes"] = json!(["x".repeat(size - base)]);
+    let text = padded.to_string();
+    assert_eq!(text.len(), size);
+    text
+}
+
 #[test]
-fn terms_over_the_limit_are_refused_whole() {
-    let mut big = terms();
-    big["change"]["changes"] = json!(vec!["x".repeat(1000); 70]);
-    assert!(big.to_string().len() > 65_536);
-    assert_eq!(read_held_terms(big.to_string()).unwrap_err(), BAD);
-    let mut fits = terms();
-    fits["change"]["changes"] = json!(vec!["x".repeat(1000); 10]);
-    assert!(read_held_terms(fits.to_string()).is_ok());
+fn terms_of_more_than_the_limit_are_refused_whole_and_the_limit_itself_is_read() {
+    assert!(read_held_terms(terms_of_size(65_536)).is_ok());
+    assert_eq!(read_held_terms(terms_of_size(65_537)).unwrap_err(), BAD);
+    assert_eq!(read_held_terms(terms_of_size(70_000)).unwrap_err(), BAD);
+    let (phone, body) = phone();
+    let attempt = |size: usize| {
+        let field = |name: &str| body[name].as_str().unwrap().to_owned();
+        prepare_held_approval(
+            terms_of_size(size),
+            text(&phone, "signer"),
+            text(&phone, "publicKey"),
+            field("at"),
+            field("ends"),
+            field("once"),
+        )
+    };
+    assert!(attempt(65_536).is_ok());
+    assert_eq!(attempt(65_537).unwrap_err(), BAD);
 }
 
 fn prepare_times(at: &str, ends: &str) -> Result<Arc<PreparedHeldApproval>, ProtocolError> {
