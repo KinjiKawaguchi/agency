@@ -47,6 +47,27 @@ ENVIRONMENT_WRITES = (
     "gh api graphql -f query='mutation { updateEnvironment(input: {environmentId: \"EN_y\", reviewers: []}) { environment { id } } }'",
     "gh api graphql -f query='mutation { deleteEnvironment(input: {id: \"EN_y\"}) { clientMutationId } }'",
     "gh api graphql -f query='mutation { createEnvironment(input: {repositoryId: \"R_x\", name: \"apple-release\"}) { environment { id } } }'",
+    # Writes whose tool sends a body or a method in a way of its own: the hook does not read flags, it lets through only a plain `gh api` read.
+    f'curl -T env.json -H "Authorization: Bearer $T" https://api.github.com/{ENVIRONMENT}',
+    f'curl --upload-file env.json -H "Authorization: Bearer $T" https://api.github.com/{ENVIRONMENT}',
+    f"wget --post-data='{{\"name\":\"*\"}}' --header='Authorization: Bearer x' https://api.github.com/{POLICIES}",
+    f'wget --method=PUT --body-file=env.json https://api.github.com/{ENVIRONMENT}',
+    f'http PUT https://api.github.com/{ENVIRONMENT} Authorization:"Bearer x" reviewers:=[]',
+    f'http POST https://api.github.com/{POLICIES} name="*"',
+)
+# Reads of an environment that are not one plain `gh api`: refused as well, since a read by another way costs nothing here.
+OTHER_READS = (
+    f'gh api -X GET {POLICIES}',
+    f'gh api --method=GET {ENVIRONMENT}',
+    f'curl -s https://api.github.com/{POLICIES}',
+    f'wget -qO- https://api.github.com/{ENVIRONMENT}',
+    f'gh api {ENVIRONMENT} | gh api --input - {ENVIRONMENT}',
+    f'gh api {ENVIRONMENT}; gh api -XPUT {ENVIRONMENT}',
+    f'gh api {ENVIRONMENT} -fwait_timer=0',
+    f'GH_TOKEN=x gh api {ENVIRONMENT}',
+    f'gh api "{ENVIRONMENT}',
+    f'gh api {ENVIRONMENT} > env.json',
+    f'gh api {ENVIRONMENT} && ls',
 )
 
 
@@ -80,6 +101,7 @@ class WhatIsRefused(unittest.TestCase):
         *GRAPHQL_REVIEWS,
         "gh api graphql -f query='mutation { ApproveDeploy\"ments(input: {}) { deployments { id } } }'",
         *ENVIRONMENT_WRITES,
+        *OTHER_READS,
     )
     ALLOWED = (
         'gh run view 1 --repo acme/app',
@@ -91,11 +113,12 @@ class WhatIsRefused(unittest.TestCase):
         'cat docs/releasing.md',
         'ls',
         '',
-        # Reading an environment, its deployment branch policies and their list goes on.
+        # A plain `gh api` read of an environment, its deployment branch policies and their list goes on.
         f'gh api {ENVIRONMENT}',
-        f'gh api -X GET {POLICIES}',
+        f'gh api {POLICIES} --paginate',
         f'gh api repos/acme/app/environments --jq ".environments[].name"',
-        f'curl -s https://api.github.com/{POLICIES}',
+        f'gh api -H "Accept: application/vnd.github+json" {POLICIES}',
+        f'gh "api" \'{ENVIRONMENT}\'',
         "gh api graphql -f query='{ repository(owner: \"acme\", name: \"app\") { environments(first: 10) { nodes { name } } } }'",
         f'git commit -m "docs: a PUT to {ENVIRONMENT} is the owner\'s"',
     )
@@ -130,6 +153,50 @@ class WhatIsRefused(unittest.TestCase):
     def test_the_refusal_names_who_reviews_and_where(self) -> None:
         for words in ('never approves or rejects', 'never changes an environment', "owner's", 'web screen', 'docs/releasing.md'):
             self.assertIn(words, HOOK.REFUSAL)
+
+
+class Heredocs(unittest.TestCase):
+    """The body of a heredoc is a file's text unless a shell or a language that connects reads it: an honest edit of a file that names these words goes on."""
+
+    LET_THROUGH = (
+        # A language that writes a file and opens no connection.
+        "python3 - <<'EOF'\nfrom pathlib import Path\npath = Path('docs/releasing.md')\n"
+        f"path.write_text(path.read_text().replace('the endpoint', 'the endpoint {PATH} or approveDeployments, or a PUT to {ENVIRONMENT}'))\nEOF",
+        # A file written by `cat`, whose text holds commands that are not run.
+        f"cat > notes.md <<'EOF'\ngh api -X PUT {ENVIRONMENT}\ncurl -X POST https://api.github.com/{PATH}\nEOF",
+        f"cat <<-EOF > notes.md\n\tgh api -X DELETE {POLICIES}/7\n\tEOF\nls",
+        # The quoted delimiter of a heredoc is read without its quotes.
+        f'cat > a.md <<"END"\nwget --post-data=x https://api.github.com/{POLICIES}\nEND',
+    )
+    REFUSED = (
+        # A language that connects, with the request in its body or on its line.
+        f"python3 - <<'EOF'\nimport urllib.request\nurllib.request.urlopen(urllib.request.Request('https://api.github.com/{ENVIRONMENT}', method='PUT'))\nEOF",
+        f"node <<'EOF'\nfetch('https://api.github.com/{PATH}', {{method: 'POST'}})\nEOF",
+        # A shell runs its heredoc's body as commands.
+        f"bash <<'EOF'\ngh api -X PUT {ENVIRONMENT}\nEOF",
+        f"sh -s <<'EOF'\necho x\ncurl -X POST https://api.github.com/{PATH}\nEOF",
+        # A tool that connects outside the heredoc is judged by the whole text, the body included.
+        f"cat > body.json <<'EOF'\n{{\"reviewers\": []}}\nEOF\ngh api -X PUT {ENVIRONMENT} --input body.json",
+        # A heredoc with no end runs to the end of the command.
+        f"bash <<'EOF'\ngh api -X PUT {ENVIRONMENT}",
+        # A heredoc after a here-string on the same line.
+        f"cat <<< x; bash <<EOF\ncurl -X PUT https://api.github.com/{ENVIRONMENT}\nEOF",
+    )
+
+    def test_an_edit_of_a_file_that_does_not_reach_github_goes_on(self) -> None:
+        for command in self.LET_THROUGH:
+            with self.subTest(command):
+                self.assertIsNone(HOOK.refusal_of(bash(command)))
+
+    def test_a_heredoc_that_a_shell_or_a_connecting_language_runs_is_refused(self) -> None:
+        for command in self.REFUSED:
+            with self.subTest(command):
+                self.assertEqual(HOOK.refusal_of(bash(command)), HOOK.REFUSAL)
+
+    def test_the_split_keeps_the_lines_outside_and_gives_the_bodies_apart(self) -> None:
+        outside, bodies = HOOK.split_heredocs("cat > a <<'A'\none\nA\ncat > b <<-B\n\ttwo\n\tB\nls")
+        self.assertEqual((outside, bodies), ("cat > a <<'A'\ncat > b <<-B\nls", 'one\n\ttwo'))
+        self.assertEqual(HOOK.split_heredocs('cat <<A <<B\none\nA\ntwo\nB\nls'), ('cat <<A <<B\nls', 'one\ntwo'))
 
 
 class McpTools(unittest.TestCase):
@@ -222,7 +289,7 @@ class TheSettingsWireIt(unittest.TestCase):
     def test_every_rule_is_a_bash_rule(self) -> None:
         for rule in self.SETTINGS['permissions']['deny']:
             with self.subTest(rule):
-                self.assertRegex(rule, r'^Bash\((gh api|curl) .*\)$')
+                self.assertRegex(rule, r'^Bash\((gh api|curl|wget|https?) .*\)$')
 
     ORDINARY = (
         'gh api repos/acme/app/pulls/7',
@@ -230,16 +297,17 @@ class TheSettingsWireIt(unittest.TestCase):
         'gh api -X PATCH repos/acme/app/issues/7 -f state=closed',
         'gh api graphql -f query=\'{ viewer { login } }\'',
         f'gh api {ENVIRONMENT}',
-        f'gh api {POLICIES}',
-        f'gh api -X GET {POLICIES}',
+        f'gh api {POLICIES} --paginate',
         'curl -s https://api.github.com/repos/acme/app',
-        f'curl -s https://api.github.com/{ENVIRONMENT}',
         'curl -sSL -o out.zip https://example.com/file.zip',
+        'wget -q https://example.com/file.zip',
     )
 
-    def test_a_permission_rule_denies_each_gate_call_of_gh_api_and_curl_so_that_a_hook_that_does_not_run_leaves_it_refused(self) -> None:
+    def test_a_permission_rule_denies_each_gate_call_of_gh_api_curl_wget_and_http_so_that_a_hook_that_does_not_run_leaves_it_refused(self) -> None:
         calls = (f'gh api -X POST {PATH} -f state=approved', f'curl -X POST https://api.github.com/{PATH}', *GRAPHQL_REVIEWS,
-                 *(command for command in ENVIRONMENT_WRITES if command.startswith(('gh api', 'curl'))))
+                 *(command for command in ENVIRONMENT_WRITES if command.startswith(('gh api', 'curl', 'wget', 'http '))),
+                 f'gh api -X GET {POLICIES}', f'curl -s https://api.github.com/{POLICIES}', f'wget -qO- https://api.github.com/{ENVIRONMENT}',
+                 f'gh api -f wait_timer=0 {ENVIRONMENT}', f'gh api {ENVIRONMENT} -fwait_timer=0', f'gh api --input env.json {POLICIES}')
         for command in calls:
             with self.subTest(command):
                 self.assertTrue(denied(command, self.RULES))
