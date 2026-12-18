@@ -17,10 +17,17 @@ struct UnitPageView<Frame: View, Actions: View>: View {
     let access: (UnitTab) -> TabAccess
     /// The tab asked for (the one last open): it may be one the viewer does not have, and then the first they have is shown.
     @Binding var requested: UnitTab?
+    /// The units above it, which the crumbs over its name open.
+    var crumbs = UnitCrumbs(path: [])
+    var onOpenUnit: (String) -> Void = { _ in }
+    /// Opens the head's own page.
+    var onOpenHead: (ChartMember) -> Void = { _ in }
     /// What the head holds beside the unit's name: its own actions, in a group that is named for the unit.
     @ViewBuilder let actions: (ChartUnit) -> Actions
     @ViewBuilder let frame: (UnitTab) -> Frame
     @State private var hasWaitedOut = false
+    /// On a phone the page is a screen of its own whose bar already says the unit's name, so the page does not say it again.
+    @Environment(\.isUnitPageStacked) private var isStacked
 
     var body: some View {
         if let unit {
@@ -49,8 +56,9 @@ struct UnitPageView<Frame: View, Actions: View>: View {
     private func header(_ unit: ChartUnit) -> some View {
         HStack(alignment: .top, spacing: Theme.spacing) {
             VStack(alignment: .leading, spacing: 2) {
-                ExpandableTitle(text: unit.label, font: .title3.weight(.semibold))
-                if let head { Text(Ja.OrgUnits.Page.head(head.label)).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+                if !crumbs.isEmpty { UnitCrumbsRow(crumbs: crumbs, onOpen: onOpenUnit) }
+                if !isStacked { ExpandableTitle(text: unit.label, font: .title3.weight(.semibold)) }
+                if let head { headButton(head) }
             }
             Spacer(minLength: 0)
             HStack(spacing: 4) { actions(unit) }
@@ -58,6 +66,13 @@ struct UnitPageView<Frame: View, Actions: View>: View {
                 .accessibilityLabel(Ja.NewTask.actionsLabel(unit.label))
         }
         .padding(.horizontal, Theme.gutter)
+    }
+
+    private func headButton(_ head: ChartMember) -> some View {
+        Button { onOpenHead(head) } label: {
+            Text(Ja.OrgUnits.Page.head(head.label)).font(.subheadline).foregroundStyle(.secondary).wrapping().frame(minHeight: 44, alignment: .leading)
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
