@@ -20,6 +20,7 @@ struct VoiceDictationTests {
             return stream
         }
         func stop() {}
+        func leave() {}
         func emit(_ event: SpeechEvent) { _ = lock.withLock { continuation }?.yield(event) }
     }
 
@@ -181,6 +182,7 @@ struct VoiceDictationTests {
             func availability(of language: SpeechLanguage) -> SpeechAvailability { .onDevice }
             func listen(in language: SpeechLanguage, mayUseServers: Bool) -> AsyncStream<SpeechEvent> { AsyncStream { $0.finish() } }
             func stop() {}
+            func leave() {}
         }
         let outbox = MessageOutbox(storage: storage, submitter: node, now: { [clock] in clock.now })
         let conversation = ConversationStore(

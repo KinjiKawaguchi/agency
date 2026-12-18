@@ -67,9 +67,11 @@ public final class VoiceSettingsStore {
     }
 
     /// The owner takes back the agreement to send the audio of the language to the platform maker's servers. The language is then as it was before it was agreed: the microphone
-    /// opens these settings instead of listening, until the owner agrees again. Nothing changes for a language that was not agreed.
+    /// opens these settings instead of listening, until the owner agrees again, and a run that is listening ends at once. Nothing changes for a language that was not agreed.
     public func withdraw() {
+        guard agreedLanguages.contains(language) else { return }
         preferences.save(acceptsServers: false, for: language)
         agreedLanguages.remove(language)
+        input.leave()
     }
 }
