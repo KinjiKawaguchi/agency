@@ -205,7 +205,7 @@ impl Render for ComposerView {
                     .map(|line| {
                         div()
                             .debug_selector(|| "composer-problem".into())
-                            .text_color(cx.theme().danger)
+                            .text_color(crate::colors::attention_text(cx.theme()))
                             .child(Prose::new(line))
                     }),
             )
