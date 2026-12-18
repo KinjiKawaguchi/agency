@@ -1,11 +1,15 @@
 //! Public device-key operations for native clients. Private keys stay with the platform.
 mod device_change;
 mod envelope;
+mod held_approval;
 mod keys;
 mod message;
 
 pub use device_change::{prepare_device_removal, PreparedDeviceChange};
 pub use envelope::{prepare_envelope, PreparedEnvelope};
+pub use held_approval::{
+    prepare_held_approval, read_held_terms, HeldChangeFields, HeldTerms, PreparedHeldApproval,
+};
 pub use keys::{public_key_details, KeyDetails};
 pub use message::{prepare_message, PreparedMessage};
 
@@ -25,4 +29,6 @@ pub enum ProtocolError {
     InvalidSignature,
     #[error("Invalid device change")]
     InvalidDeviceChange,
+    #[error("Invalid held approval")]
+    InvalidHeldApproval,
 }
