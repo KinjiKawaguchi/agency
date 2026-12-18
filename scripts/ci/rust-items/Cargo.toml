@@ -11,4 +11,4 @@ description = "Prints where the items written inside a function body are (script
 [dependencies]
 # The parser cargo-mutants reads the source with, and the line and column of a span, which proc-macro2 gives only with span-locations.
 proc-macro2 = { version = "1", default-features = false, features = ["span-locations"] }
-syn = { version = "2", default-features = false, features = ["full", "parsing", "printing", "visit"] }
+syn = { version = "3", default-features = false, features = ["full", "parsing", "printing", "visit"] }
