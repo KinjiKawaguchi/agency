@@ -14,7 +14,7 @@ struct ShellScreen: View {
         case .desk:
             DeskScreen(
                 store: session.desk, pairing: session.pairing, notice: model.notice, openItemID: Bindable(model.router).openItemID,
-                scope: Bindable(model.router).deskScope, onSignInAgain: signInAgain
+                scope: Bindable(model.router).deskScope, voice: voiceKit, onSignInAgain: signInAgain
             )
         case .talk:
             TalkScreen(talk: talkKit, openConversation: Bindable(model.router).openConversation, onSignInAgain: signInAgain)
@@ -51,6 +51,11 @@ struct ShellScreen: View {
         }
     }
 
+    /// Taking words by voice, for the composer of a conversation and for the note of a request: the platform's recognizer and what the owner chose in the voice row.
+    private var voiceKit: VoiceKit {
+        VoiceKit(input: PlatformSpeechInput.shared, settings: session.voice, openSettings: { [router = model.router] in router.openSettings(row: .voice) })
+    }
+
     /// The talk with agents: the list the node gave, the kept messages, and how a conversation is made with this phone's key.
     private var talkKit: TalkKit {
         let (client, outbox, signer, drafts) = (session.client, session.messageOutbox, session.messageSigner, session.talkDrafts)
@@ -59,7 +64,7 @@ struct ShellScreen: View {
         var seeInOrg: (@MainActor (UnitRoute) -> Void)?
         if session.orgChart.hasUnits { seeInOrg = { router.openUnit(org: $0.org, unit: $0.unit) } }
         return TalkKit(
-            store: session.talk, outbox: outbox, deviceCustody: signer?.custody, voice: VoiceKit(input: PlatformSpeechInput.shared, settings: session.voice, openSettings: { [router = model.router] in router.openSettings(row: .voice) }),
+            store: session.talk, outbox: outbox, deviceCustody: signer?.custody, voice: voiceKit,
             seeInOrg: seeInOrg, devices: session.devices, openDevices: { [router = model.router] in router.openSettings(row: .devices) }
         ) { agent in
             ConversationStore(

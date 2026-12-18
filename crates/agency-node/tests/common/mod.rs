@@ -703,6 +703,13 @@ pub fn allow_local_origins(dir: &std::path::Path) {
         .unwrap();
 }
 
+/// The `agency` binary for `agency page-check` alone, which reads a page from its stdin, writes findings to its
+/// stdout and writes no file: it has no configuration to keep in a test's directory. Every other command starts
+/// through `agency_in`.
+pub fn page_check_program() -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_BIN_EXE_agency"))
+}
+
 pub fn agency_in(dir: &std::path::Path) -> std::process::Command {
     let name = dir
         .file_name()
