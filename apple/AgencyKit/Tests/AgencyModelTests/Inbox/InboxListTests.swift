@@ -18,6 +18,20 @@ struct InboxListTests {
         #expect(list.sections.map(\.heading) == ["判断が必要", "質問", "ほかのメンバーの返信待ち"])
     }
 
+    @Test("the requests in the order they are drawn leave out those of a folded group, and a search opens it again")
+    func shownItemIDs() {
+        let list = InboxList(items: items())
+        let all = list.sections.flatMap { $0.items.map(\.id) }
+        #expect(list.shownItemIDs(folds: InboxFolds()) == all)
+        var folds = InboxFolds()
+        folds.toggle(.group("question"))
+        let question = list.sections.first { $0.key == .group("question") }?.items.map(\.id) ?? []
+        #expect(!question.isEmpty)
+        #expect(list.shownItemIDs(folds: folds) == all.filter { !question.contains($0) })
+        let searching = InboxList(items: items(), query: InboxQuery(text: "a"))
+        #expect(searching.shownItemIDs(folds: folds) == searching.sections.flatMap { $0.items.map(\.id) })
+    }
+
     @Test("the line under the conditions says of how many in all only when the total is known, and says nothing of a total when a team could not be read")
     func appliedLine() {
         let narrowed = InboxList(items: items(), query: InboxQuery(text: "zzzz no such words"))
