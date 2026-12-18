@@ -41,6 +41,18 @@ const nativeTemplates = {
   en: { summary: (requests, waiting) => `Requests for you: ${requests}. Participants waiting for a reply: ${waiting}.` },
   ja: { summary: (requests, waiting) => `あなた宛てのリクエストが ${requests} 件あります。メンバー ${waiting} 人が返信を待っています。` },
 }
+// The words of an approval of a held change, which the web has none of (its owner approves at the node's terminal): the pairing code of the key a change adds and where that key is kept, in the
+// glossary's words and the custody names the talk screen uses.
+const approvalWords = {
+  en: {
+    'root.keyCode': 'Pairing code: {code}', 'root.keyCustody': 'Where its key is kept: {custody}',
+    'root.custody.hardware': 'hardware', 'root.custody.browser': 'a browser profile', 'root.custody.file': 'a file',
+  },
+  ja: {
+    'root.keyCode': '照合コード: {code}', 'root.keyCustody': '鍵の保管場所: {custody}',
+    'root.custody.hardware': 'ハードウェア', 'root.custody.browser': 'ブラウザのプロファイル', 'root.custody.file': 'ファイル',
+  },
+}
 // Fixed UI words follow the glossary; request content and wire identifiers are not catalogs.
 const checkEnglishWorkWords = (value, name) => assert(
   !/\b(?:tickets?|epics?|sub[- ]?tickets?)\b/i.test(value),
@@ -86,6 +98,7 @@ for (const locale of ['en', 'ja']) {
   const entries = [
     ...rootWords,
     ...heldWords,
+    ...Object.entries(approvalWords[locale]),
     ['time.unknown', time.unknown],
     ['explanation.mockBy', inbox.explanation.mock('{author}')],
     ['decided.refusedNoReason', refusedNoReason + (locale === 'ja' ? '。' : '.')],
