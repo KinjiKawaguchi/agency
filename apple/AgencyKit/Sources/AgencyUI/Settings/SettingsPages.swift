@@ -96,6 +96,7 @@ public struct VoiceSettingsPage: View {
                 SettingsLine { Text(Ja.Settings.Voice.note).wrapping() }
                 if isAgreed {
                     SettingsLine { Text(Ja.Settings.Voice.agreed).foregroundStyle(.secondary).wrapping() }
+                    SettingsLine { Button(Ja.Settings.Voice.withdraw) { voice.withdraw() }.buttonStyle(.bordered) }
                 } else {
                     SettingsLine { Button(Ja.Settings.Voice.agree) { voice.agree() }.buttonStyle(.bordered) }
                 }
