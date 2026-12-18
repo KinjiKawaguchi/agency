@@ -186,6 +186,11 @@ class ChangesTest(unittest.TestCase):
         self.assertTrue(any('area:android' in w for w in report.warnings))
         self.assertTrue(any('no area mapping' in w for w in report.warnings))
 
+    def test_the_page_check_crate_is_in_the_node_area(self):
+        self.assertEqual(REPORT.scope_warnings(('crates/agency-page-check/src/lib.rs',), ('area:node',)), ())
+        self.assertEqual(REPORT.scope_warnings(('crates/agency-page-check/src/lib.rs',), ()),
+                         ('crates/agency-page-check/src/lib.rs: missing area:node label',))
+
     def test_renamed_file_checks_both_paths(self):
         head = self.commit({'web/value.txt': None, 'docs/value.txt': self.new})
         warnings = self.report(head).warnings

@@ -1,4 +1,5 @@
 use super::*;
+use crate::page_check::PageCheck;
 use std::sync::Mutex;
 
 /// A node that records each call and answers what the test set.
@@ -44,7 +45,7 @@ pub(super) fn server(name: &str, node: Fake) -> Server<Fake> {
         team: Id::parse("app").unwrap(),
         name: name.into(),
     };
-    Server::new(agent, node)
+    Server::new(agent, node).checking_pages_with(PageCheck::in_process())
 }
 
 fn call(id: u64, tool: &str, arguments: Value) -> Value {
@@ -255,6 +256,79 @@ async fn ask_owner_passes_a_page_on_as_written() {
         .unwrap();
     assert!(!text_of(&answer).1, "{answer}");
     assert_eq!(server.node.calls()[0].2["explanation"], explanation);
+}
+
+fn page_asking(html: &str) -> Value {
+    json!({
+        "title": "Raise it?",
+        "explanation": {
+            "summary": "Raise it?",
+            "background": { "about": "a", "whyNow": "b", "ifNobodyDecides": "c" },
+            "parts": [],
+            "page": { "html": html, "fallback": "Raise it from 10% to 25%." }
+        }
+    })
+}
+
+#[tokio::test]
+async fn ask_owner_files_nothing_for_a_page_with_a_loop_that_never_ends_and_names_where() {
+    let server = server("backend", Fake::answering(200, json!({ "id": "r-9" })));
+    let html = "<h1>Raise it?</h1>\n<script>\nlet secretWord = 1;\n  while (true) { secretWord++; }\n</script>";
+    let answer = server
+        .handle(call(1, "ask_owner", page_asking(html)))
+        .await
+        .unwrap();
+    let (text, is_error) = text_of(&answer);
+    assert!(is_error, "{text}");
+    assert!(
+        text.contains("line 4, column 3: this loop never ends"),
+        "{text}"
+    );
+    assert!(!text.contains("secretWord"), "{text}");
+    assert!(server.node.calls().is_empty());
+}
+
+#[tokio::test]
+async fn ask_owner_files_nothing_when_the_page_could_not_be_checked() {
+    let server = server("backend", Fake::answering(200, json!({ "id": "r-9" })))
+        .checking_pages_with(PageCheck::isolated(None));
+    let answer = server
+        .handle(call(1, "ask_owner", page_asking("<script>draw()</script>")))
+        .await
+        .unwrap();
+    let (text, is_error) = text_of(&answer);
+    assert!(is_error, "{text}");
+    assert!(text.contains("could not be checked"), "{text}");
+    assert!(server.node.calls().is_empty());
+}
+
+#[tokio::test]
+async fn ask_owner_files_a_page_whose_loops_end_and_never_checks_one_past_its_limit() {
+    // A check that cannot start refuses whatever it is given, so a page past the limit that it was asked about would be
+    // refused as one that could not be checked: it is refused naming the limit, and nothing is sent.
+    let unchecked = server("backend", Fake::answering(200, json!({ "id": "r-9" })))
+        .checking_pages_with(PageCheck::isolated(None));
+    let over = format!(
+        "<script>while (true) {{}}</script>{}",
+        "x".repeat(agency_proto::page::limits::HTML)
+    );
+    let answer = unchecked
+        .handle(call(1, "ask_owner", page_asking(&over)))
+        .await
+        .unwrap();
+    let (said, is_error) = text_of(&answer);
+    assert!(is_error, "{answer}");
+    assert!(said.contains("longer than 200000 characters"), "{said}");
+    assert!(!said.contains("could not be checked"), "{said}");
+    assert!(unchecked.node.calls().is_empty());
+    let server = server("backend", Fake::answering(200, json!({ "id": "r-9" })));
+    let html = "<section id=\"raise\"><h2>Raise it?</h2></section><script>while (true) { if (done()) break; }</script>";
+    let answer = server
+        .handle(call(1, "ask_owner", page_asking(html)))
+        .await
+        .unwrap();
+    assert!(!text_of(&answer).1, "{answer}");
+    assert_eq!(server.node.calls().len(), 1);
 }
 
 #[tokio::test]
