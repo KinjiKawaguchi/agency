@@ -3,6 +3,8 @@ package agency.android.client.node
 import agency.android.client.inbox.*
 import agency.android.client.inbox.explanation.PAGE_LIBRARY_LIMIT_BYTES
 import agency.android.client.inbox.explanation.PageLibraryClient
+import agency.android.client.held.HeldApprovalClient
+import agency.android.client.held.HeldApprovals
 import agency.android.client.inbox.explanation.withoutPage
 import agency.android.client.metrics.METRICS_PERIODS
 import agency.android.client.metrics.MetricsRead
@@ -70,6 +72,10 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
 
     /** The account's signed changes of its devices, sent to this home node; recreate it when admission changes. */
     fun deviceChanges(): DeviceChanges = DeviceChangeClient(writeChannel())
+
+    /** The approval of a held change, only where the owner's session is on a node that gives `rootApprovals`: none toward an older node, and none for a guest. */
+    fun heldApprovals(): HeldApprovals? =
+        if (me().takesHeldApprovals) HeldApprovalClient({ path -> transport.exchange(path, headers, null) }, writeChannel()) else null
 
     /** The account's newest decisions as the count of undelivered ones reads them; a log that cannot be read whole is a failure, never a count of some. */
     fun decisionLog(): DecisionLog = readDecisionLog(get("/api/decisions?limit=$MOST_LOGGED_DECISIONS"))
@@ -157,9 +163,10 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
         val element = decode<JsonObject>(get("/api/me"))
         val isGuest = "guest" in element
         // Presence, including null or an unknown shape, removes owner-only data.
-        val readable = if (isGuest) JsonObject(element - "rootChanges") else element
+        val readable = if (isGuest) JsonObject(element - "rootChanges" - "rootApprovals") else element
         val wire = decode<MeWire>(readable.toString())
-        return Me(wire.account, wire.orgs, if (isGuest) emptyList() else wire.rootChanges.orEmpty(), isGuest)
+        val takesApprovals = !isGuest && element["rootApprovals"] is JsonArray
+        return Me(wire.account, wire.orgs, if (isGuest) emptyList() else wire.rootChanges.orEmpty(), isGuest, takesApprovals)
     }
 
     private fun writeRequest(path: String, body: String): NodeResponse {
