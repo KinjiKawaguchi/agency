@@ -11,6 +11,7 @@ import agency.android.client.organization.plugins.UnitPlugins
 import agency.android.client.organization.progress.ProjectProgressReads
 import agency.android.client.organization.state.UnitStates
 import agency.android.client.organization.tasks.UnitTasks
+import agency.android.client.organization.targets.UnitTargetChanges
 
 /**
  * Every read a unit page asks of its home node, as one value: the page takes it whole, and the admission puts each read of it under its
@@ -28,4 +29,5 @@ data class UnitPageReads(
     val pluginWrites: UnitPluginWrites? = null,
     val marks: OrgMarks? = null,
     val convergence: ConvergenceReads? = null,
+    val targets: UnitTargetChanges? = null,
 )
