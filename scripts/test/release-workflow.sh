@@ -154,10 +154,18 @@ spawn broken "the macOS signing checks out the event's commit" release.yml '/^  
 spawn broken "the macOS signing checks out the input with the commit beside it" release.yml '/^  macos-signed:/,/^  sbom:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ inputs.tag }} # ${{ needs.resolve.outputs.sha }}|' "'macos-signed' job of release.yml checks out a ref that is not"
 # The job that holds the signing secrets builds nothing and restores no cache.
 for tool in ./.github/actions/setup-web ./.github/actions/setup-rust actions/cache@v5 Swatinem/rust-cache@v2; do
-  spawn broken "the macOS signing uses $tool" release.yml "/^  macos-signed:/,/^  sbom:/ s|^      - uses: actions/download-artifact|      - uses: $tool\n      - uses: actions/download-artifact|" "'macos-signed' job of release.yml runs '"
+  spawn broken "the macOS signing uses $tool" release.yml "/^  macos-signed:/,/^  sbom:/ s|^      - uses: actions/download-artifact|      - uses: $tool\n      - uses: actions/download-artifact|" "'macos-signed' job of release.yml runs a step before the one that reads the secrets"
 done
-spawn broken "the macOS signing runs npm" release.yml '/^  macos-signed:/,/^  sbom:/ s|^      - uses: actions/download-artifact|      - run: npm ci\n      - uses: actions/download-artifact|' "'macos-signed' job of release.yml runs 'npm '"
-spawn broken "the macOS signing builds the node" release.yml '/^  macos-signed:/,/^  sbom:/ s|^      - uses: actions/download-artifact|      - run: cargo build --release --locked -p agency-node\n      - uses: actions/download-artifact|' "'macos-signed' job of release.yml runs 'cargo '"
+spawn broken "the macOS signing runs npm" release.yml '/^  macos-signed:/,/^  sbom:/ s|^      - uses: actions/download-artifact|      - run: npm ci\n      - uses: actions/download-artifact|' "'macos-signed' job of release.yml runs a step before the one that reads the secrets"
+spawn broken "the macOS signing builds the node" release.yml '/^  macos-signed:/,/^  sbom:/ s|^      - uses: actions/download-artifact|      - run: cargo build --release --locked -p agency-node\n      - uses: actions/download-artifact|' "'macos-signed' job of release.yml runs a step before the one that reads the secrets"
+# Before the step that reads the secrets the job runs only the steps it needs there, each as written, and that step runs only the notarization.
+spawn broken "the macOS signing runs a step of its own before the secrets" release.yml '/^  macos-signed:/,/^  sbom:/ s|^      - name: Sign the node|      - name: Set up\n        run: echo ready\n      - name: Sign the node|' "its sum), as written: - name: Set up"
+spawn broken "the macOS signing runs another command in the runner check" release.yml '/^  macos-signed:/,/^  sbom:/ s|= Darwin-arm64 \]'"'"'|= Darwin-arm64 ] \&\& npm ci'"'"'|' "its sum), as written: - name: Check that this is an Apple silicon runner"
+spawn broken "the macOS signing runs another command in the sum check" release.yml '/^  macos-signed:/,/^  sbom:/ s|^          chmod 755 target/release/agency|          chmod 755 target/release/agency\n          npm ci|' "as written: - name: Check the binary against the build's sum"
+spawn broken "the macOS signing downloads the binary somewhere else" release.yml '/^  macos-signed:/,/^  sbom:/ s|^          path: target/release$|          path: elsewhere|' "as written: - uses: actions/download-artifact@<pin>"
+spawn broken "the macOS signing runs a command with the secrets" release.yml 's|run: scripts/release/notarize-macos.sh target/release/agency|run: npm ci \&\& scripts/release/notarize-macos.sh target/release/agency|' "that reads the secrets is not, as written, the one that runs scripts/release/notarize-macos.sh"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the macOS signing reads its secrets in the first step" release.yml '/^  macos-signed:/,/^  sbom:/ s|^          persist-credentials: false|          persist-credentials: false\n          token: ${{ secrets.NOTARY_KEY_ID }}|' "that reads the secrets is not, as written, the one that runs scripts/release/notarize-macos.sh"
 spawn broken "the macOS signing starts the binary before it signs it" release.yml '/^  macos-signed:/,/^  sbom:/ s|^      - name: Sign the node|      - run: scripts/release/smoke-test.sh target/release/agency\n      - name: Sign the node|' "does not start the node after it signs it"
 spawn broken "the signed macOS build is not started" release.yml '/^  macos-signed:/,/^  sbom:/ s|run: scripts/release/smoke-test.sh|run: true|' "does not start the node after it signs it"
 # The binary is handed over with its sum, and the signing checks it first.
@@ -166,6 +174,7 @@ spawn broken "the macOS build gives no sum" release.yml 's|sha256: ${{ steps.sum
 spawn broken "the macOS build uploads no binary for the signing" release.yml '/^  macos-signed-build:/,/^  macos-signed:/ s|name: macos-node-unsigned|name: other|' "does not upload the binary as the artifact macos-node-unsigned"
 spawn broken "the macOS signing downloads another artifact" release.yml '/^  macos-signed:/,/^  sbom:/ s|name: macos-node-unsigned|name: other|' "does not download the binary of 'macos-signed-build'"
 spawn broken "the macOS signing does not wait for the build" release.yml 's|needs: \[resolve, macos-signed-build\]|needs: resolve|' "does not wait for the 'resolve' and 'macos-signed-build' jobs"
+# shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the macOS signing checks the binary against another sum" release.yml 's|EXPECTED: ${{ needs.macos-signed-build.outputs.sha256 }}|EXPECTED: ${{ needs.resolve.outputs.sha }}|' "does not check the binary against the SHA-256"
 # shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the macOS signing does not compare the sums" release.yml 's|\[ "$actual" = "$EXPECTED" \] |true |' "does not compare the binary's SHA-256"
