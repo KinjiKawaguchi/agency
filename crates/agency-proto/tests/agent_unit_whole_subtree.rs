@@ -348,3 +348,34 @@ proptest! {
         prop_assert_eq!(holder(&after_listed, edit).is_ok(), !is_anything);
     }
 }
+
+#[test]
+fn setting_the_reach_again_replaces_the_one_before() {
+    let key = scout_key().public();
+    let named = AgentDelegation::new(id("ops"), id("scout"), key.clone())
+        .with_whole_subtree(vec![id("vendor")])
+        .with_reach(vec![id("night")], vec![id("watch")], vec![]);
+    assert_eq!(
+        (
+            named.whole_subtree,
+            named.units,
+            named.agents,
+            named.externals
+        ),
+        (false, vec![id("night")], vec![id("watch")], vec![]),
+        "a reach named after the whole subtree no longer reaches the whole subtree"
+    );
+    let whole = AgentDelegation::new(id("ops"), id("scout"), key)
+        .with_reach(vec![id("night")], vec![id("watch")], vec![id("vendor")])
+        .with_whole_subtree(vec![]);
+    assert_eq!(
+        (
+            whole.whole_subtree,
+            whole.units,
+            whole.agents,
+            whole.externals
+        ),
+        (true, vec![], vec![], vec![]),
+        "the whole subtree after a named reach keeps none of its lists"
+    );
+}
