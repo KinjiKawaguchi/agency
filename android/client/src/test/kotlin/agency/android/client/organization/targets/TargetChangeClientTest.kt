@@ -84,6 +84,26 @@ class TargetChangeClientTest {
         assertEquals(listOf("GET /api/me", "GET /api/orgs/acme"), f.calls)
     }
 
+    @Test fun eachStatusOfEitherReadMapsToItsAnswer() {
+        val expected = listOf(301 to TargetChangesRead.Failed(Failure.NOT_ADMITTED), 302 to TargetChangesRead.Failed(Failure.NOT_ADMITTED),
+            399 to TargetChangesRead.Failed(Failure.NOT_ADMITTED), 401 to TargetChangesRead.Failed(Failure.NOT_ADMITTED),
+            403 to TargetChangesRead.Denied, 404 to TargetChangesRead.Denied,
+            199 to TargetChangesRead.Failed(Failure.REJECTED), 300 to TargetChangesRead.Failed(Failure.NOT_ADMITTED), 400 to TargetChangesRead.Failed(Failure.REJECTED),
+            402 to TargetChangesRead.Failed(Failure.REJECTED), 405 to TargetChangesRead.Failed(Failure.REJECTED), 429 to TargetChangesRead.Failed(Failure.REJECTED),
+            500 to TargetChangesRead.Failed(Failure.REJECTED), 503 to TargetChangesRead.Failed(Failure.REJECTED))
+        for ((status, answer) in expected) {
+            val me = TargetFixture(); me.readStatus = status
+            assertEquals("/api/me $status", answer, me.client.read("acme", "app"))
+            assertEquals("the definition is not asked after /api/me $status", listOf("GET /api/me"), me.calls)
+            val definition = TargetFixture(); definition.definitionStatus = status
+            assertEquals("definition $status", answer, definition.client.read("acme", "app"))
+        }
+        for (status in listOf(200, 204, 299)) {
+            val f = TargetFixture(); f.readStatus = status
+            assertTrue("$status", f.client.read("acme", "app") is TargetChangesRead.Ready)
+        }
+    }
+
     @Test fun aReadIsDeniedWhenTheNodeNoLongerSaysThisIsTheOwnerOfTheRoot() {
         for (me in listOf("""{"account":{"id":"o","label":"O"},"orgs":[{"id":"acme","label":"Acme","teams":[],"isRoot":false}]}""",
             """{"account":{"id":"o","label":"O"},"orgs":[{"id":"acme","label":"Acme","teams":[]}]}""",
@@ -120,12 +140,13 @@ private class TargetFixture(guest: Boolean = false) {
     var me = ME
     var definition = DEFINITION
     var readStatus = 200
+    var definitionStatus: Int? = null
     var sendFailure: Failure? = null
     private val viewer = Me(Account("owner", "Owner"), listOf(Org("acme", "Acme", emptyList(), isRoot = true), Org("member", "Member", emptyList(), isRoot = false),
         Org("unsaid", "Unsaid", emptyList())), emptyList(), guest)
     val client = TargetChangeClient(viewer, { path ->
         calls += "GET $path"
-        NodeResponse(readStatus, if (path == "/api/me") me else definition)
+        if (path == "/api/me") NodeResponse(readStatus, me) else NodeResponse(definitionStatus ?: readStatus, definition)
     }, object : WriteChannel {
         override fun session(): NodeResponse { calls += "session"; return NodeResponse(200, """{"writeToken":"fixture-token"}""") }
         override fun send(method: HttpMethod, path: String, token: String, body: String?): NodeResponse {
