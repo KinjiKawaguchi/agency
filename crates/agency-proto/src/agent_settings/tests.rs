@@ -17,6 +17,17 @@ fn practices_have_a_limit_of_their_own() {
     assert!(check_brief(&"a".repeat(MAX_PRACTICES_BYTES)).is_err());
 }
 
+/// The limits are the numbers docs/protocol.md gives ("An agent's settings and a team's practices"): every node
+/// refuses the same versions only while each holds the same number, so they are written out here, not read from the
+/// constants.
+#[test]
+fn a_brief_and_practices_hold_the_bytes_the_protocol_states() {
+    assert!(check_brief(&"a".repeat(16_384)).is_ok());
+    assert!(check_brief(&"a".repeat(16_385)).is_err());
+    assert!(check_practices(&"a".repeat(32_768)).is_ok());
+    assert!(check_practices(&"a".repeat(32_769)).is_err());
+}
+
 #[test]
 fn a_job_is_a_label() {
     assert!(check_job("Tech lead").is_ok());
