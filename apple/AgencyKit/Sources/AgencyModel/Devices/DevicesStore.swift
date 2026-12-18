@@ -51,6 +51,8 @@ public final class DevicesStore {
     public private(set) var plans: [String: DeviceFacts.AddPlan] = [:]
     public private(set) var isLoaded = false
     public private(set) var loadFailure: String?
+    /// The list could not be read and none was read before it: there is nothing to count.
+    public var isUnreadable: Bool { !isLoaded && loadFailure != nil }
     /// Requests being confirmed, by key.
     public private(set) var confirming: Set<String> = []
     /// What was said for a confirmed request, by key, until the request leaves the list.
