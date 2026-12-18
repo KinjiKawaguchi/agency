@@ -72,7 +72,7 @@ struct SettingsEntry: View {
             deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }, isConfirmationRequired: confirmation.isRequired,
             isNoticeOn: !notifications.preferences.pushKinds.isEmpty, homeNodeHost: homeNode.host, speed: SettingsSpeed(nodeSpeed?.reading(forDays: 1) ?? .loading), voice: voice.summary,
             people: SettingsPeople(orgPeople), history: SettingsHistory(orgHistory), plugins: SettingsPlugins(pluginsSettings),
-            recoveryKey: SettingsRecoveryKey(recoveryKeys), noticeAuthorization: systemNotice.authorization
+            recoveryKey: SettingsRecoveryKey(recoveryKeys), isDevicesUnreadable: devices?.isUnreadable == true, noticeAuthorization: systemNotice.authorization
         )
     }
 

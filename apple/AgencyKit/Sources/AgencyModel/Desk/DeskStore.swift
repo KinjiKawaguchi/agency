@@ -71,6 +71,8 @@ public final class DeskStore {
     public private(set) var teamFailures: [String: String] = [:]
     /// The Access session ended: the sign-in has to run again before anything else works.
     public private(set) var needsSignIn = false
+    /// The sign-in that is needed is the first one: there was no token to end. The screen asks for it in its own words and not as one that expired.
+    public private(set) var isFirstSignIn = false
     public private(set) var drafts: [String: DeskDraft]
     /// The items being signed now (the owner is confirming with Face ID).
     public private(set) var sending: Set<String> = []
@@ -209,6 +211,7 @@ public final class DeskStore {
             apply(snapshots, keys: keys)
             await refreshRecent()
             needsSignIn = false
+            isFirstSignIn = false
             isReadFailing = !teamFailures.isEmpty
             readEnd = .loaded
         } catch where Self.isCancelled(error) {
@@ -217,9 +220,11 @@ public final class DeskStore {
             readEnd = before
         } catch NodeError.sessionExpired {
             needsSignIn = true
+            isFirstSignIn = false
             fail(Ja.Desk.signInEnded)
         } catch NodeError.notSignedIn {
             needsSignIn = true
+            isFirstSignIn = true
             fail(Ja.Failure.notSignedIn)
         } catch {
             // Nothing earlier to go by: the viewer is taken for anyone else, whose screens show their own failures. A sign-in that has
@@ -353,6 +358,7 @@ public final class DeskStore {
             Task { await outbox.flush() }
         } catch NodeError.sessionExpired {
             needsSignIn = true
+            isFirstSignIn = false
             sendFailures[id] = Ja.Outbox.signInEndedUnsent
         } catch OutboxError.notKept {
             sendFailures[id] = Ja.Outbox.notKept

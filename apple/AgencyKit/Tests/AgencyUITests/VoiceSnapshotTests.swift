@@ -28,6 +28,7 @@ struct VoiceSnapshotTests {
             return stream
         }
         func stop() {}
+        func leave() {}
         func emit(_ event: SpeechEvent) { _ = lock.withLock { continuation }?.yield(event) }
     }
 

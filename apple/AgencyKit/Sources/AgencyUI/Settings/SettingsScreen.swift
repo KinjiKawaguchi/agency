@@ -84,6 +84,7 @@ struct SettingsList: View {
     let values: SettingsValues
     let selected: SettingsRow?
     let open: (SettingsRow) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2 * Theme.spacing) {
@@ -92,12 +93,14 @@ struct SettingsList: View {
                     Text(group.heading).font(.footnote.weight(.bold)).foregroundStyle(.secondary).padding(.leading, Theme.rowInset).accessibilityAddTraits(.isHeader)
                     VStack(spacing: 0) {
                         ForEach(group.rows, id: \.self) { row in
-                            SettingsRowView(row: row, value: values.text(of: row), isSelected: row == selected) { open(row) }
+                            SettingsRowView(row: row, value: values.text(of: row), isWaiting: values.isWaiting(for: row), isSelected: row == selected) { open(row) }
                         }
                     }
                 }
             }
         }
+        // A row that comes or goes late moves the ones below it with the list's spring, not at once.
+        .animation(reducesMotion ? nil : .spring(duration: 0.35), value: groups.flatMap(\.rows))
     }
 }
 
@@ -105,6 +108,8 @@ struct SettingsList: View {
 struct SettingsRowView: View {
     let row: SettingsRow
     let value: String?
+    /// The value is still to come from the node: a bar stands where it will be, and the row's words stay.
+    var isWaiting = false
     var isSelected = false
     let onOpen: () -> Void
 
@@ -112,7 +117,11 @@ struct SettingsRowView: View {
         Button(action: onOpen) {
             HStack(spacing: 10) {
                 Text(Ja.Settings.title(of: row)).font(.body).multilineTextAlignment(.leading).wrapping()
-                if let value { Text(value).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                if let value {
+                    Text(value).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                } else if isWaiting {
+                    Text("0000").font(.subheadline).redacted(reason: .placeholder).accessibilityLabel(Ja.Settings.loading)
+                }
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
             }
             .frame(minHeight: 28)
@@ -120,6 +129,7 @@ struct SettingsRowView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(isWaiting && row == .recoveryKey)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

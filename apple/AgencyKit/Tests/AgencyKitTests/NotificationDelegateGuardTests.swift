@@ -30,6 +30,15 @@ struct NotificationDelegateGuardTests {
         #expect(!text.contains("didReceive response: UNNotificationResponse ) async"))
         #expect(!text.contains("willPresent notification: UNNotification ) async"))
         #expect(!text.contains("push.open(tap)"), "the tap is opened inside the delivery, on the main actor, and not awaited from a nonisolated method")
-        #expect(text.contains("withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void ) { completionHandler([.banner, .list, .badge]) }"))
+        #expect(text.contains("withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void ) { let kind = PushInFront.newsKind(of: notification.request.content.userInfo) Task { @MainActor [push] in completionHandler(PushInFront.showsSystemBanner(kind: kind, newsKinds: push.newsKinds) ? [.banner, .list, .badge] : [.list, .badge]) } }"), "the system's banner is left out for what the news banner says, and the handler is called on the main actor")
+    }
+
+    @Test("the shell tells the coordinator which kinds the news banner shows, from the news store, and the coordinator has none until it does", arguments: ["Shared/Shell/ShellChrome.swift"])
+    func newsKindsAreFollowed(path: String) throws {
+        let chrome = try Self.collapsed(path)
+        #expect(chrome.contains(".onChange(of: model.session?.news.shownKinds, initial: true) { _, kinds in model.push.setNewsKinds(kinds) }"))
+        let coordinator = try Self.collapsed("Shared/Push/PushCoordinator.swift")
+        #expect(coordinator.contains("private(set) var newsKinds: Set<EventKind> = []"))
+        #expect(coordinator.contains("func setNewsKinds(_ kinds: Set<EventKind>?) { if let kinds { newsKinds = kinds } else { newsKinds = [] } }"))
     }
 }

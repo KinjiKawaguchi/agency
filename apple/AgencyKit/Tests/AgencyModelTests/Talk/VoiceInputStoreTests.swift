@@ -13,6 +13,7 @@ private final class FakeSpeech: SpeechInput, @unchecked Sendable {
     private var _asked = 0
     private var _listens: [(language: SpeechLanguage, mayUseServers: Bool)] = []
     private var _stops = 0
+    private var _leaves = 0
     private var permissionGates: [CheckedContinuation<Void, Never>] = []
     private var heldQuestions = 0
 
@@ -50,6 +51,13 @@ private final class FakeSpeech: SpeechInput, @unchecked Sendable {
 
     func stop() { lock.withLock { _stops += 1 } }
 
+    /// The app is not the one in use, or the owner took the agreement back: the run ends at once, as the real one does.
+    func leave() {
+        lock.withLock { _leaves += 1 }
+        finish()
+    }
+    var leaves: Int { lock.withLock { _leaves } }
+
     /// What the recognizer reports.
     func emit(_ event: SpeechEvent) { _ = lock.withLock { continuation }?.yield(event) }
     /// The recognizer is over, as it is after a stop.
@@ -72,6 +80,7 @@ private final class SequencedSpeech: SpeechInput, @unchecked Sendable {
         return stream
     }
     func stop() {}
+    func leave() {}
     func emit(_ event: SpeechEvent, run: Int) { _ = lock.withLock { continuations[run] }.yield(event) }
 }
 
@@ -190,6 +199,32 @@ struct VoiceInputStoreTests {
         voice.settings.agree()
         await voice.press()
         #expect(voice.state == .listening && speech.listens.count == 2)
+    }
+
+    @Test("taking the agreement back while the microphone listens ends the run at once, and does not leave it to the next press")
+    func withdrawEndsTheRun() async {
+        let speech = FakeSpeech(places: [.japanese: .viaServers, .english: .viaServers])
+        let (voice, _) = make(speech, preferences: MemorySpeechPreferences(isOn: true, language: .japanese, accepted: [.japanese]))
+        await voice.press()
+        #expect(voice.state == .listening)
+        voice.settings.withdraw()
+        await settle()
+        #expect(speech.leaves == 1 && voice.state == .idle, "the audio does not go on to the servers after the owner said no")
+        voice.settings.withdraw()
+        #expect(speech.leaves == 1, "nothing to take back ends nothing")
+    }
+
+    @Test("an agreement taken back while the owner is asked for the microphone is read again after the answer: nothing listens")
+    func withdrawDuringTheQuestion() async {
+        let speech = FakeSpeech(places: [.japanese: .viaServers, .english: .viaServers])
+        speech.holdPermission()
+        let (voice, page) = make(speech, preferences: MemorySpeechPreferences(isOn: true, language: .japanese, accepted: [.japanese]))
+        let press = Task { await voice.press() }
+        while !speech.isAsking { await Task.yield() }
+        voice.settings.withdraw()
+        speech.answerPermission()
+        await press.value
+        #expect(voice.state == .idle && speech.listens.isEmpty && page.opened == 0, "the press that was in the question starts nothing")
     }
 
     @Test("with voice off a press opens the settings and asks for nothing, and switching it on again listens")

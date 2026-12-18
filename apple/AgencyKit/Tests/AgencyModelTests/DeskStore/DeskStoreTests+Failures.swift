@@ -45,6 +45,23 @@ extension DeskStoreTests {
         #expect(store.items.isEmpty)
     }
 
+    @Test("the first sign-in is told apart from one that ended, and neither is told after a read that worked")
+    func firstSignInIsNotAnEndedOne() async {
+        source.set(me: .failure(NodeError.notSignedIn))
+        let store = makeStore()
+        await store.refresh()
+        #expect(store.needsSignIn && store.isFirstSignIn)
+        source.set(me: .failure(NodeError.sessionExpired))
+        await store.refresh()
+        #expect(store.needsSignIn && !store.isFirstSignIn, "a sign-in that ended is not the first")
+        source.set(me: .failure(NodeError.notSignedIn))
+        await store.refresh()
+        #expect(store.isFirstSignIn)
+        source.set(me: .success(Fixture.decode(Me.self, "me")))
+        await store.refresh()
+        #expect(!store.needsSignIn && !store.isFirstSignIn)
+    }
+
     @Test("another failure shows the node's reason and keeps the desk")
     func otherFailure() async {
         let store = makeStore()

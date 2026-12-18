@@ -64,6 +64,8 @@ private struct ShellChrome: ViewModifier {
             // This phone is added to the node's devices: its registration then names it.
             .onChange(of: model.session?.devices?.thisDeviceID) { model.registerPush() }
             .onChange(of: model.push.pendingTap) { model.takeLink() }
+            // What the system shows of a push while the app is in front leaves out what the news banner says.
+            .onChange(of: model.session?.news.shownKinds, initial: true) { _, kinds in model.push.setNewsKinds(kinds) }
             .linkNoticeAlert(model)
             .keyResetFailureAlert(model)
     }

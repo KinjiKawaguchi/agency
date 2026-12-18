@@ -1,4 +1,5 @@
 import AgencyKit
+import AgencyModel
 import Observation
 import os
 import UserNotifications
@@ -19,6 +20,10 @@ final class PushCoordinator {
     var isShowingPrompt = false
     /// What the system lets the app do about notifications; `nil` until it has been read. Read again each time the app comes to the front, because the owner changes it in the system's settings.
     private(set) var authorization: NotificationAuthorization?
+
+    /// The kinds the app's own news banner shows now. A push of one of them is not shown by the system while the app is in front, because the news banner says it; none until the
+    /// shell has a session, so that the system's banner is the default.
+    private(set) var newsKinds: Set<EventKind> = []
 
     @ObservationIgnored private let platform: any PushPlatform
     @ObservationIgnored private let defaults: UserDefaults
@@ -41,6 +46,15 @@ final class PushCoordinator {
         guard !isSignedIn else { return }
         isSignedIn = true
         Task { await refresh() }
+    }
+
+    /// `nil` while there is no session: no banner of the app's own is shown then.
+    func setNewsKinds(_ kinds: Set<EventKind>?) {
+        if let kinds {
+            newsKinds = kinds
+        } else {
+            newsKinds = []
+        }
     }
 
     func open(_ tap: NotificationTap) {
