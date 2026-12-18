@@ -158,6 +158,19 @@ contains "that says what it said" "$output" "the service did not answer"
 contains "and that there was no status" "$output" "status: none"
 expect "no log is asked for without a submission" "$(log_of notarytool | grep -c 'log notarytool log' || true)" 0
 
+# A machine with no codesign makes sign-macos.sh leave the binary unsigned and exit 0; the release must stop there, before the binary is
+# submitted, and not go on as if it were signed. The PATH holds the stand-ins and the few tools the scripts use, and no codesign.
+scenario "$dev_id_line"
+nocs="$work/s/no-codesign"; mkdir -p "$nocs"
+for tool in "$PWD"/scripts/test/notarize-fakes/*; do ln -s "$tool" "$nocs/"; done
+ln -s "$PWD/scripts/test/sign-fakes/security" "$nocs/security" 2> /dev/null || true
+for tool in bash env dirname sed mktemp rm base64 openssl python3 cat grep sleep; do ln -s "$(command -v "$tool")" "$nocs/$tool" 2> /dev/null || true; done
+run PATH="$nocs"
+expect "with no codesign on the machine the run is a failure" "$status" 1
+contains "that says the binary was not signed" "$output" "the binary was not signed"
+expect "and nothing is submitted" "$(log_of notarytool)" ""
+expect "the keychain of the run is deleted all the same" "$(log_of deleted | wc -l | tr -d ' ')" 1
+
 scenario
 set +e; "$notarize" > /dev/null 2>&1; usage_status=$?; set -e
 expect "no file given is a usage error" "$usage_status" 2
