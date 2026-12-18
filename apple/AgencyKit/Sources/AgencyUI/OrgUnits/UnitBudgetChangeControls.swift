@@ -106,6 +106,17 @@ struct UnitBudgetSheet: View {
     private var amount: Int? { UnitBudgetDraft.amount(of: draft) }
 
     var body: some View {
+        // The sheet scrolls, so that at the largest text sizes the buttons under the field can be reached with the number pad up; the pad has no return key, so a drag dismisses it.
+        ScrollView {
+            content
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .presentationDetents([.medium, .large])
+        .roundSheet()
+        .onAppear { isFocused = true }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             Text(Ja.UnitBudgetEditor.sheetTitle(unitLabel)).font(.title3.weight(.semibold)).wrapping()
             Text(Ja.UnitBudgetEditor.input).font(.subheadline).foregroundStyle(.secondary).wrapping()
@@ -117,9 +128,6 @@ struct UnitBudgetSheet: View {
             buttons
         }
         .padding(Theme.gutter)
-        .presentationDetents([.medium, .large])
-        .roundSheet()
-        .onAppear { isFocused = true }
     }
 
     private var field: some View {
