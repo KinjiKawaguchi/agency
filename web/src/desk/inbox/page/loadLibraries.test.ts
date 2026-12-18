@@ -26,12 +26,16 @@ describe('the libraries of a page, from the node', () => {
     ])
   })
 
-  it('asks the node for the exact address the page wrote, once for each, and hands the request the signal it was given', async () => {
+  it('asks the node for the exact address the page wrote, once for each, with a signal that aborts when the one it was given does', async () => {
     const fetchLibrary = fetching({ [SCRIPT]: () => answer('x') })
     const abort = new AbortController()
     await loadLibraries([ref(SCRIPT)], fetchLibrary, abort.signal)
     expect(fetchLibrary).toHaveBeenCalledTimes(1)
-    expect(fetchLibrary).toHaveBeenCalledWith(SCRIPT, abort.signal)
+    expect(fetchLibrary.mock.calls[0]?.[0]).toBe(SCRIPT)
+    const asked = fetchLibrary.mock.calls[0]?.[1] as AbortSignal
+    expect(asked.aborted).toBe(false)
+    abort.abort()
+    expect(asked.aborted).toBe(true)
   })
 
   it('leaves out a library the node does not have, one it cannot reach, and an empty one, and still gives the others', async () => {
@@ -87,6 +91,20 @@ describe('the libraries of a page, from the node', () => {
     const fetchLibrary = fetching(Object.fromEntries(three.map((url) => [url, () => answer(large)])))
     const libraries = await loadLibraries(three.map((url) => ref(url)), fetchLibrary, signal())
     expect(libraries.map((library) => library.url)).toEqual(three.slice(0, 2))
+  })
+
+  it('aborts the requests not yet answered once a library passes the bound of all of them', async () => {
+    const four = Array.from({ length: 4 }, (_, index) => `https://unpkg.com/acme${index}@1.0.0/a.js`)
+    const full = new Uint8Array(new ArrayBuffer(MAX_LIBRARY_BYTES)).fill(0x61)
+    const signals = new Map<string, AbortSignal>()
+    const fetchLibrary: FetchLibrary = (url, asked) => {
+      signals.set(url, asked)
+      if (url !== four[3]) return Promise.resolve(answer(full))
+      return new Promise((_resolve, reject) => asked.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
+    }
+    const libraries = await loadLibraries(four.map((url) => ref(url)), fetchLibrary, signal())
+    expect(libraries.map((library) => library.url)).toEqual(four.slice(0, 2))
+    expect(signals.get(four[3] as string)?.aborted).toBe(true)
   })
 
   describe('integrity', () => {

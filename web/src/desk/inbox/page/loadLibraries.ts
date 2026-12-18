@@ -54,13 +54,22 @@ async function oneOf(ref: LibraryRef, fetchLibrary: FetchLibrary, signal: AbortS
   }
 }
 
-/** The libraries that could be had, in the order the page named them, up to the page's total: one that would pass it is "not available" too. */
+/**
+ * The libraries that could be had, in the order the page named them, up to the page's total: one that would pass it is "not available" too, and so is each after it. They are asked for together;
+ * once one passes the total, the requests not yet answered are aborted, since nothing after it can be taken.
+ */
 export async function loadLibraries(refs: readonly LibraryRef[], fetchLibrary: FetchLibrary, signal: AbortSignal): Promise<LoadedLibrary[]> {
-  const loaded = await Promise.all(refs.map((ref) => oneOf(ref, fetchLibrary, signal)))
+  const pastTotal = new AbortController()
+  const asking = AbortSignal.any([signal, pastTotal.signal])
+  const pending = refs.map((ref) => oneOf(ref, fetchLibrary, asking))
+  const had: LoadedLibrary[] = []
   let total = 0
-  return loaded.flatMap((library) => {
-    if (library === undefined) return []
+  for (const next of pending) {
+    const library = await next
+    if (library === undefined) continue
     total += new TextEncoder().encode(library.text).byteLength
-    return total > MAX_LIBRARIES_BYTES ? [] : [library]
-  })
+    if (total > MAX_LIBRARIES_BYTES) pastTotal.abort()
+    else had.push(library)
+  }
+  return had
 }
