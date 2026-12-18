@@ -44,7 +44,7 @@ exclude_globs = ["crates/agency-proto/src/proofs/**"]
 # No exclude_re entry: cargo-mutants replaces `check_rank` itself, which both calls use, and that mutant is caught.
 
 # Equivalent manual mutant: crates/agency-client-protocol/src/message.rs, device_change.rs and held_approval.rs,
-# PreparedMessage::completed, PreparedDeviceChange::completed and PreparedHeldApproval::completed: remove `if signature.len() != 88` and its error return.
+# PreparedMessage::completed, PreparedDeviceChange::completed and complete_held_approval: remove `if signature.len() != 88` and its error return.
 # Signed::completed still calls PublicKey::verify: STANDARD base64 requires padding,
 # and both Ed25519 and P-256 parse exactly 64 signature bytes, whose encoding is 88
 # characters. Every other length still returns InvalidSignature. The early check

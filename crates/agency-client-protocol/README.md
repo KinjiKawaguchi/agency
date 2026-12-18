@@ -37,8 +37,9 @@ generates Kotlin bindings, and measures its release APK on Linux.
   change: the digest of the change's fields is computed here from the parse `read_held_terms` gives,
   never taken from anyone, and the body takes the org, root, account and newest version from the terms.
   `ends` is after `at` and at most ten minutes later, and `once` is 32 lowercase hex characters. The
-  immutable `PreparedHeldApproval` offers `signing_text()` (kind line `agency/v1/held-approval`),
-  `change_digest()` and `completed(signature)`, which returns the canonical JSON that
+  immutable `PreparedHeldApproval` is read by three functions that take it: `held_approval_signing_text`
+  (kind line `agency/v1/held-approval`), `held_approval_change_digest` and `complete_held_approval(prepared,
+  signature)`, which returns the canonical JSON that
   `POST /api/orgs/<org>/root-changes/<id>/approve` takes. Which kinds a client offers, the custody of the
   device and every check of listing, time and use remain the client's and the node's.
 - `PreparedEnvelope.signing_text()` returns a copy of the kind-prefixed UTF-8

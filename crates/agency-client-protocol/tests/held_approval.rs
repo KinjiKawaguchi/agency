@@ -1,6 +1,7 @@
 mod common;
 
 use agency_client_protocol::{
+    complete_held_approval, held_approval_change_digest, held_approval_signing_text,
     prepare_held_approval, read_held_terms, HeldChangeFields, PreparedHeldApproval, ProtocolError,
 };
 use agency_proto::held_approval::HeldApproval;
@@ -10,6 +11,21 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 const BAD: ProtocolError = ProtocolError::InvalidHeldApproval;
+
+fn signing_text(prepared: &Arc<PreparedHeldApproval>) -> Vec<u8> {
+    held_approval_signing_text(prepared.clone())
+}
+
+fn change_digest(prepared: &Arc<PreparedHeldApproval>) -> String {
+    held_approval_change_digest(prepared.clone())
+}
+
+fn completed(
+    prepared: &Arc<PreparedHeldApproval>,
+    signature: String,
+) -> Result<String, ProtocolError> {
+    complete_held_approval(prepared.clone(), signature)
+}
 
 /// The terms the node answers for the pinned held change: the newest version it was approved after, the least custody and
 /// the change as `rootChanges` gives it (with its words and the time it came).
@@ -62,23 +78,19 @@ fn the_pinned_approval_is_made_byte_for_byte_from_the_terms() {
     let (phone, body) = phone();
     let prepared = prepare_pinned();
     assert_eq!(
-        prepared.signing_text(),
+        signing_text(&prepared),
         text(&phone, "signingText").as_bytes()
     );
-    assert!(prepared
-        .signing_text()
-        .starts_with(b"agency/v1/held-approval\n"));
+    assert!(signing_text(&prepared).starts_with(b"agency/v1/held-approval\n"));
     let digest = text(&vectors()["heldApproval"]["change"], "digest");
-    assert_eq!(prepared.change_digest(), digest);
+    assert_eq!(change_digest(&prepared), digest);
     assert_eq!(body["change"], digest.as_str());
 }
 
 #[test]
 fn the_pinned_signature_completes_the_approval_the_node_verifies() {
     let (phone, body) = phone();
-    let document = prepare_pinned()
-        .completed(text(&phone, "signature"))
-        .unwrap();
+    let document = completed(&prepare_pinned(), text(&phone, "signature")).unwrap();
     let signed: Signed<HeldApproval> = serde_json::from_str(&document).unwrap();
     assert_eq!(serde_json::to_value(&signed.body).unwrap(), body);
     assert_eq!(signed.signer.as_str(), text(&phone, "signer"));
@@ -93,16 +105,16 @@ fn a_signature_that_is_not_for_this_approval_never_completes_it() {
     let browser = text(&vectors()["heldApproval"]["browser"], "signature");
     let prepared = prepare_pinned();
     assert_eq!(
-        prepared.completed(browser).unwrap_err(),
+        completed(&prepared, browser).unwrap_err(),
         ProtocolError::InvalidSignature
     );
     assert_eq!(
-        prepared.completed(String::new()).unwrap_err(),
+        completed(&prepared, String::new()).unwrap_err(),
         ProtocolError::InvalidSignature
     );
     let short = text(&phone, "signature")[..87].to_owned();
     assert_eq!(
-        prepared.completed(short).unwrap_err(),
+        completed(&prepared, short).unwrap_err(),
         ProtocolError::InvalidSignature
     );
 }
@@ -114,10 +126,10 @@ fn the_other_pinned_key_makes_its_own_approval() {
     let body: Value = serde_json::from_str(&text(browser, "canonical")).unwrap();
     let prepared = prepare_with(&terms(), &body, &text(browser, "publicKey")).unwrap();
     assert_eq!(
-        prepared.signing_text(),
+        signing_text(&prepared),
         text(browser, "signingText").as_bytes()
     );
-    assert!(prepared.completed(text(browser, "signature")).is_ok());
+    assert!(completed(&prepared, text(browser, "signature")).is_ok());
 }
 
 #[test]
@@ -213,7 +225,7 @@ fn the_node_s_words_and_the_time_it_came_bind_nothing() {
     other["change"]["receivedAt"] = json!("2030-01-01T00:00:00Z");
     let prepared = prepare_with(&other, &body, &text(&phone, "publicKey")).unwrap();
     assert_eq!(
-        prepared.signing_text(),
+        signing_text(&prepared),
         text(&phone, "signingText").as_bytes()
     );
 }
@@ -234,12 +246,12 @@ fn a_changed_field_is_another_digest_and_another_text() {
         other["change"][field] = value;
         let prepared = prepare_with(&other, &body, &key).unwrap();
         assert_ne!(
-            prepared.change_digest(),
+            change_digest(&prepared),
             body["change"].as_str().unwrap(),
             "{field}"
         );
         assert_ne!(
-            prepared.signing_text(),
+            signing_text(&prepared),
             text(&phone, "signingText").as_bytes(),
             "{field}"
         );

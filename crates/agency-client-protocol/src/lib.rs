@@ -8,6 +8,7 @@ mod message;
 pub use device_change::{prepare_device_removal, PreparedDeviceChange};
 pub use envelope::{prepare_envelope, PreparedEnvelope};
 pub use held_approval::{
+    complete_held_approval, held_approval_change_digest, held_approval_signing_text,
     prepare_held_approval, read_held_terms, HeldChangeFields, HeldTerms, PreparedHeldApproval,
 };
 pub use keys::{public_key_details, KeyDetails};
