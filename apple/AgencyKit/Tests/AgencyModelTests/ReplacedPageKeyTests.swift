@@ -20,6 +20,20 @@ struct ReplacedPageKeyTests {
         #expect(PageKey(page).hashValue == PageKey(try self.page()).hashValue)
     }
 
+    @Test("the end of the page and the start of its fallback cannot be moved: the key is not of the two texts run together")
+    func boundary() throws {
+        #expect(PageKey(try page(html: "ab", fallback: "c")) != PageKey(try page(html: "a", fallback: "bc")))
+        #expect(PageKey(try page(html: "a", fallback: "b")) != PageKey(try page(html: "b", fallback: "a")))
+    }
+
+    @Test("a page of the most size is told from one that differs in its last character")
+    func largePage() throws {
+        let most = String(repeating: "<p>chart</p>", count: 16_000) // 192,000 characters, within the 200,000 a page may have
+        #expect(PageKey(try page(html: most)) == PageKey(try page(html: most)))
+        #expect(PageKey(try page(html: most)) != PageKey(try page(html: most + "x")))
+        #expect(PageKey(try page(html: most + "x")) != PageKey(try page(html: most + "y")))
+    }
+
     @Test("a page that differs by one character is another page")
     func oneCharacter() throws {
         #expect(PageKey(try page(html: "<p>a</p>")) != PageKey(try page(html: "<p>b</p>")))
