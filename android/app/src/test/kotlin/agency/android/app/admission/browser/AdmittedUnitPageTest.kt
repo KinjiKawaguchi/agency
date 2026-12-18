@@ -12,6 +12,7 @@ import agency.android.client.organization.plugins.*
 import agency.android.client.organization.progress.*
 import agency.android.client.organization.state.*
 import agency.android.client.organization.tasks.*
+import agency.android.client.organization.targets.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.*
 import org.junit.Test
@@ -24,7 +25,7 @@ class AdmittedUnitPageTest {
     @Test fun everyReadOfTheCarrierIsAnAdmittedOne() {
         val page = Fixture().active.organizations().unitPage!!
         val members = UnitPageReads::class.java.declaredFields.filter { !it.isSynthetic }
-        assertEquals(12, members.size)
+        assertEquals(13, members.size)
         for (member in members) {
             member.isAccessible = true
             val read = member.get(page)
@@ -87,7 +88,10 @@ class AdmittedUnitPageTest {
         "pluginWrites.attach" to { page.pluginWrites!!.attach("acme", "app", "maintenance", AttachInput()) },
         "pluginWrites.detach" to { page.pluginWrites!!.detach("acme", "app", "maintenance") },
         "marks" to { page.marks!!.read("acme") },
-        "convergence" to { page.convergence!!.read("acme") })
+        "convergence" to { page.convergence!!.read("acme") },
+        "targets.read" to { page.targets!!.read("acme", "app") },
+        "targets.set" to { page.targets!!.set("acme", "app", "activation", "41.5", "2027-03-31") },
+        "targets.clear" to { page.targets!!.clear("acme", "app", "activation") })
 
     private fun reasonOf(answer: Any): Failure? = when (answer) {
         is UnitRead.Failed -> answer.reason
@@ -102,6 +106,8 @@ class AdmittedUnitPageTest {
         is PluginWrite.Failed -> answer.reason
         is MarksRead.Failed -> answer.reason
         is ConvergenceRead.Failed -> answer.reason
+        is TargetChangesRead.Failed -> answer.reason
+        is TargetWrite.Failed -> answer.reason
         else -> null
     }
 
@@ -144,6 +150,12 @@ class AdmittedUnitPageTest {
                         override fun attach(org: String, unit: String, plugin: String, input: AttachInput): PluginWrite { asked(org, unit); return written() }
                         override fun detach(org: String, unit: String, plugin: String): PluginWrite { asked(org, unit); return written() }
                         private fun written(): PluginWrite = reason?.let { PluginWrite.Failed(it) } ?: PluginWrite.Done(null)
+                    },
+                    targets = object : UnitTargetChanges {
+                        override fun read(org: String, unit: String): TargetChangesRead { asked(org, unit); return reason?.let { TargetChangesRead.Failed(it) } ?: TargetChangesRead.Denied }
+                        override fun set(org: String, unit: String, kpi: String, value: String, by: String): TargetWrite { asked(org, unit); return written() }
+                        override fun clear(org: String, unit: String, kpi: String): TargetWrite { asked(org, unit); return written() }
+                        private fun written(): TargetWrite = reason?.let { TargetWrite.Failed(it) } ?: TargetWrite.Held("h")
                     })
 
                 /** A read reaches its source with the org (and team) it was asked for. */
