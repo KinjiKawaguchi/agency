@@ -33,6 +33,8 @@ const meShape = obj<Me>({
   homeNodes: maybe(list(obj({ label: text, url: text }))),
   // What waits for the root's signature is read entry by entry by `rootchange/changes.ts`, which keeps what it can word and leaves out the rest: a node of another release words an entry with other fields.
   rootChanges: maybe(anything()),
+  // The changes the root's node signed on a device's approval are read entry by entry where a screen shows them, as `rootChanges` are.
+  rootApprovals: maybe(anything()),
   // A guest is taken as one in whatever shape the node says it (`guest/provisional.ts`), so only that it is there is asked.
   guest: maybe(anything()),
 })

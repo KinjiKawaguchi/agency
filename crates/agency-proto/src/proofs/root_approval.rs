@@ -26,7 +26,7 @@ kani::stub_set!(
 // differ in every byte: its list's first key, compared by its first byte. The search of `revoked`, unwound to the bound
 // of 66 with a comparison of 65 bytes at each step, was most of the solver's memory.
 #[cfg(kani)]
-fn revoked_in_first_place(definition: &OrgDefinition, key: &PublicKey) -> bool {
+pub(super) fn revoked_in_first_place(definition: &OrgDefinition, key: &PublicKey) -> bool {
     definition
         .revoked
         .first()
@@ -38,7 +38,7 @@ fn revoked_in_first_place(definition: &OrgDefinition, key: &PublicKey) -> bool {
 // there is one) the member `b` with the device `b`. It answers the device the definition lists under that account and id,
 // and none for any other pair, as the search does.
 #[cfg(kani)]
-fn listed_device<'a>(
+pub(super) fn listed_device<'a>(
     definition: &'a OrgDefinition,
     account: &Id,
     device: &Id,
@@ -56,18 +56,18 @@ fn listed_device<'a>(
 
 // The one-time id's form is `is_once`'s, pinned by unit tests; here every id is well formed.
 #[cfg(kani)]
-fn well_formed(_: &str) -> bool {
+pub(super) fn well_formed(_: &str) -> bool {
     true
 }
 
 // A third opaque key: a device of another member.
-fn other_key() -> PublicKey {
+pub(super) fn other_key() -> PublicKey {
     super::super::PublicKey(super::super::Key::P256([3; 65]))
 }
 
 #[cfg(kani)]
 // Every time reads as one instant: the times' arithmetic is `check_time`'s, replaced below and pinned by unit tests.
-fn epoch(_: &str) -> Option<time::OffsetDateTime> {
+pub(super) fn epoch(_: &str) -> Option<time::OffsetDateTime> {
     Some(time::OffsetDateTime::UNIX_EPOCH)
 }
 
@@ -103,12 +103,12 @@ fn approval_crypto(verifier: &PublicKey, text: &[u8], signature: &str) -> bool {
 }
 
 #[cfg(kani)]
-fn other_id() -> Id {
+pub(super) fn other_id() -> Id {
     Id::parse("b").unwrap()
 }
 
 #[cfg(kani)]
-fn listed(device: Id, public_key: PublicKey) -> Device {
+pub(super) fn listed(device: Id, public_key: PublicKey) -> Device {
     Device::new(
         device,
         "D".into(),
@@ -120,7 +120,7 @@ fn listed(device: Id, public_key: PublicKey) -> Device {
 #[cfg(kani)]
 // The newest version: org `a`, root key one, root account `a`, signed `p` (its digest). The root's account `a` lists the device
 // `a` (key two); with `has_other_member`, member `b` lists the device `b` (the other key).
-fn newest(is_owner_device_revoked: bool, has_other_member: bool) -> SignedOrg {
+pub(super) fn newest(is_owner_device_revoked: bool, has_other_member: bool) -> SignedOrg {
     let mut newest = document(1, "p", None);
     let owner =
         Person::new(id(), "A", id(), key(false)).with_devices(vec![listed(id(), key(true))]);

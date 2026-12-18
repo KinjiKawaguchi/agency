@@ -109,6 +109,30 @@ pub(crate) fn root_change_candidates(node: &Node, is_hidden: bool) -> Result<Vec
         .collect())
 }
 
+/// The held changes the root's node signed on a device's approval, by handle and version: each is told once, to every
+/// device of the owner (`NoticeKind::RootApproved`).
+pub(crate) fn approval_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
+    Ok(crate::held_approvals::used(node)?
+        .into_iter()
+        .map(|used| {
+            let id = crate::pending_root::notice_id_of(&used.id);
+            Candidate {
+                key: format!("approved/{id}/{}", used.version),
+                notice: Notice {
+                    kind: NoticeKind::RootApproved {
+                        org: used.org,
+                        id,
+                        device: used.device,
+                        version: used.version,
+                        what: (!is_hidden).then_some(used.what),
+                    },
+                    badge: 0,
+                },
+            }
+        })
+        .collect())
+}
+
 /// How many of the newest replies are candidates: fewer than the keys kept of the kind, so that a reply whose key was
 /// trimmed is never one again.
 pub(crate) const REPLIES_CONSIDERED: usize = crate::push::NOTIFIED_KEPT / 2;
