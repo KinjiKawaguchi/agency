@@ -2,6 +2,7 @@ package agency.android.app.held
 
 import agency.android.app.R
 import agency.android.client.held.HeldFields
+import agency.android.inbox.held.HeldApprovalContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -42,19 +43,14 @@ internal fun HeldApprovalPane(ui: HeldApprovalUi, key: HeldChangeKey) {
 @Composable
 private fun AskButton(label: Int = R.string.held_approval_action, onClick: () -> Unit) = Button(onClick = onClick) { Text(stringResource(label)) }
 
-/** The confirmation: the change in the screen's words, one line of what approving does, and the two buttons. */
+/** The confirmation sheet: its content is the inbox module's, the words are the app's. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HeldApprovalSheet(sentence: String, onApprove: () -> Unit, onCancel: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onCancel, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(stringResource(R.string.held_approval_title), style = MaterialTheme.typography.titleLarge)
-            Text(sentence)
-            Text(stringResource(R.string.held_approval_note), style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onApprove) { Text(stringResource(R.string.held_approval_action)) }
-                OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.held_approval_cancel)) }
-            }
-        }
+        HeldApprovalContent(
+            title = stringResource(R.string.held_approval_title), sentence = sentence, note = stringResource(R.string.held_approval_note),
+            approve = stringResource(R.string.held_approval_action), cancel = stringResource(R.string.held_approval_cancel), onApprove = onApprove, onCancel = onCancel,
+        )
     }
 }
