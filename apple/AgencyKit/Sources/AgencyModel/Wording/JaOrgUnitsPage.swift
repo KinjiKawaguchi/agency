@@ -8,6 +8,9 @@ extension Ja.OrgUnits {
         /// The way back to the tree on a phone, where the page is a screen of its own.
         public static let back = "単位"
         public static func head(_ name: String) -> String { "責任者: \(name)" }
+        /// The crumbs over a unit's page: the units above it, from the highest, with these between them and this for those folded away above.
+        public static let crumbsSeparator = "›"
+        public static let crumbsHidden = "…"
         public static let notFoundTitle = "この単位はありません"
         public static let notFoundText = "組織にこの単位がありません。"
         /// Beside the tree, where no unit is chosen yet.
