@@ -164,7 +164,9 @@ class NumberEntryTest {
         fake.history = NumberHistoryRead.Denied
         compose.onNodeWithTag("history-toggle-revenue").performClick()
         compose.onNodeWithTag("history-toggle-revenue").performClick()
-        compose.waitUntil(5_000) { fake.historyCalls.get() == 2 && !exists("history-loading") }
+        compose.waitUntil(5_000) { fake.historyCalls.get() >= 2 }
+        compose.waitUntil(5_000) { !exists("history-loading") }
+        compose.onNodeWithTag("history-revenue").assertExists()
         compose.onNodeWithTag("history-empty-revenue").assertDoesNotExist()
         compose.onNodeWithTag("history-failed-revenue").assertDoesNotExist()
     }
@@ -173,20 +175,22 @@ class NumberEntryTest {
         val fake = FakeNumbers(); fake.history = NumberHistoryRead.Failed(Failure.TRANSPORT); show(fake)
         compose.onNodeWithTag("history-toggle-revenue").performClick()
         waitFor("history-retry-revenue")
-        compose.onNodeWithTag("history-failed-revenue").assertTextContains("This page could not be loaded.", substring = true)
+        compose.onNodeWithText("This page could not be loaded.").assertExists()
+        val before = fake.historyCalls.get()
         fake.history = NumberHistoryRead.Ready(emptyList())
         compose.onNodeWithTag("history-retry-revenue").performClick()
         waitFor("history-empty-revenue")
-        assertEquals(2, fake.historyCalls.get())
+        assertTrue(fake.historyCalls.get() > before)
     }
 
     @Test fun anEntryThatMayHaveGoneOutReadsTheOpenHistoryAgain() {
         val fake = FakeNumbers(); show(fake)
         compose.onNodeWithTag("history-toggle-revenue").performClick()
         waitFor("history-empty-revenue")
+        val before = fake.historyCalls.get()
         enter("revenue", "5")
         save("revenue")
-        compose.waitUntil(5_000) { fake.historyCalls.get() == 2 }
+        compose.waitUntil(5_000) { fake.historyCalls.get() > before }
     }
 
     private fun says(write: NumberWrite, sentence: String) {

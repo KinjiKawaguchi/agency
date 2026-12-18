@@ -52,7 +52,7 @@ internal const val HISTORY_LIMIT = 100
 
 /** The history of a KPI: a list of entries, newest first as the node gives it, and no more than were asked for. */
 internal fun readNumberHistory(body: String): List<NumberEntry> {
-    val list = decode<JsonArray>(body)
+    val list = runCatching { wireJson.parseToJsonElement(body) }.getOrNull() as? JsonArray ?: throw NodeFailure(Failure.INVALID_RESPONSE)
     requireNode(list.size <= HISTORY_LIMIT)
     return list.map { readNumberEntry(it.objectValue()) }
 }
