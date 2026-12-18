@@ -26,9 +26,9 @@ extension Ja {
         public static func withSendKey(_ action: String) -> String { "\(action)（⌘ Enter）" }
         /// A button's help: what it does, and the single key that does it (the inbox's keys for a hardware keyboard).
         public static func withKey(_ action: String, key: String) -> String { "\(action)（\(key)）" }
-        public static let nextRequest = "次の依頼を開く"
-        public static let previousRequest = "前の依頼を開く"
-        public static let closeRequest = "依頼を閉じる"
+        public static let nextRequest = "次のリクエストを開く"
+        public static let previousRequest = "前のリクエストを開く"
+        public static let closeRequest = "リクエストを閉じる"
         /// Next to the box, once the note passes what the node takes.
         public static func commentOverLimit(_ over: Int) -> String {
             "コメントは \(JaFormat.integer(CommentLimit.characters)) 文字までです。\(JaFormat.integer(over)) 文字超えています。"
