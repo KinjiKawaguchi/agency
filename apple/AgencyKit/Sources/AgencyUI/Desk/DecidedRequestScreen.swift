@@ -25,7 +25,7 @@ struct DecidedRequestScreen: View {
     private var content: some View {
         switch reading {
         case nil:
-            InboxSkeleton()
+            InboxSkeleton(holdsFilterBand: false)
         case .missing?:
             Text(Ja.InboxItem.Decided.missing).font(.subheadline).foregroundStyle(.secondary).wrapping()
         case .unreadable(let reason)?:

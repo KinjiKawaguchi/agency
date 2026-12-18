@@ -29,9 +29,10 @@ struct PairingCard: View {
             card {
                 Text(Ja.Pairing.waitingHeading).font(.headline)
                 Text(code)
-                    .font(.system(size: 34, weight: .bold, design: .monospaced))
-                    .minimumScaleFactor(0.6)
-                    .lineLimit(1)
+                    .font(.system(.largeTitle, design: .monospaced, weight: .bold))
+                    // The code grows with the text and is never shrunk: at the largest sizes it wraps, at its hyphen, onto a second line.
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
                     .accessibilityLabel(Ja.Pairing.codeCaption + " " + code.replacingOccurrences(of: "-", with: " "))

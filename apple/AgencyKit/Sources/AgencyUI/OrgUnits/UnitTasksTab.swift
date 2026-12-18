@@ -415,7 +415,8 @@ struct UnitTasksView: View {
         if (shown == .tasks ? tasks.isEmpty : projects.isEmpty) && filters.isNarrowing {
             VStack(alignment: .leading, spacing: 6) {
                 Text(Ja.UnitTasks.NoMatch.text).font(.subheadline).foregroundStyle(.secondary).wrapping()
-                Button(Ja.UnitTasks.NoMatch.remove) { self.filters = .none }.font(.subheadline).buttonStyle(.plain).foregroundStyle(Color.accentColor)
+                Button(Ja.UnitTasks.NoMatch.remove) { self.filters = .none }
+                    .font(.subheadline).buttonStyle(.plain).foregroundStyle(Color.accentColor).frame(minHeight: Theme.minTarget).contentShape(Rectangle())
             }
         } else if shown == .tasks {
             VStack(alignment: .leading, spacing: 0) {
@@ -445,12 +446,11 @@ struct UnitTasksView: View {
     }
 
     private func switcher(tasks: Int, projects: Int) -> some View {
-        HStack(spacing: 8) {
-            Button(Ja.UnitTasks.tasks(JaFormat.integer(tasks))) { shown = .tasks }.buttonStyle(ChoiceStyle(isSelected: shown == .tasks))
-            Button(Ja.UnitTasks.projects(JaFormat.integer(projects))) { shown = .projects }.buttonStyle(ChoiceStyle(isSelected: shown == .projects))
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Ja.UnitTasks.switchLabel)
+        UnderlineTabs(
+            items: [Shown.tasks, .projects],
+            title: { $0 == .tasks ? Ja.UnitTasks.tasks(JaFormat.integer(tasks)) : Ja.UnitTasks.projects(JaFormat.integer(projects)) },
+            label: Ja.UnitTasks.switchLabel, selection: $shown
+        )
     }
 }
 
@@ -471,7 +471,10 @@ struct TaskFilterBar: View {
                 Ja.UnitTasks.Filters.project, selection: $filters.project,
                 choices: [(.all, Ja.UnitTasks.Filters.all)] + (showsNoProject ? [(.none, Ja.UnitTasks.Filters.noProject)] : []) + projects.map { (.only($0.key), $0.title) }
             )
-            if filters.isNarrowing { Button(Ja.UnitTasks.Filters.remove) { filters = .none }.font(.subheadline).buttonStyle(.plain).foregroundStyle(Color.accentColor) }
+            if filters.isNarrowing {
+                Button(Ja.UnitTasks.Filters.remove) { filters = .none }
+                    .font(.subheadline).buttonStyle(.plain).foregroundStyle(Color.accentColor).frame(minHeight: Theme.minTarget).contentShape(Rectangle())
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Ja.UnitTasks.Filters.label)
@@ -491,7 +494,7 @@ struct TaskFilterBar: View {
                 ForEach(choices, id: \.0) { Text($0.1).tag($0.0) }
             }
         } label: {
-            if let current = choices.first(where: { $0.0 == selection.wrappedValue }) { Text("\(title) \(current.1) ▾").font(.subheadline).lineLimit(1) }
+            if let current = choices.first(where: { $0.0 == selection.wrappedValue }) { Text("\(title) \(current.1) ▾").font(.subheadline).lineLimit(1).frame(minHeight: Theme.minTarget).contentShape(Rectangle()) }
         }
         .menuIndicator(.hidden)
         .accessibilityLabel(title)
