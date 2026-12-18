@@ -111,6 +111,16 @@ class OutcomeNumbersClientTest {
         assertEquals(100, (f.client.history("acme", "revenue") as NumberHistoryRead.Ready).entries.size)
     }
 
+    @Test fun aBodyThatIsNotAListOfEntriesIsAFailureAndNeverAnEmptyHistory() {
+        val f = Fixture()
+        val bodies = listOf("", " ", "[", "]", "[]]", "[] []", "\"[]\"", "{\"entries\":[]}", "{}", "null", "true", "0", "[null]", "[[]]", "[{}", "<html>[]</html>", "\u0000", "[]x", "x[]")
+        for (body in bodies) { f.body = body; assertEquals(body, NumberHistoryRead.Failed(Failure.INVALID_RESPONSE), f.client.history("acme", "revenue")) }
+        f.body = "[]"
+        assertEquals("only a list is a history, and an empty list is an empty history", NumberHistoryRead.Ready(emptyList()), f.client.history("acme", "revenue"))
+        f.body = " [ ] "
+        assertEquals(NumberHistoryRead.Ready(emptyList()), f.client.history("acme", "revenue"))
+    }
+
     @Test fun aNodeThatRefusesTheHistoryHasNoneToShowAndAnotherFailureIsSaid() {
         val f = Fixture()
         for (status in listOf(403, 404)) { f.historyStatus = status; assertEquals(NumberHistoryRead.Denied, f.client.history("acme", "revenue")) }

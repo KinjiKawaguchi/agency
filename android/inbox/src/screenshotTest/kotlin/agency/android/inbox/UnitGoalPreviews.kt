@@ -72,7 +72,7 @@ private val goalNumbers = Reading.Complete(OutcomesRead.Ready(Outcomes("acme", 9
 }
 @PreviewTest @PhonePreviews @Composable fun UnitGoalNumberHistory() = NumberPreview {
     HistoryContent(NumberHistoryRead.Ready(listOf(
-        NumberEntry("revenue", "2026-11-24", 1_350_000.0, "2026-11-24T10:00:00Z"), NumberEntry("revenue", "2026-11-24", 1_300_000.0, "2026-11-24T09:00:00Z"),
+        NumberEntry("revenue", "2026-11-20", 1_350_000.0, "2026-11-20T10:00:00Z"), NumberEntry("revenue", "2026-11-20", 1_300_000.0, "2026-11-20T09:00:00Z"),
         NumberEntry("revenue", "2026-11-12", 1_240_000.0, "2026-11-12T09:00:00Z"))), goalRevenue, it) {}
 }
 
