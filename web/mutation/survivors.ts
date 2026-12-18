@@ -81,14 +81,18 @@ export interface RunSelection {
   readonly testFiles?: number
   /** The changed files that none of the chosen tests reaches. */
   readonly untested?: readonly string[]
+  /** How many mutants the chosen tests let through and were put again to every test that reaches them (mutation/secondPass.ts). */
+  readonly againstEveryTest?: number
 }
 
 /** The line that says which tests the mutants were put to, so that a survivor on a file nobody tests near is read for what it is. */
 function testsNote(selection: RunSelection): string {
   const chosen = selection.testFiles === undefined ? '' : `The mutants were put to the ${selection.testFiles} test files nearest to the changed files (those that import them, or the files that import them), not to every test that reaches them.`
   const untested = selection.untested ?? []
-  const none = untested.length === 0 ? '' : ` No test is near ${untested.map((file) => `\`${file}\``).join(', ')}, so its mutants are not put to one.`
-  return `${chosen}${none}`.trim()
+  // A file no test is near was put to every test in the second pass, when there was one: then it is no longer a file without a test.
+  const none = untested.length === 0 || selection.againstEveryTest !== undefined ? '' : ` No test is near ${untested.map((file) => `\`${file}\``).join(', ')}, so its mutants are not put to one.`
+  const everyTest = selection.againstEveryTest === undefined ? '' : ` The ${selection.againstEveryTest} mutants they let through were put again to every test that reaches them, and a survivor below survived those too.`
+  return `${chosen}${none}${everyTest}`.trim()
 }
 
 export type Judgement = 'judged' | 'nothing-to-mutate' | 'all-ignored' | 'none-run'
@@ -111,6 +115,12 @@ export function unfinishedSummary(exitStatus: number | null, output: string): st
     ? 'its first run of all the tests, before any mutant, took longer than `dryRunTimeoutMinutes` in `web/stryker.config.json` allows'
     : 'the log of the run says why'
   return `${HEADING}\n\n**No mutant was judged:** Stryker did not finish (exit ${exitStatus}): ${why}.\n`
+}
+
+/** The note when the second pass, of every test, ended without a report: the survivors that follow are of the nearest tests alone, and may be pinned elsewhere. */
+export function unfinishedSecondPass(exitStatus: number | null, output: string): string {
+  const why = output.includes(FIRST_RUN_TIMED_OUT) ? 'its first run of all the tests took longer than `dryRunTimeoutMinutes` in `web/stryker.config.json` allows' : 'the log of the run says why'
+  return `**The second pass did not finish** (exit ${exitStatus}: ${why}): the survivors below were put to the nearest tests only, and a test elsewhere may pin them.\n`
 }
 
 /** The exit status of a run: a run that no mutant could be put to a test for is a failure of the run; a survivor is one only when the run is set to block. */
