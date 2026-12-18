@@ -147,9 +147,11 @@ struct UnitMoreRow: View {
 
 /// The mark beside a unit whose plugin breaks a rule it keeps: a small amber square with "!". It opens nothing; the words are for those who cannot see it.
 struct RuleMark: View {
+    @ScaledMetric(relativeTo: .caption) private var side: CGFloat = 18
+
     var body: some View {
         Text("!").font(.caption.weight(.bold)).foregroundStyle(.white)
-            .frame(width: 18, height: 18)
+            .frame(width: side, height: side)
             .background(Theme.warning, in: RoundedRectangle(cornerRadius: Theme.rowCorner))
             .help(Ja.Plugins.markTitle)
             .accessibilityElement()
