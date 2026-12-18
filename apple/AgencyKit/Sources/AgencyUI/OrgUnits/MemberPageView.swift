@@ -161,7 +161,7 @@ struct MemberPageView: View {
     private func placeRow(_ place: MemberPlace) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Button { onOpenUnit(place.unit) } label: {
-                Text(place.label).font(.subheadline).multilineTextAlignment(.leading).frame(minHeight: 36, alignment: .leading).contentShape(Rectangle())
+                Text(place.label).font(.subheadline).multilineTextAlignment(.leading).frame(minHeight: Theme.minTarget, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(Color.accentColor)
@@ -180,7 +180,7 @@ struct MemberPageView: View {
                         Spacer(minLength: 8)
                         Text(Ja.UnitTasks.state(task.ticket.status)).font(.caption).foregroundStyle(.secondary)
                     }
-                    .frame(minHeight: 36)
+                    .frame(minHeight: Theme.minTarget)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
