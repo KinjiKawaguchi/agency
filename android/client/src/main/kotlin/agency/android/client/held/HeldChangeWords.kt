@@ -37,6 +37,13 @@ val APPROVABLE_KINDS: Set<String> = setOf(
 )
 
 /**
+ * Whether the screen of a held change offers its approval: the kind is one the owner's device approves and the app words the change from the fields the list has. The key a change adds and
+ * where it is kept are not in the list, so they are required where they are shown, in the confirmation made from the terms ([approvalSentence]), which refuses what it cannot say.
+ */
+fun canApprove(change: HeldFields, names: HeldNames?, words: HeldWords): Boolean =
+    change.kind in APPROVABLE_KINDS && held(change, names, words) != null
+
+/**
  * What an approval of a held change shows: the change's own sentence in the screen's words, from its kind and fields, and none for a kind the owner's device does not approve, for a kind or a
  * language the app does not word, and for a change that lacks a field its sentence needs. The node's own words are never used here: the approval binds the fields, and a sentence the app did not
  * make from them is not what is approved. A change that puts a key in the org says which key (its pairing code, to compare with the device's own screen) and where that key is kept, as the

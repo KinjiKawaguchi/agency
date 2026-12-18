@@ -2,6 +2,10 @@ package agency.android.app.held
 
 import agency.android.app.R
 import agency.android.client.held.HeldFields
+import agency.android.client.held.HeldNames
+import agency.android.client.held.HeldWords
+import agency.android.client.held.approvalSentence
+import agency.android.client.held.canApprove
 import agency.android.inbox.held.HeldApprovalContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -10,13 +14,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
-/** What a held change's screen needs to offer its approval: the controller, the change's sentence in the screen's words (none for a change that is not approvable) and what to do when the person goes back. */
+/**
+ * What a held change's screen needs to offer its approval: the controller, whether the screen offers it for the change as the list has it ([isOffered]), the change's confirmation in the screen's
+ * words as the terms give it ([sentenceOf]; none for what the app cannot say in full), the org's name and what to do when the person goes back.
+ */
 internal class HeldApprovalUi(
     val controller: HeldApprovalController,
+    val isOffered: (HeldFields) -> Boolean,
     val sentenceOf: (HeldFields) -> String?,
     val orgNameOf: (String) -> String,
     val onFinished: () -> Unit,
 )
+
+/** The approval of a held change for a screen: offered by the kind and the change's sentence, confirmed by what the terms say (a key's code and custody included). */
+internal fun heldApprovalUi(controller: HeldApprovalController, names: HeldNames?, words: HeldWords, orgNameOf: (String) -> String, onFinished: () -> Unit) =
+    HeldApprovalUi(controller, { fields -> canApprove(fields, names, words) }, { fields -> approvalSentence(fields, names, words) }, orgNameOf, onFinished)
 
 /** The approval of one held change: the button, then the confirmation sheet, then what it came to, all on the screen of the change. */
 @Composable

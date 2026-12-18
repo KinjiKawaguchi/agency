@@ -40,6 +40,6 @@ internal fun RootChangeScreen(entry: InboxEntry, onBack: () -> Unit, approval: H
                 SelectionContainer { Text("agency root-sign") }
             }
         }
-        if (approval != null && change != null && entry.change?.let { approval.sentenceOf(it.fields) } != null) HeldApprovalPane(approval, change)
+        if (approval != null && change != null && entry.change?.let { approval.isOffered(it.fields) } == true) HeldApprovalPane(approval, change)
     }
 }

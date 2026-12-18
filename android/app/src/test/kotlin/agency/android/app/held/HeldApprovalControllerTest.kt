@@ -4,6 +4,9 @@ import agency.android.app.enrollment.KeyScope
 import agency.android.app.signing.SigningContext
 import agency.android.client.held.HeldApprovalResult
 import agency.android.client.held.HeldFields
+import agency.android.client.held.HeldNames
+import agency.android.client.held.approvalSentence
+import agency.android.inbox.InboxWords
 import agency.android.client.held.HeldTermsResult
 import agency.android.client.node.Failure
 import java.time.Instant
@@ -56,6 +59,20 @@ class HeldApprovalControllerTest {
         assertEquals("hardware", seen?.keyCustody)
         assertEquals(uniffi.agency_client_protocol.publicKeyDetails(HeldTerms.ROOT).pairingCode, seen?.keyCode)
         assertTrue(seen?.keyCode?.isNotBlank() == true)
+    }
+
+    @Test fun theConfirmationOfAKeyIsMadeFromTheTermsAndRefusedWithoutTheKeyNothingIsSignedOrSent() = runTest {
+        val real: (HeldFields) -> String? = { fields -> approvalSentence(fields, HeldNames.NONE, InboxWords.forLanguage("ja").held) }
+        val f = Fixture(this)
+        f.terms = HeldTermsResult.Read(HeldTerms.json(kind = "addDevice", extra = ""","label":"Pixel","device":"d-pixel""""))
+        f.controller.ask(change, "Acme", real)
+        assertEquals("no key in the terms", HeldApprovalState.NothingSent(change), f.controller.state)
+        f.controller.confirm()
+        assertTrue(f.sent.isEmpty() && f.signed.isEmpty())
+        f.terms = HeldTermsResult.Read(HeldTerms.json(kind = "addDevice", extra = ""","label":"Pixel","device":"d-pixel","key":"${HeldTerms.ROOT}","keyCustody":"hardware""""))
+        f.controller.ask(change, "Acme", real)
+        val code = uniffi.agency_client_protocol.publicKeyDetails(HeldTerms.ROOT).pairingCode
+        assertEquals("alice のブラウザやアプリ「Pixel」の追加\n照合コード: $code\n鍵の保管場所: ハードウェア", (f.controller.state as HeldApprovalState.Confirming).sentence)
     }
 
     @Test fun termsThatCannotBeReadOrWordedAreNothingSentAndNothingIsSigned() = runTest {

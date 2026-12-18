@@ -5,6 +5,7 @@ import agency.android.client.held.HeldNames
 import agency.android.client.held.HeldTarget
 import agency.android.client.held.APPROVABLE_KINDS
 import agency.android.client.held.approvalSentence
+import agency.android.client.held.canApprove
 import agency.android.client.held.describeHeldChange
 import org.junit.Assert.*
 import org.junit.Test
@@ -153,6 +154,20 @@ class HeldChangeWordsTest {
         val claim = change("claimSeat", "member" to "seat-1", "label" to "Phone", "key" to "KEY", "keyCode" to "7F3A-91C2-5E0D")
         assertEquals("まだ参加していない人 seat-1 を、組織のメンバーにする（ブラウザやアプリ「Phone」で参加）\n照合コード: 7F3A-91C2-5E0D", approvalSentence(claim, HeldNames.NONE, ja))
         assertEquals("a change with no key says no code", "bob のブラウザやアプリ dev-1 の取り外し", approvalSentence(change("removeDevice", "member" to "bob", "device" to "dev-1"), HeldNames.NONE, ja))
+    }
+
+    @Test fun theButtonIsOfferedByTheKindAndTheSentenceAloneAndTheKeyIsRequiredWhereItIsShown() {
+        val inList = HeldNames.NONE
+        for (kind in listOf("addMember", "addDevice", "claimSeat")) {
+            val listed = change(kind, "member" to "bob", "label" to "Phone")
+            assertTrue("$kind is offered from the list's fields, which carry no key", canApprove(listed, inList, ja))
+            assertNull("$kind is confirmed only from the terms, which give the key", approvalSentence(listed, inList, ja))
+        }
+        assertFalse("an agent's version", canApprove(change("unitChange", "member" to "bob", "unit" to "web", "changes" to listOf("one")), names, ja))
+        assertFalse("a field its sentence needs is missing", canApprove(change("addDevice", "member" to "bob"), inList, ja))
+        assertFalse("a kind the app does not know", canApprove(change("rotateMoon"), inList, ja))
+        assertFalse("English keeps the node's own words for this kind", canApprove(change("setTarget", "unit" to "web", "kpi" to "signups", "value" to "5", "by" to "2026-12-31"), names, en))
+        assertFalse("the names are still being read", canApprove(change("setTarget", "unit" to "web", "kpi" to "signups", "value" to "5", "by" to "2026-12-31"), null, ja))
     }
 
     @Test fun aVersionAnAgentSignedIsWordedButNeverApproved() {

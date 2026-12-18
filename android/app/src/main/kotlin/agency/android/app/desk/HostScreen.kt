@@ -4,8 +4,7 @@ import agency.android.shell.*
 import agency.android.app.settings.HostSettings
 import agency.android.app.R
 import agency.android.app.admission.SetupScreen
-import agency.android.app.held.HeldApprovalUi
-import agency.android.client.held.approvalSentence
+import agency.android.app.held.heldApprovalUi
 import agency.android.client.text.shownLabel
 import agency.android.app.enrollment.PairingCard
 import agency.android.client.inbox.RequestKey
@@ -93,7 +92,7 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
     // An approval is offered only toward a node that gives the owner `rootApprovals`, and only for a change the app words from its fields.
     val approval = decisions?.heldApproval?.takeIf { snapshot?.me?.takesHeldApprovals == true }?.let { controller ->
         val orgs = snapshot?.me?.orgs.orEmpty()
-        HeldApprovalUi(controller, { fields -> approvalSentence(fields, heldNames, words.held) }, { org -> orgs.firstOrNull { it.id == org }?.label?.let(::shownLabel) ?: org }, model::refresh)
+        heldApprovalUi(controller, heldNames, words.held, { org -> orgs.firstOrNull { it.id == org }?.label?.let(::shownLabel) ?: org }, model::refresh)
     }
     val rootSelection: (@Composable () -> Unit)? = entry?.takeIf { it.change != null }?.let { root ->
         { RootChangeScreen(root, model::back, approval) }
