@@ -294,6 +294,19 @@ describe('decision desk', () => {
     )
   })
 
+  it('replies to a question, listed with the decisions, with the question’s own answer target', async () => {
+    const user = userEvent.setup()
+    const { node } = renderApp()
+    await user.click(await screen.findByRole('option', { name: new RegExp(QUESTION) }))
+    await user.type(screen.getByLabelText(/^Reply \(/), 'Depends on the budget.')
+    await user.click(screen.getByRole('button', { name: 'Reply' }))
+    await waitFor(() =>
+      expect(node.decisions()).toEqual([
+        { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-110000-a1b2' }, title: QUESTION, text: 'Depends on the budget.' },
+      ]),
+    )
+  })
+
   it('takes the answered document off the pile at once, and keeps it off once the node has it', async () => {
     const user = userEvent.setup()
     renderApp()
