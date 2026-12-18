@@ -220,10 +220,12 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const isNamedAndAbsent = requested !== undefined && selectedSign === undefined && decidedId === undefined && !isListScreen && current === undefined
   const isWaiting = isLoading && (items.length === 0 || isNamedAndAbsent)
   const openPlace = isWaiting ? <InboxItemSkeleton /> : isNamedAndAbsent ? <MissingRequest isUnread={unreadTeams.length > 0} onBack={isPhone ? () => onSelect(undefined) : undefined} /> : null
+  // Stryker disable next-line ObjectLiteral,StringLiteral: the desk is only at /desk (app/router.tsx), and the router reads a missing or empty `to` as the path it is on and drops a search it is not given, so `{}` and `''` go to /desk too
+  const dropScope = () => void navigate({ to: '/desk' })
   if (me === undefined) return <InboxUnread error={error ?? failing} onRetry={retry} />
   const pile = (
     <div className="desk-pile">
-      {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? (decidedId === undefined ? selectedKey : requested))} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={scope === undefined ? unreadTeams : NO_UNREAD} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: () => void navigate({ to: '/desk' }) }} fold={isPhone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
+      {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? (decidedId === undefined ? selectedKey : requested))} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={scope === undefined ? unreadTeams : NO_UNREAD} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: dropScope }} fold={isPhone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
     </div>
   )
 

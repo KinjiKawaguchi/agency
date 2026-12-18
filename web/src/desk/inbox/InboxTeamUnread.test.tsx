@@ -38,6 +38,15 @@ describe('the inbox with a team the node cannot read', () => {
     expect(document.querySelectorAll('.inbox-unread-team')).toHaveLength(1)
   })
 
+  it('says nothing of a team it could not read while the desk shows another team only', async () => {
+    const { node, client } = teamsDown(/\/teams\/site\/view$/)
+    renderApp({ path: '/desk?team=acme%2Fapp', node, client, enrolled: true, retryDelays: QUICK })
+    expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(document.querySelector('.inbox-unread-team')).toBeNull()
+    expect(screen.queryByText(TEAM_FAILED)).not.toBeInTheDocument()
+  })
+
   it('counts what matches of the teams it read, without a total that would claim to be of all of them', async () => {
     const { node, client } = teamsDown(/\/teams\/site\/view$/)
     const user = userEvent.setup()
