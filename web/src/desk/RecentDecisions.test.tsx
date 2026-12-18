@@ -148,6 +148,53 @@ describe('recently decided', () => {
     expect(chosen.map((option) => option.textContent)).toEqual([expect.stringContaining('Approve')])
   })
 
+  it('marks the open decision, and only it, as open, and a refused one as failed', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const list = await recent()
+    await user.click(list.getByRole('button', { name: 'Which hosting plan should the landing page use?' }))
+    await screen.findByRole('article', { name: 'Which hosting plan should the landing page use?' })
+    const open = list.getByRole('button', { name: 'Which hosting plan should the landing page use?' })
+    expect(open).toHaveAttribute('aria-current', 'true')
+    expect(open.closest('li')?.className).toBe('decided is-open')
+    const others = list.getAllByRole('listitem').filter((row) => !row.contains(open))
+    expect(others.map((row) => row.className)).toEqual(['decided is-failed', 'decided', 'decided'])
+    for (const row of others) expect(within(row).queryByRole('button', { current: true })).not.toBeInTheDocument()
+  })
+
+  it('opens each decision with its own request, one after the other, and never shows the one before it while the next is read', async () => {
+    const node = createTestNode()
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const client = createApiClient(async (request) => {
+      if (new URL(request.url, 'http://mock.local').pathname.endsWith('/decisions/e-20261125-0910-0001')) await gate
+      return node.handle(request)
+    })
+    const user = userEvent.setup()
+    renderApp({ node, client, enrolled: true })
+    await user.click((await recent()).getByRole('button', { name: 'Adopt the new lint rules' }))
+    expect(await screen.findByRole('article', { name: 'Adopt the new lint rules' })).toHaveTextContent('The node did not keep this request')
+    await user.click((await recent()).getByRole('button', { name: 'Which hosting plan should the landing page use?' }))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(screen.queryByText(/The node did not keep this request/)).not.toBeInTheDocument()
+    release()
+    const opened = await screen.findByRole('article', { name: 'Which hosting plan should the landing page use?' })
+    expect(await within(opened).findByText(/The landing page goes live next week\./)).toBeInTheDocument()
+  })
+
+  it('lists a priority set as a line that opens nothing: it answered no request', async () => {
+    const node = createTestNode({ prioritize: true })
+    const api = createApiClient((request) => node.handle(request))
+    await decideAsTestDevice(api, { org: 'acme', team: 'app', answerWith: { kind: 'prioritize', target: 'app#14' }, title: 'Fix the flaky export', text: '', choice: 'high' })
+    renderApp({ node, enrolled: true, earlierDecisions: false })
+    const list = await recent()
+    const row = await list.findByText('Fix the flaky export')
+    expect(row.tagName).toBe('SPAN')
+    expect(list.queryByRole('button', { name: 'Fix the flaky export' })).not.toBeInTheDocument()
+  })
+
   it('says a decision that left the log is not there', async () => {
     renderApp({ path: '/desk?item=decided%3Ae-gone' })
     expect(await screen.findByText('This decision is not in the log any more: the node keeps the last 500.')).toBeInTheDocument()
