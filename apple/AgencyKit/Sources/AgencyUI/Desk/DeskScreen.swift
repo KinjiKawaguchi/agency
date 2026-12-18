@@ -222,8 +222,12 @@ public struct DeskScreen: View {
         }
         if store.needsSignIn {
             VStack(alignment: .leading, spacing: 8) {
-                Text(Ja.Desk.signInEnded).font(.subheadline).wrapping()
-                Button(Ja.Desk.signInAgain, action: onSignInAgain).buttonStyle(.borderedProminent)
+                Text(store.isFirstSignIn ? Ja.Desk.notSignedInYet : Ja.Desk.signInEnded).font(.subheadline).wrapping()
+                if store.isFirstSignIn {
+                    Button(Ja.Desk.signIn, action: onSignInAgain).buttonStyle(.borderedProminent)
+                } else {
+                    Button(Ja.Desk.signInAgain, action: onSignInAgain).buttonStyle(.borderedProminent)
+                }
             }
             .card()
         } else if case .failed(let reason) = store.readEnd {

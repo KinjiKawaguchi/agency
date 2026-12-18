@@ -39,7 +39,7 @@ struct PairingCard: View {
                 Text(Ja.Pairing.instruction(approval)).font(.subheadline).wrapping()
                 // The command to run at the node is set apart in monospace and can be selected and copied on its own, so that it need not be typed again.
                 if case .atTheNode(let command) = approval { Text(command).font(.subheadline.monospaced()).textSelection(.enabled).wrapping() }
-                Text(Ja.Pairing.compare).font(.footnote).foregroundStyle(Theme.warning).wrapping()
+                Text(Ja.Pairing.compare).font(.footnote).wrapping().notice(Theme.warning)
                 Text(Ja.Pairing.autoUpdate).font(.footnote).foregroundStyle(.secondary).wrapping()
                 Button(action: onCheck) {
                     Text(Ja.Pairing.checkNow).font(.subheadline).frame(maxWidth: .infinity)
@@ -48,7 +48,7 @@ struct PairingCard: View {
             }
         case .failed(let reason):
             card {
-                Text(Ja.Device.failed(reason)).font(.subheadline).foregroundStyle(Theme.danger).wrapping()
+                Text(Ja.Device.failed(reason)).font(.subheadline).wrapping().notice(Theme.danger)
                 Button(action: onCheck) {
                     Text(Ja.Desk.reload).font(.headline).frame(maxWidth: .infinity)
                 }
