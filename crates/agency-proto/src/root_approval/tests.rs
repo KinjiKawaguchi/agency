@@ -396,6 +396,16 @@ fn removing_or_renaming_a_device_needs_its_own_custody_and_never_less_than_a_bro
         Ok(Custody::Hardware)
     );
     assert_eq!(
+        needed(|body| body.people[0].devices[1].label = "Old browser".into()),
+        Ok(Custody::Browser),
+        "renaming a browser"
+    );
+    assert_eq!(
+        needed(|body| body.people[0].devices[2].label = "Old laptop".into()),
+        Ok(Custody::Browser),
+        "renaming a file key"
+    );
+    assert_eq!(
         needed(|body| {
             body.people[0].devices.remove(1);
         }),
@@ -569,4 +579,48 @@ fn a_browser_only_lowers_a_weekly_budget() {
         Ok(Custody::Hardware),
         "a budget taken away, which is no limit"
     );
+}
+
+/// acme with the KPI activation and a plan for `app`, which aims `aims` at it.
+fn with_aims(aims: Vec<crate::outcome::Aim>) -> OrgDefinition {
+    use crate::org::{Allocation, TeamPlan};
+    use crate::outcome::{GoodWhen, Kpi, KpiKind, KpiUnit};
+    let mut body = newest().body;
+    body.kpis = vec![Kpi {
+        id: id("activation"),
+        label: "Activation".into(),
+        kind: KpiKind::Product,
+        unit: KpiUnit::Percent,
+        good_when: GoodWhen::Higher,
+    }];
+    let allocation = Allocation {
+        new_feature: 100,
+        improvement: 0,
+        maintenance: 0,
+        debt: 0,
+        incident: 0,
+    };
+    let plan = TeamPlan::new(allocation, 200).with_aims(aims);
+    *app_unit(&mut body) = app_unit(&mut body).clone().with_plan(Some(plan));
+    body
+}
+
+#[test]
+fn a_teams_aims_are_in_the_browser_row() {
+    let aim = |epic: &str| crate::outcome::Aim {
+        epic: epic.into(),
+        kpi: id("activation"),
+    };
+    let newest = with_aims(vec![aim("E-1")]);
+    for (what, aims) in [
+        ("an aim set", vec![aim("E-1"), aim("E-2")]),
+        ("an aim changed", vec![aim("E-2")]),
+        ("an aim taken out", vec![]),
+    ] {
+        assert_eq!(
+            approval_custody_needed(&newest, &with_aims(aims)),
+            Ok(Custody::Browser),
+            "{what}"
+        );
+    }
 }
