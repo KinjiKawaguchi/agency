@@ -411,3 +411,85 @@ fn the_signer_and_the_key_are_read_before_anything_is_made() {
     );
     assert!(attempt(&device, &key).is_ok());
 }
+
+#[test]
+fn a_field_of_the_change_that_the_library_does_not_read_is_refused() {
+    let (phone, body) = phone();
+    let mut nested = terms();
+    nested["change"]["extra"] = json!(1);
+    assert_eq!(read_held_terms(nested.to_string()).unwrap_err(), BAD);
+    assert_eq!(
+        prepare_with(&nested, &body, &text(&phone, "publicKey")).unwrap_err(),
+        BAD
+    );
+    let mut null = terms();
+    null["change"]["label"] = json!(null);
+    assert_eq!(read_held_terms(null.to_string()).unwrap_err(), BAD);
+}
+
+#[test]
+fn every_field_shown_is_bound() {
+    let (phone, body) = phone();
+    let key = text(&phone, "publicKey");
+    let browser = text(&vectors()["heldApproval"]["browser"], "publicKey");
+    let full = json!({
+        "id": "h1", "org": "acme", "kind": "setTarget", "member": "bob", "label": "Phone",
+        "device": "d-phone", "key": browser, "keyCustody": "hardware", "team": "app",
+        "epic": "Launch", "kpi": "activation", "replaces": "retention", "unit": "web",
+        "value": "12.5", "by": "2027-01-31", "weeklyBudgetUsd": 40, "after": 7,
+        "changes": ["one", "two"], "custody": ["hardware", "browser"],
+        "what": "words", "receivedAt": "2026-12-17T12:00:00Z",
+    });
+    let with = |change: Value| {
+        let mut t = terms();
+        t["change"] = change;
+        prepare_with(&t, &body, &key)
+    };
+    let base = with(full.clone()).unwrap();
+    let edits: Vec<(&str, Value)> = vec![
+        ("label", json!("Tablet")),
+        ("device", json!("d-other")),
+        ("key", json!(key.clone())),
+        ("keyCustody", json!("browser")),
+        ("team", json!("web")),
+        ("epic", json!("Other")),
+        ("kpi", json!("retention")),
+        ("replaces", json!("activation")),
+        ("unit", json!("app")),
+        ("value", json!("13")),
+        ("by", json!("2027-02-01")),
+        ("weeklyBudgetUsd", json!(41)),
+        ("after", json!(8)),
+        ("changes", json!(["one"])),
+        ("custody", json!(["hardware"])),
+        ("member", json!("carol")),
+        ("kind", json!("setAim")),
+        ("id", json!("h2")),
+    ];
+    for (field, value) in edits {
+        let mut changed = full.clone();
+        changed[field] = value;
+        let other = with(changed).unwrap();
+        assert_ne!(
+            change_digest(&other),
+            change_digest(&base),
+            "{field} changed"
+        );
+        assert_ne!(signing_text(&other), signing_text(&base), "{field} changed");
+        let mut gone = full.clone();
+        gone.as_object_mut().unwrap().remove(field);
+        // A field the change cannot do without is not read at all; any other one that is left out must change what is signed.
+        if let Ok(left_out) = with(gone) {
+            assert_ne!(
+                change_digest(&left_out),
+                change_digest(&base),
+                "{field} left out"
+            );
+            assert_ne!(
+                signing_text(&left_out),
+                signing_text(&base),
+                "{field} left out"
+            );
+        }
+    }
+}

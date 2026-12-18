@@ -78,7 +78,25 @@ fn parse_terms(json: &str) -> Result<HeldApprovalTerms, ProtocolError> {
     if terms.change.org != terms.org {
         return Err(invalid());
     }
+    check_change_keys(json, &terms)?;
     Ok(terms)
+}
+
+/// A field of the change that this library does not read is refused, not dropped: it is neither shown nor digested here, so the
+/// node, which digests every field it holds, would refuse the approval after the owner was asked. `RootChangeRef` stays lenient for
+/// the readers of `/api/me`, so the fields it reads are what it writes back: a key the node sent that the parse did not keep (an
+/// unknown one, or a null) is not one this library can show.
+fn check_change_keys(json: &str, terms: &HeldApprovalTerms) -> Result<(), ProtocolError> {
+    let sent: serde_json::Value = serde_json::from_str(json).map_err(|_| invalid())?;
+    let read = serde_json::to_value(&terms.change).map_err(|_| invalid())?;
+    let (Some(sent), Some(read)) = (sent["change"].as_object(), read.as_object()) else {
+        return Err(invalid());
+    };
+    if sent.keys().all(|key| read.contains_key(key)) {
+        Ok(())
+    } else {
+        Err(invalid())
+    }
 }
 
 fn fields_of(terms: &HeldApprovalTerms) -> Result<HeldChangeFields, ProtocolError> {
