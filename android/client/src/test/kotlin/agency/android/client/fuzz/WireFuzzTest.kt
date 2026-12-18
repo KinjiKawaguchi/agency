@@ -81,7 +81,7 @@ class WireFuzzTest {
      * call; it looks at who may reach a parser at all. No other JSON library is in the client. The `Json` object and `wireJson` are named in a few files only, as many times as each is
      * named here, so that a new use, in whatever spelling, fails until the file's answers have a surface; and each `parseToJsonElement` call of those files is named with the surface that
      * feeds its answer bad bytes, or `input` for a text the app made itself. The tokens are counted on the raw text, comments included: reading a source for its comments would need its
-     * strings read too (`"application/*"` is no comment), so a comment outside those files cannot use the bare word `Json` or `wireJson`.
+     * strings read too (a MIME pattern such as application/ and a star is a string, not a comment), so a comment outside those files cannot use the bare word `Json` or `wireJson`.
      */
     @Test fun everyAnswerTheClientParsesAsJsonHasASurface() {
         val sources = File(System.getProperty("agency.fixtures"), "../../android/client/src/main/kotlin")
