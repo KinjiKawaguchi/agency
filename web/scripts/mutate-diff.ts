@@ -2,11 +2,12 @@
 // summary of the run. With MUTATION_BLOCKING=1 (the pull request's run sets it) a survivor fails the run; without it a survivor is only reported.
 // MUTATION_BASE is the branch the pull request goes to (default: origin/$GITHUB_BASE_REF, else origin/main); MUTATION_MOST_LINES caps the run.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { addedRanges, select } from '../mutation/changedLines.ts'
 import { testsFor, type Sources } from '../mutation/nearestTests.ts'
-import { exitCodeOf, summary, unfinishedSummary, untestedSummary, type Report } from '../mutation/survivors.ts'
+import { merged, secondPassRanges } from '../mutation/secondPass.ts'
+import { exitCodeOf, summary, unfinishedSecondPass, unfinishedSummary, untestedSummary, type Report } from '../mutation/survivors.ts'
 
 const root = join(import.meta.dirname, '..')
 const base = process.env.MUTATION_BASE ?? `origin/${process.env.GITHUB_BASE_REF ?? 'main'}`
@@ -51,6 +52,19 @@ if (run.status !== 0 || !existsSync(reportFile)) {
   say(unfinishedSummary(run.status, `${run.stdout}${run.stderr}`))
   process.exit(1)
 }
-const report = JSON.parse(readFileSync(reportFile, 'utf8')) as Report
-say(summary(report, runSelection))
+const first = JSON.parse(readFileSync(reportFile, 'utf8')) as Report
+
+// The mutants the nearest tests let through, a file no test is near included, are put again to every test that reaches them (mutation/secondPass.ts),
+// so that a line a test elsewhere pins is not named a survivor. The merged report is written where the first was: the nightly files its issues from it.
+const again = secondPassRanges(first, choice)
+const secondRun = again.length === 0 ? undefined : spawnSync('npx', ['stryker', 'run', '--inPlace', '--mutate', again.join(',')], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 })
+if (secondRun !== undefined) {
+  process.stdout.write(secondRun.stdout)
+  process.stderr.write(secondRun.stderr)
+}
+const isSecondDone = secondRun !== undefined && secondRun.status === 0 && existsSync(reportFile)
+const report = isSecondDone ? merged(first, JSON.parse(readFileSync(reportFile, 'utf8')) as Report) : first
+writeFileSync(reportFile, JSON.stringify(report))
+if (secondRun !== undefined && !isSecondDone) say(unfinishedSecondPass(secondRun.status, `${secondRun.stdout}${secondRun.stderr}`))
+say(summary(report, { ...runSelection, ...(isSecondDone ? { againstEveryTest: again.length } : {}) }))
 process.exit(exitCodeOf(report, isBlocking))
