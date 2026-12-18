@@ -1,20 +1,18 @@
 import Foundation
 
-/// The kinds of what waits for the owner. What a request is about is a different matter from how the app reads it: a request the app does
-/// not know, and a request of the board, wait for a decision all the same.
+/// The kinds of what waits for the owner. Every request is one kind, whatever it is about: the owner (2026-12-17) does not tell a question
+/// and a decision apart in the inbox, since both wait for the member's answer in the same way. How the app answers one (a reply or a
+/// decision) still follows the request's own kind (`DeskGroup`).
 public enum InboxKind: String, CaseIterable, Sendable {
-    /// A request to decide (a proposal).
-    case decision
-    /// A question for the owner.
-    case question
+    /// A request of a team: a proposal, a question, a request of the board, or a kind the app does not know.
+    case request
     /// A change the root key's owner has to sign: not a request of a team, so it is not a `DeskItem`.
     case sign
 
     /// The kind of a group of the pile; none for the requests of other people, which have a group of their own.
     init?(_ group: DeskGroup) {
         switch group {
-        case .proposal, .pendingDecision, .unrecognized: self = .decision
-        case .question: self = .question
+        case .proposal, .pendingDecision, .unrecognized, .question: self = .request
         case .others: return nil
         }
     }
