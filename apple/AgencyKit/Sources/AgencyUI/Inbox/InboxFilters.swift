@@ -15,6 +15,7 @@ struct InboxFilterBand: View {
     var isStatic = false
     @State private var isSearchOpen = false
     @FocusState private var isSearchFocused: Bool
+    @Environment(\.typing) private var typing
 
     private var isFieldShown: Bool { isSearchOpen || !query.text.isEmpty }
 
@@ -59,7 +60,7 @@ struct InboxFilterBand: View {
                     .foregroundStyle(query.text.isEmpty ? .secondary : .primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                TextField(Ja.Inbox.searchPlaceholder, text: $query.text).textFieldStyle(.plain).focused($isSearchFocused).disabled(!isEnabled)
+                TextField(Ja.Inbox.searchPlaceholder, text: $query.text).textFieldStyle(.plain).focused($isSearchFocused).reportsTyping(isSearchFocused, to: typing).disabled(!isEnabled)
             }
         }
         .padding(.horizontal, 14)

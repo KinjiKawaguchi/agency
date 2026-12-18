@@ -10,7 +10,12 @@ struct OptionCard: View {
     let isEnabled: Bool
     /// The request's page recommends this option: told as the page's, apart from the author's recommendation, and it picks nothing.
     var isPageRecommended = false
+    /// The key that picks it (1 to 9 by its place), or `nil` for the tenth and after.
+    var key: Character?
     let onTap: () -> Void
+
+    @Environment(\.typing) private var typing
+    @Environment(\.isBehindSheet) private var isBehindSheet
 
     var body: some View {
         Button(action: onTap) {
@@ -42,6 +47,7 @@ struct OptionCard: View {
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
+        .pickedByKey(key, label: option.text, isBound: DeskKeys.bindsOptionKeys(isTyping: typing?.isTyping == true, isBehindSheet: isBehindSheet))
         // A toggle: VoiceOver says the option is picked or not, and pressing the picked one lets go of it.
         .accessibilityAddTraits(isPicked ? [.isToggle, .isSelected] : .isToggle)
     }

@@ -39,6 +39,8 @@ struct NoteField: View {
     var isStatic = false
     let isEnabled: Bool
     let onText: @MainActor @Sendable (String) -> Void
+    @FocusState private var isFocused: Bool
+    @Environment(\.typing) private var typing
 
     var body: some View {
         if isStatic {
@@ -48,6 +50,8 @@ struct NoteField: View {
         } else {
             TextField("", text: Binding(get: { text }, set: { onText($0) }), axis: .vertical)
                 .lineLimit(3...10)
+                .focused($isFocused)
+                .reportsTyping(isFocused, to: typing)
                 .disabled(!isEnabled)
                 .padding(Theme.spacing)
                 .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(Theme.hairline))

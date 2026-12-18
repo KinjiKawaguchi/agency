@@ -18,6 +18,7 @@ public struct DeskScreen: View {
     /// width (rotation, Split View) carries it from one to the other.
     @State private var open = InboxSelection()
     @State private var inbox = InboxController()
+    @State private var typing = TypingState()
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// - Parameters:
@@ -69,6 +70,8 @@ public struct DeskScreen: View {
                 }
             }
         }
+        .environment(\.typing, typing)
+        .background { keys }
         .onChange(of: openItemID, initial: true) { _, id in
             guard let id else { return }
             open.select(id, among: store.items)
@@ -93,6 +96,28 @@ public struct DeskScreen: View {
                 await pairing?.refresh()
             }
         }
+    }
+
+    /// The keys for a hardware keyboard that act on the list and the open request (the options' keys are on the options): j and k move along the list as it is drawn, Escape closes
+    /// the request that is open. They stand outside the stack, so that they are there over a request pushed on a phone too, and none is bound while a text field has the focus.
+    @ViewBuilder
+    private var keys: some View {
+        if !typing.isTyping {
+            ZStack {
+                Button(Ja.InboxItem.nextRequest) { step(1) }.keyboardShortcut("j", modifiers: [])
+                Button(Ja.InboxItem.previousRequest) { step(-1) }.keyboardShortcut("k", modifiers: [])
+                if open.itemID != nil {
+                    Button(Ja.InboxItem.closeRequest) { open.select(nil, among: store.items) }.keyboardShortcut(.escape, modifiers: [])
+                }
+            }
+            .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+        }
+    }
+
+    private func step(_ direction: Int) {
+        let list = InboxList(items: store.scopedItems(scope), filter: inbox.filter, query: inbox.query)
+        let ids = list.shownItemIDs(folds: inbox.folds)
+        if let id = DeskKeys.neighbour(of: open.itemID, step: direction, in: ids) { open.select(id, among: store.items) }
     }
 
     /// A decision of the open item is kept: the next item opens at once, or the pile shows when no other waits for the owner.
