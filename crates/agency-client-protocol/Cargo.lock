@@ -9,6 +9,7 @@ dependencies = [
  "agency-proto",
  "base64",
  "proptest",
+ "serde",
  "serde_json",
  "thiserror",
  "uniffi",
