@@ -18,8 +18,8 @@ struct InboxFlatSnapshotTests {
             let pixels = Pixels(Snapshot.capture("inbox-kinds", tabs, scheme: scheme))
             let count = CGFloat(InboxKindGroups.standard.count + 1)
             let center: (Int) -> CGFloat = { 16 + 358 / count * (CGFloat($0) + 0.5) }
-            #expect(pixels.isDrawn(center(1), 16 + 38.5), "the group shown is underlined (\(scheme))")
-            #expect(pixels.isBackground(center(0), 16 + 38.5) && pixels.isBackground(center(2), 16 + 38.5), "the others are not (\(scheme))")
+            #expect(pixels.isDrawn(center(1), 16 + 42.5), "the group shown is underlined (\(scheme))")
+            #expect(pixels.isBackground(center(0), 16 + 42.5) && pixels.isBackground(center(2), 16 + 42.5), "the others are not (\(scheme))")
             #expect(pixels.isBackground(center(1), 16 + 8) && pixels.isBackground(center(0), 16 + 8), "no tray and no lifted button behind a tab (\(scheme))")
         }
     }

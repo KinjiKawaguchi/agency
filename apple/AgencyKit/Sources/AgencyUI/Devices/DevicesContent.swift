@@ -107,10 +107,10 @@ struct YourDevicesCard: View {
                         if row.isThisPhone { Tag(text: Ja.Devices.thisOne) }
                         if row.isEarlierKey { Tag(text: Ja.Devices.earlierKey) }
                     }
+                    .contextMenu { Button(Ja.Devices.copyID) { Pasteboard.copy(row.id) } }
                     if row.isEarlierKey { Text(Ja.Devices.earlierKeyExplain).font(.footnote).wrapping() }
                     Text("\(Ja.Devices.addedOn(Ago.text(from: row.addedAt.date, now: now))) · \(Ja.Devices.inOrgs(row.orgs.joined(separator: "、")))")
                         .font(.footnote).foregroundStyle(.secondary).wrapping()
-                    Text(row.id).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     if let rename { RenameControl(row: row, support: rename) }
                     if let removal { removalLines(for: row, removal) }
                 }
@@ -138,9 +138,9 @@ struct YourDevicesCard: View {
         } else if let note = removal.notes[row.id] {
             Label(note, systemImage: "hourglass").font(.footnote).foregroundStyle(.secondary).wrapping()
         } else {
-            Button(role: .destructive) { asking = row } label: { Text(Ja.Devices.Remove.button).font(.footnote.weight(.semibold)) }
+            Button(role: .destructive) { asking = row } label: { Text(Ja.Devices.Remove.button) }
+                .buttonStyle(SmallActionStyle(isDestructive: true))
                 .accessibilityLabel(Ja.Devices.Remove.buttonFor(row.label))
-                .padding(.top, 2)
         }
         if let failure = removal.failures[row.id] {
             Label(failure, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(Theme.danger).wrapping()
@@ -347,14 +347,14 @@ public struct DevicesPane<Header: View, Footer: View>: View {
                 if let renamed = store.renamedNotice {
                     VStack(alignment: .leading, spacing: 6) {
                         Label(renamed, systemImage: "checkmark.circle.fill").font(.subheadline).foregroundStyle(.green).wrapping()
-                        Button(Ja.Desk.close) { store.dismissRenamedNotice() }.font(.footnote)
+                        Button(Ja.Desk.close) { store.dismissRenamedNotice() }.buttonStyle(SmallActionStyle())
                     }
                     .card()
                 }
                 if let removed = store.removedNotice {
                     VStack(alignment: .leading, spacing: 6) {
                         Label(removed, systemImage: "checkmark.circle.fill").font(.subheadline).foregroundStyle(.green).wrapping()
-                        Button(Ja.Desk.close) { store.dismissRemovedNotice() }.font(.footnote)
+                        Button(Ja.Desk.close) { store.dismissRemovedNotice() }.buttonStyle(SmallActionStyle())
                     }
                     .card()
                 }

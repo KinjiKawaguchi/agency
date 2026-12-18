@@ -12,6 +12,17 @@ struct TouchTargetTests {
         #expect(Theme.minTarget == 44)
     }
 
+    @Test("an action in a line of words is a small capsule with a hit area of 44 points, and a longer name does not make it smaller")
+    @MainActor
+    func smallAction() {
+        for title in ["外す", "名前を変える"] {
+            let size = NSHostingView(rootView: Button(title) {}.buttonStyle(SmallActionStyle())).fittingSize
+            #expect(size.height >= Theme.minTarget, "\(title): \(size.height)")
+        }
+        let capsule = NSHostingView(rootView: Text("外す").font(.footnote.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 6)).fittingSize
+        #expect(capsule.height < Theme.minTarget, "what is drawn is smaller than what is touched")
+    }
+
     @Test("the fold's touch is as wide as a target is, and grows to the left only")
     func foldReach() {
         let mark = CGRect(x: 100, y: 0, width: UnitTreeView.foldWidth, height: Theme.minTarget)

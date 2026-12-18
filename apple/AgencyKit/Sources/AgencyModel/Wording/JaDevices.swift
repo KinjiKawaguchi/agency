@@ -16,6 +16,7 @@ extension Ja {
         public static let loadingList = "ノードに、署名に使うブラウザとアプリの一覧を問い合わせています…"
         public static let added = "このアプリは追加済みです。決定には、このアプリの鍵で署名します。"
         public static let yourDevices = "あなたのブラウザとアプリ"
+        public static let copyID = "ID をコピー"
         public static let thisOne = "このアプリ"
         /// The row of the key this app had before it was moved to a new one, while the node still lists it.
         public static let earlierKey = "このアプリの前の鍵"

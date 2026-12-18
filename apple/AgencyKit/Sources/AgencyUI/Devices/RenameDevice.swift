@@ -25,9 +25,9 @@ struct RenameControl: View {
             if support.renaming.contains(row.id) {
                 Text(Ja.Devices.Rename.saving).font(.footnote).foregroundStyle(.secondary)
             } else if support.plan(row, "")?.canSign == true {
-                Button { isAsking = true } label: { Text(Ja.Devices.Rename.button).font(.footnote.weight(.semibold)) }
+                Button { isAsking = true } label: { Text(Ja.Devices.Rename.button) }
+                    .buttonStyle(SmallActionStyle())
                     .accessibilityLabel(Ja.Devices.Rename.buttonFor(row.label))
-                    .padding(.top, 2)
             }
             ForEach(support.lines(row), id: \.self) { line in
                 Text(line).font(.footnote).foregroundStyle(.secondary).wrapping()
@@ -92,6 +92,7 @@ struct RenameSheet: View {
             .controlSize(.large)
         }
         .padding(Theme.gutter)
+        .onAppear { isFocused = true }
         .presentationDetents([.medium, .large])
         .roundSheet()
     }
