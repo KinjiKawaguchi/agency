@@ -2,7 +2,11 @@ package agency.android.app.decisions
 
 import agency.android.app.admission.DecisionLogHomeNode
 import agency.android.app.admission.DeviceChangesHomeNode
+import agency.android.app.admission.HeldApprovalsHomeNode
 import agency.android.app.admission.HomeNode
+import agency.android.app.held.*
+import agency.android.client.held.HeldApprovalResult
+import agency.android.client.held.HeldTermsResult
 import agency.android.app.devices.*
 import agency.android.app.enrollment.*
 import agency.android.app.signing.*
@@ -23,6 +27,8 @@ internal class HostDecisionFactory(
     private val clock: Clock = Clock.systemUTC(), private val io: CoroutineDispatcher = Dispatchers.IO,
     /** The prompt of the system for a removal of a device; none where the platform has none (the list then offers no removal). */
     private val removalAuthentication: DeviceRemovalAuthentication? = null,
+    /** The prompt of the system for an approval of a held change; none where the platform has none (the held change then offers no approval). */
+    private val heldApprovalAuthentication: HeldApprovalAuthentication? = null,
 ) {
     suspend fun inspectDisconnect(scope: KeyScope): Set<String>? = inspectKeptDecisions(store, scope, clock, io)
 
@@ -32,7 +38,7 @@ internal class HostDecisionFactory(
 
     fun open(node: HomeNode, scope: KeyScope, jobs: CoroutineScope, current: () -> Boolean,
         onProblem: (Exception) -> Unit): HostDecisions = HostDecisions(node, scope, jobs, store, deviceKeys,
-            signingKeys, authentication, confirmBefore(), saveConfirmation, current, onProblem, clock, io, removalAuthentication)
+            signingKeys, authentication, confirmBefore(), saveConfirmation, current, onProblem, clock, io, removalAuthentication, heldApprovalAuthentication)
 }
 
 /** One admitted connection owns its jobs and its UI session; persisted bytes belong to the home/account. */
@@ -43,6 +49,7 @@ internal class HostDecisions(
     private val current: () -> Boolean, private val onProblem: (Exception) -> Unit,
     private val clock: Clock = Clock.systemUTC(), private val io: CoroutineDispatcher = Dispatchers.IO,
     removalAuthentication: DeviceRemovalAuthentication? = null,
+    heldApprovalAuthentication: HeldApprovalAuthentication? = null,
 ) {
     private val initial = DecisionFlow(DecisionScope(scope.origin, scope.account), confirmBefore = confirmBefore)
     private var contexts: Map<String, SigningContext> = emptyMap()
@@ -63,6 +70,20 @@ internal class HostDecisions(
             pairingCodeOf = { publicKey -> pairingCodeOfKey(publicKey) },
             sign = { toSign -> DeviceRemovalSigner(signingKeys, authentication) { toSign.context.takeIf { current() } }.sign(toSign) },
             contextOf = { removalOf(it) },
+            isCurrent = current,
+        )
+    }
+
+    /** The approval of a held change from the held change's screen, with this connection's keys, node and prompt; none without a prompt of the system. */
+    internal val heldApproval: HeldApprovalController? = heldApprovalAuthentication?.let { authentication ->
+        HeldApprovalController(
+            jobs = jobs, io = io,
+            terms = { change -> (node as? HeldApprovalsHomeNode)?.heldApprovalTerms(change.org, change.handle) ?: HeldTermsResult.Failed(Failure.UPDATE_NODE) },
+            send = { change, document -> (node as? HeldApprovalsHomeNode)?.sendHeldApproval(change.org, change.handle, document) ?: HeldApprovalResult.Failed(Failure.UPDATE_NODE) },
+            nodeTime = node::decisionTime,
+            sign = { toSign -> HeldApprovalSigner(signingKeys, authentication) { toSign.context.takeIf { current() } }.sign(toSign) },
+            contextOf = { org -> contexts[org] },
+            orgName = { org -> org },
             isCurrent = current,
         )
     }

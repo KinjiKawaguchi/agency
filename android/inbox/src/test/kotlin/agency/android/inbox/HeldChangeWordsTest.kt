@@ -3,6 +3,8 @@ package agency.android.inbox
 import agency.android.client.held.HeldFields
 import agency.android.client.held.HeldNames
 import agency.android.client.held.HeldTarget
+import agency.android.client.held.APPROVABLE_KINDS
+import agency.android.client.held.approvalSentence
 import agency.android.client.held.describeHeldChange
 import org.junit.Assert.*
 import org.junit.Test
@@ -110,5 +112,34 @@ class HeldChangeWordsTest {
     @Test fun englishKeepsTheNodesOwnEnglishForTheKindsBeyondTheFour() {
         assertEquals("Add member Carol (carol)", describeHeldChange(change("addMember", "member" to "carol", "label" to "Carol"), names, en))
         assertEquals("the node's english", describeHeldChange(change("setTarget", "unit" to "web", "kpi" to "signups", "value" to "5", "by" to "2026-12-31"), names, en))
+    }
+
+    @Test fun anApprovalShowsTheChangesOwnSentenceAndNeverTheNodesWords() {
+        val set = change("setTarget", "unit" to "web", "kpi" to "signups", "value" to "500", "by" to "2026-12-31")
+        assertEquals(describeHeldChange(set, names, ja), approvalSentence(set, names, ja))
+        assertNotEquals("the node's english", approvalSentence(set, names, ja))
+        assertEquals("組織のメンバー Carol（carol）の追加", approvalSentence(change("addMember", "member" to "carol", "label" to "Carol"), HeldNames.NONE, ja))
+        assertEquals("Add member Carol (carol)", approvalSentence(change("addMember", "member" to "carol", "label" to "Carol"), HeldNames.NONE, en))
+    }
+
+    @Test fun aChangeThatTheAppCannotSayFromItsFieldsHasNoApprovalSentence() {
+        assertNull("English keeps the node's own words for this kind", approvalSentence(change("setTarget", "unit" to "web", "kpi" to "signups", "value" to "5", "by" to "2026-12-31"), names, en))
+        assertNull("a kind the app does not know", approvalSentence(change("rotateMoon"), names, ja))
+        assertNull("a field its sentence needs is missing", approvalSentence(change("addMember", "member" to "carol"), names, ja))
+        assertNull("the names are still being read", approvalSentence(change("setTarget", "unit" to "web", "kpi" to "signups", "value" to "5", "by" to "2026-12-31"), null, ja))
+        assertNull("no kind", approvalSentence(HeldFields(null, "acme", "words"), names, ja))
+    }
+
+    @Test fun aVersionAnAgentSignedIsWordedButNeverApproved() {
+        val agent = change("unitChange", "member" to "bob", "unit" to "web", "changes" to listOf("one"))
+        assertNotEquals("the node's english", describeHeldChange(agent, names, ja))
+        assertNull(approvalSentence(agent, names, ja))
+    }
+
+    @Test fun theApprovableKindsAreTheNodesTableMinusTheAgentsVersion() {
+        assertEquals(
+            setOf("addMember", "addDevice", "removeDevice", "renameDevice", "claimSeat", "setAim", "clearAim", "setTarget", "clearTarget", "setUnitBudget", "clearUnitBudget", "setTalkCustody"),
+            APPROVABLE_KINDS,
+        )
     }
 }

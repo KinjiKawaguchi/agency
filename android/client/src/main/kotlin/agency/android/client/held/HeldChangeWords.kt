@@ -29,6 +29,20 @@ fun describeHeldChange(change: HeldFields, names: HeldNames?, words: HeldWords):
     return said ?: shownLabel(change.what.orEmpty())
 }
 
+/** The kinds of held change an owner's device may approve (the node's table has a row for each); a version an agent signed with a unit's key (`unitChange`) is never approved from a device. */
+val APPROVABLE_KINDS: Set<String> = setOf(
+    "addMember", "addDevice", "removeDevice", "renameDevice", "claimSeat", "setAim", "clearAim", "setTarget", "clearTarget",
+    "setUnitBudget", "clearUnitBudget", "setTalkCustody",
+)
+
+/**
+ * What an approval of a held change shows: the change's own sentence in the screen's words, from its kind and fields, and none for a kind the owner's device does not approve, for a kind or a
+ * language the app does not word, and for a change that lacks a field its sentence needs. The node's own words are never used here: the approval binds the fields, and a sentence the app did not
+ * make from them is not what is approved.
+ */
+fun approvalSentence(change: HeldFields, names: HeldNames?, words: HeldWords): String? =
+    if (change.kind in APPROVABLE_KINDS) held(change, names, words) else null
+
 private fun held(change: HeldFields, read: HeldNames?, words: HeldWords): String? {
     val kind = change.kind ?: return null
     // A talk custody change has two sentences, by whether the browser is in the list; the kind itself has no key.
