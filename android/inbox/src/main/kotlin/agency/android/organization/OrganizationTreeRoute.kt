@@ -45,6 +45,14 @@ internal fun OrganizationTreeRouteContent(load: () -> OrganizationTreeSource, on
         val answer = withContext(reads) { current.chart(org) }
         update(org, Reading.Complete(answer))
     }
+    /** The chart read again with the old one kept on screen until the new one is read: a read that does not come leaves what was shown. */
+    fun refresh(org: String) {
+        val current = source ?: return
+        scope.launch {
+            val answer = withContext(reads) { current.chart(org) }
+            if (answer is ChartRead.Ready) update(org, Reading.Complete(answer))
+        }
+    }
     LaunchedEffect(attempt) {
         read = Reading.Loading
         val current = try { withContext(reads) { load() } }
@@ -66,6 +74,6 @@ internal fun OrganizationTreeRouteContent(load: () -> OrganizationTreeSource, on
     }
     val page = source?.unitPage
     val marks = agency.android.organization.plugins.rememberOrgMarks(page?.marks, source?.organizations?.map { it.id }.orEmpty(), reads)
-    if (page != null && onSelect == null) agency.android.organization.state.OrganizationBrowser(read, retry, page, reads, talk, marks)
+    if (page != null && onSelect == null) agency.android.organization.state.OrganizationBrowser(read, retry, page, reads, talk, marks, ::refresh)
     else OrganizationTreeScreen(read, retry, onSelect, marks = marks)
 }

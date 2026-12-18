@@ -27,6 +27,7 @@ for (const language of ['en', 'ja']) {
   const { costs } = await import(new URL(`../../web/src/i18n/${language}/costs.ts`, import.meta.url))
   const { unitPerson: person } = await import(new URL(`../../web/src/i18n/${language}/unitPerson.ts`, import.meta.url))
   const { unitPlugins: plugins } = await import(new URL(`../../web/src/i18n/${language}/unitPlugins.ts`, import.meta.url))
+  const { unitTargetEditor: editor } = await import(new URL(`../../web/src/i18n/${language}/unitTargetEditor.ts`, import.meta.url))
   // The line of the rules a panel keeps is the web's own function of a list of labels: its text before the first, between two, and after the last, found with marks and checked on lists of one and three.
   const [first, second] = ['\u0001', '\u0002']
   const rulesLine = plugins.panel.rules([first, second])
@@ -47,6 +48,10 @@ for (const language of ['en', 'ja']) {
     'outcomes.movement.same': outcomes.movement.same('{base}', '{date}'),
     ...Object.fromEntries(['title', 'scope', 'empty.title', 'empty.text', 'noTarget', 'aboutAbove', 'wholeOrg', 'numbersUnread'].map(key => [`goal.${key}`, lookup(goal, key)])),
     'goal.target': goal.target('{value}', '{date}'), 'goal.above': goal.above('{unit}', '{value}', '{date}'),
+    ...Object.fromEntries(['setTarget', 'editTarget', 'kpiInput', 'valueInput', 'dayInput', 'valueForm', 'valueTrailingZero', 'dayInvalid', 'requestChange', 'cancelChange',
+      'removeTarget', 'seconds', 'waitingUnknown', 'staysUnset', 'inInbox', 'notChanged'].map(key => [`goal.edit.${key}`, editor[key]])),
+    'goal.edit.sheetTitle': editor.sheetTitle('{unit}'), 'goal.edit.waitingSetting': editor.waitingSetting('{kpi}', '{value}', '{date}'),
+    'goal.edit.waitingRemoving': editor.waitingRemoving('{kpi}'), 'goal.edit.stays': editor.stays('{value}'),
     ...Object.fromEntries(['weekly', 'allocation', 'notSet', 'allocationEmpty', 'allocationUncapped', 'overAllocation', 'overSpend', 'noBudget',
       'noSpend', 'partial', 'breakdown', 'breakdownHint', 'self', 'couldNotRead'].map(key => [`budget.${key}`, budget[key]])),
     ...Object.fromEntries(['unitCapPercent', 'givenTotal', 'cap', 'capPercent', 'spentTotal', 'remaining', 'beyond', 'total']

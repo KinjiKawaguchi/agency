@@ -5,9 +5,13 @@ import agency.android.client.node.Failure
 import agency.android.client.organization.*
 import agency.android.client.organization.outcomes.*
 import agency.android.client.reading.Reading
-import agency.android.organization.goal.UnitGoalPanel
+import agency.android.client.organization.targets.*
+import agency.android.organization.goal.*
 import agency.android.organization.state.UnitPageFrame
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlin.coroutines.EmptyCoroutineContext
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 
@@ -31,6 +35,24 @@ private val goalChart = OrganizationChart("acme", "Acme", 1, 2, null, null, list
     }
 }
 
+/** A source that is never asked: a preview draws what the node has answered, and sends nothing. */
+private object NoTargetChanges : UnitTargetChanges {
+    override fun read(org: String, unit: String) = TargetChangesRead.Denied
+    override fun set(org: String, unit: String, kpi: String, value: String, by: String) = TargetWrite.NotKnown
+    override fun clear(org: String, unit: String, kpi: String) = TargetWrite.NotKnown
+}
+
+/** The owner's tab as the node answered it: every KPI of the definition, and the changes that wait for the root key. */
+@Composable private fun ShowOwnerGoal(unit: String, held: List<HeldTargetChange> = emptyList(), sheet: SheetMode? = null) {
+    val scope = rememberCoroutineScope()
+    val controls = remember { TargetControls(TargetChangesRead.Ready(goalChart.kpis, held), null, TargetActions(NoTargetChanges, "acme", unit, scope, EmptyCoroutineContext) { _, _ -> }) }
+    InboxTheme {
+        UnitPageFrame(goalChart, unit, true, {}, selectedTab = "goal", tabs = listOf("state", "tasks", "budget", "goal")) {
+            UnitGoalPanel(goalChart, unit, targets = controls, openedSheet = sheet)
+        }
+    }
+}
+
 private fun number(date: String, value: Double) = NumberOnDay(date, value, null)
 
 // The owner's numbers of the two KPIs Product aims at: revenue with gaps between its days, activation falling; the third KPI has no number yet.
@@ -49,6 +71,12 @@ private val goalNumbers = Reading.Complete(OutcomesRead.Ready(Outcomes("acme", 9
 @PreviewTest @PhonePreviews @Composable fun UnitGoalNumbers() = ShowGoal(goalChart, "product", goalNumbers)
 @PreviewTest @PhonePreviews @Composable fun UnitGoalNumbersLoading() = ShowGoal(goalChart, "product", Reading.Loading)
 @PreviewTest @PhonePreviews @Composable fun UnitGoalNumbersUnread() = ShowGoal(goalChart, "product", Reading.Complete(OutcomesRead.Failed(Failure.TRANSPORT)))
+
+// The owner on Development: a target can be set for revenue and the time to answer, activation has its own; a change of the time to answer waits for the root key.
+@PreviewTest @PhonePreviews @Composable fun UnitGoalOwner() = ShowOwnerGoal("dev", listOf(HeldTargetChange("h1", "response", false, "3600", "2027-03-31")))
+@PreviewTest @PhonePreviews @Composable fun UnitGoalOwnerRemoving() = ShowOwnerGoal("dev", listOf(HeldTargetChange("h1", "activation", true)))
+@PreviewTest @PhonePreviews @Composable fun UnitGoalSheetNew() = ShowOwnerGoal("dev", sheet = SheetMode.New(goalChart.kpis.filter { it.id != "activation" }))
+@PreviewTest @PhonePreviews @Composable fun UnitGoalSheetOwn() = ShowOwnerGoal("dev", sheet = SheetMode.Own(goalChart.kpis.first { it.id == "activation" }, ChartTarget("activation", "45", "2027-01-31")))
 
 @PreviewTest @Preview(name = "phone-en", widthDp = 390, heightDp = 844, locale = "en", uiMode = Configuration.UI_MODE_NIGHT_NO)
 // The same targets as the Japanese ones, with the labels in English: the language changes how a figure is written, never its currency or amount.

@@ -205,7 +205,44 @@ owner, or the org not its own) and a page with no source draw nothing and say no
 said once above the cards and the cards hold no number. Entering a number and the history of the
 numbers are not drawn.
 
-Not drawn yet: the owner's buttons that set or take out a target. The words are the web's (`unitGoal`), read by `android/tools/org-words.mjs`.
+### Setting a target
+
+The owner sets, changes and takes out a unit's target from the tab (`docs/protocol.md`, "A target, from
+the owner's client"). The app asks; it signs nothing. The node that holds the org's root key holds the
+change (202) until the root key signs it, at `agency root-sign` or from the app's approval of a held
+change, or signs it at once (200) when the root key asks for no presence.
+
+- **Who is offered it.** Only the owner's session toward a node that lists `targetChanges`, and only for an
+  org whose `isRoot` is true in `/api/me`. Nothing is offered until the tab's read has answered: `/api/me`
+  read again (the owner of the root, and the held changes) and the org's definition (`GET /api/orgs/<org>`,
+  for its KPIs, since the chart lists only the KPIs a target names). A guest, another org, a node that says
+  no (403, 404) or an identity that no longer says the owner of the root get no button and no sentence; a
+  first read that fails offers nothing, and a later one that fails keeps what the earlier one answered.
+  The read is made again every 15 seconds while the tab is in front.
+- **What it draws.** 「目標を決める」 beside the heading, while a KPI of the definition has no target on
+  the unit and no change of it waits; 「編集」 on each card with the unit's own target, off while a change
+  of that KPI waits. Either opens the sheet on the tab under the heading (not a window: back closes it):
+  the KPI (chosen among those, or the card's), the value in its one form with the KPI's unit beside it, the
+  deadline as `YYYY-MM-DD`, and 「変更を送る」, 「やめる」, and, for the own target, 「目標を外す」. A value
+  that ends in 0 after the dot, a value in another form and a day the calendar does not have are said
+  under their field, and the request is sent only for a complete draft that changes something.
+- **What waits.** One line for each change of this unit's targets that the node holds, ruled at its left
+  like a budget notice: what it asks, what the target stays until it is signed (the chart's target, or
+  none), and that it is under 「署名が必要」 in the inbox. The change just asked for has its line at once,
+  until a read lists it. The asked target is never drawn as made. When a change stops waiting (signed,
+  refused, lapsed), and when the root key signed at once, the org chart is read again, and the old chart
+  stays on screen until the new one is read.
+- **A request that did not end in a change.** It is said in the sheet in the plugin writes' words, after
+  「目標は変更されませんでした。」: the node's reason for a 400 or 409, its word for a 403, 404, 413 or 429,
+  "not known" for one whose answer did not come (it may have been taken), and nothing is drawn as waiting.
+  A 403 or 404 leaves the sheet's controls off.
+
+The requests are two lines of the write routes (`POST /api/orgs/<org>/units/<unit>/targets` and
+`…/targets/clear`), and each is checked before it is sent: the ids as path parts, the KPI id, the value
+in the definition's one form and the day. A 202 is held by the handle it names and is never read as a
+change made; a 200 is a change only for the org and the unit asked, with a version.
+
+The words are the web's (`unitGoal` and `unitTargetEditor`), read by `android/tools/org-words.mjs`.
 
 ## Outcomes reads
 
