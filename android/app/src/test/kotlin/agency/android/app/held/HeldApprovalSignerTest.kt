@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.*
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
+import uniffi.agency_client_protocol.completeHeldApproval
 import uniffi.agency_client_protocol.prepareHeldApproval
 
 /**
@@ -42,7 +43,7 @@ class HeldApprovalSignerTest {
         assertEquals("2026-12-17T12:05:00Z", body.getValue("ends").jsonPrimitive.content)
         assertEquals("00112233445566778899aabbccddeeff", body.getValue("once").jsonPrimitive.content)
         prepareHeldApproval(HeldTerms.json(), "approved-android", f.signing.publicKey, "2026-12-17T12:00:00Z", "2026-12-17T12:05:00Z", "00112233445566778899aabbccddeeff").use {
-            assertEquals(signed.toString(), it.completed(signed.getValue("signature").jsonPrimitive.content))
+            assertEquals(signed.toString(), completeHeldApproval(it, signed.getValue("signature").jsonPrimitive.content))
         }
     }
 

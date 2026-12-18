@@ -6,6 +6,8 @@ import agency.android.app.signing.SigningOperation
 import java.security.Signature
 import kotlinx.coroutines.CancellationException
 import uniffi.agency_client_protocol.PreparedHeldApproval
+import uniffi.agency_client_protocol.completeHeldApproval
+import uniffi.agency_client_protocol.heldApprovalSigningText
 import uniffi.agency_client_protocol.prepareHeldApproval
 import uniffi.agency_client_protocol.readHeldTerms
 
@@ -39,8 +41,8 @@ internal class HeldApprovalSigner(
     suspend fun sign(approval: HeldApprovalToSign): String = try {
         prepare(approval).use { prepared ->
             val confirmation = HeldApprovalConfirmation(approval.orgName, approval.sentence)
-            SigningOperation(keys, current).complete(approval.context, prepared.signingText(),
-                { authentication.authenticate(it, confirmation) }, prepared::completed)
+            SigningOperation(keys, current).complete(approval.context, heldApprovalSigningText(prepared),
+                { authentication.authenticate(it, confirmation) }, { signature -> completeHeldApproval(prepared, signature) })
         }
     } catch (cancelled: CancellationException) { throw cancelled }
     catch (cancelled: HeldApprovalCancelled) { throw cancelled }
