@@ -47,6 +47,8 @@ struct Composer: View {
         }
     }
 
+    private var isListening: Bool { voice.map(\.isListening) == true }
+
     private var field: some View {
         TextEditor(text: $store.draft)
             .font(.body)
@@ -58,7 +60,8 @@ struct Composer: View {
             // The editor's own surface is square: it is cut to the panel's corner, so that no corner of it stands outside the curve.
             .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
-            .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(Theme.hairline))
+            // While the voice listens the field's outline says so, in the colour of the mic: the field is where the words that are heard go.
+            .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(isListening ? Theme.danger : Theme.hairline, lineWidth: isListening ? 2 : 1))
             .overlay(alignment: .topLeading) {
                 if store.draft.isEmpty {
                     Text(Ja.Talk.Composer.placeholder(store.label)).font(.body).foregroundStyle(.secondary).padding(.horizontal, placeholderInsetAcross).padding(.vertical, placeholderInsetDown)
