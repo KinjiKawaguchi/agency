@@ -1,4 +1,5 @@
-"""The TestFlight workflow (apple-testflight.yml, agency#3941): it runs on no pull request, names the environment that holds the secrets, writes the key outside the checkout and prints no secret."""
+"""The TestFlight workflow (apple-testflight.yml, agency#3941): it runs by hand from main only, builds a tag only when the tag is on main, names the environment that holds the secrets,
+writes the key outside the checkout and prints no secret."""
 
 from __future__ import annotations
 
@@ -20,6 +21,8 @@ TEXT = PATH.read_text()
 DOCUMENT = yaml.safe_load(TEXT)
 JOB = DOCUMENT['jobs']['testflight']
 STEPS = JOB['steps']
+TAG_JOB = DOCUMENT['jobs']['tag']
+CHECK_STEP = 'Check that the tag points at a commit on main'
 # The six secrets of the environment, by name (the issue fixes them): the workflow uses exactly these.
 SECRETS = {'ASC_API_KEY_P8', 'ASC_API_KEY_ID', 'ASC_API_ISSUER_ID', 'APPLE_TEAM_ID', 'APPLE_BUNDLE_ID', 'APPLE_ASSOCIATED_HOST'}
 XCCONFIG_LINE = r"^printf '(DEVELOPMENT_TEAM|PRODUCT_BUNDLE_IDENTIFIER|AGENCY_ASSOCIATED_HOST) = %s\\n' \"\$APPLE_[A-Z_]+\"$"
@@ -40,26 +43,43 @@ def triggers() -> dict:
 
 
 class WhereItRuns(unittest.TestCase):
-    def test_it_runs_by_hand_and_on_an_apple_tag_and_on_no_pull_request_or_branch(self) -> None:
+    def test_it_runs_only_by_hand_with_the_tag_as_an_input_and_on_no_push_or_pull_request(self) -> None:
         on = triggers()
-        self.assertEqual(set(on), {'workflow_dispatch', 'push'})
-        self.assertEqual(on['push'], {'tags': ['apple-v*']}, 'a push of a branch does not start it')
-        self.assertEqual(on['workflow_dispatch']['inputs']['platform']['options'], ['both', 'ios', 'macos'])
+        self.assertEqual(set(on), {'workflow_dispatch'}, 'a tag or a branch pushed starts nothing: the workflow that reads the secrets is always main\'s')
+        inputs = on['workflow_dispatch']['inputs']
+        self.assertEqual(set(inputs), {'tag', 'platform'})
+        self.assertEqual((inputs['tag']['type'], inputs['tag']['required']), ('string', True))
+        self.assertEqual(inputs['platform']['options'], ['both', 'ios', 'macos'])
 
-    def test_one_job_runs_on_the_image_of_xcode_27_in_the_environment_that_holds_the_secrets(self) -> None:
-        self.assertEqual(list(DOCUMENT['jobs']), ['testflight'])
+    def test_the_tag_is_checked_by_a_job_with_no_environment_and_the_build_runs_after_it_on_xcode_27_in_the_environment(self) -> None:
+        self.assertEqual(list(DOCUMENT['jobs']), ['tag', 'testflight'])
+        self.assertEqual(TAG_JOB['if'], "github.ref == 'refs/heads/main'", 'a run started from another branch does nothing')
+        self.assertNotIn('environment', TAG_JOB)
+        self.assertNotIn('secrets.', str(TAG_JOB))
+        self.assertEqual(JOB['needs'], 'tag')
         self.assertEqual(JOB['runs-on'], 'xcode-27')
-        self.assertEqual(JOB['environment'], 'apple-release', 'the environment has the required reviewer and limits the refs to main and the tags')
+        self.assertEqual(JOB['environment'], 'apple-release', 'the environment has the required reviewer and allows main only')
 
-    def test_the_token_reads_the_repository_and_nothing_else_and_two_releases_do_not_run_at_once(self) -> None:
+    def test_the_token_reads_the_repository_and_nothing_else_and_two_runs_of_one_tag_do_not_run_at_once(self) -> None:
         self.assertEqual(DOCUMENT['permissions'], {'contents': 'read'})
         self.assertNotIn('permissions', JOB)
-        self.assertEqual(DOCUMENT['concurrency'], {'group': 'apple-testflight-${{ github.sha }}', 'cancel-in-progress': False})
+        self.assertNotIn('permissions', TAG_JOB)
+        self.assertEqual(DOCUMENT['concurrency'], {'group': 'apple-testflight-${{ inputs.tag }}', 'cancel-in-progress': False})
 
-    def test_the_checkout_has_its_tags_and_keeps_no_credentials(self) -> None:
+    def test_the_build_checks_out_the_commit_the_tag_job_found_on_main_with_its_tags_and_no_credentials(self) -> None:
         checkout = STEPS[0]
         self.assertTrue(checkout['uses'].startswith('actions/checkout@'))
-        self.assertEqual(checkout['with'], {'fetch-depth': 0, 'persist-credentials': False})
+        self.assertEqual(checkout['with'], {'ref': '${{ needs.tag.outputs.commit }}', 'fetch-depth': 0, 'persist-credentials': False})
+        self.assertEqual(TAG_JOB['outputs'], {'commit': '${{ steps.check.outputs.commit }}'})
+        self.assertNotIn('inputs.tag', str(JOB), 'the build never reads the tag again: a tag moved after the check is not what is built')
+
+    def test_the_tag_job_checks_out_main_and_reads_the_tag_only_through_the_environment(self) -> None:
+        checkout = TAG_JOB['steps'][0]
+        self.assertTrue(checkout['uses'].startswith('actions/checkout@'))
+        self.assertEqual(checkout['with'], {'fetch-depth': 0, 'persist-credentials': False}, 'the commit of the run, which is main\'s, with every tag')
+        check = next(candidate for candidate in TAG_JOB['steps'] if candidate.get('name') == CHECK_STEP)
+        self.assertEqual(check['env'], {'TAG': '${{ inputs.tag }}'})
+        self.assertNotIn('${{', check['run'], 'no expression is put into the script')
 
     def test_xcode_27_is_selected_before_anything_is_built(self) -> None:
         names = [candidate.get('name') for candidate in STEPS]
@@ -95,6 +115,49 @@ def xcodegen_archive(reported_version: str) -> bytes:
             entry.external_attr = 0o755 << 16
             archive.writestr(entry, f'#!/bin/bash\necho "Version: {reported_version}"\n')
         return path.read_bytes()
+
+
+def run_check(tag: str, on_main: bool = True, tagged: bool = True) -> tuple[int, str]:
+    """Runs the script of the tag check in a repository whose main has two commits and a side branch with one; returns its status and what it wrote to GITHUB_OUTPUT."""
+    script = next(candidate for candidate in TAG_JOB['steps'] if candidate.get('name') == CHECK_STEP)['run']
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        git = ['git', '-C', str(root), '-c', 'user.name=alice', '-c', 'user.email=alice@example.com', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false']
+        subprocess.run([*git, 'init', '-q', '-b', 'main'], check=True)
+        subprocess.run([*git, 'commit', '-q', '--allow-empty', '-m', 'one'], check=True)
+        subprocess.run([*git, 'commit', '-q', '--allow-empty', '-m', 'two'], check=True)
+        head = subprocess.run([*git, 'rev-parse', 'HEAD'], check=True, capture_output=True, text=True).stdout.strip()
+        subprocess.run([*git, 'checkout', '-q', '-b', 'side', 'HEAD~1'], check=True)
+        subprocess.run([*git, 'commit', '-q', '--allow-empty', '-m', 'not on main'], check=True)
+        if tagged:
+            subprocess.run([*git, 'tag', '-a', '-m', tag, tag, 'side' if not on_main else 'main~1'], check=True)
+        subprocess.run([*git, 'checkout', '-q', 'main'], check=True)
+        (root / 'output').write_text('')
+        (root / 'summary').write_text('')
+        env = {'PATH': os.environ['PATH'], 'TAG': tag, 'GITHUB_SHA': head, 'GITHUB_OUTPUT': str(root / 'output'), 'GITHUB_STEP_SUMMARY': str(root / 'summary')}
+        status = subprocess.run(['bash', '-c', script], cwd=root, env=env, capture_output=True, text=True).returncode
+        expected = subprocess.run([*git, 'rev-parse', f'{tag}^{{commit}}'], capture_output=True, text=True).stdout.strip() if tagged else ''
+        output = (root / 'output').read_text()
+        return status, output.replace(expected, '<tag commit>') if expected else output
+
+
+class WhatItBuilds(unittest.TestCase):
+    def test_a_tag_on_main_gives_its_commit_to_the_build(self) -> None:
+        self.assertEqual(run_check('apple-v1.2.3'), (0, 'commit=<tag commit>\n'))
+
+    def test_a_tag_on_a_commit_that_main_does_not_hold_stops_the_run_and_gives_no_commit(self) -> None:
+        self.assertEqual(run_check('apple-v1.2.3', on_main=False), (1, ''))
+
+    def test_a_tag_that_does_not_exist_stops_the_run(self) -> None:
+        self.assertEqual(run_check('apple-v1.2.3', tagged=False), (1, ''))
+
+    def test_an_input_that_is_not_an_apple_release_tag_stops_the_run_before_git_reads_it(self) -> None:
+        for tag in ('v1.2.3', 'apple-v1.2', 'apple-v1.2.3-rc.1', 'android-v1.2.3'):
+            with self.subTest(tag, on_main=True):
+                self.assertEqual(run_check(tag), (1, ''), 'a tag of another artifact, or a pre-release, on main is not built')
+        for tag in ('v1.2.3', 'apple-v1.2', 'apple-v1.2.3-rc.1', 'main', 'apple-v1.2.3; echo x', '--all', ''):
+            with self.subTest(tag):
+                self.assertEqual(run_check(tag, tagged=False), (1, ''))
 
 
 class WhatItBuildsWith(unittest.TestCase):
@@ -133,7 +196,7 @@ class WhatItUploads(unittest.TestCase):
         iphone, mac = step('Archive and upload the iPhone app'), step('Archive and upload the Mac app')
         self.assertIn('apple/scripts/testflight.sh --platform ios', iphone['run'])
         self.assertIn('apple/scripts/testflight.sh --platform macos', mac['run'])
-        # A tag has no input: both are built. A run by hand asks for one or both; the Mac app is built also when the iPhone app failed.
+        # A run asks for one or both; the Mac app is built also when the iPhone app failed.
         self.assertEqual(iphone['if'], "inputs.platform != 'macos'")
         self.assertEqual(mac['if'], "${{ !cancelled() && inputs.platform != 'ios' }}")
 

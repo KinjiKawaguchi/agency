@@ -1,38 +1,77 @@
 name: apple-testflight
 
 # The TestFlight builds of the iPhone app and the Mac app, made on GitHub's image of Xcode 27 (agency#3941): the App Store takes only builds of the iOS 27 SDK from April 2027 (agency#1488).
-# It does what apple/scripts/testflight.sh does by hand: generates the project, archives Release, and exports to App Store Connect, which is the upload. By hand (`workflow_dispatch`, from main) or on a tag
-# `apple-v*`, and never on a pull request or a push of a branch: the job names the environment `apple-release`, which has a required reviewer and allows only main and those tags, and only this job reads its six
+# It does what apple/scripts/testflight.sh does by hand: generates the project, archives Release, and exports to App Store Connect, which is the upload. Only by hand (`workflow_dispatch`) from main,
+# with the tag of the release as an input, and never on a pull request or a push: so the workflow that reads the secrets is always main's, whatever commit a tag was put on. The job `tag` checks
+# that the tag points at a commit on main before anything is checked out at it; only then does `testflight`, in the environment `apple-release` (a required reviewer, main only), read its six
 # secrets (docs/apple.md, "Release in a workflow"). A run waits for the owner to approve the environment, by hand on GitHub's web screen: an agent never approves it (docs/releasing.md, "Who approves a deployment").
 on:
   workflow_dispatch:
     inputs:
+      tag:
+        description: The tag of the release to build, apple-vX.Y.Z. It must point at a commit on main.
+        type: string
+        required: true
       platform:
         description: What to build and upload.
         type: choice
         options: [both, ios, macos]
         default: both
-  push:
-    tags: ['apple-v*']
 
 permissions:
   contents: read
 
-# A run is never cancelled once it has started. A run that waits (for the reviewer of the environment) is replaced by a newer one of the same group, and each commit has its own group, so that a run
-# for one commit does not replace a waiting run for another; a second run for the same commit replaces the waiting one, and the replacement needs the approval again.
+# A run is never cancelled once it has started. A run that waits (for the reviewer of the environment) is replaced by a newer one of the same group, and each tag has its own group, so that a run
+# for one tag does not replace a waiting run for another; a second run for the same tag replaces the waiting one, and the replacement needs the approval again.
 concurrency:
-  group: apple-testflight-${{ github.sha }}
+  group: apple-testflight-${{ inputs.tag }}
   cancel-in-progress: false
 
 jobs:
+  # No environment and no secret: a tag that is not on main stops the run before the owner is asked to approve it.
+  tag:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.check.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The input is read from the environment, never put into the script. The commit must be one main holds: the commit of this run (main's head when it started) or one before it.
+      - name: Check that the tag points at a commit on main
+        id: check
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^apple-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$TAG' is not the tag of an Apple release (apple-vX.Y.Z)"
+            exit 1
+          fi
+          if ! commit=$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}"); then
+            echo "::error::there is no tag $TAG"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$commit" "$GITHUB_SHA"; then
+            echo "::error::$TAG points at $commit, which is not on main"
+            exit 1
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "$TAG is $commit, on main" >> "$GITHUB_STEP_SUMMARY"
+
   testflight:
+    needs: tag
     runs-on: xcode-27
     environment: apple-release
     timeout-minutes: 60
     steps:
-      # The whole history and its tags: the build says its commit and `git describe` against the apple-v tags, and the build number needs neither.
+      # The commit the job `tag` found on main, with the whole history and its tags: the build says its commit and `git describe` against the apple-v tags, and the build number needs neither.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.tag.outputs.commit }}
           fetch-depth: 0
           persist-credentials: false
       - name: Select Xcode 27
