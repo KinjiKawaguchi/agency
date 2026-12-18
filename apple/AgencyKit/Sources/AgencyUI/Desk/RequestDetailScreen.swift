@@ -37,6 +37,8 @@ struct RequestDetailScreen: View {
     @State private var skipsNext = false
     /// The explanation the owner was shown when the request was opened, or when they last said they had read a new one; `nil` until the request has been read.
     @State private var watch: ExplanationWatch?
+    /// The menu of Decide over a request's page is open.
+    @State private var isPageMenuOpen = false
 
     /// The explanation is not the one the owner was shown: what sends waits, and the change is said.
     private var isHeld: Bool {
@@ -58,11 +60,19 @@ struct RequestDetailScreen: View {
 
     var body: some View {
         Group {
-            if layout.hasBoxColumn, let item = store.item(itemID) {
+            if let item = store.item(itemID), let page = pageToShow(in: item) {
+                pageScreen(item, page: page)
+            } else if layout.hasBoxColumn, let item = store.item(itemID) {
                 columns(item)
             } else {
                 oneColumn
             }
+        }
+        // The explanation the owner is shown at this moment is the one decisions are made on, until the runtime replaces it, whichever way the request is laid out.
+        // When the node says it lists `richRequests` the explanation appears, which is not a replacement: the baseline is taken again then.
+        .task(id: "\(itemID)|\(store.listsRichRequests)|\(store.item(itemID) != nil)") {
+            guard let item = store.item(itemID) else { return }
+            watch = ExplanationWatch(seeing: store.explanation(of: item))
         }
         .environment(\.noteVoice, voice)
     }
@@ -118,23 +128,66 @@ struct RequestDetailScreen: View {
         #endif
     }
 
-    private func detail(_ item: DeskItem, showsAnswer: Bool, proxy: ScrollViewProxy) -> some View {
+    private func detail(_ item: DeskItem, showsAnswer: Bool, isThreadOnly: Bool = false, proxy: ScrollViewProxy?) -> some View {
         RequestDetail(
             item: item, draft: store.draft(for: itemID), status: status, now: Date(), isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked,
-            isExplanationChanged: isHeld, showsExplanation: store.listsRichRequests, onReadExplanation: { watch?.acknowledge(now: store.explanation(of: item)) }, layout: layout, showsAnswer: showsAnswer, pendingComments: store.pendingComments(for: itemID),
+            isExplanationChanged: isHeld, showsExplanation: store.listsRichRequests, onReadExplanation: { watch?.acknowledge(now: store.explanation(of: item)) }, layout: layout, showsAnswer: showsAnswer, isThreadOnly: isThreadOnly, pendingComments: store.pendingComments(for: itemID),
             onText: { store.setText($0, for: itemID) },
             onPick: { store.toggleOption($0, for: itemID) },
             onDecide: { decide(item) },
             onComment: { comment() },
-            onJumpToFirst: { withAnimation { proxy.scrollTo(RequestDetail.firstPostID, anchor: .top) } },
+            onJumpToFirst: { withAnimation { proxy?.scrollTo(RequestDetail.firstPostID, anchor: .top) } },
             onPlace: { store.setPlace($0, for: itemID) }
         )
         // Looking at a request is seeing its replies; one that comes while it is open is seen too.
         .task(id: item.replyCount) { store.seen.markSeen(item) }
-        // The explanation the owner is shown at this moment is the one decisions are made on, until the runtime replaces it.
-        // When the node says it lists `richRequests` the explanation appears, which is not a replacement: the baseline is taken again then.
-        .task(id: "\(itemID)|\(store.listsRichRequests)") { watch = ExplanationWatch(seeing: store.explanation(of: item)) }
     }
+
+    // MARK: A request with a page: the page is the main pane, the box is in a menu, the thread is in a drawer
+
+    /// The page of the request when this app draws it: the node lists `richRequests`, and the app can run a page (WebKit).
+    private func pageToShow(in item: DeskItem) -> Explanation.Page? {
+        #if canImport(WebKit) && canImport(Network)
+        return store.listsRichRequests ? item.request.explanation?.page : nil
+        #else
+        return nil
+        #endif
+    }
+
+    #if canImport(WebKit) && canImport(Network)
+    private func pageScreen(_ item: DeskItem, page: Explanation.Page) -> some View {
+        let feed = PostFeed(item: item, isExpanded: true)
+        let report = PageReport()
+        let groups = report.commentsByPlace(Array(feed.all.reversed()))
+        return PageRequestScreen(
+            title: item.request.title, author: item.drafterName, page: page, isQuestion: item.request.kind == .question, layout: layout,
+            threadCount: feed.all.count, commentCount: groups.reduce(0) { $0 + $1.comments.count }, isHeld: isHeld,
+            onReadExplanation: { watch?.acknowledge(now: store.explanation(of: item)) }, isMenuOpen: $isPageMenuOpen,
+            menu: {
+                AnswerSlot(
+                    item: item, draft: store.draft(for: itemID), status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isHeld: isHeld,
+                    onText: { store.setText($0, for: itemID) }, onPick: { store.toggleOption($0, for: itemID) },
+                    onDecide: { isPageMenuOpen = false; decide(item) }, onComment: { isPageMenuOpen = false; comment() },
+                    pageReport: report, onPlace: { store.setPlace($0, for: itemID) }, choosesFirst: true
+                )
+            },
+            thread: { detail(item, showsAnswer: false, isThreadOnly: true, proxy: nil) },
+            comments: { PlaceCommentsView(groups: groups, now: Date(), saysWhenNone: true) },
+            composer: {
+                if PageCommentComposer.isAvailable(for: item) {
+                    Divider()
+                    PageCommentComposer(
+                        item: item, draft: store.draft(for: itemID), isDeviceReady: isDeviceReady, isHeld: isHeld, pageReport: report,
+                        onText: { store.setText($0, for: itemID) }, onPlace: { store.setPlace($0, for: itemID) }, onComment: { comment() }
+                    )
+                }
+            }
+        )
+        .sheet(item: $sheet) { sheetContent($0) }
+        // A replaced explanation closes the menu too, so that the notice above the page is seen.
+        .onChange(of: isHeld) { _, held in if held { isPageMenuOpen = false; sheet = nil } }
+    }
+    #endif
 
     /// The sheet that is up: the box to decide again, over the exchange, or the confirmation.
     @ViewBuilder

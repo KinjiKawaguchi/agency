@@ -9,20 +9,24 @@ import SwiftUI
 struct PageBlock: View {
     let author: String
     let page: Explanation.Page
+    /// The page fills what the block is given, edge to edge, instead of standing in a frame of its own height.
+    let isFilling: Bool
     @State private var host: PageHost
     @Environment(\.scenePhase) private var scenePhase
 
-    init(author: String, page: Explanation.Page) {
+    init(author: String, page: Explanation.Page, isFilling: Bool = false) {
         self.author = author
         self.page = page
+        self.isFilling = isFilling
         _host = State(initialValue: PageHost(page: page, makeSession: PageHost.makeRealSession))
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            band
+        VStack(alignment: .leading, spacing: isFilling ? 0 : 6) {
+            band.padding(.horizontal, isFilling ? Theme.gutter : 0).padding(.vertical, isFilling ? 4 : 0)
             content
             Text(Ja.InboxItem.pageHiddenNote).font(.caption).foregroundStyle(.secondary).wrapping()
+                .padding(.horizontal, isFilling ? Theme.gutter : 0).padding(.vertical, isFilling ? 4 : 0)
         }
         .task { await host.start() }
         .onChange(of: scenePhase, initial: true) { _, phase in host.appIs(active: Self.isActive(phase)) }
@@ -51,13 +55,24 @@ struct PageBlock: View {
         switch host.state {
         case .starting, .drawn:
             PageFrameView(host: host)
-                .frame(maxWidth: .infinity, minHeight: 420)
+                .frame(maxWidth: .infinity, minHeight: isFilling ? 0 : 420, maxHeight: isFilling ? .infinity : nil)
                 .overlay(alignment: .center) { if host.state == .starting { Text(Ja.InboxItem.pageDrawing).font(.footnote).foregroundStyle(.secondary) } }
         case .words(let reason):
-            VStack(alignment: .leading, spacing: 6) {
-                if let line = Self.line(for: reason) { Text(line).font(.footnote).foregroundStyle(.secondary).wrapping() }
-                AuthoredText(text: page.fallback).font(.body).wrapping()
-            }
+            words(reason)
+        }
+    }
+
+    /// The author's words in the page's place, with the line that says why; in a filling block they scroll inside it.
+    @ViewBuilder
+    private func words(_ reason: RequestPageState.Reason) -> some View {
+        let column = VStack(alignment: .leading, spacing: 6) {
+            if let line = Self.line(for: reason) { Text(line).font(.footnote).foregroundStyle(.secondary).wrapping() }
+            AuthoredText(text: page.fallback).font(.body).wrapping()
+        }
+        if isFilling {
+            ScrollView { column.padding(Theme.gutter).frame(maxWidth: .infinity, alignment: .leading) }
+        } else {
+            column
         }
     }
 
