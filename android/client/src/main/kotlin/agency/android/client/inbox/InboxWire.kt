@@ -8,7 +8,8 @@ import kotlinx.serialization.json.JsonElement
 @Serializable data class Org(val id: String, val label: String, val teams: List<Team>, val isRoot: Boolean? = null)
 @Serializable data class Team(val id: String, val label: String)
 
-data class Me(val account: Account, val orgs: List<Org>, val rootChanges: List<RootChange>, val isGuest: Boolean)
+/** `takesHeldApprovals`: the owner's session on a node that gives `rootApprovals` (an older node leaves it out, and a guest never has it), the one sign that the node takes an approval of a held change. */
+data class Me(val account: Account, val orgs: List<Org>, val rootChanges: List<RootChange>, val isGuest: Boolean, val takesHeldApprovals: Boolean = false)
 
 @Serializable
 internal data class MeWire(
