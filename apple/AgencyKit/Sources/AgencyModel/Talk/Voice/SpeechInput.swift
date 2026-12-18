@@ -78,4 +78,8 @@ public protocol SpeechInput: Sendable {
     /// Stops listening: what is heard so far is finished and reported, the stream ends, and the microphone and the audio session are let go. Does
     /// nothing when nothing is listening.
     func stop()
+
+    /// The run ends at once, without a word of why, and what was not finished is let go: the app is not the one in use, or the owner took back the agreement the run went on.
+    /// Nothing when nothing is listening.
+    func leave()
 }
