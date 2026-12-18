@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.0](https://github.com/KinjiKawaguchi/agency/compare/desktop-v0.3.1...desktop-v0.4.0) (2026-12-18)
+
+
+### Features
+
+* **desktop:** decide which agents' replies the app tells of ([#4722](https://github.com/KinjiKawaguchi/agency/issues/4722)) ([4e47ed2](https://github.com/KinjiKawaguchi/agency/commit/4e47ed20cb50b0a3956bafa8c112f08df5e2c16a))
+* **desktop:** notify the person of an agent's reply ([#4730](https://github.com/KinjiKawaguchi/agency/issues/4730)) ([5d5755d](https://github.com/KinjiKawaguchi/agency/commit/5d5755dffcc0ebc552703d8a34a4a5945ad41ced))
+* **desktop:** start the pairing page's key at its first press ([#4479](https://github.com/KinjiKawaguchi/agency/issues/4479)) ([923c5fc](https://github.com/KinjiKawaguchi/agency/commit/923c5fc47597571529b7fe78d2a185d54ca7c061))
+* **node:** the owner's device approves a held root change ([#4749](https://github.com/KinjiKawaguchi/agency/issues/4749)) ([dfa68da](https://github.com/KinjiKawaguchi/agency/commit/dfa68da913f81ef51b5808c379ce6f98aa4ac12a))
+* **proto:** agents' settings and team practices in the org definition ([#4732](https://github.com/KinjiKawaguchi/agency/issues/4732)) ([7299643](https://github.com/KinjiKawaguchi/agency/commit/7299643dca60333b258156bd734e93892562d0d1))
+
+
+### Bug fixes
+
+* **inbox:** send a comment and a thread reply from the keyboard ([#4695](https://github.com/KinjiKawaguchi/agency/issues/4695)) ([896ad4e](https://github.com/KinjiKawaguchi/agency/commit/896ad4e217c7eaee7a0e84778de5a7509b5335ec))
+
 ## [0.3.1](https://github.com/KinjiKawaguchi/agency/compare/desktop-v0.3.0...desktop-v0.3.1) (2026-12-14)
 
 

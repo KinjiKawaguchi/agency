@@ -29,11 +29,9 @@ struct SetupView: View {
                 .focused($isFieldFocused)
                 .onSubmit(connect)
                 .roundField(focused: $isFieldFocused)
-            if let errorMessage {
-                Text(errorMessage)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
-            }
+                // An address that is being corrected is no longer the one that was refused.
+                .onChange(of: input) { errorMessage = nil }
+            if let errorMessage { ErrorNotice(errorMessage) }
             Button(Ja.Setup.connect, action: connect)
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
