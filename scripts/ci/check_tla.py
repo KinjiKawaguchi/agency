@@ -57,6 +57,7 @@ VENDOR_DIR = pathlib.Path(__file__).resolve().parents[2] / "spec" / "vendor"
 # behaviour, which the two seats of the other configuration make about a hundred times as many.
 MODELS = (
     ("owner-changes", "HeldOwnerChange", "HeldOwnerChange"),
+    ("owner-changes", "HeldOwnerChange", "HeldOwnerApproval"),
     ("claims", "ClaimLifecycle", "ClaimLifecycle"),
     ("claims", "ClaimLifecycle", "ClaimLifecycleLive"),
     ("key-move", "KeyMove", "KeyMove"),

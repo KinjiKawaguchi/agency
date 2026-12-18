@@ -10,7 +10,7 @@ mod vapid;
 use crate::public_address::{direct, system_lookup};
 use crate::push_facts::recovery_facts;
 use agency_core::config::WebPushConfig;
-use agency_core::notice::{recovery_text, root_change_text, shortened, unit_text};
+use agency_core::notice::{approved_text, recovery_text, root_change_text, shortened, unit_text};
 use agency_core::ports::{Clock, Notifier};
 use agency_core::push::{Notice, NoticeKind, PushError};
 use agency_core::web_push::{check_endpoint, WebSubscription};
@@ -177,6 +177,19 @@ pub fn payload(notice: &Notice) -> Value {
             ),
             json!({ "detail": title.as_deref().map(cut) }),
         ),
+        NoticeKind::RootApproved {
+            org,
+            id,
+            device,
+            version,
+            what,
+        } => {
+            let (title, body) = approved_text(org, device, what.as_deref());
+            (
+                json!({ "type": "approved", "org": org, "id": id, "device": device, "version": version }),
+                json!({ "title": cut(&title), "body": cut(&body) }),
+            )
+        }
         NoticeKind::Recovery {
             org,
             started_at,

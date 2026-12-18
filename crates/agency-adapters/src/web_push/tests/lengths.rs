@@ -20,9 +20,10 @@ fn kind_index(kind: &NoticeKind) -> usize {
         NoticeKind::TeamNode { .. } => 6,
         NoticeKind::Unit { .. } => 7,
         NoticeKind::Rule { .. } => 8,
+        NoticeKind::RootApproved { .. } => 9,
     }
 }
-const KINDS: usize = 9;
+const KINDS: usize = 10;
 
 /// Each kind of notice with the text it may carry: `None` for none (the node hides titles), else this text in each place.
 pub(super) fn every_kind(text: Option<&str>) -> Vec<Notice> {
@@ -56,6 +57,13 @@ pub(super) fn every_kind(text: Option<&str>) -> Vec<Notice> {
             id: "rc-1".into(),
             what: text(),
             waiting: 2,
+        },
+        NoticeKind::RootApproved {
+            org: id("acme"),
+            id: "rc-1".into(),
+            device: id("d-a652124afda7"),
+            version: 12,
+            what: text(),
         },
         NoticeKind::Reply {
             org: id("acme"),

@@ -401,6 +401,7 @@ async fn org_members_answer(alice: &Running) -> Value {
         },
         signed_version: None,
         signing: None,
+        approvals: vec![],
     };
     alice.node.store().put_pending_root(&held).unwrap();
     read(alice, "/api/orgs/acme/members").await

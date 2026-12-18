@@ -30,6 +30,8 @@ pub enum Kind {
     AgentCall,
     /// An owner device's approval of one draft of the org's next version (`root_approval::RootApproval`).
     RootApproval,
+    /// An owner device's approval of one change the root's node holds (`held_approval::HeldApproval`).
+    HeldApproval,
 }
 
 impl Kind {
@@ -47,6 +49,7 @@ impl Kind {
             Self::OrgSequence => "agency/v1/org-sequence\n",
             Self::AgentCall => "agency/v1/agent-call\n",
             Self::RootApproval => "agency/v1/root-approval\n",
+            Self::HeldApproval => "agency/v1/held-approval\n",
         }
     }
 

@@ -1,0 +1,1 @@
+<script>a: for(;;){ for(;;){ continue a; } }</script>

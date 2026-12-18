@@ -170,10 +170,10 @@ fn failed_admission_invalid_json_and_server_errors_are_not_missing_discovery() {
 #[test]
 fn unknown_capability_names_are_kept_and_an_understood_api_floor_wins() {
     let body = changed(ABOUT, |value| {
-        value["capabilities"]
-            .as_array_mut()
-            .unwrap()
-            .push(json!("future"));
+        // In place of the last one, so that the list stays within the 64 entries an `About` may hold.
+        let capabilities = value["capabilities"].as_array_mut().unwrap();
+        capabilities.pop();
+        capabilities.push(json!("future"));
         value["contracts"]["clientApi"] = json!({"oldest":2,"current":1});
     });
     let about = About::read(body.as_bytes()).unwrap();
