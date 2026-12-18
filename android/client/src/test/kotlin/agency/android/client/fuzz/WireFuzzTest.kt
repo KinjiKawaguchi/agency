@@ -113,7 +113,7 @@ class WireFuzzTest {
 
     /** A string that looks like the start of a comment hides nothing: the tokens are counted on the raw text. */
     @Test fun aStringThatLooksLikeACommentHidesNoUse() {
-        val source = "val types = listOf(\"application/*\")\nval parsed = wireJson.parseToJsonElement(body)\nval note = \"*/\"\nval url = \" // \"; Json.parseToJsonElement(text)"
+        val source = "val types = listOf(\"application/*\")\nval parsed = wireJson.parseToJsonElement(body)\nval note = \"*/\"; Json.parseToJsonElement(more)\nval url = \" // \"; Json.parseToJsonElement(text)"
         assertEquals(3, parserTokens(source))
     }
 
