@@ -113,7 +113,7 @@ struct DeskWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxFilters.swift", "Icon(.close, size: 14)", "a chip closes with the set's close icon, not a typed cross"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "InboxFilterBand(query: $controller.query,", "the pile draws the band"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "Text(store.isFirstSignIn ? Ja.Desk.notSignedInYet : Ja.Desk.signInEnded)", "a sign-in that was never made says so, and does not say that it ended"),
-        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "Button(store.isFirstSignIn ? Ja.Desk.signIn : Ja.Desk.signInAgain, action: onSignInAgain)", "and its button asks to sign in, not to sign in again"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "if store.isFirstSignIn { Button(Ja.Desk.signIn, action: onSignInAgain).buttonStyle(.borderedProminent) } else { Button(Ja.Desk.signInAgain, action: onSignInAgain).buttonStyle(.borderedProminent) }", "and its button asks to sign in, not to sign in again"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxSkeleton.swift", "if holdsFilterBand { InboxFilterBand(query: .constant(InboxQuery()), line: \"\", isFilterOpen: .constant(false), isEnabled: false) }", "the loading inbox holds the place of the band, so that the cards do not move down when the answer comes"),
         ("AgencyKit/Sources/AgencyUI/Desk/DecidedRequestScreen.swift", "InboxSkeleton(holdsFilterBand: false)", "a decided request that is being read has no band to hold the place of"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "Ago.text(from: InboxCardWords.lastMoved(item).date, now: now)", "a card says when its request last moved"),

@@ -210,7 +210,11 @@ public struct DeskScreen: View {
         if store.needsSignIn {
             VStack(alignment: .leading, spacing: 8) {
                 Text(store.isFirstSignIn ? Ja.Desk.notSignedInYet : Ja.Desk.signInEnded).font(.subheadline).wrapping()
-                Button(store.isFirstSignIn ? Ja.Desk.signIn : Ja.Desk.signInAgain, action: onSignInAgain).buttonStyle(.borderedProminent)
+                if store.isFirstSignIn {
+                    Button(Ja.Desk.signIn, action: onSignInAgain).buttonStyle(.borderedProminent)
+                } else {
+                    Button(Ja.Desk.signInAgain, action: onSignInAgain).buttonStyle(.borderedProminent)
+                }
             }
             .card()
         } else if case .failed(let reason) = store.readEnd {
