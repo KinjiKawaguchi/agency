@@ -122,6 +122,11 @@ jobs:
         run: |
           cargo test --locked -p agency-desktop -p desktop-client --features agency-desktop/capture-fixtures
           cargo clippy --locked -p agency-desktop -p desktop-client --all-targets --features agency-desktop/capture-fixtures -- -D warnings
+      # The build with the Windows key store (the page where the app asks to be added), which no release turns on until a machine's qualification is
+      # recorded: linted with its tests here, on the only system that builds it, so that it does not wear out before then.
+      - name: Lint the build with the Windows key store
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.build.outcome == 'success' }}
+        run: cargo clippy --locked -p agency-desktop --all-targets --features agency-desktop/windows-device-key -- -D warnings
       - name: Check the packages of the libraries the app links
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' }}
         run: python ci/check_depends.py "$CARGO_TARGET_DIR/debug/agency-desktop"

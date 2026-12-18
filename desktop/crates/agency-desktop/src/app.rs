@@ -3,6 +3,7 @@
 use crate::{
     frame::FrameView,
     inbox::{InboxView, SignInGone},
+    pair::wiring::pairing_page,
     reads::signed_in_reads,
     replies::{ReplyWatch, Sources},
     signin::{Bridge, SignInView, SignedIn},
@@ -12,6 +13,7 @@ use desktop_client::{
     NodeOrigin,
     signin::{CredentialStore, TokenKey, TokenStore},
 };
+use desktop_decide::Holds;
 use desktop_inbox::{AccountKey, SignInScreen, Start, start};
 use desktop_notify::Notifier;
 use desktop_words::Words;
@@ -29,6 +31,9 @@ pub struct AppView {
     drafts: Drafts,
     /// The account the talk boxes were last built for: another account's sign-in starts with no words in them.
     drafts_account: Option<String>,
+    /// The pairs whose key a page of this window holds: a page built again for a new sign-in finds the pair held while the
+    /// one before it still finishes a step, and says the key is in use.
+    holds: Holds,
     task: Option<Task<()>>,
     subscriptions: Vec<Subscription>,
     /// Reads for agents' replies while the app is signed in, and tells them through `notifier`.
@@ -72,6 +77,7 @@ impl AppView {
             shown: None,
             drafts: Drafts::default(),
             drafts_account: None,
+            holds: Holds::default(),
             task: None,
             subscriptions: Vec::new(),
             replies: None,
@@ -158,7 +164,16 @@ impl AppView {
                 on_gone(this, window, cx)
             }),
         ];
-        let frame = cx.new(|cx| FrameView::new(inbox, talk, None, words, cx));
+        let add = pairing_page(
+            &self.origin,
+            &self.store,
+            &key,
+            &self.holds,
+            words,
+            window,
+            cx,
+        );
+        let frame = cx.new(|cx| FrameView::new(inbox, talk, add, words, cx));
         let on_screen = frame.downgrade();
         self.replies = Some(cx.new(|cx| {
             ReplyWatch::new(

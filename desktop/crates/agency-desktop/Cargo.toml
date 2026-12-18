@@ -15,6 +15,7 @@ desktop-components = { path = "../desktop-components" }
 agency-proto = { path = "../../../crates/agency-proto" }
 desktop-decide = { path = "../desktop-decide" }
 desktop-inbox = { path = "../desktop-inbox" }
+desktop-keybook = { path = "../desktop-keybook" }
 desktop-notify = { path = "../desktop-notify" }
 desktop-pairing = { path = "../desktop-pairing" }
 desktop-talk = { path = "../desktop-talk" }
@@ -29,6 +30,8 @@ url = "2"
 base64 = { version = "0.23", optional = true }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"], optional = true }
 serde_json = "1"
+# The Windows key provider: in a build only with `windows-device-key` (the crate is empty on every other system).
+desktop-cng = { path = "../desktop-cng", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # GPUI's archive dependency uses xattr's Linux ENOATTR alias, which libc removes in 0.2.190.
@@ -38,6 +41,10 @@ libc = "=0.2.189"
 # The build of hosted captures only: a flag that gives the app a throwaway key, for a disposable node to refuse. The
 # builds that ship never turn it on, and then the flag is not in the program at all.
 capture-fixtures = ["dep:base64", "dep:p256", "desktop-client/capture-fixtures"]
+# The page where the app asks to be added, with its key in the Windows platform provider. The app signs only with a provider
+# whose qualification on the machine is recorded (docs/desktop-signing.md), and none is yet: no release turns this on, and a
+# build without it says it cannot sign on every machine.
+windows-device-key = ["dep:desktop-cng"]
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

@@ -5,10 +5,10 @@
 //! a key in hand (`KeyAndNode`) asks with it; one made before the pair has a key (`StartsOnAsk`, in `starting`) opens or
 //! makes the key at the first press that asks, and nothing before.
 #![cfg_attr(
-    not(test),
+    not(any(test, all(windows, feature = "windows-device-key"))),
     expect(
         dead_code,
-        reason = "the page is opened from the decide box and the talk box once the app has a key it may sign with (#2138)"
+        reason = "a build opens the page only with a key store it may sign with (`wiring`), and no release has one yet (#2138)"
     )
 )]
 use crate::talk::{PostMessage, PostOpener, TalkReady, TalkSigning};
@@ -35,6 +35,7 @@ mod approval;
 pub(crate) mod starting;
 #[cfg(test)]
 mod tests;
+pub(crate) mod wiring;
 
 /// How long the page waits before it reads the node's list again while a request waits to be approved.
 const READ_EVERY: Duration = Duration::from_secs(5);
@@ -410,6 +411,7 @@ impl PairView {
                 Failure::KeyRemoved => words.pairing_key_removed(),
                 Failure::NotAsked => words.pairing_ask_failed(),
                 Failure::KeysNotStarted(why) => starting::keys_not_started_line(words, *why),
+                Failure::PairInUse => words.pairing_key_in_use(),
             },
             Screen::NotAdded { failure: None, .. } => words.pairing_not_added(),
             Screen::Waiting { .. } => words.pairing_waiting(),
@@ -417,21 +419,21 @@ impl PairView {
         }
     }
 
-    /// Whether the node said the app's key was removed: the only state where the page offers a new key.
-    fn is_key_removed(&self) -> bool {
+    /// Whether the page offers a new key: the node said the app's key was removed, or the key kept is gone or refused.
+    fn offers_new_key(&self) -> bool {
         matches!(
             self.screen,
             Screen::NotAdded {
-                failure: Some(Failure::KeyRemoved),
+                failure: Some(failure),
                 ..
-            }
+            } if failure.offers_new_key()
         )
     }
 
     /// The person pressed the button for a new key: the backend makes one, off the window's thread, once for each press that is
     /// not yet answered. No request and no read goes while it is made, and the page starts again with the new key.
     fn press_new_key(&mut self, cx: &mut Context<Self>) {
-        if !self.is_key_removed() || self.is_making_key {
+        if !self.offers_new_key() || self.is_making_key {
             return;
         }
         self.is_making_key = true;
@@ -460,7 +462,7 @@ impl PairView {
             self.is_new_key_failed = false;
             self.screen = Screen::start(&self.name(cx));
         } else {
-            self.is_new_key_failed = self.is_key_removed();
+            self.is_new_key_failed = self.offers_new_key();
         }
         cx.notify();
     }
@@ -487,9 +489,9 @@ impl PairView {
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(SignInAgain))),
             ),
             Screen::NotAdded {
-                failure: Some(Failure::KeyRemoved),
+                failure: Some(failure),
                 ..
-            } => Some(
+            } if failure.offers_new_key() => Some(
                 Button::new("pair-new-key")
                     .debug_selector(|| "pair-new-key".into())
                     .primary()
@@ -525,9 +527,9 @@ impl Render for PairView {
         let muted = cx.theme().muted_foreground;
         let fields = match &self.screen {
             Screen::NotAdded {
-                failure: Some(Failure::KeyRemoved),
+                failure: Some(failure),
                 ..
-            } => div()
+            } if failure.offers_new_key() => div()
                 .debug_selector(|| "pair-key-removed".into())
                 .max_w(px(560.))
                 .flex()
