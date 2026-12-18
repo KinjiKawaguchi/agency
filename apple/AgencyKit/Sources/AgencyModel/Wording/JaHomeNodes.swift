@@ -89,6 +89,11 @@ extension Ja {
             case (true, true): forgetAnywayDiscardAll
             }
         }
+        public static let leaveConfirm = "出る"
+        /// What leaving the node that is open does: the sign-in goes from this app and the node's notifications are stopped first; the key, the drafts and the node's place on the list stay.
+        public static func leaveMessage(_ host: String) -> String {
+            "\(host) のサインインを、このアプリから消します。このホームノードに登録した通知は、先に止めます。このアプリの鍵と書きかけの下書きは残り、このホームノードは一覧に残ります。もう一度使うには、サインインが必要です。"
+        }
         public static let leaveAnyway = "それでも出る"
         public static let cancel = "やめる"
         public static let notificationNotOpened = "通知を開けません"
