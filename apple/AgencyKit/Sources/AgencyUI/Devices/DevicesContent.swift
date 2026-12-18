@@ -39,7 +39,7 @@ struct ThisDeviceCard: View {
             Text(Ja.Devices.thisDevice).font(.headline)
             CodeView(code: code, caption: Ja.Devices.codeLabel)
             if case .ready = pairing {
-                Label(Ja.Devices.added, systemImage: "checkmark.circle.fill").font(.subheadline).foregroundStyle(.green).wrapping()
+                Label(Ja.Devices.added, systemImage: "checkmark.circle.fill").font(.subheadline).wrapping().notice(Theme.good)
                 if let deviceID {
                     Text(Ja.Devices.addedAs(deviceID)).font(.footnote).foregroundStyle(.secondary).lineLimit(2).truncationMode(.middle).wrapping()
                 }
@@ -143,7 +143,7 @@ struct YourDevicesCard: View {
                 .padding(.top, 2)
         }
         if let failure = removal.failures[row.id] {
-            Label(failure, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(Theme.danger).wrapping()
+            Label(failure, systemImage: "exclamationmark.triangle.fill").font(.footnote).wrapping().notice(Theme.danger)
         }
     }
 }
@@ -172,14 +172,14 @@ struct RequestCard: View {
             CodeView(code: request.pairingCode, caption: Ja.Devices.codeOf(request.label))
             Text(request.custodyClaim).font(.footnote).foregroundStyle(.secondary).wrapping()
             Text(request.viaWords).font(.footnote).foregroundStyle(.secondary).wrapping()
-            Text(Ja.Devices.compare).font(.footnote).foregroundStyle(Theme.warning).wrapping()
+            Text(Ja.Devices.compare).font(.footnote).wrapping().notice(Theme.warning)
             if let plan { PlanLines(plan: plan) }
             if let held {
                 // Not a success and not a refusal: the change waits for the root key's owner.
                 Label(held, systemImage: "hourglass").font(.footnote).foregroundStyle(.secondary).wrapping()
             }
             if let confirmed {
-                Label(confirmed, systemImage: "checkmark.circle.fill").font(.footnote).foregroundStyle(.green).wrapping()
+                Label(confirmed, systemImage: "checkmark.circle.fill").font(.footnote).wrapping().notice(Theme.good)
             } else if let plan, plan.canApprove, held == nil || failure != nil {
                 Button { onConfirm(plan) } label: {
                     Text(isConfirming ? Ja.Devices.confirming : Ja.Devices.confirm)
@@ -192,7 +192,7 @@ struct RequestCard: View {
             }
             if let failure {
                 Label(Ja.Devices.confirmFailed(failure), systemImage: "exclamationmark.triangle.fill")
-                    .font(.footnote).foregroundStyle(Theme.danger).wrapping()
+                    .font(.footnote).wrapping().notice(Theme.danger)
             }
         }
         .card()
@@ -210,7 +210,7 @@ struct PlanLines: View {
                 if !plan.addsFirst.isEmpty { Text(Ja.Devices.Plan.firsts(plan.addsFirst)).font(.footnote).wrapping() }
                 if !plan.waits.isEmpty { Text(Ja.Devices.Plan.waits(plan.waits)).font(.footnote).foregroundStyle(.secondary).wrapping() }
             } else if !plan.waits.isEmpty {
-                Text(Ja.Devices.Plan.nothingHere(plan.waits)).font(.footnote).foregroundStyle(Theme.warning).wrapping()
+                Text(Ja.Devices.Plan.nothingHere(plan.waits)).font(.footnote).wrapping().notice(Theme.warning)
             }
         }
     }
@@ -252,7 +252,7 @@ struct DevicesContent: View {
             Text(Ja.Devices.intro).font(.footnote).foregroundStyle(.secondary).wrapping()
             if protection.kind == .passcode { Text(Ja.Devices.ifLost).font(.footnote).foregroundStyle(.secondary).wrapping() }
             if let loadFailure {
-                Text(Ja.Devices.listFailed(loadFailure)).font(.footnote).foregroundStyle(Theme.danger).wrapping()
+                Text(Ja.Devices.listFailed(loadFailure)).font(.footnote).wrapping().notice(Theme.danger)
             }
             ThisDeviceCard(code: code, pairing: pairing, isAsking: isAsking, deviceID: thisDeviceID, lacking: lacking, onAdd: onAdd, onCheck: onCheck)
             if !isLoaded && loadFailure == nil {
@@ -342,18 +342,24 @@ public struct DevicesPane<Header: View, Footer: View>: View {
                 header
                 if let keyUnusable { KeyUnusableCard(problem: keyUnusable.problem, onTryAgain: keyUnusable.onTryAgain, onMakeNew: keyUnusable.onMakeNew) }
                 if let keyGone { KeyGoneCard(gone: keyGone.gone, onMakeNew: keyGone.onMakeNew) }
-                if let notice { Text(notice).font(.subheadline).foregroundStyle(noticeIsFailure ? Theme.danger : Color.primary).wrapping().card() }
+                if let notice {
+                    if noticeIsFailure {
+                        Text(notice).font(.subheadline).wrapping().notice(Theme.danger).card()
+                    } else {
+                        Text(notice).font(.subheadline).wrapping().card()
+                    }
+                }
                 if let pushDelivery, let lines = pushDelivery.lines { PushDeliveryCard(lines: lines) }
                 if let renamed = store.renamedNotice {
                     VStack(alignment: .leading, spacing: 6) {
-                        Label(renamed, systemImage: "checkmark.circle.fill").font(.subheadline).foregroundStyle(.green).wrapping()
+                        Label(renamed, systemImage: "checkmark.circle.fill").font(.subheadline).wrapping().notice(Theme.good)
                         Button(Ja.Desk.close) { store.dismissRenamedNotice() }.font(.footnote)
                     }
                     .card()
                 }
                 if let removed = store.removedNotice {
                     VStack(alignment: .leading, spacing: 6) {
-                        Label(removed, systemImage: "checkmark.circle.fill").font(.subheadline).foregroundStyle(.green).wrapping()
+                        Label(removed, systemImage: "checkmark.circle.fill").font(.subheadline).wrapping().notice(Theme.good)
                         Button(Ja.Desk.close) { store.dismissRemovedNotice() }.font(.footnote)
                     }
                     .card()

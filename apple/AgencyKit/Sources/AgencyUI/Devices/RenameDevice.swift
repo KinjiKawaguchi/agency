@@ -33,7 +33,7 @@ struct RenameControl: View {
                 Text(line).font(.footnote).foregroundStyle(.secondary).wrapping()
             }
             if let failure = support.failures[row.id] {
-                Label(failure, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(Theme.danger).wrapping()
+                Label(failure, systemImage: "exclamationmark.triangle.fill").font(.footnote).wrapping().notice(Theme.danger)
             }
         }
         .sheet(isPresented: $isAsking) {
@@ -77,7 +77,7 @@ struct RenameSheet: View {
                 .accessibilityLabel(Ja.Devices.Rename.field)
                 .onSubmit(save)
             if let problem = current?.problem {
-                Text(problem == .empty ? Ja.Devices.Rename.empty : Ja.Devices.Rename.long).font(.footnote).foregroundStyle(Theme.danger).wrapping()
+                Text(problem == .empty ? Ja.Devices.Rename.empty : Ja.Devices.Rename.long).font(.footnote).wrapping().notice(Theme.danger)
             }
             Button(action: save) {
                 Text(Ja.Devices.Rename.save).font(.headline).frame(maxWidth: .infinity)
