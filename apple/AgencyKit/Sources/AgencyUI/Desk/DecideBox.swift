@@ -65,6 +65,7 @@ struct DecideBox: View {
     var onPlace: (PagePlace?) -> Void = { _ in }
 
     @Environment(\.keyProtection) private var protection
+    @Environment(\.noteVoice) private var voice
 
     private var request: Request { item.request }
     private var hasOptions: Bool { !request.options.isEmpty }
@@ -92,7 +93,11 @@ struct DecideBox: View {
             Text(hasOptions ? Ja.InboxItem.commentLabel(from: item.drafterName) : Ja.InboxItem.replyLabel)
                 .font(.footnote).foregroundStyle(.secondary).wrapping()
             placePicker
-            note
+            HStack(alignment: .bottom, spacing: 4) {
+                note
+                if let voice, !isStatic { VoiceMicButton(voice: voice).disabled(!controls.canPick) }
+            }
+            if let voice, !isStatic { VoiceControls(voice: voice) }
             if controls.overLimit > 0 {
                 Text(Ja.InboxItem.commentOverLimit(controls.overLimit)).font(.footnote).foregroundStyle(Theme.warning).wrapping()
             }
