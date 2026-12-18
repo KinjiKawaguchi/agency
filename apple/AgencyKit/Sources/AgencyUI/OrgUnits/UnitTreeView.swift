@@ -143,6 +143,8 @@ struct UnitTreeView: View {
         } label: {
             Text(text).font(.caption).foregroundStyle(.secondary).lineLimit(1).frame(height: stackLine, alignment: .leading).padding(.leading, indent)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // The whole line is the touch, not only its words: the lines stand at the stack's pitch, so they cannot be taller.
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

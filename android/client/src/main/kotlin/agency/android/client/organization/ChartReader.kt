@@ -10,12 +10,13 @@ internal fun readChart(body: String): OrganizationChart {
     val chart = OrganizationChart(raw.text("org"), shownLabel(raw.text("label")), raw.count("version", 1),
         raw.optionalCount("shape", 1), raw.optionalText("head"), raw.optionalText("viewer"),
         raw.array("units").map { unit(it.obj()) }, raw.array("members").map { member(it.obj()) },
-        raw.optionalArray("kpis").map { kpi(it.obj()) })
+        raw.optionalArray("kpis").map { readKpi(it.obj()) })
     checkLinks(chart)
     return chart
 }
 
-private fun kpi(raw: JsonObject): ChartKpi {
+/** A KPI as the chart and the definition write it: `{ id, label, kind, unit, currency?, goodWhen }`, of which the screens read the id, the label and how a value is written. */
+internal fun readKpi(raw: JsonObject): ChartKpi {
     val unit = when (raw.text("unit")) {
         "money" -> KpiUnit.MONEY
         "percent" -> KpiUnit.PERCENT
@@ -28,7 +29,7 @@ private fun kpi(raw: JsonObject): ChartKpi {
 }
 
 /** A decimal text in its one form: an optional `-`, 1 to 15 integer digits with no leading zero, and up to 6 decimals, the last not 0. */
-private val TARGET_VALUE = Regex("-?(0|[1-9][0-9]{0,14})(\\.[0-9]{0,5}[1-9])?")
+internal val TARGET_VALUE = Regex("-?(0|[1-9][0-9]{0,14})(\\.[0-9]{0,5}[1-9])?")
 
 private fun target(raw: JsonObject): ChartTarget {
     val value = raw.text("value")
@@ -37,7 +38,7 @@ private fun target(raw: JsonObject): ChartTarget {
     return ChartTarget(raw.text("kpi"), value, by)
 }
 
-private fun isCalendarDay(text: String): Boolean = text.length == 10 &&
+internal fun isCalendarDay(text: String): Boolean = text.length == 10 &&
     try { java.time.LocalDate.parse(text); true } catch (_: java.time.format.DateTimeParseException) { false }
 
 private fun unit(raw: JsonObject): ChartUnit {

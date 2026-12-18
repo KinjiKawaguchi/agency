@@ -7,14 +7,16 @@ import SwiftUI
 struct CodeView: View {
     let code: String
     let caption: String
+    @ScaledMetric(relativeTo: .largeTitle) private var codeSize: CGFloat = 30
 
     var body: some View {
         VStack(spacing: 4) {
             Text(caption).font(.caption).foregroundStyle(.secondary)
             Text(code)
-                .font(.system(size: 30, weight: .bold, design: .monospaced))
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
+                .font(.system(size: codeSize, weight: .bold, design: .monospaced))
+                // The code grows with the text and is never shrunk: at the largest sizes it wraps, at its hyphen, onto a second line.
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
                 .accessibilityLabel(code.replacingOccurrences(of: "-", with: " "))
         }
         .frame(maxWidth: .infinity)
