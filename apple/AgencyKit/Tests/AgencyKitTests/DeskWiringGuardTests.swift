@@ -112,6 +112,7 @@ struct DeskWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxFilters.swift", "Button { query.drop(condition) } label:", "a chip takes its condition off"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxFilters.swift", "Icon(.close, size: 14)", "a chip closes with the set's close icon, not a typed cross"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "InboxFilterBand(query: $controller.query,", "the pile draws the band"),
+        ("AgencyKit/Sources/AgencyUI/Desk/InboxNoticeLine.swift", ".padding(.horizontal, Theme.gutter).padding(.vertical, 8) .frame(maxWidth: .infinity, alignment: .leading) .background(.bar)", "the notice line stands on the bar material across the width, so that the cards that scroll under it do not draw through its words"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "Ago.text(from: InboxCardWords.lastMoved(item).date, now: now)", "a card says when its request last moved"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "InboxCardWords.line(of: item)", "a card says who drafted it and who waits"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", ".accessibilityValue(unreadReplies > 0 ? Ja.Inbox.newReplyMark : \"\")", "a screen reader is told of a new reply, as the dot tells the eye"),
