@@ -76,7 +76,7 @@ private fun ShowRecentDecisions(problem: DecisionResult = DecisionResult.Retryab
 @Composable
 private fun ShowHeldApproval() {
     val words = InboxWords.forLanguage("ja")
-    val change = HeldFields("addDevice", "acme", null, "alice", label = "Pixel", device = "d-pixel", keyCustody = "hardware")
+    val change = HeldFields("addDevice", "acme", null, "alice", label = "Pixel", device = "d-pixel", keyCustody = "hardware", key = "KEY", keyCode = "7F3A-91C2-5E0D")
     InboxTheme { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Surface(Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
             HeldApprovalContent("この変更を承認", checkNotNull(approvalSentence(change, HeldNames.NONE, words.held)), "承認すると、組織の鍵を持つノードがこの変更に署名します。", "承認する", "やめる", {}, {})

@@ -21,7 +21,7 @@ class HeldChangeWordsTest {
         return HeldFields(kind, "acme", "the node's english", given["member"] as String?, given["label"] as String?, given["device"] as String?,
             given["team"] as String?, given["epic"] as String?, given["kpi"] as String?, given["replaces"] as String?, given["unit"] as String?,
             given["value"] as String?, given["by"] as String?, given["weeklyBudgetUsd"] as Long?, given["custody"] as List<String>?, given["changes"] as List<String>?,
-            given["keyCustody"] as String?)
+            given["keyCustody"] as String?, given["key"] as String?, given["keyCode"] as String?)
     }
     private val names = HeldNames(
         units = mapOf("acme/web" to "Web"), teams = mapOf("acme/app" to "アプリ"), kpis = mapOf("acme/signups" to "Sign-ups", "acme/revenue" to "Revenue"),
@@ -119,8 +119,9 @@ class HeldChangeWordsTest {
         val set = change("setTarget", "unit" to "web", "kpi" to "signups", "value" to "500", "by" to "2026-12-31")
         assertEquals(describeHeldChange(set, names, ja), approvalSentence(set, names, ja))
         assertNotEquals("the node's english", approvalSentence(set, names, ja))
-        assertEquals("組織のメンバー Carol（carol）の追加", approvalSentence(change("addMember", "member" to "carol", "label" to "Carol"), HeldNames.NONE, ja))
-        assertEquals("Add member Carol (carol)", approvalSentence(change("addMember", "member" to "carol", "label" to "Carol"), HeldNames.NONE, en))
+        val carol = change("addMember", "member" to "carol", "label" to "Carol", "key" to "KEY", "keyCode" to "7F3A-91C2-5E0D")
+        assertEquals("組織のメンバー Carol（carol）の追加\n照合コード: 7F3A-91C2-5E0D", approvalSentence(carol, HeldNames.NONE, ja))
+        assertEquals("Add member Carol (carol)\nPairing code: 7F3A-91C2-5E0D", approvalSentence(carol, HeldNames.NONE, en))
     }
 
     @Test fun aChangeThatTheAppCannotSayFromItsFieldsHasNoApprovalSentence() {
@@ -131,15 +132,27 @@ class HeldChangeWordsTest {
         assertNull("no kind", approvalSentence(HeldFields(null, "acme", "words"), names, ja))
     }
 
-    @Test fun aKeyThatTheApprovalBindsIsSaidWithWhereItIsKeptOnALineOfItsOwn() {
-        val device = change("addDevice", "member" to "bob", "label" to "Phone", "keyCustody" to "hardware")
-        assertEquals("bob のブラウザやアプリ「Phone」の追加\n鍵の保管場所: ハードウェア", approvalSentence(device, HeldNames.NONE, ja))
-        assertEquals("Add device Phone for bob\nWhere its key is kept: hardware", approvalSentence(device, HeldNames.NONE, en))
-        assertEquals("bob のブラウザやアプリ「Phone」の追加\n鍵の保管場所: ブラウザのプロファイル", approvalSentence(device.copy(keyCustody = "browser"), HeldNames.NONE, ja))
-        assertEquals("bob のブラウザやアプリ「Phone」の追加\n鍵の保管場所: ファイル", approvalSentence(device.copy(keyCustody = "file"), HeldNames.NONE, ja))
-        assertEquals("a device that says nothing has no line", "bob のブラウザやアプリ「Phone」の追加", approvalSentence(device.copy(keyCustody = null), HeldNames.NONE, ja))
+    @Test fun aKeyThatTheApprovalBindsIsSaidWithItsPairingCodeAndWhereItIsKeptEachOnALineOfItsOwn() {
+        val device = change("addDevice", "member" to "bob", "label" to "Phone", "key" to "KEY", "keyCode" to "7F3A-91C2-5E0D", "keyCustody" to "hardware")
+        val said = "bob のブラウザやアプリ「Phone」の追加\n照合コード: 7F3A-91C2-5E0D"
+        assertEquals("$said\n鍵の保管場所: ハードウェア", approvalSentence(device, HeldNames.NONE, ja))
+        assertEquals("Add device Phone for bob\nPairing code: 7F3A-91C2-5E0D\nWhere its key is kept: hardware", approvalSentence(device, HeldNames.NONE, en))
+        assertEquals("$said\n鍵の保管場所: ブラウザのプロファイル", approvalSentence(device.copy(keyCustody = "browser"), HeldNames.NONE, ja))
+        assertEquals("$said\n鍵の保管場所: ファイル", approvalSentence(device.copy(keyCustody = "file"), HeldNames.NONE, ja))
+        assertEquals("a device that says nothing has no custody line", said, approvalSentence(device.copy(keyCustody = null), HeldNames.NONE, ja))
         assertNull("a custody the app has no name for is not approved", approvalSentence(device.copy(keyCustody = "vault"), HeldNames.NONE, ja))
-        assertEquals("the owner's list of changes does not carry the line", "bob のブラウザやアプリ「Phone」の追加", describeHeldChange(device, HeldNames.NONE, ja))
+        assertEquals("the owner's list of changes carries neither line", "bob のブラウザやアプリ「Phone」の追加", describeHeldChange(device, HeldNames.NONE, ja))
+    }
+
+    @Test fun aChangeThatPutsAKeyInTheOrgIsNotApprovedWithoutACodeForThatKey() {
+        val device = change("addDevice", "member" to "bob", "label" to "Phone", "key" to "KEY", "keyCode" to "7F3A-91C2-5E0D")
+        assertNull("no code could be made", approvalSentence(device.copy(keyCode = null), HeldNames.NONE, ja))
+        assertNull("an empty code", approvalSentence(device.copy(keyCode = " "), HeldNames.NONE, ja))
+        assertNull("no key at all", approvalSentence(device.copy(key = null, keyCode = null), HeldNames.NONE, ja))
+        assertNull("claiming a seat is a key too", approvalSentence(change("claimSeat", "member" to "seat-1", "label" to "Phone"), HeldNames.NONE, ja))
+        val claim = change("claimSeat", "member" to "seat-1", "label" to "Phone", "key" to "KEY", "keyCode" to "7F3A-91C2-5E0D")
+        assertEquals("まだ参加していない人 seat-1 を、組織のメンバーにする（ブラウザやアプリ「Phone」で参加）\n照合コード: 7F3A-91C2-5E0D", approvalSentence(claim, HeldNames.NONE, ja))
+        assertEquals("a change with no key says no code", "bob のブラウザやアプリ dev-1 の取り外し", approvalSentence(change("removeDevice", "member" to "bob", "device" to "dev-1"), HeldNames.NONE, ja))
     }
 
     @Test fun aVersionAnAgentSignedIsWordedButNeverApproved() {

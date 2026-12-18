@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import uniffi.agency_client_protocol.HeldChangeFields
+import uniffi.agency_client_protocol.publicKeyDetails
 import uniffi.agency_client_protocol.readHeldTerms
 
 /** How long an approval lives, from the node's clock: the node takes at most ten minutes. */
@@ -106,5 +107,5 @@ private fun HeldApprovalState.isBusy() = this is HeldApprovalState.Reading || th
 /** The fields the library read, as the screen's words are made from them: what the sentence says is what was read, nothing else. */
 internal fun HeldChangeFields.toHeldFields() = HeldFields(
     kind, org, null, member, label, device, team, epic, kpi, replaces, unit, value, by, weeklyBudgetUsd?.toLong(), custody, changes.takeIf { it.isNotEmpty() },
-    keyCustody,
+    keyCustody, key, key?.let { runCatching { publicKeyDetails(it).pairingCode }.getOrNull() },
 )

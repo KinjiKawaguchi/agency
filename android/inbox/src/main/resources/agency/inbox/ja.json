@@ -4,6 +4,7 @@
   "root.removeDevice": "{member} のブラウザやアプリ {device} の取り外し",
   "root.renameDevice": "{member} のブラウザやアプリ {device} の名前を「{label}」に変える",
   "root.claimSeat": "まだ参加していない人 {seat} を、組織のメンバーにする（ブラウザやアプリ「{label}」で参加）",
+  "root.keyCode": "照合コード: {code}",
   "root.keyCustody": "鍵の保管場所: {custody}",
   "root.custody.hardware": "ハードウェア",
   "root.custody.browser": "ブラウザのプロファイル",

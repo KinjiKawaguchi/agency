@@ -47,6 +47,17 @@ class HeldApprovalControllerTest {
         assertTrue(f.sent.isEmpty() && f.signed.isEmpty())
     }
 
+    @Test fun theKeyAChangeAddsIsHandedToTheWordsWithTheLibrarysPairingCodeAndItsCustody() = runTest {
+        val f = Fixture(this)
+        f.terms = HeldTermsResult.Read(HeldTerms.json(kind = "addDevice", extra = ""","label":"Pixel","device":"d-pixel","key":"${HeldTerms.ROOT}","keyCustody":"hardware""""))
+        var seen: HeldFields? = null
+        f.controller.ask(change, "Acme") { fields -> seen = fields; "Add device" }
+        assertEquals(HeldTerms.ROOT, seen?.key)
+        assertEquals("hardware", seen?.keyCustody)
+        assertEquals(uniffi.agency_client_protocol.publicKeyDetails(HeldTerms.ROOT).pairingCode, seen?.keyCode)
+        assertTrue(seen?.keyCode?.isNotBlank() == true)
+    }
+
     @Test fun termsThatCannotBeReadOrWordedAreNothingSentAndNothingIsSigned() = runTest {
         val broken = listOf(
             HeldTermsResult.Failed(Failure.UPDATE_NODE), HeldTermsResult.Refused(409, "approvals are off"), HeldTermsResult.Read("not json"), HeldTermsResult.Read("{}"),

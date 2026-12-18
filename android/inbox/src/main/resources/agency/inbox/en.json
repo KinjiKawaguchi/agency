@@ -2,6 +2,7 @@
   "root.addMember": "Add member {label} ({member})",
   "root.addDevice": "Add device {label} for {member}",
   "root.removeDevice": "Remove device {device} of {member}",
+  "root.keyCode": "Pairing code: {code}",
   "root.keyCustody": "Where its key is kept: {custody}",
   "root.custody.hardware": "hardware",
   "root.custody.browser": "a browser profile",
