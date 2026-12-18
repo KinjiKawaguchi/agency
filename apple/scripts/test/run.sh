@@ -358,6 +358,7 @@ EXPORT=$(grep 'xcodebuild -exportArchive' "$ROOT/../fake/log")
 check "it archives the Release configuration for a device" contains "$ARCHIVE" "-configuration Release -destination generic/platform=iOS"
 check "it archives the iPhone's scheme" contains "$ARCHIVE" "-scheme Agency "
 check "it sets the build number" contains "$ARCHIVE" "CURRENT_PROJECT_VERSION=202611251830"
+check "the iPhone archive has no signing settings of its own: it is signed as the project says" [ -z "$(grep -F 'CODE_SIGN' <<<"$ARCHIVE")" ]
 check "the archive step has the key flags" contains "$ARCHIVE" "-allowProvisioningUpdates -authenticationKeyPath $REAL_KEY -authenticationKeyID ABCDE12345 -authenticationKeyIssuerID 11111111-2222-3333-4444-555555555555"
 check "the export step has the key flags" contains "$EXPORT" "-allowProvisioningUpdates -authenticationKeyPath $REAL_KEY -authenticationKeyID ABCDE12345"
 check "it exports with ExportOptions.plist" contains "$EXPORT" "-exportOptionsPlist ExportOptions.plist"
@@ -451,6 +452,28 @@ run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALI
 check "without BUILD_NUMBER it uses the UTC time, to the minute" \
   grep -Eq 'CURRENT_PROJECT_VERSION=[0-9]{12} ' "$ROOT/../fake/log"
 
+echo "testflight.sh: the signing identity is not in the output"
+IDENTITY_LINES=$'Signing Identity:     "Apple Distribution: Alice Example (ABCDE12345)"\n    Signing Certificate: Apple Development: Bob Example (XYZ1234567)\nCodeSign /x/Agency.app (in target) using Mac Developer: Carol Example (Q1)\nCompiling Agency.swift'
+FILTERED=$(printf '%s\n' "$IDENTITY_LINES" | hide_signing_identity)
+check "a line with a signing identity is said as one fixed line" [ "$(grep -c 'a line that names the signing identity is not shown' <<<"$FILTERED")" -eq 3 ]
+check "no name of a holder comes out of the filter" [ -z "$(grep -E 'Alice|Bob|Carol|ABCDE12345|Apple Distribution|Apple Development|Mac Developer' <<<"$FILTERED")" ]
+check "the lines that do not name one are kept as they are" contains "$FILTERED" "Compiling Agency.swift"
+for marker in "Signing Identity: x" "Signing Certificate: x" "using Apple Distribution: Zed Example (Q1)" "using Apple Development: Zed Example (Q1)" "using Mac Developer: Zed Example (Q1)" \
+  "Developer ID Application: Zed Example (Q1)" "Developer ID Installer: Zed Example (Q1)" "iPhone Distribution: Zed Example (Q1)" "iPhone Developer: Zed Example (Q1)" \
+  "3rd Party Mac Developer Application: Zed Example (Q1)" "3rd Party Mac Developer Installer: Zed Example (Q1)"; do
+  check "a line with only '${marker%%:*}' in it is not passed on" [ "$(printf 'before %s after\n' "$marker" | hide_signing_identity)" = "(a line that names the signing identity is not shown)" ]
+done
+ROOT=$(new_repository tf-identity)
+run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830 FAKE_SAY='Signing Identity: "Apple Distribution: Alice Example (ABCDE12345)"'
+check "the script still succeeds" [ "$STATUS" -eq 0 ]
+check "the run's output has no name from xcodebuild's signing lines" [ -z "$(grep -E 'Alice|Apple Distribution' <<<"$OUTPUT")" ]
+check "and says that a line was not shown" contains "$OUTPUT" "a line that names the signing identity is not shown"
+ROOT=$(new_repository tf-identity-fail)
+run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830 FAKE_FAIL=archive FAKE_SAY='Signing Identity: "Apple Distribution: Alice Example (ABCDE12345)"'
+check "a failing archive still fails the script through the filter" [ "$STATUS" -ne 0 ]
+check "and says that the archive failed" contains "$OUTPUT" "the archive failed"
+check "and its output has no name either" [ -z "$(grep -E 'Alice|Apple Distribution' <<<"$OUTPUT")" ]
+
 echo "testflight.sh: for the Mac"
 ROOT=$(new_repository tf-mac)
 SCRIPT_ARGS=(--platform macos)
@@ -462,6 +485,7 @@ check "it sets the build number for the Mac too" contains "$ARCHIVE" "CURRENT_PR
 check "it exports with ExportOptions.plist for the Mac too" contains "$(grep 'xcodebuild -exportArchive' "$ROOT/../fake/log")" "-exportOptionsPlist ExportOptions.plist"
 check "it says the Mac build is uploaded" contains "$OUTPUT" "build 202611251830 (macos) is uploaded"
 check "and records the platform of the build" contains "$(cat "$ROOT/apple/uploads.log")" "build 202611251830"$'\t'"platform macos"$'\t'"version"
+check "the Mac archive is not signed for development, but ad hoc, so that no registered Mac is needed" contains "$ARCHIVE" "CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-"
 ROOT=$(new_repository tf-platform)
 SCRIPT_ARGS=(--platform tvos)
 run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}"
