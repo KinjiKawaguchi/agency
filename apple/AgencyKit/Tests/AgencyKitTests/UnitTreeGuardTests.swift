@@ -49,6 +49,7 @@ struct UnitTreeGuardTests {
         ("UnitBudgetTab.swift", "UnitBudgetChangeControls(change: change, budgets: budgets, org: org, unit: unit, tree: tree)", "the owner's controls stand under the weekly amounts, drawn only once the node has given them"),
         ("UnitBudgetTab.swift", "await change.refresh(org: org)", "what the root's node holds for the owner to sign is read again with the rest of the tab"),
         ("UnitBudgetChangeControls.swift", "if change.canChange(org: org), answer != nil {", "the controls are drawn only for the owner of the org's root key on a node that takes the change, and never before the budgets are read"),
+        ("UnitBudgetChangeControls.swift", "ScrollView { content } .scrollDismissesKeyboard(.interactively) .presentationDetents([.medium, .large])", "the budget sheet scrolls, so that its buttons are reached at the largest text size with the number pad up, and a drag puts the pad away"),
         ("UnitBudgetChangeControls.swift", ".disabled(isWaiting)", "a second change is not sent while one waits for the signature"),
         ("UnitBudgetChangeControls.swift", "if parent != nil {", "the button is drawn only when the sheet can say what stands above the unit"),
         ("UnitBudgetChangeControls.swift", "let before = answer guard await change.send(org: org, unit: unit, value: value)", "the budgets the amounts are worked out from are those read before the change is sent, not after"),
