@@ -1,8 +1,13 @@
 package agency.android.organization.goal
 
 import agency.android.client.organization.OrganizationChart
+import agency.android.client.organization.outcomes.OutcomeKpi
+import agency.android.client.organization.outcomes.OutcomesRead
+import agency.android.client.reading.Reading
 import agency.android.client.text.shownLabel
 import agency.android.organization.OrganizationWords
+import agency.android.organization.goal.numbers.NumberControls
+import agency.android.organization.goal.numbers.NumberTools
 import agency.android.organization.budget.Muted
 import agency.android.organization.outcomes.OutcomeFormat
 import agency.android.organization.outcomes.OutcomeUi
@@ -17,6 +22,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import java.time.LocalDate
 
 /**
  * The targets of a unit: for each KPI that the unit or a unit above has a target for, its own target and, as a reference, the nearest one
@@ -26,7 +32,7 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 internal fun UnitGoalPanel(chart: OrganizationChart, unit: String, plugins: agency.android.organization.plugins.PluginsReading? = null,
-    outcomes: OutcomesReading? = null) {
+    outcomes: OutcomesReading? = null, numbers: NumberControls? = null) {
     val locale = LocalConfiguration.current.locales[0]
     val words = remember(locale) { OrganizationWords.forLanguage(locale.language) }
     val format = remember(locale, words) { GoalFormat(locale, words) }
@@ -37,7 +43,7 @@ internal fun UnitGoalPanel(chart: OrganizationChart, unit: String, plugins: agen
         if (goals.isEmpty()) NoGoals(words) else {
             Muted(words.text("goal.scope"))
             GoalNumbersNote(outcomes, words)
-            goals.forEach { GoalCard(it, words, format, outcomes, ui) }
+            goals.forEach { GoalCard(it, words, format, outcomes, ui, numbers) }
             if (goals.any { it.above != null }) Muted(words.text("goal.aboutAbove"), Modifier.testTag("goal-about-above"))
         }
         val rules = agency.android.organization.plugins.rulesOfReading(plugins, unit)
@@ -52,7 +58,7 @@ private fun NoGoals(words: OrganizationWords) = Column(Modifier.testTag("goal-em
 }
 
 @Composable
-private fun GoalCard(goal: Goal, words: OrganizationWords, format: GoalFormat, numbers: OutcomesReading?, ui: OutcomeUi) {
+private fun GoalCard(goal: Goal, words: OrganizationWords, format: GoalFormat, numbers: OutcomesReading?, ui: OutcomeUi, controls: NumberControls?) {
     val label = shownLabel(goal.kpi.label)
     Column(Modifier.fillMaxWidth().testTag("goal-${goal.kpi.id}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         HorizontalDivider()
@@ -67,5 +73,13 @@ private fun GoalCard(goal: Goal, words: OrganizationWords, format: GoalFormat, n
                 "date" to format.day(it.target.by)), Modifier.testTag("goal-above-${goal.kpi.id}"))
         }
         GoalCourse(numbers, goal.kpi.id, ui)
+        if (controls != null) ownedBy(numbers, goal.kpi.id)?.let { (kpi, today) -> NumberTools(controls, kpi, today, ui) }
     }
+}
+
+/** The KPI and the node's day, when the owner's numbers have answered with this KPI: only then are the numbers the viewer's to enter and to list. */
+private fun ownedBy(reading: OutcomesReading?, kpi: String): Pair<OutcomeKpi, LocalDate>? {
+    val ready = (reading as? Reading.Complete)?.value as? OutcomesRead.Ready ?: return null
+    val series = ready.outcomes.series.firstOrNull { it.kpi.id == kpi } ?: return null
+    return series.kpi to LocalDate.parse(ready.outcomes.until)
 }

@@ -64,6 +64,15 @@ private fun nodeRow(version: Reading<String, Nothing>) =
         agency.android.settings.node.NodeFactsPane("node.example", version, Reading.Complete(words.text("values.connected")), words)
     }
 
+private fun accountRow(name: Reading<String, Nothing>) =
+    SettingsRow("account", "アカウント", null, name) { agency.android.settings.account.AccountPane(name, words, {}) }
+
+/** The account's row open: the name the home node gives it, and the way to change the home node. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsAccountRowOpen() = Frame {
+    SettingsDetail(accountRow(Reading.Complete("alice")), words, {}, Modifier.widthIn(max = 460.dp))
+}
+
 /** The home node's row open: where it is, its version and whether it answers. */
 @PreviewTest @SettingsScreenPreviews @Composable
 fun SettingsNodeRowOpen() = Frame {
