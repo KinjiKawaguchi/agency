@@ -18,7 +18,7 @@ public struct PageKey: Hashable, Sendable {
         var data = Data()
         for text in texts {
             let bytes = Data(text.utf8)
-            withUnsafeBytes(of: UInt64(bytes.count).bigEndian) { data.append(contentsOf: $0) }
+            withUnsafeBytes(of: UInt64(truncatingIfNeeded: bytes.count).bigEndian) { data.append(contentsOf: $0) }
             data.append(bytes)
         }
         return data
