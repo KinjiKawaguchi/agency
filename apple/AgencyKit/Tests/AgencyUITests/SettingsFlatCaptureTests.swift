@@ -53,7 +53,7 @@ struct SettingsFlatCaptureTests {
         case "notice":
             AnyView(NoticeSettingsPage(
                 notifications: NotificationPreferencesStore(storage: MemoryNotices()), widgets: WidgetPreferencesStore(storage: MemoryWidgets()), nodeSendsPushKinds: true,
-                pushKinds: PushKind.offered(by: nil)
+                pushKinds: PushKind.offered(by: nil), system: SystemNoticeAccess(authorization: .authorized, onAsk: {}, onOpenSettings: {})
             ))
         default:
             AnyView(VoiceSettingsPage(voice: VoiceSettingsStore(input: Recognizer(), preferences: MemorySpeechPreferences(language: .japanese, accepted: [.japanese]))))

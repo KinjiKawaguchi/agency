@@ -24,6 +24,8 @@ struct SettingsEntry: View {
     let voice: VoiceSettingsStore
     let nodeSendsPushKinds: Bool?
     let pushKinds: [PushKind]
+    /// What the system lets the app do about notifications, and the ways to ask it and to its settings.
+    let systemNotice: SystemNoticeAccess
     let onSwitchHomeNode: (HomeNodeURL) -> Void
     let onStopPush: (HomeNodeURL) async -> Bool
     let onChangeHomeNode: () -> Void
@@ -70,7 +72,7 @@ struct SettingsEntry: View {
             deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }, isConfirmationRequired: confirmation.isRequired,
             isNoticeOn: !notifications.preferences.pushKinds.isEmpty, homeNodeHost: homeNode.host, speed: SettingsSpeed(nodeSpeed?.reading(forDays: 1) ?? .loading), voice: voice.summary,
             people: SettingsPeople(orgPeople), history: SettingsHistory(orgHistory), plugins: SettingsPlugins(pluginsSettings),
-            recoveryKey: SettingsRecoveryKey(recoveryKeys)
+            recoveryKey: SettingsRecoveryKey(recoveryKeys), noticeAuthorization: systemNotice.authorization
         )
     }
 
@@ -87,7 +89,7 @@ struct SettingsEntry: View {
         case .members: MembersSettingsPage(store: orgPeople, onOpenOrganization: onOpenOrganization)
         case .history: HistorySettingsPage(store: orgHistory)
         case .plugins: PluginsSettingsPage(store: pluginsSettings)
-        case .notice: NoticeSettingsPage(notifications: notifications, widgets: widgets, nodeSendsPushKinds: nodeSendsPushKinds, pushKinds: pushKinds)
+        case .notice: NoticeSettingsPage(notifications: notifications, widgets: widgets, nodeSendsPushKinds: nodeSendsPushKinds, pushKinds: pushKinds, system: systemNotice)
         case .voice: VoiceSettingsPage(voice: voice)
         }
     }

@@ -51,6 +51,8 @@ extension Ja {
         public static let unreadable = "読み込めません"
         public static let on = "オン"
         public static let off = "オフ"
+        /// The value of the notifications row when the system keeps the app from telling the owner.
+        public static let offInSystem = "システムの設定でオフ"
         public static let unavailable = "使えません"
 
         // The confirmation's screen

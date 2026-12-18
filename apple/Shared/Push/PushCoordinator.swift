@@ -17,6 +17,8 @@ final class PushCoordinator {
     private(set) var pendingTap: NotificationTap?
     /// Whether the one-line explanation is on screen.
     var isShowingPrompt = false
+    /// What the system lets the app do about notifications; `nil` until it has been read. Read again each time the app comes to the front, because the owner changes it in the system's settings.
+    private(set) var authorization: NotificationAuthorization?
 
     @ObservationIgnored private let platform: any PushPlatform
     @ObservationIgnored private let defaults: UserDefaults
@@ -55,6 +57,7 @@ final class PushCoordinator {
         Task {
             let isGranted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
             if isGranted { platform.registerForRemoteNotifications() }
+            await refreshAuthorization()
         }
     }
 
@@ -74,8 +77,18 @@ final class PushCoordinator {
         Self.logger.error("Registration for remote notifications failed: \(error.localizedDescription, privacy: .public)")
     }
 
+    func openSystemSettings() {
+        platform.openNotificationSettings()
+    }
+
+    /// Reads what the system lets the app do, for the settings.
+    func refreshAuthorization() async {
+        authorization = Self.authorization(of: await center.notificationSettings())
+    }
+
     private func refresh() async {
         let settings = await center.notificationSettings()
+        authorization = Self.authorization(of: settings)
         let step = PushPromptPolicy.next(
             authorization: Self.authorization(of: settings),
             isSignedIn: isSignedIn,

@@ -39,7 +39,7 @@ struct ReplyPushGuardTests {
         let shell = try source("Shared/Shell/ShellScreen.swift")
         #expect(shell.contains("pushKinds: session.offeredPushKinds"), "the settings entry is given what the node sends")
         let entry = try source("Shared/Native/SettingsEntry.swift")
-        #expect(entry.contains("NoticeSettingsPage(notifications: notifications, widgets: widgets, nodeSendsPushKinds: nodeSendsPushKinds, pushKinds: pushKinds)"))
+        #expect(entry.contains("NoticeSettingsPage(notifications: notifications, widgets: widgets, nodeSendsPushKinds: nodeSendsPushKinds, pushKinds: pushKinds, system: systemNotice)"))
         let page = try source("AgencyKit/Sources/AgencyUI/Settings/SettingsPages.swift")
         #expect(page.contains("NotificationSettingsSections(store: notifications, nodeSendsKinds: nodeSendsPushKinds, pushKinds: pushKinds)"))
         let sections = try source("AgencyKit/Sources/AgencyUI/News/NotificationSettingsSections.swift")

@@ -45,6 +45,8 @@ private struct ShellChrome: ViewModifier {
                     model.sendDiagnostics()
                 }
             }
+            // What the system lets the app do about notifications is read again on coming to the front: the owner changes it in the system's settings.
+            .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await model.push.refreshAuthorization() } } }
             .task(id: model.session?.news.banners) { await model.dismissBannersSoon() }
             .onChange(of: model.session?.notifications.preferences.pushKinds) { model.registerPush() }
             // These follow the desk whichever screen is open: the Mac's sidebar keeps only the open screen alive.

@@ -1,4 +1,5 @@
 import AgencyAPI
+import AgencyKit
 import Foundation
 
 /// One screen of the settings, as a row of the list: the rows the app has, which the web's seven (and the two it has and this app has not: the key's backup, the colour and
@@ -207,6 +208,8 @@ public struct SettingsValues: Equatable, Sendable {
     public let isConfirmationRequired: Bool
     /// Whether the app tells the owner while it is closed: any kind of notification is on.
     public let isNoticeOn: Bool
+    /// What the system lets the app do about notifications, once it has been read; the row follows it, not only the owner's choices.
+    public let noticeAuthorization: NotificationAuthorization?
     public let homeNodeHost: String
     public let speed: SettingsSpeed
     public let voice: SettingsVoice
@@ -217,11 +220,13 @@ public struct SettingsValues: Equatable, Sendable {
 
     public init(
         deviceCount: Int?, isConfirmationRequired: Bool, isNoticeOn: Bool, homeNodeHost: String, speed: SettingsSpeed = .unread, voice: SettingsVoice = .on(.japanese),
-        people: SettingsPeople = .unread, history: SettingsHistory = .unsaid, plugins: SettingsPlugins = .unsaid, recoveryKey: SettingsRecoveryKey = .unsaid
+        people: SettingsPeople = .unread, history: SettingsHistory = .unsaid, plugins: SettingsPlugins = .unsaid, recoveryKey: SettingsRecoveryKey = .unsaid,
+        noticeAuthorization: NotificationAuthorization? = nil
     ) {
         self.deviceCount = deviceCount
         self.isConfirmationRequired = isConfirmationRequired
         self.isNoticeOn = isNoticeOn
+        self.noticeAuthorization = noticeAuthorization
         self.homeNodeHost = homeNodeHost
         self.speed = speed
         self.voice = voice
@@ -229,6 +234,16 @@ public struct SettingsValues: Equatable, Sendable {
         self.history = history
         self.plugins = plugins
         self.recoveryKey = recoveryKey
+    }
+
+    /// What the notifications row says: not "on" where the system keeps the app from telling the owner, or has not been asked yet, whatever the owner chose in the app. Before the system
+    /// has been read it says what the owner chose.
+    private var noticeText: String {
+        switch noticeAuthorization {
+        case .denied: Ja.Settings.offInSystem
+        case .notDetermined: Ja.Settings.off
+        case .authorized, nil: isNoticeOn ? Ja.Settings.on : Ja.Settings.off
+        }
     }
 
     /// The words at the right of a row; none when there is nothing true to say yet (a count that has not been read is not 0).
@@ -242,7 +257,7 @@ public struct SettingsValues: Equatable, Sendable {
         case .members: people.text
         case .history: history.text
         case .plugins: plugins.text
-        case .notice: isNoticeOn ? Ja.Settings.on : Ja.Settings.off
+        case .notice: noticeText
         case .voice: voice.text
         }
     }

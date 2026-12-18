@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import AgencyAPI
+import AgencyKit
 @testable import AgencyModel
 
 @Suite("The settings are headings with a row for each screen the app has")
@@ -58,6 +59,18 @@ struct SettingsRowsTests {
         #expect(SettingsSpeed.unread.text == nil && SettingsSpeed.notMeasured.text == "測定がありません" && SettingsSpeed.unreadable.text == "読み込めません")
         let values = SettingsValues(deviceCount: nil, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "h", speed: .median("at most 25 ms"))
         #expect(values.text(of: .speed) == "at most 25 ms")
+    }
+
+    @Test("the notifications row follows what the system lets the app do, not only what the owner chose in the app")
+    func noticeFollowsTheSystem() {
+        func row(_ authorization: NotificationAuthorization?, isOn: Bool = true) -> String? {
+            SettingsValues(deviceCount: nil, isConfirmationRequired: true, isNoticeOn: isOn, homeNodeHost: "h", noticeAuthorization: authorization).text(of: .notice)
+        }
+        #expect(row(.authorized) == "オン" && row(.authorized, isOn: false) == "オフ")
+        #expect(row(.denied) == "システムの設定でオフ", "the owner chose kinds, but the system says no: not オン")
+        #expect(row(.denied, isOn: false) == "システムの設定でオフ")
+        #expect(row(.notDetermined) == "オフ", "nothing is told until the system has been asked")
+        #expect(row(nil) == "オン" && row(nil, isOn: false) == "オフ", "before the system is read the row says what the owner chose")
     }
 
     @Test("the speed row is left out when there is no store, and for a viewer the node says is not its owner")
