@@ -18,7 +18,8 @@ class OrganizationClient internal constructor(capabilities: Set<String>, viewer:
         progress = agency.android.client.organization.progress.ProjectProgressClient(capabilities, viewer, get),
         budgets = agency.android.client.organization.budget.BudgetClient(capabilities, viewer, get),
         funding = agency.android.client.organization.budget.FundingClient(capabilities, viewer, get),
-        outcomes = agency.android.client.organization.outcomes.OutcomesClient(viewer, get))
+        outcomes = agency.android.client.organization.outcomes.OutcomesClient(viewer, get),
+        convergence = agency.android.client.organization.convergence.ConvergenceClient(capabilities, viewer, get))
     /** The owner's read of an org's people, for a node that serves it (the capability `members`). */
     override val members: agency.android.client.organization.members.OrgMembersSource? =
         if ("members" in capabilities) agency.android.client.organization.members.OrgMembersClient(viewer, get) else null

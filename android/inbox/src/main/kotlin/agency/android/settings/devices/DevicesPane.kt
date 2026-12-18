@@ -22,7 +22,7 @@ internal fun distinctDevices(list: DeviceList): List<Pair<String, String>> =
 /** How many devices the account has: the distinct ids over its orgs. */
 fun deviceCount(list: DeviceList): Int = distinctDevices(list).size
 
-private fun shownName(label: String): String = shownLabel(label).let { text ->
+internal fun shownName(label: String): String = shownLabel(label).let { text ->
     if (text.codePointCount(0, text.length) > MOST_NAME) text.substring(0, text.offsetByCodePoints(0, MOST_NAME)) else text
 }
 

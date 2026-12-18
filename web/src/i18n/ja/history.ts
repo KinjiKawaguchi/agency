@@ -15,9 +15,5 @@ export const history: Messages['history'] = {
   fork: 'ひとつ前の版に続いていません: 組織の変更履歴がここで分かれています。',
   comparedWith: (number) => `間の版がこのノードにないため、変更は版 ${number} からの分です。`,
   noChanges: '変更は書かれていません。',
-  more: '後の版を見る',
-  loadingMore: 'ノードに問い合わせています…',
-  moreFailed: (reason) => `後の版を読めませんでした: ${reason}`,
-  retry: 'もう一度試す',
   source: (path) => `エージェントが読む同じ項目: GET ${path}。`,
 }

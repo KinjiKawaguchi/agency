@@ -139,9 +139,10 @@ async fn a_404_is_noted_only_for_a_peer_that_was_read() {
 }
 
 #[tokio::test]
-async fn a_team_that_runs_here_is_not_another_node_even_if_the_definition_names_one() {
+async fn a_team_the_definition_moves_away_is_no_longer_read_from_the_runtime_here() {
     let (alice, _) = alice().await;
-    // The definition places the team at another origin, but alice's own configuration still runs it.
+    assert!(alice.node.runs_here(&id("acme"), &id("app")));
+    // The definition places the team at another origin, while alice's own configuration still names it.
     agency_core::orgs::move_team(
         &alice.node,
         &id("acme"),
@@ -149,10 +150,9 @@ async fn a_team_that_runs_here_is_not_another_node_even_if_the_definition_names_
         "http://127.0.0.1:1".into(),
     )
     .unwrap();
-    refresh(&alice.node).await.unwrap();
     assert!(
-        alice.node.store().peer_abouts(&id("acme")).unwrap().is_empty(),
-        "a team that runs here is read from the runtime, not from a peer"
+        !alice.node.runs_here(&id("acme"), &id("app")),
+        "the definition decides where a team runs (agency#4219)"
     );
 }
 

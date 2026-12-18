@@ -1,5 +1,160 @@
 # Changelog
 
+## [0.22.0](https://github.com/KinjiKawaguchi/agency/compare/v0.21.0...v0.22.0) (2026-12-18)
+
+
+### Features
+
+* **apple:** read a request's page from the node, within its limits ([#4573](https://github.com/KinjiKawaguchi/agency/issues/4573)) ([c540c7d](https://github.com/KinjiKawaguchi/agency/commit/c540c7d2e0476a32568edf2ff12956e3f6f691a1))
+* **inbox:** open a recent decision to read what was decided ([#4729](https://github.com/KinjiKawaguchi/agency/issues/4729)) ([f57cf4e](https://github.com/KinjiKawaguchi/agency/commit/f57cf4e62b2e460a27af131fcc23d8502b4633c5))
+* **inbox:** voice input in the inbox's reply and comment boxes ([#4669](https://github.com/KinjiKawaguchi/agency/issues/4669)) ([34785d8](https://github.com/KinjiKawaguchi/agency/commit/34785d882237c631e53a2a95e3461d0f64e5a9eb))
+* **mcp:** change_org, so an agent changes its unit through a tool ([#4728](https://github.com/KinjiKawaguchi/agency/issues/4728)) ([6a29a59](https://github.com/KinjiKawaguchi/agency/commit/6a29a59060d2caa5ea35f124f629849b5e16fbbe))
+* **mcp:** offer agents the request-page skill through agency mcp ([#4731](https://github.com/KinjiKawaguchi/agency/issues/4731)) ([6008ac2](https://github.com/KinjiKawaguchi/agency/commit/6008ac2d730aae21ba04da32223fe781bd340779))
+* **mcp:** say a request is a page by default, and what a page can do ([#4570](https://github.com/KinjiKawaguchi/agency/issues/4570)) ([30dd435](https://github.com/KinjiKawaguchi/agency/commit/30dd43510b70897d8d6e08df83dc7be0a7f6725c))
+* **node:** serve a claim link's landing page at /claim, no sign-in ([#4592](https://github.com/KinjiKawaguchi/agency/issues/4592)) ([027d8f0](https://github.com/KinjiKawaguchi/agency/commit/027d8f02652bbe5d9b146c6724e767db69d68953))
+* **node:** serve the teams the definition places on the node ([#4594](https://github.com/KinjiKawaguchi/agency/issues/4594)) ([f5eb333](https://github.com/KinjiKawaguchi/agency/commit/f5eb3338d8b89de20c665da03c585482ea995a72))
+* **node:** the owner's device approves a held root change ([#4749](https://github.com/KinjiKawaguchi/agency/issues/4749)) ([dfa68da](https://github.com/KinjiKawaguchi/agency/commit/dfa68da913f81ef51b5808c379ce6f98aa4ac12a))
+* **pages:** the shared relay stops a request page's script that loops ([#4648](https://github.com/KinjiKawaguchi/agency/issues/4648)) ([31e6f2e](https://github.com/KinjiKawaguchi/agency/commit/31e6f2e951e20aafab5cfe05da298f33c4a55140))
+* **proto:** agents' settings and team practices in the org definition ([#4732](https://github.com/KinjiKawaguchi/agency/issues/4732)) ([7299643](https://github.com/KinjiKawaguchi/agency/commit/7299643dca60333b258156bd734e93892562d0d1))
+* **proto:** an owner device approves one draft of the org ([#4612](https://github.com/KinjiKawaguchi/agency/issues/4612)) ([b2a51da](https://github.com/KinjiKawaguchi/agency/commit/b2a51daef5c91a42d6e4e4bf88a1894a59a0b58d))
+* **web:** every sidebar folds, hides and resizes, and keeps its state ([#4707](https://github.com/KinjiKawaguchi/agency/issues/4707)) ([0300d51](https://github.com/KinjiKawaguchi/agency/commit/0300d518e942cabbd10ecce92a5a18e340658679))
+* **web:** say why a team could not report by the code its node gave ([#4616](https://github.com/KinjiKawaguchi/agency/issues/4616)) ([dba42a3](https://github.com/KinjiKawaguchi/agency/commit/dba42a34fda882b4caffabda97c931abe31221ff))
+
+
+### Bug fixes
+
+* **inbox:** send a comment and a thread reply from the keyboard ([#4695](https://github.com/KinjiKawaguchi/agency/issues/4695)) ([896ad4e](https://github.com/KinjiKawaguchi/agency/commit/896ad4e217c7eaee7a0e84778de5a7509b5335ec))
+* **node:** say a missing history is why the node's teams wait ([#4650](https://github.com/KinjiKawaguchi/agency/issues/4650)) ([79f0d60](https://github.com/KinjiKawaguchi/agency/commit/79f0d60c9245d89e8bf9036d0bac02bc89568bb5))
+* **org:** a delegation with no reach named follows its subtree ([#4619](https://github.com/KinjiKawaguchi/agency/issues/4619)) ([59834c3](https://github.com/KinjiKawaguchi/agency/commit/59834c31da45b37a32340241e36bbaaca070ea3f))
+* **org:** what a delegation take-back puts back ([#4638](https://github.com/KinjiKawaguchi/agency/issues/4638)) ([edc6380](https://github.com/KinjiKawaguchi/agency/commit/edc6380ee9747dc39514ba940904cd2b55de1d51))
+
+
+### Refactoring
+
+* **apple:** drop the team lines from a unit's state tab ([#4591](https://github.com/KinjiKawaguchi/agency/issues/4591)) ([ffcb1f2](https://github.com/KinjiKawaguchi/agency/commit/ffcb1f2f54e63bd4712de9922a3f6eb9f7093510))
+
+
+### Documentation
+
+* **org:** a whole-subtree delegation may move any team to an org node ([#4647](https://github.com/KinjiKawaguchi/agency/issues/4647)) ([b6e5dc6](https://github.com/KinjiKawaguchi/agency/commit/b6e5dc677ace2ef4c9170879aeaa456199efdca3))
+
+## [0.21.0](https://github.com/KinjiKawaguchi/agency/compare/v0.20.0...v0.21.0) (2026-12-14)
+
+
+### Features
+
+* **web:** the inbox as the agreed page-first mock ([#4549](https://github.com/KinjiKawaguchi/agency/issues/4549)) ([f21b945](https://github.com/KinjiKawaguchi/agency/commit/f21b945f39a59a1ef73c111597b0838ee26668eb))
+
+## [0.20.0](https://github.com/KinjiKawaguchi/agency/compare/v0.19.2...v0.20.0) (2026-12-14)
+
+
+### Features
+
+* **mcp:** ask_owner takes a request's page and points to its guide ([#4498](https://github.com/KinjiKawaguchi/agency/issues/4498)) ([477cdc9](https://github.com/KinjiKawaguchi/agency/commit/477cdc912af9448a4d7b69d428c089e278309c2c))
+* **web:** comments on a page's places, and Decide in the header ([#4508](https://github.com/KinjiKawaguchi/agency/issues/4508)) ([154521b](https://github.com/KinjiKawaguchi/agency/commit/154521b88aa07e8e9b8605583c4f22ab1dd8837e))
+
+## [0.19.2](https://github.com/KinjiKawaguchi/agency/compare/v0.19.1...v0.19.2) (2026-12-14)
+
+
+### Bug fixes
+
+* **android:** gradle 9.9.4 with its checksum, kept in step by Renovate ([#4473](https://github.com/KinjiKawaguchi/agency/issues/4473)) ([0e59cad](https://github.com/KinjiKawaguchi/agency/commit/0e59cad0e40e19057086c72347c1c62798a15834))
+
+## [0.19.1](https://github.com/KinjiKawaguchi/agency/compare/v0.19.0...v0.19.1) (2026-12-14)
+
+
+### Bug fixes
+
+* **web:** say a device removal handed to the root node is on its way ([#4438](https://github.com/KinjiKawaguchi/agency/issues/4438)) ([b36d3e8](https://github.com/KinjiKawaguchi/agency/commit/b36d3e8550dc413b5342c0c962842347ee0b7d1f))
+* **web:** say a device removal with a lost answer is not known ([#4457](https://github.com/KinjiKawaguchi/agency/issues/4457)) ([9e5453e](https://github.com/KinjiKawaguchi/agency/commit/9e5453e9c01446bad57474b73d40455d22774913))
+
+## [0.19.0](https://github.com/KinjiKawaguchi/agency/compare/v0.18.0...v0.19.0) (2026-12-13)
+
+
+### Features
+
+* **node:** key a Web Push Topic with its subscription's secret ([#4356](https://github.com/KinjiKawaguchi/agency/issues/4356)) ([2a5886b](https://github.com/KinjiKawaguchi/agency/commit/2a5886bc64a0478b79a2a155d9a7fa7951c6be09))
+
+
+### Bug fixes
+
+* **node:** serve a guest only the libraries its own pages name ([#4346](https://github.com/KinjiKawaguchi/agency/issues/4346)) ([78ba4a5](https://github.com/KinjiKawaguchi/agency/commit/78ba4a572407bbc7bcdba834fcfe33c1ba9985fa))
+* **web:** a request's page looks up no name, counted in a browser ([#4364](https://github.com/KinjiKawaguchi/agency/issues/4364)) ([3830f85](https://github.com/KinjiKawaguchi/agency/commit/3830f8522bdaa796261eaa75da789a749b2af260))
+
+## [0.18.0](https://github.com/KinjiKawaguchi/agency/compare/v0.17.0...v0.18.0) (2026-12-13)
+
+
+### Features
+
+* **agent-key:** send-message, one agent message from a key file ([#4363](https://github.com/KinjiKawaguchi/agency/issues/4363)) ([c0d5444](https://github.com/KinjiKawaguchi/agency/commit/c0d5444ef3a987226d67f3f7bbafbd2d6577a8a5))
+* **node:** a request's page, and its libraries through the home node ([#4198](https://github.com/KinjiKawaguchi/agency/issues/4198)) ([8d8e6fa](https://github.com/KinjiKawaguchi/agency/commit/8d8e6fa1de985b4338dc93246433b19040ce1ece))
+* **node:** pad every Web Push message to one fixed length ([#4347](https://github.com/KinjiKawaguchi/agency/issues/4347)) ([5423731](https://github.com/KinjiKawaguchi/agency/commit/54237316867cdef8b3a17eca0757d61bf80308b2))
+
+
+### Bug fixes
+
+* **clients:** name a minimum rule's limit 下限, not 上限 ([#4352](https://github.com/KinjiKawaguchi/agency/issues/4352)) ([17caeb0](https://github.com/KinjiKawaguchi/agency/commit/17caeb01c5a52b577476c553b2de1c5fbe5a8460))
+* list the org history newest first, with one sentence, everywhere ([#4355](https://github.com/KinjiKawaguchi/agency/issues/4355)) ([b5884db](https://github.com/KinjiKawaguchi/agency/commit/b5884dbf9e58526f1e447b8ceedc0a969db18115))
+* read the team ids of the convergence answer in the id form ([#4316](https://github.com/KinjiKawaguchi/agency/issues/4316)) ([70d2f4a](https://github.com/KinjiKawaguchi/agency/commit/70d2f4a896bd8318ce224cf06b5c253732e13e3f)), closes [#4314](https://github.com/KinjiKawaguchi/agency/issues/4314)
+
+## [0.17.0](https://github.com/KinjiKawaguchi/agency/compare/v0.16.0...v0.17.0) (2026-12-13)
+
+
+### Features
+
+* **clients:** word the confirmation setting alike; add Android's row ([#4252](https://github.com/KinjiKawaguchi/agency/issues/4252)) ([2cfc3e4](https://github.com/KinjiKawaguchi/agency/commit/2cfc3e4e89be1f6a46c94a65d5c55e77352bdab7))
+* **node:** a team's harness applies the settings the definition gives it ([#4284](https://github.com/KinjiKawaguchi/agency/issues/4284)) ([ffa8ad8](https://github.com/KinjiKawaguchi/agency/commit/ffa8ad86d216b626877e243912d55071d3095146))
+* **node:** give each project's done tasks by the window they became done in ([#4286](https://github.com/KinjiKawaguchi/agency/issues/4286)) ([6bc87e0](https://github.com/KinjiKawaguchi/agency/commit/6bc87e03db812c353f25d86ac02688f87d07e467))
+* **node:** the app shows which version each node and team holds ([#4287](https://github.com/KinjiKawaguchi/agency/issues/4287)) ([b91be91](https://github.com/KinjiKawaguchi/agency/commit/b91be9173c9e0f1fc22943415e121b811b9c60ae))
+* **proto:** the definition names a team's owner and its participants ([#4290](https://github.com/KinjiKawaguchi/agency/issues/4290)) ([c73d749](https://github.com/KinjiKawaguchi/agency/commit/c73d749b94561a0a5c1a096eaab27c1a602606f6))
+* **web:** run a request's page with scripts under the Artifact rules ([#4144](https://github.com/KinjiKawaguchi/agency/issues/4144)) ([cee85e2](https://github.com/KinjiKawaguchi/agency/commit/cee85e23570388cefa896f16d2b28ea6dbc4ef6c))
+* **web:** say a held change in Japanese by its kind and its fields ([#4249](https://github.com/KinjiKawaguchi/agency/issues/4249)) ([64daf53](https://github.com/KinjiKawaguchi/agency/commit/64daf53bbd84d5218fbbd32d13a25cc63ac43a2f))
+* **web:** show a project's whole progress in its one dotted frame ([#4285](https://github.com/KinjiKawaguchi/agency/issues/4285)) ([a5df264](https://github.com/KinjiKawaguchi/agency/commit/a5df2643239dfabb248ce5cb470a1503826ef8cf))
+
+
+### Bug fixes
+
+* **agent-keys:** let an agent the team's people map to hold a key ([#4248](https://github.com/KinjiKawaguchi/agency/issues/4248)) ([8a96953](https://github.com/KinjiKawaguchi/agency/commit/8a969535b2ba3fd8643294de1301f4879a5a7da3))
+* **clients:** count a ticket once in a unit whatever node lists it ([#4282](https://github.com/KinjiKawaguchi/agency/issues/4282)) ([9fd92c7](https://github.com/KinjiKawaguchi/agency/commit/9fd92c7963a3f26d464080210b5ae07834bf3828))
+* **decisions:** hold every envelope that carries words to the team's custody ([#4256](https://github.com/KinjiKawaguchi/agency/issues/4256)) ([b4bc249](https://github.com/KinjiKawaguchi/agency/commit/b4bc24954ec09c268e029d2e3ba6a268aa301124))
+* **node:** settle the convergence overview after its post-merge read ([#4309](https://github.com/KinjiKawaguchi/agency/issues/4309)) ([2ac0da8](https://github.com/KinjiKawaguchi/agency/commit/2ac0da862c8067f60fc8d0a6c384ac4a772ffe01))
+
+## [0.16.0](https://github.com/KinjiKawaguchi/agency/compare/v0.15.0...v0.16.0) (2026-12-12)
+
+
+### Features
+
+* **clients:** a chosen option can be cleared before deciding ([#4102](https://github.com/KinjiKawaguchi/agency/issues/4102)) ([5bc9bfa](https://github.com/KinjiKawaguchi/agency/commit/5bc9bfa5f68b5115940c95099c9681b4b3c452b3))
+* **clients:** the org screen's talk button is a speech-bubble icon ([#4108](https://github.com/KinjiKawaguchi/agency/issues/4108)) ([15dca34](https://github.com/KinjiKawaguchi/agency/commit/15dca345385951b592e91552f4b66c8f35355771))
+* **design:** dock, float, minimize and up join the icon set ([#4021](https://github.com/KinjiKawaguchi/agency/issues/4021)) ([05c5bbf](https://github.com/KinjiKawaguchi/agency/commit/05c5bbf333daf8a7b822b7de5047c85439e326d3))
+* **node:** a system unit ends a plugin's command with the node ([#4039](https://github.com/KinjiKawaguchi/agency/issues/4039)) ([107e135](https://github.com/KinjiKawaguchi/agency/commit/107e1356d3b82c819b701a51fa4e423f53965849))
+* **node:** count the tasks done in each project's last day ([#4193](https://github.com/KinjiKawaguchi/agency/issues/4193)) ([cdf51fb](https://github.com/KinjiKawaguchi/agency/commit/cdf51fb6c0243e86eaabc40770499d52dcc7cf11))
+* **node:** forget an org that is no longer used ([#4222](https://github.com/KinjiKawaguchi/agency/issues/4222)) ([3982e2a](https://github.com/KinjiKawaguchi/agency/commit/3982e2a1e160194b8efcae9a91499a940385dff8))
+* **node:** read a GitHub Enterprise Server's API under /api/v3 ([#4054](https://github.com/KinjiKawaguchi/agency/issues/4054)) ([da499ba](https://github.com/KinjiKawaguchi/agency/commit/da499badd5b85945a7bdad8bc371cf1eb0ed7181))
+* **proto:** a delegation carries no limits on counts ([#4225](https://github.com/KinjiKawaguchi/agency/issues/4225)) ([b2bccb1](https://github.com/KinjiKawaguchi/agency/commit/b2bccb102975423481ebc4978a1593ad3e55cca4))
+* **proto:** a work item carries its parent chain and priorities ([#4195](https://github.com/KinjiKawaguchi/agency/issues/4195)) ([e9dc2e7](https://github.com/KinjiKawaguchi/agency/commit/e9dc2e7c1a03038f038b1cc193dbd5534840bfaa))
+* **talk:** a sent message stays on screen from the moment it is sent ([#4138](https://github.com/KinjiKawaguchi/agency/issues/4138)) ([2219c6a](https://github.com/KinjiKawaguchi/agency/commit/2219c6a0e98808b7da5c9566272fe7581cb39243))
+* **web:** each project bar shows the project's priority ([#4190](https://github.com/KinjiKawaguchi/agency/issues/4190)) ([83a0171](https://github.com/KinjiKawaguchi/agency/commit/83a01718b62e95e5e2a8f88f5f8f1a8176bbdd83))
+* **web:** show each project's tasks as a bar, gray before the last day ([#4199](https://github.com/KinjiKawaguchi/agency/issues/4199)) ([7059523](https://github.com/KinjiKawaguchi/agency/commit/705952377346bde019732e4c9c3209e437e5d7e7))
+* **web:** the state tab says a team it could not read, and shows bars ([#4098](https://github.com/KinjiKawaguchi/agency/issues/4098)) ([fd278a8](https://github.com/KinjiKawaguchi/agency/commit/fd278a8e36607c6a1956a63f15cc047cda606cf9))
+* **web:** the talk window resizes by dragging, docks to the right sidebar, and minimizes in place ([#4204](https://github.com/KinjiKawaguchi/agency/issues/4204)) ([5a225cf](https://github.com/KinjiKawaguchi/agency/commit/5a225cf378bb327c1cc256f40430af45436fb86c))
+
+
+### Bug fixes
+
+* **core:** give each agent key its own share of the call replay record ([#4038](https://github.com/KinjiKawaguchi/agency/issues/4038)) ([a036fcd](https://github.com/KinjiKawaguchi/agency/commit/a036fcdce027ad027192f35e78124d37bd356dd1))
+* **node:** an answer with written text follows the team's custody ([#4197](https://github.com/KinjiKawaguchi/agency/issues/4197)) ([99932f5](https://github.com/KinjiKawaguchi/agency/commit/99932f58fdee7ddf589848334a29bf38526a641a))
+* **node:** keep every origin the node has had, so a team that moved away stays refused ([#4037](https://github.com/KinjiKawaguchi/agency/issues/4037)) ([04a2de1](https://github.com/KinjiKawaguchi/agency/commit/04a2de1b5a4d9dfa0eb4a3bc1b146c1f64193a0e))
+* **web:** draw no tasks bar for a node that does not count the day ([#4207](https://github.com/KinjiKawaguchi/agency/issues/4207)) ([3da9f63](https://github.com/KinjiKawaguchi/agency/commit/3da9f6352f5537a6ecb59efbed57ba9cd50d1189))
+
+
+### Refactoring
+
+* **core:** TeamRuntime has no default bodies, so a decorator that misses an op does not compile ([#4036](https://github.com/KinjiKawaguchi/agency/issues/4036)) ([ce54bb5](https://github.com/KinjiKawaguchi/agency/commit/ce54bb5c8c4822467cc05f7fe6e3f1ca0fa322e9))
+* **desktop:** remove the disposable inbox prototype ([#4095](https://github.com/KinjiKawaguchi/agency/issues/4095)) ([56aa993](https://github.com/KinjiKawaguchi/agency/commit/56aa9932e767320a7f6914713b08177929574d24))
+* **web:** drop the sending tray; tell a failed task in the inbox ([#4092](https://github.com/KinjiKawaguchi/agency/issues/4092)) ([1142a7f](https://github.com/KinjiKawaguchi/agency/commit/1142a7f1df3a3e135f2f3411c54d3e3b96455b3d))
+* **web:** drop the token use from the org screen's budget tab ([#4088](https://github.com/KinjiKawaguchi/agency/issues/4088)) ([19ebca8](https://github.com/KinjiKawaguchi/agency/commit/19ebca833e5080c3c42c4825ae17959f16dc55e8))
+
 ## [0.15.0](https://github.com/KinjiKawaguchi/agency/compare/v0.14.1...v0.15.0) (2026-12-10)
 
 

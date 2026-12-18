@@ -74,11 +74,10 @@ pub fn start(node: Arc<Node>, logger: Logger) {
 fn teams(node: &Node) -> agency_core::Result<Vec<(Id, Id)>> {
     let account = node.account();
     let here = node
-        .config()
+        .served_teams()
         .teams
-        .iter()
-        .filter(|one| node.runs_here(&one.org, &one.team))
-        .map(|one| (one.org.clone(), one.team.clone()))
+        .into_iter()
+        .map(|one| (one.org, one.team))
         .collect::<Vec<_>>();
     let elsewhere = node
         .store()

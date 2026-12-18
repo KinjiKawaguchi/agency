@@ -5,7 +5,7 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::reorganize::{self, Reorganization};
 use crate::unit_changes::{send, Sent};
-use agency_proto::agent_unit_keys::{delegation_of, AgentDelegation};
+use agency_proto::agent_unit_keys::{delegation_of, without_removed, AgentDelegation};
 use agency_proto::org::{OrgDefinition, SignedOrg};
 use agency_proto::{AccountKey, Id, Signed};
 
@@ -29,7 +29,8 @@ pub async fn apply_as_agent(
 }
 
 /// The next version of `current` with `change` made, signed by `key` as the holder of the delegation of `unit`. What the
-/// change adds is written as the agent's own (`addedBy`), which is what lets it change that later.
+/// change adds is written as the agent's own (`addedBy`), which is what lets it change that later, and what it removes
+/// is taken out of the delegations' lists that name it.
 fn signed(
     current: &SignedOrg,
     at: &str,
@@ -44,6 +45,7 @@ fn signed(
     reorganize::apply(&mut body, change)?;
     mark_added(&current.body, &mut body, agent);
     retire_removed(&current.body, &mut body);
+    let body = without_removed(&current.body, body);
     Signed::sign_agent_unit(body, unit.clone(), agent.clone(), note, key)
         .map_err(|error| Error::internal(error.to_string()))
 }

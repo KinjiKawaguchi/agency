@@ -10,6 +10,7 @@ use agency_proto::client::RelayedFor;
 use agency_proto::org::SignedOrg;
 use agency_proto::refusal::RefusalCode;
 use agency_proto::runtime::RuntimeError;
+use agency_proto::view::Request;
 use agency_proto::Kind;
 use agency_proto::{
     Envelope, EnvelopeId, EnvelopeKind, Id, OrgDefinition, Payload, RuntimeDecision, Signed,
@@ -43,6 +44,12 @@ pub struct DecisionRecord {
     /// devices and the signature before it kept the record. Absent in records made before it was kept.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signer: Option<Id>,
+    /// The request the decision answered, as this node read it when the decision was made: from the team's runtime
+    /// when it applied the decision (a team on this node), or from its last replica of the team when it kept it (a team
+    /// on another node). Absent for a priority, a new ticket, a request this node had not read, and records made
+    /// before it was kept. Never signed or sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request: Option<Request>,
 }
 
 impl DecisionRecord {
@@ -101,6 +108,16 @@ impl DecisionRecord {
             is_local,
             by: Some(envelope.account.clone()),
             signer: Some(signed.signer.clone()),
+            request: None,
+        }
+    }
+
+    /// The record with what the node learned of the request the decision answered.
+    pub(crate) fn with_answered(self, answered: Answered) -> Self {
+        Self {
+            relayed_for: answered.relayed_for,
+            request: answered.request,
+            ..self
         }
     }
 }
@@ -114,6 +131,14 @@ pub enum Decided {
     /// The team's node could not be reached, so the envelope waits in the outbox.
     Queued(String),
     Refused(String),
+}
+
+/// What the node learned of the request an envelope answered while it applied it: whom the decision answered for,
+/// and the request as the team's view had it. Both are none for a priority and a new ticket.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Answered {
+    pub(crate) relayed_for: Option<RelayedFor>,
+    pub(crate) request: Option<Request>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -184,15 +209,15 @@ pub(crate) async fn send_envelope(
 /// waiting and a request addressed to someone else get the same refusal, so an answerer, who reads only
 /// their own requests, cannot learn of others' from it.
 ///
-/// It gives the seat or external party the request is addressed to, with its label as `definition` has it,
-/// when the decider answers for it.
+/// It gives the request as the view has it, and the seat or external party the request is addressed to, with its
+/// label as `definition` has it, when the decider answers for it.
 async fn check_addressee(
     node: &Node,
     hosted: &HostedTeam,
     definition: &OrgDefinition,
     envelope: &Envelope,
     person: &Id,
-) -> Result<Option<RelayedFor>> {
+) -> Result<Answered> {
     let view = views::runtime_view(node, hosted).await?;
     let reader = Reader::Hosted {
         hosted,
@@ -207,14 +232,15 @@ async fn check_addressee(
     match found {
         Some(request) => {
             check_choice_is_offered(request, envelope)?;
-            Ok(
-                views::addressed_party(definition, hosted, request.to.as_deref()).map(
-                    |(id, label)| RelayedFor {
-                        id: id.clone(),
-                        label: label.to_owned(),
-                    },
-                ),
-            )
+            let relayed_for = views::addressed_party(definition, hosted, request.to.as_deref())
+                .map(|(id, label)| RelayedFor {
+                    id: id.clone(),
+                    label: label.to_owned(),
+                });
+            Ok(Answered {
+                relayed_for,
+                request: Some(request.clone()),
+            })
         }
         None => Err(Error::new(
             ErrorKind::Forbidden,
@@ -256,13 +282,13 @@ pub async fn accept_envelope(
     Ok(accept_envelope_for(node, org, team, signed).await?.0)
 }
 
-/// `accept_envelope`, and whom the decision answered for, as this node's definition of the org says.
+/// `accept_envelope`, and what the node learned of the request it answered (`Answered`).
 pub(crate) async fn accept_envelope_for(
     node: &Node,
     org: &Id,
     team: &Id,
     signed: Signed<Envelope>,
-) -> Result<(Accepted, Option<RelayedFor>)> {
+) -> Result<(Accepted, Answered)> {
     let envelope = &signed.body;
     envelope.validate().map_err(Error::bad_request)?;
     if &envelope.org != org || &envelope.team != team {
@@ -305,12 +331,14 @@ pub(crate) async fn accept_envelope_for(
         }
         (Some(_), Some((person, device))) => (person, device.custody()),
     };
+    // A team that moved away is not served here any more: its refusal names where it went, before the one for a team
+    // that never ran here.
+    crate::team_moves::refuse_if_moved_away(node, org, team)?;
     let Some(hosted) = hosted else {
         return Err(unseen::refused_member(format!(
             "an envelope from {account} for {org}/{team}, which does not run on this node"
         )));
     };
-    crate::team_moves::refuse_if_moved_away(node, org, team)?;
     if !envelope.is_fresh(node.now()) {
         return Err(
             Error::bad_request("the envelope expired, or its time is too far ahead")
@@ -325,7 +353,7 @@ pub(crate) async fn accept_envelope_for(
     }
     let _guard = node.write_lock().lock().await;
     if crate::strict_records::is_applied(node, &envelope.id)? {
-        return Ok((Accepted::Duplicate, None));
+        return Ok((Accepted::Duplicate, Answered::default()));
     }
     if matches!(
         envelope.kind,
@@ -340,11 +368,12 @@ pub(crate) async fn accept_envelope_for(
         })
         .await?;
         crate::applied_decisions::note_applied(node, &signed, &person.id, None);
-        return Ok((Accepted::Applied, None));
+        return Ok((Accepted::Applied, Answered::default()));
     }
     let definition = definition.ok_or_else(|| Error::internal("the org's definition is gone"))?;
     crate::answer_custody::check(&hosted, definition, envelope, custody)?;
-    let on_behalf_of = check_addressee(node, &hosted, definition, envelope, &person.id).await?;
+    let answered = check_addressee(node, &hosted, definition, envelope, &person.id).await?;
+    let on_behalf_of = &answered.relayed_for;
     let decision = RuntimeDecision {
         kind: envelope.kind,
         target: envelope.target.clone(),
@@ -362,7 +391,7 @@ pub(crate) async fn accept_envelope_for(
     .await?;
     let party = on_behalf_of.as_ref().map(|party| &party.id);
     crate::applied_decisions::note_applied(node, &signed, &person.id, party);
-    Ok((Accepted::Applied, on_behalf_of))
+    Ok((Accepted::Applied, answered))
 }
 
 /// Whether `envelope` was made before its team was placed on the node it runs on now: it was made for the node the

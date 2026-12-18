@@ -52,18 +52,22 @@ def filter_of(name: str) -> str:
 
 
 def measure(report: dict) -> dict[str, int | float]:
-    """The seconds each file took in a run (the sum of its tests' durations, retries included)."""
+    """The seconds each file took in a run (the sum of its tests' durations, retries included).
+
+    A test counts for the file of the top suite that holds it, the file a leg selects: a spec's own `file` is where its `test()` was called, which may be a
+    helper that the spec file calls.
+    """
     seconds: dict[str, float] = {}
 
-    def visit(suite: dict) -> None:
+    def visit(suite: dict, file: str) -> None:
         for inner in suite.get('suites', []):
-            visit(inner)
+            visit(inner, file)
         for spec in suite.get('specs', []):
             for test in spec['tests']:
-                seconds[spec['file']] = seconds.get(spec['file'], 0.0) + sum(result['duration'] for result in test['results']) / 1000
+                seconds[file] = seconds.get(file, 0.0) + sum(result['duration'] for result in test['results']) / 1000
 
     for suite in report['suites']:
-        visit(suite)
+        visit(suite, suite['file'])
     return {name: (round(value) if value >= 3 else round(value, 1)) for name, value in sorted(seconds.items())}
 
 

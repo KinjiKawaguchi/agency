@@ -12,11 +12,12 @@ registerHooks({ resolve(specifier, context, next) {
 const lookup = (root, path) => path.split('.').reduce((value, key) => value[key], root)
 for (const language of ['en', 'ja']) {
   const { orgUnits: words } = await import(new URL(`../../web/src/i18n/${language}/orgUnits.ts`, import.meta.url))
-  const { app, time } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
+  const { app, time, loading } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
   const { inbox } = await import(new URL(`../../web/src/i18n/${language}/inbox.ts`, import.meta.url))
   const { unitState: state } = await import(new URL(`../../web/src/i18n/${language}/unitState.ts`, import.meta.url))
   const { unitTasks: tasks } = await import(new URL(`../../web/src/i18n/${language}/unitTasks.ts`, import.meta.url))
   const { projectProgress: progress } = await import(new URL(`../../web/src/i18n/${language}/projectProgress.ts`, import.meta.url))
+  const { convergence } = await import(new URL(`../../web/src/i18n/${language}/convergence.ts`, import.meta.url))
   const { durationUnits } = await import(new URL(`../../web/src/i18n/${language}/durationUnits.ts`, import.meta.url))
   const { unitBudget: budget } = await import(new URL(`../../web/src/i18n/${language}/unitBudget.ts`, import.meta.url))
   const { unitGoal: goal } = await import(new URL(`../../web/src/i18n/${language}/unitGoal.ts`, import.meta.url))
@@ -44,7 +45,7 @@ for (const language of ['en', 'ja']) {
     'outcomes.lastNumber': outcomes.lastNumber('{value}', '{date}'), 'outcomes.lastNumberIn': outcomes.lastNumberIn('{date}'),
     'outcomes.trend': outcomes.trend('{label}'), 'outcomes.movement.from': outcomes.movement.from('{word}', '{change}', '{base}', '{date}'),
     'outcomes.movement.same': outcomes.movement.same('{base}', '{date}'),
-    ...Object.fromEntries(['title', 'scope', 'empty.title', 'empty.text', 'noTarget', 'aboutAbove'].map(key => [`goal.${key}`, lookup(goal, key)])),
+    ...Object.fromEntries(['title', 'scope', 'empty.title', 'empty.text', 'noTarget', 'aboutAbove', 'wholeOrg', 'numbersUnread'].map(key => [`goal.${key}`, lookup(goal, key)])),
     'goal.target': goal.target('{value}', '{date}'), 'goal.above': goal.above('{unit}', '{value}', '{date}'),
     ...Object.fromEntries(['weekly', 'allocation', 'notSet', 'allocationEmpty', 'allocationUncapped', 'overAllocation', 'overSpend', 'noBudget',
       'noSpend', 'partial', 'breakdown', 'breakdownHint', 'self', 'couldNotRead'].map(key => [`budget.${key}`, budget[key]])),
@@ -65,9 +66,10 @@ for (const language of ['en', 'ja']) {
     'app.write.unreachable': app.unreachable, 'app.write.couldNotAnswer': app.couldNotAnswer, 'app.write.forbidden': app.writeForbidden, 'app.write.gone': app.writeGone,
     'app.write.tooLarge': app.writeTooLarge, 'app.write.busy': app.writeBusy, 'app.write.notAccepted': app.writeNotAccepted, 'app.write.refused': app.writeRefused('{reason}'),
     'app.write.failure': app.writeFailure('{head}', '{tail}'), 'app.write.signInExpired': app.signInExpired.message,
-    ...Object.fromEntries(['title', 'scope', 'noLimit'].map(key => [`plugins.rules.${key}`, plugins.rules[key]])),
+    ...Object.fromEntries(['title', 'scope'].map(key => [`plugins.rules.${key}`, plugins.rules[key]])),
+    ...Object.fromEntries(['atMost', 'atLeast'].flatMap(kind => [[`plugins.rules.limit.${kind}`, plugins.rules.limit[kind]('{value}')], [`plugins.rules.noLimit.${kind}`, plugins.rules.noLimit[kind]]])),
     ...Object.fromEntries(['kept', 'broken', 'off', 'unknown'].map(key => [`plugins.rules.states.${key}`, plugins.rules.states[key]])),
-    'plugins.rules.now': plugins.rules.now('{value}'), 'plugins.rules.limit': plugins.rules.limit('{value}'),
+    'plugins.rules.now': plugins.rules.now('{value}'),
     'plugins.rules.beyond.label': plugins.rules.beyond.label, 'plugins.rules.beyond.separator': plugins.rules.beyond.separator,
     ...counted('plugins.rules.beyond.count', count => plugins.rules.beyond.count(count)),
     ...Object.fromEntries(['count', 'percent', 'seconds', 'ratio'].map(key => [`plugins.rules.value.${key}`, plugins.rules.value[key]('{value}')])),
@@ -109,20 +111,29 @@ for (const language of ['en', 'ja']) {
     'tasks.row.pullRequest': tasks.row.pullRequest('{number}'),
     'tasks.progress': tasks.progress('{done}', '{total}'), 'tasks.progressOf': tasks.progressOf('{title}'),
     'tasks.missing': tasks.missing('{team}'), 'tasks.notNamed': tasks.notNamed('{team}'),
-    'time.unknown': time.unknown,
+    'time.unknown': time.unknown, 'time.justNow': time.justNow,
+    ...Object.fromEntries(['title', 'what', 'loading', 'thisNode', 'late', 'team.notSaid', 'team.notStarted', 'team.notConfigured']
+      .map(key => [`convergence.${key}`, lookup(convergence, key)])),
+    ...Object.fromEntries(Object.entries(convergence.reasons).map(([key, value]) => [`convergence.reasons.${key}`, value])),
+    'convergence.newest': convergence.newest('{version}'), 'convergence.newestSince': convergence.newestSince('{version}', '{when}'),
+    'convergence.upToDate': convergence.upToDate('{version}'), 'convergence.behind': convergence.behind('{version}', '{newest}'),
+    'convergence.tookAt': convergence.tookAt('{when}'), 'convergence.notOffered': convergence.notOffered('{release}'),
+    'convergence.team.applied': convergence.team.applied('{version}'),
+    'convergence.failed': loading.failed(convergence.what, '{tail}'), 'convergence.tryAgain': loading.tryAgain,
     ...Object.fromEntries(['label', 'windows.lastHour', 'rampTo', 'failed', 'reload', 'teamUnread', 'cut', 'clear']
       .map(key => [`progress.${key}`, lookup(progress, key)])),
     ...counted('progress.projects', count => progress.projects(count)),
     'progress.windows.between': progress.windows.between('{from}', '{to}'),
-    ...Object.fromEntries(['one', 'many'].flatMap(items => ['one', 'many'].map(projects => [`progress.picked.${items}.${projects}`,
-      progress.picked('{window}', items === 'one' ? 1 : '{items}', projects === 'one' ? 1 : '{projects}')]))),
+    ...Object.fromEntries(['one', 'many'].flatMap(tasks => ['one', 'many'].map(projects => [`progress.pickedDone.${tasks}.${projects}`,
+      progress.pickedDone('{window}', tasks === 'one' ? 1 : '{tasks}', projects === 'one' ? 1 : '{projects}')]))),
     ...counted('progress.pickedStalled', count => progress.pickedStalled(count, '{hours}')),
     'progress.rampFrom': progress.rampFrom('{hours}'), 'progress.lastMove': progress.lastMove('{duration}'),
     'progress.noMove': progress.noMove('{hours}'), 'progress.stalled': progress.stalled('{hours}'),
     'progress.waiting': progress.waiting('{count}'),
-    'progress.tasksDone': progress.tasksDone('{done}', '{total}', '{day}'), 'progress.tasksOf': progress.tasksOf('{title}', '{done}', '{total}', '{day}'),
-    ...counted('progress.bar', count => progress.bar('{title}', count)),
-    ...counted('progress.segment', count => progress.segment('{window}', count)),
+    'progress.tasksCaption': progress.tasksCaption('{done}', '{total}'), 'progress.tasksOf': progress.tasksOf('{title}', '{done}', '{total}', '{day}'),
+    'progress.doneOf': progress.doneOf('{title}', '{done}', '{total}'),
+    ...counted('progress.doneSegment', count => progress.doneSegment('{window}', count)),
+    ...counted('progress.doneBefore', count => progress.doneBefore(count)),
     ...Object.fromEntries(Object.entries(durationUnits).map(([key, value]) => [`duration.${key}`, value])),
     ...Object.fromEntries(['page.back', 'page.choose', 'page.notFound.title', 'page.notFound.text', 'page.tabs.state']
       .map(key => [key, lookup(words, key)])),

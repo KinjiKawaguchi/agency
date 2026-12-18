@@ -31,13 +31,15 @@ fun InboxScreen(
     onRetry: () -> Unit, onOpen: (InboxEntry) -> Unit, modifier: Modifier = Modifier,
     showExcerpt: Boolean = LocalConfiguration.current.screenWidthDp >= 720,
     recent: RecentDecisionGroup? = null,
+    /** What the org's names say for the held changes; none while they are being read (the node's own words stand). */
+    heldNames: agency.android.client.held.HeldNames? = agency.android.client.held.HeldNames.NONE,
 ) {
     val language = LocalConfiguration.current.locales[0].language
     val words = remember(language) { InboxWords.forLanguage(language) }
     val snapshot = read.snapshotSoFar()
     val partialRead = read is Reading.Partial
     val decided = recent?.entries.orEmpty()
-    val entries = remember(snapshot, words, decided) { snapshot?.entries(words)?.filterNot { entry ->
+    val entries = remember(snapshot, words, decided, heldNames) { snapshot?.entries(words, heldNames)?.filterNot { entry ->
         entry.request?.let { decided.hides(RequestKey(entry.org, checkNotNull(entry.team), it.id), it) } == true
     } }
     LaunchedEffect(snapshot) {

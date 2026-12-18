@@ -4,9 +4,11 @@ A plugin that could not be fetched is retried three times, after 30, 60 and 120 
 time (most often right after a plugin's version moves and every job asks for the new one), Gradle reports a 503 there as a plugin that was "not found",
 and a plugin it could not fetch is asked again on the next attempt anyway. `--refresh-dependencies` would ask the repositories again for every plugin
 and library already in the cache, in the same minutes. A repository that answers 429 (Too Many Requests) is waited for the same way: the address of the
-runner asked too often, and asking again at once, and for everything the cache holds, only keeps it throttled. The wait is the `Retry-After` the repository
-gives for the address that was refused (a HEAD request for that one address), at most three minutes, or 60, 120 and 180 seconds when it gives none, and the
-retry is the same command. Any other dependency-resolution failure is retried once after ten seconds with `--refresh-dependencies`, which also rechecks a
+runner asked too often, and asking again at once, and for everything the cache holds, only keeps it throttled. The first retry asks Google's mirror of Central
+in Central's place, at once (`-PcentralMirror=google`, which android/settings.gradle.kts reads: the mirror does not limit a runner's address, and what it serves is
+checked against the build's verification metadata as Central's is). A failure on the mirror is retried three more times on it, each after the `Retry-After` the
+repository gives for the address that was refused (a HEAD request for that one address), at most three minutes, or 60, 120 and 180 seconds when it gives none.
+A build of another project ignores the property and asks Central again, with the same waits. Any other dependency-resolution failure is retried once after ten seconds with `--refresh-dependencies`, which also rechecks a
 module the cache remembers as missing.
 """
 
@@ -24,9 +26,10 @@ import urllib.request
 
 PLUGIN_WAITS = (30, 60, 120)
 RATE_LIMIT_WAITS = (60, 120, 180)
+CENTRAL_MIRROR = "-PcentralMirror=google"
 MAX_RETRY_AFTER = 180
 # The repositories the build reads: the address a failure names is asked about only when it is one of these (the log is the build's own output).
-REPOSITORY_HOSTS = frozenset({"repo.maven.apache.org", "repo1.maven.org", "dl.google.com", "maven.google.com", "plugins.gradle.org", "services.gradle.org"})
+REPOSITORY_HOSTS = frozenset({"repo.maven.apache.org", "repo1.maven.org", "maven-central.storage-download.googleapis.com", "dl.google.com", "maven.google.com", "plugins.gradle.org", "services.gradle.org"})
 
 
 def failure_of(output: str) -> str:
@@ -128,19 +131,19 @@ def retry_plugins(command: list[str]) -> int:
     return exit_code(status)
 
 
-def retry_rate_limited(command: list[str], output: str) -> int:
+def retry_rate_limited(command: list[str]) -> int:
+    mirrored = [*command, CENTRAL_MIRROR]
+    report("A repository answered 429 (Too Many Requests); trying again at once on Google's mirror of Maven Central, without asking again for what the cache holds.")
+    status, output = run(mirrored)
     for fallback in RATE_LIMIT_WAITS:
+        if status <= 0 or not fetch_failure(output):
+            break
         wait = wait_for(throttled_address(output), fallback)
-        report(f"A repository answered 429 (Too Many Requests); trying again in {wait} seconds, without asking again for what the cache holds.")
+        report(f"The retry failed to fetch; trying again in {wait} seconds.")
         if wait:
             time.sleep(wait)
-        status, output = run(command)
-        if status == 0:
-            report("Recovered on retry.")
-            return 0
-        if status < 0 or not fetch_failure(output):
-            break
-    report("Retry failed; failing the check.")
+        status, output = run(mirrored)
+    report("Recovered on retry." if status == 0 else "Retry failed; failing the check.")
     return exit_code(status)
 
 
@@ -154,7 +157,7 @@ def main(command: list[str]) -> int:
     if plugin_failure(output):
         return retry_plugins(command)
     if rate_limited(output):
-        return retry_rate_limited(command, output)
+        return retry_rate_limited(command)
     report("Dependency resolution failed; retrying once after 10 seconds.")
     time.sleep(10)
     # Recheck cached misses as well as transport errors; valid artifacts stay cached.

@@ -2,7 +2,7 @@
   {
     "invariant": "OnlyTheRootApplies",
     "break": "a run signs every waiting change, not only those the owner listed",
-    "edits": [["SignFrom(Last, Ordered(S))", "SignFrom(Last, Ordered(Waiting))"]]
+    "edits": [["SignFrom(Last, Ordered(S), 0)", "SignFrom(Last, Ordered(Waiting), 0)"]]
   },
   {
     "invariant": "AppliedOnce",

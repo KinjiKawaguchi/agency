@@ -1,10 +1,10 @@
 [workspace]
 resolver = "2"
-members = ["crates/agency-proto", "crates/agency-core", "crates/agency-adapters", "crates/agency-node", "crates/agency-node-test-list"]
+members = ["crates/agency-proto", "crates/agency-core", "crates/agency-adapters", "crates/agency-node", "crates/agency-node-test-list", "crates/agency-page-check"]
 
 [workspace.package]
 edition = "2021"
-version = "0.15.0"
+version = "0.22.0"
 license = "MIT OR Apache-2.0"
 publish = false
 
@@ -54,6 +54,7 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time",
 agency-proto = { path = "crates/agency-proto" }
 agency-core = { path = "crates/agency-core" }
 agency-adapters = { path = "crates/agency-adapters" }
+agency-page-check = { path = "crates/agency-page-check" }
 
 # scrypt makes a key from a passphrase with 128 MiB and a third of a second of work; unoptimized it is ten times slower,
 # which the tests of a sealed root key pay many times.

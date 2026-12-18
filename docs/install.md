@@ -309,7 +309,7 @@ When the node gets its public host name, set `"url": "https://agency.example.com
 agency team-move --org acme --team app --node https://agency.example.com
 ```
 
-Until then, the node still runs and serves its teams, and its log says which teams other nodes look for elsewhere.
+Until then, a team the org places at the old address is not served here: the org's definition decides which teams a node serves, by its address. `agency status` and the node's log say which teams other nodes look for elsewhere.
 A node that only you use from your own devices, and that no other node reaches, can keep its loopback `url`.
 
 ### Cloudflare Tunnel
@@ -330,12 +330,13 @@ Note two values from it for the node's setting:
 
 ### Paths that bypass Access
 
-Four paths must reach the node without an Access sign-in. Add an Access application (or policy) for each exact path with the action Bypass:
+These paths must reach the node without an Access sign-in. Add an Access application (or policy) for each exact path with the action Bypass:
 
 - `agency.example.com/fed/*`: the federation routes. Other nodes cannot sign in to Access; the node checks their signatures instead (see "Federation routes" in [protocol.md](protocol.md)).
 - `agency.example.com/.well-known/apple-app-site-association`: Apple's servers fetch it without signing in, for the iPhone app's sign-in. Needed only with `appId` below.
 - `agency.example.com/.well-known/assetlinks.json`: Google's verifier fetches it without signing in, for the Android app's sign-in. Needed only with `androidApp` below.
 - `agency.example.com/app/redeem`: the apps exchange the code the sign-in gave them for the Access token, and at that moment they have no Access sign-in (the token is what they ask for). The node admits only a code that the sign-in made, with the verifier only the app has; it is single use, lasts a minute, and each client address gets a few tries a minute. Needed only with `appId`, `androidApp` or `allowLoopbackSignIn` below.
+- `agency.example.com/claim`: the page a claim link opens. It holds nothing of the node and no token, and is the same for everyone: it keeps the link's code in the browser tab and sends the person on to `/claim/continue`, which stays behind Access. Make it public as a public path of the node's own Access application ("Make specific paths public"), with the pattern `/claim`: such a pattern matches that exact path only, since it has no implicit wildcard. Do not add a Bypass application for `/claim`: an application's rules cover the paths under its path, so `/claim/continue` would then reach the node without a sign-in, the node refuses it, and the claim cannot go on. Never use `/claim/*` or `/claim*` either. Without this, the person signs in before the page loads, and a sign-in that drops the part of the address after `#` loses the code: make a new link then.
 
 Bypass each exact path only, never a wider pattern such as `/.well-known/*`, and nothing else. The node refuses every other request from outside that has no valid Access token, other paths under `/.well-known/` included.
 
@@ -534,6 +535,8 @@ To turn it off, click **Turn off for a closed app** on the card of each browser 
 ### Speaking a message in the browser
 
 Where the browser offers speech recognition and the page is a secure context (the node's `https` address, or `http://127.0.0.1`), the box for a message to an agent has a **Speak** button. Press it to start and press **Stop** to stop: the words go into the box where the cursor is, in the language chosen beside the button (the page's language until you pick one; the choice is kept in the browser). You read them, change them, and send them with **Send** like a typed message; nothing is sent by the recognition, and sending while it listens stops it first. It also stops when the page is hidden or left. A browser that has no speech recognition (Firefox, for one) shows no button, and neither does a page that is not a secure context.
+
+The inbox has the same button, with the same words and the same choices, beside the words of a request: the reply or comment in the box to decide, and the comment on a page's place. What you say goes into that field for you to read, and leaves only when you press the button that sends it, or ⌘ + Enter; sending, or asking for the confirmation before it, stops the listening first.
 
 The recognition is the browser's, not Agency's, and where the audio goes depends on the browser and the language. Where the browser can recognize on the device, the page asks it to. Otherwise the browser sends the audio to its maker's recognition service (Chrome and Edge do; Safari uses Apple's recognizer), and the page says so and asks before it listens, once for each language, and again for another language. Agency never receives the audio: the node does not see it, nothing keeps a recording, and only the text you send leaves the page, as a message. **Turn voice off** beside the button removes the microphone from the page (and **Turn voice on** brings it back). The node sends `Permissions-Policy: microphone=(self)` with every page, so a page embedded in it can never ask for the microphone; the permission itself is the browser's, set per site, and a refusal is said in the box while typing goes on.
 
@@ -805,7 +808,7 @@ It is refused, with the reason, when a department and a team share an id (there 
 
 Once the org is in units:
 
-- `unit-add --org acme --unit studio --label Studio [--parent product] [--head alice]` adds a unit that no harness runs, `unit-set` changes its `--label`, `--parent` (or `--no-parent`) and `--head` (or `--no-head`), and `unit-remove` removes one that holds nothing. `unit-set --node https://agency.example.com` makes a unit a team, run by the harness of the node at that origin, and `--no-node` makes it no team. The root's node reads that node first, as `team-add` does. A node that has the team in the `teams` of its `config.json` serves it from that version on. A team that is on a node already moves with `team-move`, and a team with a plan keeps its place until `team-plan --none` clears the plan. As with `team-remove`, `--no-node` (and `node: null`) is refused while this node's `config.json` still runs the team: take it out of `teams` first. Units nest at most 16 deep and an org has at most 200 of them; the refusal names the limit.
+- `unit-add --org acme --unit studio --label Studio [--parent product] [--head alice]` adds a unit that no harness runs, `unit-set` changes its `--label`, `--parent` (or `--no-parent`) and `--head` (or `--no-head`), and `unit-remove` removes one that holds nothing. `unit-set --node https://agency.example.com` makes a unit a team, run by the harness of the node at that origin, and `--no-node` makes it no team. The root's node reads that node first, as `team-add` does. The node the version places the team on serves it from that version on, with no command and no restart, once it can run it (see "The team runtime"). A team that is on a node already moves with `team-move`, and a team with a plan keeps its place until `team-plan --none` clears the plan. As with `team-remove`, `--no-node` (and `node: null`) is refused while this node's `config.json` still runs the team: take it out of `teams` first. Units nest at most 16 deep and an org has at most 200 of them; the refusal names the limit.
 - `unit-budget --org acme --unit product=1000 --unit web=300 [--clear studio]` sets the weekly budget of each unit, in whole US dollars at API prices (at most 1000000), in one version with one signature: one presence prompt for all of them, and all or none, so a unit that does not exist, one named twice, or one that has a plan (its budget is its plan's: change it with `team-plan`) refuses every unit. `--clear <unit>` takes a unit's budget away, and a unit that is already as asked is left and named. What a unit gives to the units below it may pass its own: `GET /api/orgs/<org>/budget` says so (`exceeded`) and nothing is refused or stopped. The org's frame is the budget of its one top unit. Every node of the org must list `unitBudgets` before the root signs the first budget.
 - `agent-add --org acme --agent app-lead --label "App lead" [--unit app]`, `agent-set` and `agent-remove` change the org's AI agents. An agent has no key, no account and no devices: it signs and answers nothing. One that heads a unit or the org is kept until another head is named.
 - `org-head --org acme --head alice` names the org's head, and `--none` leaves it to the root's person.
@@ -817,7 +820,7 @@ Once the org is in units:
   - Removing a member or a unit that a delegation names is refused until the delegation is removed.
   - On the member's own node, `unit-key-create --org acme --unit dev` makes the key and prints its public key, for `unit-key-set` on the root's node. It is kept as a root key is, and the prompt names the change each time, removals always. In the keychain (`rootKeys: keychain`) each signature asks for your presence. In files it signs without asking, whenever a program of your OS user asks, so the command says so, and on a system other than Linux it refuses unless you set `AGENCY_UNIT_KEYS_IN_FILES=1`.
   - `unit-apply --org acme --unit dev --file changes.json` then signs a list of changes below `dev` with that key, in the same file format as `org-apply`, and sends it to the root's node. The root's node marks it and sends it out, with no root key and no prompt on its side. If the root's node has a newer version, your node takes it and signs the change again once. A root's node of an older release answers that it does not take it.
-  - **Delegating a unit to an agent** (an agent-held delegation, for an agent of the unit that signs without you each time): on the root's node, `unit-key-set --org acme --unit dev --agent scout --public-key <key>` hands over the whole unit (the units below it and its agents) unless you name less with `--reach-units`, `--reach-agents` and `--reach-externals`. `--until` sets an end, `--per-hour` and `--per-day` the most versions the key may sign, `--removals-per-version` and `--removals-per-hour` the most removals it may make before a version waits for you (each optional: one you leave out is no limit), `--budget-ceiling-usd` how far it may raise the weekly budgets, and `--under` hands the delegation on from the one above. A change that gives a person or a device a key, or sets a delegation, is never marked for an agent's key: your node holds it for you to sign.
+  - **Delegating a unit to an agent** (an agent-held delegation, for an agent of the unit that signs without you each time): on the root's node, `unit-key-set --org acme --unit dev --agent scout --public-key <key>` hands over the whole unit (the units below it and its agents, the ones you add or move in later too, and removing one needs no new delegation) unless you name less with `--reach-units`, `--reach-agents` and `--reach-externals`. A reach you name stays the list you named; removing what it names takes it out of the list in the same version. Every node of the org needs a release that lists `agentUnitWholeSubtree` first. `--until` sets an end, `--per-hour` and `--per-day` the most versions the key may sign, `--removals-per-version` and `--removals-per-hour` the most removals it may make before a version waits for you (each optional: one you leave out is no limit), `--budget-ceiling-usd` how far it may raise the weekly budgets, and `--under` hands the delegation on from the one above. A change that gives a person or a device a key, or sets a delegation, is never marked for an agent's key: your node holds it for you to sign.
   - Where the agent runs, `unit-key-create --org acme --unit dev --agent scout` makes its key in a file only that account reads (`$XDG_CONFIG_HOME/agency/agent-keys/`, never inside a git work tree) and prints the public key for the command above. Every process of that OS account can use the file: run each agent that holds one under an account of its own. `unit-apply --org acme --unit dev --agent scout --key-file <file> --file changes.json [--note "<words of whoever asked>"]` signs a list of changes below `dev` as that agent and sends it to the root's node, which marks it, or tells you it holds it for the owner.
   - **Taking back.** On the root's node, `unit-take-back --org acme --unit dev [--version <n>]` shows what returning everything the key may change to version `n` (default: the version before the newest the key signed) would do, signs it with the root key, and in the same step suspends the key of `dev` and of every delegation below it; `unit-key-resume` lets one again. `unit-key-suspend` alone stops marking without a version. `agent-key revoke`, run on the root's node, also suspends a delegation whose key is the revoked grant's key; run on another node it says that the delegation goes on until the root suspends or removes it.
 - `dept-add`, `dept-set`, `dept-remove`, `team-add`, `team-dept`, `team-set`, `team-move`, `team-plan` and `team-remove` keep working on both shapes. In units a team may be put under another team (`team-dept --dept <a team's id>`).
@@ -834,6 +837,7 @@ Once the org is in units:
 
   What is removed goes last, so one file can move a head off an agent and remove the agent.
 - A team's `people` map in `config.json` may name an agent, so that the chart says who the team's harness calls its lead.
+- Once the org is written in units, the root can name a team's owner and its participants in the definition instead: `agency team-parties --org acme --team app --owner alice --participant lead=planner` (the name the team's harness knows a participant by, then the id of the agent or party of the org it is; repeat `--participant` for each, and `--clear` takes them out again). The team's node then reads them from the definition, with no restart, and its own `owner` and `people` in `config.json` are no longer read: `agency status` names the entries there that differ. Every node of the org must list the capability `teamParticipants` first.
 
 When a team's runtime names a lead who is not the unit's head, or names one while the unit has none, `agency status` says so under the org, with the command that fixes it. The node never changes the definition itself: the org's word wins, and the chart draws the head.
 
@@ -1039,6 +1043,19 @@ Set up the harness by its own instructions. What the node needs from it:
 
 While it runs, the node asks the runtime for the team's view every 30 seconds and each time a page reads the team, so `view` should be cheap.
 
+### Teams the org places on the node
+
+The node serves the teams that the org's definition places on its `url`, and stops serving a team the definition moves away or removes, at the next version it takes, with no restart. Nothing the team stored is deleted, so a team placed back finds it. `team-add` puts a team's own entry in `teams` of `config.json`; a team the definition places on the node with no such entry runs with `runtime`, one command for every team:
+
+```json
+"runtime": {
+  "command": ["/usr/local/bin/scrum", "runtime"],
+  "env": { "SCRUM_STATE_DIR": "/srv/teams/{org}/{team}" }
+}
+```
+
+`{org}` and `{team}`, as a whole argument or a whole part between `/`, become the team's ids, so each team has a state directory of its own; set the directory up with `scrum init` before the team is placed on the node. A team's entry in `teams` runs it in place of `runtime`, and gives its `delivery`. The definition says the team's owner, its participants and who may write to its agents; for a team whose owner it names, those of the entry are not read. A team the definition places here is not served while it names no owner and `config.json` has no entry for it, while `config.json` has no command to run it, or, when an agent's key added it, until a version the root signs has it. A node that does not keep the org's versions back to one a person signed (`agency audit` lists a version not kept) runs none of its teams, its own entries in `teams` included, until the missing version is back or a version the root signs has them. `agency status` and the node's log name each one, with why.
+
 To write to the team's agents from the app, see [Talking to a team's agents](talk.md): which device can write, and how to turn it on for a team and off again.
 
 ### Agents' tools: `agency mcp`
@@ -1051,6 +1068,10 @@ An agent of a team on this node can ask you things, read your answers, and answe
 
 - **The tools.**
   - `ask_owner`: a question or a proposal to you, or to the person that `to` names, with an explanation of what you need to decide it (the tool's description says how an agent writes one).
+  - `page_guide`: the short guide it reads before it makes a request's main body a page of its own ([request-page-guide.md](request-page-guide.md)).
+  - `page_template`: a whole working page to start from, with the request's options in it, which the agent edits rather than writes from nothing.
+
+  A runtime that takes MCP skills (Claude Code 2.1.331 and later) is also offered the `request-page` skill: the same guide, how to go from `page_template` to a request, and two whole example pages. When `ask_owner` finds a page that breaks a rule (a link, a colour of its own, an option with no place, a button that looks as if it decided), it sends nothing and tells the agent each problem, where it is and how to fix it.
   - `my_requests`: its requests, with your answers in their threads, and your messages to it.
   - `reply`: a reply in the thread of its own request.
   - `close_request`: closes its own request once it has acted on your answer, with a note of what it did.
@@ -1082,7 +1103,7 @@ An agent key lets one agent use its own tools without being you: on a machine th
    agency agent-key add --org acme --team app --as backend --key <the public key>
    ```
 
-   It lasts 90 days unless you give `--days` (365 at most). A name the team's `people` gives a member is refused: a key is never a person.
+   It lasts 90 days unless you give `--days` (365 at most). A name the team's `people` maps to an agent of the org's definition is granted like any other (the owner writes to that agent through `people`); a name it maps to a member of the org, to an id the definition no longer has, or, when this node holds no definition of the org, to any id, is refused: a key is never a person.
 
    Give `--from` with the address the agent's machine calls from (`203.0.113.7`) or its network (`203.0.113.0/24`), once for each, and the key works from there only: a copy of the file used anywhere else is refused. Without `--from` it works from anywhere. `agency agent-key list` shows the address each key was last used from, which is the one to give.
 3. **The agent's MCP configuration** names the key, and the node's URL when the agent is on another machine:
@@ -1102,7 +1123,7 @@ An agent key lets one agent use its own tools without being you: on a machine th
 
 `agency talk-check --org acme --team app`, on the team's node and then on your home node, runs the checks to make before the first message to the team's agents, and changes nothing. Each line says `passed`, `FAILED` with what to do, `not here` with where it can be checked, or `by hand` for a step no program can make for you. The command fails when any check fails.
 
-- **The team's `talk`:** left out (hardware keys only), or `["hardware"]`. A `by hand` line says how to stop messages to the team at once. Try that once before the first real message.
+- **The team's `talk`:** the org's setting, or hardware keys only when it sets none. A `talk` in `config.json` is not read, and the line says so. A `by hand` line says how to stop messages to the team at once. Try that once before the first real message.
 - **By hand, on the live machines:**
   - restart every member's session after `scrum install`;
   - one round from the phone (the frame in the agent's session, and the reply back);

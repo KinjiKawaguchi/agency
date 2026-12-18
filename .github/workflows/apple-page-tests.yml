@@ -1,0 +1,180 @@
+name: apple-page-tests
+
+# The tests of the page folder of the iPhone app's package that need WebKit (agency#4111), run on a Mac: `swift test` on Linux compiles none of the files behind
+# `canImport(WebKit)`, so the scheme handler, the content blocker list, the session, the adapter and the delegates are judged by no other check. A pull request runs it
+# through pr.yml (`area-apple-page-tests`) when a file of the page folder, its tests, the package's manifest or the web's page relay changes, and `pr-result` judges it.
+# A filter that matches nothing passes without running a test, so the run also has to name each suite of `scripts/ci/page-test-suites.txt` as passed
+# (scripts/ci/page_tests.py); a test of the repository holds that list to the suites of the sources, so a renamed or a new suite fails there first.
+# The filter takes the tests whose suite starts with `Page` (not `UnitsPageCaptureTests` and the like). The spike's tests are skipped by name too, and are off unless the spike's own workflow turns them on.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  page-tests:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/select-xcode
+        with:
+          series: '26'
+      - name: Run the tests of the page folder
+        shell: bash
+        working-directory: apple/AgencyKit
+        # The suite that makes pages hang runs in a process of its own, after the others: on a system that does not end a hung page's web process (agency#4565) the process lives until the test run ends, and
+        # it would be counted by the test that reads the machine's web processes and compete with the other suites for the cores.
+        run: |
+          swift test --filter '[./]Page[A-Z]' --skip '[./]PageSpike' --skip '[./]PageHangSessionTests' 2>&1 | tee "$RUNNER_TEMP/page-tests.log"
+          swift test --filter '[./]PageHangSessionTests' 2>&1 | tee -a "$RUNNER_TEMP/page-tests.log"
+      - name: Every suite of the list passed
+        run: python3 scripts/ci/page_tests.py "$RUNNER_TEMP/page-tests.log" scripts/ci/page-test-suites.txt
+
+  # The same page suites that need WebKit, in iOS's: iOS WebKit is not macOS's, and the settings, the delegates and the adapter are answered by the one the app ships on a phone (the iOS-only refusals are
+  # run nowhere else). The suites of the package's other test target read the sources and run on Linux. The simulator is the newest iPhone of the newest iOS runtime the image has, by its id.
+  page-tests-ios:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/select-xcode
+        with:
+          series: '26'
+      - name: Choose a simulator
+        id: simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          for runtime in sorted(runtimes, key=lambda name: [int(part) for part in name.rsplit("iOS-", 1)[-1].split("-")] if "iOS-" in name else [0], reverse=True):
+              for device in runtimes[runtime]:
+                  if device["name"].startswith("iPhone") and device.get("isAvailable", True):
+                      print(device["udid"]); sys.exit(0)
+          sys.exit("no available iPhone simulator")
+          ')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available | grep -F "$udid"
+      # The simulator is booted, and its services are up, before the first test: a test that started on a simulator still booting saw the network and the graphics process killed as unresponsive and a page
+      # that was not drawn for minutes.
+      - name: Boot the simulator
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: xcrun simctl bootstatus "$UDID" -b
+      # One test type at a time: nine suites at once in a simulator on a hosted runner starve each other of web processes, and a first load of a page then takes minutes. The package is built once.
+      - name: Run the tests of the page folder in the simulator
+        shell: bash
+        working-directory: apple/AgencyKit
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          log="$RUNNER_TEMP/page-tests-ios.log"
+          xcodebuild build-for-testing -scheme AgencyKit-Package -destination "id=$UDID" CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$log"
+          status=0
+          for suite in PageNavigationTests PageRelayFilesTests PageRelayWordTests PageRulesTests PageRuleStoreTests PageRelaySchemeTests PageDelegateTests PageAdapterTests PageSessionTests PageProxyTests PageScriptGateTests PageHangWatchTests PageHangSessionTests PageNewsGateTests PageHostTests; do
+            xcodebuild test-without-building -scheme AgencyKit-Package -destination "id=$UDID" -only-testing:"AgencyUITests/$suite" CODE_SIGNING_ALLOWED=NO 2>&1 | tee -a "$log" || status=1
+          done
+          exit "$status"
+      - name: Every suite of the list passed
+        run: python3 scripts/ci/page_tests.py "$RUNNER_TEMP/page-tests-ios.log" scripts/ci/page-test-suites-ios.txt
+
+  # Whether the web process of a page that hangs ends when its view is let go (agency#4111): a small app made from the page folder's sources and the probe's (apple/AgencyKit/Tests/PageProcess) runs the
+  # real session with a page that never stops, and scripts/ci/page_process.py reads the page's own process from outside, `kill -0` on its pid. The control holds the view and must see the process alive at
+  # 5 s and 15 s (a run that finds none fails); the release must end it within two seconds. A test inside `swift test` can not say this: its host has no run loop, and there a hung page's process stays.
+  # The Mac job is a reading, run on demand (`workflow_dispatch` only, so that it never adds a red to a pull request or a queue) and it does not gate (`report`): on macOS 26.7.3 of the hosted image the process of a
+  # released view keeps running, where on 15.8.3 and 26.2 it ends at once. It runs on both images and prints their build. The iPhone simulator job below is the gate.
+  page-process-mac:
+    name: page-process-mac (${{ matrix.runner }}, reads, does not gate)
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/select-xcode
+        with:
+          series: '26'
+      - name: Build the probe from the sources of the page folder
+        shell: bash
+        run: |
+          sources="$RUNNER_TEMP/probe-sources"
+          mkdir -p "$sources"
+          for file in apple/AgencyKit/Sources/AgencyUI/Page/*.swift; do
+            sed 's/in bundle: Bundle = .module/in bundle: Bundle = .main/' "$file" > "$sources/$(basename "$file")"
+          done
+          grep -q 'in bundle: Bundle = .main' "$sources/PageRelayFiles.swift"
+          cp apple/AgencyKit/Tests/PageProcess/PageProbeCore.swift apple/AgencyKit/Tests/PageProcess/PageProbeMac.swift "$sources/"
+          swiftc -parse-as-library -swift-version 6 -target arm64-apple-macosx14.0 "$sources"/*.swift -o "$RUNNER_TEMP/pageprobe"
+      - name: The system and the kind of session this runner is
+        run: |
+          sw_vers
+          echo "session: $(launchctl managername)"
+      - name: The process of a hung page is read while its view lives and when it is let go
+        run: python3 scripts/ci/page_process.py mac 3 "$RUNNER_TEMP/pageprobe" "$PWD/web/public/frame" report
+      - name: What the system's process manager said while the probe ran
+        if: always()
+        run: log show --last 15m --info --predicate 'eventMessage CONTAINS "RBS" OR eventMessage CONTAINS "RunningBoard"' --style compact 2>/dev/null | grep -E "assertion|WebContent|pageprobe" | head -40 || true
+
+  # The same on the iPhone simulator, where the battery is: the probe is an app of the simulator, and the host's `ps` lists the simulator's web processes (they run from the runtime's own folder).
+  page-process-ios:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/select-xcode
+        with:
+          series: '26'
+      - name: Choose a simulator
+        id: simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          for runtime in sorted(runtimes, key=lambda name: [int(part) for part in name.rsplit("iOS-", 1)[-1].split("-")] if "iOS-" in name else [0], reverse=True):
+              for device in runtimes[runtime]:
+                  if device["name"].startswith("iPhone") and device.get("isAvailable", True):
+                      print(device["udid"]); sys.exit(0)
+          sys.exit("no available iPhone simulator")
+          ')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available | grep -F "$udid"
+      - name: Boot the simulator
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl list devices available | awk -v udid="$UDID" '/^-- /{runtime=$0} index($0, udid){print runtime}'
+      - name: Build the probe app from the sources of the page folder and install it
+        shell: bash
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          sources="$RUNNER_TEMP/probe-sources"
+          app="$RUNNER_TEMP/PageProbe.app"
+          mkdir -p "$sources" "$app"
+          for file in apple/AgencyKit/Sources/AgencyUI/Page/*.swift; do
+            sed 's/in bundle: Bundle = .module/in bundle: Bundle = .main/' "$file" > "$sources/$(basename "$file")"
+          done
+          grep -q 'in bundle: Bundle = .main' "$sources/PageRelayFiles.swift"
+          cp apple/AgencyKit/Tests/PageProcess/PageProbeCore.swift apple/AgencyKit/Tests/PageProcess/PageProbeIOS.swift "$sources/"
+          swiftc -parse-as-library -swift-version 6 -target arm64-apple-ios17.4-simulator -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" "$sources"/*.swift -o "$app/pageprobe"
+          cp apple/AgencyKit/Tests/PageProcess/PageProbe-Info.plist "$app/Info.plist"
+          codesign -f -s - "$app"
+          xcrun simctl install "$UDID" "$app"
+      - name: The process of a hung page is seen while its view lives and gone when it is let go
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: python3 scripts/ci/page_process.py ios 3 "$UDID" "$PWD/web/public/frame"

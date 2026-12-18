@@ -25,10 +25,23 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
-/** The permission launcher only records its result; a new press is required to start capture. */
+/** Talk's composer: the conversation's draft, open while the host is. */
 @Composable
 internal fun rememberHostVoice(host: HostMessages, draft: MessageDraftSession, field: MessageEditor,
     visible: () -> Boolean, onNavigation: (() -> Unit) -> (() -> Unit),
+): HostVoice? {
+    val spoken = remember(draft, field) { field.spoken({ draft.state.value.composition }, draft::edit) }
+    return rememberFieldVoice(spoken, draft.state.collectAsState().value, { host.isOpen() && visible() }, host::onClosed, onNavigation)
+}
+
+/**
+ * One field's microphone: talk's recognition, settings and words, for a talk composer or an inbox answer.
+ * The permission launcher only records its result; a new press is required to start capture.
+ * [observed] is what the field is drawn from: a change of it reconciles capture with the field.
+ */
+@Composable
+internal fun rememberFieldVoice(field: SpokenField, observed: Any?, visible: () -> Boolean,
+    onClosed: (() -> Unit) -> (() -> Unit) = { {} }, onNavigation: (() -> Unit) -> (() -> Unit) = { {} },
 ): HostVoice? {
     val context = LocalContext.current
     val application = context.applicationContext as? AgencyApplication ?: return null
@@ -40,16 +53,15 @@ internal fun rememberHostVoice(host: HostMessages, draft: MessageDraftSession, f
     val view = LocalView.current
     val factory = remember(context) { AndroidVoiceFactory(context) }
     val service = remember(factory) { mutableStateOf(factory.service()) }
-    val input = remember(host, draft, field, owner, window) {
-        VoiceInput(factory, field, preferences, { draft.state.value.composition },
-            { host.isOpen() && currentVisible.value() && window.isWindowFocused &&
-                owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) },
+    val input = remember(field, owner, window) {
+        VoiceInput(factory, field, preferences,
+            { currentVisible.value() && window.isWindowFocused && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) },
             { ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED },
-            factory::available, { language.value }, draft::edit, factory::service)
+            factory::available, { language.value }, factory::service)
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), input::permissionResult)
-    DisposableEffect(input, host, owner, view, onNavigation) {
-        val lifetime = VoiceLifetime(input, owner.lifecycle, host::onClosed)
+    DisposableEffect(input, owner, view, onClosed, onNavigation) {
+        val lifetime = VoiceLifetime(input, owner.lifecycle, onClosed)
         val unsubscribe = onNavigation(input::stop)
         val unobserve = factory.observeService { input.stop(); service.value = factory.service() }
         val observer = view.viewTreeObserver
@@ -63,9 +75,8 @@ internal fun rememberHostVoice(host: HostMessages, draft: MessageDraftSession, f
         }
     }
     // Read observable values so their change schedules reconciliation as well as gating callbacks immediately.
-    val observed = Triple(preferences.state.collectAsState().value,
-        draft.state.collectAsState().value, window.isWindowFocused)
-    SideEffect { if (!observed.third) input.stop() else input.reconcile() }
+    val reconciled = Triple(preferences.state.collectAsState().value, observed, window.isWindowFocused)
+    SideEffect { if (!reconciled.third) input.stop() else input.reconcile() }
     return HostVoice(input, preferences, factory, service, language.value) {
         if (input.press() == VoicePress.PERMISSION) launcher.launch(Manifest.permission.RECORD_AUDIO)
     }
@@ -73,15 +84,17 @@ internal fun rememberHostVoice(host: HostMessages, draft: MessageDraftSession, f
 
 internal class HostVoice(val input: VoiceInput, private val preferences: VoicePreferences,
     private val factory: AndroidVoiceFactory, private val serviceState: State<VoiceService?>, private val language: String, private val press: () -> Unit,
-) {
-    @Composable fun Button(enabled: Boolean) {
+) : FieldVoice {
+    override fun stop() = input.stop()
+
+    @Composable override fun Button(enabled: Boolean) {
         val capture by input.captureState.collectAsState()
         val choices by preferences.state.collectAsState()
         VoiceButton(capture.listening, enabled, !choices.enabled, TalkWords.forLanguage(language), press)
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
-    @Composable fun Feedback() {
+    @Composable override fun Feedback() {
         val capture by input.captureState.collectAsState()
         val state by input.state.collectAsState()
         val choices by preferences.state.collectAsState()

@@ -58,6 +58,45 @@ async fn decisions(running: &Running, query: &str) -> Value {
     .1
 }
 
+/// A decision read alone carries the request it answered, as the team's runtime showed it when the node applied it, so
+/// that a client opens a recent decision after the request has left the view; the log leaves it out.
+#[tokio::test]
+async fn one_decision_carries_the_request_it_answered() {
+    let (alice, _) = alice().await;
+    let key = common::hardware_device(&alice).await;
+    let input = titled(&alice, &key, "r-1", "Make a key?");
+    let id = input["envelope"]["body"]["id"].as_str().unwrap().to_owned();
+    let sent = post(&alice, ENVELOPES, &input)
+        .header("x-agency-token", TOKEN)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(sent.status(), 202);
+    let one = |id: String| {
+        let alice = &alice;
+        async move { body(get(alice, &format!("/api/decisions/{id}")).send().await.unwrap()).await }
+    };
+    assert_eq!(
+        one(id.clone()).await.1.get("request"),
+        None,
+        "not applied yet: the node has not read the request"
+    );
+    agency_core::outbox::deliver_due(&alice.node).await.unwrap();
+    let (status, entry) = one(id).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(entry["state"], json!({ "kind": "applied" }));
+    assert_eq!(
+        (
+            entry["request"]["id"].as_str(),
+            entry["request"]["title"].as_str(),
+            entry["request"]["answerWith"]["target"].as_str()
+        ),
+        (Some("r-1"), Some("Make a key?"), Some("r-1"))
+    );
+    let log = decisions(&alice, "").await;
+    assert_eq!(log["entries"][0].get("request"), None, "the log stays light");
+}
+
 #[tokio::test]
 async fn logs_local_decisions_as_applied() {
     let (alice, _) = alice().await;
@@ -133,6 +172,7 @@ async fn logs_local_decisions_as_applied() {
         is_local: false,
         by: None,
         signer: None,
+        request: None,
     };
     alice.node.store().append_decision(&elsewhere).unwrap();
     let targets: Vec<Value> = decisions(&alice, "").await["entries"]
@@ -383,6 +423,7 @@ async fn an_entry_made_before_the_device_was_kept_has_no_signer() {
         is_local: true,
         by: None,
         signer: None,
+        request: None,
     };
     alice.node.store().append_decision(&old).unwrap();
     let entry = decisions(&alice, "").await["entries"][0].clone();

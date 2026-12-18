@@ -147,11 +147,12 @@ fn progress_of<'a>(happened: &'a Happened, merged: &HashSet<&str>) -> Option<&'a
     }
 }
 
-/// What one project has so far: the progress items in each window, its last move, and the tasks that became done.
+/// What one project has so far: the progress items in each window, its last move, and the tasks that became done in
+/// each window.
 struct Tallied<'a> {
     counts: Vec<u32>,
     last: (OffsetDateTime, &'a Timestamp),
-    done: u32,
+    done_counts: Vec<u32>,
 }
 
 impl<'a> Tallied<'a> {
@@ -159,21 +160,19 @@ impl<'a> Tallied<'a> {
         Self {
             counts: vec![0; WINDOW_HOURS.len()],
             last: (at, text),
-            done: 0,
+            done_counts: vec![0; WINDOW_HOURS.len()],
         }
     }
 }
 
 /// The tasks that became done in the 24 hours before `now`, as the project each belongs to (the epic its event names)
-/// and the moment each became done. A task counts through its last move in the 24 hours (a move to the status it has is
+/// and the window each became done in (`window_of` its last move). A task counts through its last move in the 24 hours (a move to the status it has is
 /// none), and only when that move is to done, so a task done twice counts once and one moved on from done again not at all. The
 /// last move is the latest (moment, text, id), so that the answer is the same in any order of the events. An event
 /// with no project, one that is not a move, and one 24 hours old or older count nowhere.
-fn done_tasks(
-    events: &[ActivityEvent],
-    now: OffsetDateTime,
-) -> Vec<(&str, OffsetDateTime, &Timestamp)> {
-    let mut last: BTreeMap<&str, (OffsetDateTime, &Timestamp, &str, &Happened)> = BTreeMap::new();
+fn done_tasks(events: &[ActivityEvent], now: OffsetDateTime) -> Vec<(&str, usize)> {
+    let mut last: BTreeMap<&str, (OffsetDateTime, &Timestamp, &str, &Happened, usize)> =
+        BTreeMap::new();
     for event in events {
         let Happened::StatusChanged {
             reference,
@@ -189,24 +188,27 @@ fn done_tasks(
             continue;
         }
         let at = moment(&event.at);
-        if window_of((now - at).whole_seconds()).is_none() {
+        let Some(window) = window_of((now - at).whole_seconds()) else {
             continue;
-        }
+        };
         let key = (at, event.at.as_str(), event.id.as_str());
         let is_later = last
             .get(reference.as_str())
-            .is_none_or(|(was, text, id, _)| key > (*was, text.as_str(), *id));
+            .is_none_or(|(was, text, id, _, _)| key > (*was, text.as_str(), *id));
         if is_later {
-            last.insert(reference, (at, &event.at, &event.id, &event.happened));
+            last.insert(
+                reference,
+                (at, &event.at, &event.id, &event.happened, window),
+            );
         }
     }
     last.into_values()
-        .filter_map(|(at, text, _, happened)| match happened {
+        .filter_map(|(_, _, _, happened, window)| match happened {
             Happened::StatusChanged {
                 to: WorkStatus::Done,
                 epic: Some(epic),
                 ..
-            } => Some((epic.as_str(), at, text)),
+            } => Some((epic.as_str(), window)),
             _ => None,
         })
         .collect()
@@ -246,9 +248,9 @@ pub fn tally(team: &Id, events: &[ActivityEvent], now: OffsetDateTime) -> Vec<Pr
     // Only a project that is listed has a count of done tasks: a task counts for the epic its move names when another
     // item lists that epic, also when its own done move was not progress for it (the merge of its pull request was
     // counted for another), and for no project when nothing else lists the epic.
-    for (project, _, _) in done_tasks(events, now) {
+    for (project, window) in done_tasks(events, now) {
         if let Some(entry) = by_project.get_mut(project) {
-            entry.done += 1;
+            entry.done_counts[window] += 1;
         }
     }
     let mut projects: Vec<(OffsetDateTime, ProjectProgress)> = by_project
@@ -259,7 +261,8 @@ pub fn tally(team: &Id, events: &[ActivityEvent], now: OffsetDateTime) -> Vec<Pr
                 project: project.to_owned(),
                 counts: tallied.counts,
                 last_at: tallied.last.1.clone(),
-                done_in_24_hours: tallied.done,
+                done_in_24_hours: tallied.done_counts.iter().sum(),
+                done_counts: Some(tallied.done_counts),
             };
             (tallied.last.0, one)
         })

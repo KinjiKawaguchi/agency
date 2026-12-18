@@ -2,6 +2,7 @@ package agency.android.app.decisions
 
 import agency.android.app.enrollment.KeyScope
 import agency.android.client.inbox.*
+import agency.android.client.inbox.places.Place
 import agency.android.client.node.SignedDecisionSubmission
 import agency.android.inbox.decision.*
 import agency.android.inbox.item.*
@@ -23,6 +24,8 @@ internal data class KeptDecision(
     val choice: String?, val text: String, val draftChoice: String?, val draftText: String,
     val title: String?, val choiceLabel: String?, val phase: KeptPhase = KeptPhase.QUEUED,
     val status: Int? = null, val reason: String? = null,
+    /** The place of the request's page the draft's comment was about, whose line is in [text]: kept so that the draft read back gives the same text. */
+    val draftPlace: KeptPlace? = null,
 ) {
     val scope: KeyScope get() = KeyScope(home, account)
     override fun toString(): String = "KeptDecision"
@@ -46,7 +49,7 @@ internal data class KeptDecision(
         require(payload.string("text") == text && payload["choice"]?.jsonPrimitive?.content == choice)
         val item = view.item(account)
         val response = ItemResponse(item.key, item.request.answerWith, choice, text)
-        val draft = ItemDraft(item.key, draftChoice, draftText)
+        val draft = ItemDraft(item.key, draftChoice, draftText, draftPlace?.let { Place(it.id, it.heading) })
         require(response == item.response(draft) || response == item.response(draft, commentOnly = true))
         val command = DecisionCommand(DecisionScope(home, account), session, commandId, response, DecisionNotes(title, choiceLabel))
         val at = Instant.parse(body.string("at"))
@@ -83,10 +86,14 @@ internal data class KeptDecision(
             val command = entry.command
             return KeptDecision(command.scope.node, command.scope.account, command.id, publicKey, document,
                 KeptRequest.from(entry.item), entry.response.choice, entry.response.text,
-                entry.draft.choice, entry.draft.text, command.notes.title, command.notes.choiceLabel)
+                entry.draft.choice, entry.draft.text, command.notes.title, command.notes.choiceLabel,
+                draftPlace = entry.draft.place?.let { KeptPlace(it.id, it.heading) })
         }
     }
 }
+
+/** A place of a request's page as a kept draft names it. */
+@Serializable internal data class KeptPlace(val id: String, val heading: String)
 
 @Serializable internal enum class KeptPhase { QUEUED, SIGN_IN, REFUSED, UNEXPECTED, EXPIRED }
 

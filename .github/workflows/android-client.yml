@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
       # The entry of compose-inbox, under the same key and the same path (a cache is found only by the path as it is written: `~/.gradle/caches` finds nothing that was saved
       # as `/home/runner/.gradle/caches`, and this job fetched everything from the network), which only compose-inbox saves: the dependencies of this job are in it (a build of the client with that entry restored
       # downloads nothing), and an entry of its own was 302 MB of the same files in the repository's 10 GB (agency#3471). The cache that setup-java keeps (`cache: gradle`)

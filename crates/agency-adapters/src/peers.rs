@@ -315,6 +315,15 @@ impl Peers for HttpPeers {
         self.get_signed(node, path, auth).await
     }
 
+    async fn get_convergence(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<agency_core::convergence::PeerConvergence, PeerError> {
+        self.get_signed(node, path, auth).await
+    }
+
     async fn get_evaluation(
         &self,
         node: &str,

@@ -22,6 +22,10 @@ impl Compatibility {
     }
 }
 
+/// The most capability names a node's discovery may list. A node lists one for each feature added since the first
+/// release, so the bound is far above that count: it stops an answer of any size, never a node that grows.
+pub const MAX_CAPABILITIES: usize = 512;
+
 /// Only understood discovery fields decide compatibility, as in the Apple app.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct About {
@@ -43,7 +47,7 @@ impl About {
                 .ok_or(Error::InvalidResponse)?,
         )
         .map_err(|_| Error::InvalidResponse)?;
-        if capabilities.len() > 64
+        if capabilities.len() > MAX_CAPABILITIES
             || capabilities.iter().any(|name| {
                 name.is_empty() || name.chars().count() > 64 || name.chars().any(char::is_control)
             })

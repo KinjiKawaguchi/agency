@@ -186,10 +186,12 @@ class OrgMembersClientTest {
         assertEquals(emptyList<HeldChange>(), ((Fixture().ask(body(extra = ""","held":[]"""))) as MembersRead.Ready).people.held)
     }
 
-    @Test fun aHeldChangeIsOfTheOrgAskedAndNamesNothingButItsWordsAndTime() {
+    @Test fun aHeldChangeIsOfTheOrgAskedAndKeepsOnlyTheFieldsItsWordsNeed() {
         assertTrue(refused(body(extra = ""","held":[${held(org = "globex")}]""")))
-        val text = ((Fixture().ask(body(extra = ""","held":[${held(extra = ""","device":"d9","label":"Zeta","key":"AAAA","after":3""")}]"""))) as MembersRead.Ready).people.toString()
-        listOf("AAAA", "Zeta", "d9").forEach { assertFalse("$it is not kept", text.contains(it)) }
+        val kept = ((Fixture().ask(body(extra = ""","held":[${held(extra = ""","device":"d9","label":"Zeta","key":"AAAA","after":3""")}]"""))) as MembersRead.Ready).people.held.single()
+        assertEquals("Zeta", kept.fields?.label)
+        assertEquals("d9", kept.fields?.device)
+        assertFalse("a key the words do not need is not kept", kept.toString().contains("AAAA"))
     }
 
     @Test fun everyHeldChangeIsCheckedAndTheListIsBoundedAndWithoutRepeats() {

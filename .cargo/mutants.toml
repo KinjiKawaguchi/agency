@@ -26,13 +26,29 @@ exclude_re = [
   # `done_tasks` picks each task's last move by the latest (moment, text, id); the feed gives every event its own id (`project_progress` joins pages by it), so two
   # moves of one task never compare equal and `>` and `>=` choose the same move.
   'project_progress\.rs:.*replace > with >= in done_tasks',
+  # The page check reads on after a comment from the byte after its `-->` or `--!>`; read on from up to 4 bytes before the end instead, and
+  # nothing opened there reaches past that `>`: a tag's name runs to a space, `/` or `>`, a quoted value needs `<a b="` (6 bytes), and `<!--`
+  # opens the same comment again, so both find the same next tag.
+  'agency-page-check/src/scripts\.rs:.*replace \+ with - in after',
+  # `versions_since` reads the versions after the take-back's target. Starting at the target or before it only puts
+  # versions in front whose numbers the next one does not follow, and the take-back reads a removal only from two
+  # versions that follow each other (agent_unit_keys/restore.rs, `lost`), so the same ids go back into the lists.
+  'unit_take_back\.rs:.*replace \+ with (-|\*) in versions_since',
 ]
 
 # cfg(kani) harnesses are checked by Kani and their covers, not cargo test.
 exclude_globs = ["crates/agency-proto/src/proofs/**"]
 
-# Equivalent manual mutant: crates/agency-client-protocol/src/message.rs and device_change.rs,
-# PreparedMessage::completed and PreparedDeviceChange::completed: remove `if signature.len() != 88` and its error return.
+# Equivalent manual mutant (C2): crates/agency-core/src/held_approvals.rs, approve_held: remove the first
+# `check_rank(custody, needed)?;`, the table's rank (`rank_needed`) checked before the version is built.
+# `vet` then checks `approval_custody_needed` over the very body the node signs, which asks for the hardware wherever
+# the table does (a member or device added, a seat claimed, browsers let write, a budget raised) and, for a device
+# removed or renamed, at least that device's custody and never less than browser: no approval fails the table and passes
+# the body's rule. The table's check stays so that loosening either rule later cannot lower what the other asks.
+# No exclude_re entry: cargo-mutants replaces `check_rank` itself, which both calls use, and that mutant is caught.
+
+# Equivalent manual mutant: crates/agency-client-protocol/src/message.rs, device_change.rs and held_approval.rs,
+# PreparedMessage::completed, PreparedDeviceChange::completed and complete_held_approval: remove `if signature.len() != 88` and its error return.
 # Signed::completed still calls PublicKey::verify: STANDARD base64 requires padding,
 # and both Ed25519 and P-256 parse exactly 64 signature bytes, whose encoding is 88
 # characters. Every other length still returns InvalidSignature. The early check
@@ -40,4 +56,5 @@ exclude_globs = ["crates/agency-proto/src/proofs/**"]
 # already checks an unpadded signature and oversized input. No exclude_re entry:
 # cargo-mutants 27.1 emits `replace != with ==`, which is NOT equivalent and must
 # remain caught by pinned_messages_complete_without_changing_the_signed_fields
-# (and, for a device change, pinned_removals_complete_without_changing_the_signed_fields).
+# (for a device change, pinned_removals_complete_without_changing_the_signed_fields; for a held approval,
+# the_pinned_signature_completes_the_approval_the_node_verifies).

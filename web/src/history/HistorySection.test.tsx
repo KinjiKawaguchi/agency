@@ -1,7 +1,6 @@
 import { screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
-import { HISTORY_PAGE } from '../api/lazyQueries/history'
+import { HISTORY_MOST_PAGES, HISTORY_PAGE } from '../api/lazyQueries/history'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 
@@ -11,13 +10,15 @@ const otherRow = () => screen.findByRole('button', { name: /^Browsers and apps/ 
 const versionsShown = () => screen.queryAllByText(/^Version \d+$/).map((one) => one.textContent)
 const refused = (status: number) => (): Promise<Response> => Promise.resolve(new Response(JSON.stringify({ error: 'no' }), { status, headers: { 'content-type': 'application/json' } }))
 const isHistory = (request: Request): boolean => new URL(request.url, 'http://mock.local').pathname.endsWith('/history')
+/** A read of the screen's pages, not the settings' one-entry test of whether the viewer is the owner. */
+const isPageRead = (request: Request): boolean => isHistory(request) && new URL(request.url, 'http://mock.local').searchParams.get('limit') === String(HISTORY_PAGE)
 
 describe('the owner’s history, in the settings', () => {
-  it('draws what the node says of each version, oldest first: the sample’s kept version, the gap, and the version compared across it', async () => {
+  it('draws what the node says of each version, newest first: the sample’s kept version, the gap, and the version compared across it', async () => {
     renderApp({ path: '/settings?item=history', node: createTestNode({ history: 3 }), enrolled: true })
     expect(await screen.findByRole('button', { name: /^History/ })).toBeInTheDocument()
     await screen.findByText('Version 3')
-    expect(versionsShown()).toEqual(['Version 1', 'Version 2', 'Version 3'])
+    expect(versionsShown()).toEqual(['Version 3', 'Version 2', 'Version 1'])
     expect(screen.getByText('create the org Acme')).toBeInTheDocument()
     // Versions 1 and 3 say when they were signed; version 2, which the node does not keep, says nothing of it.
     expect(screen.getAllByText(/^signed /)).toHaveLength(2)
@@ -49,7 +50,6 @@ describe('the owner’s history, in the settings', () => {
     expect(screen.getByText('The signature is valid')).toBeInTheDocument()
     expect(screen.getByText(/^The signature is not valid/)).toBeInTheDocument()
     expect(screen.getByText('It does not follow the version before it: the history forks here.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Show later versions' })).not.toBeInTheDocument()
   })
 
   it('never draws a version an agent’s or a unit’s key signed like one the root signed: the node’s naming line for the signer, and the kind it is', async () => {
@@ -72,46 +72,62 @@ describe('the owner’s history, in the settings', () => {
     await screen.findByText('Version 4')
     const signers = [...document.querySelectorAll('[data-signer]')]
     expect(signers.map((one) => [one.getAttribute('data-signer'), one.textContent?.trim()])).toEqual([
-      ['root', 'by root key 3f9c-a1b2-77d0-e4c5'],
-      ['agent', `by ${agentBy}`],
-      ['unit', `by ${unitBy}`],
       ['root', 'by recovery key 9a9a-1111'],
+      ['unit', `by ${unitBy}`],
+      ['agent', `by ${agentBy}`],
+      ['root', 'by root key 3f9c-a1b2-77d0-e4c5'],
     ])
   })
 
-  it('pages a long history from the oldest: the first page, then the versions after the last one read, joined in order, until the node says no more', async () => {
+  it('reads a long history page after page, each after the last version read, before drawing it, and draws it newest first', async () => {
     const node = createTestNode({ history: HISTORY_PAGE + 30 })
     const asked: string[] = []
     const client = createApiClient((request) => {
-      if (isHistory(request)) asked.push(new URL(request.url, 'http://mock.local').search)
+      if (isPageRead(request)) asked.push(new URL(request.url, 'http://mock.local').search)
       return node.handle(request)
     })
-    const user = userEvent.setup()
     renderApp({ path: '/settings?item=history', node, client, enrolled: true })
-    await screen.findByText(`Version ${HISTORY_PAGE}`)
-    expect(versionsShown()).toHaveLength(HISTORY_PAGE)
-    await user.click(screen.getByRole('button', { name: 'Show later versions' }))
     await screen.findByText(`Version ${HISTORY_PAGE + 30}`)
-    expect(versionsShown()).toEqual(Array.from({ length: HISTORY_PAGE + 30 }, (_none, index) => `Version ${index + 1}`))
-    expect(asked).toContain(`?after=${HISTORY_PAGE}&limit=${HISTORY_PAGE}`)
-    expect(screen.queryByRole('button', { name: 'Show later versions' })).not.toBeInTheDocument()
+    expect(versionsShown()).toEqual(Array.from({ length: HISTORY_PAGE + 30 }, (_none, index) => `Version ${HISTORY_PAGE + 30 - index}`))
+    expect(asked).toEqual([`?limit=${HISTORY_PAGE}`, `?after=${HISTORY_PAGE}&limit=${HISTORY_PAGE}`])
   })
 
-  it('keeps what was read when the next page fails, says so in place, and tries that page again on a click', async () => {
+  it('says the list could not be read, in place, when a later page fails, and draws no part of it as if it were the whole', async () => {
     const node = createTestNode({ history: HISTORY_PAGE + 5 })
-    let isDown = true
-    const client = createApiClient((request) => (isHistory(request) && new URL(request.url, 'http://mock.local').searchParams.has('after') && isDown ? refused(500)() : node.handle(request)))
-    const user = userEvent.setup()
+    const client = createApiClient((request) => (isHistory(request) && new URL(request.url, 'http://mock.local').searchParams.has('after') ? refused(500)() : node.handle(request)))
     renderApp({ path: '/settings?item=history', node, client, enrolled: true })
-    await screen.findByText(`Version ${HISTORY_PAGE}`)
-    await user.click(screen.getByRole('button', { name: 'Show later versions' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not read later versions: The node could not answer just now. Try again in a moment.')
-    expect(versionsShown()).toHaveLength(HISTORY_PAGE)
-    isDown = false
-    await user.click(screen.getByRole('button', { name: 'Try again' }))
-    await screen.findByText(`Version ${HISTORY_PAGE + 5}`)
-    expect(versionsShown()).toHaveLength(HISTORY_PAGE + 5)
-    expect(screen.queryByText(/^Could not read later versions/)).not.toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('The node could not answer just now. Try again in a moment.')
+    expect(versionsShown()).toHaveLength(0)
+  })
+
+  it('stops after the most pages, so that a node that keeps saying more is not read for ever', async () => {
+    const node = createTestNode({ history: 3 })
+    const pageAsked = (after: number) => ({ entries: [{ version: after + 1, changes: [], isKept: true }], more: true })
+    let asked = 0
+    const client = createApiClient(async (request) => {
+      if (!isHistory(request)) return node.handle(request)
+      if (isPageRead(request)) asked += 1
+      return Response.json(pageAsked(Number(new URL(request.url, 'http://mock.local').searchParams.get('after') ?? 0)))
+    })
+    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    await screen.findByText(`Version ${HISTORY_MOST_PAGES}`)
+    expect(asked).toBe(HISTORY_MOST_PAGES)
+    expect(versionsShown()[0]).toBe(`Version ${HISTORY_MOST_PAGES}`)
+
+  })
+
+  it('stops at a page that brings no version after the last one read, and draws each version once', async () => {
+    const node = createTestNode({ history: 3 })
+    let asked = 0
+    const client = createApiClient(async (request) => {
+      if (!isHistory(request)) return node.handle(request)
+      if (isPageRead(request)) asked += 1
+      return Response.json({ entries: [{ version: 1, changes: [], isKept: true }], more: true })
+    })
+    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    await screen.findByText('Version 1')
+    expect(asked).toBe(2)
+    expect(versionsShown()).toEqual(['Version 1'])
   })
 
   it('says the list could not be read, in place, when the owner’s test passed and the first page did not', async () => {
@@ -218,6 +234,7 @@ describe('the owner’s history, in the settings', () => {
     renderApp({ path: '/settings?item=history', node: createTestNode({ history: 3 }), enrolled: true, locale: 'ja' })
     expect(await screen.findByRole('button', { name: /^組織の変更履歴/ })).toBeInTheDocument()
     expect(await screen.findByText('版 3')).toBeInTheDocument()
+    expect(screen.getByText(/新しい順に見ます/)).toBeInTheDocument()
     expect(screen.getByText('このノードは、この版を保管していません。')).toBeInTheDocument()
     expect(within(document.body).getByText(/^署名は確かめていません/)).toBeInTheDocument()
   })

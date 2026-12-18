@@ -43,6 +43,7 @@ async fn a_message_is_handed_over_while_another_teams_runtime_holds_its_own() {
             push: hour,
             outbox: hour,
             agent_messages: hour,
+            harness_settings: hour,
         },
     );
     let to_web = written(&alice, &phone, "web", "Is the page up?");

@@ -94,6 +94,9 @@ impl OrgUnit {
             team: Some(UnitTeam {
                 node: node.into(),
                 talk: None,
+                owner: None,
+                participants: std::collections::BTreeMap::new(),
+                practices: None,
             }),
             ..self
         }
@@ -121,6 +124,15 @@ impl OrgUnit {
         }
     }
 
+    /// The same unit, its team working by `practices` (`None` takes them away). A unit that is not a team stays as it
+    /// is.
+    pub fn with_practices(self, practices: Option<String>) -> Self {
+        Self {
+            team: self.team.map(|team| UnitTeam { practices, ..team }),
+            ..self
+        }
+    }
+
     /// The same unit, run by no harness: no longer a team.
     pub fn without_team(self) -> Self {
         Self { team: None, ..self }
@@ -139,10 +151,26 @@ pub struct UnitTeam {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub talk: Option<crate::team_talk::TeamTalk>,
+    /// The member a request with no addressee goes to (capability `teamParticipants`). Left out while the org names
+    /// none, and the team's node then reads its own configuration.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub owner: Option<Id>,
+    /// The participant name of each agent and member of the team, as its harness knows them, mapped to the id the org
+    /// knows them by (capability `teamParticipants`). Only beside `owner`, and left out when empty.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    #[ts(as = "Option<std::collections::BTreeMap<Id, Id>>", optional)]
+    pub participants: std::collections::BTreeMap<Id, Id>,
+    /// The working rules every agent of the team follows (capability `agentSettings`): one text, at most
+    /// `agent_settings::MAX_PRACTICES_BYTES`. Left out while the org says none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub practices: Option<String>,
 }
 
 /// An agent of the org: it has an id and a place, and no key, no account and no devices. It is never a member, so
-/// it signs nothing and answers nothing; which harness runs it is the node's configuration.
+/// it signs nothing and answers nothing; which harness runs it is the node's configuration. How it works (its job, its
+/// brief, what it runs on) is in its entry when the org says it (capability `agentSettings`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export, optional_fields)]
@@ -152,6 +180,15 @@ pub struct Agent {
     /// The unit it is in. Left out for an agent in no unit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit: Option<Id>,
+    /// What it is there for, in a few words. Left out while the org says nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job: Option<String>,
+    /// The words it is started with. Left out while the org says none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief: Option<String>,
+    /// The product, model and effort that run it. Left out while the org says nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runs_on: Option<crate::agent_settings::RunsOn>,
     /// The holder of an agent-held delegation that added it (`agent_unit_keys`): which no version changes after. Left
     /// out for what the root, or no delegation, added.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -164,8 +201,26 @@ impl Agent {
             id,
             label: label.into(),
             unit,
+            job: None,
+            brief: None,
+            runs_on: None,
             added_by: None,
         }
+    }
+
+    /// The same agent, there for `job` (`None` takes it away).
+    pub fn with_job(self, job: Option<String>) -> Self {
+        Self { job, ..self }
+    }
+
+    /// The same agent, started with `brief` (`None` takes it away).
+    pub fn with_brief(self, brief: Option<String>) -> Self {
+        Self { brief, ..self }
+    }
+
+    /// The same agent, run by `runs_on` (`None` takes it away).
+    pub fn with_runs_on(self, runs_on: Option<crate::agent_settings::RunsOn>) -> Self {
+        Self { runs_on, ..self }
     }
 
     /// Who added it, when an agent-held delegation did.
@@ -242,6 +297,14 @@ pub(crate) fn validate(definition: &crate::org::OrgDefinition) -> Result<(), Str
             crate::team_talk::check_talk_custody(&talk.custody)
                 .map_err(|why| format!("unit {}'s team: {why}", unit.id))?;
         }
+        if let Some(team) = &unit.team {
+            crate::team_participants::check(definition, &unit.id, team)
+                .map_err(|why| format!("unit {}'s team: {why}", unit.id))?;
+        }
+        if let Some(practices) = unit.team.as_ref().and_then(|team| team.practices.as_ref()) {
+            crate::agent_settings::check_practices(practices)
+                .map_err(|why| format!("unit {}'s team: {why}", unit.id))?;
+        }
         if unit.plan.is_some() && unit.team.is_none() {
             return Err(format!("unit {} has a plan and no team", unit.id));
         }
@@ -273,6 +336,7 @@ pub(crate) fn validate(definition: &crate::org::OrgDefinition) -> Result<(), Str
                 agent.id
             ));
         }
+        crate::agent_settings::check_agent(agent)?;
     }
     if let Some(person) = definition.people.iter().find(|p| !is_unit(&p.unit)) {
         return Err(format!("{} is in a unit the org does not have", person.id));

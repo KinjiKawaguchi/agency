@@ -9,11 +9,11 @@
 //! keeps only the public key.
 use crate::config::NodeConfig;
 use crate::error::{Error, ErrorKind, Result};
-use crate::ports::{AgentKeyStore, ConfigStore};
+use crate::ports::{AgentKeyStore, ConfigStore, OrgStore};
 use agency_proto::agent_tools::check_name;
 use agency_proto::clock::{self, Duration, OffsetDateTime};
 use agency_proto::runtime::RESERVED_NAMES;
-use agency_proto::{Id, PublicKey};
+use agency_proto::{Id, OrgDefinition, PublicKey};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -126,25 +126,31 @@ pub fn kept(grants: &[AgentKeyGrant], now: OffsetDateTime) -> Vec<AgentKeyGrant>
         .collect()
 }
 
-/// The grants with `new` added, and the grant made: refused for a team this node does not run, a name no agent has,
-/// a key that is not Ed25519, a number of days out of 1 to `MAX_DAYS`, an address it would accept calls from that does
+/// The grants with `new` added, and the grant made: refused for a team this node does not run, a name no agent has
+/// (a name the team's `people` maps to anything but an agent of `definition`, the org's definition this node holds,
+/// or any mapped name when it holds none: see `may_act_as`), a key that is not Ed25519, a number of days out of 1 to `MAX_DAYS`, an address it would accept calls from that does
 /// not parse or more than `MAX_CALLERS` of them, a key the grants still hold, and a key that was ever revoked. A key
 /// whose grant expired without a revoke may be granted again.
 pub fn add(
     config: &NodeConfig,
+    definition: Option<&OrgDefinition>,
     grants: &[AgentKeyGrant],
     new: NewGrant,
     now: OffsetDateTime,
 ) -> Result<(Vec<AgentKeyGrant>, AgentKeyGrant)> {
-    let Some(hosted) = config.hosted(&new.org, &new.team) else {
+    let hosted = config
+        .hosted(&new.org, &new.team)
+        .cloned()
+        .map(|hosted| hosted.as_defined(definition));
+    let Some(hosted) = &hosted else {
         return Err(Error::not_found(format!(
             "this node runs no team {}/{}",
             new.org, new.team
         )));
     };
-    if hosted.people.contains_key(&new.participant) {
+    if !may_act_as(definition, hosted, &new.participant) {
         return Err(Error::bad_request(format!(
-            "{} is the name of a member of {}/{} (its `people`), not an agent: a key never acts as a member",
+            "{} is a name of {}/{} that its `people` map to a member of the org, to an id the org does not have, or to an id this node cannot say is an agent: a key never acts as a member",
             new.participant, new.org, new.team
         )));
     }
@@ -260,13 +266,20 @@ pub fn revoke(
 
 /// `agency agent-key add`: the grant made, written under the grants' lock.
 pub fn add_grant(
-    store: &(impl ConfigStore + AgentKeyStore),
+    store: &(impl ConfigStore + AgentKeyStore + OrgStore),
     new: NewGrant,
     now: OffsetDateTime,
 ) -> Result<AgentKeyGrant> {
     let config = store.load_config()?;
     let _lock = store.lock_agent_keys(true)?;
-    let (grants, grant) = add(&config, &store.agent_keys()?, new, now)?;
+    let definition = store.load_org(&new.org)?;
+    let (grants, grant) = add(
+        &config,
+        definition.as_ref().map(|signed| &signed.body),
+        &store.agent_keys()?,
+        new,
+        now,
+    )?;
     store.save_agent_keys(&grants)?;
     Ok(grant)
 }
@@ -300,11 +313,13 @@ pub fn revoke_grant(
     })
 }
 
+mod acting;
 mod admission;
 mod asks;
 mod callers;
 mod calls;
 mod removed;
+pub use acting::may_act_as;
 pub use admission::{admit, Call, CallAuth};
 pub use asks::{marked, note_ask, AgentAsk, Filed};
 pub use callers::{accepts, CallerRange, MAX_CALLERS};

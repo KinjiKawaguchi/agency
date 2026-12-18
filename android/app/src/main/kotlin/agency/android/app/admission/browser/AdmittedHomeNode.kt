@@ -10,8 +10,11 @@ import agency.android.app.admission.DecisionLogHomeNode
 import agency.android.app.admission.DestinationsHomeNode
 import agency.android.client.pairing.DecisionLog
 import agency.android.app.admission.DeviceChangesHomeNode
+import agency.android.client.metrics.MetricsRead
 import agency.android.client.pairing.DeviceChangeResult
 import agency.android.app.admission.NodeFactsHomeNode
+import agency.android.app.admission.MetricsHomeNode
+import agency.android.app.admission.PageLibrariesHomeNode
 import agency.android.app.admission.PluginsHomeNode
 import agency.android.client.organization.plugins.PluginSwitch
 import agency.android.client.organization.plugins.PluginListRead
@@ -26,7 +29,7 @@ import agency.android.client.pairing.PairingIdentity
 internal class AdmittedHomeNode(
     val lease: CredentialLease, private val lifecycle: CredentialLifecycle,
     private var account: String?,
-) : HomeNode, ConversationHomeNode, OrganizationHomeNode, NodeFactsHomeNode, PluginsHomeNode, DestinationsHomeNode, DeviceChangesHomeNode, DecisionLogHomeNode {
+) : HomeNode, ConversationHomeNode, OrganizationHomeNode, NodeFactsHomeNode, PageLibrariesHomeNode, PluginsHomeNode, DestinationsHomeNode, MetricsHomeNode, DeviceChangesHomeNode, DecisionLogHomeNode {
     private val readSession = MutableStateFlow<Any>(Any())
     override val organizationSession: StateFlow<Any> = readSession.asStateFlow()
     private val lock = Any()
@@ -121,6 +124,11 @@ internal class AdmittedHomeNode(
         organizationCall(node) { (node as? NodeFactsHomeNode)?.nodeVersion() ?: throw NodeFailure(Failure.UPDATE_NODE) }
     }
 
+    /** The libraries of a page are the delegate's alone: a library that comes after the admission changed is not one. */
+    override fun pageLibraryBytes(url: String): ByteArray? = call { node ->
+        organizationCall(node) { ((node as? PageLibrariesHomeNode) ?: throw NodeFailure(Failure.UPDATE_NODE)).pageLibraryBytes(url) }
+    }
+
     /** The plugins the node can run are the delegate's alone: an answer that comes after the admission changed is not an answer. */
     override fun plugins(): PluginListRead = call { node ->
         organizationCall(node) { (node as? PluginsHomeNode)?.plugins() ?: throw NodeFailure(Failure.UPDATE_NODE) }
@@ -165,6 +173,11 @@ internal class AdmittedHomeNode(
     /** The places notices go to are the delegate's alone: an answer that comes after the admission changed is not an answer. */
     override fun destinations(): DestinationList = call { node ->
         organizationCall(node) { (node as? DestinationsHomeNode)?.destinations() ?: throw NodeFailure(Failure.UPDATE_NODE) }
+    }
+
+    /** The node's measurements of itself are the delegate's alone: an answer that comes after the admission changed is not an answer. */
+    override fun metrics(days: Int): MetricsRead = call { node ->
+        organizationCall(node) { (node as? MetricsHomeNode)?.metrics(days) ?: throw NodeFailure(Failure.UPDATE_NODE) }
     }
 
     /** The decisions the node holds are the delegate's alone: an answer that comes after the admission changed is not an answer. */

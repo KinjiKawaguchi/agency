@@ -134,24 +134,25 @@ fn failed(checks: &[Check]) -> Vec<String> {
 }
 
 #[test]
-fn a_team_left_at_hardware_passes_and_any_other_custody_fails() {
+fn a_team_the_org_sets_nothing_for_passes_at_the_default_whatever_this_node_says() {
     assert_eq!(
         custody(&team(), &org(vec![])).outcome,
         Outcome::Passed,
         "left out"
     );
-    let hardware = team().with_talk_custody(vec![Custody::Hardware]);
-    assert_eq!(custody(&hardware, &org(vec![])).outcome, Outcome::Passed);
-    for wider in [
+    for own in [
+        vec![Custody::Hardware],
         vec![Custody::Hardware, Custody::Browser],
         vec![Custody::File],
         vec![],
     ] {
-        let team = team().with_talk_custody(wider.clone());
-        assert_eq!(
-            custody(&team, &org(vec![])).outcome,
-            Outcome::Failed,
-            "{wider:?}"
+        let team = team().with_talk_custody(own.clone());
+        let check = custody(&team, &org(vec![]));
+        assert_eq!(check.outcome, Outcome::Passed, "{own:?}");
+        assert!(
+            check.says.contains("is not read"),
+            "{own:?}: {}",
+            check.says
         );
     }
 }
@@ -447,23 +448,6 @@ fn the_way_back_and_the_live_rounds_are_steps_by_hand_never_passed() {
 }
 
 #[test]
-fn an_empty_custody_is_said_to_stop_the_owners_messages_and_not_agent_messages() {
-    let off = custody(&team().with_talk_custody(vec![]), &org(vec![]));
-    assert_eq!(off.outcome, Outcome::Failed);
-    assert!(
-        off.says
-            .contains("the owner's messages to this team are off"),
-        "{}",
-        off.says
-    );
-    assert!(
-        off.says.contains("only runtime.talk.enabled false"),
-        "{}",
-        off.says
-    );
-}
-
-#[test]
 fn without_the_runtimes_answer_a_pin_the_file_holds_is_not_yet_a_pass() {
     let older = Ok(TalkSetup {
         takes_messages: true,
@@ -677,6 +661,7 @@ fn the_orgs_setting_is_checked_in_place_of_this_nodes() {
     );
     assert_eq!(
         custody(&own_wrong, &in_units(None)).outcome,
-        Outcome::Failed
+        Outcome::Passed,
+        "nor while the org sets none: the default is read (agency#2824)"
     );
 }

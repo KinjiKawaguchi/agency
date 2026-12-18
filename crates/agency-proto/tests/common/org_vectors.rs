@@ -670,3 +670,66 @@ pub fn org_with_team_talk(root: &AccountKey, in_units: &SignedOrg) -> serde_json
     assert!(verify_successor(in_units, &signed).is_ok());
     serde_json::json!({ "canonical": canonical_of(&signed.body).unwrap(), "signature": signed.signature, "digest": signed.digest() })
 }
+
+/// `orgInUnits` with its team `ios` naming its owner and its participants (`units[].team.owner` and
+/// `units[].team.participants`, agency#4217): the agent `lead` and the member `owner`, by the names its harness knows.
+pub fn org_with_team_participants(root: &AccountKey, in_units: &SignedOrg) -> serde_json::Value {
+    let mut body = OrgDefinition::successor_of(in_units, AT.into());
+    let participants =
+        std::collections::BTreeMap::from([(id("lead"), id("lead")), (id("alice"), id("owner"))]);
+    for unit in body.units_mut() {
+        if unit.id == id("ios") {
+            *unit = unit
+                .clone()
+                .with_parties(Some((id("owner"), participants.clone())));
+        }
+    }
+    let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+    assert!(verify_successor(in_units, &signed).is_ok());
+    serde_json::json!({ "canonical": canonical_of(&signed.body).unwrap(), "signature": signed.signature, "digest": signed.digest() })
+}
+
+/// Two versions after `orgInUnits`, each signed by the root key, that every node refuses for a team's participants
+/// (agency#4217): `ios` names the agent `lead` under two names, and `ios` names `reviewer`, an agent of the team `app`
+/// above it, which is that team's and not `ios`'s.
+pub fn org_with_refused_team_participants(
+    root: &AccountKey,
+    in_units: &SignedOrg,
+) -> serde_json::Value {
+    use agency_proto::org_units::Agent;
+    let refused = |participants: &[(&str, &str)], agents: &[Agent], reason: &str| {
+        let named: std::collections::BTreeMap<_, _> = participants
+            .iter()
+            .map(|(name, one)| (id(name), id(one)))
+            .collect();
+        let mut body = OrgDefinition::successor_of(in_units, AT.into());
+        let mut all = body.agents().to_vec();
+        all.extend_from_slice(agents);
+        body = body.with_agents(all);
+        for unit in body.units_mut() {
+            if unit.id == id("ios") {
+                *unit = unit
+                    .clone()
+                    .with_parties(Some((id("owner"), named.clone())));
+            }
+        }
+        let why = body.validate().unwrap_err();
+        assert!(why.contains(reason), "refused for another cause: {why}");
+        let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+        let why = verify_successor(in_units, &signed).unwrap_err();
+        assert!(why.contains(reason), "refused for another cause: {why}");
+        serde_json::json!({ "canonical": canonical_of(&signed.body).unwrap(), "signature": signed.signature, "digest": signed.digest() })
+    };
+    serde_json::json!({
+        "idUnderTwoNames": refused(
+            &[("lead", "lead"), ("chief", "lead")],
+            &[],
+            "it names lead under two participant names",
+        ),
+        "agentOfAnotherTeam": refused(
+            &[("reviewer", "reviewer")],
+            &[Agent::new(id("reviewer"), "Reviewer", Some(id("app")))],
+            "its participant reviewer is reviewer, which is no party of the org nor an agent within the team's reach",
+        ),
+    })
+}

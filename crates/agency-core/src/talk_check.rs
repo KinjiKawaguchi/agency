@@ -64,11 +64,10 @@ pub const AGENT_MESSAGES: &str = "agentMessages";
 /// Runs every check for `team` of `org`, which this node runs, with what the command found of the harness's files.
 /// Nothing is changed.
 pub async fn run(node: &Node, org: &Id, team: &Id, files: HarnessFiles) -> Result<TalkCheck> {
-    let hosted =
-        node.config().hosted(org, team).cloned().ok_or_else(|| {
-            Error::not_found(format!("this node runs no team {team} of org {org}"))
-        })?;
     let doc = load(node, org)?;
+    let hosted = node
+        .hosted(org, team)
+        .ok_or_else(|| Error::not_found(format!("this node runs no team {team} of org {org}")))?;
     let mut checks = vec![custody(&hosted, &doc.body), kill_switch(&hosted)];
     checks.extend(by_hand());
     checks.extend(root_key(node, &doc));
@@ -106,39 +105,23 @@ pub fn by_hand() -> Vec<Check> {
     .collect()
 }
 
-/// The team's `talk`: the org's definition's when it sets it, else this node's, left out (hardware only) or exactly
-/// `["hardware"]`.
+/// The team's `talk`: the org's definition's when it sets it, else the default (hardware only). This node's own
+/// `talk` is never read (agency#2824): when it is there, the check says so, so that the owner takes it out.
 pub fn custody(hosted: &HostedTeam, definition: &OrgDefinition) -> Check {
     let what = "the team's talk.custody";
     if let Some(set) = definition.talk_custody(&hosted.team) {
         return org_custody(what, &set);
     }
-    let Some(talk) = &hosted.talk else {
-        return Check::new(
-            what,
-            Outcome::Passed,
-            "left out: only a device whose key the hardware keeps writes",
-        );
+    let says = match &hosted.talk {
+        None => "the org sets none: only a device whose key the hardware keeps writes".to_owned(),
+        Some(talk) => format!(
+            "the org sets none: only a device whose key the hardware keeps writes (teams {}/{} talk.custody {} in this node's config.json is not read)",
+            hosted.org,
+            hosted.team,
+            crate::config::custody_words(&talk.custody)
+        ),
     };
-    if talk.custody.is_empty() {
-        let says = "is empty: the owner's messages to this team are off until it lists hardware (agent messages are not: only runtime.talk.enabled false in the harness stops them)";
-        return Check::new(what, Outcome::Failed, says);
-    }
-    if let Err(why) = hosted.talk_custody(None) {
-        return Check::new(
-            what,
-            Outcome::Failed,
-            format!("{why}; the owner's messages to this team are off until it is mended"),
-        );
-    }
-    if talk.custody != [Custody::Hardware] {
-        return Check::new(
-            what,
-            Outcome::Failed,
-            "lists more than hardware: while agents run as this node's OS user, a browser here keeps its key where they can read it; leave talk out, or set [\"hardware\"]",
-        );
-    }
-    Check::new(what, Outcome::Passed, "[\"hardware\"]")
+    Check::new(what, Outcome::Passed, says)
 }
 
 /// The team's `talk` as the org's definition sets it, which the root key signed and checked: only a list that lets more
@@ -160,7 +143,7 @@ pub fn kill_switch(hosted: &HostedTeam) -> Check {
         "the way back",
         Outcome::ByHand,
         format!(
-            "set runtime.talk.enabled to false in the harness: it then drops the ops and offers no talkWith, which stops the owner's messages and agent messages alike, with no restart. teams {}/{} talk.custody set to [] in this node's config.json (and a restart) stops only the owner's messages, never agent messages. Try the harness's way once before the first real message",
+            "set runtime.talk.enabled to false in the harness: it then drops the ops and offers no talkWith, which stops the owner's messages and agent messages alike, with no restart. Try it once on team {}/{} before the first real message",
             hosted.org, hosted.team
         ),
     )

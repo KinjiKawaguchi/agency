@@ -9,6 +9,7 @@ import type { Transport } from './transport'
 
 export type * from './budget'
 export type * from './chart'
+export type * from './convergence'
 export type * from './conversations'
 export type * from './deviceChanges'
 export type * from './destinations'

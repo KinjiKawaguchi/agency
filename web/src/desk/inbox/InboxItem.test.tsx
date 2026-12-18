@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { sampleTeamView, type ThreadMessage } from '../../api/teamview'
 import { renderApp } from '../../test/render'
@@ -22,22 +22,24 @@ const postsOf = () => within(screen.getByRole('list', { name: 'The explanation a
 describe('what the buttons of the box offer', () => {
   it('has a decision need an option, and a comment need words, on a request that asks for a decision', () => {
     const item = itemFor(PROPOSAL)
-    expect(actionsOf(item, EMPTY_DRAFT)).toEqual({ primary: 'decide', isPrimaryReady: false, hasComment: true, isCommentReady: false })
-    expect(actionsOf(item, { text: '', choice: 'approve' })).toMatchObject({ isPrimaryReady: true, isCommentReady: false })
-    expect(actionsOf(item, { text: ' words ', choice: null })).toMatchObject({ isPrimaryReady: false, isCommentReady: true })
+    expect(actionsOf(item, EMPTY_DRAFT)).toEqual({ primary: 'decide', isPrimaryReady: false, hasComment: true, isCommentReady: false, keySends: 'comment' })
+    expect(actionsOf(item, { text: '', choice: 'approve' })).toMatchObject({ isPrimaryReady: true, isCommentReady: false, keySends: 'primary' })
+    expect(actionsOf(item, { text: ' words ', choice: null })).toMatchObject({ isPrimaryReady: false, isCommentReady: true, keySends: 'comment' })
+    // Words with an option picked: the key decides, as the main button does, with the words as a note.
+    expect(actionsOf(item, { text: 'words', choice: 'approve' })).toMatchObject({ keySends: 'primary' })
   })
 
   it('has a question replied to with an option or with words, and no button for a comment', () => {
     const item = itemFor(QUESTION)
-    expect(actionsOf(item, EMPTY_DRAFT)).toEqual({ primary: 'reply', isPrimaryReady: false, hasComment: false, isCommentReady: false })
-    expect(actionsOf(item, { text: 'words', choice: null }).isPrimaryReady).toBe(true)
+    expect(actionsOf(item, EMPTY_DRAFT)).toEqual({ primary: 'reply', isPrimaryReady: false, hasComment: false, isCommentReady: false, keySends: 'primary' })
+    expect(actionsOf(item, { text: 'words', choice: null })).toMatchObject({ isPrimaryReady: true, keySends: 'primary' })
     expect(actionsOf(item, { text: '', choice: sampleTeamView.requests.find((request) => request.title === QUESTION)?.options[0]?.key ?? null }).isPrimaryReady).toBe(true)
   })
 
   it('has a request with no options answered with words, and no button for a comment', () => {
     const item = itemFor(PENDING)
     expect(actionsOf(item, EMPTY_DRAFT)).toMatchObject({ primary: 'decide', isPrimaryReady: false, hasComment: false })
-    expect(actionsOf(item, { text: 'Drop it.', choice: null }).isPrimaryReady).toBe(true)
+    expect(actionsOf(item, { text: 'Drop it.', choice: null })).toMatchObject({ isPrimaryReady: true, keySends: 'primary' })
   })
 })
 
@@ -168,14 +170,44 @@ describe('the open request', () => {
     expect(node.decisions()[0]).not.toHaveProperty('choice')
   })
 
-  it('does not send from the keyboard what the button would not: words alone are no decision', async () => {
+  it('sends words alone from the keyboard as the button that names the key does: a comment, never a decision', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ path: '/desk' })
     await user.type(await screen.findByRole('textbox', { name: /^Comment/ }), 'Words only.')
+    expect(screen.getByRole('button', { name: 'Send a comment' })).toHaveAttribute('title', expect.stringMatching(/^Send a comment \((⌘|Ctrl) Enter\)$/))
+    expect(screen.getByRole('button', { name: 'Decide' })).not.toHaveAttribute('title')
     await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    expect(node.decisions()[0]).toMatchObject({ text: 'Words only.' })
+    expect(node.decisions()[0]).not.toHaveProperty('choice')
+  })
+
+  it('decides from the keyboard once an option is picked, as the button that then names the key does', async () => {
+    const user = userEvent.setup()
+    const { node } = renderApp({ path: '/desk' })
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'With a note.')
+    expect(screen.getByRole('button', { name: /^Decide with/ })).toHaveAttribute('title', expect.stringMatching(/^Decide with .* \((⌘|Ctrl) Enter\)$/))
+    expect(screen.getByRole('button', { name: 'Send a comment' })).not.toHaveAttribute('title')
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    expect(node.decisions()[0]).toMatchObject({ choice: 'approve', text: 'With a note.' })
+  })
+
+  it('sends nothing from the keyboard while the words have a problem, or while an IME composition is open', async () => {
+    const user = userEvent.setup()
+    const { node } = renderApp({ path: '/desk' })
+    const field = await screen.findByRole('textbox', { name: /^Comment/ })
+    await user.click(field)
+    await user.paste('x'.repeat(4001))
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await user.clear(field)
+    await user.type(field, 'かんじ')
+    // An Enter that confirms a conversion, with Cmd held: the browser marks it as part of the composition.
+    fireEvent.keyDown(field, { key: 'Enter', metaKey: true, isComposing: true })
+    fireEvent.keyDown(field, { key: 'Enter', metaKey: true, keyCode: 229 })
     await new Promise((resolve) => setTimeout(resolve, 150))
     expect(node.decisions()).toEqual([])
-    await user.keyboard('{Meta>}{Enter}{/Meta}')
   })
 
   it('has the team’s tag narrow the inbox to the team, and take it off again', async () => {
@@ -194,6 +226,7 @@ describe('the open request', () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk', moreOrgs: true })
     await waitFor(() => expect(screen.queryAllByRole('option').length).toBeGreaterThan(1))
+    await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
     await user.click(screen.getByRole('button', { name: 'Filter' }))
     await user.click(screen.getByRole('button', { name: 'Acme (all)' }))
     expect(screen.getByRole('button', { name: 'Remove Acme' })).toBeInTheDocument()

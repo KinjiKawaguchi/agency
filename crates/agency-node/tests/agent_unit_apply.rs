@@ -134,3 +134,21 @@ async fn a_revoke_on_another_node_than_the_roots_suspends_nothing_and_says_so() 
     assert!(apply(&bob, &agent_key(), &hire("worker")).await.is_ok());
     assert!(alice.node.store().suspended_unit_keys(&acme()).unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn a_listed_agent_the_key_removes_leaves_the_list_in_the_same_version() {
+    let (alice, bob) = delegated(5, 5).await;
+    agency_core::reorganize::reorganize(&alice.node, &acme(), &hire("extra")).unwrap();
+    let mut listed = agency_proto::agent_unit_keys::delegation_of(&current(&alice).body, &id("dev"))
+        .unwrap()
+        .clone();
+    listed.agents.push(id("extra"));
+    agency_core::unit_delegations::set_agent_delegation(&alice.node, &acme(), listed).unwrap();
+    common::agent_unit::take_from(&alice, &bob).await;
+    let Sent::Marked(fired) = apply(&bob, &agent_key(), &fire("extra")).await.unwrap() else {
+        panic!("held");
+    };
+    let kept = agency_proto::agent_unit_keys::delegation_of(&fired.body, &id("dev")).unwrap();
+    assert_eq!(kept.agents, vec![id("scout")], "no new delegation from the root first");
+    assert_eq!(current(&alice), *fired);
+}

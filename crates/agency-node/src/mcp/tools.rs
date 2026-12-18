@@ -1,7 +1,10 @@
 //! The tools of `agency mcp`, each said in words an agent reads to know when to use it, and each one call to the
 //! node's agent routes. What the node refuses comes back as a tool error with the node's status and reason.
 use super::node_calls::{path_segment, Answer, NodeCalls};
+use super::page_template::{self, PAGE_TEMPLATE};
+use super::request_page::{self, GUIDE, PAGE_GUIDE};
 use super::Agent;
+use crate::page_check::PageCheck;
 use agency_proto::agent_tools::{AgentClose, AgentReply, AgentTalkReply, Ask};
 use agency_proto::explanation::PART_TYPES;
 use serde_json::{json, Map, Value};
@@ -58,7 +61,7 @@ fn part_schema() -> Value {
 fn explanation_schema() -> Value {
     json!({
         "type": "object",
-        "description": "What the person needs to decide, drawn by the app (see the rules in the tool's description). Up to 30000 characters in all, the pages of mocks aside.",
+        "description": "What the person needs to decide, drawn by the app (see the rules in the tool's description). Up to 30000 characters in all, the pages of mocks and the page aside.",
         "properties": {
             "summary": { "type": "string", "description": "One sentence that says what is to be decided, up to 300 characters" },
             "background": {
@@ -83,7 +86,8 @@ fn explanation_schema() -> Value {
                 },
                 "required": ["about", "whyNow", "ifNobodyDecides"]
             },
-            "parts": { "type": "array", "items": part_schema(), "description": "Up to 20 parts, drawn in this order" }
+            "parts": { "type": "array", "items": part_schema(), "description": "Up to 20 parts, drawn in this order" },
+            "page": request_page::schema()
         },
         "required": ["summary", "background", "parts"]
     })
@@ -92,7 +96,7 @@ fn explanation_schema() -> Value {
 fn ask_owner() -> Value {
     json!({
         "name": ASK_OWNER,
-        "description": "Ask a person of your team a question, or propose choices, and get the answer later with my_requests. Use it whenever you need a decision, an approval, or something only a person knows, instead of asking in chat or waiting: the request reaches the team owner's inbox on the web and on the phone and stays there until it is answered. By default it goes to the team's owner; to ask someone else, find their name with directory and pass it as to. A question needs only a title and the background in context. A proposal offers 2 to 8 options, one of which may be recommended. Put a longer proposal in document, as Markdown. Returns the request's id. To let the person decide from the request alone, even if they know nothing of your team, add an explanation and follow these seven points. 1. Say what is to be decided in its first sentence (summary). 2. Write the background for a stranger: what it is about, why now, what happens if nobody decides, and the words you use (background). 3. Say what each option does, with numbers, in its detail. 4. Mark at most one option as recommended, and give the reason in its detail. 5. Give figures as figures, with a source: a delta for a change, a table for options side by side, bars for a series, a source part; never bury a figure in a paragraph. 6. Keep the plain text whole: leave context empty and the node writes it from your summary, background, cautions, the fallbacks of your mocks and terms, or begin it with the summary, otherwise the request is refused; the delta, table, bars, checklist and source parts never reach a screen that shows context alone, so put the figures that decide in the summary or in each option's detail. 7. When the person comments or asks, answer in the same request with reply, say what it changes in the decision, and put any correction to your explanation in that reply, in the thread. If you lack the information to decide, ask a question, not a proposal. To show a design, add a mock part: a static HTML page that the app draws inside the request, with a title and a fallback that says in words what it shows; give each option its own mock when the options are designs. Everything else in an explanation is plain text that the app draws as yours: no Markdown, no HTML, no link. A member or a word that does not exist is refused, naming it. A team whose harness does not take explanations files the request with the context alone: look at it with my_requests.",
+        "description": "Ask a person of your team a question, or propose choices, and get the answer later with my_requests. Use it whenever you need a decision, an approval, or something only a person knows, instead of asking in chat or waiting: the request reaches the team owner's inbox on the web and on the phone and stays there until it is answered. A request's main body is a page by default: unless it is a plain question that a line of text answers, write it as explanation.page, a whole HTML page that runs its own scripts and can hold interactive views (tabs, toggles, sliders, a working mock of a screen), charts drawn from data written into the page, and libraries from a short list; read page_guide first, for what a page can do and the rules it keeps. By default it goes to the team's owner; to ask someone else, find their name with directory and pass it as to. A question needs only a title and the background in context. A proposal offers 2 to 8 options, one of which may be recommended. Put a longer proposal in document, as Markdown. Returns the request's id. To let the person decide from the request alone, even if they know nothing of your team, add an explanation and follow these seven points. 1. Say what is to be decided in its first sentence (summary). 2. Write the background for a stranger: what it is about, why now, what happens if nobody decides, and the words you use (background). 3. Say what each option does, with numbers, in its detail. 4. Mark at most one option as recommended, and give the reason in its detail. 5. Give figures as figures, with a source: a delta for a change, a table for options side by side, bars for a series, a source part; never bury a figure in a paragraph. 6. Keep the plain text whole: leave context empty and the node writes it from your summary, background, cautions, the fallbacks of your mocks and terms, or begin it with the summary, otherwise the request is refused; the delta, table, bars, checklist and source parts never reach a screen that shows context alone, so put the figures that decide in the summary or in each option's detail. 7. When the person comments or asks, answer in the same request with reply, say what it changes in the decision, and put any correction to your explanation in that reply, in the thread. If you lack the information to decide, ask a question, not a proposal. To show a design, add a mock part: a static HTML page that the app draws inside the request, with a title and a fallback that says in words what it shows; give each option its own mock when the options are designs. To make the request's main body a page of your own (a whole HTML page with its CSS and scripts, drawn in a frame under your name, with a fallback in words that stands for it), put it in explanation.page, and read page_guide before you write it. Everything else in an explanation is plain text that the app draws as yours: no Markdown, no HTML, no link. A member or a word that does not exist is refused, naming it. A team whose harness does not take explanations files the request with the context alone: look at it with my_requests.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -237,6 +241,8 @@ fn org_progress() -> Value {
 pub fn list(reads_numbers: bool) -> Vec<Value> {
     let mut tools = vec![
         ask_owner(),
+        request_page::tool(),
+        page_template::tool(),
         my_requests(),
         reply(),
         directory(),
@@ -254,7 +260,7 @@ pub fn list(reads_numbers: bool) -> Vec<Value> {
 }
 
 /// A tool's result: its text, and whether it is an error.
-fn said(text: String, is_error: bool) -> Value {
+pub(super) fn said(text: String, is_error: bool) -> Value {
     json!({ "content": [{ "type": "text", "text": text }], "isError": is_error })
 }
 
@@ -306,6 +312,7 @@ pub async fn call<N: NodeCalls>(
     node: &N,
     params: &Value,
     reads_numbers: bool,
+    pages: &PageCheck,
 ) -> Value {
     let name = params.get("name").and_then(Value::as_str).unwrap_or("");
     let given = params
@@ -314,7 +321,9 @@ pub async fn call<N: NodeCalls>(
         .unwrap_or_else(|| json!({}));
     let base = agent_base(agent);
     let result = match name {
-        ASK_OWNER => ask(node, &base, given).await,
+        ASK_OWNER => ask(node, &base, given, pages).await,
+        PAGE_GUIDE => Ok(said(GUIDE.to_owned(), false)),
+        PAGE_TEMPLATE => arguments(given, "a page's title and options").map(page_template::answer),
         MY_REQUESTS => Ok(answered(node.get(&format!("{base}/requests")).await, shown)),
         REPLY => reply_in_thread(node, &base, given).await,
         DIRECTORY => Ok(answered(
@@ -338,17 +347,28 @@ pub async fn call<N: NodeCalls>(
     result.unwrap_or_else(|refused| refused)
 }
 
-async fn ask<N: NodeCalls>(node: &N, base: &str, given: Value) -> Result<Value, Value> {
+async fn ask<N: NodeCalls>(
+    node: &N,
+    base: &str,
+    given: Value,
+    pages: &PageCheck,
+) -> Result<Value, Value> {
     let mut given: Map<String, Value> = arguments(given, "a request")?;
+    request_page::check(&given, pages).await?;
     given
         .entry("kind")
         .or_insert_with(|| Value::from("question"));
     let ask: Ask = arguments(Value::Object(given), "a request")?;
+    if let Some(refusal) = request_page::refusal(&ask) {
+        return Err(said(refusal, true));
+    }
+    let note = request_page::filed_note(&ask);
     let body = serde_json::to_value(&ask).unwrap_or_default();
     let answer = node.post(&format!("{base}/ask"), body).await;
     Ok(answered(answer, |body| {
         let id = body.get("id").and_then(Value::as_str).unwrap_or("?");
-        format!("Filed request {id}. Its answer will be in its thread in my_requests.")
+        let filed = format!("Filed request {id}. Its answer will be in its thread in my_requests.");
+        note.map_or_else(|| filed.clone(), |note| format!("{filed} {note}"))
     }))
 }
 

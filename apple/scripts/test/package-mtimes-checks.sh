@@ -103,8 +103,8 @@ else
   }
   check_not "a file name with a tab is refused when the manifest is written" write_package_with_tab_name
 
-  # What the script covers is what SwiftPM reads: the package declares no resource and no path of its own.
-  check_not "Package.swift declares no resource, copy, process or path that the manifest would not cover" grep -Eq 'resources:|\.copy\(|\.process\(|\bpath:|\.embedInCode\(' "$KIT/Package.swift"
+  # What the script covers is what SwiftPM reads: the package declares no path of its own, so a resource (`.copy`, `.process`) is a file or folder below its target's folder in Sources/.
+  check_not "Package.swift declares no path outside Sources and Tests, which the manifest would not cover" grep -Eq '\bpath:|\.embedInCode\(' "$KIT/Package.swift"
   REAL_FILES=$(cd "$KIT" && { find Sources Tests -type f; printf 'Package.swift\n'; [ -f Package.resolved ] && printf 'Package.resolved\n'; } | sort | tr '\n' ' ')
   bash "$MTIMES" write "$KIT" "$WORK/mtimes/real.tsv" "real" > /dev/null
   check "the manifest of the real package lists every file under Sources and Tests, Package.swift and Package.resolved, and no other" \

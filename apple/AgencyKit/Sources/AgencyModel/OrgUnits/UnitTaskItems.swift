@@ -57,6 +57,10 @@ public struct UnitProject: Equatable, Sendable, Identifiable {
     /// The team a row names: the last of those that list the project (see `UnitTask.nearestTeam`).
     public var nearestTeam: String { teams.last ?? team }
 
+    /// Whether the projects list has it. A project whose tasks are all done (n of n, with at least one task) is finished and is not in the list: this is the one rule of what the list leaves out, and
+    /// every list of projects (its count, its names, its rows, its bars) comes from `UnitTaskList.listed`, so that no list has a finished project by anyone's care.
+    public var isListed: Bool { epic.children.isEmpty || epic.children.contains { $0.status != .done } }
+
     func listed(by other: String) -> UnitProject {
         teams.contains(other) ? self : UnitProject(key: key, team: team, teams: teams + [other], epic: epic)
     }
@@ -73,17 +77,10 @@ public enum UnitTaskItems {
 
     public static func key(team: String, ref: String) -> String { "\(team)/\(ref)" }
 
-    /// The node each team of the chart runs on (`units[].team.node`); a team the chart gives no node is not in it.
-    public static func nodes(of chart: OrgChartAnswer) -> [String: String] {
-        Dictionary(chart.units.compactMap { unit in unit.team.map { (unit.id, $0.node) } }, uniquingKeysWith: { first, _ in first })
-    }
-
-    /// What makes two references one item. A reference is the runtime's own string (`app#12`, a repository without its owner), so the same string from teams on two nodes can name two items;
-    /// teams on one node read that node's boards, where a string names one. So two references are one item when the strings are equal and their teams run on the same node, and a team whose
-    /// node is not known shares its items with no other team.
-    private static func item(team: String, ref: String, nodes: [String: String]) -> String {
-        guard let node = nodes[team] else { return "team\u{0}\(team)\u{0}\(ref)" }
-        return "node\u{0}\(node)\u{0}\(ref)"
+    /// How the teams' copies of one item are taken: as one row (`merged`, a unit's tab) or one row for each team that lists it (`perTeam`, the person page, where a name is a team's).
+    public enum Copies: Sendable {
+        case merged
+        case perTeam
     }
 
     private static func refs(of team: TeamTickets) -> [String] {
@@ -91,22 +88,24 @@ public enum UnitTaskItems {
     }
 
     /// The key of each team's reference: that of the first team, in the given order, that lists the same item, so that every team's copy of an item has one key.
-    public static func keys(of teams: [TeamTickets], nodes: [String: String]) -> (_ team: String, _ ref: String) -> String {
+    /// Two references are one item when the strings are equal, whichever team and whichever node answered (docs/protocol.md, "Item references"): the org's runtimes write one string for
+    /// one item, so teams that read one board from two nodes list its items once.
+    public static func keys(of teams: [TeamTickets], copies: Copies) -> (_ team: String, _ ref: String) -> String {
+        guard copies == .merged else { return { team, ref in key(team: team, ref: ref) } }
         var first: [String: String] = [:]
         for team in teams {
-            for ref in refs(of: team) {
-                let one = item(team: team.team, ref: ref, nodes: nodes)
-                if first[one] == nil { first[one] = key(team: team.team, ref: ref) }
+            for ref in refs(of: team) where first[ref] == nil {
+                first[ref] = key(team: team.team, ref: ref)
             }
         }
         let firsts = first
-        return { team, ref in firsts[item(team: team, ref: ref, nodes: nodes)] ?? key(team: team, ref: ref) }
+        return { team, ref in firsts[ref] ?? key(team: team, ref: ref) }
     }
 
     /// The tasks of the teams (the children of each project, then the tickets in no project) and the projects, each once and in the order the nodes first gave it: an item that several teams list
     /// is one row that names them all and draws the first team's answer.
-    public static func items(of teams: [TeamTickets], nodes: [String: String] = [:]) -> (tasks: [UnitTask], projects: [UnitProject]) {
-        let keyFor = keys(of: teams, nodes: nodes)
+    public static func items(of teams: [TeamTickets], copies: Copies = .perTeam) -> (tasks: [UnitTask], projects: [UnitProject]) {
+        let keyFor = keys(of: teams, copies: copies)
         var tasks: [UnitTask] = []
         var projects: [UnitProject] = []
         var taskAt: [String: Int] = [:]

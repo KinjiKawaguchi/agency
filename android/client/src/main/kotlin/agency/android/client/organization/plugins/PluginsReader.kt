@@ -62,6 +62,7 @@ private fun isSettingValue(value: JsonElement): Boolean = when (value) {
     else -> false
 }
 
+private val ruleKinds = mapOf("atMost" to RuleKind.AT_MOST, "atLeast" to RuleKind.AT_LEAST)
 private val ruleUnits = mapOf("count" to RuleUnit.COUNT, "percent" to RuleUnit.PERCENT, "seconds" to RuleUnit.SECONDS, "ratio" to RuleUnit.RATIO)
 
 /** A target's value as the node writes it: an optional `-`, 1 to 15 digits with no leading zero, and an optional fraction of 1 to 6 digits that does not end in `0`. */
@@ -69,7 +70,7 @@ private val TARGET_VALUE = Regex("-?(0|[1-9][0-9]{0,14})(\\.[0-9]{0,5}[1-9])?")
 
 /** The rule, or `null` when its figures do not parse: the other members are checked as before and fail the answer. */
 private fun readRule(raw: JsonObject): PanelRule? {
-    raw.text("kind")
+    val kind = ruleKinds[raw.text("kind")] ?: RuleKind.OTHER
     val unit = ruleUnits[raw.text("unit")] ?: RuleUnit.RATIO
     val rule = raw.text("rule")
     val label = raw.label("label")
@@ -78,7 +79,7 @@ private fun readRule(raw: JsonObject): PanelRule? {
     val limit = raw.figure("limit")
     val beyond = raw.beyond()
     if (measure == null && "measure" in raw || limit == null && "limit" in raw || beyond == null && "beyond" in raw) return null
-    return PanelRule(rule, label, state, unit, measure, limit, beyond)
+    return PanelRule(rule, label, state, unit, measure, limit, beyond, kind)
 }
 
 /** A figure that is there as a decimal text; `null` when it is left out or is not one (the caller tells the two apart). */

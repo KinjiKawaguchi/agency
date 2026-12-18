@@ -126,6 +126,14 @@ pub trait Peers: Send + Sync {
         path: &str,
         auth: &ReadAuth,
     ) -> Result<crate::funding_overview::PeerFunding, PeerError>;
+    /// Which version of an org's definition another node holds (`routes::convergence`), by a member's signed read;
+    /// parsed leniently, and checked by the caller (`convergence`).
+    async fn get_convergence(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<crate::convergence::PeerConvergence, PeerError>;
     /// What another node says about itself (`routes::about`), by a member's signed read.
     async fn get_about(&self, node: &str, path: &str, auth: &ReadAuth) -> Result<About, PeerError>;
     async fn get_definition(

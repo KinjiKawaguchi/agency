@@ -279,16 +279,16 @@ struct UnitsPageCaptureTests {
         }
     }
 
-    @Test("while a team is read, its name stands and only its counts are a bar")
+    @Test("while a team is read, its place in the lanes is a bar")
     func stateTabWhileReading() {
         let place = UnitTeam(org: "acme", team: "app", label: "App")
         let participants = UnitParticipants.make(teams: [place]) { _ in .loading }
         for scheme in schemes {
             for width in widths {
                 let rep = capture(
-                    "units-state-tab-loading", UnitStateTab(participants: participants, onOpenTeamDesk: { _ in }, onTryAgain: {}), scheme: scheme, width: width, height: 360
+                    "units-state-tab-loading", UnitStateTab(participants: participants, onTryAgain: {}), scheme: scheme, width: width, height: 360
                 )
-                #expect(isDrawn(rep, x: 10...(Int(width) - 10), y: 60...220), "the name and the bar are drawn at \(Int(width)) (\(scheme))")
+                #expect(isDrawn(rep, x: 10...(Int(width) - 10), y: 60...220), "the bar is drawn at \(Int(width)) (\(scheme))")
             }
         }
     }

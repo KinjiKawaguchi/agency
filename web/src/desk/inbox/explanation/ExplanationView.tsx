@@ -1,6 +1,7 @@
 import { useI18n } from '../../../i18n'
 import { LinkedText } from '../../../links/LinkedText'
 import { wideFlagsOf, type BackgroundModel, type ExplanationModel } from './model'
+import { PageFrame } from '../page/PageFrame'
 import { PartView } from './PartViews'
 
 function Background({ background }: { background: BackgroundModel }) {
@@ -52,10 +53,12 @@ interface ExplanationViewProps {
   model: ExplanationModel
   /** Who wrote the request: the parts are theirs, and a caution is told as theirs. */
   author: string
+  /** The page is drawn in the open request's main area, not here. */
+  isPageApart?: boolean | undefined
 }
 
 /** What the request's author wrote to be read by someone who knows nothing of the team: the summary, the background and the parts. It is the body of the first post. */
-export function ExplanationView({ model, author }: ExplanationViewProps) {
+export function ExplanationView({ model, author, isPageApart = false }: ExplanationViewProps) {
   const alone = wideFlagsOf(model.parts)
   return (
     <div className="inbox-explanation">
@@ -64,6 +67,7 @@ export function ExplanationView({ model, author }: ExplanationViewProps) {
           <LinkedText text={model.summary} />
         </p>
       )}
+      {model.page === undefined || isPageApart ? null : <PageFrame author={author} html={model.page.html} fallback={model.page.fallback} />}
       <Background background={model.background} />
       {model.parts.length === 0 ? null : (
         <div className="inbox-exp-parts">

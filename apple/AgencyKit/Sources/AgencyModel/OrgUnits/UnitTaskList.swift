@@ -84,9 +84,20 @@ public enum UnitTaskList {
         }
     }
 
-    /// A project is kept by the priority and the assignee, and by the project filter when it names this one: a task in no project is no project.
+    /// The projects of the board that the projects list shows: the ones that are not finished (`UnitProject.isListed`).
+    public static func listed(_ projects: [UnitProject]) -> [UnitProject] { projects.filter(\.isListed) }
+
+    /// The counts on the switch between tasks and projects: the tasks not done, and the projects of the list.
+    public static func counts(tasks: [UnitTask], projects: [UnitProject]) -> (tasks: Int, projects: Int) {
+        (UnitTaskItems.openCount(tasks), listed(projects).count)
+    }
+
+    /// The tickets of the projects of the list, which the assignees offered for the projects are taken from.
+    public static func projectTickets(_ projects: [UnitProject]) -> [Ticket] { listed(projects).map(\.epic.ticket) }
+
+    /// A project is kept by the priority and the assignee, and by the project filter when it names this one: a task in no project is no project. A finished project is never kept.
     public static func projects(_ projects: [UnitProject], matching filters: TaskFilters) -> [UnitProject] {
-        projects.filter { project in
+        listed(projects).filter { project in
             guard matches(project.epic.ticket.effectivePriority, filters.priority), matches(project.epic.ticket.assignee, filters.assignee) else { return false }
             switch filters.project {
             case .all: return true

@@ -14,11 +14,15 @@ public struct UnitPageKit {
     public let plugins: UnitPluginsStore?
     /// What the teams report of what moved, which the page of a member draws as their recent activity; `nil` offers none.
     public let activity: ActivityStreamStore?
+    /// Which version of the org's definition each node holds, which the tree's foot draws; `nil` offers none.
+    public let convergence: ConvergenceStore?
 
     public init(
-        tickets: TicketsStore, outcomes: OutcomesStore? = nil, budgets: UnitBudgetKit? = nil, plugins: UnitPluginsStore? = nil, activity: ActivityStreamStore? = nil
+        tickets: TicketsStore, outcomes: OutcomesStore? = nil, budgets: UnitBudgetKit? = nil, plugins: UnitPluginsStore? = nil, activity: ActivityStreamStore? = nil,
+        convergence: ConvergenceStore? = nil
     ) {
         self.activity = activity
+        self.convergence = convergence
         self.tickets = tickets
         self.outcomes = outcomes
         self.budgets = budgets

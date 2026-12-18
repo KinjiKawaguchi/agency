@@ -54,6 +54,14 @@ pub struct Me {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub root_changes: Option<Vec<crate::root_change::RootChangeRef>>,
+    /// The held changes the root's node signed on an approval from one of the owner's devices in the last
+    /// `PENDING_ROOT_DAYS`, oldest first, so that each of the owner's devices sees what another one approved. Given only
+    /// to the owner, and always to the owner by a node that takes approvals of held changes (`[]` when none): a client
+    /// learns from its presence that the node takes them, since no capability says it (agency#4771). An older node leaves
+    /// it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub root_approvals: Option<Vec<crate::held_approval::HeldApprovalUsed>>,
     /// Present only when the caller is a guest: a member this node hosts, signed in as itself. A client then
     /// shows no funding, home nodes or owner settings, which are not the guest's to see.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -464,6 +472,12 @@ pub struct DecisionEntry {
     pub signer: Option<Id>,
     pub decided_at: Timestamp,
     pub state: DecisionState,
+    /// The request the decision answered, as the node read it when the decision was made, so that a client shows
+    /// it once the request has left the team's view: its title, explanation or page, options and thread. Only in
+    /// the answer for one decision (`GET /api/decisions/<id>`), never in the log; left out for a priority, a new
+    /// ticket, a request the node had not read, and a decision logged before the node kept it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request: Option<crate::view::Request>,
 }
 
 /// The seat or external party a decision answered for: its id, and its label as the org's definition had it

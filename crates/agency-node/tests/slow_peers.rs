@@ -128,6 +128,7 @@ async fn notifications_and_the_outbox_keep_their_pace_while_replicas_wait() {
             push: fast,
             outbox: fast,
             agent_messages: fast,
+            harness_settings: fast,
         },
     );
     // The first push pass only records what waits; a request after it is news.

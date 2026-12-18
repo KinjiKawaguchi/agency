@@ -100,10 +100,19 @@ fn route_group(template: &str) -> &'static str {
         || starts("/api/orgs/{org}/tickets")
         || starts("/api/orgs/{org}/members")
         || starts("/api/orgs/{org}/chart")
+        || starts("/api/orgs/{org}/convergence")
         || starts("/api/orgs/{org}/teams/")
     {
         "teams"
-    } else if ["/api/me", "/api/session", "/api/decisions", "/api/about"].contains(&template) {
+    } else if [
+        "/api/me",
+        "/api/session",
+        "/api/decisions",
+        "/api/decisions/{id}",
+        "/api/about",
+    ]
+    .contains(&template)
+    {
         "desk"
     } else {
         "other"

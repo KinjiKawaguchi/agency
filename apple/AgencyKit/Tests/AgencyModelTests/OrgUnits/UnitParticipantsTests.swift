@@ -64,16 +64,13 @@ struct UnitParticipantsTests {
         let read = team("app", people: [Person(id: "owner"), Person(id: "a", state: "idle")])
         let result = participants(["app": .ready(read)])
         #expect(result.lanes.map(\.presence) == [.idle])
-        guard case .ready(_, _, let working, let total, _) = result.teams[0] else { Issue.record("the team was read"); return }
-        #expect(working == 0 && total == 1)
+        #expect(result.lanes.flatMap(\.rows).map(\.person.id) == ["a"])
     }
 
-    @Test("a team's line counts the participants working, all of them and the ones who wait on the viewer")
-    func counts() {
-        let read = team("app", people: [Person(id: "a"), Person(id: "b"), Person(id: "c", state: "idle"), Person(id: "d", waitingOn: "owner")], waitingOnViewer: ["d", "c"])
-        guard case .ready(let found, _, let working, let total, let waiting) = participants(["app": .ready(read)]).teams[0] else { Issue.record("the team was read"); return }
-        #expect(found == place("app"))
-        #expect((working, total, waiting) == (3, 4, 2), "working is the team's own state, whoever the participant waits on")
+    @Test("a team that answered is said as read, with where its view came from")
+    func readTeam() {
+        let read = team("app", people: [Person(id: "a")])
+        #expect(participants(["app": .ready(read)]).teams == [.ready(place("app"), source: read.source)])
     }
 
     @Test("a team still read or one that failed lists nobody and is said as that, and a count is of the teams that answered only")
@@ -85,6 +82,8 @@ struct UnitParticipantsTests {
         #expect(result.teams[1] == .failed(place("b"), failure))
         #expect(result.lanes.flatMap(\.rows).map(\.place.team) == ["c"])
         #expect(!result.isComplete)
+        #expect(result.isReading, "a team still read is a bar in the lanes")
+        #expect(!participants(["b": .failed(failure), "c": .ready(team("c"))]).isReading, "a team that failed is not being read")
     }
 
     @Test("a unit is complete once each of its teams has answered, and a team the viewer has no read of is none of theirs")
@@ -125,6 +124,32 @@ struct UnitParticipantsTests {
     func ids() {
         let rows = participants(["a": .ready(team("a", people: [Person(id: "x")])), "b": .ready(team("b", people: [Person(id: "x")]))]).lanes.flatMap(\.rows)
         #expect(Set(rows.map(\.id)).count == 2)
+    }
+
+    // MARK: The notices above the lanes
+
+    private static let stale = #"{"kind":"replica","fetchedAt":"2026-12-02T12:00:00Z","triedAt":"2026-12-02T12:29:00Z","error":"no route"}"#
+    private static let now = ISO8601DateFormatter().date(from: "2026-12-02T12:30:00Z")!
+
+    @Test("the teams that failed are named in one line, in the unit's order, each reason once; a team being read and one read from its own node have no notice")
+    func failedNotices() throws {
+        let route = TeamFailure(reason: "no route", signInEnded: false)
+        let lines = participants([
+            "a": .failed(route), "b": .loading, "c": .failed(TeamFailure(reason: "refused", signInEnded: false)), "d": .failed(route), "e": .ready(team("e")),
+        ]).teams
+        let notices = try #require(TeamNotices.of(lines, now: Self.now))
+        #expect(notices.failed == ["A", "C", "D"])
+        #expect(notices.causes == ["no route", "refused"])
+        #expect(notices.copies.isEmpty)
+    }
+
+    @Test("a copy that could not be renewed has its own notice with the team's name; nothing to say is no notice at all")
+    func copyNotices() throws {
+        let copy = team("a", source: Self.stale)
+        let notices = try #require(TeamNotices.of(participants(["a": .ready(copy), "b": .ready(team("b"))]).teams, now: Self.now))
+        #expect(notices.failed.isEmpty && notices.causes.isEmpty)
+        #expect(notices.copies == [TeamNotices.Copy(place: place("a"), notice: try #require(copy.source.staleNotice(now: Self.now)))])
+        #expect(TeamNotices.of(participants(["a": .loading, "b": .ready(team("b"))]).teams, now: Self.now) == nil)
     }
 
     // MARK: A copy of a view

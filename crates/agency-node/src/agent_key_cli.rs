@@ -28,6 +28,8 @@ pub enum AgentKeyCommand {
     List,
     /// Revokes a grant at once, named by its fingerprint or its first 8 hex characters or more
     Revoke(RevokeArgs),
+    /// Writes one agent message to an agent of another team with an agent key's file, as the tool `message_agent` does, and prints what the tool says: exit 0 when the node took or queued it, 1 when it was refused or the text or key is not usable, 2 when the node was not reached, 3 when the node took the call and did not answer
+    SendMessage(crate::agent_message_cli::SendMessageArgs),
 }
 
 #[derive(Args)]
@@ -194,6 +196,9 @@ pub fn run(data: &DataDir, command: &AgentKeyCommand) -> Result<()> {
         AgentKeyCommand::New(args) => new_key(args),
         AgentKeyCommand::Add(args) => add(data, args, now),
         AgentKeyCommand::List => list(data, now),
+        AgentKeyCommand::SendMessage(_) => {
+            bail!("send-message is run before the data directory is read")
+        }
         AgentKeyCommand::Revoke(args) => {
             let revoked = agent_keys::revoke_grant(data, &args.fingerprint, now)
                 .map_err(|error| anyhow!(error.message))?;

@@ -5,13 +5,15 @@
 //! it, to the node of this data directory over loopback.
 use agency_adapters::files::DataDir;
 use agency_core::ports::ConfigStore;
-use agency_node::mcp::{Agent, KeyedNode, LoopbackNode, NodeCalls, Server};
+use agency_node::mcp::org_changes::UnitHolder;
+use agency_node::mcp::{opening, Agent, HeldUnit, KeyedNode, LoopbackNode, NodeCalls, Server};
 use agency_proto::client::node_id;
 use agency_proto::{AccountKey, Id};
 use anyhow::{bail, ensure, Context, Result};
 use clap::Args;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// Serves an agent's tools to its runtime over stdio, as an MCP server: ask the owner, read its requests, reply in
 /// their threads, close them once answered, read the directory, answer a message (agency#1167, agency#1186). Put it in
@@ -39,6 +41,14 @@ pub struct Mcp {
     /// directory
     #[arg(long, value_name = "URL", requires = "key")]
     node: Option<String>,
+    /// The unit the root delegated to this agent (agency unit-key-set --agent): gives it change_org, which signs each
+    /// change below the unit with the key in --unit-key and sends it to the root's node, which marks it, holds it for
+    /// its owner or refuses it
+    #[arg(long, requires = "unit_key")]
+    unit: Option<String>,
+    /// The file `agency unit-key-create --agent` wrote for this agent, read as --key is
+    #[arg(long, value_name = "FILE", requires = "unit")]
+    unit_key: Option<PathBuf>,
 }
 
 /// Where a client of this machine reaches a node that listens on `listen`: its loopback address for a node that
@@ -93,15 +103,36 @@ fn serving<N: NodeCalls>(agent: Agent, node: N, reads_numbers: bool) -> Server<N
     }
 }
 
+/// The unit `args` hold the delegated key of, if they name one.
+fn held_unit(data: &DataDir, agent: &Agent, args: &Mcp) -> Result<Option<Arc<dyn UnitHolder>>> {
+    let (Some(unit), Some(key_file)) = (&args.unit, &args.unit_key) else {
+        return Ok(None);
+    };
+    let unit = Id::parse(unit).map_err(anyhow::Error::msg)?;
+    let key = agent_key(key_file)?;
+    let held =
+        HeldUnit::new(opening(data.clone()), agent, unit, key).map_err(anyhow::Error::msg)?;
+    Ok(Some(Arc::new(held)))
+}
+
+/// `server`, holding `unit` when there is one.
+fn holding<N: NodeCalls>(server: Server<N>, unit: Option<Arc<dyn UnitHolder>>) -> Server<N> {
+    match unit {
+        Some(unit) => server.holding_unit(unit),
+        None => server,
+    }
+}
+
 pub async fn run(data: &DataDir, args: Mcp) -> Result<()> {
     let agent = Agent {
         org: Id::parse(&args.org).map_err(anyhow::Error::msg)?,
         team: Id::parse(&args.team).map_err(anyhow::Error::msg)?,
         name: args.name.clone(),
     };
+    let unit = held_unit(data, &agent, &args)?;
     if let Some(key) = &args.key {
         let node = keyed_node(data, key, args.node.as_deref())?;
-        let server = Server::new(agent, node).started().await;
+        let server = holding(Server::new(agent, node), unit).started().await;
         return serve(server.map_err(anyhow::Error::msg)?).await;
     }
     let config = data.load_config().context("cannot read config.json")?;
@@ -113,7 +144,7 @@ pub async fn run(data: &DataDir, args: Mcp) -> Result<()> {
     let node = LoopbackNode::new(base.clone()).map_err(anyhow::Error::msg)?;
     let about = node.get("/api/about").await.map_err(anyhow::Error::msg)?;
     check_offers(&about.body["capabilities"], args.reads_numbers, &base)?;
-    serve(serving(agent, node, args.reads_numbers)).await
+    serve(holding(serving(agent, node, args.reads_numbers), unit)).await
 }
 
 async fn serve<N: NodeCalls>(server: Server<N>) -> Result<()> {
@@ -125,7 +156,7 @@ async fn serve<N: NodeCalls>(server: Server<N>) -> Result<()> {
 }
 
 /// The node to call with the key in `key_file`: the one at `url`, or the node of `data` over loopback.
-fn keyed_node(data: &DataDir, key_file: &Path, url: Option<&str>) -> Result<KeyedNode> {
+pub(crate) fn keyed_node(data: &DataDir, key_file: &Path, url: Option<&str>) -> Result<KeyedNode> {
     let key = agent_key(key_file)?;
     let (base, audience) = keyed_target(data, url)?;
     KeyedNode::new(base, audience, key).map_err(anyhow::Error::msg)
@@ -273,6 +304,16 @@ mod tests {
         assert!(
             parse(&["--node", "https://work.example.com"]).is_err(),
             "a node needs a key"
+        );
+        assert!(parse(&["--unit", "dev", "--unit-key", "/u"]).is_ok());
+        assert!(
+            parse(&["--unit", "dev", "--unit-key", "/u", "--key", "/k"]).is_ok(),
+            "a unit's key beside an agent key"
+        );
+        assert!(parse(&["--unit", "dev"]).is_err(), "a unit needs its key");
+        assert!(
+            parse(&["--unit-key", "/u"]).is_err(),
+            "a key needs its unit"
         );
     }
 

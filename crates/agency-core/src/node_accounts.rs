@@ -11,12 +11,12 @@ use agency_proto::Id;
 
 /// A team this node hosts whose owner is `member` would have its owner's requests go to someone who signs nothing,
 /// so an owner of a team here is not made a node account. The teams on other nodes are their own nodes' to say
-/// (`agency status` there warns of it).
+/// (`agency status` there warns of it); a team the definition names the owner of is refused by the definition's own
+/// rules, which this node's teams then read too (`Node::hosted_teams`).
 fn refuse_an_owner(node: &Node, org: &Id, member: &Id) -> Result<()> {
-    let config = node.config();
-    let owned = config
-        .teams
-        .iter()
+    let owned = node
+        .hosted_teams()
+        .into_iter()
         .find(|hosted| &hosted.org == org && &hosted.owner == member);
     match owned {
         Some(hosted) => Err(Error::new(

@@ -38,12 +38,13 @@ struct SignInFlowGuardTests {
     @Test("the session starts only when there is a window on screen to open it over")
     func waitsForAWindow() throws {
         let flow = try Self.code(Self.flow)
-        let wait = try #require(flow.range(of: "try await WaitUntil.ready { hasPresentationWindow }"))
+        let wait = try #require(flow.range(of: "try await WaitUntil.ready(timeout: Self.windowWait) { hasPresentationWindow }"))
         let start = try #require(flow.range(of: "session.start()"))
         #expect(wait.lowerBound < start.lowerBound, "the wait is before the session is made and started")
         let ios = try Self.code("App/Access/AccessSignInFlow+UIKit.swift")
         #expect(ios.contains(".filter { $0.activationState == .foregroundActive }"), "a scene in the background, or not yet active, is not a window to present in")
         #expect(ios.contains("var hasPresentationWindow: Bool { presentationWindow != nil }"))
+        #expect(ios.contains("return windows.first(where: \\.isKeyWindow) ?? windows.first(where: { !$0.isHidden })"), "a scene whose key window is another one still has a window to open over")
         let mac = try Self.code("Mac/Access/AccessSignInFlow+AppKit.swift")
         #expect(mac.contains("var hasPresentationWindow: Bool { presentationWindow != nil }"))
     }

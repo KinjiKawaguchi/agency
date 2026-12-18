@@ -26,6 +26,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 private fun firstPage(org: String, more: Boolean = false) = HistoryPage(org, emptyList(), more)
+private fun version(number: Long) = HistoryEntry(number, true, null, SignatureCheck.VALID, null, true, null, emptyList())
+private fun page(org: String, vararg numbers: Long, more: Boolean = false) = HistoryPage(org, numbers.map(::version), more)
 
 private class Node(vararg scripts: Pair<String, List<HistoryRead>>) : OrgHistorySource {
     private val answers = scripts.associate { (org, list) -> org to list.toMutableList() }
@@ -64,7 +66,7 @@ class HistoryReadingPureTest {
         assertEquals(listOf("a"), (none as Reading.Unreadable).failures.map { it.part })
     }
 
-    @Test fun theFirstPageOfEveryOrgIsAskedForAndANodeThatDoesNotServeItMakesAnEmptyOne() = runBlocking {
+    @Test fun everyOrgIsReadFromItsFirstPageAndANodeThatDoesNotServeItMakesAnEmptyOne() = runBlocking {
         val node = Node("a" to listOf(HistoryRead.Ready(firstPage("a"))), "b" to listOf(HistoryRead.Denied))
         val answer = readHistory { Orgs(node, "a", "b") }
         assertEquals(Reading.Complete(listOf(firstPage("a"))), answer.reading)
@@ -73,6 +75,42 @@ class HistoryReadingPureTest {
         assertFalse(answer.isEnded)
         assertEquals(setOf("a" to null, "b" to null), node.asked.toSet())
         assertEquals(Reading.Complete(emptyList<HistoryPage>()), readHistory { Orgs(null, "a") }.reading)
+    }
+
+    @Test fun theWholeHistoryIsReadAPageAfterTheOtherEachAfterTheLastVersionHeldAndJoinedOldestFirst() {
+        val node = Node("a" to listOf(HistoryRead.Ready(page("a", 1, 2, more = true)), HistoryRead.Ready(page("a", 3, 4, more = true)), HistoryRead.Ready(page("a", 5))))
+        assertEquals(HistoryRead.Ready(page("a", 1, 2, 3, 4, 5)), readWholeHistory(node, "a"))
+        assertEquals(listOf("a" to null, "a" to 2L, "a" to 4L), node.asked.toList())
+    }
+
+    @Test fun aNodeThatKeepsSayingMoreIsReadAtMostTheMostPages() {
+        var asked = 0
+        val endless = OrgHistorySource { org, after -> asked++; HistoryRead.Ready(page(org, (after ?: 0) + 1, more = true)) }
+        val read = readWholeHistory(endless, "a", mostPages = 3)
+        assertEquals(3, asked)
+        assertEquals(listOf(1L, 2L, 3L), (read as HistoryRead.Ready).page.entries.map { it.version })
+        assertTrue("what was left out is not called the end", read.page.more)
+    }
+
+    @Test fun aLaterPageThatDoesNotContinueTheVersionsHeldIsOfAnotherOrgOrIsEmptyFailsTheReadAndNeverReadsAsTheEnd() {
+        listOf(page("a", 5), page("b", 3), page("a"), page("a", more = true)).forEach { later ->
+            val node = Node("a" to listOf(HistoryRead.Ready(page("a", 1, 2, more = true)), HistoryRead.Ready(later)))
+            assertEquals("$later", HistoryRead.Failed(Failure.REJECTED), readWholeHistory(node, "a"))
+        }
+    }
+
+    @Test fun aLaterPageThatIsRefusedOrFailsIsTheReadsAnswer() {
+        listOf(HistoryRead.Denied, HistoryRead.Failed(Failure.NOT_ADMITTED), HistoryRead.Failed(Failure.TRANSPORT)).forEach { later ->
+            val node = Node("a" to listOf(HistoryRead.Ready(page("a", 1, more = true)), later))
+            assertEquals(later, readWholeHistory(node, "a"))
+        }
+    }
+
+    @Test fun aSignInEndInALaterPageEndsTheReads() = runBlocking {
+        val node = Node("a" to listOf(HistoryRead.Ready(page("a", 1, more = true)), HistoryRead.Failed(Failure.NOT_ADMITTED)))
+        val answer = readHistory { Orgs(node, "a") }
+        assertTrue(answer.isEnded)
+        assertTrue(answer.reading is Reading.Unreadable)
     }
 
     @Test fun aSignInEndInAnOrgsReadOrInTheLoadEndsTheReads() = runBlocking {
@@ -85,13 +123,12 @@ class HistoryReadingPureTest {
     }
 }
 
-/** The first pages are read when the settings are shown and read again when the app returns; never in the background, and for the session that asked. */
+/** The histories are read when the settings are shown and read again when the app returns; never in the background, and for the session that asked. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-w390dp-h844dp")
 class HistoryReadingTest {
     @get:Rule val compose = createComposeRule()
     private var retry: () -> Unit = {}
-    private var end: () -> Unit = {}
 
     @Composable private fun Show(session: Any, load: () -> Organizations, reads: kotlin.coroutines.CoroutineContext = EmptyCoroutineContext) {
         val history = rememberHistory(session, load, reads)
@@ -102,9 +139,7 @@ class HistoryReadingTest {
             is Reading.Unreadable -> "failed"
         }
         Text(text, Modifier.testTag("reading"))
-        Text(if (history.isEnded) "ended" else "open", Modifier.testTag("ended"))
         retry = history.retry
-        end = history.end
     }
     private fun lifecycleOwner() = object : LifecycleOwner {
         val registry = LifecycleRegistry(this).also { it.currentState = Lifecycle.State.RESUMED }
@@ -114,7 +149,6 @@ class HistoryReadingTest {
         CompositionLocalProvider(LocalLifecycleOwner provides owner) { InboxTheme { Show(session(), load, reads) } }
     }
     private fun assertReading(text: String) = compose.onNodeWithTag("reading").assertTextEquals(text)
-    private fun assertEnded(text: String) = compose.onNodeWithTag("ended").assertTextEquals(text)
 
     @Test fun theOrgsAreReadWhenShownAndAgainWhenTheAppReturnsButNotWhileItIsAway() {
         val node = Node("a" to listOf(HistoryRead.Ready(firstPage("a"))))
@@ -122,7 +156,7 @@ class HistoryReadingTest {
         show(owner, { "s1" }) { Orgs(node, "a") }
         compose.waitForIdle()
         assertReading("whole:a")
-        assertEquals("the first read asks for the first page: no page after any version", listOf("a" to null), node.asked.toList())
+        assertEquals("the read starts at the first page: no page after any version", listOf("a" to null), node.asked.toList())
         compose.mainClock.advanceTimeBy(600_000); compose.waitForIdle()
         assertEquals("no polling while it is shown", 1, node.asked.size)
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
@@ -146,28 +180,6 @@ class HistoryReadingTest {
         compose.waitForIdle()
         assertReading("failed")
         assertEquals(1, node.asked.size)
-    }
-
-    @Test fun aSignInEndFoundByTheReadIsHandedToTheState() {
-        val node = Node("a" to listOf(HistoryRead.Failed(Failure.NOT_ADMITTED)))
-        show(lifecycleOwner(), { "s1" }) { Orgs(node, "a") }
-        compose.waitForIdle()
-        assertReading("failed")
-        assertEnded("ended")
-    }
-
-    @Test fun theEndSaidThroughTheStateStopsTheReadsAndARetryAfterItAsksNothing() {
-        val node = Node("a" to listOf(HistoryRead.Ready(firstPage("a"))))
-        show(lifecycleOwner(), { "s1" }) { Orgs(node, "a") }
-        compose.waitForIdle()
-        assertReading("whole:a")
-        assertEnded("open")
-        compose.runOnIdle { end() }
-        compose.waitForIdle()
-        assertEnded("ended")
-        compose.runOnIdle { retry() }
-        compose.waitForIdle()
-        assertEquals("a retry after the end asks nothing", 1, node.asked.size)
     }
 
     @Test fun aRetryReadsAgainAfterAFailure() {

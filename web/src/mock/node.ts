@@ -140,6 +140,7 @@ const MINUTE = 60_000
 /** Where an expired session is sent: another origin, as the access login is. */
 const SIGN_IN_URL = 'https://login.agency.test/cdn-cgi/access/login'
 const DECISIONS_PATH = '/api/decisions'
+const DECISION_PATH = /^\/api\/decisions\/([^/]+)$/
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200
 
@@ -271,7 +272,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
       outcome === 'queued' ? { kind: 'queued', attempts: 0, nextAt: new Date(now.getTime() + 5 * MINUTE).toISOString() } : { kind: outcome === 'applied' ? 'applied' : 'delivered' }
     log = [
       // The log names a decision by its envelope's id, as the real node does.
-      { id: body.id ?? `e-${log.length + 1}`, org: view.org, team: view.team, kind: body.kind, target: body.target, text: body.text, ...(body.signer === undefined ? {} : { signer: body.signer }), decidedAt: new Date().toISOString(), state, ...(body.title === undefined ? {} : { title: body.title }), ...(body.choice === undefined ? {} : { choice: body.choice }), ...(body.choiceLabel === undefined ? {} : { choiceLabel: body.choiceLabel }), ...(target === undefined || options.relayedFor?.[target.id] === undefined ? {} : { relayedFor: options.relayedFor[target.id] }) },
+      { id: body.id ?? `e-${log.length + 1}`, org: view.org, team: view.team, kind: body.kind, target: body.target, text: body.text, ...(body.signer === undefined ? {} : { signer: body.signer }), decidedAt: new Date().toISOString(), state, ...(body.title === undefined ? {} : { title: body.title }), ...(body.choice === undefined ? {} : { choice: body.choice }), ...(body.choiceLabel === undefined ? {} : { choiceLabel: body.choiceLabel }), ...(target === undefined || options.relayedFor?.[target.id] === undefined ? {} : { relayedFor: options.relayedFor[target.id] }), ...(target === undefined ? {} : { request: target }) },
       ...log,
     ]
     return json({ outcome, ...(outcome === 'queued' ? { message: 'Its node is not reachable right now.' } : {}) } satisfies DecisionResult)
@@ -363,7 +364,14 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     if (request.method === 'GET' && url.pathname === DECISIONS_PATH) {
       if (options.decisionLogFailsWith !== undefined) return failure(options.decisionLogFailsWith, 'The decision log could not be read.')
       const limit = Number(url.searchParams.get('limit') ?? DEFAULT_LIMIT)
-      return json({ entries: log.slice(0, Math.min(MAX_LIMIT, Math.max(1, limit))) } satisfies DecisionLog)
+      // The log never carries the request a decision answered: one decision read alone does.
+      return json({ entries: log.slice(0, Math.min(MAX_LIMIT, Math.max(1, limit))).map(({ request: _request, ...logged }) => logged) } satisfies DecisionLog)
+    }
+    const decisionMatch = DECISION_PATH.exec(url.pathname)
+    if (request.method === 'GET' && decisionMatch !== null) {
+      if (options.decisionLogFailsWith !== undefined) return failure(options.decisionLogFailsWith, 'The decision log could not be read.')
+      const found = log.find((one) => one.id === decodeURIComponent(decisionMatch[1] ?? ''))
+      return found === undefined ? failure(404, 'not found') : json(found satisfies DecisionEntry)
     }
     const claimed = claim.handle(request, url, () => readWrite(request))
     if (claimed !== undefined) return claimed

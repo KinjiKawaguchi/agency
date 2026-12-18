@@ -38,19 +38,23 @@ mod aims;
 pub mod api_version;
 mod applied_decisions;
 mod chart;
+mod claim_shell;
 mod claimants;
 mod claims;
+mod convergence;
 mod conversations;
 mod devices;
 mod diagnostics;
 mod funding;
 mod guests;
+mod held_approvals;
 mod history;
 mod members;
 mod metrics;
 mod orgs;
 mod outcomes;
 mod owners;
+mod page_libs;
 mod pages;
 mod plugins;
 mod progress;
@@ -67,6 +71,7 @@ mod versioned_test_route;
 use admission::{caller_of, guard, is_owner_request};
 pub(crate) use admission::{is_owner, is_same_secret};
 pub use admission::{is_via_cloudflare, SIGN_IN_AGAIN};
+pub use page_libs::LIBRARY_HEADERS;
 pub(crate) use pages::page_response;
 pub use route::Route;
 pub use telemetry::{reportable_routes, route_templates};
@@ -103,6 +108,8 @@ pub struct ClientApi {
     pub claim_attempts: Mutex<crate::attempts::Attempts>,
     /// Where the diagnostics the apps send are kept.
     pub diagnostics: Arc<dyn agency_core::ports::DiagnosticStore>,
+    /// The libraries of requests' pages, which the node fetches once and serves to its members.
+    pub page_libraries: Arc<crate::page_libraries::Libraries>,
 }
 
 pub(crate) type Shared = State<Arc<ClientApi>>;
@@ -174,7 +181,7 @@ const ROUTES: &[Route] = &[
 ];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 25] = [
+const PARTS: [&[Route]; 28] = [
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -191,6 +198,7 @@ const PARTS: [&[Route]; 25] = [
     diagnostics::ROUTES,
     claims::ROUTES,
     tickets::ROUTES,
+    convergence::ROUTES,
     conversations::ROUTES,
     funding::ROUTES,
     progress::ROUTES,
@@ -200,6 +208,8 @@ const PARTS: [&[Route]; 25] = [
     targets::ROUTES,
     unit_budget_changes::ROUTES,
     talk_custody_changes::ROUTES,
+    held_approvals::ROUTES,
+    page_libs::ROUTES,
 ];
 
 /// Every route behind the guard, as declared.
@@ -267,6 +277,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(diagnostics::routes())
         .merge(claims::routes())
         .merge(tickets::routes())
+        .merge(convergence::routes())
         .merge(conversations::routes())
         .merge(funding::routes())
         .merge(progress::routes())
@@ -276,6 +287,8 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(targets::routes())
         .merge(unit_budget_changes::routes())
         .merge(talk_custody_changes::routes())
+        .merge(held_approvals::routes())
+        .merge(page_libs::routes())
         .merge(test_routes())
         // After routing, for every route above: a local agent's write reaches only a route that declares it.
         .route_layer(middleware::from_fn(admission::confirm_local_agent))
@@ -288,9 +301,11 @@ pub fn router(api: Arc<ClientApi>) -> Router {
             claimants::with_sign_out,
         ))
         // Added after the guard, so they answer without an Access sign-in: Apple's and Google's verifiers fetch
-        // the two files, and the app redeems before it has a session.
+        // the two files, the app redeems before it has a session, and a claim link's page takes its code before
+        // any sign-in (only `/claim` itself: `/claim/continue` and every other page stay behind the guard).
         .route(ASSOCIATION_PATH, get(app_links::association))
         .route(ASSET_LINKS_PATH, get(app_links::asset_links))
         .route(REDEEM_PATH, post(handoff::redeem))
+        .route(claim_shell::CLAIM_PATH, get(claim_shell::claim))
         .with_state(api)
 }

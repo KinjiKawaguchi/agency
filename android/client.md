@@ -23,6 +23,20 @@
   the key. Signing uses that membership's id, including an owner-chosen device id.
   Device labels use the node's Unicode whitespace trimming, 1–80 code point limit
   and hidden-character rules; invalid labels fail locally with a specific message.
+- `NodeClient.heldApprovals()` is the owner's approval of a held root change, and is none unless `/api/me`
+  gives `rootApprovals` as a list (an older node leaves it out; a guest never has it; no capability names it).
+  `terms` reads `GET /api/orgs/<org>/root-changes/<id>/approval` and `approve` sends the signed approval to
+  `POST .../approve`, once, with the write token as every account write. Both texts are passed as they are:
+  the signing library reads the terms and makes the approval, and this client reads neither. The handle is
+  the node's, 1 to 64 characters of `A-Za-z0-9_-`. A 401 from `approve` is the node's refusal of an
+  approval that does not hold, not a sign-in that ended; the answer's version is a whole number above zero
+  or the send is not known.
+- A library a request's page names is read from the home node as bytes (`NodeTransport.bytes`,
+  beside the text read and sharing none of its decoding): `GET /api/page-libs?url=<address>`, with the
+  client headers and the admission credential, redirects refused, `Accept: application/octet-stream`, and a body past
+  4 MiB a failure and never a shorter body. A transport that does not read bytes refuses. The address goes into one
+  encoded query value, so it names no other path or origin. Only a node that lists `requestPages` has the client
+  (`NodeClient.pageLibraries()`); an answer other than 200 is no library. The protocol lets a guest read the libraries of its own page; the app gives a guest none (`HostModel` provides no reader to a guest), the stricter side.
 - The transport sends a write (POST, PUT or DELETE) only to a method and a path that
   `WRITE_ROUTES` lists: the writes of the app, each path matched as a whole (no
   query, extra segment, escape or dot segment). A POST and a PUT carry a body, a DELETE

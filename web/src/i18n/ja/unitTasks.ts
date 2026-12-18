@@ -103,5 +103,6 @@ export const unitTasks: Messages['unitTasks'] = {
   noMatch: { text: '条件に合うタスクはありません。', remove: '条件を外す' },
   teamsMissing: '次のチームのタスクはここにありません:',
   missing: (team) => `${team} を読めませんでした`,
+  missingFor: (team, cause) => `${team} を読めませんでした。${cause}`,
   notNamed: (team) => `${team} は、ノードの答えにありませんでした`,
 }

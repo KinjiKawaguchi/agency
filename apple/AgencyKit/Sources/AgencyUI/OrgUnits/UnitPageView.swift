@@ -6,7 +6,8 @@ import SwiftUI
 /// The page of one unit (the right side of the org screen, a screen of its own on a phone): its name, who heads it, and the tabs of what the unit has, with the frame of the tab
 /// that is shown. Each tab is an empty frame until the slice that fills it, so the page never shows a value the node has not given. Which tabs there are is decided once, by
 /// the tabs' own access (`UnitTabRow`): a tab that is not for the viewer is not offered and not mentioned, a row that waits for an answer is not drawn (one bar holds its
-/// height) and comes whole, after six seconds at the latest, and a tab asked for that is not there opens the first one that is.
+/// height) and comes whole, after six seconds at the latest, and a tab asked for that is not there opens the first one that is. The shown tab's content is drawn as soon as
+/// its own answer is in, without waiting for the row.
 struct UnitPageView<Frame: View, Actions: View>: View {
     /// The unit whose page it is; `nil` for one the chart does not have.
     let unit: ChartUnit?
@@ -27,8 +28,8 @@ struct UnitPageView<Frame: View, Actions: View>: View {
             VStack(alignment: .leading, spacing: Theme.spacing) {
                 header(unit)
                 tabs(unit, row: row)
-                if let shown = row.shown(requested: requested), row.isReady {
-                    frame(shown).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                if let drawn = row.drawn(requested: requested) {
+                    frame(drawn).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
             .task {

@@ -14,6 +14,21 @@ struct RequestDetailScreen: View {
     var layout: InboxLayout = .phone
     /// Called once a decision of this item is kept: the next item to open, or `nil` to go back to the pile.
     let onMoveOn: (String?) -> Void
+    /// Speaking into the note: made once for the request, so that listening goes on while the box is drawn again; `nil` where the app has no voice.
+    @State private var voice: VoiceInputStore?
+
+    init(
+        store: DeskStore, isDeviceReady: Bool, isDeviceChecked: Bool, itemID: String, layout: InboxLayout = .phone, voice: VoiceKit? = nil,
+        onMoveOn: @escaping (String?) -> Void
+    ) {
+        self.store = store
+        self.isDeviceReady = isDeviceReady
+        self.isDeviceChecked = isDeviceChecked
+        self.itemID = itemID
+        self.layout = layout
+        self.onMoveOn = onMoveOn
+        _voice = State(initialValue: voice.map { VoiceInputStore.forNote(of: itemID, in: store, kit: $0) })
+    }
 
     @State private var boxBottom: CGFloat?
     /// The sheet that is up: the box to decide the bar opened, or the confirmation of what is about to be sent.
@@ -42,11 +57,14 @@ struct RequestDetailScreen: View {
     }
 
     var body: some View {
-        if layout.hasBoxColumn, let item = store.item(itemID) {
-            columns(item)
-        } else {
-            oneColumn
+        Group {
+            if layout.hasBoxColumn, let item = store.item(itemID) {
+                columns(item)
+            } else {
+                oneColumn
+            }
         }
+        .environment(\.noteVoice, voice)
     }
 
     // MARK: The widest layout: the request, and the box to decide in a column of its own
@@ -63,7 +81,7 @@ struct RequestDetailScreen: View {
                 AnswerSlot(
                     item: item, draft: store.draft(for: itemID), status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isHeld: isHeld,
                     onText: { store.setText($0, for: itemID) }, onPick: { store.toggleOption($0, for: itemID) },
-                    onDecide: { decide(item) }, onComment: { comment() }
+                    onDecide: { decide(item) }, onComment: { comment() }, onPlace: { store.setPlace($0, for: itemID) }
                 )
                 .padding(Theme.gutter)
             }
@@ -88,7 +106,7 @@ struct RequestDetailScreen: View {
             .onPreferenceChange(DecideBoxBottomKey.self) { boxBottom = $0 }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let item = store.item(itemID), DecideBar.isShown(item: item, boxBottom: boxBottom) {
-                    DecideBarView(bar: DecideBar(item: item, draft: store.draft(for: itemID)), isHeld: isHeld) { sheet = .box }
+                    DecideBarView(bar: DecideBar(item: item, draft: store.draft(for: itemID)), failure: failure, isHeld: isHeld) { sheet = .box }
                 }
             }
             .sheet(item: $sheet) { sheetContent($0) }
@@ -103,12 +121,13 @@ struct RequestDetailScreen: View {
     private func detail(_ item: DeskItem, showsAnswer: Bool, proxy: ScrollViewProxy) -> some View {
         RequestDetail(
             item: item, draft: store.draft(for: itemID), status: status, now: Date(), isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked,
-            isExplanationChanged: isHeld, showsExplanation: store.listsRichRequests, onReadExplanation: { watch?.acknowledge(now: store.explanation(of: item)) }, layout: layout, showsAnswer: showsAnswer,
+            isExplanationChanged: isHeld, showsExplanation: store.listsRichRequests, onReadExplanation: { watch?.acknowledge(now: store.explanation(of: item)) }, layout: layout, showsAnswer: showsAnswer, pendingComments: store.pendingComments(for: itemID),
             onText: { store.setText($0, for: itemID) },
             onPick: { store.toggleOption($0, for: itemID) },
             onDecide: { decide(item) },
             onComment: { comment() },
-            onJumpToFirst: { withAnimation { proxy.scrollTo(RequestDetail.firstPostID, anchor: .top) } }
+            onJumpToFirst: { withAnimation { proxy.scrollTo(RequestDetail.firstPostID, anchor: .top) } },
+            onPlace: { store.setPlace($0, for: itemID) }
         )
         // Looking at a request is seeing its replies; one that comes while it is open is seen too.
         .task(id: item.replyCount) { store.seen.markSeen(item) }
@@ -135,7 +154,8 @@ struct RequestDetailScreen: View {
                         onText: { store.setText($0, for: itemID) },
                         onPick: { store.toggleOption($0, for: itemID) },
                         onDecide: { decide(item) },
-                        onComment: { comment() }
+                        onComment: { comment() },
+                        onPlace: { store.setPlace($0, for: itemID) }
                     )
                     .padding(Theme.gutter)
                 }
@@ -172,6 +192,12 @@ struct RequestDetailScreen: View {
         }
     }
 
+    /// Why the last send failed, for the bar: the box that draws it can be scrolled out of sight.
+    private var failure: String? {
+        if case .failed(let reason) = status { return reason }
+        return nil
+    }
+
     private var status: ReplyStatus {
         if store.sending.contains(itemID) { return .sending }
         if let failure = store.sendFailures[itemID] { return .failed(failure) }
@@ -184,11 +210,13 @@ struct RequestDetailScreen: View {
     }
 
     private func comment() {
-        submit(.comment(store.draft(for: itemID).text))
+        submit(.comment(store.draft(for: itemID).sentText))
     }
 
     /// The owner is asked to confirm what is about to be sent, unless they turned the confirmation off; then it is signed and sent at once.
     private func submit(_ reply: DeskReply) {
+        // What is heard after this press is not in what is signed.
+        voice?.stopForSending()
         // Nothing is signed on an explanation the owner has not been shown.
         guard !isHeld else { return }
         // The first decision after the owner has read a replaced explanation is confirmed, whatever the setting says.
