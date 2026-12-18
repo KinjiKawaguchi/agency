@@ -29,6 +29,18 @@ generates Kotlin bindings, and measures its release APK on Linux.
   `Kind::Device` signing bytes, and `completed` returns the canonical JSON of the
   signed change, the body of `POST /api/devices/changes`. A P-256 signature must have
   a low `s`: a high-`s` one never completes.
+- `read_held_terms(terms_json)` reads the answer of `GET /api/orgs/<org>/root-changes/<id>/approval`
+  strictly (a field or a kind it does not know, a change of another org than the terms', or more than
+  64 KiB is `InvalidHeldApproval`) and returns the fields an approval binds, as typed values. A client
+  draws its confirmation from this result and from nothing else.
+- `prepare_held_approval(terms_json, device, public_key, at, ends, once)` makes the approval of that
+  change: the digest of the change's fields is computed here from the parse `read_held_terms` gives,
+  never taken from anyone, and the body takes the org, root, account and newest version from the terms.
+  `ends` is after `at` and at most ten minutes later, and `once` is 32 lowercase hex characters. The
+  immutable `PreparedHeldApproval` offers `signing_text()` (kind line `agency/v1/held-approval`),
+  `change_digest()` and `completed(signature)`, which returns the canonical JSON that
+  `POST /api/orgs/<org>/root-changes/<id>/approve` takes. Which kinds a client offers, the custody of the
+  device and every check of listing, time and use remain the client's and the node's.
 - `PreparedEnvelope.signing_text()` returns a copy of the kind-prefixed UTF-8
   bytes from `Signed::signing_text`. The platform signs those bytes after its
   presence prompt. It must not re-encode the text or hash it twice.
