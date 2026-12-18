@@ -65,6 +65,7 @@ pub fn me(node: &Node, guest: &Guest) -> Result<Me> {
         node_id: agency_proto::client::node_id(&node.config().url),
         home_nodes: None,
         root_changes: None,
+        root_approvals: None,
         guest: Some(GuestRef {
             member: guest.member.clone(),
             org: guest.org.clone(),

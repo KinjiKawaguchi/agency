@@ -3,10 +3,10 @@
 //! its attributes (a value quoted or not), every comment (ended at its first `-->` or `--!>`, or at once as `<!-->` or
 //! `<!--->`) and declaration, and the text of the elements the tokenizer reads as text (`title`, `textarea`, `style`,
 //! `xmp`, `iframe`, `noembed`, `noframes`, `noscript` to their end tag, `plaintext` to the page's end). A script
-//! inside a `<template>` is not taken, since a template's content is inert, nor a classic script marked `nomodule`,
-//! which a browser that runs modules skips. A tag name is matched without case, and a script's text ends at the
-//! first `</script` followed by a space, `/` or `>`. It keeps where each script starts in the page, so that a finding
-//! names a line of the page.
+//! inside a `<template>` is not taken (its content is inert, except a declarative shadow root's, which is left too),
+//! nor a classic script marked `nomodule`, which a browser that runs modules skips. A tag name is matched without
+//! case, and a script's text ends at the first `</script` followed by a space, `/` or `>`. It keeps where each script
+//! starts in the page, so that a finding names a line of the page.
 
 /// One script of a page: its text, the byte where it starts in the page, and whether it runs as a module.
 #[derive(Clone, Debug, PartialEq, Eq)]

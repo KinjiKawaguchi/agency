@@ -124,6 +124,11 @@ pub struct NodeConfig {
     /// The plugins this node can run, in the order `GET /api/plugins` lists them. Only the machine writes them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub plugins: Vec<PluginConfig>,
+    /// The orgs whose held changes this node, their root, signs on an approval from one of the owner's devices
+    /// (`held_approvals`), as the owner turned it on at this node's terminal (`agency root-approvals`). Only the
+    /// machine writes it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub root_approvals: Vec<Id>,
 }
 
 /// Where a node keeps the org root keys it holds.
@@ -202,6 +207,7 @@ impl NodeConfig {
             local_clients: true,
             oldest_app: crate::app_floor::AppFloor::default(),
             plugins: vec![],
+            root_approvals: vec![],
         }
     }
 

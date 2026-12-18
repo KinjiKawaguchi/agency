@@ -136,6 +136,7 @@ fn hold(alice: &Running, handle: &str, change: Signed<DeviceChange>) {
         },
         signed_version: None,
         signing: None,
+        approvals: vec![],
     };
     alice.node.store().put_pending_root(&held).unwrap();
 }

@@ -34,6 +34,7 @@ mod plan_suggest_cli;
 mod progress_cli;
 mod prompt;
 mod recovery_cli;
+mod root_approvals_cli;
 mod root_sign_cli;
 mod seat_cli;
 mod seen_cli;
@@ -132,6 +133,7 @@ enum Command {
     TeamSet(team_cli::TeamSet),
     TeamRemove(team_cli::TeamRemove),
     RootSign(root_sign_cli::RootSign),
+    RootApprovals(root_approvals_cli::RootApprovals),
     RootRecovery(recovery_cli::RootRecovery),
     RootRecover(recovery_cli::RootRecover),
     RootCancelRecovery(recovery_cli::RootCancelRecovery),
@@ -326,6 +328,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::TeamSet(args) => team_cli::team_set(&node, args)?,
         Command::TeamRemove(args) => team_cli::team_remove(&node, args)?,
         Command::RootSign(args) => root_sign_cli::root_sign(&node, args).await?,
+        Command::RootApprovals(args) => root_approvals_cli::root_approvals(&node, args)?,
         Command::RootRecovery(args) => recovery_cli::root_recovery(&node, args).await?,
         Command::RootRecover(args) => recovery_cli::root_recover(&node, args).await?,
         Command::RootCancelRecovery(args) => recovery_cli::root_cancel_recovery(&node, args)?,

@@ -78,6 +78,13 @@ async fn get_me(State(api): Shared, Extension(admitted): Extension<Admitted>) ->
         };
         answer.root_changes =
             (!held.is_empty()).then(|| held.iter().map(|one| one.as_ref_for_desk()).collect());
+        let approved = match agency_core::held_approvals::used(&api.node) {
+            Ok(approved) => approved,
+            Err(error) => return refuse_error(&error),
+        };
+        // Given to the owner even when empty: its presence is how a client knows this node takes held approvals
+        // (there is no capability for it, agency#4771).
+        answer.root_approvals = Some(approved);
     }
     json_response(StatusCode::OK, &answer)
 }

@@ -393,6 +393,7 @@ fn refuses_the_listed_pages_that_would_finish() {
         "<script><!--<script></script><script>while(1){}</script>--></script>",
         "<script for=\"x\" event=\"y\">while(1){}</script>",
         "<html><head></head><frameset></frameset><script>while(1){}</script></html>",
+        "<svg><![CDATA[ a > <script>while(1){}</script> ]]></svg>",
     ] {
         assert_ne!(check(html), vec![], "{html}");
     }
