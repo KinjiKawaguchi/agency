@@ -39,7 +39,8 @@ fn approval(
     as_device: bool,
 ) -> Signed<DeviceChange> {
     let now = Timestamp::parse(&alice.node.now_text()).unwrap();
-    let device = Device::new(key.public().device_id(), "Laptop".into(), key.public(), now.clone());
+    // A label of the approval's own: the device added takes the request's.
+    let device = Device::new(key.public().device_id(), "As approved".into(), key.public(), now.clone());
     let device = custody.map_or(device.clone(), |custody| device.with_custody(custody));
     let change = DeviceChange {
         org: id(org),
@@ -201,6 +202,7 @@ async fn a_key_no_request_names_is_not_added() {
         .await
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::BadRequest, "{error:?}");
+    assert_eq!(error.message, "no device of this account waits to be added with this key");
     assert!(pending_root::waiting(&alice.node).unwrap().is_empty());
 }
 
@@ -251,12 +253,22 @@ async fn an_unreadable_record_of_approvals_taken_refuses_the_approval() {
 /// The check and the record of an approval are made under the device requests' lock: while another holds it (a
 /// command of the CLI), the node that serves takes nothing and says to try again, so two copies sent at once are
 /// never both taken.
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 async fn an_approval_is_not_taken_while_another_holds_the_requests_lock() {
     let (alice, phone, _, laptop) = ready().await;
     let held = alice.node.store().lock_device_requests(true).unwrap();
     let approved = approval(&alice, "beta", &laptop, Some(Custody::Browser), &phone, true);
-    let error = approve_first_device(&alice.node, approved.clone()).await.unwrap_err();
+    // A node that waited for the lock would block its thread until the holder lets go: the approval runs on a thread
+    // of its own, and the lock is let go after a bounded wait, so that such a node fails the test instead of hanging.
+    let (node, copy, runtime) = (alice.node.clone(), approved.clone(), tokio::runtime::Handle::current());
+    let answer = tokio::task::spawn_blocking(move || runtime.block_on(approve_first_device(&node, copy)));
+    let answer = tokio::time::timeout(std::time::Duration::from_secs(10), answer).await;
+    let Ok(answer) = answer else {
+        // Lets the waiting approval go on, so that its thread ends.
+        drop(held);
+        panic!("the node that serves does not wait for the lock");
+    };
+    let error = answer.unwrap().unwrap_err();
     assert_eq!(error.kind, ErrorKind::Unavailable, "{error:?}");
     assert!(pending_root::waiting(&alice.node).unwrap().is_empty());
     drop(held);
