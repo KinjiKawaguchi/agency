@@ -19,6 +19,7 @@ mod request_page;
 mod send;
 mod skill;
 mod tools;
+pub mod unit_figures;
 
 pub use held_unit::{opening, HeldUnit, OpenNode};
 pub use keyed_node::KeyedNode;
@@ -56,7 +57,7 @@ pub struct Server<N> {
     reads_numbers: bool,
     /// How `ask_owner` checks a request's page before it files the request.
     pages: PageCheck,
-    /// The unit whose delegated key the server holds, which gives the agent `change_org`.
+    /// The unit whose delegated key the server holds, which gives the agent `change_org` and `set_budgets_and_targets`.
     unit: Option<Arc<dyn UnitHolder>>,
 }
 
@@ -86,7 +87,8 @@ impl<N: NodeCalls> Server<N> {
         }
     }
 
-    /// The same server, holding the delegated key of a unit: the agent changes the org below it with `change_org`.
+    /// The same server, holding the delegated key of a unit: the agent changes the org below it with `change_org`, and the
+    /// budgets and targets of the units below it with `set_budgets_and_targets`.
     pub fn holding_unit(self, unit: Arc<dyn UnitHolder>) -> Self {
         Self {
             unit: Some(unit),
@@ -160,19 +162,25 @@ impl<N: NodeCalls> Server<N> {
         let mut tools = tools::list(self.reads_numbers);
         if let Some(unit) = &self.unit {
             tools.push(org_changes::tool(&unit.unit()));
+            tools.push(unit_figures::tool(&unit.unit()));
         }
         tools
     }
 
     async fn call(&self, params: &Value) -> Value {
         let name = params.get("name").and_then(Value::as_str);
+        let given = || {
+            params
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}))
+        };
         match (&self.unit, name) {
             (Some(unit), Some(org_changes::CHANGE_ORG)) => {
-                let given = params
-                    .get("arguments")
-                    .cloned()
-                    .unwrap_or_else(|| json!({}));
-                org_changes::call(&self.agent, unit.as_ref(), given).await
+                org_changes::call(&self.agent, unit.as_ref(), given()).await
+            }
+            (Some(unit), Some(unit_figures::SET_BUDGETS_AND_TARGETS)) => {
+                unit_figures::call(&self.agent, unit.as_ref(), given()).await
             }
             _ => {
                 tools::call(
