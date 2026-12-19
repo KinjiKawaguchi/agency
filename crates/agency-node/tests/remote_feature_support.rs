@@ -363,3 +363,39 @@ async fn a_release_that_hides_text_is_printed_with_a_question_mark() {
     assert!(reason.contains("release 0.2.0?gnp.exe,"), "{reason}");
     assert_eq!(hits.load(Ordering::SeqCst), 0);
 }
+
+/// The reason the org's evaluation gives for team `ext`, which it cannot read.
+async fn evaluation_reason(alice: &Running) -> String {
+    let response = Client::new()
+        .get(format!("{}/api/orgs/acme/evaluation", alice.url()))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let answer: Value = response.json().await.unwrap();
+    let ext = answer["unavailable"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|team| team["team"] == "ext")
+        .unwrap_or_else(|| panic!("ext is unavailable: {answer}"));
+    ext["reason"].as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn a_team_node_that_answers_404_or_403_to_an_evaluation_says_which() {
+    for (status, reason) in [
+        (StatusCode::NOT_FOUND, "the team's node does not give delivery numbers"),
+        (
+            StatusCode::FORBIDDEN,
+            "the team's node does not give delivery numbers to this account",
+        ),
+    ] {
+        let (alice, hits) = alice_with_team_answering(status, |alice| {
+            Some(read_ago(alice, about_of("0.3.0", None), Duration::hours(1)))
+        })
+        .await;
+        assert_eq!(evaluation_reason(&alice).await, reason, "{status}");
+        assert_eq!(hits.load(Ordering::SeqCst), 1, "{status}: the route was called");
+    }
+}
