@@ -54,15 +54,15 @@ fn j_and_k_open_the_requests_in_the_lists_order_and_stop_at_the_ends(cx: &mut Te
     press(&mut app, "j");
     assert_eq!(
         open(&mut app).as_deref(),
-        Some("d-2"),
-        "the decisions come first"
+        Some("q-1"),
+        "a question and a decision are one list"
     );
     press(&mut app, "j");
-    assert_eq!(open(&mut app).as_deref(), Some("q-1"));
+    assert_eq!(open(&mut app).as_deref(), Some("d-2"));
     press(&mut app, "j");
     assert_eq!(
         open(&mut app).as_deref(),
-        Some("q-1"),
+        Some("d-2"),
         "a step stops at the end"
     );
     press(&mut app, "k k k k");
@@ -120,7 +120,7 @@ fn below_the_wide_width_a_step_opens_the_request_in_the_lists_place(cx: &mut Tes
     );
     assert!(app.shows("inbox-item-pane"));
     press(&mut app, "j");
-    assert_eq!(open(&mut app).as_deref(), Some("d-2"));
+    assert_eq!(open(&mut app).as_deref(), Some("q-1"));
     assert!(app.shows("inbox-item-title"));
     app.click("inbox-back");
     app.answer(inbox(vec!["r-2"]));

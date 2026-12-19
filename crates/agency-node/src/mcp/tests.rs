@@ -101,6 +101,7 @@ async fn the_tools_are_listed_each_saying_when_to_use_it() {
             "reply",
             "directory",
             "close_request",
+            "move_ticket",
             "talk_reply",
             "message_agent",
             "my_messages"
@@ -542,6 +543,39 @@ async fn close_request_posts_the_request_and_its_note_to_the_agents_route() {
     assert_eq!(calls[0].2, json!({ "request": "r-1", "note": "Merged." }));
 }
 
+#[tokio::test]
+async fn move_ticket_posts_the_ticket_and_its_status_to_the_agents_route() {
+    let server = server("backend", Fake::answering(200, json!({})));
+    let moved = json!({ "ticket": "app#12", "status": "inProgress" });
+    let answer = server
+        .handle(call(1, "move_ticket", moved.clone()))
+        .await
+        .unwrap();
+    assert!(!text_of(&answer).1, "{answer}");
+    let calls = server.node.calls();
+    assert_eq!(
+        calls[0].1,
+        "/api/orgs/acme/teams/app/agents/backend/move-ticket"
+    );
+    assert_eq!(calls[0].2, moved);
+    for wrong in [
+        json!({ "ticket": "app#12" }),
+        json!({ "ticket": "app#12", "status": "closed" }),
+        json!({ "ticket": "app#12", "status": "done", "by": "alice" }),
+    ] {
+        let answer = server
+            .handle(call(2, "move_ticket", wrong.clone()))
+            .await
+            .unwrap();
+        assert!(text_of(&answer).1, "{wrong}: {answer}");
+    }
+    assert_eq!(
+        server.node.calls().len(),
+        1,
+        "nothing else reached the node"
+    );
+}
+
 fn server_reading_numbers(node: Fake) -> Server<Fake> {
     server("backend", node).reading_numbers()
 }
@@ -551,7 +585,7 @@ async fn the_tools_that_read_the_numbers_are_listed_only_to_the_agent_that_asked
     let list = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
     let plain = server("backend", Fake::answering(200, json!({})));
     let tools = plain.handle(list.clone()).await.unwrap()["result"]["tools"].clone();
-    assert_eq!(tools.as_array().unwrap().len(), 10);
+    assert_eq!(tools.as_array().unwrap().len(), 11);
     let reading = server_reading_numbers(Fake::answering(200, json!({})));
     let tools = reading.handle(list).await.unwrap()["result"]["tools"].clone();
     let names: Vec<&str> = tools
@@ -561,11 +595,11 @@ async fn the_tools_that_read_the_numbers_are_listed_only_to_the_agent_that_asked
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
     assert_eq!(
-        &names[10..],
+        &names[11..],
         ["funding_forecast", "org_progress", "org_agent_messages"]
     );
-    assert_eq!(names.len(), 13);
-    let forecast = &tools[10];
+    assert_eq!(names.len(), 14);
+    let forecast = &tools[11];
     assert_eq!(
         forecast["inputSchema"]["properties"]["tool"]["enum"],
         json!(["claude", "codex"])

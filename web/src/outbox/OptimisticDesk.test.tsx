@@ -272,7 +272,7 @@ describe('deciding without waiting for the node', () => {
     await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
     await user.type(screen.getByRole('searchbox', { name: 'Search requests' }), 'zzzz')
     expect(failedRow()).toBeDefined()
-    await user.click(screen.getByRole('button', { name: 'Questions' }))
+    await user.click(screen.getByRole('button', { name: 'Needs a signature' }))
     expect(failedRow()).toBeDefined()
   })
 

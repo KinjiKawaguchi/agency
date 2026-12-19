@@ -8,7 +8,7 @@ use agency_core::agent_keys::{admit, Call, CallAuth};
 use agency_core::agent_tools::{self, By, ToSend};
 use agency_core::{Error, Node};
 use agency_proto::agent_call::{AUDIENCE_HEADER, DATE_HEADER, KEY_HEADER, SIGNATURE_HEADER};
-use agency_proto::agent_tools::{AgentClose, AgentReply, AgentTalkReply, Ask};
+use agency_proto::agent_tools::{AgentClose, AgentMoveTicket, AgentReply, AgentTalkReply, Ask};
 use agency_proto::runtime::Decided;
 use agency_proto::Id;
 use axum::body::Bytes;
@@ -27,6 +27,7 @@ pub const ASK: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/ask";
 pub const REQUESTS: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/requests";
 pub const REPLY: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/reply";
 pub const CLOSE: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/close";
+pub const MOVE_TICKET: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/move-ticket";
 pub const TALK_REPLY: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/talk-reply";
 pub const DIRECTORY: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/directory";
 pub const ORG_VERSION: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/org-version";
@@ -43,6 +44,7 @@ enum Tool {
     Requests,
     Reply,
     Close,
+    MoveTicket,
     TalkReply,
     Directory,
     OrgVersion,
@@ -56,6 +58,7 @@ pub(super) fn routes() -> Router<Arc<super::Fed>> {
         .route(REQUESTS, get(requests))
         .route(REPLY, post(reply))
         .route(CLOSE, post(close))
+        .route(MOVE_TICKET, post(move_ticket))
         .route(TALK_REPLY, post(talk_reply))
         .route(DIRECTORY, get(directory))
         .route(ORG_VERSION, get(org_version))
@@ -81,6 +84,10 @@ async fn reply(fed: Shared, path: AgentPath, request: Request) -> Response {
 
 async fn close(fed: Shared, path: AgentPath, request: Request) -> Response {
     call(fed, path, request, Tool::Close).await
+}
+
+async fn move_ticket(fed: Shared, path: AgentPath, request: Request) -> Response {
+    call(fed, path, request, Tool::MoveTicket).await
 }
 
 async fn talk_reply(fed: Shared, path: AgentPath, request: Request) -> Response {
@@ -164,6 +171,11 @@ async fn run(
         Tool::Close => {
             let close: AgentClose = body_of(body)?;
             agent_tools::close(node, org, team, name, by, close).await?;
+            json(Ok(Decided {}))
+        }
+        Tool::MoveTicket => {
+            let moved: AgentMoveTicket = body_of(body)?;
+            agent_tools::move_ticket(node, org, team, name, by, moved).await?;
             json(Ok(Decided {}))
         }
         Tool::TalkReply => {

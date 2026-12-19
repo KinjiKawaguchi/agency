@@ -98,7 +98,6 @@ private fun InboxRows(
 }
 
 internal val InboxGroup.wordKey: String get() = when (this) {
-    InboxGroup.DECISIONS -> "kinds.decision"
-    InboxGroup.QUESTIONS -> "kinds.question"
+    InboxGroup.REQUESTS -> "kinds.request"
     InboxGroup.SIGNATURES -> "kinds.sign"
 }

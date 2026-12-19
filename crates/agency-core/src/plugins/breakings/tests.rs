@@ -246,6 +246,25 @@ fn the_node_bounds_hold_requests_by_team_and_in_all_and_notices() {
 }
 
 #[test]
+fn a_request_claimed_and_not_settled_takes_its_teams_room() {
+    let bounds = Bounds {
+        per_team: 1,
+        per_node: 2,
+        notices: 2,
+    };
+    let (first, second) = (rule("app", "a"), rule("app", "b"));
+    let record = RuleBreakings::default()
+        .observed(&first, RuleState::Broken, &[Action::Request], at(0))
+        .claimed(&first, Action::Request, call(Some("w1")), at(0))
+        .observed(&second, RuleState::Broken, &[Action::Request], at(0));
+    let found: Vec<(RuleOf, Action)> = due(&record, at(0), |_| true, bounds)
+        .into_iter()
+        .map(|one| (one.rule, one.action))
+        .collect();
+    assert_eq!(found, vec![], "app's one request is the claimed one");
+}
+
+#[test]
 fn a_record_with_a_time_the_clock_cannot_read_is_not_read() {
     let record = RuleBreakings {
         notices: vec![Timestamp::parse("2026-12-08T00:00:00Z").expect("a time")],

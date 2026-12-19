@@ -42,6 +42,10 @@ exclude_re = [
   # instead only adds that record, which is a `Message` (`is_waiting` matched it), never a `Held`, so the same replies
   # are found (agency-core conversations/answered.rs, agency#4919).
   'conversations/answered\.rs:.*replace \+ with \* in has_stopped_asking',
+  # The default `load_org_shared` wraps `load_org` for a store that keeps no parsed copy. The workspace's one org store
+  # (`DataDir`, agency-adapters files/orgs.rs) defines its own, so the default is never run (agency-core ports/store.rs,
+  # agency#4919).
+  'ports/store\.rs:.*replace OrgStore::load_org_shared -> ',
   # `already_joined` walks back from the current version while the version before still has the joiner. Versions start at
   # 1, so no node keeps a version 0: going on at version 1 reads `load_org_version(org, 0)`, which is `None`, and stops at
   # the same version (agency-core invites.rs, agency#4919).

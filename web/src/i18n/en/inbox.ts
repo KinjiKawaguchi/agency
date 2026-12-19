@@ -5,8 +5,8 @@ export const inbox = {
   search: 'Search requests',
   filter: 'Filter',
   kindsLabel: 'Kind',
-  /** What the list is sorted into. A proposal, a pending decision, and a kind this client does not know are all "Needs a decision". */
-  kinds: { all: 'All', decision: 'Needs a decision', question: 'Questions', sign: 'Needs a signature' },
+  /** What the list is sorted into. Every request (a proposal, a question, a pending decision, a kind this client does not know) is "Needs a reply". */
+  kinds: { all: 'All', request: 'Needs a reply', sign: 'Needs a signature' },
   others: 'Waiting for another member’s reply',
   filters: {
     places: 'Organizations and teams (any number)',

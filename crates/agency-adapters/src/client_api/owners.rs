@@ -232,6 +232,10 @@ mod tests {
                     tools
                 ),
                 (
+                    "POST /api/orgs/{org}/teams/{team}/agents/{name}/move-ticket".to_owned(),
+                    tools
+                ),
+                (
                     "POST /api/orgs/{org}/teams/{team}/agents/{name}/reply".to_owned(),
                     tools
                 ),
@@ -294,6 +298,7 @@ mod tests {
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/agent-messages",
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/ask",
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/close",
+                "POST /api/orgs/{org}/teams/{team}/agents/{name}/move-ticket",
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/reply",
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/talk-reply",
             ]

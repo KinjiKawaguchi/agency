@@ -27,13 +27,14 @@ fn settings() -> ApplySettings {
     ApplySettings {
         settings: TeamSettings {
             owner: id("alice"),
-            participants: vec![SettingsParticipant {
-                name: "dev".into(),
-                kind: ParticipantKind::Agent,
-                id: id("planner"),
-            }],
+            participants: vec![SettingsParticipant::new(
+                "dev",
+                ParticipantKind::Agent,
+                id("planner"),
+            )],
             talk_custody: vec![Custody::Hardware],
             plan: None,
+            practices: None,
         },
         definition: HandedDefinition(Signed::sign(Kind::Org, body, id("alice"), &root).unwrap()),
     }
