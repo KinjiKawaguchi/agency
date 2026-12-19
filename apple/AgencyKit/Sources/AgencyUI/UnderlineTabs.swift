@@ -10,6 +10,7 @@ struct UnderlineTabs<Value: Hashable>: View {
     /// What the tabs are, said by VoiceOver before the tab ("組織" before "組織図"): a name for the group, which a segmented picker had and buttons do not.
     var label: String?
     @Binding var selection: Value
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     /// The room a tab keeps at each side of its word when the row scrolls.
     private static var inset: CGFloat { 12 }
@@ -22,7 +23,7 @@ struct UnderlineTabs<Value: Hashable>: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     row(isScrolling: true)
                 }
-                .onChange(of: selection) { _, shown in withAnimation { proxy.scrollTo(shown, anchor: .center) } }
+                .onChange(of: selection) { _, shown in withAnimation(Motion.scroll(reducesMotion: reducesMotion)) { proxy.scrollTo(shown, anchor: .center) } }
                 .onAppear { proxy.scrollTo(selection, anchor: .center) }
             }
         }
