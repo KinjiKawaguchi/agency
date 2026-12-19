@@ -139,3 +139,28 @@ fn a_version_that_cannot_be_read_is_an_error_whichever_search_reads_it() {
         assert!(state.is_err(), "version {unreadable}: {state:?}");
     }
 }
+
+#[test]
+fn the_search_finds_the_first_version_that_holds_in_every_range_and_ends() {
+    // On a thread of its own, waited for at most five seconds: a search whose middle never moves fails the test
+    // instead of hanging it (its thread is left behind).
+    let (sender, found) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut wrong = Vec::new();
+        for low in 1..=9_u64 {
+            for high in low..=low + 9 {
+                for from in low..=high {
+                    let answer = first(low, high, |version| Ok(version >= from)).unwrap();
+                    if answer != from {
+                        wrong.push((low, high, from, answer));
+                    }
+                }
+            }
+        }
+        let _ = sender.send(wrong);
+    });
+    let wrong = found
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("every search ends within five seconds");
+    assert_eq!(wrong, Vec::new(), "(low, high, first that holds, found)");
+}
