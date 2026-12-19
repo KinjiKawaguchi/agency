@@ -26,6 +26,16 @@ class NodeVersionTest {
         assertEquals("v".repeat(64), client(about("v".repeat(64))).nodeVersion())
     }
 
+    @Test fun aNodeThatListsMoreThanSixtyFourCapabilitiesIsRead() {
+        listOf(65, 512, 513).forEach { count ->
+            val names = (0 until count - 1).map { "c$it" } + "pushDevice"
+            val answer = """{"contracts":{"clientApi":{"current":1,"oldest":1}},"capabilities":[${names.joinToString(",") { "\"$it\"" }}],"node":"0.8.0"}"""
+            val capabilities = client(answer).about().capabilities
+            assertEquals("$count names", count, capabilities.size)
+            assertTrue("$count names", "pushDevice" in capabilities && "c0" in capabilities)
+        }
+    }
+
     @Test fun anAnswerWithNoVersionOrOneThatIsNotTextIsNotAVersion() {
         assertEquals(Failure.INVALID_RESPONSE, refused(about(null)))
         assertEquals(Failure.INVALID_RESPONSE, refused(about("")))

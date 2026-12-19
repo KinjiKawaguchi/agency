@@ -21,6 +21,17 @@ struct AboutTests {
         #expect(try decode(#"{"capabilities":["richRequests"]}"#).has(.richRequests))
     }
 
+    @Test("a node that lists more than 64 capabilities is read, and the name past the 64th is found")
+    func manyCapabilities() throws {
+        for count in [65, 512, 513] {
+            let names = (0..<count - 1).map { "c\($0)" } + ["pushDevice"]
+            let list = try String(decoding: JSONEncoder().encode(names), as: UTF8.self)
+            let about = try decode(#"{"capabilities":"# + list + "}")
+            #expect(about.capabilities.count == count, Comment(rawValue: "\(count) names"))
+            #expect(about.has(.pushDevice) && about.capabilities.contains("c0"), Comment(rawValue: "\(count) names"))
+        }
+    }
+
     @Test("an answer from a node before the range, or without a floor, has none")
     func absent() throws {
         let older = try decode(#"{"capabilities":["webPush"]}"#)
