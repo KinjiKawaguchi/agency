@@ -5,10 +5,10 @@
 //! a key in hand (`KeyAndNode`) asks with it; one made before the pair has a key (`StartsOnAsk`, in `starting`) opens or
 //! makes the key at the first press that asks, and nothing before.
 #![cfg_attr(
-    not(test),
+    not(any(test, all(windows, feature = "windows-device-key"))),
     expect(
         dead_code,
-        reason = "the page is opened from the decide box and the talk box once the app has a key it may sign with (#2138)"
+        reason = "a build opens the page only with a key store it may sign with (`wiring`), and no release has one yet (#2138)"
     )
 )]
 use crate::talk::{PostMessage, PostOpener, TalkReady, TalkSigning};
@@ -35,6 +35,7 @@ mod approval;
 pub(crate) mod starting;
 #[cfg(test)]
 mod tests;
+pub(crate) mod wiring;
 
 /// How long the page waits before it reads the node's list again while a request waits to be approved.
 const READ_EVERY: Duration = Duration::from_secs(5);
@@ -49,6 +50,13 @@ pub trait Backend: Send {
     /// Gives the key up to sign with, once the app is added: the key moves into the signing state, and the post goes
     /// through the node's own client, which says the pair the key signs for. Consumes the backend, so nothing of the key
     /// stays behind. Only a page that says it is added calls it (`PairView::take_signing`).
+    #[cfg_attr(
+        all(windows, feature = "windows-device-key", not(test)),
+        expect(
+            dead_code,
+            reason = "the app takes the key for signing only once the page says it is added, the next step of #2138"
+        )
+    )]
     fn into_signing(self: Box<Self>) -> Option<TalkSigners>;
     /// Makes the app a new key, in place of the one the node said was removed, and holds it from then on: the old key is
     /// dropped in the same step and never signs again. Only a backend whose own last request for its pair ended in the
@@ -60,6 +68,13 @@ pub trait Backend: Send {
 /// What the app writes to agents with, once the app is added: the key's signing state and the post of the client that
 /// the key's pair came from. They are made together, from one node, so the signer of a message and the client that posts
 /// it are one sign-in's.
+#[cfg_attr(
+    all(windows, feature = "windows-device-key", not(test)),
+    expect(
+        dead_code,
+        reason = "the app takes the key for signing only once the page says it is added, the next step of #2138"
+    )
+)]
 pub struct TalkSigners {
     pub signing: TalkSigning,
     pub post: PostOpener,
@@ -68,6 +83,13 @@ pub struct TalkSigners {
 /// A node whose own client posts what the key signs, and which gives its client up for that.
 pub trait Posts {
     /// The post of the node's client, for the place of each conversation. Consumes the node.
+    #[cfg_attr(
+        all(windows, feature = "windows-device-key", not(test)),
+        expect(
+            dead_code,
+            reason = "the app takes the key for signing only once the page says it is added, the next step of #2138"
+        )
+    )]
     fn post_opener(self) -> PostOpener;
 }
 
@@ -258,6 +280,13 @@ impl PairView {
 
     /// The key and the node, handed to the app for signing: only once the node lists the key, and once. The page keeps
     /// nothing of the key afterwards (its backend is empty), so a later step asks nothing.
+    #[cfg_attr(
+        all(windows, feature = "windows-device-key", not(test)),
+        expect(
+            dead_code,
+            reason = "the app takes the key for signing only once the page says it is added, the next step of #2138"
+        )
+    )]
     pub fn take_signing(&mut self) -> Option<TalkSigners> {
         let Screen::Added { .. } = self.screen else {
             return None;
@@ -410,6 +439,7 @@ impl PairView {
                 Failure::KeyRemoved => words.pairing_key_removed(),
                 Failure::NotAsked => words.pairing_ask_failed(),
                 Failure::KeysNotStarted(why) => starting::keys_not_started_line(words, *why),
+                Failure::PairInUse => words.pairing_key_in_use(),
             },
             Screen::NotAdded { failure: None, .. } => words.pairing_not_added(),
             Screen::Waiting { .. } => words.pairing_waiting(),
@@ -417,21 +447,21 @@ impl PairView {
         }
     }
 
-    /// Whether the node said the app's key was removed: the only state where the page offers a new key.
-    fn is_key_removed(&self) -> bool {
+    /// Whether the page offers a new key: the node said the app's key was removed, or the key kept is gone or refused.
+    fn offers_new_key(&self) -> bool {
         matches!(
             self.screen,
             Screen::NotAdded {
-                failure: Some(Failure::KeyRemoved),
+                failure: Some(failure),
                 ..
-            }
+            } if failure.offers_new_key()
         )
     }
 
     /// The person pressed the button for a new key: the backend makes one, off the window's thread, once for each press that is
     /// not yet answered. No request and no read goes while it is made, and the page starts again with the new key.
     fn press_new_key(&mut self, cx: &mut Context<Self>) {
-        if !self.is_key_removed() || self.is_making_key {
+        if !self.offers_new_key() || self.is_making_key {
             return;
         }
         self.is_making_key = true;
@@ -460,7 +490,7 @@ impl PairView {
             self.is_new_key_failed = false;
             self.screen = Screen::start(&self.name(cx));
         } else {
-            self.is_new_key_failed = self.is_key_removed();
+            self.is_new_key_failed = self.offers_new_key();
         }
         cx.notify();
     }
@@ -487,9 +517,9 @@ impl PairView {
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(SignInAgain))),
             ),
             Screen::NotAdded {
-                failure: Some(Failure::KeyRemoved),
+                failure: Some(failure),
                 ..
-            } => Some(
+            } if failure.offers_new_key() => Some(
                 Button::new("pair-new-key")
                     .debug_selector(|| "pair-new-key".into())
                     .primary()
@@ -525,9 +555,9 @@ impl Render for PairView {
         let muted = cx.theme().muted_foreground;
         let fields = match &self.screen {
             Screen::NotAdded {
-                failure: Some(Failure::KeyRemoved),
+                failure: Some(failure),
                 ..
-            } => div()
+            } if failure.offers_new_key() => div()
                 .debug_selector(|| "pair-key-removed".into())
                 .max_w(px(560.))
                 .flex()

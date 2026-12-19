@@ -1,7 +1,9 @@
 //! The page where this app asks to be added: what a press does, once, and what is said of each way the request ends. The
 //! key is a fake store's, the node a fake that answers what the test says and keeps what it was asked.
 mod hold_tests;
+mod release_tests;
 mod starting_tests;
+mod wiring_tests;
 
 use super::{Added, Back, Backend, KeyAndNode, PairView, Posts, SignInAgain};
 use crate::talk::{PostMessage, PostOpener, TalkSigning};
@@ -609,7 +611,7 @@ fn a_key_the_node_says_was_removed_offers_a_new_key_and_one_press_makes_one_for_
     assert!(
         !page
             .view
-            .read_with(page.visual, |view, _| view.is_key_removed())
+            .read_with(page.visual, |view, _| view.offers_new_key())
     );
     // The next request is a fresh one, for the new key and its own code.
     page.node.lock().unwrap().ask_failure = None;

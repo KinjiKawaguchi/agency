@@ -307,3 +307,62 @@ fn a_failure_of_the_app_before_the_request_keeps_the_name_and_asks_nothing() {
         }
     );
 }
+
+/// Every failure the screen can say, each once: a new variant has to be added here, and so has to say whether it offers a key.
+fn every_failure() -> Vec<Failure> {
+    use desktop_decide::{NotStarted, Refusal, Unavailable};
+    let refusals = [
+        Refusal::NotHardware,
+        Refusal::NotGeneratedInProvider,
+        Refusal::Exportable,
+        Refusal::Archivable,
+        Refusal::NoPresencePolicy,
+    ];
+    let unavailable = [
+        Unavailable::NothingKept,
+        Unavailable::Gone,
+        Unavailable::Changed,
+        Unavailable::AlreadyKept,
+        Unavailable::NameTaken,
+        Unavailable::Failed,
+    ]
+    .into_iter()
+    .chain(refusals.map(Unavailable::Refused));
+    let not_started = [
+        NotStarted::BookUnread,
+        NotStarted::BookChanged,
+        NotStarted::BookNotWritten,
+        NotStarted::BookNotConfirmed,
+    ]
+    .into_iter()
+    .chain(unavailable.map(NotStarted::Key));
+    [
+        Failure::Unreachable,
+        Failure::SignedOut,
+        Failure::Refused,
+        Failure::KeyRemoved,
+        Failure::NotAsked,
+        Failure::PairInUse,
+    ]
+    .into_iter()
+    .chain(not_started.map(Failure::KeysNotStarted))
+    .collect()
+}
+
+#[test]
+fn a_new_key_is_offered_only_for_a_key_removed_gone_or_refused() {
+    use desktop_decide::{NotStarted, Unavailable};
+    for failure in every_failure() {
+        let is_lost = matches!(
+            failure,
+            Failure::KeyRemoved
+                | Failure::KeysNotStarted(NotStarted::Key(
+                    Unavailable::Gone | Unavailable::Refused(_)
+                ))
+        );
+        assert_eq!(failure.offers_new_key(), is_lost, "{failure:?}");
+    }
+    // A key that answers with another public key is not the app's: nothing is made beside it.
+    assert!(!Failure::KeysNotStarted(NotStarted::Key(Unavailable::Changed)).offers_new_key());
+    assert!(!Failure::PairInUse.offers_new_key());
+}

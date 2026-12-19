@@ -8,7 +8,7 @@
 use agency_proto::org::label_ok_to_write;
 use desktop_decide::{
     Approval, DeviceKey, DeviceNode, NodeFailure, NotPaired, NotStarted, Pairing, PairingStage,
-    RawKey,
+    RawKey, Unavailable,
 };
 
 /// Why the name cannot be asked under: a person is told what to change, and nothing is asked.
@@ -52,6 +52,26 @@ pub enum Failure {
     NotAsked,
     /// The app's key was not opened or made, so nothing was asked: what the key start says of why.
     KeysNotStarted(NotStarted),
+    /// Something else in this app holds the pair's key (an earlier page still finishing a step), so the key was neither opened
+    /// nor made and nothing was asked. It is let go when that ends, and the next press starts again.
+    PairInUse,
+}
+
+impl Failure {
+    /// Whether the person is offered a new key for the pair: when the node removed the key, and when the key the app keeps is
+    /// gone from the platform or refused there. Each is a key that can never sign for the pair again, and only the person's
+    /// press makes the new one, which is a new device to add. A key that answers with another public key than the one kept is
+    /// not among them: what holds its name is not the app's key, and the app makes nothing beside it.
+    #[must_use]
+    pub const fn offers_new_key(self) -> bool {
+        matches!(
+            self,
+            Self::KeyRemoved
+                | Self::KeysNotStarted(NotStarted::Key(
+                    Unavailable::Gone | Unavailable::Refused(_)
+                ))
+        )
+    }
 }
 
 /// Where the screen stands.
