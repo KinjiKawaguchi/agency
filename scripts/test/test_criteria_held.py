@@ -191,6 +191,14 @@ class Whole(unittest.TestCase):
         self.assertTrue(ok)
         self.assertIn("1 criteria test files are held", lines[0])
 
+    def test_a_pull_request_of_another_repository_that_names_the_issue_is_not_read_here(self):
+        routes = world()
+        other = {"event": "cross-referenced", "source": {"issue": {"number": 77, "pull_request": {}, "repository": {"full_name": "acme/other"}}}}
+        routes[f"repos/{REPO}/issues/5/timeline?per_page=100"] = [other, *routes[f"repos/{REPO}/issues/5/timeline?per_page=100"]]
+        ok, lines = check(routes)
+        self.assertFalse(ok)
+        self.assertIn(f"{TEST} loses or changes the line", " ".join(lines))
+
     def test_other_files_pass(self):
         files = [entry("crates/agency-core/src/units.rs", "modified", patch("-let a = 1;", "+let a = 2;")), entry("docs/x.md", "modified", patch("-a", "+b"))]
         self.assertTrue(check(world(files=files))[0])
