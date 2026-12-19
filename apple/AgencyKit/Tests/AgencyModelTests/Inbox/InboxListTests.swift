@@ -27,10 +27,10 @@ struct InboxListTests {
         let all = list.sections.flatMap { $0.items.map(\.id) }
         #expect(list.shownItemIDs(folds: InboxFolds()) == all)
         var folds = InboxFolds()
-        folds.toggle(.group("question"))
-        let question = list.sections.first { $0.key == .group("question") }?.items.map(\.id) ?? []
-        #expect(!question.isEmpty)
-        #expect(list.shownItemIDs(folds: folds) == all.filter { !question.contains($0) })
+        folds.toggle(.group("request"))
+        let requests = list.sections.first { $0.key == .group("request") }?.items.map(\.id) ?? []
+        #expect(!requests.isEmpty)
+        #expect(list.shownItemIDs(folds: folds) == all.filter { !requests.contains($0) })
         let searching = InboxList(items: items(), query: InboxQuery(text: "a"))
         #expect(searching.shownItemIDs(folds: folds) == searching.sections.flatMap { $0.items.map(\.id) })
     }
