@@ -23,6 +23,7 @@ struct MockFrame: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: title).font(.subheadline.weight(.semibold)).wrapping()
             frame
+            if let notice = Ja.Mock.notice(for: state) { Text(notice).font(.footnote).foregroundStyle(.secondary).wrapping() }
         }
         .task(id: page) { await prepare() }
     }
@@ -30,11 +31,13 @@ struct MockFrame: View {
     private var frame: some View {
         MockFrameBox(fallback: fallback) {
             if case .page(let cleaned) = state, let rules {
-                MockPageView(page: cleaned, rules: rules, onEvent: { state = state.after($0) })
+                MockPageView(page: cleaned, rules: rules, onEvent: { state = state.after($0) }).transition(.opacity)
             } else {
-                MockFallbackText(text: fallback)
+                MockFallbackText(text: fallback).transition(.opacity)
             }
         }
+        // The page takes the place of the words by cross-fading, and only by opacity, whatever the Reduce Motion setting.
+        .animation(.easeInOut(duration: 0.25), value: state.isPage)
     }
 
     /// Takes the page apart and draws what is left; any failure, and a page that did not settle, is the words.
