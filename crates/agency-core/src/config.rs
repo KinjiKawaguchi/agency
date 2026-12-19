@@ -131,6 +131,11 @@ pub struct NodeConfig {
     /// machine writes it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub root_approvals: Vec<Id>,
+    /// The org whose definition describes this node (`nodes[]`, agency#4633): its entry there gives the node's funding
+    /// threshold and narrows who may read its funding. Every other org's entry for this node is ignored. Left out, the
+    /// node takes no entry and runs with this file alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub home_org: Option<Id>,
 }
 
 /// Where a node keeps the org root keys it holds.
@@ -210,7 +215,13 @@ impl NodeConfig {
             oldest_app: crate::app_floor::AppFloor::default(),
             plugins: vec![],
             root_approvals: vec![],
+            home_org: None,
         }
+    }
+
+    /// The same configuration, described by its entry in `home_org`'s definition (`None`: by no org's).
+    pub fn with_home_org(self, home_org: Option<Id>) -> Self {
+        Self { home_org, ..self }
     }
 
     /// The same configuration with Cloudflare Access in front of the Client API.

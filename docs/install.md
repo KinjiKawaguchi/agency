@@ -614,6 +614,12 @@ The program that launches agent sessions can ask the node which subscription a n
 
 `sevenDayThreshold` is a percent from 1 to 100 (default 80).
 
+When `homeOrg` in `config.json` names an org whose definition describes this node with a threshold (`nodes[].funding.sevenDayThreshold`, which only the org's root signs), that one threshold applies to every source and the sources' own are not read. Another org's description of this node is never read.
+
+```json
+{ "homeOrg": "acme" }
+```
+
 ```sh
 agency funding pick --tool claude
 ```
