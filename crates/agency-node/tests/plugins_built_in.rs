@@ -29,13 +29,13 @@ fn open(plugins: Vec<PluginConfig>) -> anyhow::Result<(agency_node::Opened, temp
         id: id("alice"),
         label: "ALICE".into(),
     };
-    let mut config = NodeConfig::new(
+    let config = NodeConfig::new(
         "http://127.0.0.1:1",
         "127.0.0.1:1",
         account,
         "scrum",
-    );
-    config.plugins = plugins;
+    )
+    .with_plugins(plugins);
     data.save_config(&config).unwrap();
     let opened = agency_node::open(
         data,
