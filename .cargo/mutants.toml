@@ -46,6 +46,10 @@ exclude_re = [
   # (`DataDir`, agency-adapters files/orgs.rs) defines its own, so the default is never run (agency-core ports/store.rs,
   # agency#4919).
   'ports/store\.rs:.*replace OrgStore::load_org_shared -> ',
+  # `already_joined` walks back from the current version while the version before still has the joiner. Versions start at
+  # 1, so no node keeps a version 0: going on at version 1 reads `load_org_version(org, 0)`, which is `None`, and stops at
+  # the same version (agency-core invites.rs, agency#4919).
+  'invites\.rs:.*replace > with >= in already_joined',
 ]
 
 # cfg(kani) harnesses are checked by Kani and their covers, not cargo test.
