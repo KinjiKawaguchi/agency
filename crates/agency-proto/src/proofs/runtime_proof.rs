@@ -24,17 +24,18 @@ fn crypto(verifier: &PublicKey, message: &[u8], signature: &str) -> bool {
     if signature != "s" || verifier != &super::key(false) {
         return false;
     }
-    for at in ["t", "x"] {
-        for id in ["i", "x"] {
-            for hash in ["h", ""] {
-                let text = ["agency-runtime-op/v1", "\n", at, "\n", id, "\n", hash].concat();
-                if message == text.as_bytes() {
-                    return true;
-                }
-            }
-        }
-    }
-    false
+    // The same texts, read once and not compared with each of the eight: the mark, a line break, `t` or `x`, a line break, `i` or `x`, a line
+    // break, and then `h` or nothing.
+    let mark = b"agency-runtime-op/v1";
+    let shape = message.len() == mark.len() + 5 || message.len() == mark.len() + 6;
+    shape
+        && &message[..mark.len()] == mark
+        && message[mark.len()] == b'\n'
+        && matches!(message[mark.len() + 1], b't' | b'x')
+        && message[mark.len() + 2] == b'\n'
+        && matches!(message[mark.len() + 3], b'i' | b'x')
+        && message[mark.len() + 4] == b'\n'
+        && (message.len() == mark.len() + 5 || message[mark.len() + 5] == b'h')
 }
 
 #[kani::proof]
