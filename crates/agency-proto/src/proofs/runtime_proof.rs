@@ -24,8 +24,9 @@ fn crypto(verifier: &PublicKey, message: &[u8], signature: &str) -> bool {
     if signature != "s" || verifier != &super::key(false) {
         return false;
     }
-    // The same texts, read once and not compared with each of the eight: the mark, a line break, `t` or `x`, a line break, `i` or `x`, a line
-    // break, and then `h` or nothing.
+    // The message is read once, by position, and is one of the eight texts the token signs exactly when it is the mark, a line break, `t` or
+    // `x`, a line break, `i` or `x`, a line break, and then `h` or nothing: 25 bytes without the hash and 26 with it, each byte fixed or one of
+    // two, so that no other text has all of them.
     let mark = b"agency-runtime-op/v1";
     let shape = message.len() == mark.len() + 5 || message.len() == mark.len() + 6;
     shape
