@@ -32,8 +32,9 @@ pub async fn accept_message(
     org: &Id,
     team: &Id,
     signed: Signed<Message>,
+    asker: crate::unseen::Asker,
 ) -> Result<Accepted> {
-    let (hosted, doc, person) = checked(node, org, team, &signed)?;
+    let (hosted, doc, person) = checked(node, org, team, &signed, asker)?;
     let message = &signed.body;
     if crate::strict_records::is_message_taken(node, &message.id)? {
         return Ok(Accepted::Duplicate);
@@ -95,13 +96,14 @@ fn checked(
     org: &Id,
     team: &Id,
     signed: &Signed<Message>,
+    asker: crate::unseen::Asker,
 ) -> Result<(HostedTeam, SignedOrg, Person)> {
     let message = &signed.body;
     message.validate().map_err(Error::bad_request)?;
     if &message.org != org || &message.team != team {
         return Err(Error::bad_request(refusal::MISPLACED));
     }
-    let doc = node.store().load_org(org)?;
+    let doc = crate::unseen::definition_for(node, org, asker)?.map(|doc| (*doc).clone());
     let (person, custody) = signer(doc.as_ref(), signed)?;
     let person = person.clone();
     let doc = doc.ok_or_else(|| Error::internal("the org's definition is gone"))?;
