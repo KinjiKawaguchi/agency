@@ -103,14 +103,47 @@ fn a_priority_inherited_from_a_grandparent_is_passed_on_as_the_runtime_gave_it()
 }
 
 #[test]
-fn an_item_without_the_fields_reads_as_before() {
+fn the_sample_shows_parents_and_priorities_on_two_items_and_leaves_them_out_of_the_rest() {
     let view: Value = serde_json::from_str(SAMPLE).unwrap();
     let read: TeamView = serde_json::from_value(view.clone()).unwrap();
     assert_eq!(serde_json::to_value(&read).unwrap(), view);
-    assert!(read
-        .work
-        .iter()
-        .all(|item| item.parents.is_empty() && item.priority.is_none()));
+    let item = |reference: &str| {
+        read.work
+            .iter()
+            .find(|one| one.reference == reference)
+            .unwrap()
+    };
+    let inherited = item("app#12");
+    assert_eq!(
+        refs(&inherited.parents),
+        ["app#10", "app#2"],
+        "a chain, nearest first"
+    );
+    assert_eq!(inherited.priority, None);
+    assert_eq!(
+        inherited.effective_priority,
+        Some(Priority::High),
+        "from a parent"
+    );
+    let own = item("app#14");
+    assert_eq!(refs(&own.parents), ["app#10"]);
+    assert_eq!(
+        (own.priority, own.effective_priority),
+        (Some(Priority::Low), Some(Priority::Low))
+    );
+    for reference in ["app#15", "app#11", "app#9"] {
+        let bare = item(reference);
+        assert!(
+            bare.parents.is_empty() && bare.priority.is_none() && bare.effective_priority.is_none(),
+            "{reference}"
+        );
+    }
+    let (kept, _) = read.settled();
+    assert_eq!(
+        serde_json::to_value(&kept).unwrap(),
+        view,
+        "a node keeps the sample's chains as they are"
+    );
 }
 
 fn chain() -> impl Strategy<Value = (String, Vec<ParentItem>)> {
