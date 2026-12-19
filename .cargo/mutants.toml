@@ -58,6 +58,12 @@ exclude_re = [
   # age is at most `MAX_AGE_SECONDS`, and with times written to the second none was made before such a version. Reading
   # on only reads the version before it as well (agency-core team_moves.rs, agency#4919).
   'team_moves\.rs:.*replace > with >= in placed_at',
+  # `placed_at` walks back one version at a time, `earliest.body.version - 1`. Divided by 1 it loads the same version again
+  # and never ends while the team stays and the version is fresh: every test that hands a team an envelope after a
+  # second version hangs (all of envelopes_after_a_move.rs among them), which cargo-mutants reports as a timeout of the
+  # whole run, never as a survivor; no bound in a test can turn a hang in every other envelope test into a failure
+  # (agency-core team_moves.rs, agency#4919). The other `- with /` of the name, `now - at`, divides a time and does not compile.
+  'team_moves\.rs:.*replace - with / in placed_at',
 ]
 
 # cfg(kani) harnesses are checked by Kani and their covers, not cargo test.
