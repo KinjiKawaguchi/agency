@@ -24,7 +24,7 @@ class InboxInteractionTest {
             InboxTheme { InboxScreen(inboxReading(fixtureInbox()), ui, { ui = it }, {}, {}) }
         }
         compose.onNodeWithText("Make a key?").assertExists()
-        compose.onNodeWithTag("group:QUESTIONS").performClick()
+        compose.onNodeWithTag("group:REQUESTS").performClick()
         compose.onNodeWithText("Make a key?").assertDoesNotExist()
         compose.onNode(hasSetTextAction()).performTextInput("key")
         compose.onNodeWithText("Make a key?").assertExists()
@@ -32,7 +32,7 @@ class InboxInteractionTest {
         compose.onNodeWithText("No request matches").assertExists()
         compose.onNodeWithText("Remove all conditions").performScrollTo().performClick()
         compose.onNodeWithText("No request matches").assertDoesNotExist()
-        compose.onNodeWithTag("group:QUESTIONS").performClick()
+        compose.onNodeWithTag("group:REQUESTS").performClick()
         compose.onNodeWithText("Make a key?").assertExists()
     }
 

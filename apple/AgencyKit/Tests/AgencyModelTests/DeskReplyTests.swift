@@ -246,7 +246,7 @@ struct UnknownKindRequestTests {
     func shown() throws {
         let item = try item()
         #expect(item.request.kind == .unknown && item.isMine && item.group == .unrecognized)
-        #expect(InboxKindGroups.heading(of: item) == "判断が必要" && Ja.Paper.verb(.unknown) == "決める")
+        #expect(InboxKindGroups.heading(of: item) == "返信が必要" && Ja.Paper.verb(.unknown) == "決める")
     }
 
     @Test("when the node says how to answer it in a way the app knows, it is answered as any request is")

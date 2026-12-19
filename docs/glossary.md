@@ -97,10 +97,9 @@ Wire and type names (`people`, `Person`, `PersonStatus`, `answerWith`, ...) are 
 - **Request** (リクエスト). What a team asks of a member. Its kinds (`Request.kind`):
   - **Proposal** (稟議, `proposal`): approval of a document, with options. 稟議書 means the document itself, and only that.
   - **Question** (質問, `question`): the team asks something, with options or free text.
-  - **Pending decision** (`pendingDecision`, listed in the inbox as 判断が必要): a board item is blocked until someone decides. It is answered with `judge`.
-- **Inbox** (インボックス). The one screen that lists what waits for the viewer, in the three groups below, and opens one item at a time. It was the desk (机); the word 机 is not used any more. A client groups by what the viewer is asked for, and the grouping is one setting of the client (`InboxKindGroups`), the same on the web and the iPhone:
-  - **Needs a decision** (判断が必要): a proposal, a pending decision, and a kind this client does not know.
-  - **Questions** (質問): a question.
+  - **Pending decision** (`pendingDecision`, listed in the inbox under 返信が必要 with the other kinds): a board item is blocked until someone decides. It is answered with `judge`.
+- **Inbox** (インボックス). The one screen that lists what waits for the viewer, in the two groups below, and opens one item at a time. It was the desk (机); the word 机 is not used any more. A client groups by what the viewer is asked for, the same on the web, the Apple apps and Android. The owner (2026-12-17) does not tell a question and a decision apart there: both wait for the member's answer in the same way. The protocol and the node keep the kinds (`proposal`, `question`, `pendingDecision`); only the screens join them:
+  - **Needs a reply** (返信が必要): every request, whatever its kind and whether it has options or not, and a kind this client does not know. A request with options shows them.
   - **Needs a signature** (署名が必要): a change that waits for the root key's signature (`Me.rootChanges`). It is no request and is signed on the root key's node, so the inbox shows the command and does not offer to decide it.
 - **Waiting for another member's reply** (ほかのメンバーの返信待ち). A request the viewer can read but is not asked to answer: it is listed under the inbox's other items, and has no box to decide.
 - **Item reference**. The opaque string that names a work item, chosen by the team's harness: `WorkItem.ref` on the wire, and the same string in an epic's `ref`, a request's `issue`, and a participant's `holding`. Nothing in Agency parses it. One string names one item in an org: the clients take equal references from two teams, on any node, as one item. The one that decides a pending decision (`answerWith.target`) must be 1 to 120 bytes of letters, digits, and `._#-`, so a runtime maps a tracker's id that does not fit into one that does (see "Item references" in the protocol). Not shown to people as a term.
@@ -259,7 +258,7 @@ Members and people 人, agents 体, units つ, requests, conversations and progr
 | デバイス; 端末 for a device | 署名に使うブラウザとアプリ (one of them: the browser, the iPhone app, the CLI) | The owner's word for what holds a key that signs. 端末 is not used for it. |
 | チケット, 子チケット, エピック, in Japanese; Ticket, Sub-ticket, Epic, in a screen's English | タスク, 子タスク, プロジェクト; Task, Sub-task, Project | The owner's words (2026-12-02): Agency runs organizations beyond software, so a screen or document avoids development words, in Japanese and in English. The protocol, the API and the code keep `tickets`, `epic` and `WorkItem` (and `children`). プロジェクト and Project are the epic and not GitHub's Projects (a product, written 「GitHub のプロジェクト」). |
 | 端末 for a terminal | ターミナル | 端末 says nothing of which is meant; a terminal is called by its own name. |
-| 判断のお願い; 判断待ち; 相談 (相談待ち for waiting on one) | 判断が必要 (the inbox's group); 返信待ち for waiting on one | The kind `pendingDecision` is listed with the proposals. A sentence about whose answer is awaited says 「…さんの返信待ち」. |
+| 判断のお願い; 判断待ち; 相談 (相談待ち for waiting on one) | 返信が必要 (the inbox's group); 返信待ち for waiting on one | Every kind of request is listed in one group. A sentence about whose answer is awaited says 「…さんの返信待ち」. |
 | person, for a member | member (組織のメンバー) | "Person" stays for the human. |
 | manager, boss; 上司, マネージャー | head (責任者, or 部長, リーダー, 組織の長 by where) | One word for whom a unit's people report to. In English, "lead" stays the harness's own word for its lead (`role: lead`). |
 | unclaimed member; 未参加のメンバー; 席; ポジション | seat (まだ参加していない人) | A seat is not a member: it has no account, key, or device. |
@@ -278,7 +277,7 @@ Members and people 人, agents 体, units つ, requests, conversations and progr
 | 席の受け取りリンク; 申請する人 | 招待リンク; 申請者 | |
 | 外部の相談先 | 外部の関係者 | |
 | 依頼; 判断待ち | リクエスト | One word for a request. |
-| 稟議, 相談, 決裁 as a group of the inbox or a verb on it; 机; 自分待ち | 判断が必要 (the group), 質問, 署名が必要; 決める; インボックス; 返信待ち | The wire's kinds (`proposal`, `pendingDecision`) keep their names in the protocol; the inbox groups them by what the viewer is asked for. |
+| 稟議, 相談, 決裁, 判断が必要 or 質問 as a group of the inbox, or a verb on it; 机; 自分待ち | 返信が必要 (the group), 署名が必要; 決める; インボックス; 返信待ち | The wire's kinds (`proposal`, `question`, `pendingDecision`) keep their names in the protocol; the inbox lists them as one group. |
 | 通知の送り先 | 通知の送信先 | |
 | rules, TEAM.md, for a team's working rules; ルール, チームのルール | team practices (チームの進め方) | A rule (決まり) is a limit on a plugin's measure; a team's way of working is its practices. |
 | 計画; プラン (the org's intent for a team); 週の予算; 予算の状況; 応答時間の予算 | 方針; 週次予算; 予算状況; 応答時間の上限 | A subscription's own plan (Personal plan, a product tier) is the node's value and is shown as it is. |
