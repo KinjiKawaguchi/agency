@@ -484,4 +484,120 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn a_partial_runtime_answers_each_write_it_does_not_implement_as_one_that_does_not_list_it() {
+        use agency_proto::agent_message::{MessageFromAgent, RuntimeMessageFromAgent};
+        use agency_proto::conversation::RuntimeMessage;
+        use agency_proto::message::Message;
+        use agency_proto::org::{OrgDefinition, Root};
+        use agency_proto::{AccountKey, EnvelopeId, Kind, Signed};
+        let id = |text: &str| Id::parse(text).expect("an id");
+        let team = HostedTeam::new(
+            id("acme"),
+            id("app"),
+            id("alice"),
+            RuntimeCommand::of(vec![]),
+        );
+        let key = AccountKey::from_seed([1; 32]);
+        let at = "2026-12-01T12:00:00Z";
+        let expires_at = Timestamp::parse(at).expect("a time");
+        let definition = Signed::sign(
+            Kind::Org,
+            OrgDefinition::new(
+                id("acme"),
+                "Acme".into(),
+                Root::new(id("alice"), key.public()),
+                at.into(),
+            ),
+            id("alice"),
+            &key,
+        )
+        .expect("a definition");
+        let signed = Signed::sign(
+            Kind::Message,
+            Message {
+                id: EnvelopeId::from_bytes([1; 16]),
+                org: id("acme"),
+                team: id("app"),
+                to: "author".into(),
+                text: "hi".into(),
+                in_reply_to: None,
+                account: id("alice"),
+                at: at.into(),
+            },
+            id("alice"),
+            &key,
+        )
+        .expect("a message");
+        let message = RuntimeMessage {
+            signed,
+            definition,
+            by: id("alice"),
+            by_participant: "owner".into(),
+            by_label: "Alice".into(),
+            expires_at: expires_at.clone(),
+        };
+        let from_agent = RuntimeMessageFromAgent {
+            message: MessageFromAgent {
+                id: EnvelopeId::from_bytes([2; 16]),
+                org: id("acme"),
+                team: id("app"),
+                to: "author".into(),
+                from_team: id("web"),
+                from: "reviewer".into(),
+                text: "hi".into(),
+                in_reply_to: None,
+                at: at.into(),
+            },
+            expires_at,
+        };
+        let reply = AgentReply {
+            request: "r-1".into(),
+            text: "yes".into(),
+        };
+        let close = AgentClose {
+            request: "r-1".into(),
+            note: None,
+        };
+        let talk = AgentTalkReply {
+            in_reply_to: EnvelopeId::from_bytes([3; 16]),
+            text: "hi".into(),
+        };
+        let refused = |status: u16, message: &str| {
+            Some(Err::<(), _>(RuntimeError {
+                status,
+                message: message.into(),
+            }))
+        };
+        let bare: &dyn TeamRuntime = &Bare;
+        let alice = id("alice");
+        assert_eq!(
+            bare.prioritize(&team, "t-1", PriorityChoice::High, &alice, None)
+                .now_or_never(),
+            refused(404, "the team runtime does not take priorities")
+        );
+        assert_eq!(
+            bare.message(&team, message).now_or_never(),
+            refused(404, "the team runtime takes no messages")
+        );
+        assert_eq!(
+            bare.reply(&team, "author", reply).now_or_never(),
+            Some(Err(not_offered(agency_proto::agent_tools::REPLY_OP)))
+        );
+        assert_eq!(
+            bare.close(&team, "author", close).now_or_never(),
+            Some(Err(not_offered(agency_proto::agent_tools::CLOSE_OP)))
+        );
+        assert_eq!(
+            bare.agent_message(&team, from_agent).now_or_never(),
+            Some(Err(not_offered(
+                agency_proto::agent_message::AGENT_MESSAGE_OP
+            )))
+        );
+        assert_eq!(
+            bare.talk_reply(&team, "author", talk).now_or_never(),
+            Some(Err(not_offered(agency_proto::agent_tools::TALK_REPLY_OP)))
+        );
+    }
 }
