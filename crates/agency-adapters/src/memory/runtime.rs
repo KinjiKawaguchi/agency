@@ -118,6 +118,8 @@ pub struct MemoryRuntimeState {
     pub settings_handed: Vec<agency_proto::team_settings::ApplySettings>,
     /// What `applySettings` answers instead of applying them, when set: the harness's own failure.
     pub refuses_settings: Option<RuntimeError>,
+    /// The version it answers that it applied, when set: otherwise the version it was handed.
+    pub answers_applied: Option<u64>,
 }
 
 /// The two sides of a held `agentMessage` or `ask`: the runtime notifies `entered` once the call is in its hands, and
@@ -753,7 +755,7 @@ impl TeamRuntime for MemoryRuntime {
         settings: agency_proto::team_settings::ApplySettings,
     ) -> Result<agency_proto::team_settings::SettingsApplied, RuntimeError> {
         let mut state = self.0.lock().map_err(|_| poisoned())?;
-        let applied = settings.version();
+        let applied = state.answers_applied.unwrap_or(settings.version());
         state.settings_handed.push(settings);
         match &state.refuses_settings {
             Some(error) => Err(error.clone()),
