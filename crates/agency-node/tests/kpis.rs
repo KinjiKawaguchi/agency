@@ -23,6 +23,7 @@ fn revenue() -> Kpi {
             currency: Currency::parse("JPY").unwrap(),
         },
         good_when: GoodWhen::Higher,
+        shown_to_teams: false,
     }
 }
 
@@ -66,6 +67,7 @@ async fn a_kpis_label_unit_and_direction_change_and_nothing_else() {
             currency: Currency::parse("USD").unwrap(),
         }),
         good_when: Some(GoodWhen::Lower),
+        shown_to_teams: None,
     };
     kpis::change(&alice.node, &id("acme"), &id("revenue"), change).unwrap();
     let kpi = body(&alice).kpis[0].clone();

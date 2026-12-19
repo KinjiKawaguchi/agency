@@ -113,6 +113,7 @@ async fn the_chart_and_the_readings_fail_while_a_replica_cannot_be_read() {
         kind: KpiKind::Product,
         unit: KpiUnit::Percent,
         good_when: GoodWhen::Higher,
+        shown_to_teams: false,
     };
     kpis::add(&alice.node, &id("acme"), kpi).unwrap();
     let allocation = Allocation { new_feature: 40, improvement: 20, maintenance: 20, debt: 15, incident: 5 };

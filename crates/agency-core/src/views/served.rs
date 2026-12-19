@@ -66,6 +66,7 @@ impl LeftOutSaid {
 pub(crate) async fn runtime_view(node: &Node, hosted: &HostedTeam) -> Result<TeamView> {
     // The runtime is handed the definition with its view, so that its harness holds it before any message has passed.
     if let Some(definition) = node.store().load_org_shared(&hosted.org)? {
+        crate::team_figures::offer(node, &definition.body, hosted);
         node.runtime().offer_definition(definition);
     }
     let view = node

@@ -99,6 +99,16 @@ pub struct Kpi {
     #[ts(flatten)]
     pub unit: KpiUnit,
     pub good_when: GoodWhen,
+    /// Whether a team whose plan aims at this KPI may be shown its latest number (`figures` of the runtime's `view`).
+    /// Left out when false, so a definition that never sets it keeps its canonical JSON and its signature. Without the
+    /// mark no team sees a number; the mark is a person's decision, signed by the root with the rest of the definition.
+    #[serde(
+        default,
+        rename = "shownToTeams",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    #[ts(optional, as = "Option<bool>")]
+    pub shown_to_teams: bool,
 }
 
 /// What a team's plan says an epic is meant to move.

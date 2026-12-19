@@ -15,6 +15,8 @@ pub struct Change {
     pub label: Option<String>,
     pub unit: Option<KpiUnit>,
     pub good_when: Option<GoodWhen>,
+    /// Whether a team whose plan aims at the KPI may be shown its latest number (`Kpi::shown_to_teams`).
+    pub shown_to_teams: Option<bool>,
 }
 
 fn not_found(what: &str, id: &Id, org: &Id) -> Error {
@@ -58,6 +60,9 @@ pub fn change(node: &Node, org: &Id, id: &Id, change: Change) -> Result<SignedOr
         }
         if let Some(good_when) = change.good_when {
             kpi.good_when = good_when;
+        }
+        if let Some(shown) = change.shown_to_teams {
+            kpi.shown_to_teams = shown;
         }
         if *kpi == before {
             return Err(Error::new(

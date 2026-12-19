@@ -102,6 +102,7 @@ pub(crate) mod strict_records;
 pub mod talk_check;
 pub mod talk_custody_changes;
 pub mod targets;
+pub mod team_figures;
 pub(crate) mod team_moves;
 pub mod team_parties;
 pub mod teams;

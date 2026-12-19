@@ -349,6 +349,7 @@ pub fn kpi(raw: &str, label: &str, unit: KpiUnit) -> Kpi {
         kind: KpiKind::Business,
         unit,
         good_when: GoodWhen::Higher,
+        shown_to_teams: false,
     }
 }
 
@@ -371,6 +372,24 @@ pub fn org_with_outcomes(root: &AccountKey, org: &SignedOrg) -> serde_json::Valu
     lead_time.kind = KpiKind::Product;
     lead_time.good_when = GoodWhen::Lower;
     body.kpis = vec![kpi("revenue", "Revenue", yen), activation, lead_time];
+    let plan = TeamPlan::new(allocation(), 500).with_aims(vec![aim("app#10", "activation")]);
+    body.teams_mut()[0].plan = Some(plan);
+    let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+    assert!(verify_successor(org, &signed).is_ok());
+    serde_json::json!({ "canonical": canonical_of(&signed.body).unwrap(), "signature": signed.signature, "digest": signed.digest() })
+}
+
+/// `org_with_outcomes` with the KPI `activation` marked as shown to the teams whose plans aim at it (`shownToTeams`), and
+/// `revenue` left unmarked, which leaves the field out.
+pub fn org_with_shared_kpi(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
+    let mut body = OrgDefinition::successor_of(org, AT.into());
+    let yen = KpiUnit::Money {
+        currency: Currency::parse("JPY").unwrap(),
+    };
+    let mut activation = kpi("activation", "Activation", KpiUnit::Percent);
+    activation.kind = KpiKind::Product;
+    activation.shown_to_teams = true;
+    body.kpis = vec![kpi("revenue", "Revenue", yen), activation];
     let plan = TeamPlan::new(allocation(), 500).with_aims(vec![aim("app#10", "activation")]);
     body.teams_mut()[0].plan = Some(plan);
     let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();

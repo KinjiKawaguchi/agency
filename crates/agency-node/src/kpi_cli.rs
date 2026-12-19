@@ -86,6 +86,9 @@ pub struct KpiAdd {
     /// Which way is better
     #[arg(long, value_enum)]
     good_when: Better,
+    /// Let the harness of a team whose plan aims at this KPI be handed its latest number (the owner's decision: without it the team is told only that the number is not shared)
+    #[arg(long)]
+    shown_to_teams: bool,
 }
 
 /// Changes a KPI's label, unit, or direction (on the root key's node)
@@ -104,6 +107,9 @@ pub struct KpiSet {
     currency: Option<String>,
     #[arg(long, value_enum)]
     good_when: Option<Better>,
+    /// `true` lets the harness of a team whose plan aims at this KPI be handed its latest number; `false` takes it back
+    #[arg(long)]
+    shown_to_teams: Option<bool>,
 }
 
 /// Takes a KPI out of the definition; refused while a team's plan aims at it or a unit has a target for it (on the root
@@ -154,6 +160,7 @@ pub fn kpi_add(node: &Node, args: KpiAdd) -> Result<()> {
         kind: args.kind.into(),
         unit: unit_of(args.unit, args.currency.as_deref())?,
         good_when: args.good_when.into(),
+        shown_to_teams: args.shown_to_teams,
     };
     let doc = kpis::add(node, &id(&args.org)?, kpi)?;
     report(format!("Added KPI {} to org {}", args.kpi, args.org), &doc);
@@ -170,6 +177,7 @@ pub fn kpi_set(node: &Node, args: KpiSet) -> Result<()> {
         label: args.label,
         unit,
         good_when: args.good_when.map(Into::into),
+        shown_to_teams: args.shown_to_teams,
     };
     let doc = kpis::change(node, &id(&args.org)?, &id(&args.kpi)?, change)?;
     report(

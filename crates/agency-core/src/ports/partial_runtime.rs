@@ -24,6 +24,13 @@ use async_trait::async_trait;
 #[async_trait]
 pub trait PartialRuntime: Send + Sync {
     fn offer_definition(&self, _definition: std::sync::Arc<agency_proto::org::SignedOrg>) {}
+    fn offer_figures(
+        &self,
+        _team: &HostedTeam,
+        _as_of: String,
+        _figures: Vec<agency_proto::figures::KpiFigure>,
+    ) {
+    }
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError>;
     async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.view(team).await
@@ -215,6 +222,15 @@ pub trait PartialRuntime: Send + Sync {
 impl<T: PartialRuntime> TeamRuntime for T {
     fn offer_definition(&self, definition: std::sync::Arc<agency_proto::org::SignedOrg>) {
         PartialRuntime::offer_definition(self, definition)
+    }
+
+    fn offer_figures(
+        &self,
+        team: &HostedTeam,
+        as_of: String,
+        figures: Vec<agency_proto::figures::KpiFigure>,
+    ) {
+        PartialRuntime::offer_figures(self, team, as_of, figures)
     }
 
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {

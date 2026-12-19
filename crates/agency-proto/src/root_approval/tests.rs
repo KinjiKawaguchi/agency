@@ -592,6 +592,7 @@ fn with_aims(aims: Vec<crate::outcome::Aim>) -> OrgDefinition {
         kind: KpiKind::Product,
         unit: KpiUnit::Percent,
         good_when: GoodWhen::Higher,
+        shown_to_teams: false,
     }];
     let allocation = Allocation {
         new_feature: 100,
