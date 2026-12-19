@@ -6,7 +6,7 @@ mod common;
 use agency_core::harness_settings::{hand_due, Outcome};
 use agency_proto::org::{Allocation, TeamPlan};
 use agency_proto::runtime::{Describe, RuntimeError};
-use agency_proto::team_settings::APPLY_SETTINGS_OP;
+use agency_proto::team_settings::{AGENT_SETTINGS_FEATURE, APPLY_SETTINGS_OP};
 use common::{alice, id};
 
 fn describing(ops: &[&str]) -> Describe {
@@ -117,4 +117,44 @@ async fn a_harness_that_does_not_take_them_is_never_run_for_them() {
     assert!(memory.lock().unwrap().settings_handed.is_empty());
     let kept = alice.node.harness_settings().of(&id("acme"), &id("app")).unwrap();
     assert_eq!(kept.outcome, Outcome::NotTaken);
+}
+
+/// Signs a version of acme written in units, whose team `app` works by `practices`.
+fn give_app_practices(node: &agency_core::node::Node, practices: &str) {
+    agency_core::orgs::amend(node, &id("acme"), |body| {
+        let app = agency_proto::org_units::OrgUnit::new(id("app"), "app")
+            .with_team(node.config().url)
+            .with_practices(Some(practices.to_owned()));
+        *body = agency_proto::org_units::lift(body)
+            .unwrap()
+            .with_units(vec![app]);
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[tokio::test]
+async fn the_teams_practices_reach_only_a_harness_that_lists_agent_settings() {
+    let (alice, memory) = alice().await;
+    let node = &alice.node;
+    give_app_practices(node, "One pull request for each ticket.");
+    memory.lock().unwrap().node_writes.description =
+        Some(Ok(describing(&["describe", "view", "decide", APPLY_SETTINGS_OP])));
+    hand_due(node).await;
+    assert_eq!(
+        memory.lock().unwrap().settings_handed[0].settings.practices,
+        None,
+        "a harness that does not list the feature is handed the settings without them"
+    );
+
+    let mut takes = describing(&["describe", "view", "decide", APPLY_SETTINGS_OP]);
+    takes.features = vec![AGENT_SETTINGS_FEATURE.to_owned()];
+    memory.lock().unwrap().node_writes.description = Some(Ok(takes));
+    hand_due(node).await;
+    let state = memory.lock().unwrap();
+    assert_eq!(state.settings_handed.len(), 2, "a harness that starts listing it is handed them");
+    assert_eq!(
+        state.settings_handed[1].settings.practices.as_deref(),
+        Some("One pull request for each ticket.")
+    );
 }
