@@ -20,6 +20,7 @@ fn kpi(raw: &str) -> Kpi {
         kind: KpiKind::Product,
         unit: KpiUnit::Count,
         good_when: GoodWhen::Higher,
+        shown_to_teams: false,
     }
 }
 

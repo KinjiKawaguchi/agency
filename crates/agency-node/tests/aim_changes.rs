@@ -32,6 +32,7 @@ fn kpi(name: &str, label: &str) -> Kpi {
         kind: KpiKind::Product,
         unit: KpiUnit::Percent,
         good_when: GoodWhen::Higher,
+        shown_to_teams: false,
     }
 }
 

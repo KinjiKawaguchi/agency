@@ -531,6 +531,7 @@ async fn a_new_kpi_label_that_could_reorder_a_line_is_refused() {
         kind: KpiKind::Product,
         unit: KpiUnit::Count,
         good_when: GoodWhen::Higher,
+        shown_to_teams: false,
     };
     let refused =
         agency_core::kpis::add(&alice.node, &id("acme"), kpi("Revenue\u{202E}x")).unwrap_err();

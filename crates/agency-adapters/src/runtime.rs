@@ -21,6 +21,7 @@ use agency_proto::conversation::{
 };
 use agency_proto::create_ticket::{NewTicket, TicketCreated, CREATE_TICKET_OP};
 use agency_proto::envelope::EnvelopeKind;
+use agency_proto::figures::KpiFigure;
 use agency_proto::metrics::SeriesKind;
 use agency_proto::org::SignedOrg;
 use agency_proto::participant_metrics::ParticipantMetrics;
@@ -254,12 +255,17 @@ impl<T: Clone> Shared<T> {
 /// or after the runtime has been failing for this long).
 pub const MAX_STALE: Duration = Duration::from_secs(60);
 
+/// The time a team's figures are as of, and the figures.
+type OfferedFigures = (String, Vec<KpiFigure>);
+
 /// What a runtime keeps and shares between calls. `CommandRuntime` holds it in an `Arc` so that a refresh in
 /// the background can own it.
 struct Inner {
     described: Descriptions,
     /// The latest definition the node offered for each org, handed to the runtime with its `view` (agency#2834).
     definitions: Mutex<HashMap<Id, Arc<SignedOrg>>>,
+    /// The figures the node offered for each team, and the time of the offer, handed to the runtime with its `view` when it lists `figures`.
+    figures: Mutex<HashMap<(Id, Id), OfferedFigures>>,
     views: Swr<TeamView>,
     usage: Shared<TokenUsage>,
     /// Participant metrics, kept for each range and time zone like usage.
@@ -332,6 +338,7 @@ impl CommandRuntime {
         let inner = Inner {
             described: Descriptions::default(),
             definitions: Mutex::default(),
+            figures: Mutex::default(),
             views: Swr::new(VIEW_KEPT, MAX_STALE),
             usage: Shared::new(USAGE_KEPT),
             participants: Shared::new(USAGE_KEPT),
@@ -464,6 +471,25 @@ impl Inner {
         Some(Box::new(HandedDefinition(SignedOrg::clone(definition))))
     }
 
+    /// The figures handed with `view`: the ones last offered for the team, and only to a runtime that lists `figures`.
+    fn figures_for(
+        &self,
+        team: &HostedTeam,
+        described: &Describe,
+    ) -> (Option<String>, Option<Vec<KpiFigure>>) {
+        if !described.takes_figures() {
+            return (None, None);
+        }
+        let held = self.figures.lock().ok();
+        match held
+            .as_ref()
+            .and_then(|held| held.get(&(team.org.clone(), team.team.clone())))
+        {
+            Some((as_of, figures)) => (Some(as_of.clone()), Some(figures.clone())),
+            None => (None, None),
+        }
+    }
+
     /// One run of the team's view, checked.
     async fn run_view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.run_view_within(team, TIMEOUT).await
@@ -476,7 +502,8 @@ impl Inner {
         timeout: Duration,
     ) -> Result<TeamView, RuntimeError> {
         let result = async {
-            self.ensure_described(team, |_| true).await?;
+            let described = self.ensure_described(team, |_| true).await?;
+            let (as_of, figures) = self.figures_for(team, &described);
             let view: TeamView = call_within(
                 &team.runtime,
                 &request(
@@ -484,6 +511,8 @@ impl Inner {
                     RuntimeCall::View {
                         team_turn: true,
                         definition: self.definition_for(&team.org),
+                        as_of,
+                        figures,
                     },
                 ),
                 timeout,
@@ -664,6 +693,12 @@ impl TeamRuntime for CommandRuntime {
         let org = definition.body.org.clone();
         if let Ok(mut held) = self.inner.definitions.lock() {
             held.insert(org, definition);
+        }
+    }
+
+    fn offer_figures(&self, team: &HostedTeam, as_of: String, figures: Vec<KpiFigure>) {
+        if let Ok(mut held) = self.inner.figures.lock() {
+            held.insert((team.org.clone(), team.team.clone()), (as_of, figures));
         }
     }
 

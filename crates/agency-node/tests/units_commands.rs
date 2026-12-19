@@ -297,6 +297,7 @@ async fn a_plan_and_its_aims_are_kept_in_units_and_a_team_that_runs_here_is_not_
             currency: Currency::parse("JPY").unwrap(),
         },
         good_when: GoodWhen::Higher,
+        shown_to_teams: false,
     };
     kpis::add(node, &acme(), revenue).unwrap();
     let plan = agency_proto::org::TeamPlan::new(
