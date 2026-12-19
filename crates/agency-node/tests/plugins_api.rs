@@ -40,7 +40,7 @@ async fn with_plugins() -> Running {
     alice
         .node
         .update_config(|config| {
-            config.plugins = vec![
+            *config = config.clone().with_plugins(vec![
                 PluginConfig::command(
                     id("uptime"),
                     "Uptime",
@@ -58,7 +58,7 @@ async fn with_plugins() -> Running {
                     PluginKeyConfig::new("Second token", UNSET_KEY),
                     PluginKeyConfig::new("Short token", SHORT_KEY),
                 ]),
-            ]
+            ])
         })
         .unwrap();
     alice

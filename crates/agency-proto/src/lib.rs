@@ -73,6 +73,7 @@ pub mod timestamp;
 pub mod unit_budgets;
 pub mod unit_keys;
 pub mod usage;
+pub mod verdict;
 pub mod view;
 pub mod wire;
 pub mod work_parents;

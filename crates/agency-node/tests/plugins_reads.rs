@@ -89,7 +89,11 @@ async fn the_reads_of_one_pass_do_not_start_together() {
     .with_timeout_seconds(1);
     alice
         .node
-        .update_config(|config| config.plugins.push(lint))
+        .update_config(|config| {
+            let mut list = config.plugins().to_vec();
+            list.push(lint);
+            *config = config.clone().with_plugins(list)
+        })
         .unwrap();
     alice.describe_plugins().await.unwrap();
     let (status, on) = owner(&alice, Method::POST, "/api/plugins/lint/on", None).await;
@@ -164,7 +168,7 @@ async fn settings_the_plugins_current_describe_does_not_take_are_settings_change
     let changed = deps(dir.path()).with_timeout_seconds(2);
     alice
         .node
-        .update_config(|config| config.plugins = vec![changed])
+        .update_config(|config| *config = config.clone().with_plugins(vec![changed]))
         .unwrap();
     later(&alice, 300);
     let before = calls(dir.path());
@@ -200,7 +204,7 @@ async fn a_plugin_whose_describe_no_longer_speaks_agency_plugin_1_is_not_run() {
     let changed = deps(dir.path()).with_timeout_seconds(2);
     alice
         .node
-        .update_config(|config| config.plugins = vec![changed])
+        .update_config(|config| *config = config.clone().with_plugins(vec![changed]))
         .unwrap();
     later(&alice, 300);
     let before = calls(dir.path());
@@ -234,7 +238,7 @@ async fn nothing_is_read_for_a_plugin_off_or_no_longer_available_or_a_unit_no_lo
     in_units(&alice, &["app"]);
     alice
         .node
-        .update_config(|config| config.plugins = vec![])
+        .update_config(|config| *config = config.clone().with_plugins(vec![]))
         .unwrap();
     assert_eq!(alice.read_plugins().await, 0, "no longer available");
 }
@@ -305,7 +309,11 @@ async fn a_plugin_that_waits_for_its_timeout_holds_back_only_its_own_reads() {
     .with_timeout_seconds(2);
     alice
         .node
-        .update_config(|config| config.plugins.push(lint))
+        .update_config(|config| {
+            let mut list = config.plugins().to_vec();
+            list.push(lint);
+            *config = config.clone().with_plugins(list)
+        })
         .unwrap();
     alice.describe_plugins().await.unwrap();
     owner(&alice, Method::POST, "/api/plugins/lint/on", None).await;
@@ -353,7 +361,7 @@ async fn a_read_describes_the_plugin_at_most_once() {
     let changed = deps(dir.path()).with_timeout_seconds(2);
     alice
         .node
-        .update_config(|config| config.plugins = vec![changed])
+        .update_config(|config| *config = config.clone().with_plugins(vec![changed]))
         .unwrap();
     later(&alice, 300);
     let before = calls(dir.path());
@@ -389,7 +397,7 @@ async fn a_plugin_whose_describe_fails_is_described_once_in_five_minutes_however
     let changed = deps(dir.path()).with_timeout_seconds(2);
     alice
         .node
-        .update_config(|config| config.plugins = vec![changed])
+        .update_config(|config| *config = config.clone().with_plugins(vec![changed]))
         .unwrap();
     later(&alice, 300);
     let before = calls(dir.path());

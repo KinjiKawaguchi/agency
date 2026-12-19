@@ -5,7 +5,7 @@
 use std::path::Path;
 
 /// The sources that may name `head`, and why none of them decides authority.
-const MAY_NAME_A_HEAD: [(&str, &str); 28] = [
+const MAY_NAME_A_HEAD: [(&str, &str); 32] = [
     (
         "crates/agency-node/src/mcp/org_changes.rs",
         "change_org's schema names a unit's head as a field of the change, and refuses a change of the org's head before signing; who may sign comes from the root's delegation, which the root's node checks, never from who heads a unit",
@@ -13,6 +13,22 @@ const MAY_NAME_A_HEAD: [(&str, &str); 28] = [
     (
         "crates/agency-node/src/mcp/org_changes/tests.rs",
         "change_org's tests: a change that sets the org's head never reaches the holder",
+    ),
+    (
+        "crates/agency-proto/src/verdict.rs",
+        "the head of a pull request, a commit; no unit's or the org's head, and it decides no one's authority",
+    ),
+    (
+        "crates/agency-proto/src/verdict/tests.rs",
+        "the head of a pull request, a commit, in the verdict's tests",
+    ),
+    (
+        "crates/agency-proto/src/proofs/verdict.rs",
+        "the head of a pull request, a commit, in the verdict's proof",
+    ),
+    (
+        "crates/agency-node/src/agent_verdict_cli.rs",
+        "the head of a pull request, a commit, as the argument of sign-verdict and verify-verdict",
     ),
     (
         "crates/agency-proto/src/org/definition.rs",

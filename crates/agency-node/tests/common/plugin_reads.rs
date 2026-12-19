@@ -103,7 +103,7 @@ pub async fn plugin_on(alice: &Running, entry: impl Fn(&Path) -> PluginConfig) -
     let plugins = vec![entry(dir.path())];
     alice
         .node
-        .update_config(|config| config.plugins = plugins)
+        .update_config(|config| *config = config.clone().with_plugins(plugins))
         .unwrap();
     alice.describe_plugins().await.unwrap();
     let (status, on) = owner(alice, Method::POST, "/api/plugins/deps/on", None).await;
