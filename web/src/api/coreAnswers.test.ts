@@ -81,6 +81,11 @@ describe('what the node says of the account and of itself', () => {
     // What the page does not read is not asked for.
     expect(isRefused(readAbout, { capabilities: [] })).toBe(false)
   })
+
+  it.each([65, 512, 513])('reads a node that lists %i capabilities', (count) => {
+    const capabilities = Array.from({ length: count }, (_, n) => `c${n}`)
+    expect(isRefused(readAbout, { capabilities })).toBe(false)
+  })
 })
 
 describe('a team’s snapshot', () => {
