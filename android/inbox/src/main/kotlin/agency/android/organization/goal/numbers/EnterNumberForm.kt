@@ -1,5 +1,6 @@
 package agency.android.organization.goal.numbers
 
+import agency.android.client.organization.KpiUnit
 import agency.android.client.organization.outcomes.NumberProblem
 import agency.android.client.organization.outcomes.OutcomeKpi
 import agency.android.client.organization.outcomes.enterableDays
@@ -33,11 +34,13 @@ internal fun EnterNumberForm(controls: NumberControls, kpi: OutcomeKpi, today: L
     var isPicking by remember { mutableStateOf(false) }
     val result = actions.result?.takeIf { it.kpi == kpi.id }?.outcome
     LaunchedEffect(result) { if (result is EntryOutcome.Saved) value = "" }
-    val save = { if (!actions.isWorking) actions.save(kpi.id, day, value, today) }
+    val save = { if (!actions.isWorking) actions.save(kpi.id, day, entryValueText(kpi, value, ui.words), today) }
     Column(Modifier.fillMaxWidth().testTag("enter-${kpi.id}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(value, { value = it; actions.clear(kpi.id) }, Modifier.fillMaxWidth().testTag("enter-value-${kpi.id}"), singleLine = true,
             label = { Text(ui.words.text("outcomes.enter.value")) }, isError = (result as? EntryOutcome.Problem)?.problem == NumberProblem.VALUE,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { save() }))
+            supportingText = if (kpi.unit == KpiUnit.SECONDS) { { Text(ui.words.text("goal.edit.durationHint")) } } else null,
+            // mutants: skip next line: the keyboard type is not in the semantics tree or any state a unit test can read
+            keyboardOptions = KeyboardOptions(keyboardType = if (kpi.unit == KpiUnit.SECONDS) KeyboardType.Text else KeyboardType.Decimal, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { save() }))
         Muted(ui.words.text("outcomes.enter.day"))
         OutlinedButton({ isPicking = true }, Modifier.fillMaxWidth().testTag("enter-day-${kpi.id}")) { Text(ui.format.day(day)) }
         result?.let { outcome ->

@@ -12,7 +12,6 @@ export const unitTargetEditor = {
   requestChange: 'Ask for the change',
   cancelChange: 'Cancel',
   removeTarget: 'Remove the target',
-  seconds: 'seconds',
   durationHint: 'such as 2d, 1.5h, 45m',
   waitingSetting: (kpi: string, value: string, date: string) => `A change of the target for ${kpi} to ${value} by ${date} waits for the root key's signature.`,
   waitingRemoving: (kpi: string) => `Taking the target for ${kpi} off waits for the root key's signature.`,

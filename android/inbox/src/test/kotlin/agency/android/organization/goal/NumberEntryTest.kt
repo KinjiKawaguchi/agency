@@ -1,7 +1,9 @@
 package agency.android.organization.goal
 
 import agency.android.client.node.Failure
+import agency.android.client.organization.ChartTarget
 import agency.android.client.organization.KpiUnit
+import agency.android.client.organization.OrganizationChart
 import agency.android.client.organization.outcomes.*
 import agency.android.client.reading.Reading
 import agency.android.inbox.InboxTheme
@@ -42,10 +44,10 @@ class NumberEntryTest {
     private val KPI = OutcomeKpi("revenue", "Revenue", KpiUnit.MONEY, "JPY", GoodWhen.HIGHER)
 
     private fun ready(vararg series: KpiSeries) = Reading.Complete(OutcomesRead.Ready(outcomes(*series))) as OutcomesReading
-    private fun show(fake: FakeNumbers?, reading: OutcomesReading? = ready(*sampleSeries)) = compose.setContent {
+    private fun show(fake: FakeNumbers?, reading: OutcomesReading? = ready(*sampleSeries), chart: OrganizationChart = goalChart()) = compose.setContent {
         InboxTheme {
             val controls = rememberNumberControls(fake, "acme", Dispatchers.IO) { ended.incrementAndGet() }
-            UnitGoalPanel(goalChart(), "product", null, reading, controls)
+            UnitGoalPanel(chart, "product", null, reading, controls)
         }
     }
     private fun enter(kpi: String, text: String) {
@@ -97,6 +99,32 @@ class NumberEntryTest {
         compose.onNodeWithTag("enter-result-activation").assertTextEquals("Saved 41.5% for Nov 24.")
         compose.waitUntil(5_000) { typed("enter-value-activation").isEmpty() }
         assertEquals("the page reads the numbers again", 1, ended.get())
+    }
+
+    private val secondsChart = OrganizationChart("acme", "Acme", 1, 2, null, null, listOf(unit("product", "Product", null, ChartTarget("response", "172800", "2027-03-31"))), emptyList(), listOf(revenue, activation, response))
+    private val answerSeries = KpiSeries(OutcomeKpi("response", "Time to answer", KpiUnit.SECONDS, null, GoodWhen.LOWER), emptyList(), null)
+
+    @Test fun aNumberOfAKpiInSecondsIsTypedAsADurationAndSentAsSeconds() {
+        val fake = FakeNumbers(); show(fake, ready(answerSeries), secondsChart)
+        compose.onNodeWithTag("enter-open-response").performClick()
+        compose.onNodeWithText("such as 2d, 1.5h, 45m").assertExists()
+        compose.onNodeWithTag("enter-value-response").performTextInput("1h ")
+        compose.onNodeWithTag("enter-value-response").performTextInput("30m")
+        assertEquals("1h 30m", typed("enter-value-response"))
+        save("response")
+        waitFor("enter-result-response")
+        assertEquals(listOf(NumberInput("response", LocalDate.of(2026, 11, 24), BigDecimal("5400"))), fake.entered.toList())
+        compose.onNodeWithTag("enter-result-response").assertTextEquals("Saved 1.5h for Nov 24.")
+    }
+
+    @Test fun aNumberOfAKpiInSecondsThatIsNoDurationSaysHowItIsWrittenAndSendsNothing() {
+        val fake = FakeNumbers(); show(fake, ready(answerSeries), secondsChart)
+        compose.onNodeWithTag("enter-open-response").performClick()
+        compose.onNodeWithTag("enter-value-response").performTextInput("5400")
+        save("response")
+        compose.onNodeWithTag("enter-result-response").assertTextEquals("Write days, hours and minutes, such as 2d, 1.5h, 1h 30m or 45m.")
+        assertTrue(fake.entered.isEmpty())
+        assertEquals("5400", typed("enter-value-response"))
     }
 
     @Test fun aMistakeIsSaidBeforeAnythingIsSentAndTheTypedNumberStays() {

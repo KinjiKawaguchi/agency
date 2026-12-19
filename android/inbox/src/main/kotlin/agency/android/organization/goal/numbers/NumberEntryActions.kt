@@ -38,9 +38,10 @@ internal class NumberEntryActions(private val numbers: OutcomeNumbers, private v
     var changes by mutableIntStateOf(0)
         private set
 
-    fun save(kpi: String, day: LocalDate, value: String, today: LocalDate) {
+    /** Saves what was typed for a KPI: [value] is the number's text in the one form, and none when what was typed reads as no number (the day is checked first, as for any text). */
+    fun save(kpi: String, day: LocalDate, value: String?, today: LocalDate) {
         if (isWorking) return
-        when (val check = checkNumber(kpi, day, value, today)) {
+        when (val check = checkNumber(kpi, day, value.orEmpty(), today)) {
             is NumberCheck.Invalid -> result = EntryResult(kpi, EntryOutcome.Problem(check.problem))
             is NumberCheck.Valid -> send(kpi, check.input)
         }

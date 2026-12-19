@@ -13,7 +13,6 @@ export const unitTargetEditor: Messages['unitTargetEditor'] = {
   requestChange: '変更を送る',
   cancelChange: 'やめる',
   removeTarget: '目標を外す',
-  seconds: '秒',
   durationHint: '例: 2日、1.5時間、45分',
   waitingSetting: (kpi, value, date) => `${kpi} の目標を ${value}（${date}まで）にする変更が、組織の鍵の署名を待っています。`,
   waitingRemoving: kpi => `${kpi} の目標を外す変更が、組織の鍵の署名を待っています。`,
