@@ -121,9 +121,11 @@ pub struct NodeConfig {
     /// left out, until a breaking Client API change needs a floor.
     #[serde(default, skip_serializing_if = "crate::app_floor::AppFloor::is_empty")]
     pub oldest_app: crate::app_floor::AppFloor,
-    /// The plugins this node can run, in the order `GET /api/plugins` lists them. Only the machine writes them.
+    /// The plugins this node can run, in the order `GET /api/plugins` lists them. Only the machine writes them: the
+    /// field is private, so outside this module the list is read through `plugins()` and built only by
+    /// `with_plugins` (`docs/protocol.md`, "A plugin an agent writes").
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub plugins: Vec<PluginConfig>,
+    plugins: Vec<PluginConfig>,
     /// The orgs whose held changes this node, their root, signs on an approval from one of the owner's devices
     /// (`held_approvals`), as the owner turned it on at this node's terminal (`agency root-approvals`). Only the
     /// machine writes it.
@@ -265,6 +267,11 @@ impl NodeConfig {
             runtime: Some(runtime),
             ..self
         }
+    }
+
+    /// The available plugins, as `config.json` lists them.
+    pub fn plugins(&self) -> &[PluginConfig] {
+        &self.plugins
     }
 
     pub fn with_plugins(self, plugins: Vec<PluginConfig>) -> Self {

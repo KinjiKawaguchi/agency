@@ -1,33 +1,22 @@
 //! The list of available plugins is written on the node's machine and nowhere else (`docs/protocol.md`, "A plugin an
 //! agent writes"): the node reads `plugins` from `config.json` and never sets it, so no route, request, decision or
-//! answer can add, change or remove an entry. This reads every source of the workspace's crates outside their tests
-//! and fails on a line that writes `NodeConfig.plugins`.
+//! answer can add, change or remove an entry.
 //!
-//! What it assumes, since a scan of lines cannot see it: no code builds a `NodeConfig` from what a request carries,
-//! and `config.json` is written only through `update_config`.
+//! The compiler holds most of it: `NodeConfig.plugins` is private to `agency_core::config`, so no other module can
+//! reach the list, or an entry of it, mutably. What is left is the one way to build a configuration with a list,
+//! `with_plugins`, which this test finds in no source of the workspace's crates outside their tests and the files
+//! allowed to call it.
+//!
+//! What it assumes, since neither the compiler nor a scan sees it: no code builds a `NodeConfig` from what a request
+//! carries (deserialising one from a body), and `config.json` is written only through `update_config`.
 use std::path::{Path, PathBuf};
 
-/// The files that may write the list. `config.rs` defines the field and `with_plugins`; a command of the CLI that
-/// writes an entry on the machine would be named here, in the diff that adds it.
+/// The files that may build a configuration with a list of plugins. `config.rs` defines `with_plugins`; a command
+/// of the CLI that writes an entry on the machine would be named here, in the diff that adds it.
 const ALLOWED: [&str; 1] = ["agency-core/src/config.rs"];
 
-/// What writes the list: an assignment, a method that changes a `Vec` in place, a mutable borrow, or a
-/// configuration built with it.
-const WRITES: [&str; 13] = [
-    ".plugins =",
-    ".plugins.push(",
-    ".plugins.insert(",
-    ".plugins.extend(",
-    ".plugins.append(",
-    ".plugins.retain(",
-    ".plugins.remove(",
-    ".plugins.clear(",
-    ".plugins.truncate(",
-    ".plugins.drain(",
-    ".plugins.iter_mut(",
-    "mut config.plugins",
-    "with_plugins(",
-];
+/// A call of the one function that sets the list from outside its module.
+const BUILDS_A_LIST: &str = "with_plugins(";
 
 /// The sources of the crates outside their tests: each crate's `src`, without a test module's file.
 fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
@@ -51,28 +40,25 @@ fn is_test_file(name: &str) -> bool {
     name == "tests.rs" || name.ends_with("_tests.rs") || name.ends_with("_properties.rs")
 }
 
-/// The first write of the list in `text`, as `line: text`, if it has one.
-fn first_write(text: &str) -> Option<String> {
+/// The first line of `text` that calls `with_plugins`, as `line: text`, if it has one. A comment counts too: a scan
+/// that took `//` for a comment would miss a call after a string that holds it.
+fn first_call(text: &str) -> Option<String> {
     text.lines().enumerate().find_map(|(at, line)| {
-        let code = line.split("//").next().unwrap_or("");
-        WRITES
-            .iter()
-            .any(|write| code.contains(write))
+        line.contains(BUILDS_A_LIST)
             .then(|| format!("{}: {}", at + 1, line.trim()))
     })
 }
 
 #[test]
-fn a_write_of_the_list_is_found_and_a_read_is_not() {
-    assert!(first_write("    config.plugins = vec![entry];").is_some());
-    assert!(first_write("node.update_config(|config| config.plugins.push(entry))").is_some());
-    assert!(first_write("let config = NodeConfig::new(url).with_plugins(list);").is_some());
-    assert!(first_write("for plugin in &config.plugins {").is_none());
-    assert!(first_write("// config.plugins = vec![] is never done").is_none());
+fn a_call_is_found_wherever_it_stands_on_its_line() {
+    assert!(first_call("let config = NodeConfig::new(url).with_plugins(list);").is_some());
+    assert!(first_call("let at = \"https://acme\"; *c = c.clone().with_plugins(list);").is_some());
+    assert!(first_call("    .with_plugins(list)").is_some());
+    assert!(first_call("for plugin in config.plugins() {").is_none());
 }
 
 #[test]
-fn no_source_of_the_node_writes_the_list_of_available_plugins() {
+fn no_source_of_the_node_builds_a_configuration_with_a_list_of_plugins() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut files = vec![];
     for entry in std::fs::read_dir(&crates).unwrap().flatten() {
@@ -82,7 +68,7 @@ fn no_source_of_the_node_writes_the_list_of_available_plugins() {
         }
     }
     assert!(files.len() > 50, "the crates' sources were found");
-    let writes: Vec<String> = files
+    let calls: Vec<String> = files
         .iter()
         .filter_map(|file| {
             let shown = file
@@ -94,11 +80,11 @@ fn no_source_of_the_node_writes_the_list_of_available_plugins() {
                 return None;
             }
             let text = std::fs::read_to_string(file).unwrap();
-            first_write(&text).map(|line| format!("{shown}:{line}"))
+            first_call(&text).map(|line| format!("{shown}:{line}"))
         })
         .collect();
     assert!(
-        writes.is_empty(),
-        "only the machine writes `plugins` of config.json; these sources write it: {writes:#?}"
+        calls.is_empty(),
+        "only the machine writes `plugins` of config.json; these sources build a list: {calls:#?}"
     );
 }
