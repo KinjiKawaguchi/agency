@@ -9,7 +9,10 @@ use agency_core::unit_changes::Sent;
 use agency_core::unit_delegations::suspend_delegations_of_key;
 use agency_core::ErrorKind;
 use agency_proto::AccountKey;
-use common::agent_unit::{acme, agent_key, current, delegated_on_two_nodes as delegated};
+use agency_proto::clock::Duration;
+use common::agent_unit::{
+    acme, agent_key, current, delegated_on_two_nodes as delegated, delegated_with_rates,
+};
 use common::{id, Running};
 use serde_json::json;
 
@@ -88,6 +91,42 @@ async fn past_the_hourly_limit_the_root_asks_it_to_try_again_later() {
     let error = apply(&bob, &agent_key(), &hire("w2")).await.unwrap_err();
     assert_eq!(error.kind, ErrorKind::TooMany);
     assert_eq!(current(&alice), *first, "nothing more was signed");
+}
+
+/// Both nodes' clocks move on together.
+fn advance(nodes: [&Running; 2], by: Duration) {
+    for one in nodes {
+        one.clock.advance(by);
+    }
+}
+
+#[tokio::test]
+async fn the_hourly_limit_counts_the_versions_of_the_last_hour_to_the_second() {
+    let (alice, bob) = delegated_with_rates(Some(1), None).await;
+    apply(&bob, &agent_key(), &hire("w1")).await.unwrap();
+    advance([&alice, &bob], Duration::hours(1));
+    let error = apply(&bob, &agent_key(), &hire("w2")).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::TooMany, "a version an hour old still counts");
+    advance([&alice, &bob], Duration::seconds(1));
+    let marked = apply(&bob, &agent_key(), &hire("w2")).await;
+    assert!(matches!(marked, Ok(Sent::Marked(_))), "{marked:?}");
+}
+
+#[tokio::test]
+async fn the_daily_limit_counts_each_version_of_the_last_day_to_the_second() {
+    let (alice, bob) = delegated_with_rates(None, Some(2)).await;
+    apply(&bob, &agent_key(), &hire("w1")).await.unwrap();
+    advance([&alice, &bob], Duration::hours(2));
+    apply(&bob, &agent_key(), &hire("w2")).await.unwrap();
+    advance([&alice, &bob], Duration::hours(1));
+    let error = apply(&bob, &agent_key(), &hire("w3")).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::TooMany, "two versions within the day, three hours apart at most");
+    advance([&alice, &bob], Duration::hours(21));
+    let error = apply(&bob, &agent_key(), &hire("w3")).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::TooMany, "the first version is a day old and still counts");
+    advance([&alice, &bob], Duration::seconds(1));
+    let marked = apply(&bob, &agent_key(), &hire("w3")).await;
+    assert!(matches!(marked, Ok(Sent::Marked(_))), "{marked:?}");
 }
 
 #[tokio::test]
