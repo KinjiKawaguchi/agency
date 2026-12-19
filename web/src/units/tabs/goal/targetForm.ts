@@ -7,10 +7,10 @@ const VALUE = /^(?!-0$)-?(?:0|[1-9]\d{0,14})(?:\.\d{0,5}[1-9])?$/
 /** The sign a unit is written with beside a figure. */
 const SIGNS: ReadonlyMap<string, string> = new Map([['percent', '%'], ['ratio', '×']])
 
-/** The unit a KPI's value is written in, as the definition gives it: none for a KPI that gives none (never a guessed one). */
-export function valueUnit(kpi: Kpi, secondsWord: string): string | undefined {
+/** The unit a KPI's value is written in, as the definition gives it (for a duration, the hint of how it is written): none for a KPI that gives none (never a guessed one). */
+export function valueUnit(kpi: Kpi, durationHint: string): string | undefined {
   if (kpi.unit === 'money') return kpi.currency
-  if (kpi.unit === 'seconds') return secondsWord
+  if (kpi.unit === 'seconds') return durationHint
   return SIGNS.get(kpi.unit)
 }
 
