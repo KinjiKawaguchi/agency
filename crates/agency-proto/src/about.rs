@@ -778,6 +778,18 @@ mod tests {
             Ok(()),
             "a node that lists many capabilities is read"
         );
+        let mut past_sixty_four = sample();
+        past_sixty_four.capabilities = (0..=MAX_ENTRIES).map(|n| format!("c{n}")).collect();
+        assert_eq!(
+            past_sixty_four.capabilities.len(),
+            MAX_ENTRIES + 1,
+            "65 names, one more than any other list may hold"
+        );
+        assert_eq!(
+            past_sixty_four.check(),
+            Ok(()),
+            "a node that lists 65 is read"
+        );
         assert!(refused(&|a| a.capabilities.push(String::new())));
         assert!(refused(
             &|a| a.contracts.federation = vec![1; MAX_ENTRIES + 1]
