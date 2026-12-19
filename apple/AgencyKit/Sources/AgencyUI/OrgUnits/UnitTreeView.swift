@@ -78,6 +78,7 @@ struct UnitTreeView: View {
         LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                 view(of: row)
+                    .background(alignment: .leading) { UnitGuides(depth: row.depth) }
                     .background(GeometryReader { geometry in
                         let frame = geometry.frame(in: .named(Self.space))
                         Color.clear.preference(key: RowFramesKey.self, value: [index: RowFrame(minY: frame.minY, maxY: frame.maxY)])
