@@ -126,8 +126,8 @@ def command_merge(arguments: argparse.Namespace) -> int:
     listed, document = merged([Path(shard) for shard in arguments.shards])
     out = Path(arguments.out)
     out.mkdir(parents=True, exist_ok=True)
-    (out / 'mutants.json').write_text(json.dumps(listed, indent=1), encoding='utf-8')
-    (out / 'outcomes.json').write_text(json.dumps(document, indent=1), encoding='utf-8')
+    (out / 'mutants.json').write_text(json.dumps(listed), encoding='utf-8')
+    (out / 'outcomes.json').write_text(json.dumps(document), encoding='utf-8')
     print(summary(names, document), end='')
     return 0
 

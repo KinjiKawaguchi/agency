@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import re
@@ -60,48 +62,119 @@ class TheList(unittest.TestCase):
 
     def test_there_are_no_more_shards_than_names_and_never_more_than_the_runners(self) -> None:
         self.assertEqual(mutants_judge.shard_matrix(2, 24), ['0/2', '1/2'])
+        self.assertEqual(mutants_judge.shard_matrix(1, 24), ['0/1'])
         self.assertEqual(mutants_judge.shard_matrix(285, 3), ['0/3', '1/3', '2/3'])
-        for wrong in (0, mutants_judge.MOST_SHARDS + 1):
-            with self.subTest(shards=wrong), self.assertRaises(ValueError):
+        self.assertEqual(mutants_judge.shard_matrix(285, 1), ['0/1'])
+        self.assertEqual(len(mutants_judge.shard_matrix(285, 40)), 40)
+        for wrong in (0, 41):
+            with self.subTest(shards=wrong), self.assertRaisesRegex(ValueError, f'shards must be from 1 to 40, not {wrong}'):
                 mutants_judge.shard_matrix(285, wrong)
 
-    def test_the_plan_writes_one_re_option_for_each_name_and_prints_the_matrix(self) -> None:
+
+def call(*argv: str) -> tuple[int, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        status = mutants_judge.main(list(argv))
+    return status, out.getvalue(), err.getvalue()
+
+
+class ThePlan(unittest.TestCase):
+    def test_it_writes_one_re_option_for_each_name_and_the_names_and_prints_the_matrix(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             names = Path(folder) / 'asked.txt'
-            names.write_text(f'{A}\n{B}\n')
-            done = subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts/ci/mutants_judge.py'), 'plan', '--names', str(names), '--shards', '24',
-                                   '--out', f'{folder}/plan'], capture_output=True, text=True, check=True)
-            self.assertIn('matrix=["0/2", "1/2"]', done.stdout)
-            options = (Path(folder) / 'plan' / 'options.txt').read_text().splitlines()
-            self.assertEqual(options[0::2], ['--re', '--re'])
-            self.assertEqual(options[1::2], [mutants_judge.pattern_of(A), mutants_judge.pattern_of(B)])
+            names.write_text(f'{A}\n{B}\n{A}\n')
+            plan = Path(folder) / 'deep' / 'plan'
+            status, out, _ = call('plan', '--names', str(names), '--shards', '24', '--out', str(plan))
+            self.assertEqual(status, 0)
+            self.assertEqual(out, 'matrix=["0/2", "1/2"]\ncount=2\n')
+            options = (plan / 'options.txt').read_text().splitlines()
+            self.assertEqual(options, ['--re', mutants_judge.pattern_of(A), '--re', mutants_judge.pattern_of(B)])
+            self.assertEqual((plan / 'names.txt').read_text(), f'{A}\n{B}\n')
+            again = call('plan', '--names', str(names), '--shards', '1', '--out', str(plan))
+            self.assertEqual(again[:2], (0, 'matrix=["0/1"]\ncount=2\n'), 'a folder that is there already is written again')
 
-    def test_an_empty_list_is_an_error(self) -> None:
+    def test_an_empty_list_is_an_error_that_says_so(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             names = Path(folder) / 'asked.txt'
             names.write_text('\n')
-            self.assertEqual(mutants_judge.main(['plan', '--names', str(names), '--shards', '2', '--out', folder]), 1)
+            self.assertEqual(call('plan', '--names', str(names), '--shards', '2', '--out', folder), (1, '', 'The list names no mutant.\n'))
+
+    def test_a_wrong_list_or_shard_count_is_an_error_that_says_why(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            names = Path(folder) / 'asked.txt'
+            names.write_text('not a name\n')
+            status, out, err = call('plan', '--names', str(names), '--shards', '2', '--out', folder)
+            self.assertEqual((status, out), (1, ''))
+            self.assertIn('line 1 is not a mutant name', err)
+            names.write_text(f'{A}\n')
+            self.assertEqual(call('plan', '--names', str(names), '--shards', '41', '--out', folder), (1, '', 'shards must be from 1 to 40, not 41\n'))
+
+    def test_run_as_a_program_it_exits_with_the_status_of_its_answer(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            names = Path(folder) / 'asked.txt'
+            names.write_text('\n')
+            done = subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts/ci/mutants_judge.py'), 'plan', '--names', str(names), '--shards', '2',
+                                   '--out', folder], capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stderr), (1, 'The list names no mutant.\n'))
+
+    def test_every_option_is_required_and_the_shards_are_a_number(self) -> None:
+        full = {'plan': ['--names', 'n', '--shards', '2', '--out', 'o'], 'merge': ['--names', 'n', '--out', 'o']}
+        for command, options in full.items():
+            for at in range(0, len(options), 2):
+                with self.subTest(command=command, left_out=options[at]), self.assertRaises(SystemExit) as stopped:
+                    call(command, *(options[:at] + options[at + 2:]))
+                self.assertEqual(stopped.exception.code, 2)
+        for wrong in ([], ['plan', '--names', 'n', '--shards', 'two', '--out', 'o'], ['other']):
+            with self.subTest(argv=wrong), self.assertRaises(SystemExit) as stopped:
+                call(*wrong)
+            self.assertEqual(stopped.exception.code, 2)
 
 
 class TheAnswers(unittest.TestCase):
-    def test_the_shards_answers_become_one_run_and_the_baselines_are_left_out(self) -> None:
+    def test_the_shards_answers_become_one_run_and_the_baselines_and_half_written_shards_are_left_out(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             write_shard(Path(folder) / '0', [outcome(A, 'CaughtMutant')])
             write_shard(Path(folder) / '1', [outcome(B, 'MissedMutant')])
-            listed, document = mutants_judge.merged([Path(folder) / '0', Path(folder) / '1', Path(folder) / 'none'])
+            for half in ('mutants.json', 'outcomes.json'):
+                write_shard(Path(folder) / half, [outcome(A, 'Timeout')])
+                (Path(folder) / half / half).unlink()
+            listed, document = mutants_judge.merged([Path(folder) / name for name in ('0', '1', 'none', 'mutants.json', 'outcomes.json')])
         self.assertEqual([one['name'] for one in listed], [A, B])
         self.assertEqual([one['summary'] for one in document['outcomes']], ['CaughtMutant', 'MissedMutant'])
-        self.assertEqual((document['total_mutants'], document['caught'], document['missed'], document['timeout']), (2, 1, 1, 0))
+        self.assertEqual({key: value for key, value in document.items() if key != 'outcomes'},
+                         {'total_mutants': 2, 'caught': 1, 'missed': 1, 'timeout': 0, 'unviable': 0})
+
+    def test_each_outcome_is_counted_and_none_is_counted_that_is_not_there(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            write_shard(Path(folder) / '0', [outcome(A, 'Timeout'), outcome(B, 'Unviable'), outcome(A + ' x', 'Unviable')])
+            _, document = mutants_judge.merged([Path(folder) / '0'])
+        self.assertEqual({key: value for key, value in document.items() if key != 'outcomes'},
+                         {'total_mutants': 3, 'caught': 0, 'missed': 0, 'timeout': 1, 'unviable': 2})
+
+    def test_the_merge_writes_both_files_and_prints_the_summary(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            names = Path(folder) / 'names.txt'
+            names.write_text(f'{A}\n{B}\n')
+            write_shard(Path(folder) / 'answers' / '0', [outcome(A, 'CaughtMutant')])
+            judged = Path(folder) / 'deep' / 'judged'
+            status, out, _ = call('merge', '--names', str(names), '--shards', str(Path(folder) / 'answers' / '0'), '--out', str(judged))
+            self.assertEqual(status, 0)
+            self.assertEqual([one['name'] for one in json.loads((judged / 'mutants.json').read_text())], [A])
+            self.assertEqual(json.loads((judged / 'outcomes.json').read_text())['caught'], 1)
+            self.assertTrue(out.startswith('### Mutants judged by the tests of the whole workspace\n'))
+            self.assertIn(f'- `{B}`', out)
+            again = call('merge', '--names', str(names), '--out', str(judged))
+            self.assertEqual(again[0], 0, 'no shard answered, and a folder that is there already is written again')
+            self.assertEqual(json.loads((judged / 'mutants.json').read_text()), [])
 
     def test_the_summary_names_survivors_timeouts_and_names_no_shard_answered(self) -> None:
         moved = A.replace(':52:9:', ':60:9:')
-        document = {'outcomes': [outcome(moved, 'Timeout')], 'total_mutants': 1, 'caught': 0, 'missed': 0, 'timeout': 1, 'unviable': 0}
-        text = mutants_judge.summary([A, B], document)
-        self.assertIn('2 names asked; 1 mutants judged', text)
-        self.assertIn(f'**Timeouts**:\n\n- `{moved}`', text)
-        self.assertIn('**Not answered**', text)
-        self.assertIn(f'- `{B}`', text)
-        self.assertNotIn(f'- `{A}`', text, 'a name whose mutant moved to another line is answered')
+        document = {'outcomes': [outcome(moved, 'Timeout'), outcome(B, 'MissedMutant')], 'total_mutants': 2, 'caught': 0, 'missed': 1, 'timeout': 1, 'unviable': 0}
+        text = mutants_judge.summary([A, B, 'crates/x.rs:1:1: gone'], document)
+        self.assertIn('3 names asked; 2 mutants judged: 0 caught, 1 survived, 1 timed out, 0 did not compile.', text)
+        self.assertIn(f'**Survivors**:\n\n- `{B}`\n', text)
+        self.assertIn(f'**Timeouts**:\n\n- `{moved}`\n', text)
+        self.assertTrue(text.endswith('ran out of time):\n\n- `crates/x.rs:1:1: gone`\n'), 'a name whose mutant moved to another line is answered')
 
 
 def run_script(status: int, minutes: str = '330') -> tuple[subprocess.CompletedProcess, str]:
