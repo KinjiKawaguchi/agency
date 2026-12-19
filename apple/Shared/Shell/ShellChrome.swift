@@ -10,12 +10,20 @@ private struct NewsWatch: Hashable {
     let session: ObjectIdentifier?
 }
 
+/// What the banners' timer runs for: it starts again when the banners change, and it does not run while VoiceOver is on, since a banner that is being
+/// read must not leave before it has been.
+private struct BannerWatch: Equatable {
+    let banners: [NewsBanner]?
+    let isVoiceOverOn: Bool
+}
+
 /// What every shell has around its screens: the banners over them, the news polled while the app is in
 /// front, and the lifecycle that starts the session and follows the push registration and a
 /// tapped notification.
 private struct ShellChrome: ViewModifier {
     @Bindable var model: ShellModel
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
 
     func body(content: Content) -> some View {
         content
@@ -27,7 +35,6 @@ private struct ShellChrome: ViewModifier {
                         onOpen: { model.open($0) },
                         onClose: { session.news.dismiss() }
                     )
-                    .animation(.default, value: session.news.banners)
                 }
             }
             .task { model.start() }
@@ -45,7 +52,9 @@ private struct ShellChrome: ViewModifier {
                     model.sendDiagnostics()
                 }
             }
-            .task(id: model.session?.news.banners) { await model.dismissBannersSoon() }
+            .task(id: BannerWatch(banners: model.session?.news.banners, isVoiceOverOn: isVoiceOverOn)) {
+                if !isVoiceOverOn { await model.dismissBannersSoon() }
+            }
             .onChange(of: model.session?.notifications.preferences.pushKinds) { model.registerPush() }
             // These follow the desk whichever screen is open: the Mac's sidebar keeps only the open screen alive.
             .onChange(of: model.session?.desk.waitingCount) { _, count in if let count { model.nodes.recordWaiting(count, for: model.homeNode) } }
