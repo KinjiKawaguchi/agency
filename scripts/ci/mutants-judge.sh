@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# One shard of mutation-judge.yml: the mutants that the `--re` options of OPTIONS select (scripts/ci/mutants_judge.py plan), judged by the tests
-# of the whole workspace, in place, one at a time, and stopped at the time limit with an interrupt, which cargo-mutants answers by writing what it
-# has judged. Report only: a survivor, a timeout and the time limit end green; an error of cargo-mutants (a build that breaks without a mutant,
-# tests that fail unmutated) is red.
+# One shard of mutation-judge.yml: the mutants that the `--file` and `--re` options of OPTIONS select (scripts/ci/mutants_judge.py plan),
+# judged by the tests of the whole workspace, in place, one at a time, and stopped at the time limit with an interrupt, which cargo-mutants
+# answers by writing what it has judged. Report only: a survivor, a timeout and the time limit end green; an error of cargo-mutants (a build
+# that breaks without a mutant, tests that fail unmutated) is red.
 #   usage: scripts/ci/mutants-judge.sh OPTIONS SHARD WORK
 #   MUTANTS_MINUTES       the shard stops after this long (default 330: a hosted job ends at 360, set-up and the answers included)
 #   MUTANTS_TEST_SECONDS  how long the tests of one mutant may take before it counts as a timeout (default 900)
