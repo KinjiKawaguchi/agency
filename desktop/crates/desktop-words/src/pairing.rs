@@ -280,6 +280,32 @@ impl Words {
         }
     }
 
+    /// The key the app keeps for the pair is gone from the computer, or the computer reports it so that it may not sign: the app
+    /// makes a new one when the person asks, and the device of the old key stays listed until it is removed.
+    pub const fn pairing_key_lost(self) -> &'static str {
+        match self {
+            Self::English => {
+                "This app’s key is gone from this computer or can no longer be used, so nothing was sent. Make a new key for this app and ask to add that one. This app stays listed with its old key until that is removed."
+            }
+            Self::Japanese => {
+                "このアプリの鍵がこのコンピューターからなくなったか、使えなくなったため、何も送っていません。このアプリで新しい鍵を作り、その鍵の追加をリクエストしてください。古い鍵のこのアプリは、外すまで一覧に残ります。"
+            }
+        }
+    }
+
+    /// Something else in this app holds the key of the pair (an earlier page still finishing a step): nothing was asked, and
+    /// a later press starts again.
+    pub const fn pairing_key_in_use(self) -> &'static str {
+        match self {
+            Self::English => {
+                "This app’s key is in use elsewhere in the app, so nothing was requested. Try again in a moment."
+            }
+            Self::Japanese => {
+                "このアプリの鍵をアプリのほかの場所で使っているため、何もリクエストしていません。少し待ってから、もう一度試してください。"
+            }
+        }
+    }
+
     /// The node did not answer: nothing was asked.
     pub const fn pairing_unreachable(self) -> &'static str {
         match self {

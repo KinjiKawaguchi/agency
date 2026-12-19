@@ -60,7 +60,9 @@ struct SettingsFlatGuardTests {
         let code = try Self.code("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift")
         #expect(code.contains(".card(selected: isSelected)"), "a row is a flat row that can be the open one")
         #expect(!code.contains("Text(Ja.Settings.title)"), "the list starts with its first group")
-        #expect(!code.contains(".navigationTitle(Ja.Settings.title)"), "and the bar over it has no title")
+        #expect(code.contains(".navigationTitle(Ja.Settings.title) #if os(iOS)"), "the list has a title, which the way back of a page says; its bar is drawn only with the button that closes the settings")
+        #expect(code.contains(".environment(\\.isSettingsPageStacked, true)"), "a page on the stack knows that its bar says its name")
+        #expect(code.contains("if !isStacked { Text(Ja.Settings.title(of: row)).font(.title2.bold()).wrapping() }"), "and its head does not say the name again")
         #expect(code.contains(".toolbar(onClose == nil ? .hidden : .automatic, for: .navigationBar)"), "the bar stays only for the button that closes the settings, and goes without one")
         #expect(code.contains("ToolbarItem(placement: .cancellationAction) { Button(Ja.Desk.close, action: onClose) }"), "the button is there when the settings are in a sheet")
     }

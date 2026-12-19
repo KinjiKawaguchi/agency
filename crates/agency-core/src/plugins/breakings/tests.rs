@@ -45,6 +45,14 @@ fn due_now(record: &RuleBreakings, minutes: i64) -> Vec<(RuleOf, Action)> {
 }
 
 #[test]
+fn an_actions_word_is_its_name_in_on_broken() {
+    for action in BOTH {
+        let named = serde_json::to_value(action).expect("written");
+        assert_eq!(named, action.word(), "{action:?}");
+    }
+}
+
+#[test]
 fn a_broken_rule_starts_a_breaking_whose_actions_are_due_once() {
     let app = rule("app", "outdated");
     let record = RuleBreakings::default().observed(&app, RuleState::Broken, &BOTH, at(0));
@@ -243,6 +251,25 @@ fn the_node_bounds_hold_requests_by_team_and_in_all_and_notices() {
             (rules[2].clone(), Action::Request),
         ]
     );
+}
+
+#[test]
+fn a_request_claimed_and_not_settled_takes_its_teams_room() {
+    let bounds = Bounds {
+        per_team: 1,
+        per_node: 2,
+        notices: 2,
+    };
+    let (first, second) = (rule("app", "a"), rule("app", "b"));
+    let record = RuleBreakings::default()
+        .observed(&first, RuleState::Broken, &[Action::Request], at(0))
+        .claimed(&first, Action::Request, call(Some("w1")), at(0))
+        .observed(&second, RuleState::Broken, &[Action::Request], at(0));
+    let found: Vec<(RuleOf, Action)> = due(&record, at(0), |_| true, bounds)
+        .into_iter()
+        .map(|one| (one.rule, one.action))
+        .collect();
+    assert_eq!(found, vec![], "app's one request is the claimed one");
 }
 
 #[test]

@@ -116,7 +116,8 @@ pub async fn decide_signed(
         let record = record.with_answered(answered);
         return send_envelope(node, place.node, signed, record).await;
     }
-    let (accepted, answered) = accept_envelope_for(node, org, team, signed).await?;
+    let (accepted, answered) =
+        accept_envelope_for(node, org, team, signed, crate::unseen::Asker::Owner).await?;
     if accepted == Accepted::Applied {
         let record = record.with_answered(answered);
         node.store().append_decision(&record)?;

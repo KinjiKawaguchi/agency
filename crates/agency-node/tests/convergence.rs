@@ -3,7 +3,9 @@
 //! more than ten minutes late, and the state of each team.
 mod common;
 
-use agency_core::convergence::{NOT_KNOWN, NO_ANSWER};
+use agency_core::about::of_node;
+use agency_core::convergence::{CAP_REACHED, MAX_READS, NOT_KNOWN, NO_ANSWER};
+use agency_core::peer_about::PeerAbout;
 use agency_core::outbox::deliver_due;
 use agency_core::peer_about::refresh;
 use agency_core::orgs;
@@ -14,6 +16,8 @@ use agency_proto::runtime::Describe;
 use common::{alice, body, get, id, joined_bob, memory_runtime, node, Running, T0};
 use reqwest::StatusCode;
 use serde_json::{json, Value};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
 fn described() -> Describe {
     serde_json::from_value(json!({
@@ -224,4 +228,50 @@ async fn a_stranger_learns_nothing_of_the_version_a_node_holds() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+/// A node that answers every request with 404, counting each in `reads`.
+async fn counting_node(reads: Arc<AtomicUsize>) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let app = axum::Router::new().fallback(move || {
+        let reads = reads.clone();
+        async move {
+            reads.fetch_add(1, Ordering::SeqCst);
+            axum::http::StatusCode::NOT_FOUND
+        }
+    });
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    origin
+}
+
+#[tokio::test]
+async fn a_refresh_reads_at_most_the_cap_of_nodes_and_the_one_past_it_is_not_asked() {
+    let (alice, _memory) = alice().await;
+    let reads = Arc::new(AtomicUsize::new(0));
+    let mut kept = alice.node.store().peer_abouts(&id("acme")).unwrap();
+    for at in 0..=MAX_READS {
+        let origin = counting_node(reads.clone()).await;
+        let team = format!("t{at}");
+        orgs::add_team(&alice.node, &id("acme"), TeamPlace::new(id(&team), &team, origin.clone())).unwrap();
+        let now = alice.node.now_text();
+        let about = PeerAbout {
+            about: Some(of_node(&origin)),
+            read_at: Some(now.clone()),
+            tried_at: now,
+            ..PeerAbout::default()
+        };
+        kept.insert(origin, about);
+    }
+    alice.node.store().save_peer_abouts(&id("acme"), &kept).unwrap();
+
+    let answer = convergence(&alice).await;
+    assert_eq!(reads.load(Ordering::SeqCst), MAX_READS, "{answer}");
+    let capped = answer["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|one| one["reason"] == CAP_REACHED)
+        .count();
+    assert_eq!(capped, 1, "{answer}");
 }

@@ -117,15 +117,15 @@ fn search_reads_all_plain_content_and_returns_unicode_post_matches() {
 
 #[test]
 fn search_expands_without_overwriting_collapsed_groups_or_counts() {
-    let inbox = loaded(vec![team("acme", "app", "Title", vec![])]).toggle_group(Group::Question);
-    assert!(!inbox.expanded(Group::Question));
-    assert_eq!(inbox.group_count(Group::Question), Some(1));
+    let inbox = loaded(vec![team("acme", "app", "Title", vec![])]).toggle_group(Group::Request);
+    assert!(!inbox.expanded(Group::Request));
+    assert_eq!(inbox.group_count(Group::Request), Some(1));
     let searched = inbox.with_filters(inbox.filters().with_query("Title"));
-    assert!(searched.expanded(Group::Question));
-    assert_eq!(searched.group_count(Group::Question), Some(1));
-    assert!(!searched.clear_filters().expanded(Group::Question));
-    let none = searched.with_filters(searched.filters().with_group(Some(Group::Decision)));
-    assert_eq!(none.group_count(Group::Question), Some(0));
+    assert!(searched.expanded(Group::Request));
+    assert_eq!(searched.group_count(Group::Request), Some(1));
+    assert!(!searched.clear_filters().expanded(Group::Request));
+    let none = searched.with_filters(searched.filters().with_group(Some(Group::Signature)));
+    assert_eq!(none.group_count(Group::Request), Some(0));
     assert_eq!(none.data().unwrap().rows().len(), 1);
 }
 
@@ -139,7 +139,7 @@ fn conditions_toggle_individually_and_bound_the_query_by_characters() {
         .with_query(&"界".repeat(200))
         .toggle_scope(scope.clone())
         .toggle_author(author.clone())
-        .with_group(Some(Group::Question));
+        .with_group(Some(Group::Request));
     assert_eq!(filters.query().chars().count(), 160);
     assert_eq!(filters.count(), 4);
     let removed = filters

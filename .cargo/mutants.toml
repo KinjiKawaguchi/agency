@@ -9,6 +9,9 @@ test_workspace = true
 # A mutant that is not worth a test is named here, with the reason on the line before it and the mutant's name as `cargo mutants --list` writes
 # it. An entry is a change anyone reads in the pull request that adds it; the list stays short.
 exclude_re = [
+  # No pattern for the hand mutant M2 of agency#5055, a federation route's load of the stored definition turned into
+  # `.unwrap_or(None)`: cargo-mutants does not write it, and `unseen::stored_definition` now does just that, logging the
+  # cause, since `verify_read` refuses a missing definition with the stranger's answer.
   # Built only on macOS (the cap of descriptors a process may hold); mutants run on Linux, where it is not compiled. On macOS a
   # removed cap leaves the default unlimited hard limit unbounded, so no plugin runs and the runner's tests fail there.
   'plugin_runner/descriptors\.rs:.*per_process_cap',
@@ -42,6 +45,19 @@ exclude_re = [
   # instead only adds that record, which is a `Message` (`is_waiting` matched it), never a `Held`, so the same replies
   # are found (agency-core conversations/answered.rs, agency#4919).
   'conversations/answered\.rs:.*replace \+ with \* in has_stopped_asking',
+  # The default `load_org_shared` wraps `load_org` for a store that keeps no parsed copy. The workspace's one org store
+  # (`DataDir`, agency-adapters files/orgs.rs) defines its own, so the default is never run (agency-core ports/store.rs,
+  # agency#4919).
+  'ports/store\.rs:.*replace OrgStore::load_org_shared -> ',
+  # `already_joined` walks back from the current version while the version before still has the joiner. Versions start at
+  # 1, so no node keeps a version 0: going on at version 1 reads `load_org_version(org, 0)`, which is `None`, and stops at
+  # the same version (agency-core invites.rs, agency#4919).
+  'invites\.rs:.*replace > with >= in already_joined',
+  # `placed_at` stops walking back at a version older than `MAX_AGE_SECONDS` in whole seconds. Stopping also at exactly
+  # that age refuses the same envelopes: one reaches the walk only fresh (`accept_envelope_for` checks that first), so its
+  # age is at most `MAX_AGE_SECONDS`, and with times written to the second none was made before such a version. Reading
+  # on only reads the version before it as well (agency-core team_moves.rs, agency#4919).
+  'team_moves\.rs:.*replace > with >= in placed_at',
 ]
 
 # cfg(kani) harnesses are checked by Kani and their covers, not cargo test.

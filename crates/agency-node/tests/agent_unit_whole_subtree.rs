@@ -147,6 +147,19 @@ async fn a_holders_version_that_shortens_a_list_is_marked_only_when_every_node_l
     assert_eq!(listed_now.agents, vec![id("scout")]);
 }
 
+/// A holder's version that leaves every list as it was (a whole delegation lists nothing) is marked while a node of the
+/// org does not list the rule: only a list it shortens waits for every node.
+#[tokio::test]
+async fn a_holders_version_that_shortens_no_list_is_marked_while_a_node_does_not_list_the_rule() {
+    let (alice, bob) = org_with_a_team_on_bob().await;
+    let whole = delegation(&alice).with_whole_subtree(vec![]);
+    unit_delegations::set_agent_delegation(&alice.node, &acme(), whole).unwrap();
+    bob_lists_all_but(&alice, &bob, &["agentUnitWholeSubtree"]);
+    let (status, answer) = send(&alice, &holder_removes_extra(&alice)).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert!(current(&alice).sequence.is_some(), "marked");
+}
+
 #[tokio::test]
 async fn a_take_back_relists_what_the_holder_removed_and_says_the_list_changes() {
     let (alice, _bob) = org_with_a_team_on_bob().await;

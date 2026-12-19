@@ -14,6 +14,8 @@ use agency_proto::org::{
 };
 use agency_proto::org_units::{Agent, OrgUnit};
 use agency_proto::seat::{External, Seat};
+use agency_proto::target::{Target, TargetValue};
+use agency_proto::timestamp::Date;
 use common::agent_unit_key_vectors::*;
 use common::*;
 
@@ -124,6 +126,17 @@ fn agent_labelled(raw: &str, label: &str, unit: &str) -> Agent {
     Agent::new(id(raw), label, Some(id(unit))).with_added_by(Some(id("scout")))
 }
 
+/// Gives `unit` a target for the KPI `activation`.
+fn set_target(body: &mut OrgDefinition, unit: &str) {
+    let target = Target::new(
+        id("activation"),
+        TargetValue::parse("41.5").unwrap(),
+        Date::parse("2027-03-31").unwrap(),
+    );
+    let set = unit_mut(body, unit).clone().with_targets(vec![target]);
+    *unit_mut(body, unit) = set;
+}
+
 fn catalogue() -> Vec<(&'static str, Outcome, Edit)> {
     use Outcome::{Arming, Marked, Refused};
     let mut entries: Vec<(&'static str, Outcome, Edit)> = vec![];
@@ -142,6 +155,11 @@ fn catalogue() -> Vec<(&'static str, Outcome, Edit)> {
         "sets a weekly budget inside the ceiling",
         Marked,
         Box::new(|b| unit_mut(b, "night").weekly_budget_usd = Some(100)),
+    );
+    add(
+        "sets a target of a unit inside its reach",
+        Marked,
+        Box::new(|b| set_target(b, "night")),
     );
     add(
         "heads night by its agent",
@@ -282,6 +300,11 @@ fn catalogue() -> Vec<(&'static str, Outcome, Edit)> {
         "changes a unit outside its reach",
         Refused,
         Box::new(|b| unit_mut(b, "dev").label = "Dev".into()),
+    );
+    add(
+        "sets a target of a unit outside its reach",
+        Refused,
+        Box::new(|b| set_target(b, "app")),
     );
     add(
         "sets a budget outside its reach",

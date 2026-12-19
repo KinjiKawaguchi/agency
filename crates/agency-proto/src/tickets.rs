@@ -111,6 +111,10 @@ pub struct Ticket {
     /// can take a priority for the ticket; a client offers one only then and never derives it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prioritize_with: Option<String>,
+    /// The target an agent's move of the ticket to another status names (agency#4632), under an envelope target's
+    /// rule. Given only when the runtime can move the ticket; the node moves one only then and never derives it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub move_with: Option<String>,
     /// Its open pull requests.
     pub pull_requests: Vec<OpenPullRequest>,
 }
@@ -285,6 +289,13 @@ impl Ticket {
             return Err(format!(
                 "{reference} names a priority target that is malformed"
             ));
+        }
+        if self
+            .move_with
+            .as_deref()
+            .is_some_and(|target| !is_target(target))
+        {
+            return Err(format!("{reference} names a move target that is malformed"));
         }
         self.check_pull_requests()
     }
