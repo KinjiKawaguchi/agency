@@ -48,24 +48,69 @@ pub struct OrgAtHand<'a> {
     pub definition: Held<'a>,
 }
 
-/// What is this machine's own: its account, its entries for teams, the default runtime, and its origin
-/// (`home_node_origin` of its `url`; `None` when the url is no origin, and then no team is placed here).
+/// The kind of runtime this node's entry in its home org names (`nodes[].runtime`, agency#4633).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Named {
+    /// No home org, no entry for this node, or an entry that names no runtime: `runtime` runs the teams.
+    Unnamed,
+    /// The entry names this runtime: its command in `runtimes` runs the teams, and no other.
+    Runtime(String),
+    /// The home org's definition is kept and cannot be read, so what it names is not known.
+    HomeNotRead,
+}
+
+/// What this node's entry in its home org names, read from the definitions `store` keeps.
+pub fn named_runtime(config: &NodeConfig, store: &(impl crate::ports::OrgStore + ?Sized)) -> Named {
+    match crate::own_node::load_own_entry(config, store) {
+        Ok(entry) => entry
+            .and_then(|node| node.runtime)
+            .map_or(Named::Unnamed, Named::Runtime),
+        Err(_) => Named::HomeNotRead,
+    }
+}
+
+/// What is this machine's own: its account, its entries for teams, the default runtime, the runtimes by name and which
+/// one its home org names, and its origin (`home_node_origin` of its `url`; `None` when the url is no origin, and then no
+/// team is placed here).
 #[derive(Clone, Copy, Debug)]
 pub struct Local<'a> {
     pub account: &'a Id,
     pub teams: &'a [HostedTeam],
     pub runtime: Option<&'a RuntimeCommand>,
+    pub runtimes: &'a std::collections::BTreeMap<String, RuntimeCommand>,
+    pub named: &'a Named,
     pub origin: Option<&'a str>,
 }
 
 impl<'a> Local<'a> {
-    /// What `config` holds, with `origin` the one `home_node_origin` makes of its `url`.
-    pub fn of(config: &'a NodeConfig, origin: Option<&'a str>) -> Self {
+    /// What `config` holds, with `origin` the one `home_node_origin` makes of its `url`, and `named` what its home org
+    /// names (`named_runtime`).
+    pub fn of(config: &'a NodeConfig, origin: Option<&'a str>, named: &'a Named) -> Self {
         Self {
             account: &config.account.id,
             teams: &config.teams,
             runtime: config.runtime.as_ref(),
+            runtimes: &config.runtimes,
+            named,
             origin,
+        }
+    }
+
+    /// The command that runs `org`/`team`, a team with no entry of its own in `teams`: the one of the runtime the home
+    /// org names, else `runtime`. A named runtime with no command, or a home org that cannot be read, runs nothing in its
+    /// place.
+    fn runtime_for(&self, org: &Id, team: &Id) -> Result<RuntimeCommand, Why> {
+        match self.named {
+            Named::Runtime(name) => self
+                .runtimes
+                .get(name)
+                .map(|command| command.for_team(org, team))
+                .ok_or_else(|| Why::NamedRuntimeMissing(name.clone())),
+            Named::HomeNotRead => Err(Why::HomeNotRead),
+            Named::Unnamed => self
+                .runtime
+                .map(|command| command.for_team(org, team))
+                .ok_or(Why::NoRuntime),
         }
     }
 
@@ -125,6 +170,12 @@ pub enum Why {
     /// The node does not keep, or cannot read, a version on the way back to the latest one no agent's key signed, so
     /// whether a person decided the team is not known.
     HistoryNotKept,
+    /// This node's entry in its home org names a runtime (`nodes[].runtime`) that `runtimes` in `config.json` has no
+    /// command for: the team is not run with another runtime in its place.
+    NamedRuntimeMissing(String),
+    /// `config.json` names a home org whose definition this node keeps and cannot read, so which runtime the org names
+    /// for this node is not known.
+    HomeNotRead,
 }
 
 /// A team the definition places on this node that is not served, and why.
@@ -139,11 +190,15 @@ impl Unserved {
     /// What `agency status` and the log say of it.
     pub fn line(&self) -> String {
         let at = format!("team {}/{}", self.org, self.team);
-        let why = match self.why {
+        let why = match &self.why {
             Why::NoRuntime => "config.json has no runtime to run it (set runtime, or the team's own entry in teams)",
             Why::NoOwner => "the org's definition names no owner for it (agency team-parties), and config.json has no entry for it",
             Why::AddedByAnAgent => "an agent's key placed it, and it starts once a version the root signs has it",
             Why::HistoryNotKept => "this node does not keep the org's versions back to one a person signed (agency audit names the one missing), so whether a person placed it is not known; it starts once a version the root signs has it, or once the missing version is back",
+            Why::NamedRuntimeMissing(name) => {
+                return format!("{at} is placed on this node and is not served: the home org names the runtime {name} for this node, and config.json has no command for it in runtimes");
+            }
+            Why::HomeNotRead => "config.json names a home org whose definition this node cannot read, so the runtime the org names for this node is not known",
         };
         format!("{at} is placed on this node and is not served: {why}")
     }
@@ -198,10 +253,9 @@ fn placed_here(
             .map(|entry| entry.clone().as_defined(Some(current)))
             .ok_or(Why::NoOwner);
     };
-    let runtime = match (entry, local.runtime) {
-        (Some(entry), _) => entry.runtime.clone(),
-        (None, Some(runtime)) => runtime.for_team(org, team),
-        (None, None) => return Err(Why::NoRuntime),
+    let runtime = match entry {
+        Some(entry) => entry.runtime.clone(),
+        None => local.runtime_for(org, team)?,
     };
     let start = HostedTeam::new(org.clone(), team.clone(), parties.owner.clone(), runtime);
     let with_delivery = match entry {

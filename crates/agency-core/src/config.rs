@@ -59,6 +59,12 @@ pub struct NodeConfig {
     /// served, and `agency status` says why.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runtime: Option<RuntimeCommand>,
+    /// The command for each kind of runtime by its name (`scrum-harness`, ...), for the teams the definition places on
+    /// this node that `teams` does not name: when this node's entry in its home org (`homeOrg`, `nodes[].runtime`) names
+    /// a runtime, its command here runs them in place of `runtime` (agency#4633). `{org}` and `{team}` become the team's
+    /// ids, as in `runtime`. The definition chooses only among these: no word of it reaches a command.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub runtimes: std::collections::BTreeMap<String, RuntimeCommand>,
     /// This node's own entries for teams: each one's runtime and delivery, which override `runtime`, and, for a team
     /// the org's definition does not describe yet, its owner, participants and talk.
     #[serde(default)]
@@ -195,6 +201,7 @@ impl NodeConfig {
             account,
             scrum: scrum.into(),
             runtime: None,
+            runtimes: std::collections::BTreeMap::new(),
             teams: vec![],
             trusted: vec![],
             funding: vec![],
