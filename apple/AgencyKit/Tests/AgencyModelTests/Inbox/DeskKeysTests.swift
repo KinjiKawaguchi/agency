@@ -46,4 +46,10 @@ struct DeskKeysTests {
         #expect(!DeskKeys.bindsOptionKeys(isTyping: true, isBehindSheet: false))
         #expect(!DeskKeys.bindsOptionKeys(isTyping: true, isBehindSheet: true))
     }
+
+    @Test("⌘ Return is bound by the box in front only: with the page's box and the sheet's both drawn, one press sends from exactly one")
+    func oneBoxBindsTheSendKey() {
+        #expect([DeskKeys.bindsSendKey(isBehindSheet: false)].filter { $0 }.count == 1, "no sheet: the page's box")
+        #expect([DeskKeys.bindsSendKey(isBehindSheet: true), DeskKeys.bindsSendKey(isBehindSheet: false)] == [false, true], "a sheet is up: the sheet's box only")
+    }
 }
