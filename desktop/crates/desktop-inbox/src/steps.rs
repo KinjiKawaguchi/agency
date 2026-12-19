@@ -10,19 +10,17 @@ pub enum Step {
 }
 
 impl Inbox {
-    /// The requests a step goes through: the decisions, then the questions, as the list shows them after its
-    /// conditions, a folded group left out. A change held for the root key is not stepped into.
+    /// The requests a step goes through, as the list shows them after its conditions; none while their group is
+    /// folded. A change held for the root key is not stepped into.
     pub fn step_order(&self) -> Vec<ItemKey> {
-        let rows = self.visible().unwrap_or_default();
-        [Group::Decision, Group::Question]
-            .into_iter()
-            .filter(|group| self.expanded(*group))
-            .flat_map(|group| {
-                rows.iter()
-                    .filter(move |row| row.group == group)
-                    .map(|row| row.key.clone())
-                    .collect::<Vec<_>>()
-            })
+        if !self.expanded(Group::Request) {
+            return Vec::new();
+        }
+        self.visible()
+            .unwrap_or_default()
+            .iter()
+            .filter(|row| row.group == Group::Request)
+            .map(|row| row.key.clone())
             .collect()
     }
 

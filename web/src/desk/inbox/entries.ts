@@ -3,7 +3,7 @@ import { placeLabel } from '../../shared/orgMark'
 import { printable } from '../../shared/printable'
 import type { HeldChange } from '../../rootchange/changes'
 import { blockedPeople, lastAtOf, type DeskItem } from '../items'
-import { listKindOf, type ListKind } from './kinds'
+import type { ListKind } from './kinds'
 
 /** A request the inbox lists, with what its card says of it, worked out once. */
 export interface RequestEntry {
@@ -49,7 +49,7 @@ export function requestEntryOf(me: Me, item: DeskItem): RequestEntry {
     key: item.key,
     item,
     isMine: item.isMine,
-    kind: listKindOf(item.request.kind),
+    kind: 'request',
     org: item.view.org,
     team: item.view.team,
     orgLabel: orgLabelOf(me, item.view.org),

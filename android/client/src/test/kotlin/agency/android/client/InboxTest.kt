@@ -35,7 +35,7 @@ class InboxTest {
         val local = fixtureClient().inbox()
         assertEquals(listOf("r-1", "r-2"), local.requests.map { it.key.request })
         assertEquals(1, local.waitingPeople)
-        assertEquals(listOf(InboxGroup.QUESTIONS), local.requests.map { it.group }.distinct())
+        assertEquals(listOf(InboxGroup.REQUESTS), local.requests.map { it.group }.distinct())
         val replica = fixtureClient(snapshot = fixture("team-snapshot-replica")).inbox()
         assertTrue(replica.requests.isEmpty())
         assertEquals(1, replica.waitingPeople)
@@ -66,7 +66,7 @@ class InboxTest {
         val changed = team.copy(view = team.view.copy(requests = requests), mine = requests.dropLast(1).map { it.id })
         val inbox = InboxSnapshot(local.me, listOf(changed))
         assertEquals(listOf("owner", "unknown-kind"), inbox.requests.map { it.key.request })
-        assertEquals(InboxGroup.DECISIONS, inbox.requests.last().group)
+        assertEquals(listOf(InboxGroup.REQUESTS), inbox.requests.map { it.group }.distinct())
         assertFalse(inbox.requests.last().request.isKnownKind)
     }
 
@@ -75,7 +75,7 @@ class InboxTest {
         assertEquals(2, fixtureClient(snapshot = extended).inbox().requests.size)
         val future = fixtureClient(snapshot = extended.replace("\"question\"", "\"future\"")).inbox()
         assertEquals(2, future.requests.size)
-        assertTrue(future.requests.all { !it.request.isKnownKind && it.group == InboxGroup.DECISIONS })
+        assertTrue(future.requests.all { !it.request.isKnownKind && it.group == InboxGroup.REQUESTS })
         val wrongTeam = extended.replace("\"team\": \"app\"", "\"team\": \"other\"")
         expectFailure(Failure.INVALID_RESPONSE) { fixtureClient(snapshot = wrongTeam).inbox() }
         val local = fixtureClient().inbox()
