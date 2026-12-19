@@ -36,7 +36,8 @@ pub fn is_proved_op(op: &str) -> bool {
 pub enum Refused {
     /// The body is not a JSON object, or already has a `proof`.
     NotABody,
-    /// A number of the body is not an integer: it has no canonical text.
+    /// A number of the body is not an integer, or is one beyond plus or minus 2^53 - 1: it has no canonical text that
+    /// every reader writes alike.
     NotAnInteger,
     /// `at` is not `YYYY-MM-DDTHH:MM:SSZ` of a real time.
     BadTime,
@@ -62,10 +63,16 @@ pub fn is_proof_id(id: &str) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// Whether every number under `value` is an integer.
+/// The largest whole number every reader of the call holds exactly: 2^53 - 1. A number beyond it, in either direction,
+/// is not taken into a proof, because a reader that holds numbers as doubles would write another text for it.
+const MAX_EXACT_INTEGER: u64 = (1 << 53) - 1;
+
+/// Whether every number under `value` is an integer of at most `MAX_EXACT_INTEGER` in size.
 fn is_integers_only(value: &Value) -> bool {
     match value {
-        Value::Number(number) => number.is_i64() || number.is_u64(),
+        Value::Number(number) => number
+            .as_i64()
+            .is_some_and(|whole| whole.unsigned_abs() <= MAX_EXACT_INTEGER),
         Value::Array(items) => items.iter().all(is_integers_only),
         Value::Object(members) => members.values().all(is_integers_only),
         _ => true,
@@ -368,13 +375,31 @@ mod tests {
             prove(&json!({"a": [{"b": 0.0}]}), &key, AT, ID),
             Err(Refused::NotAnInteger)
         );
+        assert!(prove(&json!({"points": 3, "n": -2}), &key, AT, ID).is_ok());
+        let largest = 9_007_199_254_740_991_i64;
         assert!(prove(
-            &json!({"points": 3, "n": -2, "big": u64::MAX}),
+            &json!({"up": largest, "down": -largest, "list": [largest]}),
             &key,
             AT,
             ID
         )
         .is_ok());
+        for beyond in [largest + 1, -largest - 1, i64::MAX, i64::MIN] {
+            assert_eq!(
+                prove(&json!({ "n": beyond }), &key, AT, ID),
+                Err(Refused::NotAnInteger),
+                "{beyond}"
+            );
+            assert_eq!(
+                prove(&json!({ "a": [{ "n": beyond }] }), &key, AT, ID),
+                Err(Refused::NotAnInteger),
+                "{beyond}"
+            );
+        }
+        assert_eq!(
+            prove(&json!({"big": u64::MAX}), &key, AT, ID),
+            Err(Refused::NotAnInteger)
+        );
         assert_eq!(
             prove(&call(), &key, "2026-12-19T18:00:00.5Z", ID),
             Err(Refused::BadTime)
@@ -457,7 +482,7 @@ mod tests {
         let leaf = prop_oneof![
             Just(Value::Null),
             any::<bool>().prop_map(Value::from),
-            any::<i64>().prop_map(Value::from),
+            (-9_007_199_254_740_991_i64..=9_007_199_254_740_991).prop_map(Value::from),
             "[a-z\u{e9}\u{65e5} ]{0,6}".prop_map(Value::from),
         ];
         leaf.prop_recursive(3, 24, 4, |inner| {
