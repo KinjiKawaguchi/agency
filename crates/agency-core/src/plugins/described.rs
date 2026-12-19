@@ -49,13 +49,13 @@ impl Descriptions {
 pub async fn describe_all(node: &Node, runner: &dyn PluginRunner) -> Result<(), String> {
     let config = node.config();
     let calls = config
-        .plugins
+        .plugins()
         .iter()
         .map(|plugin| async move { (plugin, runner.describe(plugin).await.ok()) });
     for (plugin, described) in futures_util::future::join_all(calls).await {
         node.plugin_descriptions().keep(plugin, described);
     }
-    check_entries(&config.plugins, node.plugin_descriptions())
+    check_entries(config.plugins(), node.plugin_descriptions())
 }
 
 /// Describes `plugin` again and keeps what it answers: the describe when it speaks `agency-plugin/1`, otherwise why it
