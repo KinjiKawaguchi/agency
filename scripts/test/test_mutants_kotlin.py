@@ -150,6 +150,21 @@ class TheChangedFiles(unittest.TestCase):
             self.assertEqual(mk.classes(diff_for(path, 3, 1)).split(','), ['agency.android.client.zz.Odd*', 'agency.android.client.zz.Spaced Name*',
                                                                              'agency.android.client.zz.lowerCase*', 'agency.android.client.zz.x*'])
 
+    def test_a_backtick_word_that_is_no_valid_class_name_is_not_given_to_pit(self) -> None:
+        # A comma splits a pattern, `*` and `?` are wildcards (one pattern can match the whole module), and the JVM allows none of `. ; [ ] / < > : \` in a class name.
+        path = 'android/client/src/main/kotlin/agency/android/client/zz/Words.kt'
+        words = ['a,b', '*', 'a*', 'a?b', 'a.b', 'a;b', 'a[b', 'a]b', 'a/b', 'a<b', 'a>b', 'a:b', 'a\\b']
+        text = 'package agency.android.client.zz\n\n' + ''.join(f'// the class `{word}` and object `{word}`\n// class `{word}`\n' for word in words) + 'class Kept\n\nobject `Spaced Name`\n'
+        text += ''.join(f'class `{word}`\n' for word in words)
+        with Repository({path: text}):
+            self.assertEqual(mk.classes(diff_for(path, 3, 1)).split(','), ['agency.android.client.zz.Kept*', 'agency.android.client.zz.Spaced Name*', 'agency.android.client.zz.Words*'])
+
+    def test_a_name_with_each_character_the_jvm_allows_but_a_pattern_does_not_read_is_still_given(self) -> None:
+        for name in ('Spaced Name', 'a-b', 'a$b', 'é', '日本語', 'a(b)', 'a!b'):
+            self.assertTrue(mk.is_class_name(name), name)
+        for name in ('a,b', 'a*', '?', 'a.b', 'a;b', 'a[b', 'a]b', 'a/b', 'a<b', 'a>b', 'a:b', 'a\\b'):
+            self.assertFalse(mk.is_class_name(name), name)
+
     def test_every_jvm_module_of_the_android_build_is_listed(self) -> None:
         settings = (ROOT / 'android' / 'settings.gradle.kts').read_text()
         included = re.findall(r'":([\w-]+)"', settings[settings.index('include('):])
