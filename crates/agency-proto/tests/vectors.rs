@@ -14,6 +14,7 @@ use common::agent_unit_key_vectors::{
 };
 use common::device_vectors::*;
 use common::held_approval_vectors::held_approval_vectors;
+use common::org_nodes_vectors::{org_with_nodes, org_with_refused_nodes};
 use common::org_vectors::*;
 use common::plugin_vectors::{
     part_tones, plugin_kept_key, plugin_malformed_known_part, plugin_rule_items,
@@ -177,6 +178,11 @@ fn vectors_match_testdata() {
             (
                 "orgWithAgentSettingsRefused",
                 org_with_refused_agent_settings(&key, &in_units_signed),
+            ),
+            ("orgWithNodes", org_with_nodes(&key, &in_units_signed)),
+            (
+                "orgWithNodesRefused",
+                org_with_refused_nodes(&key, &in_units_signed),
             ),
             ("heldApproval", held_approval_vectors(&key)),
         ],

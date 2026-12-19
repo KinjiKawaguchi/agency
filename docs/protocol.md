@@ -623,6 +623,22 @@ How an agent works and how a team works are the org's, so the definition says th
 - **Said in words.** The prompt of a version, its notice and the org's history name each change of a job, a brief, what an agent runs on and a team's practices, whatever else the version changes ("change the brief of agent lead"), and never quote a brief or practices.
 - **The capability `agentSettings`**: the root's node signs a version that carries any of these fields only when every node of the org lists it, since an older node refuses a field it does not know. The vector `orgWithAgentSettings` pins a version that gives the agent `lead` a job, a brief and what it runs on, and the team `ios` its practices; `orgWithAgentSettingsRefused` pins three that every node refuses (a brief with a right-to-left override, practices with an escape character, a product in capitals).
 
+### The org's nodes (`nodes[]`)
+
+Which nodes the org has and how each is set up are the org's, so the definition says them (agency#4633): every node reads the same, where each node's own `config.json` drifted (one node's funding threshold at 80, another's at 95). Which teams each node runs is already the definition's (`units[].team.node`); `nodes[]` describes the nodes themselves.
+
+```json
+{ "nodes": [{ "origin": "https://host.example", "label": "Host", "runtime": "scrum-harness",
+              "funding": { "sevenDayThreshold": 90,
+                           "readers": [{ "member": "owner", "key": "<32 hex digits>" }] } }] }
+```
+
+- **The fields.** `nodes` is optional and left out when empty, and only in a definition written in units: one with departments and teams that has it is invalid. At most 50 nodes, each `origin` once. `origin` is the node's origin written one way, as `home_node_origin` writes it (`https://<host>[:<port>]`, or `http://` on the loopback; the host in lowercase, no default port, no trailing `/`), so that two entries never name one node. `label` is a label with no character that hides or reorders a line. `runtime` (optional) is the kind of runtime the node runs its teams with: 1 to 40 lowercase ASCII letters, digits and `-`, a letter first; the node chooses its own command for it. `funding` (optional, and saying something when present) holds `sevenDayThreshold`, a percent from 1 to 100, one value for every funding source of the node, and `readers`, at most 100 members who may read the node's funding (see "Funding read by another node"), each once, with `key`, the fingerprint of the account key the member reads with (32 lowercase hex digits).
+- **Nothing of the machine.** Keys, tokens, login contents, ports other than the origin's, paths, the command that starts a runtime and the tunnel stay in the node's `config.json`. Every member reads the definition, so nothing here is a secret.
+- **Only the root key writes them.** A node is a machine of the whole org, its threshold decides which login new sessions run on, and its readers read its funding. A version signed by a key the root delegated a unit to, a person's or an agent's, that changes `nodes` in any way is refused, as a change outside its reach; a version of the recovery key changes nothing but the root.
+- **Said in words.** The prompt of a version, its notice and the org's history name each node added, changed or removed.
+- **The capability `orgNodes`**: the root's node signs a version that carries `nodes` only when every node of the org lists it, since an older node refuses a field it does not know. The vector `orgWithNodes` pins a version that describes the node `https://host.example`; `orgWithNodesRefused` pins three that every node refuses (an origin with a path, a threshold of 0, a reader's key that is no fingerprint).
+
 ### Which teams a node serves
 
 A node serves the teams the definition it keeps places on it, worked out again at every read of a team, so a version it takes (pushed, pulled every 30 seconds, caught up, or signed there) is served from the moment it is kept, with no command and no restart (agency#4219). `served_teams::work_out` in `agency-core` is the one rule, a pure function of the kept versions and the node's own configuration:
