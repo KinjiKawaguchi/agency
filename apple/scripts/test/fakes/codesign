@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
-# Stand-in for codesign in the tests: records the call and prints the entitlements a signed app would hold.
-# FAKE_ENTITLEMENTS=lost leaves those of the project out and keeps only the one that the profile adds.
+# Stand-in for codesign in the tests: records the call and prints the entitlements of a signed app on ONE line, as the real one does.
+# FAKE_ENTITLEMENTS: lost (a name of the project's left out), off (the sandbox signed false), wide (get-task-allow added), none (nothing printed).
 printf 'codesign %s\n' "$*" >> "$FAKE_LOG"
+head='<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>'
+ident='<key>application-identifier</key><string>ABCDE12345.com.acme.agency</string><key>keychain-access-groups</key><array><string>ABCDE12345.com.acme.agency</string></array>'
+push='<key>aps-environment</key><string>production</string>'
+sandbox='<key>com.apple.security.app-sandbox</key><true/>'
 case "${FAKE_ENTITLEMENTS:-}" in
-  lost) printf '<?xml version="1.0"?>\n<plist version="1.0"><dict>\n<key>application-identifier</key><string>ABCDE12345.com.acme.agency</string>\n</dict></plist>\n' ;;
-  *) printf '<?xml version="1.0"?>\n<plist version="1.0"><dict>\n<key>application-identifier</key><string>ABCDE12345.com.acme.agency</string>\n<key>com.apple.security.app-sandbox</key><true/>\n<key>aps-environment</key><string>production</string>\n</dict></plist>\n' ;;
+  none) exit 0 ;;
+  lost) body="$ident$push" ;;
+  off) body="$ident$push<key>com.apple.security.app-sandbox</key><false/>" ;;
+  wide) body="$ident$push$sandbox<key>com.apple.security.get-task-allow</key><true/>" ;;
+  *) body="$ident$push$sandbox" ;;
 esac
+printf '%s%s</dict></plist>\n' "$head" "$body"

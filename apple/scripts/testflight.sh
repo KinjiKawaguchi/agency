@@ -57,7 +57,7 @@ esac
 
 load_local_config "$APPLE_DIR"
 load_asc_credentials "$REPOSITORY_ROOT"
-for tool in xcodegen xcodebuild jq codesign; do require_command "$tool"; done
+for tool in xcodegen xcodebuild jq codesign plutil; do require_command "$tool"; done
 BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 if ! grep -Eq '^[0-9]+(\.[0-9]+){0,2}$' <<<"$BUILD_NUMBER"; then
   problem "BUILD_NUMBER must be numbers separated by dots, for example 202611251830"
@@ -129,11 +129,11 @@ if [ "$(jq -S .pins "$PINS_SOURCE")" != "$(jq -S .pins "$PINS_DIRECTORY/Package.
   die "the archive changed the pinned versions of the packages (apple/AgencyKit/Package.resolved): nothing is sent"
 fi
 
-# The export signs for the App Store and sends the build in one step, and leaves no app on disk, so the entitlements are read here, from the archive that it signs: one that the archive lost (an ad hoc
-# signature that left it out) is found before anything is sent. Only the names are said.
+# The export signs for the App Store and sends the build in one step, and leaves no app on disk, so the entitlements are read here, from the archive that it signs, before anything is sent: one that
+# the archive lost or changed (an ad hoc signature that left it out) or one that it added is found. This covers the archive, not the uploaded build. Only names are said.
 ARCHIVED_APP=$(find "$BUILD_DIR/Agency.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' 2> /dev/null | head -n 1 || true)
 [ -n "$ARCHIVED_APP" ] || die "the archive holds no app: nothing is sent"
-check_entitlements "$ARCHIVED_APP" "$ENTITLEMENTS" "archived app" || die "the archive lost entitlements of the project: nothing is sent"
+check_entitlements "$ARCHIVED_APP" "$ENTITLEMENTS" "archived app" || die "the archive does not hold the entitlements of the project: nothing is sent"
 
 printf 'Sending build %s to App Store Connect.\n' "$BUILD_NUMBER"
 xcodebuild -exportArchive -quiet \

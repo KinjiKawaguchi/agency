@@ -140,24 +140,41 @@ key_is_inside() {
 
 # Reads xcodebuild's output on its input and says it on its output, except that a line naming a signing identity (the certificate's name and its team) is said as one fixed line: a line with
 # a marker of one (Signing Identity, a certificate's kind and colon) or with the team's ID, which every identity's name ends with. The output of a run is public, and only the team's ID is masked
-# there. It runs as bytes (LC_ALL=C), so that a byte that is not UTF-8 cannot stop it, and it does not say the exit status of what comes before it: that is the caller's, with pipefail.
+# there. A name of the team or of the holder that stands alone, with no marker and no team ID, is not covered. It runs as bytes (LC_ALL=C), so that a byte that is not UTF-8 cannot stop it, and it does not say the exit status of what comes before it: that is the caller's, with pipefail.
 hide_signing_identity() {
   local markers='Signing Identity|Signing Certificate|Apple Distribution:|Apple Development:|Mac Developer:|Developer ID (Application|Installer):|iPhone (Distribution|Developer):|3rd Party Mac Developer (Application|Installer):'
   [ -z "${DEVELOPMENT_TEAM:-}" ] || markers="$markers|$DEVELOPMENT_TEAM"
-  LC_ALL=C sed -E "s/^.*($markers).*\$/(a line that names the signing identity is not shown)/"
+  LC_ALL=C /usr/bin/sed -E "s/^.*($markers).*\$/(a line that names the signing identity is not shown)/"
 }
 
-# The names, one per line and sorted, of the entitlements in a property list on its input (the project's file, or what codesign prints for an app). Only the names, never the values: they hold the
-# team, the bundle ID and the host, and the run's output is public. The entitlements are flat (a value is a flag, a string or an array), so every key of the file is one name.
-entitlement_names() { LC_ALL=C sed -n 's|.*<key>\([^<]*\)</key>.*|\1|p' | LC_ALL=C sort -u; }
-entitlement_names_of_app() { codesign -d --entitlements :- "$1" 2> /dev/null | entitlement_names; }
+# A property list as JSON, from its input. plutil reads the top-level keys whatever the layout of the file (codesign prints the whole list on one line).
+plist_as_json() { plutil -convert json -o - -- - 2> /dev/null; }
 
-# Fails, naming them, when an entitlement of the project's file is not among those the app is signed with (the signed app has more: the profile adds the application and team identifiers).
+# What the signing adds to an app besides the entitlements of the project: the identity of the app and of the team, and the group of the keychain, named by the profile.
+SIGNING_ADDS='["application-identifier","com.apple.application-identifier","com.apple.developer.team-identifier","keychain-access-groups"]'
+
+# Says, one per line and by name only, how the entitlements of the app differ from those of the project's file, and fails when they do: a name of the project's that the app lacks, a flag
+# (a true or false entitlement, such as the sandbox) that has another value, and a name that the project does not have and signing does not add (get-task-allow, a library validation switch).
+# Values that are not flags hold the team, the bundle ID and the host, and come from build settings: they are not compared and never printed, nor is anything but a name. It fails too when
+# the project's file cannot be read or names no entitlement, so that a renamed path cannot make it pass. It reads the archive that the export signs: the export signs again and sends in the
+# same step and leaves nothing on disk, so that its own signing kept them is not checked.
 check_entitlements() { # app, project entitlements file, what
-  local missing
-  missing=$(comm -23 <(entitlement_names < "$2") <(entitlement_names_of_app "$1")) || return 1
-  if [ -n "$missing" ]; then
-    printf 'The %s is not signed with these entitlements of %s:\n%s\n' "$3" "$2" "$missing" >&2
+  local project signed problems
+  project=$(plist_as_json < "$2") || project=""
+  if [ -z "$project" ] || [ "$(jq 'length' <<< "$project" 2> /dev/null || echo 0)" -eq 0 ]; then
+    printf 'The entitlements file of the project (%s) cannot be read or names no entitlement.\n' "$2" >&2
+    return 1
+  fi
+  signed=$(codesign -d --entitlements - --xml "$1" 2> /dev/null | plist_as_json) || signed=""
+  [ -n "$signed" ] || signed='{}'
+  problems=$(jq -r --argjson signed "$signed" --argjson adds "$SIGNING_ADDS" '
+    . as $project
+    | (keys[] as $k | select(($signed | has($k)) | not) | "missing: \($k)"),
+      (to_entries[] | select((.value | type) == "boolean" and $signed[.key] != .value) | "another value: \(.key)"),
+      ($signed | keys[] as $k | select((($project | has($k)) | not) and (($adds | index($k)) == null)) | "not in the project: \($k)")
+  ' <<< "$project") || problems="the entitlements could not be compared"
+  if [ -n "$problems" ]; then
+    printf 'The %s differs from the entitlements of %s:\n%s\n' "$3" "$2" "$problems" >&2
     return 1
   fi
 }
