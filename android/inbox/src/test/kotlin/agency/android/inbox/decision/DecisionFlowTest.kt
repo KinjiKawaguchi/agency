@@ -136,7 +136,7 @@ class DecisionFlowTest {
         assertTrue(entry.matches(InboxConditions(query = "Keep my words")))
         assertTrue(entry.matches(InboxConditions(places = setOf(item.key.org))))
         assertTrue(entry.matches(InboxConditions(places = setOf("${item.key.org}/${item.key.team}"))))
-        for (conditions in listOf(InboxConditions(query = "missing"), InboxConditions(kind = InboxGroup.DECISIONS),
+        for (conditions in listOf(InboxConditions(query = "missing"), InboxConditions(kind = InboxGroup.SIGNATURES),
             InboxConditions(authors = setOf(item.author)), InboxConditions(places = setOf("other")))) {
             assertFalse(entry.matches(conditions))
             assertTrue(entry.copy(result = retryable).matches(conditions))

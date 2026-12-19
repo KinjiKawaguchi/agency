@@ -153,7 +153,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
     )
   }
   const others = visible.filter((entry) => !entry.isMine)
-  const orderKeys = (['decision', 'question'] as const).flatMap((kind) => (isFolded(kind) ? [] : visible.filter((entry) => entry.isMine && entry.kind === kind).map((entry) => entry.key)))
+  const orderKeys = isFolded('request') ? [] : visible.filter((entry) => entry.isMine).map((entry) => entry.key)
   const orderId = orderKeys.join('\u0000')
   // The keys are told when the order changes, which `orderId` (their joined text) says; `onOrder` is a state setter and `orderKeys` is made anew at each draw.
   useEffect(() => onOrder(orderKeys), [orderId])
@@ -161,7 +161,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   const narrowedBy = filterCount(conditions) + (scope === undefined ? 0 : 1) + (needle === '' ? 0 : 1) + (conditions.kind === 'all' ? 0 : 1)
   if (fold?.isFolded === true) {
     const numbered = [
-      ...(['decision', 'question'] as const).flatMap((kind) => visible.filter((entry) => entry.isMine && entry.kind === kind).map((entry) => ({ key: entry.key, title: entry.item.request.title, isUnread: unreadOf(entry, seen) > 0 }))),
+      ...visible.filter((entry) => entry.isMine).map((entry) => ({ key: entry.key, title: entry.item.request.title, isUnread: unreadOf(entry, seen) > 0 })),
       ...visibleSigns.map((entry) => ({ key: entry.key, title: describeChange(entry.change, t.desk.rootChanges, names), isUnread: false })),
       ...others.map((entry) => ({ key: entry.key, title: entry.item.request.title, isUnread: unreadOf(entry, seen) > 0 })),
     ]

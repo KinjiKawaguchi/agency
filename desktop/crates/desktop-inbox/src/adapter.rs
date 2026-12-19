@@ -5,15 +5,16 @@ use desktop_client::{
 };
 use std::collections::BTreeSet;
 
+/// What the inbox sorts its rows by: a request waits for the member's answer, whatever its kind (the owner does not
+/// tell a question and a decision apart there), and a change waits for the root key's signature.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub enum Group {
-    Decision,
-    Question,
+    Request,
     Signature,
 }
 
 impl Group {
-    pub const ALL: [Self; 3] = [Self::Decision, Self::Question, Self::Signature];
+    pub const ALL: [Self; 2] = [Self::Request, Self::Signature];
 }
 
 #[derive(Clone, Debug)]
@@ -183,10 +184,7 @@ fn request_row(
             team,
             request: item.key.request,
         },
-        group: match item.request.kind.as_str() {
-            "question" => Group::Question,
-            _ => Group::Decision,
-        },
+        group: Group::Request,
         org_label: item.org_label.to_owned(),
         team_label: Some(item.team_label.to_owned()),
         author: Some(author),

@@ -3,6 +3,7 @@ import { acceptedEnvelopes, decisionsTaken, enrolBrowser, resetNode, trackErrors
 
 const PROPOSAL = 'Add a second frontend agent'
 const PENDING = 'Drop support for the old export format?'
+const QUESTION = 'Which database should the app use in production?'
 const PROPOSAL_ID = 'r-20261124-113000-c3d4'
 
 let errors: () => string[]
@@ -55,7 +56,7 @@ test('works from the keyboard: j and k move, a number picks, Control+Enter sends
   await page.goto('/desk')
   await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(PROPOSAL)
   await page.keyboard.press('j')
-  await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(PENDING)
+  await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(QUESTION)
   await page.keyboard.press('k')
   await page.keyboard.press('2')
   await expect(page.getByRole('checkbox', { name: /Reject/ })).toBeChecked()

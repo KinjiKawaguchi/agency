@@ -48,7 +48,7 @@ struct DeskSnapshotTests {
         let team = pileTeam
         let items = Desk.openItems([team])
         var folds = InboxFolds()
-        folds.toggle(.group(InboxKind.decision.rawValue))
+        folds.toggle(.group(InboxKind.request.rawValue))
         let folded = InboxPile(items: items, situation: Situation(teams: [team], items: items), now: now, folds: folds, isStatic: true)
         expectFits(Snapshot.capture("desk-folded", folded), "the pile with a group folded")
         let narrowed = InboxPile(items: items, situation: Situation(teams: [team], items: items), now: now, filter: .group(InboxKind.sign.rawValue), isStatic: true)
