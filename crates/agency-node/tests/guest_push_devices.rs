@@ -99,6 +99,25 @@ async fn a_guests_registration_stays_while_its_member_has_the_device_and_goes_wi
     );
 }
 
+/// The devices are read once for each owner of a registration in a pass: the owner's and the guest's are told apart.
+#[tokio::test]
+async fn a_new_version_keeps_the_owners_and_a_guests_registrations_of_devices_each_has() {
+    let (alice, laptop) = with_guest().await;
+    let owners_device = common::device(&alice).await.public().device_id();
+    let guests_device = laptop.public().device_id();
+    assert_eq!(register(&alice, OWNER, OWNER_TOKEN, owners_device.as_str()).await.0, 200);
+    assert_eq!(register(&alice, CAROL, GUEST_TOKEN, guests_device.as_str()).await.0, 200);
+
+    orgs::amend(&alice.node, &id("acme"), |body| {
+        body.label = "Acme, Inc.".into();
+        Ok(())
+    })
+    .unwrap();
+    let mut kept = kept_tokens(&alice);
+    kept.sort();
+    assert_eq!(kept, [OWNER_TOKEN, GUEST_TOKEN], "each still has its device");
+}
+
 const P256DH: &str =
     "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4";
 const AUTH: &str = "BTBZMqHH6r4Tts7J_aSIgg";
