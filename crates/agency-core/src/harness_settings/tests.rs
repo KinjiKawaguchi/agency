@@ -1,8 +1,9 @@
 use super::*;
 use crate::config::RuntimeCommand;
+use agency_proto::agent_settings::RunsOn;
 use agency_proto::clock;
 use agency_proto::org::{Allocation, Custody, Person, Root, TeamPlace, TeamPlan};
-use agency_proto::org_units::Agent;
+use agency_proto::org_units::{Agent, OrgUnit};
 use agency_proto::AccountKey;
 
 fn id(raw: &str) -> Id {
@@ -65,32 +66,107 @@ fn answer(outcome: Outcome) -> Answer {
         version: 3,
         at: now(),
         outcome,
-        settings: Some(settings_of(&hosted(), &definition()).unwrap()),
+        settings: Some(settings_of(&hosted(), &definition(), AgentSettings::LeftOut).unwrap()),
     }
 }
 
 #[test]
 fn the_settings_name_the_owner_each_participant_the_org_has_by_kind_the_custody_and_the_plan() {
-    let settings = settings_of(&hosted(), &definition()).unwrap();
+    let settings = settings_of(&hosted(), &definition(), AgentSettings::LeftOut).unwrap();
     assert_eq!(settings.owner, id("alice"));
     // `ghost` names an id the org lacks, and `board` is a reserved name: neither is handed.
     assert_eq!(
         settings.participants,
         vec![
-            SettingsParticipant {
-                name: "dev".into(),
-                kind: ParticipantKind::Agent,
-                id: id("planner"),
-            },
-            SettingsParticipant {
-                name: "reviewer".into(),
-                kind: ParticipantKind::Member,
-                id: id("bob"),
-            },
+            SettingsParticipant::new("dev", ParticipantKind::Agent, id("planner")),
+            SettingsParticipant::new("reviewer", ParticipantKind::Member, id("bob")),
         ]
     );
     assert_eq!(settings.talk_custody, vec![Custody::Hardware]);
     assert_eq!(settings.plan, Some(plan()));
+    assert_eq!(settings.practices, None);
+}
+
+fn runs_on() -> RunsOn {
+    RunsOn::new("claude-code").with_model(Some("claude-opus-5-5".into()))
+}
+
+/// The definition written in units: the team `app` works by its practices, and the agent `planner` has its settings.
+fn with_agent_settings() -> OrgDefinition {
+    let planner = Agent::new(id("planner"), "Planner", Some(id("app")))
+        .with_job(Some("Planner".into()))
+        .with_brief(Some("Plan the next week.".into()))
+        .with_runs_on(Some(runs_on()));
+    agency_proto::org_units::lift(&definition())
+        .unwrap()
+        .with_units(vec![OrgUnit::new(id("app"), "App")
+            .with_team("https://alice.example")
+            .with_practices(Some("One pull request for each ticket.".into()))])
+        .with_agents(vec![planner])
+}
+
+#[test]
+fn a_harness_that_takes_them_is_handed_the_teams_practices_and_each_agents_settings() {
+    let settings = settings_of(&hosted(), &with_agent_settings(), AgentSettings::Handed).unwrap();
+    assert_eq!(
+        settings.practices.as_deref(),
+        Some("One pull request for each ticket.")
+    );
+    let planner = Agent::new(id("planner"), "Planner", None)
+        .with_job(Some("Planner".into()))
+        .with_brief(Some("Plan the next week.".into()))
+        .with_runs_on(Some(runs_on()));
+    assert_eq!(
+        settings.participants,
+        vec![
+            SettingsParticipant::new("dev", ParticipantKind::Agent, id("planner"))
+                .with_settings_of(&planner),
+            SettingsParticipant::new("reviewer", ParticipantKind::Member, id("bob")),
+        ],
+        "a member carries no agent's settings"
+    );
+}
+
+#[test]
+fn a_harness_that_does_not_take_them_is_handed_the_settings_it_was_handed_before() {
+    let left_out = settings_of(&hosted(), &with_agent_settings(), AgentSettings::LeftOut).unwrap();
+    assert_eq!(left_out.practices, None);
+    assert!(left_out
+        .participants
+        .iter()
+        .all(|one| one.job.is_none() && one.brief.is_none() && one.runs_on.is_none()));
+    let json = serde_json::to_value(&left_out).unwrap();
+    assert!(json.get("practices").is_none());
+    assert_eq!(
+        json["participants"][0],
+        serde_json::json!({ "name": "dev", "kind": "agent", "id": "planner" }),
+        "the bytes an older harness reads"
+    );
+}
+
+#[test]
+fn a_change_of_a_brief_or_of_the_practices_makes_the_settings_due_again() {
+    let applied = Answer {
+        settings: Some(
+            settings_of(&hosted(), &with_agent_settings(), AgentSettings::Handed).unwrap(),
+        ),
+        ..answer(Outcome::Applied)
+    };
+    let mut briefed = with_agent_settings();
+    let agents = briefed
+        .agents()
+        .iter()
+        .cloned()
+        .map(|agent| agent.with_brief(Some("Plan the next month.".into())))
+        .collect();
+    briefed = briefed.with_agents(agents);
+    let changed = settings_of(&hosted(), &briefed, AgentSettings::Handed).unwrap();
+    assert!(applied.is_due(Some(&changed), now()));
+    let without_practices = with_agent_settings().with_units(vec![
+        OrgUnit::new(id("app"), "App").with_team("https://alice.example")
+    ]);
+    let changed = settings_of(&hosted(), &without_practices, AgentSettings::Handed).unwrap();
+    assert!(applied.is_due(Some(&changed), now()));
 }
 
 #[test]
@@ -105,7 +181,7 @@ fn an_account_that_only_hosts_teams_is_handed_as_no_participant() {
     host.kind = Some(agency_proto::org_units::MemberKind::Node);
     definition.people.push(host);
     let hosted = hosted().with_people([("runner".to_owned(), id("host"))].into());
-    let settings = settings_of(&hosted, &definition).unwrap();
+    let settings = settings_of(&hosted, &definition, AgentSettings::LeftOut).unwrap();
     assert_eq!(settings.participants, vec![]);
 }
 
@@ -113,13 +189,17 @@ fn an_account_that_only_hosts_teams_is_handed_as_no_participant() {
 fn the_custody_is_the_definitions_and_this_nodes_own_is_never_read() {
     let browsers = hosted().with_talk_custody(vec![Custody::Hardware, Custody::Browser]);
     assert_eq!(
-        settings_of(&browsers, &definition()).unwrap().talk_custody,
+        settings_of(&browsers, &definition(), AgentSettings::LeftOut)
+            .unwrap()
+            .talk_custody,
         vec![Custody::Hardware],
         "a definition that sets none gives the default, and a local setting never widens it"
     );
     let files = hosted().with_talk_custody(vec![Custody::File]);
     assert_eq!(
-        settings_of(&files, &definition()).unwrap().talk_custody,
+        settings_of(&files, &definition(), AgentSettings::LeftOut)
+            .unwrap()
+            .talk_custody,
         vec![Custody::Hardware],
         "a wrong local setting is not read either"
     );
@@ -128,7 +208,7 @@ fn the_custody_is_the_definitions_and_this_nodes_own_is_never_read() {
 #[test]
 fn applied_settings_are_handed_again_only_when_they_change() {
     let applied = answer(Outcome::Applied);
-    let same = settings_of(&hosted(), &definition()).unwrap();
+    let same = settings_of(&hosted(), &definition(), AgentSettings::LeftOut).unwrap();
     assert!(!applied.is_due(Some(&same), now() + Duration::days(30)));
     let changed = TeamSettings { plan: None, ..same };
     assert!(applied.is_due(Some(&changed), now()));
@@ -141,7 +221,7 @@ fn applied_settings_are_handed_again_only_when_they_change() {
 #[test]
 fn a_failure_is_handed_again_after_a_minute_a_refusal_after_half_an_hour_and_a_harness_without_the_op_after_five(
 ) {
-    let same = settings_of(&hosted(), &definition()).unwrap();
+    let same = settings_of(&hosted(), &definition(), AgentSettings::LeftOut).unwrap();
     let cases = [(false, AFTER_FAILURE), (true, AFTER_REFUSAL)];
     for (is_refusal, wait) in cases {
         let failed = answer(Outcome::NotApplied {
@@ -163,7 +243,7 @@ fn settings_that_cannot_be_worked_out_are_tried_again_only_once_they_can() {
         ..answer(Outcome::NotWorkedOut("wrong".into()))
     };
     assert!(!unworkable.is_due(None, now() + Duration::days(1)));
-    let same = settings_of(&hosted(), &definition()).unwrap();
+    let same = settings_of(&hosted(), &definition(), AgentSettings::LeftOut).unwrap();
     assert!(unworkable.is_due(Some(&same), now()));
 }
 
@@ -201,7 +281,7 @@ mod properties {
     fn settings(budget: u32) -> Option<TeamSettings> {
         (budget > 0).then(|| TeamSettings {
             plan: Some(TeamPlan::new(plan().allocation, budget)),
-            ..settings_of(&hosted(), &definition()).unwrap()
+            ..settings_of(&hosted(), &definition(), AgentSettings::LeftOut).unwrap()
         })
     }
 
