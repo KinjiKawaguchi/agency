@@ -7,6 +7,7 @@ use agency_adapters::memory::{CountingRandom, ManualClock};
 use agency_adapters::runtime::{CommandRuntime, NodeProver};
 use agency_core::ports::TeamRuntime;
 use agency_proto::create_ticket::NewTicket;
+use agency_proto::figures::KpiFigure;
 use agency_proto::prioritize::PriorityChoice;
 use agency_proto::runtime_proof::{is_proof_id, is_proof_time, is_proved_by};
 use agency_proto::view::WorkStatus;
@@ -43,6 +44,7 @@ fn runtime_listing(features: &str) -> Fake {
         0,
     );
     fake.answer("tickets", &format!(r#"{{"result":{TICKETS}}}"#), 0);
+    fake.answer("view", &format!(r#"{{"result":{SAMPLE}}}"#), 0);
     fake.answer("prioritize", r#"{"result":{}}"#, 0);
     fake.answer("moveTicket", r#"{"result":{}}"#, 0);
     fake.answer("createTicket", r#"{"result":{"ref":"app#31"}}"#, 0);
@@ -183,4 +185,75 @@ async fn a_read_and_a_describe_carry_no_proof_whatever_the_runtime_lists() {
             assert!(call.get("proof").is_none(), "{op}");
         }
     }
+}
+
+fn offer_figures(runtime: &CommandRuntime, fake: &Fake) {
+    runtime.offer_figures(
+        &fake.team("app"),
+        "2026-12-19T12:00:00Z".into(),
+        vec![
+            KpiFigure::withheld(id("revenue")),
+            KpiFigure::unmeasured(id("latency")),
+        ],
+    );
+}
+
+#[tokio::test]
+async fn a_view_that_carries_figures_carries_the_proof_a_runtime_asks_for() {
+    let fake = runtime_listing(r#"["nodeProof","figures"]"#);
+    let runtime = proving();
+    offer_figures(&runtime, &fake);
+    runtime.view(&fake.team("app")).await.unwrap();
+    let call = only_input(&fake, "view");
+    assert_eq!(call["asOf"], "2026-12-19T12:00:00Z");
+    assert!(call["figures"].is_array());
+    assert!(is_proved_by(&call, &public()), "{call}");
+    assert_eq!(call["proof"]["at"], "2026-12-19T18:00:00Z");
+}
+
+#[tokio::test]
+async fn the_proof_of_a_view_names_its_figures_and_its_time() {
+    let fake = runtime_listing(r#"["nodeProof","figures"]"#);
+    let runtime = proving();
+    offer_figures(&runtime, &fake);
+    runtime.view(&fake.team("app")).await.unwrap();
+    let call = only_input(&fake, "view");
+    for (member, other) in [
+        ("figures", serde_json::json!([{ "kpi": "revenue" }])),
+        ("asOf", Value::from("2026-12-19T12:00:01Z")),
+        ("team", Value::from("other")),
+    ] {
+        let mut changed = call.clone();
+        changed[member] = other;
+        assert!(!is_proved_by(&changed, &public()), "{member}");
+    }
+}
+
+#[tokio::test]
+async fn a_view_with_no_figures_and_a_view_to_a_runtime_that_does_not_ask_carry_no_proof() {
+    let asking = runtime_listing(r#"["nodeProof","figures"]"#);
+    let runtime = proving();
+    runtime.view(&asking.team("app")).await.unwrap();
+    assert!(only_input(&asking, "view").get("proof").is_none());
+
+    for features in [r#"["figures"]"#, r#"["figures","nodeproof"]"#] {
+        let fake = runtime_listing(features);
+        let runtime = proving();
+        offer_figures(&runtime, &fake);
+        runtime.view(&fake.team("app")).await.unwrap();
+        let call = only_input(&fake, "view");
+        assert!(call["figures"].is_array(), "{features}");
+        assert!(call.get("proof").is_none(), "{features}");
+    }
+}
+
+#[tokio::test]
+async fn a_node_with_no_key_to_prove_with_sends_the_figures_without_a_proof() {
+    let fake = runtime_listing(r#"["nodeProof","figures"]"#);
+    let runtime = CommandRuntime::default();
+    offer_figures(&runtime, &fake);
+    runtime.view(&fake.team("app")).await.unwrap();
+    let call = only_input(&fake, "view");
+    assert!(call["figures"].is_array());
+    assert!(call.get("proof").is_none());
 }
