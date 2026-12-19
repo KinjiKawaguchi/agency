@@ -75,6 +75,8 @@ struct DeskWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", "private var showsWriting: Bool { controls.showsWriting(choosesFirst: choosesFirst) }", "the comment and the button to decide wait for a choice when the options come first"),
         ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", "if controls.showsComment && !choosesFirst { commentButton }", "the menu of Decide has no button to comment without deciding"),
         ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", "if let pageRecommends, !choosesFirst {", "the page's recommendation is the mark on its option only, with no long note over the options"),
+        ("AgencyKit/Sources/AgencyUI/Mock/MockFrame.swift", "if let notice = Ja.Mock.notice(for: state) { Text(notice).font(.footnote).foregroundStyle(.secondary).wrapping() }", "a mock that is being made ready or could not be drawn says so under its frame"),
+        ("AgencyKit/Sources/AgencyUI/Mock/MockFrame.swift", ".animation(.easeInOut(duration: 0.25), value: state.isPage)", "the page takes the place of the words by cross-fading"),
         ("AgencyKit/Sources/AgencyUI/PageScreen/PageRequestScreen.swift", "PageBlock(author: author, page: page, isFilling: true)", "the page fills the main pane"),
         ("AgencyKit/Sources/AgencyUI/PageScreen/PageRequestScreen.swift", "if isHeld { ExplanationChangedNotice(onRead: onReadExplanation).padding(Theme.gutter) }", "a replaced explanation is said above the page"),
         ("AgencyKit/Sources/AgencyUI/PageScreen/PageRequestScreen.swift", ".presentationCompactAdaptation(.sheet)", "the menu of Decide is a sheet on a phone, where a popover would not fit"),
