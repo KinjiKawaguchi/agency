@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
 const keys = [
-  'title', 'search', 'filter', 'kindsLabel', 'kinds.all', 'kinds.decision', 'kinds.question', 'kinds.sign',
+  'title', 'search', 'filter', 'kindsLabel', 'kinds.all', 'kinds.request', 'kinds.sign',
   'filters.places', 'filters.froms', 'filters.sort', 'filters.sortRecent', 'filters.sortWaiting',
   'applied.label', 'applied.clear', 'applied.none', 'card.hitFirst', 'card.hitDocument', 'card.hitOption',
   'card.signOnRoot', 'loading', 'empty.title', 'empty.text', 'noMatch.title', 'noMatch.text', 'noMatch.clear',
