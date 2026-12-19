@@ -34,7 +34,8 @@ pub fn load_own_entry(
     let Some(org) = &config.home_org else {
         return Ok(None);
     };
-    let kept = store.load_org(org)?;
+    // Shared, not copied: a read of a team asks it every time (agency#1082).
+    let kept = store.load_org_shared(org)?;
     Ok(kept.and_then(|doc| own_entry(config, &doc.body)))
 }
 

@@ -221,3 +221,52 @@ async fn a_team_placed_here_with_no_entry_runs_with_the_runtime_its_home_org_nam
     assert_eq!(unserved[0].why, Why::NamedRuntimeMissing("codex-runner".into()));
     assert_eq!(served(&alice), ["app"], "app keeps its own entry's command");
 }
+
+#[tokio::test]
+async fn a_home_org_that_cannot_be_read_runs_no_team_with_the_default_runtime() {
+    let alice = ready().await;
+    place_ios(&alice, &alice.url());
+    name_owner(&alice, "ios", "carol");
+    alice
+        .node
+        .update_config(|config| {
+            config.runtimes = BTreeMap::from([(
+                "scrum-harness".to_owned(),
+                RuntimeCommand::of(vec!["/srv/scrum".into(), "{org}/{team}".into()]),
+            )])
+        })
+        .unwrap();
+    // The home org is another org than the team's, so the team's own org stays readable.
+    orgs::create(&alice.node, id("base"), "Base".into()).unwrap();
+    let origin = agency_proto::client::home_node_origin(&alice.node.config().url).unwrap();
+    let entry = agency_proto::org_nodes::OrgNode::new(origin, "Alice's")
+        .with_runtime(Some("scrum-harness".to_owned()));
+    orgs::amend(&alice.node, &id("base"), |body| {
+        *body = agency_proto::org_units::lift(body)
+            .map_err(agency_core::Error::bad_request)?
+            .with_nodes(vec![entry]);
+        Ok(())
+    })
+    .unwrap();
+    alice
+        .node
+        .update_config(|config| config.home_org = Some(id("base")))
+        .unwrap();
+    let ios = alice.node.hosted(&id("acme"), &id("ios")).unwrap();
+    assert_eq!(ios.runtime.command, ["/srv/scrum", "acme/ios"], "the control: the home org's runtime");
+
+    std::fs::write(alice.data_dir().join("orgs").join("base.json"), b"{ not a definition").unwrap();
+    assert!(
+        alice.node.hosted(&id("acme"), &id("ios")).is_none(),
+        "not served while what the home org names is not known"
+    );
+    let unserved = alice.node.served_teams().unserved;
+    let ios = unserved.iter().find(|one| one.team == id("ios")).unwrap();
+    assert_eq!(ios.why, Why::HomeNotRead);
+    let runs = alice.node.served_teams().teams;
+    assert!(
+        runs.iter().all(|team| team.runtime.command != ["/srv/harness", "runtime"]),
+        "no team runs with the default command in its place: {runs:?}"
+    );
+    assert_eq!(served(&alice), ["app"], "app keeps its own entry's command");
+}
