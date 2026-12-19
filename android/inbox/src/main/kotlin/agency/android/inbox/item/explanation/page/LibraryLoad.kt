@@ -53,10 +53,18 @@ private fun oneOf(ref: LibraryRef, source: LibrarySource): PageLibrary? {
     return bytes?.let { textOf(it, ref) }?.let { PageLibrary(ref.address.url, ref.address.kind.word, it) }
 }
 
-/** The libraries that could be had, in the order the page named them, up to the page's total: one that would pass it is "not available" too, and so is each after it. */
-internal fun loadLibraries(refs: List<LibraryRef>, source: LibrarySource): List<PageLibrary> = LibraryTally().also { tally ->
-    refs.forEach { ref -> oneOf(ref, source)?.let(tally::add) }
-}.closeWithLibraries()
+/**
+ * The libraries that could be had, in the order the page named them, up to the page's total: one that would pass it is "not available" too, and so is each after it, which is never asked for.
+ */
+internal fun loadLibraries(refs: List<LibraryRef>, source: LibrarySource): List<PageLibrary> = LibraryTally().also { tally -> readInto(tally, refs, source) }.closeWithLibraries()
+
+/** Reads the libraries in order into [tally] until it closes: when the time is up, or when one passes the page's total and nothing after it can be taken. */
+private fun readInto(tally: LibraryTally, refs: List<LibraryRef>, source: LibrarySource) {
+    for (ref in refs) {
+        if (!tally.isOpen) return
+        oneOf(ref, source)?.let(tally::add)
+    }
+}
 
 /** The time all of a page's libraries together may take; the node answers them one after another and a node that answers slowly must not hold the page. */
 internal const val LIBRARIES_WAIT_MS = 8_000L
@@ -70,12 +78,14 @@ private class LibraryTally {
     private var total = 0L
     private var isClosed = false
 
-    /** Takes the library in, unless it would pass the page's total; each library after one that passed the total passes it too. */
+    /** Takes the library in, unless it would pass the page's total; each library after one that passed the total passes it too, so the tally takes no more. */
     @Synchronized
     fun add(library: PageLibrary) {
         total += library.text.toByteArray(Charsets.UTF_8).size
         if (total <= MOST_LIBRARIES_BYTES) had += library
     }
+
+    private val isPastTotal: Boolean get() = total > MOST_LIBRARIES_BYTES
 
     @Synchronized
     fun closeWithLibraries(): List<PageLibrary> {
@@ -84,7 +94,7 @@ private class LibraryTally {
     }
 
     @get:Synchronized
-    val isOpen: Boolean get() = !isClosed
+    val isOpen: Boolean get() = !isClosed && !isPastTotal
 }
 
 /**
@@ -94,12 +104,7 @@ private class LibraryTally {
 internal fun loadLibrariesWithin(refs: List<LibraryRef>, source: LibrarySource, executor: ExecutorService, waitMs: Long = LIBRARIES_WAIT_MS): List<PageLibrary> {
     if (refs.isEmpty()) return emptyList()
     val tally = LibraryTally()
-    val reading = executor.submit {
-        for (ref in refs) {
-            if (!tally.isOpen) return@submit
-            oneOf(ref, source)?.let(tally::add)
-        }
-    }
+    val reading = executor.submit { readInto(tally, refs, source) }
     try {
         reading.get(waitMs, TimeUnit.MILLISECONDS)
     } catch (_: java.util.concurrent.TimeoutException) {
