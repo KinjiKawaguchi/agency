@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Stand-in for codesign in the tests: records the call and prints the entitlements a signed app would hold.
+# FAKE_ENTITLEMENTS=lost leaves those of the project out and keeps only the one that the profile adds.
+printf 'codesign %s\n' "$*" >> "$FAKE_LOG"
+case "${FAKE_ENTITLEMENTS:-}" in
+  lost) printf '<?xml version="1.0"?>\n<plist version="1.0"><dict>\n<key>application-identifier</key><string>ABCDE12345.com.acme.agency</string>\n</dict></plist>\n' ;;
+  *) printf '<?xml version="1.0"?>\n<plist version="1.0"><dict>\n<key>application-identifier</key><string>ABCDE12345.com.acme.agency</string>\n<key>com.apple.security.app-sandbox</key><true/>\n<key>aps-environment</key><string>production</string>\n</dict></plist>\n' ;;
+esac

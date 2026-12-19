@@ -94,6 +94,11 @@ new_repository() { # name -> prints the repository root
   cp -R "$SCRIPTS/lib" "$root/apple/scripts/lib"
   cp "$SCRIPTS/register-bundle-id.sh" "$SCRIPTS/testflight.sh" "$root/apple/scripts/"
   : > "$root/apple/ExportOptions.plist"
+  # The entitlements files that xcodegen writes from project.yml.
+  mkdir -p "$root/apple/App" "$root/apple/Mac"
+  for file in App Mac; do
+    printf '<?xml version="1.0"?>\n<plist version="1.0"><dict>\n<key>aps-environment</key><string>$(APS_ENVIRONMENT)</string>\n<key>com.apple.security.app-sandbox</key><true/>\n</dict></plist>\n' > "$root/apple/$file/Agency.entitlements"
+  done
   mkdir -p "$root/apple/AgencyKit"
   printf '{"pins":["swift-crypto 5.2.0"]}' > "$root/apple/AgencyKit/Package.resolved"
   printf 'name: Agency\nsettings:\n  base:\n    MARKETING_VERSION: "0.1.0"\n' > "$root/apple/project.yml"
@@ -468,6 +473,20 @@ run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALI
 check "the script still succeeds" [ "$STATUS" -eq 0 ]
 check "the run's output has no name from xcodebuild's signing lines" [ -z "$(grep -E 'Alice|Apple Distribution' <<<"$OUTPUT")" ]
 check "and says that a line was not shown" contains "$OUTPUT" "a line that names the signing identity is not shown"
+IDENTITY_LINES=('Alice Example (ABCDE12345)' $'\xff Alice Example (ABCDE12345)')
+for line in "${IDENTITY_LINES[@]}"; do
+  ROOT=$(new_repository tf-identity-team)
+  run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830 FAKE_SAY="$line"
+  check "a line with only the team's ID is not passed on (and neither one that follows a byte that is not UTF-8)" [ -z "$(grep -F 'Alice' <<<"$OUTPUT")" ]
+done
+DEVELOPMENT_TEAM=ABCDE12345
+check "the filter reads bytes: a byte that is not UTF-8 does not stop it, in a UTF-8 locale either" [ "$(printf '\xff\nAlice Example (ABCDE12345)\n' | LC_ALL=en_US.UTF-8 hide_signing_identity | grep -c Alice)" -eq 0 ]
+check "the team's ID in a line hides it" [ "$(printf 'x ABCDE12345 y\n' | hide_signing_identity)" = "(a line that names the signing identity is not shown)" ]
+check "a line without it or a marker is passed on" [ "$(printf 'Compiling Agency\n' | hide_signing_identity)" = "Compiling Agency" ]
+DEVELOPMENT_TEAM=""
+ROOT=$(new_repository tf-identity-stderr)
+run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830 FAKE_SAY_STDERR='Signing Identity: "Apple Distribution: Alice Example (ABCDE12345)"'
+check "a signing line on the error output of the archive or of the export is not shown either" [ -z "$(grep -E 'Alice|Apple Distribution' <<<"$OUTPUT")" ]
 ROOT=$(new_repository tf-identity-fail)
 run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830 FAKE_FAIL=archive FAKE_SAY='Signing Identity: "Apple Distribution: Alice Example (ABCDE12345)"'
 check "a failing archive still fails the script through the filter" [ "$STATUS" -ne 0 ]
@@ -486,6 +505,22 @@ check "it exports with ExportOptions.plist for the Mac too" contains "$(grep 'xc
 check "it says the Mac build is uploaded" contains "$OUTPUT" "build 202611251830 (macos) is uploaded"
 check "and records the platform of the build" contains "$(cat "$ROOT/apple/uploads.log")" "build 202611251830"$'\t'"platform macos"$'\t'"version"
 check "the Mac archive is not signed for development, but ad hoc, so that no registered Mac is needed" contains "$ARCHIVE" "CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-"
+ROOT=$(new_repository tf-mac-entitlements)
+SCRIPT_ARGS=(--platform macos)
+run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830 FAKE_ENTITLEMENTS=lost
+check "an archive that lost an entitlement of the project fails the run" [ "$STATUS" -ne 0 ]
+check "and nothing is exported or sent" [ -z "$(grep -F -- '-exportArchive' "$ROOT/../fake/log")" ]
+check "and the run names the entitlement, not a value" contains "$OUTPUT" "com.apple.security.app-sandbox"
+check "no value of an entitlement is in the output" [ -z "$(grep -E 'production|com.acme' <<<"$OUTPUT")" ]
+ROOT=$(new_repository tf-entitlements-ok)
+run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830
+check "an archive that holds the entitlements is sent" [ "$STATUS" -eq 0 ]
+check "they are read with codesign -d --entitlements" contains "$(grep '^codesign' "$ROOT/../fake/log")" "codesign -d --entitlements :-"
+check "and never with -dv, whose output holds the identity" [ -z "$(grep -E 'codesign.* -dv|--verbose' "$ROOT/../fake/log")" ]
+ROOT=$(new_repository tf-no-app)
+run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830 FAKE_ARCHIVE=empty
+check "an archive without an app fails the run" [ "$STATUS" -ne 0 ]
+check "and says that it holds no app" contains "$OUTPUT" "the archive holds no app"
 ROOT=$(new_repository tf-platform)
 SCRIPT_ARGS=(--platform tvos)
 run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}"

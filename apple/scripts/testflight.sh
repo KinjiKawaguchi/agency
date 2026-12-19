@@ -42,6 +42,7 @@ case "$PLATFORM" in
     SCHEME="Agency"
     DESTINATION="generic/platform=iOS"
     ARCHIVE_SIGNING=()
+    ENTITLEMENTS="App/Agency.entitlements"
     ;;
   macos)
     SCHEME="AgencyMac"
@@ -49,13 +50,14 @@ case "$PLATFORM" in
     # The Mac archive is not signed for development: that needs a Mac registered in the team, which the hosted runner's team does not have. It is signed ad hoc, which keeps the entitlements
     # in the archive, and the export below signs it for the App Store with the API key.
     ARCHIVE_SIGNING=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-)
+    ENTITLEMENTS="Mac/Agency.entitlements"
     ;;
   *) die "--platform must be ios or macos, not '$PLATFORM'" ;;
 esac
 
 load_local_config "$APPLE_DIR"
 load_asc_credentials "$REPOSITORY_ROOT"
-for tool in xcodegen xcodebuild jq; do require_command "$tool"; done
+for tool in xcodegen xcodebuild jq codesign; do require_command "$tool"; done
 BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 if ! grep -Eq '^[0-9]+(\.[0-9]+){0,2}$' <<<"$BUILD_NUMBER"; then
   problem "BUILD_NUMBER must be numbers separated by dots, for example 202611251830"
@@ -126,6 +128,12 @@ xcodebuild archive -quiet \
 if [ "$(jq -S .pins "$PINS_SOURCE")" != "$(jq -S .pins "$PINS_DIRECTORY/Package.resolved")" ]; then
   die "the archive changed the pinned versions of the packages (apple/AgencyKit/Package.resolved): nothing is sent"
 fi
+
+# The export signs for the App Store and sends the build in one step, and leaves no app on disk, so the entitlements are read here, from the archive that it signs: one that the archive lost (an ad hoc
+# signature that left it out) is found before anything is sent. Only the names are said.
+ARCHIVED_APP=$(find "$BUILD_DIR/Agency.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' 2> /dev/null | head -n 1 || true)
+[ -n "$ARCHIVED_APP" ] || die "the archive holds no app: nothing is sent"
+check_entitlements "$ARCHIVED_APP" "$ENTITLEMENTS" "archived app" || die "the archive lost entitlements of the project: nothing is sent"
 
 printf 'Sending build %s to App Store Connect.\n' "$BUILD_NUMBER"
 xcodebuild -exportArchive -quiet \

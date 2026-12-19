@@ -138,10 +138,28 @@ key_is_inside() {
   esac
 }
 
-# Reads xcodebuild's output on its input and says it on its output, except that a line naming a signing identity (the certificate's name and its team) is said as one fixed line. The
-# output of a run is public, and only the team's ID is masked there. Not the exit status: it is the caller's, with pipefail.
+# Reads xcodebuild's output on its input and says it on its output, except that a line naming a signing identity (the certificate's name and its team) is said as one fixed line: a line with
+# a marker of one (Signing Identity, a certificate's kind and colon) or with the team's ID, which every identity's name ends with. The output of a run is public, and only the team's ID is masked
+# there. It runs as bytes (LC_ALL=C), so that a byte that is not UTF-8 cannot stop it, and it does not say the exit status of what comes before it: that is the caller's, with pipefail.
 hide_signing_identity() {
-  sed -E 's/^.*(Signing Identity|Signing Certificate|Apple Distribution:|Apple Development:|Mac Developer:|Developer ID (Application|Installer):|iPhone (Distribution|Developer):|3rd Party Mac Developer (Application|Installer):).*$/(a line that names the signing identity is not shown)/'
+  local markers='Signing Identity|Signing Certificate|Apple Distribution:|Apple Development:|Mac Developer:|Developer ID (Application|Installer):|iPhone (Distribution|Developer):|3rd Party Mac Developer (Application|Installer):'
+  [ -z "${DEVELOPMENT_TEAM:-}" ] || markers="$markers|$DEVELOPMENT_TEAM"
+  LC_ALL=C sed -E "s/^.*($markers).*\$/(a line that names the signing identity is not shown)/"
+}
+
+# The names, one per line and sorted, of the entitlements in a property list on its input (the project's file, or what codesign prints for an app). Only the names, never the values: they hold the
+# team, the bundle ID and the host, and the run's output is public. The entitlements are flat (a value is a flag, a string or an array), so every key of the file is one name.
+entitlement_names() { LC_ALL=C sed -n 's|.*<key>\([^<]*\)</key>.*|\1|p' | LC_ALL=C sort -u; }
+entitlement_names_of_app() { codesign -d --entitlements :- "$1" 2> /dev/null | entitlement_names; }
+
+# Fails, naming them, when an entitlement of the project's file is not among those the app is signed with (the signed app has more: the profile adds the application and team identifiers).
+check_entitlements() { # app, project entitlements file, what
+  local missing
+  missing=$(comm -23 <(entitlement_names < "$2") <(entitlement_names_of_app "$1")) || return 1
+  if [ -n "$missing" ]; then
+    printf 'The %s is not signed with these entitlements of %s:\n%s\n' "$3" "$2" "$missing" >&2
+    return 1
+  fi
 }
 
 require_command() {

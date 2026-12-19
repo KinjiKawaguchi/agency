@@ -4,6 +4,7 @@
 printf 'xcodebuild %s\n' "$*" >> "$FAKE_LOG"
 # FAKE_SAY is a line that the real one prints and that the script must not pass on.
 [ -z "${FAKE_SAY:-}" ] || printf '%s\n' "$FAKE_SAY"
+[ -z "${FAKE_SAY_STDERR:-}" ] || printf '%s\n' "$FAKE_SAY_STDERR" >&2
 # What the archive would read as the pins of the project: the file it finds in the generated project, or none.
 if [ "$1" = archive ]; then
   pins="Agency.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
@@ -29,7 +30,10 @@ if [ "${FAKE_FAIL:-}" = "$step" ]; then
 fi
 while [ $# -gt 0 ]; do
   case "$1" in
-    -archivePath | -exportPath | -derivedDataPath) mkdir -p "$2"; shift 2 ;;
+    -archivePath) mkdir -p "$2"; archive_path="$2"; shift 2 ;;
+    -exportPath | -derivedDataPath) mkdir -p "$2"; shift 2 ;;
     *) shift ;;
   esac
 done
+# The archive holds the app, as the real one's does; FAKE_ARCHIVE=empty leaves it out.
+if [ "$step" = archive ] && [ "${FAKE_ARCHIVE:-}" != empty ]; then mkdir -p "$archive_path/Products/Applications/Agency.app"; fi
