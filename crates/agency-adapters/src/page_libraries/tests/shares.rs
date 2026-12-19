@@ -436,3 +436,110 @@ async fn guests_of_two_orgs_with_one_member_id_have_a_share_each() {
         "the other org's alice is still within its own"
     );
 }
+
+/// Guests each at its share, `count` pins together, named `g0`, `g1`, … of `acme`.
+fn guests_holding(count: usize) -> Vec<(String, usize)> {
+    (0..count.div_ceil(MOST_GUEST_PINS))
+        .map(|at| {
+            let held = MOST_GUEST_PINS.min(count - at * MOST_GUEST_PINS);
+            (of(&format!("g{at}")), held)
+        })
+        .collect()
+}
+
+/// Once the guests together pinned `MOST_PINS`, their total, a guest below its own share pins nothing more and is fetched
+/// nothing, and the owner still pins: the guests' total never takes the owner's room.
+#[tokio::test]
+async fn guests_at_their_total_pin_nothing_more_and_the_owner_still_pins() {
+    let root = tempfile::tempdir().unwrap();
+    let host = Host::answering(Fetched::Bytes(b"x".to_vec()));
+    let libraries = pinned_by(root.path(), &host, &guests_holding(MOST_PINS));
+    assert_eq!(
+        libraries
+            .serve_named(&guest("bob"), REACT, |_| async { true })
+            .await,
+        Err(NotServed::Unavailable),
+        "a guest below its share pins nothing beyond the guests' total"
+    );
+    assert_eq!(host.fetches(), 0, "a read the total refuses reaches no CDN");
+    assert_eq!(
+        libraries
+            .serve("owner", STYLE)
+            .await
+            .map(|served| served.bytes),
+        Ok(b"x".to_vec()),
+        "the owner pins beyond the guests' total"
+    );
+    assert_eq!(count_of(&libraries, &of("bob")), 0);
+}
+
+/// Below the guests' total, a guest below its share pins, whatever the other guests hold.
+#[tokio::test]
+async fn a_guest_pins_while_the_guests_together_are_below_their_total() {
+    let root = tempfile::tempdir().unwrap();
+    let host = Host::answering(Fetched::Bytes(b"x".to_vec()));
+    let libraries = pinned_by(root.path(), &host, &guests_holding(MOST_GUESTS_PINS - 1));
+    assert_eq!(
+        libraries
+            .serve_named(&guest("bob"), REACT, |_| async { true })
+            .await
+            .map(|served| served.bytes),
+        Ok(b"x".to_vec())
+    );
+    assert_eq!(count_of(&libraries, &of("bob")), 1);
+}
+
+/// The owner's pins are apart from the guests' total, and pins counted against no one (a file of an earlier node) are in
+/// neither: with the owner at `MOST_PINS` and as many uncounted pins, a guest still pins.
+#[tokio::test]
+async fn the_owners_pins_and_uncounted_ones_are_not_in_the_guests_total() {
+    let root = tempfile::tempdir().unwrap();
+    let host = Host::answering(Fetched::Bytes(b"x".to_vec()));
+    let libraries = pinned_by(root.path(), &host, &[("owner", MOST_PINS)]);
+    {
+        let mut guard = lock(&libraries.kept);
+        let kept = guard.as_mut().unwrap();
+        for at in 0..MOST_GUESTS_PINS {
+            kept.pins.insert(format!("uncounted-{at}"), "0".repeat(64));
+        }
+    }
+    assert_eq!(
+        libraries
+            .serve_named(&guest("bob"), REACT, |_| async { true })
+            .await
+            .map(|served| served.bytes),
+        Ok(b"x".to_vec())
+    );
+    assert_eq!(
+        libraries.serve("owner", STYLE).await,
+        Err(NotServed::Unavailable),
+        "the owner is at its own bound"
+    );
+}
+
+/// Two guests' reads that meet with one pin left of the guests' total both find room before they fetch; the total is
+/// decided again with the fetched bytes, so that one of them is pinned and the other is refused.
+#[tokio::test]
+async fn two_guests_reads_that_meet_at_the_last_pin_of_the_guests_total_pin_one_address() {
+    let root = tempfile::tempdir().unwrap();
+    let host = Host::answering(Fetched::Bytes(b"x".to_vec()));
+    let libraries = pinned_by(root.path(), &host, &guests_holding(MOST_GUESTS_PINS - 1));
+    let (bob, carol) = (guest("bob"), guest("carol"));
+    let (one, other) = tokio::join!(
+        libraries.serve_named(&bob, REACT, |_| async { true }),
+        libraries.serve_named(&carol, STYLE, |_| async { true }),
+    );
+    assert_eq!(host.fetches(), 2, "both reads found room before the fetch");
+    let results = [
+        one.map(|served| served.bytes),
+        other.map(|served| served.bytes),
+    ];
+    assert!(
+        results.contains(&Ok(b"x".to_vec())) && results.contains(&Err(NotServed::Unavailable)),
+        "one read is pinned and the other is refused: {results:?}"
+    );
+    assert_eq!(
+        count_of(&libraries, &of("bob")) + count_of(&libraries, &of("carol")),
+        1
+    );
+}
