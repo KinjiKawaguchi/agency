@@ -32,7 +32,7 @@ pub enum Kind {
     RootApproval,
     /// An owner device's approval of one change the root's node holds (`held_approval::HeldApproval`).
     HeldApproval,
-    /// A reader's `PASS` on one head of a pull request (`verdict::Verdict`, agency#4354).
+    /// A reader's `PASS` on one commit of a pull request (`verdict::Verdict`, agency#4354).
     Verdict,
 }
 

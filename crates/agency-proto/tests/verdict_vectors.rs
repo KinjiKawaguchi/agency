@@ -20,7 +20,7 @@ fn key() -> AccountKey {
 }
 
 fn verdict() -> Verdict {
-    Verdict::pass("acme", "app", 123, HEAD).unwrap()
+    Verdict::pass("acme", "acme/app", 123, HEAD).unwrap()
 }
 
 /// The signature with `s + L` for its `s`: the same point equation holds, and only a strict check refuses it.
@@ -57,7 +57,7 @@ fn cases() -> Vec<Value> {
     let public = key().public().encoded();
     let signature = verdict().sign(&key());
     let good = line(&signature);
-    let named = ("acme", "app", 123, HEAD);
+    let named = ("acme", "acme/app", 123, HEAD);
     let json_of = agency_proto::canonical::canonical_of(&verdict()).unwrap();
     let signed_as = |verdict: &Verdict| line(&verdict.sign(&key()));
     let agent_call = key().sign(&Kind::AgentCall.message(&json_of));
@@ -76,28 +76,35 @@ fn cases() -> Vec<Value> {
         case(
             "another org",
             &public,
-            ("beta", "app", 123, HEAD),
+            ("beta", "acme/app", 123, HEAD),
             &good,
             false,
         ),
         case(
-            "another repository",
+            "another repository of the org",
             &public,
-            ("acme", "api", 123, HEAD),
+            ("acme", "acme/api", 123, HEAD),
+            &good,
+            false,
+        ),
+        case(
+            "a fork of the same name, of another owner",
+            &public,
+            ("acme", "mallory/app", 123, HEAD),
             &good,
             false,
         ),
         case(
             "another pull request",
             &public,
-            ("acme", "app", 124, HEAD),
+            ("acme", "acme/app", 124, HEAD),
             &good,
             false,
         ),
         case(
             "another head named on the command line",
             &public,
-            ("acme", "app", 123, OTHER_HEAD),
+            ("acme", "acme/app", 123, OTHER_HEAD),
             &good,
             false,
         ),

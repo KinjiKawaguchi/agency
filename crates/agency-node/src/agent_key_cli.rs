@@ -30,11 +30,11 @@ pub enum AgentKeyCommand {
     Revoke(RevokeArgs),
     /// Writes one agent message to an agent of another team with an agent key's file, as the tool `message_agent` does, and prints what the tool says: exit 0 when the node took or queued it, 1 when it was refused or the text or key is not usable, 2 when the node was not reached, 3 when the node took the call and did not answer
     SendMessage(crate::agent_message_cli::SendMessageArgs),
-    /// Signs a reader's PASS on one head of a pull request with the reader's agent key and prints the line to post:
-    /// `PASS (<name>) at <head> sig:<signature>`. It needs no data directory and no node
+    /// Signs a reader's PASS on one commit of a pull request with the reader's agent key and prints the line to post:
+    /// `PASS (<name>) at <commit> sig:<signature>`. It needs no data directory and no node
     SignVerdict(crate::agent_verdict_cli::SignVerdictArgs),
     /// Checks a line `sign-verdict` printed against the reader's public key, the org, repository, pull request and
-    /// head: exit 0 when the key signed that PASS for that head, 1 and the reason when it did not
+    /// commit: exit 0 when the key signed that PASS for that commit, 1 and the reason when it did not
     VerifyVerdict(crate::agent_verdict_cli::VerifyVerdictArgs),
 }
 

@@ -3,7 +3,7 @@ use super::*;
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
 
 fn verdict() -> Verdict {
-    Verdict::pass("acme", "app", 123, HEAD).unwrap()
+    Verdict::pass("acme", "acme/app", 123, HEAD).unwrap()
 }
 
 fn key() -> AccountKey {
@@ -15,7 +15,7 @@ fn the_text_is_the_kind_line_and_the_canonical_json() {
     let text = String::from_utf8(verdict().signed_text()).unwrap();
     assert_eq!(
         text,
-        "agency/v1/verdict\n{\"head\":\"0123456789abcdef0123456789abcdef01234567\",\"org\":\"acme\",\"pr\":123,\"repo\":\"app\",\"verdict\":\"PASS\"}"
+        "agency/v1/verdict\n{\"head\":\"0123456789abcdef0123456789abcdef01234567\",\"org\":\"acme\",\"pr\":123,\"repo\":\"acme/app\",\"verdict\":\"PASS\"}"
     );
 }
 
@@ -30,7 +30,11 @@ fn a_signature_is_good_for_one_org_repository_pull_request_head_and_verdict() {
             ..verdict()
         },
         Verdict {
-            repo: "api".into(),
+            repo: "acme/api".into(),
+            ..verdict()
+        },
+        Verdict {
+            repo: "mallory/app".into(),
             ..verdict()
         },
         Verdict {
@@ -84,11 +88,23 @@ fn only_a_whole_head_a_number_and_names_are_the_body_of_a_signature() {
         "0123456789ABCDEF0123456789ABCDEF01234567",
         &HEAD.replace('0', "g"),
     ] {
-        assert!(Verdict::pass("acme", "app", 1, head).is_err(), "{head}");
+        assert!(
+            Verdict::pass("acme", "acme/app", 1, head).is_err(),
+            "{head}"
+        );
     }
-    assert!(Verdict::pass("acme", "app", 0, HEAD).is_err());
-    assert!(Verdict::pass("Acme Inc", "app", 1, HEAD).is_err());
-    for repo in ["", "a/b", "a b", "a\"b"] {
+    assert!(Verdict::pass("acme", "acme/app", 0, HEAD).is_err());
+    assert!(Verdict::pass("Acme Inc", "acme/app", 1, HEAD).is_err());
+    for repo in [
+        "",
+        "app",
+        "a/b/c",
+        "/app",
+        "acme/",
+        "a b/app",
+        "acme/a\"b",
+        "acme/../app",
+    ] {
         assert!(Verdict::pass("acme", repo, 1, HEAD).is_err(), "{repo}");
     }
 }

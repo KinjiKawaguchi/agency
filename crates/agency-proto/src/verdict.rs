@@ -1,6 +1,6 @@
 //! A reader's verdict on one head of a pull request, signed with the reader's agent key (agency#4354): the reader signs
-//! the kind line `agency/v1/verdict` and the canonical JSON of the org, the repository, the pull request, the head and
-//! the verdict. The kind line keeps the signature from being reused as another kind; the body keeps it good for one
+//! the kind line `agency/v1/verdict` and the canonical JSON of the org, the repository (its owner and its name, so that a
+//! fork of the same name is another repository), the pull request, the head and the verdict. The kind line keeps the signature from being reused as another kind; the body keeps it good for one
 //! org, repository, pull request, head and verdict only. The line a reader posts is `PASS (<name>) at <40 hex>
 //! sig:<base64>`: the merge machine checks it with `verify_line`, which holds the node's own strict Ed25519 check.
 use crate::canonical::canonical_of;
@@ -21,6 +21,7 @@ pub struct Verdict {
     pub head: String,
     pub org: String,
     pub pr: u64,
+    /// The repository as `<owner>/<name>`.
     pub repo: String,
     pub verdict: String,
 }
@@ -37,8 +38,8 @@ impl Verdict {
     /// A `PASS` of pull request `pr` of `repo` at `head`, or why the five cannot be the body of a signature.
     pub fn pass(org: &str, repo: &str, pr: u64, head: &str) -> Result<Self, String> {
         Id::parse(org).map_err(|why| format!("the org: {why}"))?;
-        if !is_repo_name(repo) {
-            return Err("the repository is 1 to 100 letters, digits, `-`, `_` or `.`".into());
+        if !is_repo(repo) {
+            return Err("the repository is `<owner>/<name>`, each of 1 to 100 letters, digits, `-`, `_` or `.`".into());
         }
         if pr == 0 {
             return Err("a pull request is numbered from 1".into());
@@ -87,6 +88,12 @@ impl Verdict {
     pub fn verify_line(&self, key: &PublicKey, line: &str) -> Result<(), String> {
         let line =
             parse_line(line).ok_or("the line is not `PASS (<name>) at <40 hex> sig:<base64>`")?;
+        self.accepts(key, &line)
+    }
+
+    /// The decision on a line taken apart: it names this verdict's head, and `key` is an Ed25519 key whose signature
+    /// over this verdict it carries (`proofs/verdict.rs`).
+    pub(crate) fn accepts(&self, key: &PublicKey, line: &VerdictLine) -> Result<(), String> {
         if line.head != self.head {
             return Err("the line names another head".into());
         }
@@ -120,11 +127,15 @@ fn is_reader_name(text: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-fn is_repo_name(text: &str) -> bool {
-    (1..=100).contains(&text.len())
-        && text
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+fn is_repo(text: &str) -> bool {
+    let is_part = |part: &str| {
+        (1..=100).contains(&part.len())
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    };
+    text.split_once('/')
+        .is_some_and(|(owner, name)| is_part(owner) && is_part(name))
 }
 
 fn is_base64(text: &str) -> bool {

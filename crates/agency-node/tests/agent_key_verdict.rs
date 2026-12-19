@@ -2,10 +2,11 @@
 //! request with its agent key, and the merge machine checks the line with the reader's public key. Both run with no
 //! data directory and no node. The vectors of `testdata/verdict.vectors.json` go through the command, so that it and
 //! the protocol's code cannot disagree.
+mod common;
+
 use serde_json::Value;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
 
@@ -16,10 +17,7 @@ struct Output {
 }
 
 fn agency(home: &Path, args: &[&str]) -> Output {
-    let output = Command::new(env!("CARGO_BIN_EXE_agency"))
-        .env("XDG_CONFIG_HOME", home.join("config"))
-        .arg("--dir")
-        .arg(home.join("data"))
+    let output = common::agency_in(&home.join("data"))
         .args(args)
         .output()
         .unwrap();
@@ -57,14 +55,14 @@ fn sign(home: &Path, key: &Path, head: &str, verdict: &str) -> Output {
     let key = key.to_str().unwrap();
     agency(
         home,
-        &["agent-key", "sign-verdict", "--org", "acme", "--as", "AgencyRed", "--key", key, "--repo", "app", "--pr", "123", "--head", head, "--verdict", verdict],
+        &["agent-key", "sign-verdict", "--org", "acme", "--as", "AgencyRed", "--key", key, "--repo", "acme/app", "--pr", "123", "--head", head, "--verdict", verdict],
     )
 }
 
 fn verify(home: &Path, public: &str, pr: &str, head: &str, line: &str) -> Output {
     agency(
         home,
-        &["agent-key", "verify-verdict", "--public-key", public, "--org", "acme", "--repo", "app", "--pr", pr, "--head", head, "--line", line],
+        &["agent-key", "verify-verdict", "--public-key", public, "--org", "acme", "--repo", "acme/app", "--pr", pr, "--head", head, "--line", line],
     )
 }
 

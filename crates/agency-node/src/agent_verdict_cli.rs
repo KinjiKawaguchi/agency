@@ -18,7 +18,7 @@ pub struct SignVerdictArgs {
     /// The reader's agent key file
     #[arg(long, value_name = "FILE")]
     key: PathBuf,
-    /// The repository's name, without its owner
+    /// The repository, as `<owner>/<name>`
     #[arg(long)]
     repo: String,
     #[arg(long)]
