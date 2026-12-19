@@ -38,6 +38,10 @@ exclude_re = [
   # hardware 2), so two of equal rank are the same custody, and `>` and `>=` return the same one (agency-proto
   # root_approval/custody.rs).
   'root_approval/custody\.rs:.*replace > with >= in best',
+  # The default `load_org_shared` wraps `load_org` for a store that keeps no parsed copy. The workspace's one org store
+  # (`DataDir`, agency-adapters files/orgs.rs) defines its own, so the default is never run (agency-core ports/store.rs,
+  # agency#4919).
+  'ports/store\.rs:.*replace OrgStore::load_org_shared -> ',
 ]
 
 # cfg(kani) harnesses are checked by Kani and their covers, not cargo test.
