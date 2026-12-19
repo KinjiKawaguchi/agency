@@ -207,7 +207,7 @@ jobs:
           HEAD: ${{ needs.plan.outputs.head }}
         run: |
           shards=(); for folder in answers/*/*; do [ -d "${folder}" ] && shards+=("${folder}"); done
-          python3 -I -B scripts/ci/mutants_survivors.py issues --repo "${REPO}" --head "${HEAD}" --rust "${shards[@]}" --web web-answers/mutation.json | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -I -B scripts/ci/mutants_survivors.py issues --repo "${REPO}" --head "${HEAD}" --selection plan/selection.json --rust "${shards[@]}" --web web-answers/mutation.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutants-nightly-state
