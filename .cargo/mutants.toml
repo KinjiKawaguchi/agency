@@ -50,6 +50,11 @@ exclude_re = [
   # 1, so no node keeps a version 0: going on at version 1 reads `load_org_version(org, 0)`, which is `None`, and stops at
   # the same version (agency-core invites.rs, agency#4919).
   'invites\.rs:.*replace > with >= in already_joined',
+  # `placed_at` stops walking back at a version older than `MAX_AGE_SECONDS` in whole seconds. Stopping also at exactly
+  # that age refuses the same envelopes: one reaches the walk only fresh (`accept_envelope_for` checks that first), so its
+  # age is at most `MAX_AGE_SECONDS`, and with times written to the second none was made before such a version. Reading
+  # on only reads the version before it as well (agency-core team_moves.rs, agency#4919).
+  'team_moves\.rs:.*replace > with >= in placed_at',
 ]
 
 # cfg(kani) harnesses are checked by Kani and their covers, not cargo test.
