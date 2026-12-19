@@ -123,10 +123,12 @@ class TheListFollowsTheCode(unittest.TestCase):
         self.assertEqual([path for path in holding if not picks(path)], [], 'it holds Windows code, and a change to it does not run the Windows checks: name it in DESKTOP_WINDOWS')
 
     def test_the_marker_reads_a_platform_switch_and_a_dependency_of_the_windows_target_and_no_other_system(self) -> None:
-        for line in ('#![cfg(windows)]', "[target.'cfg(windows)'.dependencies]", 'let p = if cfg!(target_os = "windows") { 1 } else { 2 };', 'target_os="windows"'):
+        for line in ('#![cfg(windows)]', "[target.'cfg(windows)'.dependencies]", 'let p = if cfg!(target_os = "windows") { 1 } else { 2 };', 'target_os="windows"',
+                     '#[cfg(all(windows, feature = "windows-device-key"))]'):
             with self.subTest(line):
                 self.assertTrue(PICK.WINDOWS_MARKER.search(line))
-        for line in ('#![cfg(unix)]', 'cfg!(target_os = "linux")', 'target_os = "macos"', 'windows-sys = "0.59"', '// a note on windows'):
+        for line in ('#![cfg(unix)]', 'cfg!(target_os = "linux")', 'target_os = "macos"', 'windows-sys = "0.59"', '// a note on windows',
+                     '#[cfg(not(all(windows, feature = "windows-device-key")))]', '#[cfg(any(windows, unix))]', '#[cfg(feature = "windows-device-key")]'):
             with self.subTest(line):
                 self.assertFalse(PICK.WINDOWS_MARKER.search(line))
 
