@@ -134,8 +134,11 @@ fi
 
 # The export signs for the App Store and sends the build in one step, and leaves no app on disk, so the entitlements are read here, from the archive that it signs, before anything is sent: one that
 # the archive lost or changed (an ad hoc signature that left it out) or one that it added is found. This covers the archive, not the uploaded build. Only names are said.
-ARCHIVED_APP=$(find "$BUILD_DIR/Agency.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' 2> /dev/null | head -n 1 || true)
-[ -n "$ARCHIVED_APP" ] || die "the archive holds no app: nothing is sent"
+# The archive holds one app: none, or more than one, is refused, since it is not known which one the export signs.
+ARCHIVED_APPS=$(find "$BUILD_DIR/Agency.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' 2> /dev/null || true)
+[ -n "$ARCHIVED_APPS" ] || die "the archive holds no app: nothing is sent"
+[ "$(wc -l <<< "$ARCHIVED_APPS")" -eq 1 ] || die "the archive holds more than one app: nothing is sent"
+ARCHIVED_APP="$ARCHIVED_APPS"
 check_entitlements "$ARCHIVED_APP" "$ENTITLEMENTS" "archived app" "$ENTITLEMENTS_ALSO" || die "the archive does not hold the entitlements of the project: nothing is sent"
 
 printf 'Sending build %s to App Store Connect.\n' "$BUILD_NUMBER"

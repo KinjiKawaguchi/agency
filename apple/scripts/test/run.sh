@@ -561,6 +561,11 @@ ROOT=$(new_repository tf-no-app)
 run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830 FAKE_ARCHIVE=empty
 check "an archive without an app fails the run" [ "$STATUS" -ne 0 ]
 check "and says that it holds no app" contains "$OUTPUT" "the archive holds no app"
+ROOT=$(new_repository tf-two-apps)
+run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830 FAKE_ARCHIVE=two
+check "an archive with two apps fails the run" [ "$STATUS" -ne 0 ]
+check "and says that it holds more than one" contains "$OUTPUT" "the archive holds more than one app"
+check "and nothing is exported or sent" [ -z "$(grep -F -- '-exportArchive' "$ROOT/../fake/log")" ]
 ROOT=$(new_repository tf-platform)
 SCRIPT_ARGS=(--platform tvos)
 run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}"

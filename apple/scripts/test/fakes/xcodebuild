@@ -37,3 +37,5 @@ while [ $# -gt 0 ]; do
 done
 # The archive holds the app, as the real one's does; FAKE_ARCHIVE=empty leaves it out.
 if [ "$step" = archive ] && [ "${FAKE_ARCHIVE:-}" != empty ]; then mkdir -p "$archive_path/Products/Applications/Agency.app"; fi
+# FAKE_ARCHIVE=two leaves a second app beside it.
+if [ "$step" = archive ] && [ "${FAKE_ARCHIVE:-}" = two ]; then mkdir -p "$archive_path/Products/Applications/Other.app"; fi
