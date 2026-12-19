@@ -32,6 +32,7 @@ struct MockSandboxGuardTests {
         ("MockPageView.swift", "-> WKWebView? { nil }", "no window is opened"),
         ("MockTakeOutRunner.swift", "contentWorld: .defaultClient", "the take-out runs in a world of the app's own"),
         ("MockTakeOutRunner.swift", "view.loadHTMLString(\"<!DOCTYPE html><html><head></head><body></body></html>\", baseURL: nil)", "the view that takes the page apart holds a blank page of the app's own"),
+        ("MockTakeOutRunner.swift", "try Task.checkCancellation() isReady = false return try await run(page)", "a pass that failed loads the blank page again and is made once more, since a view whose web process ended gives no result"),
         ("MockTakeOutRunner.swift", "arguments: [\"page\": page, \"policy\": MockSandbox.policy]", "the author's page is given as a string argument and is never loaded as a page there"),
         ("MockFrame.swift", "let cleaned = await MockTakeOut.run(page) { try await runner.pass($0) }", "the page is drawn only from the take-out"),
         ("MockFrame.swift", ".accessibilityLabel(fallback)", "VoiceOver reads the fallback in place of the page"),

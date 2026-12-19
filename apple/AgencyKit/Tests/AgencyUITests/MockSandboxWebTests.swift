@@ -114,6 +114,20 @@ struct MockSandboxWebTests {
         return await MockTakeOut.run(page, timeout: MockWait.takeOut) { try await runner.pass($0) }
     }
 
+    @Test("a take-out view whose web process ended is made ready again, and takes the next page through")
+    func survivesTheEndOfItsWebProcess() async throws {
+        let rules = try #require(await MockWebViews.ruleList())
+        let runner = MockTakeOutRunner(rules: rules)
+        let first = try await runner.pass("<p>one</p>")
+        #expect(first.contains("<p>one</p>"))
+        let kill = NSSelectorFromString("_killWebContentProcess")
+        try #require(runner.view.responds(to: kill), "this WebKit has no way to end a web process")
+        _ = runner.view.perform(kill)
+        for _ in 0..<100 where runner.view.url != nil { try await Task.sleep(for: .milliseconds(100)) }
+        let second = try await runner.pass("<p>two</p>")
+        #expect(second.contains("<p>two</p>"), "the page taken through after the process ended: \(second)")
+    }
+
     @Test("the control: the same page in a plain web view reaches the server, so that a count of none means something")
     func control() async throws {
         let server = try await Loopback()
