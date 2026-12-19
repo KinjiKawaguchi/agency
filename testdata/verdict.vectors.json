@@ -1,0 +1,207 @@
+{
+  "cases": [
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "PASS (AgencyRed) at 0123456789abcdef0123456789abcdef01234567 sig:b5Po/wb/4ldyEfQmnqNG+ZkM5Ce7FslWHVLeQCAZluetm8LyB79kYPy8PZORjVgN4mRkiB+gylozQLREBTfnAA==",
+      "name": "a PASS signed for these five",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+      "repo": "acme/app",
+      "valid": true
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "PASS (AgencyRed) at 0123456789abcdef0123456789abcdef01234567 sig:b5Po/wb/4ldyEfQmnqNG+ZkM5Ce7FslWHVLeQCAZluetm8LyB79kYPy8PZORjVgN4mRkiB+gylozQLREBTfnAA==",
+      "name": "another org",
+      "org": "beta",
+      "pr": 123,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+      "repo": "acme/app",
+      "valid": false
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "PASS (AgencyRed) at 0123456789abcdef0123456789abcdef01234567 sig:b5Po/wb/4ldyEfQmnqNG+ZkM5Ce7FslWHVLeQCAZluetm8LyB79kYPy8PZORjVgN4mRkiB+gylozQLREBTfnAA==",
+      "name": "another repository of the org",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+      "repo": "acme/api",
+      "valid": false
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "PASS (AgencyRed) at 0123456789abcdef0123456789abcdef01234567 sig:b5Po/wb/4ldyEfQmnqNG+ZkM5Ce7FslWHVLeQCAZluetm8LyB79kYPy8PZORjVgN4mRkiB+gylozQLREBTfnAA==",
+      "name": "a fork of the same name, of another owner",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+      "repo": "mallory/app",
+      "valid": false
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "PASS (AgencyRed) at 0123456789abcdef0123456789abcdef01234567 sig:b5Po/wb/4ldyEfQmnqNG+ZkM5Ce7FslWHVLeQCAZluetm8LyB79kYPy8PZORjVgN4mRkiB+gylozQLREBTfnAA==",
+      "name": "another pull request",
+      "org": "acme",
+      "pr": 124,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+      "repo": "acme/app",
+      "valid": false
+    },
+    {
+      "head": "89abcdef0123456789abcdef0123456789abcdef",
+      "line": "PASS (AgencyRed) at 0123456789abcdef0123456789abcdef01234567 sig:b5Po/wb/4ldyEfQmnqNG+ZkM5Ce7FslWHVLeQCAZluetm8LyB79kYPy8PZORjVgN4mRkiB+gylozQLREBTfnAA==",
+      "name": "another head named on the command line",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+      "repo": "acme/app",
+      "valid": false
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "PASS (AgencyRed) at 89abcdef0123456789abcdef0123456789abcdef sig:b5Po/wb/4ldyEfQmnqNG+ZkM5Ce7FslWHVLeQCAZluetm8LyB79kYPy8PZORjVgN4mRkiB+gylozQLREBTfnAA==",
+      "name": "a line that names another head",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+      "repo": "acme/app",
+      "valid": false
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "PASS (AgencyRed) at 0123456789abcdef0123456789abcdef01234567 sig:d4fNn3gja9FjcglPtqbwqJSpMQoCoCyEGdCp2gbgiHU3dUkOr32eUCgG3Mie9cj0jJmPPkvGdRo9v6I1neVsDA==",
+      "name": "a signature over a FAIL, in a line that says PASS",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+      "repo": "acme/app",
+      "valid": false
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "PASS (AgencyRed) at 0123456789abcdef0123456789abcdef01234567 sig:JJHaliO3fEF7SzoS4fHBWiR0dSnOLIvvdIO4EbagA8AA52BdmjgVg5nHVwuE/TcBZjr6qK8hunH9XnEG38+1Bg==",
+      "name": "a signature of another kind line",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+      "repo": "acme/app",
+      "valid": false
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "PASS (AgencyRed) at 0123456789abcdef0123456789abcdef01234567 sig:b5Po/wb/4ldyEfQmnqNG+ZkM5Ce7FslWHVLeQCAZluetm8LyB79kYPy8PZORjVgN4mRkiB+gylozQLREBTfnAA==",
+      "name": "another key",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "E5j2LG0aRXxRumpLXz29L2n8qTIWIY3ImX5Ba9F9k8o=",
+      "repo": "acme/app",
+      "valid": false
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "PASS (AgencyRed) at 0123456789abcdef0123456789abcdef01234567 sig:b5Po/wb/4ldyEfQmnqNG+ZkM5Ce7FslWHVLeQCAZlueab7hPIiJ3uNJZNTZwhzci4mRkiB+gylozQLREBTfnEA==",
+      "name": "an s that is not reduced",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+      "repo": "acme/app",
+      "valid": false
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "PASS (AgencyRed) at 0123456789abcdef0123456789abcdef01234567 sig:AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "name": "a key of small order",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      "repo": "acme/app",
+      "valid": false
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "PASS (AgencyRed) at 0123456789abcdef0123456789abcdef01234567 sig:b5Po/wb/4ldyEfQmnqNG+ZkM5Ce7FslWHVLeQCAZluetm8LyB79kYPy8PZORjVgN4mRkiB+gylozQLREBTfnAA==",
+      "name": "a key text without its padding",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw",
+      "repo": "acme/app",
+      "valid": false
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "PASS (AgencyRed) at 0123456789abcdef0123456789abcdef01234567 sig:b5Po/wb/4ldyEfQmnqNG+ZkM5Ce7FslWHVLeQCAZluetm8LyB79kYPy8PZORjVgN4mRkiB+gylozQLREBTfnAA==",
+      "name": "a key text with a line feed",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\n",
+      "repo": "acme/app",
+      "valid": false
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "pass (AgencyRed) at 0123456789abcdef0123456789abcdef01234567 sig:b5Po/wb/4ldyEfQmnqNG+ZkM5Ce7FslWHVLeQCAZluetm8LyB79kYPy8PZORjVgN4mRkiB+gylozQLREBTfnAA==",
+      "name": "a lowercase pass",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+      "repo": "acme/app",
+      "valid": false
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "FAIL (AgencyRed) at 0123456789abcdef0123456789abcdef01234567 sig:b5Po/wb/4ldyEfQmnqNG+ZkM5Ce7FslWHVLeQCAZluetm8LyB79kYPy8PZORjVgN4mRkiB+gylozQLREBTfnAA==",
+      "name": "a FAIL line",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+      "repo": "acme/app",
+      "valid": false
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "PASS (AgencyRed) at 0123456789abcdef0123456789abcdef01234567 sig:b5Po/wb/4ldyEfQmnqNG+ZkM5Ce7FslWHVLeQCAZluetm8LyB79kYPy8PZORjVgN4mRkiB+gylozQLREBTfnAA== thanks",
+      "name": "text after the line",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+      "repo": "acme/app",
+      "valid": false
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "ok PASS (AgencyRed) at 0123456789abcdef0123456789abcdef01234567 sig:b5Po/wb/4ldyEfQmnqNG+ZkM5Ce7FslWHVLeQCAZluetm8LyB79kYPy8PZORjVgN4mRkiB+gylozQLREBTfnAA==",
+      "name": "text before the line",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+      "repo": "acme/app",
+      "valid": false
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "PASS (AgencyRed) at 01234567 sig:b5Po/wb/4ldyEfQmnqNG+ZkM5Ce7FslWHVLeQCAZluetm8LyB79kYPy8PZORjVgN4mRkiB+gylozQLREBTfnAA==",
+      "name": "a head of 8 characters",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+      "repo": "acme/app",
+      "valid": false
+    },
+    {
+      "head": "0123456789abcdef0123456789abcdef01234567",
+      "line": "PASS (AgencyRed) at 0123456789abcdef0123456789abcdef01234567",
+      "name": "no signature",
+      "org": "acme",
+      "pr": 123,
+      "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+      "repo": "acme/app",
+      "valid": false
+    }
+  ],
+  "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+  "seed": "0707070707070707070707070707070707070707070707070707070707070707",
+  "signedText": "agency/v1/verdict\n{\"head\":\"0123456789abcdef0123456789abcdef01234567\",\"org\":\"acme\",\"pr\":123,\"repo\":\"acme/app\",\"verdict\":\"PASS\"}"
+}

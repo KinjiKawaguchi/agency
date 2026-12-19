@@ -5,6 +5,7 @@ mod common;
 
 use agency_adapters::files::DataDir;
 use agency_core::agent_keys::{self, NewGrant};
+use agency_core::agent_tools::{self, By};
 use agency_proto::clock::Duration;
 use agency_proto::org_units::Agent;
 use common::agent_keys::{call, grant_in, key};
@@ -105,4 +106,13 @@ async fn a_key_calls_only_as_the_name_of_its_grant_among_the_agents_the_people_m
     alice.clock.advance(Duration::seconds(1));
     let (status, _) = call(&alice, 1, "GET", "/fed/v1/teams/acme/app/agents/solo/requests", &Value::Null).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "another name of the same agent is another name");
+}
+
+#[tokio::test]
+async fn the_owners_machine_calls_as_any_name_the_people_map_names_since_only_a_key_is_held_to_agents() {
+    let (alice, _) = team().await;
+    for name in ["reviewer", "ghost", "planner", "solo"] {
+        let read = agent_tools::inbox(&alice.node, &id("acme"), &id("app"), name, &By::OwnersMachine).await;
+        assert!(read.is_ok(), "{name}: {read:?}");
+    }
 }
