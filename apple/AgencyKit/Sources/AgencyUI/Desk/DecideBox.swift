@@ -78,6 +78,10 @@ struct DecideBox: View {
     }
 
     var body: some View {
+        content.haptic(trigger: draft.optionKey) { HapticMoment.picked(from: $0, to: $1) }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             if hasOptions {
                 let pageRecommends = pageReport.recommended(among: request.options)

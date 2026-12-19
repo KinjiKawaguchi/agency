@@ -49,6 +49,7 @@ struct ThisDeviceCard: View {
             }
         }
         .card()
+        .haptic(trigger: pairing) { HapticMoment.phoneAdded(from: $0, to: $1) }
     }
 }
 
@@ -118,6 +119,9 @@ struct YourDevicesCard: View {
             }
         }
         .card()
+        // A removal or a rename that ends is felt here: the row of a removed device is gone with it.
+        .haptic(trigger: removal?.removing) { old, new in removal.flatMap { HapticMoment.ending(from: old, to: new, failures: $0.failures) } }
+        .haptic(trigger: rename?.renaming) { old, new in rename.flatMap { HapticMoment.ending(from: old, to: new, failures: $0.failures) } }
         .sheet(item: $asking) { row in
             if let plan = removal?.plan(row) {
                 RemovalConfirmation(plan: plan) {
@@ -272,6 +276,8 @@ struct DevicesContent: View {
                 }
             }
         }
+        // A device that was being added and no longer is: added, or refused.
+        .haptic(trigger: confirming) { HapticMoment.ending(from: $0, to: $1, failures: confirmFailures) }
     }
 }
 
