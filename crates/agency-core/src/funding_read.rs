@@ -1,5 +1,6 @@
 //! The federation read of this node's funding (docs/protocol.md, "Funding"): each source's usage, for the readers the
-//! node's owner listed in `federation.fundingReaders`, and the stranger's refusal for everyone else.
+//! node's owner listed in `federation.fundingReaders` (narrowed, in the home org, by the readers its definition names
+//! for this node: `own_node`), and the stranger's refusal for everyone else.
 use crate::error::Result;
 use crate::node::Node;
 use crate::read_auth::{verify_team_read_once, ReadAuth};
@@ -28,15 +29,18 @@ pub fn read_funding(node: &Node, org: &Id, auth: &ReadAuth) -> Result<NodeFundin
         .as_ref()
         .ok_or_else(|| unseen::refused_member("a read of the funding by a member with no key"))?;
     let fingerprint = key.fingerprint();
-    let listed = node
-        .config()
-        .federation
-        .funding_readers
-        .iter()
-        .any(|entry| entry.is(org, &reader.id, &fingerprint));
-    if !listed {
+    let config = node.config();
+    // A home definition the node cannot read leaves the signed readers unknown: the read is refused, never answered as
+    // if the org named none.
+    let entry = crate::own_node::load_own_entry(&config, node.store()).map_err(|error| {
+        unseen::refused_member(format!(
+            "a read of the funding by {} in {org}, while the home org's definition cannot be read: {}",
+            reader.id, error.message
+        ))
+    })?;
+    if !crate::own_node::may_read_funding(&config, entry.as_ref(), org, &reader.id, &fingerprint) {
         return Err(unseen::refused_member(format!(
-            "a read of the funding by {} in {org}, with key {fingerprint}, which federation.fundingReaders does not list",
+            "a read of the funding by {} in {org}, with key {fingerprint}, which federation.fundingReaders, or the home org's readers of this node, do not list",
             reader.id
         )));
     }

@@ -649,6 +649,12 @@ ChatGPT のプランを Codex 経由で使っている場合は、ChatGPT でロ
 
 `sevenDayThreshold` は 1 から 100 までの百分率です（既定は 80）。
 
+`config.json` の `homeOrg` が組織を指し、その組織定義がこのノードにしきい値を書いているとき（`nodes[].funding.sevenDayThreshold`。署名するのは組織のルートだけです）は、その 1 つのしきい値がすべての資金源に当たり、資金源ごとの値は読みません。ほかの組織定義にあるこのノードの記述は読みません。
+
+```json
+{ "homeOrg": "acme" }
+```
+
 ```sh
 agency funding pick --tool claude
 ```

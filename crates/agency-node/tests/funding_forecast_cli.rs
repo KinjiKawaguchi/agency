@@ -274,3 +274,53 @@ async fn a_source_in_both_ways_a_missing_file_and_a_bad_list_are_refused() {
     );
     assert!(ok.status.success(), "different sources do not clash");
 }
+
+/// Signs a version of `org`, written in units, whose entry for alice's node sets a 7-day threshold of `percent`.
+fn sign_threshold(alice: &Running, org: &str, percent: u8) {
+    use agency_proto::org_nodes::{NodeFundingRules, OrgNode};
+    let origin = agency_proto::client::home_node_origin(&alice.node.config().url).unwrap();
+    let entry = OrgNode::new(origin, "Alice's").with_funding(Some(
+        NodeFundingRules::new().with_seven_day_threshold(Some(percent)),
+    ));
+    agency_core::orgs::amend(&alice.node, &id(org), |body| {
+        let lifted = if body.is_in_units() {
+            body.clone()
+        } else {
+            agency_proto::org_units::lift(body).map_err(agency_core::Error::bad_request)?
+        };
+        *body = lifted.with_nodes(vec![entry]);
+        Ok(())
+    })
+    .unwrap();
+}
+
+fn thresholds(alice: &Running) -> Vec<u64> {
+    json_of(&agency(alice, &["funding", "list"]))
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["sevenDayThreshold"].as_u64().unwrap())
+        .collect()
+}
+
+#[tokio::test]
+async fn the_list_takes_the_threshold_of_the_home_orgs_entry_and_no_other_orgs() {
+    let (alice, _) = alice().await;
+    with_readings(&alice);
+    alice
+        .node
+        .update_config(|config| config.funding[0].seven_day_threshold = Some(70))
+        .unwrap();
+    assert_eq!(thresholds(&alice), vec![70, 80], "each source's own, before any entry");
+
+    agency_core::orgs::create(&alice.node, id("beta"), "Beta".into()).unwrap();
+    sign_threshold(&alice, "beta", 60);
+    alice
+        .node
+        .update_config(|config| config.home_org = Some(id("acme")))
+        .unwrap();
+    assert_eq!(thresholds(&alice), vec![70, 80], "beta is not the home org");
+
+    sign_threshold(&alice, "acme", 95);
+    assert_eq!(thresholds(&alice), vec![95, 95], "the home org's threshold, for every source");
+}

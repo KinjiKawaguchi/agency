@@ -267,3 +267,80 @@ async fn an_account_that_only_hosts_teams_gets_the_strangers_404_even_listed() {
         "bob only hosts teams now"
     );
 }
+
+/// Signs a version of acme, written in units, whose entry for alice's node names `readers` as those who may read its
+/// funding, and makes acme alice's home org.
+fn sign_readers(alice: &Running, readers: Vec<agency_proto::org_nodes::NodeFundingReader>) {
+    use agency_proto::org_nodes::{NodeFundingRules, OrgNode};
+    let origin = agency_proto::client::home_node_origin(&alice.node.config().url).unwrap();
+    let entry = OrgNode::new(origin, "Alice's")
+        .with_funding(Some(NodeFundingRules::new().with_readers(readers)));
+    orgs::amend(&alice.node, &id("acme"), |body| {
+        let lifted = if body.is_in_units() {
+            body.clone()
+        } else {
+            lift(body).map_err(Error::bad_request)?
+        };
+        *body = lifted.with_nodes(vec![entry]);
+        Ok(())
+    })
+    .unwrap();
+    alice
+        .node
+        .update_config(|config| config.home_org = Some(id("acme")))
+        .unwrap();
+}
+
+#[tokio::test]
+async fn in_the_home_org_the_signed_readers_narrow_the_local_list_and_another_org_keeps_its_own() {
+    use agency_proto::org_nodes::NodeFundingReader;
+    let (alice, _) = alice().await;
+    let bob = joined_bob(&alice).await;
+    let _file = with_funding(&alice);
+    orgs::create(&alice.node, id("other"), "Other".into()).unwrap();
+    let link = invites::invite(&alice.node, &id("other"), None, Role::Member).unwrap();
+    join(&bob.node, &link, |definition| definition.label == "Other")
+        .await
+        .unwrap();
+    allow(&alice, "acme", "bob", bob.node.key());
+    allow(&alice, "other", "bob", bob.node.key());
+    let stranger = strangers(&alice).await;
+
+    // The home org names bob with another key: bob, listed locally with his own, is refused there.
+    let other_key = AccountKey::from_seed([0x44; 32]).public().fingerprint();
+    sign_readers(&alice, vec![NodeFundingReader::new(id("bob"), other_key)]);
+    assert_eq!(
+        read(&alice, bob.node.key(), &id("bob"), "acme").await,
+        stranger,
+        "only in config.json, as the signed list has him"
+    );
+    assert_eq!(
+        read(&alice, bob.node.key(), &id("bob"), "other").await.0,
+        StatusCode::OK,
+        "another org's read is decided by the local list alone"
+    );
+
+    // The home org names bob with his key: both lists have him.
+    let bobs = bob.node.key().public().fingerprint();
+    sign_readers(&alice, vec![NodeFundingReader::new(id("bob"), bobs.clone())]);
+    assert_eq!(
+        read(&alice, bob.node.key(), &id("bob"), "acme").await.0,
+        StatusCode::OK
+    );
+
+    // Taken out of the local list, he is refused though the definition names him: the signed list never adds a reader.
+    alice
+        .node
+        .update_config(|config| {
+            config
+                .federation
+                .funding_readers
+                .retain(|reader| reader.org != id("acme"))
+        })
+        .unwrap();
+    assert_eq!(
+        read(&alice, bob.node.key(), &id("bob"), "acme").await,
+        stranger,
+        "only in the definition"
+    );
+}
