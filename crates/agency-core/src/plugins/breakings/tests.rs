@@ -45,6 +45,14 @@ fn due_now(record: &RuleBreakings, minutes: i64) -> Vec<(RuleOf, Action)> {
 }
 
 #[test]
+fn an_actions_word_is_its_name_in_on_broken() {
+    for action in BOTH {
+        let named = serde_json::to_value(action).expect("written");
+        assert_eq!(named, action.word(), "{action:?}");
+    }
+}
+
+#[test]
 fn a_broken_rule_starts_a_breaking_whose_actions_are_due_once() {
     let app = rule("app", "outdated");
     let record = RuleBreakings::default().observed(&app, RuleState::Broken, &BOTH, at(0));
