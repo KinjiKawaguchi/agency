@@ -171,6 +171,13 @@ Each node says what it is and what it speaks, in two places.
 
 Names start at what came after the first release: every node has what the first release had (for example departments, devices, and P-256 keys). A name is one of two kinds: a **signed field**, which an older node refuses in a definition, so the root checks it before writing it; or a **feature**, which a client or a peer checks before relying on it instead of trying a route and reading a 404. A test fails when an optional field is added to the org definition without a name here. A capability is declared once, on one line of `capabilities!` in `agency-proto` (its type name, its wire name, its kind and what it is), kept in the order of the wire names so that two added at once touch different lines; a node lists them in that order. Adding one is that line and `AGENCY_WRITE_FIXTURES=1 cargo test -p agency-proto --lib about`, which writes the table below and `testdata/about.sample.json` again; a test fails while either is out of date or a line is out of order. A signed field needs two more things, which no writer does: its paths in `AFTER_FIRST_RELEASE` (in the tests of `about.rs`, each with its capability), and a vector in `testdata/vectors.json` whose org definition carries them. A test fails on a path of a vector that is in neither the first release's list nor that one, and on an entry of that list that no vector has.
 
+**How many names a node lists.** A node lists at most 64 names until the rule below allows more. A reader keeps an answer only within its limits, so an answer of 65 names is not kept by a node that reads 64: the peer counts the node as listing nothing, and the root signs no version that needs a capability over it (see "The rollout rule for such a field"). The readers today:
+- **Nodes** read up to 512 names from release 0.22.0 (`MAX_CAPABILITIES` in `agency-proto`). Releases before it read 64.
+- **The desktop app** reads up to 512 names from desktop 0.4.0 (`MAX_CAPABILITIES` in `desktop-client`).
+- **The Apple apps, the Android app and the web client** set no bound on the list.
+
+A node release lists more than 64 names no sooner than 90 days after the release that first reads more, 0.22.0 (so not before 2027-03-18), the overlap this document gives every breaking step. Until then a feature that needs a name past the 64th uses the answer it already has, as held approvals does with `rootApprovals` in `/api/me` (see protocol.md); the node does not list a 65th name. When a release first lists one, this paragraph says from which release.
+
 <!-- capabilities: written from crates/agency-proto/src/about.rs by AGENCY_WRITE_FIXTURES=1 cargo test -p agency-proto --lib about -->
 | Name | Kind | What it is |
 |---|---|---|

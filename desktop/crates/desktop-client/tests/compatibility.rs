@@ -170,7 +170,7 @@ fn failed_admission_invalid_json_and_server_errors_are_not_missing_discovery() {
 #[test]
 fn unknown_capability_names_are_kept_and_an_understood_api_floor_wins() {
     let body = changed(ABOUT, |value| {
-        // In place of the last one, so that the list stays within the 64 entries an `About` may hold.
+        // In place of the last one, so that the list keeps the length of the sample's.
         let capabilities = value["capabilities"].as_array_mut().unwrap();
         capabilities.pop();
         capabilities.push(json!("future"));
@@ -191,8 +191,11 @@ fn a_node_that_lists_many_capabilities_is_read_and_one_past_the_bound_is_not() {
             value["capabilities"] = json!((0..count).map(|n| format!("c{n}")).collect::<Vec<_>>());
         })
     };
+    let past_sixty_four = About::read(listing(65).as_bytes()).unwrap();
+    assert!(past_sixty_four.has_capability("c64"), "the 65th name is read");
     let about = About::read(listing(MAX_CAPABILITIES).as_bytes()).unwrap();
     assert!(about.has_capability("c0"));
+    assert!(about.has_capability(&format!("c{}", MAX_CAPABILITIES - 1)));
     assert_eq!(
         About::read(listing(MAX_CAPABILITIES + 1).as_bytes()),
         Err(Error::InvalidResponse)
