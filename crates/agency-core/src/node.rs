@@ -573,7 +573,8 @@ impl Node {
     fn served_in(&self, orgs: &[Id]) -> crate::served_teams::Served {
         let config = self.config();
         let origin = agency_proto::client::home_node_origin(&config.url);
-        let local = crate::served_teams::Local::of(&config, origin.as_deref());
+        let named = crate::served_teams::named_runtime(&config, self.store());
+        let local = crate::served_teams::Local::of(&config, origin.as_deref(), &named);
         crate::served_teams::from_store(self.store(), orgs, &local, &|doc| self.decided_of(doc))
     }
 

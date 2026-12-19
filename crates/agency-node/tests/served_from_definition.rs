@@ -180,3 +180,44 @@ fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
         })
         .collect()
 }
+
+/// Signs a version of acme whose entry for alice's node names the runtime `name`, and makes acme alice's home org.
+fn name_runtime(alice: &Running, name: &str) {
+    alice.clock.advance(Duration::minutes(1));
+    let origin = agency_proto::client::home_node_origin(&alice.node.config().url).unwrap();
+    let entry = agency_proto::org_nodes::OrgNode::new(origin, "Alice's").with_runtime(Some(name.to_owned()));
+    orgs::amend(&alice.node, &id("acme"), |body| {
+        *body = body.clone().with_nodes(vec![entry]);
+        Ok(())
+    })
+    .unwrap();
+    alice
+        .node
+        .update_config(|config| config.home_org = Some(id("acme")))
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_team_placed_here_with_no_entry_runs_with_the_runtime_its_home_org_names() {
+    let alice = ready().await;
+    place_ios(&alice, &alice.url());
+    name_owner(&alice, "ios", "carol");
+    alice
+        .node
+        .update_config(|config| {
+            config.runtimes = BTreeMap::from([(
+                "scrum-harness".to_owned(),
+                RuntimeCommand::of(vec!["/srv/scrum".into(), "{org}/{team}".into()]),
+            )])
+        })
+        .unwrap();
+    name_runtime(&alice, "scrum-harness");
+    let ios = alice.node.hosted(&id("acme"), &id("ios")).unwrap();
+    assert_eq!(ios.runtime.command, ["/srv/scrum", "acme/ios"], "the named runtime, not the default");
+
+    name_runtime(&alice, "codex-runner");
+    assert!(alice.node.hosted(&id("acme"), &id("ios")).is_none(), "no command for the name: not run with another");
+    let unserved = alice.node.served_teams().unserved;
+    assert_eq!(unserved[0].why, Why::NamedRuntimeMissing("codex-runner".into()));
+    assert_eq!(served(&alice), ["app"], "app keeps its own entry's command");
+}

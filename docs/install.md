@@ -1060,7 +1060,20 @@ The node serves the teams that the org's definition places on its `url`, and sto
 }
 ```
 
-`{org}` and `{team}`, as a whole argument or a whole part between `/`, become the team's ids, so each team has a state directory of its own; set the directory up with `scrum init` before the team is placed on the node. A team's entry in `teams` runs it in place of `runtime`, and gives its `delivery`. The definition says the team's owner, its participants and who may write to its agents; for a team whose owner it names, those of the entry are not read. A team the definition places here is not served while it names no owner and `config.json` has no entry for it, while `config.json` has no command to run it, or, when an agent's key added it, until a version the root signs has it. A node that does not keep the org's versions back to one a person signed (`agency audit` lists a version not kept) runs none of its teams, its own entries in `teams` included, until the missing version is back or a version the root signs has them. `agency status` and the node's log name each one, with why.
+`{org}` and `{team}`, as a whole argument or a whole part between `/`, become the team's ids, so each team has a state directory of its own; set the directory up with `scrum init` before the team is placed on the node.
+
+When the org names the kind of runtime this node runs (`nodes[].runtime` in the definition of the org `homeOrg` names), give each kind its command in `runtimes`, written as `runtime` is; the named one runs the teams in place of `runtime`:
+
+```json
+"runtimes": {
+  "scrum-harness": {
+    "command": ["/usr/local/bin/scrum", "runtime"],
+    "env": { "SCRUM_STATE_DIR": "/srv/teams/{org}/{team}" }
+  }
+}
+```
+
+A name the org gives with no command in `runtimes` runs no team with another command in its place: the teams are not served until you add it, and `agency status` says so. A team's entry in `teams` runs it in place of `runtime`, and gives its `delivery`. The definition says the team's owner, its participants and who may write to its agents; for a team whose owner it names, those of the entry are not read. A team the definition places here is not served while it names no owner and `config.json` has no entry for it, while `config.json` has no command to run it (no `runtime`, or no command in `runtimes` for the runtime the home org names), or, when an agent's key added it, until a version the root signs has it. A node that does not keep the org's versions back to one a person signed (`agency audit` lists a version not kept) runs none of its teams, its own entries in `teams` included, until the missing version is back or a version the root signs has them. `agency status` and the node's log name each one, with why.
 
 To write to the team's agents from the app, see [Talking to a team's agents](talk.md): which device can write, and how to turn it on for a team and off again.
 
