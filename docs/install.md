@@ -139,6 +139,14 @@ agency status
 
 The team's runtime is the harness, and it has to be set up for the team's board before the team answers: run `scrum init` with the same `--state-dir` as `team-add` (see "Setting up a machine" in the harness's README), with `--host <host>` when the board is on a GitHub Enterprise host, and sign `gh` in to that host as the account that runs the node (`gh auth login --hostname <host>`). Until then the team's view answers `503` with `scrum-harness is not configured`, and after that with `the board has not been read yet; a refresh was started` until `gh` has read the board. `agency audit --org acme` lists every version of the org, who signed it, and what it changed, oldest first.
 
+### Ask the team's runtime for the node's proof
+
+The harness can refuse a call that changes the team's work (`prioritize`, `moveTicket`, `createTicket`) unless the node made it, so that a process that only runs the harness's command cannot change the board in the node's name. This is a deterrent, not a boundary: the node's key is a file that every process of the node's account can read (see "Keys" in `docs/data.md`).
+
+1. On the node, run `agency runtime-proof-key`. It prints the node's public key (the node's own key, never an org's root key). Where an org's root key is this node's account key it prints an error instead: move the root first with `agency root-rotate --org <org>`.
+2. In the `config.json` of the team's state directory, give the harness the key and start with `warn`: `"runtime": { "nodeProof": { "mode": "warn", "key": "<the printed key>" } }` (add `nodeProof` to the `runtime` section if it has one). The harness then lists `nodeProof` in its `describe`, and the node, which asks again within five minutes, starts to prove each call that changes work.
+3. In `warn` the harness takes a call with no proof and counts it, as the finding `M-NODE-PROOF-UNSIGNED` while one came in the last day. When that finding is gone, set `"mode": "require"`: the harness then refuses a call with no proof with 403. A setting the harness cannot read counts as `require` with no key, so that a mistake never opens what it was written to close.
+
 The data directory now holds `account.key`, the node's account key. It signs the node's reads, join requests, and your first device in an org, so anyone who can read it can read what you can read.
 The org's root key, which signs every version of the org (its members, devices, and teams), is kept apart from it, in `~/.config/agency/root-keys/` (one file per org and key, readable by its owner only), and is read only when a version is signed.
 Keep both on this machine, and out of anything that syncs or shares files.
