@@ -121,14 +121,21 @@ pub struct NodeConfig {
     /// left out, until a breaking Client API change needs a floor.
     #[serde(default, skip_serializing_if = "crate::app_floor::AppFloor::is_empty")]
     pub oldest_app: crate::app_floor::AppFloor,
-    /// The plugins this node can run, in the order `GET /api/plugins` lists them. Only the machine writes them.
+    /// The plugins this node can run, in the order `GET /api/plugins` lists them. Only the machine writes them: the
+    /// field is private, so outside this module the list is read through `plugins()` and built only by
+    /// `with_plugins` (`docs/protocol.md`, "A plugin an agent writes").
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub plugins: Vec<PluginConfig>,
+    plugins: Vec<PluginConfig>,
     /// The orgs whose held changes this node, their root, signs on an approval from one of the owner's devices
     /// (`held_approvals`), as the owner turned it on at this node's terminal (`agency root-approvals`). Only the
     /// machine writes it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub root_approvals: Vec<Id>,
+    /// The org whose definition describes this node (`nodes[]`, agency#4633): its entry there gives the node's funding
+    /// threshold and narrows who may read its funding. Every other org's entry for this node is ignored. Left out, the
+    /// node takes no entry and runs with this file alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub home_org: Option<Id>,
 }
 
 /// Where a node keeps the org root keys it holds.
@@ -208,7 +215,13 @@ impl NodeConfig {
             oldest_app: crate::app_floor::AppFloor::default(),
             plugins: vec![],
             root_approvals: vec![],
+            home_org: None,
         }
+    }
+
+    /// The same configuration, described by its entry in `home_org`'s definition (`None`: by no org's).
+    pub fn with_home_org(self, home_org: Option<Id>) -> Self {
+        Self { home_org, ..self }
     }
 
     /// The same configuration with Cloudflare Access in front of the Client API.
@@ -265,6 +278,11 @@ impl NodeConfig {
             runtime: Some(runtime),
             ..self
         }
+    }
+
+    /// The available plugins, as `config.json` lists them.
+    pub fn plugins(&self) -> &[PluginConfig] {
+        &self.plugins
     }
 
     pub fn with_plugins(self, plugins: Vec<PluginConfig>) -> Self {

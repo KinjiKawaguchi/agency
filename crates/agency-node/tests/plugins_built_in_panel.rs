@@ -26,7 +26,7 @@ async fn the_panel_of_a_built_in_plugin_has_the_nodes_words_and_what_it_read() {
         .with_keys(vec![PluginKeyConfig::new("Token", "FAKE_TOKEN")]);
     alice
         .node
-        .update_config(|config| config.plugins = vec![entry])
+        .update_config(|config| *config = config.clone().with_plugins(vec![entry]))
         .unwrap();
     alice.describe_plugins().await.unwrap();
     switch(&alice.node, &id("agency-fake"), true, &|_| true)
@@ -82,7 +82,7 @@ async fn the_unit_read_takes_the_language_from_lang_and_gives_english_for_any_ot
         .with_keys(vec![PluginKeyConfig::new("Token", "FAKE_TOKEN")]);
     alice
         .node
-        .update_config(|config| config.plugins = vec![entry])
+        .update_config(|config| *config = config.clone().with_plugins(vec![entry]))
         .unwrap();
     alice.describe_plugins().await.unwrap();
     switch(&alice.node, &id("agency-fake"), true, &|_| true)

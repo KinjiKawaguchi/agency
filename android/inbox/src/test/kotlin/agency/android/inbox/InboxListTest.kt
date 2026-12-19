@@ -24,13 +24,13 @@ class InboxListTest {
     private val words = InboxWords.forLanguage("en")
 
     @Test fun sharedFixturesKeepOwnerCountsAndSignatureGroups() {
-        assertEquals(2, entries.count { it.kind == InboxGroup.QUESTIONS })
+        assertEquals(2, entries.count { it.kind == InboxGroup.REQUESTS })
         assertEquals(3, entries.count { it.kind == InboxGroup.SIGNATURES })
         assertEquals(1, snapshot.waitingPeople)
         val unknown = request.copy(request = request.request!!.copy(kind = "future"))
         val team = snapshot.teams.single()
         val replaced = team.copy(view = team.view.copy(requests = listOf(unknown.request!!)), mine = listOf(unknown.request!!.id))
-        assertEquals(InboxGroup.DECISIONS, snapshot.copy(teams = listOf(replaced)).entries().first().kind)
+        assertEquals(InboxGroup.REQUESTS, snapshot.copy(teams = listOf(replaced)).entries().first().kind)
         assertFalse(unknown.request!!.isKnownKind)
     }
 
@@ -52,8 +52,22 @@ class InboxListTest {
         assertEquals(unknown, changed.entries().last().change)
     }
 
+    @Test fun aQuestionAndADecisionWithOptionsOrWithoutAreOneKindBesideSignatures() {
+        val team = snapshot.teams.single()
+        val question = request.request!!
+        val options = listOf(RequestOption("go", "Go", true), RequestOption("wait", "Wait", false))
+        val requests = listOf(question.copy(id = "proposal", kind = "proposal", options = options), question.copy(id = "pending", kind = "pendingDecision", options = emptyList()),
+            question.copy(id = "plain", options = emptyList()), question.copy(id = "picked", options = options))
+        val replaced = team.copy(view = team.view.copy(requests = requests), mine = requests.map { it.id })
+        val listed = sections(snapshot.copy(teams = listOf(replaced)).entries(), InboxConditions(kind = InboxGroup.REQUESTS), emptySet())
+        assertEquals(listOf(InboxGroup.REQUESTS), listed.map { it.kind })
+        assertEquals(4, listed.single().rows.size)
+        assertEquals(setOf(true, false), listed.single().rows.map { it.request!!.options.isNotEmpty() }.toSet())
+        assertEquals(listOf(InboxGroup.REQUESTS, InboxGroup.SIGNATURES), InboxGroup.entries)
+    }
+
     @Test fun foldedCountsStayAndSearchOpensThemTemporarily() {
-        val folded = setOf(InboxGroup.QUESTIONS)
+        val folded = setOf(InboxGroup.REQUESTS)
         val closed = sections(entries, InboxConditions(), folded).first()
         assertEquals(2, closed.count)
         assertTrue(closed.rows.isEmpty())
@@ -70,7 +84,7 @@ class InboxListTest {
         val all = entries + other
         val places = InboxConditions(places = setOf("acme/app", "other"))
         assertEquals(3, all.count(places::matches))
-        val narrowed = places.copy(authors = setOf("Writer"), kind = InboxGroup.QUESTIONS)
+        val narrowed = places.copy(authors = setOf("Writer"), kind = InboxGroup.REQUESTS)
         assertEquals(listOf(other), all.filter(narrowed::matches))
         assertTrue(all.filter(narrowed.copy(kind = InboxGroup.SIGNATURES)::matches).isEmpty())
         assertEquals(entries.count { it.org == "acme" }, entries.count(InboxConditions(places = setOf("acme"))::matches))

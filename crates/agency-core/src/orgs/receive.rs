@@ -41,7 +41,7 @@ pub fn read_definition(
     auth: &ReadAuth,
     path: &str,
 ) -> Result<SignedOrg> {
-    let doc = node.store().load_org(org)?;
+    let doc = crate::unseen::stored_definition(node, org).map(|doc| (*doc).clone());
     let has_invite = match code {
         Some(code) => open_invite(node, org, code)?.is_some(),
         None => false,
@@ -230,7 +230,7 @@ pub fn read_versions(
     auth: &ReadAuth,
     path: &str,
 ) -> Result<Versions> {
-    let doc = node.store().load_org(org)?;
+    let doc = crate::unseen::stored_definition(node, org);
     let definition = doc.as_ref().map(|doc| &doc.body);
     verify_read_once(node, definition, doc.is_some(), auth, "GET", path)?;
     let current = doc

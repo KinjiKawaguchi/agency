@@ -3,10 +3,14 @@ package agency.android.client.inbox
 import agency.android.client.node.requireNode
 
 data class RequestKey(val org: String, val team: String, val request: String)
-enum class InboxGroup { DECISIONS, QUESTIONS, SIGNATURES }
+/**
+ * What the inbox sorts its entries by: a request waits for the member's answer, whatever its kind (the owner does not tell a question and a decision apart there),
+ * and a change waits for the root key's signature.
+ */
+enum class InboxGroup { REQUESTS, SIGNATURES }
 
 data class InboxRequest(val key: RequestKey, val orgLabel: String, val teamLabel: String, val request: Request) {
-    val group: InboxGroup get() = if (request.kind == "question") InboxGroup.QUESTIONS else InboxGroup.DECISIONS
+    val group: InboxGroup get() = InboxGroup.REQUESTS
 }
 
 /** `refusedLater`: what the team's nodes refused after the home node took it, read with the inbox ([RefusedLater]). */

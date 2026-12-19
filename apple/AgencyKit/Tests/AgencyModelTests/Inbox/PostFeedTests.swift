@@ -64,11 +64,11 @@ struct PostFeedTests {
 
     @Test("the heading of a request is the one the setting puts its kind under, and a request of someone else has none")
     func heading() {
-        #expect(InboxKindGroups.heading(of: item(messages: 0)) == "判断が必要")
+        #expect(InboxKindGroups.heading(of: item(messages: 0)) == "返信が必要")
         let others = Desk.openItems([Teams.team(addRequests: [Teams.request(to: "frontend")])]).first { $0.group == .others }!
         #expect(InboxKindGroups.heading(of: others) == nil)
-        let joined = [InboxKindGroup(kinds: [.decision, .question], heading: "返事が必要")]
-        #expect(InboxKindGroups.heading(of: item(messages: 0), in: joined) == "返事が必要")
+        let renamed = [InboxKindGroup(kinds: [.request], heading: "待っているもの")]
+        #expect(InboxKindGroups.heading(of: item(messages: 0), in: renamed) == "待っているもの")
     }
 
     @Test("a comment the node has not taken yet stands at the top as the owner's own post, newest first, with its place read out of its first line")

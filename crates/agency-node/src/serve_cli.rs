@@ -38,6 +38,9 @@ pub async fn serve(opened: agency_node::Opened) -> Result<()> {
     for line in agency_core::client::home_nodes(&node.config()).1 {
         logger.warn("placement", &line);
     }
+    if let Some(line) = agency_core::own_node::warning_at_start(&node.config(), node.store()) {
+        logger.warn("usage", &line);
+    }
     println!("Web client: http://127.0.0.1:{port}/");
     opened.start_usage_collector();
     opened.start_delivery_connectors();

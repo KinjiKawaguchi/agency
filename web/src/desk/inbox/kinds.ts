@@ -1,30 +1,22 @@
 import type { RequestKind } from '../../api/teamview'
 
 /**
- * What the inbox sorts its entries by, in the owner's words: a decision is needed, a question is asked, or a signature is needed. A request is one of the first two by
- * its kind; a change that waits for the root key's signature is the third, and is no request.
+ * What the inbox sorts its entries by, in the owner's words: a request waits for the viewer's answer, or a change needs a signature. Every request is the first,
+ * whatever its kind (a proposal, a question, a pending decision): the owner (2026-12-17) does not tell a question and a decision apart, since both wait for the
+ * member's answer in the same way. A change that waits for the root key's signature is the second, and is no request.
  */
-export type ListKind = 'decision' | 'question' | 'sign'
+export type ListKind = 'request' | 'sign'
 
 /** The kinds in the order the inbox lists them. */
-export const LIST_KINDS: readonly ListKind[] = ['decision', 'question', 'sign']
+export const LIST_KINDS: readonly ListKind[] = ['request', 'sign']
 
 /**
- * Which group of the inbox each kind of request is in: the one place that says it, and the same grouping as on the iPhone (`InboxKindGroups`). The owner has not
- * settled whether a question and a decision are told apart, so changing it here changes the lists, the kind chips and the headings together. A kind that this
- * client does not know is a decision.
- */
-export const InboxKindGroups: Readonly<Record<RequestKind, Exclude<ListKind, 'sign'>>> = {
-  proposal: 'decision',
-  pendingDecision: 'decision',
-  question: 'question',
-}
-
-/** The group of a request's kind; a kind that a newer node sends and this client does not know is asked to be decided, as the iPhone does. */
-export const listKindOf = (kind: RequestKind): Exclude<ListKind, 'sign'> => (Object.hasOwn(InboxKindGroups, kind) ? InboxKindGroups[kind] : 'decision')
-
-/**
- * Whether an open request names its kind (needs a decision, a question) above its title. The owner has not settled the labels, so this is the one place that
- * turns them on or off.
+ * Whether an open request names its kind above its title. The owner has not settled the labels, so this is the one place that turns them on or off.
  */
 export const SHOW_KIND_ON_ITEM = true
+
+/**
+ * Whether a request of this kind is replied to rather than decided: a question only. A proposal, a pending decision and a kind this client does not know are
+ * decided. The one place the wire's kind still tells the screens apart, now that the inbox lists every request as one kind.
+ */
+export const isRepliedTo = (kind: RequestKind): boolean => kind === 'question'

@@ -140,6 +140,7 @@ impl OrgDefinition {
         let has_unit_fields = self.head.is_some()
             || !self.units.is_empty()
             || !self.agents.is_empty()
+            || !self.nodes.is_empty()
             || self
                 .people
                 .iter()
@@ -147,7 +148,7 @@ impl OrgDefinition {
             || self.seats.iter().any(|seat| seat.unit.is_some());
         if has_unit_fields {
             return Err(
-                "a definition with no shape has a field of one written in units (units, agents, head, unit, kind)"
+                "a definition with no shape has a field of one written in units (units, agents, nodes, head, unit, kind)"
                     .into(),
             );
         }

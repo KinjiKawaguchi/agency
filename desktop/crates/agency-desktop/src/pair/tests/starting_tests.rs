@@ -2,7 +2,7 @@
 //! asks nothing and says why, and a key that was started is the one the page asks with.
 use super::super::starting::{NodeOf, StartsOnAsk, keys_not_started_line};
 use super::*;
-use desktop_decide::{Holds, NotStarted, Unavailable};
+use desktop_decide::{Holds, NotStarted, Refusal, Unavailable};
 use std::collections::VecDeque;
 
 /// A book that answers what the test scripted, one answer for each read, and one answer for the write.
@@ -33,7 +33,7 @@ fn node_of(state: &Arc<Mutex<NodeState>>) -> NodeOf<Node> {
 }
 
 /// A backend over a store of numbered keys and a book in memory, and the pairs in use it claims from.
-fn starting(
+pub(super) fn starting(
     keys: &Keys,
     state: &Arc<Mutex<NodeState>>,
     holds: &Holds,
@@ -182,10 +182,7 @@ fn a_pair_that_something_holds_is_not_started() {
     let mut backend = starting(&keys, &state, &holds);
     let start = Screen::start("Desk app");
     let refused = backend.ask(&start, "Desk app");
-    assert!(matches!(
-        failure_of(&refused),
-        Some(Failure::KeysNotStarted(_))
-    ));
+    assert_eq!(failure_of(&refused), Some(Failure::PairInUse));
     assert_eq!(keys.made.load(Ordering::SeqCst), 0);
     assert!(state.lock().unwrap().asked.is_empty());
     drop(held);
@@ -193,6 +190,209 @@ fn a_pair_that_something_holds_is_not_started() {
         backend.ask(&start, "Desk app"),
         Screen::Waiting { .. }
     ));
+}
+
+/// A book that keeps the pair's key 1, which the store no longer holds (`NumberedStore` opens no key): the first backend made
+/// it and asked with it, and is gone.
+fn book_with_a_lost_key(keys: &Keys) {
+    let state = Arc::new(Mutex::new(NodeState::default()));
+    let mut first = starting(keys, &state, &Holds::default());
+    assert!(matches!(
+        first.ask(&Screen::start("Desk app"), "Desk app"),
+        Screen::Waiting { .. }
+    ));
+    assert_eq!(keys.made.load(Ordering::SeqCst), 1);
+}
+
+fn kept_public(keys: &Keys) -> PublicKey {
+    keys.book
+        .lock()
+        .unwrap()
+        .find(&scope())
+        .unwrap()
+        .public()
+        .clone()
+}
+
+#[test]
+fn a_key_the_book_keeps_and_the_store_lost_is_said_lost_and_replaced_only_on_the_persons_press() {
+    let keys = Keys::default();
+    book_with_a_lost_key(&keys);
+    let state = Arc::new(Mutex::new(NodeState::default()));
+    let mut backend = starting(&keys, &state, &Holds::default());
+    let start = Screen::start("Desk app");
+    for _ in 0..2 {
+        let lost = backend.ask(&start, "Desk app");
+        assert_eq!(
+            failure_of(&lost),
+            Some(Failure::KeysNotStarted(NotStarted::Key(Unavailable::Gone)))
+        );
+        assert!(failure_of(&lost).is_some_and(Failure::offers_new_key));
+        assert_eq!(
+            keys.made.load(Ordering::SeqCst),
+            1,
+            "a press that asks never replaces the key"
+        );
+        assert_eq!(kept_public(&keys), numbered(1));
+    }
+    assert!(state.lock().unwrap().asked.is_empty());
+    assert!(backend.replace_key(), "the press for a new key makes one");
+    assert_eq!(keys.made.load(Ordering::SeqCst), 2);
+    assert_eq!(kept_public(&keys), numbered(2));
+    let book = keys.book.lock().unwrap().clone();
+    assert!(
+        book.retired(&scope())
+            .iter()
+            .any(|record| *record.public() == numbered(1)),
+        "the lost key is kept as retired, for the run that forgets it"
+    );
+    assert!(matches!(
+        backend.ask(&start, "Desk app"),
+        Screen::Waiting { .. }
+    ));
+    let asked = state.lock().unwrap().asked.clone();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(
+        asked[0].public_key,
+        numbered(2),
+        "the request is the new key's"
+    );
+}
+
+#[test]
+fn no_new_key_is_made_unless_the_last_start_found_the_key_lost() {
+    let keys = Keys::default();
+    let state = Arc::new(Mutex::new(NodeState::default()));
+    let mut unstarted = starting(&keys, &state, &Holds::default());
+    assert!(!unstarted.replace_key());
+    assert_eq!(keys.made.load(Ordering::SeqCst), 0);
+    book_with_a_lost_key(&keys);
+    // A start that ended otherwise (the pair held) takes the offer back.
+    let holds = Holds::default();
+    let mut backend = starting(&keys, &state, &holds);
+    let start = Screen::start("Desk app");
+    assert!(failure_of(&backend.ask(&start, "Desk app")).is_some_and(Failure::offers_new_key));
+    let held = holds.claim(&scope()).unwrap();
+    assert_eq!(
+        failure_of(&backend.ask(&start, "Desk app")),
+        Some(Failure::PairInUse)
+    );
+    drop(held);
+    assert!(!backend.replace_key());
+    assert_eq!(keys.made.load(Ordering::SeqCst), 1);
+    assert_eq!(kept_public(&keys), numbered(1));
+}
+
+#[test]
+fn a_press_for_a_new_key_that_makes_none_keeps_the_offer_and_can_be_pressed_again() {
+    let keys = Keys::default();
+    book_with_a_lost_key(&keys);
+    let state = Arc::new(Mutex::new(NodeState::default()));
+    let mut backend = starting(&keys, &state, &Holds::default());
+    let start = Screen::start("Desk app");
+    assert!(failure_of(&backend.ask(&start, "Desk app")).is_some_and(Failure::offers_new_key));
+    keys.fails.store(true, Ordering::SeqCst);
+    assert!(!backend.replace_key());
+    assert_eq!(kept_public(&keys), numbered(1), "the book is as it was");
+    keys.fails.store(false, Ordering::SeqCst);
+    assert!(backend.replace_key());
+    assert_eq!(kept_public(&keys), numbered(2));
+}
+
+/// A store of numbered keys whose every open answers what the test says.
+struct OpenAnswers(NumberedStore, Arc<Mutex<StoreFailure>>);
+
+impl KeyStore for OpenAnswers {
+    type Key = Counted;
+
+    fn open(&mut self, _: &str) -> Result<HeldKey<Counted>, StoreFailure> {
+        Err(*self.1.lock().unwrap())
+    }
+
+    fn create(&mut self, reference: &str) -> Result<HeldKey<Counted>, StoreFailure> {
+        self.0.create(reference)
+    }
+
+    fn delete(&mut self, reference: &str) {
+        self.0.delete(reference);
+    }
+}
+
+#[test]
+fn a_press_for_a_new_key_replaces_only_a_key_found_lost_again_and_not_one_that_failed_to_open() {
+    let keys = Keys::default();
+    book_with_a_lost_key(&keys);
+    let answer = Arc::new(Mutex::new(StoreFailure::Missing));
+    let state = Arc::new(Mutex::new(NodeState::default()));
+    let mut backend = StartsOnAsk::new(
+        OpenAnswers(NumberedStore(keys.clone()), answer.clone()),
+        MemoryBook(keys.book.clone()),
+        node_of(&state),
+        Holds::default(),
+    );
+    let start = Screen::start("Desk app");
+    assert!(failure_of(&backend.ask(&start, "Desk app")).is_some_and(Failure::offers_new_key));
+    // The key is there again, and the platform failed to open it this time: it is not lost, and nothing is made in its place.
+    *answer.lock().unwrap() = StoreFailure::Failed;
+    assert!(!backend.replace_key());
+    assert_eq!(keys.made.load(Ordering::SeqCst), 1);
+    assert_eq!(kept_public(&keys), numbered(1));
+    // Gone again: the next press makes the new key.
+    *answer.lock().unwrap() = StoreFailure::Missing;
+    assert!(backend.replace_key());
+    assert_eq!(kept_public(&keys), numbered(2));
+}
+
+/// A page whose pair an earlier page still holds says the key is in use, in its own words.
+#[gpui::test]
+fn the_page_says_the_key_is_in_use_while_another_holds_the_pair(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let (keys, state) = (Keys::default(), Arc::new(Mutex::new(NodeState::default())));
+    let holds = Holds::default();
+    let _held = holds.claim(&scope()).unwrap();
+    let backend: Box<dyn Backend> = Box::new(starting(&keys, &state, &holds));
+    let mut view = None;
+    let (_, visual) = cx.add_window_view(|window, cx| {
+        let page =
+            cx.new(|cx| PairView::new(backend, PairingSystem::Windows, Words::English, window, cx));
+        view = Some(page.clone());
+        Root::new(page, window, cx)
+    });
+    visual.run_until_parked();
+    let bounds = visual.debug_bounds("pair-ask").unwrap();
+    visual.simulate_click(bounds.center(), Modifiers::default());
+    visual.run_until_parked();
+    let said = view.unwrap().read_with(visual, |page, _| page.state_line());
+    assert_eq!(said, Words::English.pairing_key_in_use());
+    assert!(visual.debug_bounds("pair-new-key").is_none());
+}
+
+#[test]
+fn a_page_whose_pair_is_held_says_the_key_is_in_use_and_starts_once_it_is_let_go() {
+    let keys = Keys::default();
+    let state = Arc::new(Mutex::new(NodeState::default()));
+    let holds = Holds::default();
+    let mut first = starting(&keys, &state, &holds);
+    let start = Screen::start("Desk app");
+    assert!(matches!(
+        first.ask(&start, "Desk app"),
+        Screen::Waiting { .. }
+    ));
+    let mut second = starting(&keys, &state, &holds);
+    let in_use = second.ask(&start, "Desk app");
+    assert_eq!(failure_of(&in_use), Some(Failure::PairInUse));
+    assert!(!failure_of(&in_use).is_some_and(Failure::offers_new_key));
+    for words in [Words::English, Words::Japanese] {
+        assert_ne!(words.pairing_key_in_use(), words.pairing_key_unusable());
+    }
+    drop(first);
+    // Let go, the second page starts: it reads the book and opens the key the first one made (this store opens none, so it
+    // finds it gone), and makes none of its own.
+    assert_eq!(
+        failure_of(&second.ask(&start, "Desk app")),
+        Some(Failure::KeysNotStarted(NotStarted::Key(Unavailable::Gone)))
+    );
+    assert_eq!(keys.made.load(Ordering::SeqCst), 1);
 }
 
 /// The ways the book fails a start, each with what the page says: the book that cannot be read, another writer, a write that
@@ -267,6 +467,15 @@ fn each_failure_of_the_start_has_its_own_sentence_in_both_languages() {
         );
         for unavailable in [
             Unavailable::Gone,
+            Unavailable::Refused(Refusal::NotHardware),
+        ] {
+            assert_eq!(
+                keys_not_started_line(words, NotStarted::Key(unavailable)),
+                words.pairing_key_lost()
+            );
+        }
+        for unavailable in [
+            Unavailable::Changed,
             Unavailable::NameTaken,
             Unavailable::Failed,
         ] {

@@ -22,12 +22,11 @@ public enum WidgetWording {
         minutes < 120 ? "\(minutes) 分前に更新" : minutes < 2 * 24 * 60 ? "\(minutes / 60) 時間前に更新" : "\(minutes / (24 * 60)) 日前に更新"
     }
 
+    /// The inbox's one kind for every request that waits for the member: a question, a proposal, a decision
+    /// the board holds and a kind this release does not know are all 返信が必要, as the inbox lists them.
     public static func kind(_ kind: WidgetRequest.Kind) -> String {
         switch kind {
-        case .proposal: "判断が必要"
-        case .question: "質問"
-        case .pendingDecision: "判断が必要"
-        case .other: "リクエスト"
+        case .proposal, .question, .pendingDecision, .other: "返信が必要"
         }
     }
 }

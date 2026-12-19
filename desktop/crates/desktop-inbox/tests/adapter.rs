@@ -97,7 +97,7 @@ fn guest_shapes_never_add_root_changes_to_the_inbox() {
 }
 
 #[test]
-fn unknown_kinds_are_read_as_decisions_without_changing_the_request() {
+fn unknown_kinds_are_listed_as_requests_without_changing_the_request() {
     let original = team("acme", "app", "Future", vec![]);
     let changed = overlay(
         &original,
@@ -105,7 +105,7 @@ fn unknown_kinds_are_read_as_decisions_without_changing_the_request() {
     );
     let inbox = loaded(vec![changed]);
     let row = inbox.visible().unwrap()[0];
-    assert_eq!(row.group, Group::Decision);
+    assert_eq!(row.group, Group::Request);
     let Content::Request(request) = &row.content else {
         panic!("request was not retained");
     };

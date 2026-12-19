@@ -1,4 +1,4 @@
-import { loadLibraries, matchesIntegrity, type FetchLibrary } from './loadLibraries'
+import { firstPastTotal, loadLibraries, matchesIntegrity, type FetchLibrary } from './loadLibraries'
 import type { LibraryRef } from './libraryRefs'
 import { MAX_LIBRARIES_BYTES, MAX_LIBRARY_BYTES } from './pageLimits'
 
@@ -13,6 +13,13 @@ const signal = (): AbortSignal => new AbortController().signal
 const refused = (): never => {
   throw new Error('HTTP 404')
 }
+/** A request the node never answers: it ends only when its signal aborts, as `fetch` does. */
+const untilAborted = (signal: AbortSignal): Promise<ArrayBuffer> =>
+  new Promise((_resolve, reject) => {
+    const aborted = (): void => reject(new DOMException('aborted', 'AbortError'))
+    if (signal.aborted) aborted()
+    else signal.addEventListener('abort', aborted)
+  })
 const fetching = (answers: Record<string, () => ArrayBuffer | Promise<ArrayBuffer>>): FetchLibrary & ReturnType<typeof vi.fn> => vi.fn(async (url: string) => (answers[url] ?? refused)())
 
 const hashOf = async (text: string, algorithm: 'SHA-256' | 'SHA-384'): Promise<string> => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest(algorithm, bytes(text)))))
@@ -26,12 +33,22 @@ describe('the libraries of a page, from the node', () => {
     ])
   })
 
-  it('asks the node for the exact address the page wrote, once for each, and hands the request the signal it was given', async () => {
-    const fetchLibrary = fetching({ [SCRIPT]: () => answer('x') })
+  it('asks the node for the exact address the page wrote, once for each, with a request that stops when the signal it was given aborts', async () => {
+    let asked: AbortSignal | undefined
+    const fetchLibrary = vi.fn<FetchLibrary>((_url, signal) => ((asked = signal), untilAborted(signal)))
     const abort = new AbortController()
-    await loadLibraries([ref(SCRIPT)], fetchLibrary, abort.signal)
+    const loading = loadLibraries([ref(SCRIPT)], fetchLibrary, abort.signal)
     expect(fetchLibrary).toHaveBeenCalledTimes(1)
-    expect(fetchLibrary).toHaveBeenCalledWith(SCRIPT, abort.signal)
+    expect(fetchLibrary.mock.calls[0]?.[0]).toBe(SCRIPT)
+    expect(asked?.aborted).toBe(false)
+    abort.abort()
+    expect(asked?.aborted).toBe(true)
+    expect(await loading).toEqual([])
+    const already = new AbortController()
+    already.abort()
+    const stopped = loadLibraries([ref(SCRIPT)], fetchLibrary, already.signal)
+    expect(asked?.aborted).toBe(true)
+    expect(await stopped).toEqual([])
   })
 
   it('leaves out a library the node does not have, one it cannot reach, and an empty one, and still gives the others', async () => {
@@ -87,6 +104,31 @@ describe('the libraries of a page, from the node', () => {
     const fetchLibrary = fetching(Object.fromEntries(three.map((url) => [url, () => answer(large)])))
     const libraries = await loadLibraries(three.map((url) => ref(url)), fetchLibrary, signal())
     expect(libraries.map((library) => library.url)).toEqual(three.slice(0, 2))
+  })
+
+  it('stops every request after the position where the libraries already answered pass the bound, without waiting for a slow one before it', async () => {
+    const five = Array.from({ length: 5 }, (_, index) => `https://unpkg.com/acme${index}@1.0.0/a.js`)
+    const full = new Uint8Array(new ArrayBuffer(MAX_LIBRARY_BYTES)).fill(0x61)
+    const signals = new Map<string, AbortSignal>()
+    let answerFirst: (body: ArrayBuffer) => void = () => undefined
+    const fetchLibrary: FetchLibrary = (url, asked) => {
+      signals.set(url, asked)
+      if (url === five[0]) return new Promise((resolve) => (answerFirst = resolve))
+      return url === five[4] ? untilAborted(asked) : Promise.resolve(answer(full))
+    }
+    const loading = loadLibraries(five.map((url) => ref(url)), fetchLibrary, signal())
+    // Libraries 1, 2 and 3 alone pass the bound at position 3, whatever library 0 brings: library 4 is out, and its request stops while library 0 is still on its way.
+    await vi.waitFor(() => expect(signals.get(five[4] as string)?.aborted).toBe(true), { timeout: 1000 })
+    expect(five.slice(0, 4).map((url) => signals.get(url)?.aborted)).toEqual([false, false, false, false])
+    answerFirst(answer('window.a = 1'))
+    expect((await loading).map((library) => library.url)).toEqual(five.slice(0, 2))
+  })
+
+  it('finds the first position where the libraries answered so far pass the bound, one not yet answered counting as nothing', () => {
+    expect(firstPastTotal([])).toBeUndefined()
+    expect(firstPastTotal([MAX_LIBRARIES_BYTES, 0, undefined])).toBeUndefined()
+    expect(firstPastTotal([undefined, MAX_LIBRARIES_BYTES, 1, 5])).toBe(2)
+    expect(firstPastTotal([MAX_LIBRARIES_BYTES + 1, 1])).toBe(0)
   })
 
   describe('integrity', () => {
