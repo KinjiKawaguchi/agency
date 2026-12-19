@@ -57,3 +57,28 @@ pub(crate) fn check<T: Serialize + DeserializeOwned>(
         }
     }
 }
+
+/// The stored definition of `org`, for a federation route before it checks any signature (agency#5055). A definition
+/// this node keeps and cannot read is refused as an org it does not have: the same answer, after one signature check
+/// as costly as the one an unknown org spends, so that what a non-member learns never depends on the stored state of
+/// the org. The cause stays in the node's log.
+pub fn stored_definition(
+    node: &crate::node::Node,
+    org: &agency_proto::Id,
+) -> Result<Option<std::sync::Arc<agency_proto::org::SignedOrg>>, Error> {
+    node.store().load_org_shared(org).map_err(|error| {
+        spend_one_check();
+        refused(format!(
+            "a federation request in {org}, whose stored definition this node cannot read: {}",
+            error.message
+        ))
+    })
+}
+
+/// One signature check on the stand-in key that fails, as costly as a real one.
+fn spend_one_check() {
+    static SIGNATURE: OnceLock<String> = OnceLock::new();
+    let signature =
+        SIGNATURE.get_or_init(|| AccountKey::from_seed([0x5b; 32]).sign(b"agency/unseen"));
+    let _ = stand_in_key().verify(b"agency/unseen", signature);
+}

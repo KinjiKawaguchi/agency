@@ -322,6 +322,8 @@ async fn post_device_change(
     let result = async {
         let org = parse_id(&org)?;
         let signed: Signed<DeviceChange> = parse_body(&bytes)?;
+        // From another node, a stored definition this node cannot read is an org it does not have (agency#5055).
+        unseen::stored_definition(&fed.node, &org)?;
         accept_device_change(&fed.node, &org, signed).await
     };
     respond_root(&fed, &method, &uri, result.await)
@@ -515,6 +517,8 @@ async fn post_message(
     let result = async {
         let (org, team) = (parse_id(&org)?, parse_id(&team)?);
         let signed: Signed<agency_proto::Message> = parse_body(&bytes)?;
+        // From another node, a stored definition this node cannot read is an org it does not have (agency#5055).
+        unseen::stored_definition(&fed.node, &org)?;
         agency_core::conversations::accept_message(&fed.node, &org, &team, signed).await
     };
     let result = result.await.map(|accepted| match accepted {

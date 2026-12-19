@@ -26,7 +26,7 @@ pub async fn accept_notice(
     auth: &ReadAuth,
 ) -> Result<Accepted> {
     let path = routes::agent_notice(org, team, from_team, id);
-    let doc = node.store().load_org(org)?;
+    let doc = crate::unseen::stored_definition(node, org)?;
     let definition = doc.as_ref().map(|doc| &doc.body);
     // A team that moved away is still read as here until the read is verified, so that its refusal names where it went.
     let is_here = node.runs_here(org, team) || node.team_moved_to(org, team)?.is_some();

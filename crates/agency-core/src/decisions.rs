@@ -279,6 +279,9 @@ pub async fn accept_envelope(
     team: &Id,
     signed: Signed<Envelope>,
 ) -> Result<Accepted> {
+    // From another node, a stored definition this node cannot read is an org it does not have (`unseen`); the owner's
+    // own path through `accept_envelope_for` keeps the cause in its answer.
+    unseen::stored_definition(node, org)?;
     Ok(accept_envelope_for(node, org, team, signed).await?.0)
 }
 

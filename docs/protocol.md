@@ -926,6 +926,7 @@ Every request that fails before that gets `404` with the body `{"error":"not fou
 - a device change names another org or a non-member, or is not signed by the key that "Devices" requires;
 - an org definition is not signed by the root key the node knows for the org (the root of its copy, or, without a copy, the root whose fingerprint it trusts).
 - a call with an agent key fails one of the first four checks of "Agent keys".
+- the org's definition, as the node stores it, cannot be read (agency#5055): the answer is the one for an org the node does not have, after the same one signature check, whatever the stored state of the org, and the node's log keeps the cause.
 
 A node never follows a redirect in an answer to its own requests (to other nodes, to the Access certs, or to APNs): others choose where it sends, and a redirect would carry its signed requests elsewhere. A 3xx answer is a failed one.
 

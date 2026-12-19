@@ -9,6 +9,12 @@ test_workspace = true
 # A mutant that is not worth a test is named here, with the reason on the line before it and the mutant's name as `cargo mutants --list` writes
 # it. An entry is a change anyone reads in the pull request that adds it; the list stays short.
 exclude_re = [
+  # `spend_one_check` makes the refusal of a stored definition this node cannot read take as long as the refusal of an
+  # org it does not have (agency#5055); it changes no answer, so no test tells it from a body that does nothing.
+  'unseen\.rs:.*replace spend_one_check with \(\)',
+  # No pattern for the hand mutant M2 of agency#5055, a federation route's `unseen::stored_definition(node, org)?`
+  # turned into `.unwrap_or(None)`: cargo-mutants does not write it. Once a load error gives the stranger's answer,
+  # `unwrap_or(None)` gives the same 404, since `verify_read` refuses a missing definition with the stranger's answer.
   # Built only on macOS (the cap of descriptors a process may hold); mutants run on Linux, where it is not compiled. On macOS a
   # removed cap leaves the default unlimited hard limit unbounded, so no plugin runs and the runner's tests fail there.
   'plugin_runner/descriptors\.rs:.*per_process_cap',
