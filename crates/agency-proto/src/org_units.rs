@@ -342,6 +342,7 @@ pub(crate) fn validate(definition: &crate::org::OrgDefinition) -> Result<(), Str
         return Err(format!("{} is in a unit the org does not have", person.id));
     }
     check_node_accounts(definition)?;
+    crate::org_nodes::validate(definition)?;
     let may_head: HashSet<&Id> = definition
         .people
         .iter()

@@ -85,9 +85,13 @@ impl Build {
     }
 }
 
-/// The most a node keeps of another node's `About`: this many versions of a contract, capabilities, and
-/// platforms, and this many characters in any text of it.
+/// The most a node keeps of another node's `About`: this many versions of a contract and platforms, and this many
+/// characters in any text of it.
 pub const MAX_ENTRIES: usize = 64;
+/// The most capability names a node keeps of another node's `About`. A node lists one for each feature added since the
+/// first release, so the bound is far above that count, as the desktop client's is: it stops an answer of any size,
+/// never a node that grows.
+pub const MAX_CAPABILITIES: usize = 512;
 pub const MAX_TEXT: usize = 64;
 /// The most characters of `signOut`, which may carry a gateway's address with a query that names where to go next.
 pub const MAX_SIGN_OUT: usize = 2048;
@@ -114,7 +118,7 @@ impl About {
                     || place.chars().any(char::is_control)
             })
             || versions.iter().any(|list| list.len() > MAX_ENTRIES)
-            || self.capabilities.len() > MAX_ENTRIES
+            || self.capabilities.len() > MAX_CAPABILITIES
             || !self.capabilities.iter().all(|name| is_text(name))
             || self
                 .oldest_app
@@ -265,6 +269,7 @@ capabilities! {
     OrgChart "orgChart" Feature r#"The org's chart, worked out by the node: `GET /api/orgs/<org>/chart` (see "Org chart" in protocol.md)."#;
     OrgExternals "orgExternals" SignedField r#"`externals`: people the org works with who never take a seat."#;
     OrgKpis "orgKpis" SignedField r#"`kpis`: what the org measures."#;
+    OrgNodes "orgNodes" SignedField r#"The org's nodes in its definition (agency#4633): `nodes[]`, each with its `origin`, `label`, the kind of `runtime` it runs teams with, and its `funding` (`sevenDayThreshold`, and the `readers` who may read its funding, each pinned to a key's fingerprint), written by the root key alone (see "The org's nodes" in protocol.md). The root's node sets them only when every node of the org lists it."#;
     OrgPlan "orgPlan" SignedField r#"`teams[].plan` in the org definition: what the org intends for a team."#;
     OrgProgress "orgProgress" Feature r#"How the org is doing in one read, for the node's owner: `GET /api/orgs/<org>/progress` (see "Progress" in protocol.md). `agency mcp --reads-numbers` refuses to start toward a node that does not list it."#;
     OrgRecovery "orgRecovery" SignedField r#"`root.recovery` and `root.pending`: the org's recovery key, and a recovery that was started and waits."#;
@@ -346,6 +351,9 @@ impl Capability {
         }
         if uses_agent_settings(definition) {
             used.insert(Capability::AgentSettings);
+        }
+        if !definition.nodes.is_empty() {
+            used.insert(Capability::OrgNodes);
         }
         let root = &definition.root;
         let has_added = definition.units.iter().any(|one| one.added_by().is_some())
@@ -579,6 +587,15 @@ mod tests {
         ("agents[].runsOn.model", Capability::AgentSettings),
         ("agents[].runsOn.effort", Capability::AgentSettings),
         ("units[].team.practices", Capability::AgentSettings),
+        ("nodes", Capability::OrgNodes),
+        ("nodes[].origin", Capability::OrgNodes),
+        ("nodes[].label", Capability::OrgNodes),
+        ("nodes[].runtime", Capability::OrgNodes),
+        ("nodes[].funding", Capability::OrgNodes),
+        ("nodes[].funding.sevenDayThreshold", Capability::OrgNodes),
+        ("nodes[].funding.readers", Capability::OrgNodes),
+        ("nodes[].funding.readers[].member", Capability::OrgNodes),
+        ("nodes[].funding.readers[].key", Capability::OrgNodes),
         ("people[].unit", Capability::UnitShape),
         ("people[].kind", Capability::UnitShape),
         ("seats[].unit", Capability::UnitShape),
@@ -752,8 +769,15 @@ mod tests {
         assert!(refused(&|a| a.node = "x".repeat(MAX_TEXT + 1)));
         assert!(refused(&|a| a.node = "0.3\n0".into()));
         assert!(refused(
-            &|a| a.capabilities = vec!["a".into(); MAX_ENTRIES + 1]
+            &|a| a.capabilities = vec!["a".into(); MAX_CAPABILITIES + 1]
         ));
+        let mut at_the_bound = sample();
+        at_the_bound.capabilities = vec!["a".into(); MAX_CAPABILITIES];
+        assert_eq!(
+            at_the_bound.check(),
+            Ok(()),
+            "a node that lists many capabilities is read"
+        );
         assert!(refused(&|a| a.capabilities.push(String::new())));
         assert!(refused(
             &|a| a.contracts.federation = vec![1; MAX_ENTRIES + 1]
