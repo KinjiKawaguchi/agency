@@ -61,6 +61,7 @@ pub mod root_approval;
 pub mod root_change;
 pub mod runtime;
 pub mod runtime_members;
+pub mod runtime_proof;
 pub mod seat;
 pub mod signed;
 pub mod talk_settings;

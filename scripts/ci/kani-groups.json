@@ -61,7 +61,8 @@
       "proofs::root_approval::an_approval_is_taken_only_by_the_unrevoked_device_of_the_root_it_names",
       "proofs::held_approval::a_held_approval_is_taken_only_for_this_org_root_version_and_change",
       "proofs::held_approval::a_held_approval_is_taken_only_by_the_unrevoked_device_of_the_root_it_names",
-      "proofs::verdict::a_verdict_line_is_taken_only_for_its_head_from_an_ed25519_key_that_signed_it"
+      "proofs::verdict::a_verdict_line_is_taken_only_for_its_head_from_an_ed25519_key_that_signed_it",
+      "proofs::runtime_proof::a_proof_is_taken_only_with_three_members_of_their_shapes_that_the_key_signed_for_this_call"
     ],
     "desktop-decide": [
       "qualify::proofs::a_key_is_accepted_only_when_hardware_generated_there_not_copyable_and_asking_presence",
