@@ -494,7 +494,13 @@ struct TaskFilterBar: View {
                 ForEach(choices, id: \.0) { Text($0.1).tag($0.0) }
             }
         } label: {
-            if let current = choices.first(where: { $0.0 == selection.wrappedValue }) { Text("\(title) \(current.1) ▾").font(.subheadline).lineLimit(1).frame(minHeight: Theme.minTarget).contentShape(Rectangle()) }
+            if let current = choices.first(where: { $0.0 == selection.wrappedValue }) {
+                HStack(spacing: 4) {
+                    Text("\(title) \(current.1)").lineLimit(1)
+                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+                }
+                .font(.subheadline).frame(minHeight: Theme.minTarget).contentShape(Rectangle())
+            }
         }
         .menuIndicator(.hidden)
         .accessibilityLabel(title)

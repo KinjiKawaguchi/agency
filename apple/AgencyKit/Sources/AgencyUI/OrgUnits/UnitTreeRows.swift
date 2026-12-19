@@ -105,7 +105,7 @@ struct UnitNodeRow: View {
     private var fold: some View {
         if hasChildren {
             Button(action: onToggleFold) {
-                Text(isOpen ? "▾" : "▸").font(.body).foregroundStyle(.secondary).frame(width: UnitTreeView.foldWidth, height: Theme.minTarget)
+                FoldChevron(isOpen: isOpen).foregroundStyle(.secondary).frame(width: UnitTreeView.foldWidth, height: Theme.minTarget)
                     // The touch grows to 44 points leftwards, into the empty indent, and not rightwards into the name that opens the unit.
                     .contentShape(ReachLeft(by: Self.foldReach))
             }
