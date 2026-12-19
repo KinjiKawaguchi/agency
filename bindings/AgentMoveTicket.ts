@@ -3,7 +3,7 @@ import type { WorkStatus } from "./WorkStatus.js";
 
 /**
  * The agent's move of a ticket of its team's board to another status (agency#4632): `ticket` is the ticket's `ref`, as
- * the board's tickets give it. Only the agent the root delegated the team's unit, or a unit above it, to moves one, and only a ticket the runtime gives
+ * the board's tickets give it. Only the agent the root delegated the team's unit to, or whose delegation's reach holds the team's unit, moves one, and only a ticket the runtime gives
  * a `moveWith` for.
  */
 export type AgentMoveTicket = { ticket: string, status: WorkStatus, };

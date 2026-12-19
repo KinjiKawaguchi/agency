@@ -15,6 +15,11 @@ use serde_json::{json, Value};
 /// agents `lead` and `helper` in the team and a board of two tickets: `app#12`, which the runtime can move, and
 /// `app#13`, which it cannot.
 async fn team() -> (Running, Memory) {
+    team_reaching(|delegation| delegation.with_whole_subtree(vec![])).await
+}
+
+/// As `team`, with the reach `reaching` gives the delegation of `dev`.
+async fn team_reaching(reaching: impl FnOnce(AgentDelegation) -> AgentDelegation) -> (Running, Memory) {
     let (alice, memory) = alice().await;
     let units = json!([
         { "id": "top", "label": "Acme" },
@@ -28,7 +33,7 @@ async fn team() -> (Running, Memory) {
     put_org_in_units(&alice, units, agents, &[("alice", "top")], "top");
     unit_delegations::set_sequencer_key(&alice.node, &id("acme")).unwrap();
     let key = AccountKey::from_seed([0x71; 32]).public();
-    let delegation = AgentDelegation::new(id("dev"), id("lead"), key).with_whole_subtree(vec![]);
+    let delegation = reaching(AgentDelegation::new(id("dev"), id("lead"), key));
     unit_delegations::set_agent_delegation(&alice.node, &id("acme"), delegation).unwrap();
     let tickets = json!({
         "org": "acme", "team": "app", "generatedAt": "2026-12-19T00:00:00Z",
@@ -116,4 +121,22 @@ async fn a_runtime_without_tickets_moves_none() {
         move_ticket(&alice, "lead", json!({ "ticket": "app#12", "status": "done" })).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{said}");
     assert!(moved(&memory).is_empty());
+}
+
+#[tokio::test]
+async fn a_delegation_whose_named_reach_leaves_the_team_out_moves_none_of_its_tickets() {
+    let (alice, memory) =
+        team_reaching(|delegation| delegation.with_reach(vec![], vec![id("lead")], vec![])).await;
+    let (status, said) =
+        move_ticket(&alice, "lead", json!({ "ticket": "app#12", "status": "done" })).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{said}");
+    assert!(moved(&memory).is_empty());
+    let (alice, memory) = team_reaching(|delegation| {
+        delegation.with_reach(vec![id("app")], vec![id("lead")], vec![])
+    })
+    .await;
+    let (status, said) =
+        move_ticket(&alice, "lead", json!({ "ticket": "app#12", "status": "done" })).await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    assert_eq!(moved(&memory).len(), 1);
 }

@@ -116,7 +116,7 @@ pub enum RuntimeCall {
         by_participant: Option<String>,
     },
     /// Answered with `Decided`: moves the ticket `target` names (a ticket's `moveWith`) to `status` on the board, for
-    /// the agent `from`, which the node has checked the root delegated the team's unit, or a unit above it, to (agency#4632). A move never goes through
+    /// the agent `from`, which the node has checked holds the team's unit by a delegation of it or in a delegation's reach (agency#4632). A move never goes through
     /// `Decide`.
     MoveTicket {
         target: String,
