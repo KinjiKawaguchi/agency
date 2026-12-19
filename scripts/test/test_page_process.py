@@ -174,6 +174,82 @@ class TheRelease(unittest.TestCase):
         self.assertEqual(len(CHECK.problems(trial)), 1)
 
 
+class WhatTheHostKeptOfAnEnd(unittest.TestCase):
+    def test_what_the_probe_prints_besides_its_marks_is_kept_to_the_last_twenty_lines_and_blank_lines_are_not(self):
+        trial = run('release', ['one', '', '   ', 'MARK alive-5s', 'NOTE a note', *[f'line {n}' for n in range(25)]])
+        self.assertEqual(trial.said, [f'line {n}' for n in range(5, 25)])
+        self.assertEqual(run('release', ['MARK loaded', '  FAIL why  ']).said, ['FAIL why'])
+        self.assertEqual(run('release', RELEASE).said, [])
+
+    def test_the_log_of_the_probe_is_asked_of_the_simulator_and_its_last_forty_lines_are_kept(self):
+        asked = []
+
+        def fake(command, **kwargs):
+            asked.append((command, kwargs))
+            return unittest.mock.Mock(stdout='\n'.join(f'l{n}' for n in range(60)))
+
+        lines = CHECK.log_of_probe('UDID', fake)
+        self.assertEqual(lines, [f'l{n}' for n in range(20, 60)])
+        command, kwargs = asked[0]
+        self.assertEqual(command[:5], ['xcrun', 'simctl', 'spawn', 'UDID', 'log'])
+        self.assertIn('process == "pageprobe"', command)
+        self.assertEqual(command[command.index('--last') + 1], '2m')
+        self.assertEqual(kwargs['timeout'], 60)
+
+    def test_a_log_with_no_line_or_that_cannot_be_read_says_so(self):
+        self.assertEqual(CHECK.log_of_probe('U', lambda *a, **k: unittest.mock.Mock(stdout='')), ['the simulator log has no line of the probe'])
+
+        def times_out(*args, **kwargs):
+            raise CHECK.subprocess.TimeoutExpired('log', 60)
+
+        def missing(*args, **kwargs):
+            raise FileNotFoundError('xcrun')
+
+        self.assertEqual(CHECK.log_of_probe('U', times_out), ['the simulator log could not be read: TimeoutExpired'])
+        self.assertEqual(CHECK.log_of_probe('U', missing), ['the simulator log could not be read: FileNotFoundError'])
+
+    def test_a_crash_report_of_the_probe_from_the_last_five_minutes_is_named_with_its_first_lines(self):
+        import os
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            now = 10_000.0
+            recent = directory / 'pageprobe-2026-12-19.ips'
+            recent.write_text('\n'.join(f'r{n}' for n in range(60)))
+            old = directory / 'pageprobe-old.ips'
+            old.write_text('old')
+            other = directory / 'other-app.ips'
+            other.write_text('other')
+            os.utime(recent, (now - 300.0, now - 300.0))
+            os.utime(old, (now - 301.0, now - 301.0))
+            os.utime(other, (now, now))
+            self.assertEqual(CHECK.crash_reports(directory, now), ['pageprobe-2026-12-19.ips:', *[f'r{n}' for n in range(40)]])
+            self.assertEqual(CHECK.crash_reports(directory, now + 1000.0), ['no crash report of the probe was written'])
+            self.assertEqual(CHECK.crash_reports(directory / 'none', now), ['no crash report of the probe was written'])
+
+    def test_the_evidence_of_an_end_names_what_the_probe_said_and_on_the_simulator_its_log_and_reports(self):
+        said = []
+        trial = CHECK.Trial('keep', said=['FAIL the relay did not say ready'])
+        with unittest.mock.patch.object(CHECK, 'log_of_probe', return_value=['log line']) as log, \
+                unittest.mock.patch.object(CHECK, 'crash_reports', return_value=['report line']) as reports:
+            CHECK.host_evidence('ios', 'UDID', trial, said.append)
+            self.assertEqual(log.call_args.args, ('UDID',))
+            from pathlib import Path
+            import time
+            self.assertEqual(reports.call_args.args[0], Path.home() / 'Library' / 'Logs' / 'DiagnosticReports')
+            self.assertLess(abs(reports.call_args.args[1] - time.time()), 60.0)
+            ios = '\n'.join(said)
+            said.clear()
+            CHECK.host_evidence('mac', '/p', CHECK.Trial('keep'), said.append)
+            mac = '\n'.join(said)
+        self.assertIn('what the probe said before it ended: FAIL the relay did not say ready', ios)
+        self.assertIn('log line', ios)
+        self.assertIn('report line', ios)
+        self.assertEqual(mac, '  what the probe said before it ended: nothing but its marks')
+
+
 class CpuAmounts(unittest.TestCase):
     def test_a_percent_is_read_as_it_is_and_a_cpu_time_in_seconds(self):
         self.assertEqual(CHECK.cpu_amount('85.5'), 85.5)
