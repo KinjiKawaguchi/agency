@@ -178,6 +178,13 @@ async fn a_stored_definition_the_node_cannot_use_is_answered_as_an_org_the_node_
                 ));
             }
         }
+        // The answers came from the state put in place, not from a copy the node read before: a change of a file's mode
+        // leaves its device, inode, length and time as they were, which is all a kept copy is checked by.
+        let log = std::fs::read_to_string(alice.data_dir().join("logs/node.jsonl")).unwrap_or_default();
+        assert!(
+            log.contains("a federation request in acme is answered as for an org this node does not have"),
+            "{stored:?}: the node never said it could not read the stored definition, so it answered from a kept copy: {log}"
+        );
     }
     assert!(differ.is_empty(), "{}", differ.join("\n"));
 }
