@@ -758,7 +758,14 @@ async fn a_copy_of_a_notice_while_its_message_is_being_handed_is_told_to_come_ag
     let copy = async {
         gate.entered.notified().await;
         tick(&[&alice, &bob]);
-        let answer = notice(&bob, &alice, "web", &kept.id).await;
+        // A copy that reached the runtime would wait at the gate for a release that only its own answer gives: the
+        // wait is bounded, so that the test fails instead of hanging.
+        let answer = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            notice(&bob, &alice, "web", &kept.id),
+        )
+        .await
+        .expect("the copy is answered without being handed to the runtime");
         gate.release.notify_one();
         answer
     };
