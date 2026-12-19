@@ -110,7 +110,7 @@ struct RequestDetail: View {
             if feed.hasJump {
                 Button(Ja.InboxItem.jumpToFirst, action: onJumpToFirst).buttonStyle(.plain).foregroundStyle(Color.accentColor).frame(maxWidth: .infinity)
             }
-            ForEach(feed.shown) { post($0) }
+            ForEach(feed.shown) { post($0).transition(.opacity) }
             if feed.hiddenCount > 0 {
                 Button(Ja.InboxItem.showOlder(feed.hiddenCount)) { isExpanded = true }.buttonStyle(.bordered).frame(maxWidth: .infinity)
             } else if feed.canFold {
@@ -119,6 +119,7 @@ struct RequestDetail: View {
             firstPost(feed.first)
             if !isThreadOnly { PlaceCommentsView(groups: pageReport.commentsByPlace(Array(feed.all.reversed())), now: now) }
         }
+        .moves(with: isExpanded)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Ja.InboxItem.threadLabel)
     }
@@ -175,8 +176,9 @@ struct RequestDetail: View {
                 }
             }
             .buttonStyle(.plain)
-            if showsDocument || isStatic { SafeMarkdownView(document: document) }
+            if showsDocument || isStatic { SafeMarkdownView(document: document).transition(.opacity) }
         }
+        .moves(with: showsDocument)
     }
 }
 #endif

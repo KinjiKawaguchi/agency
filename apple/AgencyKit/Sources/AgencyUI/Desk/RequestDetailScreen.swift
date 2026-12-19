@@ -33,6 +33,7 @@ struct RequestDetailScreen: View {
     @State private var boxBottom: CGFloat?
     /// The sheet that is up: the box to decide the bar opened, or the confirmation of what is about to be sent.
     @State private var sheet: ActiveSheet?
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     /// The confirmation that is up over the box sheet, when the decision was made from the box in it: cancelling it shows the box again.
     @State private var confirmationOverBox: PendingConfirmation?
     /// The owner ticked "次回から、この確認を表示しない" on the confirmation that is up.
@@ -146,7 +147,7 @@ struct RequestDetailScreen: View {
             onPick: { store.toggleOption($0, for: itemID) },
             onDecide: { decide(item) },
             onComment: { comment() },
-            onJumpToFirst: { withAnimation { proxy?.scrollTo(RequestDetail.firstPostID, anchor: .top) } },
+            onJumpToFirst: { withAnimation(Motion.scroll(reducesMotion: reducesMotion)) { proxy?.scrollTo(RequestDetail.firstPostID, anchor: .top) } },
             onPlace: { store.setPlace($0, for: itemID) }
         )
         // Looking at a request is seeing its replies; one that comes while it is open is seen too.
