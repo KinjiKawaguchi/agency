@@ -103,11 +103,9 @@ struct WidgetRenderingTests {
         check("stale", snapshot(count: 2, titles: ["クラウド移行計画の承認", "旧形式の廃止を決める"], written: written))
     }
 
-    @Test("the link of a widget is its first request, and none when there is nothing to open")
+    @Test("the link of a widget is the inbox, whatever it shows: its count is of that list")
     func links() {
-        #expect(WidgetContent.link(for: snapshot(count: 2, titles: ["a", "b"]))?.absoluteString == "agency://request?org=acme&team=app&request=r-0")
-        #expect(WidgetContent.link(for: snapshot(count: 0, titles: [])) == nil)
-        #expect(WidgetContent.link(for: nil) == nil)
+        #expect(WidgetContent.link.absoluteString == "agency://inbox")
     }
 }
 #endif

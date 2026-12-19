@@ -226,6 +226,8 @@ fn worked_out(world: &World, rule: AddedByAnAgent) -> (Served, OrgDefinition) {
         account: &id("node"),
         teams: &teams,
         runtime: world.has_default.then_some(&default),
+        runtimes: &std::collections::BTreeMap::new(),
+        named: &Named::Unnamed,
         origin: Some(HERE),
     };
     let org = id("acme");
@@ -465,6 +467,8 @@ fn nothing_is_served_without_a_kept_readable_definition_that_has_this_nodes_acco
         account: &id("node"),
         teams: &teams,
         runtime: None,
+        runtimes: &std::collections::BTreeMap::new(),
+        named: &Named::Unnamed,
         origin: Some(HERE),
     };
     let org = id("acme");
@@ -513,6 +517,8 @@ fn an_org_given_twice_or_under_another_id_adds_nothing() {
         account: &id("node"),
         teams: &teams,
         runtime: None,
+        runtimes: &std::collections::BTreeMap::new(),
+        named: &Named::Unnamed,
         origin: Some(HERE),
     };
     let held = Held::Read {
@@ -625,4 +631,89 @@ fn without_the_history_every_team_waits_for_that_reason_its_own_entry_included()
     world.is_history_kept = true;
     let (known, _) = worked_out(&world, AddedByAnAgent::WaitsForAPerson);
     assert_eq!(known.teams.len(), 1, "a version a person signed has it");
+}
+
+/// One team `t0` placed here, with or without an entry of its own, worked out with `named` and these runtimes by name.
+fn served_with(named: &Named, runtimes: &[(&str, &str)], has_entry: bool) -> Served {
+    let mut world = one_team(HERE, true, has_entry);
+    let teams = entries(&world);
+    world.has_default = true;
+    let (current, decided) = definitions(&world);
+    let default = runtime("default");
+    let runtimes = runtimes
+        .iter()
+        .map(|(name, program)| ((*name).to_owned(), runtime(program)))
+        .collect();
+    let local = Local {
+        account: &id("node"),
+        teams: &teams,
+        runtime: Some(&default),
+        runtimes: &runtimes,
+        named,
+        origin: Some(HERE),
+    };
+    let org = id("acme");
+    work_out(
+        &[OrgAtHand {
+            org: &org,
+            definition: Held::Read {
+                current: &current,
+                decided: Some(&decided),
+            },
+        }],
+        &local,
+        ADDED_BY_AN_AGENT,
+    )
+}
+
+#[test]
+fn a_runtime_the_home_org_names_runs_the_team_with_its_own_command() {
+    let named = Named::Runtime("scrum-harness".into());
+    let served = served_with(
+        &named,
+        &[("scrum-harness", "scrum"), ("codex-runner", "codex")],
+        false,
+    );
+    assert_eq!(served.unserved, vec![]);
+    assert_eq!(served.teams.len(), 1);
+    assert_eq!(
+        served.teams[0].runtime,
+        runtime("scrum").for_team(&id("acme"), &id("t0"))
+    );
+    let unnamed = served_with(&Named::Unnamed, &[("scrum-harness", "scrum")], false);
+    assert_eq!(
+        unnamed.teams[0].runtime,
+        runtime("default").for_team(&id("acme"), &id("t0")),
+        "no name: the default runtime"
+    );
+}
+
+#[test]
+fn a_named_runtime_with_no_command_or_an_unread_home_runs_nothing_in_its_place() {
+    let named = Named::Runtime("scrum-harness".into());
+    let missing = served_with(&named, &[("codex-runner", "codex")], false);
+    assert_eq!(
+        missing.teams,
+        vec![],
+        "neither the default nor another runtime"
+    );
+    assert_eq!(
+        missing.unserved[0].why,
+        Why::NamedRuntimeMissing("scrum-harness".into())
+    );
+    assert!(missing.unserved[0].line().contains("scrum-harness"));
+    let unread = served_with(&Named::HomeNotRead, &[("scrum-harness", "scrum")], false);
+    assert_eq!(unread.teams, vec![]);
+    assert_eq!(unread.unserved[0].why, Why::HomeNotRead);
+}
+
+#[test]
+fn a_team_with_its_own_entry_keeps_its_command_whatever_the_home_org_names() {
+    let world = one_team(HERE, true, true);
+    let own = entries(&world)[0].runtime.clone();
+    for named in [Named::Runtime("scrum-harness".into()), Named::HomeNotRead] {
+        let served = served_with(&named, &[("scrum-harness", "scrum")], true);
+        assert_eq!(served.unserved, vec![], "{named:?}");
+        assert_eq!(served.teams[0].runtime, own, "{named:?}");
+    }
 }

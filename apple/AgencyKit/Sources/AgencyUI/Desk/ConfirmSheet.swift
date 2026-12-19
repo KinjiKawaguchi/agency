@@ -11,7 +11,17 @@ struct ConfirmSheet: View {
     let onCancel: () -> Void
     @Environment(\.keyProtection) private var protection
 
+    /// The words scroll; the two buttons stay under them, so that at the largest text sizes neither can be pushed below the edge of the sheet.
     var body: some View {
+        VStack(spacing: 0) {
+            ScrollView { details.padding(Theme.gutter) }
+            buttons.padding(.horizontal, Theme.gutter).padding(.vertical, 8).background(.bar).overlay(alignment: .top) { Divider() }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Ja.InboxItem.confirmLabel)
+    }
+
+    private var details: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             Text(Ja.InboxItem.confirmTitle).font(.title3.bold()).wrapping()
             VStack(alignment: .leading, spacing: 4) {
@@ -31,14 +41,17 @@ struct ConfirmSheet: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(skipsNext ? .isSelected : [])
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var buttons: some View {
+        VStack(spacing: Theme.spacing) {
             Button(action: onSend) { Text(Ja.InboxItem.confirmSend).font(.headline).frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large)
             Button(action: onCancel) { Text(Ja.InboxItem.confirmCancel).font(.headline).frame(maxWidth: .infinity) }
                 .buttonStyle(.bordered).controlSize(.large)
         }
-        .padding(Theme.gutter)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Ja.InboxItem.confirmLabel)
     }
 }
 #endif
