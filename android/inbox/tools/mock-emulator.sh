@@ -76,6 +76,11 @@ device shell am instrument -w -r \
   -e class 'agency.android.inbox.node.DeviceChangeOnTheDeviceTest' \
   agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/device-change-run.txt"
 grep -q 'OK (1 test)' "$output/device-change-run.txt"
+# The UDP sink of a place never has the number of a TCP sink of it (agency#4566): a control row would be given the datagrams that the web view sends to that number.
+device shell am instrument -w -r \
+  -e class 'agency.android.inbox.item.explanation.SinksPortsTest' \
+  agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/sinks-ports-run.txt"
+grep -q 'OK (3 tests)' "$output/sinks-ports-run.txt"
 # The measurement of what a page with scripts can reach (Epic #4105): it runs every attempt of the shared fixture against sinks inside the emulator, in a control and in the host
 # that ships, so it takes minutes, not the minute `device` allows. It writes its table to the captures; the test fails when the host reaches a sink, a row did not run, the control
 # reaches none, or a hit comes after its row.
