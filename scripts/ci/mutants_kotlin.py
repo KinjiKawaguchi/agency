@@ -85,6 +85,13 @@ def module_of(path: str) -> str | None:
 # declaration (a word in a comment or a string, a nested class) does no harm: PIT is given one more pattern, and `judged` keeps only the mutants of the changed file.
 TOP_LEVEL_TYPE = re.compile(r'\b(?:class|object|interface)\s+(?:`([^`\n]+)`|(\w+))')
 FILE_JVM_NAME = re.compile(r'^@file:JvmName\("(\w+)"\)', re.MULTILINE)
+# What a class name given to PIT may not hold: PIT reads a comma as the end of a pattern and `*` and `?` as wildcards (a name with one would become several patterns, one of which
+# can match the whole module), and the JVM allows none of `. ; [ ] / < > : \` in the name of a class. A backtick word of a comment is read as a name too, so each is checked.
+INVALID_IN_CLASS_NAME = re.compile(r'[,*?.;\[\]/<>:\\]')
+
+
+def is_class_name(name: str) -> bool:
+    return INVALID_IN_CLASS_NAME.search(name) is None
 
 
 def class_patterns(path: str) -> set[str]:
@@ -98,7 +105,7 @@ def class_patterns(path: str) -> set[str]:
     source = ROOT / path
     if source.is_file():
         text = source.read_text(encoding='utf-8')
-        names |= {quoted or plain for quoted, plain in TOP_LEVEL_TYPE.findall(text)} | set(FILE_JVM_NAME.findall(text))
+        names |= {name for name in ({quoted or plain for quoted, plain in TOP_LEVEL_TYPE.findall(text)} | set(FILE_JVM_NAME.findall(text))) if is_class_name(name)}
     return {f'{prefix}{name}*' for name in names}
 
 
