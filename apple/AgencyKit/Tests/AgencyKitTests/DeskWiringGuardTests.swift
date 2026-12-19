@@ -85,6 +85,10 @@ struct DeskWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "DecideBarView(bar: DecideBar(item: item, draft: store.draft(for: itemID)), failure: failure, isHeld: isHeld) { sheet = .box }", "the bar opens the box in a sheet"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "if case .failed(let reason) = status { return reason }", "the bar is given why the last send failed, since the box that says it can be out of sight"),
         ("AgencyKit/Sources/AgencyUI/Desk/DecideBarView.swift", "if let failure { Text(Ja.Paper.sendFailed(failure))", "a failed send is said on the bar, above its buttons"),
+        ("Widgets/DeskWidget.swift", ".widgetURL(WidgetContent.link)", "a tap on a widget leads to the inbox, the list its count is of"),
+        ("App/AgencyApp.swift", "if WidgetLink.opensInbox(url) { appDelegate.push.open(NotificationTap(link: .inbox, node: nil)) }", "the app opens the inbox from the widget's link"),
+        ("AgencyKit/Sources/AgencyWidget/WidgetViews.swift", "Text(WidgetWording.displayName).font(.caption2).lineLimit(1) } }", "the small text of a widget is Dynamic Type's caption, not a fixed size"),
+        ("AgencyKit/Sources/AgencyWidget/WidgetViews.swift", "if let staleNote { Text(staleNote).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }", "the note that a widget is out of date is as large as the smallest text of the system"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "onOpenDecided: { id in open.select(DecidedKey.key(of: id), among: store.items) }", "a recent decision of the node's log opens by its own key, beside the requests"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "if let decisionID = DecidedKey.decisionID(in: id) { DecidedRequestScreen(store: store, decisionID: decisionID) }", "in one column an opened decision is read in its own screen"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "DecidedRequestScreen(store: store, decisionID: decisionID, layout: layout)", "beside the list an opened decision is read in its own screen"),
@@ -144,6 +148,8 @@ struct DeskWiringGuardTests {
 
     /// Lines that must not come back, each with why.
     static let forbidden: [(file: String, code: String, why: String)] = [
+        ("AgencyKit/Sources/AgencyWidget/WidgetViews.swift", ".font(.system(size: 9))", "no text of a widget is below the 11 points of the system's smallest text"),
+        ("AgencyKit/Sources/AgencyWidget/WidgetViews.swift", "minimumScaleFactor(0.7)", "a name that is shrunk to fit is drawn below the smallest text"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "AttributedString(markdown", "an explanation is never read as Markdown"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "dataDetector", "no data detection or autolinking of a URL, a number, an address or a date"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "Button", "nothing in an explanation is a control"),
