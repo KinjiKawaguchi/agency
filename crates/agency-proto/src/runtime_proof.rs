@@ -329,6 +329,49 @@ mod tests {
         assert!(!is_proved_by(&proved, &key), "a figure changed");
     }
 
+    /// The view of the example above with the org's signed definition the node hands with it: a label with letters that are not
+    /// ASCII, and a `prev` that is null.
+    fn view_with_a_definition() -> Value {
+        use crate::org::{OrgDefinition, Root};
+        use crate::{Id, Kind, Signed};
+        let root = AccountKey::from_seed([9; 32]);
+        let id = |text: &str| Id::parse(text).unwrap();
+        let body = OrgDefinition::new(
+            id("acme"),
+            "Caf\u{e9} \u{65e5}\u{672c}".into(),
+            Root::new(id("alice"), root.public()),
+            "2026-11-24T12:00:00Z".into(),
+        );
+        let definition = Signed::sign(Kind::Org, body, id("alice"), &root).unwrap();
+        let mut view = view_with_figures();
+        view["definition"] = serde_json::to_value(definition).unwrap();
+        view
+    }
+
+    #[test]
+    fn the_shared_example_of_a_view_with_a_definition_is_reproduced_byte_for_byte() {
+        let body = view_with_a_definition();
+        assert_eq!(
+            canonical(&body),
+            "{\"asOf\":\"2026-12-19T12:00:00Z\",\"definition\":{\"body\":{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[],\"label\":\"Caf\u{e9} \u{65e5}\u{672c}\",\"org\":\"acme\",\"people\":[],\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"/RckOFqgx1tk+3jNYC+h2ZH96/drE8WO1wLqyDXp9hg=\"},\"teams\":[],\"version\":1},\"signature\":\"nKIFhw3lK5n5XqATw1/vECCfO+7jD49IheFHS9LLyaIDMRsELhWFzuRJEY4qlYjabYOUwsGh189tiGq9XRBHDg==\",\"signer\":\"alice\"},\"figures\":[{\"at\":\"2026-12-18T00:00:00Z\",\"kpi\":\"activation\",\"source\":\"manual\",\"value\":\"41.5\"},{\"kpi\":\"revenue\",\"withheld\":true},{\"kpi\":\"latency\"}],\"op\":\"view\",\"org\":\"acme\",\"runtime\":\"agency-runtime/1\",\"team\":\"app\",\"teamTurn\":true}"
+        );
+        assert!(body["definition"]["body"]["prev"].is_null());
+        let hash = body_hash(&body).unwrap();
+        assert_eq!(
+            hash,
+            "fe60975eadade4944516fea60c0ce0e4947273f11b07df42a33ccbc855e98c3c"
+        );
+        let key =
+            PublicKey::try_from("6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=".to_owned()).unwrap();
+        let sig = "CoIDn/I+GctT4bIYYn/Kgnb2bWW+3153A8OSme3xkHg6F13iBov5RlH/cKMJfWuWdhSRgHKANblmyRXJ0M3rBA==";
+        assert!(key.verify(signed_text(AT, ID, &hash).as_bytes(), sig));
+        let mut proved = body;
+        proved["proof"] = json!({ "at": AT, "id": ID, "sig": sig });
+        assert!(is_proved_by(&proved, &key));
+        proved["definition"]["body"]["label"] = json!("Cafe");
+        assert!(!is_proved_by(&proved, &key), "the definition changed");
+    }
+
     #[test]
     fn a_time_is_exactly_the_shape_and_a_real_date() {
         assert!(is_proof_time(AT));
