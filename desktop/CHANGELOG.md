@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0](https://github.com/KinjiKawaguchi/agency/compare/desktop-v0.4.0...desktop-v0.5.0) (2026-12-19)
+
+
+### Features
+
+* **desktop:** open the pairing page, behind windows-device-key ([#4861](https://github.com/KinjiKawaguchi/agency/issues/4861)) ([69ba092](https://github.com/KinjiKawaguchi/agency/commit/69ba092ec384640175bd9d2e25ed8841805b18c3))
+* **inbox:** show questions and decisions as one kind ([#4675](https://github.com/KinjiKawaguchi/agency/issues/4675)) ([8921bfd](https://github.com/KinjiKawaguchi/agency/commit/8921bfd1497df08660aec088b4eec58bf682fd11))
+
+
+### Bug fixes
+
+* **desktop:** draw warning text in a colour readable on both themes ([#4932](https://github.com/KinjiKawaguchi/agency/issues/4932)) ([d2e71b7](https://github.com/KinjiKawaguchi/agency/commit/d2e71b77f9d20281252f909a5d9df79ac494be4a))
+
 ## [0.4.0](https://github.com/KinjiKawaguchi/agency/compare/desktop-v0.3.1...desktop-v0.4.0) (2026-12-18)
 
 
