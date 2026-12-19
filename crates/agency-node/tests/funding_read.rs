@@ -344,3 +344,46 @@ async fn in_the_home_org_the_signed_readers_narrow_the_local_list_and_another_or
         "only in the definition"
     );
 }
+
+#[tokio::test]
+async fn a_home_definition_that_does_not_parse_refuses_a_locally_listed_reader() {
+    use agency_proto::org_nodes::NodeFundingReader;
+    let (alice, _) = alice().await;
+    let bob = joined_bob(&alice).await;
+    let _file = with_funding(&alice);
+    allow(&alice, "acme", "bob", bob.node.key());
+    sign_readers(
+        &alice,
+        vec![NodeFundingReader::new(
+            id("bob"),
+            bob.node.key().public().fingerprint(),
+        )],
+    );
+    assert_eq!(
+        read(&alice, bob.node.key(), &id("bob"), "acme").await.0,
+        StatusCode::OK,
+        "the control: both lists have bob while the definition can be read"
+    );
+    let home = alice.data_dir().join("orgs").join("acme.json");
+    std::fs::write(&home, b"{ not a definition").unwrap();
+    assert_eq!(
+        read(&alice, bob.node.key(), &id("bob"), "acme").await,
+        strangers(&alice).await,
+        "the signed readers are unknown: never answered from the local list alone"
+    );
+}
+
+#[tokio::test]
+async fn a_home_org_the_node_keeps_no_definition_of_is_said_once_at_start() {
+    use agency_core::own_node::warning_at_start;
+    let (alice, _) = alice().await;
+    let config = |home: &str| alice.node.config().with_home_org(Some(id(home)));
+    assert_eq!(warning_at_start(&alice.node.config(), alice.node.store()), None, "no homeOrg");
+    assert_eq!(warning_at_start(&config("acme"), alice.node.store()), None, "a kept home org");
+    let said = warning_at_start(&config("gone"), alice.node.store()).unwrap();
+    assert!(said.contains("homeOrg is gone") && said.contains("local funding readers"), "{said}");
+    let mut no_origin = config("acme");
+    no_origin.url = "not an origin".into();
+    let said = warning_at_start(&no_origin, alice.node.store()).unwrap();
+    assert!(said.contains("no origin"), "{said}");
+}

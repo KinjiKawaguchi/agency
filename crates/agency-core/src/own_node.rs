@@ -38,6 +38,25 @@ pub fn load_own_entry(
     Ok(kept.and_then(|doc| own_entry(config, &doc.body)))
 }
 
+/// The line the node logs once when it starts, when `homeOrg` is set and yet the node can take no entry from it: it keeps
+/// no definition of the org, or its own `url` is no origin to find itself by. The node then runs on its local funding
+/// readers and thresholds only, and says so. A definition it keeps and cannot read is not this case: a funding read in
+/// that org is refused until it can be read.
+pub fn warning_at_start(config: &NodeConfig, store: &(impl OrgStore + ?Sized)) -> Option<String> {
+    let org = config.home_org.as_ref()?;
+    if home_node_origin(&config.url).is_none() {
+        return Some(format!(
+            "homeOrg is {org}, but this node's url is no origin to find its entry by: it uses its local funding readers and thresholds only"
+        ));
+    }
+    match store.load_org(org) {
+        Ok(None) => Some(format!(
+            "homeOrg is {org}, which this node keeps no definition of: it uses its local funding readers and thresholds only"
+        )),
+        Ok(Some(_)) | Err(_) => None,
+    }
+}
+
 /// The node's funding sources, each with the threshold `entry` gives when it gives one, else with its own.
 pub fn funding_sources(config: &NodeConfig, entry: Option<&OrgNode>) -> Vec<FundingConfig> {
     let signed = entry

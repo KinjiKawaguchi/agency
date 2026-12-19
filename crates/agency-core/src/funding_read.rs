@@ -30,14 +30,11 @@ pub fn read_funding(node: &Node, org: &Id, auth: &ReadAuth) -> Result<NodeFundin
         .ok_or_else(|| unseen::refused_member("a read of the funding by a member with no key"))?;
     let fingerprint = key.fingerprint();
     let config = node.config();
-    // A home definition the node cannot read leaves the signed readers unknown: the read is refused, never answered as
-    // if the org named none.
-    let entry = crate::own_node::load_own_entry(&config, node.store()).map_err(|error| {
-        unseen::refused_member(format!(
-            "a read of the funding by {} in {org}, while the home org's definition cannot be read: {}",
-            reader.id, error.message
-        ))
-    })?;
+    // The signed readers are the read org's own entry for this node, when it is the home org: the definition loaded
+    // above, so that one that cannot be read has refused the read already, and never leaves the local list alone.
+    let entry = doc
+        .as_ref()
+        .and_then(|doc| crate::own_node::own_entry(&config, &doc.body));
     if !crate::own_node::may_read_funding(&config, entry.as_ref(), org, &reader.id, &fingerprint) {
         return Err(unseen::refused_member(format!(
             "a read of the funding by {} in {org}, with key {fingerprint}, which federation.fundingReaders, or the home org's readers of this node, do not list",
