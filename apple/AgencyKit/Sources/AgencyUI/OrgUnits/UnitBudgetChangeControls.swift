@@ -14,6 +14,8 @@ struct UnitBudgetChangeControls: View {
 
     @State private var isSheetOpen = false
     @State private var exceeded: [UnitBudgetExceeded] = []
+    /// How many changes the node took since this screen came up: the sheet goes away with it, so the haptic is the control's.
+    @State private var changesTaken = 0
 
     private var answer: UnitBudgets? { budgets.entries[org]?.answer }
     private var cap: Int? { answer?.units.first { $0.unit == unit }?.capUsd }
@@ -41,6 +43,8 @@ struct UnitBudgetChangeControls: View {
                 }
             }
             .sheet(isPresented: $isSheetOpen) { sheet }
+            .haptic(trigger: changesTaken) { _, _ in .success }
+            .haptic(trigger: change.failure(org: org, unit: unit)) { HapticMoment.failureAppeared(from: $0, to: $1) }
         }
     }
 
@@ -72,6 +76,7 @@ struct UnitBudgetChangeControls: View {
             exceeded = UnitBudgetExceeded.rows(named: receipt.answer.exceeded, changing: unit, to: value, in: tree, budgets: before)
         }
         isSheetOpen = false
+        changesTaken += 1
         await change.refresh(org: org)
         if !receipt.answer.isHeld { await budgets.refresh(org: org) }
     }

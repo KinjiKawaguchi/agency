@@ -14,8 +14,15 @@ struct PriorityControl: View {
     let store: TicketsStore
 
     var body: some View {
+        content
+            // The node's answer to a pick is felt: kept, or refused. (The menu's own choice is felt by the system.)
+            .haptic(trigger: store.keptPriorityLine(of: task, in: org, now: Date()) != nil) { HapticMoment.becameTrue(from: $0, to: $1) }
+            .haptic(trigger: store.priorityFailure(of: task)) { HapticMoment.failureAppeared(from: $0, to: $1) }
+    }
+
+    private var content: some View {
         let words = Ja.UnitTasks.priority(current)
-        VStack(alignment: .leading, spacing: 2) {
+        return VStack(alignment: .leading, spacing: 2) {
             switch store.priorityAvailability(of: task) {
             case .choosable: menu(words: words)
             case .cannotChange:

@@ -44,6 +44,7 @@ struct Composer: View {
                 if store.isNearCharacterLimit { count }
             }
             .padding(Theme.gutter)
+            .haptic(trigger: store.sendFailure) { HapticMoment.failureAppeared(from: $0, to: $1) }
         }
     }
 
