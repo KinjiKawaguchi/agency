@@ -104,6 +104,19 @@ async fn call_changing_work<T: DeserializeOwned>(
     }
 }
 
+/// `call_within` of a call already written as bytes (a proved one).
+async fn call_input_within<T: DeserializeOwned>(
+    runtime: &RuntimeCommand,
+    input: Vec<u8>,
+    timeout: Duration,
+) -> Result<T, RuntimeError> {
+    match run_input::<T>(runtime, input, timeout, None).await {
+        Ok(RuntimeResponse::Result(result)) => Ok(result),
+        Ok(RuntimeResponse::Error(error)) => Err(error),
+        Err(RunFailed::BeforeSpawn(error) | RunFailed::AfterSpawn(error)) => Err(error),
+    }
+}
+
 /// How a run failed before the runtime answered: before its process existed, so that nothing was sent, or after,
 /// when it may have done the write all the same.
 enum RunFailed {
@@ -542,9 +555,9 @@ impl Inner {
         let result = async {
             let described = self.ensure_described(team, |_| true).await?;
             let (as_of, figures) = self.figures_for(team, &described);
-            let view: TeamView = call_within(
-                &team.runtime,
-                &request(
+            let carries_figures = figures.is_some();
+            let call_with = |as_of, figures| {
+                request(
                     team,
                     RuntimeCall::View {
                         team_turn: true,
@@ -552,10 +565,18 @@ impl Inner {
                         as_of,
                         figures,
                     },
-                ),
-                timeout,
-            )
-            .await?;
+                )
+            };
+            // A view that carries figures carries the node's proof when the runtime asks for it, since the figures are the node's
+            // word about the owner's numbers. A view that cannot be proved is sent without them: the team's view does not wait
+            // on a number.
+            let view: TeamView = match (carries_figures, self.prover_for(&described)) {
+                (true, Some(prover)) => match prover.input(&call_with(as_of, figures)) {
+                    Ok(input) => call_input_within(&team.runtime, input, timeout).await?,
+                    Err(_) => call_within(&team.runtime, &call_with(None, None), timeout).await?,
+                },
+                _ => call_within(&team.runtime, &call_with(as_of, figures), timeout).await?,
+            };
             let (view, left_out) = check_view(view, &team.org, &team.team)
                 .map_err(|message| unavailable(format!("the team runtime {message}")))?;
             self.note_left_out(team, &left_out);

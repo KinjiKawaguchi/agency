@@ -282,6 +282,46 @@ mod tests {
         );
     }
 
+    /// A `view` that carries figures, as the node sends it to a runtime that lists `nodeProof` and `figures`.
+    fn view_with_figures() -> Value {
+        json!({
+            "runtime": "agency-runtime/1", "org": "acme", "team": "app", "op": "view", "teamTurn": true,
+            "asOf": "2026-12-19T12:00:00Z",
+            "figures": [
+                { "kpi": "activation", "value": "41.5", "at": "2026-12-18T00:00:00Z", "source": "manual" },
+                { "kpi": "revenue", "withheld": true },
+                { "kpi": "latency" }
+            ]
+        })
+    }
+
+    #[test]
+    fn the_shared_example_of_a_view_with_figures_is_reproduced_byte_for_byte() {
+        let body = view_with_figures();
+        assert_eq!(
+            canonical(&body),
+            "{\"asOf\":\"2026-12-19T12:00:00Z\",\"figures\":[{\"at\":\"2026-12-18T00:00:00Z\",\"kpi\":\"activation\",\"source\":\"manual\",\"value\":\"41.5\"},{\"kpi\":\"revenue\",\"withheld\":true},{\"kpi\":\"latency\"}],\"op\":\"view\",\"org\":\"acme\",\"runtime\":\"agency-runtime/1\",\"team\":\"app\",\"teamTurn\":true}"
+        );
+        let hash = body_hash(&body).unwrap();
+        assert_eq!(
+            hash,
+            "e8f4eb5fb5a61f4a3f797a5b72c91e65ef76648cd8381aad824e6309fe6353ef"
+        );
+        let key =
+            PublicKey::try_from("6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=".to_owned()).unwrap();
+        assert!(key.is_ed25519());
+        let sig = "8XgXBnNBy5nSJ52gtpGOfPIs5+Z4mpDRB7Uq1kcY4WkC++z8sK5VQJ72bllpx+kRisaJhnvlLzXOq2UAwnxOCg==";
+        assert!(key.verify(signed_text(AT, ID, &hash).as_bytes(), sig));
+        let mut proved = body;
+        proved["proof"] = json!({ "at": AT, "id": ID, "sig": sig });
+        assert!(
+            is_proved_by(&proved, &key),
+            "the view of the example, as the harness takes it"
+        );
+        proved["figures"][0]["value"] = json!("99");
+        assert!(!is_proved_by(&proved, &key), "a figure changed");
+    }
+
     #[test]
     fn a_time_is_exactly_the_shape_and_a_real_date() {
         assert!(is_proof_time(AT));
