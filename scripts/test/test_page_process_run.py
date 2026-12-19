@@ -162,8 +162,9 @@ class OneRun(unittest.TestCase):
         def candidates(platform_, listing):
             return dict(table['now'] if table['started'] else table['before'])
 
+        self.evidence = []
         out = io.StringIO()
-        with unittest.mock.patch.object(CHECK.subprocess, 'Popen', popen), unittest.mock.patch.object(CHECK, 'ps_listing', return_value=listing), \
+        with unittest.mock.patch.object(CHECK, 'host_evidence', lambda *args: self.evidence.append(args)), unittest.mock.patch.object(CHECK.subprocess, 'Popen', popen), unittest.mock.patch.object(CHECK, 'ps_listing', return_value=listing), \
                 unittest.mock.patch.object(CHECK, 'candidates', candidates), unittest.mock.patch.object(CHECK, 'busy_now', busy_now), \
                 unittest.mock.patch.object(CHECK, 'process_exists', web['exists']), unittest.mock.patch.object(CHECK, 'process_state', return_value='Rs 1 00:15 20.0'), \
                 unittest.mock.patch.object(CHECK, 'linger', return_value=web.get('linger')), \
@@ -211,6 +212,18 @@ class OneRun(unittest.TestCase):
                 self.assertEqual(found, [CHECK.ENDED_DURING_SEARCH])
                 self.assertEqual(self.popens, 1, 'a probe that was gone when the search ended is not run again')
                 self.assertNotIn('again', out)
+
+    def test_a_probe_that_ended_early_has_what_the_host_kept_of_it_read_and_one_that_did_not_has_not(self):
+        ios = {'platform': 'ios', 'listing': APP_LISTING}
+        ended = {'now': {}, 'exists': lambda pid: False}
+        self.run_one('keep', ['FAIL the relay did not say ready', *self.KEEP], ended, **ios)
+        self.assertEqual([(call[0], call[1], call[2].said) for call in self.evidence], [('ios', '/p', ['FAIL the relay did not say ready'])])
+        self.run_one('keep', [], ended, **ios)
+        self.assertEqual(len(self.evidence), 1, 'a probe that never searched is read too')
+        self.run_one('keep', self.KEEP, {'now': {}, 'exists': lambda pid: True}, **ios)
+        self.assertEqual(self.evidence, [], 'a probe that still ran when the search ended found nothing, and says nothing of its end')
+        self.run_one('keep', self.KEEP, {'now': {4242: 90.0}, 'exists': lambda pid: True}, **ios)
+        self.assertEqual(self.evidence, [], 'a process that was found has no end to read')
 
     def test_a_probe_that_still_ran_when_the_search_ended_and_found_nothing_is_run_again_on_both_platforms(self):
         for name, extra in (('mac', {'running_looks': 99}), ('ios', {'platform': 'ios', 'listing': APP_LISTING})):
