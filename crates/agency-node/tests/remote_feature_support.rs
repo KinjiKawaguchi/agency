@@ -16,8 +16,8 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
-/// A node that answers every request with 404, and counts the requests.
-async fn node_without_the_routes() -> (String, Arc<AtomicUsize>) {
+/// A node that answers every request with `status`, and counts the requests.
+async fn node_answering(status: StatusCode) -> (String, Arc<AtomicUsize>) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let hits = Arc::new(AtomicUsize::new(0));
@@ -26,7 +26,7 @@ async fn node_without_the_routes() -> (String, Arc<AtomicUsize>) {
         let counted = counted.clone();
         async move {
             counted.fetch_add(1, Ordering::SeqCst);
-            StatusCode::NOT_FOUND
+            status
         }
     });
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -47,8 +47,17 @@ fn about_of(release: &str, lacking: Option<Capability>) -> About {
 async fn alice_with_team_on(
     kept: impl FnOnce(&Running) -> Option<PeerAbout>,
 ) -> (Running, Arc<AtomicUsize>) {
+    alice_with_team_answering(StatusCode::NOT_FOUND, kept).await
+}
+
+/// alice's node with a team `ext` on a node that answers `status` to everything, and `kept` as what alice has kept
+/// of that node (`None`: nothing).
+async fn alice_with_team_answering(
+    status: StatusCode,
+    kept: impl FnOnce(&Running) -> Option<PeerAbout>,
+) -> (Running, Arc<AtomicUsize>) {
     let (alice, _) = alice().await;
-    let (url, hits) = node_without_the_routes().await;
+    let (url, hits) = node_answering(status).await;
     orgs::add_team(
         &alice.node,
         &id("acme"),
@@ -179,6 +188,20 @@ async fn a_node_that_lists_the_capability_and_answers_404_is_still_not_found() {
         "the team's node does not give effort numbers"
     );
     assert_eq!(hits.load(Ordering::SeqCst), 2, "both routes were called");
+}
+
+#[tokio::test]
+async fn a_node_that_lists_the_capability_and_answers_403_gives_no_effort_numbers_to_this_account() {
+    let (alice, hits) = alice_with_team_answering(StatusCode::FORBIDDEN, |alice| {
+        Some(read_ago(alice, about_of("0.3.0", None), Duration::hours(1)))
+    })
+    .await;
+
+    assert_eq!(
+        effort_reason(&alice).await,
+        "the team's node does not give effort numbers to this account"
+    );
+    assert_eq!(hits.load(Ordering::SeqCst), 1, "the route was called");
 }
 
 #[tokio::test]
