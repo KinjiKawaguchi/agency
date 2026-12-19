@@ -117,7 +117,7 @@ EXAMPLES = {
     'the end-to-end runs': ('web/e2e/screenshots.spec.ts', {'e2e'}),
     'a test of the end-to-end workflow reads the names of the artifacts it gives': ('web/README.md', {'web', 'repo'}),
     "the icon the desktop app's own icon is compared with": ('web/public/icons/seal.svg', {'web', 'desktop'}),
-    'the page relays, whose page.html and page.js the Apple app holds a copy of and a test of its package holds to the original': ('web/public/frame/page.js', {'web', 'apple', 'apple-page-tests'}),
+    "the page relays, whose page.html and page.js the Apple app holds a copy of and a test of its package holds to the original, and the Android inbox serves and its tests read": ('web/public/frame/page.js', {'web', 'apple', 'apple-page-tests', 'android'}),
     "a claim link's landing page, which the node puts together and its Rust tests read": ('web/public/landing/claim.js', {'web', 'e2e', 'rust'}),
     'icons': ('web/public/icons/mark.svg', {'web'}),
     "the app's colour tokens, which a Rust test holds the request page guide's copy to": ('web/src/theme/tokens.css', {'web', 'mutation', 'rust'}),
@@ -181,10 +181,11 @@ class RulesTest(unittest.TestCase):
                 got, reason = PICK.areas_of(path)
                 self.assertEqual((set(got), reason), (areas, why), f'{path} is read by another rule')
 
-    def test_every_file_of_the_relay_folder_selects_the_apple_check_that_holds_the_copy(self):
+    def test_every_file_of_the_relay_folder_selects_the_apple_and_android_checks_that_use_it(self):
+        # The Apple app holds a copy of page.html and page.js; the Android inbox packs the web's own two files as its assets (android/inbox/build.gradle.kts).
         for path in ('web/public/frame/page.html', 'web/public/frame/page.js', 'web/public/frame/mock.html', 'web/public/frame/mock.js'):
             with self.subTest(path):
-                self.assertEqual(selected(path), {'web', 'apple', 'apple-page-tests', 'e2e'})
+                self.assertEqual(selected(path), {'web', 'apple', 'apple-page-tests', 'android', 'e2e'})
 
     def test_both_android_signing_paths_select_their_lifecycle_proof(self):
         for path in ('android/app/src/main/kotlin/agency/android/app/signing/SigningOperation.kt',
