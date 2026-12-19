@@ -8,10 +8,11 @@ use agency_adapters::runtime::{CommandRuntime, NodeProver};
 use agency_core::ports::TeamRuntime;
 use agency_proto::create_ticket::NewTicket;
 use agency_proto::figures::KpiFigure;
+use agency_proto::org::{Root, SignedOrg};
 use agency_proto::prioritize::PriorityChoice;
 use agency_proto::runtime_proof::{is_proof_id, is_proof_time, is_proved_by};
 use agency_proto::view::WorkStatus;
-use agency_proto::{AccountKey, EnvelopeId, PublicKey};
+use agency_proto::{AccountKey, EnvelopeId, Kind, OrgDefinition, PublicKey, Signed};
 use common::*;
 use serde_json::Value;
 use std::sync::Arc;
@@ -256,4 +257,32 @@ async fn a_node_with_no_key_to_prove_with_sends_the_figures_without_a_proof() {
     let call = only_input(&fake, "view");
     assert!(call["figures"].is_array());
     assert!(call.get("proof").is_none());
+}
+
+/// A definition whose `version` is beyond the largest whole number every reader holds exactly (2^53 - 1), so that the
+/// view that carries it has no canonical text to prove.
+fn definition_beyond_exact_numbers() -> Arc<SignedOrg> {
+    let root = AccountKey::from_seed([7u8; 32]);
+    let mut body = OrgDefinition::new(
+        id("acme"),
+        "Acme".into(),
+        Root::new(id("alice"), root.public()),
+        "2026-11-24T12:00:00Z".into(),
+    );
+    body.version = 9_007_199_254_740_992;
+    Arc::new(Signed::sign(Kind::Org, body, id("alice"), &root).unwrap())
+}
+
+#[tokio::test]
+async fn a_view_that_cannot_be_proved_goes_without_figures_and_without_proof_and_still_answers() {
+    let fake = runtime_listing(r#"["nodeProof","figures"]"#);
+    let runtime = proving();
+    runtime.offer_definition(definition_beyond_exact_numbers());
+    offer_figures(&runtime, &fake);
+    runtime.view(&fake.team("app")).await.unwrap();
+    let call = only_input(&fake, "view");
+    for member in ["figures", "asOf", "proof"] {
+        assert!(call.get(member).is_none(), "{member}: {call}");
+    }
+    assert_eq!(call["definition"]["body"]["org"], "acme");
 }
