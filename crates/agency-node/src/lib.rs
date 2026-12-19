@@ -644,9 +644,10 @@ fn served_at_start(
     data: &DataDir,
     config: &agency_core::config::NodeConfig,
 ) -> agency_core::served_teams::Served {
-    use agency_core::served_teams::{decided_version, from_store, orgs_of, Local};
+    use agency_core::served_teams::{decided_version, from_store, named_runtime, orgs_of, Local};
     let origin = agency_proto::client::home_node_origin(&config.url);
-    let local = Local::of(config, origin.as_deref());
+    let named = named_runtime(config, data);
+    let local = Local::of(config, origin.as_deref(), &named);
     from_store(data, &orgs_of(config), &local, &|doc| {
         decided_version(data, doc).map(Arc::new)
     })
