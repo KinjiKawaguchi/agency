@@ -24,8 +24,9 @@ import yaml
 WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
 
 # Workflows whose runs on push are not verdicts on a commit: release-please acts on the newest main, and the one waiting run is the newest. It calls the
-# release workflows with a tag, whose groups are the tag's, so they are left out with it.
-ACTS_ON_THE_NEWEST_PUSH = {'release-please.yml'}
+# release workflows with a tag, whose groups are the tag's, so they are left out with it. conflict-notice reads the open pull requests against the newest main, and
+# one run at a time writes its comments, so that two runs do not tell the same head at once.
+ACTS_ON_THE_NEWEST_PUSH = {'release-please.yml', 'conflict-notice.yml'}
 # Workflows whose runs on push are about the newest commit of main only: a train puts several commits on main at once, and the checks of each would run side by
 # side. Their calls (the workflows they call) are still verdicts of their own, and a merge group or a run by hand is not cancelled.
 TESTS_ONLY_THE_NEWEST_PUSH = {'main.yml', 'apple-optimized.yml', 'desktop-windows.yml'}
