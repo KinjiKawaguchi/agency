@@ -55,6 +55,18 @@ pub async fn delegated_without_limits() -> Running {
     delegated_pair_limited(|delegation| delegation).await.0
 }
 
+/// alice's org delegated as `delegated` does, with only these limits of versions an hour and a day (`None`: no limit).
+#[allow(dead_code)]
+pub async fn delegated_with_rates(
+    per_hour: Option<u32>,
+    per_day: Option<u32>,
+) -> (Running, Running) {
+    delegated_pair_limited(|delegation| {
+        delegation.with_optional_limits(per_hour, per_day, Some(0), Some(10))
+    })
+    .await
+}
+
 /// As `delegated_pair`, with the limits `limited` gives the delegation.
 async fn delegated_pair_limited(
     limited: impl FnOnce(AgentDelegation) -> AgentDelegation,
