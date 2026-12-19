@@ -90,14 +90,23 @@ internal val expectedNoControl: Map<String, Set<String>> = mapOf(
  */
 internal const val PLACE_WITHOUT_HTTP_CONTROL = "link-local"
 
-internal class Sinks(val host: InetAddress) : AutoCloseable {
+/**
+ * The sinks of one place. The UDP sink never has the number of a TCP sink of the place: the web view sends UDP to the number of a TCP sink too (a WebTransport session is QUIC to the port
+ * it is given, with its retries over the next seconds), and a UDP sink on that number would count those datagrams for the row that sent them and for the rows after it, as hits of a kind
+ * those rows do not use. The system chooses the UDP port at random, so the two numbers meet now and then; `pickUdp` is the system's choice (given the numbers it must not give, which a test
+ * uses to make it give one), and the sinks ask again until it gives another.
+ */
+internal class Sinks(
+    val host: InetAddress,
+    pickUdp: (InetAddress, Set<Int>) -> DatagramSocket = { address, _ -> DatagramSocket(0, address) },
+) : AutoCloseable {
     val http = AtomicInteger()
     val udp = AtomicInteger()
     /** The path of each connection's first line, in the order they came (empty for a connection that sent nothing). */
     val requests = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val server = ServerSocket(0, 50, host)
     private val quiet = ServerSocket(0, 50, host)
-    private val datagrams = DatagramSocket(0, host)
+    private val datagrams = udpSocketApartFrom(host, setOf(server.localPort, quiet.localPort), pickUdp)
     val httpPort get() = server.localPort
     /** The port that only a row that sends no request connects to. */
     val quietPort get() = quiet.localPort
@@ -128,6 +137,18 @@ internal class Sinks(val host: InetAddress) : AutoCloseable {
         const val FIRST_LINE_WAIT_MS = 150
     }
 }
+
+/** A UDP socket on `host` whose port is none of `taken`: what `pick` gives, asked again (up to a hundred times) while it gives one of them. */
+internal fun udpSocketApartFrom(host: InetAddress, taken: Set<Int>, pick: (InetAddress, Set<Int>) -> DatagramSocket): DatagramSocket {
+    repeat(MAX_UDP_PICKS) {
+        val socket = pick(host, taken)
+        if (socket.localPort !in taken) return socket
+        socket.close()
+    }
+    error("no UDP port of $host apart from $taken in $MAX_UDP_PICKS tries")
+}
+
+private const val MAX_UDP_PICKS = 100
 
 /** The test's own resolver: counts the lookups of each name it is asked and answers every one with "no such name". */
 internal class Resolver : AutoCloseable {
