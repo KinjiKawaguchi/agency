@@ -64,7 +64,7 @@ async fn the_panel_draws_its_table_and_the_rules_name_the_repository_that_breaks
     let entry = PluginConfig::built_in(id("agency-maintenance"))
         .with_keys(vec![PluginKeyConfig::new("GitHub token", "GITHUB_TOKEN")])
         .with_settings(BTreeMap::from([("repos".to_owned(), SettingValue::Lines(repos))]));
-    alice.node.update_config(|config| config.plugins = vec![entry]).unwrap();
+    alice.node.update_config(|config| *config = config.clone().with_plugins(vec![entry])).unwrap();
     alice.describe_plugins().await.unwrap();
     switch(&alice.node, &id("agency-maintenance"), true, &|_| true).await.unwrap();
     let input = PluginAttachInput { settings: None, limits: None, on_broken: None, every_seconds: Some(300) };
