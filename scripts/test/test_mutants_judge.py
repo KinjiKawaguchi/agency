@@ -79,7 +79,7 @@ def call(*argv: str) -> tuple[int, str, str]:
 
 
 class ThePlan(unittest.TestCase):
-    def test_it_writes_one_re_option_for_each_name_and_the_names_and_prints_the_matrix(self) -> None:
+    def test_it_writes_one_file_option_for_each_file_one_re_option_for_each_name_and_the_names_and_prints_the_matrix(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             names = Path(folder) / 'asked.txt'
             names.write_text(f'{A}\n{B}\n{A}\n')
@@ -88,7 +88,10 @@ class ThePlan(unittest.TestCase):
             self.assertEqual(status, 0)
             self.assertEqual(out, 'matrix=["0/2", "1/2"]\ncount=2\n')
             options = (plan / 'options.txt').read_text().splitlines()
-            self.assertEqual(options, ['--re', mutants_judge.pattern_of(A), '--re', mutants_judge.pattern_of(B)])
+            self.assertEqual(options, [
+                '--file', 'crates/agency-core/src/push.rs', '--file', 'crates/agency-core/src/team_moves.rs',
+                '--re', mutants_judge.pattern_of(A), '--re', mutants_judge.pattern_of(B),
+            ])
             self.assertEqual((plan / 'names.txt').read_text(), f'{A}\n{B}\n')
             again = call('plan', '--names', str(names), '--shards', '1', '--out', str(plan))
             self.assertEqual(again[:2], (0, 'matrix=["0/1"]\ncount=2\n'), 'a folder that is there already is written again')

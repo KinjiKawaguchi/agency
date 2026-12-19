@@ -7,10 +7,12 @@
 The open issue of a crate lists mutants that survived the tests of their own crate and that the nightly run had no time to judge by the tests of the
 whole workspace. On one machine that takes a day; this judges them in shards of at most six hours each.
 
-`plan` reads the names, one per line, as `cargo mutants --list` writes them (`<file>:<line>:<column>: <change>`), and writes `options.txt`: for each
-name a `--re` that matches the mutant of that file and that change at any line and column, since `main` moves lines between the day a name was written
-and the day it is judged (two mutants of one change in one file are both judged). It prints the matrix of the shards, `0/N` to `N-1/N`, with no more
-shards than names. A line that is not such a name is an error: a list read wrong would judge nothing and say nothing.
+`plan` reads the names, one per line, as `cargo mutants --list` writes them (`<file>:<line>:<column>: <change>`), and writes `options.txt`: a `--file`
+for each file the names are in, then for each name a `--re` that matches the mutant of that file and that change at any line and column, since `main`
+moves lines between the day a name was written and the day it is judged (two mutants of one change in one file are both judged). cargo-mutants 27.1.0
+lets every `delete field` mutant through `--re` and `--exclude-re`, so without the `--file` options a run would judge those of the whole workspace too
+(some 350, more than the shards have time for); with them, only those of the listed files come along. It prints the matrix of the shards, `0/N` to
+`N-1/N`, with no more shards than names. A line that is not such a name is an error: a list read wrong would judge nothing and say nothing.
 
 `merge` puts the shards' answers (each a folder with `mutants.json` and `outcomes.json`, scripts/ci/mutants-nightly-answers.sh) into one folder of the
 same two files, as one cargo-mutants run writes them, and prints a summary: the count of each outcome, the mutants that survived or timed out, and the
@@ -69,8 +71,10 @@ def command_plan(arguments: argparse.Namespace) -> int:
         return 1
     out = Path(arguments.out)
     out.mkdir(parents=True, exist_ok=True)
+    files = list(dict.fromkeys(key_of(name)[0] for name in names))
     patterns = list(dict.fromkeys(pattern_of(name) for name in names))
-    (out / 'options.txt').write_text(''.join(f'--re\n{pattern}\n' for pattern in patterns), encoding='utf-8')
+    options = [f'--file\n{file}\n' for file in files] + [f'--re\n{pattern}\n' for pattern in patterns]
+    (out / 'options.txt').write_text(''.join(options), encoding='utf-8')
     (out / 'names.txt').write_text(''.join(f'{name}\n' for name in names), encoding='utf-8')
     print(f'matrix={json.dumps(shard_matrix(len(names), arguments.shards))}')
     print(f'count={len(names)}')
