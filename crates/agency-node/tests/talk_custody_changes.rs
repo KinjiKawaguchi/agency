@@ -112,7 +112,7 @@ async fn send(alice: &Running, key: &AccountKey) -> Result<Accepted, ErrorKind> 
     };
     let signer = key.public().device_id();
     let signed = Signed::sign(Kind::Message, body, signer, key).unwrap();
-    accept_message(&alice.node, &id("acme"), &id("app"), signed)
+    accept_message(&alice.node, &id("acme"), &id("app"), signed, agency_core::unseen::Asker::Federation)
         .await
         .map_err(|error| error.kind)
 }

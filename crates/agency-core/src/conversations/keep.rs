@@ -254,7 +254,15 @@ fn could_not_keep() -> Error {
 /// in the conversation (`refused_here`), so the member sees what became of a message this node answered with 202.
 pub(crate) async fn apply_here(node: &Node, signed: &Signed<Message>) -> Outcome {
     let message = &signed.body;
-    match accept_message(node, &message.org, &message.team, signed.clone()).await {
+    match accept_message(
+        node,
+        &message.org,
+        &message.team,
+        signed.clone(),
+        crate::unseen::Asker::Owner,
+    )
+    .await
+    {
         Ok(_) => Outcome::Delivered,
         Err(error) if matches!(error.kind, ErrorKind::Unavailable | ErrorKind::Internal) => {
             Outcome::Unreachable(error.message)

@@ -364,12 +364,21 @@ async fn a_home_definition_that_does_not_parse_refuses_a_locally_listed_reader()
         StatusCode::OK,
         "the control: both lists have bob while the definition can be read"
     );
+    // The stranger's answer while the definition can be read, so that the one after is compared with it, not with
+    // itself.
+    let stranger = strangers(&alice).await;
+    assert_eq!(stranger.0, StatusCode::NOT_FOUND);
     let home = alice.data_dir().join("orgs").join("acme.json");
     std::fs::write(&home, b"{ not a definition").unwrap();
     assert_eq!(
         read(&alice, bob.node.key(), &id("bob"), "acme").await,
-        strangers(&alice).await,
+        stranger,
         "the signed readers are unknown: never answered from the local list alone"
+    );
+    assert_eq!(
+        strangers(&alice).await,
+        stranger,
+        "and a stranger learns nothing of the stored state"
     );
 }
 
