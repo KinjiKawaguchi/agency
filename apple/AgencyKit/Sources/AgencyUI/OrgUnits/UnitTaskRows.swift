@@ -76,7 +76,7 @@ struct TaskGroupView: View {
             Theme.hairline.frame(height: 1)
             Button { isOpen.toggle() } label: {
                 HStack(spacing: 8) {
-                    Text(isOpen ? "▾" : "▸").foregroundStyle(.secondary).frame(width: 16)
+                    FoldChevron(isOpen: isOpen).foregroundStyle(.secondary).frame(width: 16)
                     StateIcon(state: group.state, isDecorative: true)
                     Text(Ja.UnitTasks.Group.fold(Ja.UnitTasks.state(group.state), JaFormat.integer(group.tasks.count))).font(.subheadline.weight(.semibold))
                     Spacer(minLength: 0)

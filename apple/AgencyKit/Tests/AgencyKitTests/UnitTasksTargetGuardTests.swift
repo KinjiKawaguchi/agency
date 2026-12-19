@@ -15,7 +15,7 @@ struct UnitTasksTargetGuardTests {
     static let required: [(file: String, code: String, why: String)] = [
         ("OrgUnits/UnitTasksTab.swift", "UnderlineTabs( items: [Shown.tasks, .projects],", "the switch between tasks and projects is underline tabs, like the unit's own tabs"),
         ("OrgUnits/UnitTasksTab.swift", "label: Ja.UnitTasks.switchLabel, selection: $shown", "the switch is named for VoiceOver and chooses what the tab shows"),
-        ("OrgUnits/UnitTasksTab.swift", "Text(\"\\(title) \\(current.1) ▾\").font(.subheadline).lineLimit(1).frame(minHeight: Theme.minTarget).contentShape(Rectangle())", "a filter menu is a target of 44 points"),
+        ("OrgUnits/UnitTasksTab.swift", "Text(\"\\(title) \\(current.1)\").lineLimit(1) Image(systemName: \"chevron.down\").font(.caption2.weight(.semibold)).accessibilityHidden(true) } .font(.subheadline).frame(minHeight: Theme.minTarget).contentShape(Rectangle())", "a filter menu is a target of 44 points"),
         ("OrgUnits/UnitTasksTab.swift", "Button(Ja.UnitTasks.Filters.remove) { filters = .none } .font(.subheadline).buttonStyle(.plain).foregroundStyle(Color.accentColor).frame(minHeight: Theme.minTarget).contentShape(Rectangle())", "the button that takes the narrowings off is a target of 44 points"),
         ("OrgUnits/UnitTasksTab.swift", "Button(Ja.UnitTasks.NoMatch.remove) { self.filters = .none } .font(.subheadline).buttonStyle(.plain).foregroundStyle(Color.accentColor).frame(minHeight: Theme.minTarget).contentShape(Rectangle())", "the button of an empty narrowing is a target of 44 points"),
         ("UnderlineTabs.swift", "minHeight: Theme.minTarget)", "a tab is a target of 44 points"),
