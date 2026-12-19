@@ -1,6 +1,7 @@
 //! The page where this app asks to be added: what a press does, once, and what is said of each way the request ends. The
 //! key is a fake store's, the node a fake that answers what the test says and keeps what it was asked.
 mod hold_tests;
+mod release_tests;
 mod starting_tests;
 mod wiring_tests;
 

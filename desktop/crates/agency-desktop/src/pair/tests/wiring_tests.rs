@@ -1,6 +1,5 @@
 //! The page as the app wires it: making it (the store, the book in its folder, the node) opens and writes nothing, the book is
-//! in the app's own directory, a key the book keeps and the store lost offers a new key on the page, and no release builds the
-//! Windows key store.
+//! in the app's own directory, and a key the book keeps and the store lost offers a new key on the page.
 use super::super::starting::NodeOf;
 use super::super::wiring::{book_folder, node_of_sign_in, starting_backend};
 use super::starting_tests::starting;
@@ -157,34 +156,6 @@ fn a_key_the_store_lost_says_so_and_the_page_offers_a_new_key(cx: &mut TestAppCo
         visual.debug_bounds("pair-ask").is_some(),
         "the page starts again at the name, to ask with the new key"
     );
-}
-
-/// The files that build the app a release ships.
-fn release_sources() -> Vec<PathBuf> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let release = root.join("desktop/release");
-    let mut sources = vec![root.join(".github/workflows/release-desktop.yml")];
-    sources.extend(
-        std::fs::read_dir(&release)
-            .unwrap()
-            .map(|entry| entry.unwrap().path())
-            .filter(|path| path.is_file()),
-    );
-    sources
-}
-
-#[test]
-fn no_release_builds_the_windows_key_store() {
-    let sources = release_sources();
-    assert!(sources.len() > 1, "the release's files are found");
-    for path in sources {
-        let text = std::fs::read_to_string(&path).unwrap_or_default();
-        assert!(
-            !text.contains("windows-device-key") && !text.contains("--all-features"),
-            "{} builds the Windows key store, which signs only once a machine's qualification is recorded",
-            path.display()
-        );
-    }
 }
 
 /// A token store with at most one token, for one key, and one that cannot be read.
