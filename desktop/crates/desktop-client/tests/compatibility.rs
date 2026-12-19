@@ -192,7 +192,10 @@ fn a_node_that_lists_many_capabilities_is_read_and_one_past_the_bound_is_not() {
         })
     };
     let past_sixty_four = About::read(listing(65).as_bytes()).unwrap();
-    assert!(past_sixty_four.has_capability("c64"), "the 65th name is read");
+    assert!(
+        past_sixty_four.has_capability("c64"),
+        "the 65th name is read"
+    );
     let about = About::read(listing(MAX_CAPABILITIES).as_bytes()).unwrap();
     assert!(about.has_capability("c0"));
     assert!(about.has_capability(&format!("c{}", MAX_CAPABILITIES - 1)));

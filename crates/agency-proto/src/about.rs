@@ -785,7 +785,11 @@ mod tests {
             MAX_ENTRIES + 1,
             "65 names, one more than any other list may hold"
         );
-        assert_eq!(past_sixty_four.check(), Ok(()), "a node that lists 65 is read");
+        assert_eq!(
+            past_sixty_four.check(),
+            Ok(()),
+            "a node that lists 65 is read"
+        );
         assert!(refused(&|a| a.capabilities.push(String::new())));
         assert!(refused(
             &|a| a.contracts.federation = vec![1; MAX_ENTRIES + 1]
