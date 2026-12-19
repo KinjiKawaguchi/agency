@@ -9,8 +9,7 @@ extension Ja {
 
         public static func heading(_ kind: InboxKind) -> String {
             switch kind {
-            case .decision: "判断が必要"
-            case .question: "質問"
+            case .request: "返信が必要"
             case .sign: "署名が必要"
             }
         }
