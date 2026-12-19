@@ -54,13 +54,50 @@ async function oneOf(ref: LibraryRef, fetchLibrary: FetchLibrary, signal: AbortS
   }
 }
 
-/** The libraries that could be had, in the order the page named them, up to the page's total: one that would pass it is "not available" too. */
-export async function loadLibraries(refs: readonly LibraryRef[], fetchLibrary: FetchLibrary, signal: AbortSignal): Promise<LoadedLibrary[]> {
-  const loaded = await Promise.all(refs.map((ref) => oneOf(ref, fetchLibrary, signal)))
+const byteLengthOf = (library: LoadedLibrary): number => new TextEncoder().encode(library.text).byteLength
+
+/**
+ * The first position at which the libraries answered so far, in the page's order, add up to more than the page's total, a library not yet answered counting as nothing. Whatever the others bring,
+ * the total up to that position can only be larger, so every library after it is out.
+ */
+export function firstPastTotal(answered: readonly (number | undefined)[]): number | undefined {
+  let total = 0
+  for (const [position, size] of answered.entries()) {
+    if (size === undefined) continue
+    total += size
+    if (total > MAX_LIBRARIES_BYTES) return position
+  }
+  return undefined
+}
+
+/** The libraries that came, in the order the page named them, up to the page's total: the one that passes it is "not available" too, and so is each after it. */
+function withinTotal(loaded: readonly (LoadedLibrary | undefined)[]): LoadedLibrary[] {
   let total = 0
   return loaded.flatMap((library) => {
     if (library === undefined) return []
-    total += new TextEncoder().encode(library.text).byteLength
+    total += byteLengthOf(library)
     return total > MAX_LIBRARIES_BYTES ? [] : [library]
   })
+}
+
+/**
+ * The libraries that could be had, in the order the page named them, up to the page's total. They are asked for together, each with a request of its own; once the libraries answered pass the
+ * total up to a position, no request after it keeps reading, since nothing after it can be taken.
+ */
+export async function loadLibraries(refs: readonly LibraryRef[], fetchLibrary: FetchLibrary, signal: AbortSignal): Promise<LoadedLibrary[]> {
+  const requests = refs.map(() => new AbortController())
+  const abortAll = (): void => requests.forEach((request) => request.abort())
+  if (signal.aborted) abortAll()
+  else signal.addEventListener('abort', abortAll, { once: true })
+  const answered: (number | undefined)[] = refs.map(() => undefined)
+  const loaded = await Promise.all(
+    refs.map(async (ref, position) => {
+      const library = await oneOf(ref, fetchLibrary, (requests[position] as AbortController).signal)
+      answered[position] = library === undefined ? 0 : byteLengthOf(library)
+      const cut = firstPastTotal(answered)
+      if (cut !== undefined) requests.slice(cut + 1).forEach((request) => request.abort())
+      return library
+    }),
+  )
+  return withinTotal(loaded)
 }
