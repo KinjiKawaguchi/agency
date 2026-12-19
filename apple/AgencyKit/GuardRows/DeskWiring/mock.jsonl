@@ -1,0 +1,2 @@
+{"kind":"required","file":"AgencyKit/Sources/AgencyUI/Mock/MockFrame.swift","code":"if let notice = Ja.Mock.notice(for: state) { Text(notice).font(.footnote).foregroundStyle(.secondary).wrapping() }","why":"a mock that is being made ready or could not be drawn says so under its frame"}
+{"kind":"required","file":"AgencyKit/Sources/AgencyUI/Mock/MockFrame.swift","code":".animation(.easeInOut(duration: 0.25), value: state.isPage)","why":"the page takes the place of the words by cross-fading"}

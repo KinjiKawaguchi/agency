@@ -1,0 +1,6 @@
+{"kind":"required","file":"AgencyKit/Sources/AgencyUI/FoldChevron.swift","code":".rotationEffect(.degrees(isOpen ? 90 : 0)) .animation(Motion.scroll(reducesMotion: reducesMotion), value: isOpen)","why":"one chevron turns, with the spring and at once under Reduce Motion"}
+{"kind":"required","file":"AgencyKit/Sources/AgencyUI/Motion.swift","code":"static let spring = Animation.spring(duration: 0.35, bounce: 0)","why":"the app's spring does not bounce"}
+{"kind":"required","file":"AgencyKit/Sources/AgencyUI/Motion.swift","code":"static func animation(reducesMotion: Bool) -> Animation { reducesMotion ? fade : spring }","why":"under Reduce Motion a change only fades"}
+{"kind":"required","file":"AgencyKit/Sources/AgencyUI/Motion.swift","code":"static func scroll(reducesMotion: Bool) -> Animation? { reducesMotion ? nil : spring }","why":"under Reduce Motion a scroll the app makes is not animated"}
+{"kind":"required","file":"AgencyKit/Sources/AgencyUI/UnderlineTabs.swift","code":"withAnimation(Motion.scroll(reducesMotion: reducesMotion)) { proxy.scrollTo(shown, anchor: .center) }","why":"the tab scroll is not animated under Reduce Motion"}
+{"kind":"required","file":"AgencyKit/Sources/AgencyUI/Haptics.swift","code":"sensoryFeedback(trigger: trigger) { old, new in moment(old, new)?.system }","why":"the haptics go through one place, which asks HapticMoment"}
