@@ -165,7 +165,7 @@ fn close_request() -> Value {
 fn move_ticket() -> Value {
     json!({
         "name": MOVE_TICKET,
-        "description": "Move a ticket of your team's board to another status, if you head your team's unit in the org: the node refuses any other agent, and a ticket the team's runtime cannot move. Name the ticket by its ref, as the board gives it.",
+        "description": "Move a ticket of your team's board to another status, if the owner delegated your team's unit, or a unit above it, to you: the node refuses any other agent, and a ticket the team's runtime cannot move. Name the ticket by its ref, as the board gives it.",
         "inputSchema": {
             "type": "object",
             "properties": {

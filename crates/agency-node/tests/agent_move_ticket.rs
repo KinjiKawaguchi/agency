@@ -1,26 +1,35 @@
-//! `move_ticket` of an agent's tools (agency#4632), over loopback: only the agent the org's definition names as the
-//! head of the team's unit moves a ticket of the team's board, and only one the runtime gives a `moveWith`. Every
-//! refusal comes before the runtime is asked to move anything.
+//! `move_ticket` of an agent's tools (agency#4632), over loopback: only the agent the root delegated the team's unit to,
+//! or a unit above it, moves a ticket of the team's board, and only one the runtime gives a `moveWith`. Every refusal
+//! comes before the runtime is asked to move anything.
 mod common;
 
+use agency_core::unit_delegations;
+use agency_proto::agent_unit_keys::AgentDelegation;
+use agency_proto::AccountKey;
 use common::talk::{agent, Memory};
-use common::{alice, body, post, put_org_in_units, Running, TOKEN};
+use common::{alice, body, id, post, put_org_in_units, Running, TOKEN};
 use reqwest::StatusCode;
 use serde_json::{json, Value};
 
-/// alice's org in units, whose team unit `app` is headed by the agent `lead`, with the agents `lead` and `helper` in
-/// the team and a board of two tickets: `app#12`, which the runtime can move, and `app#13`, which it cannot.
+/// alice's org in units, whose unit `dev` (above the team unit `app`) the root delegated to the agent `lead`, with the
+/// agents `lead` and `helper` in the team and a board of two tickets: `app#12`, which the runtime can move, and
+/// `app#13`, which it cannot.
 async fn team() -> (Running, Memory) {
     let (alice, memory) = alice().await;
     let units = json!([
-        { "id": "top", "label": "Acme", "head": "alice" },
-        { "id": "app", "label": "App", "parent": "top", "head": "lead", "team": { "node": alice.url() } },
+        { "id": "top", "label": "Acme" },
+        { "id": "dev", "label": "Dev", "parent": "top" },
+        { "id": "app", "label": "App", "parent": "dev", "team": { "node": alice.url() } },
     ]);
     let agents = json!([
-        { "id": "lead", "label": "Lead", "unit": "app" },
+        { "id": "lead", "label": "Lead", "unit": "dev" },
         { "id": "helper", "label": "Helper", "unit": "app" },
     ]);
     put_org_in_units(&alice, units, agents, &[("alice", "top")], "top");
+    unit_delegations::set_sequencer_key(&alice.node, &id("acme")).unwrap();
+    let key = AccountKey::from_seed([0x71; 32]).public();
+    let delegation = AgentDelegation::new(id("dev"), id("lead"), key).with_whole_subtree(vec![]);
+    unit_delegations::set_agent_delegation(&alice.node, &id("acme"), delegation).unwrap();
     let tickets = json!({
         "org": "acme", "team": "app", "generatedAt": "2026-12-19T00:00:00Z",
         "epics": [],
@@ -63,7 +72,7 @@ fn moved(memory: &Memory) -> Vec<(String, String, String)> {
 }
 
 #[tokio::test]
-async fn the_head_of_the_teams_unit_moves_a_ticket_through_its_move_target() {
+async fn the_agent_delegated_a_unit_above_the_team_moves_a_ticket_through_its_move_target() {
     let (alice, memory) = team().await;
     let (status, said) =
         move_ticket(&alice, "lead", json!({ "ticket": "app#12", "status": "inProgress" })).await;
@@ -75,12 +84,12 @@ async fn the_head_of_the_teams_unit_moves_a_ticket_through_its_move_target() {
 }
 
 #[tokio::test]
-async fn an_agent_that_does_not_head_the_unit_moves_nothing() {
+async fn an_agent_the_root_delegated_nothing_to_moves_nothing() {
     let (alice, memory) = team().await;
     let (status, said) =
         move_ticket(&alice, "helper", json!({ "ticket": "app#12", "status": "done" })).await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{said}");
-    assert!(said["error"].as_str().unwrap().contains("does not head"), "{said}");
+    assert!(said["error"].as_str().unwrap().contains("delegated neither"), "{said}");
     assert!(moved(&memory).is_empty());
 }
 

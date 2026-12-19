@@ -93,7 +93,7 @@ pub trait TeamRuntime: Send + Sync {
     ) -> Result<(), RuntimeError>;
 
     /// Moves the ticket `target` names (its `moveWith`) to `status` on the board, for the agent `from`, which the node
-    /// has checked heads the team's unit. A runtime that cannot move tickets answers 404, as a `PartialRuntime` that
+    /// has checked the root delegated the team's unit, or a unit above it, to. A runtime that cannot move tickets answers 404, as a `PartialRuntime` that
     /// does not implement it does.
     async fn move_ticket(
         &self,
