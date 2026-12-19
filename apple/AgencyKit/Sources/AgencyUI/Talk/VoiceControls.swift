@@ -13,6 +13,7 @@ struct VoiceMicButton: View {
         IconButton(name: .mic, word: voice.micWord) { Task { await voice.press() } }
             .foregroundStyle(voice.isListening ? Theme.danger : voice.settings.isOn ? Color.accentColor : Color.secondary)
             .modifier(ListeningPulse(isListening: voice.isListening))
+            .haptic(trigger: voice.isListening) { HapticMoment.listening(from: $0, to: $1) }
     }
 }
 
