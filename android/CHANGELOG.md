@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.9.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.8.0...android-v0.9.0) (2026-12-19)
+
+
+### Features
+
+* **inbox:** show questions and decisions as one kind ([#4675](https://github.com/KinjiKawaguchi/agency/issues/4675)) ([8921bfd](https://github.com/KinjiKawaguchi/agency/commit/8921bfd1497df08660aec088b4eec58bf682fd11))
+
+
+### Bug fixes
+
+* **clients:** say 組織の鍵 for the root key in history and members ([#4940](https://github.com/KinjiKawaguchi/agency/issues/4940)) ([b0d68ba](https://github.com/KinjiKawaguchi/agency/commit/b0d68ba98461a2874d9a62f9d489d08f33fbd708))
+
+
+### Performance
+
+* **android:** stop asking for a page's libraries once the total is past 8 MiB ([#4942](https://github.com/KinjiKawaguchi/agency/issues/4942)) ([14a7522](https://github.com/KinjiKawaguchi/agency/commit/14a75227194679fa85db8b5ffa8f0bf2913a1f39))
+
 ## [0.8.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.7.0...android-v0.8.0) (2026-12-18)
 
 
