@@ -258,6 +258,17 @@ impl OrgDefinition {
         Self { agents, ..self }
     }
 
+    /// The same definition describing these nodes. They are read only in a definition written in units, which refuses
+    /// them otherwise.
+    pub fn with_nodes(self, nodes: Vec<crate::org_nodes::OrgNode>) -> Self {
+        Self { nodes, ..self }
+    }
+
+    /// The nodes the org describes, in a definition written in units (none otherwise).
+    pub fn nodes(&self) -> &[crate::org_nodes::OrgNode] {
+        &self.nodes
+    }
+
     /// The agents of the org, in a definition written in units (none otherwise).
     pub fn agents(&self) -> &[Agent] {
         &self.agents
