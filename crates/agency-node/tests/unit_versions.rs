@@ -260,6 +260,19 @@ async fn a_members_node_takes_the_marked_version_and_the_history_names_the_key()
     );
 }
 
+/// The definition an invite's read answers, read on a thread of its own and waited for at most five seconds: a node
+/// that kept walking back over the same version fails the test instead of hanging it (its thread is left behind).
+fn read_for_invite(alice: &Running, code: &str) -> agency_core::Result<SignedOrg> {
+    let (node, code) = (alice.node.clone(), code.to_owned());
+    let (sender, answer) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(orgs::read_definition(&node, &acme(), Some(&code), &Default::default(), "/"));
+    });
+    answer
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("answered within five seconds")
+}
+
 #[tokio::test]
 async fn a_joiner_checks_the_root_key_on_the_last_version_it_signed() {
     let (alice, _bob) = delegated().await;
@@ -269,7 +282,7 @@ async fn a_joiner_checks_the_root_key_on_the_last_version_it_signed() {
         invites::invite(&alice.node, &acme(), None, agency_proto::org::Role::Member).unwrap();
     let code = agency_proto::invite::Invite::parse(&link).unwrap().code;
     let read =
-        orgs::read_definition(&alice.node, &acme(), Some(&code), &Default::default(), "/").unwrap();
+        read_for_invite(&alice, &code).unwrap();
     assert_eq!(
         read, by_root,
         "the invite's read answers the root's last version"
@@ -295,13 +308,13 @@ async fn an_invites_read_fails_while_the_last_root_version_cannot_be_read() {
         .join(format!("{:06}.json", by_root.body.version));
     std::fs::write(&path, "{ not a version").unwrap();
 
-    let error = orgs::read_definition(&alice.node, &acme(), Some(&code), &Default::default(), "/")
+    let error = read_for_invite(&alice, &code)
         .unwrap_err();
 
     assert!(error.message.contains("could not be read"), "{error:?}");
     std::fs::remove_file(&path).unwrap();
     let read =
-        orgs::read_definition(&alice.node, &acme(), Some(&code), &Default::default(), "/").unwrap();
+        read_for_invite(&alice, &code).unwrap();
     assert_eq!(read, current(&alice), "a version not kept ends the walk, as before");
 }
 
