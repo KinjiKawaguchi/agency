@@ -314,20 +314,25 @@ class FakeGitHub:
         raise AssertionError(f'unexpected call {arguments}')
 
 
-def night(github: FakeGitHub, mutants: list, made: list | None = None) -> str:
-    """One nightly run's issue step on these mutants (and, made, those listed as made: by default the same), with `github` as GitHub and git; what it printed."""
+def night(github: FakeGitHub, mutants: list, made: list | None = None, planned: dict | None = None) -> str:
+    """One nightly run's issue step on these mutants (and, made, those listed as made: by default the same), with `github` as GitHub and git; what it printed.
+    The night planned `planned` mutants for each file (by default as many as the lists name, so no shard is missing)."""
     with tempfile.TemporaryDirectory() as folder:
         shard = pathlib.Path(folder) / 'shard'
         shard.mkdir()
         outcomes = [rust_outcome(f'{m.file}:{m.line}:1: {m.change}', 'MissedMutant' if m.kind else 'CaughtMutant') for m in mutants]
         (shard / 'outcomes.json').write_text(json.dumps({'outcomes': outcomes}))
-        listed = [{'name': f'{m.file}:{m.line}:1: {m.change}'} for m in (mutants if made is None else made)]
+        made_here = mutants if made is None else made
+        listed = [{'name': f'{m.file}:{m.line}:1: {m.change}'} for m in made_here]
         (shard / 'mutants.json').write_text(json.dumps(listed))
+        counts = planned if planned is not None else {file: sum(1 for m in made_here if m.file == file) for file in {m.file for m in made_here}}
+        selection = pathlib.Path(folder) / 'selection.json'
+        selection.write_text(json.dumps({'taken': sorted(counts), 'left': {}, 'counts': counts, 'budget': 1}))
         original, survivors.shell = survivors.shell, github
         out = io.StringIO()
         try:
             with contextlib.redirect_stdout(out):
-                status = survivors.main(['issues', '--repo', 'acme/app', '--head', 'H', '--rust', str(shard)])
+                status = survivors.main(['issues', '--repo', 'acme/app', '--head', 'H', '--selection', str(selection), '--rust', str(shard)])
         finally:
             survivors.shell = original
         assert status == 0
@@ -435,8 +440,72 @@ class NightTests(unittest.TestCase):
         said = night(github, [Mutant(self.A, 10, 'replace f -> bool with true', '')], made=made)
         self.assertEqual(said.splitlines()[0], f'unchanged #7: {CORE}')
 
+    def test_no_line_of_a_file_is_ticked_when_a_shard_left_no_list_of_its_mutants(self):
+        """The plan counted two mutants of the file and the lists name one: the other is in the list of a shard that left none, and it may be the line's own."""
+        github = FakeGitHub([area_issue(7, CORE, BODY)], files=(self.A, 'crates/agency-core/src/b.rs'))
+        said = night(github, [Mutant(self.A, 10, 'replace f -> bool with true', '')], planned={self.A: 2})
+        self.assertEqual(said.splitlines()[0], f'unchanged #7: {CORE}')
+        self.assertEqual(github.writes, [])
+        self.assertIn('No line is ticked in the files below, since the lists of the shards name fewer mutants than the night planned', said)
+        self.assertIn(f'`{self.A}` (1 of 2)', said)
+
+    def test_a_line_whose_own_mutant_was_caught_stays_open_while_a_shard_left_no_list(self):
+        github = FakeGitHub([area_issue(7, CORE, BODY)], files=(self.A, 'crates/agency-core/src/b.rs'))
+        night(github, [Mutant(self.A, 10, 'replace == with != in f', '')], planned={self.A: 2})
+        self.assertEqual(github.writes, [])
+        night(github, [Mutant(self.A, 10, 'replace == with != in f', '')], planned={self.A: 1})
+        self.assertIn('- [x] 10: replace == with != in f (survived)', github.issues[0]['body'])
+
+    def test_a_file_whose_every_planned_mutant_was_listed_is_ticked_beside_a_short_one(self):
+        github = FakeGitHub([area_issue(7, CORE, BODY)], files=(self.A, 'crates/agency-core/src/b.rs'))
+        b = 'crates/agency-core/src/b.rs'
+        said = night(github, [Mutant(self.A, 10, 'replace == with != in f', ''), Mutant(b, 5, 'replace f -> bool with true', '')], planned={self.A: 2, b: 1})
+        self.assertIn('- [ ] 10: replace == with != in f (survived)', github.issues[0]['body'])
+        self.assertIn('- [x] 5: replace f -> bool with true (timed out)', github.issues[0]['body'])
+        self.assertIn(f'`{self.A}` (1 of 2)', said)
+        self.assertNotIn(f'`{b}`', said)
+
+    def test_a_survivor_is_still_added_and_a_line_that_survived_again_is_still_unticked_while_a_shard_left_no_list(self):
+        github = FakeGitHub([area_issue(7, CORE, BODY)], files=(self.A, 'crates/agency-core/src/b.rs'))
+        said = night(github, [Mutant(self.A, 12, 'delete ! in g', 'survived'), Mutant(self.A, 30, 'delete !', 'survived')], planned={self.A: 3})
+        self.assertIn('- [ ] 12: delete ! in g (survived) (#77)', github.issues[0]['body'])
+        self.assertIn('- [ ] 30: delete ! (survived)', github.issues[0]['body'])
+        self.assertEqual(said.splitlines()[0], f'edited #7: {CORE} (1 added, 0 ticked, 1 unticked)')
+
+    def test_a_listed_file_that_is_gone_is_ticked_whatever_the_shards_left(self):
+        github = FakeGitHub([area_issue(7, CORE, BODY)], files=('crates/agency-core/src/b.rs',))
+        night(github, [Mutant(self.A, 10, 'replace f -> bool with true', '')], planned={self.A: 3})
+        self.assertIn('- [x] 10: replace == with != in f (survived)', github.issues[0]['body'])
+
+    def test_when_no_shard_left_a_list_nothing_is_ticked_and_the_summary_says_so(self):
+        counts = {self.A: 4}
+        with tempfile.TemporaryDirectory() as folder:
+            selection = pathlib.Path(folder) / 'selection.json'
+            selection.write_text(json.dumps({'taken': [self.A], 'left': {}, 'counts': counts, 'budget': 1}))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                status = survivors.main(['issues', '--repo', 'acme/app', '--head', 'H', '--selection', str(selection)])
+        self.assertEqual(status, 0)
+        self.assertTrue(out.getvalue().startswith('No line is ticked in the files below'))
+        self.assertIn(f'`{self.A}` (0 of 4)', out.getvalue())
+        self.assertEqual(out.getvalue().splitlines()[-1], '0 survivors of 0 judged')
+
     def test_an_empty_answer_of_the_search_is_no_issue(self):
         self.assertEqual(survivors.Gh('acme/app', 'H', lambda arguments: '').open_issues(), {})
+
+
+class PlanTests(unittest.TestCase):
+    def test_the_plan_counts_the_files_the_night_took_and_not_the_files_it_left(self):
+        selection = {'taken': ['a.rs', 'b.rs'], 'left': {'c.rs': 'base'}, 'counts': {'a.rs': 2, 'b.rs': 1, 'c.rs': 9}, 'budget': 3}
+        self.assertEqual(survivors.planned_counts(selection), {'a.rs': 2, 'b.rs': 1})
+
+    def test_a_file_is_short_when_its_lists_name_fewer_mutants_than_planned_and_not_when_they_name_as_many_or_more(self):
+        made = [Mutant('a.rs', 1, 'x', ''), Mutant('a.rs', 2, 'y', ''), Mutant('b.rs', 1, 'x', ''), Mutant('d.rs', 1, 'x', ''), Mutant('d.rs', 2, 'y', '')]
+        planned = {'a.rs': 3, 'b.rs': 1, 'c.rs': 2, 'd.rs': 1}
+        self.assertEqual(survivors.short_files(planned, made), {'a.rs': (2, 3), 'c.rs': (0, 2)})
+
+    def test_a_file_the_night_did_not_plan_is_never_short(self):
+        self.assertEqual(survivors.short_files({}, [Mutant('web/a.ts', 1, 'x', '')]), {})
 
 
 class ShellTests(unittest.TestCase):
@@ -450,13 +519,16 @@ class ShellTests(unittest.TestCase):
 
 class MainTests(unittest.TestCase):
     def test_both_options_are_required(self):
-        for arguments in (['issues', '--head', 'h'], ['issues', '--repo', 'r'], []):
+        for arguments in (['issues', '--head', 'h', '--selection', 's'], ['issues', '--repo', 'r', '--selection', 's'], ['issues', '--repo', 'r', '--head', 'h'], []):
             with self.subTest(arguments), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 survivors.main(arguments)
 
     def test_run_as_a_script_with_nothing_judged_it_asks_github_nothing_and_ends_well(self):
-        result = subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts' / 'ci' / 'mutants_survivors.py'), 'issues', '--repo', 'r', '--head', 'h'],
-                                capture_output=True, text=True, check=False)
+        with tempfile.TemporaryDirectory() as folder:
+            selection = pathlib.Path(folder) / 'selection.json'
+            selection.write_text(json.dumps({'taken': [], 'left': {}, 'counts': {}, 'budget': 1}))
+            result = subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts' / 'ci' / 'mutants_survivors.py'), 'issues', '--repo', 'r', '--head', 'h',
+                                     '--selection', str(selection)], capture_output=True, text=True, check=False)
         self.assertEqual((result.returncode, result.stdout.strip()), (0, '0 survivors of 0 judged'))
 
 
