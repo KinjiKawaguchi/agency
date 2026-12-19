@@ -225,13 +225,12 @@ struct UnitsPage: View {
                 // A task and a project of its タスク tab are screens pushed over it.
                 .environment(\.isUnitPageStacked, true)
             let stack = self.stack(isSplit: false)
-            let closeUnit = { (isOpen: Bool) in if !isOpen { lastLeft = selected ?? lastLeft; selected = nil; heldStart = nil } }
             tree.navigationDestination(isPresented: Binding(get: { stack.pushesMember }, set: { if !$0 { opened = nil } })) {
                 if let member {
-                    member.navigationDestination(isPresented: Binding(get: { stack.pushesUnitOverMember }, set: closeUnit)) { unitScreen }
+                    member.navigationDestination(isPresented: Binding(get: { stack.pushesUnitOverMember }, set: { closeUnit($0) })) { unitScreen }
                 }
             }
-            .navigationDestination(isPresented: Binding(get: { stack.pushesUnitOverTree }, set: closeUnit)) { unitScreen }
+            .navigationDestination(isPresented: Binding(get: { stack.pushesUnitOverTree }, set: { closeUnit($0) })) { unitScreen }
         }
     }
 
@@ -390,6 +389,12 @@ struct UnitsPage: View {
     }
 
     private func open(_ agent: TalkableAgent) { talk?.open(TalkTarget(agent)) }
+
+    /// A unit's page that was popped: the unit just left is kept for the tree, and the task it was opened for is forgotten. A method, and called from the setter of each
+    /// binding, because a closure kept in a variable is not `@Sendable` and the iOS 27 SDK warns of converting it.
+    private func closeUnit(_ isOpen: Bool) {
+        if !isOpen { lastLeft = selected ?? lastLeft; selected = nil; heldStart = nil }
+    }
 
     private func toggle(_ unit: String, in org: String) {
         var now = folded[org, default: []]
