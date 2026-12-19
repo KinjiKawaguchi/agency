@@ -35,6 +35,14 @@ impl UnitHolder for Holder {
         self.given.lock().unwrap().push((change, note));
         self.answer.clone()
     }
+
+    async fn set_figures(
+        &self,
+        _: agency_core::agent_unit_changes::UnitFigures,
+        _: Option<String>,
+    ) -> Result<Applied, String> {
+        unreachable!("change_org sets no figures")
+    }
 }
 
 fn agent() -> Agent {
