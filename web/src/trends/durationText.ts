@@ -1,5 +1,5 @@
-import { DAY_SECONDS, HOUR_SECONDS, MINUTE_SECONDS } from '../../../trends/time'
-import type { DurationUnits } from '../../../trends/formatDuration'
+import type { DurationUnits } from './formatDuration'
+import { DAY_SECONDS, HOUR_SECONDS, MINUTE_SECONDS } from './time'
 
 /** The most a target's figure may be: the definition holds at most 15 integer digits. */
 const LIMIT = 1e15

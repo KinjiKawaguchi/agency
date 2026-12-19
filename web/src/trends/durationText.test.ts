@@ -1,6 +1,6 @@
 import fc from 'fast-check'
-import { formatDuration, type DurationUnits } from '../../../trends/formatDuration'
-import { durationSeconds } from './durationEntry'
+import { formatDuration, type DurationUnits } from './formatDuration'
+import { durationSeconds } from './durationText'
 
 const EN: DurationUnits = { minute: 'm', hour: 'h', day: 'd' }
 const JA: DurationUnits = { minute: '分', hour: '時間', day: '日' }
