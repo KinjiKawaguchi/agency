@@ -106,7 +106,7 @@ impl InboxView {
                 el.child(
                     div()
                         .debug_selector(|| "decide-over".into())
-                        .text_color(cx.theme().danger)
+                        .text_color(crate::colors::attention_text(cx.theme()))
                         .child(Prose::new(
                             self.words
                                 .over_limit(&integer(desktop_inbox::MAX_TEXT), &integer(over)),
@@ -306,7 +306,7 @@ impl InboxView {
         Some(
             div()
                 .debug_selector(|| "decide-notice".into())
-                .text_color(cx.theme().danger)
+                .text_color(crate::colors::attention_text(cx.theme()))
                 .child(Prose::new(words)),
         )
     }

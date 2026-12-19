@@ -175,3 +175,40 @@ async fn a_unit_an_agent_holds_is_not_removed_either() {
         error.message
     );
 }
+
+#[tokio::test]
+async fn a_unit_key_in_an_org_with_no_sequencer_key_is_refused_with_the_command_that_makes_one() {
+    let (alice, _) = common::alice().await;
+    let _bob = common::joined_bob(&alice).await;
+    common::put_org_in_units(
+        &alice,
+        serde_json::json!([
+            { "id": "top", "label": "Acme", "head": "alice" },
+            { "id": "dev", "label": "Dev", "parent": "top", "head": "bob" },
+        ]),
+        serde_json::json!([{ "id": "scout", "label": "Scout", "unit": "dev" }]),
+        &[("alice", "top"), ("bob", "dev")],
+        "top",
+    );
+    let person = Delegation {
+        unit: id("dev"),
+        account: id("bob"),
+        public_key: AccountKey::from_seed([7; 32]).public(),
+        units: 4,
+        agents: 4,
+    };
+    let refusals = [
+        set_delegation(&alice.node, &acme(), person).unwrap_err(),
+        set_agent_delegation(&alice.node, &acme(), delegation("dev", "scout", 1)).unwrap_err(),
+    ];
+    for error in refusals {
+        assert_eq!(error.kind, ErrorKind::Conflict);
+        assert!(
+            error
+                .message
+                .contains("run `agency sequencer-key-set --org acme` first"),
+            "{}",
+            error.message
+        );
+    }
+}
