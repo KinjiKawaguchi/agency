@@ -31,8 +31,10 @@ public struct NoticeSettingsPage: View {
     private let widgets: WidgetPreferencesStore
     private let nodeSendsPushKinds: Bool?
     private let pushKinds: [PushKind]
+    private let system: SystemNoticeAccess
 
-    public init(notifications: NotificationPreferencesStore, widgets: WidgetPreferencesStore, nodeSendsPushKinds: Bool?, pushKinds: [PushKind]) {
+    public init(notifications: NotificationPreferencesStore, widgets: WidgetPreferencesStore, nodeSendsPushKinds: Bool?, pushKinds: [PushKind], system: SystemNoticeAccess) {
+        self.system = system
         self.notifications = notifications
         self.widgets = widgets
         self.nodeSendsPushKinds = nodeSendsPushKinds
@@ -42,6 +44,7 @@ public struct NoticeSettingsPage: View {
     public var body: some View {
         SettingsPage {
             SettingsHead(.notice)
+            SystemNoticeBlock(access: system)
             NotificationSettingsSections(store: notifications, nodeSendsKinds: nodeSendsPushKinds, pushKinds: pushKinds)
             // A node that keeps titles off devices keeps them off the widgets, and the block says so.
             SettingsBlock(footer: widgets.nodeHidesTitles == true ? WidgetWording.nodeHidesTitles : WidgetWording.showTitlesFooter) {

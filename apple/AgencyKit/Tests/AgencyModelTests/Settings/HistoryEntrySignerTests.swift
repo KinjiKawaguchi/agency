@@ -26,6 +26,18 @@ struct HistoryEntrySignerTests {
         #expect(given.unit == "d?ev", "a character that reorders the line is shown as ?")
     }
 
+    @Test("a version an agent's or a unit's key signed is never drawn like one the root signed: each is drawn with the node's own line for its signer")
+    func neverLikeTheRoots() {
+        let unitLine = "ana, with key 3f9c-a1b2 of unit dev, marked by the root’s node"
+        let root = HistoryEntry(version: 2, signature: .valid, signedBy: "root key 3f9c")
+        let agent = HistoryEntry(version: 3, signature: .valid, signedBy: Self.agentLine, unit: "dev", agent: "scout")
+        let unit = HistoryEntry(version: 4, signature: .valid, signedBy: unitLine, unit: "dev")
+        let drawn = [root, agent, unit].map { $0.validSigner.map(Ja.Settings.History.signedBy) }
+        #expect(drawn == ["署名した鍵: root key 3f9c", "署名した鍵: \(Self.agentLine)", "署名した鍵: \(unitLine)"], "each is the node's line as it gave it")
+        #expect(Set(drawn.compactMap { $0 }).count == 3, "no two kinds read alike")
+        #expect(agent.agent == "scout" && unit.unit == "dev" && unit.agent == nil && root.unit == nil && root.agent == nil, "and the fields that tell the kinds apart are kept")
+    }
+
     @Test("a version of the root's names none of them, and none is made up")
     func absent() throws {
         let given = try answer(entry(signature: "valid", extra: #","signedBy":"root key 3f9c""#)).entries[0]

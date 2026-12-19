@@ -8,4 +8,9 @@ struct AppKitPushPlatform: PushPlatform {
     func registerForRemoteNotifications() {
         NSApplication.shared.registerForRemoteNotifications()
     }
+
+    func openNotificationSettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") else { return }
+        NSWorkspace.shared.open(url)
+    }
 }

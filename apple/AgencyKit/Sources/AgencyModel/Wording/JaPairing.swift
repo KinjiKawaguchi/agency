@@ -9,6 +9,8 @@ extension Ja {
         public static let compare = "どちらの画面のコードも同じか確かめてください。1 文字でも違えば承認しないでください。違うコードを承認すると、知らないブラウザやアプリを追加してしまいます。"
         public static let autoUpdate = "承認されると、この画面は自動で切り替わります。"
         public static let checkNow = "今すぐ調べる"
+        /// Said once, in the inbox, when the app that was waiting has been added.
+        public static let added = "このアプリを追加しました。リクエストを、ここから決められます。"
 
         /// Approve it from a device the person already has, named by its label.
         public static func fromDevices(_ labels: [String]) -> String {

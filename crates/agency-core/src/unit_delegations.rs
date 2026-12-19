@@ -43,16 +43,19 @@ fn unnamed_keys(candidates: [Option<PublicKey>; 2], named: Option<&PublicKey>) -
         .collect()
 }
 
+/// The refusal of a unit's key in an org with no sequencer key yet, naming the command that makes one.
+fn no_sequencer_key(org: &Id) -> Error {
+    Error::new(
+        ErrorKind::Conflict,
+        format!("org {org} has no sequencer key: run `agency sequencer-key-set --org {org}` first"),
+    )
+}
+
 /// Gives the key in `delegation` its unit, or changes the delegation that unit has.
 pub fn set_delegation(node: &Node, org: &Id, delegation: Delegation) -> Result<SignedOrg> {
     amend(node, org, |body| {
         if body.root.sequencer.is_none() {
-            return Err(Error::new(
-                ErrorKind::Conflict,
-                format!(
-                    "org {org} has no sequencer key: run `agency sequencer-key set {org}` first"
-                ),
-            ));
+            return Err(no_sequencer_key(org));
         }
         let mut delegations: Vec<Delegation> = body
             .root
@@ -77,12 +80,7 @@ pub fn set_agent_delegation(
 ) -> Result<SignedOrg> {
     amend(node, org, |body| {
         if body.root.sequencer.is_none() {
-            return Err(Error::new(
-                ErrorKind::Conflict,
-                format!(
-                    "org {org} has no sequencer key: run `agency sequencer-key set {org}` first"
-                ),
-            ));
+            return Err(no_sequencer_key(org));
         }
         if body
             .root

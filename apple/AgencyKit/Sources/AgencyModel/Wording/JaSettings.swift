@@ -38,7 +38,7 @@ extension Ja {
             case .node: "あなた専用の窓口です。チームとのやりとりは、すべてここを通ります。"
             case .speed: "ノードが測った速さと、この画面が測った速さです。"
             case .members: "あなたが組織の鍵を持つ組織に、だれがいるかを見ます。読むだけです。"
-            case .history: "ノードが保管している組織の版を、新しい順に見ます。ルートがいつ署名したか、署名が何を示したか、何を変えたかです。読むだけで、署名の判定は、この画面ではなくノードが行います。"
+            case .history: "ノードが保管している組織の版を、新しい順に見ます。組織の鍵がいつ署名したか、署名が何を示したか、何を変えたかです。読むだけで、署名の判定は、この画面ではなくノードが行います。"
             case .plugins: "このノードで動かせるプラグインです。入れたものだけが動き、単位に付けられます。外しても、付けた単位と設定は残ります。"
             case .notice: "あなたを待っているリクエストを、知らせる方法です。"
             case .voice: "話した言葉を、入力欄に文字で書き込みます。送るまで、何も送られません。"
@@ -52,6 +52,8 @@ extension Ja {
         public static let loading = "読み込み中"
         public static let on = "オン"
         public static let off = "オフ"
+        /// The value of the notifications row when the system keeps the app from telling the owner.
+        public static let offInSystem = "システムの設定でオフ"
         public static let unavailable = "使えません"
 
         // The confirmation's screen

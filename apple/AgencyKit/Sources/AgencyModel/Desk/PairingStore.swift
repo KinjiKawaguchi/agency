@@ -59,6 +59,9 @@ public final class PairingStore {
 
     public private(set) var status: Status = .checking
     public private(set) var isAsking = false
+    /// This phone was added while the screen waited for it: the inbox says so once, and the screen lets it go (`noteAddedSeen`) after a while or when a request is opened. A phone that
+    /// is found added when the app opens was not waiting, and is not said to have just been added.
+    public private(set) var isJustAdded = false
     /// Set only while `status` is `ready` and some org of the account lacks this key.
     public private(set) var lacking: Lacking?
 
@@ -147,11 +150,15 @@ public final class PairingStore {
         return false
     }
 
+    /// The words that said the phone was added have been seen, or have stood long enough.
+    public func noteAddedSeen() { isJustAdded = false }
+
     private func apply(_ list: DeviceList) {
         let mine = key.string
         let orgs = list.orgs.filter { $0.devices.contains { $0.publicKey == mine } }.map(\.org)
         lacking = nil
         if !orgs.isEmpty {
+            if case .waiting = status { isJustAdded = true }
             status = .ready(orgs: orgs)
             let missing = DeviceFacts.orgsLacking(list, key: mine)
             if !missing.isEmpty {

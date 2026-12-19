@@ -133,6 +133,24 @@ struct PairingStoreTests {
         if case .ready(let orgs) = store.status { #expect(Set(orgs) == ["acme", "beta"]) } else { Issue.record("should be ready") }
     }
 
+    @Test("a phone that was waiting and is found added has just been added, once; one found added when the app opens has not")
+    func justAdded() async {
+        let client = FakeClient(list: list(devices: [("acme", "other")], requests: [key.string]))
+        let store = store(client)
+        await store.refresh()
+        #expect(!store.isJustAdded, "waiting is not added")
+        client.list = added()
+        await store.refresh()
+        #expect(store.isReady && store.isJustAdded)
+        store.noteAddedSeen()
+        #expect(!store.isJustAdded)
+        await store.refresh()
+        #expect(!store.isJustAdded, "it is said once")
+        let opened = self.store(FakeClient(list: added()))
+        await opened.refresh()
+        #expect(opened.isReady && !opened.isJustAdded, "a phone found added was not waiting")
+    }
+
     @Test("a request with this key waits, and shows the node's code")
     func waiting() async {
         let client = FakeClient(list: list(devices: [("acme", "other")], requests: ["p256:other", key.string]))

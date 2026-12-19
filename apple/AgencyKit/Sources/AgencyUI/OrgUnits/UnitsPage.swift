@@ -29,6 +29,8 @@ struct UnitsPage: View {
     @State private var folded: [String: Set<String>] = [:]
     @State private var limits: [String: [String: Int]] = [:]
     @State private var selected: String?
+    /// The unit whose page was just left by going back: the tree keeps it marked and in view.
+    @State private var lastLeft: String?
     @State private var tab: UnitTab?
     /// The member whose page is open, with the place of the tree it was opened from, which its way back goes to.
     @State private var opened: OpenedMember?
@@ -148,7 +150,7 @@ struct UnitsPage: View {
             Text(Ja.OrgUnits.count(units: chart.units.count, members: chart.members.count)).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, Theme.gutter)
             split(
                 UnitTreeView(
-                    tree: tree, rows: rows, selected: chosen?.id, isReadingStates: store.isReadingStates(of: org), isMarked: { plugins?.isMarked($0, in: org) == true },
+                    tree: tree, rows: rows, selected: UnitsStack.marked(chosen: chosen?.id, lastLeft: lastLeft, isSplit: isSplit), reveal: lastLeft, isReadingStates: store.isReadingStates(of: org), isMarked: { plugins?.isMarked($0, in: org) == true },
                     footer: unitPage.convergence.map { AnyView(ConvergenceSection(store: $0, org: org)) },
                     onSelect: { choose($0) },
                     onToggleFold: { toggle($0, in: org) },
@@ -158,7 +160,7 @@ struct UnitsPage: View {
                 ),
                 member: stack(isSplit: isSplit).showsMember ? opened.map { opened in memberPage(opened, chart: chart, tree: tree, grouped: grouped, org: org, isSplit: isSplit) } : nil,
                 page: { unit in
-                    UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { access(of: $0, org: org, unit: unit?.id) }, requested: $tab, actions: { one in
+                    UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { access(of: $0, org: org, unit: unit?.id) }, requested: $tab, crumbs: crumbs(of: unit, in: tree), onOpenUnit: { choose($0) }, onOpenHead: { openHead($0, of: unit) }, actions: { one in
                         NewTaskHeadAction(tickets: tickets, org: org, unit: one.id, tree: tree)
                     }) { tab in
                         frame(of: tab, unit: unit, chart: chart, tree: tree, org: org)
@@ -190,6 +192,7 @@ struct UnitsPage: View {
         }
         // Another org's tree is not this one's: the chosen unit is only chosen where it is.
         .onChange(of: org) { _, now in
+            lastLeft = nil
             opened = nil
             heldStart = nil
             if requested?.org != now { selected = nil }
@@ -220,7 +223,7 @@ struct UnitsPage: View {
                 // A task and a project of its タスク tab are screens pushed over it.
                 .environment(\.isUnitPageStacked, true)
             let stack = self.stack(isSplit: false)
-            let closeUnit = { (isOpen: Bool) in if !isOpen { selected = nil; heldStart = nil } }
+            let closeUnit = { (isOpen: Bool) in if !isOpen { lastLeft = selected ?? lastLeft; selected = nil; heldStart = nil } }
             tree.navigationDestination(isPresented: Binding(get: { stack.pushesMember }, set: { if !$0 { opened = nil } })) {
                 if let member {
                     member.navigationDestination(isPresented: Binding(get: { stack.pushesUnitOverMember }, set: closeUnit)) { unitScreen }
@@ -355,6 +358,19 @@ struct UnitsPage: View {
     private func head(of unit: ChartUnit?, in chart: OrgChartAnswer) -> ChartMember? {
         guard let id = unit?.head else { return nil }
         return chart.members.first { $0.id == id }
+    }
+
+    /// The crumbs over a unit's page; none for a unit the chart does not have.
+    private func crumbs(of unit: ChartUnit?, in tree: UnitTree) -> UnitCrumbs {
+        guard let unit else { return UnitCrumbs(path: []) }
+        return UnitCrumbs(path: tree.pathOf(unit.id))
+    }
+
+    /// The unit's head, whose page opens as it does from a row of the tree, and whose way back leads to this unit.
+    private func openHead(_ head: ChartMember, of unit: ChartUnit?) {
+        guard let unit else { return }
+        heldStart = nil
+        opened = OpenedMember(id: head.id, place: unit.id)
     }
 
     private func open(_ agent: TalkableAgent) { talk?.open(TalkTarget(agent)) }

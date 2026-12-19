@@ -134,6 +134,8 @@ mod tests {
                         if is_there { Mapping::Present(target) } else { Mapping::Removed(target) }
                     }
                 };
+                // What the callers ask (a message is not taken, not told again) is `is_removed`, which holds for `Removed` only.
+                prop_assert_eq!(found.is_removed(), matches!(expected, Mapping::Removed(_)));
                 prop_assert_eq!(found, expected);
             }
             // A runtime name that spells an id of the org is never matched by spelling.

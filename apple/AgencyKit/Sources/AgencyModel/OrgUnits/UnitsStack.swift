@@ -20,6 +20,12 @@ public struct UnitsStack: Equatable, Sendable {
     /// Whether the member's page is drawn at all: on a phone for as long as it is open, even under a unit page; beside the tree only while nothing takes its place.
     public var showsMember: Bool { hasMember && (!isSplit || (!isLeftForTasks && !hasUnit)) }
 
+    /// The unit the tree marks: the one chosen, and on a phone, once its page was left by going back, the one just left, so that the owner finds their place in a deep tree. Beside the tree
+    /// the page stands next to it, and a unit that is not chosen is not marked.
+    public static func marked(chosen: String?, lastLeft: String?, isSplit: Bool) -> String? {
+        chosen ?? (isSplit ? nil : lastLeft)
+    }
+
     /// Whether the member's page is a screen pushed over the tree.
     public var pushesMember: Bool { !isSplit && showsMember }
 

@@ -367,7 +367,7 @@ impl InboxView {
     fn delta_row(row: &DeltaRow, cx: &Context<Self>) -> Div {
         let after = match row.effect {
             Some(Effect::Better) => cx.theme().success,
-            Some(Effect::Worse) => cx.theme().danger,
+            Some(Effect::Worse) => crate::colors::attention_text(cx.theme()),
             None => cx.theme().foreground,
         };
         div()

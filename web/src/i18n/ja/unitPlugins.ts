@@ -35,6 +35,15 @@ export const unitPlugins: Messages['unitPlugins'] = {
       days: (count) => `${count} 日ごと`,
     },
     unread: '読めません',
+    stale: (when) => `${when} に読んだ内容です。いまは読めません。`,
+    staleUndated: '前に読んだ内容です。いまは読めません。',
+    reasons: {
+      timedOut: '読めません。プラグインが時間内に答えませんでした。',
+      failed: '読めません。プラグインが読み取れませんでした。',
+      badAnswer: '読めません。ノードがプラグインの答えを受け取りませんでした。',
+      keyMissing: '読めません。プラグインが使う鍵が、ノードに設定されていません。',
+      settingsChanged: '読めません。プラグインの設定項目が変わったため、付け直してください。',
+    },
     rules: (labels) => `守る決まり: ${labels.join('。')}。`,
   },
   rules: {
