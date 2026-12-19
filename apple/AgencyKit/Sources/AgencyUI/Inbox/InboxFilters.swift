@@ -21,7 +21,7 @@ struct InboxFilterBand: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            WrappingRow(spacing: 6) {
+            WrappingRow(spacing: 6, lineSpacing: 0) {
                 IconButton(name: .filter) { isFilterOpen.toggle() }
                     .foregroundStyle(query.chosenCount > 0 ? Color.primary : Color.secondary)
                     .accessibilityAddTraits(isFilterOpen ? .isSelected : [])
@@ -30,7 +30,7 @@ struct InboxFilterBand: View {
                     .accessibilityAddTraits(isFieldShown ? .isSelected : [])
                 ForEach(query.conditions) { condition in chip(condition) }
                 if query.conditions.count > 1 {
-                    Button(Ja.Inbox.clearAll) { query = InboxQuery() }.font(.subheadline).buttonStyle(.plain).foregroundStyle(Color.accentColor).frame(minHeight: 32)
+                    Button(Ja.Inbox.clearAll) { query = InboxQuery() }.font(.subheadline).buttonStyle(.plain).foregroundStyle(Color.accentColor).frame(minHeight: Theme.minTarget)
                 }
             }
             .disabled(!isEnabled)
@@ -88,6 +88,9 @@ struct InboxFilterBand: View {
             .frame(minHeight: 36)
             .background(Color.accentColor.opacity(0.14), in: Theme.controlCorner)
             .foregroundStyle(Color.accentColor)
+            // The chip is drawn 36 points high; its touch area is `Theme.minTarget`.
+            .frame(minHeight: Theme.minTarget)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Ja.Inbox.drop(label(condition)))
@@ -105,7 +108,7 @@ struct InboxFilterPanel: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(Ja.Inbox.placesLabel).font(.footnote).foregroundStyle(.secondary)
                 ForEach(places, id: \.org) { place in
-                    WrappingRow {
+                    WrappingRow(lineSpacing: 0) {
                         chip(Ja.Inbox.wholeOrg(place.org), isOn: query.places.contains(InboxPlace(org: place.org)), isBold: true) { query.toggle(InboxPlace(org: place.org)) }
                         ForEach(place.teams, id: \.self) { team in
                             chip(team, isOn: query.places.contains(InboxPlace(org: place.org, team: team))) { query.toggle(InboxPlace(org: place.org, team: team)) }
@@ -116,7 +119,7 @@ struct InboxFilterPanel: View {
             if !drafters.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(Ja.Inbox.draftersLabel).font(.footnote).foregroundStyle(.secondary)
-                    WrappingRow {
+                    WrappingRow(lineSpacing: 0) {
                         ForEach(drafters, id: \.self) { name in
                             chip(name, isOn: query.drafters.contains(name)) { query.toggle(drafter: name) }
                         }
@@ -137,6 +140,9 @@ struct InboxFilterPanel: View {
                 .foregroundStyle(isOn ? Color.white : Color.primary)
                 .background(isOn ? Color.accentColor : Color.clear, in: Theme.controlCorner)
                 .overlay(Theme.controlCorner.stroke(isOn ? Color.accentColor : Theme.hairline))
+                // The chip is drawn 36 points high; its touch area is `Theme.minTarget`.
+                .frame(minHeight: Theme.minTarget)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
