@@ -15,6 +15,7 @@ pub const ASK_OP: &str = "ask";
 pub const REPLY_OP: &str = "reply";
 pub const TALK_REPLY_OP: &str = "talkReply";
 pub const CLOSE_OP: &str = "close";
+pub const MOVE_TICKET_OP: &str = "moveTicket";
 
 /// The limits of what an agent writes, in characters (the harness's, as `scrum request add` has them).
 pub mod limits {
@@ -127,6 +128,17 @@ pub struct AgentClose {
 pub struct AgentTalkReply {
     pub in_reply_to: EnvelopeId,
     pub text: String,
+}
+
+/// The agent's move of a ticket of its team's board to another status (agency#4632): `ticket` is the ticket's `ref`, as
+/// the board's tickets give it. Only the agent the root delegated the team's unit to, or whose delegation's reach holds the team's unit, moves one, and only a ticket the runtime gives
+/// a `moveWith` for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct AgentMoveTicket {
+    pub ticket: String,
+    pub status: crate::view::WorkStatus,
 }
 
 /// The answer of `talkReply`: `held` when the reply looked as if it held a secret, so its text was not kept.
@@ -313,6 +325,12 @@ impl AgentClose {
             Some(note) => text("the note", note, limits::TEXT),
             None => Ok(()),
         }
+    }
+}
+
+impl AgentMoveTicket {
+    pub fn check(&self) -> Result<(), String> {
+        line("the ticket", &self.ticket, limits::NAME)
     }
 }
 

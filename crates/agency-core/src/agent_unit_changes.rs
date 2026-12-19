@@ -1,11 +1,15 @@
 //! On the node an agent runs from (agency#2024): the changes below the unit an agent's key is delegated, signed with the
 //! key the agent holds in a file and sent to the root's node, which marks them, or holds them for its owner when they
-//! arm (a person, a device or a delegation) or go past a limit.
+//! arm (a person, a device or a delegation) or go past a limit. Besides the shape of the subtree, a version of the key
+//! sets the weekly budgets and the targets of the units below (`UnitFigures`), which the root's node marks while the
+//! subtree's budgets stay within the delegation's ceiling (docs/protocol.md, "An agent-held delegation").
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::reorganize::{self, Reorganization};
+use crate::targets::{drop_target, put_target, TargetChange};
 use crate::unit_changes::{send, Sent};
 use agency_proto::agent_unit_keys::{delegation_of, without_removed, AgentDelegation};
+use agency_proto::org::MAX_WEEKLY_BUDGET_USD;
 use agency_proto::org::{OrgDefinition, SignedOrg};
 use agency_proto::{AccountKey, Id, Signed};
 
@@ -21,14 +25,75 @@ pub async fn apply_as_agent(
     note: Option<String>,
     change: &Reorganization,
 ) -> Result<Sent> {
+    let made = |body: &mut OrgDefinition| reorganize::apply(body, change);
     send(node, org, |current| {
         let at = node.now_text();
-        signed(current, &at, unit, agent, key, note.clone(), change)
+        signed(current, &at, unit, agent, key, note.clone(), &made)
     })
     .await
 }
 
-/// The next version of `current` with `change` made, signed by `key` as the holder of the delegation of `unit`. What the
+/// The weekly budgets and the targets of units below a delegated unit, set in one version: each budget is whole US
+/// dollars, or `None` to take it away.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UnitFigures {
+    pub budgets: Vec<(Id, Option<u32>)>,
+    pub targets: Vec<TargetChange>,
+}
+
+impl UnitFigures {
+    pub fn is_empty(&self) -> bool {
+        self.budgets.is_empty() && self.targets.is_empty()
+    }
+
+    /// Makes every figure in `body`, all or nothing: a unit named twice for its budget, a budget above the most a plan
+    /// states, a budget or a target it already has, or a target that is not there to take out, refuses them all.
+    fn apply(&self, body: &mut OrgDefinition) -> Result<()> {
+        let mut named = std::collections::BTreeSet::new();
+        for (unit, budget) in &self.budgets {
+            if !named.insert(unit) {
+                return Err(Error::bad_request(format!("unit {unit} is named twice")));
+            }
+            if budget.is_some_and(|usd| usd > MAX_WEEKLY_BUDGET_USD) {
+                return Err(Error::bad_request(format!(
+                    "a weekly budget is at most {MAX_WEEKLY_BUDGET_USD} USD"
+                )));
+            }
+            crate::unit_budget_changes::apply(body, unit, *budget)?;
+        }
+        for change in &self.targets {
+            match change {
+                TargetChange::Set { unit, target } => put_target(body, unit, target.clone())?,
+                TargetChange::Clear { unit, kpi } => drop_target(body, unit, kpi)?,
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Sets `figures` below `unit` of `org` as one version signed by the key of `agent`, as `apply_as_agent` does with a
+/// change of shape. The root's node refuses a raise that takes the subtree's budgets past the delegation's ceiling.
+pub async fn set_figures_as_agent(
+    node: &Node,
+    org: &Id,
+    unit: &Id,
+    agent: &Id,
+    key: &AccountKey,
+    note: Option<String>,
+    figures: &UnitFigures,
+) -> Result<Sent> {
+    if figures.is_empty() {
+        return Err(Error::bad_request("no budget or target to set"));
+    }
+    let made = |body: &mut OrgDefinition| figures.apply(body);
+    send(node, org, |current| {
+        let at = node.now_text();
+        signed(current, &at, unit, agent, key, note.clone(), &made)
+    })
+    .await
+}
+
+/// The next version of `current` with `made` applied, signed by `key` as the holder of the delegation of `unit`. What the
 /// change adds is written as the agent's own (`addedBy`), which is what lets it change that later, and what it removes
 /// is taken out of the delegations' lists that name it.
 fn signed(
@@ -38,11 +103,11 @@ fn signed(
     agent: &Id,
     key: &AccountKey,
     note: Option<String>,
-    change: &Reorganization,
+    made: &dyn Fn(&mut OrgDefinition) -> Result<()>,
 ) -> Result<SignedOrg> {
     holds(&current.body, unit, agent, key)?;
     let mut body = OrgDefinition::successor_of(current, at.to_owned());
-    reorganize::apply(&mut body, change)?;
+    made(&mut body)?;
     mark_added(&current.body, &mut body, agent);
     retire_removed(&current.body, &mut body);
     let body = without_removed(&current.body, body);

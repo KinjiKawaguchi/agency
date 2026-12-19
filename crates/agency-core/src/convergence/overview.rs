@@ -354,6 +354,19 @@ mod tests {
         );
     }
 
+    #[test]
+    fn only_the_home_nodes_version_counts_without_a_time_wherever_it_is_listed() {
+        let home = NodeConvergenceEntry {
+            is_home: true,
+            ..read(5, None)
+        };
+        let newest = newest_of(&[read(99, None), home]);
+        assert_eq!(
+            newest.version, 5,
+            "another node's version named without a time moves nothing"
+        );
+    }
+
     /// Which nodes are late at `now`.
     fn late_at(nodes: Vec<NodeConvergenceEntry>, now: &str) -> Vec<bool> {
         let convergence = OrgConvergence {

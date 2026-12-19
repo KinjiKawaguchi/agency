@@ -77,7 +77,7 @@ async fn described(
     ];
     alice
         .node
-        .update_config(|config| config.plugins = plugins)
+        .update_config(|config| *config = config.clone().with_plugins(plugins))
         .unwrap();
     let result = alice.describe_plugins().await;
     (alice, dir, result)
@@ -179,7 +179,9 @@ async fn an_entry_that_changes_has_no_describe_until_it_is_described_again() {
     alice
         .node
         .update_config(|config| {
-            config.plugins[0] = plugin("deps", answering(dir.path(), "deps2", &deps_described()))
+            let mut list = config.plugins().to_vec();
+            list[0] = plugin("deps", answering(dir.path(), "deps2", &deps_described()));
+            *config = config.clone().with_plugins(list)
         })
         .unwrap();
     let (_, list) = owner(&alice, Method::GET, "/api/plugins", None).await;

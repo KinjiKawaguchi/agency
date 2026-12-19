@@ -18,7 +18,7 @@ use crate::org::{OrgDefinition, SignedOrg};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-pub use change::{check_agent_change, Arming, Verdict};
+pub use change::{check_agent_change, unit_in_reach, Arming, Verdict};
 #[cfg(kani)]
 pub(crate) use placement::is_outside_the_org;
 pub use restore::taken_back;

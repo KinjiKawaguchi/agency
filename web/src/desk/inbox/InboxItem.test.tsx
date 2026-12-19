@@ -90,7 +90,7 @@ describe('the open request', () => {
     const posts = screen.getByRole('list', { name: 'The explanation and the replies, newest first' })
     expect(title.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(box.compareDocumentPosition(posts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getByRole('article')).toHaveTextContent('Needs a decision')
+    expect(screen.getByRole('article')).toHaveTextContent('Needs a reply')
   })
 
   it('lists the posts newest first, with the first explanation last, and names a decision and the viewer’s own post', async () => {

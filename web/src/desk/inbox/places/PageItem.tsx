@@ -9,7 +9,6 @@ import { DecideBox } from '../DecideBox'
 import { deciderOf, requestEntryOf } from '../entries'
 import { Feed } from '../Feed'
 import type { InboxItemProps } from '../InboxItem'
-import { listKindOf } from '../kinds'
 import { CommentComposer } from './CommentComposer'
 import { DecideMenu } from './DecideMenu'
 import { PageDrawer } from './PageDrawer'
@@ -19,6 +18,7 @@ import type { Place } from './places'
 import { PlacePicker } from './PlacePicker'
 import { useDrawer } from './useDrawer'
 import { usePageLinks } from './usePageLinks'
+import { isRepliedTo } from '../kinds'
 import './places.css'
 
 /** The page and what joins it to its header are loaded when a request with a page is opened. */
@@ -59,7 +59,7 @@ export default function PageItem({ me, item, draft, signing, onChange, onSend, i
   const threadCount = item.request.thread?.length ?? 0 /* stand-in-ok(optional): the node leaves the thread out when a request has none */
   const posts = placedPostsOf(item, me.account.id, t.desk.inbox.thread.you)
   const decider = deciderOf(item)
-  const isQuestion = listKindOf(item.request.kind) === 'question'
+  const isQuestion = isRepliedTo(item.request.kind)
   // What the page recommends, as the box tells it: only for a key of the request's options.
   const recommendedOf = (key: string | undefined) => {
     const option = item.request.options.find((one) => one.key === key)

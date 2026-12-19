@@ -206,7 +206,8 @@ async fn a_node_shows_why_it_has_nothing_and_the_answer_is_kept_for_a_minute_unl
     );
     assert_eq!(states(&relabelled)[&answering]["node"]["label"], "lab");
 
-    home.clock.advance(Duration::seconds(61));
+    // A minute to the second: the answer is kept for less than a minute.
+    home.clock.advance(Duration::seconds(60));
     overview(&home).await;
     assert_eq!(
         reads.load(Ordering::SeqCst),

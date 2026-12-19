@@ -15,6 +15,10 @@ public enum DeskKeys {
     /// is looking at: the page's box binds none while the sheet is up, and none binds while a text field has the focus.
     public static func bindsOptionKeys(isTyping: Bool, isBehindSheet: Bool) -> Bool { !isTyping && !isBehindSheet }
 
+    /// Whether a box to decide binds ⌘ Return to the button it sends with. With the box drawn on the page and in the sheet, the page's binds it only while no sheet is up, so that one
+    /// press sends from one box. It is bound while a text field has the focus, because the note is where it is meant to be pressed.
+    public static func bindsSendKey(isBehindSheet: Bool) -> Bool { !isBehindSheet }
+
     /// The request a step from `id` reaches in the list's order. It stays where it is at either end (nothing is wrapped round to the other end), and with no request open, a step
     /// forward opens the first and a step back the last.
     public static func neighbour(of id: String?, step: Int, in ids: [String]) -> String? {

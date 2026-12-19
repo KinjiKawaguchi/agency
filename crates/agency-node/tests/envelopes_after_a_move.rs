@@ -184,3 +184,33 @@ async fn an_origin_this_node_was_never_configured_with_is_another_node() {
         "{refused:?}"
     );
 }
+
+/// The walk back through the team's versions stops at one older than any envelope can be: a version before it is
+/// never read, so one this node kept and cannot read stops nothing.
+#[tokio::test]
+async fn a_version_older_than_any_envelope_can_be_stops_the_walk_back() {
+    let (alice, phone) = with_phone().await;
+    alice
+        .clock
+        .advance(Duration::seconds(agency_proto::envelope::MAX_AGE_SECONDS) + Duration::hours(1));
+    amend(&alice.node, &id("acme"), |body| {
+        body.label = "Acme, Inc.".into();
+        Ok(())
+    })
+    .unwrap();
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
+    // Kept, and cannot be read: the version before the one the walk stops at.
+    let unreadable = alice
+        .data_dir()
+        .join("orgs")
+        .join("acme.history")
+        .join(format!("{:06}.json", current - 2));
+    assert!(unreadable.exists(), "{unreadable:?}");
+    std::fs::write(&unreadable, "{ not a version").unwrap();
+
+    let made_now = signed_answer(&alice, &phone, "r-1", "a");
+    let accepted = accept_envelope(&alice.node, &id("acme"), &id("app"), made_now)
+        .await
+        .unwrap();
+    assert_eq!(accepted, Accepted::Applied);
+}
