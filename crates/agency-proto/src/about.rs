@@ -268,6 +268,7 @@ capabilities! {
     OrgAims "orgAims" SignedField r#"`teams[].plan.aims`: the epics a plan aims at a KPI."#;
     OrgChart "orgChart" Feature r#"The org's chart, worked out by the node: `GET /api/orgs/<org>/chart` (see "Org chart" in protocol.md)."#;
     OrgExternals "orgExternals" SignedField r#"`externals`: people the org works with who never take a seat."#;
+    OrgKpiShown "orgKpiShown" SignedField r#"`kpis[].shownToTeams`: a KPI whose latest number the node may hand to the harness of a team whose plan aims at it (see "Figures for a team's harness" in protocol.md)."#;
     OrgKpis "orgKpis" SignedField r#"`kpis`: what the org measures."#;
     OrgNodes "orgNodes" SignedField r#"The org's nodes in its definition (agency#4633): `nodes[]`, each with its `origin`, `label`, the kind of `runtime` it runs teams with, and its `funding` (`sevenDayThreshold`, and the `readers` who may read its funding, each pinned to a key's fingerprint), written by the root key alone (see "The org's nodes" in protocol.md). The root's node sets them only when every node of the org lists it."#;
     OrgPlan "orgPlan" SignedField r#"`teams[].plan` in the org definition: what the org intends for a team."#;
@@ -331,6 +332,9 @@ impl Capability {
         }
         if !definition.kpis.is_empty() {
             used.insert(Capability::OrgKpis);
+        }
+        if definition.kpis.iter().any(|kpi| kpi.shown_to_teams) {
+            used.insert(Capability::OrgKpiShown);
         }
         if definition.units.iter().any(|unit| !unit.targets.is_empty()) {
             used.insert(Capability::UnitTargets);
@@ -501,6 +505,7 @@ mod tests {
         ("kpis[].id", Capability::OrgKpis),
         ("kpis[].kind", Capability::OrgKpis),
         ("kpis[].label", Capability::OrgKpis),
+        ("kpis[].shownToTeams", Capability::OrgKpiShown),
         ("kpis[].unit", Capability::OrgKpis),
         ("root.agentDelegations", Capability::AgentUnitKeys),
         ("root.agentDelegations[].unit", Capability::AgentUnitKeys),
@@ -920,6 +925,16 @@ mod tests {
                 Capability::OrgAims,
                 Capability::OrgKpis
             ])
+        );
+        assert_eq!(
+            used("orgWithSharedKpi"),
+            BTreeSet::from([
+                Capability::OrgPlan,
+                Capability::OrgAims,
+                Capability::OrgKpis,
+                Capability::OrgKpiShown
+            ]),
+            "a KPI marked as shown to teams needs every node to read the mark"
         );
     }
 

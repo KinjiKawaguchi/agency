@@ -22,6 +22,7 @@ fn revenue() -> Kpi {
             currency: Currency::parse("JPY").unwrap(),
         },
         good_when: GoodWhen::Higher,
+        shown_to_teams: false,
     }
 }
 
@@ -32,6 +33,7 @@ fn activation() -> Kpi {
         kind: KpiKind::Product,
         unit: KpiUnit::Percent,
         good_when: GoodWhen::Higher,
+        shown_to_teams: false,
     }
 }
 

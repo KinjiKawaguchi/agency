@@ -29,6 +29,7 @@ fn activation() -> Kpi {
         kind: KpiKind::Product,
         unit: KpiUnit::Percent,
         good_when: GoodWhen::Higher,
+        shown_to_teams: false,
     }
 }
 
@@ -39,6 +40,7 @@ fn support_load() -> Kpi {
         kind: KpiKind::Business,
         unit: KpiUnit::Count,
         good_when: GoodWhen::Lower,
+        shown_to_teams: false,
     }
 }
 

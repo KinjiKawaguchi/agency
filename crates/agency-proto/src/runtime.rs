@@ -71,6 +71,16 @@ pub enum RuntimeCall {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         definition: Option<Box<crate::conversation::HandedDefinition>>,
+        /// The time of this view, to the second in UTC: sent with `figures`, and only to a runtime that lists
+        /// `FIGURES_FEATURE`, so that the age of a figure is counted from the node's clock.
+        #[serde(default, rename = "asOf", skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        as_of: Option<String>,
+        /// The latest figure of each KPI the team's plan aims at (`KpiFigure`), one entry for each. Left out for a runtime that
+        /// does not list `FIGURES_FEATURE`; a list with no entry says that the team has no aim.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        figures: Option<Vec<crate::figures::KpiFigure>>,
     },
     /// Answered with `Decided`.
     Decide { decision: RuntimeDecision },
@@ -376,6 +386,11 @@ impl Describe {
     /// Whether it lists `feature` in `features`.
     pub fn has_feature(&self, feature: &str) -> bool {
         self.features.iter().any(|one| one == feature)
+    }
+
+    /// Whether it takes `figures` with `view` (`FIGURES_FEATURE`).
+    pub fn takes_figures(&self) -> bool {
+        self.has_feature(crate::figures::FIGURES_FEATURE)
     }
 
     /// Whether it answers the same `writeId` once, so that a write that was not answered in time may be sent again.

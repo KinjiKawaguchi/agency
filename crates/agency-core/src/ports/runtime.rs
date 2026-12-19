@@ -25,6 +25,15 @@ pub trait TeamRuntime: Send + Sync {
     /// The org's definition this node holds now (the root's latest version), offered before a read of a team, for
     /// the runtime to be handed with its next `view` (agency#2834). A runtime that takes none ignores it.
     fn offer_definition(&self, definition: std::sync::Arc<agency_proto::org::SignedOrg>);
+    /// The latest figure of each KPI the team's plan aims at, as of `as_of`, offered before a read of the team, for the
+    /// runtime to be handed with its next `view` when it lists `figures` (`FIGURES_FEATURE`). A runtime that takes none
+    /// ignores it. What is offered replaces what was offered for the team.
+    fn offer_figures(
+        &self,
+        team: &HostedTeam,
+        as_of: String,
+        figures: Vec<agency_proto::figures::KpiFigure>,
+    );
     /// The team's view as its people read it: the open requests whose turn is the addressee's only.
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError>;
     /// The team's view with the open requests in both turns (`Request::waiting`), for an agent's own tools only. A

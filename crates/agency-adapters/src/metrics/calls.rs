@@ -418,6 +418,15 @@ impl TeamRuntime for TimedRuntime {
         self.inner.offer_definition(definition);
     }
 
+    fn offer_figures(
+        &self,
+        team: &HostedTeam,
+        as_of: String,
+        figures: Vec<agency_proto::figures::KpiFigure>,
+    ) {
+        self.inner.offer_figures(team, as_of, figures);
+    }
+
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.call("runtime view", self.inner.view(team)).await
     }

@@ -185,6 +185,7 @@ fn vectors_match_testdata() {
                 org_with_refused_nodes(&key, &in_units_signed),
             ),
             ("heldApproval", held_approval_vectors(&key)),
+            ("orgWithSharedKpi", org_with_shared_kpi(&key, &org)),
         ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");

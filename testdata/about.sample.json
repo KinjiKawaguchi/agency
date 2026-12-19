@@ -49,6 +49,7 @@
     "orgAims",
     "orgChart",
     "orgExternals",
+    "orgKpiShown",
     "orgKpis",
     "orgNodes",
     "orgPlan",
