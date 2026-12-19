@@ -191,7 +191,24 @@ async fn a_holder_that_lets_go_during_the_try_does_not_refuse_the_change() {
     letting_go.join().unwrap();
 }
 
-#[tokio::test]
+/// `accept_join` on a thread of its own, waited for at most five seconds: a node that kept looking for the version that
+/// added the joiner fails the test instead of hanging it (its thread is left behind).
+async fn accept_join_within(
+    alice: &Running,
+    signed: Signed<JoinRequest>,
+) -> agency_core::error::Result<RootAnswer> {
+    let (node, runtime) = (alice.node.clone(), tokio::runtime::Handle::current());
+    let (sender, answer) = tokio::sync::oneshot::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(runtime.block_on(accept_join(&node, &acme(), signed)));
+    });
+    tokio::time::timeout(Duration::from_secs(5), answer)
+        .await
+        .expect("answered within five seconds")
+        .unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_join_asked_again_after_it_was_taken_is_answered_with_the_version_that_added_it() {
     let (alice, _) = alice().await;
     let link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
@@ -220,7 +237,7 @@ async fn a_join_asked_again_after_it_was_taken_is_answered_with_the_version_that
     })
     .unwrap();
 
-    let again = accept_join(&alice.node, &acme(), signed(alice.node.now_text()))
+    let again = accept_join_within(&alice, signed(alice.node.now_text()))
         .await
         .unwrap();
     let RootAnswer::Signed(answered) = again else {
@@ -231,4 +248,27 @@ async fn a_join_asked_again_after_it_was_taken_is_answered_with_the_version_that
         added.digest(),
         "the version that added bob, not the latest"
     );
+}
+
+#[tokio::test]
+async fn a_member_who_asks_with_an_invite_it_did_not_use_is_refused_and_not_answered_with_its_version() {
+    let (alice, _) = alice().await;
+    let bob = node("bob", memory_runtime().0).await;
+    let signed = |link: &str| {
+        let request = JoinRequest {
+            org: acme(),
+            code: Invite::parse(link).unwrap().code,
+            account: id("bob"),
+            label: "Bob".into(),
+            public_key: bob.node.key().public(),
+            at: alice.node.now_text(),
+        };
+        Signed::sign(Kind::Join, request, id("bob"), bob.node.key()).unwrap()
+    };
+    let used = invite(&alice.node, &acme(), None, Role::Member).unwrap();
+    accept_join(&alice.node, &acme(), signed(&used)).await.unwrap();
+
+    let unused = invite(&alice.node, &acme(), None, Role::Member).unwrap();
+    let answer = accept_join(&alice.node, &acme(), signed(&unused)).await;
+    assert!(answer.is_err(), "bob is a member by now: {answer:?}");
 }
