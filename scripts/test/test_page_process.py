@@ -195,6 +195,8 @@ class WhatTheHostKeptOfAnEnd(unittest.TestCase):
         self.assertIn('process == "pageprobe"', command)
         self.assertEqual(command[command.index('--last') + 1], '2m')
         self.assertEqual(kwargs['timeout'], 60)
+        self.assertIs(kwargs['capture_output'], True)
+        self.assertIs(kwargs['text'], True)
 
     def test_a_log_with_no_line_or_that_cannot_be_read_says_so(self):
         self.assertEqual(CHECK.log_of_probe('U', lambda *a, **k: unittest.mock.Mock(stdout='')), ['the simulator log has no line of the probe'])
@@ -245,8 +247,12 @@ class WhatTheHostKeptOfAnEnd(unittest.TestCase):
             CHECK.host_evidence('mac', '/p', CHECK.Trial('keep'), said.append)
             mac = '\n'.join(said)
         self.assertIn('what the probe said before it ended: FAIL the relay did not say ready', ios)
-        self.assertIn('log line', ios)
-        self.assertIn('report line', ios)
+        self.assertEqual(ios.splitlines()[1:], [
+            '  what the simulator log says of the probe app:',
+            '    log line',
+            '  what the host wrote of a crash of the probe app:',
+            '    report line',
+        ])
         self.assertEqual(mac, '  what the probe said before it ended: nothing but its marks')
 
 
