@@ -65,7 +65,7 @@ private struct DeskWidgetView: View {
 
     var body: some View {
         WidgetContent(snapshot: entry.snapshot, layout: layout, now: entry.date)
-            .widgetURL(WidgetContent.link(for: entry.snapshot))
+            .widgetURL(WidgetContent.link)
             .containerBackground(.fill.tertiary, for: .widget)
     }
 }

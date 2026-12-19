@@ -88,6 +88,10 @@ struct DeskWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "DecideBar.isShown(item: item, boxBottom: boxBottom)", "the bar is shown while the box is out of sight"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "DecideBarView(bar: DecideBar(item: item, draft: store.draft(for: itemID)), failure: failure, isHeld: isHeld) { sheet = .box }", "the bar opens the box in a sheet"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "if case .failed(let reason) = status { return reason }", "the bar is given why the last send failed, since the box that says it can be out of sight"),
+        ("Widgets/DeskWidget.swift", ".widgetURL(WidgetContent.link)", "a tap on a widget leads to the inbox, the list its count is of"),
+        ("App/AgencyApp.swift", "if WidgetLink.opensInbox(url) { appDelegate.push.open(NotificationTap(link: .inbox, node: nil)) }", "the app opens the inbox from the widget's link"),
+        ("AgencyKit/Sources/AgencyWidget/WidgetViews.swift", "Text(WidgetWording.displayName).font(.caption2).lineLimit(1) } }", "the small text of a widget is Dynamic Type's caption, not a fixed size"),
+        ("AgencyKit/Sources/AgencyWidget/WidgetViews.swift", "if let staleNote { Text(staleNote).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }", "the note that a widget is out of date is as large as the smallest text of the system"),
         ("AgencyKit/Sources/AgencyUI/Desk/DecideBarView.swift", "if let failure { Text(Ja.Paper.sendFailed(failure))", "a failed send is said on the bar, above its buttons"),
         ("AgencyKit/Sources/AgencyUI/Desk/DecideBarView.swift", "ViewThatFits(in: .horizontal) { HStack(spacing: 8) { mainButton(lineLimit: 1); commentButton } VStack(spacing: 8) { mainButton(lineLimit: nil); commentButton } }", "the bar's buttons stand one above the other, the main one first and its whole label shown, when they do not fit side by side"),
         ("AgencyKit/Sources/AgencyUI/Desk/DecideBarView.swift", "Text(bar.mainLabel).font(.headline).lineLimit(lineLimit).multilineTextAlignment(.center) .fixedSize(horizontal: false, vertical: true)", "the main label wraps to the lines it needs and is not cut"),
@@ -150,6 +154,8 @@ struct DeskWiringGuardTests {
 
     /// Lines that must not come back, each with why.
     static let forbidden: [(file: String, code: String, why: String)] = [
+        ("AgencyKit/Sources/AgencyWidget/WidgetViews.swift", ".font(.system(size: 9))", "no text of a widget is below the 11 points of the system's smallest text"),
+        ("AgencyKit/Sources/AgencyWidget/WidgetViews.swift", "minimumScaleFactor(0.7)", "a name that is shrunk to fit is drawn below the smallest text"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "AttributedString(markdown", "an explanation is never read as Markdown"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "dataDetector", "no data detection or autolinking of a URL, a number, an address or a date"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "Button", "nothing in an explanation is a control"),

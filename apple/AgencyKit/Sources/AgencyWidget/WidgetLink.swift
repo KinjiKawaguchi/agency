@@ -9,6 +9,19 @@ public enum WidgetLink {
     public static let scheme = "agency"
     static let host = "request"
 
+    /// The link that opens the inbox: no values, so nothing in it can change what is opened.
+    public static let inboxURL: URL = {
+        var components = URLComponents()
+        components.scheme = scheme
+        components.host = "inbox"
+        return components.url ?? URL(fileURLWithPath: "/")
+    }()
+
+    /// Whether a URL is the one that opens the inbox: exactly that, with no path, query or fragment after it.
+    public static func opensInbox(_ url: URL) -> Bool {
+        url == inboxURL
+    }
+
     public static func url(for link: RequestLink) -> URL {
         var components = URLComponents()
         components.scheme = scheme

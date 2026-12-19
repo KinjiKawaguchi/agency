@@ -188,6 +188,17 @@ struct WidgetLinkTests {
         #expect(WidgetLink.request(from: url) == link)
     }
 
+    @Test("the inbox link is exactly that and says nothing but where to go")
+    func inbox() throws {
+        #expect(WidgetLink.inboxURL.absoluteString == "agency://inbox")
+        #expect(WidgetLink.opensInbox(WidgetLink.inboxURL))
+        #expect(WidgetLink.request(from: WidgetLink.inboxURL) == nil, "it is not a request's link")
+        let others = ["agency://inbox?org=acme", "agency://inbox/x", "agency://inbox#x", "agency://request", "https://inbox", "agency://inbox2", "agency:inbox"]
+        for text in others { #expect(URL(string: text).map(WidgetLink.opensInbox) == false, Comment(rawValue: text)) }
+        let link = try #require(RequestLink(org: "acme", team: "app", request: "r-1"))
+        #expect(!WidgetLink.opensInbox(WidgetLink.url(for: link)))
+    }
+
     @Test("any other URL is nothing: another scheme, another host, an extra or a missing value, a repeated value")
     func others() {
         let bad = [
