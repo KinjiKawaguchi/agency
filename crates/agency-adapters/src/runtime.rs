@@ -87,6 +87,23 @@ async fn call_within<T: DeserializeOwned>(
     }
 }
 
+/// `call` of an op that changes a team's work: with the node's proof when `prover` is given (the runtime asked for it).
+async fn call_changing_work<T: DeserializeOwned>(
+    runtime: &RuntimeCommand,
+    request: &RuntimeRequest,
+    prover: Option<&NodeProver>,
+) -> Result<T, RuntimeError> {
+    let Some(prover) = prover else {
+        return call(runtime, request).await;
+    };
+    let input = prover.input(request)?;
+    match run_input::<T>(runtime, input, TIMEOUT, None).await {
+        Ok(RuntimeResponse::Result(result)) => Ok(result),
+        Ok(RuntimeResponse::Error(error)) => Err(error),
+        Err(RunFailed::BeforeSpawn(error) | RunFailed::AfterSpawn(error)) => Err(error),
+    }
+}
+
 /// How a run failed before the runtime answered: before its process existed, so that nothing was sent, or after,
 /// when it may have done the write all the same.
 enum RunFailed {
@@ -105,7 +122,19 @@ async fn run_once<T: DeserializeOwned>(
     timeout: Duration,
     hidden: Option<&str>,
 ) -> Result<RuntimeResponse<T>, RunFailed> {
-    let child = spawned(runtime, request).map_err(RunFailed::BeforeSpawn)?;
+    let input = serde_json::to_vec(request)
+        .map_err(|error| RunFailed::BeforeSpawn(unavailable(error.to_string())))?;
+    run_input(runtime, input, timeout, hidden).await
+}
+
+/// `run_once` of the exact bytes the runtime is to be given.
+async fn run_input<T: DeserializeOwned>(
+    runtime: &RuntimeCommand,
+    input: Vec<u8>,
+    timeout: Duration,
+    hidden: Option<&str>,
+) -> Result<RuntimeResponse<T>, RunFailed> {
+    let child = spawned(runtime, input).map_err(RunFailed::BeforeSpawn)?;
     answer_of(child, timeout, hidden)
         .await
         .map_err(RunFailed::AfterSpawn)
@@ -123,13 +152,12 @@ fn scrubbed(text: &str, secret: Option<&str>) -> String {
 /// The runtime's process, started with the request's input ready: nothing is sent yet.
 fn spawned(
     runtime: &RuntimeCommand,
-    request: &RuntimeRequest,
+    input: Vec<u8>,
 ) -> Result<(tokio::process::Child, Vec<u8>), RuntimeError> {
     let (program, args) = runtime
         .command
         .split_first()
         .ok_or_else(|| unavailable("the team runtime has no command"))?;
-    let input = serde_json::to_vec(request).map_err(|error| unavailable(error.to_string()))?;
     let mut command = tokio::process::Command::new(program);
     command
         .args(args)
@@ -285,6 +313,8 @@ struct Inner {
     releases: Option<ReleaseLog>,
     /// How an agent's write is waited for, and tried again when the runtime does not answer (`agent_ops`).
     stall: StallPolicy,
+    /// What makes the node's proof on a call that changes a team's work, for a runtime that asks for it (`node_proof`).
+    prover: Option<NodeProver>,
 }
 
 /// How an agent's write (`ask`, `reply`, `close`, `talkReply`) is waited for when the machine the runtime runs on stalls:
@@ -350,6 +380,7 @@ impl CommandRuntime {
             recorder: None,
             releases: None,
             stall: StallPolicy::default(),
+            prover: None,
         };
         Self {
             inner: Arc::new(inner),
@@ -384,6 +415,13 @@ impl CommandRuntime {
     /// Notes into `releases` the release that each team's runtime says it is when `describe` is read.
     pub fn reporting_releases(mut self, releases: ReleaseLog) -> Self {
         self.configuring().releases = Some(releases);
+        self
+    }
+
+    /// Proves each call of `prioritize`, `moveTicket` and `createTicket` to a runtime that lists `nodeProof` in
+    /// `describe`'s `features`, with `prover`'s key. A runtime that does not list it is sent no proof.
+    pub fn proving(mut self, prover: NodeProver) -> Self {
+        self.configuring().prover = Some(prover);
         self
     }
 
@@ -683,9 +721,11 @@ fn window_run(inner: &Arc<Inner>, team: &HostedTeam, start: clock::OffsetDateTim
 mod agent_ops;
 mod described;
 mod node_ops;
+mod node_proof;
 use agent_ops::Written;
 pub use described::DescribeAgain;
 use described::{listing, Descriptions};
+pub use node_proof::NodeProver;
 
 #[async_trait]
 impl TeamRuntime for CommandRuntime {
@@ -866,7 +906,8 @@ impl TeamRuntime for CommandRuntime {
     ) -> Result<(), RuntimeError> {
         let started = Instant::now();
         let result = async {
-            if !self.inner.lists_op(team, PRIORITIZE_OP).await? {
+            let described = self.inner.described(team, listing(PRIORITIZE_OP)).await?;
+            if !described.supports(PRIORITIZE_OP) {
                 return Err(RuntimeError {
                     status: 404,
                     message: "the team runtime does not take priorities".into(),
@@ -878,9 +919,13 @@ impl TeamRuntime for CommandRuntime {
                 by: by.clone(),
                 by_participant: by_participant.map(str::to_owned),
             };
-            let sent = call::<Decided>(&team.runtime, &request(team, call_with))
-                .await
-                .map(|_| ());
+            let sent = call_changing_work::<Decided>(
+                &team.runtime,
+                &request(team, call_with),
+                self.inner.prover_for(&described),
+            )
+            .await
+            .map(|_| ());
             self.inner.observe(team, &sent);
             sent
         }
@@ -904,7 +949,8 @@ impl TeamRuntime for CommandRuntime {
     ) -> Result<(), RuntimeError> {
         let started = Instant::now();
         let result = async {
-            if !self.inner.lists_op(team, MOVE_TICKET_OP).await? {
+            let described = self.inner.described(team, listing(MOVE_TICKET_OP)).await?;
+            if !described.supports(MOVE_TICKET_OP) {
                 return Err(agency_core::ports::not_offered(MOVE_TICKET_OP));
             }
             let call_with = RuntimeCall::MoveTicket {
@@ -912,9 +958,13 @@ impl TeamRuntime for CommandRuntime {
                 status,
                 from: from.to_owned(),
             };
-            let sent = call::<Decided>(&team.runtime, &request(team, call_with))
-                .await
-                .map(|_| ());
+            let sent = call_changing_work::<Decided>(
+                &team.runtime,
+                &request(team, call_with),
+                self.inner.prover_for(&described),
+            )
+            .await
+            .map(|_| ());
             self.inner.observe(team, &sent);
             sent
         }
@@ -937,15 +987,20 @@ impl TeamRuntime for CommandRuntime {
     ) -> Result<TicketCreated, RuntimeError> {
         let started = Instant::now();
         let result = async {
-            if !self.inner.lists_op(team, CREATE_TICKET_OP).await? {
+            let described = self
+                .inner
+                .described(team, listing(CREATE_TICKET_OP))
+                .await?;
+            if !described.supports(CREATE_TICKET_OP) {
                 return Err(RuntimeError {
                     status: 404,
                     message: "the team runtime does not take new tickets".into(),
                 });
             }
-            let sent = call::<TicketCreated>(
+            let sent = call_changing_work::<TicketCreated>(
                 &team.runtime,
                 &request(team, RuntimeCall::CreateTicket(ticket)),
+                self.inner.prover_for(&described),
             )
             .await;
             self.inner.observe(team, &sent);

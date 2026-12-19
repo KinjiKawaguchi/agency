@@ -152,6 +152,8 @@ enum Command {
     Sync,
     /// Shows this node: its account, orgs, hosted teams, and outbox
     Status,
+    /// Prints the public key the node proves its calls that change a team's work with, for the harness's `runtime.nodeProof.key`
+    RuntimeProofKey,
     TalkCheck(talk_check_cli::TalkCheck),
     /// Tells the program that launches agent sessions which funding source to run on, and sets who may read this node's funding (reads no key)
     Funding {
@@ -354,6 +356,9 @@ async fn run(cli: Cli) -> Result<()> {
         Command::DeviceAdd(args) => device_cli::device_add(&node, &cli_data, args).await?,
         Command::Sync => status_cli::sync(&node).await?,
         Command::Status => status_cli::status(&node, &cli_data).await,
+        Command::RuntimeProofKey => {
+            println!("{}", agency_node::runtime_proof::key_to_pin(&node)?)
+        }
         Command::TalkCheck(args) => talk_check_cli::talk_check(&node, &cli_data, args).await?,
         Command::Export(args) => agency_node::export::run(&node, args)?,
         Command::Serve => serve_cli::serve(opened).await?,
