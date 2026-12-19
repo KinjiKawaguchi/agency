@@ -286,36 +286,15 @@ describe('the inbox on a phone', () => {
 })
 
 describe('moving through the inbox with the keys', () => {
-  it('follows the list as it is shown: it steps over a group that is folded', async () => {
+  it('goes through the requests as the one list shows them, a question between two decisions, and stops at the ends', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk' })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
-    await user.click(within(screen.getByRole('heading', { level: 2, name: /Needs a decision/ })).getByRole('button'))
     await user.keyboard('j')
     expect(await screen.findByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 2, name: PENDING })).not.toBeInTheDocument()
-  })
-
-  it('opens the first request of the list with either key when the open one is in a group that is folded', async () => {
-    const user = userEvent.setup()
-    renderApp({ path: '/desk' })
-    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
-    await user.keyboard('jj')
-    expect(await screen.findByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()
-    await user.click(within(screen.getByRole('heading', { level: 2, name: /^Questions/ })).getByRole('button'))
-    await user.keyboard('j')
-    expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
-  })
-
-  it('goes through the decisions, then the questions, when nothing is folded, and stops at the ends', async () => {
-    const user = userEvent.setup()
-    renderApp({ path: '/desk' })
-    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     await user.keyboard('j')
     expect(await screen.findByRole('heading', { level: 2, name: PENDING })).toBeInTheDocument()
     await user.keyboard('j')
-    expect(await screen.findByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()
-    await user.keyboard('j')
-    expect(screen.getByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: PENDING })).toBeInTheDocument()
   })
 })

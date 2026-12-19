@@ -1,7 +1,7 @@
 mod support;
 
 use desktop_decide::Draft;
-use desktop_inbox::{Actions, Detail, Inbox, Primary, characters_over};
+use desktop_inbox::{Actions, Detail, Group, Inbox, Primary, characters_over};
 use serde_json::{Value, json};
 use support::*;
 
@@ -69,6 +69,21 @@ fn a_question_is_replied_to_with_a_pick_or_words_and_has_no_comment() {
     assert!(actions(&inbox, None, "maybe").is_primary_ready);
     assert!(!nothing.has_comment);
     assert!(!actions(&inbox_of("question", json!([])), None, "x").has_comment);
+}
+
+#[test]
+fn a_board_request_and_a_kind_this_client_does_not_know_are_decided_in_the_one_group() {
+    for kind in ["pendingDecision", "futureKind"] {
+        let inbox = inbox_of(kind, options());
+        assert_eq!(inbox.visible().unwrap()[0].group, Group::Request, "{kind}");
+        let nothing = actions(&inbox, None, "");
+        assert_eq!(nothing.primary, Primary::Decide, "{kind}");
+        assert!(nothing.has_comment, "{kind}");
+        assert!(!actions(&inbox, None, "words").is_primary_ready, "{kind}");
+        let plain = actions(&inbox_of(kind, json!([])), None, "go");
+        assert_eq!(plain.primary, Primary::Decide, "{kind}");
+        assert!(!plain.has_comment, "{kind}");
+    }
 }
 
 #[test]
