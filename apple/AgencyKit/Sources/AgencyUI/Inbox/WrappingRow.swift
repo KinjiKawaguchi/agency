@@ -4,6 +4,8 @@ import SwiftUI
 /// Lays out its views in rows that wrap, as chips do.
 struct WrappingRow: Layout {
     var spacing: CGFloat = 8
+    /// The space between one line and the next, when it is not the one between neighbours: a control that is drawn shorter than its touch area keeps the drawn gap without overlapping the next.
+    var lineSpacing: CGFloat?
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         arrange(width: proposal.width ?? .infinity, subviews: subviews).size
@@ -21,7 +23,7 @@ struct WrappingRow: Layout {
         var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, widest: CGFloat = 0
         for subview in subviews {
             let size = subview.sizeThatFits(ProposedViewSize(width: width.isFinite ? width : nil, height: nil))
-            if x > 0, x + size.width > width { x = 0; y += rowHeight + spacing; rowHeight = 0 }
+            if x > 0, x + size.width > width { x = 0; y += rowHeight + (lineSpacing ?? spacing); rowHeight = 0 }
             origins.append(CGPoint(x: x, y: y))
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)

@@ -126,7 +126,8 @@ struct InboxPile: View {
                 Text("\(count)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
             }
-            .padding(.top, 8)
+            // The heading sits at the foot of a touch area of `Theme.minTarget`; the space above it is part of the control.
+            .frame(minHeight: Theme.minTarget, alignment: .bottom)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
