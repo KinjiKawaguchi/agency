@@ -48,11 +48,11 @@ public struct DeskScreen: View {
                     if layout.isSplit { split(layout) } else { phone }
                 }
                 // The entry already says where the person is: on an iPhone and an iPad the list has no title bar over it and starts with its filter band; a request opened over it has its own.
+                // The title is set on every platform: where the bar is hidden it is not drawn, and the way back of a request opened over the list takes its words from it.
                 #if os(iOS)
                 .toolbar(.hidden, for: .navigationBar)
-                #else
-                .navigationTitle(Ja.Inbox.title)
                 #endif
+                .navigationTitle(Ja.Inbox.title)
                 .navigationDestination(for: String.self) { id in
                     Group {
                         if let decisionID = DecidedKey.decisionID(in: id) {
