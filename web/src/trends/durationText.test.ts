@@ -1,49 +1,44 @@
 import fc from 'fast-check'
+import { describe, expect, test } from 'vitest'
+import table from '../../../testdata/duration-texts.json' with { type: 'json' }
+import { durationUnits as en } from '../i18n/en/durationUnits'
+import { durationUnits as ja } from '../i18n/ja/durationUnits'
 import { formatDuration, type DurationUnits } from './formatDuration'
 import { durationSeconds } from './durationText'
 
-const EN: DurationUnits = { minute: 'm', hour: 'h', day: 'd' }
-const JA: DurationUnits = { minute: '分', hour: '時間', day: '日' }
+/**
+ * What a duration written as the card writes it reads as: `testdata/duration-texts.json` is the table every client's reader reads (the Android app's tests read it too),
+ * so that the readers cannot drift. It was made by a reader of its own (decimal arithmetic), not by this one.
+ */
+const UNITS: Record<string, DurationUnits> = { en, ja }
+const reads = table.reads as { units: string; text: string; seconds: string }[]
+const refuses = table.refuses as { units: string; text: string }[]
 
-describe('a duration as the card writes it, read as seconds', () => {
-  it.each([
-    ['2d', '172800'], ['1d', '86400'], ['0.5d', '43200'], ['1.5h', '5400'], ['36h', '129600'], ['45m', '2700'], ['0m', '0'], ['0d', '0'],
-    ['1h30m', '5400'], ['1h 30m', '5400'], ['1d12h', '129600'], ['1d 2h 3m', '93780'], ['1d3m', '86580'], [' 2d ', '172800'], ['2D', '172800'], ['2 d', '172800'],
-    ['0.1m', '6'], ['1.1h', '3960'], ['0.3h', '1080'], ['0.0001h', '0.36'], ['−2h', '-7200'], ['-2h', '-7200'], ['− 2h', '-7200'], ['-0m', '0'],
-  ])('%j is %s seconds', (text, seconds) => {
-    expect(durationSeconds(text, EN)).toBe(seconds)
+describe('the table of duration texts', () => {
+  test('has its unit words the same as the catalogs', () => {
+    expect(table.units).toEqual({ en, ja })
   })
 
-  it('reads the Japanese units of the card, and the plain letters too', () => {
-    expect(durationSeconds('2日', JA)).toBe('172800')
-    expect(durationSeconds('1.5時間', JA)).toBe('5400')
-    expect(durationSeconds('45分', JA)).toBe('2700')
-    expect(durationSeconds('1時間30分', JA)).toBe('5400')
-    expect(durationSeconds('1日 12時間', JA)).toBe('129600')
-    expect(durationSeconds('2d', JA)).toBe('172800')
-    expect(durationSeconds('2日', EN)).toBeUndefined()
+  test.each(reads.map((one) => [one.units, JSON.stringify(one.text), one.text, one.seconds] as const))('reads (%s) %s as %s seconds', (units, _shown, text, seconds) => {
+    expect(durationSeconds(text, UNITS[units] as DurationUnits)).toBe(seconds)
   })
 
-  it.each(['', ' ', '172800', '2', '2.5', 'd', '2dd', '2 days', '1h2h', '30m1h', '1m1d', '1.h', '.5h', '2d!', '2d 3', '1,5h', '--2d', '2d-1h', '+2d', '2s', '1e3m', '１d', 'NaNm', 'Infinityd'])('%j is none', (text) => {
-    expect(durationSeconds(text, EN)).toBeUndefined()
+  test.each(refuses.map((one) => [one.units, JSON.stringify(one.text), one.text] as const))('reads (%s) %s as none', (units, _shown, text) => {
+    expect(durationSeconds(text, UNITS[units] as DurationUnits)).toBeUndefined()
   })
 
-  it('is none for a span the definition cannot hold: 15 integer digits at most', () => {
-    expect(durationSeconds('1000000000000d', EN)).toBeUndefined()
-    expect(durationSeconds('99999999999999999999d', EN)).toBeUndefined()
-    expect(durationSeconds('9999999999d', EN)).toBe('863999999913600')
+  test('has a case for each locale, for a read and for a refusal, and no read twice', () => {
+    expect(new Set(reads.map((one) => one.units))).toEqual(new Set(['en', 'ja']))
+    expect(new Set(refuses.map((one) => one.units))).toEqual(new Set(['en', 'ja']))
+    const keys = reads.map((one) => `${one.units}/${one.text}`)
+    expect(new Set(keys).size).toBe(keys.length)
   })
+})
 
-  it('is the definition’s own form: at most 6 digits after the dot and none at its end', () => {
-    expect(durationSeconds('0.000000001m', EN)).toBe('0')
-    expect(durationSeconds('0.0000001m', EN)).toBe('0.000006')
-    expect(durationSeconds('0.00001m', EN)).toBe('0.0006')
-    expect(durationSeconds('1.123456789h', EN)).toBe('4044.44444')
-  })
-
+describe('a duration as the card writes it', () => {
   // The card rounds what it writes (47.5h is `48h`), so the text it writes may be another span than the one it wrote, and then the card writes that span in
   // another unit (`48h` is 2 days, `2d`). The span the sheet reads from the card's text is one the card writes back as the same span.
-  it.each([['en', EN], ['ja', JA]] as const)('reads the card’s text (%s) as a span that the card writes back as the same span', (_locale, units) => {
+  test.each([['en', en], ['ja', ja]] as const)('reads as a span that the card writes back as the same span (%s)', (_locale, units) => {
     fc.assert(fc.property(fc.integer({ min: 0, max: 400 * 86400 }), (seconds) => {
       const read = durationSeconds(formatDuration(seconds, units), units)
       expect(read).toBeDefined()
@@ -51,15 +46,15 @@ describe('a duration as the card writes it, read as seconds', () => {
     }))
   })
 
-  it.each([[60, '1m'], [2700, '45m'], [3600, '1h'], [5400, '1.5h'], [36000, '10h'], [129600, '36h'], [172800, '2d'], [216000, '2.5d'], [864000, '10d']])(
+  test.each([[60, '1m'], [2700, '45m'], [3600, '1h'], [5400, '1.5h'], [36000, '10h'], [129600, '36h'], [172800, '2d'], [216000, '2.5d'], [864000, '10d']])(
     'reads the card’s text of %i seconds (%s) as those seconds when the card writes them exactly', (seconds, text) => {
-      expect(formatDuration(seconds, EN)).toBe(text)
-      expect(durationSeconds(text, EN)).toBe(String(seconds))
+      expect(formatDuration(seconds, en)).toBe(text)
+      expect(durationSeconds(text, en)).toBe(String(seconds))
     })
 
-  it('reads each of its terms as that many of the unit, whatever the other terms are', () => {
+  test('reads each of its terms as that many of the unit, whatever the other terms are', () => {
     fc.assert(fc.property(fc.integer({ min: 0, max: 999 }), fc.integer({ min: 0, max: 999 }), fc.integer({ min: 0, max: 999 }), (days, hours, minutes) => {
-      expect(durationSeconds(`${days}d${hours}h${minutes}m`, EN)).toBe(String(days * 86400 + hours * 3600 + minutes * 60))
+      expect(durationSeconds(`${days}d${hours}h${minutes}m`, en)).toBe(String(days * 86400 + hours * 3600 + minutes * 60))
     }))
   })
 })
