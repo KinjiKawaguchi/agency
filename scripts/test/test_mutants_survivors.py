@@ -504,6 +504,10 @@ class PlanTests(unittest.TestCase):
         planned = {'a.rs': 3, 'b.rs': 1, 'c.rs': 2, 'd.rs': 1}
         self.assertEqual(survivors.short_files(planned, made), {'a.rs': (2, 3), 'c.rs': (0, 2)})
 
+    def test_a_planned_file_that_no_list_names_is_short_by_all_its_mutants_even_when_it_has_one(self):
+        self.assertEqual(survivors.short_files({'c.rs': 1}, []), {'c.rs': (0, 1)})
+        self.assertEqual(survivors.short_files({'c.rs': 1}, [Mutant('d.rs', 1, 'x', '')]), {'c.rs': (0, 1)})
+
     def test_a_file_the_night_did_not_plan_is_never_short(self):
         self.assertEqual(survivors.short_files({}, [Mutant('web/a.ts', 1, 'x', '')]), {})
 

@@ -173,7 +173,7 @@ def render(issue: Issue) -> str:
     return '\n\n'.join(part for part in parts + [issue.after] if part) + '\n'
 
 
-def judged_item(item: Item, judged: list[Mutant], made: list[Mutant], can_tick: bool = True) -> Item:
+def judged_item(item: Item, judged: list[Mutant], made: list[Mutant], can_tick: bool) -> Item:
     """A listed line after the run: open when its own mutant survived, ticked when it was caught or when the run made mutants of the line and not that one.
     Where `can_tick` is false (a shard left no list of the file's mutants), only a survivor changes it."""
     own = [mutant for mutant in judged if item.names(mutant)]
@@ -189,7 +189,7 @@ def judged_item(item: Item, judged: list[Mutant], made: list[Mutant], can_tick: 
     return item
 
 
-def judge(items: tuple[Item, ...], judged: list[Mutant], made: list[Mutant], can_tick: bool = True) -> tuple[Item, ...]:
+def judge(items: tuple[Item, ...], judged: list[Mutant], made: list[Mutant], can_tick: bool) -> tuple[Item, ...]:
     """The listed lines of one file after a run that judged and made these of its mutants, with its new survivors added."""
     survivors = [mutant for mutant in judged if mutant.kind]
     kept = tuple(judged_item(item, judged, made, can_tick) for item in items)
