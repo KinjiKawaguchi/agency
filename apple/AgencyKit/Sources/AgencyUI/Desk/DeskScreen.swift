@@ -17,6 +17,8 @@ public struct DeskScreen: View {
     /// The request that is open: one value for every width. One column pushes it over the list, a wider layout draws it beside the list, and a change of
     /// width (rotation, Split View) carries it from one to the other.
     @State private var open = InboxSelection()
+    /// How many decisions were kept since this screen came up: the screen outlives the request that was decided, so the haptic of a kept decision is its.
+    @State private var decisionsKept = 0
     @State private var inbox = InboxController()
     @State private var typing = TypingState()
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -72,6 +74,8 @@ public struct DeskScreen: View {
         }
         .environment(\.typing, typing)
         .background { keys }
+        .haptic(trigger: decisionsKept) { _, _ in .success }
+        .haptic(trigger: pairing?.status) { HapticMoment.phoneAdded(from: $0, to: $1) }
         .onChange(of: openItemID, initial: true) { _, id in
             guard let id else { return }
             open.select(id, among: store.items)
@@ -122,6 +126,7 @@ public struct DeskScreen: View {
 
     /// A decision of the open item is kept: the next item opens at once, or the pile shows when no other waits for the owner.
     private func moveOn(to next: String?, in layout: InboxLayout) {
+        decisionsKept += 1
         open.select(InboxSelection.opens(afterDeciding: next, in: layout), among: store.items)
     }
 

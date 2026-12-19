@@ -82,6 +82,8 @@ struct RequestDetailScreen: View {
             watch = ExplanationWatch(seeing: store.explanation(of: item))
         }
         .environment(\.noteVoice, voice)
+        // A send that failed is felt once, whichever box says it.
+        .haptic(trigger: failure) { HapticMoment.failureAppeared(from: $0, to: $1) }
     }
 
     // MARK: The widest layout: the request, and the box to decide in a column of its own
