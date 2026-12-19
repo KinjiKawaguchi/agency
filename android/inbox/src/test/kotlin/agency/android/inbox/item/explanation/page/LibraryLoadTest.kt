@@ -86,6 +86,23 @@ class LibraryLoadTest {
         assertEquals(2, exact.size)
     }
 
+    @Test fun noLibraryAfterTheFirstThatPassesTheTotalIsAskedFor() {
+        val chunk = ByteArray(MOST_LIBRARY_BYTES) { 'a'.code.toByte() }
+        val refs = listOf(ref("one"), ref("two"), ref("three"), ref("four"))
+        val asked = mutableListOf<String>()
+        val source = LibrarySource { url -> asked += url; chunk }
+        assertEquals(2, loadLibraries(refs, source).size)
+        assertEquals("loadLibraries", refs.take(3).map { it.address.url }, asked)
+        asked.clear()
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            assertEquals(2, loadLibrariesWithin(refs, source, executor).size)
+        } finally {
+            executor.shutdownNow()
+        }
+        assertEquals("loadLibrariesWithin", refs.take(3).map { it.address.url }, asked)
+    }
+
     @Test fun theTotalIsCountedInBytesOfTheTextAndNotInCharacters() {
         val wide = "é".repeat(MOST_LIBRARY_BYTES / 2).toByteArray()
         assertEquals(MOST_LIBRARY_BYTES, wide.size)
