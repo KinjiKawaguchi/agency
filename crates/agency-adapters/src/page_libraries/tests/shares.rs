@@ -4,17 +4,18 @@ use super::*;
 
 /// A store whose pins already hold, for each member, as many addresses of no file as its count, all counted against it,
 /// none of them `REACT` or `STYLE`.
-fn pinned_by(root: &Path, host: &Arc<Host>, members: &[(&str, usize)]) -> Libraries {
+fn pinned_by<S: AsRef<str>>(root: &Path, host: &Arc<Host>, members: &[(S, usize)]) -> Libraries {
     let (libraries, _) = store(root, host);
     {
         let mut guard = lock(&libraries.kept);
         let kept = guard.get_or_insert_with(Kept::default);
         for (member, count) in members {
+            let member = member.as_ref();
             for at in 0..*count {
                 kept.pins
                     .insert(format!("pinned-{member}-{at}"), "0".repeat(64));
             }
-            kept.counts.insert((*member).to_owned(), *count);
+            kept.counts.insert(member.to_owned(), *count);
         }
     }
     libraries
@@ -44,10 +45,10 @@ async fn the_owner_pins_no_address_beyond_the_most_pins() {
 async fn a_guest_at_its_share_pins_nothing_more_and_another_member_still_pins() {
     let root = tempfile::tempdir().unwrap();
     let host = Host::answering(Fetched::Bytes(b"x".to_vec()));
-    let libraries = pinned_by(root.path(), &host, &[("alice", MOST_GUEST_PINS)]);
+    let libraries = pinned_by(root.path(), &host, &[(of("alice"), MOST_GUEST_PINS)]);
     assert_eq!(
         libraries
-            .serve_named("alice", REACT, |_| async { true })
+            .serve_named(&guest("alice"), REACT, |_| async { true })
             .await,
         Err(NotServed::Unavailable),
         "a guest pins nothing beyond its share"
@@ -55,7 +56,7 @@ async fn a_guest_at_its_share_pins_nothing_more_and_another_member_still_pins() 
     assert_eq!(host.fetches(), 0, "nothing was fetched for that guest");
     assert_eq!(
         libraries
-            .serve_named("bob", REACT, |_| async { true })
+            .serve_named(&guest("bob"), REACT, |_| async { true })
             .await
             .map(|served| served.bytes),
         Ok(b"x".to_vec()),
@@ -69,8 +70,8 @@ async fn a_guest_at_its_share_pins_nothing_more_and_another_member_still_pins() 
         Ok(b"x".to_vec()),
         "the owner pins a new address"
     );
-    assert_eq!(count_of(&libraries, "alice"), MOST_GUEST_PINS);
-    assert_eq!(count_of(&libraries, "bob"), 1);
+    assert_eq!(count_of(&libraries, &of("alice")), MOST_GUEST_PINS);
+    assert_eq!(count_of(&libraries, &of("bob")), 1);
     assert_eq!(count_of(&libraries, "owner"), 1);
 }
 
@@ -96,15 +97,15 @@ async fn the_owner_pins_beyond_a_guests_share_and_below_the_most_pins() {
 async fn a_guest_pins_a_new_address_while_its_reads_pinned_fewer_than_its_share() {
     let root = tempfile::tempdir().unwrap();
     let host = Host::answering(Fetched::Bytes(b"x".to_vec()));
-    let libraries = pinned_by(root.path(), &host, &[("alice", MOST_GUEST_PINS - 1)]);
+    let libraries = pinned_by(root.path(), &host, &[(of("alice"), MOST_GUEST_PINS - 1)]);
     assert_eq!(
         libraries
-            .serve_named("alice", REACT, |_| async { true })
+            .serve_named(&guest("alice"), REACT, |_| async { true })
             .await
             .map(|served| served.bytes),
         Ok(b"x".to_vec())
     );
-    assert_eq!(count_of(&libraries, "alice"), MOST_GUEST_PINS);
+    assert_eq!(count_of(&libraries, &of("alice")), MOST_GUEST_PINS);
 }
 
 /// The share bounds new pins only: an address already pinned, whose file was let go, is fetched again for a guest beyond
@@ -117,7 +118,7 @@ async fn an_address_already_pinned_is_served_to_a_guest_beyond_its_share_and_cou
     let libraries = pinned_by(
         root.path(),
         &host,
-        &[("alice", MOST_GUEST_PINS), ("bob", 1)],
+        &[(of("alice"), MOST_GUEST_PINS), (of("bob"), 1)],
     );
     lock(&libraries.kept)
         .as_mut()
@@ -126,14 +127,14 @@ async fn an_address_already_pinned_is_served_to_a_guest_beyond_its_share_and_cou
         .insert(REACT.to_owned(), hex_digest(b"x"));
     assert_eq!(
         libraries
-            .serve_named("alice", REACT, |_| async { true })
+            .serve_named(&guest("alice"), REACT, |_| async { true })
             .await
             .map(|served| served.bytes),
         Ok(b"x".to_vec())
     );
     assert_eq!(host.fetches(), 1);
-    assert_eq!(count_of(&libraries, "alice"), MOST_GUEST_PINS);
-    assert_eq!(count_of(&libraries, "bob"), 1);
+    assert_eq!(count_of(&libraries, &of("alice")), MOST_GUEST_PINS);
+    assert_eq!(count_of(&libraries, &of("bob")), 1);
 }
 
 /// The counts are in `pins.json`: a node started again counts each member's pins as before it stopped, so that a guest
@@ -143,16 +144,16 @@ async fn the_counts_of_each_members_pins_are_kept_across_a_restart() {
     let root = tempfile::tempdir().unwrap();
     let host = Host::answering(Fetched::Bytes(b"x".to_vec()));
     {
-        let libraries = pinned_by(root.path(), &host, &[("alice", MOST_GUEST_PINS - 1)]);
+        let libraries = pinned_by(root.path(), &host, &[(of("alice"), MOST_GUEST_PINS - 1)]);
         libraries
-            .serve_named("alice", REACT, |_| async { true })
+            .serve_named(&guest("alice"), REACT, |_| async { true })
             .await
             .unwrap();
     }
     let (restarted, _) = store(root.path(), &host);
     assert_eq!(
         restarted
-            .serve_named("alice", STYLE, |_| async { true })
+            .serve_named(&guest("alice"), STYLE, |_| async { true })
             .await,
         Err(NotServed::Unavailable),
         "the guest is still at its share"
@@ -160,19 +161,21 @@ async fn the_counts_of_each_members_pins_are_kept_across_a_restart() {
     assert_eq!(host.fetches(), 1, "nothing more was fetched for it");
     assert_eq!(
         restarted
-            .serve_named("bob", STYLE, |_| async { true })
+            .serve_named(&guest("bob"), STYLE, |_| async { true })
             .await
             .map(|served| served.bytes),
         Ok(b"x".to_vec())
     );
     let (again, _) = store(root.path(), &host);
     assert_eq!(
-        again.serve_named("alice", REACT, |_| async { true }).await,
+        again
+            .serve_named(&guest("alice"), REACT, |_| async { true })
+            .await,
         Ok(served(b"x".to_vec(), &LibraryUrl::parse(REACT).unwrap())),
         "the address it pinned is still served"
     );
-    assert_eq!(count_of(&again, "alice"), MOST_GUEST_PINS);
-    assert_eq!(count_of(&again, "bob"), 1);
+    assert_eq!(count_of(&again, &of("alice")), MOST_GUEST_PINS);
+    assert_eq!(count_of(&again, &of("bob")), 1);
     assert_eq!(
         lock(&again.kept).as_ref().unwrap().pins.len(),
         MOST_GUEST_PINS + 1
@@ -195,7 +198,7 @@ async fn a_pins_file_without_counts_is_read_as_pins_counted_against_no_one() {
     let (libraries, _) = store(root.path(), &host);
     assert_eq!(
         libraries
-            .serve_named("alice", REACT, |_| async { true })
+            .serve_named(&guest("alice"), REACT, |_| async { true })
             .await
             .map(|served| served.bytes),
         Ok(b"x".to_vec())
@@ -210,26 +213,26 @@ async fn a_pin_that_cannot_be_written_is_not_counted() {
     use std::os::unix::fs::PermissionsExt;
     let root = tempfile::tempdir().unwrap();
     let host = Host::answering(Fetched::Bytes(b"x".to_vec()));
-    let libraries = pinned_by(root.path(), &host, &[("alice", 1)]);
+    let libraries = pinned_by(root.path(), &host, &[(of("alice"), 1)]);
     let dir = root.path().join(DIR);
     fs::create_dir_all(&dir).unwrap();
     fs::set_permissions(&dir, fs::Permissions::from_mode(0o500)).unwrap();
     let refused = libraries
-        .serve_named("alice", REACT, |_| async { true })
+        .serve_named(&guest("alice"), REACT, |_| async { true })
         .await;
     let first_refused = libraries
-        .serve_named("carol", STYLE, |_| async { true })
+        .serve_named(&guest("carol"), STYLE, |_| async { true })
         .await;
     fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).unwrap();
     assert_eq!(refused, Err(NotServed::Unavailable));
     assert_eq!(first_refused, Err(NotServed::Unavailable));
-    assert_eq!(count_of(&libraries, "alice"), 1);
+    assert_eq!(count_of(&libraries, &of("alice")), 1);
     assert!(
         !lock(&libraries.kept)
             .as_ref()
             .unwrap()
             .counts
-            .contains_key("carol"),
+            .contains_key(&of("carol")),
         "a member whose only pin was taken back has no count"
     );
     assert!(!lock(&libraries.kept)
@@ -239,12 +242,12 @@ async fn a_pin_that_cannot_be_written_is_not_counted() {
         .contains_key(REACT));
     assert_eq!(
         libraries
-            .serve_named("bob", REACT, |_| async { true })
+            .serve_named(&guest("bob"), REACT, |_| async { true })
             .await
             .map(|served| served.bytes),
         Ok(b"x".to_vec())
     );
-    assert_eq!(count_of(&libraries, "bob"), 1);
+    assert_eq!(count_of(&libraries, &of("bob")), 1);
 }
 
 /// A host that answers every address at once with bytes of its own.
@@ -306,16 +309,16 @@ async fn what_a_guests_pages_name_leaves_another_members_next_library_served() {
         let named = pages.clone();
         // What `guest_reads::names_library` asks of the guest's view.
         let _ = libraries
-            .serve_named("guest", address, |library| async move {
+            .serve_named(&guest("guest"), address, |library| async move {
                 named.iter().any(|page| library.is_named_in(&page.html))
             })
             .await;
     }
     *lock(&later) += Duration::from_secs(60);
-    assert_eq!(count_of(&libraries, "guest"), MOST_GUEST_PINS);
+    assert_eq!(count_of(&libraries, &of("guest")), MOST_GUEST_PINS);
     assert_eq!(
         libraries
-            .serve_named("another", STYLE, |_| async { true })
+            .serve_named(&guest("another"), STYLE, |_| async { true })
             .await
             .map(|served| served.bytes),
         Ok(STYLE.as_bytes().to_vec()),
@@ -337,10 +340,11 @@ async fn what_a_guests_pages_name_leaves_another_members_next_library_served() {
 async fn two_reads_of_one_guest_that_meet_at_the_last_pin_of_its_share_pin_one_address() {
     let root = tempfile::tempdir().unwrap();
     let host = Host::answering(Fetched::Bytes(b"x".to_vec()));
-    let libraries = pinned_by(root.path(), &host, &[("alice", MOST_GUEST_PINS - 1)]);
+    let libraries = pinned_by(root.path(), &host, &[(of("alice"), MOST_GUEST_PINS - 1)]);
+    let alice = guest("alice");
     let (one, other) = tokio::join!(
-        libraries.serve_named("alice", REACT, |_| async { true }),
-        libraries.serve_named("alice", STYLE, |_| async { true }),
+        libraries.serve_named(&alice, REACT, |_| async { true }),
+        libraries.serve_named(&alice, STYLE, |_| async { true }),
     );
     assert_eq!(host.fetches(), 2, "both reads found room before the fetch");
     let results = [
@@ -351,7 +355,7 @@ async fn two_reads_of_one_guest_that_meet_at_the_last_pin_of_its_share_pin_one_a
         results.contains(&Ok(b"x".to_vec())) && results.contains(&Err(NotServed::Unavailable)),
         "one read is pinned and the other is refused: {results:?}"
     );
-    assert_eq!(count_of(&libraries, "alice"), MOST_GUEST_PINS);
+    assert_eq!(count_of(&libraries, &of("alice")), MOST_GUEST_PINS);
 }
 
 /// Two guests' reads that meet, each with one pin left of its own share, both pin: neither's pin is the other's room.
@@ -362,14 +366,73 @@ async fn two_guests_reads_that_meet_at_the_last_pin_of_each_share_both_pin() {
     let libraries = pinned_by(
         root.path(),
         &host,
-        &[("alice", MOST_GUEST_PINS - 1), ("bob", MOST_GUEST_PINS - 1)],
+        &[
+            (of("alice"), MOST_GUEST_PINS - 1),
+            (of("bob"), MOST_GUEST_PINS - 1),
+        ],
     );
+    let (alice, bob) = (guest("alice"), guest("bob"));
     let (one, other) = tokio::join!(
-        libraries.serve_named("alice", REACT, |_| async { true }),
-        libraries.serve_named("bob", STYLE, |_| async { true }),
+        libraries.serve_named(&alice, REACT, |_| async { true }),
+        libraries.serve_named(&bob, STYLE, |_| async { true }),
     );
     assert_eq!(one.map(|served| served.bytes), Ok(b"x".to_vec()));
     assert_eq!(other.map(|served| served.bytes), Ok(b"x".to_vec()));
-    assert_eq!(count_of(&libraries, "alice"), MOST_GUEST_PINS);
-    assert_eq!(count_of(&libraries, "bob"), MOST_GUEST_PINS);
+    assert_eq!(count_of(&libraries, &of("alice")), MOST_GUEST_PINS);
+    assert_eq!(count_of(&libraries, &of("bob")), MOST_GUEST_PINS);
+}
+
+/// Two orgs on one node may each have a member of the same id: a guest is counted by its org and member together, so
+/// that the guest `alice` of one org at its share never stops the guest `alice` of the other from pinning, and their
+/// reads of a minute are counted apart as well.
+#[tokio::test]
+async fn guests_of_two_orgs_with_one_member_id_have_a_share_each() {
+    let root = tempfile::tempdir().unwrap();
+    let host = Host::answering(Fetched::Bytes(b"x".to_vec()));
+    let libraries = pinned_by(root.path(), &host, &[(of("alice"), MOST_GUEST_PINS)]);
+    let other_org = GuestRef {
+        org: agency_proto::Id::parse("globex").unwrap(),
+        member: agency_proto::Id::parse("alice").unwrap(),
+    };
+    assert_eq!(
+        libraries
+            .serve_named(&guest("alice"), REACT, |_| async { true })
+            .await,
+        Err(NotServed::Unavailable),
+        "acme's alice is at its share"
+    );
+    assert_eq!(
+        libraries
+            .serve_named(&other_org, REACT, |_| async { true })
+            .await
+            .map(|served| served.bytes),
+        Ok(b"x".to_vec()),
+        "the other org's alice pins a new address"
+    );
+    assert_eq!(count_of(&libraries, "globex/alice"), 1);
+    assert_eq!(count_of(&libraries, &of("alice")), MOST_GUEST_PINS);
+    assert_eq!(
+        count_of(&libraries, "alice"),
+        0,
+        "no count by the member alone"
+    );
+    for _ in 1..limits::LIBRARY_READS_PER_MINUTE {
+        let _ = libraries
+            .serve_named(&guest("alice"), STYLE, |_| async { false })
+            .await;
+    }
+    assert_eq!(
+        libraries
+            .serve_named(&guest("alice"), STYLE, |_| async { false })
+            .await,
+        Err(NotServed::TooMany),
+        "acme's alice is past its reads of the minute"
+    );
+    assert_eq!(
+        libraries
+            .serve_named(&other_org, STYLE, |_| async { false })
+            .await,
+        Err(NotServed::NotNamed),
+        "the other org's alice is still within its own"
+    );
 }

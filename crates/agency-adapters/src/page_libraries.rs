@@ -19,6 +19,7 @@
 //!   from the host and the segments the grammar read, never by joining texts.
 use crate::built_in_http::{Https, Origin, Unread};
 use crate::public_address::Lookup;
+use agency_proto::client::GuestRef;
 use agency_proto::page::{limits, LibraryHost, LibraryKind, LibraryUrl};
 use async_trait::async_trait;
 use sha2::{Digest, Sha256};
@@ -240,13 +241,15 @@ impl Libraries {
             .await
     }
 
-    /// The library at `address` for the guest `account`, when `is_named` says a page the guest is given names it. It is
+    /// The library at `address` for `guest`, when `is_named` says a page the guest is given names it. The guest's reads and
+    /// pins are counted by its org and member together (`guest_key`), so that guests of two orgs on one node never share
+    /// one count. It is
     /// asked once the address is on the list and the guest is within its reads, and a library no page names is neither
     /// fetched nor kept. The guest's reads pin at most `MOST_GUEST_PINS` new addresses, counted against it alone, so that
     /// what it reads never takes the room another member's pages need.
     pub async fn serve_named<F, Fut>(
         &self,
-        account: &str,
+        guest: &GuestRef,
         address: &str,
         is_named: F,
     ) -> Result<Served, NotServed>
@@ -254,7 +257,7 @@ impl Libraries {
         F: FnOnce(LibraryUrl) -> Fut,
         Fut: std::future::Future<Output = bool>,
     {
-        self.serve_within(account, address, is_named, MOST_GUEST_PINS)
+        self.serve_within(&guest_key(guest), address, is_named, MOST_GUEST_PINS)
             .await
     }
 
@@ -524,6 +527,12 @@ fn forget_file(kept: &mut Kept, digest: &str) {
     if let Some((size, _)) = kept.files.remove(digest) {
         kept.total -= size;
     }
+}
+
+/// What a guest's reads and pins are counted by: `<org>/<member>`. An id holds no `/`, so it is never an account's id, by
+/// which the owner's are counted.
+fn guest_key(guest: &GuestRef) -> String {
+    format!("{}/{}", guest.org, guest.member)
 }
 
 fn served(bytes: Vec<u8>, url: &LibraryUrl) -> Served {
