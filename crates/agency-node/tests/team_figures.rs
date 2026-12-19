@@ -112,12 +112,12 @@ async fn the_number_is_the_one_of_the_latest_day_and_a_later_entry_of_a_day_repl
 }
 
 #[tokio::test]
-async fn a_connector_is_named_by_a_plain_name_and_never_by_a_link() {
+async fn a_connector_is_never_named_and_the_source_is_manual_or_connector() {
     let alice = node_with_aims().await;
     enter_with(&alice, json!({ "kpi": "activation", "date": "2026-11-20", "value": 40.0, "connector": "analytics-export" })).await;
-    assert_eq!(as_json(&figures(&alice))[0]["source"], "analytics-export");
-    enter_with(&alice, json!({ "kpi": "activation", "date": "2026-11-22", "value": 41.0, "connector": "https://example.com/export?key=abc" })).await;
     assert_eq!(as_json(&figures(&alice))[0]["source"], "connector");
+    enter_with(&alice, json!({ "kpi": "activation", "date": "2026-11-22", "value": 41.0 })).await;
+    assert_eq!(as_json(&figures(&alice))[0]["source"], "manual");
 }
 
 #[tokio::test]

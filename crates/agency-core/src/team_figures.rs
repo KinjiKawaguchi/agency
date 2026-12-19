@@ -53,6 +53,17 @@ pub fn figures_of(
         .collect())
 }
 
+/// The entries when the numbers cannot be read: the same KPIs, none with a number. A KPI the definition does not mark is
+/// still said to be withheld, and one it marks is said to have no number, so that no number handed before outlives the mark
+/// or the aim.
+pub fn figures_without_numbers(definition: &OrgDefinition, hosted: &HostedTeam) -> Vec<KpiFigure> {
+    let counted = Default::default();
+    aimed_kpis(definition, &hosted.team)
+        .into_iter()
+        .map(|kpi| entry_of(kpi, &counted))
+        .collect()
+}
+
 fn entry_of(
     kpi: &agency_proto::outcome::Kpi,
     counted: &std::collections::BTreeMap<(Id, String), Observation>,
@@ -68,18 +79,19 @@ fn entry_of(
 }
 
 /// Offers the team's runtime the figures of its plan's KPIs, before its next `view`. A failure to read the numbers is
-/// said in the node's journal and leaves what was offered before.
+/// said in the node's journal, and what is offered then holds no number (`figures_without_numbers`), never what was
+/// offered before: the definition may have taken a mark or an aim away since.
 pub(crate) fn offer(node: &Node, definition: &OrgDefinition, hosted: &HostedTeam) {
-    match figures_of(node, definition, hosted) {
-        Ok(figures) => node
-            .runtime()
-            .offer_figures(hosted, node.now_text(), figures),
-        Err(error) => node.journal().warn(
+    let figures = figures_of(node, definition, hosted).unwrap_or_else(|error| {
+        node.journal().warn(
             "figures",
             &format!(
-                "the figures of {}/{} could not be read, so none is handed to its runtime ({})",
+                "the figures of {}/{} could not be read, so no number is handed to its runtime ({})",
                 hosted.org, hosted.team, error
             ),
-        ),
-    }
+        );
+        figures_without_numbers(definition, hosted)
+    });
+    node.runtime()
+        .offer_figures(hosted, node.now_text(), figures);
 }

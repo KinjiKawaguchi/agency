@@ -11,9 +11,8 @@ use ts_rs::TS;
 /// does not list it.
 pub const FIGURES_FEATURE: &str = "figures";
 
-/// The most entries a `figures` list holds, and the most characters of a source's name.
+/// The most entries a `figures` list holds.
 pub const MOST_FIGURES: usize = 200;
-pub const MOST_SOURCE_CHARS: usize = 64;
 
 /// One KPI's entry. Three shapes, by which fields are there:
 /// - `kpi`, `value`, `at`, `source`: the latest number of the KPI, which the team may see;
@@ -87,27 +86,15 @@ pub fn decimal_text(number: f64) -> Option<String> {
     })
 }
 
-/// How a number was taken, as a short name: `manual`, or the connector's own name when it is plain text of at most
-/// `MOST_SOURCE_CHARS` letters, digits, spaces and `_ . : / -` that starts with a letter or digit, else `connector`. A
-/// name never carries a key or an address: the one a connector is given by its owner is shown only when it looks like a name.
+/// How a number was taken: `manual` when the owner typed it, and `connector` when a connector brought it. A connector's
+/// own name is never sent, since the name the owner gave it can be an address or a key, and no look of a text tells a
+/// name from one.
 pub fn source_name(source: &Source) -> String {
     match source {
-        Source::Manual => "manual".to_owned(),
-        Source::Connector { name } if is_plain_name(name) => name.clone(),
-        Source::Connector { .. } => "connector".to_owned(),
+        Source::Manual => "manual",
+        Source::Connector { .. } => "connector",
     }
-}
-
-fn is_plain_name(name: &str) -> bool {
-    let mut chars = name.chars();
-    chars
-        .next()
-        .is_some_and(|first| first.is_ascii_alphanumeric())
-        && name.chars().count() <= MOST_SOURCE_CHARS
-        && name
-            .chars()
-            .all(|one| one.is_ascii_alphanumeric() || " _.:/-".contains(one))
-        && !name.contains("://")
+    .to_owned()
 }
 
 #[cfg(test)]
@@ -135,30 +122,12 @@ mod tests {
     }
 
     #[test]
-    fn a_source_is_a_plain_short_name() {
+    fn a_source_is_manual_or_a_connector_and_never_the_name_the_owner_gave_it() {
         let connector = |name: &str| Source::Connector { name: name.into() };
         assert_eq!(source_name(&Source::Manual), "manual");
-        assert_eq!(
-            source_name(&connector("analytics-export")),
-            "analytics-export"
-        );
-        assert_eq!(source_name(&connector("sheet: weekly")), "sheet: weekly");
-        for name in [
-            "https://example.com/k",
-            "http://x",
-            "-start",
-            " lead",
-            "has\nbreak",
-            "key=abc",
-            &"a".repeat(MOST_SOURCE_CHARS + 1),
-            "",
-        ] {
+        for name in ["analytics-export", "https://example.com/k", "key=abc", ""] {
             assert_eq!(source_name(&connector(name)), "connector", "{name}");
         }
-        assert_eq!(
-            source_name(&connector(&"a".repeat(MOST_SOURCE_CHARS))).len(),
-            MOST_SOURCE_CHARS
-        );
     }
 
     #[test]
