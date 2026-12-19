@@ -33,8 +33,8 @@ struct Composer: View {
             Text(words).font(.subheadline).foregroundStyle(.secondary).wrapping().padding(Theme.gutter)
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                if let failure = store.sendFailure { Text(failure).font(.footnote).foregroundStyle(Theme.danger).wrapping() }
-                if let words = store.textProblem?.composerWords { Text(words).font(.footnote).foregroundStyle(Theme.danger).wrapping() }
+                if let failure = store.sendFailure { Text(failure).font(.footnote).foregroundStyle(Theme.danger).wrapping().transition(.opacity) }
+                if let words = store.textProblem?.composerWords { Text(words).font(.footnote).foregroundStyle(Theme.danger).wrapping().transition(.opacity) }
                 HStack(alignment: .bottom, spacing: 4) {
                     field
                     if let voice { VoiceMicButton(voice: voice) }
@@ -44,6 +44,7 @@ struct Composer: View {
                 if store.isNearCharacterLimit { count }
             }
             .padding(Theme.gutter)
+            .moves(with: [store.sendFailure, store.textProblem?.composerWords])
         }
     }
 
