@@ -54,7 +54,8 @@
       "proofs::succession::the_root_node_is_never_taken_from_a_version_that_carries_a_node_of_its_own_and_is_not_a_finish",
       "proofs::succession::the_root_node_is_never_taken_from_a_version_the_root_key_signed",
       "proofs::succession::the_root_node_is_never_taken_from_a_version_no_current_key_signed",
-      "proofs::succession::the_root_node_is_never_taken_from_a_finish_a_stranger_signed"
+      "proofs::succession::the_root_node_is_never_taken_from_a_finish_a_stranger_signed",
+      "proofs::runtime_proof::a_proof_is_taken_only_with_three_members_of_their_shapes_that_the_key_signed_for_this_call"
     ],
     "approval": [
       "proofs::root_approval::an_approval_is_taken_only_for_this_org_root_version_and_draft",

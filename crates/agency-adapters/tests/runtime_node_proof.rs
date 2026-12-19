@@ -1,0 +1,186 @@
+//! The node's proof on a call that changes a team's work (agency#5114): `prioritize`, `moveTicket` and `createTicket`
+//! carry `proof: { at, id, sig }` when the runtime lists `nodeProof` in `describe`'s `features` and the node has a key
+//! to make it with, and no other call, and no other runtime's call, carries one.
+mod common;
+
+use agency_adapters::memory::{CountingRandom, ManualClock};
+use agency_adapters::runtime::{CommandRuntime, NodeProver};
+use agency_core::ports::TeamRuntime;
+use agency_proto::create_ticket::NewTicket;
+use agency_proto::prioritize::PriorityChoice;
+use agency_proto::runtime_proof::{is_proof_id, is_proof_time, is_proved_by};
+use agency_proto::view::WorkStatus;
+use agency_proto::{AccountKey, EnvelopeId, PublicKey};
+use common::*;
+use serde_json::Value;
+use std::sync::Arc;
+
+const NOW: &str = "2026-12-19T18:00:00.987Z";
+
+fn key() -> AccountKey {
+    AccountKey::from_seed([5; 32])
+}
+
+fn public() -> PublicKey {
+    key().public()
+}
+
+fn proving() -> CommandRuntime {
+    CommandRuntime::default().proving(NodeProver::new(
+        key(),
+        Arc::new(ManualClock::at(NOW)),
+        Arc::new(CountingRandom::default()),
+    ))
+}
+
+fn runtime_listing(features: &str) -> Fake {
+    let fake = Fake::new();
+    fake.answer(
+        "describe",
+        &format!(
+            r#"{{"result":{{"runtimes":["agency-runtime/1"],"ops":["describe","view","decide","tickets","prioritize","moveTicket","createTicket"],"label":"App","features":{features}}}}}"#
+        ),
+        0,
+    );
+    fake.answer("tickets", &format!(r#"{{"result":{TICKETS}}}"#), 0);
+    fake.answer("prioritize", r#"{"result":{}}"#, 0);
+    fake.answer("moveTicket", r#"{"result":{}}"#, 0);
+    fake.answer("createTicket", r#"{"result":{"ref":"app#31"}}"#, 0);
+    fake
+}
+
+fn new_ticket() -> NewTicket {
+    NewTicket {
+        id: EnvelopeId::from_bytes([7; 16]),
+        target: "app#10".into(),
+        title: "Fix the sign-in link".into(),
+        priority: None,
+        by: id("alice"),
+        by_participant: Some("owner".into()),
+    }
+}
+
+async fn prioritize(runtime: &CommandRuntime, fake: &Fake) {
+    runtime
+        .prioritize(
+            &fake.team("app"),
+            "app#12",
+            PriorityChoice::High,
+            &id("alice"),
+            Some("owner"),
+        )
+        .await
+        .unwrap();
+}
+
+async fn move_ticket(runtime: &CommandRuntime, fake: &Fake) {
+    runtime
+        .move_ticket(&fake.team("app"), "app#12", "app#14", WorkStatus::Done)
+        .await
+        .unwrap();
+}
+
+async fn create_ticket(runtime: &CommandRuntime, fake: &Fake) {
+    runtime
+        .create_ticket(&fake.team("app"), new_ticket())
+        .await
+        .unwrap();
+}
+
+fn only_input(fake: &Fake, op: &str) -> Value {
+    let mut inputs = fake.inputs(op);
+    assert_eq!(inputs.len(), 1, "{op}");
+    inputs.remove(0)
+}
+
+#[tokio::test]
+async fn each_op_that_changes_work_carries_the_proof_a_runtime_asks_for() {
+    let fake = runtime_listing(r#"["nodeProof"]"#);
+    let runtime = proving();
+    prioritize(&runtime, &fake).await;
+    move_ticket(&runtime, &fake).await;
+    create_ticket(&runtime, &fake).await;
+    for op in ["prioritize", "moveTicket", "createTicket"] {
+        let call = only_input(&fake, op);
+        assert!(is_proved_by(&call, &public()), "{op}: {call}");
+        assert_eq!(call["op"], op);
+        assert_eq!(call["proof"]["at"], "2026-12-19T18:00:00Z", "{op}");
+        assert!(is_proof_time(call["proof"]["at"].as_str().unwrap()));
+        assert!(is_proof_id(call["proof"]["id"].as_str().unwrap()));
+    }
+}
+
+#[tokio::test]
+async fn the_proof_names_the_org_and_the_team_of_the_call() {
+    let fake = runtime_listing(r#"["nodeProof"]"#);
+    prioritize(&proving(), &fake).await;
+    let mut call = only_input(&fake, "prioritize");
+    assert_eq!(call["org"], "acme");
+    assert_eq!(call["team"], "app");
+    for (member, other) in [("org", "other"), ("team", "other"), ("target", "app#13")] {
+        call[member] = Value::from(other);
+        assert!(!is_proved_by(&call, &public()), "{member}");
+    }
+}
+
+#[tokio::test]
+async fn no_other_key_makes_a_proof_the_check_takes() {
+    let fake = runtime_listing(r#"["nodeProof"]"#);
+    prioritize(&proving(), &fake).await;
+    let call = only_input(&fake, "prioritize");
+    assert!(!is_proved_by(
+        &call,
+        &AccountKey::from_seed([6; 32]).public()
+    ));
+}
+
+#[tokio::test]
+async fn each_call_has_an_id_of_its_own() {
+    let fake = runtime_listing(r#"["nodeProof"]"#);
+    let runtime = proving();
+    prioritize(&runtime, &fake).await;
+    prioritize(&runtime, &fake).await;
+    let ids: Vec<String> = fake
+        .inputs("prioritize")
+        .iter()
+        .map(|call| call["proof"]["id"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(ids.len(), 2);
+    assert_ne!(ids[0], ids[1]);
+}
+
+#[tokio::test]
+async fn a_runtime_that_does_not_list_nodeproof_is_sent_no_proof() {
+    for features in ["[]", r#"["writeId"]"#, r#"["nodeproof"]"#] {
+        let fake = runtime_listing(features);
+        let runtime = proving();
+        prioritize(&runtime, &fake).await;
+        move_ticket(&runtime, &fake).await;
+        create_ticket(&runtime, &fake).await;
+        for op in ["prioritize", "moveTicket", "createTicket"] {
+            assert!(
+                only_input(&fake, op).get("proof").is_none(),
+                "{features} {op}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_node_with_no_key_to_prove_with_sends_no_proof() {
+    let fake = runtime_listing(r#"["nodeProof"]"#);
+    prioritize(&CommandRuntime::default(), &fake).await;
+    assert!(only_input(&fake, "prioritize").get("proof").is_none());
+}
+
+#[tokio::test]
+async fn a_read_and_a_describe_carry_no_proof_whatever_the_runtime_lists() {
+    let fake = runtime_listing(r#"["nodeProof"]"#);
+    let runtime = proving();
+    prioritize(&runtime, &fake).await;
+    for op in ["describe", "tickets"] {
+        for call in fake.inputs(op) {
+            assert!(call.get("proof").is_none(), "{op}");
+        }
+    }
+}

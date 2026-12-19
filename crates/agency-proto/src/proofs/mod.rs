@@ -10,6 +10,8 @@ mod message_body;
 mod messages;
 mod root_approval;
 #[cfg(kani)]
+mod runtime_proof;
+#[cfg(kani)]
 mod signatures;
 #[cfg(kani)]
 mod succession;
