@@ -138,6 +138,12 @@ key_is_inside() {
   esac
 }
 
+# Reads xcodebuild's output on its input and says it on its output, except that a line naming a signing identity (the certificate's name and its team) is said as one fixed line. The
+# output of a run is public, and only the team's ID is masked there. Not the exit status: it is the caller's, with pipefail.
+hide_signing_identity() {
+  sed -E 's/^.*(Signing Identity|Signing Certificate|Apple Distribution:|Apple Development:|Mac Developer:|Developer ID (Application|Installer):|iPhone (Distribution|Developer):|3rd Party Mac Developer (Application|Installer):).*$/(a line that names the signing identity is not shown)/'
+}
+
 require_command() {
   command -v "$1" > /dev/null 2>&1 || problem "$1 is not installed${2:+ ($2)}"
 }

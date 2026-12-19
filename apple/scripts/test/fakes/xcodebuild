@@ -2,6 +2,8 @@
 # Stand-in for xcodebuild in the tests: records the call and leaves the files a real one would.
 # FAKE_FAIL=archive or FAKE_FAIL=export makes that step fail.
 printf 'xcodebuild %s\n' "$*" >> "$FAKE_LOG"
+# FAKE_SAY is a line that the real one prints and that the script must not pass on.
+[ -z "${FAKE_SAY:-}" ] || printf '%s\n' "$FAKE_SAY"
 # What the archive would read as the pins of the project: the file it finds in the generated project, or none.
 if [ "$1" = archive ]; then
   pins="Agency.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"

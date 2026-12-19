@@ -14,6 +14,7 @@
 # commit, and describe. A tree with uncommitted changes is built, and recorded as -dirty.
 # The packages are the versions of apple/AgencyKit/Package.resolved, and no others.
 # The archive and this project's DerivedData are deleted at the end, also after a failure.
+# The output of xcodebuild goes through hide_signing_identity, because the log of a run is public and a signing identity names the certificate's holder.
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -40,10 +41,14 @@ case "$PLATFORM" in
   ios)
     SCHEME="Agency"
     DESTINATION="generic/platform=iOS"
+    ARCHIVE_SIGNING=()
     ;;
   macos)
     SCHEME="AgencyMac"
     DESTINATION="generic/platform=macOS"
+    # The Mac archive is not signed for development: that needs a Mac registered in the team, which the hosted runner's team does not have. It is signed ad hoc, which keeps the entitlements
+    # in the archive, and the export below signs it for the App Store with the API key.
+    ARCHIVE_SIGNING=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-)
     ;;
   *) die "--platform must be ios or macos, not '$PLATFORM'" ;;
 esac
@@ -113,7 +118,8 @@ xcodebuild archive -quiet \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
   AGENCY_BUILD_COMMIT="$BUILD_COMMIT" \
   AGENCY_BUILD_DESCRIBE="$BUILD_DESCRIBE" \
-  "${AUTHENTICATION[@]}" || die "the archive failed"
+  ${ARCHIVE_SIGNING[@]+"${ARCHIVE_SIGNING[@]}"} \
+  "${AUTHENTICATION[@]}" 2>&1 | hide_signing_identity || die "the archive failed"
 
 # A re-resolution during the archive would leave other code in the signed build than the committed pins name. The pins that the archive left in the project (the packages, their versions and
 # their revisions; how Xcode writes the file around them does not matter) must be those of the committed file, or nothing is sent.
@@ -126,7 +132,7 @@ xcodebuild -exportArchive -quiet \
   -archivePath "$BUILD_DIR/Agency.xcarchive" \
   -exportOptionsPlist ExportOptions.plist \
   -exportPath "$BUILD_DIR/export" \
-  "${AUTHENTICATION[@]}" || die "the export or the upload failed"
+  "${AUTHENTICATION[@]}" 2>&1 | hide_signing_identity || die "the export or the upload failed"
 
 printf '%s\tbuild %s\tplatform %s\tversion %s\tcommit %s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$BUILD_NUMBER" "$PLATFORM" \
   "${MARKETING_VERSION:-unknown}" "$BUILD_COMMIT" "$BUILD_DESCRIBE" >> "$APPLE_DIR/uploads.log"
