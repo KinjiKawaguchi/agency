@@ -4,7 +4,7 @@
 mod common;
 
 use agency_core::about::of_node;
-use agency_core::convergence::{CAP_REACHED, MAX_READS, NOT_KNOWN, NO_ANSWER};
+use agency_core::convergence::{CAP_REACHED, KEPT_FOR, MAX_READS, NOT_KNOWN, NO_ANSWER};
 use agency_core::peer_about::PeerAbout;
 use agency_core::outbox::deliver_due;
 use agency_core::peer_about::refresh;
@@ -274,4 +274,33 @@ async fn a_refresh_reads_at_most_the_cap_of_nodes_and_the_one_past_it_is_not_ask
         .filter(|one| one["reason"] == CAP_REACHED)
         .count();
     assert_eq!(capped, 1, "{answer}");
+}
+
+#[tokio::test]
+async fn an_answer_is_given_again_until_it_is_kept_for_its_time_and_then_read_anew() {
+    let (alice, _memory) = alice().await;
+    let reads = Arc::new(AtomicUsize::new(0));
+    let origin = counting_node(reads.clone()).await;
+    orgs::add_team(&alice.node, &id("acme"), TeamPlace::new(id("t"), "t", origin.clone())).unwrap();
+    let now = alice.node.now_text();
+    let mut kept = alice.node.store().peer_abouts(&id("acme")).unwrap();
+    kept.insert(
+        origin.clone(),
+        PeerAbout {
+            about: Some(of_node(&origin)),
+            read_at: Some(now.clone()),
+            tried_at: now,
+            ..PeerAbout::default()
+        },
+    );
+    alice.node.store().save_peer_abouts(&id("acme"), &kept).unwrap();
+
+    convergence(&alice).await;
+    assert_eq!(reads.load(Ordering::SeqCst), 1, "the first answer reads the node");
+    alice.clock.advance(KEPT_FOR - Duration::seconds(1));
+    convergence(&alice).await;
+    assert_eq!(reads.load(Ordering::SeqCst), 1, "a second before its time is up, the kept answer is given again");
+    alice.clock.advance(Duration::seconds(1));
+    convergence(&alice).await;
+    assert_eq!(reads.load(Ordering::SeqCst), 2, "once it has been kept for its time, the node is read again");
 }
