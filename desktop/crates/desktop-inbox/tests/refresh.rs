@@ -9,18 +9,18 @@ fn loading_and_failure_never_invent_empty_counts() {
     let inbox = Inbox::new(account());
     assert_eq!(inbox.status(), ReadStatus::NotStarted);
     assert!(inbox.visible().is_none());
-    assert_eq!(inbox.group_count(Group::Question), None);
+    assert_eq!(inbox.group_count(Group::Request), None);
     let (loading, token) = inbox.begin_refresh();
     assert_eq!(loading.status(), ReadStatus::Loading);
     assert!(loading.data().is_none());
     let failed = loading.finish_refresh(&token, Err(Error::Transport), root_title);
     assert_eq!(failed.status(), ReadStatus::Failed(Error::Transport));
     assert!(failed.visible().is_none());
-    assert_eq!(failed.group_count(Group::Question), None);
+    assert_eq!(failed.group_count(Group::Request), None);
     let empty = complete(&failed, snapshot(vec![]));
     assert_eq!(empty.status(), ReadStatus::Ready);
     assert_eq!(empty.visible().unwrap().len(), 0);
-    assert_eq!(empty.group_count(Group::Question), Some(0));
+    assert_eq!(empty.group_count(Group::Request), Some(0));
     assert_eq!(empty.data().unwrap().waiting_people(), 0);
 }
 
@@ -65,7 +65,7 @@ fn only_the_current_refresh_may_complete_once() {
     let late = ready.finish_refresh(&old, Err(Error::Transport), root_title);
     let duplicate = late.finish_refresh(&current, Ok(snapshot(vec![])), root_title);
     assert_eq!(duplicate.status(), ReadStatus::Ready);
-    assert_eq!(duplicate.group_count(Group::Question), Some(1));
+    assert_eq!(duplicate.group_count(Group::Request), Some(1));
     assert_eq!(duplicate.visible().unwrap()[0].title(), "Current");
 }
 
@@ -80,7 +80,7 @@ fn switching_away_and_back_clears_state_and_rejects_old_completions() {
     let key = initial.visible().unwrap()[0].key.clone();
     let (busy, old) = initial
         .open(&key)
-        .toggle_group(Group::Question)
+        .toggle_group(Group::Request)
         .with_filters(initial.filters().with_query("Private"))
         .begin_refresh();
     let other = AccountKey::new("https://other.example.com", "alice").unwrap();
@@ -89,7 +89,7 @@ fn switching_away_and_back_clears_state_and_rejects_old_completions() {
     assert!(switched.visible().is_none());
     assert!(switched.selected().is_none());
     assert_eq!(switched.filters().count(), 0);
-    assert!(switched.expanded(Group::Question));
+    assert!(switched.expanded(Group::Request));
     let (returned, fresh) = switched.switch_account(account()).begin_refresh();
     let ignored = returned.finish_refresh(&old, Ok(snapshot(vec![])), root_title);
     assert_eq!(ignored.status(), ReadStatus::Loading);

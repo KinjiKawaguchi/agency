@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Stand-in for `plutil -convert json -o - -- -` in the tests, so that they run where there is no plutil: a property list on the input, as JSON on the output. It fails on what is not one.
+printf 'plutil %s\n' "$*" >> "$FAKE_LOG"
+exec python3 -I -c 'import json, plistlib, sys; json.dump(plistlib.loads(sys.stdin.buffer.read()), sys.stdout)'

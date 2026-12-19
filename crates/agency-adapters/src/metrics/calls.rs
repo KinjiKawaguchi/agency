@@ -511,6 +511,20 @@ impl TeamRuntime for TimedRuntime {
         .await
     }
 
+    async fn move_ticket(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        target: &str,
+        status: agency_proto::view::WorkStatus,
+    ) -> Result<(), RuntimeError> {
+        self.call(
+            "runtime moveTicket",
+            self.inner.move_ticket(team, from, target, status),
+        )
+        .await
+    }
+
     async fn create_ticket(
         &self,
         team: &HostedTeam,

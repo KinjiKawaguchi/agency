@@ -826,6 +826,25 @@ mod tests {
     }
 
     #[test]
+    fn a_burst_of_requests_never_pushes_out_the_markers() {
+        let markers = [KINDS_MARKER, REPLY_MARKER, UNIT_MARKER].map(str::to_owned);
+        let mut keys = markers.to_vec();
+        keys.extend((0..NOTIFIED_KEPT + 5).map(|n| format!("acme/app/r-{n}")));
+        let kept = trimmed(keys);
+        for marker in &markers {
+            assert!(kept.contains(marker), "{marker}");
+        }
+    }
+
+    #[test]
+    fn a_burst_of_requests_does_not_push_out_the_key_of_a_unit_notice() {
+        let unit = "unit/acme/app/2026-11-24T12/change".to_owned();
+        let mut keys = vec![unit.clone()];
+        keys.extend((0..NOTIFIED_KEPT + 5).map(|n| format!("acme/app/r-{n}")));
+        assert!(trimmed(keys).contains(&unit), "a unit notice told of");
+    }
+
+    #[test]
     fn a_burst_of_replies_does_not_push_out_a_waiting_requests_key() {
         let mut keys = vec!["acme/app/r-1".to_owned(), REPLY_MARKER.to_owned()];
         keys.extend((0..NOTIFIED_KEPT + 5).map(|n| format!("reply/acme/app/y-{n}")));

@@ -290,7 +290,7 @@ pub async fn hosted_evaluation(
     auth: &ReadAuth,
 ) -> Result<Evaluation> {
     let hosted = node.hosted(org, team);
-    let doc = node.store().load_org(org)?;
+    let doc = crate::unseen::stored_definition(node, org);
     let reader = verify_team_read_once(
         node,
         doc.as_ref().map(|doc| &doc.body),

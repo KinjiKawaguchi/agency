@@ -4,7 +4,6 @@ import { sampleTeamView } from '../../api/teamview'
 import { teamOf } from '../../test/views'
 import { haystackOf, hitOf, isNarrowed, matchesRequest, matchesSign, NO_CONDITIONS, piecesOf, sortedEntries, type Conditions } from './conditions'
 import { requestEntryOf, signEntryOf, type RequestEntry } from './entries'
-import { listKindOf } from './kinds'
 import { openItems } from '../items'
 import { seenAfter, unreadOf } from './seen'
 
@@ -20,8 +19,12 @@ const QUESTION = 'Which database should the app use in production?'
 const PENDING = 'Drop support for the old export format?'
 
 describe('what the inbox sorts a request into', () => {
-  it('has a proposal and a pending decision as decisions, a question as a question, and a kind it does not know as a decision', () => {
-    expect([listKindOf('proposal'), listKindOf('pendingDecision'), listKindOf('question'), listKindOf('somethingNew' as never)]).toEqual(['decision', 'decision', 'question', 'decision'])
+  it('has every request as one kind, with options or without, whatever its kind on the wire, a kind it does not know included', () => {
+    const all = entries((list) => [...list, { ...(list[0] as TeamRequest), id: 'r-new', kind: 'somethingNew' as never, title: 'A kind from a newer node', options: [] }])
+    expect(all.map((entry) => entry.kind)).toEqual(['request', 'request', 'request', 'request'])
+    const shown = all.filter((entry) => matchesRequest(entry, only({ kind: 'request' })))
+    expect(titled(shown)).toEqual(expect.arrayContaining([PROPOSAL, PENDING, QUESTION, 'A kind from a newer node']))
+    expect(new Set(shown.map((entry) => entry.item.request.options.length > 0))).toEqual(new Set([true, false]))
   })
 })
 
@@ -37,8 +40,8 @@ describe('what narrows the inbox', () => {
 
   it('takes a kind, the places (an org, or one of its teams) and the people who raised requests, and all of them together', () => {
     const all = entries()
-    expect(titled(all.filter((entry) => matchesRequest(entry, only({ kind: 'question' }))))).toEqual([QUESTION])
-    expect(titled(all.filter((entry) => matchesRequest(entry, only({ kind: 'decision' }))))).toEqual([PROPOSAL, PENDING])
+    expect(all.filter((entry) => matchesRequest(entry, only({ kind: 'request' })))).toHaveLength(3)
+    expect(all.filter((entry) => matchesRequest(entry, only({ kind: 'sign' })))).toHaveLength(0)
     expect(all.filter((entry) => matchesRequest(entry, only({ places: ['acme'] })))).toHaveLength(3)
     expect(all.filter((entry) => matchesRequest(entry, only({ places: ['acme/app'] })))).toHaveLength(3)
     expect(all.filter((entry) => matchesRequest(entry, only({ places: ['acme/site'] })))).toHaveLength(0)
@@ -46,8 +49,8 @@ describe('what narrows the inbox', () => {
     const raisedBy = all[0]?.raisedBy ?? ''
     expect(all.some((entry) => matchesRequest(entry, only({ froms: [raisedBy] })))).toBe(true)
     expect(all.filter((entry) => matchesRequest(entry, only({ froms: ['nobody'] })))).toHaveLength(0)
-    expect(all.filter((entry) => matchesRequest(entry, only({ kind: 'question', places: ['acme'], query: 'database' })))).toHaveLength(1)
-    expect(all.filter((entry) => matchesRequest(entry, only({ kind: 'question', places: ['acme'], query: 'agent' })))).toHaveLength(0)
+    expect(all.filter((entry) => matchesRequest(entry, only({ kind: 'request', places: ['acme'], query: 'database' })))).toHaveLength(1)
+    expect(all.filter((entry) => matchesRequest(entry, only({ kind: 'request', places: ['acme'], query: 'no such thing' })))).toHaveLength(0)
   })
 
   it('leaves a change that waits for a signature out when a person who raised a request is asked for, and takes the org, the kind and the words of it', () => {
@@ -55,7 +58,7 @@ describe('what narrows the inbox', () => {
     const words = 'add member carol'
     expect(matchesSign(sign, words, NO_CONDITIONS)).toBe(true)
     expect(matchesSign(sign, words, only({ froms: ['Lead'] }))).toBe(false)
-    expect(matchesSign(sign, words, only({ kind: 'question' }))).toBe(false)
+    expect(matchesSign(sign, words, only({ kind: 'request' }))).toBe(false)
     expect(matchesSign(sign, words, only({ kind: 'sign' }))).toBe(true)
     expect(matchesSign(sign, words, only({ places: ['other'] }))).toBe(false)
     expect(matchesSign(sign, words, only({ places: ['acme'] }))).toBe(true)
@@ -67,7 +70,7 @@ describe('what narrows the inbox', () => {
   it('narrows by words, places, people or a kind, and not by the order', () => {
     expect(isNarrowed(NO_CONDITIONS)).toBe(false)
     expect(isNarrowed(only({ sort: 'waiting' }))).toBe(false)
-    for (const change of [{ query: 'x' }, { places: ['acme'] }, { froms: ['Lead'] }, { kind: 'question' as const }]) expect(isNarrowed(only(change)), JSON.stringify(change)).toBe(true)
+    for (const change of [{ query: 'x' }, { places: ['acme'] }, { froms: ['Lead'] }, { kind: 'request' as const }]) expect(isNarrowed(only(change)), JSON.stringify(change)).toBe(true)
     expect(isNarrowed(only({ query: '  ' }))).toBe(false)
   })
 })

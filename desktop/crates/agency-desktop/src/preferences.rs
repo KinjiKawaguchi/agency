@@ -84,19 +84,36 @@ impl Preferences for File {
 
 const FILE_NAME: &str = "preferences.json";
 
-/// The file's place from the environment: `%APPDATA%\Agency` on Windows, else `$XDG_CONFIG_HOME/agency` or
+/// The app's own directory for this machine's person, or none where the environment names none.
+#[cfg_attr(
+    not(all(windows, feature = "windows-device-key")),
+    expect(
+        dead_code,
+        reason = "only the build with the Windows key store keeps a file of its own there yet (#2138)"
+    )
+)]
+pub fn app_directory_of_this_machine() -> Option<PathBuf> {
+    app_directory_in(|name| std::env::var_os(name), cfg!(windows))
+}
+
+/// The app's directory from the environment: `%APPDATA%\Agency` on Windows, else `$XDG_CONFIG_HOME/agency` or
 /// `$HOME/.config/agency`. An empty value names nothing.
-fn path_in(var: impl Fn(&str) -> Option<OsString>, is_windows: bool) -> Option<PathBuf> {
+fn app_directory_in(var: impl Fn(&str) -> Option<OsString>, is_windows: bool) -> Option<PathBuf> {
     let named = |name: &str| {
         var(name)
             .filter(|value| !value.is_empty())
             .map(PathBuf::from)
     };
     if is_windows {
-        return Some(named("APPDATA")?.join("Agency").join(FILE_NAME));
+        return Some(named("APPDATA")?.join("Agency"));
     }
     let base = named("XDG_CONFIG_HOME").or_else(|| named("HOME").map(|home| home.join(".config")));
-    Some(base?.join("agency").join(FILE_NAME))
+    Some(base?.join("agency"))
+}
+
+/// The file's place: in the app's directory.
+fn path_in(var: impl Fn(&str) -> Option<OsString>, is_windows: bool) -> Option<PathBuf> {
+    app_directory_in(var, is_windows).map(|directory| directory.join(FILE_NAME))
 }
 
 #[cfg(test)]

@@ -5,7 +5,7 @@
 use super::{json_body, parse_id, respond, ClientApi, Route, Shared};
 use agency_core::agent_tools::{self, By};
 use agency_core::error::Error;
-use agency_proto::agent_tools::{AgentClose, AgentReply, AgentTalkReply, Ask};
+use agency_proto::agent_tools::{AgentClose, AgentMoveTicket, AgentReply, AgentTalkReply, Ask};
 use agency_proto::runtime::Decided;
 use agency_proto::Id;
 use axum::body::Bytes;
@@ -21,6 +21,7 @@ const REPLY: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/reply";
 const TALK_REPLY: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/talk-reply";
 const DIRECTORY: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/directory";
 const CLOSE: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/close";
+const MOVE_TICKET: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/move-ticket";
 const AGENT_MESSAGE_ROUTE: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/agent-messages";
 const ORG_AGENT_MESSAGES: &str = "/api/orgs/{org}/agent-messages";
 
@@ -42,6 +43,9 @@ pub(super) const ROUTES: &[Route] = &[
         .for_local_agents(),
     Route::get(DIRECTORY).owner_only(OWNER_ONLY),
     Route::post(CLOSE).owner_only(OWNER_ONLY).for_local_agents(),
+    Route::post(MOVE_TICKET)
+        .owner_only(OWNER_ONLY)
+        .for_local_agents(),
     Route::post(AGENT_MESSAGE_ROUTE)
         .owner_only(OWNER_ONLY)
         .for_local_agents(),
@@ -60,6 +64,7 @@ pub(super) fn routes() -> Router<Arc<ClientApi>> {
         .route(TALK_REPLY, post(post_talk_reply))
         .route(DIRECTORY, get(get_directory))
         .route(CLOSE, post(post_close))
+        .route(MOVE_TICKET, post(post_move_ticket))
         .route(
             AGENT_MESSAGE_ROUTE,
             post(post_agent_message).get(get_agent_messages),
@@ -76,6 +81,20 @@ async fn post_close(
         let (org, team) = team_of(&org, &team)?;
         let close: AgentClose = json_body(&bytes, "closing")?;
         agent_tools::close(&api.node, &org, &team, &name, &By::OwnersMachine, close).await?;
+        Ok(Decided {})
+    };
+    respond(result.await)
+}
+
+async fn post_move_ticket(
+    api: Shared,
+    Path((org, team, name)): Path<(String, String, String)>,
+    bytes: Bytes,
+) -> Response {
+    let result = async {
+        let (org, team) = team_of(&org, &team)?;
+        let moved: AgentMoveTicket = json_body(&bytes, "move")?;
+        agent_tools::move_ticket(&api.node, &org, &team, &name, &By::OwnersMachine, moved).await?;
         Ok(Decided {})
     };
     respond(result.await)
