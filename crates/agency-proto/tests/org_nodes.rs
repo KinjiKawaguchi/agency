@@ -122,7 +122,8 @@ proptest! {
             *body = body.clone().with_nodes(nodes.clone());
         });
         prop_assert!(next.body.validate().is_ok());
-        prop_assert!(verify_successor(&person_base(), &next).is_err());
+        let why = verify_successor(&person_base(), &next).unwrap_err();
+        prop_assert!(why.contains("changes only what is below that unit"), "refused for another cause: {}", why);
     }
 
     #[test]
@@ -130,7 +131,8 @@ proptest! {
         let before = agent_base().body;
         let after = OrgDefinition::successor_of(&agent_base(), AT.into()).with_nodes(nodes);
         prop_assert!(after.validate().is_ok());
-        prop_assert!(check_agent_change(&before, &after, &scout_delegation()).is_err());
+        let why = check_agent_change(&before, &after, &scout_delegation()).unwrap_err();
+        prop_assert!(why.contains("changes only what is in its reach"), "refused for another cause: {}", why);
     }
 
     #[test]
@@ -155,6 +157,29 @@ proptest! {
             && runtime.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
         prop_assert_eq!(check_runtime(&runtime).is_ok(), expected);
     }
+}
+
+#[test]
+fn an_agents_key_that_changes_what_is_in_its_reach_is_still_taken_beside_the_nodes() {
+    // The base's nodes stand: renaming the agent `watch`, in `scout`'s reach, goes through, so the refusals above are
+    // the nodes'.
+    let before = agent_base().body;
+    let body = OrgDefinition::successor_of(&agent_base(), AT.into());
+    let agents = body
+        .agents()
+        .iter()
+        .map(|agent| {
+            let mut agent = agent.clone();
+            if agent.id == id("watch") {
+                agent.label = "Night watch".into();
+            }
+            agent
+        })
+        .collect();
+    let after = body.with_agents(agents);
+    assert_eq!(after.nodes(), &[the_mac()][..]);
+    let taken = check_agent_change(&before, &after, &scout_delegation());
+    assert!(taken.is_ok(), "{taken:?}");
 }
 
 #[test]
