@@ -129,6 +129,9 @@ def criteria_files(gh, repo: str, issue: int) -> set[str]:
         source = (event.get("source") or {}).get("issue") or {}
         if event.get("event") != "cross-referenced" or "pull_request" not in source:
             continue
+        source_repo = (source.get("repository") or {}).get("full_name")
+        if source_repo and source_repo != repo:
+            continue
         pr = gh.get(f"repos/{repo}/pulls/{source['number']}")
         if pr.get("merged_at") and marker.search(pr.get("body") or ""):
             held |= {entry["filename"] for entry in gh.pages(f"repos/{repo}/pulls/{pr['number']}/files?per_page=100") if entry["status"] == "added" and is_test_file(entry["filename"])}
