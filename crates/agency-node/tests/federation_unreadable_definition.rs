@@ -163,11 +163,20 @@ fn put(alice: &Running, stored: Stored) {
     }
 }
 
+/// How many times the node's log says it answered a request in acme as for an org it does not have.
+fn times_said(alice: &Running) -> usize {
+    std::fs::read_to_string(alice.data_dir().join("logs/node.jsonl"))
+        .unwrap_or_default()
+        .matches("a federation request in acme is answered as for an org this node does not have")
+        .count()
+}
+
 #[tokio::test]
 async fn a_stored_definition_the_node_cannot_use_is_answered_as_an_org_the_node_does_not_have() {
     let mut differ = vec![];
     for stored in [Stored::NotParsing, Stored::NotReadable] {
         let (alice, _) = alice().await;
+        let said_before = times_said(&alice);
         put(&alice, stored);
         for (method, path) in routes() {
             let broken = answer(&alice, &method, &path, "acme").await;
@@ -179,11 +188,12 @@ async fn a_stored_definition_the_node_cannot_use_is_answered_as_an_org_the_node_
             }
         }
         // The answers came from the state put in place, not from a copy the node read before: a change of a file's mode
-        // leaves its device, inode, length and time as they were, which is all a kept copy is checked by.
-        let log = std::fs::read_to_string(alice.data_dir().join("logs/node.jsonl")).unwrap_or_default();
+        // leaves its device, inode, length and time as they were, which is all a kept copy is checked by. The line is
+        // counted before and after this state, so each state has to write it anew.
+        let said_after = times_said(&alice);
         assert!(
-            log.contains("a federation request in acme is answered as for an org this node does not have"),
-            "{stored:?}: the node never said it could not read the stored definition, so it answered from a kept copy: {log}"
+            said_after > said_before,
+            "{stored:?}: the node did not say it could not read the stored definition ({said_before} times before, {said_after} after), so it answered from a kept copy"
         );
     }
     assert!(differ.is_empty(), "{}", differ.join("\n"));
