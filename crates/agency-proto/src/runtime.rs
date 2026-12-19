@@ -49,7 +49,7 @@ impl RuntimeRequest {
 }
 
 /// The operation and its input. `describe`, `view`, and `decide` are required; `tokenUsage`, `activity`,
-/// `participantMetrics`, `members`, `tickets`, `prioritize`, `createTicket`, `applySettings` and the others are optional, and the node calls one only when `Describe::ops` lists it.
+/// `participantMetrics`, `members`, `tickets`, `prioritize`, `createTicket`, `moveTicket`, `applySettings` and the others are optional, and the node calls one only when `Describe::ops` lists it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "op", rename_all = "camelCase")]
 #[ts(export)]
@@ -114,6 +114,14 @@ pub enum RuntimeCall {
         )]
         #[ts(optional)]
         by_participant: Option<String>,
+    },
+    /// Answered with `Decided`: moves the ticket `target` names (a ticket's `moveWith`) to `status` on the board, for
+    /// the agent `from`, which the node has checked heads the team's unit (agency#4632). A move never goes through
+    /// `Decide`.
+    MoveTicket {
+        target: String,
+        status: crate::view::WorkStatus,
+        from: String,
     },
     /// Answered with `TicketCreated`: makes one ticket on the board (`NewTicket`), at most one for the envelope's `id`.
     /// A ticket is never made through `Decide`.

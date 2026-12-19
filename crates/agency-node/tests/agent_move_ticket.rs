@@ -1,0 +1,110 @@
+//! `move_ticket` of an agent's tools (agency#4632), over loopback: only the agent the org's definition names as the
+//! head of the team's unit moves a ticket of the team's board, and only one the runtime gives a `moveWith`. Every
+//! refusal comes before the runtime is asked to move anything.
+mod common;
+
+use common::talk::{agent, Memory};
+use common::{alice, body, post, put_org_in_units, Running, TOKEN};
+use reqwest::StatusCode;
+use serde_json::{json, Value};
+
+/// alice's org in units, whose team unit `app` is headed by the agent `lead`, with the agents `lead` and `helper` in
+/// the team and a board of two tickets: `app#12`, which the runtime can move, and `app#13`, which it cannot.
+async fn team() -> (Running, Memory) {
+    let (alice, memory) = alice().await;
+    let units = json!([
+        { "id": "top", "label": "Acme", "head": "alice" },
+        { "id": "app", "label": "App", "parent": "top", "head": "lead", "team": { "node": alice.url() } },
+    ]);
+    let agents = json!([
+        { "id": "lead", "label": "Lead", "unit": "app" },
+        { "id": "helper", "label": "Helper", "unit": "app" },
+    ]);
+    put_org_in_units(&alice, units, agents, &[("alice", "top")], "top");
+    let tickets = json!({
+        "org": "acme", "team": "app", "generatedAt": "2026-12-19T00:00:00Z",
+        "epics": [],
+        "withoutEpic": [
+            { "ref": "app#12", "title": "Ship", "status": "next", "moveWith": "app#12", "pullRequests": [] },
+            { "ref": "app#13", "title": "Fix", "status": "next", "pullRequests": [] },
+        ],
+    });
+    {
+        let mut state = memory.lock().unwrap();
+        state.people = vec![agent("lead"), agent("helper")];
+        state.tickets = Some(Ok(serde_json::from_value(tickets).unwrap()));
+    }
+    (alice, memory)
+}
+
+async fn move_ticket(alice: &Running, name: &str, moved: Value) -> (StatusCode, Value) {
+    let path = format!("/api/orgs/acme/teams/app/agents/{name}/move-ticket");
+    body(
+        post(alice, &path, &moved)
+            .header("x-agency-token", TOKEN)
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await
+}
+
+fn moved(memory: &Memory) -> Vec<(String, String, String)> {
+    memory
+        .lock()
+        .unwrap()
+        .moved
+        .iter()
+        .map(|(target, status, from)| {
+            let status = serde_json::to_value(status).unwrap();
+            (target.clone(), status.as_str().unwrap().to_owned(), from.clone())
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn the_head_of_the_teams_unit_moves_a_ticket_through_its_move_target() {
+    let (alice, memory) = team().await;
+    let (status, said) =
+        move_ticket(&alice, "lead", json!({ "ticket": "app#12", "status": "inProgress" })).await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    assert_eq!(
+        moved(&memory),
+        [("app#12".into(), "inProgress".into(), "lead".into())]
+    );
+}
+
+#[tokio::test]
+async fn an_agent_that_does_not_head_the_unit_moves_nothing() {
+    let (alice, memory) = team().await;
+    let (status, said) =
+        move_ticket(&alice, "helper", json!({ "ticket": "app#12", "status": "done" })).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{said}");
+    assert!(said["error"].as_str().unwrap().contains("does not head"), "{said}");
+    assert!(moved(&memory).is_empty());
+}
+
+#[tokio::test]
+async fn a_ticket_the_runtime_cannot_move_or_does_not_have_is_refused_before_it_is_asked() {
+    let (alice, memory) = team().await;
+    let (status, said) =
+        move_ticket(&alice, "lead", json!({ "ticket": "app#13", "status": "done" })).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{said}");
+    let (status, said) =
+        move_ticket(&alice, "lead", json!({ "ticket": "app#99", "status": "done" })).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{said}");
+    let (status, said) =
+        move_ticket(&alice, "lead", json!({ "ticket": "app#12", "status": "closed" })).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{said}");
+    assert!(moved(&memory).is_empty());
+}
+
+#[tokio::test]
+async fn a_runtime_without_tickets_moves_none() {
+    let (alice, memory) = team().await;
+    memory.lock().unwrap().tickets = None;
+    let (status, said) =
+        move_ticket(&alice, "lead", json!({ "ticket": "app#12", "status": "done" })).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{said}");
+    assert!(moved(&memory).is_empty());
+}

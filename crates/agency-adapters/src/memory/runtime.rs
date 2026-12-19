@@ -42,6 +42,9 @@ pub struct MemoryRuntimeState {
     pub prioritized: Vec<(String, PriorityChoice, Id)>,
     /// Whether it answers 404 to `prioritize`, like a runtime that does not list the op.
     pub unprioritizable: bool,
+    /// The tickets it was asked to move, in order: the ticket's target, the status, and the agent that asked. It takes
+    /// every one while it reports tickets, and answers 404 like a runtime without `moveTicket` otherwise.
+    pub moved: Vec<(String, agency_proto::view::WorkStatus, String)>,
     /// The tickets it made, in order, each with the ref it gave: one for each envelope id, as the runtime promises.
     pub created: Vec<(agency_proto::create_ticket::NewTicket, String)>,
     /// How many `createTicket` calls it still answers 503 to after it made the ticket, like a runtime whose
@@ -387,6 +390,25 @@ impl TeamRuntime for MemoryRuntime {
         state
             .prioritized
             .push((target.to_owned(), priority, by.clone()));
+        Ok(())
+    }
+
+    async fn move_ticket(
+        &self,
+        _team: &HostedTeam,
+        from: &str,
+        target: &str,
+        status: agency_proto::view::WorkStatus,
+    ) -> Result<(), RuntimeError> {
+        let mut state = self.0.lock().map_err(|_| poisoned())?;
+        if state.tickets.is_none() {
+            return Err(agency_core::ports::not_offered(
+                agency_proto::agent_tools::MOVE_TICKET_OP,
+            ));
+        }
+        state
+            .moved
+            .push((target.to_owned(), status, from.to_owned()));
         Ok(())
     }
 

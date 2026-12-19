@@ -5,7 +5,7 @@ use super::page_template::{self, PAGE_TEMPLATE};
 use super::request_page::{self, GUIDE, PAGE_GUIDE};
 use super::Agent;
 use crate::page_check::PageCheck;
-use agency_proto::agent_tools::{AgentClose, AgentReply, AgentTalkReply, Ask};
+use agency_proto::agent_tools::{AgentClose, AgentMoveTicket, AgentReply, AgentTalkReply, Ask};
 use agency_proto::explanation::PART_TYPES;
 use serde_json::{json, Map, Value};
 
@@ -17,6 +17,7 @@ const TALK_REPLY: &str = "talk_reply";
 /// What an agent is told when its answer was held (agency#1544): why, that the member did not see it, and what to do.
 const HELD_ANSWER: &str = "Your answer looked as if it held a secret, so it was held back and not shown to the member. Write it again without the secret, and answer the same message again with talk_reply.";
 const CLOSE_REQUEST: &str = "close_request";
+const MOVE_TICKET: &str = "move_ticket";
 const MESSAGE_AGENT: &str = "message_agent";
 const MY_MESSAGES: &str = "my_messages";
 const FUNDING_FORECAST: &str = "funding_forecast";
@@ -161,6 +162,22 @@ fn close_request() -> Value {
     })
 }
 
+fn move_ticket() -> Value {
+    json!({
+        "name": MOVE_TICKET,
+        "description": "Move a ticket of your team's board to another status, if you head your team's unit in the org: the node refuses any other agent, and a ticket the team's runtime cannot move. Name the ticket by its ref, as the board gives it.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ticket": { "type": "string", "description": "The ticket's ref, such as app#12" },
+                "status": { "type": "string", "enum": ["backlog", "next", "inProgress", "release", "done"] }
+            },
+            "required": ["ticket", "status"],
+            "additionalProperties": false
+        }
+    })
+}
+
 fn talk_reply() -> Value {
     json!({
         "name": TALK_REPLY,
@@ -247,6 +264,7 @@ pub fn list(reads_numbers: bool) -> Vec<Value> {
         reply(),
         directory(),
         close_request(),
+        move_ticket(),
         talk_reply(),
         message_agent(),
         my_messages(),
@@ -332,6 +350,7 @@ pub async fn call<N: NodeCalls>(
         )),
         TALK_REPLY => answer_message(node, &base, given).await,
         CLOSE_REQUEST => close(node, &base, given).await,
+        MOVE_TICKET => move_to(node, &base, given).await,
         MESSAGE_AGENT => write_to_agent(node, &base, given).await,
         MY_MESSAGES => Ok(answered(
             node.get(&format!("{base}/agent-messages")).await,
@@ -378,6 +397,15 @@ async fn close<N: NodeCalls>(node: &N, base: &str, given: Value) -> Result<Value
     let answer = node.post(&format!("{base}/close"), body).await;
     Ok(answered(answer, |_| {
         format!("Closed request {}.", close.request)
+    }))
+}
+
+async fn move_to<N: NodeCalls>(node: &N, base: &str, given: Value) -> Result<Value, Value> {
+    let moved: AgentMoveTicket = arguments(given, "a ticket and a status")?;
+    let body = serde_json::to_value(&moved).unwrap_or_default();
+    let answer = node.post(&format!("{base}/move-ticket"), body).await;
+    Ok(answered(answer, |_| {
+        format!("Asked the team's runtime to move ticket {}.", moved.ticket)
     }))
 }
 

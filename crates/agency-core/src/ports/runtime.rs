@@ -10,6 +10,7 @@ use agency_proto::runtime::{Describe, RuntimeError, WriteId};
 use agency_proto::runtime_members::RuntimeMembers;
 use agency_proto::team_settings::{ApplySettings, SettingsApplied};
 use agency_proto::tickets::Tickets;
+use agency_proto::view::WorkStatus;
 use agency_proto::{Id, RuntimeDecision, TeamView, Timestamp, TokenUsage};
 use async_trait::async_trait;
 
@@ -89,6 +90,17 @@ pub trait TeamRuntime: Send + Sync {
         priority: PriorityChoice,
         by: &Id,
         by_participant: Option<&str>,
+    ) -> Result<(), RuntimeError>;
+
+    /// Moves the ticket `target` names (its `moveWith`) to `status` on the board, for the agent `from`, which the node
+    /// has checked heads the team's unit. A runtime that cannot move tickets answers 404, as a `PartialRuntime` that
+    /// does not implement it does.
+    async fn move_ticket(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        target: &str,
+        status: WorkStatus,
     ) -> Result<(), RuntimeError>;
 
     /// Makes one ticket on the team's board, as `ticket.by` (the team's owner), and gives its item reference. The
