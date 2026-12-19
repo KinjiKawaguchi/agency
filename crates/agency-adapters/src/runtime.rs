@@ -12,8 +12,8 @@ use agency_core::views::{check_view, LeftOutSaid};
 use agency_proto::activity::{Activity, MAX_LIMIT};
 use agency_proto::agent_message::{RuntimeMessageFromAgent, AGENT_MESSAGE_OP};
 use agency_proto::agent_tools::{
-    AgentClose, AgentReply, AgentTalkReply, Ask, Asked, TalkReplied, ASK_OP, CLOSE_OP, REPLY_OP,
-    TALK_REPLY_OP,
+    AgentClose, AgentReply, AgentTalkReply, Ask, Asked, TalkReplied, ASK_OP, CLOSE_OP,
+    MOVE_TICKET_OP, REPLY_OP, TALK_REPLY_OP,
 };
 use agency_proto::clock;
 use agency_proto::conversation::{
@@ -33,7 +33,7 @@ use agency_proto::runtime_members::RuntimeMembers;
 use agency_proto::talk_settings::TALK_SETTINGS_OP;
 use agency_proto::team_settings::{ApplySettings, SettingsApplied, APPLY_SETTINGS_OP};
 use agency_proto::tickets::Tickets;
-use agency_proto::view::{LeftOut, Request};
+use agency_proto::view::{LeftOut, Request, WorkStatus};
 use agency_proto::{
     Id, RuntimeCall, RuntimeDecision, RuntimeRequest, RuntimeResponse, TeamView, Timestamp,
     TokenUsage, RUNTIME_VERSION,
@@ -855,6 +855,40 @@ impl TeamRuntime for CommandRuntime {
             .invalidate_and_refresh(team, tickets_run(&self.inner, team));
         self.inner
             .record_call("runtime prioritize", started, &result);
+        result
+    }
+
+    /// Called only if the runtime listed `moveTicket` in `describe`; otherwise 404 without running the command. The
+    /// team's kept tickets are dropped and read again, whatever the answer, as for `prioritize`.
+    async fn move_ticket(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        target: &str,
+        status: WorkStatus,
+    ) -> Result<(), RuntimeError> {
+        let started = Instant::now();
+        let result = async {
+            if !self.inner.lists_op(team, MOVE_TICKET_OP).await? {
+                return Err(agency_core::ports::not_offered(MOVE_TICKET_OP));
+            }
+            let call_with = RuntimeCall::MoveTicket {
+                target: target.to_owned(),
+                status,
+                from: from.to_owned(),
+            };
+            let sent = call::<Decided>(&team.runtime, &request(team, call_with))
+                .await
+                .map(|_| ());
+            self.inner.observe(team, &sent);
+            sent
+        }
+        .await;
+        self.inner
+            .tickets
+            .invalidate_and_refresh(team, tickets_run(&self.inner, team));
+        self.inner
+            .record_call("runtime moveTicket", started, &result);
         result
     }
 
