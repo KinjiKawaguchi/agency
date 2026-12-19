@@ -59,26 +59,45 @@ pub(crate) fn check<T: Serialize + DeserializeOwned>(
 }
 
 /// The stored definition of `org`, for a federation route before it checks any signature (agency#5055). A definition
-/// this node keeps and cannot read is refused as an org it does not have: the same answer, after one signature check
-/// as costly as the one an unknown org spends, so that what a non-member learns never depends on the stored state of
-/// the org. The cause stays in the node's log.
+/// this node keeps and cannot read is taken for none, and its cause goes to the node's log: the route then refuses as it
+/// refuses an org the node does not have, with the same checks spent, so that what a non-member learns, and how long it
+/// waits, never depends on the stored state of the org.
 pub fn stored_definition(
     node: &crate::node::Node,
     org: &agency_proto::Id,
-) -> Result<Option<std::sync::Arc<agency_proto::org::SignedOrg>>, Error> {
-    node.store().load_org_shared(org).map_err(|error| {
-        spend_one_check();
-        refused(format!(
-            "a federation request in {org}, whose stored definition this node cannot read: {}",
-            error.message
-        ))
-    })
+) -> Option<std::sync::Arc<agency_proto::org::SignedOrg>> {
+    node.store()
+        .load_org_shared(org)
+        .unwrap_or_else(|error| {
+            node.journal().warn(
+                "federation",
+                &format!(
+                    "a federation request in {org} is answered as for an org this node does not have, since its stored definition cannot be read: {}",
+                    error.message
+                ),
+            );
+            None
+        })
 }
 
-/// One signature check on the stand-in key that fails, as costly as a real one.
-fn spend_one_check() {
-    static SIGNATURE: OnceLock<String> = OnceLock::new();
-    let signature =
-        SIGNATURE.get_or_init(|| AccountKey::from_seed([0x5b; 32]).sign(b"agency/unseen"));
-    let _ = stand_in_key().verify(b"agency/unseen", signature);
+/// Who a check that is shared by a federation route and the node's own paths is made for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Asker {
+    /// Another node or a caller of a federation route: a stored definition this node cannot read is taken for none
+    /// (`stored_definition`).
+    Federation,
+    /// The node's owner or the node itself: a stored definition it cannot read is the error that says why.
+    Owner,
+}
+
+/// The stored definition of `org` as `asker` is answered from.
+pub fn definition_for(
+    node: &crate::node::Node,
+    org: &agency_proto::Id,
+    asker: Asker,
+) -> Result<Option<std::sync::Arc<agency_proto::org::SignedOrg>>, Error> {
+    match asker {
+        Asker::Federation => Ok(stored_definition(node, org)),
+        Asker::Owner => node.store().load_org_shared(org),
+    }
 }

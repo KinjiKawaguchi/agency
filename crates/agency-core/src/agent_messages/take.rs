@@ -26,10 +26,13 @@ pub async fn accept_notice(
     auth: &ReadAuth,
 ) -> Result<Accepted> {
     let path = routes::agent_notice(org, team, from_team, id);
-    let doc = crate::unseen::stored_definition(node, org)?;
+    let doc = crate::unseen::stored_definition(node, org);
     let definition = doc.as_ref().map(|doc| &doc.body);
     // A team that moved away is still read as here until the read is verified, so that its refusal names where it went.
-    let is_here = node.runs_here(org, team) || node.team_moved_to(org, team)?.is_some();
+    // Without a definition the read is refused whatever it reads, so where the team went is asked only with one: a
+    // stored state this node cannot read is never asked again before the read is refused (agency#5055).
+    let is_here = node.runs_here(org, team)
+        || (definition.is_some() && node.team_moved_to(org, team)?.is_some());
     verify_read_once(node, definition, is_here, auth, "POST", &path)?;
     let definition = definition.ok_or_else(|| Error::internal("the org's definition is gone"))?;
     crate::team_moves::refuse_if_moved_away(node, org, team)?;

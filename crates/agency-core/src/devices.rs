@@ -297,9 +297,14 @@ pub fn device_list(node: &Node) -> Result<DeviceList> {
 }
 
 /// The org's current definition, when `signed` is a device change that one of its keys signed; else the refusal that tells
-/// a caller nothing (see `unseen`).
-fn signed_device_change(node: &Node, org: &Id, signed: &Signed<DeviceChange>) -> Result<SignedOrg> {
-    let current = node.store().load_org(org)?;
+/// a caller nothing (see `unseen`). `asker` says how a stored definition this node cannot read is taken.
+fn signed_device_change(
+    node: &Node,
+    org: &Id,
+    signed: &Signed<DeviceChange>,
+    asker: unseen::Asker,
+) -> Result<SignedOrg> {
+    let current = unseen::definition_for(node, org, asker)?.map(|doc| (*doc).clone());
     let key = current
         .as_ref()
         .and_then(|current| device_change_key(&current.body, signed));
@@ -328,14 +333,15 @@ fn signed_device_change(node: &Node, org: &Id, signed: &Signed<DeviceChange>) ->
 const ROOT_ASKS: &str = "the org's root key asks for the owner's presence";
 
 /// On the root key's node: checks a device change and writes it into the next version. A refused or held change is
-/// written to the node's journal (`change_log`).
+/// written to the node's journal (`change_log`). `asker` says whether another node or the owner sent it.
 pub async fn accept_device_change(
     node: &Node,
     org: &Id,
     signed: Signed<DeviceChange>,
+    asker: unseen::Asker,
 ) -> Result<RootAnswer> {
     let named = change_log::named(&signed);
-    let (answer, held) = decide_device_change(node, org, signed)
+    let (answer, held) = decide_device_change(node, org, signed, asker)
         .await
         .inspect_err(|error| change_log::note_refused(node, &named, error))?;
     if let Some(why) = held {
@@ -349,13 +355,14 @@ async fn decide_device_change(
     node: &Node,
     org: &Id,
     signed: Signed<DeviceChange>,
+    asker: unseen::Asker,
 ) -> Result<(RootAnswer, Option<&'static str>)> {
     // Anyone can send a device change, so the signature is checked before the write lock, which only a
     // change a key of the org signed waits for. The org is read again under the lock.
-    signed_device_change(node, org, &signed)?;
+    signed_device_change(node, org, &signed, asker)?;
     let _versions = crate::orgs::hold_versions(node, org)?;
     let _guard = node.write_lock().lock().await;
-    let current = signed_device_change(node, org, &signed)?;
+    let current = signed_device_change(node, org, &signed, asker)?;
     if !is_root(node, &current) {
         return Err(Error::new(
             ErrorKind::Forbidden,
@@ -505,16 +512,18 @@ pub async fn submit_device_change_as(
     let current = checked_here(node, caller, &signed)
         .inspect_err(|error| change_log::note_refused(node, &change_log::named(&signed), error))?;
     if is_root(node, &current) {
-        return Ok(match accept_device_change(node, &org, signed).await? {
-            RootAnswer::Signed(_) => DeviceChangeResult {
-                outcome: DeviceChangeOutcome::Applied,
-                message: None,
+        return Ok(
+            match accept_device_change(node, &org, signed, unseen::Asker::Owner).await? {
+                RootAnswer::Signed(_) => DeviceChangeResult {
+                    outcome: DeviceChangeOutcome::Applied,
+                    message: None,
+                },
+                RootAnswer::Pending(pending) => DeviceChangeResult {
+                    outcome: DeviceChangeOutcome::Pending,
+                    message: Some(pending.message),
+                },
             },
-            RootAnswer::Pending(pending) => DeviceChangeResult {
-                outcome: DeviceChangeOutcome::Pending,
-                message: Some(pending.message),
-            },
-        });
+        );
     }
     let root_node = node
         .config()

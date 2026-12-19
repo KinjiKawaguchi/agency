@@ -1,6 +1,7 @@
 //! A non-member gets the same answer on every federation route whatever the stored state of the org (agency#5055): a
-//! stored definition that does not parse is answered as an org the node does not have, and the node's log keeps the
-//! cause. One row for each route, each compared with the same request for an org the node does not have.
+//! stored definition that does not parse, or that this node may not read, is answered as an org the node does not have,
+//! and the node's log keeps the cause. One row for each route and state, each compared with the same request for an org
+//! the node does not have.
 mod common;
 
 use agency_proto::org::{OrgDefinition, Root};
@@ -41,6 +42,7 @@ fn routes() -> Vec<(Method, String)> {
         get(&format!("{team}/agent-message-copies")),
         get(&format!("{team}/conversations")),
         post(&format!("{agent}/ask")),
+        post(&format!("{agent}/move-ticket")),
         get(&format!("{agent}/requests")),
         post(&format!("{agent}/reply")),
         post(&format!("{agent}/close")),
@@ -137,20 +139,44 @@ async fn answer(alice: &Running, method: &Method, path: &str, org: &str) -> (Sta
     (response.status(), response.text().await.unwrap())
 }
 
+/// A stored state of the org's definition that the node cannot use.
+#[derive(Clone, Copy, Debug)]
+enum Stored {
+    /// Bytes that do not parse.
+    NotParsing,
+    /// A file this node may not read (mode 000).
+    NotReadable,
+}
+
+fn put(alice: &Running, stored: Stored) {
+    let file = alice.data_dir().join("orgs").join("acme.json");
+    match stored {
+        Stored::NotParsing => std::fs::write(&file, b"{ not a definition").unwrap(),
+        Stored::NotReadable => {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+            assert!(
+                std::fs::read(&file).is_err(),
+                "the test runs as a user that mode 000 keeps out"
+            );
+        }
+    }
+}
+
 #[tokio::test]
-async fn a_stored_definition_that_does_not_parse_is_answered_as_an_org_the_node_does_not_have() {
-    let (alice, _) = alice().await;
-    std::fs::write(
-        alice.data_dir().join("orgs").join("acme.json"),
-        b"{ not a definition",
-    )
-    .unwrap();
+async fn a_stored_definition_the_node_cannot_use_is_answered_as_an_org_the_node_does_not_have() {
     let mut differ = vec![];
-    for (method, path) in routes() {
-        let broken = answer(&alice, &method, &path, "acme").await;
-        let unknown = answer(&alice, &method, &path, "nobody").await;
-        if broken != unknown {
-            differ.push(format!("{method} {path}: {broken:?} where an unknown org gets {unknown:?}"));
+    for stored in [Stored::NotParsing, Stored::NotReadable] {
+        let (alice, _) = alice().await;
+        put(&alice, stored);
+        for (method, path) in routes() {
+            let broken = answer(&alice, &method, &path, "acme").await;
+            let unknown = answer(&alice, &method, &path, "nobody").await;
+            if broken != unknown {
+                differ.push(format!(
+                    "{stored:?}: {method} {path}: {broken:?} where an unknown org gets {unknown:?}"
+                ));
+            }
         }
     }
     assert!(differ.is_empty(), "{}", differ.join("\n"));

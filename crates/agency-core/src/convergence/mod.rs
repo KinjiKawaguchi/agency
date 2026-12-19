@@ -34,7 +34,7 @@ pub async fn read_convergence(
     auth: &ReadAuth,
     path: &str,
 ) -> Result<NodeConvergence> {
-    let doc = crate::unseen::stored_definition(node, org)?;
+    let doc = crate::unseen::stored_definition(node, org);
     verify_read_once(
         node,
         doc.as_ref().map(|doc| &doc.body),
