@@ -3,7 +3,7 @@
 use super::org_changes::{Applied, UnitHolder};
 use super::Agent;
 use agency_adapters::files::DataDir;
-use agency_core::agent_unit_changes::apply_as_agent;
+use agency_core::agent_unit_changes::{apply_as_agent, set_figures_as_agent, UnitFigures};
 use agency_core::reorganize::Reorganization;
 use agency_core::unit_changes::Sent;
 use agency_core::Node;
@@ -119,16 +119,34 @@ impl UnitHolder for HeldUnit {
         let sent = apply_as_agent(
             &node, &self.org, &self.unit, &agent, &self.key, note, &change,
         )
-        .await
-        .map_err(|error| error.to_string())?;
-        Ok(match sent {
-            Sent::Marked(doc) => Applied::Marked {
-                version: doc.body.version,
-            },
-            Sent::Held(held) => Applied::Held {
-                pending: held.pending,
-                message: held.message,
-            },
-        })
+        .await;
+        applied(sent)
     }
+
+    async fn set_figures(
+        &self,
+        figures: UnitFigures,
+        note: Option<String>,
+    ) -> Result<Applied, String> {
+        let agent = self.agent()?;
+        let node = self.node()?;
+        let sent = set_figures_as_agent(
+            &node, &self.org, &self.unit, &agent, &self.key, note, &figures,
+        )
+        .await;
+        applied(sent)
+    }
+}
+
+/// What the root's node did, in the tool's terms.
+fn applied(sent: agency_core::Result<Sent>) -> Result<Applied, String> {
+    Ok(match sent.map_err(|error| error.to_string())? {
+        Sent::Marked(doc) => Applied::Marked {
+            version: doc.body.version,
+        },
+        Sent::Held(held) => Applied::Held {
+            pending: held.pending,
+            message: held.message,
+        },
+    })
 }

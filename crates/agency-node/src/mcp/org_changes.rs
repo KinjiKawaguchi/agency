@@ -3,6 +3,7 @@
 //! version with the change the agent states, and sends it to the root's node, which marks it, holds it for its owner, or
 //! refuses it: the root's node is what decides, against the delegation's reach and limits, never this server.
 use super::Agent;
+use agency_core::agent_unit_changes::UnitFigures;
 use agency_core::reorganize::Reorganization;
 use async_trait::async_trait;
 use serde_json::{json, Value};
@@ -27,6 +28,12 @@ pub trait UnitHolder: Send + Sync {
     /// The change in words, as the owner's notice will say it, read from the version this node holds now.
     fn described(&self, change: &Reorganization) -> Vec<String>;
     async fn apply(&self, change: Reorganization, note: Option<String>) -> Result<Applied, String>;
+    /// Signs `figures` (budgets and targets of the units below) as one version and sends it, as `apply` does.
+    async fn set_figures(
+        &self,
+        figures: UnitFigures,
+        note: Option<String>,
+    ) -> Result<Applied, String>;
 }
 
 /// The tool, for an agent whose server holds a delegated unit's key.
@@ -91,7 +98,7 @@ struct Arguments {
     note: Option<String>,
 }
 
-fn said(text: String, is_error: bool) -> Value {
+pub(super) fn said(text: String, is_error: bool) -> Value {
     json!({ "content": [{ "type": "text", "text": text }], "isError": is_error })
 }
 
@@ -110,7 +117,17 @@ pub async fn call(agent: &Agent, holder: &dyn UnitHolder, given: Value) -> Value
     }
     let described = holder.described(&change);
     let unit = holder.unit();
-    match holder.apply(change, note).await {
+    answered(agent, &unit, holder.apply(change, note).await, &described)
+}
+
+/// What the tool says of what the root's node did with a version below `unit`, followed by the change in words.
+pub(super) fn answered(
+    agent: &Agent,
+    unit: &str,
+    applied: Result<Applied, String>,
+    described: &[String],
+) -> Value {
+    match applied {
         Ok(Applied::Marked { version }) => said(
             format!(
                 "The root's node marked the change below unit {unit} of org {} as version {version}; the owner is told.\n{}",

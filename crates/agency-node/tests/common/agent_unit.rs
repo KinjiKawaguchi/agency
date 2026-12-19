@@ -44,6 +44,12 @@ pub async fn delegated_pair(
     .await
 }
 
+/// As `delegated_on_two_nodes`, with a weekly budget ceiling of `ceiling` dollars for the subtree.
+pub async fn delegated_with_ceiling(ceiling: u32) -> (Running, Running) {
+    delegated_pair_limited(|delegation| delegation.with_limits(5, 50, 0, 10).with_ceiling(ceiling))
+        .await
+}
+
 /// alice's org delegated as `delegated` does, with no limit on counts at all (agency#4216).
 pub async fn delegated_without_limits() -> Running {
     delegated_pair_limited(|delegation| delegation).await.0
