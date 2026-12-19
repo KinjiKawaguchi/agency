@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.24.0](https://github.com/KinjiKawaguchi/agency/compare/v0.23.0...v0.24.0) (2026-12-19)
+
+
+### Features
+
+* **agent-key:** sign-verdict and verify-verdict for a reader's PASS ([#4993](https://github.com/KinjiKawaguchi/agency/issues/4993)) ([28684ed](https://github.com/KinjiKawaguchi/agency/commit/28684edc4528ab3d8771a4ef323fe7b16b81e954))
+* **agents:** moveTicket for the agent a team's unit is delegated to ([#5015](https://github.com/KinjiKawaguchi/agency/issues/5015)) ([5cab38e](https://github.com/KinjiKawaguchi/agency/commit/5cab38e3ccde2d8766b8c40cc81c98643652f025))
+* **core:** a node runs its teams with the runtime its org names ([#5069](https://github.com/KinjiKawaguchi/agency/issues/5069)) ([933583a](https://github.com/KinjiKawaguchi/agency/commit/933583abaaf3322b4e6763496f17a00c787d4b12))
+* **core:** a node takes its threshold and readers from its home org ([#5048](https://github.com/KinjiKawaguchi/agency/issues/5048)) ([1d96959](https://github.com/KinjiKawaguchi/agency/commit/1d96959264d86f7d60b622070f177e016ad8d2bd))
+* **core:** hand a team's practices and its agents' settings to the harness ([#4998](https://github.com/KinjiKawaguchi/agency/issues/4998)) ([38f5b68](https://github.com/KinjiKawaguchi/agency/commit/38f5b68d7720877f253f8a0808314d19e8f2c646))
+* **inbox:** show questions and decisions as one kind ([#4675](https://github.com/KinjiKawaguchi/agency/issues/4675)) ([8921bfd](https://github.com/KinjiKawaguchi/agency/commit/8921bfd1497df08660aec088b4eec58bf682fd11))
+* **mcp:** set_budgets_and_targets, so an agent sets its units' figures through a tool ([#4994](https://github.com/KinjiKawaguchi/agency/issues/4994)) ([c75735d](https://github.com/KinjiKawaguchi/agency/commit/c75735daa97bf8a6b34b8045a948b61558cd95f4))
+* **node:** prove each call that changes a team's work ([#5119](https://github.com/KinjiKawaguchi/agency/issues/5119)) ([ea9b69d](https://github.com/KinjiKawaguchi/agency/commit/ea9b69db2a64f0a8ec9d5d7455ecc3250227ed0f))
+* **page-libs:** give each member their own share of page-library pins ([#4997](https://github.com/KinjiKawaguchi/agency/issues/4997)) ([12555fd](https://github.com/KinjiKawaguchi/agency/commit/12555fdf56efa4b6241fe6032aa96fa9a2b90c93))
+* **proto:** the org's nodes in its definition, written by the root ([#5017](https://github.com/KinjiKawaguchi/agency/issues/5017)) ([2ec87cf](https://github.com/KinjiKawaguchi/agency/commit/2ec87cf1add89d6ffe17a03d5c8ecf085cb44f24))
+* **runtime:** hand a team the latest number of its aimed KPIs ([#5118](https://github.com/KinjiKawaguchi/agency/issues/5118)) ([4e0b545](https://github.com/KinjiKawaguchi/agency/commit/4e0b545f25a2e703d9c5b4496be58eed7e0ab29f))
+* **runtime:** prove the view that carries a team's figures ([#5125](https://github.com/KinjiKawaguchi/agency/issues/5125)) ([e51c60c](https://github.com/KinjiKawaguchi/agency/commit/e51c60cd2d1d11035ba93e6c33e81ada5460aa83))
+* **web:** a stale plugin panel shows its last answer with its time, an unreadable one its reason ([#4918](https://github.com/KinjiKawaguchi/agency/issues/4918)) ([b1032ab](https://github.com/KinjiKawaguchi/agency/commit/b1032abf19ff1e9be98e6ebafde6e6cb1f60a481))
+
+
+### Bug fixes
+
+* **clients:** say 組織の鍵 for the root key in history and members ([#4940](https://github.com/KinjiKawaguchi/agency/issues/4940)) ([b0d68ba](https://github.com/KinjiKawaguchi/agency/commit/b0d68ba98461a2874d9a62f9d489d08f33fbd708))
+* **core:** same federation answer for a non-member whatever is stored ([#5061](https://github.com/KinjiKawaguchi/agency/issues/5061)) ([0359a22](https://github.com/KinjiKawaguchi/agency/commit/0359a22e3709383689c421d564be723b09db9337))
+* **node:** bound the proof's integers to what every reader holds exactly ([#5124](https://github.com/KinjiKawaguchi/agency/issues/5124)) ([28e49f3](https://github.com/KinjiKawaguchi/agency/commit/28e49f35180f2dc33551020e03377551ad21bae3))
+* **node:** name the real sequencer-key-set command when a unit key needs one ([#4939](https://github.com/KinjiKawaguchi/agency/issues/4939)) ([af61b36](https://github.com/KinjiKawaguchi/agency/commit/af61b3695315a38bb561f8ee15915d9dbf9bf013)), closes [#4127](https://github.com/KinjiKawaguchi/agency/issues/4127)
+* **page-libs:** keep the last page-library pins for the owner's reads ([#4914](https://github.com/KinjiKawaguchi/agency/issues/4914)) ([d8168fd](https://github.com/KinjiKawaguchi/agency/commit/d8168fdf418c80a2896378b4f604189e8ef85304))
+
+
+### Performance
+
+* **web:** abort page library requests past the 8 MiB total ([#4946](https://github.com/KinjiKawaguchi/agency/issues/4946)) ([afbdb83](https://github.com/KinjiKawaguchi/agency/commit/afbdb83f4fc030780227a7d8d6971117cb424119))
+
+
+### Documentation
+
+* **proto:** an agent proposes a plugin and the owner adds it ([#4915](https://github.com/KinjiKawaguchi/agency/issues/4915)) ([745f0bd](https://github.com/KinjiKawaguchi/agency/commit/745f0bdf6ede57b24e4b04fce6fc7968aaa7cfb4))
+
 ## [0.23.0](https://github.com/KinjiKawaguchi/agency/compare/v0.22.0...v0.23.0) (2026-12-18)
 
 
