@@ -17,7 +17,7 @@ dependencies = [
 
 [[package]]
 name = "agency-proto"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "base64",
  "ed25519-dalek",
