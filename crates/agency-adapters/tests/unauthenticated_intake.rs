@@ -235,16 +235,26 @@ async fn a_device_change_no_key_of_the_org_signed_is_refused_without_the_lock() 
         ("alice", &mallory, "a key that is not the person's"),
         ("mallory", &mallory, "a stranger"),
     ] {
-        let error = accept_device_change(&alice.node, &id("acme"), device_change(account, signer))
-            .await
-            .unwrap_err();
+        let error = accept_device_change(
+            &alice.node,
+            &id("acme"),
+            device_change(account, signer),
+            agency_core::unseen::Asker::Federation,
+        )
+        .await
+        .unwrap_err();
         assert_eq!(error.kind, ErrorKind::NotFound, "{what}");
     }
     assert_eq!(alice.takers(), 0);
 
-    accept_device_change(&alice.node, &id("acme"), device_change("alice", &laptop()))
-        .await
-        .unwrap();
+    accept_device_change(
+        &alice.node,
+        &id("acme"),
+        device_change("alice", &laptop()),
+        agency_core::unseen::Asker::Federation,
+    )
+    .await
+    .unwrap();
     assert_eq!(
         alice.takers(),
         1,
@@ -364,7 +374,15 @@ async fn a_device_change_whose_key_was_removed_while_it_waited_for_the_lock_is_r
     let queued = alice.clone();
     let answer = answered_after_a_change(
         &alice,
-        async move { accept_device_change(&queued.node, &id("acme"), change).await },
+        async move {
+            accept_device_change(
+                &queued.node,
+                &id("acme"),
+                change,
+                agency_core::unseen::Asker::Federation,
+            )
+            .await
+        },
         |fixture| {
             // The request holds the lock of the org's versions while it waits for the write lock, so the change is
             // written as a writer that takes no versions lock does (a node keeping the root's answer).

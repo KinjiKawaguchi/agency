@@ -2,6 +2,7 @@
 use super::{Department, Device, Person, Root, TeamPlace};
 use crate::ids::Id;
 use crate::keys::PublicKey;
+use crate::org_nodes::OrgNode;
 use crate::org_units::{Agent, OrgUnit};
 use crate::outcome::Kpi;
 use crate::seat::{External, Seat};
@@ -67,6 +68,11 @@ pub struct OrgDefinition {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<Id>>", optional)]
     pub(crate) retired_agents: Vec<Id>,
+    /// The org's nodes as it describes them, in a definition written in units (capability `orgNodes`): what each is
+    /// called, the kind of runtime it runs, its funding rules. Only the root key changes them. Left out when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<OrgNode>>", optional)]
+    pub(crate) nodes: Vec<OrgNode>,
     pub at: String,
 }
 
@@ -101,6 +107,7 @@ impl OrgDefinition {
             units: vec![],
             agents: vec![],
             retired_agents: vec![],
+            nodes: vec![],
             at,
         }
     }

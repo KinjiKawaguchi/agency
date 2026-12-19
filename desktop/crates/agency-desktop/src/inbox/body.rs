@@ -12,8 +12,7 @@ pub(super) fn bar(width: f32, cx: &App) -> Div {
 
 pub(super) fn group_label(words: Words, group: Group) -> &'static str {
     match group {
-        Group::Decision => words.decision(),
-        Group::Question => words.question(),
+        Group::Request => words.request(),
         Group::Signature => words.signature(),
     }
 }

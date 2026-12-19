@@ -5,9 +5,11 @@ mod common;
 use agency_core::guests::{self, Guest};
 use agency_core::orgs;
 use agency_proto::org::TeamPlace;
+use agency_proto::page::LibraryUrl;
+use agency_proto::view::Request;
 use agency_proto::{AccountKey, Timestamp};
 use common::access::{access_token, PUBLIC_HOST};
-use common::guests::{call, with_guest, CAROL};
+use common::guests::{call, with_guest, with_guest_and_runtime, CAROL};
 use common::handoff::{confirm, loopback, VERIFIER};
 use common::id;
 use reqwest::Method;
@@ -529,4 +531,33 @@ async fn a_guest_has_a_library_fetched_only_when_a_page_of_its_own_view_names_it
         !alice.data_dir().join("page-libs").exists(),
         "nothing was fetched or kept for a library no page of the guest's view names"
     );
+}
+
+const REACT: &str = "https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js";
+
+/// A request for carol (`finance`) whose page loads `library`, waiting for her answer.
+fn request_with_a_page(alice: &common::Running, library: &str) -> Request {
+    serde_json::from_value(json!({
+        "id": "a-1", "kind": "question", "title": "Read the chart?", "context": "", "from": "lead", "to": "finance",
+        "createdAt": alice.node.now_text(), "blocks": [], "options": [],
+        "explanation": {
+            "summary": "Read the chart?",
+            "background": { "about": "A chart of the spread.", "whyNow": "The review is on 11/26.", "ifNobodyDecides": "Nothing." },
+            "parts": [],
+            "page": { "html": format!("<script src=\"{library}\"></script>"), "fallback": "A chart." }
+        },
+        "answerWith": { "kind": "answer", "target": "a-1" }
+    }))
+    .unwrap()
+}
+
+#[tokio::test]
+async fn a_library_is_named_for_a_guest_once_a_page_of_its_own_view_names_it() {
+    let (alice, _, memory) = with_guest_and_runtime().await;
+    let carol = Guest::new(CAROL, id("acme"), id("carol"));
+    let react = LibraryUrl::parse(REACT).unwrap();
+    let names = || agency_core::guest_reads::names_library(&alice.node, &carol, &react);
+    assert!(!names().await, "no page names it yet");
+    memory.lock().unwrap().asked.push(request_with_a_page(&alice, REACT));
+    assert!(names().await, "a page of a request carol answers names it");
 }

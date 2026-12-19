@@ -347,8 +347,9 @@ pub enum NotReplaced {
 /// How many names after the book's own a replacement tries before it gives up: a key the provider holds under each is left as it is.
 const MOST_NAMES_TRIED: u32 = 16;
 
-/// A new key for `scope`, which the node removed the old one of (`removed` is the public key it said was removed), and
-/// the book that keeps it. It happens only here, and only for a pair whose kept key is `removed`:
+/// A new key for `scope`, in place of the kept key `removed`: the one the node said was removed, or the one the platform no
+/// longer holds or refuses, found so again at the person's press for a new key on the pairing page. It happens only here,
+/// and only for a pair whose kept key is `removed`:
 /// - the new key is made under a name of its own (the generation after the highest the pair has used, which never goes down;
 ///   a key the provider holds under a name the book does not, which a stopped run left, is not touched and the next name
 ///   is tried) and qualified as any key is. A qualified key is held in hardware

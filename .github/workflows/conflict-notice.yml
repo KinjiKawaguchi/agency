@@ -1,0 +1,45 @@
+name: conflict-notice
+
+# Tells the owner of an open pull request that conflicts with main, since GitHub starts no check on one that cannot be merged and none fails (agency#3258):
+# a pull request waited two hours for a run that never came, after another merged into the same files. After each push to main, every open pull request
+# into main that is not a draft, a bot's or a train is merged with main's commit by `git merge-tree`, and one that conflicts gets a comment that names its
+# owner (the owner line of its body, scripts/ci/pr-owner.sh) and the files in conflict, once per head (scripts/ci/conflict_notice.py). The timer is a
+# backstop for a push whose run did not start.
+#
+# The job holds a token that writes comments and runs main's script only: the heads of the pull requests are fetched as data and merged by git, which runs
+# none of their code (no checkout, no hook, no merge driver of theirs).
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time, so that two runs never tell the same head at once; a newer one waits and then reads the comments the older one wrote.
+concurrency:
+  group: conflict-notice
+  cancel-in-progress: false
+
+jobs:
+  notice:
+    # A run by hand from another branch would read that branch's script: the script is the default branch's.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # The whole history of main, so that git finds where each pull request left it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Tell the owners of the pull requests that conflict with main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MAIN_SHA: ${{ github.sha }}
+        run: python3 -I -B scripts/ci/conflict_notice.py

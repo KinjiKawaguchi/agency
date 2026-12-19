@@ -139,7 +139,7 @@ async fn settings_the_plugin_no_longer_takes_make_the_panel_unreadable_until_it_
     let changed = deps(dir.path()).with_timeout_seconds(2);
     alice
         .node
-        .update_config(|config| config.plugins = vec![changed])
+        .update_config(|config| *config = config.clone().with_plugins(vec![changed]))
         .unwrap();
     later(&alice, 300);
     alice.read_plugins().await;

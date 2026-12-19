@@ -14,6 +14,7 @@
 # commit, and describe. A tree with uncommitted changes is built, and recorded as -dirty.
 # The packages are the versions of apple/AgencyKit/Package.resolved, and no others.
 # The archive and this project's DerivedData are deleted at the end, also after a failure.
+# The output of xcodebuild goes through hide_signing_identity, because the log of a run is public and a signing identity names the certificate's holder.
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -40,17 +41,26 @@ case "$PLATFORM" in
   ios)
     SCHEME="Agency"
     DESTINATION="generic/platform=iOS"
+    ARCHIVE_SIGNING=()
+    ENTITLEMENTS="App/Agency.entitlements"
+    # A development profile adds get-task-allow to the archive, and the export for the App Store takes it out again.
+    ENTITLEMENTS_ALSO='["get-task-allow"]'
     ;;
   macos)
     SCHEME="AgencyMac"
     DESTINATION="generic/platform=macOS"
+    # The Mac archive is not signed for development: that needs a Mac registered in the team, which the hosted runner's team does not have. It is signed ad hoc, which keeps the entitlements
+    # in the archive, and the export below signs it for the App Store with the API key.
+    ARCHIVE_SIGNING=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-)
+    ENTITLEMENTS="Mac/Agency.entitlements"
+    ENTITLEMENTS_ALSO='[]'
     ;;
   *) die "--platform must be ios or macos, not '$PLATFORM'" ;;
 esac
 
 load_local_config "$APPLE_DIR"
 load_asc_credentials "$REPOSITORY_ROOT"
-for tool in xcodegen xcodebuild jq; do require_command "$tool"; done
+for tool in xcodegen xcodebuild jq codesign plutil; do require_command "$tool"; done
 BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 if ! grep -Eq '^[0-9]+(\.[0-9]+){0,2}$' <<<"$BUILD_NUMBER"; then
   problem "BUILD_NUMBER must be numbers separated by dots, for example 202611251830"
@@ -113,7 +123,8 @@ xcodebuild archive -quiet \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
   AGENCY_BUILD_COMMIT="$BUILD_COMMIT" \
   AGENCY_BUILD_DESCRIBE="$BUILD_DESCRIBE" \
-  "${AUTHENTICATION[@]}" || die "the archive failed"
+  ${ARCHIVE_SIGNING[@]+"${ARCHIVE_SIGNING[@]}"} \
+  "${AUTHENTICATION[@]}" 2>&1 | hide_signing_identity || die "the archive failed"
 
 # A re-resolution during the archive would leave other code in the signed build than the committed pins name. The pins that the archive left in the project (the packages, their versions and
 # their revisions; how Xcode writes the file around them does not matter) must be those of the committed file, or nothing is sent.
@@ -121,12 +132,21 @@ if [ "$(jq -S .pins "$PINS_SOURCE")" != "$(jq -S .pins "$PINS_DIRECTORY/Package.
   die "the archive changed the pinned versions of the packages (apple/AgencyKit/Package.resolved): nothing is sent"
 fi
 
+# The export signs for the App Store and sends the build in one step, and leaves no app on disk, so the entitlements are read here, from the archive that it signs, before anything is sent: one that
+# the archive lost or changed (an ad hoc signature that left it out) or one that it added is found. This covers the archive, not the uploaded build. Only names are said.
+# The archive holds one app: none, or more than one, is refused, since it is not known which one the export signs.
+ARCHIVED_APPS=$(find "$BUILD_DIR/Agency.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' 2> /dev/null || true)
+[ -n "$ARCHIVED_APPS" ] || die "the archive holds no app: nothing is sent"
+[ "$(wc -l <<< "$ARCHIVED_APPS")" -eq 1 ] || die "the archive holds more than one app: nothing is sent"
+ARCHIVED_APP="$ARCHIVED_APPS"
+check_entitlements "$ARCHIVED_APP" "$ENTITLEMENTS" "archived app" "$ENTITLEMENTS_ALSO" || die "the archive does not hold the entitlements of the project: nothing is sent"
+
 printf 'Sending build %s to App Store Connect.\n' "$BUILD_NUMBER"
 xcodebuild -exportArchive -quiet \
   -archivePath "$BUILD_DIR/Agency.xcarchive" \
   -exportOptionsPlist ExportOptions.plist \
   -exportPath "$BUILD_DIR/export" \
-  "${AUTHENTICATION[@]}" || die "the export or the upload failed"
+  "${AUTHENTICATION[@]}" 2>&1 | hide_signing_identity || die "the export or the upload failed"
 
 printf '%s\tbuild %s\tplatform %s\tversion %s\tcommit %s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$BUILD_NUMBER" "$PLATFORM" \
   "${MARKETING_VERSION:-unknown}" "$BUILD_COMMIT" "$BUILD_DESCRIBE" >> "$APPLE_DIR/uploads.log"

@@ -8,8 +8,8 @@ import { Link } from '@tanstack/react-router'
 import { choiceAfterPress, type Draft } from '../drafts'
 import { DraftStorageNote } from '../draftStorage'
 import type { DeskItem } from '../items'
-import { listKindOf } from './kinds'
 import { sentTextOf } from './places/placedComment'
+import { isRepliedTo } from './kinds'
 import { MISSING_ORGS_ID } from '../../device/missingOrgs'
 import { useOrgLabel } from '../../device/orgLabel'
 import { useInboxVoice } from './useInboxVoice'
@@ -40,7 +40,7 @@ interface DecideBoxProps {
 /** What the buttons of the box offer for a request, from its kind and what the viewer has picked and written. */
 export function actionsOf(item: DeskItem, draft: Draft): { primary: 'decide' | 'reply'; isPrimaryReady: boolean; hasComment: boolean; isCommentReady: boolean; keySends: 'primary' | 'comment' } {
   const hasOptions = item.request.options.length > 0
-  const isQuestion = listKindOf(item.request.kind) === 'question'
+  const isQuestion = isRepliedTo(item.request.kind)
   // What is written goes to the node as one text, with a decision or alone, the line of its place included: past the node's limit it cannot be sent either way.
   const over = charactersOver(sentTextOf(draft))
   const hasText = draft.text.trim() !== '' && over === 0

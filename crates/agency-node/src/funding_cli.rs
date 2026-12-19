@@ -149,20 +149,24 @@ pub fn run(data: &DataDir, command: &FundingCommand) -> Result<bool> {
         | FundingCommand::Forecast { .. } => {}
     }
     let config = data.load_config().context("cannot read config.json")?;
+    // The thresholds the home org's definition gives this node, when it gives one (agency#4633).
+    let entry = agency_core::own_node::load_own_entry(&config, data)
+        .map_err(|error| anyhow::anyhow!(error.message))
+        .context("cannot read the home org's definition")?;
+    let sources = agency_core::own_node::funding_sources(&config, entry.as_ref());
     match command {
         FundingCommand::List { tool } => {
             let usage = UsageFiles::new(data.root().to_owned());
             let now = OffsetDateTime::now_utc();
-            let listed = list(&config.funding, &usage, tool.map(Tool::from), now)
-                .map_err(anyhow::Error::msg)?;
+            let listed =
+                list(&sources, &usage, tool.map(Tool::from), now).map_err(anyhow::Error::msg)?;
             println!("{}", serde_json::to_string_pretty(&listed)?);
             Ok(false)
         }
         FundingCommand::Pick { tool } => {
             let usage = UsageFiles::new(data.root().to_owned());
             let now = OffsetDateTime::now_utc();
-            let picked =
-                pick(&config.funding, &usage, (*tool).into(), now).map_err(anyhow::Error::msg)?;
+            let picked = pick(&sources, &usage, (*tool).into(), now).map_err(anyhow::Error::msg)?;
             println!("{}", serde_json::to_string_pretty(&picked)?);
             Ok(picked.state == PickState::None)
         }
@@ -179,8 +183,7 @@ pub fn run(data: &DataDir, command: &FundingCommand) -> Result<bool> {
                 running: counts(running, running_from.as_deref(), &config.funding)?,
             };
             let now = OffsetDateTime::now_utc();
-            let forecasted =
-                forecast(&config.funding, &usage, &ask, now).map_err(anyhow::Error::msg)?;
+            let forecasted = forecast(&sources, &usage, &ask, now).map_err(anyhow::Error::msg)?;
             println!("{}", serde_json::to_string_pretty(&forecasted)?);
             Ok(false)
         }
