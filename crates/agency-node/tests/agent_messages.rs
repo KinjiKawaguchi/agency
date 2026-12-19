@@ -756,7 +756,10 @@ async fn a_copy_of_a_notice_while_its_message_is_being_handed_is_told_to_come_ag
     app.lock().unwrap().agent_message_gate = Some(gate.clone());
     let first = notice(&bob, &alice, "web", &kept.id);
     let copy = async {
-        gate.entered.notified().await;
+        // A first notice refused before the runtime never enters: that wait is bounded too.
+        tokio::time::timeout(std::time::Duration::from_secs(10), gate.entered.notified())
+            .await
+            .expect("the first notice reaches the runtime");
         tick(&[&alice, &bob]);
         // A copy that reached the runtime would wait at the gate for a release that only its own answer gives: the
         // wait is bounded, so that the test fails instead of hanging.
