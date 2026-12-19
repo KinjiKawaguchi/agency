@@ -42,6 +42,8 @@ struct VoiceControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) { status }
+        .moves(with: voice.state)
+        .moves(with: voice.interim.isEmpty)
         // Another app, the background, the window closing or leaving the page: it stops and lets the audio go.
         .onDisappear { voice.leave() }
         .onChange(of: scenePhase) { _, phase in if phase != .active { voice.leave() } }
@@ -54,14 +56,14 @@ struct VoiceControls: View {
         case .idle, .asking, .stopping:
             EmptyView()
         case .listening:
-            Text(Ja.Talk.Voice.listening).font(.footnote).foregroundStyle(.secondary).wrapping()
+            Text(Ja.Talk.Voice.listening).font(.footnote).foregroundStyle(.secondary).wrapping().transition(.opacity)
             if !voice.interim.isEmpty {
-                Text("\(Ja.Talk.Voice.heard) \(voice.interim)").font(.footnote).italic().foregroundStyle(.secondary).wrapping()
+                Text("\(Ja.Talk.Voice.heard) \(voice.interim)").font(.footnote).italic().foregroundStyle(.secondary).wrapping().transition(.opacity)
             }
         case .denied:
-            Text(Ja.Talk.Voice.denied).font(.footnote).foregroundStyle(.secondary).wrapping()
+            Text(Ja.Talk.Voice.denied).font(.footnote).foregroundStyle(.secondary).wrapping().transition(.opacity)
         case .unavailable(let words), .failed(let words):
-            Text(words).font(.footnote).foregroundStyle(.secondary).wrapping()
+            Text(words).font(.footnote).foregroundStyle(.secondary).wrapping().transition(.opacity)
         }
     }
 }
