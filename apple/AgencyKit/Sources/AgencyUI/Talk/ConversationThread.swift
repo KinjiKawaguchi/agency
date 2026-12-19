@@ -17,6 +17,9 @@ struct ConversationThread: View {
     var onHowToFix: (() -> Void)?
     /// Unfolds the earlier entries and takes the reader to the first of them.
     var onToFirst: (() -> Void)?
+    /// The entries that came a moment ago, lit with a little of the accent for a moment. Under Reduce Motion none is.
+    @State private var arrived: Set<String> = []
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -29,11 +32,25 @@ struct ConversationThread: View {
                     entry: entry, agent: store.label, line: store.stateLine(of: entry), refusal: store.refusalLine(of: entry), isBusy: store.isSigning,
                     onSendAgain: onSendAgain, onDiscard: onDiscard, onWriteAgain: onWriteAgain, onSeeAgents: onSeeAgents, onHowToFix: onHowToFix
                 )
+                    .background(Color.accentColor.opacity(arrived.contains(entry.id) ? 0.14 : 0), in: RoundedRectangle(cornerRadius: Theme.panelCorner))
+                    .transition(.opacity)
                     .id(entry.id)
             }
             if thread.isEmpty, store.answer != nil, !store.isBeingRead {
                 Text(Ja.Talk.nothingWritten).font(.subheadline).foregroundStyle(.secondary).wrapping()
             }
+        }
+        .moves(with: store.shownThread.map(\.id))
+        .onChange(of: store.shownThread.map(\.id)) { previous, current in light(ThreadArrival.ids(from: previous, to: current)) }
+    }
+
+    /// Lights the entries that came, and lets the light fade out over about two seconds.
+    private func light(_ ids: Set<String>) {
+        guard !reducesMotion, !ids.isEmpty else { return }
+        arrived.formUnion(ids)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            withAnimation(.easeOut(duration: 1.4)) { arrived.subtract(ids) }
         }
     }
 

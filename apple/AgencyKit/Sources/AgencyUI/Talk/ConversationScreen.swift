@@ -69,15 +69,16 @@ struct ConversationScreen: View {
                     switch ThreadFollow.after(previousLast: previous, newLast: store.thread.last, isEndOnScreen: isEndOnScreen, reducesMotion: reducesMotion) {
                     case .stay: break
                     case .jump: proxy.scrollTo(last, anchor: .bottom)
-                    case .glide: withAnimation { proxy.scrollTo(last, anchor: .bottom) }
+                    case .glide: withAnimation(Motion.spring) { proxy.scrollTo(last, anchor: .bottom) }
                     }
                 }
             }
             Divider()
             // The box stays at the foot with what the node says of a reply above it.
-            if let waiting = store.waitingLine {
-                Text(waiting).font(.footnote).foregroundStyle(.secondary).wrapping().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.gutter).padding(.top, 8)
+            Group {
+                if let waiting = store.waitingLine { WaitingLine(text: waiting).transition(.opacity) }
             }
+            .moves(with: store.waitingLine != nil)
             Composer(store: store, access: access, voice: voice, isFieldFocused: $isComposerFocused)
         }
         .sheet(isPresented: $isFixingKey) {
