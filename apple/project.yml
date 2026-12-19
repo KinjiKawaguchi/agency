@@ -13,7 +13,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: '6.0'
-    MARKETING_VERSION: 0.9.0
+    MARKETING_VERSION: 0.10.0
     CURRENT_PROJECT_VERSION: '1'
     TARGETED_DEVICE_FAMILY: 1,2
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -71,7 +71,7 @@ targets:
         AgencyBuildCommit: $(AGENCY_BUILD_COMMIT)
         AgencyBuildDescribe: $(AGENCY_BUILD_DESCRIBE)
         AgencyAppGroup: group.$(PRODUCT_BUNDLE_IDENTIFIER)
-        NSFaceIDUsageDescription: 決裁、コメント、メッセージを送るとき、本人かどうかを Face ID で確認します。
+        NSFaceIDUsageDescription: リクエストの決定、コメントやメッセージの送信、署名に使うブラウザとアプリの追加・名前の変更・取り外しをするとき、本人かどうかを Face ID で確認します。
         NSMicrophoneUsageDescription: >-
           「声で入力」のボタンを押している間だけ、メッセージを声で入力するためにマイクを使います。Agency
           自身は音声を保存せず、ノードにも送りません。

@@ -16,6 +16,8 @@ struct UnitTreeView: View {
     let tree: UnitTree
     let rows: [UnitRow]
     let selected: String?
+    /// A unit to bring into view when it changes: the one whose page was just left.
+    var reveal: String?
     let isReadingStates: Bool
     /// Whether the node says to mark the unit with "!": a plugin of the unit breaks a rule it keeps.
     var isMarked: (String) -> Bool = { _ in false }
@@ -65,6 +67,7 @@ struct UnitTreeView: View {
                 }
                 .coordinateSpace(name: Self.space)
                 .onPreferenceChange(RowFramesKey.self) { read($0) }
+                .onChange(of: reveal) { _, unit in if let unit { proxy.scrollTo("unit:\(unit)") } }
                 .overlay(alignment: .top) { stack(proxy, height: geometry.size.height) }
             }
         }
@@ -143,6 +146,8 @@ struct UnitTreeView: View {
         } label: {
             Text(text).font(.caption).foregroundStyle(.secondary).lineLimit(1).frame(height: stackLine, alignment: .leading).padding(.leading, indent)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // The whole line is the touch, not only its words: the lines stand at the stack's pitch, so they cannot be taller.
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

@@ -89,7 +89,7 @@ pub fn list(node: &Node, is_key_set: KeyLookup) -> Result<PluginList> {
     let config = node.config();
     let state = node.store().plugin_state()?;
     let plugins = config
-        .plugins
+        .plugins()
         .iter()
         .map(|plugin| entry(node, plugin, &state, is_key_set))
         .collect();

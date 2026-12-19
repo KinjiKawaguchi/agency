@@ -208,6 +208,7 @@ Names start at what came after the first release: every node has what the first 
 | `orgChart` | feature | The org's chart, worked out by the node: `GET /api/orgs/<org>/chart` (see "Org chart" in protocol.md). |
 | `orgExternals` | signed field | `externals`: people the org works with who never take a seat. |
 | `orgKpis` | signed field | `kpis`: what the org measures. |
+| `orgNodes` | signed field | The org's nodes in its definition (agency#4633): `nodes[]`, each with its `origin`, `label`, the kind of `runtime` it runs teams with, and its `funding` (`sevenDayThreshold`, and the `readers` who may read its funding, each pinned to a key's fingerprint), written by the root key alone (see "The org's nodes" in protocol.md). The root's node sets them only when every node of the org lists it. |
 | `orgPlan` | signed field | `teams[].plan` in the org definition: what the org intends for a team. |
 | `orgProgress` | feature | How the org is doing in one read, for the node's owner: `GET /api/orgs/<org>/progress` (see "Progress" in protocol.md). `agency mcp --reads-numbers` refuses to start toward a node that does not list it. |
 | `orgRecovery` | signed field | `root.recovery` and `root.pending`: the org's recovery key, and a recovery that was started and waits. |

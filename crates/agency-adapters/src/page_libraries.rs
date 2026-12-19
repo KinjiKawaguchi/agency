@@ -4,10 +4,15 @@
 //! client reaches a library's CDN.
 //!
 //! - **The first answer is pinned.** The node keeps the SHA-256 of the bytes it first served for an address
-//!   (`page-libs/pins.json`), and never serves other bytes for it: a later fetch that answers otherwise (after the file
+//!   (`page-libs/pins.json`, with how many addresses each member's reads pinned), and never serves other bytes for it: a later fetch that answers otherwise (after the file
 //!   was let go, below) is refused and said in the log. A version is exact, so its bytes never change.
 //! - **Kept within a bound.** The files are kept as `page-libs/<sha256>`, at most `LIBRARY_CACHE_BYTES` together; the
 //!   least recently served go first. A file read back is checked against its pin.
+//! - **Each member pins within a share of its own.** The owner's reads pin at most `MOST_PINS` new addresses, apart
+//!   from the guests'; each guest's at most `MOST_GUEST_PINS`, and the guests' together at most `MOST_GUESTS_PINS`. A
+//!   pin is never let go, and is counted against the member whose read made it alone, so that what guests' pages name
+//!   never takes the room the owner's pages need, nor a guest's that of another guest below the guests' total. An address
+//!   already pinned is served to every member and counted again against no one.
 //! - **One fetch of an address at a time**, and at most `LIBRARY_READS_PER_MINUTE` reads a minute of one member.
 //! - **The fetch** is the built-in plugins' connection (`built_in_http`): https with the certificate checked, no
 //!   redirect, no proxy, no compression, a name connected to only at public addresses, a body of at most
@@ -15,6 +20,7 @@
 //!   from the host and the segments the grammar read, never by joining texts.
 use crate::built_in_http::{Https, Origin, Unread};
 use crate::public_address::Lookup;
+use agency_proto::client::GuestRef;
 use agency_proto::page::{limits, LibraryHost, LibraryKind, LibraryUrl};
 use async_trait::async_trait;
 use sha2::{Digest, Sha256};
@@ -28,8 +34,13 @@ use std::time::{Duration, Instant};
 
 const DIR: &str = "page-libs";
 const PINS: &str = "pins.json";
-/// The most addresses the node pins: one beyond is not fetched, so that the pins stay a bounded file.
+/// The most addresses the owner's reads pin: one beyond is not fetched, so that the pins stay a bounded file.
 pub const MOST_PINS: usize = 4_096;
+/// The most addresses each guest's reads pin, a share of its own that no other member's pins take.
+pub const MOST_GUEST_PINS: usize = MOST_PINS / 8;
+/// The most addresses the guests' reads pin together, apart from the owner's `MOST_PINS`, so that the pins stay a bounded
+/// file however many guests the node has.
+pub const MOST_GUESTS_PINS: usize = MOST_PINS;
 /// The members whose reads of the minute the store counts before it forgets those whose minute has passed.
 const MOST_READERS: usize = 10_000;
 
@@ -150,10 +161,31 @@ impl NotServed {
 struct Kept {
     /// Each address served, and the SHA-256 (hex) of its bytes. Never let go.
     pins: BTreeMap<String, String>,
+    /// How many of the pins each member's reads made, by the member's account.
+    counts: BTreeMap<String, usize>,
     /// The digests whose file is kept, with its size and when it was last served (a count of reads).
     files: HashMap<String, (u64, u64)>,
     total: u64,
     tick: u64,
+}
+
+/// `pins.json`: the pins and each member's count of them. A file of the pins alone, as an earlier node wrote it, is read
+/// as pins that count against no member.
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum PinsFile {
+    Counted {
+        pins: BTreeMap<String, String>,
+        counts: BTreeMap<String, usize>,
+    },
+    PinsAlone(BTreeMap<String, String>),
+}
+
+/// `pins.json` as the store writes it.
+#[derive(serde::Serialize)]
+struct PinsWritten<'a> {
+    pins: &'a BTreeMap<String, String>,
+    counts: &'a BTreeMap<String, usize>,
 }
 
 /// The reads of one member in the current minute.
@@ -206,19 +238,42 @@ impl Libraries {
         Self { clock, ..self }
     }
 
-    /// The library at `address` for the member `account`, whose pages are not asked about: the node's owner's.
+    /// The library at `address` for the member `account`, whose pages are not asked about: the node's owner's. Its reads
+    /// pin at most `MOST_PINS` new addresses.
     pub async fn serve(&self, account: &str, address: &str) -> Result<Served, NotServed> {
-        self.serve_named(account, address, |_| async { true }).await
+        self.serve_within(account, address, |_| async { true }, Share::Owner)
+            .await
     }
 
-    /// The library at `address` for the member `account`, when `is_named` says a page the member is given names it. It is
-    /// asked once the address is on the list and the member is within its reads, and a library no page names is neither
-    /// fetched nor kept, so that what one member reads never takes the room another member's pages need.
+    /// The library at `address` for `guest`, when `is_named` says a page the guest is given names it. The guest's reads and
+    /// pins are counted by its org and member together (`guest_key`), so that guests of two orgs on one node never share
+    /// one count. It is
+    /// asked once the address is on the list and the guest is within its reads, and a library no page names is neither
+    /// fetched nor kept. The guest's reads pin at most `MOST_GUEST_PINS` new addresses, counted against it alone, while the
+    /// guests' together are below `MOST_GUESTS_PINS`, so that what it reads never takes the room the owner's pages need,
+    /// nor another guest's below the guests' total.
     pub async fn serve_named<F, Fut>(
+        &self,
+        guest: &GuestRef,
+        address: &str,
+        is_named: F,
+    ) -> Result<Served, NotServed>
+    where
+        F: FnOnce(LibraryUrl) -> Fut,
+        Fut: std::future::Future<Output = bool>,
+    {
+        self.serve_within(&guest_key(guest), address, is_named, Share::Guest)
+            .await
+    }
+
+    /// The library at `address` for `account`, when `is_named` says so, pinning a new address only while `share` has
+    /// room for one of `account`'s.
+    async fn serve_within<F, Fut>(
         &self,
         account: &str,
         address: &str,
         is_named: F,
+        share: Share,
     ) -> Result<Served, NotServed>
     where
         F: FnOnce(LibraryUrl) -> Fut,
@@ -236,7 +291,8 @@ impl Libraries {
         let held = gate.lock().await;
         let result = match self.kept_bytes(&url) {
             Some(bytes) => Ok(served(bytes, &url)),
-            None => self.fetch_and_keep(&url).await,
+            None if !self.may_pin(&url, account, share) => Err(NotServed::Unavailable),
+            None => self.fetch_and_keep(&url, account, share).await,
         };
         drop(held);
         self.release_gate(url.as_str(), &gate);
@@ -305,7 +361,20 @@ impl Libraries {
         }
     }
 
-    async fn fetch_and_keep(&self, url: &LibraryUrl) -> Result<Served, NotServed> {
+    /// Whether the address is pinned already or `share` has room for a pin of `account`'s, asked before the fetch so
+    /// that a read the bound refuses reaches no CDN; `keep` asks again under the same lock as the pin.
+    fn may_pin(&self, url: &LibraryUrl, account: &str, share: Share) -> bool {
+        let mut guard = lock(&self.kept);
+        let kept = guard.get_or_insert_with(|| self.read_kept());
+        kept.pins.contains_key(url.as_str()) || share.has_room(kept, account)
+    }
+
+    async fn fetch_and_keep(
+        &self,
+        url: &LibraryUrl,
+        account: &str,
+        share: Share,
+    ) -> Result<Served, NotServed> {
         let bytes = match self.source.fetch(url).await {
             Fetched::Bytes(bytes) if bytes.len() <= limits::LIBRARY_FILE_BYTES => bytes,
             Fetched::Bytes(_) | Fetched::TooLarge => return Err(NotServed::TooLarge),
@@ -313,12 +382,20 @@ impl Libraries {
             Fetched::Unavailable => return Err(NotServed::Unavailable),
         };
         let digest = hex_digest(&bytes);
-        self.keep(url, &digest, &bytes)?;
+        self.keep(url, account, &digest, &bytes, share)?;
         Ok(served(bytes, url))
     }
 
-    /// Pins the bytes to the address, or refuses them when the address is pinned to others, and keeps the file.
-    fn keep(&self, url: &LibraryUrl, digest: &str, bytes: &[u8]) -> Result<(), NotServed> {
+    /// Pins the bytes to the address, counted against `account`, or refuses them when the address is pinned to others or
+    /// `share` has no room for one more of `account`'s, and keeps the file.
+    fn keep(
+        &self,
+        url: &LibraryUrl,
+        account: &str,
+        digest: &str,
+        bytes: &[u8],
+        share: Share,
+    ) -> Result<(), NotServed> {
         let mut guard = lock(&self.kept);
         let kept = guard.get_or_insert_with(|| self.read_kept());
         match kept.pins.get(url.as_str()) {
@@ -330,11 +407,14 @@ impl Libraries {
                 return Err(NotServed::Changed);
             }
             Some(_) => {}
-            None if kept.pins.len() >= MOST_PINS => return Err(NotServed::Unavailable),
+            None if !share.has_room(kept, account) => return Err(NotServed::Unavailable),
             None => {
+                let count = pins_of(kept, account);
                 kept.pins.insert(url.as_str().to_owned(), digest.to_owned());
-                if self.write_pins(&kept.pins).is_err() {
+                kept.counts.insert(account.to_owned(), count + 1);
+                if self.write_pins(kept).is_err() {
                     kept.pins.remove(url.as_str());
+                    set_count(kept, account, count);
                     return Err(NotServed::Unavailable);
                 }
             }
@@ -372,11 +452,18 @@ impl Libraries {
     }
 
     fn read_kept(&self) -> Kept {
-        let pins: BTreeMap<String, String> = fs::read_to_string(self.dir.join(PINS))
+        let file = fs::read_to_string(self.dir.join(PINS))
             .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default();
-        let mut kept = Kept::default();
+            .and_then(|text| serde_json::from_str(&text).ok());
+        let (pins, counts) = match file {
+            Some(PinsFile::Counted { pins, counts }) => (pins, counts),
+            Some(PinsFile::PinsAlone(pins)) => (pins, BTreeMap::new()),
+            None => (BTreeMap::new(), BTreeMap::new()),
+        };
+        let mut kept = Kept {
+            counts,
+            ..Kept::default()
+        };
         for digest in pins.values() {
             let size = fs::metadata(self.dir.join(digest)).map(|meta| meta.len());
             if let Ok(size) = size {
@@ -396,8 +483,12 @@ impl Libraries {
             .create(&self.dir)
     }
 
-    fn write_pins(&self, pins: &BTreeMap<String, String>) -> std::io::Result<()> {
-        let text = serde_json::to_string_pretty(pins).map_err(std::io::Error::other)?;
+    fn write_pins(&self, kept: &Kept) -> std::io::Result<()> {
+        let written = PinsWritten {
+            pins: &kept.pins,
+            counts: &kept.counts,
+        };
+        let text = serde_json::to_string_pretty(&written).map_err(std::io::Error::other)?;
         self.write_synced(PINS, text.as_bytes())
     }
 
@@ -423,10 +514,60 @@ impl Libraries {
     }
 }
 
+/// Whose bounds a read's new pin is within.
+#[derive(Clone, Copy)]
+enum Share {
+    /// The node's owner: `MOST_PINS` of its own.
+    Owner,
+    /// A guest: `MOST_GUEST_PINS` of its own, within `MOST_GUESTS_PINS` for the guests together.
+    Guest,
+}
+
+impl Share {
+    /// Whether one more pin of `key`'s stays within the bounds.
+    fn has_room(self, kept: &Kept, key: &str) -> bool {
+        match self {
+            Self::Owner => pins_of(kept, key) < MOST_PINS,
+            Self::Guest => {
+                pins_of(kept, key) < MOST_GUEST_PINS && guests_pins(kept) < MOST_GUESTS_PINS
+            }
+        }
+    }
+}
+
+/// How many pins the guests' reads made together: the counts by a guest's key (`guest_key`), which alone holds a `/`.
+fn guests_pins(kept: &Kept) -> usize {
+    kept.counts
+        .iter()
+        .filter(|(key, _)| key.contains('/'))
+        .map(|(_, count)| count)
+        .sum()
+}
+
+/// How many of the pins `account`'s reads made.
+fn pins_of(kept: &Kept, account: &str) -> usize {
+    kept.counts.get(account).copied().unwrap_or(0)
+}
+
+/// Sets `account`'s count of pins, keeping no entry for a member with none.
+fn set_count(kept: &mut Kept, account: &str, count: usize) {
+    if count == 0 {
+        kept.counts.remove(account);
+    } else {
+        kept.counts.insert(account.to_owned(), count);
+    }
+}
+
 fn forget_file(kept: &mut Kept, digest: &str) {
     if let Some((size, _)) = kept.files.remove(digest) {
         kept.total -= size;
     }
+}
+
+/// What a guest's reads and pins are counted by: `<org>/<member>`. An id holds no `/`, so it is never an account's id, by
+/// which the owner's are counted.
+fn guest_key(guest: &GuestRef) -> String {
+    format!("{}/{}", guest.org, guest.member)
 }
 
 fn served(bytes: Vec<u8>, url: &LibraryUrl) -> Served {

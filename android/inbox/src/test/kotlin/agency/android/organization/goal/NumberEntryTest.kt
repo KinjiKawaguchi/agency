@@ -183,6 +183,15 @@ class NumberEntryTest {
         compose.onNodeWithTag("history-failed-revenue").assertDoesNotExist()
     }
 
+    @Test fun aNodeThatRefusesTheHistoryIsAskedOnceAndShowsNothingOfIt() {
+        val fake = FakeNumbers(); fake.history = NumberHistoryRead.Denied; show(fake)
+        compose.onNodeWithTag("history-toggle-revenue").performClick()
+        compose.waitUntil(5_000) { exists("history-revenue") && !exists("history-loading") }
+        compose.onNodeWithTag("history-empty-revenue").assertDoesNotExist()
+        compose.onNodeWithTag("history-failed-revenue").assertDoesNotExist()
+        assertEquals(1, fake.historyCalls.get())
+    }
+
     @Test fun aFailedHistoryHasARetryThatReadsItAgain() {
         val fake = FakeNumbers(); fake.history = NumberHistoryRead.Failed(Failure.TRANSPORT); show(fake)
         compose.onNodeWithTag("history-toggle-revenue").performClick()

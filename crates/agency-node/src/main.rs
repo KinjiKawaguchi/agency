@@ -6,6 +6,7 @@ use agency_node::page_check;
 mod agent_key_cli;
 mod agent_message_cli;
 mod agent_message_record_cli;
+mod agent_verdict_cli;
 mod audit_cli;
 mod budget_cli;
 mod claim_cli;
@@ -217,6 +218,17 @@ async fn run(cli: Cli) -> Result<()> {
     } = &cli.command
     {
         return agent_message_cli::run(&data, args).await;
+    }
+    if let Command::AgentKey { command } = &cli.command {
+        match command {
+            agent_key_cli::AgentKeyCommand::SignVerdict(args) => {
+                return agent_verdict_cli::sign(args)
+            }
+            agent_key_cli::AgentKeyCommand::VerifyVerdict(args) => {
+                return agent_verdict_cli::verify(args)
+            }
+            _ => {}
+        }
     }
     data.check_format()?;
     if let Command::AgentKey { command } = &cli.command {

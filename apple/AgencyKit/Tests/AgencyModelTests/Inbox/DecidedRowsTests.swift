@@ -44,7 +44,7 @@ struct DecidedRowsTests {
     func failedIsNeverHidden() {
         let rows = failedAndMade()
         #expect(DecidedRows.shown(rows, filter: .all, query: InboxQuery()).map(\.id) == ["id-2", "id-1"])
-        #expect(DecidedRows.shown(rows, filter: .group("question"), query: InboxQuery()).map(\.id) == ["id-1"], "a kind takes the others off, and not this one")
+        #expect(DecidedRows.shown(rows, filter: .group("request"), query: InboxQuery()).map(\.id) == ["id-1"], "a kind takes the others off, and not this one")
         #expect(DecidedRows.shown(rows, filter: .all, query: InboxQuery(text: "nothing like it")).map(\.id) == ["id-1"], "words")
         #expect(DecidedRows.shown(rows, filter: .all, query: InboxQuery(drafters: ["Lead"])).map(\.id) == ["id-1"], "a drafter takes every row off, this one too is left")
         #expect(DecidedRows.shown(rows, filter: .all, query: InboxQuery(text: "ship")).map(\.id) == ["id-2", "id-1"], "a match is shown beside it")
@@ -60,7 +60,7 @@ struct DecidedRowsTests {
 
     @Test("the group is shown for a failed decision with a kind chosen, and the inbox does not say there is nothing")
     func failedShowsTheGroup() {
-        let kind = InboxList(items: [], filter: .group("question"))
+        let kind = InboxList(items: [], filter: .group("request"))
         #expect(kind.presentation(decidedCount: 1, hasFailedDecision: true, hasDecidedFailure: false) == .init(showsDecided: true, isNothing: false))
         #expect(kind.presentation(decidedCount: 1, hasFailedDecision: false, hasDecidedFailure: false).showsDecided == false)
     }

@@ -103,7 +103,8 @@ public final class VoiceInputStore {
         let permission = await input.permission()
         // The page was left (or another press began) while the owner was being asked, or a message began to be signed: nothing starts afterwards.
         guard mine == epoch, state == .asking else { return }
-        guard canListen(), settings.isOn else {
+        // What the owner chose while the question was open is read again: voice off, or the agreement for the language taken back, starts nothing.
+        guard canListen(), settings.isOn, settings.place == place else {
             state = .idle
             return
         }

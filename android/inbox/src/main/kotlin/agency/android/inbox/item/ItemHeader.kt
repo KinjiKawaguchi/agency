@@ -17,7 +17,7 @@ internal fun ItemHeader(item: RequestItem, words: InboxWords, onBack: (() -> Uni
         AssistChip(onClick = onTeam, label = { Text(teamLabel) }, modifier = Modifier.semantics {
             contentDescription = words.text("detail.onlyThisTeam")
         })
-        Text(words.text(if (item.request.kind == "question") "kinds.question" else "kinds.decision"),
+        Text(words.text("kinds.request"),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(shownLabel(item.request.title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
         Text(words.text("detail.from", "name" to item.author, "when" to inboxTime(item.request.createdAt)),

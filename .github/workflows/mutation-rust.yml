@@ -50,7 +50,7 @@ jobs:
         with:
           save-cache: never
           shared-key: rust
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: cargo-mutants@27.1.0
       - name: Count the mutants and set the shards
@@ -109,7 +109,7 @@ jobs:
         with:
           save-cache: never
           shared-key: rust
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         if: ${{ steps.wanted.outputs.go == 'true' }}
         with:
           tool: cargo-mutants@27.1.0

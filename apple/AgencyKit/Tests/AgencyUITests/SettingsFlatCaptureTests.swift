@@ -44,6 +44,7 @@ struct SettingsFlatCaptureTests {
         func availability(of language: SpeechLanguage) -> SpeechAvailability { .onDevice }
         func listen(in language: SpeechLanguage, mayUseServers: Bool) -> AsyncStream<SpeechEvent> { AsyncStream { _ in } }
         func stop() {}
+        func leave() {}
     }
 
     /// The screen of each row that the package holds, with what it needs.
@@ -53,7 +54,7 @@ struct SettingsFlatCaptureTests {
         case "notice":
             AnyView(NoticeSettingsPage(
                 notifications: NotificationPreferencesStore(storage: MemoryNotices()), widgets: WidgetPreferencesStore(storage: MemoryWidgets()), nodeSendsPushKinds: true,
-                pushKinds: PushKind.offered(by: nil)
+                pushKinds: PushKind.offered(by: nil), system: SystemNoticeAccess(authorization: .authorized, onAsk: {}, onOpenSettings: {})
             ))
         default:
             AnyView(VoiceSettingsPage(voice: VoiceSettingsStore(input: Recognizer(), preferences: MemorySpeechPreferences(language: .japanese, accepted: [.japanese]))))

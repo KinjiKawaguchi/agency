@@ -5,8 +5,8 @@ name: mutation-nightly
 #
 # One run a day, by this workflow's own `schedule` at 03:00 JST (18:00 UTC; GitHub may start a scheduled run hours late, which a night's work can take): the Rust lines `main` changed since the last run
 # (scripts/ci/mutants_nightly.py orders the files by what they decide, takes them while the 600-mutant budget lasts, and keeps the rest for the next night), in six
-# shards of at most six hours each (a hosted job ends at six hours), and the web client's changed lines (100 of them, Stryker). A survivor becomes an issue for the pull request that changed its line, for the person on its
-# `Owner of this change` line (scripts/ci/mutants_survivors.py). The run reports and blocks nothing: no check of a pull request reads it.
+# shards of at most six hours each (a hosted job ends at six hours), and the web client's changed lines (100 of them, Stryker). A survivor is a line of the open issue of its area (a crate, the web client):
+# the run edits that issue, adds its new lines and ticks the ones now caught, and opens one only for an area with none (scripts/ci/mutants_survivors.py). The run reports and blocks nothing: no check of a pull request reads it.
 #
 # What a night leaves is one small file, `state.json`, an artifact of the run (30 days): the commit it judged up to, and the files it did not judge
 # with the commit their changes are judged from. A night with no such file (the first, or one after the 30 days) judges the last 24 hours.
@@ -49,7 +49,7 @@ jobs:
         with:
           save-cache: never
           shared-key: rust
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: cargo-mutants@27.1.0
       # The last run's state, from the newest run of this workflow that finished: a night that failed leaves none, and the next one judges from the
@@ -104,7 +104,7 @@ jobs:
         with:
           save-cache: never
           shared-key: rust
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: cargo-mutants@27.1.0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -200,7 +200,7 @@ jobs:
         run: |
           shards=(); for folder in answers/*/*; do [ -d "${folder}" ] && shards+=("${folder}"); done
           python3 -I -B scripts/ci/mutants_nightly.py state --selection plan/selection.json --files plan/files.json --head "${HEAD}" --shards "${shards[@]}" --out state.json | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: One issue for each pull request whose lines no test pins
+      - name: The open issue of each area, with the lines no test pins
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

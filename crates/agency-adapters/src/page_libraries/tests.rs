@@ -40,6 +40,19 @@ impl LibrarySource for Host {
     }
 }
 
+/// The guest `member` of the org `acme`.
+fn guest(member: &str) -> GuestRef {
+    GuestRef {
+        org: agency_proto::Id::parse("acme").unwrap(),
+        member: agency_proto::Id::parse(member).unwrap(),
+    }
+}
+
+/// What the store counts the guest `member` of `acme` by.
+fn of(member: &str) -> String {
+    guest_key(&guest(member))
+}
+
 fn store(root: &Path, host: &Arc<Host>) -> (Libraries, Arc<Mutex<Vec<String>>>) {
     store_within(root, host, limits::LIBRARY_CACHE_BYTES)
 }
@@ -372,24 +385,6 @@ async fn the_reads_of_members_whose_minute_passed_are_forgotten_beyond_the_most_
     );
 }
 
-#[tokio::test]
-async fn no_address_is_pinned_beyond_the_most_pins() {
-    let root = tempfile::tempdir().unwrap();
-    let host = Host::answering(Fetched::Bytes(b"x".to_vec()));
-    let (libraries, _) = store(root.path(), &host);
-    {
-        let mut guard = lock(&libraries.kept);
-        let kept = guard.get_or_insert_with(Kept::default);
-        for at in 0..MOST_PINS {
-            kept.pins.insert(format!("pinned-{at}"), "0".repeat(64));
-        }
-    }
-    assert_eq!(
-        libraries.serve("alice", REACT).await,
-        Err(NotServed::Unavailable)
-    );
-}
-
 /// The CDNs over the built-in connection, toward a test's host: the path the host is asked is the address's, and an
 /// answer that is not a file is not served.
 #[tokio::test]
@@ -500,7 +495,7 @@ async fn a_guests_reads_of_addresses_no_page_names_fetch_and_pin_nothing_and_lea
             *lock(&later) += Duration::from_secs(60);
         }
         let refused = libraries
-            .serve_named("guest", &address(at), |_| async { false })
+            .serve_named(&guest("guest"), &address(at), |_| async { false })
             .await;
         assert_eq!(refused, Err(NotServed::NotNamed), "address {at}");
     }
@@ -527,7 +522,7 @@ async fn a_library_a_guests_page_names_is_served_and_pinned_and_the_question_is_
     let asked = Arc::new(AtomicUsize::new(0));
     let counted = asked.clone();
     let served = libraries
-        .serve_named("guest", REACT, |library| async move {
+        .serve_named(&guest("guest"), REACT, |library| async move {
             counted.fetch_add(1, Ordering::SeqCst);
             library.as_str() == REACT
         })
@@ -538,7 +533,7 @@ async fn a_library_a_guests_page_names_is_served_and_pinned_and_the_question_is_
     let counted = asked.clone();
     let off_the_list = libraries
         .serve_named(
-            "guest",
+            &guest("guest"),
             "https://esm.sh/react@18.3.1/x.js",
             |_| async move {
                 counted.fetch_add(1, Ordering::SeqCst);
@@ -553,3 +548,5 @@ async fn a_library_a_guests_page_names_is_served_and_pinned_and_the_question_is_
         "no page is looked through for an address off the list"
     );
 }
+
+mod shares;

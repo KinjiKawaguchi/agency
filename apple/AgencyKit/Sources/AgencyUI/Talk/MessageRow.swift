@@ -75,9 +75,16 @@ struct MessageRow: View {
     /// not (the iPhone) it goes on the line under, whole: it is never cut.
     @ViewBuilder
     private func head(who: String, time: Date, note: String?) -> some View {
-        let whoAndWhen = HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(who).font(.subheadline.weight(.semibold)).lineLimit(1)
-            Text(JaFormat.dateTime(time)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        // The name and the time stand on one line while they fit; at large text sizes the time goes under the name, and the name wraps whole instead of being cut.
+        let whoAndWhen = ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(who).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(JaFormat.dateTime(time)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(who).font(.subheadline.weight(.semibold)).wrapping()
+                Text(JaFormat.dateTime(time)).font(.caption).foregroundStyle(.secondary).wrapping()
+            }
         }
         if let note {
             ViewThatFits(in: .horizontal) {

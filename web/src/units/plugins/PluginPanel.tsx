@@ -24,9 +24,13 @@ interface Props {
   units: readonly ChartUnit[]
 }
 
-/** The body of a panel: the plugin's parts when the node has a current answer, a bar while the first read has not ended, and that it cannot be read for every other state. */
+/**
+ * The body of a panel: the plugin's parts for a current answer, the last good one under a notice that says when it was read (never drawn as current), a bar while the first read has
+ * not ended, and the node's reason when it cannot be read ("cannot be read" alone for a reason this page does not know).
+ */
 function PanelBody({ panel }: { panel: Panel }) {
-  const { t } = useI18n()
+  const { t, fmt } = useI18n()
+  const text = t.unitPlugins.panel
   const standing = standingOf(panel)
   if (standing.kind === 'waiting') {
     return (
@@ -35,13 +39,18 @@ function PanelBody({ panel }: { panel: Panel }) {
       </Loading>
     )
   }
-  if (standing.kind !== 'ok') return <p className="muted plugin-unread">{t.unitPlugins.panel.unread}</p>
+  if (standing.kind === 'unreadable') return <p className="muted plugin-unread">{standing.reason === undefined ? text.unread : text.reasons[standing.reason]}</p>
+  const stale = standing.kind === 'stale' ? <p className="plugin-stale">{standing.readAt === undefined ? text.staleUndated : text.stale(fmt.dateTime(standing.readAt))}</p> : null
   const model = modelOf({ parts: partsOf(panel) } as unknown as Explanation)
-  if (model === undefined) return null
   return (
-    <WithoutLinks>
-      <ExplanationView model={model} author={panel.label} />
-    </WithoutLinks>
+    <>
+      {stale}
+      {model === undefined ? null : (
+        <WithoutLinks>
+          <ExplanationView model={model} author={panel.label} />
+        </WithoutLinks>
+      )}
+    </>
   )
 }
 

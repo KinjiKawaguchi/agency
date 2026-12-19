@@ -17,8 +17,8 @@ struct DeskWiringGuardTests {
 
     /// Lines that have to be in the source, each with why.
     static let required: [(file: String, code: String, why: String)] = [
-        ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", ".disabled(!controls.canDecide) .sendsWithCommandReturn(controls.returnSends == .decide, label: controls.decideLabel)", "Command-Return presses the main button when the words are no comment, and only when it could be pressed"),
-        ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", ".disabled(!controls.canComment) .sendsWithCommandReturn(controls.returnSends == .comment, label: Ja.InboxItem.comment)", "Command-Return sends the comment, the words with no option picked, and only when it could be sent"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", ".disabled(!controls.canDecide) .sendsWithCommandReturn(controls.returnSends == .decide && DeskKeys.bindsSendKey(isBehindSheet: isBehindSheet), label: controls.decideLabel)", "Command-Return presses the main button when the words are no comment, and only when it could be pressed"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", ".disabled(!controls.canComment) .sendsWithCommandReturn(controls.returnSends == .comment && DeskKeys.bindsSendKey(isBehindSheet: isBehindSheet), label: Ja.InboxItem.comment)", "Command-Return sends the comment, the words with no option picked, and only when it could be sent"),
         ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", "if isSent { keyboardShortcut(.return, modifiers: .command).help(Ja.InboxItem.withSendKey(label)) } else { self }", "the key is Command-Return, so a plain Return is a line feed and the Return that confirms a Japanese conversion, and the button's help names it"),
         ("Shared/Shell/ShellScreen.swift", "scope: Bindable(model.router).deskScope,", "the desk is given the team it is asked to show"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "DeskScopeLine(scope: store.scope(scope), onShowAll: { scope = nil })", "the desk says that it shows one team, or that the account has none such, and has the way back to every team"),
@@ -112,6 +112,15 @@ struct DeskWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxFilters.swift", "Button { query.drop(condition) } label:", "a chip takes its condition off"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxFilters.swift", "Icon(.close, size: 14)", "a chip closes with the set's close icon, not a typed cross"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "InboxFilterBand(query: $controller.query,", "the pile draws the band"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "if pairing.isJustAdded { addedNotice(pairing) }", "the inbox says once that the phone that waited was added"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", ".onChange(of: open.itemID) { _, id in if id != nil { withAnimation { pairing?.noteAddedSeen() } } }", "opening a request lets the words go"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "Text(Ja.Pairing.added).font(.subheadline).wrapping().notice(Theme.good)", "the words are a notice with the good colour's rule"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "Text(store.isFirstSignIn ? Ja.Desk.notSignedInYet : Ja.Desk.signInEnded)", "a sign-in that was never made says so, and does not say that it ended"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "if store.isFirstSignIn { Button(Ja.Desk.signIn, action: onSignInAgain).buttonStyle(.borderedProminent) } else { Button(Ja.Desk.signInAgain, action: onSignInAgain).buttonStyle(.borderedProminent) }", "and its button asks to sign in, not to sign in again"),
+        ("AgencyKit/Sources/AgencyUI/Desk/PairingCard.swift", "if case .atTheNode(let command) = approval { Text(command).font(.subheadline.monospaced()).textSelection(.enabled).wrapping() }", "the command to run at the node is set apart in monospace and can be selected and copied on its own"),
+        ("AgencyKit/Sources/AgencyUI/Desk/InboxNoticeLine.swift", ".padding(.horizontal, Theme.gutter).padding(.vertical, 8) .frame(maxWidth: .infinity, alignment: .leading) .background(.bar)", "the notice line stands on the bar material across the width, so that the cards that scroll under it do not draw through its words"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/InboxSkeleton.swift", "if holdsFilterBand { InboxFilterBand(query: .constant(InboxQuery()), line: \"\", isFilterOpen: .constant(false), isEnabled: false) }", "the loading inbox holds the place of the band, so that the cards do not move down when the answer comes"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DecidedRequestScreen.swift", "InboxSkeleton(holdsFilterBand: false)", "a decided request that is being read has no band to hold the place of"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "Ago.text(from: InboxCardWords.lastMoved(item).date, now: now)", "a card says when its request last moved"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "InboxCardWords.line(of: item)", "a card says who drafted it and who waits"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", ".accessibilityValue(unreadReplies > 0 ? Ja.Inbox.newReplyMark : \"\")", "a screen reader is told of a new reply, as the dot tells the eye"),

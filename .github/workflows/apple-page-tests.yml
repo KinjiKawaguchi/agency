@@ -77,7 +77,7 @@ jobs:
           log="$RUNNER_TEMP/page-tests-ios.log"
           xcodebuild build-for-testing -scheme AgencyKit-Package -destination "id=$UDID" CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$log"
           status=0
-          for suite in PageNavigationTests PageRelayFilesTests PageRelayWordTests PageRulesTests PageRuleStoreTests PageRelaySchemeTests PageDelegateTests PageAdapterTests PageSessionTests PageProxyTests PageScriptGateTests PageHangWatchTests PageHangSessionTests PageNewsGateTests PageHostTests; do
+          for suite in PageNavigationTests PageRelayFilesTests PageRelayWordTests PageRulesTests PageRuleStoreTests PageRelaySchemeTests PageDelegateTests PageAdapterTests PageSessionTests PageProxyTests PageScriptGateTests PageHangWatchTests PageHangSessionTests PageShownJudgeTests PageNewsGateTests PageHostTests; do
             xcodebuild test-without-building -scheme AgencyKit-Package -destination "id=$UDID" -only-testing:"AgencyUITests/$suite" CODE_SIGNING_ALLOWED=NO 2>&1 | tee -a "$log" || status=1
           done
           exit "$status"

@@ -24,6 +24,8 @@ struct SettingsEntry: View {
     let voice: VoiceSettingsStore
     let nodeSendsPushKinds: Bool?
     let pushKinds: [PushKind]
+    /// What the system lets the app do about notifications, and the ways to ask it and to its settings.
+    let systemNotice: SystemNoticeAccess
     let onSwitchHomeNode: (HomeNodeURL) -> Void
     let onStopPush: (HomeNodeURL) async -> Bool
     let onChangeHomeNode: () -> Void
@@ -35,6 +37,7 @@ struct SettingsEntry: View {
     @Binding var open: SettingsOpen
     @State private var isStoppingPush = false
     @State private var cannotStopPush = false
+    @State private var isConfirmingLeave = false
 
     var body: some View {
         SettingsScreen(groups: SettingsGroups.offering(speed: nodeSpeed, people: orgPeople, history: orgHistory, plugins: pluginsSettings, recoveryKeys: recoveryKeys), values: values, open: $open) { row in
@@ -69,7 +72,7 @@ struct SettingsEntry: View {
             deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }, isConfirmationRequired: confirmation.isRequired,
             isNoticeOn: !notifications.preferences.pushKinds.isEmpty, homeNodeHost: homeNode.host, speed: SettingsSpeed(nodeSpeed?.reading(forDays: 1) ?? .loading), voice: voice.summary,
             people: SettingsPeople(orgPeople), history: SettingsHistory(orgHistory), plugins: SettingsPlugins(pluginsSettings),
-            recoveryKey: SettingsRecoveryKey(recoveryKeys)
+            recoveryKey: SettingsRecoveryKey(recoveryKeys), isDevicesUnreadable: devices?.isUnreadable == true, noticeAuthorization: systemNotice.authorization
         )
     }
 
@@ -86,7 +89,7 @@ struct SettingsEntry: View {
         case .members: MembersSettingsPage(store: orgPeople, onOpenOrganization: onOpenOrganization)
         case .history: HistorySettingsPage(store: orgHistory)
         case .plugins: PluginsSettingsPage(store: pluginsSettings)
-        case .notice: NoticeSettingsPage(notifications: notifications, widgets: widgets, nodeSendsPushKinds: nodeSendsPushKinds, pushKinds: pushKinds)
+        case .notice: NoticeSettingsPage(notifications: notifications, widgets: widgets, nodeSendsPushKinds: nodeSendsPushKinds, pushKinds: pushKinds, system: systemNotice)
         case .voice: VoiceSettingsPage(voice: voice)
         }
     }
@@ -96,7 +99,18 @@ struct SettingsEntry: View {
             SettingsHead(.node)
             NodeSubscriptionsSection(store: subscriptions)
             HomeNodeSwitcherSections(homeNode: homeNode, nodes: nodes, onSwitch: onSwitchHomeNode, onStopPush: onStopPush)
-            SettingsBlock { SettingsDestructiveLine(Ja.Desk.changeNode, action: leave).disabled(isStoppingPush) }
+            SettingsBlock {
+                SettingsDestructiveLine(Ja.Desk.changeNode) { isConfirmingLeave = true }.disabled(isStoppingPush)
+                if isStoppingPush {
+                    SettingsLine { HStack { ProgressView(); Text(Ja.HomeNodes.working).foregroundStyle(.secondary) } }
+                }
+            }
+        }
+        // Leaving forgets the sign-in on this device, as forgetting another node asks first: it is not undone by a tap.
+        .confirmationDialog(Ja.Desk.changeNode, isPresented: $isConfirmingLeave, titleVisibility: .visible) {
+            Button(Ja.HomeNodes.leaveConfirm, role: .destructive, action: leave)
+        } message: {
+            Text(Ja.HomeNodes.leaveMessage(homeNode.host))
         }
     }
 

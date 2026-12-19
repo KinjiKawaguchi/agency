@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import AgencyAPI
+import AgencyKit
 @testable import AgencyModel
 
 @Suite("The settings are headings with a row for each screen the app has")
@@ -58,6 +59,29 @@ struct SettingsRowsTests {
         #expect(SettingsSpeed.unread.text == nil && SettingsSpeed.notMeasured.text == "測定がありません" && SettingsSpeed.unreadable.text == "読み込めません")
         let values = SettingsValues(deviceCount: nil, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "h", speed: .median("at most 25 ms"))
         #expect(values.text(of: .speed) == "at most 25 ms")
+    }
+
+    @Test("the notifications row follows what the system lets the app do, not only what the owner chose in the app")
+    func noticeFollowsTheSystem() {
+        func row(_ authorization: NotificationAuthorization?, isOn: Bool = true) -> String? {
+            SettingsValues(deviceCount: nil, isConfirmationRequired: true, isNoticeOn: isOn, homeNodeHost: "h", noticeAuthorization: authorization).text(of: .notice)
+        }
+        #expect(row(.authorized) == "オン" && row(.authorized, isOn: false) == "オフ")
+        #expect(row(.denied) == "システムの設定でオフ", "the owner chose kinds, but the system says no: not オン")
+        #expect(row(.denied, isOn: false) == "システムの設定でオフ")
+        #expect(row(.notDetermined) == "オフ", "nothing is told until the system has been asked")
+        #expect(row(nil) == "オン" && row(nil, isOn: false) == "オフ", "before the system is read the row says what the owner chose")
+    }
+
+    @Test("a value the node has not given yet is waited for with a bar, a list that could not be read says so, and a value the node will not give is not waited for")
+    func waiting() {
+        let unread = SettingsValues(deviceCount: nil, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "h")
+        #expect(SettingsRow.allCases.filter(unread.isWaiting) == [.devices, .recoveryKey, .speed, .members], "each is nil until read, and none is 0 or empty")
+        #expect(SettingsRow.allCases.filter { unread.text(of: $0) == nil && !unread.isWaiting(for: $0) } == [.history, .plugins], "these rows are drawn only once the node has answered")
+        let failed = SettingsValues(deviceCount: nil, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "h", speed: .unreadable, people: .unreadable, isDevicesUnreadable: true)
+        #expect(failed.text(of: .devices) == "読み込めません" && !failed.isWaiting(for: .devices) && !failed.isWaiting(for: .speed) && !failed.isWaiting(for: .members))
+        let read = SettingsValues(deviceCount: 0, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "h", speed: .notMeasured, people: .counts(people: 1, agents: nil), recoveryKey: .state(.made))
+        #expect(SettingsRow.allCases.allSatisfy { !read.isWaiting(for: $0) } && read.text(of: .devices) == "0 つ", "0 devices is read, not waited for")
     }
 
     @Test("the speed row is left out when there is no store, and for a viewer the node says is not its owner")

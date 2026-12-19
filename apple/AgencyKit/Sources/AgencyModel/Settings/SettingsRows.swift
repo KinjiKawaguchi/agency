@@ -1,4 +1,5 @@
 import AgencyAPI
+import AgencyKit
 import Foundation
 
 /// One screen of the settings, as a row of the list: the rows the app has, which the web's seven (and the two it has and this app has not: the key's backup, the colour and
@@ -53,7 +54,7 @@ public enum SettingsGroups {
     ) -> [SettingsGroup] {
         offering(
             isSpeedOffered: speed.map { !$0.isHidden } ?? false, isPeopleOffered: people?.isOffered ?? false, isHistoryOffered: history?.isOffered ?? false,
-            isPluginsOffered: plugins?.isOffered ?? false, isRecoveryKeyOffered: recoveryKeys?.isOffered ?? false)
+            isPluginsOffered: plugins?.isOffered ?? false, isRecoveryKeyOffered: recoveryKeys.map { $0.isOffered || $0.isPending } ?? false)
     }
 
     /// The groups, with the node's speeds left out when the node says they are not the viewer's (the row is the owner's, as the section is), and the group of the org left out when
@@ -207,6 +208,8 @@ public struct SettingsValues: Equatable, Sendable {
     public let isConfirmationRequired: Bool
     /// Whether the app tells the owner while it is closed: any kind of notification is on.
     public let isNoticeOn: Bool
+    /// What the system lets the app do about notifications, once it has been read; the row follows it, not only the owner's choices.
+    public let noticeAuthorization: NotificationAuthorization?
     public let homeNodeHost: String
     public let speed: SettingsSpeed
     public let voice: SettingsVoice
@@ -214,14 +217,18 @@ public struct SettingsValues: Equatable, Sendable {
     public let history: SettingsHistory
     public let plugins: SettingsPlugins
     public let recoveryKey: SettingsRecoveryKey
+    /// The list of devices could not be read, and none was read before: the row says so instead of waiting.
+    public let isDevicesUnreadable: Bool
 
     public init(
         deviceCount: Int?, isConfirmationRequired: Bool, isNoticeOn: Bool, homeNodeHost: String, speed: SettingsSpeed = .unread, voice: SettingsVoice = .on(.japanese),
-        people: SettingsPeople = .unread, history: SettingsHistory = .unsaid, plugins: SettingsPlugins = .unsaid, recoveryKey: SettingsRecoveryKey = .unsaid
+        people: SettingsPeople = .unread, history: SettingsHistory = .unsaid, plugins: SettingsPlugins = .unsaid, recoveryKey: SettingsRecoveryKey = .unsaid,
+        isDevicesUnreadable: Bool = false, noticeAuthorization: NotificationAuthorization? = nil
     ) {
         self.deviceCount = deviceCount
         self.isConfirmationRequired = isConfirmationRequired
         self.isNoticeOn = isNoticeOn
+        self.noticeAuthorization = noticeAuthorization
         self.homeNodeHost = homeNodeHost
         self.speed = speed
         self.voice = voice
@@ -229,12 +236,23 @@ public struct SettingsValues: Equatable, Sendable {
         self.history = history
         self.plugins = plugins
         self.recoveryKey = recoveryKey
+        self.isDevicesUnreadable = isDevicesUnreadable
+    }
+
+    /// What the notifications row says: not "on" where the system keeps the app from telling the owner, or has not been asked yet, whatever the owner chose in the app. Before the system
+    /// has been read it says what the owner chose.
+    private var noticeText: String {
+        switch noticeAuthorization {
+        case .denied: Ja.Settings.offInSystem
+        case .notDetermined: Ja.Settings.off
+        case .authorized, nil: isNoticeOn ? Ja.Settings.on : Ja.Settings.off
+        }
     }
 
     /// The words at the right of a row; none when there is nothing true to say yet (a count that has not been read is not 0).
     public func text(of row: SettingsRow) -> String? {
         switch row {
-        case .devices: deviceCount.map(Ja.Settings.devicesCount)
+        case .devices: deviceCount.map(Ja.Settings.devicesCount) ?? (isDevicesUnreadable ? Ja.Settings.unreadable : nil)
         case .confirm: isConfirmationRequired ? Ja.InboxItem.confirmShown : Ja.InboxItem.confirmHidden
         case .recoveryKey: recoveryKey.text
         case .node: homeNodeHost
@@ -242,8 +260,20 @@ public struct SettingsValues: Equatable, Sendable {
         case .members: people.text
         case .history: history.text
         case .plugins: plugins.text
-        case .notice: isNoticeOn ? Ja.Settings.on : Ja.Settings.off
+        case .notice: noticeText
         case .voice: voice.text
+        }
+    }
+
+    /// Whether the value of a row is still to come from the node, so that the row draws a bar where the value will be instead of nothing. A value the node will not give (the history
+    /// of more than one org, a count that could not be read) is not waited for.
+    public func isWaiting(for row: SettingsRow) -> Bool {
+        switch row {
+        case .devices: deviceCount == nil && !isDevicesUnreadable
+        case .speed: speed == .unread
+        case .members: people == .unread
+        case .recoveryKey: recoveryKey == .unsaid
+        case .confirm, .node, .history, .plugins, .notice, .voice: false
         }
     }
 }

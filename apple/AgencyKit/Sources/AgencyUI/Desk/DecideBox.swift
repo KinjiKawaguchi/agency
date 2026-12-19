@@ -70,6 +70,7 @@ struct DecideBox: View {
 
     @Environment(\.keyProtection) private var protection
     @Environment(\.noteVoice) private var voice
+    @Environment(\.isBehindSheet) private var isBehindSheet
 
     private var request: Request { item.request }
     private var hasOptions: Bool { !request.options.isEmpty }
@@ -85,8 +86,11 @@ struct DecideBox: View {
                     Text(Ja.InboxItem.pageRecommends(item.drafterName, option: pageRecommends.text)).font(.footnote).foregroundStyle(.secondary).wrapping()
                 }
                 VStack(spacing: Theme.spacing) {
-                    ForEach(request.options, id: \.key) { option in
-                        OptionCard(option: option, isPicked: draft.optionKey == option.key, isEnabled: controls.canPick, isPageRecommended: option.key == pageRecommends?.key) {
+                    ForEach(Array(request.options.enumerated()), id: \.element.key) { index, option in
+                        OptionCard(
+                            option: option, isPicked: draft.optionKey == option.key, isEnabled: controls.canPick, isPageRecommended: option.key == pageRecommends?.key,
+                            key: DeskKeys.pickKey(at: index)
+                        ) {
                             onPick(option.key)
                         }
                     }
@@ -142,7 +146,7 @@ struct DecideBox: View {
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .disabled(!controls.canDecide)
-        .sendsWithCommandReturn(controls.returnSends == .decide, label: controls.decideLabel)
+        .sendsWithCommandReturn(controls.returnSends == .decide && DeskKeys.bindsSendKey(isBehindSheet: isBehindSheet), label: controls.decideLabel)
     }
 
     private var commentButton: some View {
@@ -152,7 +156,7 @@ struct DecideBox: View {
         .buttonStyle(.bordered)
         .controlSize(.large)
         .disabled(!controls.canComment)
-        .sendsWithCommandReturn(controls.returnSends == .comment, label: Ja.InboxItem.comment)
+        .sendsWithCommandReturn(controls.returnSends == .comment && DeskKeys.bindsSendKey(isBehindSheet: isBehindSheet), label: Ja.InboxItem.comment)
     }
 
     @ViewBuilder
@@ -171,6 +175,16 @@ struct DecideBox: View {
 }
 
 extension View {
+    /// The key (1 to 9) picks the option, as a button of the box does, where the platform has a keyboard; none while a text field has the focus, where it is the text.
+    @ViewBuilder
+    func pickedByKey(_ key: Character?, label: String, isBound: Bool) -> some View {
+        if let key, isBound {
+            keyboardShortcut(KeyEquivalent(key), modifiers: []).help(Ja.InboxItem.withKey(label, key: String(key)))
+        } else {
+            self
+        }
+    }
+
     /// Command-Return presses the button when it is the one the key sends (on a Mac, and on an iPad with a keyboard), and its help says so. A disabled button takes no
     /// key, so nothing is sent while the words are empty or over the limit; a plain Return stays a line feed in the note, and is the Return that confirms a Japanese conversion.
     @ViewBuilder

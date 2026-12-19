@@ -48,7 +48,7 @@ struct DeskSnapshotTests {
         let team = pileTeam
         let items = Desk.openItems([team])
         var folds = InboxFolds()
-        folds.toggle(.group(InboxKind.decision.rawValue))
+        folds.toggle(.group(InboxKind.request.rawValue))
         let folded = InboxPile(items: items, situation: Situation(teams: [team], items: items), now: now, folds: folds, isStatic: true)
         expectFits(Snapshot.capture("desk-folded", folded), "the pile with a group folded")
         let narrowed = InboxPile(items: items, situation: Situation(teams: [team], items: items), now: now, filter: .group(InboxKind.sign.rawValue), isStatic: true)
@@ -169,6 +169,17 @@ struct DeskSnapshotTests {
     func loading() {
         for scheme in [ColorScheme.light, .dark] {
             expectFits(Snapshot.capture("desk-loading", InboxSkeleton(), scheme: scheme), "the loading inbox (\(scheme))")
+        }
+    }
+
+    @Test("the loading inbox holds the place of the filter band: the cards start as far down as in the loaded list")
+    func loadingHoldsTheBand() {
+        for scheme in [ColorScheme.light, .dark] {
+            let with = Snapshot.capture("desk-loading-band", InboxSkeleton(), scheme: scheme)
+            let without = Snapshot.capture("desk-loading-no-band", InboxSkeleton(holdsFilterBand: false), scheme: scheme)
+            let band = Snapshot.capture("desk-band", InboxFilterBand(query: .constant(InboxQuery()), line: "", isFilterOpen: .constant(false), isStatic: true), scheme: scheme)
+            let band16 = band.size.height - 32
+            #expect(abs((with.size.height - without.size.height) - (band16 + Theme.spacing)) < 0.5, "the skeleton is the band and one gap taller (\(scheme))")
         }
     }
 

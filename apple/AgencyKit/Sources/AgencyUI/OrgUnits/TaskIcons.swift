@@ -44,6 +44,8 @@ struct StateIcon: View {
     let state: TicketStatus
     var isDecorative = false
     @ScaledMetric(relativeTo: .caption) private var side: CGFloat = 16
+    /// The 「?」 of a state the app does not know is half the icon's side, and grows with it.
+    @ScaledMetric(relativeTo: .caption) private var questionSize: CGFloat = 8
 
     private var color: Color {
         switch state {
@@ -92,7 +94,7 @@ struct StateIcon: View {
         }
         .frame(width: side, height: side)
         .foregroundStyle(color)
-        .overlay { if state == .unknown { Text("?").font(.system(size: 8, weight: .bold)).foregroundStyle(color) } }
+        .overlay { if state == .unknown { Text("?").font(.system(size: questionSize, weight: .bold)).foregroundStyle(color) } }
         .accessibilityElement()
         .accessibilityHidden(isDecorative)
         .accessibilityLabel(Ja.UnitTasks.state(state))

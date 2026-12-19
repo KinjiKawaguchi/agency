@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.8.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.7.0...android-v0.8.0) (2026-12-18)
+
+
+### Features
+
+* **android:** add the account row to the settings ([#4847](https://github.com/KinjiKawaguchi/agency/issues/4847)) ([9d83eb7](https://github.com/KinjiKawaguchi/agency/commit/9d83eb7199b45fcbf3129368794c655f6106ed6b))
+* **android:** approve a held root change from its screen ([#4825](https://github.com/KinjiKawaguchi/agency/issues/4825)) ([5271d60](https://github.com/KinjiKawaguchi/agency/commit/5271d60599013450c32b50d096c6bef9033f3c3f))
+* **android:** the client for approving a held root change ([#4824](https://github.com/KinjiKawaguchi/agency/issues/4824)) ([9d004f5](https://github.com/KinjiKawaguchi/agency/commit/9d004f5376c4fe12f17d3f5ff662b3ba946c3d10))
+* **android:** the owner enters a KPI's number and reads its history ([#4850](https://github.com/KinjiKawaguchi/agency/issues/4850)) ([1212c48](https://github.com/KinjiKawaguchi/agency/commit/1212c482029e09605b05c5bfd0cd2248acdd988b))
+* **android:** the owner sets, changes and removes a unit's target ([#4864](https://github.com/KinjiKawaguchi/agency/issues/4864)) ([06b8eff](https://github.com/KinjiKawaguchi/agency/commit/06b8eff14032a323ffeec3a1d1709a56945b704c))
+* **clients:** comments on a page's places and its recommendation ([#4546](https://github.com/KinjiKawaguchi/agency/issues/4546)) ([702726e](https://github.com/KinjiKawaguchi/agency/commit/702726eca8063ee1230c85b0f2dd8f3e509bb03d))
+* **inbox:** voice input in the inbox's reply and comment boxes ([#4669](https://github.com/KinjiKawaguchi/agency/issues/4669)) ([34785d8](https://github.com/KinjiKawaguchi/agency/commit/34785d882237c631e53a2a95e3461d0f64e5a9eb))
+
 ## [0.7.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.6.0...android-v0.7.0) (2026-12-14)
 
 

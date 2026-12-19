@@ -14,11 +14,13 @@ public extension View {
     }
 
     /// A field of one line: a capsule with a hairline, in place of the system's square-cornered border. A plain field is pressed only where its text is, so a press
-    /// anywhere in the capsule asks for the focus that the field is given (`focused`, the one the caller binds to the field).
-    func roundField(focused: FocusState<Bool>.Binding) -> some View {
+    /// anywhere in the capsule asks for the focus that the field is given (`focused`, the one the caller binds to the field). A field that is touched on its own, with no button
+    /// beside it, says its least height (`minHeight`).
+    func roundField(focused: FocusState<Bool>.Binding, minHeight: CGFloat? = nil) -> some View {
         textFieldStyle(.plain)
             .padding(.horizontal, Theme.gutter)
             .padding(.vertical, 10)
+            .frame(minHeight: minHeight)
             .background(Theme.card, in: Theme.controlCorner)
             .overlay(Theme.controlCorner.stroke(Theme.hairline))
             .contentShape(Theme.controlCorner)

@@ -8,6 +8,7 @@
 use super::{caller_of, refuse, Admitted, ClientApi, Route, Shared};
 use crate::page_libraries::NotServed;
 use agency_core::guests::Caller;
+use agency_proto::client::GuestRef;
 use axum::extract::{Query, State};
 use axum::http::{HeaderName, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -42,19 +43,25 @@ async fn get_library(
         return refuse(StatusCode::BAD_REQUEST, "url is missing");
     };
     let caller = caller_of(&admitted);
-    let account = caller.account(&api.node).to_string();
     // The node's owner reads every view of the node and is not asked which page names a library. A guest has the node
     // fetch only a library that a page of its own view names.
     let served = match &caller {
         Caller::Guest(guest) => {
             let node = &api.node;
+            let of = GuestRef {
+                org: guest.org.clone(),
+                member: guest.member.clone(),
+            };
             api.page_libraries
-                .serve_named(&account, address, |library| async move {
+                .serve_named(&of, address, |library| async move {
                     agency_core::guest_reads::names_library(node, guest, &library).await
                 })
                 .await
         }
-        Caller::Owner => api.page_libraries.serve(&account, address).await,
+        Caller::Owner => {
+            let account = caller.account(&api.node).to_string();
+            api.page_libraries.serve(&account, address).await
+        }
     };
     match served {
         Ok(served) => library_response(served.bytes),

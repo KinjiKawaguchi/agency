@@ -62,12 +62,21 @@ private struct ShellChrome: ViewModifier {
             // This phone is added to the node's devices: its registration then names it.
             .onChange(of: model.session?.devices?.thisDeviceID) { model.registerPush() }
             .onChange(of: model.push.pendingTap) { model.takeLink() }
+            .followsPush(model, scenePhase: scenePhase)
             .linkNoticeAlert(model)
             .keyResetFailureAlert(model)
     }
 }
 
 private extension View {
+    /// What the push coordinator is told, apart from the rest of the chrome so that the body stays a size the compiler can check.
+    func followsPush(_ model: ShellModel, scenePhase: ScenePhase) -> some View {
+        // What the system lets the app do about notifications is read again on coming to the front: the owner changes it in the system's settings.
+        self.onChange(of: scenePhase) { _, phase in if phase == .active { Task { await model.push.refreshAuthorization() } } }
+            // What the system shows of a push while the app is in front leaves out what the news banner says.
+            .onChange(of: model.session?.news.shownKinds, initial: true) { _, kinds in model.push.setNewsKinds(kinds) }
+    }
+
     /// Said when the Keychain would not delete the key the person chose to make again: the key is still there.
     func keyResetFailureAlert(_ model: ShellModel) -> some View {
         alert(
