@@ -33,6 +33,7 @@ struct RequestDetailScreen: View {
     @State private var boxBottom: CGFloat?
     /// The sheet that is up: the box to decide the bar opened, or the confirmation of what is about to be sent.
     @State private var sheet: ActiveSheet?
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     /// The owner ticked "次回から、この確認を表示しない" on the confirmation that is up.
     @State private var skipsNext = false
     /// The explanation the owner was shown when the request was opened, or when they last said they had read a new one; `nil` until the request has been read.
@@ -137,7 +138,7 @@ struct RequestDetailScreen: View {
             onPick: { store.toggleOption($0, for: itemID) },
             onDecide: { decide(item) },
             onComment: { comment() },
-            onJumpToFirst: { withAnimation { proxy?.scrollTo(RequestDetail.firstPostID, anchor: .top) } },
+            onJumpToFirst: { withAnimation(Motion.scroll(reducesMotion: reducesMotion)) { proxy?.scrollTo(RequestDetail.firstPostID, anchor: .top) } },
             onPlace: { store.setPlace($0, for: itemID) }
         )
         // Looking at a request is seeing its replies; one that comes while it is open is seen too.

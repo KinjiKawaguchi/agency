@@ -162,7 +162,8 @@ public struct DeskScreen: View {
                 .refreshable { await reload() }
             }
         } detail: {
-            detail(layout)
+            // The request that is opened takes the place of the one that was, by a short cross-fade.
+            detail(layout).animation(Motion.fade, value: open.itemID)
         }
     }
 
@@ -171,12 +172,14 @@ public struct DeskScreen: View {
         if let id = open.itemID, let decisionID = DecidedKey.decisionID(in: id) {
             DecidedRequestScreen(store: store, decisionID: decisionID, layout: layout)
                 .id(id)
+                .transition(.opacity)
         } else if let id = open.itemID {
             RequestDetailScreen(
                 store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\.hasAnswer) ?? true,
                 itemID: id, layout: layout, voice: voice, onMoveOn: { moveOn(to: $0, in: layout) }
             )
             .id(id)
+            .transition(.opacity)
         } else {
             Text(Ja.InboxItem.nothingOpen).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(Theme.gutter)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
