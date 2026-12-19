@@ -109,6 +109,30 @@ async fn a_harness_that_cannot_apply_them_says_why_and_the_node_keeps_it() {
 }
 
 #[tokio::test]
+async fn a_harness_that_answers_another_version_did_not_apply_the_one_handed() {
+    let (alice, memory) = alice().await;
+    {
+        let mut state = memory.lock().unwrap();
+        state.node_writes.description =
+            Some(Ok(describing(&["describe", "view", "decide", APPLY_SETTINGS_OP])));
+        state.answers_applied = Some(1);
+    }
+    let lines = hand_due(&alice.node).await;
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    let kept = alice.node.harness_settings().of(&id("acme"), &id("app")).unwrap();
+    assert_eq!(
+        kept.outcome,
+        Outcome::NotApplied {
+            reason: format!(
+                "the harness answered that it applied version 1 when it was handed version {}",
+                kept.version
+            ),
+            is_refusal: false,
+        }
+    );
+}
+
+#[tokio::test]
 async fn a_harness_that_does_not_take_them_is_never_run_for_them() {
     let (alice, memory) = alice().await;
     memory.lock().unwrap().node_writes.description =
