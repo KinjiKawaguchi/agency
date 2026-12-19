@@ -15,6 +15,8 @@ mod signatures;
 mod succession;
 #[cfg(kani)]
 mod unit_root;
+#[cfg(kani)]
+mod verdict;
 
 use crate::org::{OrgDefinition, Root, SignedOrg};
 use crate::{Id, PublicKey, Signed};
