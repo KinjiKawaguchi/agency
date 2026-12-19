@@ -279,15 +279,22 @@ pub async fn accept_envelope(
     team: &Id,
     signed: Signed<Envelope>,
 ) -> Result<Accepted> {
-    Ok(accept_envelope_for(node, org, team, signed).await?.0)
+    Ok(
+        accept_envelope_for(node, org, team, signed, unseen::Asker::Federation)
+            .await?
+            .0,
+    )
 }
 
 /// `accept_envelope`, and what the node learned of the request it answered (`Answered`).
+/// `accept_envelope`, for `asker`: from another node a stored definition this node cannot read is an org it does not
+/// have (agency#5055); the owner's own paths keep the error that says why.
 pub(crate) async fn accept_envelope_for(
     node: &Node,
     org: &Id,
     team: &Id,
     signed: Signed<Envelope>,
+    asker: unseen::Asker,
 ) -> Result<(Accepted, Answered)> {
     let envelope = &signed.body;
     envelope.validate().map_err(Error::bad_request)?;
@@ -298,7 +305,7 @@ pub(crate) async fn accept_envelope_for(
         .with_code(RefusalCode::EnvelopeElsewhere));
     }
     let hosted = node.hosted(org, team);
-    let doc = node.store().load_org(org)?;
+    let doc = unseen::definition_for(node, org, asker)?;
     let definition = doc.as_ref().map(|doc| &doc.body);
     let found =
         definition.and_then(|definition| definition.device(&envelope.account, &signed.signer));
@@ -345,7 +352,7 @@ pub(crate) async fn accept_envelope_for(
                 .with_code(RefusalCode::EnvelopeExpired),
         );
     }
-    if is_from_before_the_team_came(node, doc.as_ref(), envelope)? {
+    if is_from_before_the_team_came(node, doc.as_deref(), envelope)? {
         return Err(
             Error::bad_request("the envelope was made before the team came to this node")
                 .with_code(RefusalCode::EnvelopeBeforeTeamHere),

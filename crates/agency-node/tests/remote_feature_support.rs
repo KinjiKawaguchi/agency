@@ -16,8 +16,8 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
-/// A node that answers every request with 404, and counts the requests.
-async fn node_without_the_routes() -> (String, Arc<AtomicUsize>) {
+/// A node that answers every request with `status`, and counts the requests.
+async fn node_answering(status: StatusCode) -> (String, Arc<AtomicUsize>) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let hits = Arc::new(AtomicUsize::new(0));
@@ -26,7 +26,7 @@ async fn node_without_the_routes() -> (String, Arc<AtomicUsize>) {
         let counted = counted.clone();
         async move {
             counted.fetch_add(1, Ordering::SeqCst);
-            StatusCode::NOT_FOUND
+            status
         }
     });
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -47,8 +47,17 @@ fn about_of(release: &str, lacking: Option<Capability>) -> About {
 async fn alice_with_team_on(
     kept: impl FnOnce(&Running) -> Option<PeerAbout>,
 ) -> (Running, Arc<AtomicUsize>) {
+    alice_with_team_answering(StatusCode::NOT_FOUND, kept).await
+}
+
+/// alice's node with a team `ext` on a node that answers `status` to everything, and `kept` as what alice has kept
+/// of that node (`None`: nothing).
+async fn alice_with_team_answering(
+    status: StatusCode,
+    kept: impl FnOnce(&Running) -> Option<PeerAbout>,
+) -> (Running, Arc<AtomicUsize>) {
     let (alice, _) = alice().await;
-    let (url, hits) = node_without_the_routes().await;
+    let (url, hits) = node_answering(status).await;
     orgs::add_team(
         &alice.node,
         &id("acme"),
@@ -179,6 +188,20 @@ async fn a_node_that_lists_the_capability_and_answers_404_is_still_not_found() {
         "the team's node does not give effort numbers"
     );
     assert_eq!(hits.load(Ordering::SeqCst), 2, "both routes were called");
+}
+
+#[tokio::test]
+async fn a_node_that_lists_the_capability_and_answers_403_gives_no_effort_numbers_to_this_account() {
+    let (alice, hits) = alice_with_team_answering(StatusCode::FORBIDDEN, |alice| {
+        Some(read_ago(alice, about_of("0.3.0", None), Duration::hours(1)))
+    })
+    .await;
+
+    assert_eq!(
+        effort_reason(&alice).await,
+        "the team's node does not give effort numbers to this account"
+    );
+    assert_eq!(hits.load(Ordering::SeqCst), 1, "the route was called");
 }
 
 #[tokio::test]
@@ -339,4 +362,40 @@ async fn a_release_that_hides_text_is_printed_with_a_question_mark() {
 
     assert!(reason.contains("release 0.2.0?gnp.exe,"), "{reason}");
     assert_eq!(hits.load(Ordering::SeqCst), 0);
+}
+
+/// The reason the org's evaluation gives for team `ext`, which it cannot read.
+async fn evaluation_reason(alice: &Running) -> String {
+    let response = Client::new()
+        .get(format!("{}/api/orgs/acme/evaluation", alice.url()))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let answer: Value = response.json().await.unwrap();
+    let ext = answer["unavailable"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|team| team["team"] == "ext")
+        .unwrap_or_else(|| panic!("ext is unavailable: {answer}"));
+    ext["reason"].as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn a_team_node_that_answers_404_or_403_to_an_evaluation_says_which() {
+    for (status, reason) in [
+        (StatusCode::NOT_FOUND, "the team's node does not give delivery numbers"),
+        (
+            StatusCode::FORBIDDEN,
+            "the team's node does not give delivery numbers to this account",
+        ),
+    ] {
+        let (alice, hits) = alice_with_team_answering(status, |alice| {
+            Some(read_ago(alice, about_of("0.3.0", None), Duration::hours(1)))
+        })
+        .await;
+        assert_eq!(evaluation_reason(&alice).await, reason, "{status}");
+        assert_eq!(hits.load(Ordering::SeqCst), 1, "{status}: the route was called");
+    }
 }

@@ -108,7 +108,7 @@ pub async fn forecast_of_node(
     node: &crate::node::Node,
     ask: &Ask,
 ) -> Result<Vec<Forecast>, String> {
-    let sources = node.config().funding;
+    let sources = own_sources(node)?;
     let counted = if needs_the_runtimes(ask, &sources) {
         counted_by_teams(node).await
     } else {
@@ -120,6 +120,14 @@ pub async fn forecast_of_node(
         &ask_with(ask, counted, &sources),
         node.now(),
     )
+}
+
+/// The node's sources, with the threshold its home org's entry gives them (`own_node::funding_sources`).
+fn own_sources(node: &crate::node::Node) -> Result<Vec<crate::config::FundingConfig>, String> {
+    let config = node.config();
+    let entry =
+        crate::own_node::load_own_entry(&config, node.store()).map_err(|error| error.message)?;
+    Ok(crate::own_node::funding_sources(&config, entry.as_ref()))
 }
 
 /// Whether some source that has a forecast has no count of the caller, so that the teams' runtimes are asked.

@@ -43,7 +43,7 @@ internal fun InboxSummary(words: InboxWords, requests: Int?, waiting: Int?) {
 @Composable
 internal fun InboxSkeleton(words: InboxWords) {
     LazyColumn(Modifier.semantics { contentDescription = words.text("loading") }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Text(words.text("kinds.decision"), style = MaterialTheme.typography.labelLarge) }
+        item { Text(words.text("kinds.request"), style = MaterialTheme.typography.labelLarge) }
         items(3) {
             OutlinedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

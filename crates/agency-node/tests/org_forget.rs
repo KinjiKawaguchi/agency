@@ -3,9 +3,9 @@
 //! node lists it nowhere.
 mod common;
 
-use agency_core::{client, orgs, ErrorKind};
+use agency_core::{client, orgs, pending_root, ErrorKind};
 use agency_proto::org::{Person, SignedOrg};
-use agency_proto::AccountKey;
+use agency_proto::{AccountKey, Custody, Device, DeviceChange, DeviceOp, Kind, Signed, Timestamp};
 use common::{alice, id, Running};
 use std::path::Path;
 
@@ -105,4 +105,41 @@ async fn an_org_this_node_is_not_the_root_of_is_refused() {
     let refused = orgs::forget(&bob.node, &id("acme")).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Forbidden);
     assert!(bob.node.store().load_org(&id("acme")).unwrap().is_some());
+}
+
+/// Holds for the root's signature an add of a hardware key to alice's devices in `org`, signed by her account.
+async fn hold_a_device_add(alice: &Running, org: &str) {
+    let key = AccountKey::generate();
+    let now = Timestamp::parse(&alice.node.now_text()).unwrap();
+    let device = Device::new(key.public().device_id(), "Phone".into(), key.public(), now.clone())
+        .with_custody(Custody::Hardware);
+    let change = DeviceChange {
+        org: id(org),
+        account: id("alice"),
+        op: DeviceOp::Add { device: Box::new(device) },
+        at: now,
+    };
+    let signed = Signed::sign(Kind::Device, change, id("alice"), alice.node.key()).unwrap();
+    agency_core::devices::submit_device_change(&alice.node, signed).await.unwrap();
+    let held = pending_root::waiting(&alice.node).unwrap();
+    assert!(held.iter().any(|one| one.org == id(org)), "held in {org}: {held:?}");
+}
+
+#[tokio::test]
+async fn a_change_held_for_the_roots_signature_keeps_its_org_in_use() {
+    let (alice, _) = alice().await;
+    old_org(&alice);
+    hold_a_device_add(&alice, "old").await;
+    let refused = orgs::forget(&alice.node, &id("old")).unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::Conflict);
+    assert!(refused.message.contains("a change held for the root's signature"), "{refused:?}");
+}
+
+#[tokio::test]
+async fn a_change_held_in_another_org_does_not_keep_this_one_in_use() {
+    let (alice, _) = alice().await;
+    old_org(&alice);
+    hold_a_device_add(&alice, "acme").await;
+    alice.root_keys.ask_presence(true);
+    orgs::forget(&alice.node, &id("old")).expect("acme's held change keeps acme only");
 }

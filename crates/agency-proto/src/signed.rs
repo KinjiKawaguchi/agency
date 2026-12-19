@@ -32,6 +32,8 @@ pub enum Kind {
     RootApproval,
     /// An owner device's approval of one change the root's node holds (`held_approval::HeldApproval`).
     HeldApproval,
+    /// A reader's `PASS` on one commit of a pull request (`verdict::Verdict`, agency#4354).
+    Verdict,
 }
 
 impl Kind {
@@ -50,6 +52,7 @@ impl Kind {
             Self::AgentCall => "agency/v1/agent-call\n",
             Self::RootApproval => "agency/v1/root-approval\n",
             Self::HeldApproval => "agency/v1/held-approval\n",
+            Self::Verdict => "agency/v1/verdict\n",
         }
     }
 

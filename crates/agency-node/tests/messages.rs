@@ -115,7 +115,7 @@ fn by_phone(alice: &Running, phone: &AccountKey, to: &str) -> Signed<Message> {
 }
 
 async fn send(alice: &Running, signed: Signed<Message>) -> Result<Accepted, ErrorKind> {
-    accept_message(&alice.node, &id("acme"), &id("app"), signed)
+    accept_message(&alice.node, &id("acme"), &id("app"), signed, agency_core::unseen::Asker::Federation)
         .await
         .map_err(|error| error.kind)
 }
@@ -287,7 +287,7 @@ async fn a_runtimes_refusal_is_final_and_kept_as_refused() {
         message: "\u{1b}[2J gone".into(),
     });
     let signed = by_phone(&alice, &phone, "lead");
-    let error = accept_message(&alice.node, &id("acme"), &id("app"), signed.clone())
+    let error = accept_message(&alice.node, &id("acme"), &id("app"), signed.clone(), agency_core::unseen::Asker::Federation)
         .await
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::NotFound);
@@ -385,7 +385,7 @@ async fn messages_sent_at_once_still_stop_at_the_hourly_limit() {
     for _ in 0..80 {
         let (signed, node) = (by_phone(&alice, &phone, "lead"), alice.node.clone());
         tasks.push(tokio::spawn(async move {
-            accept_message(&node, &id("acme"), &id("app"), signed)
+            accept_message(&node, &id("acme"), &id("app"), signed, agency_core::unseen::Asker::Federation)
                 .await
                 .map_err(|error| error.kind)
         }));
@@ -409,7 +409,7 @@ async fn two_copies_sent_at_once_are_handed_over_once() {
         .map(|_| {
             let (signed, node) = (signed.clone(), alice.node.clone());
             tokio::spawn(async move {
-                accept_message(&node, &id("acme"), &id("app"), signed)
+                accept_message(&node, &id("acme"), &id("app"), signed, agency_core::unseen::Asker::Federation)
                     .await
                     .map_err(|error| error.kind)
             })
@@ -425,7 +425,7 @@ async fn two_copies_sent_at_once_are_handed_over_once() {
 async fn a_message_for_another_team_than_where_it_was_sent_is_refused() {
     let (alice, _, phone) = ready().await;
     let signed = by_phone(&alice, &phone, "lead");
-    let error = accept_message(&alice.node, &id("acme"), &id("web"), signed)
+    let error = accept_message(&alice.node, &id("acme"), &id("web"), signed, agency_core::unseen::Asker::Federation)
         .await
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::BadRequest);
@@ -463,6 +463,7 @@ async fn the_writer_is_never_told_the_runtimes_own_words() {
         &id("acme"),
         &id("app"),
         by_phone(&alice, &phone, "lead"),
+    agency_core::unseen::Asker::Federation,
     )
     .await
     .unwrap_err();
@@ -473,6 +474,7 @@ async fn the_writer_is_never_told_the_runtimes_own_words() {
         &id("acme"),
         &id("app"),
         by_phone(&alice, &phone, "lead"),
+    agency_core::unseen::Asker::Federation,
     )
     .await
     .unwrap_err();
@@ -491,7 +493,7 @@ async fn a_message_for_a_team_this_node_does_not_run_is_refused_like_an_unknown_
     let mut signed = by_phone(&alice, &phone, "lead");
     signed.body.team = id("web");
     let signed = Signed::sign(Kind::Message, signed.body, signed.signer, &phone).unwrap();
-    let error = accept_message(&alice.node, &id("acme"), &id("web"), signed)
+    let error = accept_message(&alice.node, &id("acme"), &id("web"), signed, agency_core::unseen::Asker::Federation)
         .await
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::NotFound);
@@ -584,6 +586,7 @@ async fn a_wrong_talk_setting_of_the_node_is_not_read_and_messages_stay_on() {
             &id("acme"),
             &id("app"),
             by_phone(&alice, &phone, "lead"),
+        agency_core::unseen::Asker::Federation,
         )
         .await
         .unwrap();
@@ -620,7 +623,7 @@ async fn a_team_that_moved_away_takes_no_message_for_its_agents() {
     agency_core::orgs::move_team(&alice.node, &id("acme"), &id("app"), "http://127.0.0.1:9".into())
         .unwrap();
     let signed = by_phone(&alice, &phone, "lead");
-    let refused = accept_message(&alice.node, &id("acme"), &id("app"), signed)
+    let refused = accept_message(&alice.node, &id("acme"), &id("app"), signed, agency_core::unseen::Asker::Federation)
         .await
         .unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Conflict, "{refused:?}");

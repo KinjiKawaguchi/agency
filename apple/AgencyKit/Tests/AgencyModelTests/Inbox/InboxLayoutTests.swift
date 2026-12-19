@@ -114,7 +114,7 @@ struct InboxLayoutTests {
 
     @Test("clearing takes off the kind and every condition together")
     func clearAll() {
-        let controller = InboxController(filter: .group("question"), query: InboxQuery(text: "plan", drafters: ["Lead"]), isFilterOpen: true)
+        let controller = InboxController(filter: .group("request"), query: InboxQuery(text: "plan", drafters: ["Lead"]), isFilterOpen: true)
         controller.clearAll()
         #expect(controller.filter == .all && !controller.query.isActive && controller.isFilterOpen, "the filters stay open: closing them is the owner's")
     }

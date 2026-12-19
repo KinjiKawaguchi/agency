@@ -31,9 +31,9 @@ EVERYTHING = frozenset(AREAS)
 # generated words are checked against the web's whenever the desktop changes.
 IMPLIES = {'web': 'e2e', 'rust': 'e2e', 'desktop': 'desktop-words'}
 
-# What marks a line of code that only Windows compiles or runs: a platform switch, or a dependency of the Windows target. The sources are held to DESKTOP_WINDOWS below by
-# test_pick_checks_windows.py, which reads them for this.
-WINDOWS_MARKER = re.compile(r'cfg\(windows\)|target_os\s*=\s*"windows"')
+# What marks a line of code that only Windows compiles or runs: a platform switch, alone or with others that all have to hold (`all(windows, ...)`), or a dependency of
+# the Windows target. The sources are held to DESKTOP_WINDOWS below by test_pick_checks_windows.py, which reads them for this.
+WINDOWS_MARKER = re.compile(r'cfg\((?:all\([^)]*?\b)?windows\b|target_os\s*=\s*"windows"')
 
 # What the Windows checks of the desktop build or run that the Linux checks do not: the Windows key provider (a crate that is empty on every other system), the key book's file store (its replacement of a file is Windows code), the system's notifications (a toast on Windows), the sources
 # that hold a Windows branch of their own, the installer with its stand-in app and its icon, the Windows-only import check, the lock the Windows build resolves, and the
@@ -45,6 +45,7 @@ DESKTOP_WINDOWS = (
     'desktop/crates/desktop-keybook/**',
     'desktop/crates/desktop-notify/**',
     'desktop/crates/desktop-client/src/identity.rs', 'desktop/crates/desktop-client/tests/compatibility.rs', 'desktop/crates/agency-desktop/src/startup_tests.rs',
+    'desktop/crates/agency-desktop/src/pair/wiring.rs',
     'desktop/release/**', 'desktop/packaging/**', 'desktop/ci/check_windows_imports.py',
     'desktop/Cargo.toml', 'desktop/Cargo.lock',
     '.github/workflows/desktop-windows.yml', '.github/workflows/desktop-windows-installer.yml', '.github/workflows/desktop-prototype.yml',
@@ -260,7 +261,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('web/src/i18n/**',), ('web', 'mutation', 'repo'), 'words that the word check reads'),
     (('web/e2e/**', 'web/e2e-browsers/**', 'web/e2e-names/**', 'web/e2e-nodes/**', 'web/playwright*.ts'), ('e2e',), 'the end-to-end runs'),
     (('web/public/icons/seal.svg',), ('web', 'desktop'), "the icon the desktop app's own icon is compared with"),
-    (('web/public/frame/**',), ('web', 'apple', 'apple-page-tests'), 'the page relays, whose page.html and page.js the Apple app holds a copy of and a test of its package holds to the original'),
+    (('web/public/frame/**',), ('web', 'apple', 'apple-page-tests', 'android'),
+     "the page relays, whose page.html and page.js the Apple app holds a copy of and a test of its package holds to the original, and the Android inbox serves and its tests read"),
     (('web/public/claim.html', 'web/public/landing/**'), ('web', 'e2e', 'rust'), "a claim link's landing page, which the node puts together and its Rust tests read"),
     (('web/public/icons/**',), ('web',), 'icons'),
     (('web/src/theme/tokens.css',), ('web', 'mutation', 'rust'), "the app's colour tokens, which a Rust test holds the request page guide's copy to"),

@@ -12,6 +12,7 @@ use agency_proto::runtime::{Describe, RuntimeError, WriteId};
 use agency_proto::runtime_members::RuntimeMembers;
 use agency_proto::team_settings::{ApplySettings, SettingsApplied, APPLY_SETTINGS_OP};
 use agency_proto::tickets::Tickets;
+use agency_proto::view::WorkStatus;
 use agency_proto::{Id, RuntimeDecision, TeamView, Timestamp, TokenUsage};
 use async_trait::async_trait;
 
@@ -101,6 +102,16 @@ pub trait PartialRuntime: Send + Sync {
             status: 404,
             message: "the team runtime does not take new tickets".into(),
         })
+    }
+
+    async fn move_ticket(
+        &self,
+        _team: &HostedTeam,
+        _from: &str,
+        _target: &str,
+        _status: WorkStatus,
+    ) -> Result<(), RuntimeError> {
+        Err(not_offered(agency_proto::agent_tools::MOVE_TICKET_OP))
     }
 
     async fn message(
@@ -302,6 +313,16 @@ impl<T: PartialRuntime> TeamRuntime for T {
         wait_seconds: u32,
     ) -> Result<agency_proto::conversation::ConversationFeed, RuntimeError> {
         PartialRuntime::conversation(self, team, after, limit, wait_seconds).await
+    }
+
+    async fn move_ticket(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        target: &str,
+        status: WorkStatus,
+    ) -> Result<(), RuntimeError> {
+        PartialRuntime::move_ticket(self, team, from, target, status).await
     }
 
     async fn ask(&self, team: &HostedTeam, from: &str, ask: Ask) -> Result<Asked, RuntimeError> {

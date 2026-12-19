@@ -113,7 +113,7 @@ pub async fn hosted_view(
     path: &str,
 ) -> Result<FederatedView> {
     let hosted = node.hosted(org, team);
-    let doc = node.store().load_org_shared(org)?;
+    let doc = crate::unseen::stored_definition(node, org);
     let definition = doc.as_deref().map(|doc| &doc.body);
     let reader = verify_team_read_once(node, definition, hosted.is_some(), auth, "GET", path)?;
     let hosted =

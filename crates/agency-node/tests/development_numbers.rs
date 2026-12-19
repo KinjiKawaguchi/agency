@@ -161,9 +161,9 @@ async fn the_node_lists_the_plugin_as_its_own_with_its_rules_when_the_owner_name
     alice
         .node
         .update_config(|config| {
-            config
-                .plugins
-                .push(PluginConfig::built_in(id("agency-development-numbers")))
+            let mut list = config.plugins().to_vec();
+            list.push(PluginConfig::built_in(id("agency-development-numbers")));
+            *config = config.clone().with_plugins(list)
         })
         .unwrap();
     alice.describe_plugins().await.unwrap();

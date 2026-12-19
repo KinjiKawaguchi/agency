@@ -5,7 +5,7 @@ The Kani harnesses in `crates/agency-proto/src/proofs/` call the production
 `verify_successor`), `Signed::completed`, and the envelope's age checks
 (`envelope::is_within_its_life`, `envelope::is_past_its_life`), and the check of an owner device's approval of a
 draft (`root_approval::check_root_approval`, `root_approval::approving_device`) and of a held change
-(`held_approval::check_held_approval`, `held_approval::approving_held_device`). They are compiled
+(`held_approval::check_held_approval`, `held_approval::approving_held_device`), and the decision on a reader's verdict line (`verdict::Verdict::accepts`). They are compiled
 only with `cfg(kani)`; normal builds have no verifier dependency. The message
 serializer and verification stubs are also compiled in unit tests, which pin their
 bounded truth tables independently of the solver. They are bounded proofs of the
@@ -21,6 +21,7 @@ checks #1740 names, not a proof of the whole protocol:
 | An envelope past its expiry is refused | `an_envelope_is_taken_exactly_within_its_life` and `an_envelope_is_expired_exactly_after_its_life` |
 | An owner device's approval of a draft is taken only for this org, root, newest version, draft and words, signed for the approval kind by a listed, unrevoked device of the root's account that it names (agency#4220) | `an_approval_is_taken_only_for_this_org_root_version_and_draft` and `an_approval_is_taken_only_by_the_unrevoked_device_of_the_root_it_names` |
 | An owner device's approval of a held change is taken only for this org, root, newest version, handle and change, signed for the held-approval kind (never the draft-approval kind) by a listed, unrevoked device of the root's account that it names; and the node's table never lets a device approve a version an agent's unit key signed, nor less than the hardware put a key in the org or let browsers write (agency#2794) | `a_held_approval_is_taken_only_for_this_org_root_version_and_change` and `a_held_approval_is_taken_only_by_the_unrevoked_device_of_the_root_it_names`; the table, a finite map over the held kinds, by the unit test `every_kind_is_in_the_table_and_none_arms_below_the_hardware` over every kind |
+| A reader's verdict line is taken only for the head of the verdict, from an Ed25519 key, with that key's signature over the verdict (agency#4354) | `a_verdict_line_is_taken_only_for_its_head_from_an_ed25519_key_that_signed_it` |
 
 ## Properties
 
@@ -42,6 +43,7 @@ checks #1740 names, not a proof of the whole protocol:
 | `an_approval_is_taken_only_by_the_unrevoked_device_of_the_root_it_names` | The same version, which revokes key two or nothing; an approval of this draft that names the device `a` or `b` (a device the version does not list under the root's account), names it as its signer or names `c`, and is signed by key two, a third key or the root key, for the approval kind or the envelope's | `approving_device`, which `check_root_approval` calls once the bound fields agree, answers a device exactly when the approval names `a` as its signer, key two is not revoked, and key two signed it for the approval kind; that device is `a`. |
 | `a_held_approval_is_taken_only_for_this_org_root_version_and_change` | The same newest version; the held change `h` of org `a`, whose fields digest to `c`; an approval by the device `a`, named as its signer and signed for the held-approval kind, whose org, root key, account, `after`, `afterDigest`, `handle` and `change` are each the newest version's and the change's or not, and in time or not as the verifier picks | `check_held_approval` takes it only when all seven are the newest version's and the change's, and then answers the device `a`. An approval taken and one refused only for its time are both reached (`kani::cover!`). |
 | `a_held_approval_is_taken_only_by_the_unrevoked_device_of_the_root_it_names` | The same version, which revokes key two or nothing; an approval of the change that names the device `a` or `b` (a device the version does not list under the root's account), names it as its signer or names `c`, and is signed by key two, a third key or the root key, for the held-approval kind, the draft-approval kind or the envelope's | `approving_held_device` answers a device exactly when the approval names `a` as its signer, key two is not revoked, and key two signed it for the held-approval kind: a signature for an approval of a draft is no approval of a held change. |
+| `a_verdict_line_is_taken_only_for_its_head_from_an_ed25519_key_that_signed_it` | Whether the line names the verdict's head (`h`) or another (`o`); whether the key is the first fixture (an Ed25519 key) or the second (a key of another kind); whether the signature is the first key's or the second's | `Verdict::accepts` is `Ok` exactly when the line names the head, the key is Ed25519 and the signature is that key's; a key of another kind with its own valid signature, and the first key with the second's, are refused. |
 
 The two chain harnesses are one proof divided by one input, whether the signer is the
 current root account. They share a body (`check_chain` in `proofs/succession.rs`) that takes
@@ -93,6 +95,7 @@ Kani's stubs replace expensive dependencies, not the acceptance gates:
 - `Signed::digest` identifies the fixture document by its signature token.
   Distinct `p` and `q` represent matching and nonmatching links. SHA-256 collision
   resistance and the real digest's serialization are assumptions.
+- The verdict harness takes the line already taken apart: `parse_line`'s whole-form rule, the signed text's canonical JSON and the real Ed25519 check are outside it, pinned by the unit tests of `verdict`, by `testdata/verdict.vectors.json` (checked by the protocol's code, by the command and by a second implementation) and by mutants of the deciding lines. `PublicKey::is_ed25519` is replaced by "is the first fixture", so the second fixture stands for a P-256 key, whose signature the production gate must still refuse.
 - `std::fmt::format` returns an empty error string. Refusal wording is outside
   the acceptance properties; the production error branches still run.
 - The succession and `completion_requires_a_valid_signature` harnesses replace

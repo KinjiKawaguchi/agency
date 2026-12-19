@@ -23,7 +23,7 @@ pub const MAX_MODEL_BYTES: usize = 80;
 pub const MAX_EFFORT_BYTES: usize = 20;
 
 /// What runs an agent: the product, and the model and effort as that product names them.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export, optional_fields)]
 pub struct RunsOn {
