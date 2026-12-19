@@ -9,7 +9,7 @@ import WebKit
 /// never found in by searching its text.
 @MainActor
 final class MockTakeOutRunner {
-    private let view: WKWebView
+    let view: WKWebView
     private var isReady = false
 
     init(rules: WKContentRuleList) {
@@ -47,8 +47,19 @@ final class MockTakeOutRunner {
         """
     }()
 
-    /// One pass over a page: the page written out, taken through. Throws when the view could not be made ready or the script failed.
+    /// One pass over a page: the page written out, taken through. Throws when the view could not be made ready or the script failed. A view whose web process ended (the system
+    /// ends it in the background or under memory pressure) shows no page, and then no script gives a result: the blank page is loaded again, once, and the pass is made again.
     func pass(_ page: String) async throws -> String {
+        do {
+            return try await run(page)
+        } catch {
+            try Task.checkCancellation()
+            isReady = false
+            return try await run(page)
+        }
+    }
+
+    private func run(_ page: String) async throws -> String {
         try await prepare()
         let result = try await view.callAsyncJavaScript(
             Self.script, arguments: ["page": page, "policy": MockSandbox.policy], in: nil, contentWorld: .defaultClient
