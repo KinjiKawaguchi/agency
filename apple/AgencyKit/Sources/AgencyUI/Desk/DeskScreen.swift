@@ -73,9 +73,9 @@ public struct DeskScreen: View {
             }
         }
         .environment(\.typing, typing)
+        .background { keys }
         .haptic(trigger: decisionsKept) { _, _ in .success }
         .haptic(trigger: pairing?.status) { HapticMoment.phoneAdded(from: $0, to: $1) }
-        .background { keys }
         .onChange(of: openItemID, initial: true) { _, id in
             guard let id else { return }
             open.select(id, among: store.items)
