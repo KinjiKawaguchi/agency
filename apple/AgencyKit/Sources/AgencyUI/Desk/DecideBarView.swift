@@ -27,20 +27,30 @@ struct DecideBarView: View {
         .accessibilityLabel(Ja.InboxItem.barLabel)
     }
 
+    /// Side by side when the whole label of the main button fits on one line; otherwise one above the other, each the width of the bar, the main one first, so that the name of the option is never cut.
     private var buttons: some View {
-        HStack(spacing: 8) {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { mainButton(lineLimit: 1); commentButton }
+            VStack(spacing: 8) { mainButton(lineLimit: nil); commentButton }
+        }
+    }
+
+    private func mainButton(lineLimit: Int?) -> some View {
+        Button(action: onOpen) {
+            Text(bar.mainLabel).font(.headline).lineLimit(lineLimit).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(isHeld)
+    }
+
+    @ViewBuilder private var commentButton: some View {
+        if bar.showsComment {
             Button(action: onOpen) {
-                Text(bar.mainLabel).font(.headline).lineLimit(2).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 44)
+                Text(Ja.InboxItem.barComment).font(.headline).frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             .disabled(isHeld)
-            if bar.showsComment {
-                Button(action: onOpen) {
-                    Text(Ja.InboxItem.barComment).font(.headline).frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(.bordered)
-                .disabled(isHeld)
-            }
         }
     }
 }

@@ -53,7 +53,8 @@ public struct SettingsScreen<Detail: View>: View {
             } else {
                 NavigationStack(path: Binding(get: { open.stack(in: layout) }, set: { open.follow(stack: $0, in: layout) })) {
                     ScrollView { list(selected: nil) { open.select($0) }.padding(Theme.gutter) }
-                        // No title over the list: it starts with its first group. The bar stays only to hold the button that closes the settings.
+                        // The list starts with its first group, and its bar is drawn only to hold the button that closes the settings. Its title is what the way back of a page says.
+                        .navigationTitle(Ja.Settings.title)
                         #if os(iOS)
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar(onClose == nil ? .hidden : .automatic, for: .navigationBar)
@@ -64,6 +65,8 @@ public struct SettingsScreen<Detail: View>: View {
                         .navigationDestination(for: SettingsRow.self) { row in
                             detail(row)
                                 .navigationTitle(Ja.Settings.title(of: row))
+                                // The bar says the page's name, so the head of the page does not say it again.
+                                .environment(\.isSettingsPageStacked, true)
                                 #if os(iOS)
                                 .navigationBarTitleDisplayMode(.inline)
                                 #endif
@@ -134,15 +137,28 @@ struct SettingsRowView: View {
     }
 }
 
-/// The head of a screen of a row: its title and the sentence under it.
+private struct SettingsPageStackedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Whether the page is a screen pushed on a navigation stack (the list alone on a phone), whose bar already says its name.
+    var isSettingsPageStacked: Bool {
+        get { self[SettingsPageStackedKey.self] }
+        set { self[SettingsPageStackedKey.self] = newValue }
+    }
+}
+
+/// The head of a screen of a row: its title, unless the bar over it says it, and the sentence under it.
 public struct SettingsHead: View {
     private let row: SettingsRow
+    @Environment(\.isSettingsPageStacked) private var isStacked
 
     public init(_ row: SettingsRow) { self.row = row }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(Ja.Settings.title(of: row)).font(.title2.bold()).wrapping()
+            if !isStacked { Text(Ja.Settings.title(of: row)).font(.title2.bold()).wrapping() }
             Text(Ja.Settings.lead(of: row)).font(.subheadline).foregroundStyle(.secondary).wrapping()
         }
     }

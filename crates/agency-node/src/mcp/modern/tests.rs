@@ -288,10 +288,11 @@ async fn a_proposal_without_a_page_is_filed_and_its_answer_points_to_the_skill()
     );
 }
 
-/// A holder of the unit `dev` that marks every change as version 3 and counts the changes it was given.
+/// A holder of the unit `dev` that marks every change as version 3 and counts the changes and the figures it was given.
 #[derive(Default)]
 struct Holder {
     applied: std::sync::Mutex<usize>,
+    figures: std::sync::Mutex<usize>,
 }
 
 #[async_trait::async_trait]
@@ -310,6 +311,15 @@ impl crate::mcp::org_changes::UnitHolder for Holder {
         _: Option<String>,
     ) -> Result<crate::mcp::org_changes::Applied, String> {
         *self.applied.lock().unwrap() += 1;
+        Ok(crate::mcp::org_changes::Applied::Marked { version: 3 })
+    }
+
+    async fn set_figures(
+        &self,
+        _: agency_core::agent_unit_changes::UnitFigures,
+        _: Option<String>,
+    ) -> Result<crate::mcp::org_changes::Applied, String> {
+        *self.figures.lock().unwrap() += 1;
         Ok(crate::mcp::org_changes::Applied::Marked { version: 3 })
     }
 }
@@ -345,4 +355,37 @@ async fn a_server_that_holds_a_unit_lists_and_calls_change_org_in_the_modern_era
         1,
         "the change reached the holder"
     );
+}
+
+#[tokio::test]
+async fn a_server_that_holds_a_unit_lists_and_calls_set_budgets_and_targets_in_the_modern_era() {
+    let holder = std::sync::Arc::new(Holder::default());
+    let server = server("backend", Fake::answering(200, json!({}))).holding_unit(holder.clone());
+    let listed = server
+        .handle(request("tools/list", false, json!({})))
+        .await
+        .unwrap();
+    let names: Vec<&str> = listed["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap())
+        .collect();
+    assert!(names.contains(&"set_budgets_and_targets"), "{names:?}");
+    let budget = json!({ "budgets": [{ "unit": "web", "weeklyBudgetUsd": 300 }] });
+    let called = server
+        .handle(request(
+            "tools/call",
+            false,
+            json!({ "name": "set_budgets_and_targets", "arguments": budget }),
+        ))
+        .await
+        .unwrap();
+    assert!(text_of(&called).0.contains("version 3"), "{called}");
+    assert_eq!(
+        *holder.figures.lock().unwrap(),
+        1,
+        "the figures reached the holder"
+    );
+    assert_eq!(*holder.applied.lock().unwrap(), 0, "and no change of shape");
 }

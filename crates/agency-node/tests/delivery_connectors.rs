@@ -352,8 +352,11 @@ async fn a_kpi_the_definition_does_not_list_yet_waits_and_a_unit_that_does_not_f
         })
         .unwrap();
     alice.delivery.0.lock().unwrap().facts = Some(Ok(facts()));
+    // The definition lists another KPI: only the connector's own makes it listed.
+    kpis::add(&alice.node, &id("acme"), kpi("features", KpiUnit::Count)).unwrap();
     let pass = write_finished_days(&alice.node).await;
     assert_eq!(pass, Default::default(), "not listed yet: nothing to say");
+    assert!(of(&alice, "later").is_empty());
     assert_eq!(check_units(&alice.node), Ok(()));
 
     kpis::add(&alice.node, &id("acme"), kpi("later", KpiUnit::Percent)).unwrap();

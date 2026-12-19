@@ -3,14 +3,24 @@
 //! and the team's plan. The node works them out from the definition it holds and hands them over, with that
 //! definition, when a version changes them and when it starts; the harness brings its own configuration to them and
 //! answers with the version it applied, so that nobody edits the harness's files for a change the org signed.
+//!
+//! A harness that lists the feature `agentSettings` is also handed how its team and its agents work (agency#4633): the
+//! team's practices and each agent's job, brief and what it runs on, so that the files on its machine are no longer
+//! where they are written. A harness that does not list it is handed the settings without them, as before.
+use crate::agent_settings::RunsOn;
 use crate::conversation::HandedDefinition;
 use crate::ids::Id;
 use crate::org::{Custody, TeamPlan};
+use crate::org_units::Agent;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// The optional runtime operation that takes `ApplySettings`, listed in `Describe::ops`.
 pub const APPLY_SETTINGS_OP: &str = "applySettings";
+
+/// The feature, in `Describe::features`, of a harness that takes a team's practices and its agents' settings in
+/// `applySettings`. Only such a harness is handed them: one that does not list it refuses a field it does not know.
+pub const AGENT_SETTINGS_FEATURE: &str = "agentSettings";
 
 /// The input of `applySettings`: the team's settings, and the definition they were worked out from.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -46,17 +56,56 @@ pub struct TeamSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub plan: Option<TeamPlan>,
+    /// The working rules every agent of the team follows (`units[].team.practices`). Left out when the definition says
+    /// none, and always for a harness that does not list `AGENT_SETTINGS_FEATURE`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub practices: Option<String>,
 }
 
 /// One participant of the harness: its name there, and the member or agent of the org it is.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[ts(export)]
+#[ts(export, optional_fields)]
 pub struct SettingsParticipant {
     pub name: String,
     pub kind: ParticipantKind,
     /// The member's or the agent's id in the definition.
     pub id: Id,
+    /// For an agent, what it is there for (`agents[].job`). Left out when the definition says nothing, for a member, and
+    /// always for a harness that does not list `AGENT_SETTINGS_FEATURE`; so are `brief` and `runs_on`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job: Option<String>,
+    /// For an agent, the words it is started with (`agents[].brief`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief: Option<String>,
+    /// For an agent, the product, model and effort that run it (`agents[].runsOn`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runs_on: Option<RunsOn>,
+}
+
+impl SettingsParticipant {
+    /// The participant `name`, the member or agent `id`, with no settings of an agent.
+    pub fn new(name: impl Into<String>, kind: ParticipantKind, id: Id) -> Self {
+        Self {
+            name: name.into(),
+            kind,
+            id,
+            job: None,
+            brief: None,
+            runs_on: None,
+        }
+    }
+
+    /// The same participant with the job, brief and what runs it that `agent`'s entry in the definition gives.
+    pub fn with_settings_of(self, agent: &Agent) -> Self {
+        Self {
+            job: agent.job.clone(),
+            brief: agent.brief.clone(),
+            runs_on: agent.runs_on.clone(),
+            ..self
+        }
+    }
 }
 
 /// Whether a participant is a member of the org, who decides, or one of its agents, which never does.

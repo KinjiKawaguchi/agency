@@ -33,8 +33,8 @@ pub async fn org_progress(node: &Node, org: &Id, days: Option<u32>) -> Result<Or
     let evaluation = evaluation?;
     let funding = funding?;
     let config = node.config();
-    let thresholds = config
-        .funding
+    let entry = crate::own_node::load_own_entry(&config, node.store())?;
+    let thresholds = crate::own_node::funding_sources(&config, entry.as_ref())
         .iter()
         .filter(|source| source.collector.is_some())
         .map(|source| SourceThreshold {

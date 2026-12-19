@@ -138,7 +138,15 @@ fn already_kept(node: &Node, record: &DecisionRecord, envelope: &Envelope) -> Re
 /// log shows with its reason.
 pub(crate) async fn apply_here(node: &Node, signed: &Signed<Envelope>) -> Outcome {
     let envelope = &signed.body;
-    match accept_envelope_for(node, &envelope.org, &envelope.team, signed.clone()).await {
+    match accept_envelope_for(
+        node,
+        &envelope.org,
+        &envelope.team,
+        signed.clone(),
+        crate::unseen::Asker::Owner,
+    )
+    .await
+    {
         Ok((_, answered)) => {
             note_answered(node, &envelope.id, answered);
             Outcome::Delivered

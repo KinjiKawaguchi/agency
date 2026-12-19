@@ -43,7 +43,7 @@ private fun Show(read: InboxReading, initial: InboxListState = InboxListState())
 @Composable fun WideList() = Show(inboxReading(sample()))
 
 @PreviewTest @Preview(name = "folded", widthDp = 390, heightDp = 844, locale = "en")
-@Composable fun FoldedList() = Show(inboxReading(sample()), InboxListState(folded = setOf(InboxGroup.QUESTIONS)))
+@Composable fun FoldedList() = Show(inboxReading(sample()), InboxListState(folded = setOf(InboxGroup.REQUESTS)))
 
 @PreviewTest @Preview(name = "post-hit", widthDp = 390, heightDp = 844, locale = "en")
 @Composable fun LongPostHit() {
@@ -55,7 +55,7 @@ private fun Show(read: InboxReading, initial: InboxListState = InboxListState())
 }
 
 @PreviewTest @PhonePreviews @Composable fun AppliedConditions() = Show(inboxReading(sample()),
-    InboxListState(InboxConditions(places = setOf("acme"), kind = InboxGroup.QUESTIONS)))
+    InboxListState(InboxConditions(places = setOf("acme"), kind = InboxGroup.REQUESTS)))
 
 @PreviewTest @PhonePreviews @Composable fun FailedReplicaRefresh() {
     val snapshot = sample(replica = true)

@@ -41,9 +41,9 @@ pub struct Mcp {
     /// directory
     #[arg(long, value_name = "URL", requires = "key")]
     node: Option<String>,
-    /// The unit the root delegated to this agent (agency unit-key-set --agent): gives it change_org, which signs each
-    /// change below the unit with the key in --unit-key and sends it to the root's node, which marks it, holds it for
-    /// its owner or refuses it
+    /// The unit the root delegated to this agent (agency unit-key-set --agent): gives it change_org and
+    /// set_budgets_and_targets, which sign each change below the unit with the key in --unit-key and send it to the
+    /// root's node, which marks it, holds it for its owner or refuses it
     #[arg(long, requires = "unit_key")]
     unit: Option<String>,
     /// The file `agency unit-key-create --agent` wrote for this agent, read as --key is

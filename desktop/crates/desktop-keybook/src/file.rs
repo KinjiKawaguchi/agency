@@ -102,18 +102,20 @@ pub struct FileKeyBook {
 }
 
 impl FileKeyBook {
-    /// The book in `dir`, made when it is not there (owner only on Unix).
-    pub fn open(dir: impl Into<PathBuf>) -> Result<Self, BookFailure> {
-        let dir = dir.into();
-        make_dir(&dir).map_err(|_| BookFailure::Failed)?;
-        Ok(Self { dir })
+    /// The book in `dir`. Nothing is opened or written here: the folder is made (owner only on Unix) at the first read or
+    /// write, so an app that builds the book and never asks for a key leaves nothing on the disk.
+    #[must_use]
+    pub fn at(dir: impl Into<PathBuf>) -> Self {
+        Self { dir: dir.into() }
     }
 
-    /// Runs `step` holding the exclusive lock of the book. The lock is the operating system's and goes when the file does.
+    /// Runs `step` holding the exclusive lock of the book, in its folder, which is made when it is not there. The lock is the
+    /// operating system's and goes when the file does.
     fn locked<T>(
         &self,
         step: impl FnOnce(&Path) -> Result<T, BookFailure>,
     ) -> Result<T, BookFailure> {
+        make_dir(&self.dir).map_err(|_| BookFailure::Failed)?;
         let lock = open_for_write(&self.dir.join(LOCK), false).map_err(|_| BookFailure::Failed)?;
         lock.lock().map_err(|_| BookFailure::Failed)?;
         step(&self.dir)

@@ -57,9 +57,25 @@ impl Drop for Folder {
 }
 
 #[test]
+fn building_the_book_opens_and_writes_nothing_and_the_first_read_makes_its_folder() {
+    let folder = Folder::new("built");
+    let mut book = FileKeyBook::at(folder.path("keys"));
+    assert!(
+        !folder.0.exists(),
+        "a book that is only built leaves nothing on the disk"
+    );
+    assert_eq!(book.load(), Ok(KeyBook::default()));
+    assert!(
+        folder.path("keys").is_dir(),
+        "the first read makes the folder"
+    );
+    assert!(!folder.path("keys").join("keys.json").exists());
+}
+
+#[test]
 fn a_missing_file_is_the_empty_book_and_only_a_missing_file_is() {
     let folder = Folder::new("missing");
-    let mut book = FileKeyBook::open(&folder.0).unwrap();
+    let mut book = FileKeyBook::at(&folder.0);
     assert_eq!(book.load(), Ok(KeyBook::default()));
     assert!(!folder.path("keys.json").exists(), "reading writes nothing");
 }
@@ -67,15 +83,12 @@ fn a_missing_file_is_the_empty_book_and_only_a_missing_file_is() {
 #[test]
 fn a_book_written_is_the_book_read_and_a_second_write_replaces_it() {
     let folder = Folder::new("round");
-    let mut book = FileKeyBook::open(&folder.0).unwrap();
+    let mut book = FileKeyBook::at(&folder.0);
     let first = book_of("alice", 1);
     book.swap(&KeyBook::default(), &first).unwrap();
     assert_eq!(book.load(), Ok(first.clone()));
     // A new handle of the same folder reads the same: nothing is kept in memory.
-    assert_eq!(
-        FileKeyBook::open(&folder.0).unwrap().load(),
-        Ok(first.clone())
-    );
+    assert_eq!(FileKeyBook::at(&folder.0).load(), Ok(first.clone()));
     let second = first
         .without(&scope("alice"))
         .with_new(
@@ -94,7 +107,7 @@ fn a_book_written_is_the_book_read_and_a_second_write_replaces_it() {
 #[test]
 fn a_write_from_a_book_that_is_not_the_one_on_disk_is_changed_and_writes_nothing() {
     let folder = Folder::new("changed");
-    let mut book = FileKeyBook::open(&folder.0).unwrap();
+    let mut book = FileKeyBook::at(&folder.0);
     let ours = book_of("alice", 1);
     book.swap(&KeyBook::default(), &ours).unwrap();
     let before = fs::read(folder.path("keys.json")).unwrap();
@@ -111,7 +124,7 @@ fn a_write_from_a_book_that_is_not_the_one_on_disk_is_changed_and_writes_nothing
 #[test]
 fn a_file_that_is_not_a_book_the_app_wrote_is_failed_and_never_empty() {
     let folder = Folder::new("junk");
-    let mut book = FileKeyBook::open(&folder.0).unwrap();
+    let mut book = FileKeyBook::at(&folder.0);
     book.swap(&KeyBook::default(), &book_of("alice", 1))
         .unwrap();
     let good = fs::read_to_string(folder.path("keys.json")).unwrap();
@@ -152,7 +165,7 @@ fn a_file_that_is_not_a_book_the_app_wrote_is_failed_and_never_empty() {
 #[test]
 fn a_file_that_points_a_pair_at_another_pairs_key_is_failed() {
     let folder = Folder::new("tamper");
-    let mut book = FileKeyBook::open(&folder.0).unwrap();
+    let mut book = FileKeyBook::at(&folder.0);
     let both = book_of("alice", 1)
         .with_new(
             scope("bob"),
@@ -174,7 +187,8 @@ fn a_file_that_points_a_pair_at_another_pairs_key_is_failed() {
 #[test]
 fn a_leftover_temporary_file_is_removed_and_the_book_is_whole() {
     let folder = Folder::new("leftover");
-    let mut book = FileKeyBook::open(&folder.0).unwrap();
+    let mut book = FileKeyBook::at(&folder.0);
+    fs::create_dir_all(&folder.0).unwrap();
     fs::write(
         folder.path("keys.json.tmp"),
         b"{ a write that stopped half way",
@@ -191,7 +205,7 @@ fn a_leftover_temporary_file_is_removed_and_the_book_is_whole() {
 fn a_file_that_cannot_be_opened_is_failed_and_not_the_empty_book() {
     use std::os::unix::fs::PermissionsExt;
     let folder = Folder::new("unreadable");
-    let mut book = FileKeyBook::open(&folder.0).unwrap();
+    let mut book = FileKeyBook::at(&folder.0);
     book.swap(&KeyBook::default(), &book_of("alice", 1))
         .unwrap();
     fs::set_permissions(folder.path("keys.json"), fs::Permissions::from_mode(0o000)).unwrap();
@@ -207,7 +221,7 @@ fn a_file_that_cannot_be_opened_is_failed_and_not_the_empty_book() {
 fn the_folder_and_the_files_are_for_the_owner_only() {
     use std::os::unix::fs::PermissionsExt;
     let folder = Folder::new("modes");
-    let mut book = FileKeyBook::open(&folder.0).unwrap();
+    let mut book = FileKeyBook::at(&folder.0);
     book.swap(&KeyBook::default(), &book_of("alice", 1))
         .unwrap();
     let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
@@ -258,7 +272,7 @@ fn child() {
     match role.as_str() {
         // Reads the book, says so, waits until the other has read too, then writes its own book from what it read.
         "swapper" => {
-            let mut book = FileKeyBook::open(&directory).unwrap();
+            let mut book = FileKeyBook::at(&directory);
             let read = book.load().unwrap();
             fs::write(directory.join(format!("read-{who}")), b"").unwrap();
             wait_for(&directory.join("read-a"));
@@ -293,7 +307,7 @@ fn child() {
 #[test]
 fn two_processes_that_write_from_the_same_read_are_one_winner_and_one_changed() {
     let folder = Folder::new("race");
-    FileKeyBook::open(&folder.0).unwrap();
+    fs::create_dir_all(&folder.0).unwrap();
     let (mut a, mut b) = (
         spawn("swapper", &folder.0, "a"),
         spawn("swapper", &folder.0, "b"),
@@ -306,7 +320,7 @@ fn two_processes_that_write_from_the_same_read_are_one_winner_and_one_changed() 
     results.sort();
     assert_eq!(results, vec!["changed", "won"]);
     // The book on disk is the winner's, whole.
-    let on_disk = FileKeyBook::open(&folder.0).unwrap().load().unwrap();
+    let on_disk = FileKeyBook::at(&folder.0).load().unwrap();
     let alices = on_disk.find(&scope("alice")).is_some();
     let bobs = on_disk.find(&scope("bob")).is_some();
     assert!(alices ^ bobs, "one pair's book, not a mixture");
@@ -315,12 +329,12 @@ fn two_processes_that_write_from_the_same_read_are_one_winner_and_one_changed() 
 #[test]
 fn a_process_killed_while_it_holds_the_lock_leaves_none() {
     let folder = Folder::new("killed");
-    FileKeyBook::open(&folder.0).unwrap();
+    fs::create_dir_all(&folder.0).unwrap();
     let mut holder = spawn("holder", &folder.0, "x");
     wait_for(&folder.path("holding"));
     let directory = folder.0.clone();
     let writer = std::thread::spawn(move || {
-        let mut book = FileKeyBook::open(&directory).unwrap();
+        let mut book = FileKeyBook::at(&directory);
         book.swap(&KeyBook::default(), &book_of("alice", 1))
     });
     // The writer waits on the lock the child holds.
@@ -334,8 +348,7 @@ fn a_process_killed_while_it_holds_the_lock_leaves_none() {
         "the system released the lock and the writer went on"
     );
     assert!(
-        FileKeyBook::open(&folder.0)
-            .unwrap()
+        FileKeyBook::at(&folder.0)
             .load()
             .unwrap()
             .find(&scope("alice"))

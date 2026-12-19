@@ -70,6 +70,7 @@ struct DecideBox: View {
 
     @Environment(\.keyProtection) private var protection
     @Environment(\.noteVoice) private var voice
+    @Environment(\.isBehindSheet) private var isBehindSheet
 
     private var request: Request { item.request }
     private var hasOptions: Bool { !request.options.isEmpty }
@@ -145,7 +146,7 @@ struct DecideBox: View {
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .disabled(!controls.canDecide)
-        .sendsWithCommandReturn(controls.returnSends == .decide, label: controls.decideLabel)
+        .sendsWithCommandReturn(controls.returnSends == .decide && DeskKeys.bindsSendKey(isBehindSheet: isBehindSheet), label: controls.decideLabel)
     }
 
     private var commentButton: some View {
@@ -155,7 +156,7 @@ struct DecideBox: View {
         .buttonStyle(.bordered)
         .controlSize(.large)
         .disabled(!controls.canComment)
-        .sendsWithCommandReturn(controls.returnSends == .comment, label: Ja.InboxItem.comment)
+        .sendsWithCommandReturn(controls.returnSends == .comment && DeskKeys.bindsSendKey(isBehindSheet: isBehindSheet), label: Ja.InboxItem.comment)
     }
 
     @ViewBuilder

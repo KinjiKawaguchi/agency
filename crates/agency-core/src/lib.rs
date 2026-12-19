@@ -67,6 +67,7 @@ pub mod outbox;
 pub mod outcome_readings;
 pub mod outcomes;
 pub mod outcomes_config;
+pub mod own_node;
 pub mod owner_changes;
 pub mod peer_about;
 pub mod peer_features;

@@ -65,9 +65,7 @@ struct WidgetSnapshotTests {
         #expect(WidgetWording.updated(minutes: 119) == "119 分前に更新")
         #expect(WidgetWording.updated(minutes: 120) == "2 時間前に更新")
         #expect(WidgetWording.updated(minutes: 3 * 24 * 60) == "3 日前に更新")
-        #expect(WidgetWording.kind(.proposal) == "判断が必要")
-        #expect(WidgetWording.kind(.question) == "質問")
-        #expect(WidgetWording.kind(.pendingDecision) == "判断が必要")
+        for kind in [WidgetRequest.Kind.proposal, .question, .pendingDecision, .other] { #expect(WidgetWording.kind(kind) == "返信が必要") }
         let words = [WidgetWording.displayName, WidgetWording.description, WidgetWording.nothingWaits, WidgetWording.notSynced, WidgetWording.waitingLabel]
         for forbidden in ["ユーザー", "デバイス", "サーバー"] { #expect(!words.contains { $0.contains(forbidden) }) }
     }

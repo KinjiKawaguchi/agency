@@ -91,3 +91,17 @@ fn a_file_is_named_in_the_refusal() {
     let error = check_talk_custody(&[Custody::Hardware, Custody::File]).unwrap_err();
     assert!(error.contains("file"), "{error}");
 }
+
+#[test]
+fn a_refusal_names_a_file_exactly_when_the_list_holds_one() {
+    for list in every_list() {
+        let Err(error) = check_talk_custody(&list) else {
+            continue;
+        };
+        assert_eq!(
+            error.contains("file"),
+            list.contains(&Custody::File),
+            "{list:?}: {error}"
+        );
+    }
+}

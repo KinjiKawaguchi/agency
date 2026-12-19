@@ -1,0 +1,103 @@
+use crate::change_words::{describe, every_change};
+use agency_proto::org::Root;
+use agency_proto::org_nodes::{NodeFundingReader, NodeFundingRules, OrgNode};
+use agency_proto::org_units::OrgUnit;
+use agency_proto::{AccountKey, Id, OrgDefinition};
+
+fn id(raw: &str) -> Id {
+    Id::parse(raw).unwrap()
+}
+
+fn fingerprint(seed: u8) -> String {
+    AccountKey::from_seed([seed; 32]).public().fingerprint()
+}
+
+/// acme written in units, describing `nodes`, at `version`.
+fn with(nodes: Vec<OrgNode>, version: u64) -> OrgDefinition {
+    let body = OrgDefinition::new(
+        id("acme"),
+        "Acme".into(),
+        Root::new(id("alice"), AccountKey::from_seed([1; 32]).public()),
+        "2026-12-19T00:00:00Z".into(),
+    );
+    let mut body = agency_proto::org_units::lift(&body)
+        .unwrap()
+        .with_nodes(nodes);
+    body.version = version;
+    body
+}
+
+fn mac(threshold: Option<u8>, readers: Vec<NodeFundingReader>) -> OrgNode {
+    let rules = NodeFundingRules::new()
+        .with_seven_day_threshold(threshold)
+        .with_readers(readers);
+    let says = rules.seven_day_threshold.is_some() || !rules.readers.is_empty();
+    OrgNode::new("https://mac.example", "Mac")
+        .with_runtime(Some("scrum-harness".into()))
+        .with_funding(says.then_some(rules))
+}
+
+fn has(said: &[String], words: &str) -> bool {
+    said.iter().any(|one| one == words)
+}
+
+#[test]
+fn a_node_added_is_said_with_each_field_it_sets() {
+    let reader = NodeFundingReader::new(id("bob"), fingerprint(2));
+    let said = every_change(
+        &with(vec![], 1),
+        &with(vec![mac(Some(90), vec![reader])], 2),
+    );
+    for words in [
+        "add node https://mac.example (Mac)",
+        "run the teams of node https://mac.example with scrum-harness",
+        "set the 7-day threshold of node https://mac.example to 90%",
+        "let member bob read the funding of node https://mac.example",
+    ] {
+        assert!(has(&said, words), "{words}: {said:?}");
+    }
+}
+
+#[test]
+fn a_change_of_a_threshold_a_reader_or_a_name_is_said_and_a_removal_too() {
+    let bob = |seed| NodeFundingReader::new(id("bob"), fingerprint(seed));
+    let carol = NodeFundingReader::new(id("carol"), fingerprint(3));
+    let before = with(vec![mac(Some(80), vec![bob(2), carol])], 1);
+    let renamed = OrgNode::new("https://mac.example", "Studio")
+        .with_runtime(None)
+        .with_funding(Some(NodeFundingRules::new().with_readers(vec![bob(4)])));
+    let said = every_change(&before, &with(vec![renamed], 2));
+    for words in [
+        "rename node https://mac.example to Studio",
+        "clear the runtime of node https://mac.example",
+        "clear the 7-day threshold of node https://mac.example",
+        "pin another key of member bob to read the funding of node https://mac.example",
+        "stop member carol reading the funding of node https://mac.example",
+    ] {
+        assert!(has(&said, words), "{words}: {said:?}");
+    }
+    let said = every_change(&before, &with(vec![], 2));
+    assert!(has(&said, "remove node https://mac.example"), "{said:?}");
+}
+
+#[test]
+fn an_unchanged_node_says_nothing() {
+    let node = mac(Some(80), vec![]);
+    assert!(every_change(&with(vec![node.clone()], 1), &with(vec![node], 2)).is_empty());
+}
+
+#[test]
+fn a_threshold_changed_among_many_changes_is_still_named() {
+    let before = with(vec![mac(Some(80), vec![])], 1);
+    let mut after = with(vec![mac(Some(95), vec![])], 2);
+    for n in 0..8 {
+        after
+            .units_mut()
+            .push(OrgUnit::new(id(&format!("u{n}")), "U"));
+    }
+    let said = describe(Some(&before), &after);
+    assert!(
+        said.contains("set the 7-day threshold of node https://mac.example to 95%"),
+        "{said}"
+    );
+}
