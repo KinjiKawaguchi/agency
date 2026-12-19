@@ -97,6 +97,8 @@ new_repository() { # name -> prints the repository root
   # The entitlements files that xcodegen writes from project.yml.
   mkdir -p "$root/apple/App" "$root/apple/Mac"
   for file in App Mac; do
+    # The $(...) in the file is Xcode's build setting syntax, written literally.
+    # shellcheck disable=SC2016
     printf '<?xml version="1.0"?>\n<plist version="1.0"><dict>\n<key>aps-environment</key><string>$(APS_ENVIRONMENT)</string>\n<key>com.apple.security.app-sandbox</key><true/>\n<key>keychain-access-groups</key><array><string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)</string></array>\n</dict></plist>\n' > "$root/apple/$file/Agency.entitlements"
   done
   mkdir -p "$root/apple/AgencyKit"
@@ -531,6 +533,14 @@ check "a flag signed with another value is said, by name" contains "$OUTPUT" "an
 ROOT=$(new_repository tf-ent-wide); SCRIPT_ARGS=(--platform macos)
 run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830 FAKE_ENTITLEMENTS=wide
 check "an entitlement that the project does not have and signing does not add is said, by name" contains "$OUTPUT" "not in the project: com.apple.security.get-task-allow"
+# The iPhone archive is signed for development, which adds get-task-allow from the profile, and the App Store export removes it again: it is allowed there and nowhere else.
+ROOT=$(new_repository tf-ent-ios-dev); SCRIPT_ARGS=(--platform ios)
+run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830 FAKE_ENTITLEMENTS=dev
+check "the iPhone archive with get-task-allow from its profile is sent" [ "$STATUS" -eq 0 ]
+ROOT=$(new_repository tf-ent-mac-dev); SCRIPT_ARGS=(--platform macos)
+run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830 FAKE_ENTITLEMENTS=dev
+check "the Mac archive with it fails the run" [ "$STATUS" -ne 0 ]
+check "and says which name" contains "$OUTPUT" "not in the project: get-task-allow"
 for broken in missing empty nokey; do
   ROOT=$(new_repository "tf-ent-file-$broken"); SCRIPT_ARGS=(--platform macos)
   case "$broken" in

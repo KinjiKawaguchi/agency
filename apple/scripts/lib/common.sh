@@ -158,8 +158,9 @@ SIGNING_ADDS='["application-identifier","com.apple.application-identifier","com.
 # Values that are not flags hold the team, the bundle ID and the host, and come from build settings: they are not compared and never printed, nor is anything but a name. It fails too when
 # the project's file cannot be read or names no entitlement, so that a renamed path cannot make it pass. It reads the archive that the export signs: the export signs again and sends in the
 # same step and leaves nothing on disk, so that its own signing kept them is not checked.
-check_entitlements() { # app, project entitlements file, what
-  local project signed problems
+check_entitlements() { # app, project entitlements file, what, [JSON array of names that this archive may have besides the project's and the signing's]
+  local project signed problems adds="$SIGNING_ADDS"
+  [ -z "${4:-}" ] || adds=$(jq -c --argjson more "$4" '. + $more' <<< "$SIGNING_ADDS")
   project=$(plist_as_json < "$2") || project=""
   if [ -z "$project" ] || [ "$(jq 'length' <<< "$project" 2> /dev/null || echo 0)" -eq 0 ]; then
     printf 'The entitlements file of the project (%s) cannot be read or names no entitlement.\n' "$2" >&2
@@ -167,7 +168,7 @@ check_entitlements() { # app, project entitlements file, what
   fi
   signed=$(codesign -d --entitlements - --xml "$1" 2> /dev/null | plist_as_json) || signed=""
   [ -n "$signed" ] || signed='{}'
-  problems=$(jq -r --argjson signed "$signed" --argjson adds "$SIGNING_ADDS" '
+  problems=$(jq -r --argjson signed "$signed" --argjson adds "$adds" '
     . as $project
     | (keys[] as $k | select(($signed | has($k)) | not) | "missing: \($k)"),
       (to_entries[] | select((.value | type) == "boolean" and $signed[.key] != .value) | "another value: \(.key)"),

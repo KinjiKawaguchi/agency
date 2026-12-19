@@ -43,6 +43,8 @@ case "$PLATFORM" in
     DESTINATION="generic/platform=iOS"
     ARCHIVE_SIGNING=()
     ENTITLEMENTS="App/Agency.entitlements"
+    # A development profile adds get-task-allow to the archive, and the export for the App Store takes it out again.
+    ENTITLEMENTS_ALSO='["get-task-allow"]'
     ;;
   macos)
     SCHEME="AgencyMac"
@@ -51,6 +53,7 @@ case "$PLATFORM" in
     # in the archive, and the export below signs it for the App Store with the API key.
     ARCHIVE_SIGNING=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-)
     ENTITLEMENTS="Mac/Agency.entitlements"
+    ENTITLEMENTS_ALSO='[]'
     ;;
   *) die "--platform must be ios or macos, not '$PLATFORM'" ;;
 esac
@@ -133,7 +136,7 @@ fi
 # the archive lost or changed (an ad hoc signature that left it out) or one that it added is found. This covers the archive, not the uploaded build. Only names are said.
 ARCHIVED_APP=$(find "$BUILD_DIR/Agency.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' 2> /dev/null | head -n 1 || true)
 [ -n "$ARCHIVED_APP" ] || die "the archive holds no app: nothing is sent"
-check_entitlements "$ARCHIVED_APP" "$ENTITLEMENTS" "archived app" || die "the archive does not hold the entitlements of the project: nothing is sent"
+check_entitlements "$ARCHIVED_APP" "$ENTITLEMENTS" "archived app" "$ENTITLEMENTS_ALSO" || die "the archive does not hold the entitlements of the project: nothing is sent"
 
 printf 'Sending build %s to App Store Connect.\n' "$BUILD_NUMBER"
 xcodebuild -exportArchive -quiet \
