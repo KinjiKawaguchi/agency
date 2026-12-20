@@ -25,6 +25,7 @@ export function useDeskKeys(actions: DeskKeyActions): void {
     latest.current = actions
   })
 
+  // Stryker disable ArrayDeclaration: the listener reads what it calls from a ref, so it is added once either way
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return
@@ -47,4 +48,5 @@ export function useDeskKeys(actions: DeskKeyActions): void {
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [])
+  // Stryker restore ArrayDeclaration
 }
