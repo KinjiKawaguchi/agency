@@ -7,6 +7,7 @@ import type { Explanation } from "./Explanation.js";
 import type { HandedDefinition } from "./HandedDefinition.js";
 import type { Id } from "./Id.js";
 import type { KpiFigure } from "./KpiFigure.js";
+import type { NeedsBelow } from "./NeedsBelow.js";
 import type { NewTicket } from "./NewTicket.js";
 import type { PriorityChoice } from "./PriorityChoice.js";
 import type { RuntimeDecision } from "./RuntimeDecision.js";
@@ -34,7 +35,12 @@ asOf?: string,
  * The latest figure of each KPI the team's plan aims at (`KpiFigure`), one entry for each. Left out for a runtime that
  * does not list `FIGURES_FEATURE`; a list with no entry says that the team has no aim.
  */
-figures?: Array<KpiFigure>, } | { "op": "decide", decision: RuntimeDecision, } | { "op": "tokenUsage", days: number, } | { "op": "activity", since: Timestamp, limit: number, } | { "op": "participantMetrics", days: number, utcOffsetMinutes?: number, } | { "op": "members" } | { "op": "tickets" } | { "op": "talkSettings" } | { "op": "applySettings" } & ApplySettings | { "op": "prioritize", target: string, priority: PriorityChoice, by: Id, byParticipant?: string, } | { "op": "moveTicket", target: string, status: WorkStatus, from: string, } | { "op": "createTicket" } & NewTicket | { "op": "message" } & RuntimeMessage | { "op": "conversation", after?: string, limit: number, waitSeconds?: number, } | { "op": "ask", from: string, 
+figures?: Array<KpiFigure>, 
+/**
+ * What the views of the teams below this team's unit say of members they need (`NeedsBelow`), one entry for each team that
+ * says so. Left out for a runtime that does not list `NEEDS_BELOW_FEATURE`, and when no team below does.
+ */
+needsMembersBelow?: Array<NeedsBelow>, } | { "op": "decide", decision: RuntimeDecision, } | { "op": "tokenUsage", days: number, } | { "op": "activity", since: Timestamp, limit: number, } | { "op": "participantMetrics", days: number, utcOffsetMinutes?: number, } | { "op": "members" } | { "op": "tickets" } | { "op": "talkSettings" } | { "op": "applySettings" } & ApplySettings | { "op": "prioritize", target: string, priority: PriorityChoice, by: Id, byParticipant?: string, } | { "op": "moveTicket", target: string, status: WorkStatus, from: string, } | { "op": "createTicket" } & NewTicket | { "op": "message" } & RuntimeMessage | { "op": "conversation", after?: string, limit: number, waitSeconds?: number, } | { "op": "ask", from: string, 
 /**
  * The idempotency key of the write (see `is_write_id`): sent only to a runtime that lists `writeId` in `features`.
  */

@@ -286,3 +286,40 @@ async fn a_view_that_cannot_be_proved_goes_without_figures_and_without_proof_and
     }
     assert_eq!(call["definition"]["body"]["org"], "acme");
 }
+
+fn offer_needs_below(runtime: &CommandRuntime, fake: &Fake) {
+    let below: Vec<agency_proto::needs::NeedsBelow> = serde_json::from_value(serde_json::json!([{
+        "team": "web", "label": "Web", "since": "2026-12-19T08:00:00Z",
+        "count": 2, "longestWaitedHours": 30, "asOf": "2026-12-20T09:00:00Z"
+    }]))
+    .unwrap();
+    runtime.offer_needs_below(&fake.team("app"), below);
+}
+
+#[tokio::test]
+async fn a_view_that_carries_the_teams_below_that_need_members_carries_the_proof_and_it_names_them()
+{
+    let fake = runtime_listing(r#"["nodeProof","needsMembersBelow"]"#);
+    let runtime = proving();
+    offer_needs_below(&runtime, &fake);
+    runtime.view(&fake.team("app")).await.unwrap();
+    let call = only_input(&fake, "view");
+    assert_eq!(call["needsMembersBelow"][0]["team"], "web");
+    assert!(is_proved_by(&call, &public()), "{call}");
+    let mut changed = call.clone();
+    changed["needsMembersBelow"][0]["count"] = Value::from(9);
+    assert!(!is_proved_by(&changed, &public()), "the count");
+}
+
+#[tokio::test]
+async fn a_view_that_cannot_be_proved_goes_without_the_teams_below_and_still_answers() {
+    let fake = runtime_listing(r#"["nodeProof","needsMembersBelow"]"#);
+    let runtime = proving();
+    runtime.offer_definition(definition_beyond_exact_numbers());
+    offer_needs_below(&runtime, &fake);
+    runtime.view(&fake.team("app")).await.unwrap();
+    let call = only_input(&fake, "view");
+    for member in ["needsMembersBelow", "proof"] {
+        assert!(call.get(member).is_none(), "{member}: {call}");
+    }
+}

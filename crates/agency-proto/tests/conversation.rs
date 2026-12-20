@@ -382,6 +382,7 @@ fn a_view_carries_the_definition_only_when_the_node_gives_one() {
         definition: None,
         as_of: None,
         figures: None,
+        needs_members_below: None,
     };
     let wire =
         serde_json::to_value(RuntimeRequest::new(id("acme"), id("app"), plain.clone())).unwrap();
@@ -396,6 +397,7 @@ fn a_view_carries_the_definition_only_when_the_node_gives_one() {
         definition: Some(Box::new(HandedDefinition(genesis(&root)))),
         as_of: None,
         figures: None,
+        needs_members_below: None,
     };
     let wire =
         serde_json::to_value(RuntimeRequest::new(id("acme"), id("app"), handed.clone())).unwrap();

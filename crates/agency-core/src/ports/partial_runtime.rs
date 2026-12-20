@@ -31,6 +31,10 @@ pub trait PartialRuntime: Send + Sync {
         _figures: Vec<agency_proto::figures::KpiFigure>,
     ) {
     }
+    fn offer_needs_below(&self, _team: &HostedTeam, _below: Vec<agency_proto::needs::NeedsBelow>) {}
+    async fn takes_needs_below(&self, _team: &HostedTeam) -> bool {
+        true
+    }
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError>;
     async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.view(team).await
@@ -231,6 +235,14 @@ impl<T: PartialRuntime> TeamRuntime for T {
         figures: Vec<agency_proto::figures::KpiFigure>,
     ) {
         PartialRuntime::offer_figures(self, team, as_of, figures)
+    }
+
+    fn offer_needs_below(&self, team: &HostedTeam, below: Vec<agency_proto::needs::NeedsBelow>) {
+        PartialRuntime::offer_needs_below(self, team, below)
+    }
+
+    async fn takes_needs_below(&self, team: &HostedTeam) -> bool {
+        PartialRuntime::takes_needs_below(self, team).await
     }
 
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {

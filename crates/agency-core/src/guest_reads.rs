@@ -224,6 +224,7 @@ mod tests {
             requests,
             work: vec![],
             epics: vec![],
+            needs_members: None,
         }
     }
 
