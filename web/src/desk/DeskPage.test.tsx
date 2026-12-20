@@ -55,57 +55,42 @@ await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
   })
 })
 
-describe('decision desk filtered to a team', () => {
-  it('shows only that team’s requests, and says so as a chip of the filter band that takes the team away', async () => {
+describe('an old address of the desk narrowed to one team', () => {
+  it('opens the inbox with that team chosen as a condition of the filters, and drops the team from the address', async () => {
     const user = userEvent.setup()
     const { history } = renderApp({ path: '/desk?team=lab%2Fnotebook', moreOrgs: true })
-    const chip = await screen.findByRole('button', { name: 'Remove Notebook' })
-    expect(within(screen.getByRole('group', { name: 'Conditions applied' })).getByRole('button', { name: 'Remove Notebook' })).toBe(chip)
-    expect(screen.getByRole('button', { name: 'Search and narrow (1)' })).toHaveClass('is-on')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Publish the notebook under the lab’s name?' })).toBeInTheDocument()
-    expect(screen.queryByText(PROPOSAL)).not.toBeInTheDocument()
-    expect(screen.queryByText(/Showing only/)).not.toBeInTheDocument()
-    await user.click(chip)
+    const chip = await screen.findByRole('button', { name: 'Remove Lab / Notebook' })
+    expect(within(screen.getByRole('group', { name: 'Conditions applied' })).getByRole('button', { name: 'Remove Lab / Notebook' })).toBe(chip)
     await waitFor(() => expect(history.location.pathname + history.location.search).toBe('/desk'))
-    expect(screen.queryByRole('button', { name: 'Remove Notebook' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Search and narrow (1)' })).toHaveClass('is-on')
+    const list = await inbox()
+    expect(await list.findByRole('option', { name: /Publish the notebook under the lab’s name\?/ })).toBeInTheDocument()
+    expect(list.queryByRole('option', { name: new RegExp(PROPOSAL) })).not.toBeInTheDocument()
+    await user.click(chip)
+    expect(screen.queryByRole('button', { name: 'Remove Lab / Notebook' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Search and narrow' })).not.toHaveClass('is-on')
-    expect((await screen.findAllByText(PROPOSAL)).length).toBeGreaterThan(0)
+    expect(await (await inbox()).findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
   })
 
-  it('takes the team away with the other conditions when they are all taken off', async () => {
+  it('chooses the team in the filters as the panel would, so that it is taken off with the other conditions', async () => {
     const user = userEvent.setup()
-    const { history } = renderApp({ path: '/desk?team=lab%2Fnotebook', moreOrgs: true })
-    await screen.findByRole('button', { name: 'Remove Notebook' })
+    renderApp({ path: '/desk?team=lab%2Fnotebook', moreOrgs: true })
+    await screen.findByRole('button', { name: 'Remove Lab / Notebook' })
     await user.click(screen.getByRole('button', { name: 'Search and narrow (1)' }))
     await user.click(screen.getByRole('button', { name: 'Filter (1)' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Order' }), 'Most participants waiting first')
     await user.click(screen.getByRole('button', { name: 'Remove all' }))
-    await waitFor(() => expect(history.location.search).toBe(''))
     expect(screen.queryByRole('group', { name: 'Conditions applied' })).not.toBeInTheDocument()
   })
 
-  it('says the team asked for is not one of the viewer’s, shows every team’s requests, and has a way to clear it', async () => {
-    renderApp({ path: '/desk?team=nowhere%2Fnone' })
-    expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
-    const note = screen.getByText(/You do not have the team/).closest('p') as HTMLElement
-    expect(note).toHaveTextContent('You do not have the team “nowhere/none”. Every team is shown.')
-    expect(within(note).getByRole('link', { name: 'Show all teams' })).toHaveAttribute('href', '/desk')
-    expect(screen.queryByText(/Showing only/)).not.toBeInTheDocument()
-  })
-
-  it('says nothing of it for a team the viewer has, or when no team is asked for', async () => {
-    renderApp({ path: '/desk?team=lab%2Fnotebook', moreOrgs: true })
-    await screen.findByRole('button', { name: 'Remove Notebook' })
-    expect(screen.queryByText(/You do not have the team/)).not.toBeInTheDocument()
-    cleanup()
-    renderApp({ path: '/desk' })
-    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
-    expect(screen.queryByText(/You do not have the team/)).not.toBeInTheDocument()
-  })
-
-  it('says it in Japanese, and names what was asked for as the node would print it', async () => {
-    renderApp({ path: '/desk?team=no%E2%80%AEwhere%2Fnone', locale: 'ja' })
-    expect(await screen.findByText(/はありません。すべてのチームを表示しています。/)).toHaveTextContent('チーム「no?where/none」はありません。すべてのチームを表示しています。')
+  it('names nothing when the address does not name one team of one org', async () => {
+    for (const team of ['lab', 'lab%2F', '%2Fnotebook', 'lab%2Fnotebook%2Fmore']) {
+      const { history } = renderApp({ path: `/desk?team=${team}`, moreOrgs: true })
+      expect((await screen.findAllByText(PROPOSAL)).length).toBeGreaterThan(0)
+      await waitFor(() => expect(history.location.search).toBe(''))
+      expect(screen.queryByRole('group', { name: 'Conditions applied' })).not.toBeInTheDocument()
+      cleanup()
+    }
   })
 })
 
