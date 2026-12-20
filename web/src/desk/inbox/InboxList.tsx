@@ -122,7 +122,8 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   const needle = needleOf(conditions.query)
   const visible = sortedEntries(requests.filter((entry) => matchesRequest(entry, conditions)), conditions.sort)
   const visibleSigns = signs.filter((entry) => matchesSign(entry, describeChange(entry.change, t.desk.rootChanges, names), conditions))
-  const shownCount = visible.filter((entry) => entry.isMine).length + visibleSigns.length
+  const visibleMine = visible.filter((entry) => entry.isMine)
+  const shownCount = visibleMine.length + visibleSigns.length
   const mine = requests.filter((entry) => entry.isMine)
   const allCount = mine.length + signs.length
   const froms = [...new Set(requests.map((entry) => entry.raisedBy))]
@@ -136,8 +137,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
     </div>
   )
   const group = (kind: ListKind) => {
-    const list = kind === 'sign' ? [] : visible.filter((entry) => entry.isMine && entry.kind === kind)
-    const count = kind === 'sign' ? visibleSigns.length : list.length
+    const count = kind === 'sign' ? visibleSigns.length : visibleMine.length
     if (count === 0) return null
     return (
       <section key={kind}>
@@ -148,12 +148,12 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
               <SignCard key={entry.key} entry={entry} isSelected={entry.key === selected} query={conditions.query} isManyOrgs={isManyOrgs} onSelect={() => onSelect(entry.key)} />
             ))}
           </ul>
-        ) : cards(list, text.kinds[kind])}
+        ) : cards(visibleMine, text.kinds[kind])}
       </section>
     )
   }
   const others = visible.filter((entry) => !entry.isMine)
-  const orderKeys = isFolded('request') ? [] : visible.filter((entry) => entry.isMine).map((entry) => entry.key)
+  const orderKeys = isFolded('request') ? [] : visibleMine.map((entry) => entry.key)
   const orderId = orderKeys.join('\u0000')
   // The keys are told when the order changes, which `orderId` (their joined text) says; `onOrder` is a state setter and `orderKeys` is made anew at each draw.
   useEffect(() => onOrder(orderKeys), [orderId])
@@ -161,7 +161,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   const narrowedBy = filterCount(conditions) + (scope === undefined ? 0 : 1) + (needle === '' ? 0 : 1) + (conditions.kind === 'all' ? 0 : 1)
   if (fold?.isFolded === true) {
     const numbered = [
-      ...visible.filter((entry) => entry.isMine).map((entry) => ({ key: entry.key, title: entry.item.request.title, isUnread: unreadOf(entry, seen) > 0 })),
+      ...visibleMine.map((entry) => ({ key: entry.key, title: entry.item.request.title, isUnread: unreadOf(entry, seen) > 0 })),
       ...visibleSigns.map((entry) => ({ key: entry.key, title: describeChange(entry.change, t.desk.rootChanges, names), isUnread: false })),
       ...others.map((entry) => ({ key: entry.key, title: entry.item.request.title, isUnread: unreadOf(entry, seen) > 0 })),
     ]
@@ -177,7 +177,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
       <InboxTop me={me} froms={froms} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null && unreadTeams.length === 0 ? allCount : undefined} scope={scope} isOpen={isNarrowing} />
       {/* When no team was read, the list's own failure says it once; otherwise each team that could not be read is said by its name. */}
       {error === null ? (
-        <UnreadTeams teams={unreadTeams} isManyOrgs={me.orgs.length > 1} orgLabel={(org) => me.orgs.find((one) => one.id === org)?.label ?? org} />
+        <UnreadTeams teams={unreadTeams} isManyOrgs={isManyOrgs} orgLabel={(org) => me.orgs.find((one) => one.id === org)?.label ?? org} />
       ) : (
         <InboxFailed error={error} onRetry={onRetry} />
       )}
