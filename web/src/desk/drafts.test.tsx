@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '../test/render'
-import { choiceAfterPress, draftOf, loadDrafts, readStoredDrafts, saveDrafts, withDraft, withoutDraft, type Drafts } from './drafts'
+import { choiceAfterPress, draftFromKept, draftOf, isDraft, loadDrafts, readStoredDrafts, saveDrafts, withDraft, withoutDraft, type Drafts } from './drafts'
 
 describe('drafts', () => {
   it('survive a reload of the page, so signing in again does not cost what was written', async () => {
@@ -110,5 +110,97 @@ describe('the choice after an option is pressed', () => {
     expect(choiceAfterPress(null, 'approve')).toBe('approve')
     expect(choiceAfterPress('reject', 'approve')).toBe('approve')
     expect(choiceAfterPress('approve', 'approve')).toBeNull()
+  })
+})
+
+describe('a draft as it is kept', () => {
+  const PLACE = { id: 'overview-1', heading: 'Overview' }
+
+  it.each([
+    ['words and no option', { text: '', choice: null }],
+    ['words and an option', { text: 'Go.', choice: 'approve' }],
+    ['a place of a page', { text: 'Go.', choice: null, place: PLACE }],
+    ['a place that is none', { text: 'Go.', choice: null, place: undefined }],
+    ['a place whose id is one character', { text: '', choice: null, place: { id: 'A', heading: 'H' } }],
+    ['a place whose id is a hundred characters', { text: '', choice: null, place: { id: `a${'-'.repeat(99)}`, heading: 'H' } }],
+  ])('is %s', (_name, value) => {
+    expect(isDraft(value)).toBe(true)
+  })
+
+  it.each([
+    ['nothing', null],
+    ['a word', 'text'],
+    ['a number', 5],
+    ['no words', { choice: null }],
+    ['words that are not text', { text: 5, choice: null }],
+    ['no option field', { text: '' }],
+    ['an option that is a number', { text: '', choice: 5 }],
+    ['an option that is none', { text: '', choice: undefined }],
+    ['a place that is a word', { text: '', choice: null, place: 'overview' }],
+    ['a place that is nothing', { text: '', choice: null, place: null }],
+    ['a place with no id', { text: '', choice: null, place: { heading: 'H' } }],
+    ['a place whose id is a number', { text: '', choice: null, place: { id: 5, heading: 'H' } }],
+    ['a place whose id starts with a dash', { text: '', choice: null, place: { id: '-a', heading: 'H' } }],
+    ['a place whose id is empty', { text: '', choice: null, place: { id: '', heading: 'H' } }],
+    ['a place whose id has a space', { text: '', choice: null, place: { id: 'a b', heading: 'H' } }],
+    ['a place whose id is a hundred and one characters', { text: '', choice: null, place: { id: `a${'-'.repeat(100)}`, heading: 'H' } }],
+    ['a place with no heading', { text: '', choice: null, place: { id: 'a' } }],
+    ['a place whose heading is a number', { text: '', choice: null, place: { id: 'a', heading: 5 } }],
+    ['a place whose heading is empty', { text: '', choice: null, place: { id: 'a', heading: '' } }],
+  ])('is not a draft with %s', (_name, value) => {
+    expect(isDraft(value)).toBe(false)
+  })
+
+  it('is read back from the store only as an entry of a key and a draft', () => {
+    const draft = { text: 'x', choice: null }
+    window.sessionStorage.setItem('agency.drafts', JSON.stringify([{ 0: 'k', 1: draft }, [5, draft], ['k'], ['k2', { text: 5 }], ['ok', draft]]))
+    const read = readStoredDrafts()
+    expect([...read.drafts.keys()]).toEqual(['ok'])
+    expect(read.isUnreadable).toBe(true)
+  })
+
+  it('is given back by the outbox as it is when its place is of a page’s form, and as its words and option when not', () => {
+    expect(draftFromKept({ text: 'Go.', choice: 'a', place: PLACE })).toEqual({ text: 'Go.', choice: 'a', place: PLACE })
+    expect(draftFromKept({ text: 'Go.', choice: 'a', place: { id: ' bad', heading: 'H' } })).toStrictEqual({ text: 'Go.', choice: 'a' })
+    expect(draftFromKept({ text: 'Go.', choice: null })).toStrictEqual({ text: 'Go.', choice: null })
+  })
+})
+
+describe('what a field writes of its drafts', () => {
+  const none: Drafts = new Map()
+  const base = { text: 'words', choice: 'a', place: { id: 'p1', heading: 'Heading' } }
+
+  it.each([
+    ['its words', { text: 'other words' }],
+    ['its option', { choice: 'b' }],
+    ['the id of its place', { place: { id: 'p2', heading: 'Heading' } }],
+    ['the heading of its place', { place: { id: 'p1', heading: 'Other heading' } }],
+    ['its place, which it lost', { place: undefined }],
+  ])('includes a draft that changed in %s', (_name, change) => {
+    const before = withDraft(none, 'one', base)
+    saveDrafts(before)
+    const after = withDraft(before, 'one', change)
+    expect(saveDrafts(after, before)).toBe(true)
+    expect(loadDrafts().get('one')).toEqual(after.get('one'))
+  })
+
+  it('includes a draft that is new to the field, and one that got a place it had not', () => {
+    const before = withDraft(none, 'one', { text: 'a', choice: null })
+    saveDrafts(before)
+    const after = withDraft(withDraft(before, 'one', { place: { id: 'p1', heading: 'H' } }), 'two', { text: 'b' })
+    expect(saveDrafts(after, before)).toBe(true)
+    expect([...loadDrafts()]).toEqual([...after])
+  })
+
+  it.each([
+    ['a place', base],
+    ['no place', { text: 'words', choice: 'a' }],
+  ])('leaves out a draft with %s that is the same as it was, though the field holds it as another copy, so what another field wrote is not put back', (_name, same) => {
+    const before = withDraft(none, 'one', same)
+    saveDrafts(withDraft(none, 'one', { text: 'newer, from another field', choice: null }))
+    const copy: Drafts = new Map(structuredClone([...before]))
+    expect(saveDrafts(withDraft(copy, 'two', { text: 'b' }), before)).toBe(true)
+    expect(draftOf(loadDrafts(), 'one').text).toBe('newer, from another field')
+    expect(draftOf(loadDrafts(), 'two').text).toBe('b')
   })
 })
