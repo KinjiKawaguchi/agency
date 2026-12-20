@@ -8,7 +8,7 @@ export const unitTargetEditor: Messages['unitTargetEditor'] = {
   dayInput: '期限',
   valueForm: '数字で、小数点と、その後ろ 6 桁までで書いてください。',
   valueTrailingZero: '41.50 ではなく 41.5 と書いてください。',
-  valueDuration: '日・時間・分で、2日、1.5時間、1時間30分、45分 のように書いてください。',
+  valueDuration: '日・時間・分で、2日、1.5時間、1時間30分、45分のように書いてください。',
   dayInvalid: '日付を選んでください',
   requestChange: '変更を送る',
   cancelChange: 'やめる',
