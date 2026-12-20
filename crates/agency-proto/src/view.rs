@@ -24,6 +24,10 @@ pub struct TeamView {
     pub requests: Vec<Request>,
     pub work: Vec<WorkItem>,
     pub epics: Vec<EpicForecast>,
+    /// Ready work that has waited with nobody to hand it to (`NEEDS_MEMBERS_FEATURE`); left out when the team is not short of members.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub needs_members: Option<crate::needs::NeedsMembers>,
 }
 
 /// One agent or human on the team. `id` is the team runtime's own name for them.
@@ -760,6 +764,13 @@ impl TeamView {
         at_most("requests", &self.requests, limits::REQUESTS)?;
         at_most("work", &self.work, limits::WORK)?;
         at_most("epics", &self.epics, limits::EPICS)?;
+        if let Some(needs) = &self.needs_members {
+            at_most("needsMembers", &needs.issues, crate::needs::MOST_NEEDING)?;
+            for issue in &needs.issues {
+                within("a needing issue's ref", &issue.reference, limits::NAME)?;
+                names("a needing issue's priority", &issue.priority)?;
+            }
+        }
         self.people
             .iter()
             .try_for_each(PersonStatus::check_limits)?;

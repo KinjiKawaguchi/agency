@@ -104,6 +104,7 @@ pub mod talk_custody_changes;
 pub mod targets;
 pub mod team_figures;
 pub(crate) mod team_moves;
+pub(crate) mod team_needs;
 pub mod team_parties;
 pub mod teams;
 pub(crate) mod ticket_creation;

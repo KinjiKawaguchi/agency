@@ -343,6 +343,7 @@ impl MemoryRuntime {
             requests,
             work: vec![],
             epics: state.epics.clone(),
+            needs_members: None,
         })
     }
 }
@@ -358,6 +359,8 @@ impl TeamRuntime for MemoryRuntime {
         _figures: Vec<agency_proto::figures::KpiFigure>,
     ) {
     }
+
+    fn offer_needs_below(&self, _team: &HostedTeam, _below: Vec<agency_proto::needs::NeedsBelow>) {}
 
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.stall_if_asked(team).await;

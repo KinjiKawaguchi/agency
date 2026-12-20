@@ -278,6 +278,7 @@ mod tests {
             requests: vec![],
             work: vec![],
             epics: vec![],
+            needs_members: None,
         }
     }
 

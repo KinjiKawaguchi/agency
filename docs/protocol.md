@@ -1165,8 +1165,8 @@ Response: `{ "result": <result> }` or `{ "error": { "status": <HTTP status>, "me
 
 | op | input | result |
 |---|---|---|
-| `describe` | none | `{ "runtimes": ["agency-runtime/1"], "ops": ["describe", "view", "decide"], "label": <text>, "version"?: <text>, "features"?: ["writeId", "figures"] }` |
-| `view` | `"teamTurn"?: true`, `"definition"?: Signed<OrgDefinition>` | TeamView |
+| `describe` | none | `{ "runtimes": ["agency-runtime/1"], "ops": ["describe", "view", "decide"], "label": <text>, "version"?: <text>, "features"?: ["writeId", "figures", "needsMembers", "needsMembersBelow"] }` |
+| `view` | `"teamTurn"?: true`, `"definition"?: Signed<OrgDefinition>`, `"asOf"?`, `"figures"?` (see "Figures for a team's harness"), `"needsMembersBelow"?` (see "Teams that need members") | TeamView, with `"needsMembers"?` (see "Teams that need members") |
 | `decide` | `"decision": { "kind": "answer" \| "judge", "target", "by": <org member id>, "byParticipant"?: <participant name>, "onBehalfOf"?: <seat or external party id>, "payload": { "text", "choice"? } }` | `{}` |
 | `tokenUsage` (optional) | `"days": <1 to 90>` | `TokenUsage` (see "Token usage") |
 | `activity` (optional) | `"since": <Timestamp>`, `"limit": <1 to 500>` | `Activity` (see "Activity") |
@@ -1258,6 +1258,16 @@ The numbers of the business and the product are the owner's and stay on the owne
 - **A list with no entry** says that the team's plan has no aim. A call with no `figures` leaves what the runtime kept.
 - **What the runtime does with it.** It is a read: the runtime keeps the last list it was handed, shows each figure with its time, its age at `asOf`, and its source, and orders nothing by it by itself. It may say a figure is old by its own rule.
 - **Capability.** The root's node signs no version that marks a KPI until every node of the org lists `orgKpiShown`.
+
+## Teams that need members
+
+A team can have ready work and nobody to hand it to: a team whose roster is empty, or whose members are all busy while ready issues wait unassigned. The team's runtime says so in its own `view`, and the node shows it to the team above, so that the lead of the unit above (who adds members to the units below) reads it where it reads everything else of its team. Nothing is pushed or sent: no agent message, no request, no notice to the owner, and no new route.
+
+- **`needsMembers`** is an optional member of the `view` result of a runtime that lists `"needsMembers"` in `describe`'s `features`: `{ "since": <Timestamp>, "issues": [{ "ref": <text>, "priority"?: <text>, "waitedHours": <whole number> }] }`. `since` is when the oldest of the issues was first seen ready, `issues` lists what has waited at least the time the team's harness allows (at most 100), and the member is left out when the team is not short of members. A node that does not know it ignores it, and it is part of the `TeamView` the node serves and keeps, within its limits (a ref of at most 200 characters).
+- **`needsMembersBelow`** is an optional member of the `view` call, sent only to a runtime that lists `"needsMembersBelow"` in `describe`'s `features`: a list, at most 100, with one entry for each team under the team's own unit in the signed definition whose view says `needsMembers`: `{ "team", "label", "since", "count", "longestWaitedHours", "asOf" }`. `count` is how many issues wait and `longestWaitedHours` how long the longest has; **no issue is named**, so a lead of the unit above learns that a team below is short of members and for how long, never what it works on. `label` is the unit's label in the definition. `asOf` is when the node got the view the entry is read from, to the second in UTC: for a team on this node it is the time of the node's read (the runtime adapter keeps a view for up to a minute), for a team on another node the time of the last copy this node kept, which may be old, so a reader says as of when it is and never shows it as the present.
+- **What is left out.** A team below whose view cannot be read (it does not answer within 2 seconds, or this node has no copy of it yet) is left out, never counted as short of nothing; so is a team whose view does not say `needsMembers`. The member is left out when no team below says it. What is sent replaces what was sent for the team before, so a team that no longer needs members is not listed.
+- **The node's proof.** A runtime that lists `nodeProof` as well is sent each `view` that carries `needsMembersBelow` with the node's proof (see `nodeProof` above), which names the list with the rest of the body. A `view` that cannot be proved is sent without it.
+- **What the runtime does with it.** It is a read: it shows each team below with its count, its wait and its `asOf`, in the team's own findings. It sends nothing to anyone because of it.
 
 ## Token usage
 

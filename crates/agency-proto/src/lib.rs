@@ -39,6 +39,7 @@ pub mod keys;
 pub mod label_fold;
 pub mod message;
 pub mod metrics;
+pub mod needs;
 pub mod observation;
 pub mod org;
 pub mod org_chart;

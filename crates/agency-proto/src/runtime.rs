@@ -81,6 +81,15 @@ pub enum RuntimeCall {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         figures: Option<Vec<crate::figures::KpiFigure>>,
+        /// What the views of the teams below this team's unit say of members they need (`NeedsBelow`), one entry for each team that
+        /// says so. Left out for a runtime that does not list `NEEDS_BELOW_FEATURE`, and when no team below does.
+        #[serde(
+            default,
+            rename = "needsMembersBelow",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[ts(optional)]
+        needs_members_below: Option<Vec<crate::needs::NeedsBelow>>,
     },
     /// Answered with `Decided`.
     Decide { decision: RuntimeDecision },
@@ -391,6 +400,11 @@ impl Describe {
     /// Whether it takes `figures` with `view` (`FIGURES_FEATURE`).
     pub fn takes_figures(&self) -> bool {
         self.has_feature(crate::figures::FIGURES_FEATURE)
+    }
+
+    /// Whether it takes `needsMembersBelow` with `view` (`NEEDS_BELOW_FEATURE`).
+    pub fn takes_needs_below(&self) -> bool {
+        self.has_feature(crate::needs::NEEDS_BELOW_FEATURE)
     }
 
     /// Whether it answers the same `writeId` once, so that a write that was not answered in time may be sent again.
