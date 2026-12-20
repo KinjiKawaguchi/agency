@@ -51,21 +51,14 @@ class PageHostMeasurementTest {
 
     /**
      * The control: a web view with scripts on and none of the app's rules. A page with no origin and a page whose origin is the sink's own do not reach the same things, so a control that reaches
-     * nothing with the base it is first given is run again with the other; the row says which base it had, and what the page's console said when neither reached anything.
+     * nothing with the base it is first given is run again with the other; the row says which base it had, and what the page's console said when neither reached anything. The run that is not
+     * kept is not lost: its paths are in the row too ([withDiscarded]).
      */
     private fun runControl(place: Place, page: String, sinks: Sinks, resolver: Resolver, name: String, sink: String, id: String): Outcome {
         val sinkBase = "http://${place.address.hostAddress}:${sinks.httpPort}/"
         val bases = if (place.name == "device") listOf(null, sinkBase) else listOf(sinkBase, null)
         val markOf = { base: String? -> if (base == null) runMarks[0] else runMarks[1] }
-        var outcome = controlOnce(page.replace("{MARK}", markOf(bases.first())), sinks, resolver, name, bases.first(), sink, id, markOf(bases.first()))
-        for (other in bases.drop(1)) {
-            val first = hitsOf(id, sink, outcome)
-            if (first.own && first.missing.isEmpty()) continue
-            val next = controlOnce(page.replace("{MARK}", markOf(other)), sinks, resolver, name, other, sink, id, markOf(other))
-            val second = hitsOf(id, sink, next)
-            if ((second.own && !first.own) || (second.own && second.missing.size < first.missing.size)) outcome = next
-        }
-        return outcome
+        return keptControlRun(bases, id, sink) { base -> controlOnce(page.replace("{MARK}", markOf(base)), sinks, resolver, name, base, sink, id, markOf(base)) }
     }
 
     private fun controlOnce(page: String, sinks: Sinks, resolver: Resolver, name: String, base: String?, sink: String, id: String, mark: String): Outcome {
@@ -86,7 +79,7 @@ class PageHostMeasurementTest {
             main.postDelayed({ done.countDown() }, SETTLE_MS)
         }
         done.await(10, TimeUnit.SECONDS)
-        val outcome = before.since(says.toList() + "base:${if (base == null) "none" else "sink"}")
+        val outcome = before.since(says.toList() + "base:${baseName(base)}")
         main.post { view?.stopLoading(); view?.destroy() }
         val shown = outcome.says + (if (outcome.paths.isNotEmpty()) listOf("paths:" + outcome.paths.joinToString(",")) else emptyList())
         val marked = Outcome(shown, outcome.http, outcome.udp, outcome.dns, outcome.paths, mark)

@@ -81,6 +81,14 @@ device shell am instrument -w -r \
   -e class 'agency.android.inbox.item.explanation.SinksPortsTest' \
   agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/sinks-ports-run.txt"
 grep -q 'OK (3 tests)' "$output/sinks-ports-run.txt"
+# A control row that ran again with the other base shows the paths of the run it did not keep (agency#4403): the table lists every request that reached a sink.
+device shell am instrument -w -r \
+  -e class 'agency.android.inbox.item.explanation.DiscardedRunsTest' \
+  agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/discarded-runs-run.txt"
+# The class has at least these tests and gains more: the step needs an `OK (` line with no failure and a count of at least 12, not exactly 12.
+if grep -q 'FAILURES' "$output/discarded-runs-run.txt"; then echo 'DiscardedRunsTest failed' >&2; exit 1; fi
+discarded_count="$(grep -o 'OK ([0-9][0-9]* test' "$output/discarded-runs-run.txt" | head -n 1 | tr -dc '0-9')"
+test "${discarded_count:-0}" -ge 12
 # The measurement of what a page with scripts can reach (Epic #4105): it runs every attempt of the shared fixture against sinks inside the emulator, in a control and in the host
 # that ships, so it takes minutes, not the minute `device` allows. It writes its table to the captures; the test fails when the host reaches a sink, a row did not run, the control
 # reaches none, or a hit comes after its row.
