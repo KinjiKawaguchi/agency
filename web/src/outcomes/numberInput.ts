@@ -1,4 +1,6 @@
 import type { NumberEntry, NumberInput } from '../api/outcomesApi'
+import { durationSeconds } from '../trends/durationText'
+import type { DurationUnits } from '../trends/formatDuration'
 
 export type Problem = 'date' | 'value' | 'note'
 
@@ -27,14 +29,16 @@ const shiftedDay = (date: Date, days: number, years: number): Date => new Date(D
  * What the owner typed, checked as the node checks it (docs/protocol.md, "Outcomes"), so that a mistake is said before it is
  * sent: a day that is not more than one day ahead of the node's today and not older than ten years, a finite number of at most
  * 1e15, and a note of at most 200 characters without a control character. The node still decides; this only saves the round trip.
+ * For a KPI in seconds, given its `durationUnits`, the value is a duration as the card writes it (`2d`, `1.5h`, `45m`) and is read as its seconds.
  */
-export function checkNumber(form: NumberForm, kpi: string, today: string): { ok: true; input: NumberInput } | { ok: false; problem: Problem } {
+export function checkNumber(form: NumberForm, kpi: string, today: string, durationUnits?: DurationUnits): { ok: true; input: NumberInput } | { ok: false; problem: Problem } {
   const date = dayOf(form.date)
   const now = dayOf(today)
   if (date === undefined || now === undefined || date > shiftedDay(now, 1, 0) || date < shiftedDay(now, 0, -10)) return { ok: false, problem: 'date' }
   const written = form.value.trim()
   // Digits, a sign, and a point: `Number` alone would also read 0x1F, 1e3, and Infinity, which are not what is meant by a figure typed here.
-  const value = DECIMAL.test(written) ? Number(written) : Number.NaN
+  const seconds = durationUnits === undefined ? undefined : durationSeconds(written, durationUnits)
+  const value = durationUnits !== undefined ? Number(seconds ?? Number.NaN) : DECIMAL.test(written) ? Number(written) : Number.NaN
   if (!Number.isFinite(value) || Math.abs(value) > MAX_VALUE) return { ok: false, problem: 'value' }
   const note = form.note.trim()
   // eslint-disable-next-line no-control-regex -- a control character in a note is exactly what is refused

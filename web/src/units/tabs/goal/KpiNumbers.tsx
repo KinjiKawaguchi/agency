@@ -16,6 +16,7 @@ import { Loading, Skeleton } from '../../../shared/Skeleton'
 import { useToast } from '../../../shared/Toasts'
 import '../../../i18n/areas/outcomes'
 import '../../../i18n/areas/durationUnits'
+import '../../../i18n/areas/unitTargetEditor'
 import { outcomesCalls } from '../../../api/calls/outcomes'
 
 /**
@@ -41,24 +42,27 @@ export function EnterLine({ org, kpi, today, onClose }: { org: string; kpi: KpiI
     },
   })
   const failure = save.error === null ? undefined : failureOf(save.error, text, t)
+  // A KPI in seconds is entered as a duration, as its card writes it, and the sentence for a value that is none says how.
+  const isDuration = kpi.unit === 'seconds'
+  const problemText = problem === undefined ? undefined : problem === 'value' && isDuration ? t.unitTargetEditor.valueDuration : text.problems[problem]
   return (
     <form
       className="unit-goal-enter"
       aria-label={`${text.open}: ${kpi.label}`}
       onSubmit={(event) => {
         event.preventDefault()
-        const checked = checkNumber(form, kpi.id, today)
+        const checked = checkNumber(form, kpi.id, today, isDuration ? t.durationUnits : undefined)
         setProblem(checked.ok ? undefined : checked.problem)
         if (checked.ok) save.mutate(checked.input)
       }}
     >
       <div className="unit-goal-enter-line">
-        <input type="text" inputMode="decimal" aria-label={text.value} value={form.value} onChange={(event) => setForm({ ...form, value: event.target.value })} aria-invalid={problem === 'value'} />
+        <input type="text" inputMode={isDuration ? 'text' : 'decimal'} placeholder={isDuration ? t.unitTargetEditor.durationHint : undefined} aria-label={text.value} value={form.value} onChange={(event) => setForm({ ...form, value: event.target.value })} aria-invalid={problem === 'value'} />
         <input type="date" aria-label={text.day} value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} aria-invalid={problem === 'date'} />
         <IconButton icon="close" label={text.close} onClick={onClose} />
         <IconButton icon="check" type="submit" label={save.isPending ? text.saving : text.save} disabled={save.isPending} />
       </div>
-      {problem === undefined ? null : <p role="alert" className="unit-goal-problem">{text.problems[problem]}</p>}
+      {problemText === undefined ? null : <p role="alert" className="unit-goal-problem">{problemText}</p>}
       {failure === undefined ? null : <p role="alert" className="unit-goal-problem">{failure}</p>}
     </form>
   )

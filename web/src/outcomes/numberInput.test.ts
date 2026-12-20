@@ -1,8 +1,30 @@
 import type { NumberEntry } from '../api/outcomesApi'
 import { checkNumber, replacedIn } from './numberInput'
 
+const UNITS = { minute: 'm', hour: 'h', day: 'd' }
+
 const TODAY = '2026-11-24'
 const form = (over: Partial<{ date: string; value: string; note: string }> = {}) => ({ date: '2026-11-20', value: '1350000', note: '', ...over })
+
+describe('a number of a KPI in seconds', () => {
+  it.each([['2d', 172800], ['1.5h', 5400], ['45m', 2700], ['1h30m', 5400], ['0m', 0], ['−2h', -7200]])('is typed as the duration %j and sent as %i seconds', (written, seconds) => {
+    expect(checkNumber(form({ value: written }), 'lead-time', TODAY, UNITS)).toEqual({ ok: true, input: { kpi: 'lead-time', date: '2026-11-20', value: seconds } })
+  })
+
+  it.each(['172800', '2', '1e3', 'Infinity', '2 days', '1h2h', '', 'd', '99999999999999999999d'])('is refused when %j is typed', (written) => {
+    expect(checkNumber(form({ value: written }), 'lead-time', TODAY, UNITS)).toEqual({ ok: false, problem: 'value' })
+  })
+
+  it('is read as a plain number for a KPI that is not in seconds, with no units given', () => {
+    expect(checkNumber(form({ value: '172800' }), 'k', TODAY)).toMatchObject({ ok: true, input: { value: 172800 } })
+    expect(checkNumber(form({ value: '2d' }), 'k', TODAY)).toEqual({ ok: false, problem: 'value' })
+  })
+
+  it('still checks the day and the note', () => {
+    expect(checkNumber(form({ value: '2d', date: '2026-02-30' }), 'lead-time', TODAY, UNITS)).toEqual({ ok: false, problem: 'date' })
+    expect(checkNumber(form({ value: '2d', note: 'x'.repeat(201) }), 'lead-time', TODAY, UNITS)).toEqual({ ok: false, problem: 'note' })
+  })
+})
 
 describe('what the owner types, checked as the node checks it', () => {
   it('takes a number for a day, with or without a note, trimmed', () => {
