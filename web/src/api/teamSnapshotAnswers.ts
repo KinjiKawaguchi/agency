@@ -92,7 +92,19 @@ const epic = obj<Of<TeamView['epics']>>({
   basis: text,
 })
 
-const view = obj<TeamView>({ org: text, team: text, label: text, generatedAt: text, people: list(person), requests: list(request), work: list(workItem), epics: list(epic) })
+const needingIssue = obj<NonNullable<TeamView['needsMembers']>['issues'][number]>({ ref: text, priority: maybe(text), waitedHours: count })
+
+const view = obj<TeamView>({
+  org: text,
+  team: text,
+  label: text,
+  generatedAt: text,
+  people: list(person),
+  requests: list(request),
+  work: list(workItem),
+  epics: list(epic),
+  needsMembers: maybe(obj({ since: text, issues: list(needingIssue) })),
+})
 
 const snapshot = obj<TeamSnapshot>({
   view,
