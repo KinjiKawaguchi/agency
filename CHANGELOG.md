@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.25.0](https://github.com/KinjiKawaguchi/agency/compare/v0.24.0...v0.25.0) (2026-12-20)
+
+
+### Features
+
+* **runtime:** show the unit above which teams below it need members ([#5178](https://github.com/KinjiKawaguchi/agency/issues/5178)) ([c4a3b80](https://github.com/KinjiKawaguchi/agency/commit/c4a3b80029f3a7a3d1e36fe12d8a964dbe208e1a))
+
+
+### Bug fixes
+
+* **android:** the target sheet and number entry take a duration ([#5150](https://github.com/KinjiKawaguchi/agency/issues/5150)) ([ccb6b1a](https://github.com/KinjiKawaguchi/agency/commit/ccb6b1a5d8ab5404a0326efa4cdb17b4c7a50a60))
+* **web:** reuse project progress in detail ([#5160](https://github.com/KinjiKawaguchi/agency/issues/5160)) ([741e6dc](https://github.com/KinjiKawaguchi/agency/commit/741e6dc893c1fdac45d87f48db7c4504494ccbec))
+* **web:** the line that enters a number takes a duration for a KPI in seconds ([#5147](https://github.com/KinjiKawaguchi/agency/issues/5147)) ([0692596](https://github.com/KinjiKawaguchi/agency/commit/0692596b615278da422bfb7db5450e67a17b3edb))
+* **web:** the target sheet takes a duration as the card writes it ([#5133](https://github.com/KinjiKawaguchi/agency/issues/5133)) ([0b6a789](https://github.com/KinjiKawaguchi/agency/commit/0b6a789cc12c42cac5b9f0e300183be465a86d08))
+
 ## [0.24.0](https://github.com/KinjiKawaguchi/agency/compare/v0.23.0...v0.24.0) (2026-12-19)
 
 
