@@ -1,5 +1,6 @@
 package agency.android.organization.goal.numbers
 
+import agency.android.client.organization.KpiUnit
 import agency.android.client.organization.outcomes.NumberProblem
 import agency.android.client.organization.outcomes.OutcomeKpi
 import agency.android.client.organization.outcomes.enterableDays
@@ -33,26 +34,37 @@ internal fun EnterNumberForm(controls: NumberControls, kpi: OutcomeKpi, today: L
     var isPicking by remember { mutableStateOf(false) }
     val result = actions.result?.takeIf { it.kpi == kpi.id }?.outcome
     LaunchedEffect(result) { if (result is EntryOutcome.Saved) value = "" }
-    val save = { if (!actions.isWorking) actions.save(kpi.id, day, value, today) }
+    val save = { if (!actions.isWorking) actions.save(kpi.id, day, entryValueText(kpi, value, ui.words), today) }
+    EnterNumberFields(kpi, value, day, result, actions.isWorking, ui, { value = it; actions.clear(kpi.id) }, { isPicking = true }, save) { actions.clear(kpi.id); onClose() }
+    if (isPicking) DayPicker(day, enterableDays(today), ui, { day = it; actions.clear(kpi.id); isPicking = false }) { isPicking = false }
+}
+
+/** The form's fields and buttons for what was typed and what the last entry came to: all its state is the caller's, so that a preview can draw any of it. */
+@Composable
+internal fun EnterNumberFields(
+    kpi: OutcomeKpi, value: String, day: LocalDate, result: EntryOutcome?, isWorking: Boolean, ui: OutcomeUi,
+    onValue: (String) -> Unit, onPickDay: () -> Unit, onSave: () -> Unit, onClose: () -> Unit,
+) {
     Column(Modifier.fillMaxWidth().testTag("enter-${kpi.id}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(value, { value = it; actions.clear(kpi.id) }, Modifier.fillMaxWidth().testTag("enter-value-${kpi.id}"), singleLine = true,
+        OutlinedTextField(value, onValue, Modifier.fillMaxWidth().testTag("enter-value-${kpi.id}"), singleLine = true,
             label = { Text(ui.words.text("outcomes.enter.value")) }, isError = (result as? EntryOutcome.Problem)?.problem == NumberProblem.VALUE,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { save() }))
+            supportingText = if (kpi.unit == KpiUnit.SECONDS) { { Text(ui.words.text("goal.edit.durationHint")) } } else null,
+            // mutants: skip next line: the keyboard type is not in the semantics tree or any state a unit test can read
+            keyboardOptions = KeyboardOptions(keyboardType = if (kpi.unit == KpiUnit.SECONDS) KeyboardType.Text else KeyboardType.Decimal, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { onSave() }))
         Muted(ui.words.text("outcomes.enter.day"))
-        OutlinedButton({ isPicking = true }, Modifier.fillMaxWidth().testTag("enter-day-${kpi.id}")) { Text(ui.format.day(day)) }
+        OutlinedButton(onPickDay, Modifier.fillMaxWidth().testTag("enter-day-${kpi.id}")) { Text(ui.format.day(day)) }
         result?.let { outcome ->
             val isMistake = outcome !is EntryOutcome.Saved
             Text(entryText(outcome, kpi, ui), Modifier.testTag("enter-result-${kpi.id}").semantics { liveRegion = LiveRegionMode.Polite },
                 color = if (isMistake) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            TextButton({ actions.clear(kpi.id); onClose() }, Modifier.testTag("enter-close-${kpi.id}")) { Text(ui.words.text("outcomes.enter.close")) }
-            Button({ save() }, Modifier.testTag("enter-save-${kpi.id}"), enabled = !actions.isWorking) {
-                Text(ui.words.text(if (actions.isWorking) "outcomes.enter.saving" else "outcomes.enter.save"))
+            TextButton(onClose, Modifier.testTag("enter-close-${kpi.id}")) { Text(ui.words.text("outcomes.enter.close")) }
+            Button(onSave, Modifier.testTag("enter-save-${kpi.id}"), enabled = !isWorking) {
+                Text(ui.words.text(if (isWorking) "outcomes.enter.saving" else "outcomes.enter.save"))
             }
         }
     }
-    if (isPicking) DayPicker(day, enterableDays(today), ui, { day = it; actions.clear(kpi.id); isPicking = false }) { isPicking = false }
 }
 
 /** The system's date picker, which offers only the days the node takes. A day chosen is the answer: there is no second button to confirm it. */
