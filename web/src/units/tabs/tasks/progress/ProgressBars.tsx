@@ -16,6 +16,7 @@ interface BarsProps {
   cut: readonly string[]
   selected: string | undefined
   onSelect: (key: string) => void
+  detail?: boolean
 }
 
 /** The name of each window, the most recent first: "In the last hour", "1–3 hours ago", ... Only the first window can end at one hour, since the windows rise from above 0. */
@@ -30,7 +31,7 @@ function useWindowNames(windowHours: readonly number[]): readonly string[] {
  * drawn against the longest bar so that lengths compare. Touching a part of a bar picks its window; touching the ring of a stalled project picks the
  * projects that stalled. A pick fades what is not in it and hides nothing.
  */
-export function ProgressBars({ rows, answer, cut, selected, onSelect }: BarsProps) {
+export function ProgressBars({ rows, answer, cut, selected, onSelect, detail }: BarsProps) {
   const { t } = useI18n()
   const words = t.projectProgress
   const [picked, setPicked] = useState<Picked | undefined>(undefined)
@@ -54,11 +55,13 @@ export function ProgressBars({ rows, answer, cut, selected, onSelect }: BarsProp
         )}
       </div>
       {cut.length === 0 ? null : <p className="pp-note muted">{words.cut}</p>}
-      <ul className="pp-rows">
-        {rows.map((row) => (
-          <BarRow key={row.key} row={row} names={names} reach={reach} picked={picked} isSelected={selected === row.key} onPick={pick} onOpen={() => onSelect(row.key)} />
-        ))}
-      </ul>
+      {detail ? rows.map((row) => row.isRead ? <Bar key={row.key} row={row} names={names} picked={picked} onPick={pick} /> : <span key={row.key} className="pp-unread muted">{words.teamUnread}</span>) : (
+        <ul className="pp-rows">
+          {rows.map((row) => (
+            <BarRow key={row.key} row={row} names={names} reach={reach} picked={picked} isSelected={selected === row.key} onPick={pick} onOpen={() => onSelect(row.key)} />
+          ))}
+        </ul>
+      )}
     </section>
   )
 }

@@ -1,3 +1,4 @@
+import { ProjectsWithProgress } from './progress/ProjectsProgress'
 import type { OrgChart } from '../../../api/clientApi'
 import { useI18n } from '../../../i18n'
 import { Gauge } from '../../../shared/Gauge'
@@ -45,7 +46,7 @@ export function ProjectDetail({ org, chart, unit, project, tasks, teamName, team
           <p className="ut-ref">{epic.ref}</p>
           <h2>{title}</h2>
           <p className="muted">{text.textOnBoard}</p>
-          <Gauge label={text.progress(fmt.integer(done), fmt.integer(total))} value={done} end={total} startLabel="0" endLabel={text.progressEnd(fmt.integer(total))} />
+          <ProjectsWithProgress org={org} projects={[project]} teams={[project.team]} teamName={teamNameOf} selected={undefined} onSelect={() => { }} detail fallback={<div className="ut-project-progress"><Gauge label={text.progress(fmt.integer(done), fmt.integer(total))} value={done} end={total} startLabel="0" endLabel={text.progressEnd(fmt.integer(total))} /></div>} />
           <p className="ut-tally">{text.tally(fmt.integer(done), fmt.integer(total - done))}</p>
           {own.length === 0 ? <p className="muted">{text.noTasks}</p> : <TaskList tasks={own} teamName={teamNameOf} selected={selected} onSelect={onOpenTask} />}
         </>
