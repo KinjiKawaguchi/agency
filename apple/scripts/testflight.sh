@@ -42,6 +42,7 @@ case "$PLATFORM" in
     SCHEME="Agency"
     DESTINATION="generic/platform=iOS"
     ARCHIVE_SIGNING=()
+    ARCHIVE_USES_KEY=yes
     ENTITLEMENTS="App/Agency.entitlements"
     # A development profile adds get-task-allow to the archive, and the export for the App Store takes it out again.
     ENTITLEMENTS_ALSO='["get-task-allow"]'
@@ -52,6 +53,9 @@ case "$PLATFORM" in
     # The Mac archive is not signed for development: that needs a Mac registered in the team, which the hosted runner's team does not have. It is signed ad hoc, which keeps the entitlements
     # in the archive, and the export below signs it for the App Store with the API key.
     ARCHIVE_SIGNING=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-)
+    # The archive is told no key and no permission to update profiles: with them Xcode takes the target as automatically signed whatever the signing style says, and asks Apple for a
+    # Mac development profile, which the team cannot have without a registered Mac. The export below has the key, and makes the distribution profile and certificate that it needs.
+    ARCHIVE_USES_KEY=no
     ENTITLEMENTS="Mac/Agency.entitlements"
     ENTITLEMENTS_ALSO='[]'
     ;;
@@ -101,6 +105,11 @@ AUTHENTICATION=(
   -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 )
 
+ARCHIVE_AUTHENTICATION=()
+if [ "$ARCHIVE_USES_KEY" = yes ]; then
+  ARCHIVE_AUTHENTICATION=("${AUTHENTICATION[@]}")
+fi
+
 printf 'Generating the Xcode project.\n'
 xcodegen generate --quiet || die "xcodegen failed"
 
@@ -124,7 +133,7 @@ xcodebuild archive -quiet \
   AGENCY_BUILD_COMMIT="$BUILD_COMMIT" \
   AGENCY_BUILD_DESCRIBE="$BUILD_DESCRIBE" \
   ${ARCHIVE_SIGNING[@]+"${ARCHIVE_SIGNING[@]}"} \
-  "${AUTHENTICATION[@]}" 2>&1 | hide_signing_identity || die "the archive failed"
+  ${ARCHIVE_AUTHENTICATION[@]+"${ARCHIVE_AUTHENTICATION[@]}"} 2>&1 | hide_signing_identity || die "the archive failed"
 
 # A re-resolution during the archive would leave other code in the signed build than the committed pins name. The pins that the archive left in the project (the packages, their versions and
 # their revisions; how Xcode writes the file around them does not matter) must be those of the committed file, or nothing is sent.
