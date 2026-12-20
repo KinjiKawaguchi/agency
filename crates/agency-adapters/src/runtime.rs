@@ -299,6 +299,9 @@ pub const MAX_STALE: Duration = Duration::from_secs(60);
 /// The time a team's figures are as of, and the figures.
 type OfferedFigures = (String, Vec<KpiFigure>);
 
+/// What the node offered for a team of the teams below it that need members.
+type OfferedNeeds = Vec<agency_proto::needs::NeedsBelow>;
+
 /// What a runtime keeps and shares between calls. `CommandRuntime` holds it in an `Arc` so that a refresh in
 /// the background can own it.
 struct Inner {
@@ -307,6 +310,8 @@ struct Inner {
     definitions: Mutex<HashMap<Id, Arc<SignedOrg>>>,
     /// The figures the node offered for each team, and the time of the offer, handed to the runtime with its `view` when it lists `figures`.
     figures: Mutex<HashMap<(Id, Id), OfferedFigures>>,
+    /// What the node offered for each team of the teams below it that need members, handed to the runtime with its `view` when it lists `needsMembersBelow`.
+    needs_below: Mutex<HashMap<(Id, Id), OfferedNeeds>>,
     views: Swr<TeamView>,
     usage: Shared<TokenUsage>,
     /// Participant metrics, kept for each range and time zone like usage.
@@ -382,6 +387,7 @@ impl CommandRuntime {
             described: Descriptions::default(),
             definitions: Mutex::default(),
             figures: Mutex::default(),
+            needs_below: Mutex::default(),
             views: Swr::new(VIEW_KEPT, MAX_STALE),
             usage: Shared::new(USAGE_KEPT),
             participants: Shared::new(USAGE_KEPT),
@@ -541,6 +547,18 @@ impl Inner {
         }
     }
 
+    /// The teams below that need members, handed with `view`: the ones last offered for the team, and only to a runtime that lists
+    /// `needsMembersBelow`. Nothing when none was offered or the list is empty.
+    fn needs_below_for(&self, team: &HostedTeam, described: &Describe) -> Option<OfferedNeeds> {
+        if !described.takes_needs_below() {
+            return None;
+        }
+        let held = self.needs_below.lock().ok()?;
+        held.get(&(team.org.clone(), team.team.clone()))
+            .filter(|below| !below.is_empty())
+            .cloned()
+    }
+
     /// One run of the team's view, checked.
     async fn run_view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.run_view_within(team, TIMEOUT).await
@@ -555,8 +573,9 @@ impl Inner {
         let result = async {
             let described = self.ensure_described(team, |_| true).await?;
             let (as_of, figures) = self.figures_for(team, &described);
-            let carries_figures = figures.is_some();
-            let call_with = |as_of, figures| {
+            let below = self.needs_below_for(team, &described);
+            let carries_node_word = figures.is_some() || below.is_some();
+            let call_with = |as_of, figures, below| {
                 request(
                     team,
                     RuntimeCall::View {
@@ -564,18 +583,21 @@ impl Inner {
                         definition: self.definition_for(&team.org),
                         as_of,
                         figures,
+                        needs_members_below: below,
                     },
                 )
             };
-            // A view that carries figures carries the node's proof when the runtime asks for it, since the figures are the node's
-            // word about the owner's numbers. A view that cannot be proved is sent without them: the team's view does not wait
-            // on a number.
-            let view: TeamView = match (carries_figures, self.prover_for(&described)) {
-                (true, Some(prover)) => match prover.input(&call_with(as_of, figures)) {
+            // A view that carries figures or the teams below that need members carries the node's proof when the runtime asks for it,
+            // since both are the node's word about what a process of the same account could otherwise make up. A view that cannot be
+            // proved is sent without them: the team's view does not wait on a number or on a list.
+            let view: TeamView = match (carries_node_word, self.prover_for(&described)) {
+                (true, Some(prover)) => match prover.input(&call_with(as_of, figures, below)) {
                     Ok(input) => call_input_within(&team.runtime, input, timeout).await?,
-                    Err(_) => call_within(&team.runtime, &call_with(None, None), timeout).await?,
+                    Err(_) => {
+                        call_within(&team.runtime, &call_with(None, None, None), timeout).await?
+                    }
                 },
-                _ => call_within(&team.runtime, &call_with(as_of, figures), timeout).await?,
+                _ => call_within(&team.runtime, &call_with(as_of, figures, below), timeout).await?,
             };
             let (view, left_out) = check_view(view, &team.org, &team.team)
                 .map_err(|message| unavailable(format!("the team runtime {message}")))?;
@@ -760,6 +782,19 @@ impl TeamRuntime for CommandRuntime {
     fn offer_figures(&self, team: &HostedTeam, as_of: String, figures: Vec<KpiFigure>) {
         if let Ok(mut held) = self.inner.figures.lock() {
             held.insert((team.org.clone(), team.team.clone()), (as_of, figures));
+        }
+    }
+
+    fn offer_needs_below(&self, team: &HostedTeam, below: Vec<agency_proto::needs::NeedsBelow>) {
+        if let Ok(mut held) = self.inner.needs_below.lock() {
+            held.insert((team.org.clone(), team.team.clone()), below);
+        }
+    }
+
+    async fn takes_needs_below(&self, team: &HostedTeam) -> bool {
+        match self.inner.ensure_described(team, |_| true).await {
+            Ok(described) => described.takes_needs_below(),
+            Err(_) => false,
         }
     }
 

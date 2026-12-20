@@ -427,6 +427,14 @@ impl TeamRuntime for TimedRuntime {
         self.inner.offer_figures(team, as_of, figures);
     }
 
+    fn offer_needs_below(&self, team: &HostedTeam, below: Vec<agency_proto::needs::NeedsBelow>) {
+        self.inner.offer_needs_below(team, below);
+    }
+
+    async fn takes_needs_below(&self, team: &HostedTeam) -> bool {
+        self.inner.takes_needs_below(team).await
+    }
+
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.call("runtime view", self.inner.view(team)).await
     }
