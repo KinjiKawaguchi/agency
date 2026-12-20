@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { createQueryClient } from '../../../app/queryClient'
+import { ApiError } from '../../../api/errors'
 import { TEAM_KEY } from '../../../api/queries'
 import { I18nProvider } from '../../../i18n'
 import type { TeamLine } from './participants'
@@ -42,6 +43,23 @@ describe('what the state tab says of the teams it could not read as they are', (
     const invalidate = vi.spyOn(client, 'invalidateQueries')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Read again' }))
     expect(invalidate.mock.calls.map(([filter]) => filter?.queryKey)).toEqual([[...TEAM_KEY, 'acme', 'app'], [...TEAM_KEY, 'acme', 'web']])
+  })
+
+  it('tells each cause once, in the order the teams failed, after the names, with a space between them', async () => {
+    show([failed('app', 'App'), failed('web', 'Web', new ApiError('no', 404)), failed('docs', 'Docs')])
+    const line = (await screen.findByRole('status')).querySelector('p') as HTMLElement
+    expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'These teams could not be read, so their agents are not listed: App, Web, Docs. The node cannot be reached. Try again in a moment. The node did not give the answer.',
+    )
+  })
+
+  it('draws a line for each copy under a key of its own', async () => {
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    show([copy(), copy({ team: 'web', label: 'Web' })])
+    await screen.findByText('Web')
+    expect(document.querySelectorAll('.us-notice.is-copy')).toHaveLength(2)
+    expect(warn.mock.calls.filter(([message]) => String(message).includes('same key'))).toEqual([])
+    warn.mockRestore()
   })
 
   it('says how old a copied view is that says why, with the team’s label, and has no line for a copy that says nothing', async () => {
