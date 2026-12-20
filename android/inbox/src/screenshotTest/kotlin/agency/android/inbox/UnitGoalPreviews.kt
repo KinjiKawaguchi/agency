@@ -7,7 +7,9 @@ import agency.android.client.organization.outcomes.*
 import agency.android.client.reading.Reading
 import agency.android.client.organization.targets.*
 import agency.android.organization.goal.*
+import agency.android.organization.goal.numbers.EnterNumberFields
 import agency.android.organization.goal.numbers.EnterNumberForm
+import agency.android.organization.goal.numbers.EntryOutcome
 import agency.android.organization.goal.numbers.HistoryContent
 import agency.android.organization.goal.numbers.rememberNumberControls
 import agency.android.organization.outcomes.OutcomeFormat
@@ -120,3 +122,34 @@ private val goalRevenue = OutcomeKpi("revenue", "売上", KpiUnit.MONEY, "JPY", 
     goalUnit("product", "Product", null, ChartTarget("revenue", "1200000", "2027-03-31"), ChartTarget("activation", "41.5", "2027-03-31")),
     goalUnit("dev", "Development", "product", ChartTarget("activation", "45", "2027-01-31"))), emptyList(), listOf(
     ChartKpi("revenue", "Revenue", KpiUnit.MONEY, "JPY"), ChartKpi("activation", "Activation", KpiUnit.PERCENT, null))), "dev")
+
+/** The places the owner writes a duration for a KPI in seconds, in each language, drawn small: the hint, a text that reads, and a text that does not. */
+@Preview(name = "phone-ja-light", widthDp = 390, heightDp = 480, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "phone-en-light", widthDp = 390, heightDp = 480, locale = "en", uiMode = Configuration.UI_MODE_NIGHT_NO)
+annotation class DurationPreviews
+
+@Composable private fun ShowDurationSheet(text: String?) {
+    val scope = rememberCoroutineScope()
+    val controls = remember { TargetControls(TargetChangesRead.Ready(goalChart.kpis, emptyList()), null, TargetActions(NoTargetChanges, "acme", "dev", scope, EmptyCoroutineContext) { _, _ -> }) }
+    InboxTheme {
+        val locale = LocalConfiguration.current.locales[0]
+        val words = remember(locale) { OrganizationWords.forLanguage(locale.language) }
+        val isJapanese = locale.language == "ja"
+        val answer = ChartKpi("response", if (isJapanese) "返信までの時間" else "Time to answer", KpiUnit.SECONDS, null)
+        Column(Modifier.padding(16.dp)) {
+            TargetSheet(if (isJapanese) "開発" else "Development", SheetMode.New(listOf(answer)), controls, words, GoalFormat(locale, words), text) {}
+        }
+    }
+}
+
+@Composable private fun ShowDurationEntry(typed: String, outcome: EntryOutcome?) = NumberPreview {
+    val answer = OutcomeKpi("response", if (LocalConfiguration.current.locales[0].language == "ja") "返信までの時間" else "Time to answer", KpiUnit.SECONDS, null, GoodWhen.LOWER)
+    EnterNumberFields(answer, typed, LocalDate.of(2026, 11, 24), outcome, false, it, {}, {}, {}) {}
+}
+
+@PreviewTest @DurationPreviews @Composable fun DurationSheetEmpty() = ShowDurationSheet(null)
+@PreviewTest @DurationPreviews @Composable fun DurationSheetTyped() = ShowDurationSheet("1h 30m")
+@PreviewTest @DurationPreviews @Composable fun DurationSheetRefused() = ShowDurationSheet("5400")
+@PreviewTest @DurationPreviews @Composable fun DurationEntryEmpty() = ShowDurationEntry("", null)
+@PreviewTest @DurationPreviews @Composable fun DurationEntryTyped() = ShowDurationEntry("1h 30m", null)
+@PreviewTest @DurationPreviews @Composable fun DurationEntryRefused() = ShowDurationEntry("5400", EntryOutcome.Problem(NumberProblem.VALUE))

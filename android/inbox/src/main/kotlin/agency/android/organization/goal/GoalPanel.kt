@@ -49,7 +49,7 @@ internal fun UnitGoalPanel(chart: OrganizationChart, unit: String, plugins: agen
             if (choices.isNotEmpty()) OutlinedButton({ sheet = SheetMode.New(choices) }, Modifier.testTag("target-new")) { Text(words.text("goal.edit.setTarget")) }
         }
         val opened = sheet
-        if (targets != null && opened != null) key(opened) { TargetSheet(unitLabel, opened, targets, words) { sheet = null } }
+        if (targets != null && opened != null) key(opened) { TargetSheet(unitLabel, opened, targets, words, format) { sheet = null } }
         targets?.let { controls ->
             TargetNotices(controls.held, { controls.kpi(it, chart.kpis) }, own, words, format, locale.language == "ja")
         }

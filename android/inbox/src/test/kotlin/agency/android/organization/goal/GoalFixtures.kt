@@ -2,7 +2,7 @@ package agency.android.organization.goal
 
 import agency.android.client.organization.*
 
-private fun unit(id: String, label: String, parent: String?, vararg targets: ChartTarget) =
+internal fun unit(id: String, label: String, parent: String?, vararg targets: ChartTarget) =
     ChartUnit(id, label, parent, null, null, ChartHolds(0, 0), null, null, targets.toList())
 
 internal val revenue = ChartKpi("revenue", "Revenue", KpiUnit.MONEY, "JPY")

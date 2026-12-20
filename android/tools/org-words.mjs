@@ -52,7 +52,7 @@ for (const language of ['en', 'ja']) {
     ...Object.fromEntries(['title', 'scope', 'empty.title', 'empty.text', 'noTarget', 'aboutAbove', 'wholeOrg', 'numbersUnread'].map(key => [`goal.${key}`, lookup(goal, key)])),
     'goal.target': goal.target('{value}', '{date}'), 'goal.above': goal.above('{unit}', '{value}', '{date}'),
     ...Object.fromEntries(['setTarget', 'editTarget', 'kpiInput', 'valueInput', 'dayInput', 'valueForm', 'valueTrailingZero', 'dayInvalid', 'requestChange', 'cancelChange',
-      'removeTarget', 'seconds', 'waitingUnknown', 'staysUnset', 'inInbox', 'notChanged'].map(key => [`goal.edit.${key}`, editor[key]])),
+      'removeTarget', 'valueDuration', 'durationHint', 'waitingUnknown', 'staysUnset', 'inInbox', 'notChanged'].map(key => [`goal.edit.${key}`, editor[key]])),
     'goal.edit.sheetTitle': editor.sheetTitle('{unit}'), 'goal.edit.waitingSetting': editor.waitingSetting('{kpi}', '{value}', '{date}'),
     'goal.edit.waitingRemoving': editor.waitingRemoving('{kpi}'), 'goal.edit.stays': editor.stays('{value}'),
     ...Object.fromEntries(['weekly', 'allocation', 'notSet', 'allocationEmpty', 'allocationUncapped', 'overAllocation', 'overSpend', 'noBudget',
