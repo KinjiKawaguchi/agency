@@ -1,0 +1,28 @@
+{
+  "body": {
+    "org": "acme",
+    "label": "Acme",
+    "version": 1,
+    "prev": null,
+    "root": {
+      "account": "alice",
+      "publicKey": "l9Nm7VN6tfxdpnq8lBQJx36B/8VxCQd9mWkeFBWQtRQ="
+    },
+    "departments": [],
+    "people": [
+      {
+        "id": "alice",
+        "label": "Alice",
+        "account": "alice",
+        "publicKey": "wbwKCNC4GrTDHPR8EXj9q8fKV6hF5JxYPyQXVha+CGo=",
+        "department": null,
+        "role": "member"
+      }
+    ],
+    "teams": [],
+    "revoked": [],
+    "at": "2026-12-20T12:11:45Z"
+  },
+  "signer": "alice",
+  "signature": "dUqh1tsbLpL5fcnwIGSef0GzhfyMjQpuwfsKFx+FfiYxe9yWj2HlJhNXOmI7oHxm+ZY+E/EYa5C3Yf+P6HUoDA=="
+}
