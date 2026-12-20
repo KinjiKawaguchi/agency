@@ -17,7 +17,7 @@ interface Props {
   onClose: () => void
 }
 
-/** The sheet "＋ プラグインを足す" opens: the plugins that can be attached, one chosen (one that is attached already cannot be), and the add. The attachment takes the plugin's own defaults. */
+/** The sheet "＋ プラグインを足す" opens: the plugins that can be attached, one chosen (one that is attached already cannot be), what it does for a plugin the node does not have yet (nothing: that one is added on the node's machine), and the add. The attachment takes the plugin's own defaults. */
 export function AddPluginSheet({ org, unit, unitLabel, plugins, onClose }: Props) {
   const { t } = useI18n()
   const api = useApi()
@@ -51,6 +51,7 @@ export function AddPluginSheet({ org, unit, unitLabel, plugins, onClose }: Props
           )
         })}
       </fieldset>
+      <p className="muted">{text.notAvailable}</p>
       {mutation.error === null ? null : <p role="alert">{writeFailureText(t, text.failed, mutation.error)}</p>}
       <div className="plugin-sheet-buttons">
         <button className="btn primary" disabled={chosen === undefined || mutation.isPending}>{text.submit}</button>
