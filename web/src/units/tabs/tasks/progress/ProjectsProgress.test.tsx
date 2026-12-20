@@ -81,6 +81,11 @@ describe('the progress of each project on the tasks tab', () => {
     await showProjects({ projectProgress: true, projectDoneWindows: true })
     await user.click(within(await bars()).getByRole('button', { name: 'Open Sign in with a passkey' }))
     expect(await screen.findByRole('button', { name: /^Back/ })).toBeInTheDocument()
+    const region = await bars()
+    expect(region.querySelector('.pp-ramp')).toBeInTheDocument()
+    expect(within(region).getByText('1 project')).toBeInTheDocument()
+    expect(within(region).getByRole('group', { name: 'Sign in with a passkey: 1 of 3 tasks done, 1 of them in the last 24 hours' })).toBeInTheDocument()
+    expect(within(region).getByRole('button', { name: '3-5 hours ago: 1 task done' })).toBeInTheDocument()
   })
 
   it('says a project that has not moved for the stall hours in amber, with a ring that picks the stalled projects', async () => {
