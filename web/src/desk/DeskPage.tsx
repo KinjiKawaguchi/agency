@@ -117,9 +117,10 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   // On a phone the list and the open request are two screens, one at a time; wider, they are side by side and a request is always open.
   const isPhone = useMediaQuery(PHONE)
   const pick = useCallback((key: string) => onSelect(key, { isStep: isPhone }), [onSelect, isPhone])
+  // Stryker disable ArrayDeclaration: the list tells its order as soon as it has drawn, before a key can be pressed
   // stand-in-ok(device): the order the list shows the requests in, kept by the page until the list says it; none is a list that has not drawn yet
-  // Stryker disable next-line ArrayDeclaration: the list tells its order as soon as it has drawn, before a key can be pressed
   const [order, setOrder] = useState<readonly string[]>([])
+  // Stryker restore ArrayDeclaration
 
   const items = useMemo(() => openItems(teams), [teams])
   const signs = useMemo(() => (me === undefined ? NO_SIGNS : rootChangesOf(me).map((change) => signEntryOf(me, change))), [me])
