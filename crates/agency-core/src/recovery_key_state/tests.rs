@@ -34,14 +34,29 @@ fn chain() -> BTreeMap<u64, SignedOrg> {
     kept
 }
 
+/// What `work` answers, run on a thread of its own and waited for at most five seconds: a search whose middle never
+/// moves fails the test that runs it instead of hanging it, and every test of the run with it (its thread is left behind).
+fn within_five_seconds<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+    let (sender, answer) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(work());
+    });
+    answer
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("every search ends within five seconds")
+}
+
 /// The state of version `latest`, with this node keeping the versions from `first_kept` on.
 fn state_from(kept: &BTreeMap<u64, SignedOrg>, latest: u64, first_kept: u64) -> RecoveryKeyState {
-    state_of(&kept[&latest], |version| {
-        Ok((first_kept..=latest)
-            .contains(&version)
-            .then(|| kept[&version].clone()))
+    let kept = kept.clone();
+    within_five_seconds(move || {
+        state_of(&kept[&latest], |version| {
+            Ok((first_kept..=latest)
+                .contains(&version)
+                .then(|| kept[&version].clone()))
+        })
+        .unwrap()
     })
-    .unwrap()
 }
 
 #[test]
@@ -127,14 +142,17 @@ fn a_key_that_the_first_version_has_is_dated_by_it_when_this_node_keeps_that_ver
 fn a_version_that_cannot_be_read_is_an_error_whichever_search_reads_it() {
     let kept = chain();
     for unreadable in 1..=4 {
-        let state = state_of(&kept[&5], |version| {
-            if version == unreadable {
-                Err(crate::Error::internal(
-                    "000000.json of this node could not be read",
-                ))
-            } else {
-                Ok(Some(kept[&version].clone()))
-            }
+        let kept = kept.clone();
+        let state = within_five_seconds(move || {
+            state_of(&kept[&5], |version| {
+                if version == unreadable {
+                    Err(crate::Error::internal(
+                        "000000.json of this node could not be read",
+                    ))
+                } else {
+                    Ok(Some(kept[&version].clone()))
+                }
+            })
         });
         assert!(state.is_err(), "version {unreadable}: {state:?}");
     }
@@ -142,10 +160,7 @@ fn a_version_that_cannot_be_read_is_an_error_whichever_search_reads_it() {
 
 #[test]
 fn the_search_finds_the_first_version_that_holds_in_every_range_and_ends() {
-    // On a thread of its own, waited for at most five seconds: a search whose middle never moves fails the test
-    // instead of hanging it (its thread is left behind).
-    let (sender, found) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
+    let wrong = within_five_seconds(|| {
         let mut wrong = Vec::new();
         for low in 1..=9_u64 {
             for high in low..=low + 9 {
@@ -157,10 +172,7 @@ fn the_search_finds_the_first_version_that_holds_in_every_range_and_ends() {
                 }
             }
         }
-        let _ = sender.send(wrong);
+        wrong
     });
-    let wrong = found
-        .recv_timeout(std::time::Duration::from_secs(5))
-        .expect("every search ends within five seconds");
     assert_eq!(wrong, Vec::new(), "(low, high, first that holds, found)");
 }
