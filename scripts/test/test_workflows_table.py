@@ -12,7 +12,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / '.github' / 'workflows'
 TABLE_FILE = ROOT / 'docs' / 'ci-workflows.md'
-ROW = re.compile(r'^\|\s*`([^`|]+\.yml)`\s*\|([^|]*)\|([^|]*)\|\s*$')
+ROW = re.compile(r'^\|\s*`([^`|]+\.yml)`\s*\|([^|]*)\|([^|]*)\|(?:[^|]*\|)?\s*$')  # the last cell, what the workflow decides, is scripts/ci/check_workflow_decides.py's
 EVENT = re.compile(r'`([a-z_]+)`')
 
 
@@ -34,7 +34,13 @@ def events_of(path: Path) -> set[str]:
     return set(triggers)
 
 
+def every_table(readme: str) -> str:
+    """The lines of the doc up to the table of listeners, which has rows of its own for some of the same files."""
+    return readme.split('## Listeners to pull requests', 1)[0]
+
+
 def problems(readme: str, directory: Path) -> list[str]:
+    readme = every_table(readme)
     table = rows(readme)
     files = {path.name: path for path in directory.glob('*.yml')}
     found = [f'{name} has no row in docs/ci-workflows.md' for name in sorted(files) if name not in table]
