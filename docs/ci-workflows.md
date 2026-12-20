@@ -4,6 +4,7 @@ Every file of `.github/workflows/` has a row in the table below: its triggers (t
 fails for a workflow with no row, a row for a file that is not there, and a row whose triggers are not the file's, so a change to a workflow's triggers
 changes this file in the same pull request. This file is not in `.github/workflows/` because a change there needs a token with the workflow scope, which the
 merge daemon's runner does not have: a table of every workflow, edited by every change that adds one, would keep trains from merging.
+`.github/workflows/README.md` is the exception, kept small: one word for what each workflow decides and the reason of each listener to pull requests, which change only with a workflow file, in the same pull request (`scripts/ci/check_workflow_readme.py` checks it).
 
 Names say the use: `release-*.yml` for what builds, signs or names a release, `weekly-*.yml` for what runs once a week. Two release workflows keep names that do not follow this, because a workflow's path is an identity held outside the repository: `release.yml` is the identity that Sigstore signed every node release with, and that the users of a release verify against (`docs/releasing.md`, "Checking a release"; a rename would give them a second identity to verify against), and `android-play-internal.yml` is named by the attribute condition of the Google workload identity provider (a setting of the owner's, which a rename would leave pointing at a file that is not there). Do not rename either without changing those first.
 
