@@ -81,6 +81,11 @@ device shell am instrument -w -r \
   -e class 'agency.android.inbox.item.explanation.SinksPortsTest' \
   agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/sinks-ports-run.txt"
 grep -q 'OK (3 tests)' "$output/sinks-ports-run.txt"
+# A control row that ran again with the other base shows the paths of the run it did not keep (agency#4403): the table lists every request that reached a sink.
+device shell am instrument -w -r \
+  -e class 'agency.android.inbox.item.explanation.DiscardedRunsTest' \
+  agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/discarded-runs-run.txt"
+grep -q 'OK (12 tests)' "$output/discarded-runs-run.txt"
 # The measurement of what a page with scripts can reach (Epic #4105): it runs every attempt of the shared fixture against sinks inside the emulator, in a control and in the host
 # that ships, so it takes minutes, not the minute `device` allows. It writes its table to the captures; the test fails when the host reaches a sink, a row did not run, the control
 # reaches none, or a hit comes after its row.
