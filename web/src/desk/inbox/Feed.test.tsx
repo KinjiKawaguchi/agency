@@ -1,0 +1,220 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { sampleTeamView, type TeamRequest } from '../../api/teamview'
+import { I18nProvider } from '../../i18n'
+import { Feed, type FeedItem } from './Feed'
+
+// What the first post draws is FirstPostBody's matter (its own tests); here it is only told what Feed passes to it.
+vi.mock('./explanation/FirstPostBody', () => ({
+  FirstPostBody: ({ author, isPageApart }: { author: string; isPageApart?: boolean }) => <p data-testid="first-body" data-author={author} data-apart={String(isPageApart)} />,
+}))
+
+type Thread = NonNullable<TeamRequest['thread']>
+
+const proposal = (): TeamRequest => sampleTeamView.requests.find((request) => request.title === 'Add a second frontend agent') as TeamRequest
+
+function itemOf(thread: Thread | undefined, change: Partial<FeedItem> = {}): FeedItem {
+  const { thread: _thread, document: _document, ...rest } = proposal()
+  return { key: 'acme:app:r-1', request: thread === undefined ? rest : { ...rest, thread }, drafter: undefined, view: sampleTeamView, ...change }
+}
+
+const post = (text: string, change: Partial<Thread[number]> = {}): Thread[number] => ({ from: 'alice', text, at: '2026-11-24T10:00:00Z', ...change })
+
+/** `count` posts, the first the oldest: "post 1" is at the bottom of the newest-first list. */
+const posts = (count: number): Thread => Array.from({ length: count }, (_, index) => post(`post ${index + 1}`, { at: `2026-11-24T10:${String(index).padStart(2, '0')}:00Z` }))
+
+const shown = (item: FeedItem, extra: { places?: Parameters<typeof Feed>[0]['places']; isPageApart?: boolean; viewerId?: string } = {}) => (
+  <I18nProvider initial="en">
+    <Feed item={item} viewerId={extra.viewerId ?? 'owner'} {...(extra.places === undefined ? {} : { places: extra.places })} {...(extra.isPageApart === undefined ? {} : { isPageApart: extra.isPageApart })} />
+  </I18nProvider>
+)
+
+const list = () => screen.getByRole('list', { name: 'The explanation and the replies, newest first' })
+const postTexts = () => within(list()).queryAllByText(/^post \d+$/).map((element) => element.textContent)
+
+describe('the place a post is about', () => {
+  const text = '[place #p-1: Old heading]\nLooks fine.'
+
+  it('is the heading of the page as it is now, when the page still has the place', () => {
+    render(shown(itemOf([post(text)]), { places: [{ id: 'p-0', heading: 'Other' }, { id: 'p-1', heading: 'New heading' }] }))
+    expect(screen.getByText('About “New heading”')).toBeInTheDocument()
+    expect(screen.getByText('Looks fine.')).toBeInTheDocument()
+  })
+
+  it('is the heading the line names when the page no longer has the place, or the page is not known', () => {
+    const view = render(shown(itemOf([post(text)]), { places: [{ id: 'p-0', heading: 'Other' }] }))
+    expect(screen.getByText('About “Old heading”')).toBeInTheDocument()
+    view.rerender(shown(itemOf([post(text)])))
+    expect(screen.getByText('About “Old heading”')).toBeInTheDocument()
+  })
+
+  it('is not said of a post with no place line, and a place with no words says only the place', () => {
+    const view = render(shown(itemOf([post('Plain words.')])))
+    expect(screen.queryByText(/^About/)).toBeNull()
+    expect(screen.getByText('Plain words.')).toBeInTheDocument()
+    view.rerender(shown(itemOf([post('[place #p-1: Old heading]\n')])))
+    expect(screen.getByText('About “Old heading”')).toBeInTheDocument()
+    expect(list().querySelector('.inbox-post-text')).toBeNull()
+  })
+})
+
+describe('the posts of a request', () => {
+  it('are listed newest first, then the first post, raised by the drafter or else by the one it is from', () => {
+    const view = render(shown(itemOf(posts(3))))
+    expect(postTexts()).toEqual(['post 3', 'post 2', 'post 1'])
+    const first = list().querySelector('.is-first') as HTMLElement
+    expect(first.id).toBe('first-post-acme:app:r-1')
+    expect(within(first).getByTestId('first-body')).toHaveAttribute('data-author', proposal().from)
+    view.rerender(shown(itemOf(posts(1), { drafter: { label: 'Dana' } as FeedItem['drafter'] })))
+    expect(within(list().querySelector('.is-first') as HTMLElement).getByTestId('first-body')).toHaveAttribute('data-author', 'Dana')
+  })
+
+  it('tell the first post that the page is not apart unless it is said to be', () => {
+    const view = render(shown(itemOf(posts(1))))
+    expect(screen.getByTestId('first-body')).toHaveAttribute('data-apart', 'false')
+    view.rerender(shown(itemOf(posts(1)), { isPageApart: true }))
+    expect(screen.getByTestId('first-body')).toHaveAttribute('data-apart', 'true')
+  })
+
+  it('say who wrote each: the reader as You, a person of the team by their label, any other by the name as it is', () => {
+    const item = itemOf([post('mine', { by: 'owner' }), post('his', { from: 'backend', by: 'someone' }), post('agent’s', { from: 'stranger' })])
+    render(shown(item))
+    const whoOf = (text: string): string => (screen.getByText(text).closest('li') as HTMLElement).querySelector('.inbox-who b')?.textContent ?? ''
+    expect(whoOf('mine')).toBe('You')
+    expect(whoOf('his')).toBe('Backend')
+    expect(whoOf('agent’s')).toBe('stranger')
+  })
+
+  it('say the name as it is when the team’s view was not read', () => {
+    render(shown(itemOf([post('his', { from: 'backend', by: 'someone' })], { view: undefined })))
+    expect((screen.getByText('his').closest('li') as HTMLElement).querySelector('.inbox-who b')).toHaveTextContent('backend')
+  })
+
+  it('mark the posts of the owners, and only those', () => {
+    render(shown(itemOf([post('from an owner', { by: 'someone' }), post('from an agent')])))
+    expect((screen.getByText('from an owner').closest('li') as HTMLElement).className).toBe('inbox-post is-owner')
+    expect((screen.getByText('from an agent').closest('li') as HTMLElement).className).toBe('inbox-post')
+  })
+
+  it('say the option a post chose by its words, by its key when the request has no such option, and nothing when it chose none', () => {
+    const [approve] = proposal().options
+    render(shown(itemOf([post('chose well', { choice: (approve as { key: string }).key }), post('chose oddly', { choice: 'zzz' }), post('chose nothing')])))
+    const choiceOf = (text: string): string | null => (screen.getByText(text).closest('li') as HTMLElement).querySelector('.inbox-who span:not(:last-child)')?.textContent ?? null
+    expect(choiceOf('chose well')).toBe(`chose “${(approve as { text: string }).text}”`)
+    expect(choiceOf('chose oddly')).toBe('chose “zzz”')
+    expect(choiceOf('chose nothing')).toBeNull()
+  })
+
+  it('are each a row with a key of its own', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    render(shown(itemOf(posts(3))))
+    expect(errors).not.toHaveBeenCalled()
+    errors.mockRestore()
+  })
+
+  it('have no list of posts to fold when there is no thread', () => {
+    render(shown(itemOf(undefined)))
+    expect(postTexts()).toEqual([])
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+})
+
+describe('the older posts', () => {
+  it('show the newest six, and the rest on request, which can be folded again', async () => {
+    const user = userEvent.setup()
+    render(shown(itemOf(posts(8))))
+    expect(postTexts()).toEqual(['post 8', 'post 7', 'post 6', 'post 5', 'post 4', 'post 3'])
+    await user.click(screen.getByRole('button', { name: 'Show 2 older' }))
+    expect(postTexts()).toHaveLength(8)
+    expect(screen.queryByRole('button', { name: /^Show/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Fold the older posts' }))
+    expect(postTexts()).toHaveLength(6)
+    expect(screen.getByRole('button', { name: 'Show 2 older' })).toBeInTheDocument()
+  })
+
+  it('have no button to fold them when six or fewer are left after they were opened', async () => {
+    const user = userEvent.setup()
+    const view = render(shown(itemOf(posts(8))))
+    await user.click(screen.getByRole('button', { name: 'Show 2 older' }))
+    view.rerender(shown(itemOf(posts(6))))
+    expect(postTexts()).toHaveLength(6)
+    expect(screen.queryByRole('button', { name: 'Fold the older posts' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Show/ })).toBeNull()
+  })
+
+  it('have no button at all with six posts, and the one that jumps to the first post only with more', () => {
+    const view = render(shown(itemOf(posts(6))))
+    expect(screen.queryByRole('button')).toBeNull()
+    view.rerender(shown(itemOf(posts(7))))
+    expect(screen.getByRole('button', { name: 'To the first explanation ↓' })).toBeInTheDocument()
+  })
+})
+
+describe('the button to the first explanation', () => {
+  const scroll = vi.fn()
+  const matchMedia = (isReduced: boolean) =>
+    Object.defineProperty(window, 'matchMedia', {
+      value: (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' && isReduced, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }),
+      configurable: true,
+    })
+
+  beforeEach(() => {
+    scroll.mockReset()
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { value: scroll, configurable: true, writable: true })
+  })
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'matchMedia')
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+
+  it('scrolls the first post into view, smoothly', async () => {
+    const user = userEvent.setup()
+    matchMedia(false)
+    render(shown(itemOf(posts(8))))
+    await user.click(screen.getByRole('button', { name: 'To the first explanation ↓' }))
+    expect(scroll).toHaveBeenCalledTimes(1)
+    expect(scroll).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
+    expect(scroll.mock.contexts[0]).toBe(list().querySelector('.is-first'))
+  })
+
+  it('does not animate for someone who asked for less motion', async () => {
+    const user = userEvent.setup()
+    matchMedia(true)
+    render(shown(itemOf(posts(8))))
+    await user.click(screen.getByRole('button', { name: 'To the first explanation ↓' }))
+    expect(scroll).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' })
+  })
+
+  it('scrolls smoothly in a browser that cannot say what motion is wanted', async () => {
+    const user = userEvent.setup()
+    render(shown(itemOf(posts(8))))
+    await user.click(screen.getByRole('button', { name: 'To the first explanation ↓' }))
+    expect(scroll).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
+  })
+
+  it('does nothing in a browser that cannot scroll an element into view', async () => {
+    const user = userEvent.setup()
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    render(shown(itemOf(posts(8))))
+    await user.click(screen.getByRole('button', { name: 'To the first explanation ↓' }))
+    expect(scroll).not.toHaveBeenCalled()
+  })
+})
+
+describe('the document of a request', () => {
+  it('is offered with its length, and read in place once it is opened', async () => {
+    const user = userEvent.setup()
+    const request = { ...itemOf(posts(1)).request, document: '# The plan\n\nShip it.' }
+    render(shown({ ...itemOf(posts(1)), request }))
+    const details = list().querySelector('details.doc-body') as HTMLElement
+    expect(within(details).getByText('Read the document (about 20 characters)')).toBeInTheDocument()
+    await user.click(within(details).getByText(/^Read the document/))
+    expect(await within(details).findByRole('heading', { name: 'The plan' })).toBeInTheDocument()
+    expect(within(details).getByText('Ship it.')).toBeInTheDocument()
+  })
+
+  it('is not offered when the request has none', () => {
+    render(shown(itemOf(posts(1))))
+    expect(list().querySelector('details')).toBeNull()
+  })
+})
