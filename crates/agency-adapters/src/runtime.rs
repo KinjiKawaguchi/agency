@@ -791,6 +791,13 @@ impl TeamRuntime for CommandRuntime {
         }
     }
 
+    async fn takes_needs_below(&self, team: &HostedTeam) -> bool {
+        match self.inner.ensure_described(team, |_| true).await {
+            Ok(described) => described.takes_needs_below(),
+            Err(_) => false,
+        }
+    }
+
     /// The team's TeamView, from memory when there is a usable one (see `Swr`). A view of another team is
     /// refused.
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {

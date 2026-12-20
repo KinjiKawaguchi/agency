@@ -362,6 +362,10 @@ impl TeamRuntime for MemoryRuntime {
 
     fn offer_needs_below(&self, _team: &HostedTeam, _below: Vec<agency_proto::needs::NeedsBelow>) {}
 
+    async fn takes_needs_below(&self, _team: &HostedTeam) -> bool {
+        true
+    }
+
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.stall_if_asked(team).await;
         self.team_view(team, false)

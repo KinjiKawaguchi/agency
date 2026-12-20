@@ -246,15 +246,28 @@ pub fn answerer_view(
         person,
         definition,
     };
-    let requests = view.requests.into_iter();
+    // Every field is named, so that a field added to the view has to be decided here before this compiles.
+    let TeamView {
+        org,
+        team,
+        label,
+        generated_at,
+        requests,
+        ..
+    } = view;
     TeamView {
+        org,
+        team,
+        label,
+        generated_at,
         requests: requests
+            .into_iter()
             .filter(|request| is_addressed_to(&reader, request))
             .collect(),
         people: vec![],
         work: vec![],
         epics: vec![],
-        ..view
+        needs_members: None,
     }
 }
 
@@ -280,6 +293,30 @@ mod tests {
             epics: vec![],
             needs_members: None,
         }
+    }
+
+    #[test]
+    fn a_reader_who_is_not_a_member_is_not_told_what_the_team_needs() {
+        use crate::config::RuntimeCommand;
+        use agency_proto::needs::{NeedingIssue, NeedsMembers};
+        let hosted = HostedTeam::new(
+            id("acme"),
+            id("app"),
+            id("alice"),
+            RuntimeCommand::of(vec![]),
+        );
+        let definition = definition_with(&["alice"]);
+        let mut view = view("acme", "app");
+        view.needs_members = Some(NeedsMembers {
+            since: Timestamp::parse("2026-11-23T08:00:00Z").unwrap(),
+            issues: vec![NeedingIssue {
+                reference: "app#9".to_owned(),
+                priority: None,
+                waited_hours: 30,
+            }],
+        });
+        let seen = answerer_view(view, &hosted, &id("bob"), &definition);
+        assert_eq!(seen.needs_members, None);
     }
 
     #[test]

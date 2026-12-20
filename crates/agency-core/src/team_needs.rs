@@ -78,6 +78,9 @@ async fn below_of(node: &Node, definition: &OrgDefinition, hosted: &HostedTeam) 
 /// Offers the team's runtime what the teams below it say they need, before its next `view`. What is offered replaces what was
 /// offered before, so a team that no longer needs members is not said to.
 pub(crate) async fn offer(node: &Node, definition: &OrgDefinition, hosted: &HostedTeam) {
+    if !node.runtime().takes_needs_below(hosted).await {
+        return;
+    }
     let below = below_of(node, definition, hosted).await;
     node.runtime().offer_needs_below(hosted, below);
 }

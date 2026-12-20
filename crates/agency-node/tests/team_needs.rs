@@ -35,7 +35,9 @@ struct Spy {
     inner: Arc<dyn TeamRuntime>,
     needing: Vec<(&'static str, NeedsMembers)>,
     down: Vec<&'static str>,
+    takes_below: bool,
     offered: Mutex<Vec<Vec<NeedsBelow>>>,
+    read: Mutex<Vec<String>>,
 }
 
 #[async_trait::async_trait]
@@ -46,7 +48,12 @@ impl PartialRuntime for Spy {
         }
     }
 
+    async fn takes_needs_below(&self, _team: &HostedTeam) -> bool {
+        self.takes_below
+    }
+
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+        self.read.lock().unwrap().push(team.team.as_str().to_owned());
         if self.down.contains(&team.team.as_str()) {
             return Err(RuntimeError {
                 status: 503,
@@ -111,6 +118,10 @@ fn unit_in(name: &str, parent: &str) -> OrgUnit {
 /// Alice's org in units: `app` has the teams `web` (needs members), `calm` (says nothing), `down` (cannot be read) and `lab`
 /// (on bob's node, read as a replica) below it, and `side`, which needs members too, beside it.
 async fn org(down: Vec<&'static str>) -> (Running, Arc<Spy>, Running) {
+    org_taking(down, true).await
+}
+
+async fn org_taking(down: Vec<&'static str>, takes_below: bool) -> (Running, Arc<Spy>, Running) {
     let (inner, memory) = memory_runtime();
     let spy = Arc::new(Spy {
         inner,
@@ -119,7 +130,9 @@ async fn org(down: Vec<&'static str>) -> (Running, Arc<Spy>, Running) {
             ("side", needs(&[50])),
         ],
         down,
+        takes_below,
         offered: Mutex::new(vec![]),
+        read: Mutex::new(vec![]),
     });
     let alice = alice_on(node("alice", spy.clone()).await, &memory);
     let bob = joined_bob(&alice).await;
@@ -217,4 +230,17 @@ async fn a_team_never_read_or_unreadable_or_silent_is_left_out() {
     let offered = spy.offered.lock().unwrap();
     let teams: Vec<&str> = offered.last().unwrap().iter().map(|one| one.team.as_str()).collect();
     assert_eq!(teams, vec!["web"], "lab has no replica yet, down answers, calm says nothing");
+}
+
+#[tokio::test]
+async fn a_runtime_that_takes_none_makes_no_read_of_the_teams_below() {
+    let (alice, spy, _bob) = org_taking(vec![], false).await;
+    read_app(&alice).await;
+    assert!(spy.offered.lock().unwrap().is_empty(), "nothing is offered");
+    let read = spy.read.lock().unwrap();
+    assert_eq!(
+        *read,
+        vec!["app".to_owned()],
+        "only the team itself is read, none of the teams below"
+    );
 }

@@ -38,6 +38,9 @@ pub trait TeamRuntime: Send + Sync {
     /// runtime to be handed with its next `view` when it lists `needsMembersBelow` (`NEEDS_BELOW_FEATURE`). A runtime that
     /// takes none ignores it. What is offered replaces what was offered for the team; an empty list offers nothing.
     fn offer_needs_below(&self, team: &HostedTeam, below: Vec<agency_proto::needs::NeedsBelow>);
+    /// Whether the team's runtime would be handed the teams below that need members: it lists `needsMembersBelow`. The node reads the
+    /// views of the teams below only when it would, so that a runtime that takes none does not make a read of its team wait on them.
+    async fn takes_needs_below(&self, team: &HostedTeam) -> bool;
     /// The team's view as its people read it: the open requests whose turn is the addressee's only.
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError>;
     /// The team's view with the open requests in both turns (`Request::waiting`), for an agent's own tools only. A
