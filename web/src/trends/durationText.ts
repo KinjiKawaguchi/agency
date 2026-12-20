@@ -12,8 +12,9 @@ const term = (words: readonly string[]): string => `(?:([0-9]+(?:\\.[0-9]+)?)[ \
 
 /** A figure written with digits as its digits and the number of places after the point: `1.5` is 15 and 1. */
 function scaled(figure: string): { digits: bigint; places: number } {
-  const [whole = '', fraction = ''] = figure.split('.')
-  return { digits: BigInt(whole + fraction), places: fraction.length }
+  const point = figure.indexOf('.')
+  const places = point < 0 ? 0 : figure.length - point - 1
+  return { digits: BigInt(figure.replace('.', '')), places }
 }
 
 /** The text of a number of millionths of a second: a whole number, and a fraction of at most 6 digits that does not end in 0. */
