@@ -79,14 +79,17 @@ internal fun targetOutcomeText(outcome: TargetWrite?, words: OrganizationWords):
 
 /**
  * The owner's sheet for one unit's target: the KPI (chosen, or the one of the own target), the value, the deadline, and the request. Nothing is changed until the root key signs it.
- * It is drawn on the tab, under its heading, and not in a window of its own: the page stays where it was, and back closes it.
+ * It is drawn on the tab, under its heading, and not in a window of its own: the page stays where it was, and back closes it. [initialText] is the text the field opens with in place of the target's own,
+ * which is how a preview draws a text that was typed.
  */
 @Composable
-internal fun TargetSheet(unitLabel: String, mode: SheetMode, controls: TargetControls, words: OrganizationWords, format: GoalFormat, onClose: () -> Unit) {
+internal fun TargetSheet(
+    unitLabel: String, mode: SheetMode, controls: TargetControls, words: OrganizationWords, format: GoalFormat, initialText: String? = null, onClose: () -> Unit,
+) {
     val own = (mode as? SheetMode.Own)?.own
     var kpiId by remember { mutableStateOf(if (mode is SheetMode.Own) mode.kpi.id else (mode as SheetMode.New).choices.firstOrNull()?.id) }
     val ownText = (mode as? SheetMode.Own)?.let { ownValueText(it.kpi, it.own.value, format) }.orEmpty()
-    var value by remember { mutableStateOf(ownText) }
+    var value by remember { mutableStateOf(initialText ?: ownText) }
     var day by remember { mutableStateOf(own?.by.orEmpty()) }
     var isDayTouched by remember { mutableStateOf(false) }
     val kpi = when (mode) { is SheetMode.Own -> mode.kpi; is SheetMode.New -> mode.choices.find { it.id == kpiId } }
