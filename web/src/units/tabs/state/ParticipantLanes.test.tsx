@@ -87,6 +87,16 @@ describe('the participants of a unit, in lanes', () => {
     expect(screen.queryByText('No team of this unit lists a participant.')).toBeNull()
   })
 
+  it('says none, with no bars, when the teams that listed no one have been read or failed and none is being read', () => {
+    const teams: UnitParticipants['teams'] = [
+      { status: 'ready', org: 'acme', team: 'app', label: 'App', source: { kind: 'local' } },
+      { status: 'failed', org: 'acme', team: 'web', label: 'Web', failure: { error: new Error('down'), at: 0 } },
+    ]
+    show({ ...lanesOf([], true), teams })
+    expect(screen.getByText('No team of this unit lists a participant.')).toBeInTheDocument()
+    expect(document.querySelectorAll('.skeleton')).toHaveLength(0)
+  })
+
   it('shows bars where a team still being read will list its agents, and never says nobody while one is', () => {
     const reading: UnitParticipants = { ...lanesOf([], false), teams: [{ status: 'loading', org: 'acme', team: 'app', label: 'App' }] }
     const { unmount } = show(reading)
