@@ -4,6 +4,7 @@
 mod common;
 
 use agency_adapters::peers::read_headers;
+use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::decisions::accept_envelope;
 use agency_core::members::remove_member;
 use agency_core::read_auth::sign_read;
@@ -186,4 +187,25 @@ async fn a_team_that_addresses_a_seat_the_member_took_names_the_member() {
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
     assert!(error.message.contains("team app"), "{error:?}");
     assert_eq!(current(&alice).body.version, before);
+}
+
+/// Only the teams of the org itself are looked at: a team this node runs for another org that has its own bob does not
+/// name acme's member.
+#[tokio::test]
+async fn a_team_of_another_org_on_this_node_does_not_name_the_member() {
+    let (alice, _) = alice().await;
+    joined_bob(&alice).await;
+    alice
+        .node
+        .update_config(|config| {
+            let runtime = RuntimeCommand::of(vec!["/nonexistent".into()]);
+            let mut tools = HostedTeam::new(id("beta"), id("tools"), id("alice"), runtime);
+            tools.people.insert("reviewer".into(), id("bob"));
+            config.teams.push(tools);
+        })
+        .unwrap();
+    let before = current(&alice).body.version;
+
+    remove_member(&alice.node, &acme(), &id("bob")).unwrap();
+    assert!(current(&alice).body.version > before, "the removal was signed");
 }
