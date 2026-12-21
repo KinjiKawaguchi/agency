@@ -87,8 +87,10 @@ function withinTotal(loaded: readonly (LoadedLibrary | undefined)[]): LoadedLibr
 export async function loadLibraries(refs: readonly LibraryRef[], fetchLibrary: FetchLibrary, signal: AbortSignal): Promise<LoadedLibrary[]> {
   const requests = refs.map(() => new AbortController())
   const abortAll = (): void => requests.forEach((request) => request.abort())
+  // Stryker disable ObjectLiteral,BooleanLiteral: a signal aborts once, so the listener runs once whether or not it is told to
   if (signal.aborted) abortAll()
   else signal.addEventListener('abort', abortAll, { once: true })
+  // Stryker restore ObjectLiteral,BooleanLiteral
   const answered: (number | undefined)[] = refs.map(() => undefined)
   const loaded = await Promise.all(
     refs.map(async (ref, position) => {
