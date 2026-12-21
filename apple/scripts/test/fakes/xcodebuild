@@ -32,6 +32,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     -archivePath) mkdir -p "$2"; archive_path="$2"; shift 2 ;;
     -exportPath | -derivedDataPath) mkdir -p "$2"; shift 2 ;;
+    -exportOptionsPlist) export_options="$2"; shift 2 ;;
     *) shift ;;
   esac
 done
@@ -39,3 +40,5 @@ done
 if [ "$step" = archive ] && [ "${FAKE_ARCHIVE:-}" != empty ]; then mkdir -p "$archive_path/Products/Applications/Agency.app"; fi
 # FAKE_ARCHIVE=two leaves a second app beside it.
 if [ "$step" = archive ] && [ "${FAKE_ARCHIVE:-}" = two ]; then mkdir -p "$archive_path/Products/Applications/Other.app"; fi
+# What the export is told: the options file, on one line, so that a test reads what is in it.
+if [ "$step" = export ] && [ -f "${export_options:-}" ]; then printf 'export options: %s\n' "$(tr '\n' ' ' < "$export_options")" >> "$FAKE_LOG"; fi
