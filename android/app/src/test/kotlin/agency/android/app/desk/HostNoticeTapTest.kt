@@ -87,15 +87,25 @@ class HostNoticeTapTest {
         }
     }
 
-    @Test fun aTapWhileTheHomeIsStillBeingReadWaitsForTheReadAndThenOpens() {
-        // The model's reads run on a dispatcher that is held, so that the read does not end until the test lets it.
-        val reads = kotlinx.coroutines.test.TestCoroutineScheduler()
-        val model = HostModel(Admission { fake }, Enrollment(FakeKeys()), kotlinx.coroutines.test.StandardTestDispatcher(reads))
+    @Test fun aTapWhileTheHomeIsBeingConnectedOpensOnceItIsRead() {
+        val model = HostModel(Admission { fake }, Enrollment(FakeKeys()), Dispatchers.Main)
         compose.setContent { InboxTheme { HostScreen(model) } }
         compose.runOnIdle {
             model.connect("http://127.0.0.1:4700")
             model.noticeTapped(NoticeTarget.Request(request.org, request.team, request.request))
         }
+        until { model.state.value.selected != null }
+        compose.runOnIdle { assertEquals("request:${request.org}:${request.team}:${request.request}", model.state.value.selected) }
+    }
+
+    @Test fun aTapWhileTheHostReadsAgainWaitsForTheReadAndThenOpens() {
+        // The model's reads run on a dispatcher that is held, so that a read does not end until the test lets it.
+        val reads = kotlinx.coroutines.test.TestCoroutineScheduler()
+        val model = HostModel(Admission { fake }, Enrollment(FakeKeys()), kotlinx.coroutines.test.StandardTestDispatcher(reads))
+        compose.setContent { InboxTheme { HostScreen(model) } }
+        compose.runOnIdle { model.connect("http://127.0.0.1:4700"); reads.advanceUntilIdle() }
+        compose.waitForText("Make a key?")
+        compose.runOnIdle { model.refresh(); model.noticeTapped(NoticeTarget.Request(request.org, request.team, request.request)) }
         // The read is held: the screen has had its looks and the tap is still waiting, not answered with nothing.
         repeat(5) { compose.onAllNodes(isRoot()).fetchSemanticsNodes() }
         compose.runOnIdle { assertEquals(NoticeTarget.Request(request.org, request.team, request.request), model.noticeTarget.value) }
