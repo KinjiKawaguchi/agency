@@ -4,6 +4,9 @@
 `swift test --filter Page` passes when the filter matches nothing, so a renamed suite, a moved file or a changed filter would make the check green without a test. The log of
 the run is read for each suite named in a list as `Suite "<name>" passed`, and the run fails naming each that is not there.
 
+The simulator's processes write their own lines to the same stream while XCTest writes its line, so a line of the log can be cut in the middle by one of theirs and go on in the next
+line. The log is put back together before it is read: a suite that passed is not reported as not run because another process wrote in the middle of its name.
+
     page_tests.py <log of swift test> <list of suites>
 """
 import re
@@ -11,11 +14,28 @@ import sys
 from pathlib import Path
 
 PASSED = re.compile(r'Suite "(.+?)" passed')
+# A line that a process of the system wrote into the middle of another line: the text before it, then its own timestamp, process name and ids (`2026-12-20 12:58:38.926362+0000 xctest[23281:69117] ...`).
+INTERRUPTION = re.compile(r'^(?P<text>\S.*?)\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+(?: ?[+-]\d{4})? \S+\[\d+:\d+\] .*$')
+
+
+def rejoined(log: str) -> str:
+    """The log with each line that another process cut in the middle put back in one piece: the text before the cut is joined to the next line, and the other process's own line is dropped."""
+    lines: list[str] = []
+    cut = ''
+    for line in log.split('\n'):
+        line = cut + line
+        interrupted = INTERRUPTION.match(line)
+        cut = interrupted['text'] if interrupted else ''
+        if not interrupted:
+            lines.append(line)
+    if cut:
+        lines.append(cut)
+    return '\n'.join(lines)
 
 
 def passed_suites(log: str) -> frozenset[str]:
     """The display names of the suites the log says passed."""
-    return frozenset(PASSED.findall(log))
+    return frozenset(PASSED.findall(rejoined(log)))
 
 
 def suites_of(listing: str) -> list[str]:
