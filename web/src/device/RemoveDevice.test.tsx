@@ -149,13 +149,13 @@ describe('removing one of the account’s devices', () => {
     const pathOf = (request: Request): string => new URL(request.url, 'http://mock.local').pathname
     const delivered = () => new Response(JSON.stringify({ outcome: 'delivered' }), { status: 200, headers: { 'content-type': 'application/json' } })
     /** A node that answers `delivered`: `isCaughtUp` applies the change at once, as a node that has already caught up lists it; `failsAfter` refuses the list read after the change. */
-    const handingOn = (node: ReturnType<typeof createTestNode>, { isCaughtUp = false, failsAfter = false } = {}) => {
+    const handingOn = (node: ReturnType<typeof createTestNode>, { isCaughtUp = false, failsAfter = false, answer = delivered } = {}) => {
       let isSent = false
       return createApiClient(async (request) => {
         if (pathOf(request) === CHANGES) {
           isSent = true
           if (isCaughtUp) await node.handle(request)
-          return delivered()
+          return answer()
         }
         if (failsAfter && isSent && pathOf(request) === '/api/devices') return new Response(JSON.stringify({ error: 'down' }), { status: 503, headers: { 'content-type': 'application/json' } })
         return node.handle(request)
@@ -190,6 +190,32 @@ describe('removing one of the account’s devices', () => {
       await confirmRemoval(user)
       expect(await screen.findByText('Handed to the root key’s node. The list shows it once this node has caught up.')).toBeInTheDocument()
       expect(screen.queryByText('Work laptop is removed. It can never sign again.')).not.toBeInTheDocument()
+    })
+
+    describe('when the answer is not a delivery', () => {
+      const answering = (body: string) => () => new Response(body, { status: 200, headers: { 'content-type': 'application/json' } })
+      it('says the device is removed for an answer that is null, once the list read again no longer has it', async () => {
+        const user = userEvent.setup()
+        const node = withLaptop()
+        renderApp({ path: '/devices', node, client: handingOn(node, { isCaughtUp: true, answer: answering('null') }), enrolled: true })
+        await user.click(await screen.findByRole('button', { name: 'Remove Work laptop' }))
+        await confirmRemoval(user)
+        expect(await screen.findByText('Work laptop is removed. It can never sign again.')).toBeInTheDocument()
+      })
+
+      it.each([
+        ['an applied removal', JSON.stringify({ outcome: 'applied' })],
+        ['an answer with no outcome', JSON.stringify({})],
+        ['an answer that is null', 'null'],
+      ])('says it is not known whether it took effect for %s, and not that it was handed on', async (_name, body) => {
+        const user = userEvent.setup()
+        const node = withLaptop()
+        renderApp({ path: '/devices', node, client: handingOn(node, { isCaughtUp: true, failsAfter: true, answer: answering(body) }), enrolled: true })
+        await user.click(await screen.findByRole('button', { name: 'Remove Work laptop' }))
+        await confirmRemoval(user)
+        expect(await screen.findByText(/it is not known whether the removal took effect/)).toBeInTheDocument()
+        expect(screen.queryByText(/Handed to the root key’s node/)).not.toBeInTheDocument()
+      })
     })
 
     it('says it was handed on for an applied removal the list read again still has', async () => {
