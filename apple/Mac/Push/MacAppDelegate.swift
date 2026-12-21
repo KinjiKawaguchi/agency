@@ -15,6 +15,7 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationC
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        ForcedCrash.endIfAsked()
         UNUserNotificationCenter.current().delegate = self
         push.start()
         model.begin()
