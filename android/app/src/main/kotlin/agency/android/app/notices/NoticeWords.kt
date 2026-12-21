@@ -1,0 +1,30 @@
+package agency.android.app.notices
+
+/**
+ * The words of a notice, as the iPhone and the browsers say them (`PUSH_AGENT_REPLIED`, `PUSH_DEVICE_WAITING`, `PUSH_REQUEST_WAITING_HIDDEN` and their hidden forms), in the
+ * app's two languages. A label or a title the node keeps off notifications is not in the text, and the words of a reply never are.
+ */
+internal class NoticeWords private constructor(private val japanese: Boolean) {
+    val channelName: String get() = if (japanese) "通知" else "Notifications"
+
+    /** The one line of a notice. */
+    fun title(notice: Notice): String = when (notice) {
+        is Notice.Reply -> notice.agentLabel?.let { if (japanese) "エージェント「$it」が返信しました" else "AI agent “$it” replied" }
+            ?: if (japanese) "エージェントが返信しました" else "An AI agent replied"
+        is Notice.Request -> if (japanese) "あなたを待っているリクエストがあります" else "A request is waiting for you"
+        is Notice.Device -> notice.label?.let { if (japanese) "ブラウザやアプリ「$it」が追加を待っています" else "Device “$it” is waiting to be added" }
+            ?: if (japanese) "ブラウザやアプリが追加を待っています" else "A device is waiting to be added"
+    }
+
+    /** A request's team and title, when the node lets them out of the app; the others have nothing under their line. */
+    fun body(notice: Notice): String? = when (notice) {
+        is Notice.Request -> if (notice.teamLabel != null && notice.title != null) {
+            if (japanese) "${notice.teamLabel}: 「${notice.title}」" else "${notice.teamLabel}: “${notice.title}”"
+        } else null
+        else -> null
+    }
+
+    companion object {
+        fun forLanguage(language: String) = NoticeWords(language == "ja")
+    }
+}
