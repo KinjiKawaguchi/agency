@@ -1,7 +1,9 @@
 import Foundation
 
 /// Finds the places in Swift source where a run can end in a trap, which is the app closing under the owner's hand: `try!`, `as!`, a forced unwrap (and an implicitly unwrapped
-/// type, which is one at every use), `fatalError` and the preconditions, a process exit, and the unchecked casts. Comments and the text of strings are not code and are blanked first;
+/// type, which is one at every use), `fatalError` and the preconditions, a process exit, and the unchecked casts, and four more that end the app when a number is not what the line
+/// takes it for: a repeat count made by a subtraction (negative when the first number is smaller), `removeFirst` and `removeLast` (an empty list, or a count past its size),
+/// `assumeIsolated` and `dispatchPrecondition` (the wrong thread), and a `Character` made from a `String` (more or less than one character). Comments and the text of strings are not code and are blanked first;
 /// the code inside a string's `\( )` is.
 struct NoTrapScanner {
     struct Finding: Equatable {
@@ -20,6 +22,10 @@ struct NoTrapScanner {
         ("assert", #"\bassert(ionFailure)?\s*\("#),
         ("exit", #"\b(exit|abort)\s*\("#),
         ("unchecked", #"\b(unsafeBitCast|unowned|unsafelyUnwrapped)\b"#),
+        ("repeat count", #"\brepeating:[^\n]*?\bcount:[^,)]*\S\s*-\s*\S"#),
+        ("assumeIsolated", #"\b(assumeIsolated|dispatchPrecondition)\b"#),
+        ("removeFirst/removeLast", #"\.remove(First|Last)\("#),
+        ("Character(String)", #"\bCharacter\(String\("#),
     ]
 
     /// A `!` right after a name, a bracket or a closing generic: a forced unwrap, or the `!` of an implicitly unwrapped type. Not the `!=` of a comparison, and not the `!` of `try!` or

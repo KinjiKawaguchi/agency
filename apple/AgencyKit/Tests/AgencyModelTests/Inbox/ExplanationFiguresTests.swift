@@ -14,6 +14,11 @@ struct ExplanationFiguresTests {
         #expect(ExplanationFigures.number(value: 42, decimals: 0) == "42" && ExplanationFigures.number(value: 0, decimals: 0) == "0")
         #expect(ExplanationFigures.number(value: 12345, decimals: 3) == "12.345")
         #expect(ExplanationFigures.number(value: 9, decimals: 9) == "0.009", "no more than three decimals, which the protocol allows")
+        #expect(ExplanationFigures.number(value: -612, decimals: 1) == "-61.2", "a negative value is written, not a crash")
+        #expect(ExplanationFigures.number(value: -5, decimals: 2) == "-0.05" && ExplanationFigures.number(value: -5, decimals: 0) == "-5")
+        #expect(ExplanationFigures.number(value: Int.min, decimals: 3) == "-9223372036854775.808" && ExplanationFigures.number(value: Int.min, decimals: 0) == "-9223372036854775808")
+        #expect(ExplanationFigures.number(value: Int.max, decimals: 1) == "922337203685477580.7" && ExplanationFigures.number(value: 0, decimals: 3) == "0.000")
+        #expect(ExplanationFigures.number(value: -1000, decimals: -2) == "-1000" && ExplanationFigures.number(value: 7, decimals: Int.max) == "0.007", "a decimals out of 0 to 3 is cut to it")
     }
 
     @Test("the label beside a bar is the number and the unit when there is one")

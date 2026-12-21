@@ -23,6 +23,42 @@ struct NoTrapGuardTests {
             file: "Shared/Native/ForcedCrash.swift", kind: "fatalError", snippet: "fatalError(",
             why: "inside `#if DEBUG` (`ForcedCrashGuardTests` checks it) and only when the launch argument `-AgencyForceCrash` asks: a debug build ends itself on purpose so that a crash report can be followed to the node; a release build has no such line"
         ),
+        Exception(
+            file: "AgencyKit/Sources/AgencyProtocol/CanonicalJSON.swift", kind: "repeat count", snippet: "4 - hex.count",
+            why: "`hex` is the hexadecimal text of one UTF-16 unit, at most four digits, so the count is 0 to 3"
+        ),
+        Exception(
+            file: "AgencyKit/Sources/AgencyKit/Access/AccessHandoff.swift", kind: "repeat count", snippet: "(4 - base64.count % 4) % 4",
+            why: "the remainder of a count by 4 is 0 to 3, so 4 less it is 1 to 4, and its own remainder by 4 is 0 to 3: the padding of Base64"
+        ),
+        Exception(
+            file: "AgencyKit/Sources/AgencyKit/System/SystemCallback.swift", kind: "assumeIsolated", snippet: "MainActor.assumeIsolated",
+            why: "the one place that enters the main actor from the system's callback, and only on the main queue: on it already (`isOnMainQueue`) or inside `DispatchQueue.main.sync`, which is the main queue by what it says (`SystemCallbackGuardTests`)"
+        ),
+        Exception(
+            file: "AgencyKit/Sources/AgencyProtocol/PeerText.swift", kind: "removeFirst/removeLast", snippet: "kept.removeLast()",
+            why: "inside `while let last = kept.last`, so the list is not empty"
+        ),
+        Exception(
+            file: "AgencyKit/Sources/AgencyModel/Desk/DeskReply.swift", kind: "removeFirst/removeLast", snippet: "scalars.removeLast()",
+            why: "inside `while let last = scalars.last`, so the list is not empty"
+        ),
+        Exception(
+            file: "AgencyKit/Sources/AgencyModel/Metrics/ClientTelemetry.swift", kind: "removeFirst/removeLast", snippet: "waiting.removeFirst(waiting.count - Self.maxWaiting)",
+            why: "behind `waiting.count > Self.maxWaiting`, so the count to remove is 1 to the list's size"
+        ),
+        Exception(
+            file: "AgencyKit/Sources/AgencyModel/Metrics/ClientTelemetry.swift", kind: "removeFirst/removeLast", snippet: "waiting.removeFirst(report.samples.count)",
+            why: "`report` is `TelemetryReport.fitting(waiting)`, a front part of `waiting` (at most its size), made earlier in the same function with nothing that suspends between"
+        ),
+        Exception(
+            file: "AgencyKit/Sources/AgencyModel/Diagnostics/DiagnosticReporter.swift", kind: "removeFirst/removeLast", snippet: "waiting.removeFirst(min(count, waiting.count))",
+            why: "the count is cut to the list's size"
+        ),
+        Exception(
+            file: "AgencyKit/Sources/AgencyModel/Inbox/DeskKeys.swift", kind: "Character(String)", snippet: "Character(String(index + 1))",
+            why: "`index` is in 0 to 8 (`(0..<pickable).contains(index)` on the same line), so `index + 1` is one digit and its text one character"
+        ),
     ]
 
     /// The folders of Swift that is built into something the owner runs, and the tools that make its icon.
@@ -90,6 +126,15 @@ struct NoTrapGuardTests {
         #expect(kinds("exit(1)") == ["exit"])
         #expect(kinds("let a = unsafeBitCast(x, to: Int.self)") == ["unchecked"])
         #expect(kinds("unowned let owner: Owner") == ["unchecked"])
+        #expect(kinds("let a = String(repeating: \"0\", count: places - used)") == ["repeat count"])
+        #expect(kinds("let a = Array(repeating: 0, count: size-1)") == ["repeat count"], "a subtraction with no spaces is one too")
+        #expect(kinds("let a = String(repeating: \"=\", count: (4 - n % 4) % 4)") == ["repeat count"])
+        #expect(kinds("return MainActor.assumeIsolated { work() }") == ["assumeIsolated"])
+        #expect(kinds("dispatchPrecondition(condition: .onQueue(.main))") == ["assumeIsolated"])
+        #expect(kinds("list.removeFirst()") == ["removeFirst/removeLast"])
+        #expect(kinds("list.removeFirst(count - limit)") == ["removeFirst/removeLast"])
+        #expect(kinds("let last = list.removeLast()") == ["removeFirst/removeLast"])
+        #expect(kinds("let key = Character(String(index + 1))") == ["Character(String)"])
     }
 
     @Test("the scan does not take for a trap what is not one")
@@ -110,6 +155,12 @@ struct NoTrapGuardTests {
         #expect(kinds("let a = \"\"\"\nfatalError and x!\n\"\"\"").isEmpty)
         #expect(kinds("let canvas = 1").isEmpty)
         #expect(kinds("let mark = \"!\" + other").isEmpty)
+        #expect(kinds("let a = Array(repeating: 0, count: size)").isEmpty && kinds("let a = String(repeating: \"-\", count: 3)").isEmpty && kinds("let a = String(repeating: \"=\", count: -1)").isEmpty)
+        #expect(kinds("let a = String(repeating: \"0\", count: places) + rest - other").isEmpty, "a subtraction after the count's own parenthesis is not the count's")
+        #expect(kinds("list.removeAll(); let a = list.popLast(); let b = list.dropFirst(2)").isEmpty)
+        #expect(kinds("let a = Character(scalar); let b = Character(\"a\")").isEmpty)
+        #expect(kinds("// list.removeFirst() and MainActor.assumeIsolated").isEmpty)
+        #expect(kinds("let note = \"removeLast( and Character(String(\"").isEmpty)
     }
 
     @Test("the code inside a string's interpolation is code, and the text around it is not")
