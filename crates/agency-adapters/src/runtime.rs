@@ -302,6 +302,26 @@ type OfferedFigures = (String, Vec<KpiFigure>);
 /// What the node offered for a team of the teams below it that need members.
 type OfferedNeeds = Vec<agency_proto::needs::NeedsBelow>;
 
+/// What the node offered for a team of the tickets the live sessions of the org's other teams work on.
+type OfferedElsewhere = Vec<agency_proto::elsewhere::TicketElsewhere>;
+
+/// What the node says with a team's `view` beyond the call itself: each part is the node's word, so a view that carries any of them
+/// carries the node's proof when the runtime asks for it.
+#[derive(Default)]
+struct NodeWord {
+    as_of: Option<String>,
+    figures: Option<Vec<KpiFigure>>,
+    below: Option<OfferedNeeds>,
+    elsewhere: Option<OfferedElsewhere>,
+}
+
+impl NodeWord {
+    /// Whether it says anything the node vouches for: `asOf` goes only with the figures.
+    fn is_some(&self) -> bool {
+        self.figures.is_some() || self.below.is_some() || self.elsewhere.is_some()
+    }
+}
+
 /// What a runtime keeps and shares between calls. `CommandRuntime` holds it in an `Arc` so that a refresh in
 /// the background can own it.
 struct Inner {
@@ -312,6 +332,8 @@ struct Inner {
     figures: Mutex<HashMap<(Id, Id), OfferedFigures>>,
     /// What the node offered for each team of the teams below it that need members, handed to the runtime with its `view` when it lists `needsMembersBelow`.
     needs_below: Mutex<HashMap<(Id, Id), OfferedNeeds>>,
+    /// What the node offered for each team of the tickets worked on elsewhere, handed to the runtime with its `view` when it lists `ticketsElsewhere`.
+    elsewhere: Mutex<HashMap<(Id, Id), OfferedElsewhere>>,
     views: Swr<TeamView>,
     usage: Shared<TokenUsage>,
     /// Participant metrics, kept for each range and time zone like usage.
@@ -388,6 +410,7 @@ impl CommandRuntime {
             definitions: Mutex::default(),
             figures: Mutex::default(),
             needs_below: Mutex::default(),
+            elsewhere: Mutex::default(),
             views: Swr::new(VIEW_KEPT, MAX_STALE),
             usage: Shared::new(USAGE_KEPT),
             participants: Shared::new(USAGE_KEPT),
@@ -559,6 +582,18 @@ impl Inner {
             .cloned()
     }
 
+    /// The tickets worked on elsewhere, handed with `view`: the ones last offered for the team, and only to a runtime that lists
+    /// `ticketsElsewhere`. Nothing when none was offered or the list is empty.
+    fn elsewhere_for(&self, team: &HostedTeam, described: &Describe) -> Option<OfferedElsewhere> {
+        if !described.takes_tickets_elsewhere() {
+            return None;
+        }
+        let held = self.elsewhere.lock().ok()?;
+        held.get(&(team.org.clone(), team.team.clone()))
+            .filter(|elsewhere| !elsewhere.is_empty())
+            .cloned()
+    }
+
     /// One run of the team's view, checked.
     async fn run_view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.run_view_within(team, TIMEOUT).await
@@ -573,31 +608,36 @@ impl Inner {
         let result = async {
             let described = self.ensure_described(team, |_| true).await?;
             let (as_of, figures) = self.figures_for(team, &described);
-            let below = self.needs_below_for(team, &described);
-            let carries_node_word = figures.is_some() || below.is_some();
-            let call_with = |as_of, figures, below| {
+            let word = NodeWord {
+                as_of,
+                figures,
+                below: self.needs_below_for(team, &described),
+                elsewhere: self.elsewhere_for(team, &described),
+            };
+            let call_with = |word: NodeWord| {
                 request(
                     team,
                     RuntimeCall::View {
                         team_turn: true,
                         definition: self.definition_for(&team.org),
-                        as_of,
-                        figures,
-                        needs_members_below: below,
+                        as_of: word.as_of,
+                        figures: word.figures,
+                        needs_members_below: word.below,
+                        tickets_elsewhere: word.elsewhere,
                     },
                 )
             };
-            // A view that carries figures or the teams below that need members carries the node's proof when the runtime asks for it,
-            // since both are the node's word about what a process of the same account could otherwise make up. A view that cannot be
-            // proved is sent without them: the team's view does not wait on a number or on a list.
-            let view: TeamView = match (carries_node_word, self.prover_for(&described)) {
-                (true, Some(prover)) => match prover.input(&call_with(as_of, figures, below)) {
+            // A view that carries figures, the teams below that need members or the tickets worked on elsewhere carries the node's
+            // proof when the runtime asks for it, since each is the node's word about what a process of the same account could
+            // otherwise make up. A view that cannot be proved is sent without them: the team's view does not wait on a number or on a list.
+            let view: TeamView = match (word.is_some(), self.prover_for(&described)) {
+                (true, Some(prover)) => match prover.input(&call_with(word)) {
                     Ok(input) => call_input_within(&team.runtime, input, timeout).await?,
                     Err(_) => {
-                        call_within(&team.runtime, &call_with(None, None, None), timeout).await?
+                        call_within(&team.runtime, &call_with(NodeWord::default()), timeout).await?
                     }
                 },
-                _ => call_within(&team.runtime, &call_with(as_of, figures, below), timeout).await?,
+                _ => call_within(&team.runtime, &call_with(word), timeout).await?,
             };
             let (view, left_out) = check_view(view, &team.org, &team.team)
                 .map_err(|message| unavailable(format!("the team runtime {message}")))?;
@@ -794,6 +834,19 @@ impl TeamRuntime for CommandRuntime {
     async fn takes_needs_below(&self, team: &HostedTeam) -> bool {
         match self.inner.ensure_described(team, |_| true).await {
             Ok(described) => described.takes_needs_below(),
+            Err(_) => false,
+        }
+    }
+
+    fn offer_tickets_elsewhere(&self, team: &HostedTeam, elsewhere: OfferedElsewhere) {
+        if let Ok(mut held) = self.inner.elsewhere.lock() {
+            held.insert((team.org.clone(), team.team.clone()), elsewhere);
+        }
+    }
+
+    async fn takes_tickets_elsewhere(&self, team: &HostedTeam) -> bool {
+        match self.inner.ensure_described(team, |_| true).await {
+            Ok(described) => described.takes_tickets_elsewhere(),
             Err(_) => false,
         }
     }

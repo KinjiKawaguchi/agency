@@ -25,6 +25,7 @@ pub mod diagnostics;
 pub mod digest;
 pub mod directory;
 pub mod effort;
+pub mod elsewhere;
 pub mod envelope;
 pub mod evaluation;
 pub mod explanation;

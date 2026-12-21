@@ -1186,8 +1186,8 @@ Response: `{ "result": <result> }` or `{ "error": { "status": <HTTP status>, "me
 
 | op | input | result |
 |---|---|---|
-| `describe` | none | `{ "runtimes": ["agency-runtime/1"], "ops": ["describe", "view", "decide"], "label": <text>, "version"?: <text>, "features"?: ["writeId", "figures", "needsMembers", "needsMembersBelow"] }` |
-| `view` | `"teamTurn"?: true`, `"definition"?: Signed<OrgDefinition>`, `"asOf"?`, `"figures"?` (see "Figures for a team's harness"), `"needsMembersBelow"?` (see "Teams that need members") | TeamView, with `"needsMembers"?` (see "Teams that need members") |
+| `describe` | none | `{ "runtimes": ["agency-runtime/1"], "ops": ["describe", "view", "decide"], "label": <text>, "version"?: <text>, "features"?: ["writeId", "figures", "needsMembers", "needsMembersBelow", "ticketsElsewhere"] }` |
+| `view` | `"teamTurn"?: true`, `"definition"?: Signed<OrgDefinition>`, `"asOf"?`, `"figures"?` (see "Figures for a team's harness"), `"needsMembersBelow"?` (see "Teams that need members"), `"ticketsElsewhere"?` (see "Tickets worked on elsewhere") | TeamView, with `"needsMembers"?` (see "Teams that need members") |
 | `decide` | `"decision": { "kind": "answer" \| "judge", "target", "by": <org member id>, "byParticipant"?: <participant name>, "onBehalfOf"?: <seat or external party id>, "payload": { "text", "choice"? } }` | `{}` |
 | `tokenUsage` (optional) | `"days": <1 to 90>` | `TokenUsage` (see "Token usage") |
 | `activity` (optional) | `"since": <Timestamp>`, `"limit": <1 to 500>` | `Activity` (see "Activity") |
@@ -1291,6 +1291,17 @@ A team can have ready work and nobody to hand it to: a team whose roster is empt
 - **The node's proof.** A runtime that lists `nodeProof` as well is sent each `view` that carries `needsMembersBelow` with the node's proof (see `nodeProof` above), which names the list with the rest of the body. A `view` that cannot be proved is sent without it.
 - **Who is told, and when it is read.** Only the runtime of the team itself is handed the list, and a reader who is not a member of a team (one who answers its requests) is shown no `needsMembers` of it. The node reads the views of the teams below only for a runtime that lists `needsMembersBelow`, so that no other runtime makes a read of its team wait on them.
 - **What the runtime does with it.** It is a read: it shows each team below with its count, its wait and its `asOf`, in the team's own findings. It sends nothing to anyone because of it.
+
+## Tickets worked on elsewhere
+
+A team's harness leaves out of some of its findings an item that a running session of any team of the org works on (an item in progress with no assignee, one not touched for long). It knows only the sessions on its own machine, and a team on another machine runs its sessions there. The node holds the view of every team of the org, in which each agent whose session runs lists what it holds, so it hands the harness those tickets with its `view`. Nothing is pushed or sent: no message, no request, no new route.
+
+- **`ticketsElsewhere`** is an optional member of the `view` call, sent only to a runtime that lists `"ticketsElsewhere"` in `describe`'s `features`: a list, at most 500, of `{ "team", "ticket", "asOf" }`, one for each ticket that a live agent of another team of the org holds in the view of that team the node has. An agent is live when its `state` is `working` or `idle`; what an agent that is `away` or `unknown`, or a person who is not an agent, holds is not listed. `ticket` is a held item reference that names a ticket, `<repo>#<n>` (a repository's name of ASCII letters, digits, `.`, `_` and `-`, at most 100, and a number of 1 to 10 digits with no leading zero); a held item of any other shape is left out. Each ticket is listed once for a team, in the order of the team's `people`, and the teams in the definition's order. A team's own view is never read for it.
+- **Which agents.** A harness lists the tickets of its live ticket sessions under the agent they run as, and the items a running member holds under that member, so a ticket in the list is one a running session of that team holds, of either kind. The node does not tell them apart.
+- **`asOf`.** When the node had the view the entry is read from, to the second in UTC, as in "Teams that need members": the time of the node's read for a team on this node (the runtime adapter keeps a view for up to a minute), the time of the last copy this node kept for a team on another node, which may be old. A harness takes a ticket as worked on only for as long as it counts `asOf` recent, by its own rule.
+- **What is left out.** A team whose view cannot be read (it does not answer within 2 seconds, or this node has no copy of it yet), and a copy that names another team, give nothing; such a team is not said to work on nothing, it is not named. The member is left out when there is no entry. What is sent replaces what was sent for the team before, so a harness empties what it kept when a call comes without the member, and a session that ended is not listed.
+- **The node's proof.** A runtime that lists `nodeProof` as well is sent each `view` that carries `ticketsElsewhere` with the node's proof (see `nodeProof` above), which names the list with the rest of the body. A `view` that cannot be proved is sent without it. A list never makes the call fail.
+- **Who is told, and when it is read.** Only the runtime of a team of the same org is handed the list, and it names a ticket and a team, never a title, a person or what a session says. The node reads the views of the other teams only for a runtime that lists `ticketsElsewhere`, so that no other runtime makes a read of its team wait on them.
 
 ## Token usage
 
