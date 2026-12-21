@@ -21,11 +21,6 @@ export const desk: Messages['desk'] = {
   },
   inbox,
   pile: {
-    scope: {
-      only: (label) => `${label} だけを表示しています。`,
-      unheld: (team) => `チーム「${team}」はありません。すべてのチームを表示しています。`,
-      all: 'すべてのチームを表示',
-    },
     answerFor: (label) => `${label} の代理回答`,
     showMore: (count) => `あと ${count} 件を表示`,
   },
