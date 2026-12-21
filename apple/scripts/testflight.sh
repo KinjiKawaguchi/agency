@@ -150,10 +150,19 @@ ARCHIVED_APPS=$(find "$BUILD_DIR/Agency.xcarchive/Products/Applications" -maxdep
 ARCHIVED_APP="$ARCHIVED_APPS"
 check_entitlements "$ARCHIVED_APP" "$ENTITLEMENTS" "archived app" "$ENTITLEMENTS_ALSO" || die "the archive does not hold the entitlements of the project: nothing is sent"
 
+# An ad hoc signature names no team, so the export of the Mac archive is told which team signs for the App Store. The team is a value of Local.xcconfig and not of the repository, so the options
+# are the committed ones with the team added, written into the build folder, which is deleted at the end.
+EXPORT_OPTIONS="ExportOptions.plist"
+if [ "$PLATFORM" = macos ]; then
+  mkdir -p "$BUILD_DIR"
+  EXPORT_OPTIONS="$BUILD_DIR/ExportOptions.mac.plist"
+  awk -v team="$DEVELOPMENT_TEAM" '/<\/dict>/ { print "    <key>teamID</key>"; print "    <string>" team "</string>" } { print }' ExportOptions.plist > "$EXPORT_OPTIONS" || die "the options of the export could not be written"
+fi
+
 printf 'Sending build %s to App Store Connect.\n' "$BUILD_NUMBER"
 xcodebuild -exportArchive -quiet \
   -archivePath "$BUILD_DIR/Agency.xcarchive" \
-  -exportOptionsPlist ExportOptions.plist \
+  -exportOptionsPlist "$EXPORT_OPTIONS" \
   -exportPath "$BUILD_DIR/export" \
   "${AUTHENTICATION[@]}" 2>&1 | hide_signing_identity || die "the export or the upload failed"
 
