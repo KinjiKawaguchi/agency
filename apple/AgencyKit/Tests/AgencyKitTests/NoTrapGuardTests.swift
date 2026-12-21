@@ -14,7 +14,10 @@ struct NoTrapGuardTests {
         let why: String
     }
 
-    static let exceptions: [Exception] = [
+    static let exceptions: [Exception] = traps + indexReads
+
+    /// The lines that end the app in no way the code can reach, or that are not the app.
+    private static let traps: [Exception] = [
         Exception(
             file: "scripts/make-icon.swift", kind: "exit", snippet: "exit(status)",
             why: "a command-line tool of the repository that draws the app icon: it says what failed and ends with a status, and it is not part of the app"
@@ -116,7 +119,7 @@ struct NoTrapGuardTests {
         #expect(kinds("let a = url!") == ["force unwrap"])
         #expect(kinds("let a = list.first!.name") == ["force unwrap"])
         #expect(kinds("let a = f()!") == ["force unwrap"])
-        #expect(kinds("let a = table[0]!") == ["force unwrap"])
+        #expect(kinds("let a = table[key]!") == ["force unwrap"])
         #expect(kinds("private var session: URLSession!") == ["force unwrap"], "an implicitly unwrapped type traps at each use")
         #expect(kinds("func f(_ navigation: WKNavigation!) {}") == ["force unwrap"])
         #expect(kinds("guard ok else { fatalError(\"no\") }") == ["fatalError"])
@@ -135,6 +138,10 @@ struct NoTrapGuardTests {
         #expect(kinds("list.removeFirst(count - limit)") == ["removeFirst/removeLast"])
         #expect(kinds("let last = list.removeLast()") == ["removeFirst/removeLast"])
         #expect(kinds("let key = Character(String(index + 1))") == ["Character(String)"])
+        #expect(kinds("let a = parts[0]") == ["index"] && kinds("let a = parts[12]") == ["index"] && kinds("use(parts[ 1 ])") == ["index"])
+        #expect(kinds("let a = bytes[1...30]") == ["index"] && kinds("let a = bytes[32...]") == ["index"] && kinds("let a = bytes[2..<4]") == ["index"] && kinds("let a = bytes[..<32]") == ["index"])
+        #expect(kinds("let a = hours[hours.count - 1]") == ["index"] && kinds("let a = list.items[list.items.count-2]") == ["index"])
+        #expect(kinds("let a = f(x)[0]") == ["index"] && kinds("let a = grid[0][1]") == ["index"], "a line is a finding once, however many reads it has")
     }
 
     @Test("the scan does not take for a trap what is not one")
@@ -154,6 +161,10 @@ struct NoTrapGuardTests {
         #expect(kinds("let note = #\"as! and fatalError(\"#").isEmpty)
         #expect(kinds("let a = \"\"\"\nfatalError and x!\n\"\"\"").isEmpty)
         #expect(kinds("let canvas = 1").isEmpty)
+        #expect(kinds("let a = [0]; let b = f([1]); let c = x ?? [2]; return [3]").isEmpty, "an array written out is no read")
+        #expect(kinds("let a = parts[index]; let b = table[\"key\"]; let c = list[i + 1]; let d = list[n.count]").isEmpty, "a read by a name is not found")
+        #expect(kinds("let a = bytes[...]").isEmpty, "the whole range is no read past anything")
+        #expect(kinds("let a: [UInt8] = []; let b = [Int](repeating: 0, count: 3)").isEmpty && kinds("// let a = parts[0]").isEmpty && kinds("let note = \"parts[0]\"").isEmpty)
         #expect(kinds("let mark = \"!\" + other").isEmpty)
         #expect(kinds("let a = Array(repeating: 0, count: size)").isEmpty && kinds("let a = String(repeating: \"-\", count: 3)").isEmpty && kinds("let a = String(repeating: \"=\", count: -1)").isEmpty)
         #expect(kinds("let a = String(repeating: \"0\", count: places) + rest - other").isEmpty, "a subtraction after the count's own parenthesis is not the count's")
