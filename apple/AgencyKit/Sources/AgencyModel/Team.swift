@@ -15,6 +15,8 @@ public struct Team: Equatable, Sendable {
     public let waitingOnViewer: Set<String>
     /// For the viewer's requests addressed to a seat or an external party they answer for: whom each is for, by request id.
     public let relayedFor: [String: String]
+    /// The ids of the requests the node filed itself for a broken rule: the node's own record, never worked out from the author.
+    public let ruleRequests: Set<String>
 
     public init(snapshot: TeamSnapshot) {
         view = snapshot.view
@@ -24,6 +26,7 @@ public struct Team: Equatable, Sendable {
         mine = Set(snapshot.mine)
         waitingOnViewer = Set(snapshot.waitingOnViewer)
         relayedFor = snapshot.relayedFor ?? [:]
+        ruleRequests = Set(snapshot.ruleRequests ?? [])
     }
 
     public var isReplica: Bool {

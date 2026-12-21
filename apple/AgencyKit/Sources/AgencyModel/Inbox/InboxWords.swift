@@ -10,6 +10,7 @@ public enum InboxCardWords {
 
     /// Who drafted it, and how many members cannot go on until it is decided; for someone else's, that it waits for them, by name when the node gives one.
     public static func line(of item: DeskItem) -> String {
+        if let rule = item.ruleRequest { return Ja.RuleRequest.since(JaFormat.slashDateTime(rule.since.date)) }
         guard item.isMine else { return item.deciderName.map(Ja.Inbox.othersWaiting) ?? Ja.Inbox.othersWaitingUnnamed }
         var parts = [Ja.Inbox.from(item.drafterName)]
         if !item.blockedPeople.isEmpty { parts.append(Ja.Inbox.membersWaiting(item.blockedPeople.count)) }

@@ -222,7 +222,7 @@ struct ShownLabelsGuardTests {
         "publicKey": "a key", "newRootKey": "a key", "fingerprint": "a fingerprint", "signature": "a signature", "signer": "a signer's key", "token": "a push token", "writeToken": "a token the app sends",
         "deviceId": "an id", "pairingCode": "a code the app reads out", "url": "an address the app opens or checks (`HomeNodeURL`)", "dataDir": "a path the node writes; shown only through a check of its characters",
         "command": "shown only after `PairingStore.command(in:)` refuses a control character",
-        "inReplyTo": "the ids of the owner's messages a reply answers, matched and never drawn", "viewer": "a participant name that is matched, never drawn", "reader": "an account id that is matched, never drawn", "mine": "ids of requests", "waitingOnViewer": "participant names that are matched",
+        "inReplyTo": "the ids of the owner's messages a reply answers, matched and never drawn", "viewer": "a participant name that is matched, never drawn", "reader": "an account id that is matched, never drawn", "mine": "ids of requests", "waitingOnViewer": "participant names that are matched", "ruleRequests": "ids of the requests the node filed for a broken rule, matched against the requests and never drawn",
     ]
 
     @Test("every text or list of texts on the wire is shown, or is an identifier, or is named with why not")

@@ -37,7 +37,9 @@ public struct DeskItem: Equatable, Identifiable, Sendable {
     public let decider: PersonStatus?
     /// Who drafted it, as a screen draws it: the person's label when the team lists them, else the runtime's name without the
     /// characters that can reorder a line. Finding the person goes by the name as written (`team.person(named:)`), never by this.
-    public var drafterName: String { drafter?.label ?? request.shownFrom }
+    public var drafterName: String { ruleRequest == nil ? (drafter?.label ?? request.shownFrom) : Ja.RuleRequest.drafter }
+    /// The title as a screen draws it: the node's own, and for a request of a broken rule the sentence that says which unit and plugin.
+    public var title: String { ruleRequest?.title(node: request.title) ?? request.title }
     /// Who wrote each earlier message of the thread, drawn the same way as the drafter and in the same order as `request.thread`: the
     /// person's label when the team lists them, else the runtime's name shown.
     public let threadAuthors: [String]
@@ -57,6 +59,8 @@ public struct DeskItem: Equatable, Identifiable, Sendable {
     /// The seat or external party the viewer answers this request for, when it is addressed to one (the node says so, for the
     /// viewer's own requests only).
     public let answersFor: String?
+    /// What the node says of it when it filed the request itself for a broken rule; `nil` for every other request.
+    public let ruleRequest: RuleRequest?
 
     /// Whether this app can make the envelope that answers it: the node names the kind of envelope (`answerWith`), and a kind
     /// this app does not know is one it cannot make. A `prioritize` answers no request, so a request that names it (which a node's
@@ -90,6 +94,7 @@ public struct DeskItem: Equatable, Identifiable, Sendable {
         isMine = false
         blockedPeople = request.blocks.compactMap { loaded?.person(named: $0) }
         answersFor = nil
+        ruleRequest = nil
     }
 
     init(team: Team, request: Request) {
@@ -108,6 +113,7 @@ public struct DeskItem: Equatable, Identifiable, Sendable {
         self.isMine = isMine
         blockedPeople = request.blocks.compactMap(team.person(named:))
         answersFor = isMine ? team.relayedFor[request.id].flatMap(Self.shownLabel) : nil
+        ruleRequest = team.ruleRequests.contains(request.id) ? RuleRequest(title: request.title, since: request.createdAt) : nil
     }
 }
 

@@ -68,7 +68,9 @@ struct RequestDetailScreen: View {
 
     var body: some View {
         Group {
-            if let item = store.item(itemID), let page = pageToShow(in: item) {
+            if let item = store.item(itemID), let rule = item.ruleRequest {
+                ScrollView { RuleRequestDetail(item: item, rule: rule).padding(Theme.gutter) }
+            } else if let item = store.item(itemID), let page = pageToShow(in: item) {
                 pageScreen(item, page: page)
             } else if layout.hasBoxColumn, let item = store.item(itemID) {
                 columns(item)
