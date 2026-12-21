@@ -187,6 +187,30 @@ async fn a_browser_never_approves_letting_browsers_write() {
     assert_eq!(waiting(&alice).len(), 1, "it still waits");
 }
 
+/// A refusal for want of custody names the custody the change needs, and the node's log keeps it with the org, the device
+/// and the reason.
+#[tokio::test]
+async fn a_refused_approval_names_the_custody_it_needs_and_is_logged() {
+    let (alice, _, browser, _) = ready().await;
+    let handle = hold_browsers(&alice);
+    let error = approve(&alice, &handle, &browser).await.unwrap_err();
+    assert_eq!(
+        error.message,
+        "this change is approved only from a device whose key is kept as hardware"
+    );
+    let log = std::fs::read_to_string(alice.data_dir().join("logs/node.jsonl")).unwrap();
+    let said = format!(
+        "refused an approval of a held change of acme from device {}: {}",
+        browser.public().device_id(),
+        error.message
+    );
+    let logged = log
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .any(|line| line["level"] == "warn" && line["message"] == said.as_str());
+    assert!(logged, "{log}");
+}
+
 /// The device rule applied to the approver: removing a browser of alice's, sent from her laptop (a file key, which
 /// never makes such a change pass), is approved by another browser, and removing the phone is not.
 #[tokio::test]
