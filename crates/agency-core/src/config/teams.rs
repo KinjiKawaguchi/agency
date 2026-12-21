@@ -318,6 +318,17 @@ mod tests {
         assert_eq!(team.addressee(Some("someone-else")), &id("alice"));
     }
 
+    #[test]
+    fn a_team_reads_its_delivery_where_this_nodes_entry_for_it_says() {
+        let runtime = RuntimeCommand::of(vec!["true".into()]);
+        let entry = HostedTeam::new(id("acme"), id("app"), id("bob"), runtime.clone())
+            .with_delivery_on("github.example.com", vec!["acme/app".into()]);
+        let team =
+            HostedTeam::new(id("acme"), id("app"), id("alice"), runtime).with_delivery_of(&entry);
+        let source = DeliverySite::new(vec!["acme/app".into()]).with_host("github.example.com");
+        assert_eq!(team.delivery_source(), Some(source));
+    }
+
     fn team_saying(custody: Option<Vec<Custody>>) -> HostedTeam {
         let runtime = RuntimeCommand::of(vec!["true".into()]);
         let team = HostedTeam::new(id("acme"), id("app"), id("alice"), runtime);
