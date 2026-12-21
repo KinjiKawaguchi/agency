@@ -174,6 +174,41 @@ async fn the_phone_approves_letting_browsers_write_and_the_node_signs_it() {
     assert!(alice.root_keys.prompts().iter().all(|one| !one.contains("browsers")), "no presence prompt");
 }
 
+/// Once the node signs a held change on an approval, the owner's devices are told so once: which device approved it, the
+/// version it signed, and what the change was (the node does not hide titles).
+#[tokio::test]
+async fn the_owner_is_told_once_that_a_device_approved_a_held_change_and_what_it_was() {
+    use agency_core::notice::NoticeKind;
+    use agency_core::push::notify_waiting;
+    let (alice, phone, _, _) = ready().await;
+    let token = json!({ "token": "ab12".repeat(16), "environment": "sandbox", "label": "iPhone", "events": ["root"] });
+    let (status, answer) = call(&alice, "/api/push/tokens", Some(token)).await;
+    assert_eq!(status, 200, "{answer}");
+    notify_waiting(&alice.node).await.unwrap();
+    let handle = hold_browsers(&alice);
+    let signed_in = approve(&alice, &handle, &phone).await.unwrap();
+    notify_waiting(&alice.node).await.unwrap();
+    notify_waiting(&alice.node).await.unwrap();
+    let told: Vec<NoticeKind> = alice
+        .notifier
+        .0
+        .lock()
+        .unwrap()
+        .sent
+        .iter()
+        .map(|(_, notice)| notice.kind.clone())
+        .filter(|kind| matches!(kind, NoticeKind::RootApproved { .. }))
+        .collect();
+    assert_eq!(told.len(), 1, "once: {told:?}");
+    let NoticeKind::RootApproved { org, device, version, what, .. } = &told[0] else {
+        unreachable!()
+    };
+    assert_eq!(org, &id("acme"));
+    assert_eq!(device, &phone.public().device_id());
+    assert_eq!(*version, signed_in);
+    assert!(what.is_some(), "the change is named where titles are not hidden: {told:?}");
+}
+
 /// The node's table decides, by the change it holds: a browser never approves what lets browsers write.
 #[tokio::test]
 async fn a_browser_never_approves_letting_browsers_write() {
