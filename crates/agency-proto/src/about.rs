@@ -292,6 +292,7 @@ capabilities! {
     TeamNodeNotices "teamNodeNotices" Feature r#"The push kind `teamNode`: a team's node that has not answered the owner's node for 24 hours, and the same node answering again (see "Push notifications" in protocol.md). A client registers `teamNode` in `events` only toward a node that lists it; an older node refuses it in `events` (400)."#;
     TeamParticipants "teamParticipants" SignedField r#"`units[].team.owner` and `units[].team.participants`: the member a team's unaddressed requests go to, and the participant name of each agent and party of the org in the team, set by the root key alone and read by the team's node in place of its own `teams[].owner` and `teams[].people` (see "A team's owner and participants" in protocol.md). The root's node sets them only when every node of the org lists it."#;
     TeamTalkCustody "teamTalkCustody" SignedField r#"`units[].team.talk.custody`: which devices may write to a team's agents, `["hardware"]` or `["hardware", "browser"]`, set by the root key alone and read by the team's node and its harness (see "Who may write to a team's agents" in protocol.md). The root's node sets it only when every node of the org lists it."#;
+    TeamWorkingSettings "teamWorkingSettings" SignedField r#"A team's working settings, in the org definition (agency#5253): `units[].team.workingSettings`, named sections, each a JSON value the team's runtime reads and the node does not read inside, written by the root key or by a key the root delegated a unit to, for the teams in its reach, and handed to a harness that lists the feature `workingSettings` in `applySettings` (see "A team's working settings" in protocol.md). The root's node sets them only when every node of the org lists it."#;
     Tickets "tickets" Feature r#"A team's tickets, for the owner's screen of all the work: `GET /api/orgs/<org>/tickets` and `GET /fed/v1/teams/<org>/<team>/tickets` (see "Tickets" in protocol.md). A node reads a team on another node only from a node that lists it."#;
     UnitBudgetChanges "unitBudgetChanges" Feature r#"The owner's app sets, changes or takes away a unit's weekly budget (`units[].weeklyBudgetUsd`): `POST /api/orgs/<org>/units/<unit>/budget` and `POST …/budget/clear`, which the root's node holds for `agency root-sign` as it does a target (see "A unit's budget, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; the signing also needs `unitBudgets` of every node of the org."#;
     UnitBudgets "unitBudgets" SignedField r#"`units[].weeklyBudgetUsd`: the weekly budget of a unit that has no plan, in an org written in units (see "Org definition" in protocol.md), and how this week stands against the budgets of the units: `GET /api/orgs/<org>/budget`. The root's node sets one only when every node of the org lists it."#;
@@ -355,6 +356,13 @@ impl Capability {
         }
         if uses_agent_settings(definition) {
             used.insert(Capability::AgentSettings);
+        }
+        if definition.units.iter().any(|unit| {
+            unit.team
+                .as_ref()
+                .is_some_and(|team| !team.working_settings.is_empty())
+        }) {
+            used.insert(Capability::TeamWorkingSettings);
         }
         if !definition.nodes.is_empty() {
             used.insert(Capability::OrgNodes);
@@ -592,6 +600,10 @@ mod tests {
         ("agents[].runsOn.model", Capability::AgentSettings),
         ("agents[].runsOn.effort", Capability::AgentSettings),
         ("units[].team.practices", Capability::AgentSettings),
+        (
+            "units[].team.workingSettings",
+            Capability::TeamWorkingSettings,
+        ),
         ("nodes", Capability::OrgNodes),
         ("nodes[].origin", Capability::OrgNodes),
         ("nodes[].label", Capability::OrgNodes),
@@ -644,8 +656,9 @@ mod tests {
         }
     }
 
-    /// The objects of the definition whose keys are names someone chose, not fields: a path ends at them.
-    const KEYED_BY_NAME: [&str; 1] = ["units[].team.participants"];
+    /// The objects of the definition whose keys are names someone chose, not fields: a path ends at them. A team's
+    /// working settings are sections the node does not read inside, so a path ends there too.
+    const KEYED_BY_NAME: [&str; 2] = ["units[].team.participants", "units[].team.workingSettings"];
 
     fn paths(value: &Value, prefix: &str, found: &mut BTreeSet<String>) {
         match value {
