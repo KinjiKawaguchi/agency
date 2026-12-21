@@ -57,7 +57,6 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
         if (!interactive || entry == selected) return
         if (entry == AppEntry.TALK) model.openTalk() else model.talk.hide()
         chosen = entry
-        settingsRow = null
     }
     BackHandler(enabled = selected == AppEntry.ORGANIZATION || selected == AppEntry.SETTINGS) { select(AppEntry.INBOX) }
     OpensTappedNotice(state, model, talk.denied) { opening ->
