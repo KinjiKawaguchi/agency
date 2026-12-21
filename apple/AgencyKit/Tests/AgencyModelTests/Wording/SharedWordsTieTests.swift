@@ -11,7 +11,6 @@ struct SharedWordsTieTests {
     /// The web file (`web/src/i18n/ja/<name>.ts`) that says the word, and the app's word.
     private static let words: [(file: String, word: String)] = [
         ("shell", Ja.Desk.title),
-        ("desk", Ja.Desk.showAllTeams),
         ("shell", Ja.Desk.loading),
         ("shell", Ja.Desk.reload),
         ("devices", Ja.Desk.homeNode),

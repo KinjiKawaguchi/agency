@@ -147,7 +147,7 @@ public final class DeskStore {
         }
     }
 
-    /// Whether every team of the account has an answer or a failure, so that nothing is still waiting to be read: only then is a team that is not among them one the account does not have.
+    /// Whether every team of the account has an answer or a failure, so that nothing is still waiting to be read.
     var isSettled: Bool {
         switch read {
         case .complete: true

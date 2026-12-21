@@ -57,15 +57,11 @@ struct InboxWordsTests {
         ["id": id, "org": org, "kind": "addMember", "member": "carol", "label": "Carol", "receivedAt": "2026-11-26T09:00:00Z"]
     }
 
-    @Test("a desk opened on one team shows the changes to sign of that team's org, and the whole list when the account has no such team")
-    func scopedSignatures() async throws {
+    @Test("the desk shows the changes to sign of every org")
+    func signatures() async throws {
         let store = try store(rootChanges: [change("c1", org: "acme"), change("c2", org: "harbor")])
         await store.refresh()
         #expect(store.signatures.map(\.id) == ["c1", "c2"])
-        #expect(store.scopedSignatures(nil).count == 2)
-        #expect(store.scopedSignatures(TeamScope(org: "acme", team: "app")).map(\.id) == ["c1"])
-        #expect(store.scopedSignatures(TeamScope(org: "harbor", team: "site")).count == 2, "the account has no such team: every team is shown, and so is every change")
-        #expect(store.scopedSignatures(TeamScope(org: "acme", team: "nothing-like-it")).count == 2, "a team the account does not have shows every team")
         #expect(store.signatures.first?.orgID == "acme")
     }
 }

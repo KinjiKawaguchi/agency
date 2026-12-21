@@ -77,7 +77,7 @@ struct NotificationTapDeliveryTests {
             router.open(tap.link)
             router.open(tap.link)
             #expect(router.tab == .desk)
-            #expect(router.openItemID == nil && router.openConversation == nil && router.deskScope == nil)
+            #expect(router.openItemID == nil && router.openConversation == nil)
         }
     }
 }
