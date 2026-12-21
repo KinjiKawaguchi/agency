@@ -10,6 +10,8 @@ export const unitPlugins = {
     scope: (unit: string) => `It is attached to ${unit}. It shows on the units below too.`,
     /** A plugin in the add sheet that is attached to the unit already, and so cannot be chosen. */
     taken: (name: string) => `${name} (attached)`,
+    /** What the sheet does for a plugin the node does not have yet: nothing. It becomes available only on the node's machine ("A plugin an agent writes" in docs/protocol.md). */
+    notAvailable: 'A plugin this node does not have yet cannot be added here. It is added on the node’s machine: its entry goes into “plugins” in config.json, and the node is restarted. It then shows under “Can be turned on” in the settings. A plugin an agent writes comes as a request, and deciding it does not add it.',
     submit: 'Add',
     cancel: 'Cancel',
     failed: 'The plugin was not added.',
