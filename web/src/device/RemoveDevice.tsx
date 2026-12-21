@@ -76,7 +76,10 @@ export const keptBy = (plan: RemovalPlan, entries: readonly OutboxEntry[]): numb
   entries.filter((entry) => entry.kind !== 'message' && plan.orgs.some((one) => one.deviceId === entry.envelope.signer)).length
 
 /** Whether the node's answer says the change went on to the root key's node, which this node learns of only once it has caught up. */
-const isDelivered = (result: unknown): boolean => typeof result === 'object' && result !== null && (result as { outcome?: unknown }).outcome === 'delivered'
+function isDelivered(result: unknown): boolean {
+  // Stryker disable next-line OptionalChaining: an answer that is null, read without the `?.`, fails the step as one that did not come back, and the list read again says the same of it (tested both ways)
+  return (result as { outcome?: unknown } | null | undefined)?.outcome === 'delivered'
+}
 
 /** The orgs whose list, read again from the node, still has the device; none known when the list cannot be read. */
 async function listedIn(queryClient: QueryClient, api: ApiClient, publicKey: string): Promise<readonly string[] | undefined> {
