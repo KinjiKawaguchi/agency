@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.26.0](https://github.com/KinjiKawaguchi/agency/compare/v0.25.0...v0.26.0) (2026-12-21)
+
+
+### Features
+
+* **proto:** a team unit carries its working settings for its runtime ([#5255](https://github.com/KinjiKawaguchi/agency/issues/5255)) ([232a569](https://github.com/KinjiKawaguchi/agency/commit/232a569f6eb379ef7ef9c10c201be64ed8092c96))
+* **runtime:** hand a team the tickets the sessions of the org's other teams work on ([#5258](https://github.com/KinjiKawaguchi/agency/issues/5258)) ([70381b4](https://github.com/KinjiKawaguchi/agency/commit/70381b4ef97f70cacc168c2a51283314e7f6f64d))
+* **web:** say in the add sheet how a plugin the node lacks is added ([#5193](https://github.com/KinjiKawaguchi/agency/issues/5193)) ([2121617](https://github.com/KinjiKawaguchi/agency/commit/2121617bd38cfbf32ab54c9fe25332d0855096e7))
+
+
+### Bug fixes
+
+* **release:** change only the version line of apple/project.yml in a release ([#5206](https://github.com/KinjiKawaguchi/agency/issues/5206)) ([63aa9b9](https://github.com/KinjiKawaguchi/agency/commit/63aa9b951ac1fe9a9ace13649fb58c4d8d17fe46)), closes [#5204](https://github.com/KinjiKawaguchi/agency/issues/5204)
+
+
+### Refactoring
+
+* **apple:** remove the desk's one-team inbox ([#5240](https://github.com/KinjiKawaguchi/agency/issues/5240)) ([da87184](https://github.com/KinjiKawaguchi/agency/commit/da87184c05c35205369956353131d9d6dd66364c))
+* **web:** open the desk's old one-team address as the team filter ([#5192](https://github.com/KinjiKawaguchi/agency/issues/5192)) ([8e8dd14](https://github.com/KinjiKawaguchi/agency/commit/8e8dd149d1f5ce23b0586e4bf5ffbd43a06b8f87))
+
 ## [0.25.0](https://github.com/KinjiKawaguchi/agency/compare/v0.24.0...v0.25.0) (2026-12-20)
 
 
