@@ -611,5 +611,10 @@ mod tests {
             bare.talk_reply(&team, "author", talk).now_or_never(),
             Some(Err(not_offered(agency_proto::agent_tools::TALK_REPLY_OP)))
         );
+        assert_eq!(
+            bare.move_ticket(&team, "author", "t-1", WorkStatus::Done)
+                .now_or_never(),
+            Some(Err(not_offered(agency_proto::agent_tools::MOVE_TICKET_OP)))
+        );
     }
 }
