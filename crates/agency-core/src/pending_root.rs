@@ -752,3 +752,6 @@ fn next_body(
         RootChange::Owner(change) => change.next_body(node, doc).map(|body| (body, None)),
     }
 }
+
+#[cfg(test)]
+mod tests;
