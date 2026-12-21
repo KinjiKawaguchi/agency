@@ -81,6 +81,7 @@ pub mod verdict;
 pub mod view;
 pub mod wire;
 pub mod work_parents;
+pub mod working_settings;
 
 pub use device::{DeviceChange, DeviceOp};
 pub use device_reset::{reset_devices, ResetRefusal};
