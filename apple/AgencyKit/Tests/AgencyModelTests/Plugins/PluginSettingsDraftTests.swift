@@ -131,4 +131,24 @@ struct PluginSettingsDraftTests {
         #expect(PluginSettingsDraft(panel: changed, in: "dev")?.settingsChanged == true)
         #expect(try PluginSettingsDraft(panel: panel(), in: "dev")?.settingsChanged == false)
     }
+    @Test("what a broken rule does is sent as chosen: the mark, the notice and the request in a fixed order, and a word this release does not know kept")
+    func onBrokenChosen() throws {
+        var draft = try #require(PluginSettingsDraft(panel: panel(held: #","onBroken":["future","request"],"limits":[]"#), in: "dev", offersActions: true))
+        #expect(!draft.marks && !draft.notifies && draft.requests && draft.offersActions)
+        #expect(draft.input.onBroken == ["request", "future"])
+        draft.marks = true
+        draft.notifies = true
+        draft.requests = false
+        #expect(draft.input.onBroken == ["mark", "notify", "future"])
+        draft.marks = false
+        draft.notifies = false
+        #expect(draft.input.onBroken == ["future"])
+    }
+
+    @Test("a node that does not list ruleActions is offered neither, and a notice or a request held is sent as it was")
+    func onBrokenNotOffered() throws {
+        let draft = try #require(PluginSettingsDraft(panel: panel(held: #","onBroken":["notify"],"limits":[]"#), in: "dev"))
+        #expect(!draft.offersActions && draft.notifies && !draft.requests)
+        #expect(draft.input.onBroken == ["notify"])
+    }
 }

@@ -63,6 +63,8 @@ public final class UnitPluginsStore {
     public private(set) var catalog: Catalog = .loading
     /// The Access session ended: the sign-in has to run again before anything else works.
     public private(set) var needsSignIn = false
+    /// Whether the node lists `ruleActions`: only then does it take `notify` and `request` for what a broken rule does, so only then are they offered. False until the node has said.
+    public private(set) var offersRuleActions = false
 
     /// A unit of an org: ids are only unique inside an org.
     public struct UnitKey: Hashable, Sendable {
@@ -89,10 +91,12 @@ public final class UnitPluginsStore {
         guard orgs[org]?.isRefused != true, readingOrgs.insert(org).inserted else { return }
         defer { readingOrgs.remove(org) }
         do {
-            guard try await source.about().has(.plugins) else {
+            let about = try await source.about()
+            guard about.has(.plugins) else {
                 orgs[org] = OrgEntry(isRefused: true)
                 return
             }
+            offersRuleActions = about.has(.ruleActions)
             let answer = try await source.orgPlugins(org: org)
             needsSignIn = false
             orgs[org] = OrgEntry(answer: answer)
@@ -115,10 +119,12 @@ public final class UnitPluginsStore {
         guard units[key]?.isRefused != true, readingUnits.insert(key).inserted else { return }
         defer { readingUnits.remove(key) }
         do {
-            guard try await source.about().has(.plugins) else {
+            let about = try await source.about()
+            guard about.has(.plugins) else {
                 units[key] = UnitEntry(isRefused: true)
                 return
             }
+            offersRuleActions = about.has(.ruleActions)
             let answer = try await source.unitPlugins(org: org, unit: unit)
             needsSignIn = false
             units[key] = UnitEntry(answer: answer)
