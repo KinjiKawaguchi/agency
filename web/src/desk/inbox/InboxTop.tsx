@@ -16,14 +16,12 @@ interface InboxTopProps {
   /** How many requests meet the conditions, and how many there are in all (not known while some team could not be read). */
   shownCount: number
   allCount: number | undefined
-  /** The team the page is narrowed to by its address: a condition like the others, which takes itself away. */
-  scope?: { label: string; onDrop: () => void } | undefined
   /** Whether the search, the filters and the kinds are shown: they open from the list's heading. The conditions in force are shown either way, each with the way to take it off. */
   isOpen: boolean
 }
 
 /** What narrows the inbox: the search, the panel of filters, the conditions that stand as chips that remove themselves, and the kinds. */
-export function InboxTop({ me, froms, conditions, onChange, shownCount, allCount, scope, isOpen }: InboxTopProps) {
+export function InboxTop({ me, froms, conditions, onChange, shownCount, allCount, isOpen }: InboxTopProps) {
   const { t } = useI18n()
   const text = t.desk.inbox
   const [isFilterOpen, setIsFilterOpen] = useState(false)
@@ -35,9 +33,8 @@ export function InboxTop({ me, froms, conditions, onChange, shownCount, allCount
     return team === undefined ? (orgRef?.label ?? key) : me.orgs.length > 1 ? `${orgRef?.label ?? org} / ${teamLabel}` : (teamLabel ?? key)
   }
   // What turns the filter on is also said in its name, since a colour alone is not read: the word of the icon and how many conditions narrow the list.
-  const narrowedBy = filterCount(conditions) + (scope === undefined ? 0 : 1)
+  const narrowedBy = filterCount(conditions)
   const dropChips = [
-    ...(scope === undefined ? [] : [{ id: 'scope', label: scope.label, drop: scope.onDrop }]),
     ...(needle === '' ? [] : [{ id: 'query', label: text.applied.query(conditions.query.trim()), drop: () => onChange({ ...conditions, query: '' }) }]),
     ...conditions.places.map((key) => ({ id: `place:${key}`, label: placeLabel(key), drop: () => onChange({ ...conditions, places: conditions.places.filter((one) => one !== key) }) })),
     ...conditions.froms.map((from) => ({ id: `from:${from}`, label: from, drop: () => onChange({ ...conditions, froms: conditions.froms.filter((one) => one !== from) }) })),
@@ -71,10 +68,7 @@ export function InboxTop({ me, froms, conditions, onChange, shownCount, allCount
             <button
               type="button"
               className="btn quiet"
-              onClick={() => {
-                onChange(NO_CONDITIONS)
-                scope?.onDrop()
-              }}
+              onClick={() => onChange(NO_CONDITIONS)}
             >
               {text.applied.clear}
             </button>

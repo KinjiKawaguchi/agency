@@ -1,4 +1,3 @@
-import { Link, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import type { StepOptions } from '../app/steps'
 import { useMediaQuery } from '../shared/useMediaQuery'
@@ -9,8 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { writeFailureText } from '../api/writeFailure'
 import { CannotSignError, useSignDecision, useSigningState } from '../device/useDecide'
 import type { Messages } from '../i18n/en'
-import { useTeams, type UnreadTeam } from '../api/queries'
-import { requestKey, teamKey } from '../api/teams'
+import { useTeams } from '../api/queries'
+import { requestKey } from '../api/teams'
 import { behaviorOf } from '../outbox/kinds'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { useI18n } from '../i18n'
@@ -27,7 +26,7 @@ import { useRichRequests } from './inbox/explanation/useRichRequests'
 import { InboxItem } from './inbox/InboxItem'
 import { sentTextOf } from './inbox/places/placedComment'
 import { SignDetail } from './inbox/SignDetail'
-import { NO_CONDITIONS, type Conditions } from './inbox/conditions'
+import { conditionsNaming, type Conditions } from './inbox/conditions'
 import { useOrgChoice } from '../shared/orgChoice'
 import { signEntryOf, type SignEntry } from './inbox/entries'
 import { rootChangesOf } from '../rootchange/changes'
@@ -36,7 +35,7 @@ import { MissingRequest } from './inbox/MissingRequest'
 import { DecidedDetail } from './inbox/DecidedDetail'
 import { decidedIdOf } from './decided'
 import { InboxList, InboxUnread } from './inbox/InboxList'
-import { asGiven, printable } from '../shared/printable'
+import { asGiven } from '../shared/printable'
 import { Sidebar } from '../shared/sidebar/Sidebar'
 import { SIDEBARS } from '../shared/sidebar/sidebars'
 import { useSidebar } from '../shared/sidebar/useSidebar'
@@ -68,24 +67,16 @@ interface DeskPageProps {
   selected: string | undefined
   /** Opens a request (or a change that waits for a signature) by its key, or none: back to the list. */
   onSelect: (key: string | undefined, options?: StepOptions) => void
-  /** Shows only this team's requests (`org/team`), as a link from the overview does. */
+  /** A team (`org/team`) an old address named: the page opens with that team's condition set, as if it had been chosen in the filters. */
   team?: string | undefined
 }
-
-// A page opened for one team that was read says nothing of the others.
-const NO_UNREAD: readonly UnreadTeam[] = []
 
 // Stryker disable next-line ArrayDeclaration: with the viewer unread the page draws only its failure or its skeleton, and no change to sign is looked up in it
 const NO_SIGNS: readonly SignEntry[] = []
 
-export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: DeskPageProps) {
+export function DeskPage({ selected: requested, onSelect, team: namedTeam }: DeskPageProps) {
   const { t } = useI18n()
-  const navigate = useNavigate()
-  const { me, teams: everyTeam, isLoading, error, failing, unreadTeams, listError } = useTeams()
-  const scope = everyTeam.find((team) => teamKey(team) === onlyTeam)
-  const teams = useMemo(() => (scope === undefined ? everyTeam : [scope]), [everyTeam, scope])
-  // A team the viewer is not in is said, and every team is shown: it is held (or not) by the viewer's own orgs, not by which teams have been read so far.
-  const unheldTeam = me !== undefined && !me.orgs.some((org) => org.teams.some((team) => `${org.id}/${team.id}` === onlyTeam)) ? onlyTeam : undefined
+  const { me, teams, isLoading, error, failing, unreadTeams, listError } = useTeams()
   const sign = useSignDecision()
   const queryClient = useQueryClient()
   // Stryker disable next-line ArrayDeclaration,ObjectLiteral,StringLiteral: the query client is the same for the page's life, so a callback that depends on it is made once either way; which queries are read again (the ones with a screen, or every one kept) shows on no screen, as a kept one is read when its screen opens
@@ -99,7 +90,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const [confirming, setConfirming] = useState<{ key: string; asComment: boolean } | null>(null)
   // The orgs are chosen for the inbox and kept (`useOrgChoice`); the teams, the people, the words and the order are this page's, until it is left.
   const orgChoice = useOrgChoice(me, 'inbox')
-  const [held, setHeld] = useState<Conditions>(NO_CONDITIONS)
+  const [held, setHeld] = useState<Conditions>(() => conditionsNaming(namedTeam))
   const conditions = useMemo<Conditions>(() => ({ ...held, places: [...orgChoice.chosen, ...held.places] }), [held, orgChoice.chosen])
   const setConditions = useCallback(
     (next: Conditions) => {
@@ -246,12 +237,10 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const isNamed = requested !== undefined
   const isWaiting = isLoading && (items.length === 0 || isNamed)
   const openPlace = isWaiting ? <InboxItemSkeleton /> : isNamed ? <MissingRequest isUnread={unreadTeams.length > 0} onBack={isPhone ? () => onSelect(undefined) : undefined} /> : null
-  // Stryker disable next-line ObjectLiteral,StringLiteral: the desk is only at /desk (app/router.tsx), and the router reads a missing or empty `to` as the path it is on and drops a search it is not given, so `{}` and `''` go to /desk too
-  const dropScope = () => void navigate({ to: '/desk' })
   if (me === undefined) return <InboxUnread error={error ?? failing} onRetry={retry} />
   const pile = (
     <div className="desk-pile">
-      {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? (decidedId === undefined ? selectedKey : requested))} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={scope === undefined ? unreadTeams : NO_UNREAD} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: dropScope }} fold={isPhone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
+      {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? (decidedId === undefined ? selectedKey : requested))} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} onRetry={retry} fold={isPhone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
     </div>
   )
 
@@ -261,11 +250,6 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       {teams.map((team) => (
         <ReplicaNotice key={`${team.view.org}/${team.view.team}`} source={team.source} />
       ))}
-      {unheldTeam === undefined ? null : (
-        <p className="desk-scope" role="status">
-          {t.desk.pile.scope.unheld(printable(unheldTeam))} <Link to="/desk">{t.desk.pile.scope.all}</Link>
-        </p>
-      )}
       <div className="desk" data-screen={isPhone ? (requested === undefined ? 'list' : 'detail') : undefined} data-list={isListHidden ? 'hidden' : undefined}>
         <Sidebar sidebar={list} id="desk-list" folded={pile} hasOwnHide>
           {pile}
@@ -273,7 +257,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
         {selectedSign !== undefined ? (
           <SignDetail entry={selectedSign} />
         ) : decidedId !== undefined && !isListScreen ? (
-          <DecidedDetail key={decidedId} me={me} id={decidedId} views={everyTeam.map((team) => team.view)} onBack={isPhone ? () => onSelect(undefined) : undefined} />
+          <DecidedDetail key={decidedId} me={me} id={decidedId} views={teams.map((team) => team.view)} onBack={isPhone ? () => onSelect(undefined) : undefined} />
         ) : current === undefined ? (
           openPlace
         ) : (

@@ -6,12 +6,11 @@ import { NO_CONDITIONS, type Conditions } from './conditions'
 import { InboxTop } from './InboxTop'
 
 const me = { account: { id: 'alice' }, orgs: [{ id: 'lab', label: 'Lab', teams: [{ id: 'notebook', label: 'Notebook' }] }], funding: [] } as unknown as Me
-const scope = { label: 'Notebook', onDrop: () => undefined }
 
-const draw = (conditions: Conditions, options: { locale?: Locale; withScope?: boolean } = {}) =>
+const draw = (conditions: Conditions, options: { locale?: Locale } = {}) =>
   render(
     <I18nProvider initial={options.locale ?? 'en'}>
-      <InboxTop me={me} froms={[]} conditions={conditions} onChange={() => undefined} shownCount={0} allCount={0} scope={options.withScope === true ? scope : undefined} isOpen />
+      <InboxTop me={me} froms={[]} conditions={conditions} onChange={() => undefined} shownCount={0} allCount={0} isOpen />
     </I18nProvider>,
   )
 
@@ -23,16 +22,16 @@ describe('the filter button of the inbox band', () => {
     expect(button).toHaveAttribute('title', 'Filter')
   })
 
-  it('says how many conditions narrow the list in its name and its title, the team it is narrowed to counted with the others', () => {
-    draw({ ...NO_CONDITIONS, places: ['lab/notebook'], froms: ['Lead'], sort: 'waiting' }, { withScope: true })
-    const button = screen.getByRole('button', { name: 'Filter (4)' })
+  it('says how many conditions narrow the list in its name and its title', () => {
+    draw({ ...NO_CONDITIONS, places: ['lab/notebook'], froms: ['Lead'], sort: 'waiting' })
+    const button = screen.getByRole('button', { name: 'Filter (3)' })
     expect(button).toHaveClass('is-on')
-    expect(button).toHaveAttribute('title', 'Filter (4)')
+    expect(button).toHaveAttribute('title', 'Filter (3)')
     expect(button).toHaveTextContent('')
   })
 
-  it('counts the team alone as one', () => {
-    draw(NO_CONDITIONS, { withScope: true })
+  it('counts a team alone as one', () => {
+    draw({ ...NO_CONDITIONS, places: ['lab/notebook'] })
     expect(screen.getByRole('button', { name: 'Filter (1)' })).toHaveClass('is-on')
   })
 
