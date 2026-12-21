@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.1](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.11.0...apple-v0.11.1) (2026-12-21)
+
+
+### Bug fixes
+
+* **apple:** name the team in the options of the Mac export ([#5205](https://github.com/KinjiKawaguchi/agency/issues/5205)) ([25ced27](https://github.com/KinjiKawaguchi/agency/commit/25ced27f426fc6c96efe0a8fce9f459de809beca))
+* **release:** change only the version line of apple/project.yml in a release ([#5206](https://github.com/KinjiKawaguchi/agency/issues/5206)) ([63aa9b9](https://github.com/KinjiKawaguchi/agency/commit/63aa9b951ac1fe9a9ace13649fb58c4d8d17fe46)), closes [#5204](https://github.com/KinjiKawaguchi/agency/issues/5204)
+
 ## [0.11.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.10.0...apple-v0.11.0) (2026-12-21)
 
 
