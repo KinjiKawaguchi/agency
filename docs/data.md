@@ -170,6 +170,9 @@ encrypted by a key that works only while the phone is unlocked, so a locked phon
 the next unlock. The first read after a sign-in tells nothing and only records what is there. Nothing in these files is sent
 to a node. A disconnect removes both files and cancels the job; removing the app's data removes them too.
 
+A notification is the system's: it is kept until the person swipes it away, and it carries, for a tap to open what it is of, the ids of its org, team and request or agent, or the word for the devices page. A tap while the
+app is signed in opens that request, conversation or devices page once the app has read; a tap while no home is connected is dropped and is not kept for a later sign-in.
+
 ## Android message drafts
 
 The Android draft-store component uses the app's private, backup-excluded
