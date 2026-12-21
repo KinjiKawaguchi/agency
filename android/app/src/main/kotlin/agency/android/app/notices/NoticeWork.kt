@@ -42,16 +42,22 @@ class NoticeWorker(context: Context, parameters: WorkerParameters) : Worker(cont
     }
 }
 
+/** What runs the job, so that the host's keeping of the files can be tried without a scheduler. */
+internal interface NoticeScheduling {
+    fun start(context: Context)
+    fun stop(context: Context)
+}
+
 /** The job is scheduled after a sign-in and cancelled with it, under one name so that it is never twice. */
-internal object NoticeSchedule {
-    fun start(context: Context) {
+internal object NoticeSchedule : NoticeScheduling {
+    override fun start(context: Context) {
         val request = PeriodicWorkRequestBuilder<NoticeWorker>(NOTICE_PERIOD_MINUTES, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
     }
 
-    fun stop(context: Context) {
+    override fun stop(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
     }
 }
