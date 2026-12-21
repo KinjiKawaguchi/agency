@@ -39,8 +39,6 @@ interface InboxListProps {
   /** The teams that could not be read while others were: each is said by its name, and what is counted is of the others only. */
   unreadTeams: readonly UnreadTeam[]
   onRetry: () => void
-  /** The team the page was opened for (a link from the overview): shown as a chip of the band that takes it away. */
-  scope?: { label: string; onDrop: () => void } | undefined
   /** Whether the list is folded to a column of numbers beside the open request, and the way to fold or unfold it; none on a phone, where the list is a screen of its own. */
   fold?: { isFolded: boolean; onFold: (isFolded: boolean) => void } | undefined
 }
@@ -109,7 +107,7 @@ function FoldedList({ entries, selected, onSelect, onUnfold }: { entries: Readon
   )
 }
 
-export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, isLoading, error, unreadTeams, onRetry, scope, fold }: InboxListProps) {
+export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, isLoading, error, unreadTeams, onRetry, fold }: InboxListProps) {
   const { t } = useI18n()
   const text = t.desk.inbox
   const [isNarrowing, setIsNarrowing] = useState(false)
@@ -158,7 +156,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   // The keys are told when the order changes, which `orderId` (their joined text) says; `onOrder` is a state setter and `orderKeys` is made anew at each draw.
   useEffect(() => onOrder(orderKeys), [orderId])
   // What turns the search on is said in its name, as the filter's is: how many conditions narrow the list, the kind and the words with them.
-  const narrowedBy = filterCount(conditions) + (scope === undefined ? 0 : 1) + (needle === '' ? 0 : 1) + (conditions.kind === 'all' ? 0 : 1)
+  const narrowedBy = filterCount(conditions) + (needle === '' ? 0 : 1) + (conditions.kind === 'all' ? 0 : 1)
   if (fold?.isFolded === true) {
     const numbered = [
       ...visibleMine.map((entry) => ({ key: entry.key, title: entry.item.request.title, isUnread: unreadOf(entry, seen) > 0 })),
@@ -174,7 +172,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
         <IconButton icon="search" label={narrowedBy === 0 ? text.sidebar.narrow : text.filters.withCount(text.sidebar.narrow, narrowedBy)} aria-expanded={isNarrowing} className={isNarrowing || narrowedBy > 0 ? 'is-on' : undefined} onClick={() => setIsNarrowing((now) => !now)} />
         {fold === undefined ? null : <IconButton icon="dock" label={text.sidebar.hide} aria-expanded onClick={() => fold.onFold(true)} />}
       </header>
-      <InboxTop me={me} froms={froms} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null && unreadTeams.length === 0 ? allCount : undefined} scope={scope} isOpen={isNarrowing} />
+      <InboxTop me={me} froms={froms} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null && unreadTeams.length === 0 ? allCount : undefined} isOpen={isNarrowing} />
       {/* When no team was read, the list's own failure says it once; otherwise each team that could not be read is said by its name. */}
       {error === null ? (
         <UnreadTeams teams={unreadTeams} isManyOrgs={isManyOrgs} orgLabel={(org) => me.orgs.find((one) => one.id === org)?.label ?? org} />

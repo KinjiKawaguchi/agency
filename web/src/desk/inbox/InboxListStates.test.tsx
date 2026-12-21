@@ -55,7 +55,6 @@ interface Shown {
   isLoading?: boolean
   error?: Error | null
   unreadTeams?: readonly UnreadTeam[]
-  scope?: { label: string; onDrop: () => void }
   fold?: { isFolded: boolean; onFold: (isFolded: boolean) => void }
   log?: readonly DecisionEntry[]
 }
@@ -96,7 +95,6 @@ function list(shown: Shown, seen = spies()) {
               error={shown.error ?? null}
               unreadTeams={shown.unreadTeams ?? []}
               onRetry={() => void seen.retried.push(1)}
-              scope={shown.scope}
               fold={shown.fold}
             />
           </OutboxProvider>
@@ -235,17 +233,14 @@ describe('what narrows the list', () => {
     const none = await show()
     expect(screen.getByRole('button', { name: 'Search and narrow' })).toBeInTheDocument()
     none.view.unmount()
-    const scoped = await show({ scope: { label: 'Kitchen', onDrop: () => undefined } })
-    expect(screen.getByRole('button', { name: 'Search and narrow (1)' })).toBeInTheDocument()
-    scoped.view.unmount()
     const worded = await show({ conditions: { query: 'database' } })
     expect(screen.getByRole('button', { name: 'Search and narrow (1)' })).toBeInTheDocument()
     worded.view.unmount()
     const kind = await show({ conditions: { kind: 'request' } })
     expect(screen.getByRole('button', { name: 'Search and narrow (1)' })).toBeInTheDocument()
     kind.view.unmount()
-    await show({ scope: { label: 'Kitchen', onDrop: () => undefined }, conditions: { query: 'database', kind: 'request', places: ['acme'] } })
-    expect(screen.getByRole('button', { name: 'Search and narrow (4)' })).toBeInTheDocument()
+    await show({ conditions: { query: 'database', kind: 'request', places: ['acme'] } })
+    expect(screen.getByRole('button', { name: 'Search and narrow (3)' })).toBeInTheDocument()
   })
 })
 

@@ -1,4 +1,5 @@
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect, useRouterState, type RouterHistory } from '@tanstack/react-router'
+import { useEffect } from 'react'
 import { stateOfStep, useSteps, type StepOptions } from './steps'
 import { DeskPage } from '../desk/DeskPage'
 import { AddDeviceNotice } from '../device/AddDeviceNotice'
@@ -91,6 +92,10 @@ const deskRoute = createRoute({
       if (key === undefined && steps.isStep) return steps.back()
       void navigate({ search: (previous) => ({ ...previous, item: key }), replace: options?.isStep !== true, ...stateOfStep(options) })
     }
+    // `?team=` is an old address of a desk narrowed to one team: the page takes it as the team's condition when it opens, and the address drops it, so that it is no state of its own.
+    useEffect(() => {
+      if (team !== undefined) void navigate({ search: ({ team: _named, ...rest }) => rest, replace: true })
+    }, [team])
     return <DeskPage selected={item} team={team} onSelect={select} />
   },
 })
