@@ -16,6 +16,8 @@ struct ShellScreen: View {
                 store: session.desk, pairing: session.pairing, notice: model.notice, openItemID: Bindable(model.router).openItemID,
                 voice: voiceKit, onSignInAgain: signInAgain
             )
+            // The link of a request the node filed for a broken rule is the talk's own link to a unit's place on the org screen.
+            .seeUnit(talkKit.seeInOrg)
         case .talk:
             TalkScreen(talk: talkKit, openConversation: Bindable(model.router).openConversation, onSignInAgain: signInAgain)
         case .organization:
