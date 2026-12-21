@@ -176,7 +176,12 @@ mod tests {
 
     fn org() -> OrgDefinition {
         let root = Root::new(id("alice"), AccountKey::from_seed([1; 32]).public());
-        OrgDefinition::new(id("acme"), "Acme".into(), root, "2026-11-01T00:00:00Z".into())
+        OrgDefinition::new(
+            id("acme"),
+            "Acme".into(),
+            root,
+            "2026-11-01T00:00:00Z".into(),
+        )
     }
 
     fn refusal_of(budget: u32) -> String {
