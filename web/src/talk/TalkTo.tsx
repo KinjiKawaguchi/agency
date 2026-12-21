@@ -37,6 +37,7 @@ export function TalkToOrgAgent({ org, member, className }: { org: string; member
 /** "Talk to" on a team's participant, only when its team's view gives it a `talkWith` and the node lists it. */
 export function TalkToParticipant({ org, team, talkWith, className }: { org: string; team: string; talkWith: string | undefined; className: string }) {
   const agents = useTalkableAgents()
+  // Stryker disable next-line ConditionalExpression: no listed agent has an undefined `talkWith`, so looking one up by it finds none, as not looking does
   const agent = talkWith === undefined ? undefined : participantEntry(agents, org, team, talkWith)
   return agent === undefined ? null : <TalkLink agent={agent} className={className} />
 }
