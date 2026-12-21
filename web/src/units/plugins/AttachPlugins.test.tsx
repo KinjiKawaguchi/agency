@@ -87,6 +87,13 @@ describe('the add sheet', () => {
     expect(dialog.getByRole('radio', { name: /B \(attached\)/ })).toBeDisabled()
   })
 
+  it('says that a plugin the node does not have yet is added on the node’s machine, and that deciding an agent’s request does not add it', () => {
+    open()
+    const dialog = within(screen.getByRole('dialog', { name: 'Add a plugin' }))
+    expect(dialog.getByText(/^A plugin this node does not have yet cannot be added here\. It is added on the node’s machine: its entry goes into “plugins” in config\.json/)).toBeInTheDocument()
+    expect(dialog.getByText(/A plugin an agent writes comes as a request, and deciding it does not add it\.$/)).toBeInTheDocument()
+  })
+
   it('sends nothing until one is chosen, then attaches that plugin with the plugin’s own defaults, and closes', async () => {
     const { writes, onClose, user } = open()
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
@@ -118,6 +125,7 @@ describe('the add sheet', () => {
     expect(screen.getByText('App に付けます。下の単位にも出ます。')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /B（付いています）/ })).toBeDisabled()
     expect(screen.getByRole('button', { name: '足す' })).toBeInTheDocument()
+    expect(screen.getByText(/^このノードにまだないプラグインは、ここでは足せません。ノードのマシンで config\.json の「plugins」に書き足し/)).toBeInTheDocument()
   })
 })
 
