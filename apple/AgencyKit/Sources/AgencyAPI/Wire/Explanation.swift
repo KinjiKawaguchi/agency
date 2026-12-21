@@ -62,8 +62,19 @@ public struct Explanation: Decodable, Equatable, Sendable {
 
     public struct BarItem: Decodable, Equatable, Sendable {
         @Shown public private(set) var label: String
-        /// A non-negative integer: the number is it divided by 10 to the power of the bars' `decimals`.
+        /// A non-negative integer: the number is it divided by 10 to the power of the bars' `decimals`. A negative one refuses the explanation, as a negative number refuses an evaluation
+        /// (`KeyedDecodingContainer.amount`): the request stays and has no explanation.
         public let value: Int
+
+        private enum Keys: String, CodingKey { case label, value }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: Keys.self)
+            _label = try container.decode(Shown.self, forKey: .label)
+            let value = try container.decode(Int.self, forKey: .value)
+            guard value >= 0 else { throw DecodingError.dataCorruptedError(forKey: .value, in: container, debugDescription: "not a non-negative integer") }
+            self.value = value
+        }
     }
 
     public struct CheckItem: Decodable, Equatable, Sendable {

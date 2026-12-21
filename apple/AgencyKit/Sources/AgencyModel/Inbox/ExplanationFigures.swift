@@ -4,15 +4,18 @@ import Foundation
 /// The numbers and the arrangement of an explanation, which the screen only draws.
 public enum ExplanationFigures {
     /// The number of a bar: its integer divided by 10 to the power of `decimals`, written with that many decimals (612 with 1 decimal is `61.2`, 5 with 2 is `0.05`). Integer
-    /// arithmetic, so that no float is ever shown.
+    /// arithmetic, so that no float is ever shown. The protocol allows no negative value and the wire type refuses one, but the figure is written for any `Int` (`-5` with 2
+    /// decimals is `-0.05`, and the smallest `Int` has a magnitude of its own).
     public static func number(value: Int, decimals: Int) -> String {
         let places = max(0, min(decimals, 3))
-        guard places > 0 else { return String(value) }
-        var scale = 1
+        let sign = value < 0 ? "-" : ""
+        let magnitude = value.magnitude
+        guard places > 0 else { return sign + String(magnitude) }
+        var scale: UInt = 1
         for _ in 0..<places { scale *= 10 }
-        let whole = value / scale
-        let fraction = String(value % scale)
-        return "\(whole)." + String(repeating: "0", count: places - fraction.count) + fraction
+        // The fraction has at most `places` digits; behind a row of `places` zeros, its last `places` characters are the fraction with the zeros it needs in front.
+        let fraction = String((String(repeating: "0", count: places) + String(magnitude % scale)).suffix(places))
+        return "\(sign)\(magnitude / scale)." + fraction
     }
 
     /// What stands beside a bar: its number, and the unit when the author gave one (`61.2%`).
