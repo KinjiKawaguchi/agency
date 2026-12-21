@@ -514,6 +514,9 @@ check "it exports with ExportOptions.plist for the Mac too" contains "$(grep 'xc
 check "it says the Mac build is uploaded" contains "$OUTPUT" "build 202611251830 (macos) is uploaded"
 check "and records the platform of the build" contains "$(cat "$ROOT/apple/uploads.log")" "build 202611251830"$'\t'"platform macos"$'\t'"version"
 check "the Mac archive is not signed for development, but ad hoc, so that no registered Mac is needed" contains "$ARCHIVE" "CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-"
+MAC_EXPORT=$(grep 'xcodebuild -exportArchive' "$ROOT/../fake/log")
+check "the Mac archive has no key and no leave to update profiles: Xcode would ask Apple for a development profile" [ -z "$(grep -E -- '-allowProvisioningUpdates|-authentication' <<<"$ARCHIVE")" ]
+check "the Mac export has the key flags, which make the distribution profile" contains "$MAC_EXPORT" "-allowProvisioningUpdates -authenticationKeyPath $(cd "$ROOT/../keys" && pwd -P)/AuthKey.p8 -authenticationKeyID ABCDE12345"
 for platform in macos ios; do
   for mode in lost off wide none; do
     ROOT=$(new_repository "tf-ent-$platform-$mode")
