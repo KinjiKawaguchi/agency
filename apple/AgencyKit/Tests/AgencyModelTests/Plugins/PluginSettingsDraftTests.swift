@@ -94,4 +94,41 @@ struct PluginSettingsDraftTests {
         draft.rules[0].entry = "12345678"
         #expect(!draft.canSave && draft.rules[0].problem == .outOfRange)
     }
+    private func specs() throws -> [SettingSpec] {
+        try JSONDecoder().decode([SettingSpec].self, from: Data(#"[{"name":"url","label":"URL","kind":"url"},{"name":"skip","label":"Skip","kind":"lines"},{"name":"weight","label":"Weight","kind":"choice","choices":["high","all"],"default":"high"},{"name":"odd","label":"Odd","kind":"colour"}]"#.utf8))
+    }
+
+    @Test("a setting typed is sent with the others as held, one emptied is dropped so that the plugin's default applies, and a setting with no field stays as held")
+    func settingsChange() throws {
+        let held = #","onBroken":[],"limits":[],"settings":{"url":"https://example.com","skip":["a"],"odd":"keep"}"#
+        var draft = try #require(PluginSettingsDraft(panel: panel(held: held), in: "dev", specs: specs()))
+        #expect(draft.settings.map(\.name) == ["url", "skip", "weight"], "a kind this release does not know has no field")
+        #expect(draft.input.settings == ["url": .text("https://example.com"), "skip": .lines(["a"]), "odd": .text("keep")], "untouched: as held")
+        draft.settings[0].entry = "https://example.org"
+        draft.settings[1].entry = "a\nb"
+        draft.settings[2].entry = "all"
+        #expect(draft.input.settings == ["url": .text("https://example.org"), "skip": .lines(["a", "b"]), "weight": .text("all"), "odd": .text("keep")])
+        draft.settings[1].entry = ""
+        draft.settings[2].entry = ""
+        #expect(draft.input.settings == ["url": .text("https://example.org"), "odd": .text("keep")])
+    }
+
+    @Test("a setting that is not taken stops the save and sends what was held; a plugin that uses keys, or one not yet described, has no fields and sends no settings")
+    func settingsProblem() throws {
+        let held = #","onBroken":[],"limits":[],"settings":{"url":"https://example.com"}"#
+        var draft = try #require(PluginSettingsDraft(panel: panel(held: held), in: "dev", specs: specs()))
+        draft.settings[0].entry = "http://example.com"
+        #expect(!draft.canSave && draft.settings[0].problem == .notAURL)
+        #expect(draft.input.settings == ["url": .text("https://example.com")])
+        let keyed = try #require(PluginSettingsDraft(panel: panel(held: #","onBroken":[],"limits":[]"#), in: "dev", specs: specs()))
+        #expect(keyed.settings.isEmpty && keyed.input.settings == nil)
+        #expect(try #require(PluginSettingsDraft(panel: panel(held: held), in: "dev")).settings.isEmpty)
+    }
+
+    @Test("the sheet says when the plugin changed its settings since the attachment was made")
+    func settingsChanged() throws {
+        let changed = try JSONDecoder().decode(Panel.self, from: Data(#"{"plugin":"p","label":"P","reads":"r","unit":"dev","everySeconds":3600,"state":"unreadable","reason":"settingsChanged","parts":[],"rules":[],"onBroken":[],"limits":[]}"#.utf8))
+        #expect(PluginSettingsDraft(panel: changed, in: "dev")?.settingsChanged == true)
+        #expect(try PluginSettingsDraft(panel: panel(), in: "dev")?.settingsChanged == false)
+    }
 }
