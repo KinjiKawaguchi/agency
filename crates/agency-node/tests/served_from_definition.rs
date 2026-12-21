@@ -82,6 +82,22 @@ async fn a_team_placed_here_with_no_entry_is_served_with_the_default_runtime_fro
     assert_eq!(view.status(), 200, "served over the Client API with no restart");
 }
 
+/// What `Node::hosted_teams` lists: app, which `config.json` has an entry for and the definition places here too, once,
+/// and ios, which only the definition places here, after it.
+#[tokio::test]
+async fn a_team_with_an_entry_is_hosted_once_and_one_only_the_definition_places_here_after_it() {
+    let alice = ready().await;
+    place_ios(&alice, &alice.url());
+    name_owner(&alice, "ios", "carol");
+    let hosted: Vec<String> = alice
+        .node
+        .hosted_teams()
+        .iter()
+        .map(|team| format!("{}/{}", team.org, team.team))
+        .collect();
+    assert_eq!(hosted, ["acme/app", "acme/ios"]);
+}
+
 #[tokio::test]
 async fn a_team_with_no_runtime_to_run_it_is_not_served_and_status_says_why() {
     let alice = ready().await;
