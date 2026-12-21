@@ -151,6 +151,19 @@ async fn a_version_no_delegation_signed_is_refused_as_an_unknown_org() {
     assert_eq!(alice.sequencer_keys.signed(), 0, "nothing marked");
 }
 
+/// A version is marked up to five minutes after it was signed: the edge of the window is still in it.
+#[tokio::test]
+async fn a_version_signed_five_minutes_before_is_still_marked() {
+    let (alice, _bob) = delegated().await;
+    let signed = signed_by(&alice, &unit_key(), add_web);
+    alice
+        .clock
+        .advance(agency_proto::clock::Duration::minutes(5));
+    let (status, answer) = send(&alice, &signed).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(alice.sequencer_keys.signed(), 1);
+}
+
 #[tokio::test]
 async fn a_stale_suspended_or_old_version_is_refused_with_its_reason() {
     let (alice, _bob) = delegated().await;
