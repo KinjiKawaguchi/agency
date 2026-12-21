@@ -19,6 +19,10 @@ struct NoTrapGuardTests {
             file: "scripts/make-icon.swift", kind: "exit", snippet: "exit(status)",
             why: "a command-line tool of the repository that draws the app icon: it says what failed and ends with a status, and it is not part of the app"
         ),
+        Exception(
+            file: "Shared/Native/ForcedCrash.swift", kind: "fatalError", snippet: "fatalError(",
+            why: "inside `#if DEBUG` (`ForcedCrashGuardTests` checks it) and only when the launch argument `-AgencyForceCrash` asks: a debug build ends itself on purpose so that a crash report can be followed to the node; a release build has no such line"
+        ),
     ]
 
     /// The folders of Swift that is built into something the owner runs, and the tools that make its icon.
