@@ -54,6 +54,48 @@ class ReadsTheLog(unittest.TestCase):
         self.assertEqual(CHECK.passed_suites('Test run with 0 tests passed\n'), frozenset())
 
 
+CUT_NAME = 'A page runs its scripts only when the list, the proxy, the relay\'s files and the system are all there'
+# As the failed run of the simulator wrote it: a process of the system wrote its line in the middle of the name.
+CUT_LINE = (
+    'Suite "A page runs its scripts only when the list, the proxy, the relay\'s files and the system are a'
+    '2026-12-20 12:58:38.926362+0000 xctest[23281:69117] [listener] nw_listener_cancel_block_invoke [L2] Listener is already cancelled, ignoring cancel\n'
+    'll there" passed after 1.590 seconds.\n'
+)
+
+
+class ReadsALineAnotherProcessCut(unittest.TestCase):
+    def test_a_suite_whose_line_was_cut_by_another_process_passed(self) -> None:
+        self.assertEqual(CHECK.passed_suites(CUT_LINE), {CUT_NAME})
+
+    def test_it_is_not_reported_as_not_run(self) -> None:
+        self.assertEqual(CHECK.missing('Test run started.\n' + CUT_LINE, CUT_NAME + '\n'), [])
+
+    def test_two_cuts_in_one_line_are_put_back_too(self) -> None:
+        log = 'Suite "ab' + '2026-12-20 12:58:38.1+0000 xctest[1:2] x\n' + 'cd' + '2026-12-20 12:58:38.2+0000 xctest[1:2] y\n' + 'ef" passed after 1 s\n'
+        self.assertEqual(CHECK.passed_suites(log), {'abcdef'})
+
+    def test_a_whole_line_of_another_process_between_the_two_halves_does_not_hide_the_rest(self) -> None:
+        log = 'Suite "ab' + '2026-12-20 12:58:38.1+0000 xctest[1:2] x\n' + '2026-12-20 12:58:38.2 xctest[1:2] y\n' + 'cd" passed after 1 s\n'
+        self.assertEqual(CHECK.passed_suites(log), {'abcd'})
+
+    def test_a_cut_that_is_never_finished_does_not_make_a_suite_pass(self) -> None:
+        self.assertEqual(CHECK.passed_suites('Suite "ab' + '2026-12-20 12:58:38.1+0000 xctest[1:2] x\n'), frozenset())
+
+    def test_a_whole_line_that_another_process_cut_at_its_end_is_read_to_the_cut(self) -> None:
+        self.assertEqual(CHECK.passed_suites('Suite "A" passed after 1 s2026-12-20 12:58:38.1+0000 xctest[1:2] x'), {'A'})
+
+    def test_the_log_is_not_changed_when_nothing_cut_a_line(self) -> None:
+        self.assertEqual(CHECK.rejoined('a\nb\n'), 'a\nb\n')
+
+    def test_a_line_that_starts_with_a_timestamp_cuts_nothing(self) -> None:
+        log = '2026-12-20 12:58:38.1+0000 xctest[1:2] x\nSuite "A" passed after 1 s\n'
+        self.assertEqual(CHECK.passed_suites(log), {'A'})
+
+    def test_a_suite_that_was_cut_and_then_failed_did_not_pass(self) -> None:
+        log = 'Suite "ab' + '2026-12-20 12:58:38.1+0000 xctest[1:2] x\n' + 'cd" failed after 1 s\n'
+        self.assertEqual(CHECK.passed_suites(log), frozenset())
+
+
 class ReadsTheList(unittest.TestCase):
     def test_a_name_a_line_with_the_comments_and_blank_lines_left_out_and_the_spaces_trimmed(self) -> None:
         self.assertEqual(CHECK.suites_of(LISTING), ["The page relay is the web's, byte for byte", "The page relay's scheme answers two files and nothing else"])
