@@ -363,7 +363,7 @@ async fn a_kind_off_the_table_is_never_signed_on_an_approval() {
 
 /// At most so many approvals of an org are looked at in a minute, refused ones included.
 #[tokio::test]
-async fn approvals_are_limited_in_a_minute() {
+async fn approvals_are_limited_in_a_minute_and_looked_at_again_once_it_passed() {
     let (alice, _, browser, _) = ready().await;
     let handle = hold_browsers(&alice);
     for _ in 0..MOST_APPROVALS_PER_MINUTE {
@@ -372,6 +372,11 @@ async fn approvals_are_limited_in_a_minute() {
     }
     let error = approve(&alice, &handle, &browser).await.unwrap_err();
     assert_eq!(error.kind, ErrorKind::TooMany, "{error:?}");
+    alice
+        .clock
+        .advance(agency_proto::clock::Duration::seconds(60));
+    let error = approve(&alice, &handle, &browser).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Forbidden, "a minute on: {error:?}");
 }
 
 /// The routes: `/api/me` tells the owner that the node takes approvals (`rootApprovals`, empty before any), the owner
