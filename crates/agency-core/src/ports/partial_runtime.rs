@@ -35,6 +35,16 @@ pub trait PartialRuntime: Send + Sync {
     async fn takes_needs_below(&self, _team: &HostedTeam) -> bool {
         true
     }
+    fn offer_tickets_elsewhere(
+        &self,
+        _team: &HostedTeam,
+        _elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere>,
+    ) {
+    }
+    /// A runtime that keeps nothing of what it is offered makes no read of the other teams for it.
+    async fn takes_tickets_elsewhere(&self, _team: &HostedTeam) -> bool {
+        false
+    }
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError>;
     async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.view(team).await
@@ -243,6 +253,18 @@ impl<T: PartialRuntime> TeamRuntime for T {
 
     async fn takes_needs_below(&self, team: &HostedTeam) -> bool {
         PartialRuntime::takes_needs_below(self, team).await
+    }
+
+    fn offer_tickets_elsewhere(
+        &self,
+        team: &HostedTeam,
+        elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere>,
+    ) {
+        PartialRuntime::offer_tickets_elsewhere(self, team, elsewhere)
+    }
+
+    async fn takes_tickets_elsewhere(&self, team: &HostedTeam) -> bool {
+        PartialRuntime::takes_tickets_elsewhere(self, team).await
     }
 
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {

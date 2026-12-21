@@ -67,7 +67,11 @@ pub(crate) async fn runtime_view(node: &Node, hosted: &HostedTeam) -> Result<Tea
     // The runtime is handed the definition with its view, so that its harness holds it before any message has passed.
     if let Some(definition) = node.store().load_org_shared(&hosted.org)? {
         crate::team_figures::offer(node, &definition.body, hosted);
-        crate::team_needs::offer(node, &definition.body, hosted).await;
+        futures_util::future::join(
+            crate::team_needs::offer(node, &definition.body, hosted),
+            crate::team_elsewhere::offer(node, &definition.body, hosted),
+        )
+        .await;
         node.runtime().offer_definition(definition);
     }
     let view = node

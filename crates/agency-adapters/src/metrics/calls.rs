@@ -435,6 +435,18 @@ impl TeamRuntime for TimedRuntime {
         self.inner.takes_needs_below(team).await
     }
 
+    fn offer_tickets_elsewhere(
+        &self,
+        team: &HostedTeam,
+        elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere>,
+    ) {
+        self.inner.offer_tickets_elsewhere(team, elsewhere);
+    }
+
+    async fn takes_tickets_elsewhere(&self, team: &HostedTeam) -> bool {
+        self.inner.takes_tickets_elsewhere(team).await
+    }
+
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.call("runtime view", self.inner.view(team)).await
     }

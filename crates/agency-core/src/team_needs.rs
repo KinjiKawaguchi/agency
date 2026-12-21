@@ -38,11 +38,11 @@ fn needing(below: &Below, needs: Option<&NeedsMembers>, as_of: String) -> Option
     NeedsBelow::of(below.team.clone(), below.label.clone(), needs?, as_of)
 }
 
-/// The view of a team below as this node has it, and when it got it: the runtime's view for a team it hosts (kept for up to a
+/// The view of a team of the org as this node has it, and when it got it: the runtime's view for a team it hosts (kept for up to a
 /// minute by the runtime adapter, so `asOf` is the time of the read to within that), the last copy it kept of a team on another
 /// node. `None` when the view cannot be read: a team is never said to need nothing for lack of a read.
-async fn seen(node: &Node, org: &Id, below: &Below) -> Option<(TeamView, String)> {
-    match node.hosted(org, &below.team) {
+pub(crate) async fn seen(node: &Node, org: &Id, team: &Id) -> Option<(TeamView, String)> {
+    match node.hosted(org, team) {
         Some(hosted) => {
             let read = Box::pin(node.runtime().view(&hosted));
             match select(read, node.sleep(WAIT)).await {
@@ -51,7 +51,7 @@ async fn seen(node: &Node, org: &Id, below: &Below) -> Option<(TeamView, String)
             }
         }
         None => {
-            let replica = node.store().load_replica(org, &below.team).ok()??;
+            let replica = node.store().load_replica(org, team).ok()??;
             Some((replica.view?, replica.fetched_at?))
         }
     }
@@ -61,7 +61,7 @@ async fn seen(node: &Node, org: &Id, below: &Below) -> Option<(TeamView, String)
 async fn below_of(node: &Node, definition: &OrgDefinition, hosted: &HostedTeam) -> Vec<NeedsBelow> {
     let teams = teams_below(definition, &hosted.team);
     let reads = teams.iter().map(|below| async move {
-        let (view, as_of) = seen(node, &hosted.org, below).await?;
+        let (view, as_of) = seen(node, &hosted.org, &below.team).await?;
         needing(below, view.needs_members.as_ref(), as_of)
     });
     let mut found: Vec<NeedsBelow> = join_all(reads).await.into_iter().flatten().collect();
