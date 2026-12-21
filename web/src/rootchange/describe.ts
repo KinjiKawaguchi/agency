@@ -13,14 +13,19 @@ type Words = Messages['desk']['rootChanges']
  * made printable. The present value of a target or a budget is said only when the definition holds it.
  */
 export function describeChange(change: HeldChange, text: Words, names: HeldNames = NO_NAMES): string {
+  return pageWordsOf(change, text, names) ?? change.what ?? text.unknownChange
+}
+
+/** What a change does in the page's own words, from its kind and fields alone; nothing where the page would say the node's words. */
+export function pageWordsOf(change: HeldChange, text: Words, names: HeldNames = NO_NAMES): string | undefined {
   const { kind, member, label, device } = change
   if (kind === 'addMember' && member !== undefined && label !== undefined) return text.addMember(label, member)
   if (kind === 'addDevice' && member !== undefined && label !== undefined) return text.addDevice(label, member)
   if (kind === 'removeDevice' && member !== undefined && device !== undefined) return text.removeDevice(device, member)
   if (kind === 'renameDevice' && member !== undefined && device !== undefined && label !== undefined) return text.renameDevice(device, label, member)
   // While the org's definition is read for the first time its names are not known: the node's words stand, and are not replaced by ids.
-  if (text.held === undefined || names.isReading(change.org)) return change.what ?? text.unknownChange
-  return heldWords(change, text.held, names) ?? change.what ?? text.unknownChange
+  if (text.held === undefined || names.isReading(change.org)) return undefined
+  return heldWords(change, text.held, names)
 }
 
 function heldWords(change: HeldChange, words: NonNullable<Words['held']>, names: HeldNames): string | undefined {

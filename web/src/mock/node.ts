@@ -9,6 +9,7 @@ import type { HeldChange } from '../rootchange/changes'
 import { sampleTeamView, type AnswerWith, type TeamRequest, type TeamView } from '../api/teamview.ts'
 import explained from '../../../testdata/request-explanation.sample.json' with { type: 'json' }
 import { createMockDevices, isRefusal } from './devices.ts'
+import { createMockHeldApprovals } from './heldApprovals.ts'
 import { startFeatures, type FeatureOptions } from './features/index.ts'
 import { failure, json } from './features/feature.ts'
 import { answererView, isRefusedToGuest, type MockGuest } from './guest.ts'
@@ -65,6 +66,10 @@ type MockNodeOptions = FeatureOptions & {
   pendingRoot?: boolean
   /** Changes that wait for the root key's signature, as `GET /api/me` tells the owner. */
   rootChanges?: readonly HeldChange[]
+  /** A root's node that takes approvals of its held changes from the owner's devices (`agency root-approvals --on`): `/api/me` gives `rootApprovals`, and the two routes answer. */
+  rootApprovals?: boolean
+  /** Makes the approval routes refuse with this status and the node's sentence, as a node does while approvals are off (409) or past its limit (429). */
+  refuseApprovalsWith?: { status: number; message: string }
   /** Orgs (by id) whose recovery was started and waits, as `GET /api/me` says it. */
   recoveries?: Readonly<Record<string, StartedRecovery>>
   /** What the node says of an org's recovery key (`OrgRef.recoveryKey`), by org id: the state, or `'absent'` for a node that does not say. An org not listed has a key made ten days ago. */
@@ -236,6 +241,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
 
   /** The node's own account, with the devices it holds: the signed routes check against them. */
   const devices = createMockDevices(options.deviceOrgs ?? [ORG_DEFINITION.org], me.account.id, options.devices ?? [], options.deviceRename === true)
+  const heldApprovals = options.rootApprovals === true ? createMockHeldApprovals({ account: me.account.id, devices, changes: () => rootChanges, drop: (id) => void (rootChanges = rootChanges.filter((one) => one.id !== id)), ...(options.refuseApprovalsWith === undefined ? {} : { refuseWith: options.refuseApprovalsWith }) }) : undefined
 
   const decideSigned = async (request: Request, view: TeamView): Promise<Response> => {
     const write = await readWrite(request)
@@ -358,7 +364,9 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     if (options.failWith !== undefined) return failure(options.failWith, 'The node is unavailable.')
     const url = new URL(request.url, 'http://mock.local')
     if (options.guest !== undefined && isRefusedToGuest(url.pathname)) return failure(403, 'Not for a hosted member.')
-    if (request.method === 'GET' && url.pathname === '/api/me') return json({ ...me, orgs: me.orgs.map((org): OrgRef => (recoveries[org.id] === undefined ? org : { ...org, recovery: recoveries[org.id] })), ...(rootChanges.length === 0 ? {} : { rootChanges }) })
+    if (request.method === 'GET' && url.pathname === '/api/me') return json({ ...me, orgs: me.orgs.map((org): OrgRef => (recoveries[org.id] === undefined ? org : { ...org, recovery: recoveries[org.id] })), ...(rootChanges.length === 0 ? {} : { rootChanges }), ...(heldApprovals === undefined || options.guest !== undefined ? {} : heldApprovals.meFields()) })
+    const approvalAnswer = await heldApprovals?.handle(request, url, readWrite)
+    if (approvalAnswer !== undefined) return approvalAnswer
     if (request.method === 'GET' && url.pathname === '/api/session') return json({ writeToken, now: new Date().toISOString() } satisfies Session)
     if (request.method === 'GET' && url.pathname === '/api/about') return json(aboutOf(features.capabilities, options.signOut))
     if (request.method === 'GET' && url.pathname === DECISIONS_PATH) {

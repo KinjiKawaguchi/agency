@@ -38,5 +38,6 @@ export const NOT_SHOWN: Readonly<Record<string, string>> = {
   unitPlugins: 'no screen draws a unit’s plugin panels yet (the data layer of agency#3446 comes first): `unitPluginsAnswers.test.ts` drives the reader',
   orgPlugins: 'no screen draws the org’s plugin marks yet (the data layer of agency#3447 comes first): `unitPluginsAnswers.test.ts` drives the reader',
   usage: 'no screen draws a team’s token use now (the owner took it off the budget tab, agency#3523): `usageAnswers` and the call tests drive the reader',
+  heldApprovalTerms: 'read once the Approve here button of a held change is pressed, which an address does not say: `HeldApproval.test.tsx` drives it against the mock node, and `terms.property.test.ts` the reader',
   vapidKey: 'read only by Web Push when the browser offers it, which jsdom does not: `webPush.test.ts` and the notices tests drive it with a stand-in browser',
 }

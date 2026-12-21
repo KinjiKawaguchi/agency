@@ -41,7 +41,7 @@ const nativeTemplates = {
   en: { summary: (requests, waiting) => `Requests for you: ${requests}. Participants waiting for a reply: ${waiting}.` },
   ja: { summary: (requests, waiting) => `あなた宛てのリクエストが ${requests} 件あります。メンバー ${waiting} 人が返信を待っています。` },
 }
-// The words of an approval of a held change, which the web has none of (its owner approves at the node's terminal): the pairing code of the key a change adds and where that key is kept, in the
+// The words of an approval of a held change, which the web has none of (a browser never approves a change that adds a key): the pairing code of the key a change adds and where that key is kept, in the
 // glossary's words and the custody names the talk screen uses.
 const approvalWords = {
   en: {

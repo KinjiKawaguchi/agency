@@ -8,6 +8,7 @@ import { chartCalls } from '../../api/calls/chart'
 import { claimCalls } from '../../api/calls/claim'
 import { convergenceCalls } from '../../api/calls/convergence'
 import { destinationCalls } from '../../api/calls/destinations'
+import { heldApprovalCalls } from '../../api/calls/heldApprovals'
 import { historyCalls } from '../../api/calls/history'
 import { membersCalls } from '../../api/calls/members'
 import { metricsCalls } from '../../api/calls/metrics'
@@ -23,6 +24,7 @@ import { readProjectsProgress } from '../../units/tabs/tasks/progress/projectsPr
 import { fundingFor } from '../../units/tabs/budget/funding'
 import { readFunding } from '../../units/tabs/budget/fundingAnswers'
 import { readUnitBudgets } from '../../units/tabs/budget/unitBudgetAnswers'
+import { VECTOR_TERMS } from '../heldTerms'
 import { replaceAt, type Node } from './tree'
 
 /**
@@ -93,6 +95,8 @@ export const SURFACES: readonly Surface[] = [
   },
   { name: 'progress', path: `/api/orgs/${ORG}/progress`, fixtures: [read('progress.sample.json')], run: (api) => fundingFor(api, ORG) },
   { name: 'plugins', path: '/api/plugins', fixtures: [(read('plugins.sample.json') as unknown as { list: Node }).list], run: (api) => api.calls(pluginsCalls).plugins() },
+  // The terms of an approval of a held change, as `testdata/vectors.json` pins them: the reader refuses what it would not digest as it shows it.
+  { name: 'heldApprovalTerms', path: `/api/orgs/${ORG}/root-changes/${VECTOR_TERMS.change.id}/approval`, fixtures: [VECTOR_TERMS as unknown as Node], run: (api) => api.calls(heldApprovalCalls).heldApprovalTerms(ORG, VECTOR_TERMS.change.id) },
   { name: 'unitPlugins', path: `/api/orgs/${ORG}/units/${TEAM}/plugins`, fixtures: [(read('plugins.sample.json') as unknown as { unit: Node }).unit], run: (api) => api.calls(unitPluginsCalls).unitPlugins(ORG, TEAM, 'en') },
   { name: 'orgPlugins', path: `/api/orgs/${ORG}/plugins`, fixtures: [(read('plugins.sample.json') as unknown as { org: Node }).org], run: (api) => api.calls(unitPluginsCalls).orgPlugins(ORG) },
   { name: 'vapidKey', path: '/api/push/vapid', fixtures: [read('client/push-vapid.json')], run: (api) => api.vapidKey() },
