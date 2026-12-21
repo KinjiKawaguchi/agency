@@ -14,6 +14,10 @@
 //! A harness whose `describe` lists `agentSettings` is also handed its team's practices and each agent's job, brief and
 //! what it runs on, from the same definition (agency#4633). Whether it lists it is read before the settings are worked
 //! out, so a harness that starts listing it is handed them at the next pass, as for any other change of its settings.
+//!
+//! A harness whose `describe` lists `workingSettings` is also handed its team's working settings, the sections of the
+//! definition's `units[].team.workingSettings` as they are (agency#5253), in the same way: a version that changes a
+//! section changes the settings, so the harness is handed them with no one running a command.
 use crate::config::HostedTeam;
 use crate::node::Node;
 use agency_proto::clock::{Duration, OffsetDateTime};
@@ -22,7 +26,7 @@ use agency_proto::org::{printable, OrgDefinition, SignedOrg};
 use agency_proto::runtime::{is_reserved_name, RuntimeError};
 use agency_proto::team_settings::{
     ApplySettings, ParticipantKind, SettingsParticipant, TeamSettings, AGENT_SETTINGS_FEATURE,
-    APPLY_SETTINGS_OP,
+    APPLY_SETTINGS_OP, WORKING_SETTINGS_FEATURE,
 };
 use agency_proto::Id;
 use std::collections::HashMap;
@@ -101,49 +105,75 @@ impl Answers {
     }
 }
 
-/// Whether the harness takes a team's practices and its agents' settings (`AGENT_SETTINGS_FEATURE`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AgentSettings {
-    Handed,
-    LeftOut,
+/// What the harness takes beyond the settings every harness that lists `applySettings` takes: a team's practices and
+/// its agents' settings (`AGENT_SETTINGS_FEATURE`), and the team's working settings (`WORKING_SETTINGS_FEATURE`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Handed {
+    pub agent_settings: bool,
+    pub working_settings: bool,
+}
+
+impl Handed {
+    /// Nothing beyond the settings every such harness takes.
+    pub const NONE: Self = Self {
+        agent_settings: false,
+        working_settings: false,
+    };
+    /// A team's practices and its agents' settings.
+    pub const AGENT_SETTINGS: Self = Self {
+        agent_settings: true,
+        working_settings: false,
+    };
+    /// The team's working settings.
+    pub const WORKING_SETTINGS: Self = Self {
+        agent_settings: false,
+        working_settings: true,
+    };
 }
 
 /// The settings of `hosted` as `definition` gives them, or why the node cannot work them out. The talk custody is the
 /// one the node itself takes messages by (`HostedTeam::talk_custody`), so that node and harness hold one setting. The
-/// team's practices and its agents' settings are in them only when `agent_settings` is `Handed`.
+/// team's practices and its agents' settings are in them only when `handed` says the agents' settings, and the team's
+/// working settings only when it says those.
 pub fn settings_of(
     hosted: &HostedTeam,
     definition: &OrgDefinition,
-    agent_settings: AgentSettings,
+    handed: Handed,
 ) -> Result<TeamSettings, String> {
     let talk_custody = hosted.talk_custody(Some(definition))?;
     // `people` is ordered by name, so the participants are too, and equal settings are equal lists.
     let participants = hosted
         .people
         .iter()
-        .filter_map(|(name, id)| participant(definition, name, id, agent_settings))
+        .filter_map(|(name, id)| participant(definition, name, id, handed.agent_settings))
         .collect();
-    let practices = match agent_settings {
-        AgentSettings::Handed => definition.team_practices(&hosted.team).map(str::to_owned),
-        AgentSettings::LeftOut => None,
-    };
+    let practices = handed
+        .agent_settings
+        .then(|| definition.team_practices(&hosted.team).map(str::to_owned))
+        .flatten();
+    let working_settings = handed
+        .working_settings
+        .then(|| definition.team_working_settings(&hosted.team).cloned())
+        .flatten()
+        .unwrap_or_default();
     Ok(TeamSettings {
         owner: hosted.owner.clone(),
         participants,
         talk_custody,
         plan: definition.team(&hosted.team).and_then(|team| team.plan),
         practices,
+        working_settings,
     })
 }
 
 /// The participant `name` is, when it is no reserved name and `id` is a member or an agent of the definition. An account
 /// that only hosts teams is neither: it is no one on the org's chart, and a harness that took it for a member would let
-/// it decide. An agent carries its entry's settings when `agent_settings` is `Handed`.
+/// it decide. An agent carries its entry's settings when `has_agent_settings`.
 fn participant(
     definition: &OrgDefinition,
     name: &str,
     id: &Id,
-    agent_settings: AgentSettings,
+    has_agent_settings: bool,
 ) -> Option<SettingsParticipant> {
     let reserved = Id::parse(name).is_ok_and(|as_id| is_reserved_name(&as_id));
     if reserved {
@@ -163,9 +193,10 @@ fn participant(
     }
     let agent = definition.agents().iter().find(|agent| &agent.id == id)?;
     let handed = SettingsParticipant::new(name, ParticipantKind::Agent, id.clone());
-    Some(match agent_settings {
-        AgentSettings::Handed => handed.with_settings_of(agent),
-        AgentSettings::LeftOut => handed,
+    Some(if has_agent_settings {
+        handed.with_settings_of(agent)
+    } else {
+        handed
     })
 }
 
@@ -185,11 +216,7 @@ pub async fn hand_due(node: &Node) -> Vec<String> {
 /// Hands `hosted` its settings when they are due, keeps the answer, and says a failure.
 async fn hand_if_due(node: &Node, hosted: &HostedTeam) -> Option<String> {
     let definition = node.store().load_org_shared(&hosted.org).ok().flatten()?;
-    let worked_out = settings_of(
-        hosted,
-        &definition.body,
-        agent_settings_of(node, hosted).await,
-    );
+    let worked_out = settings_of(hosted, &definition.body, handed_of(node, hosted).await);
     let now = node.now();
     let kept = node.harness_settings().of(&hosted.org, &hosted.team);
     if kept.is_some_and(|kept| !kept.is_due(worked_out.as_ref().ok(), now)) {
@@ -215,12 +242,15 @@ async fn hand_if_due(node: &Node, hosted: &HostedTeam) -> Option<String> {
     line
 }
 
-/// Whether the team's harness takes its practices and its agents' settings, as the node keeps its `describe`: a harness
-/// that cannot be described is handed none, and its call fails on the same `describe` in `hand`.
-async fn agent_settings_of(node: &Node, hosted: &HostedTeam) -> AgentSettings {
+/// What the team's harness takes beyond the settings every harness takes, as the node keeps its `describe`: a harness
+/// that cannot be described is handed none of it, and its call fails on the same `describe` in `hand`.
+async fn handed_of(node: &Node, hosted: &HostedTeam) -> Handed {
     match node.runtime().described(hosted).await {
-        Ok(described) if described.has_feature(AGENT_SETTINGS_FEATURE) => AgentSettings::Handed,
-        _ => AgentSettings::LeftOut,
+        Ok(described) => Handed {
+            agent_settings: described.has_feature(AGENT_SETTINGS_FEATURE),
+            working_settings: described.has_feature(WORKING_SETTINGS_FEATURE),
+        },
+        Err(_) => Handed::NONE,
     }
 }
 

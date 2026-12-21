@@ -66,13 +66,13 @@ fn answer(outcome: Outcome) -> Answer {
         version: 3,
         at: now(),
         outcome,
-        settings: Some(settings_of(&hosted(), &definition(), AgentSettings::LeftOut).unwrap()),
+        settings: Some(settings_of(&hosted(), &definition(), Handed::NONE).unwrap()),
     }
 }
 
 #[test]
 fn the_settings_name_the_owner_each_participant_the_org_has_by_kind_the_custody_and_the_plan() {
-    let settings = settings_of(&hosted(), &definition(), AgentSettings::LeftOut).unwrap();
+    let settings = settings_of(&hosted(), &definition(), Handed::NONE).unwrap();
     assert_eq!(settings.owner, id("alice"));
     // `ghost` names an id the org lacks, and `board` is a reserved name: neither is handed.
     assert_eq!(
@@ -107,7 +107,7 @@ fn with_agent_settings() -> OrgDefinition {
 
 #[test]
 fn a_harness_that_takes_them_is_handed_the_teams_practices_and_each_agents_settings() {
-    let settings = settings_of(&hosted(), &with_agent_settings(), AgentSettings::Handed).unwrap();
+    let settings = settings_of(&hosted(), &with_agent_settings(), Handed::AGENT_SETTINGS).unwrap();
     assert_eq!(
         settings.practices.as_deref(),
         Some("One pull request for each ticket.")
@@ -129,7 +129,7 @@ fn a_harness_that_takes_them_is_handed_the_teams_practices_and_each_agents_setti
 
 #[test]
 fn a_harness_that_does_not_take_them_is_handed_the_settings_it_was_handed_before() {
-    let left_out = settings_of(&hosted(), &with_agent_settings(), AgentSettings::LeftOut).unwrap();
+    let left_out = settings_of(&hosted(), &with_agent_settings(), Handed::NONE).unwrap();
     assert_eq!(left_out.practices, None);
     assert!(left_out
         .participants
@@ -148,7 +148,7 @@ fn a_harness_that_does_not_take_them_is_handed_the_settings_it_was_handed_before
 fn a_change_of_a_brief_or_of_the_practices_makes_the_settings_due_again() {
     let applied = Answer {
         settings: Some(
-            settings_of(&hosted(), &with_agent_settings(), AgentSettings::Handed).unwrap(),
+            settings_of(&hosted(), &with_agent_settings(), Handed::AGENT_SETTINGS).unwrap(),
         ),
         ..answer(Outcome::Applied)
     };
@@ -160,12 +160,87 @@ fn a_change_of_a_brief_or_of_the_practices_makes_the_settings_due_again() {
         .map(|agent| agent.with_brief(Some("Plan the next month.".into())))
         .collect();
     briefed = briefed.with_agents(agents);
-    let changed = settings_of(&hosted(), &briefed, AgentSettings::Handed).unwrap();
+    let changed = settings_of(&hosted(), &briefed, Handed::AGENT_SETTINGS).unwrap();
     assert!(applied.is_due(Some(&changed), now()));
     let without_practices = with_agent_settings().with_units(vec![
         OrgUnit::new(id("app"), "App").with_team("https://alice.example")
     ]);
-    let changed = settings_of(&hosted(), &without_practices, AgentSettings::Handed).unwrap();
+    let changed = settings_of(&hosted(), &without_practices, Handed::AGENT_SETTINGS).unwrap();
+    assert!(applied.is_due(Some(&changed), now()));
+}
+
+fn with_working_settings(dispatch: &str) -> OrgDefinition {
+    let settings = agency_proto::working_settings::WorkingSettings::from([
+        (
+            "dispatch".to_owned(),
+            serde_json::json!({ "mode": dispatch }),
+        ),
+        ("storyPoints".to_owned(), serde_json::json!([1, 2, 3, 5, 8])),
+    ]);
+    agency_proto::org_units::lift(&definition())
+        .unwrap()
+        .with_units(vec![OrgUnit::new(id("app"), "App")
+            .with_team("https://alice.example")
+            .with_working_settings(settings)])
+}
+
+#[test]
+fn a_harness_that_takes_them_is_handed_its_teams_working_settings_as_the_definition_says_them() {
+    let settings = settings_of(
+        &hosted(),
+        &with_working_settings("pull"),
+        Handed::WORKING_SETTINGS,
+    )
+    .unwrap();
+    assert_eq!(
+        serde_json::to_value(&settings).unwrap()["workingSettings"],
+        serde_json::json!({ "dispatch": { "mode": "pull" }, "storyPoints": [1, 2, 3, 5, 8] })
+    );
+    assert_eq!(
+        settings.practices, None,
+        "the agents' settings are a feature of their own"
+    );
+}
+
+#[test]
+fn a_harness_that_does_not_take_them_is_handed_no_working_settings() {
+    for handed in [Handed::NONE, Handed::AGENT_SETTINGS] {
+        let settings = settings_of(&hosted(), &with_working_settings("pull"), handed).unwrap();
+        assert!(settings.working_settings.is_empty());
+        let json = serde_json::to_value(&settings).unwrap();
+        assert!(
+            json.get("workingSettings").is_none(),
+            "the bytes an older harness reads"
+        );
+    }
+}
+
+#[test]
+fn a_change_of_a_section_makes_the_settings_due_again() {
+    let applied = Answer {
+        settings: Some(
+            settings_of(
+                &hosted(),
+                &with_working_settings("pull"),
+                Handed::WORKING_SETTINGS,
+            )
+            .unwrap(),
+        ),
+        ..answer(Outcome::Applied)
+    };
+    let same = settings_of(
+        &hosted(),
+        &with_working_settings("pull"),
+        Handed::WORKING_SETTINGS,
+    )
+    .unwrap();
+    assert!(!applied.is_due(Some(&same), now()));
+    let changed = settings_of(
+        &hosted(),
+        &with_working_settings("push"),
+        Handed::WORKING_SETTINGS,
+    )
+    .unwrap();
     assert!(applied.is_due(Some(&changed), now()));
 }
 
@@ -181,7 +256,7 @@ fn an_account_that_only_hosts_teams_is_handed_as_no_participant() {
     host.kind = Some(agency_proto::org_units::MemberKind::Node);
     definition.people.push(host);
     let hosted = hosted().with_people([("runner".to_owned(), id("host"))].into());
-    let settings = settings_of(&hosted, &definition, AgentSettings::LeftOut).unwrap();
+    let settings = settings_of(&hosted, &definition, Handed::NONE).unwrap();
     assert_eq!(settings.participants, vec![]);
 }
 
@@ -189,7 +264,7 @@ fn an_account_that_only_hosts_teams_is_handed_as_no_participant() {
 fn the_custody_is_the_definitions_and_this_nodes_own_is_never_read() {
     let browsers = hosted().with_talk_custody(vec![Custody::Hardware, Custody::Browser]);
     assert_eq!(
-        settings_of(&browsers, &definition(), AgentSettings::LeftOut)
+        settings_of(&browsers, &definition(), Handed::NONE)
             .unwrap()
             .talk_custody,
         vec![Custody::Hardware],
@@ -197,7 +272,7 @@ fn the_custody_is_the_definitions_and_this_nodes_own_is_never_read() {
     );
     let files = hosted().with_talk_custody(vec![Custody::File]);
     assert_eq!(
-        settings_of(&files, &definition(), AgentSettings::LeftOut)
+        settings_of(&files, &definition(), Handed::NONE)
             .unwrap()
             .talk_custody,
         vec![Custody::Hardware],
@@ -208,7 +283,7 @@ fn the_custody_is_the_definitions_and_this_nodes_own_is_never_read() {
 #[test]
 fn applied_settings_are_handed_again_only_when_they_change() {
     let applied = answer(Outcome::Applied);
-    let same = settings_of(&hosted(), &definition(), AgentSettings::LeftOut).unwrap();
+    let same = settings_of(&hosted(), &definition(), Handed::NONE).unwrap();
     assert!(!applied.is_due(Some(&same), now() + Duration::days(30)));
     let changed = TeamSettings { plan: None, ..same };
     assert!(applied.is_due(Some(&changed), now()));
@@ -221,7 +296,7 @@ fn applied_settings_are_handed_again_only_when_they_change() {
 #[test]
 fn a_failure_is_handed_again_after_a_minute_a_refusal_after_half_an_hour_and_a_harness_without_the_op_after_five(
 ) {
-    let same = settings_of(&hosted(), &definition(), AgentSettings::LeftOut).unwrap();
+    let same = settings_of(&hosted(), &definition(), Handed::NONE).unwrap();
     let cases = [(false, AFTER_FAILURE), (true, AFTER_REFUSAL)];
     for (is_refusal, wait) in cases {
         let failed = answer(Outcome::NotApplied {
@@ -243,7 +318,7 @@ fn settings_that_cannot_be_worked_out_are_tried_again_only_once_they_can() {
         ..answer(Outcome::NotWorkedOut("wrong".into()))
     };
     assert!(!unworkable.is_due(None, now() + Duration::days(1)));
-    let same = settings_of(&hosted(), &definition(), AgentSettings::LeftOut).unwrap();
+    let same = settings_of(&hosted(), &definition(), Handed::NONE).unwrap();
     assert!(unworkable.is_due(Some(&same), now()));
 }
 
@@ -281,7 +356,7 @@ mod properties {
     fn settings(budget: u32) -> Option<TeamSettings> {
         (budget > 0).then(|| TeamSettings {
             plan: Some(TeamPlan::new(plan().allocation, budget)),
-            ..settings_of(&hosted(), &definition(), AgentSettings::LeftOut).unwrap()
+            ..settings_of(&hosted(), &definition(), Handed::NONE).unwrap()
         })
     }
 
