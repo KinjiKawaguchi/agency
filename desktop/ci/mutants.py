@@ -372,12 +372,7 @@ SEND_CASES = [
     ('stays-at-the-end', 'talk/conversation/entries.rs', 'self.sent_entry(shown.len() + offset, message, now, cx)', 'self.sent_entry(offset, message, now, cx)', 'a_message_the_node_took_stays_in_the_conversation_until_its_copy_takes_its_place'),
     ('stays-not-empty', 'talk/conversation/entries.rs', 'if conversation.entries.is_empty() && sent.is_empty() {', 'if conversation.entries.is_empty() {', 'a_read_that_fails_leaves_the_message_where_it_is'),
     ('stays-marked', 'talk/conversation/entries.rs', '.debug_selector(move || format!("entry-{index}-sending"))', '.debug_selector(move || format!("entry-{index}-sent"))', 'a_message_the_node_took_stays_in_the_conversation_until_its_copy_takes_its_place'),
-]
-for case in SEND_CASES:
-    run_case(case, "agency-desktop")
-
-# Voice input in the box: nothing is heard before the agreement, a send and leaving stop the listening, and only finished words go in.
-VOICE_CASES = [
+    # Voice input in the box: nothing is heard before the agreement, a send and leaving stop the listening, and only finished words go in.
     ('voice-agreement', 'talk/send/voice.rs', 'speech.recognizer.sends_audio_away() && !speech.agreement.is_given()', 'false',
      'a_recognizer_that_sends_the_audio_away_listens_only_after_the_person_agreed'),
     ('voice-agreement-kept', 'talk/send/voice.rs', 'speech.recognizer.sends_audio_away() && !speech.agreement.is_given()', 'speech.recognizer.sends_audio_away()',
@@ -407,7 +402,7 @@ VOICE_CASES = [
     ('voice-page-stops', 'talk/mod.rs', '        self.stop_listening(cx);\n', '',
      'leaving_the_conversation_or_the_page_stops_the_listening'),
 ]
-for case in VOICE_CASES:
+for case in SEND_CASES:
     run_case(case, "agency-desktop")
 
 SPEECH_CASES = [
@@ -423,4 +418,5 @@ SPEECH_CASES = [
      'an_ended_listening_is_a_problem_only_for_what_stops_it_unasked'),
 ]
 for case in SPEECH_CASES:
+    # mutants: skip next line: it only starts the speech crate's cases, which the desktop-mutants job runs and reports one by one
     run_case(case, "desktop-speech")
