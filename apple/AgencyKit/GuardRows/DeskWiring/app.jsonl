@@ -1,4 +1,3 @@
-{"kind":"required","file":"Shared/Shell/ShellScreen.swift","code":"scope: Bindable(model.router).deskScope,","why":"the desk is given the team it is asked to show"}
 {"kind":"required","file":"Shared/Native/NativeSession.swift","code":"signInAgain: SignInAgain(renew: { await renewal.run() }, renewedTokenRefused: { token in await renewal.renewedTokenRefused(token) })","why":"the desk's client runs the Access sign-in again when the node says to, and sends the request once more"}
 {"kind":"required","file":"Shared/Access/SignInRenewal.swift","code":"if tokens.current()?.value == token { tokens.clear() }","why":"a token the node refused after a sign-in made it is forgotten: nothing opens the sign-in again by itself"}
 {"kind":"required","file":"Shared/Access/SignInRenewal.swift","code":"if outcome != .signedIn { tokens.clear() }","why":"a sign-in that makes no token forgets the token the node refused, so that it is not sent again"}

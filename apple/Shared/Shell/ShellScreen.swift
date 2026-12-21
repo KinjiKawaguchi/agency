@@ -14,7 +14,7 @@ struct ShellScreen: View {
         case .desk:
             DeskScreen(
                 store: session.desk, pairing: session.pairing, notice: model.notice, openItemID: Bindable(model.router).openItemID,
-                scope: Bindable(model.router).deskScope, voice: voiceKit, onSignInAgain: signInAgain
+                voice: voiceKit, onSignInAgain: signInAgain
             )
         case .talk:
             TalkScreen(talk: talkKit, openConversation: Bindable(model.router).openConversation, onSignInAgain: signInAgain)

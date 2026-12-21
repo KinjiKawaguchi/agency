@@ -23,12 +23,6 @@ export const desk = {
   },
   inbox,
   pile: {
-    // The web no longer narrows the desk to one team; the Apple app's desk still does, and ties its words to these (SharedWordsTieTests).
-    scope: {
-      only: (label: string) => `Showing only ${label}.`,
-      unheld: (team: string) => `You do not have the team “${team}”. Every team is shown.`,
-      all: 'Show all teams',
-    },
     answerFor: (label: string) => `Answer for ${label}`,
     showMore: (count: number) => `Show ${count} more`,
   },
