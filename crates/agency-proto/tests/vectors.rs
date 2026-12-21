@@ -24,6 +24,9 @@ use common::read_vectors::*;
 use common::root_approval_vectors::root_approval_vectors;
 use common::unit_key_vectors::unit_keys_vectors;
 use common::weak_key_vectors::weak_keys_vectors;
+use common::working_settings_vectors::{
+    org_with_refused_working_settings, org_with_working_settings,
+};
 use common::*;
 
 #[test]
@@ -186,6 +189,14 @@ fn vectors_match_testdata() {
             ),
             ("heldApproval", held_approval_vectors(&key)),
             ("orgWithSharedKpi", org_with_shared_kpi(&key, &org)),
+            (
+                "orgWithWorkingSettings",
+                org_with_working_settings(&key, &in_units_signed),
+            ),
+            (
+                "orgWithWorkingSettingsRefused",
+                org_with_refused_working_settings(&key, &in_units_signed),
+            ),
         ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");

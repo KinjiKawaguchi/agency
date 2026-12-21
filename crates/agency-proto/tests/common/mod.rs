@@ -25,6 +25,7 @@ pub mod read_vectors;
 pub mod root_approval_vectors;
 pub mod unit_key_vectors;
 pub mod weak_key_vectors;
+pub mod working_settings_vectors;
 
 pub fn id(raw: &str) -> Id {
     Id::parse(raw).unwrap()
