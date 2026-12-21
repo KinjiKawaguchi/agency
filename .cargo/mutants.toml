@@ -64,6 +64,12 @@ exclude_re = [
   # whole run, never as a survivor; no bound in a test can turn a hang in every other envelope test into a failure
   # (agency-core team_moves.rs, agency#4919). The other `- with /` of the name, `now - at`, divides a time and does not compile.
   'team_moves\.rs:.*replace - with / in placed_at',
+  # `decided_version` walks back one version at a time, `at.body.version - 1`, while the version is one an agent's key
+  # signed. Divided by 1 it loads the same version again, which its agent still signs, and never ends: every read of a
+  # team whose latest version an agent signed hangs (served teams are worked out on each read), which cargo-mutants
+  # reports as a timeout of the whole run, never as a survivor; no bound in a test turns a hang in every other such test
+  # into a failure (agency-core served_teams.rs, agency#4919).
+  'served_teams\.rs:.*replace - with / in decided_version',
 ]
 
 # cfg(kani) harnesses are checked by Kani and their covers, not cargo test.
