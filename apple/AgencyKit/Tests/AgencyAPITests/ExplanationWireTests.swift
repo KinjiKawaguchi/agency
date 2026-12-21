@@ -105,6 +105,17 @@ struct ExplanationWireTests {
         #expect(rows.map(\.effect) == [nil, .better])
     }
 
+    @Test("a bar with a negative value refuses the explanation and the request stays: the protocol allows no negative value, and zero is a value")
+    func negativeBar() throws {
+        for value in [-1, -5, -1_000_000] {
+            let request = try explanation { $0["parts"] = [["type": "bars", "items": [["label": "a", "value": 5], ["label": "b", "value": value]]]] }
+            #expect(request.explanation == nil && request.title == "Add a second frontend agent" && request.options.count == 2, "\(value)")
+        }
+        let zero = try explanation { $0["parts"] = [["type": "bars", "items": [["label": "a", "value": 0]]]] }
+        guard case .bars(_, let items, _, _, _)? = zero.explanation?.parts.first else { Issue.record("no bars"); return }
+        #expect(items.map(\.value) == [0])
+    }
+
     @Test("bars with nothing but their items have no decimals, no maximum and no unit, and a value above the maximum is read as it is")
     func barsDefaults() throws {
         let request = try explanation { $0["parts"] = [["type": "bars", "items": [["label": "a", "value": 5], ["label": "b", "value": 2000]], "max": 1000]] }
