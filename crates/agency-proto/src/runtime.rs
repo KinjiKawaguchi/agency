@@ -90,6 +90,15 @@ pub enum RuntimeCall {
         )]
         #[ts(optional)]
         needs_members_below: Option<Vec<crate::needs::NeedsBelow>>,
+        /// The tickets the live sessions of the org's other teams work on (`TicketElsewhere`), each with its team and the time of the
+        /// view it is read from. Left out for a runtime that does not list `TICKETS_ELSEWHERE_FEATURE`, and when there is none.
+        #[serde(
+            default,
+            rename = "ticketsElsewhere",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[ts(optional)]
+        tickets_elsewhere: Option<Vec<crate::elsewhere::TicketElsewhere>>,
     },
     /// Answered with `Decided`.
     Decide { decision: RuntimeDecision },
@@ -405,6 +414,11 @@ impl Describe {
     /// Whether it takes `needsMembersBelow` with `view` (`NEEDS_BELOW_FEATURE`).
     pub fn takes_needs_below(&self) -> bool {
         self.has_feature(crate::needs::NEEDS_BELOW_FEATURE)
+    }
+
+    /// Whether it takes `ticketsElsewhere` with `view` (`TICKETS_ELSEWHERE_FEATURE`).
+    pub fn takes_tickets_elsewhere(&self) -> bool {
+        self.has_feature(crate::elsewhere::TICKETS_ELSEWHERE_FEATURE)
     }
 
     /// Whether it answers the same `writeId` once, so that a write that was not answered in time may be sent again.

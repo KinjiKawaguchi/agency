@@ -366,6 +366,18 @@ impl TeamRuntime for MemoryRuntime {
         true
     }
 
+    fn offer_tickets_elsewhere(
+        &self,
+        _team: &HostedTeam,
+        _elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere>,
+    ) {
+    }
+
+    /// It keeps nothing of what it is offered, so it makes no read of the other teams for it.
+    async fn takes_tickets_elsewhere(&self, _team: &HostedTeam) -> bool {
+        false
+    }
+
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.stall_if_asked(team).await;
         self.team_view(team, false)
