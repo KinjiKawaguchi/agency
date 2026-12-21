@@ -78,6 +78,20 @@ describe('the tasks of a unit', () => {
     expect(none.unavailable).toEqual([{ team: 'app', reason: undefined }])
   })
 
+  it('carry no code key for a reason the node gave without one, in the unit’s tasks and in the unit’s answer', () => {
+    const noCode = { ...answer, unavailable: [{ team: 'web', reason: 'the team’s node did not answer' }] }
+    const tasks = tasksOfUnit(noCode, ['app', 'web'])
+    expect(tasks.unavailable).toStrictEqual([{ team: 'web', reason: 'the team’s node did not answer' }])
+    expect(answerOfUnit(noCode, tasks).unavailable).toStrictEqual(noCode.unavailable)
+  })
+
+  it('leave a team with no reason out of the unit’s answer, which lists only what the node gave a reason for', () => {
+    const given = { ...answer, unavailable: [{ team: 'web', reason: 'the team’s node did not answer' }] }
+    const tasks = tasksOfUnit(given, ['app', 'unnamed', 'web'])
+    expect(tasks.unavailable.map((one) => one.team)).toEqual(['unnamed', 'web'])
+    expect(answerOfUnit(given, tasks).unavailable).toStrictEqual([{ team: 'web', reason: 'the team’s node did not answer' }])
+  })
+
   it('say that a unit has no team at all, which is not an empty board', () => {
     expect(tasksOfUnit(answer, []).hasTeam).toBe(false)
   })
