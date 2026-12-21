@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import type { Me } from '../../api/clientApi'
 import { useI18n } from '../../i18n'
 import { describeChange } from '../../rootchange/describe'
 import { useHeldNames } from '../../rootchange/useHeldNames'
 import { placeLabelOf } from './entries'
-import { HeldApprovalBox } from './held/HeldApprovalBox'
 import type { SignEntry } from './entries'
+
+// Approving from this browser is fetched only toward a root's node that takes approvals, so that the script every page loads does not carry it.
+const HeldApprovalBox = lazy(() => import('./held/HeldApprovalBox').then((module) => ({ default: module.HeldApprovalBox })))
 
 /**
  * A change that waits for the root key's signature, opened: the command that signs it on the root key's node, and, where that node takes approvals from the owner's devices,
@@ -39,7 +41,11 @@ export function SignDetail({ me, entry }: { me: Me; entry: SignEntry }) {
         </div>
         {isCopied ? <p className="hint">{text.detail.copied}</p> : null}
       </div>
-      <HeldApprovalBox me={me} change={entry.change} orgLabel={entry.orgLabel} />
+      {Array.isArray(me.rootApprovals) ? (
+        <Suspense fallback={null}>
+          <HeldApprovalBox me={me} change={entry.change} orgLabel={entry.orgLabel} />
+        </Suspense>
+      ) : null}
     </article>
   )
 }
