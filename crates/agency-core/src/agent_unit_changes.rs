@@ -164,3 +164,37 @@ fn mark_added(before: &OrgDefinition, body: &mut OrgDefinition, agent: &Id) {
         .collect();
     *body = body.clone().with_agents(agents);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agency_proto::org::Root;
+
+    fn id(raw: &str) -> Id {
+        Id::parse(raw).unwrap()
+    }
+
+    fn org() -> OrgDefinition {
+        let root = Root::new(id("alice"), AccountKey::from_seed([1; 32]).public());
+        OrgDefinition::new(id("acme"), "Acme".into(), root, "2026-11-01T00:00:00Z".into())
+    }
+
+    fn refusal_of(budget: u32) -> String {
+        let figures = UnitFigures {
+            budgets: vec![(id("app"), Some(budget))],
+            targets: vec![],
+        };
+        figures.apply(&mut org()).unwrap_err().message
+    }
+
+    #[test]
+    fn a_budget_above_the_most_a_plan_states_is_refused_and_the_most_itself_is_not() {
+        let above = format!("a weekly budget is at most {MAX_WEEKLY_BUDGET_USD} USD");
+        assert_eq!(refusal_of(MAX_WEEKLY_BUDGET_USD + 1), above);
+        assert_ne!(
+            refusal_of(MAX_WEEKLY_BUDGET_USD),
+            above,
+            "the most a plan states is a budget it may have (this org has no unit to give it to)"
+        );
+    }
+}
