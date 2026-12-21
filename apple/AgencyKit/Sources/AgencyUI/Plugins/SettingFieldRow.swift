@@ -51,8 +51,8 @@ struct SettingFieldRow: View {
                 .frame(minHeight: 88)
                 .padding(.horizontal, Theme.gutter - 5)
                 .padding(.vertical, 6)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.hairline))
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline))
                 .accessibilityLabel(field.label)
             Text(Ja.PluginSettings.linesHint + " · " + Ja.PluginSettings.lineCount(field.lineCount)).font(.footnote).foregroundStyle(.secondary)
         }
