@@ -93,7 +93,7 @@ new_repository() { # name -> prints the repository root
   mkdir -p "$root/apple/scripts" "$base/keys" "$base/fake"
   cp -R "$SCRIPTS/lib" "$root/apple/scripts/lib"
   cp "$SCRIPTS/register-bundle-id.sh" "$SCRIPTS/testflight.sh" "$root/apple/scripts/"
-  : > "$root/apple/ExportOptions.plist"
+  printf '<?xml version="1.0"?>\n<plist version="1.0">\n<dict>\n    <key>method</key>\n    <string>app-store-connect</string>\n</dict>\n</plist>\n' > "$root/apple/ExportOptions.plist"
   # The entitlements files that xcodegen writes from project.yml.
   mkdir -p "$root/apple/App" "$root/apple/Mac"
   for file in App Mac; do
@@ -369,6 +369,8 @@ check "the iPhone archive has no signing settings of its own: it is signed as th
 check "the archive step has the key flags" contains "$ARCHIVE" "-allowProvisioningUpdates -authenticationKeyPath $REAL_KEY -authenticationKeyID ABCDE12345 -authenticationKeyIssuerID 11111111-2222-3333-4444-555555555555"
 check "the export step has the key flags" contains "$EXPORT" "-allowProvisioningUpdates -authenticationKeyPath $REAL_KEY -authenticationKeyID ABCDE12345"
 check "it exports with ExportOptions.plist" contains "$EXPORT" "-exportOptionsPlist ExportOptions.plist"
+check "the iPhone export options are the committed file as it is: its archive names the team" [ -z "$(grep -F 'teamID' <<<"$(grep 'export options:' "$ROOT/../fake/log")")" ]
+check "and the options are what the fake export read" contains "$(grep 'export options:' "$ROOT/../fake/log")" "<string>app-store-connect</string>"
 check "the archive uses only the versions of the resolved file" contains "$ARCHIVE" "-onlyUsePackageVersionsFromResolvedFile"
 check "the pins of AgencyKit are in the generated project when it archives" contains "$LOG" 'archive pins: {"pins":["swift-crypto 5.2.0"]}'
 check "it archives before it exports" [ "$(grep -n 'xcodebuild' "$ROOT/../fake/log" | sed -n '1p' | grep -c archive)" -eq 1 ]
@@ -510,7 +512,9 @@ ARCHIVE=$(grep 'xcodebuild archive' "$ROOT/../fake/log")
 check "the Mac build succeeds" [ "$STATUS" -eq 0 ]
 check "it archives the Mac scheme for macOS" contains "$ARCHIVE" "-scheme AgencyMac -configuration Release -destination generic/platform=macOS"
 check "it sets the build number for the Mac too" contains "$ARCHIVE" "CURRENT_PROJECT_VERSION=202611251830"
-check "it exports with ExportOptions.plist for the Mac too" contains "$(grep 'xcodebuild -exportArchive' "$ROOT/../fake/log")" "-exportOptionsPlist ExportOptions.plist"
+check "it exports the Mac archive with the committed options and the team added: an ad hoc signature names none" contains "$(grep 'export options:' "$ROOT/../fake/log" | tr -s ' ')" "<key>teamID</key> <string>ABCDE12345</string> </dict>"
+check "the Mac export options keep the App Store method and the upload" contains "$(grep 'export options:' "$ROOT/../fake/log")" "<string>app-store-connect</string>"
+check "the Mac export is given the options written into the build folder, not the committed file" contains "$(grep 'xcodebuild -exportArchive' "$ROOT/../fake/log")" "/apple/build/ExportOptions.mac.plist"
 check "it says the Mac build is uploaded" contains "$OUTPUT" "build 202611251830 (macos) is uploaded"
 check "and records the platform of the build" contains "$(cat "$ROOT/apple/uploads.log")" "build 202611251830"$'\t'"platform macos"$'\t'"version"
 check "the Mac archive is not signed for development, but ad hoc, so that no registered Mac is needed" contains "$ARCHIVE" "CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-"
