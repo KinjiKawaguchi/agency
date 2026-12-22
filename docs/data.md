@@ -171,7 +171,9 @@ the next unlock. The first read after a sign-in tells nothing and only records w
 to a node. A disconnect removes both files and cancels the job; removing the app's data removes them too.
 
 A notification is the system's: it is kept until the person swipes it away, and it carries, for a tap to open what it is of, the ids of its org, team and request or agent, or the word for the devices page. A tap while the
-app is signed in opens that request, conversation or devices page once the app has read; a tap while no home is connected is dropped and is not kept for a later sign-in.
+app is signed in opens that request, conversation or devices page once the app has read. A tap while no home is connected connects the app by itself to the origin in `home`, with the sign-in already kept for it
+and nothing else, then opens the same; when no sign-in is kept for that home, or the node refuses it, the tap is dropped, the person is at the connection screen, and the two files are removed. A home that cannot
+be reached for now leaves them.
 
 ## Android message drafts
 

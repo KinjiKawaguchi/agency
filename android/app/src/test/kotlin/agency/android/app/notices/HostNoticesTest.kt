@@ -18,16 +18,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class HostNoticesTest {
-    private class Recorder : HostNotices {
-        val events = mutableListOf<String>()
-        override fun signedIn(origin: String) { events += "in $origin" }
-        override fun signedOut() { events += "out" }
-    }
-
     private fun settle() = shadowOf(Looper.getMainLooper()).idle()
 
     @Test fun aSignInIsToldToTheNoticesAndADisconnectEndsThem() {
-        val notices = Recorder()
+        val notices = FakeHostNotices()
         val model = HostModel(Admission { FakeNode() }, Enrollment(FakeKeys()), Dispatchers.Main, notices = notices)
         model.connect("https://example.test")
         settle()
@@ -38,7 +32,7 @@ class HostNoticesTest {
     }
 
     @Test fun aGuestIsNeverToldToTheNotices() {
-        val notices = Recorder()
+        val notices = FakeHostNotices()
         val guest = FakeNode().apply { snapshot = snapshot.copy(me = snapshot.me.copy(isGuest = true)) }
         val model = HostModel(Admission { guest }, Enrollment(FakeKeys()), Dispatchers.Main, notices = notices)
         model.connect("https://example.test")
@@ -50,7 +44,7 @@ class HostNoticesTest {
     }
 
     @Test fun aSignInThatFailsIsNeverToldToTheNotices() {
-        val notices = Recorder()
+        val notices = FakeHostNotices()
         val failing = FakeNode().apply { onInbox = { throw agency.android.app.admission.AdmissionUnavailable() } }
         val model = HostModel(Admission { failing }, Enrollment(FakeKeys()), Dispatchers.Main, notices = notices)
         model.connect("https://example.test")
