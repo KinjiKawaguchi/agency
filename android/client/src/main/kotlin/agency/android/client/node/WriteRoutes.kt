@@ -27,6 +27,8 @@ internal val WRITE_ROUTES: List<WriteRoute> = listOf(
     // A unit's target set, changed or taken out by the owner, held for the root key (organization.targets).
     WriteRoute(HttpMethod.POST, ::isTargetSetPath),
     WriteRoute(HttpMethod.POST, ::isTargetClearPath),
+    // Who may write to a team's agents, asked by the owner and held for the root key (organization.custody).
+    WriteRoute(HttpMethod.POST, ::isTalkCustodyPath),
     // A number of a KPI entered for a day (organization.outcomes).
     WriteRoute(HttpMethod.POST, ::isObservationPath),
     // A signed decision (inbox) and a signed message of a talk (talk).

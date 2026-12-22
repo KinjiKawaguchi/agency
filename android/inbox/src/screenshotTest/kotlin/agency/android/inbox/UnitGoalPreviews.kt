@@ -1,5 +1,6 @@
 package agency.android.inbox
 
+import agency.android.client.organization.changes.OrgChangeWrite
 import android.content.res.Configuration
 import agency.android.client.node.Failure
 import agency.android.client.organization.*
@@ -53,8 +54,8 @@ private val goalChart = OrganizationChart("acme", "Acme", 1, 2, null, null, list
 /** A source that is never asked: a preview draws what the node has answered, and sends nothing. */
 private object NoTargetChanges : UnitTargetChanges {
     override fun read(org: String, unit: String) = TargetChangesRead.Denied
-    override fun set(org: String, unit: String, kpi: String, value: String, by: String) = TargetWrite.NotKnown
-    override fun clear(org: String, unit: String, kpi: String) = TargetWrite.NotKnown
+    override fun set(org: String, unit: String, kpi: String, value: String, by: String) = OrgChangeWrite.NotKnown
+    override fun clear(org: String, unit: String, kpi: String) = OrgChangeWrite.NotKnown
 }
 
 /** The owner's tab as the node answered it: every KPI of the definition, and the changes that wait for the root key. */
