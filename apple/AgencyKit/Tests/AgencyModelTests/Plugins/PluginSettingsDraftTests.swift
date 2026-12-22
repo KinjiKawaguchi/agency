@@ -45,4 +45,53 @@ struct PluginSettingsDraftTests {
         draft.marks = true
         #expect(draft.input.onBroken == ["mark", "notify"])
     }
+    private func twoRules(held: String) throws -> Panel {
+        try JSONDecoder().decode(Panel.self, from: Data(#"{"plugin":"p","label":"P","reads":"r","unit":"dev","everySeconds":3600,"state":"ok","parts":[],"rules":[{"rule":"slow","label":"S","kind":"atMost","unit":"seconds","state":"ok","limit":"7200"},{"rule":"cover","label":"C","kind":"atLeast","unit":"percent","state":"ok","limit":"95"},{"rule":"odd","label":"O","kind":"between","unit":"count","state":"ok","limit":"3"}],"onBroken":[],"limits":\#(held)}"#.utf8))
+    }
+
+    @Test("a limit typed is sent in the rule's unit, one removed is dropped, one the sheet cannot set stays as held, and one set where there was none comes last")
+    func limitsChange() throws {
+        var draft = try #require(PluginSettingsDraft(panel: twoRules(held: #"[{"rule":"slow","limit":"7200"},{"rule":"odd","limit":"3"}]"#), in: "dev"))
+        #expect(draft.rules.map(\.rule) == ["slow", "cover"], "a rule of a kind this release does not know is not offered")
+        #expect(draft.rules[0].entry == "2" && draft.rules[0].duration == .hour, "7200 seconds is shown as 2 hours")
+        #expect(draft.input.limits == [RuleLimit(rule: "slow", limit: "7200"), RuleLimit(rule: "odd", limit: "3")], "a field left as it was sends what was held")
+        draft.rules[0].entry = "3"
+        draft.rules[1].entry = "99.50"
+        #expect(draft.input.limits == [RuleLimit(rule: "slow", limit: "10800"), RuleLimit(rule: "odd", limit: "3"), RuleLimit(rule: "cover", limit: "99.5")])
+        draft.rules[0].entry = ""
+        #expect(draft.input.limits == [RuleLimit(rule: "odd", limit: "3"), RuleLimit(rule: "cover", limit: "99.5")], "emptied: the owner's limit is gone")
+    }
+
+    @Test("a limit that is not taken stops the save, and what is held is not touched meanwhile")
+    func limitProblem() throws {
+        var draft = try #require(PluginSettingsDraft(panel: twoRules(held: #"[{"rule":"cover","limit":"90"}]"#), in: "dev"))
+        #expect(draft.canSave)
+        draft.rules[1].entry = "ninety"
+        #expect(!draft.canSave && draft.rules[1].problem == .notANumber)
+        #expect(draft.input.limits == [RuleLimit(rule: "cover", limit: "90")])
+        draft.rules[1].entry = "90"
+        #expect(draft.canSave)
+        #expect(draft.input.limits == [RuleLimit(rule: "cover", limit: "90")])
+    }
+
+    @Test("a rule with no limit of the owner's shows the plugin's own as what stands, and none once the owner has one")
+    func standing() throws {
+        let none = try #require(PluginSettingsDraft(panel: twoRules(held: "[]"), in: "dev"))
+        #expect(none.rules.map(\.standing) == ["7200", "95"])
+        #expect(none.rules.map(\.hasEntry) == [false, false])
+        let own = try #require(PluginSettingsDraft(panel: twoRules(held: #"[{"rule":"cover","limit":"90"}]"#), in: "dev"))
+        #expect(own.rules.map(\.standing) == ["7200", nil])
+        #expect(own.rules.map(\.hasEntry) == [false, true])
+    }
+    @Test("a limit the node holds that the sheet could not type back (a duration too long for its exact work) is sent as held while its field is left alone, and is not a problem")
+    func heldBeyondTyping() throws {
+        var draft = try #require(PluginSettingsDraft(panel: panel(held: #","onBroken":[],"limits":[{"rule":"slow","limit":"123456789"}]"#), in: "dev"))
+        #expect(draft.rules[0].entry == "123456789" && draft.rules[0].duration == .second)
+        #expect(draft.canSave && draft.rules[0].problem == nil)
+        #expect(draft.input.limits == [RuleLimit(rule: "slow", limit: "123456789")])
+        draft.rules[0].entry = "123456789"
+        #expect(draft.input.limits == [RuleLimit(rule: "slow", limit: "123456789")], "typing back what stood is leaving it")
+        draft.rules[0].entry = "12345678"
+        #expect(!draft.canSave && draft.rules[0].problem == .outOfRange)
+    }
 }

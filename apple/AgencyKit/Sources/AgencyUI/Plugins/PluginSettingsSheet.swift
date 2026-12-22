@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The sheet of a plugin's settings on a unit (the owner's mock, 「‹name›の設定」): how often it is read, and what a broken rule does, which is to mark the unit in the tree (the one thing
+/// The sheet of a plugin's settings on a unit (the owner's mock, 「‹name›の設定」): how often it is read, the limits of its rules, and what a broken rule does, which is to mark the unit in the tree (the one thing
 /// the node takes in this version). 保存する sends the attachment again with what was chosen and what the node gave back as it came.
 struct PluginSettingsSheet: View {
     let store: UnitPluginsStore
@@ -21,6 +21,7 @@ struct PluginSettingsSheet: View {
             VStack(alignment: .leading, spacing: Theme.spacing) {
                 Text(Ja.Plugins.settingsTitle(name)).font(.title3.weight(.semibold)).wrapping()
                 interval
+                limits
                 marking
                 if let failure { Text(failure).font(.subheadline).wrapping().notice(Theme.danger) }
                 buttons
@@ -44,6 +45,17 @@ struct PluginSettingsSheet: View {
         }
     }
 
+    @ViewBuilder
+    private var limits: some View {
+        if !draft.rules.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(Ja.PluginLimits.title).font(.footnote).foregroundStyle(.secondary)
+                ForEach($draft.rules) { $field in RuleLimitRow(field: $field) }
+                Text(Ja.PluginLimits.note).font(.footnote).foregroundStyle(.secondary).wrapping()
+            }
+        }
+    }
+
     private var marking: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(Ja.Plugins.onBrokenLabel).font(.footnote).foregroundStyle(.secondary)
@@ -56,7 +68,7 @@ struct PluginSettingsSheet: View {
             Button(action: save) { Text(Ja.Plugins.save).font(.headline).frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-                .disabled(isSaving)
+                .disabled(isSaving || !draft.canSave)
             Button { dismiss() } label: { Text(Ja.Plugins.cancel).font(.headline).frame(maxWidth: .infinity) }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
