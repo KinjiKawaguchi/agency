@@ -23,6 +23,7 @@ import agency.android.app.settings.speed.hostSpeed
 import agency.android.app.settings.speed.speedSettingsRow
 import agency.android.app.settings.recovery.recoveryKeySettingsRow
 import agency.android.settings.members.MembersState
+import agency.android.app.settings.notices.hostAppNoticesRow
 import agency.android.app.settings.voice.hostVoiceRow
 import agency.android.settings.SettingsGroup
 import agency.android.settings.SettingsRow
@@ -49,22 +50,22 @@ internal fun HostSettings(
 ) {
     val words = SettingsWords.forLanguage(LocalConfiguration.current.locales[0].language)
     val reads = SettingsReads(hostDevices(state), hostMembers(state), hostHistory(state), hostDestinations(state), hostPlugins(state), unitLoader(state), hostRecoveryKeys(state), hostSpeed(state))
-    SettingsScreen(settingsSections(state, words, hostVoiceRow(enabled), reads, state.decisions?.removal, onOpenInbox, rememberHeldNames(state), LocalConfiguration.current.locales[0], onAddToOrg, onChangeHome), words, enabled, openRow = openRow, onAskAnswered = onAskAnswered)
+    SettingsScreen(settingsSections(state, words, hostVoiceRow(enabled), reads, state.decisions?.removal, onOpenInbox, rememberHeldNames(state), LocalConfiguration.current.locales[0], onAddToOrg, onChangeHome, hostAppNoticesRow(state, enabled, words)), words, enabled, openRow = openRow, onAskAnswered = onAskAnswered)
 }
 
 /**
- * The groups in the order the list draws them, and the rows each has: the account's devices, the node's for a member whose node can say its version, the owner's people and history, where notices are sent, the voice row.
+ * The groups in the order the list draws them, and the rows each has: the account's devices, the node's for a member whose node can say its version, the owner's people and history, this app's notices and where the node sends notices, the voice row.
  */
 internal fun settingsSections(
     state: HostState, words: SettingsWords, voice: SettingsRow, reads: SettingsReads,
     removal: agency.android.app.devices.DeviceRemovalController? = null, onOpenInbox: () -> Unit = {},
     heldNames: agency.android.client.held.HeldNames? = agency.android.client.held.HeldNames.NONE,
-    locale: java.util.Locale = java.util.Locale.getDefault(), onAddToOrg: (String) -> Unit = {}, onChangeHome: () -> Unit = {},
+    locale: java.util.Locale = java.util.Locale.getDefault(), onAddToOrg: (String) -> Unit = {}, onChangeHome: () -> Unit = {}, appNotices: SettingsRow? = null,
 ): List<SettingsSection> = listOf(
     SettingsSection(SettingsGroup.SECURITY, securityRows(devicesSettingsRow(reads.devices, words, removal, orgNamesOf(state), onOpenInbox, onAddToOrg), confirmSettingsRow(state.decisions?.session, words), recoveryKeySettingsRow(reads.recoveryKeys, words))),
     SettingsSection(SettingsGroup.CONNECTIONS, listOfNotNull(accountSettingsRow(state, words, onChangeHome), nodeSettingsRow(state, words), speedSettingsRow(reads.speed, state, words, locale))),
     SettingsSection(SettingsGroup.ORG, listOfNotNull(membersSettingsRow(reads.members, words, heldNames), historySettingsRow(reads.history, words), pluginsSettingsRow(reads.plugins, reads.unitLoader, words))),
-    SettingsSection(SettingsGroup.NOTICES, listOfNotNull(noticesSettingsRow(reads.destinations, words))),
+    SettingsSection(SettingsGroup.NOTICES, listOfNotNull(appNotices, noticesSettingsRow(reads.destinations, words))),
     SettingsSection(SettingsGroup.INPUT, listOf(voice)),
 )
 

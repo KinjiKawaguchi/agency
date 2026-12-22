@@ -39,6 +39,14 @@ for (const language of ['en', 'ja']) {
     'devices.requests.open': 'インボックスで確かめる',
     // The inbox's pairing card says this while a request waits (pairing_waiting); the web's sentence adds that the screen switches by itself, which the settings do not do.
     'devices.lacking.waiting': 'このアプリの承認を待っています',
+    // The notices this app makes on its own (agency#5261): the web has no such switches. The kinds are the iPhone's words, and the lead approved the rest.
+    'rows.appNotices': 'このアプリの通知',
+    'about.appNotices': 'アプリを閉じているときも通知します。',
+    'appNotices.request': 'リクエストがあなたを待っているとき',
+    'appNotices.reply': 'エージェントが返信したとき',
+    'appNotices.device': 'ブラウザやアプリが追加を待っているとき',
+    'appNotices.systemOff': 'Android の設定で通知がオフです。オンにするまで、アプリを閉じているときは知らせられません。',
+    'appNotices.openSettings': '設定を開く',
   } : {
     'devices.thisDevice': 'this device',
     'devices.remove.joinTwo': ' and ',
@@ -53,6 +61,13 @@ for (const language of ['en', 'ja']) {
     'devices.requests.lead': 'A request to add a new browser or app reaches your inbox.',
     'devices.requests.open': 'Check in the inbox',
     'devices.lacking.waiting': 'Waiting for device approval',
+    'rows.appNotices': 'Notifications of this app',
+    'about.appNotices': 'Notifies you also while the app is closed.',
+    'appNotices.request': 'When a request is waiting for you',
+    'appNotices.reply': 'When an AI agent replies',
+    'appNotices.device': 'When a browser or app is waiting to be added',
+    'appNotices.systemOff': 'Notifications are off in Android settings. Until you turn them on, the app cannot tell you anything while it is closed.',
+    'appNotices.openSettings': 'Open settings',
   }
   const { metrics } = await import(new URL(`../../web/src/i18n/${language}/metrics.ts`, import.meta.url))
   // The node's speed row: the web's words for what the node measured; the row's own line is the first half of the web's (the owner's answer to xweg: Android measures nothing of its own).

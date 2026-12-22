@@ -58,8 +58,10 @@ class NoticeRunTest {
     private val home get() = NoticeHomeFile(File(folder.root, "home"))
     private val told get() = ToldFiles(File(folder.root, "told.json"))
 
+    private var on = NoticeKind.entries.toSet()
+
     private fun run(credentials: Credentials, node: HomeNode): NoticeRunResult =
-        NoticeRun(home, credentials, told, { _, _ -> node }, { if (it.isNotEmpty()) posted += it }).run()
+        NoticeRun(home, credentials, told, { _, _ -> node }, { if (it.isNotEmpty()) posted += it }, { on }).run()
 
     private fun signedIn() = Credentials(KeptCredential(address, "alice", "token-1"))
 
@@ -111,6 +113,18 @@ class NoticeRunTest {
         node.devices = DeviceList(listOf(OrgDevices("acme", emptyList())), listOf(DeviceRequest("key", "d-9", "123456", "Pixel", "hardware")))
         assertEquals(NoticeRunResult.Told(1), run(signedIn(), node))
         assertEquals(listOf(Notice.Device("device/d-9", "Pixel")), posted.single())
+    }
+
+    @Test fun aKindThatIsTurnedOffMakesNoNoticeAndDoesNotComeBackWhenItIsTurnedOn() {
+        home.write(address.origin)
+        val node = FakeNode()
+        run(signedIn(), node)
+        on = NoticeKind.entries.toSet() - NoticeKind.DEVICE
+        node.devices = DeviceList(listOf(OrgDevices("acme", emptyList())), listOf(DeviceRequest("key", "d-9", "123456", "Pixel", "hardware")))
+        assertEquals(NoticeRunResult.Told(0), run(signedIn(), node))
+        on = NoticeKind.entries.toSet()
+        assertEquals(NoticeRunResult.Told(0), run(signedIn(), node))
+        assertTrue(posted.isEmpty())
     }
 
     @Test fun aReplyIsToldWithoutAnyWordOfIt() {

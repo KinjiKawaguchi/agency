@@ -2,8 +2,11 @@ package agency.android.app.notices
 
 import agency.android.app.BuildConfig
 import agency.android.app.admission.ClientHomeNode
+import agency.android.app.admission.HomeNode
+import agency.android.app.admission.credentials.CredentialStore
 import agency.android.app.admission.credentials.androidCredentialStore
 import agency.android.client.node.AppRelease
+import agency.android.client.node.NodeAddress
 import agency.android.client.node.NodeClient
 import android.content.Context
 import androidx.work.Constraints
@@ -26,6 +29,11 @@ internal fun noticeFolder(context: Context) = File(context.noBackupFilesDir, "no
 
 internal fun noticeHomeFile(context: Context) = NoticeHomeFile(File(noticeFolder(context), "home"))
 internal fun toldFiles(context: Context) = ToldFiles(File(noticeFolder(context), "told.json"))
+internal fun noticeKindsFile(context: Context) = NoticeKindsFile(File(noticeFolder(context), "kinds"))
+
+/** A run over this device's own files, the kinds turned off among them; how it reaches the node and how it posts are given. */
+internal fun noticeRun(context: Context, credentials: CredentialStore, node: (NodeAddress, String) -> HomeNode, post: (List<Notice>) -> Unit) =
+    NoticeRun(noticeHomeFile(context), credentials, toldFiles(context), node, post, noticeKindsFile(context)::on)
 
 /** What runs while the app is closed. It tells nothing, and reads nothing, unless the app's notifications are allowed. */
 class NoticeWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
@@ -33,8 +41,8 @@ class NoticeWorker(context: Context, parameters: WorkerParameters) : Worker(cont
         val poster = NoticePoster(applicationContext)
         if (poster.isAllowed()) {
             val release = AppRelease(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString())
-            NoticeRun(
-                noticeHomeFile(applicationContext), androidCredentialStore(applicationContext), toldFiles(applicationContext),
+            noticeRun(
+                applicationContext, androidCredentialStore(applicationContext),
                 { address, token -> ClientHomeNode(NodeClient.admitted(address, release, token)) }, poster::post,
             ).run()
         }
