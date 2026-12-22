@@ -12,20 +12,29 @@ internal data class Observed(
     val replies: List<ObservedReplies>?,
 )
 
-internal data class ObservedRequest(val key: String, val teamLabel: String, val title: String)
+internal data class ObservedRequest(val target: NoticeTarget.Request, val teamLabel: String, val title: String) {
+    val key: String get() = "${target.org}/${target.team}/${target.request}"
+}
 internal data class ObservedDevice(val id: String, val label: String)
 
 /** `unread` is the node's count of the agent's replies after the read mark of the conversation. */
-internal data class ObservedReplies(val place: String, val agentLabel: String, val unread: Long)
+internal data class ObservedReplies(val target: NoticeTarget.Conversation, val agentLabel: String, val unread: Long) {
+    val place: String get() = "${target.org}/${target.team}/${target.talkWith}"
+}
 
 /** A notice of the system. A label or a title that the node keeps off notifications is null, and never a word of a reply is in one. */
 internal sealed interface Notice {
     /** What makes two notices the same one: a second read of the same thing replaces the notification and does not stack a copy. */
     val tag: String
 
-    data class Reply(override val tag: String, val agentLabel: String?) : Notice
-    data class Request(override val tag: String, val teamLabel: String?, val title: String?) : Notice
-    data class Device(override val tag: String, val label: String?) : Notice
+    /** Where a tap on the notice goes. */
+    val target: NoticeTarget
+
+    data class Reply(override val tag: String, val agentLabel: String?, override val target: NoticeTarget.Conversation) : Notice
+    data class Request(override val tag: String, val teamLabel: String?, val title: String?, override val target: NoticeTarget.Request) : Notice
+    data class Device(override val tag: String, val label: String?) : Notice {
+        override val target: NoticeTarget get() = NoticeTarget.Devices
+    }
 }
 
 /** What was told, kept on the device and never sent to a node. */
@@ -49,9 +58,9 @@ internal fun plan(observed: Observed, told: Told?): Plan {
 
     val notices = buildList {
         if (before != null) {
-            requests.filter { it.key !in before.requests }.forEach { add(Notice.Request("request/${it.key}", it.teamLabel.unlessHidden(observed), it.title.unlessHidden(observed))) }
+            requests.filter { it.key !in before.requests }.forEach { add(Notice.Request("request/${it.key}", it.teamLabel.unlessHidden(observed), it.title.unlessHidden(observed), it.target)) }
             devices?.filter { it.id !in before.devices }?.forEach { add(Notice.Device("device/${it.id}", it.label.unlessHidden(observed))) }
-            replies?.filter { it.unread > (before.replies[it.place] ?: 0L) }?.forEach { add(Notice.Reply("reply/${it.place}", it.agentLabel.unlessHidden(observed))) }
+            replies?.filter { it.unread > (before.replies[it.place] ?: 0L) }?.forEach { add(Notice.Reply("reply/${it.place}", it.agentLabel.unlessHidden(observed), it.target)) }
         }
     }
     val next = Told(

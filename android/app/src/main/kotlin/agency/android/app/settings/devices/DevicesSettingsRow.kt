@@ -20,6 +20,9 @@ import agency.android.client.pairing.DeviceList
 @Composable
 internal fun hostDevices(state: HostState): DevicesState? = state.devices?.let { rememberDevices(it) }
 
+/** The id of the devices row in the settings, which a tap on a notice of a device that asks to be added opens. */
+internal const val DEVICES_ROW = "browsers"
+
 /**
  * The row of the browsers and apps that sign, for a member (the web offers it to everyone). Its value is how many the account has, from the list as it was read: a bar while it is read, and
  * 「読み込めません」 when it could not be. The pairing of this app stays in the inbox, where it is built: the row names the orgs that do not hold this app's key and hands one over to the inbox's card ([onAddToOrg]); the removal of a device is [removal]'s, and a list without one offers none.
@@ -33,7 +36,7 @@ internal fun devicesSettingsRow(
         Reading.Loading -> Reading.Loading
         is Reading.Partial, is Reading.Unreadable -> Reading.Unreadable(emptyList())
     }
-    return SettingsRow("browsers", words.text("rows.browsers"), words.text("about.browsers"), value) {
+    return SettingsRow(DEVICES_ROW, words.text("rows.browsers"), words.text("about.browsers"), value) {
         when (reading) {
             is Reading.Complete ->
                 if (removal == null) DevicesPane(reading.value, Modifier.weight(1f))

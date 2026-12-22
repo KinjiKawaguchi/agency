@@ -10,9 +10,9 @@ class NoticePlanTest {
         hides: Boolean = false, account: String = "alice",
     ) = Observed(account, hides, requests, devices, replies)
 
-    private val request = ObservedRequest("acme/app/r-1", "App", "Ship it")
+    private val request = ObservedRequest(NoticeTarget.Request("acme", "app", "r-1"), "App", "Ship it")
     private val device = ObservedDevice("d-1", "Pixel")
-    private val replies = ObservedReplies("acme/app/coder", "Coder", 1)
+    private val replies = ObservedReplies(NoticeTarget.Conversation("acme", "app", "coder"), "Coder", 1)
     private val nothing = Told("alice", emptySet(), emptySet(), emptyMap())
 
     @Test fun theFirstReadTellsNothingAndRecordsWhatIsThere() {
@@ -29,7 +29,7 @@ class NoticePlanTest {
 
     @Test fun aNewRequestIsToldOnceAndNotAgainWhileItWaits() {
         val first = plan(observed(listOf(request)), nothing)
-        assertEquals(listOf(Notice.Request("request/acme/app/r-1", "App", "Ship it")), first.notices)
+        assertEquals(listOf(Notice.Request("request/acme/app/r-1", "App", "Ship it", NoticeTarget.Request("acme", "app", "r-1"))), first.notices)
         assertTrue(plan(observed(listOf(request)), first.told).notices.isEmpty())
     }
 
@@ -49,7 +49,7 @@ class NoticePlanTest {
         val told = Told("alice", emptySet(), emptySet(), mapOf("acme/app/coder" to 1L))
         assertTrue(plan(observed(replies = listOf(replies)), told).notices.isEmpty())
         val more = plan(observed(replies = listOf(replies.copy(unread = 2))), told)
-        assertEquals(listOf(Notice.Reply("reply/acme/app/coder", "Coder")), more.notices)
+        assertEquals(listOf(Notice.Reply("reply/acme/app/coder", "Coder", NoticeTarget.Conversation("acme", "app", "coder"))), more.notices)
         assertEquals(2L, more.told.replies.getValue("acme/app/coder"))
     }
 
@@ -77,11 +77,14 @@ class NoticePlanTest {
         val told = plan(observed(), nothing).told
         val notices = plan(observed(listOf(request), listOf(device), listOf(replies), hides = true), told).notices
         assertEquals(
-            listOf(Notice.Request("request/acme/app/r-1", null, null), Notice.Device("device/d-1", null), Notice.Reply("reply/acme/app/coder", null)), notices)
+            listOf(
+                Notice.Request("request/acme/app/r-1", null, null, NoticeTarget.Request("acme", "app", "r-1")), Notice.Device("device/d-1", null),
+                Notice.Reply("reply/acme/app/coder", null, NoticeTarget.Conversation("acme", "app", "coder")),
+            ), notices)
     }
 
     @Test fun whatIsKeptIsBounded() {
-        val many = (1..TOLD_LIMIT + 50).map { ObservedRequest("acme/app/r-$it", "App", "T") }
+        val many = (1..TOLD_LIMIT + 50).map { ObservedRequest(NoticeTarget.Request("acme", "app", "r-$it"), "App", "T") }
         assertEquals(TOLD_LIMIT, plan(observed(many), nothing).told.requests.size)
     }
 }

@@ -1,0 +1,116 @@
+package agency.android.app.desk
+
+import agency.android.app.FakeKeys
+import agency.android.app.FakeNode
+import agency.android.app.admission.Admission
+import agency.android.app.admission.ConversationHomeNode
+import agency.android.app.admission.HomeNode
+import agency.android.app.lookOrNotYet
+import agency.android.app.waitForText
+import agency.android.app.enrollment.Enrollment
+import agency.android.app.notices.NoticeTarget
+import agency.android.client.talk.ConversationKey
+import agency.android.client.talk.Conversations
+import agency.android.inbox.InboxTheme
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** A tap on a notice reaches the screen it names, through the host's own model and screen. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "en-w390dp-h844dp")
+class HostNoticeTapTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val fake = FakeNode()
+    private val request = fake.snapshot.requests.first().key
+
+    private fun connected(node: HomeNode = fake): HostModel {
+        val model = HostModel(Admission { node }, Enrollment(FakeKeys()), Dispatchers.Main)
+        compose.setContent { InboxTheme { HostScreen(model) } }
+        compose.runOnIdle { model.connect("http://127.0.0.1:4700") }
+        compose.waitForText("Make a key?")
+        return model
+    }
+
+    /** Waits for a condition of the model, with a look at the screen in each try: the look is what lets the model's own work run in this harness. */
+    private fun until(condition: () -> Boolean) =
+        compose.waitUntil(5_000) { lookOrNotYet { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); condition() } }
+
+    @Test fun aTapOnARequestOpensThatRequest() {
+        val model = connected()
+        compose.runOnIdle { model.noticeTapped(NoticeTarget.Request(request.org, request.team, request.request)) }
+        until { model.state.value.selected != null }
+        compose.runOnIdle {
+            assertEquals("request:${request.org}:${request.team}:${request.request}", model.state.value.selected)
+            assertNull(model.noticeTarget.value)
+        }
+    }
+
+    @Test fun aTapOnARequestThatIsGoneOpensNothingAndIsNotKept() {
+        val model = connected()
+        compose.runOnIdle { model.noticeTapped(NoticeTarget.Request(request.org, request.team, "gone")) }
+        until { model.noticeTarget.value == null }
+        compose.runOnIdle { assertNull(model.state.value.selected) }
+    }
+
+    @Test fun aTapOnTheDevicesOpensTheDevicesRowOfTheSettings() {
+        val model = connected()
+        compose.runOnIdle { model.noticeTapped(NoticeTarget.Devices) }
+        compose.waitUntil(5_000) { lookOrNotYet { compose.onAllNodesWithTag("settings-back").fetchSemanticsNodes().isNotEmpty() } }
+        compose.onNodeWithTag("settings-back").assertExists()
+        compose.runOnIdle { assertNull(model.noticeTarget.value) }
+    }
+
+    @Test fun aTapOnAConversationOpensItInTheTalk() {
+        TalkTestNode().use { server ->
+            val node = object : HomeNode by fake, ConversationHomeNode {
+                override fun conversations(): Conversations = server.client()
+            }
+            val model = connected(node)
+            compose.runOnIdle { model.noticeTapped(NoticeTarget.Conversation("acme", "app", "writer")) }
+            until { model.talk.state.value.selected == ConversationKey("acme", "app", "writer") }
+            compose.runOnIdle {
+                assertTrue(model.talk.state.value.visible)
+                assertNull(model.noticeTarget.value)
+            }
+        }
+    }
+
+    @Test fun aTapWhileTheHomeIsBeingConnectedOpensOnceItIsRead() {
+        val model = HostModel(Admission { fake }, Enrollment(FakeKeys()), Dispatchers.Main)
+        compose.setContent { InboxTheme { HostScreen(model) } }
+        compose.runOnIdle {
+            model.connect("http://127.0.0.1:4700")
+            model.noticeTapped(NoticeTarget.Request(request.org, request.team, request.request))
+        }
+        until { model.state.value.selected != null }
+        compose.runOnIdle { assertEquals("request:${request.org}:${request.team}:${request.request}", model.state.value.selected) }
+    }
+
+    @Test fun aTapWhileTheHostReadsAgainWaitsForTheReadAndThenOpens() {
+        // The model's reads run on a dispatcher that is held, so that a read does not end until the test lets it.
+        val reads = kotlinx.coroutines.test.TestCoroutineScheduler()
+        val model = HostModel(Admission { fake }, Enrollment(FakeKeys()), kotlinx.coroutines.test.StandardTestDispatcher(reads))
+        compose.setContent { InboxTheme { HostScreen(model) } }
+        compose.runOnIdle { model.connect("http://127.0.0.1:4700"); reads.advanceUntilIdle() }
+        compose.waitForText("Make a key?")
+        compose.runOnIdle { model.refresh(); model.noticeTapped(NoticeTarget.Request(request.org, request.team, request.request)) }
+        // The read is held: the screen has had its looks and the tap is still waiting, not answered with nothing.
+        repeat(5) { compose.onAllNodes(isRoot()).fetchSemanticsNodes() }
+        compose.runOnIdle { assertEquals(NoticeTarget.Request(request.org, request.team, request.request), model.noticeTarget.value) }
+        compose.runOnIdle { reads.advanceUntilIdle() }
+        until { model.state.value.selected != null }
+        compose.runOnIdle { assertEquals("request:${request.org}:${request.team}:${request.request}", model.state.value.selected) }
+    }
+}
