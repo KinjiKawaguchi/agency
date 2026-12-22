@@ -135,6 +135,8 @@
   "appNotices.heldChange": "署名の申し出があったとき",
   "appNotices.systemOff": "Android の設定で通知がオフです。オンにするまで、アプリを閉じているときは知らせられません。",
   "appNotices.openSettings": "設定を開く",
+  "appNotices.always": "常時接続",
+  "appNotices.alwaysAbout": "オンの間、ホームノードを約 30 秒ごとに確かめて、早く知らせます。電池を多く使います。端末が眠っている間や、端末がこの接続を止めたときは、遅れます。",
   "rows.recoveryKey": "復旧の鍵",
   "about.recoveryKey": "組織の鍵をなくしたときに、組織を取り戻す鍵があるかどうかです。",
   "values.keyMade": "あります",

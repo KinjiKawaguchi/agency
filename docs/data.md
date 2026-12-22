@@ -177,6 +177,13 @@ encrypted by a key that works only while the phone is unlocked, so a locked phon
 the next unlock. The first read after a sign-in tells nothing and only records what is there. Nothing in these files is sent
 to a node. A disconnect removes `home` and `told.json` and cancels the job; removing the app's data removes them too.
 
+The always-connected mode is a switch in the settings, off until the person switches it on. While it is on, an empty file
+`always` is in the `notices` directory, a standing notification is shown, and a service makes the same run as the job
+about every 30 seconds, with the same record of what was told, so that nothing is told twice. It keeps no sign-in of its
+own: each run reads the kept one, so a locked phone does not read, and it holds no wake lock, so a sleeping phone reads
+later. It sends the home node nothing but the reads. Switching it off or disconnecting removes the file and ends the
+service and its notification; a restart of the phone or an update of the app starts it again while the file is there.
+
 A notification is the system's: it is kept until the person swipes it away, and it carries, for a tap to open what it is of, the ids of its org, team and request or agent, or the word for the devices page or for the list of held changes. Its tag, by which a second read replaces it, is the key it is recorded by in `told.json`. A tap while the
 app is signed in opens that request, conversation, devices page or list once the app has read (for the list of held changes it reads the inbox again). A tap while no home is connected connects the app by itself to the origin in `home`, with the sign-in already kept for it
 and nothing else, then opens the same; when no sign-in is kept for that home, or the node refuses it, the tap is dropped, the person is at the connection screen, and the two files are removed. A home that cannot

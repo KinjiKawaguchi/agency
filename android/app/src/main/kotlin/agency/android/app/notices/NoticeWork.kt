@@ -35,17 +35,18 @@ internal fun noticeKindsFile(context: Context) = NoticeKindsFile(File(noticeFold
 internal fun noticeRun(context: Context, credentials: CredentialStore, node: (NodeAddress, String) -> HomeNode, post: (List<Notice>) -> Unit) =
     NoticeRun(noticeHomeFile(context), credentials, toldFiles(context), node, post, noticeKindsFile(context)::on)
 
-/** What runs while the app is closed. It tells nothing, and reads nothing, unless the app's notifications are allowed. */
+/** One run as the periodic job and the always-connected mode make it. It tells nothing, and reads nothing, unless the app's notifications are allowed. */
+internal fun runNotices(context: Context) {
+    val poster = NoticePoster(context)
+    if (!poster.isAllowed()) return
+    val release = AppRelease(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString())
+    noticeRun(context, androidCredentialStore(context), { address, token -> ClientHomeNode(NodeClient.admitted(address, release, token)) }, poster::post).run()
+}
+
+/** What runs while the app is closed. */
 class NoticeWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
     override fun doWork(): Result {
-        val poster = NoticePoster(applicationContext)
-        if (poster.isAllowed()) {
-            val release = AppRelease(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString())
-            noticeRun(
-                applicationContext, androidCredentialStore(applicationContext),
-                { address, token -> ClientHomeNode(NodeClient.admitted(address, release, token)) }, poster::post,
-            ).run()
-        }
+        runNotices(applicationContext)
         return Result.success()
     }
 }
@@ -56,16 +57,18 @@ internal interface NoticeScheduling {
     fun stop(context: Context)
 }
 
-/** The job is scheduled after a sign-in and cancelled with it, under one name so that it is never twice. */
+/** The job is scheduled after a sign-in and cancelled with it, under one name so that it is never twice. The always-connected mode, when on, starts and stops with it. */
 internal object NoticeSchedule : NoticeScheduling {
     override fun start(context: Context) {
         val request = PeriodicWorkRequestBuilder<NoticeWorker>(NOTICE_PERIOD_MINUTES, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+        if (alwaysOnFile(context).isOn()) AlwaysOnService.start(context)
     }
 
     override fun stop(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        AlwaysOnService.stop(context)
     }
 }

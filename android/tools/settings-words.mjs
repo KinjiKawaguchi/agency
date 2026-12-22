@@ -48,6 +48,9 @@ for (const language of ['en', 'ja']) {
     'appNotices.heldChange': '署名の申し出があったとき',
     'appNotices.systemOff': 'Android の設定で通知がオフです。オンにするまで、アプリを閉じているときは知らせられません。',
     'appNotices.openSettings': '設定を開く',
+    // The always-connected mode (agency#5262).
+    'appNotices.always': '常時接続',
+    'appNotices.alwaysAbout': 'オンの間、ホームノードを約 30 秒ごとに確かめて、早く知らせます。電池を多く使います。端末が眠っている間や、端末がこの接続を止めたときは、遅れます。',
   } : {
     'devices.thisDevice': 'this device',
     'devices.remove.joinTwo': ' and ',
@@ -70,6 +73,8 @@ for (const language of ['en', 'ja']) {
     'appNotices.heldChange': 'When a signature is asked for',
     'appNotices.systemOff': 'Notifications are off in Android settings. Until you turn them on, the app cannot tell you anything while it is closed.',
     'appNotices.openSettings': 'Open settings',
+    'appNotices.always': 'Always connected',
+    'appNotices.alwaysAbout': 'While on, the app checks your home node about every 30 seconds and tells you sooner. It uses more battery. It is slower while the device is asleep or when the device stops this connection.',
   }
   const { metrics } = await import(new URL(`../../web/src/i18n/${language}/metrics.ts`, import.meta.url))
   // The node's speed row: the web's words for what the node measured; the row's own line is the first half of the web's (the owner's answer to xweg: Android measures nothing of its own).
