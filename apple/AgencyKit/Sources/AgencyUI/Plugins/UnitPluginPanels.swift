@@ -53,7 +53,7 @@ struct UnitPluginPanels: View {
                     AddPluginSheet(store: store, org: org, unit: unit, unitLabel: label(unit), plugins: store.attachable)
                 }
                 .sheet(isPresented: isSettingsOpen) {
-                    if let panel = panels.first(where: { $0.plugin == settingsOf }), let draft = PluginSettingsDraft(panel: panel, in: unit, specs: store.specs(of: panel.plugin)) {
+                    if let panel = panels.first(where: { $0.plugin == settingsOf }), let draft = PluginSettingsDraft(panel: panel, in: unit, specs: store.specs(of: panel.plugin), offersActions: store.offersRuleActions) {
                         PluginSettingsSheet(store: store, org: org, unit: unit, plugin: panel.plugin, name: panel.label, draft: draft)
                     }
                 }
@@ -105,9 +105,24 @@ struct PluginPanelView: View {
     private var content: some View {
         switch PanelRules.body(of: panel) {
         case .waiting: SkeletonLines(lines: 3).accessibilityHidden(true)
-        case .unread: Text(Ja.Plugins.unread).font(.subheadline).foregroundStyle(.secondary).wrapping()
-        case .parts(let parts): ForEach(Array(parts.enumerated()), id: \.offset) { _, part in PartBlock(part: part, author: panel.label, stacksTables: true) }
+        case .unread(let failure): Text(Ja.Plugins.unread(because: failure)).font(.subheadline).foregroundStyle(.secondary).wrapping()
+        case .stale(let readAt, let parts):
+            staleNotice(readAt)
+            blocks(parts)
+        case .parts(let parts): blocks(parts)
         }
+    }
+
+    private func blocks(_ parts: [Explanation.Part]) -> some View {
+        ForEach(Array(parts.enumerated()), id: \.offset) { _, part in PartBlock(part: part, author: panel.label, stacksTables: true) }
+    }
+
+    /// What says that the parts under it are not current: when they were read, with a thin amber rule at its left (the web's `.plugin-stale`).
+    private func staleNotice(_ readAt: Date?) -> some View {
+        Text(readAt.map { Ja.Plugins.stale(readAt: JaFormat.dateTime($0)) } ?? Ja.Plugins.staleUndated)
+            .font(.footnote).wrapping()
+            .padding(.leading, Theme.ruleWidth + 7)
+            .overlay(alignment: .leading) { Theme.warning.frame(width: Theme.ruleWidth).accessibilityHidden(true) }
     }
 
     private func detach() {

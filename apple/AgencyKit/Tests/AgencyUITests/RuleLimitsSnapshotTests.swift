@@ -79,6 +79,21 @@ struct RuleLimitsSnapshotTests {
         }
     }
 
+    @Test("what a broken rule does: the mark alone for a node without ruleActions, and with the notice and the request, and the note on who sees it, for one that has it")
+    func actions() throws {
+        let held = #","settings":{}"#
+        let plain = try #require(PluginSettingsDraft(panel: Self.panel(settings: held), in: "app", specs: Self.specs ?? []))
+        var offered = try #require(PluginSettingsDraft(panel: Self.panel(settings: held), in: "app", specs: Self.specs ?? [], offersActions: true))
+        offered.requests = true
+        #expect(!plain.offersActions && offered.offersActions && offered.input.onBroken == ["mark", "request"])
+        for scheme in schemes {
+            for width in widths {
+                #expect(hosted("rule-actions-plain", sheet(plain), scheme: scheme, width: width, height: width > 500 ? 860 : 1_400).pixelsWide > 0)
+                #expect(hosted("rule-actions-offered", sheet(offered), scheme: scheme, width: width, height: width > 500 ? 960 : 1_500).pixelsWide > 0)
+            }
+        }
+    }
+
     @Test("a figure that is not taken says why under its field")
     func problem() throws {
         var draft = try #require(PluginSettingsDraft(panel: Self.panel(), in: "app"))

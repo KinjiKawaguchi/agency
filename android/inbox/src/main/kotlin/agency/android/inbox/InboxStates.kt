@@ -23,7 +23,7 @@ internal fun InboxSummary(words: InboxWords, requests: Int?, waiting: Int?) {
     val sentence = words.text("summary", "requests" to "{requests}", "waiting" to "{waiting}")
     val values = mapOf("requests" to requests, "waiting" to waiting)
     val content = buildAnnotatedString {
-        val pattern = Regex("\\{(requests|waiting)}")
+        val pattern = Regex("\\{(requests|waiting)\\}")
         var start = 0
         pattern.findAll(sentence).forEach { match ->
             append(sentence.substring(start, match.range.first))

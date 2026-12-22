@@ -336,6 +336,7 @@ internal class HostModel(
             it.change(it.state.copy(selected = null, confirmation = null))
         }
         current.update { it.copy(selected = entry.key, list = it.list.open(entry)) }
+        openSelectedRequestToSign()
     }
 
     /** The inbox with the changes held for the owner's signature and nothing else, and no item open. */
@@ -366,9 +367,24 @@ internal class HostModel(
         try {
             host.restore()
             current.update { it.copy(decisions = host) }
+            openSelectedRequestToSign()
             refreshDecisions(snapshot)
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { host.unavailable(); current.update { it.copy(problem = hostProblem(error)) } }
+    }
+
+    /**
+     * The screen that signs keeps its own selection and reads none of the host's: a request the host was asked to open, as by a tap on its notice, is opened in it, at once or
+     * when that screen comes. The host then keeps none, so that one step back closes it.
+     */
+    private fun openSelectedRequestToSign() {
+        val state = current.value
+        val session = state.decisions?.session ?: return
+        val snapshot = state.read.snapshotSoFar() ?: return
+        val entry = snapshot.entries().firstOrNull { it.key == state.selected } ?: return
+        val item = entry.team?.let { team -> entry.request?.let { snapshot.requestItem(RequestKey(entry.org, team, it.id)) } } ?: return
+        session.change(session.state.open(item))
+        current.update { it.copy(selected = null) }
     }
 
     private suspend fun refreshDecisions(snapshot: InboxSnapshot) {

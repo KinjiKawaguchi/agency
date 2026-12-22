@@ -5,6 +5,7 @@ import agency.android.app.FakeNode
 import agency.android.app.admission.Admission
 import agency.android.app.admission.ConversationHomeNode
 import agency.android.app.admission.HomeNode
+import agency.android.app.signing.SigningFixture
 import agency.android.app.lookOrNotYet
 import agency.android.app.waitForText
 import agency.android.app.enrollment.Enrollment
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -46,6 +48,45 @@ class HostNoticeTapTest {
         compose.runOnIdle { model.connect("http://127.0.0.1:4700") }
         compose.waitForText("Make a key?")
         return model
+    }
+
+    /** A model with the screen that signs, as the app has it for an account that may sign: that screen keeps its own selection. */
+    private fun signing(work: CoroutineDispatcher = Dispatchers.Main): HostModel {
+        val keys = FakeKeys()
+        val factory = HostDecisionFactory(MemoryDecisionStore(), keys, SigningFixture().keys, DecisionAuthentication { signature, _ -> signature }, { false }, {}, io = work)
+        return HostModel(Admission { fake }, Enrollment(keys), Dispatchers.Main, factory, notices = agency.android.app.notices.FakeHostNotices("http://127.0.0.1:4700"))
+    }
+
+    private fun HostModel.openedToSign() = state.value.decisions?.session?.state?.selected
+
+    @Test fun aTapOnARequestOpensItInTheScreenThatSigns() {
+        val model = signing()
+        compose.setContent { InboxTheme { HostScreen(model) } }
+        try {
+            compose.runOnIdle { model.connect("http://127.0.0.1:4700") }
+            compose.waitForText("Make a key?")
+            until { model.state.value.decisions != null }
+            compose.runOnIdle { model.noticeTapped(NoticeTarget.Request(request.org, request.team, request.request)) }
+            until { model.openedToSign() == request }
+            compose.onNodeWithTag("answer-text").assertExists()
+            // One step back closes it: nothing else is left open behind it.
+            compose.runOnIdle { assertNull(model.state.value.selected) }
+        } finally { compose.runOnIdle { model.disconnect() } }
+    }
+
+    @Test fun aRequestTappedBeforeTheScreenThatSignsIsThereOpensOnceItIs() {
+        // The screen that signs is opened on a dispatcher that is held, so that it comes after the tap was answered.
+        val work = kotlinx.coroutines.test.TestCoroutineScheduler()
+        val model = signing(kotlinx.coroutines.test.StandardTestDispatcher(work))
+        compose.setContent { InboxTheme { HostScreen(model) } }
+        try {
+            compose.runOnIdle { model.noticeTapped(NoticeTarget.Request(request.org, request.team, request.request)) }
+            until { model.noticeTarget.value == null && model.state.value.selected != null }
+            compose.runOnIdle { assertNull(model.state.value.decisions) }
+            compose.waitUntil(5_000) { lookOrNotYet { work.advanceUntilIdle(); model.openedToSign() == request } }
+            compose.onNodeWithTag("answer-text").assertExists()
+            compose.runOnIdle { assertNull(model.state.value.selected) }
+        } finally { compose.runOnIdle { model.disconnect() } }
     }
 
     /** Waits for a condition of the model, with a look at the screen in each try: the look is what lets the model's own work run in this harness. */
