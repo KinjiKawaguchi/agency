@@ -213,10 +213,23 @@ class Device:
 
         wait("the boot to complete", done, 300)
 
+    def become_root(self) -> None:
+        """Restarts adbd as root. `adb root` fails when the connection closes before adbd is back, so what counts is who the shell is afterwards."""
+        def is_root() -> bool:
+            try:
+                self.run("wait-for-device")
+                if self.shell("id -u").strip() == "0":
+                    return True
+                self.run("root")
+            except Failed:
+                pass
+            return False
+
+        wait("adb as root", is_root, 120)
+
     def reach_the_node(self, authority: Path, name: str) -> None:
         """Until the emulator stops or restarts: the run's authority is trusted, the node's name is this device, and its port 443 is the node's."""
-        self.run("root")
-        self.run("wait-for-device")
+        self.become_root()
         store, updatable = "/system/etc/security/cacerts", "/apex/com.android.conscrypt/cacerts"
         self.run("push", str(authority), f"/data/local/tmp/{name}")
         # A copy in memory of the store the system reads, with the authority added, over the system's own place and, where it has one, the updatable one.

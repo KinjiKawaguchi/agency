@@ -153,7 +153,11 @@ def prepare(device: Device, app: Path, tests: Path) -> None:
 def report(device: Device) -> None:
     device.capture("failed")
     for name, command in [("jobs", "dumpsys jobscheduler"), ("notifications", "dumpsys notification --noredact")]:
-        (device.output / f"{name}.txt").write_text(device.shell(command))
+        # A device that is gone is often why the check failed: what it cannot say is left out, and the failure stays the one reported.
+        try:
+            (device.output / f"{name}.txt").write_text(device.shell(command))
+        except (Failed, subprocess.TimeoutExpired) as failure:
+            print(f"no {name}: {failure}", flush=True)
     (device.output / "screen.txt").write_text("\n".join(str(node) for node in device.screen()))
 
 
