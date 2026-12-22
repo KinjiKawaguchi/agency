@@ -40,6 +40,10 @@ def text(value: str) -> Callable[[Node], bool]:
     return lambda node: node.get("text") == value
 
 
+def top(node: Node) -> int:
+    return int(re.findall(r"\d+", node["bounds"])[1])
+
+
 def shown_by_app(value: str) -> Callable[[Node], bool]:
     """Text on a screen of the app itself, not of a notification in the shade."""
     return lambda node: node.get("package") == PACKAGE and value in node.get("text", "")
@@ -166,13 +170,23 @@ class Device:
         return sorted(title for title, _ in self.notices())
 
     def tap_notice(self, title: str) -> None:
+        bundled = len(self.notices()) > 1
         self.shell("cmd statusbar expand-notifications")
-        self.press(f"the notification “{title}” in the shade", text(title))
-        time.sleep(2)
-        # A tap on a notification inside a collapsed group only unfolds the group: the shade is still up, and the notification takes a second tap.
-        folded = self.find(lambda node: node.get("package") == "com.android.systemui" and node.get("text") == title)
-        if folded is not None:
-            self.tap(folded)
+        in_shade = lambda node: node.get("package") == "com.android.systemui" and node.get("text") == title
+        node = self.wait_for(f"the notification “{title}” in the shade", in_shade)
+        if bundled:
+            # The system folds several notifications of one app into a group, and a tap on the folded group opens the app as its launcher does: unfold it first.
+            self.unfold_above(node)
+            node = self.wait_for(f"the notification “{title}” in the unfolded group", in_shade)
+        self.capture("shade")
+        self.tap(node)
+
+    def unfold_above(self, node: Node) -> None:
+        """Taps the nearest `Expand` button that starts no lower than the node: the one of the row or group that holds it."""
+        buttons = [other for other in self.screen() if other.get("content-desc") == "Expand" and top(other) <= top(node)]
+        if buttons:
+            self.tap(max(buttons, key=top))
+            time.sleep(2)
 
     # The screen lock, the emulator's restart, and how the device reaches the node.
 
