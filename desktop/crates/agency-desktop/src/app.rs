@@ -7,7 +7,7 @@ use crate::{
     reads::signed_in_reads,
     replies::{ReplyWatch, Sources},
     signin::{Bridge, SignInView, SignedIn},
-    talk::{Drafts, TalkView, Writes},
+    talk::{Drafts, Speech, TalkView, Writes},
 };
 use desktop_client::{
     NodeOrigin,
@@ -39,6 +39,8 @@ pub struct AppView {
     /// Reads for agents' replies while the app is signed in, and tells them through `notifier`.
     replies: Option<Entity<ReplyWatch>>,
     notifier: Arc<dyn Notifier>,
+    /// The system's recognizer for voice input, and the person's agreement to it, which outlive a sign-in.
+    speech: Option<Speech>,
 }
 
 /// The system's notifications; a test of the app shows none.
@@ -82,6 +84,7 @@ impl AppView {
             subscriptions: Vec::new(),
             replies: None,
             notifier: notifier(),
+            speech: Speech::of_system(),
         };
         // The store is asked through the bridge, which waits for the main thread: a thread of its own, not the
         // background executor, whose tasks a test runs on the main thread itself.
@@ -151,8 +154,9 @@ impl AppView {
             notifier: self.notifier.clone(),
         };
         let talk = cx.new(|cx| {
-            TalkView::new(account, reads.talk, reads.opener, words, window, cx)
-                .with_writes(Writes::unavailable(reads.post, drafts))
+            TalkView::new(account, reads.talk, reads.opener, words, window, cx).with_writes(
+                Writes::unavailable(reads.post, drafts).with_speech(self.speech.clone()),
+            )
         });
         // Either page finding the sign-in gone is the end of it for both: the next sign-in builds both again.
         self.subscriptions = vec![
