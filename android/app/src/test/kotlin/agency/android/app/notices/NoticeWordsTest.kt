@@ -27,10 +27,10 @@ class NoticeWordsTest {
     }
 
     @Test fun aHeldChangeNamesItsOrgOrNothingAndNeverWhatItChanges() {
-        assertEquals("「Acme」の変更があなたの署名を待っています", ja.title(Notice.HeldChange("t", "Acme")))
-        assertEquals("変更があなたの署名を待っています", ja.title(Notice.HeldChange("t", null)))
-        assertEquals("A change to “Acme” is waiting for your signature", en.title(Notice.HeldChange("t", "Acme")))
-        assertEquals("A change is waiting for your signature", en.title(Notice.HeldChange("t", null)))
+        assertEquals("Acme の変更が、組織の鍵の署名を待っています", ja.title(Notice.HeldChange("t", "Acme")))
+        assertEquals("変更が、組織の鍵の署名を待っています", ja.title(Notice.HeldChange("t", null)))
+        assertEquals("A change to Acme waits for the root key’s signature", en.title(Notice.HeldChange("t", "Acme")))
+        assertEquals("A change waits for the root key’s signature", en.title(Notice.HeldChange("t", null)))
         assertNull(en.body(Notice.HeldChange("t", "Acme")))
     }
 

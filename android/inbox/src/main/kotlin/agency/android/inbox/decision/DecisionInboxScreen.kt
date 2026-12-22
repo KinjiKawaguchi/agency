@@ -22,17 +22,17 @@ data class DecisionInboxRead(val scope: DecisionScope, val read: InboxReading)
 
 /**
  * Reusable flow, not application wiring. ready must include the host's current signing/admission checks. The list keeps its own conditions; [asked] replaces them once, and
- * [onAskedShown] says it was taken.
+ * [onAskedShown] says it was taken. It starts from [initialList], what the list shown before this screen was there had come to.
  */
 @Composable
 fun DecisionInboxScreen(session: DecisionSession, source: DecisionInboxRead, ready: Boolean, onRetry: () -> Unit,
     onRootChange: (InboxEntry) -> Unit, modifier: Modifier = Modifier, canSign: (RequestKey) -> Boolean = { ready },
     extraSelection: (@Composable () -> Unit)? = null, onRequestOpen: () -> Unit = {}, heldNames: agency.android.client.held.HeldNames? = agency.android.client.held.HeldNames.NONE,
-    asked: InboxConditions? = null, onAskedShown: () -> Unit = {}) {
+    asked: InboxConditions? = null, onAskedShown: () -> Unit = {}, initialList: InboxListState = InboxListState()) {
     key(session.state.session) {
         ObserveDecisionExpiry(session)
         val read = if (source.scope == session.state.scope) source.read else Reading.Loading
-        DecisionInboxContent(session, read, ready, onRetry, onRootChange, modifier, canSign, extraSelection, onRequestOpen, heldNames, asked, onAskedShown)
+        DecisionInboxContent(session, read, ready, onRetry, onRootChange, modifier, canSign, extraSelection, onRequestOpen, heldNames, asked, onAskedShown, initialList)
     }
 }
 
@@ -40,14 +40,14 @@ fun DecisionInboxScreen(session: DecisionSession, source: DecisionInboxRead, rea
 private fun DecisionInboxContent(session: DecisionSession, read: InboxReading, ready: Boolean, onRetry: () -> Unit,
     onRootChange: (InboxEntry) -> Unit, modifier: Modifier, canSign: (RequestKey) -> Boolean,
     extraSelection: (@Composable () -> Unit)?, onRequestOpen: () -> Unit, heldNames: agency.android.client.held.HeldNames?,
-    asked: InboxConditions?, onAskedShown: () -> Unit) {
+    asked: InboxConditions?, onAskedShown: () -> Unit, initialList: InboxListState) {
     val state = session.state
     val snapshot = read.snapshotSoFar()
     val validScope = snapshot?.me?.account?.id == state.scope.account
     val item = if (validScope) state.selected?.let { snapshot.requestItem(it) } else null
     val language = LocalConfiguration.current.locales[0].language
     val words = remember(language) { InboxWords.forLanguage(language) }
-    var list by remember { mutableStateOf(InboxListState()) }
+    var list by remember { mutableStateOf(initialList) }
     LaunchedEffect(item) {
         session.change(item?.let { session.state.observe(it) } ?: session.state.copy(confirmation = null))
     }

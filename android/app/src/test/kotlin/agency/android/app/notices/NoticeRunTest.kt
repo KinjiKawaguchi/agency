@@ -164,7 +164,7 @@ class NoticeRunTest {
         run(signedIn(), node)
         holding(node, "h-0123")
         run(signedIn(), node)
-        assertEquals("A change is waiting for your signature", NoticeWords.forLanguage("en").title(posted.single().single()))
+        assertEquals("A change waits for the root key’s signature", NoticeWords.forLanguage("en").title(posted.single().single()))
     }
 
     @Test fun aKindThatIsTurnedOffMakesNoNoticeAndDoesNotComeBackWhenItIsTurnedOn() {

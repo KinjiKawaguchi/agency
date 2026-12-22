@@ -64,7 +64,7 @@ class AppNoticesSettingsRowTest {
         compose.onNodeWithTag("app-notices-request").assertIsOn().assertTextContains("When a request is waiting for you").performClick()
         compose.onNodeWithTag("app-notices-reply").assertIsOff().assertTextContains("When an AI agent replies").performClick()
         compose.onNodeWithTag("app-notices-device").assertIsOn().assertTextContains("When a browser or app is waiting to be added").performClick()
-        compose.onNodeWithTag("app-notices-root").assertIsOn().assertTextContains("When a change is waiting for your signature").performClick()
+        compose.onNodeWithTag("app-notices-root").assertIsOn().assertTextContains("When a signature is asked for").performClick()
         assertEquals(listOf(NoticeKind.REQUEST to false, NoticeKind.REPLY to true, NoticeKind.DEVICE to false, NoticeKind.HELD_CHANGE to false), set)
         compose.onNodeWithTag("app-notices-off").assertDoesNotExist()
         compose.onNodeWithTag("app-notices-open").assertDoesNotExist()

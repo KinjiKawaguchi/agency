@@ -132,7 +132,7 @@
   "appNotices.request": "リクエストがあなたを待っているとき",
   "appNotices.reply": "エージェントが返信したとき",
   "appNotices.device": "ブラウザやアプリが追加を待っているとき",
-  "appNotices.heldChange": "変更があなたの署名を待っているとき",
+  "appNotices.heldChange": "署名の申し出があったとき",
   "appNotices.systemOff": "Android の設定で通知がオフです。オンにするまで、アプリを閉じているときは知らせられません。",
   "appNotices.openSettings": "設定を開く",
   "rows.recoveryKey": "復旧の鍵",

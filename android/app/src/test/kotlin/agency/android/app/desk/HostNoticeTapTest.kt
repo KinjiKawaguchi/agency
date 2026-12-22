@@ -119,6 +119,24 @@ class HostNoticeTapTest {
         } finally { compose.runOnIdle { model.disconnect() } }
     }
 
+    @Test fun aTapWithNoHomeConnectedKeepsTheHeldChangesAloneOnceTheScreenThatSignsIsThere() {
+        holdAChange()
+        val keys = FakeKeys()
+        // The screen that signs is opened on a dispatcher that is held, so that it comes after the tap was answered.
+        val signingWork = kotlinx.coroutines.test.TestCoroutineScheduler()
+        val factory = HostDecisionFactory(MemoryDecisionStore(), keys, SigningFixture().keys, DecisionAuthentication { signature, _ -> signature }, { false }, {},
+            io = kotlinx.coroutines.test.StandardTestDispatcher(signingWork))
+        val model = HostModel(Admission { fake }, Enrollment(keys), Dispatchers.Main, factory, notices = agency.android.app.notices.FakeHostNotices("http://127.0.0.1:4700"))
+        compose.setContent { InboxTheme { HostScreen(model) } }
+        try {
+            compose.runOnIdle { model.noticeTapped(NoticeTarget.HeldChanges) }
+            showsOnlyTheHeldChange()
+            compose.runOnIdle { assertNull(model.state.value.decisions) }
+            compose.waitUntil(5_000) { lookOrNotYet { signingWork.advanceUntilIdle(); model.state.value.decisions != null } }
+            showsOnlyTheHeldChange()
+        } finally { compose.runOnIdle { model.disconnect() } }
+    }
+
     @Test fun aTapOnAConversationOpensItInTheTalk() {
         TalkTestNode().use { server ->
             val node = object : HomeNode by fake, ConversationHomeNode {

@@ -125,7 +125,7 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
                 ready = !state.busy && interactive, onRetry = model::refresh, onRootChange = model::open,
                 modifier = Modifier.weight(1f), canSign = { it.org in decisions.readyOrgs },
                 extraSelection = rootSelection, onRequestOpen = model::back, heldNames = heldNames,
-                asked = state.askedConditions, onAskedShown = model::askedConditionsShown)
+                asked = state.askedConditions, onAskedShown = model::askedConditionsShown, initialList = state.list)
         } else InboxLayoutScreen(hasSelection = entry != null, modifier = Modifier.weight(1f), list = { layout ->
             InboxScreen(state.read, state.list, model::listChanged, model::refresh, model::open, showExcerpt = layout.isSplit, heldNames = heldNames,
                 asked = state.askedConditions, onAskedShown = model::askedConditionsShown)
