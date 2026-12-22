@@ -1,5 +1,7 @@
 package agency.android.app.notices
 
+import agency.android.app.admission.credentials.CredentialStore
+import agency.android.app.admission.credentials.androidCredentialStore
 import android.content.Context
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -8,6 +10,12 @@ import java.util.concurrent.Executors
 internal interface HostNotices {
     fun signedIn(origin: String)
     fun signedOut()
+
+    /**
+     * The home that a tap on a notice may connect to when the app is not connected: the origin the notices were set up for, when the sign-in kept for it is still there. When
+     * the files of the notices name a home whose kept sign-in is gone, they are removed and there is none. Reads files, so not on the main thread.
+     */
+    fun keptHome(): String?
 }
 
 /**
@@ -16,6 +24,7 @@ internal interface HostNotices {
  */
 internal class AndroidHostNotices(
     private val context: Context,
+    private val credentials: () -> CredentialStore = { androidCredentialStore(context) },
     private val schedule: NoticeScheduling = NoticeSchedule,
     private val sequence: Executor = Executors.newSingleThreadExecutor(),
 ) : HostNotices {
@@ -26,6 +35,14 @@ internal class AndroidHostNotices(
             home.write(origin)
             schedule.start(context)
         }
+    }
+
+    override fun keptHome(): String? {
+        val address = noticeHomeFile(context).read() ?: return null
+        // A sign-in that cannot be read now (a locked phone) is not a sign-in that is gone: the files stay.
+        val credential = try { credentials().read(address) } catch (_: Exception) { return null }
+        if (credential == null) { signedOut(); return null }
+        return address.origin
     }
 
     override fun signedOut() {

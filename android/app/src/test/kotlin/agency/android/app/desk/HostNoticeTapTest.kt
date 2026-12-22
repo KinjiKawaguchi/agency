@@ -113,4 +113,13 @@ class HostNoticeTapTest {
         until { model.state.value.selected != null }
         compose.runOnIdle { assertEquals("request:${request.org}:${request.team}:${request.request}", model.state.value.selected) }
     }
+
+    @Test fun aTapWithNoHomeConnectedConnectsToTheKeptHomeAndOpensTheRequest() {
+        val notices = agency.android.app.notices.FakeHostNotices("http://127.0.0.1:4700")
+        val model = HostModel(Admission { fake }, Enrollment(FakeKeys()), Dispatchers.Main, notices = notices)
+        compose.setContent { InboxTheme { HostScreen(model) } }
+        compose.runOnIdle { model.noticeTapped(NoticeTarget.Request(request.org, request.team, request.request)) }
+        until { model.state.value.selected != null }
+        compose.runOnIdle { assertEquals("request:${request.org}:${request.team}:${request.request}", model.state.value.selected) }
+    }
 }
