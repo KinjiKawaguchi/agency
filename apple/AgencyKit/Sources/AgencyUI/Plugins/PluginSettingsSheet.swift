@@ -92,6 +92,11 @@ struct PluginSettingsSheet: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(Ja.Plugins.onBrokenLabel).font(.footnote).foregroundStyle(.secondary)
             Toggle(Ja.Plugins.markOption, isOn: $draft.marks).font(.subheadline).frame(minHeight: 44)
+            if draft.offersActions {
+                Toggle(Ja.Plugins.notifyOption, isOn: $draft.notifies).font(.subheadline).frame(minHeight: 44)
+                Toggle(Ja.Plugins.requestOption, isOn: $draft.requests).font(.subheadline).frame(minHeight: 44)
+                Text(Ja.Plugins.requestNote).font(.footnote).foregroundStyle(.secondary).wrapping()
+            }
         }
     }
 

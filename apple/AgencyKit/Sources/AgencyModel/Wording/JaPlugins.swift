@@ -65,8 +65,12 @@ extension Ja {
         public static let settings = "設定"
         public static func settingsTitle(_ name: String) -> String { "\(name)の設定" }
         public static let intervalLabel = "読む間隔"
-        public static let onBrokenLabel = "決まりを守れていないとき"
+        public static let onBrokenLabel = "決まりを守れないとき"
         public static let markOption = "組織の木で、単位に印を付ける"
+        public static let notifyOption = "通知する"
+        public static let requestOption = "インボックスにリクエストを出す"
+        /// Under the switches, where the request is offered: who sees it and what they see.
+        public static let requestNote = "リクエストはチームのビューに入り、チームのエージェントとチームを読むノードが見ます。見えるのは、単位が決まりを守れていないことといつからかだけで、どの決まりかと数字は見えません。"
         public static let save = "保存する"
         public static let saveFailed = "プラグインの設定を保存できませんでした。"
         /// What was being done, then what happened.

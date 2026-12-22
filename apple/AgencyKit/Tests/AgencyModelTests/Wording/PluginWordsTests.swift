@@ -47,7 +47,9 @@ struct PluginWordsTests {
     func settings() {
         typealias W = Ja.Plugins
         #expect(W.settings == "設定" && W.settingsTitle("リポジトリの状態") == "リポジトリの状態の設定")
-        #expect(W.intervalLabel == "読む間隔" && W.onBrokenLabel == "決まりを守れていないとき" && W.markOption == "組織の木で、単位に印を付ける")
+        #expect(W.intervalLabel == "読む間隔" && W.onBrokenLabel == "決まりを守れないとき" && W.markOption == "組織の木で、単位に印を付ける")
+        #expect(W.notifyOption == "通知する" && W.requestOption == "インボックスにリクエストを出す")
+        #expect(W.requestNote == "リクエストはチームのビューに入り、チームのエージェントとチームを読むノードが見ます。見えるのは、単位が決まりを守れていないことといつからかだけで、どの決まりかと数字は見えません。")
         #expect(W.save == "保存する" && W.cancel == "やめる" && W.saveFailed == "プラグインの設定を保存できませんでした。")
         #expect(W.every(seconds: 3_600) == "1 時間ごと" && W.every(seconds: 86_400) == "1 日ごと")
     }

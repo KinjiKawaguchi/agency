@@ -5,13 +5,20 @@ import Foundation
 /// marks the unit in the tree. What the node gave back of the attachment is sent again as it came, so that a save drops nothing: its settings and its own limits that the owner did not
 /// touch (never `rules[].limit`, the one in force, which may be a rule's default and would turn every default into the owner's limit).
 public struct PluginSettingsDraft: Equatable, Sendable {
-    /// The word of `onBroken` that marks the unit; the only one the node takes in this version.
+    /// The words of `onBroken` the sheet sets: the unit is marked in the org tree, the owner is notified, a request is filed in the inbox.
     static let markWord = "mark"
+    static let notifyWord = "notify"
+    static let requestWord = "request"
     /// The two intervals the mock offers, in seconds.
     static let offered = [3_600, 86_400]
 
     public var everySeconds: Int
     public var marks: Bool
+    /// Whether a broken rule notifies the owner, and whether it files a request in the inbox: set only where the node lists `ruleActions` (`offersActions`), and otherwise as they were held.
+    public var notifies: Bool
+    public var requests: Bool
+    /// Whether the node takes `notify` and `request`, and so whether the sheet offers them.
+    public let offersActions: Bool
     /// The rules the sheet can set a limit of, in the node's order, each with what the owner typed. A rule of a kind or a unit this release does not know is not here, and its held limit is
     /// sent back unchanged.
     public var rules: [RuleLimitField]
@@ -32,11 +39,14 @@ public struct PluginSettingsDraft: Equatable, Sendable {
 
     /// The sheet of a panel, or `nil` where it is not offered: a panel attached to a unit above (nothing below changes it), and one that did not give the attachment back (an older node,
     /// or an attachment of which the node says nothing), since a save would then drop what it holds.
-    public init?(panel: Panel, in unit: String, specs: [SettingSpec] = []) {
+    public init?(panel: Panel, in unit: String, specs: [SettingSpec] = [], offersActions: Bool = false) {
         guard !PanelRules.isReference(panel, in: unit), let onBroken = panel.onBroken, let limits = panel.limits else { return nil }
         held = Held(everySeconds: panel.everySeconds, onBroken: onBroken, limits: limits, settings: panel.settings)
         everySeconds = panel.everySeconds
         marks = onBroken.contains(Self.markWord)
+        notifies = onBroken.contains(Self.notifyWord)
+        requests = onBroken.contains(Self.requestWord)
+        self.offersActions = offersActions
         rules = panel.rules.compactMap { RuleLimitField(rule: $0, held: limits) }
         settings = panel.settings.map { values in specs.compactMap { SettingField(spec: $0, held: values[$0.name]) } } ?? []
         settingsChanged = panel.reason == .settingsChanged
@@ -52,8 +62,10 @@ public struct PluginSettingsDraft: Equatable, Sendable {
 
     /// The attachment to send: the interval, the limits and the mark chosen, and the rest as the node gave it back. Words of `onBroken` this release does not know are kept.
     public var input: PluginAttachInput {
-        let others = held.onBroken.filter { $0 != Self.markWord }
-        return PluginAttachInput(settings: values, limits: limits, onBroken: (marks ? [Self.markWord] : []) + others, everySeconds: everySeconds)
+        let known = [Self.markWord, Self.notifyWord, Self.requestWord]
+        let others = held.onBroken.filter { !known.contains($0) }
+        let chosen = zip(known, [marks, notifies, requests]).filter(\.1).map(\.0)
+        return PluginAttachInput(settings: values, limits: limits, onBroken: chosen + others, everySeconds: everySeconds)
     }
 
     /// The settings to send: those held, each replaced by what its field says (and dropped where the field is empty, so that the plugin's default applies); a setting without a field stays as
