@@ -298,7 +298,7 @@ when the settings are shown and again when the app returns to them, never in the
 the web's 「通知とウィジェット」, since Android has no widgets. Stopping a place is its own change.
 
 The row of the notices this app makes itself, by reading the node while it is closed (`docs/data.md`, "Android notices while the app is closed"), is any member's too, and first in the
-group. Its page has a switch for each kind: a request, a reply, a device waiting to be added, and a team's node that does not answer for 24 hours and answers again. The last is there only
+group. Its page has a switch for each kind: a request, a reply, a device waiting to be added, a change held for the owner's signature, and a team's node that does not answer for 24 hours and answers again. The last is there only
 toward a node that gives `teamNodeNotices` in `/api/me`; the row's value counts the kinds that are on among those the page shows.
 
 The row of the plugins the node can run is the owner's alone (a guest has none, and a node that answers 403 or 404 for the list has none to give: the row is left out), in the org group after the

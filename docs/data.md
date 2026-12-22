@@ -159,21 +159,23 @@ which may keep it in their history until the person clears it there. Nothing of 
 After a sign-in, the Android app keeps two files under the app's private, backup-excluded `notices` directory, and a
 job that Android runs about every 15 minutes (the shortest it allows; a sleeping phone runs it later) uses them.
 `home` holds the origin of the home node and nothing else: no token, account or id. `told.json` holds the account's id,
-the keys of the requests and the ids of the devices that were told, for each conversation the count of unread replies
-that was told, and for each team's node told silent and not yet told to answer again the org's id, the digest the home
-node names that node by and when the silence began; it is bounded to 500 entries of each. Neither holds a title, a label,
-an address or a word of a reply.
+the keys of the requests and the ids of the devices that were told, for each change held for the owner's signature that was
+told the id of its org and the id the node's push names it by (a hash of its handle, never the handle), for each
+conversation the count of unread replies that was told, and for each team's node told silent and not yet told to answer
+again the org's id, the digest the home node names that node by and when the silence began; it is bounded to 500 entries of
+each. Neither holds a title, a label, an address or a word of a reply.
 
-A third file there, `kinds`, names the kinds of notice the person turned off in the settings (reply, request, device, a
-team's node), one on each line, and nothing of an account. The job reads it at each run and makes no notification of a
-kind it names; what is new of such a kind is still recorded as told, so that turning the kind on again does not bring it
-back. It belongs to the device: a disconnect and another sign-in keep it, and removing the app's data removes it.
+A third file there, `kinds`, names the kinds of notice the person turned off in the settings (reply, request, device, root
+for a held change, a team's node), one on each line, and nothing of an account. The job reads it at each run and makes no
+notification of a kind it names; what is new of such a kind is still recorded as told, so that turning the kind on again does
+not bring it back. It belongs to the device: a disconnect and another sign-in keep it, and removing the app's data removes it.
 
 The job reads the kept sign-in, which the app already keeps for each home node in an encrypted file of its private `admission` directory, reads the inbox, the devices and
-the conversation list of the home node, and makes a notification of the system on the device for each new request, device
-and reply, and for each team's node that did not answer the home node for 24 hours and when it answers again: the app's
-words, the agent's name, a request's team and title or the name of a team on that node, or none of them when the node keeps
-titles off notifications (`hidesTitles`; a team is then named by its org's id and its own), and never the words of a reply. It never writes or removes the kept sign-in and never
+the conversation list of the home node, and makes a notification of the system on the device for each new request, device,
+reply and held change, and for each team's node that did not answer the home node for 24 hours and when it answers again: the
+app's words, the agent's name, a request's team and title, the name of the org a held change is of or the name of a team on
+that node, or none of them when the node keeps titles off notifications (`hidesTitles`; a team is then named by its org's id
+and its own), and never the words of a reply or what a held change changes. It never writes or removes the kept sign-in and never
 opens the browser sign-in: a token the node refuses, or one that cannot be read, ends the run. The kept sign-in is
 encrypted by a key that works only while the phone is unlocked, so a locked phone does not read, and the notice comes after
 the next unlock. The first read after a sign-in tells nothing and only records what is there. Nothing in these files is sent
@@ -186,8 +188,8 @@ own: each run reads the kept one, so a locked phone does not read, and it holds 
 later. It sends the home node nothing but the reads. Switching it off or disconnecting removes the file and ends the
 service and its notification; a restart of the phone or an update of the app starts it again while the file is there.
 
-A notification is the system's: it is kept until the person swipes it away, and it carries, for a tap to open what it is of, the ids of its org, team and request or agent, or the word for the devices page or the inbox. A tap while the
-app is signed in opens that request, conversation or devices page once the app has read. A tap while no home is connected connects the app by itself to the origin in `home`, with the sign-in already kept for it
+A notification is the system's: it is kept until the person swipes it away, and it carries, for a tap to open what it is of, the ids of its org, team and request or agent, or the word for the devices page, for the list of held changes or for the inbox. Its tag, by which a second read replaces it, is the key it is recorded by in `told.json` (for a team's node, without when the silence began). A tap while the
+app is signed in opens that request, conversation, devices page or list once the app has read (for the list of held changes it reads the inbox again). A tap while no home is connected connects the app by itself to the origin in `home`, with the sign-in already kept for it
 and nothing else, then opens the same; when no sign-in is kept for that home, or the node refuses it, the tap is dropped, the person is at the connection screen, and the two files are removed. A home that cannot
 be reached for now leaves them.
 

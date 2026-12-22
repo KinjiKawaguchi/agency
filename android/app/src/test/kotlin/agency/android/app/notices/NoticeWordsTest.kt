@@ -26,6 +26,14 @@ class NoticeWordsTest {
         assertEquals("A device is waiting to be added", en.title(Notice.Device("t", null)))
     }
 
+    @Test fun aHeldChangeNamesItsOrgOrNothingAndNeverWhatItChanges() {
+        assertEquals("Acme の変更が、組織の鍵の署名を待っています", ja.title(Notice.HeldChange("t", "Acme")))
+        assertEquals("変更が、組織の鍵の署名を待っています", ja.title(Notice.HeldChange("t", null)))
+        assertEquals("A change to Acme waits for the root key’s signature", en.title(Notice.HeldChange("t", "Acme")))
+        assertEquals("A change waits for the root key’s signature", en.title(Notice.HeldChange("t", null)))
+        assertNull(en.body(Notice.HeldChange("t", "Acme")))
+    }
+
     @Test fun aRequestSaysItsTeamAndTitleOnlyWhenTheNodeLetsThemOut() {
         assertEquals("あなたを待っているリクエストがあります", ja.title(request("App", "Ship it")))
         assertEquals("App: 「Ship it」", ja.body(request("App", "Ship it")))

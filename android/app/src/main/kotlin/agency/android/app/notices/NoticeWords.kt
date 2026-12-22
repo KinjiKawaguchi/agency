@@ -18,6 +18,8 @@ internal class NoticeWords private constructor(private val japanese: Boolean) {
         is Notice.Request -> if (japanese) "あなたを待っているリクエストがあります" else "A request is waiting for you"
         is Notice.Device -> notice.label?.let { if (japanese) "ブラウザやアプリ「$it」が追加を待っています" else "Device “$it” is waiting to be added" }
             ?: if (japanese) "ブラウザやアプリが追加を待っています" else "A device is waiting to be added"
+        is Notice.HeldChange -> notice.orgLabel?.let { if (japanese) "$it の変更が、組織の鍵の署名を待っています" else "A change to $it waits for the root key’s signature" }
+            ?: if (japanese) "変更が、組織の鍵の署名を待っています" else "A change waits for the root key’s signature"
         is Notice.TeamNode -> teamNode(notice)
     }
 

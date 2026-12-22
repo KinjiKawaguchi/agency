@@ -132,7 +132,12 @@ internal class HostModel(
      */
     fun noticeTapped(target: NoticeTarget) {
         val state = current.value
-        if (state.address != null || state.busy) { tappedNotice.value = target; return }
+        if (state.address != null || state.busy) {
+            // The job may have read the change after this screen did, so the list is read again before it is shown. A home being connected is being read already.
+            if (target == NoticeTarget.HeldChanges) refresh()
+            tappedNotice.value = target
+            return
+        }
         val kept = notices ?: return
         viewModelScope.launch { connectForTap(kept, target) }
     }
@@ -332,6 +337,13 @@ internal class HostModel(
         }
         current.update { it.copy(selected = entry.key, list = it.list.open(entry)) }
     }
+
+    /** The inbox with the changes held for the owner's signature and nothing else, and no item open. */
+    fun showHeldChanges() {
+        current.value.decisions?.session?.let { it.change(it.state.copy(selected = null, confirmation = null)) }
+        current.update { it.copy(selected = null, askedConditions = InboxConditions(kind = InboxGroup.SIGNATURES)) }
+    }
+    fun askedConditionsShown() { current.update { it.copy(askedConditions = null) } }
     fun back() { current.update { it.copy(selected = null, list = it.list.copy(selected = null)) } }
     fun draftChanged(draft: ItemDraft) { current.update { it.copy(drafts = it.drafts + (draft.key to draft)) } }
     fun filterTeam(key: RequestKey) {

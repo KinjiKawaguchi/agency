@@ -7,6 +7,7 @@ import agency.android.app.admission.credentials.CredentialStore
 import agency.android.app.admission.credentials.CredentialUnavailable
 import agency.android.app.admission.credentials.KeptCredential
 import agency.android.app.snapshot
+import agency.android.client.inbox.RootChange
 import agency.android.client.node.NodeAddress
 import agency.android.client.notices.TeamNodeNotice
 import agency.android.client.pairing.DeviceList
@@ -114,6 +115,57 @@ class NoticeRunTest {
         node.devices = DeviceList(listOf(OrgDevices("acme", emptyList())), listOf(DeviceRequest("key", "d-9", "123456", "Pixel", "hardware")))
         assertEquals(NoticeRunResult.Told(1), run(signedIn(), node))
         assertEquals(listOf(Notice.Device("device/d-9", "Pixel")), posted.single())
+    }
+
+    private fun holding(node: FakeNode, vararg handles: String) {
+        node.snapshot = node.snapshot.copy(me = node.snapshot.me.copy(rootChanges = handles.map {
+            RootChange(it, "acme", "addMember", "add member Bob", "2026-12-22T00:00:00Z", member = "bob", label = "Bob")
+        }))
+    }
+
+    @Test fun aHeldChangeMakesOneNoticeThatSaysItsOrgAndNothingOfTheChange() {
+        home.write(address.origin)
+        val node = FakeNode()
+        run(signedIn(), node)
+        holding(node, "h-0123")
+        assertEquals(NoticeRunResult.Told(1), run(signedIn(), node))
+        assertEquals(NoticeRunResult.Told(0), run(signedIn(), node))
+        val notice = posted.single().single()
+        // The digits are the node's own for this handle (`notice_id_of` in agency-core).
+        assertEquals(Notice.HeldChange("root/acme/86dde98cf540b29e", "Acme"), notice)
+        val shown = listOf("en", "ja").map { NoticeWords.forLanguage(it) }.flatMap { listOf(it.title(notice), it.body(notice).orEmpty()) } + notice.tag + told.read().toString()
+        assertFalse(shown.any { "Bob" in it || "bob" in it || "h-0123" in it })
+    }
+
+    @Test fun aHeldChangeMakesNoNoticeWhenItsSwitchIsOff() {
+        home.write(address.origin)
+        val node = FakeNode()
+        run(signedIn(), node)
+        on = NoticeKind.entries.toSet() - NoticeKind.HELD_CHANGE
+        holding(node, "h-0123")
+        assertEquals(NoticeRunResult.Told(0), run(signedIn(), node))
+        on = NoticeKind.entries.toSet()
+        assertEquals(NoticeRunResult.Told(0), run(signedIn(), node))
+        holding(node, "h-0123", "h-0124")
+        assertEquals(NoticeRunResult.Told(1), run(signedIn(), node))
+    }
+
+    @Test fun aHeldChangeOfAnOrgTheAccountDoesNotListIsNamedByTheOrgsId() {
+        home.write(address.origin)
+        val node = FakeNode()
+        run(signedIn(), node)
+        node.snapshot = node.snapshot.copy(me = node.snapshot.me.copy(orgs = emptyList(), rootChanges = listOf(RootChange("h-0123", "beta", "addMember", "w", "2026-12-22T00:00:00Z"))), teams = emptyList())
+        run(signedIn(), node)
+        assertEquals(listOf("beta"), posted.single().map { (it as Notice.HeldChange).orgLabel })
+    }
+
+    @Test fun aNodeThatHidesTitlesNamesNoOrgOfAHeldChange() {
+        home.write(address.origin)
+        val node = FakeNode().apply { snapshot = snapshot.copy(me = snapshot.me.copy(hidesTitles = true)) }
+        run(signedIn(), node)
+        holding(node, "h-0123")
+        run(signedIn(), node)
+        assertEquals("A change waits for the root key’s signature", NoticeWords.forLanguage("en").title(posted.single().single()))
     }
 
     @Test fun aKindThatIsTurnedOffMakesNoNoticeAndDoesNotComeBackWhenItIsTurnedOn() {
