@@ -66,6 +66,7 @@ pub fn me(node: &Node, guest: &Guest) -> Result<Me> {
         home_nodes: None,
         root_changes: None,
         root_approvals: None,
+        team_node_notices: None,
         guest: Some(GuestRef {
             member: guest.member.clone(),
             org: guest.org.clone(),

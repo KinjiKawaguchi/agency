@@ -72,6 +72,16 @@ class HostNoticeTapTest {
         compose.runOnIdle { assertNull(model.noticeTarget.value) }
     }
 
+    @Test fun aTapOnANoticeOfATeamsNodeOpensTheInbox() {
+        val model = connected()
+        fun settingsOpen() = compose.onAllNodesWithTag("settings-back").fetchSemanticsNodes().isNotEmpty()
+        compose.runOnIdle { model.noticeTapped(NoticeTarget.Devices) }
+        compose.waitUntil(5_000) { lookOrNotYet { settingsOpen() } }
+        compose.runOnIdle { model.noticeTapped(NoticeTarget.Inbox) }
+        compose.waitUntil(5_000) { lookOrNotYet { !settingsOpen() } }
+        compose.runOnIdle { assertNull(model.noticeTarget.value) }
+    }
+
     @Test fun aTapOnAConversationOpensItInTheTalk() {
         TalkTestNode().use { server ->
             val node = object : HomeNode by fake, ConversationHomeNode {

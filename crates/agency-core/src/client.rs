@@ -142,6 +142,7 @@ pub fn me(node: &Node) -> Result<Me> {
         home_nodes: None,
         root_changes: None,
         root_approvals: None,
+        team_node_notices: None,
         guest: None,
     })
 }
