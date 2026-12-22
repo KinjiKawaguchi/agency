@@ -37,8 +37,12 @@ class NoticeTapTest {
         assertEquals(NoticeOpening.Devices, noticeOpening(NoticeTarget.Devices, null, canTalk = false, isReading = false))
     }
 
+    @Test fun theListOfHeldChangesOpensWhetherOrNotTheInboxWasRead() {
+        assertEquals(NoticeOpening.HeldChanges, noticeOpening(NoticeTarget.HeldChanges, null, canTalk = false, isReading = false))
+    }
+
     @Test fun nothingIsDecidedWhileTheHostIsStillReading() {
-        listOf(request, NoticeTarget.Conversation("acme", "app", "coder"), NoticeTarget.Devices).forEach {
+        listOf(request, NoticeTarget.Conversation("acme", "app", "coder"), NoticeTarget.Devices, NoticeTarget.HeldChanges).forEach {
             assertEquals(NoticeOpening.Wait, noticeOpening(it, entries, canTalk = true, isReading = true))
         }
     }

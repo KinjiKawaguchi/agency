@@ -5,6 +5,7 @@ import agency.android.app.admission.HomeNode
 import agency.android.app.admission.credentials.CredentialStore
 import agency.android.client.node.NodeAddress
 import agency.android.client.text.shownLabel
+import java.security.MessageDigest
 
 /** How a run ended. Only [Told] says anything was posted. */
 internal sealed interface NoticeRunResult {
@@ -68,9 +69,19 @@ internal class NoticeRun(
                     agent.unread?.let { ObservedReplies(NoticeTarget.Conversation(agent.org, agent.team, agent.talkWith), shownLabel(agent.label), it) }
                 }
             },
+            heldChanges = snapshot.me.rootChanges.map { change ->
+                ObservedHeldChange(change.org, heldChangePushId(change.id), shownLabel(snapshot.me.orgs.firstOrNull { it.id == change.org }?.label ?: change.org))
+            },
             teamNodes = snapshot.me.teamNodes?.map { ObservedTeamNode(it.org, it.node, it.since, it.isBack, it.team, it.label, it.teams) },
         )
     }
 
     private fun <T> optional(read: () -> T?): T? = try { read() } catch (_: Exception) { null }
 }
+
+/**
+ * What a notice names a held change by, as the node's push does (docs/protocol.md, the `root` kind): 16 hex digits of a hash of its handle, never the handle, since the tag of a
+ * notification can be read by any app the person lets read notifications.
+ */
+internal fun heldChangePushId(handle: String): String =
+    MessageDigest.getInstance("SHA-256").digest("agency/push-id/v1$handle".toByteArray(Charsets.UTF_8)).take(8).joinToString("") { "%02x".format(it) }

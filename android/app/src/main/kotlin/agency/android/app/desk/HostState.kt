@@ -63,6 +63,8 @@ internal data class HostState(
     /** Null when no pairing applies: not signed in, a guest, or no org. */
     val enrollment: EnrollmentRead? = null,
     val list: InboxListState = InboxListState(), val selected: String? = null,
+    /** What a tap on a notice asks the inbox to list, until the inbox that keeps its own conditions has taken it. */
+    val askedConditions: InboxConditions? = null,
     val drafts: Map<RequestKey, ItemDraft> = emptyMap(),
     val decisions: HostDecisions? = null, val canTalk: Boolean = false,
     val messages: agency.android.app.talk.host.HostMessages? = null,

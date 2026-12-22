@@ -16,6 +16,7 @@ class NoticeTargetTest {
         NoticeTarget.Conversation("acme", "app", "coder"),
         NoticeTarget.Request("acme", "app", "r-1"),
         NoticeTarget.Devices,
+        NoticeTarget.HeldChanges,
         NoticeTarget.Inbox,
     )
 
