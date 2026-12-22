@@ -24,6 +24,7 @@ internal class NoticeRun(
     private val told: ToldFiles,
     private val node: (NodeAddress, String) -> HomeNode,
     private val post: (List<Notice>) -> Unit,
+    private val on: () -> Set<NoticeKind> = { NoticeKind.entries.toSet() },
 ) {
     fun run(): NoticeRunResult = try {
         val address = home.read()
@@ -31,9 +32,12 @@ internal class NoticeRun(
         if (address == null || credential == null) NoticeRunResult.Stopped
         else observe(node(address, credential.token), credential.account)?.let { observed ->
             val plan = plan(observed, told.read())
+            // What is turned off is still recorded as told, so that turning it on again does not bring what was there before.
             told.write(plan.told)
-            post(plan.notices)
-            NoticeRunResult.Told(plan.notices.size)
+            val kinds = on()
+            val notices = plan.notices.filter { it.kind in kinds }
+            post(notices)
+            NoticeRunResult.Told(notices.size)
         } ?: NoticeRunResult.Stopped
     } catch (_: Exception) {
         NoticeRunResult.Stopped

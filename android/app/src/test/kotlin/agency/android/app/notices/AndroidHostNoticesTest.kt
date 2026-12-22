@@ -1,9 +1,13 @@
 package agency.android.app.notices
 
+import agency.android.app.FakeNode
 import agency.android.app.admission.credentials.CredentialStore
 import agency.android.app.admission.credentials.CredentialUnavailable
 import agency.android.app.admission.credentials.KeptCredential
 import agency.android.client.node.NodeAddress
+import agency.android.client.pairing.DeviceList
+import agency.android.client.pairing.DeviceRequest
+import agency.android.client.pairing.OrgDevices
 import android.content.Context
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -37,6 +41,28 @@ class AndroidHostNoticesTest {
     private val home = File(noticeFolder(context), "home")
     private val told = File(noticeFolder(context), "told.json")
 
+    @Test fun theJobsRunMakesNoNoticeOfAKindTurnedOffOnThisDevice() {
+        val address = NodeAddress.parse("https://node.example")
+        val signedIn = object : CredentialStore {
+            override fun read(address: NodeAddress) = KeptCredential(address, "alice", "token-1")
+            override fun write(credential: KeptCredential) = error("a run never writes the sign-in")
+            override fun remove(address: NodeAddress) = error("a run never removes the sign-in")
+        }
+        val node = FakeNode()
+        val posted = mutableListOf<Notice>()
+        fun run() = noticeRun(context, signedIn, { _, _ -> node }, { posted += it }).run()
+        fun waiting(id: String) = DeviceList(listOf(OrgDevices("acme", emptyList())), listOf(DeviceRequest("key", id, "123456", "Pixel", "hardware")))
+        noticeHomeFile(context).write(address.origin)
+        run()
+        node.devices = waiting("d-1")
+        run()
+        assertEquals(listOf("device/d-1"), posted.map { it.tag })
+        noticeKindsFile(context).set(NoticeKind.DEVICE, false)
+        node.devices = waiting("d-2")
+        run()
+        assertEquals("the job reads what is turned off", listOf("device/d-1"), posted.map { it.tag })
+    }
+
     @Test fun aSignInKeepsTheOriginAndOnlyTheOriginAndStartsTheJob() {
         notices.signedIn("https://node.example")
         assertEquals("https://node.example", home.readText())
@@ -47,10 +73,12 @@ class AndroidHostNoticesTest {
     @Test fun aDisconnectRemovesBothFilesAndStopsTheJob() {
         notices.signedIn("https://node.example")
         toldFiles(context).write(Told("alice", setOf("acme/app/r-1"), emptySet(), emptyMap()))
+        noticeKindsFile(context).set(NoticeKind.REPLY, false)
         assertTrue(told.exists())
         notices.signedOut()
         assertFalse(home.exists())
         assertFalse(told.exists())
+        assertEquals("a kind turned off stays off for the next sign-in", NoticeKind.entries.toSet() - NoticeKind.REPLY, noticeKindsFile(context).on())
         assertEquals(listOf("start", "stop"), events)
     }
 
