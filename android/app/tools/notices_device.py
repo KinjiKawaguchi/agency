@@ -14,6 +14,8 @@ ACTIVITY = f"{PACKAGE}/agency.android.app.MainActivity"
 NODE_PORT = 4443
 PIN = "1234"
 JOB_SERVICE = "androidx.work.impl.background.systemjob.SystemJobService"
+JOB_WORKER = "agency.android.app.notices.NoticeWorker"
+JOB_TRIES = 3
 # Past the 15 minutes of the periodic job: WorkManager does not run one before its time, whoever asks it to.
 PERIOD_SECONDS = 16 * 60
 
@@ -138,13 +140,29 @@ class Device:
     def pass_the_period(self) -> None:
         self.shell(f"date @$(($(date +%s) + {PERIOD_SECONDS}))")
 
+    def job_ran_since(self, time_of_device: str) -> bool:
+        """Whether a run of the notices' job has ended since, as WorkManager logs it."""
+        log = self.shell(f"logcat -d -T '{time_of_device}' -s WM-WorkerWrapper:I")
+        return any("Worker result" in line and JOB_WORKER in line for line in log.splitlines())
+
     def run_job(self) -> None:
-        """Moves the clock past the job's period and has the system run it now."""
-        self.pass_the_period()
-        wait("the scheduled job", lambda: self.jobs())
-        for space, identifier in self.jobs():
-            named = f"-n {space} " if space else ""
-            self.shell(f"cmd jobscheduler run -f {named}{PACKAGE} {identifier}")
+        """Moves the clock past the job's period and has the system run it, until a run has ended.
+
+        A forced run can be lost: a process the job starts may find that the app was stopped, and only schedule the job anew. A check that nothing was told needs a run too.
+        """
+        for _ in range(JOB_TRIES):
+            self.pass_the_period()
+            since = self.shell("date '+%m-%d %H:%M:%S.000'").strip()
+            wait("the scheduled job", lambda: self.jobs())
+            for space, identifier in self.jobs():
+                named = f"-n {space} " if space else ""
+                self.shell(f"cmd jobscheduler run -f {named}{PACKAGE} {identifier}")
+            end = time.monotonic() + 30
+            while time.monotonic() < end:
+                if self.job_ran_since(since):
+                    return
+                time.sleep(1)
+        raise Failed(f"no run of the job ended in {JOB_TRIES} tries")
 
     # The notifications.
 
