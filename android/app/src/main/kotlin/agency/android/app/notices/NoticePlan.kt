@@ -10,12 +10,19 @@ internal data class Observed(
     val requests: List<ObservedRequest>,
     val devices: List<ObservedDevice>?,
     val replies: List<ObservedReplies>?,
+    val teamNodes: List<ObservedTeamNode>? = null,
 )
 
 internal data class ObservedRequest(val target: NoticeTarget.Request, val teamLabel: String, val title: String) {
     val key: String get() = "${target.org}/${target.team}/${target.request}"
 }
 internal data class ObservedDevice(val id: String, val label: String)
+
+/** One silence of a team's node, of 24 hours or more: going on, or over ([isBack]). [key] names the silence in both states, [place] the node. */
+internal data class ObservedTeamNode(val org: String, val node: String, val since: String, val isBack: Boolean, val team: String, val label: String, val teams: Long) {
+    val place: String get() = "$org/$node"
+    val key: String get() = "$place/$since"
+}
 
 /** `unread` is the node's count of the agent's replies after the read mark of the conversation. */
 internal data class ObservedReplies(val target: NoticeTarget.Conversation, val agentLabel: String, val unread: Long) {
@@ -35,10 +42,17 @@ internal sealed interface Notice {
     data class Device(override val tag: String, val label: String?) : Notice {
         override val target: NoticeTarget get() = NoticeTarget.Devices
     }
+
+    /** [name] is the team's label, or its org and id when the node keeps labels off notifications, as the push says it; [teams] is how many wait on the node. */
+    data class TeamNode(override val tag: String, val name: String, val teams: Long, val isBack: Boolean) : Notice {
+        override val target: NoticeTarget get() = NoticeTarget.Inbox
+    }
 }
 
-/** What was told, kept on the device and never sent to a node. */
-internal data class Told(val account: String, val requests: Set<String>, val devices: Set<String>, val replies: Map<String, Long>)
+/** What was told, kept on the device and never sent to a node. `teamNodes` are the silences told that have not ended. */
+internal data class Told(
+    val account: String, val requests: Set<String>, val devices: Set<String>, val replies: Map<String, Long>, val teamNodes: Set<String> = emptySet(),
+)
 
 internal data class Plan(val notices: List<Notice>, val told: Told)
 
@@ -47,7 +61,8 @@ internal const val TOLD_LIMIT = 500
 /**
  * What to tell, given what was read and what was told. The first read of an account tells nothing and only records what is there, as the desktop app does, so that a sign-in
  * does not bring every old request at once. A request or a device is told once while it waits; a conversation is told when its unread count is above the count told for it, and
- * the told count follows the node's down, so that the next reply after another device read is told.
+ * the told count follows the node's down, so that the next reply after another device read is told. A team's node is told once when its silence appears, and once when that
+ * silence, told before, is over.
  */
 internal fun plan(observed: Observed, told: Told?): Plan {
     val first = told == null || told.account != observed.account
@@ -55,12 +70,15 @@ internal fun plan(observed: Observed, told: Told?): Plan {
     val requests = observed.requests.take(TOLD_LIMIT)
     val devices = observed.devices?.take(TOLD_LIMIT)
     val replies = observed.replies?.take(TOLD_LIMIT)
+    val teamNodes = observed.teamNodes?.take(TOLD_LIMIT)
 
     val notices = buildList {
         if (before != null) {
             requests.filter { it.key !in before.requests }.forEach { add(Notice.Request("request/${it.key}", it.teamLabel.unlessHidden(observed), it.title.unlessHidden(observed), it.target)) }
             devices?.filter { it.id !in before.devices }?.forEach { add(Notice.Device("device/${it.id}", it.label.unlessHidden(observed))) }
             replies?.filter { it.unread > (before.replies[it.place] ?: 0L) }?.forEach { add(Notice.Reply("reply/${it.place}", it.agentLabel.unlessHidden(observed), it.target)) }
+            // A silence is news while it was not told, and its end only after it was.
+            teamNodes?.filter { it.isBack == (it.key in before.teamNodes) }?.forEach { add(it.notice(observed)) }
         }
     }
     val next = Told(
@@ -68,8 +86,12 @@ internal fun plan(observed: Observed, told: Told?): Plan {
         requests = requests.map { it.key }.toSet(),
         devices = devices?.map { it.id }?.toSet() ?: before?.devices.orEmpty(),
         replies = replies?.associate { it.place to it.unread } ?: before?.replies.orEmpty(),
+        teamNodes = teamNodes?.filter { !it.isBack }?.map { it.key }?.toSet() ?: before?.teamNodes.orEmpty(),
     )
     return Plan(notices, next)
 }
+
+/** One tag for the node, so that the notice that it answers again replaces the one that it was silent. */
+private fun ObservedTeamNode.notice(observed: Observed) = Notice.TeamNode("team-node/$place", label.unlessHidden(observed) ?: "$org/$team", teams, isBack)
 
 private fun String.unlessHidden(observed: Observed): String? = if (observed.hidesTitles) null else this

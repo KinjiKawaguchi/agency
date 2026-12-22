@@ -35,6 +35,8 @@ const meShape = obj<Me>({
   rootChanges: maybe(anything()),
   // The changes the root's node signed on a device's approval are read entry by entry where a screen shows them, as `rootChanges` are.
   rootApprovals: maybe(anything()),
+  // The nodes of the owner's teams that were silent, for an app that is not pushed to (Android): no screen of the web reads them.
+  teamNodeNotices: maybe(anything()),
   // A guest is taken as one in whatever shape the node says it (`guest/provisional.ts`), so only that it is there is asked.
   guest: maybe(anything()),
 })

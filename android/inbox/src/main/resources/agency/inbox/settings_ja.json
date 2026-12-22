@@ -132,6 +132,7 @@
   "appNotices.request": "リクエストがあなたを待っているとき",
   "appNotices.reply": "エージェントが返信したとき",
   "appNotices.device": "ブラウザやアプリが追加を待っているとき",
+  "appNotices.teamNode": "チームのノードが 24 時間応答しないとき、また応答したとき",
   "appNotices.systemOff": "Android の設定で通知がオフです。オンにするまで、アプリを閉じているときは知らせられません。",
   "appNotices.openSettings": "設定を開く",
   "appNotices.always": "常時接続",
