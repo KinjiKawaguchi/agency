@@ -1,7 +1,9 @@
 package agency.android.app.settings.notices
 
 import agency.android.app.desk.HostState
+import agency.android.app.notices.AlwaysOnService
 import agency.android.app.notices.NoticeKind
+import agency.android.app.notices.alwaysOnFile
 import agency.android.app.notices.noticeKindsFile
 import agency.android.client.reading.Reading
 import agency.android.settings.SettingsRow
@@ -43,25 +45,35 @@ internal fun hostAppNoticesRow(state: HostState, enabled: Boolean, words: Settin
     var on by remember(file) { mutableStateOf(file.on()) }
     var isAllowed by remember(context) { mutableStateOf(areNoticesAllowed(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { isAllowed = areNoticesAllowed(context) }
-    return appNoticesSettingsRow(words, on, isAllowed, enabled, onSet = { kind, isOn -> file.set(kind, isOn); on = file.on() }) {
+    val alwaysFile = remember(context) { alwaysOnFile(context) }
+    var isAlwaysOn by remember(alwaysFile) { mutableStateOf(alwaysFile.isOn()) }
+    val always = AlwaysChoice(isAlwaysOn) { isOn ->
+        alwaysFile.set(isOn)
+        isAlwaysOn = isOn
+        if (isOn) AlwaysOnService.start(context) else AlwaysOnService.stop(context)
+    }
+    return appNoticesSettingsRow(words, on, isAllowed, enabled, always, onSet = { kind, isOn -> file.set(kind, isOn); on = file.on() }) {
         context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
     }
 }
 
+/** Whether the always-connected mode is on, and what switches it. */
+internal class AlwaysChoice(val isOn: Boolean, val set: (Boolean) -> Unit)
+
 private fun areNoticesAllowed(context: Context): Boolean = context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
 
-/** The row's value is how many kinds are on; its page has a switch for each, and says when the system keeps the app from notifying at all. */
+/** The row's value is how many kinds are on; its page has a switch for each and one for the always-connected mode, and says when the system keeps the app from notifying. */
 internal fun appNoticesSettingsRow(
-    words: SettingsWords, on: Set<NoticeKind>, isAllowed: Boolean, enabled: Boolean, onSet: (NoticeKind, Boolean) -> Unit, onOpenSystem: () -> Unit,
+    words: SettingsWords, on: Set<NoticeKind>, isAllowed: Boolean, enabled: Boolean, always: AlwaysChoice, onSet: (NoticeKind, Boolean) -> Unit, onOpenSystem: () -> Unit,
 ): SettingsRow = SettingsRow(
     APP_NOTICES_ROW, words.text("rows.appNotices"), words.text("about.appNotices"), Reading.Complete(words.text("values.count", "count" to on.size)),
 ) {
-    AppNoticesPane(words, on, isAllowed, enabled, onSet, onOpenSystem, Modifier.weight(1f))
+    AppNoticesPane(words, on, isAllowed, enabled, always, onSet, onOpenSystem, Modifier.weight(1f))
 }
 
 @Composable
 private fun AppNoticesPane(
-    words: SettingsWords, on: Set<NoticeKind>, isAllowed: Boolean, enabled: Boolean, onSet: (NoticeKind, Boolean) -> Unit, onOpenSystem: () -> Unit,
+    words: SettingsWords, on: Set<NoticeKind>, isAllowed: Boolean, enabled: Boolean, always: AlwaysChoice, onSet: (NoticeKind, Boolean) -> Unit, onOpenSystem: () -> Unit,
     modifier: Modifier,
 ) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -70,15 +82,21 @@ private fun AppNoticesPane(
             OutlinedButton(onOpenSystem, Modifier.heightIn(min = 48.dp).testTag("app-notices-open"), enabled = enabled) { Text(words.text("appNotices.openSettings")) }
         }
         KINDS.forEach { (kind, key) ->
-            val isOn = kind in on
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("app-notices-${kind.storedName}")
-                    .toggleable(isOn, enabled = enabled, role = Role.Switch) { onSet(kind, it) },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(words.text(key), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                Switch(isOn, onCheckedChange = null, enabled = enabled)
-            }
+            SwitchLine(words.text(key), "app-notices-${kind.storedName}", kind in on, enabled) { onSet(kind, it) }
         }
+        HorizontalDivider()
+        SwitchLine(words.text("appNotices.always"), "app-notices-always", always.isOn, enabled, always.set)
+        Text(words.text("appNotices.alwaysAbout"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun SwitchLine(label: String, tag: String, isOn: Boolean, enabled: Boolean, onSet: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag).toggleable(isOn, enabled = enabled, role = Role.Switch, onValueChange = onSet),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Switch(isOn, onCheckedChange = null, enabled = enabled)
     }
 }

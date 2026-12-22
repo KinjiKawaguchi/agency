@@ -2,6 +2,8 @@ package agency.android.app.settings.notices
 
 import agency.android.app.desk.HostState
 import agency.android.app.lookOrNotYet
+import agency.android.app.notices.AlwaysOnService
+import agency.android.app.notices.alwaysOnFile
 import agency.android.app.notices.NoticeKind
 import agency.android.app.notices.noticeKindsFile
 import agency.android.app.settings.HostSettings
@@ -47,9 +49,10 @@ class AppNoticesSettingsRowTest {
     private val every = NoticeKind.entries.toSet()
     private val set = mutableListOf<Pair<NoticeKind, Boolean>>()
     private var opened = 0
+    private val always = mutableListOf<Boolean>()
 
-    private fun row(on: Set<NoticeKind>, isAllowed: Boolean = true, enabled: Boolean = true) =
-        appNoticesSettingsRow(words, on, isAllowed, enabled, { kind, isOn -> set += kind to isOn }) { opened++ }
+    private fun row(on: Set<NoticeKind>, isAllowed: Boolean = true, enabled: Boolean = true, isAlwaysOn: Boolean = false) =
+        appNoticesSettingsRow(words, on, isAllowed, enabled, AlwaysChoice(isAlwaysOn) { always += it }, { kind, isOn -> set += kind to isOn }) { opened++ }
 
     private fun show(row: SettingsRow) = compose.setContent { Column { row.detail(this) } }
 
@@ -79,7 +82,36 @@ class AppNoticesSettingsRowTest {
     @Test fun nothingCanBeChangedWhileTheScreenIsNotEnabled() {
         show(row(every, isAllowed = false, enabled = false))
         compose.onNodeWithTag("app-notices-request").assertIsNotEnabled()
+        compose.onNodeWithTag("app-notices-always").assertIsNotEnabled()
         compose.onNodeWithTag("app-notices-open").assertIsNotEnabled()
+    }
+
+    @Test fun theAlwaysConnectedSwitchSaysWhatItDoesAndAsksForTheOtherState() {
+        show(row(every, isAlwaysOn = true))
+        compose.onNodeWithTag("app-notices-always").assertIsOn().assertTextContains("Always connected").performClick()
+        compose.onNodeWithText("about every 30 seconds", substring = true).assertExists()
+        assertEquals(listOf(false), always)
+        assertTrue(set.isEmpty())
+    }
+
+    @Test fun theModeIsOffUntilSwitchedOnAndTheSwitchStartsAndStopsItsService() {
+        compose.setContent { Column { hostAppNoticesRow(member, true, words)?.detail?.invoke(this) } }
+        compose.onNodeWithTag("app-notices-always").assertIsOff()
+        assertNull(shadowOf(context).nextStartedService)
+        compose.onNodeWithTag("app-notices-always").performClick()
+        compose.onNodeWithTag("app-notices-always").assertIsOn()
+        assertTrue(alwaysOnFile(context).isOn())
+        assertEquals(AlwaysOnService::class.java.name, shadowOf(context).nextStartedService?.component?.className)
+        compose.onNodeWithTag("app-notices-always").performClick()
+        compose.onNodeWithTag("app-notices-always").assertIsOff()
+        assertFalse(alwaysOnFile(context).isOn())
+        assertEquals(AlwaysOnService::class.java.name, shadowOf(context).nextStoppedService?.component?.className)
+    }
+
+    @Test fun aModeKeptOnShowsOnTheNextScreen() {
+        alwaysOnFile(context).set(true)
+        compose.setContent { Column { hostAppNoticesRow(member, true, words)?.detail?.invoke(this) } }
+        compose.onNodeWithTag("app-notices-always").assertIsOn()
     }
 
     @Test fun aChoiceIsKeptOnTheDeviceAndTheRowSaysTheNewCount() {
