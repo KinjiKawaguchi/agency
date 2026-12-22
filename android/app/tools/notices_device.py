@@ -154,7 +154,8 @@ class Device:
         section = re.split(r"\n  \S", posted[1], maxsplit=1)[0]
         found = []
         for record in section.split("NotificationRecord(")[1:]:
-            if f"pkg={PACKAGE} " not in record:
+            # The summary the system adds over several notifications of one app tells nothing of its own.
+            if f"pkg={PACKAGE} " not in record or "GROUP_SUMMARY" in record.split("\n", 1)[0]:
                 continue
             title = re.search(r"android\.title=\S+ \((.*)\)\n", record)
             body = re.search(r"android\.text=\S+ \((.*)\)\n", record)
@@ -167,6 +168,11 @@ class Device:
     def tap_notice(self, title: str) -> None:
         self.shell("cmd statusbar expand-notifications")
         self.press(f"the notification “{title}” in the shade", text(title))
+        time.sleep(2)
+        # A tap on a notification inside a collapsed group only unfolds the group: the shade is still up, and the notification takes a second tap.
+        folded = self.find(lambda node: node.get("package") == "com.android.systemui" and node.get("text") == title)
+        if folded is not None:
+            self.tap(folded)
 
     # The screen lock, the emulator's restart, and how the device reaches the node.
 
