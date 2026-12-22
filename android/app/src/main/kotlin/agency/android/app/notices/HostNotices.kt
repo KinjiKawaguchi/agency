@@ -30,9 +30,11 @@ internal class AndroidHostNotices(
 ) : HostNotices {
     override fun signedIn(origin: String) {
         sequence.execute {
-            val home = noticeHomeFile(context)
-            if (home.read()?.origin != origin) toldFiles(context).clear()
-            home.write(origin)
+            synchronized(NoticeFilesLock) {
+                val home = noticeHomeFile(context)
+                if (home.read()?.origin != origin) toldFiles(context).clear()
+                home.write(origin)
+            }
             schedule.start(context)
         }
     }
@@ -48,8 +50,11 @@ internal class AndroidHostNotices(
     override fun signedOut() {
         sequence.execute {
             schedule.stop(context)
-            noticeHomeFile(context).clear()
-            toldFiles(context).clear()
+            synchronized(NoticeFilesLock) {
+                noticeHomeFile(context).clear()
+                toldFiles(context).clear()
+                alwaysOnFile(context).set(false)
+            }
         }
     }
 }
