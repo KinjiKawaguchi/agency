@@ -110,7 +110,7 @@ class Device:
         self.shell(f"am force-stop {PACKAGE}")
         self.open_app()
         self.press("the address field", text("Home node address"))
-        self.shell(f"input text 'https://{notices_node.HOST}'")
+        self.shell(f"input text '{notices_node.ADDRESS}'")
         self.press("the connect button", text("Connect"))
 
     def connected(self) -> None:

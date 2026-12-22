@@ -132,7 +132,9 @@ def prepare(device: Device, app: Path, tests: Path) -> None:
     device.run("install", "-r", str(app), timeout=300)
     device.run("install", "-r", "-t", str(tests), timeout=300)
     device.shell(f"pm set-app-links --package {PACKAGE} 1 {notices_node.HOST}")
-    (device.output / "app-links.txt").write_text(device.shell(f"pm get-app-links {PACKAGE}"))
+    links = device.shell(f"pm get-app-links {PACKAGE}")
+    (device.output / "app-links.txt").write_text(links)
+    expect(f"{notices_node.HOST}: verified" in links, f"the app was not built to admit {notices_node.HOST}: {links}")
     device.shell("settings put global auto_time 0")
     device.shell("settings put system screen_off_timeout 1800000")
     device.shell(f"locksettings set-pin {PIN}")
@@ -142,7 +144,8 @@ def prepare(device: Device, app: Path, tests: Path) -> None:
     # Once through the lock, as on a phone that has one, before the keys are made.
     device.lock()
     device.unlock()
-    seeded = device.shell(f"am instrument -w -r -e class agency.android.app.notices.SeedSignInTest {PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner", timeout=180)
+    seeded = device.shell(f"am instrument -w -r -e node {notices_node.ADDRESS} -e class agency.android.app.notices.SeedSignInTest "
+                          f"{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner", timeout=180)
     expect("OK (1 test)" in seeded, f"the sign-in was not kept: {seeded}")
 
 

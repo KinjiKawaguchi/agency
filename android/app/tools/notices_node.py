@@ -11,6 +11,7 @@ from pathlib import Path
 
 # The name the app is built to admit (AGENCY_ANDROID_APP_LINK_HOST) and the emulator resolves to itself.
 HOST = "notices.agency.test"
+ADDRESS = f"https://{HOST}"
 ORG, TEAM, AGENT = "acme", "app", "coder"
 AT = "2026-01-01T00:00:00Z"
 # Words that only an agent's reply holds: no notification may carry them, and the opened conversation shows them.
@@ -112,6 +113,14 @@ def serve(state: State, certificate: Path, key: Path, port: int) -> ThreadingHTT
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def do_POST(self) -> None:  # noqa: N802 (the name the server calls)
+            with state.lock:
+                state.reads.append(f"POST {self.path}")
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
         def log_message(self, format: str, *args: object) -> None:  # noqa: A002 (the base class's name)
             pass

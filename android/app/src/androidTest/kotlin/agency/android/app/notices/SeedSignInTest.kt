@@ -10,14 +10,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Not a check: the first step of `tools/notices_emulator.py`. It keeps the sign-in of the script's test node on the device as a browser sign-in would, under the device's own
- * keys, so that the app connects to that node with no browser. Everything after it is the installed app, driven from outside.
+ * Not a check: the first step of `tools/notices_emulator.py`, which gives the address of its test node as the argument `node`. It keeps that node's sign-in on the device
+ * as a browser sign-in would, under the device's own keys, so that the app connects with no browser. Everything after it is the installed app, driven from outside.
  */
 @RunWith(AndroidJUnit4::class)
 class SeedSignInTest {
     @Test fun keepTheTestNodesSignIn() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val address = NodeAddress.parse("https://127.0.0.1:4443")
+        val address = NodeAddress.parse(checkNotNull(InstrumentationRegistry.getArguments().getString("node")))
         val store = androidCredentialStore(context)
         store.write(KeptCredential(address, "alice", "emulator-test-token"))
         assertEquals("alice", store.read(address)?.account)
