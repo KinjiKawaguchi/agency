@@ -14,6 +14,12 @@ internal sealed interface NoticeRunResult {
 }
 
 /**
+ * Held by a run from its first read of the files to its last write, and by a sign-in or a disconnect while it changes them: the periodic job and the always-connected
+ * mode never tell the same thing twice, and a run does not write a record back after a disconnect removed it.
+ */
+internal object NoticeFilesLock
+
+/**
  * One run of the job that tells what the person has not seen while the app is closed. It reads the kept sign-in and nothing else: it never writes it, never removes it and never
  * opens the browser sign-in, so a token the node refused, or one that cannot be read (a locked phone), only ends the run. It does not take the lease of the app's own admission,
  * since that would make the app's writes fail while it is open.
@@ -26,7 +32,9 @@ internal class NoticeRun(
     private val post: (List<Notice>) -> Unit,
     private val on: () -> Set<NoticeKind> = { NoticeKind.entries.toSet() },
 ) {
-    fun run(): NoticeRunResult = try {
+    fun run(): NoticeRunResult = synchronized(NoticeFilesLock) { read() }
+
+    private fun read(): NoticeRunResult = try {
         val address = home.read()
         val credential = address?.let { credentials.read(it) }
         if (address == null || credential == null) NoticeRunResult.Stopped

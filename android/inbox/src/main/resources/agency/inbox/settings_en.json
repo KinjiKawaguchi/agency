@@ -135,6 +135,8 @@
   "appNotices.teamNode": "When a team’s node does not answer for 24 hours, and when it answers again",
   "appNotices.systemOff": "Notifications are off in Android settings. Until you turn them on, the app cannot tell you anything while it is closed.",
   "appNotices.openSettings": "Open settings",
+  "appNotices.always": "Always connected",
+  "appNotices.alwaysAbout": "While on, the app checks your home node about every 30 seconds and tells you sooner. It uses more battery. It is slower while the device is asleep or when the device stops this connection.",
   "rows.recoveryKey": "Recovery key",
   "about.recoveryKey": "Whether the org has the key that takes it back if its root key is lost.",
   "values.keyMade": "Made",

@@ -1,6 +1,7 @@
 package agency.android.app.notices
 
 import agency.android.app.FakeNode
+import agency.android.app.admission.HomeNode
 import agency.android.app.admission.credentials.CredentialStore
 import agency.android.app.admission.credentials.CredentialUnavailable
 import agency.android.app.admission.credentials.KeptCredential
@@ -10,6 +11,9 @@ import agency.android.client.pairing.DeviceRequest
 import agency.android.client.pairing.OrgDevices
 import android.content.Context
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -63,6 +67,52 @@ class AndroidHostNoticesTest {
         assertEquals("the job reads what is turned off", listOf("device/d-1"), posted.map { it.tag })
     }
 
+    /** A node whose inbox answers only once it is let go, so that something else can be tried while a run is under way. */
+    private fun heldNode(entered: CountDownLatch, release: CountDownLatch, node: FakeNode) = object : HomeNode by node {
+        override fun inbox() = node.inbox().also { entered.countDown(); assertTrue(release.await(10, TimeUnit.SECONDS)) }
+    }
+
+    private val signedInAlice = object : CredentialStore {
+        override fun read(address: NodeAddress) = KeptCredential(address, "alice", "token-1")
+        override fun write(credential: KeptCredential) = error("a run never writes the sign-in")
+        override fun remove(address: NodeAddress) = error("a run never removes the sign-in")
+    }
+
+    @Test fun aDisconnectDuringARunLeavesNoRecordBehind() {
+        noticeHomeFile(context).write("https://node.example")
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val node = heldNode(entered, release, FakeNode())
+        val run = thread { noticeRun(context, signedInAlice, { _, _ -> node }, {}).run() }
+        assertTrue(entered.await(10, TimeUnit.SECONDS))
+        val disconnect = thread { notices.signedOut() }
+        disconnect.join(500)
+        release.countDown()
+        run.join(10_000)
+        disconnect.join(10_000)
+        assertFalse(home.exists())
+        assertFalse(told.exists())
+    }
+
+    @Test fun twoRunsAtOnceTellOneThingOnce() {
+        noticeHomeFile(context).write("https://node.example")
+        val node = FakeNode()
+        val posted = mutableListOf<Notice>()
+        noticeRun(context, signedInAlice, { _, _ -> node }, {}).run()
+        node.devices = DeviceList(listOf(OrgDevices("acme", emptyList())), listOf(DeviceRequest("key", "d-1", "123456", "Pixel", "hardware")))
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val held = heldNode(entered, release, node)
+        val first = thread { noticeRun(context, signedInAlice, { _, _ -> held }, { synchronized(posted) { posted += it } }).run() }
+        assertTrue(entered.await(10, TimeUnit.SECONDS))
+        val second = thread { noticeRun(context, signedInAlice, { _, _ -> node }, { synchronized(posted) { posted += it } }).run() }
+        second.join(500)
+        release.countDown()
+        first.join(10_000)
+        second.join(10_000)
+        assertEquals(listOf("device/d-1"), posted.map { it.tag })
+    }
+
     @Test fun aSignInKeepsTheOriginAndOnlyTheOriginAndStartsTheJob() {
         notices.signedIn("https://node.example")
         assertEquals("https://node.example", home.readText())
@@ -74,11 +124,13 @@ class AndroidHostNoticesTest {
         notices.signedIn("https://node.example")
         toldFiles(context).write(Told("alice", setOf("acme/app/r-1"), emptySet(), emptyMap()))
         noticeKindsFile(context).set(NoticeKind.REPLY, false)
+        alwaysOnFile(context).set(true)
         assertTrue(told.exists())
         notices.signedOut()
         assertFalse(home.exists())
         assertFalse(told.exists())
         assertEquals("a kind turned off stays off for the next sign-in", NoticeKind.entries.toSet() - NoticeKind.REPLY, noticeKindsFile(context).on())
+        assertFalse("the always-connected mode ends with the sign-in", alwaysOnFile(context).isOn())
         assertEquals(listOf("start", "stop"), events)
     }
 

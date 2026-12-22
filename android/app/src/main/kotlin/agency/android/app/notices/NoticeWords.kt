@@ -7,6 +7,10 @@ package agency.android.app.notices
 internal class NoticeWords private constructor(private val japanese: Boolean) {
     val channelName: String get() = if (japanese) "通知" else "Notifications"
 
+    /** The channel and the line of the notification that stands while the always-connected mode is on. */
+    val alwaysChannelName: String get() = if (japanese) "常時接続" else "Always connected"
+    val alwaysTitle: String get() = if (japanese) "常時接続中です" else "Always connected"
+
     /** The one line of a notice. */
     fun title(notice: Notice): String = when (notice) {
         is Notice.Reply -> notice.agentLabel?.let { if (japanese) "エージェント「$it」が返信しました" else "AI agent “$it” replied" }
