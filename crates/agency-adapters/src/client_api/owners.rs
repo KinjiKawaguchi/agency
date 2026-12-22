@@ -212,6 +212,14 @@ mod tests {
                     "only the node's owner may send diagnostics"
                 ),
                 (
+                    "POST /api/orgs/{org}/draft".to_owned(),
+                    "only the node's owner approves a draft of the org"
+                ),
+                (
+                    "POST /api/orgs/{org}/draft/approve".to_owned(),
+                    "only the node's owner approves a draft of the org"
+                ),
+                (
                     "POST /api/orgs/{org}/outcomes/observations".to_owned(),
                     numbers
                 ),

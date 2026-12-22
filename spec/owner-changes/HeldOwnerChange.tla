@@ -64,6 +64,19 @@
 (*   CliRevoke      a version that removes the device (a command, or a     *)
 (*                  held change that removes it, as `RunSign` would)       *)
 (*   Version.via    the approval a version was signed on, or 0: a ghost    *)
+(*   draft[d]       an approval of a draft one of the owner's devices      *)
+(*                  signed (`RootApproval`, agency#4220): the budget the   *)
+(*                  draft makes and the number of the newest version it    *)
+(*                  binds (`after`); `made` FALSE before the device made it *)
+(*   spent          the approvals of drafts spent (`draft-approvals.json`, *)
+(*                  `draft_approvals::approve`, keyed by `once`)           *)
+(*   ApproveDraft   one `draft_approvals::approve`: under the lock, the    *)
+(*                  draft follows the newest version and changes           *)
+(*                  something, the approval binds the newest version, is   *)
+(*                  unspent, and its device is listed in the newest; then  *)
+(*                  the draft is signed as it is, spent (`RunSpend`, in    *)
+(*                  the `before_publish` of `amend_with_held`), and        *)
+(*                  published                                              *)
 (*                                                                         *)
 (* What it leaves out: signatures and the presence prompt (every version   *)
 (* is the root key's; what it checks is that a held change gets into one   *)
@@ -84,21 +97,23 @@ CONSTANTS
     MostPerPrompt,    \* MOST_PER_PROMPT
     MaxVersions,      \* bound on the versions, for TLC
     RootAsksPresence, \* the root key asks for presence: changes are held
-    Approvals         \* the approvals the owner's devices may sign, 1..N; {} leaves them out
+    Approvals,        \* the approvals the owner's devices may sign, 1..N; {} leaves them out
+    DraftApprovals    \* the approvals of drafts they may sign, apart from Approvals; {} leaves them out
 
 (* No budget: a change to None takes the budget away. Budgets are whole dollars above 0. *)
 None == 0
 Changes == Budgets \cup {None}
 (* `from` is the held change a version carries, or 0 for one made otherwise: the first version, a command, a request
    signed at once. *)
-Version == [budget: Changes, unit: BOOLEAN, from: Handles \cup {0}, dev: BOOLEAN, via: Approvals \cup {0}]
+Version == [budget: Changes, unit: BOOLEAN, from: Handles \cup {0}, dev: BOOLEAN,
+            via: Approvals \cup DraftApprovals \cup {0}]
 First == [budget |-> None, unit |-> TRUE, from |-> 0, dev |-> TRUE, via |-> 0]
 (* No mark: `at` 0 names no version. *)
 NoMark == [at |-> 0, doc |-> First]
 
-VARIABLES versions, held, req, run, lock, listed, approval
+VARIABLES versions, held, req, run, lock, listed, approval, draft, spent
 
-vars == <<versions, held, req, run, lock, listed, approval>>
+vars == <<versions, held, req, run, lock, listed, approval, draft, spent>>
 
 Last == versions[Len(versions)]
 
@@ -145,6 +160,8 @@ Init ==
     /\ lock = "free"
     /\ listed = {}
     /\ approval = [a \in Approvals |-> [h |-> 0, after |-> 0]]
+    /\ draft = [d \in DraftApprovals |-> [made |-> FALSE, budget |-> None, after |-> 0]]
+    /\ spent = {}
 
 ----------------------------------------------------------------------------
 (* The owner's request. *)
@@ -156,7 +173,7 @@ AtOnce(r, c) ==
     /\ lock = "free"
     /\ Applies(c, Last)
     /\ versions' = Append(versions, [budget |-> c, unit |-> Last.unit, from |-> 0, dev |-> Last.dev, via |-> 0])
-    /\ UNCHANGED <<held, req, run, lock, listed, approval>>
+    /\ UNCHANGED <<held, req, run, lock, listed, approval, draft, spent>>
 
 (* The lock is taken, then the checks against the version now, and the read of what waits: the same change, and how
    many. *)
@@ -169,7 +186,7 @@ RequestCheck(r, c) ==
     /\ req' = [req EXCEPT ![r] = [pc |-> "checked", change |-> c,
                                   same |-> \E h \in Waiting : held[h].change = c,
                                   count |-> Cardinality(Waiting)]]
-    /\ UNCHANGED <<versions, held, run, listed, approval>>
+    /\ UNCHANGED <<versions, held, run, listed, approval, draft, spent>>
 
 (* hold: the same change answers its handle; past the limit it is refused; else a new handle is kept. The lock is
    given back. *)
@@ -184,7 +201,7 @@ RequestHold(r) ==
               /\ \A o \in Handles : o < h => held[o].state # "unused"
               /\ held' = [held EXCEPT ![h] = [state |-> "waiting", change |-> req[r].change, mark |-> NoMark,
                                                 used |-> {}]]
-    /\ UNCHANGED <<versions, run, listed, approval>>
+    /\ UNCHANGED <<versions, run, listed, approval, draft, spent>>
 
 ----------------------------------------------------------------------------
 (* agency root-sign. *)
@@ -200,7 +217,7 @@ RunSign(S) ==
        IN run' = [pc |-> "publishing", todo |-> signed.todo, dropped |-> signed.dropped, via |-> 0]
     /\ lock' = "run"
     /\ listed' = listed \cup S
-    /\ UNCHANGED <<versions, held, req, approval>>
+    /\ UNCHANGED <<versions, held, req, approval, draft, spent>>
 
 Next1 == Head(run.todo)
 
@@ -212,7 +229,7 @@ RunMark ==
     /\ held' = [held EXCEPT ![Next1.h].mark = [at |-> Len(versions) + 1, doc |-> Next1.doc],
                              ![Next1.h].used = IF run.via = 0 THEN @ ELSE @ \cup {run.via}]
     /\ run' = [run EXCEPT !.todo = <<[Next1 EXCEPT !.step = "publish"]>> \o Tail(run.todo)]
-    /\ UNCHANGED <<versions, req, lock, listed, approval>>
+    /\ UNCHANGED <<versions, req, lock, listed, approval, draft, spent>>
 
 (* orgs::publish of the signed version. *)
 RunPublish ==
@@ -221,16 +238,16 @@ RunPublish ==
     /\ Next1.step = "publish"
     /\ versions' = Append(versions, Next1.doc)
     /\ run' = [run EXCEPT !.todo = <<[Next1 EXCEPT !.step = "settle"]>> \o Tail(run.todo)]
-    /\ UNCHANGED <<held, req, lock, listed, approval>>
+    /\ UNCHANGED <<held, req, lock, listed, approval, draft, spent>>
 
 (* settle(Some(version)): the held change is marked signed. *)
 RunSettle ==
     /\ run.pc = "publishing"
     /\ run.todo # <<>>
     /\ Next1.step = "settle"
-    /\ held' = [held EXCEPT ![Next1.h].state = "signed"]
+    /\ held' = IF Next1.h = 0 THEN held ELSE [held EXCEPT ![Next1.h].state = "signed"]
     /\ run' = [run EXCEPT !.todo = Tail(run.todo)]
-    /\ UNCHANGED <<versions, req, lock, listed, approval>>
+    /\ UNCHANGED <<versions, req, lock, listed, approval, draft, spent>>
 
 (* settle(None) for each dropped change, and the run ends. *)
 RunEnd ==
@@ -239,7 +256,7 @@ RunEnd ==
     /\ held' = [h \in Handles |-> IF h \in run.dropped THEN [held[h] EXCEPT !.state = "gone"] ELSE held[h]]
     /\ run' = IdleRun
     /\ lock' = "free"
-    /\ UNCHANGED <<versions, req, listed, approval>>
+    /\ UNCHANGED <<versions, req, listed, approval, draft, spent>>
 
 ----------------------------------------------------------------------------
 (* An approval from one of the owner's devices (agency#2794). *)
@@ -250,7 +267,7 @@ MakeApproval(a, h) ==
     /\ approval[a].h = 0
     /\ h \in Waiting
     /\ approval' = [approval EXCEPT ![a] = [h |-> h, after |-> Len(versions)]]
-    /\ UNCHANGED <<versions, held, req, run, lock, listed>>
+    /\ UNCHANGED <<versions, held, req, run, lock, listed, draft, spent>>
 
 (* The model holds a change as a root key that asks for presence does. A key that asks for nothing, the only one an
    approval signs with, holds the changes that need the platform's presence the same way (`cannot_sign_here`), and those
@@ -269,15 +286,51 @@ Approve(a) ==
           /\ LET signed == SignFrom(Last, <<h>>, a)
              IN run' = [pc |-> "publishing", todo |-> signed.todo, dropped |-> signed.dropped, via |-> a]
     /\ lock' = "run"
-    /\ UNCHANGED <<versions, held, req, listed, approval>>
+    /\ UNCHANGED <<versions, held, req, listed, approval, draft, spent>>
 
 (* A version that takes the approving device out (a command, or a held change that removes it). *)
 CliRevoke ==
-    /\ Approvals # {}
+    /\ Approvals \cup DraftApprovals # {}
     /\ lock = "free"
     /\ Last.dev
     /\ versions' = Append(versions, [Last EXCEPT !.dev = FALSE, !.from = 0, !.via = 0])
-    /\ UNCHANGED <<held, req, run, lock, listed, approval>>
+    /\ UNCHANGED <<held, req, run, lock, listed, approval, draft, spent>>
+
+----------------------------------------------------------------------------
+(* An approval of a draft from one of the owner's devices (agency#4220): the draft is a whole next version, here the
+   budget it makes, and the approval binds it and the newest version. *)
+
+(* A device signs an approval of a draft that follows the newest version and changes something. A copy may be sent any
+   number of times. *)
+MakeDraft(d, c) ==
+    /\ ~draft[d].made
+    /\ Applies(c, Last)
+    /\ draft' = [draft EXCEPT ![d] = [made |-> TRUE, budget |-> c, after |-> Len(versions)]]
+    /\ UNCHANGED <<versions, held, req, run, lock, listed, approval, spent>>
+
+(* draft_approvals::approve: under the lock, the draft still follows the newest version and changes something, the
+   approval binds that version and is unspent, and its device is listed in the newest; then the draft is signed as it is. *)
+ApproveDraft(d) ==
+    /\ run.pc = "idle"
+    /\ lock = "free"
+    /\ draft[d].made
+    /\ draft[d].after = Len(versions)
+    /\ d \notin spent
+    /\ Last.dev
+    /\ Applies(draft[d].budget, Last)
+    /\ LET next == [budget |-> draft[d].budget, unit |-> Last.unit, from |-> 0, dev |-> Last.dev, via |-> d]
+       IN run' = [pc |-> "publishing", todo |-> <<[h |-> 0, doc |-> next, step |-> "spend"]>>, dropped |-> {}, via |-> d]
+    /\ lock' = "run"
+    /\ UNCHANGED <<versions, held, req, listed, approval, draft, spent>>
+
+(* The approval is spent once the version is signed and before it is published (`before_publish`). *)
+RunSpend ==
+    /\ run.pc = "publishing"
+    /\ run.todo # <<>>
+    /\ Next1.step = "spend"
+    /\ spent' = spent \cup {run.via}
+    /\ run' = [run EXCEPT !.todo = <<[Next1 EXCEPT !.step = "publish"]>> \o Tail(run.todo)]
+    /\ UNCHANGED <<versions, held, req, lock, listed, approval, draft>>
 
 ----------------------------------------------------------------------------
 (* What else happens on the root's node. *)
@@ -286,22 +339,22 @@ CliBudget(c) ==
     /\ lock = "free"
     /\ Applies(c, Last)
     /\ versions' = Append(versions, [budget |-> c, unit |-> TRUE, from |-> 0, dev |-> Last.dev, via |-> 0])
-    /\ UNCHANGED <<held, req, run, lock, listed, approval>>
+    /\ UNCHANGED <<held, req, run, lock, listed, approval, draft, spent>>
 
 CliUnit ==
     /\ lock = "free"
     /\ versions' = Append(versions, [budget |-> None, unit |-> ~Last.unit, from |-> 0, dev |-> Last.dev, via |-> 0])
-    /\ UNCHANGED <<held, req, run, lock, listed, approval>>
+    /\ UNCHANGED <<held, req, run, lock, listed, approval, draft, spent>>
 
 Refuse(h) ==
     /\ h \in Waiting
     /\ held' = [held EXCEPT ![h].state = "gone"]
-    /\ UNCHANGED <<versions, req, run, lock, listed, approval>>
+    /\ UNCHANGED <<versions, req, run, lock, listed, approval, draft, spent>>
 
 Expire(h) ==
     /\ held[h].state \in {"waiting", "signed"}
     /\ held' = [held EXCEPT ![h].state = "gone"]
-    /\ UNCHANGED <<versions, req, run, lock, listed, approval>>
+    /\ UNCHANGED <<versions, req, run, lock, listed, approval, draft, spent>>
 
 (* The node stops: the requests and the run in memory are lost, and so is the lock; the files stay. *)
 Crash ==
@@ -310,7 +363,7 @@ Crash ==
     /\ req' = [r \in Requesters |-> IdleReq]
     /\ run' = IdleRun
     /\ lock' = "free"
-    /\ UNCHANGED <<versions, held, listed, approval>>
+    /\ UNCHANGED <<versions, held, listed, approval, draft, spent>>
 
 Next ==
     \/ \E r \in Requesters, c \in Changes : AtOnce(r, c) \/ RequestCheck(r, c)
@@ -321,6 +374,9 @@ Next ==
     \/ CliUnit
     \/ \E a \in Approvals, h \in Handles : MakeApproval(a, h)
     \/ \E a \in Approvals : Approve(a)
+    \/ \E d \in DraftApprovals, c \in Changes : MakeDraft(d, c)
+    \/ \E d \in DraftApprovals : ApproveDraft(d)
+    \/ RunSpend
     \/ CliRevoke
     \/ \E h \in Handles : Refuse(h) \/ Expire(h)
     \/ Crash
@@ -342,6 +398,7 @@ TypeOK ==
          /\ held[h].change \in Changes
          /\ held[h].mark.at \in 0..(MaxVersions + 1)
          /\ held[h].used \subseteq Approvals
+    /\ spent \subseteq DraftApprovals
     /\ lock \in {"free", "run"} \cup Requesters
 
 (* Nothing is applied without the root's signature: a held change is in a version only after the owner listed it in
@@ -369,6 +426,25 @@ ApprovalBound ==
             /\ approval[versions[i].via].h = versions[i].from
             /\ approval[versions[i].via].after = i - 1
             /\ versions[i - 1].dev
+
+(* An approval of a draft signs one version at most, a node that stopped between spending it and publishing included. *)
+DraftOnce ==
+    \A d \in DraftApprovals : Cardinality({i \in 1..Len(versions) : versions[i].via = d}) <= 1
+
+(* Every version signed on an approval of a draft has it spent. *)
+DraftSpent ==
+    \A i \in 1..Len(versions) : versions[i].via \in DraftApprovals => versions[i].via \in spent
+
+(* An approval of a draft signs exactly that draft, onto the version it binds, by a device that version lists, and carries
+   no held change in. *)
+DraftBound ==
+    \A i \in 2..Len(versions) :
+        versions[i].via \in DraftApprovals =>
+            /\ draft[versions[i].via].after = i - 1
+            /\ versions[i - 1].dev
+            /\ versions[i].budget = draft[versions[i].via].budget
+            /\ versions[i].unit = versions[i - 1].unit
+            /\ versions[i].from = 0
 
 (* A held change is applied in one version at most: a repeat answered with its handle, a run that stopped before it
    settled, and a run of the same list again do not apply it twice. *)

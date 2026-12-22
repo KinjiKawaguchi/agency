@@ -58,6 +58,7 @@ VENDOR_DIR = pathlib.Path(__file__).resolve().parents[2] / "spec" / "vendor"
 MODELS = (
     ("owner-changes", "HeldOwnerChange", "HeldOwnerChange"),
     ("owner-changes", "HeldOwnerChange", "HeldOwnerApproval"),
+    ("owner-changes", "HeldOwnerChange", "HeldOwnerDraft"),
     ("claims", "ClaimLifecycle", "ClaimLifecycle"),
     ("claims", "ClaimLifecycle", "ClaimLifecycleLive"),
     ("key-move", "KeyMove", "KeyMove"),

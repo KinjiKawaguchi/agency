@@ -18,7 +18,11 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 mod custody;
+mod draft;
+mod words;
 pub use custody::{approval_custody_needed, NeverApproved};
+pub use draft::{DraftApproval, DraftApprovalTerms, DraftApproved};
+pub use words::draft_words;
 
 /// The longest an approval lives: from `at` to `ends`, checked on the node's clock.
 pub const MOST_APPROVAL_SECONDS: i64 = 10 * 60;

@@ -9,6 +9,11 @@ test_workspace = true
 # A mutant that is not worth a test is named here, with the reason on the line before it and the mutant's name as `cargo mutants --list` writes
 # it. An entry is a change anyone reads in the pull request that adds it; the list stays short.
 exclude_re = [
+  # The check that the version signed on an approval of a draft is the draft the device approved, byte for byte
+  # (`draft_approvals::approve_draft`): what signing changes in a body today, a waiting recovery dropped and a delegation's
+  # reach left naming what the version removes, `weigh` refuses before (a recovery waits, 409; the draft does not validate,
+  # 400), so no draft that reaches it differs. It stays for what a later release makes signing change.
+  'draft_approvals\.rs:.*replace != with == in approve_draft',
   # No pattern for the hand mutant M2 of agency#5055, a federation route's load of the stored definition turned into
   # `.unwrap_or(None)`: cargo-mutants does not write it, and `unseen::stored_definition` now does just that, logging the
   # cause, since `verify_read` refuses a missing definition with the stranger's answer.

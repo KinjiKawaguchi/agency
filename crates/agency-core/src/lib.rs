@@ -33,6 +33,7 @@ pub mod device_reset;
 pub mod devices;
 pub mod diagnostics;
 pub mod directory;
+pub mod draft_approvals;
 pub mod effort;
 pub mod error;
 pub mod evaluation;
