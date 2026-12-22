@@ -48,6 +48,8 @@ extension RouteTemplates {
         "POST /api/devices/changes",
         "POST /api/devices/first",
         "POST /api/devices/requests",
+        "POST /api/orgs/{org}/draft",
+        "POST /api/orgs/{org}/draft/approve",
         "POST /api/orgs/{org}/outcomes/observations",
         "POST /api/orgs/{org}/root-changes/{id}/approve",
         "POST /api/orgs/{org}/teams/{team}/conversations/{target}/read",
