@@ -21,7 +21,7 @@ class NoticeKindsTest {
         kinds.set(NoticeKind.REPLY, false)
         assertEquals(every - NoticeKind.REPLY, kinds.on())
         kinds.set(NoticeKind.DEVICE, false)
-        assertEquals(setOf(NoticeKind.REQUEST, NoticeKind.TEAM_NODE), kinds.on())
+        assertEquals(every - NoticeKind.REPLY - NoticeKind.DEVICE, kinds.on())
     }
 
     @Test fun aKindTurnedOnAgainIsOnAndTheOthersStayOff() {
@@ -45,6 +45,7 @@ class NoticeKindsTest {
         assertEquals(NoticeKind.REPLY, Notice.Reply("t", null, NoticeTarget.Conversation("acme", "app", "coder")).kind)
         assertEquals(NoticeKind.REQUEST, Notice.Request("t", null, null, NoticeTarget.Request("acme", "app", "r-1")).kind)
         assertEquals(NoticeKind.DEVICE, Notice.Device("t", null).kind)
+        assertEquals(NoticeKind.HELD_CHANGE, Notice.HeldChange("t", null).kind)
         assertEquals(NoticeKind.TEAM_NODE, Notice.TeamNode("t", "App", 1, false).kind)
     }
 }

@@ -21,9 +21,10 @@ class NoticePosterTest {
     private val second = Notice.Request("request/acme/app/r-2", "App", "Two", NoticeTarget.Request("acme", "app", "r-2"))
     private val reply = Notice.Reply("reply/acme/app/coder", "Coder", NoticeTarget.Conversation("acme", "app", "coder"))
     private val device = Notice.Device("device/d-1", "Pixel")
+    private val heldChange = Notice.HeldChange("root/acme/86dde98cf540b29e", "Acme")
 
     private val teamNode = Notice.TeamNode("team-node/acme/0123456789abcdef", "App", 1, false)
-    private val every = listOf(first, second, reply, device, teamNode)
+    private val every = listOf(first, second, reply, device, heldChange, teamNode)
 
     private fun tapOf(notice: Notice) = shadowOf(manager.getNotification(notice.tag, 0).contentIntent)
 
