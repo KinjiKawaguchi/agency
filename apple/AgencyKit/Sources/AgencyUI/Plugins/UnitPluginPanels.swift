@@ -53,7 +53,7 @@ struct UnitPluginPanels: View {
                     AddPluginSheet(store: store, org: org, unit: unit, unitLabel: label(unit), plugins: store.attachable)
                 }
                 .sheet(isPresented: isSettingsOpen) {
-                    if let panel = panels.first(where: { $0.plugin == settingsOf }), let draft = PluginSettingsDraft(panel: panel, in: unit, specs: store.specs(of: panel.plugin)) {
+                    if let panel = panels.first(where: { $0.plugin == settingsOf }), let draft = PluginSettingsDraft(panel: panel, in: unit, specs: store.specs(of: panel.plugin), offersActions: store.offersRuleActions) {
                         PluginSettingsSheet(store: store, org: org, unit: unit, plugin: panel.plugin, name: panel.label, draft: draft)
                     }
                 }
