@@ -24,6 +24,7 @@ internal class HostModel(
     private val decisions: HostDecisionFactory? = null,
     private val talkStorage: agency.android.app.talk.storage.HostTalkStorage? = null,
     private val messages: HostMessageFactory? = null,
+    private val notices: agency.android.app.notices.HostNotices? = null,
 ) : ViewModel() {
     private val current = MutableStateFlow(HostState())
     val state: StateFlow<HostState> = current.asStateFlow()
@@ -98,6 +99,7 @@ internal class HostModel(
                 }
                 val active = Session(node, KeyScope(address.origin, snapshot.me.account.id), snapshot.me.isGuest)
                 session = active
+                if (!snapshot.me.isGuest) notices?.signedIn(address.origin)
                 current.value = HostState(address.origin, read = inboxReading(snapshot), org = snapshot.me.orgs.firstOrNull()?.id,
                     canTalk = !snapshot.me.isGuest && node is ConversationHomeNode,
                     organizations = (node as? OrganizationHomeNode)?.takeUnless { snapshot.me.isGuest },
@@ -119,6 +121,7 @@ internal class HostModel(
     }
 
     fun disconnect() {
+        notices?.signedOut()
         talk.reset()
         departure.cancel()
         val oldOperation = operation

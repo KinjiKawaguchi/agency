@@ -108,7 +108,7 @@ public struct InboxHit: Equatable, Sendable {
 
     static func holds(_ item: DeskItem, _ words: String) -> Bool {
         let request = item.request
-        let own = [request.title, request.context, item.org, item.team, item.teamLabel, item.drafterName]
+        let own = [request.title, item.title, request.context, item.org, item.team, item.teamLabel, item.drafterName]
         return own.contains { InboxQuery.contains($0, words) } || (request.thread ?? []).contains { InboxQuery.contains($0.text, words) }
     }
 

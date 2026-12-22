@@ -166,7 +166,8 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
         val readable = if (isGuest) JsonObject(element - "rootChanges" - "rootApprovals") else element
         val wire = decode<MeWire>(readable.toString())
         val takesApprovals = !isGuest && element["rootApprovals"] is JsonArray
-        return Me(wire.account, wire.orgs, if (isGuest) emptyList() else wire.rootChanges.orEmpty(), isGuest, takesApprovals)
+        val hidesTitles = (element["hidesTitles"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull == true
+        return Me(wire.account, wire.orgs, if (isGuest) emptyList() else wire.rootChanges.orEmpty(), isGuest, takesApprovals, hidesTitles)
     }
 
     private fun writeRequest(path: String, body: String): NodeResponse {

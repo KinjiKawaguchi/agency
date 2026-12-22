@@ -60,7 +60,7 @@ enum UIFixtures {
         return option
     }
 
-    static func team(extra: [[String: Any]] = [], replacing: Bool = false, mine: [String]? = nil, relayedFor: [String: String]? = nil, viewer: String? = "owner", source: [String: Any] = ["kind": "local"]) -> Team {
+    static func team(extra: [[String: Any]] = [], replacing: Bool = false, mine: [String]? = nil, relayedFor: [String: String]? = nil, ruleRequests: [String]? = nil, viewer: String? = "owner", source: [String: Any] = ["kind": "local"]) -> Team {
         var view = try! sampleView()
         view["requests"] = replacing ? extra : (view["requests"] as! [[String: Any]]) + extra
         let ids = (view["requests"] as! [[String: Any]]).map { $0["id"] as! String }
@@ -69,6 +69,7 @@ enum UIFixtures {
         ]
         if let viewer { snapshot["viewer"] = viewer }
         if let relayedFor { snapshot["relayedFor"] = relayedFor }
+        if let ruleRequests { snapshot["ruleRequests"] = ruleRequests }
         let data = try! JSONSerialization.data(withJSONObject: snapshot)
         return Team(snapshot: try! JSONDecoder().decode(TeamSnapshot.self, from: data))
     }

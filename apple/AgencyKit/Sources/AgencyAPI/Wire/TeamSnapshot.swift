@@ -18,12 +18,15 @@ public struct TeamSnapshot: Decodable, Equatable, Sendable {
     /// Which of the view's `people` are people of the org: the participant's runtime name and the org person's id. Absent when there is none, for a guest, and from a node that
     /// does not send it, which is read as unknown.
     public let personParties: [Party]?
+    /// The ids of the requests the node filed itself because a plugin's rule is broken (the author `rules`): the node's own record, never worked out from the author's name, which a team's
+    /// runtime can write too. Left out when there is none, for a team on another node, and by a node that does not send it, which is read as none.
+    public let ruleRequests: [String]?
     public let source: Source
     /// The account that read this snapshot (`Me.account.id`), put here by the one reader of teams (`TeamReader`); the node does not send it. A message of the thread is the reader's own
     /// when its `by` is this.
     public private(set) var reader: String?
 
-    private enum CodingKeys: String, CodingKey { case view, viewer, mine, waitingOnViewer, relayedFor, agentParties, personParties, source }
+    private enum CodingKeys: String, CodingKey { case view, viewer, mine, waitingOnViewer, relayedFor, agentParties, personParties, ruleRequests, source }
 
     /// A participant of the team that is an agent or a person of the org.
     public struct Party: Decodable, Equatable, Sendable {
