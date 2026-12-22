@@ -32,8 +32,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 internal const val APP_NOTICES_ROW = "appNotices"
 
 /** The kinds in the order the page lists them, each with the key of its words. */
-private val KINDS = listOf(NoticeKind.REQUEST to "appNotices.request", NoticeKind.REPLY to "appNotices.reply", NoticeKind.DEVICE to "appNotices.device",
-    NoticeKind.TEAM_NODE to "appNotices.teamNode")
+private val KINDS = listOf(
+    NoticeKind.REQUEST to "appNotices.request", NoticeKind.REPLY to "appNotices.reply", NoticeKind.DEVICE to "appNotices.device",
+    NoticeKind.HELD_CHANGE to "appNotices.heldChange", NoticeKind.TEAM_NODE to "appNotices.teamNode",
+)
 
 /**
  * The row of the notices this app makes by itself, for a member (a guest is told nothing). Whether Android lets the app notify is read again each time the app comes back to
