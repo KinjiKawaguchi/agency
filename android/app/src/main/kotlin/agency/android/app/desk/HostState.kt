@@ -19,6 +19,9 @@ internal enum class HostProblem {
     ADDRESS, SIGN_IN, KEPT_SIGN_IN, CONNECTION, UPDATE_APP, UPDATE_NODE, HARDWARE, ENROLLMENT, ACCOUNT_CHANGED, LABEL, SAVED_DECISIONS, DECISION_NOT_KEPT, TALK_DISCARD,
 }
 
+/** The problems that say a kept sign-in is of no use any more, as against a home that could not be reached for now. */
+internal val SIGN_IN_ENDED = setOf(HostProblem.SIGN_IN, HostProblem.KEPT_SIGN_IN, HostProblem.ACCOUNT_CHANGED)
+
 internal fun hostProblem(error: Exception): HostProblem = when (error) {
     is agency.android.app.talk.storage.TalkRetirementIncomplete -> HostProblem.TALK_DISCARD
     is DecisionNotKept -> HostProblem.DECISION_NOT_KEPT
