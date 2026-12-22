@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.1](https://github.com/KinjiKawaguchi/agency/compare/v0.26.0...v0.26.1) (2026-12-22)
+
+
+### Bug fixes
+
+* **release:** pass the signing secrets and fail when one is empty ([#5273](https://github.com/KinjiKawaguchi/agency/issues/5273)) ([d8a1457](https://github.com/KinjiKawaguchi/agency/commit/d8a1457ac754ff236b6209b68ad52288919eb851))
+
 ## [0.26.0](https://github.com/KinjiKawaguchi/agency/compare/v0.25.0...v0.26.0) (2026-12-21)
 
 
