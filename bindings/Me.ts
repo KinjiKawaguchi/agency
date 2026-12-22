@@ -6,6 +6,7 @@ import type { HeldApprovalUsed } from "./HeldApprovalUsed.js";
 import type { HomeNode } from "./HomeNode.js";
 import type { OrgRef } from "./OrgRef.js";
 import type { RootChangeRef } from "./RootChangeRef.js";
+import type { TeamNodeNotice } from "./TeamNodeNotice.js";
 
 /**
  * The node's account and everything it can reach.
@@ -40,6 +41,13 @@ rootChanges?: Array<RootChangeRef>,
  * it out.
  */
 rootApprovals?: Array<HeldApprovalUsed>, 
+/**
+ * The nodes of the owner's teams that the push kind `teamNode` tells of now, for a client that reads the node
+ * instead of being pushed to. Given only to the owner, and always to the owner by a node that can say them (`[]`
+ * when there are none): a client learns from its presence that the node offers it, since no capability says it
+ * (agency#4771). An older node leaves it out, and so does one that cannot read what it keeps of them.
+ */
+teamNodeNotices?: Array<TeamNodeNotice>, 
 /**
  * Present only when the caller is a guest: a member this node hosts, signed in as itself. A client then
  * shows no funding, home nodes or owner settings, which are not the guest's to see.

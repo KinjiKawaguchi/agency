@@ -63,6 +63,7 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
         when (opening) {
             is NoticeOpening.Request -> { select(AppEntry.INBOX); model.open(opening.entry) }
             is NoticeOpening.Conversation -> { model.openTalk(opening.key); chosen = AppEntry.INBOX }
+            NoticeOpening.Inbox -> select(AppEntry.INBOX)
             NoticeOpening.Devices -> { model.talk.hide(); chosen = AppEntry.SETTINGS; settingsRow = DEVICES_ROW }
             else -> Unit
         }

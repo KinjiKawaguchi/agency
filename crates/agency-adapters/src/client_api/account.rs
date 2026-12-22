@@ -85,6 +85,9 @@ async fn get_me(State(api): Shared, Extension(admitted): Extension<Admitted>) ->
         // Given to the owner even when empty: its presence is how a client knows this node takes held approvals
         // (there is no capability for it, agency#4771).
         answer.root_approvals = Some(approved);
+        // Left out when it cannot be read, which says nothing of any node: the owner's desk does not wait on the list of
+        // what was pushed, and the pass that sends the pushes logs the same failure.
+        answer.team_node_notices = agency_core::push_team_nodes::team_node_notices(&api.node).ok();
     }
     json_response(StatusCode::OK, &answer)
 }

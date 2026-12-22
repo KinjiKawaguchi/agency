@@ -56,7 +56,7 @@ public enum LimitEntry {
     // MARK: Reading what was typed
 
     /// What was typed, with the spaces around it taken off and the full-width digits and point a Japanese keyboard types as the plain ones.
-    private static func normalized(_ typed: String) -> String {
+    static func normalized(_ typed: String) -> String {
         let mapped = typed.map { plain[$0] ?? $0 }
         return String(mapped).trimmingCharacters(in: .whitespacesAndNewlines)
     }

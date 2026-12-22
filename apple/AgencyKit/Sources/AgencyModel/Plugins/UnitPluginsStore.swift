@@ -188,6 +188,12 @@ public final class UnitPluginsStore {
         return PanelRules.attachable(plugins)
     }
 
+    /// The settings a plugin describes, once the node has said what it can run: none before that, and none for a plugin it does not list.
+    public func specs(of plugin: String) -> [SettingSpec] {
+        guard case .list(let plugins) = catalog else { return [] }
+        return plugins.first { $0.id == plugin }?.settings ?? []
+    }
+
     /// Attaches a plugin to a unit with the plugin's own defaults, and reads the unit's panels and the org's marks again. Answers what went wrong, or `nil`.
     public func attach(org: String, unit: String, plugin: String) async -> String? {
         await change(org: org, unit: unit, head: Ja.Plugins.addFailed) {

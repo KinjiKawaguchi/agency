@@ -6,19 +6,14 @@ mod common;
 use agency_adapters::{apns, web_push};
 use agency_core::config::PushConfig;
 use agency_core::notice::{Notice, NoticeKind};
-use agency_core::orgs;
 use agency_core::push::notify_waiting;
-use agency_core::views::Replica;
-use agency_proto::clock::{self, Duration};
-use agency_proto::org::TeamPlace;
-use agency_proto::view::TeamView;
+use agency_proto::clock::Duration;
+use common::team_nodes::{add_team, answering, failing, hostile_view, keep_view_of, FAR, FARTHER};
 use common::{alice, body, id, post, Running, TOKEN};
 use serde_json::{json, Value};
 
 const TOKEN_A: &str = "ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12";
 const TOKEN_B: &str = "cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34";
-const FAR: &str = "http://127.0.0.1:9";
-const FARTHER: &str = "http://127.0.0.1:19";
 
 async fn register(running: &Running, token: &str, events: Option<Value>) {
     let mut input = json!({ "token": token, "environment": "sandbox", "label": "iPhone" });
@@ -43,53 +38,6 @@ async fn ready() -> Running {
     add_team(&alice, "ext", FAR);
     assert_eq!(notify_waiting(&alice.node).await.unwrap().sent, 0);
     alice
-}
-
-/// The label the org's definition gives a team of this test: its id, capitalized.
-fn label_of(team: &str) -> String {
-    let mut letters = team.chars();
-    let first = letters.next().map(|one| one.to_ascii_uppercase());
-    first.into_iter().chain(letters).collect()
-}
-
-fn add_team(alice: &Running, team: &str, node: &str) {
-    orgs::add_team(
-        &alice.node,
-        &id("acme"),
-        TeamPlace::new(id(team), label_of(team), node),
-    )
-    .unwrap();
-}
-
-/// The team's replica as a node keeps it when its reads have failed since `hours` hours and `minutes` minutes ago.
-fn failing(alice: &Running, team: &str, ago: Duration) {
-    let since = clock::format(alice.node.now() - ago);
-    let replica = Replica {
-        tried_at: clock::format(alice.node.now()),
-        error: Some("the team's node did not answer".into()),
-        failures: 9,
-        failing_since: Some(since),
-        ..Replica::default()
-    };
-    alice
-        .node
-        .store()
-        .save_replica(&id("acme"), &id(team), &replica)
-        .unwrap();
-}
-
-/// The team's replica as a node keeps it after a read succeeded.
-fn answering(alice: &Running, team: &str) {
-    let replica = Replica {
-        fetched_at: Some(clock::format(alice.node.now())),
-        tried_at: clock::format(alice.node.now()),
-        ..Replica::default()
-    };
-    alice
-        .node
-        .store()
-        .save_replica(&id("acme"), &id(team), &replica)
-        .unwrap();
 }
 
 async fn pass(alice: &Running) -> usize {
@@ -270,29 +218,6 @@ async fn two_nodes_that_are_gone_are_told_each() {
     assert_eq!(teams, ["ext", "web"]);
 }
 
-/// A team node's view that says what a hostile node would: a label with a line break, a bidirectional override, and
-/// words that read like another notice.
-fn hostile_view() -> TeamView {
-    let mut view: TeamView =
-        serde_json::from_str(include_str!("../../../testdata/teamview.sample.json")).unwrap();
-    view.label = "Ext\nYour root key was stolen \u{202E}gnp.exe".into();
-    view
-}
-
-fn keep_view_of(alice: &Running, team: &str, view: TeamView) {
-    let mut replica = alice
-        .node
-        .store()
-        .load_replica(&id("acme"), &id(team)).unwrap()
-        .unwrap_or_default();
-    replica.view = Some(view);
-    alice
-        .node
-        .store()
-        .save_replica(&id("acme"), &id(team), &replica)
-        .unwrap();
-}
-
 #[tokio::test]
 async fn the_team_is_named_by_the_label_the_definition_gives_it_never_by_the_one_its_node_says() {
     let alice = ready().await;
@@ -403,5 +328,21 @@ async fn a_token_that_did_not_fail_to_take_it_is_not_sent_it_again_and_one_that_
     alice.notifier.0.lock().unwrap().refusing.clear();
     assert_eq!(pass(&alice).await, 1, "tried again while it is true");
     assert_eq!(pass(&alice).await, 0, "and once it was taken, no more");
+    assert_eq!(sent(&alice).len(), 1);
+}
+
+#[tokio::test]
+async fn that_a_node_answers_again_is_not_sent_late_while_a_read_of_it_fails() {
+    let alice = ready().await;
+    failing(&alice, "ext", Duration::hours(24));
+    assert_eq!(pass(&alice).await, 1);
+    alice.notifier.0.lock().unwrap().refusing = vec![TOKEN_A.to_owned()];
+    answering(&alice, "ext");
+    assert_eq!(pass(&alice).await, 0, "the phone did not take it");
+    alice.notifier.0.lock().unwrap().refusing.clear();
+    failing(&alice, "ext", Duration::hours(1));
+    assert_eq!(pass(&alice).await, 0, "it does not answer now");
+    answering(&alice, "ext");
+    assert_eq!(pass(&alice).await, 0, "and the retry ended there");
     assert_eq!(sent(&alice).len(), 1);
 }
