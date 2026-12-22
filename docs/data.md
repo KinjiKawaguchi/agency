@@ -161,6 +161,11 @@ job that Android runs about every 15 minutes (the shortest it allows; a sleeping
 the keys of the requests and the ids of the devices that were told, and for each conversation the count of unread replies
 that was told; it is bounded to 500 entries of each. Neither holds a title, a label or a word of a reply.
 
+A third file there, `kinds`, names the kinds of notice the person turned off in the settings (reply, request, device), one
+on each line, and nothing of an account. The job reads it at each run and makes no notification of a kind it names; what is
+new of such a kind is still recorded as told, so that turning the kind on again does not bring it back. It belongs to the
+device: a disconnect and another sign-in keep it, and removing the app's data removes it.
+
 The job reads the kept sign-in, which the app already keeps for each home node in an encrypted file of its private `admission` directory, reads the inbox, the devices and
 the conversation list of the home node, and makes a notification of the system on the device for each new request, device
 and reply: the app's words, the agent's name or a request's team and title, or none of them when the node keeps titles
@@ -168,7 +173,7 @@ off notifications (`hidesTitles`), and never the words of a reply. It never writ
 opens the browser sign-in: a token the node refuses, or one that cannot be read, ends the run. The kept sign-in is
 encrypted by a key that works only while the phone is unlocked, so a locked phone does not read, and the notice comes after
 the next unlock. The first read after a sign-in tells nothing and only records what is there. Nothing in these files is sent
-to a node. A disconnect removes both files and cancels the job; removing the app's data removes them too.
+to a node. A disconnect removes `home` and `told.json` and cancels the job; removing the app's data removes them too.
 
 A notification is the system's: it is kept until the person swipes it away, and it carries, for a tap to open what it is of, the ids of its org, team and request or agent, or the word for the devices page. A tap while the
 app is signed in opens that request, conversation or devices page once the app has read. A tap while no home is connected connects the app by itself to the origin in `home`, with the sign-in already kept for it
