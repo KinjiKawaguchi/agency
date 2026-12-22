@@ -9,12 +9,14 @@ import org.junit.Test
 class NoticeWordsTest {
     private val ja = NoticeWords.forLanguage("ja")
     private val en = NoticeWords.forLanguage("en")
+    private fun reply(label: String?) = Notice.Reply("t", label, NoticeTarget.Conversation("acme", "app", "coder"))
+    private fun request(team: String?, title: String?) = Notice.Request("t", team, title, NoticeTarget.Request("acme", "app", "r-1"))
 
     @Test fun aReplyNamesTheAgentOrNoAgent() {
-        assertEquals("エージェント「Coder」が返信しました", ja.title(Notice.Reply("t", "Coder")))
-        assertEquals("エージェントが返信しました", ja.title(Notice.Reply("t", null)))
-        assertEquals("AI agent “Coder” replied", en.title(Notice.Reply("t", "Coder")))
-        assertEquals("An AI agent replied", en.title(Notice.Reply("t", null)))
+        assertEquals("エージェント「Coder」が返信しました", ja.title(reply("Coder")))
+        assertEquals("エージェントが返信しました", ja.title(reply(null)))
+        assertEquals("AI agent “Coder” replied", en.title(reply("Coder")))
+        assertEquals("An AI agent replied", en.title(reply(null)))
     }
 
     @Test fun aDeviceNamesItselfOrNothing() {
@@ -25,19 +27,19 @@ class NoticeWordsTest {
     }
 
     @Test fun aRequestSaysItsTeamAndTitleOnlyWhenTheNodeLetsThemOut() {
-        assertEquals("あなたを待っているリクエストがあります", ja.title(Notice.Request("t", "App", "Ship it")))
-        assertEquals("App: 「Ship it」", ja.body(Notice.Request("t", "App", "Ship it")))
-        assertEquals("App: “Ship it”", en.body(Notice.Request("t", "App", "Ship it")))
-        assertNull(ja.body(Notice.Request("t", null, null)))
-        assertEquals("A request is waiting for you", en.title(Notice.Request("t", null, null)))
+        assertEquals("あなたを待っているリクエストがあります", ja.title(request("App", "Ship it")))
+        assertEquals("App: 「Ship it」", ja.body(request("App", "Ship it")))
+        assertEquals("App: “Ship it”", en.body(request("App", "Ship it")))
+        assertNull(ja.body(request(null, null)))
+        assertEquals("A request is waiting for you", en.title(request(null, null)))
     }
 
     @Test fun aReplyAndADeviceHaveNothingUnderTheirLine() {
-        assertNull(en.body(Notice.Reply("t", "Coder")))
+        assertNull(en.body(reply("Coder")))
         assertNull(en.body(Notice.Device("t", "Pixel")))
     }
 
     @Test fun theLanguageThatIsNotJapaneseIsEnglish() {
-        assertFalse(NoticeWords.forLanguage("fr").title(Notice.Reply("t", null)) == ja.title(Notice.Reply("t", null)))
+        assertFalse(NoticeWords.forLanguage("fr").title(reply(null)) == ja.title(reply(null)))
     }
 }

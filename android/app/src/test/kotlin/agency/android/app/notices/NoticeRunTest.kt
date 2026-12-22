@@ -101,7 +101,7 @@ class NoticeRunTest {
         assertEquals(NoticeRunResult.Told(0), run(signedIn(), FakeNode()))
         told.write(Told("alice", setOf("acme/app/r-1"), emptySet(), emptyMap()))
         assertEquals(NoticeRunResult.Told(1), run(signedIn(), FakeNode()))
-        assertEquals(listOf(Notice.Request("request/acme/app/r-2", "app", "Ship it?")), posted.single())
+        assertEquals(listOf(Notice.Request("request/acme/app/r-2", "app", "Ship it?", NoticeTarget.Request("acme", "app", "r-2"))), posted.single())
     }
 
     @Test fun aNewDeviceIsToldByItsLabel() {
@@ -121,7 +121,7 @@ class NoticeRunTest {
         talking.agents = listOf(agent(1, text = secret))
         assertEquals(NoticeRunResult.Told(1), run(signedIn(), talking))
         val notice = posted.single().single()
-        assertEquals(Notice.Reply("reply/acme/app/coder", "Coder"), notice)
+        assertEquals(Notice.Reply("reply/acme/app/coder", "Coder", NoticeTarget.Conversation("acme", "app", "coder")), notice)
         val words = NoticeWords.forLanguage("en")
         assertFalse(listOf(notice.toString(), words.title(notice), words.body(notice).orEmpty(), told.read().toString()).any { secret in it })
     }
