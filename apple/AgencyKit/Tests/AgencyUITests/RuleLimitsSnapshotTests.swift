@@ -87,8 +87,10 @@ struct RuleLimitsSnapshotTests {
         offered.requests = true
         #expect(!plain.offersActions && offered.offersActions && offered.input.onBroken == ["mark", "request"])
         for scheme in schemes {
-            #expect(hosted("rule-actions-plain", sheet(plain), scheme: scheme, width: Snapshot.phoneWidth, height: 1_400).pixelsWide > 0)
-            #expect(hosted("rule-actions-offered", sheet(offered), scheme: scheme, width: Snapshot.phoneWidth, height: 1_500).pixelsWide > 0)
+            for width in widths {
+                #expect(hosted("rule-actions-plain", sheet(plain), scheme: scheme, width: width, height: width > 500 ? 860 : 1_400).pixelsWide > 0)
+                #expect(hosted("rule-actions-offered", sheet(offered), scheme: scheme, width: width, height: width > 500 ? 960 : 1_500).pixelsWide > 0)
+            }
         }
     }
 
