@@ -78,7 +78,8 @@ def answer(state: State, path: str) -> dict | None:
     if path == "/api/conversations":
         return {"agents": [agent_of(unread=unread, last={"at": AT, "kind": "reply", "text": REPLY_WORDS})], "unavailable": []}
     if path == f"/api/orgs/{ORG}/teams/{TEAM}/conversations/{AGENT}":
-        return agent_of(entries=[{"id": "e-1", "at": AT, "kind": "reply", "text": REPLY_WORDS, "inReplyTo": ["m-1"]}])
+        # Without `readAt` the node has not read the team's conversations yet, and the app says it is reading.
+        return agent_of(readAt=AT, entries=[{"id": "e-1", "at": AT, "kind": "reply", "text": REPLY_WORDS, "inReplyTo": ["m-1"]}])
     return None
 
 
