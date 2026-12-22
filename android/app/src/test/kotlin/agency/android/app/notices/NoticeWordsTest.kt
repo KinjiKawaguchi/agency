@@ -34,9 +34,24 @@ class NoticeWordsTest {
         assertEquals("A request is waiting for you", en.title(request(null, null)))
     }
 
-    @Test fun aReplyAndADeviceHaveNothingUnderTheirLine() {
+    @Test fun aTeamsNodeIsSilentOrAnswersAgainAndSaysHowManyTeamsWaitWhenMoreThanOne() {
+        fun titles(words: NoticeWords) = listOf(false to 1L, false to 3L, true to 1L, true to 3L).map { (isBack, teams) -> words.title(Notice.TeamNode("t", "App", teams, isBack)) }
+        assertEquals(
+            listOf(
+                "チーム App のノードが 24 時間応答していません", "チーム App のノード（計 3 チーム）が 24 時間応答していません",
+                "チーム App のノードがまた応答しています", "チーム App のノード（計 3 チーム）がまた応答しています",
+            ), titles(ja))
+        assertEquals(
+            listOf(
+                "The node of team App has not answered for 24 hours", "The node of team App (3 teams in all) has not answered for 24 hours",
+                "The node of team App answers again", "The node of team App (3 teams in all) answers again",
+            ), titles(en))
+    }
+
+    @Test fun aReplyADeviceAndATeamsNodeHaveNothingUnderTheirLine() {
         assertNull(en.body(reply("Coder")))
         assertNull(en.body(Notice.Device("t", "Pixel")))
+        assertNull(en.body(Notice.TeamNode("t", "App", 1, false)))
     }
 
     @Test fun theLanguageThatIsNotJapaneseIsEnglish() {

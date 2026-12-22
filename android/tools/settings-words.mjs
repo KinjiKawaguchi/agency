@@ -45,6 +45,8 @@ for (const language of ['en', 'ja']) {
     'appNotices.request': 'リクエストがあなたを待っているとき',
     'appNotices.reply': 'エージェントが返信したとき',
     'appNotices.device': 'ブラウザやアプリが追加を待っているとき',
+    // As the owner's mock of the settings draws the kind (settings-v9, agency#5300).
+    'appNotices.teamNode': 'チームのノードが 24 時間応答しないとき、また応答したとき',
     'appNotices.systemOff': 'Android の設定で通知がオフです。オンにするまで、アプリを閉じているときは知らせられません。',
     'appNotices.openSettings': '設定を開く',
   } : {
@@ -66,6 +68,7 @@ for (const language of ['en', 'ja']) {
     'appNotices.request': 'When a request is waiting for you',
     'appNotices.reply': 'When an AI agent replies',
     'appNotices.device': 'When a browser or app is waiting to be added',
+    'appNotices.teamNode': 'When a team’s node does not answer for 24 hours, and when it answers again',
     'appNotices.systemOff': 'Notifications are off in Android settings. Until you turn them on, the app cannot tell you anything while it is closed.',
     'appNotices.openSettings': 'Open settings',
   }

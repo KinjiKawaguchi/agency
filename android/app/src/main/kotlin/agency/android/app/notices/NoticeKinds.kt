@@ -6,13 +6,14 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /** The kinds of notice the person can turn off, each under the name it is kept by. */
-internal enum class NoticeKind(val storedName: String) { REPLY("reply"), REQUEST("request"), DEVICE("device") }
+internal enum class NoticeKind(val storedName: String) { REPLY("reply"), REQUEST("request"), DEVICE("device"), TEAM_NODE("teamNode") }
 
 internal val Notice.kind: NoticeKind
     get() = when (this) {
         is Notice.Reply -> NoticeKind.REPLY
         is Notice.Request -> NoticeKind.REQUEST
         is Notice.Device -> NoticeKind.DEVICE
+        is Notice.TeamNode -> NoticeKind.TEAM_NODE
     }
 
 private const val MOST_BYTES = 1024L

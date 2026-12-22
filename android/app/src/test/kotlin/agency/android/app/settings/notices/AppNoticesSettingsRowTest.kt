@@ -7,6 +7,7 @@ import agency.android.app.notices.noticeKindsFile
 import agency.android.app.settings.HostSettings
 import agency.android.app.settings.SettingsReads
 import agency.android.app.settings.settingsSections
+import agency.android.app.snapshot
 import agency.android.client.pairing.DeviceList
 import agency.android.client.reading.Reading
 import agency.android.inbox.InboxTheme
@@ -48,14 +49,16 @@ class AppNoticesSettingsRowTest {
     private val set = mutableListOf<Pair<NoticeKind, Boolean>>()
     private var opened = 0
 
-    private fun row(on: Set<NoticeKind>, isAllowed: Boolean = true, enabled: Boolean = true) =
-        appNoticesSettingsRow(words, on, isAllowed, enabled, { kind, isOn -> set += kind to isOn }) { opened++ }
+    private fun row(on: Set<NoticeKind>, isAllowed: Boolean = true, enabled: Boolean = true, offered: Set<NoticeKind> = every) =
+        appNoticesSettingsRow(words, on, offered, isAllowed, enabled, { kind, isOn -> set += kind to isOn }) { opened++ }
 
     private fun show(row: SettingsRow) = compose.setContent { Column { row.detail(this) } }
 
     @Test fun theValueIsHowManyKindsAreOn() {
         assertEquals("Notifications of this app", row(every).title)
-        assertEquals(Reading.Complete(words.text("values.count", "count" to 3)), row(every).value)
+        assertEquals(Reading.Complete(words.text("values.count", "count" to 4)), row(every).value)
+        val withoutTeamNode = row(every, offered = every - NoticeKind.TEAM_NODE)
+        assertEquals("a kind the node does not offer is not counted", Reading.Complete(words.text("values.count", "count" to 3)), withoutTeamNode.value)
         assertEquals(Reading.Complete(words.text("values.count", "count" to 1)), row(setOf(NoticeKind.REPLY)).value)
     }
 
@@ -64,9 +67,24 @@ class AppNoticesSettingsRowTest {
         compose.onNodeWithTag("app-notices-request").assertIsOn().assertTextContains("When a request is waiting for you").performClick()
         compose.onNodeWithTag("app-notices-reply").assertIsOff().assertTextContains("When an AI agent replies").performClick()
         compose.onNodeWithTag("app-notices-device").assertIsOn().assertTextContains("When a browser or app is waiting to be added").performClick()
-        assertEquals(listOf(NoticeKind.REQUEST to false, NoticeKind.REPLY to true, NoticeKind.DEVICE to false), set)
+        compose.onNodeWithTag("app-notices-teamNode").assertIsOn()
+            .assertTextContains("When a team’s node does not answer for 24 hours, and when it answers again").performClick()
+        assertEquals(listOf(NoticeKind.REQUEST to false, NoticeKind.REPLY to true, NoticeKind.DEVICE to false, NoticeKind.TEAM_NODE to false), set)
         compose.onNodeWithTag("app-notices-off").assertDoesNotExist()
         compose.onNodeWithTag("app-notices-open").assertDoesNotExist()
+    }
+
+    @Test fun theSwitchOfATeamsNodeIsThereOnlyTowardANodeThatSaysThem() {
+        fun reading(teamNodes: List<agency.android.client.notices.TeamNodeNotice>?) =
+            member.copy(read = Reading.Complete(snapshot().let { it.copy(me = it.me.copy(teamNodes = teamNodes)) }))
+        var state by mutableStateOf(reading(null))
+        compose.setContent { Column { hostAppNoticesRow(state, true, words)?.detail?.invoke(this) } }
+        compose.onNodeWithTag("app-notices-request").assertExists()
+        compose.onNodeWithTag("app-notices-teamNode").assertDoesNotExist()
+        compose.runOnIdle { state = reading(emptyList()) }
+        compose.onNodeWithTag("app-notices-teamNode").assertIsOn()
+        compose.runOnIdle { state = member }
+        compose.onNodeWithTag("app-notices-teamNode").assertDoesNotExist()
     }
 
     @Test fun whenAndroidKeepsTheAppFromNotifyingItSaysSoAndLeadsToTheSystemsSettings() {
