@@ -234,9 +234,10 @@ class WhatTheHostKeptOfAnEnd(unittest.TestCase):
     def test_the_evidence_of_an_end_names_what_the_probe_said_and_on_the_simulator_its_log_and_reports(self):
         said = []
         trial = CHECK.Trial('keep', said=['FAIL the relay did not say ready'])
-        with unittest.mock.patch.object(CHECK, 'log_of_probe', return_value=['log line']) as log, \
-                unittest.mock.patch.object(CHECK, 'crash_reports', return_value=['report line']) as reports:
-            CHECK.host_evidence('ios', 'UDID', trial, said.append)
+        with unittest.mock.patch.object(CHECK, 'log_of_probe', return_value=['pageprobe: log line']) as log, \
+                unittest.mock.patch.object(CHECK, 'crash_reports', return_value=['report line']) as reports, \
+                unittest.mock.patch.object(CHECK.evidence, 'reports_in_window', return_value=[]) as window:
+            verdict = CHECK.host_evidence('ios', 'UDID', trial, said.append)
             self.assertEqual(log.call_args.args, ('UDID',))
             from pathlib import Path
             import time
@@ -244,15 +245,18 @@ class WhatTheHostKeptOfAnEnd(unittest.TestCase):
             self.assertLess(abs(reports.call_args.args[1] - time.time()), 60.0)
             ios = '\n'.join(said)
             said.clear()
-            CHECK.host_evidence('mac', '/p', CHECK.Trial('keep'), said.append)
+            self.assertIsNone(CHECK.host_evidence('mac', '/p', CHECK.Trial('keep'), said.append))
             mac = '\n'.join(said)
         self.assertIn('what the probe said before it ended: FAIL the relay did not say ready', ios)
         self.assertEqual(ios.splitlines()[1:], [
             '  what the simulator log says of the probe app:',
-            '    log line',
+            '    pageprobe: log line',
             '  what the host wrote of a crash of the probe app:',
             '    report line',
+            f'  {verdict}',
         ])
+        self.assertEqual(verdict, CHECK.OUTSIDE_THE_PAGE + 'the simulator log ends with: pageprobe: log line')
+        self.assertEqual(window.call_args.args[1:], (window.call_args.args[1], CHECK.REPORT_AGE_SECONDS))
         self.assertEqual(mac, '  what the probe said before it ended: nothing but its marks')
 
 

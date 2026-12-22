@@ -1,8 +1,8 @@
 package agency.android.organization.goal
 
+import agency.android.client.organization.changes.OrgChangeWrite
 import agency.android.client.organization.ChartKpi
 import agency.android.client.organization.KpiUnit
-import agency.android.client.organization.targets.TargetWrite
 import agency.android.client.organization.targets.isTargetDay
 import agency.android.client.organization.targets.isTargetValue
 import agency.android.client.text.shownLabel
@@ -67,12 +67,12 @@ internal fun draftRequest(mode: SheetMode, kpi: String?, value: String, day: Str
 }
 
 /** What a request that did not end in a change or a held one says, in the words of the plugins' writes: the screen's sentence and then what the node answered. */
-internal fun targetOutcomeText(outcome: TargetWrite?, words: OrganizationWords): String? {
+internal fun targetOutcomeText(outcome: OrgChangeWrite?, words: OrganizationWords): String? {
     val said = when (outcome) {
-        null, is TargetWrite.Held, is TargetWrite.Changed -> return null
-        is TargetWrite.Refused -> PluginOutcome.Refused(outcome.status, outcome.reason)
-        is TargetWrite.Failed -> PluginOutcome.Failed(outcome.reason)
-        TargetWrite.NotKnown -> PluginOutcome.NotKnown
+        null, is OrgChangeWrite.Held, is OrgChangeWrite.Changed -> return null
+        is OrgChangeWrite.Refused -> PluginOutcome.Refused(outcome.status, outcome.reason)
+        is OrgChangeWrite.Failed -> PluginOutcome.Failed(outcome.reason)
+        OrgChangeWrite.NotKnown -> PluginOutcome.NotKnown
     }
     return outcomeText(said, words.text("goal.edit.notChanged"), words)
 }
@@ -97,9 +97,9 @@ internal fun TargetSheet(
     val problem = valueProblemOf(kpi, value, sent)
     val request = draftRequest(mode, kpi?.id, sent.orEmpty(), day)
     val outcome = controls.outcome
-    val isRefused = outcome is TargetWrite.Refused && (outcome.status == 403 || outcome.status == 404)
+    val isRefused = outcome is OrgChangeWrite.Refused && (outcome.status == 403 || outcome.status == 404)
     val isLocked = controls.isWorking || isRefused
-    LaunchedEffect(outcome) { if (outcome is TargetWrite.Held || outcome is TargetWrite.Changed) { controls.clear(); onClose() } }
+    LaunchedEffect(outcome) { if (outcome is OrgChangeWrite.Held || outcome is OrgChangeWrite.Changed) { controls.clear(); onClose() } }
     val close = { if (!controls.isWorking) { controls.clear(); onClose() } }
     BackHandler(onBack = close)
     OutlinedCard(Modifier.fillMaxWidth()) {

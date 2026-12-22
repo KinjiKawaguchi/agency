@@ -71,6 +71,29 @@ cover 100 levels, 300 children, and 100 generated trees of up to 100 units.
 The shared-word check includes the organization catalog.
 
 
+## Who may write to a team's agents
+
+The State tab of a team has the card 「エージェントに書けるブラウザやアプリ」 (the web's; `docs/protocol.md`,
+"Who may write, from the owner's client"), above the agents and the flow.
+
+- **Who is offered it.** Only the owner's session toward a node that lists `talkCustodyChanges`, only for an
+  org that node holds the root key of, and only on a unit that is a team. A guest, another org, another node and
+  a node that says no get no card.
+- **What it draws.** What the chart says the org says: nothing yet, hardware only, or browsers too; a custody of
+  a later release is left out. With browsers not let in, the caution of a browser on an agent's machine and
+  「ブラウザからも書けるようにする」; with them let in, 「ハードウェアだけにする」. The setting is the chart's
+  until a signed version is read, never the one asked for.
+- **What waits.** While a change of this team is held for the root key there is no button: the card says what it
+  does once signed and that it is under 「署名が必要」 in the inbox. When it stops waiting, and when the root key
+  signed at once, the org chart is read again.
+- **Reads and refusals.** What waits is read only while the tab is shown. A read that fails says so with a way to
+  try again; a later one that fails keeps what was answered. A busy node (503) is said to be busy; a 403 or a
+  404 locks the button.
+
+The request is `POST /api/orgs/<org>/teams/<team>/talk-custody`, a line of the write routes. What is common to
+the owner's org changes (who may ask, what an answer comes to, and that a request whose admission ended on the
+way is not known) is in `organization/changes` of the client and `admittedChange` of the app.
+
 ## Project progress reads
 
 `ProjectProgressReads` reads how far each project of one org moved in the last 24 hours

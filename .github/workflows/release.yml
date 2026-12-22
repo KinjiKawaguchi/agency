@@ -22,6 +22,20 @@ on:
         description: The tag of the release to attach the builds to.
         required: true
         type: string
+    # The secrets of the environment macos-signing, which only the job 'macos-signed' reads. The caller has to pass each by name: one it does
+    # not pass is an empty string in this workflow, with no error, even for a job that names the environment. `required` checks only that the
+    # caller passes it, not that it has a value, which scripts/release/notarize-macos.sh checks.
+    secrets:
+      MACOS_CERT_P12_BASE64:
+        required: true
+      MACOS_CERT_PASSWORD:
+        required: true
+      NOTARY_KEY_P8_BASE64:
+        required: true
+      NOTARY_KEY_ID:
+        required: true
+      NOTARY_ISSUER_ID:
+        required: true
   pull_request:
     paths:
       - .github/workflows/release.yml
@@ -254,8 +268,8 @@ jobs:
   # certificate and the notary key are its secrets and nothing else has them. An agent never approves or rejects that review: it tells the owner
   # which run waits, with its link. It checks out the commit that `resolve` named, never a ref made from the input, and runs nothing that the
   # checkout or a package registry brings but the repository's own scripts: no setup-web, setup-rust, npm, cargo or cache
-  # (scripts/ci/check-release-workflow.sh holds this). Until the owner has made the secrets, notarize-macos.sh leaves the binary unsigned and says
-  # so, and the release goes out as before.
+  # (scripts/ci/check-release-workflow.sh holds this). With any of the five secrets empty, notarize-macos.sh fails the job, so that `attach` and
+  # `publish` do not run and the release stays a draft.
   macos-signed:
     if: inputs.tag != ''
     needs: [resolve, macos-signed-build]

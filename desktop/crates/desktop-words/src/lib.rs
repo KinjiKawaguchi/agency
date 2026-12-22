@@ -11,6 +11,7 @@ mod signing;
 mod startup;
 mod talk;
 mod templates;
+mod voice;
 
 pub use ago::integer;
 pub use pairing::PairingSystem;

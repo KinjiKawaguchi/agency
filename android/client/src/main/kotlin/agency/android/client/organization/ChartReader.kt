@@ -41,10 +41,19 @@ private fun target(raw: JsonObject): ChartTarget {
 internal fun isCalendarDay(text: String): Boolean = text.length == 10 &&
     try { java.time.LocalDate.parse(text); true } catch (_: java.time.format.DateTimeParseException) { false }
 
+/** The custodies this client knows; one of a later release is left out, as the node leaves it out. */
+private val CUSTODIES = listOf("hardware", "browser", "file")
+
+private fun talkCustody(team: JsonObject): List<String>? {
+    if ("talkCustody" !in team) return null
+    val listed = team.array("talkCustody").map { it.text() }
+    return CUSTODIES.filter { it in listed }
+}
+
 private fun unit(raw: JsonObject): ChartUnit {
     val holds = raw.getValueOrFail("holds").obj()
     return ChartUnit(raw.text("id"), shownLabel(raw.text("label")), raw.optionalText("parent"),
-        raw.optionalText("head"), raw["team"]?.obj()?.let { ChartTeam(it.text("node")) },
+        raw.optionalText("head"), raw["team"]?.obj()?.let { ChartTeam(it.text("node"), talkCustody(it)) },
         ChartHolds(holds.count("people"), holds.count("agents")), raw.optionalCount("waiting"),
         raw["runtimeLead"]?.obj()?.let { ChartRuntimeLead(shownLabel(it.text("name")), it.optionalText("party")) },
         raw.optionalArray("targets").map { target(it.obj()) })

@@ -8,6 +8,7 @@ import agency.android.app.admission.credentials.CredentialUnavailable
 import agency.android.app.admission.credentials.KeptCredential
 import agency.android.app.snapshot
 import agency.android.client.node.NodeAddress
+import agency.android.client.notices.TeamNodeNotice
 import agency.android.client.pairing.DeviceList
 import agency.android.client.pairing.DeviceRequest
 import agency.android.client.pairing.OrgDevices
@@ -58,8 +59,10 @@ class NoticeRunTest {
     private val home get() = NoticeHomeFile(File(folder.root, "home"))
     private val told get() = ToldFiles(File(folder.root, "told.json"))
 
+    private var on = NoticeKind.entries.toSet()
+
     private fun run(credentials: Credentials, node: HomeNode): NoticeRunResult =
-        NoticeRun(home, credentials, told, { _, _ -> node }, { if (it.isNotEmpty()) posted += it }).run()
+        NoticeRun(home, credentials, told, { _, _ -> node }, { if (it.isNotEmpty()) posted += it }, { on }).run()
 
     private fun signedIn() = Credentials(KeptCredential(address, "alice", "token-1"))
 
@@ -113,6 +116,18 @@ class NoticeRunTest {
         assertEquals(listOf(Notice.Device("device/d-9", "Pixel")), posted.single())
     }
 
+    @Test fun aKindThatIsTurnedOffMakesNoNoticeAndDoesNotComeBackWhenItIsTurnedOn() {
+        home.write(address.origin)
+        val node = FakeNode()
+        run(signedIn(), node)
+        on = NoticeKind.entries.toSet() - NoticeKind.DEVICE
+        node.devices = DeviceList(listOf(OrgDevices("acme", emptyList())), listOf(DeviceRequest("key", "d-9", "123456", "Pixel", "hardware")))
+        assertEquals(NoticeRunResult.Told(0), run(signedIn(), node))
+        on = NoticeKind.entries.toSet()
+        assertEquals(NoticeRunResult.Told(0), run(signedIn(), node))
+        assertTrue(posted.isEmpty())
+    }
+
     @Test fun aReplyIsToldWithoutAnyWordOfIt() {
         home.write(address.origin)
         val secret = "the words of the reply"
@@ -124,6 +139,36 @@ class NoticeRunTest {
         assertEquals(Notice.Reply("reply/acme/app/coder", "Coder", NoticeTarget.Conversation("acme", "app", "coder")), notice)
         val words = NoticeWords.forLanguage("en")
         assertFalse(listOf(notice.toString(), words.title(notice), words.body(notice).orEmpty(), told.read().toString()).any { secret in it })
+    }
+
+    private fun saying(teamNodes: List<TeamNodeNotice>?, isGuest: Boolean = false) =
+        FakeNode().apply { snapshot = snapshot().let { it.copy(me = it.me.copy(teamNodes = teamNodes, isGuest = isGuest)) } }
+
+    private val silent = TeamNodeNotice("acme", "0123456789abcdef", "2026-12-20T00:00:00Z", false, "app", "App", 1)
+
+    @Test fun aSilentNodeIsToldOnceAndItsAnsweringOnce() {
+        home.write(address.origin)
+        run(signedIn(), saying(emptyList()))
+        for (node in listOf(silent, silent, silent.copy(isBack = true), silent.copy(isBack = true))) run(signedIn(), saying(listOf(node)))
+        assertEquals(listOf(false, true), posted.flatten().map { (it as Notice.TeamNode).isBack })
+        assertEquals("The node of team App has not answered for 24 hours", NoticeWords.forLanguage("en").title(posted.first().single()))
+    }
+
+    @Test fun aGuestIsToldNothing() {
+        home.write(address.origin)
+        run(signedIn(), saying(emptyList()))
+        assertEquals(NoticeRunResult.Stopped, run(signedIn(), saying(listOf(silent), isGuest = true)))
+        assertTrue(posted.isEmpty())
+    }
+
+    @Test fun aSilentNodeIsNotToldWhileItsKindIsOffNorAfter() {
+        home.write(address.origin)
+        run(signedIn(), saying(emptyList()))
+        on = NoticeKind.entries.toSet() - NoticeKind.TEAM_NODE
+        run(signedIn(), saying(listOf(silent)))
+        on = NoticeKind.entries.toSet()
+        run(signedIn(), saying(listOf(silent)))
+        assertTrue(posted.isEmpty())
     }
 
     @Test fun aReadThatCannotSeeTheRepliesKeepsWhatWasToldOfThem() {

@@ -2,6 +2,7 @@ package agency.android.client.organization
 
 import agency.android.client.organization.budget.BudgetReads
 import agency.android.client.organization.convergence.ConvergenceReads
+import agency.android.client.organization.custody.TeamTalkCustody
 import agency.android.client.organization.budget.FundingReads
 import agency.android.client.organization.outcomes.OutcomeNumbers
 import agency.android.client.organization.outcomes.OutcomesReads
@@ -32,4 +33,5 @@ data class UnitPageReads(
     val marks: OrgMarks? = null,
     val convergence: ConvergenceReads? = null,
     val targets: UnitTargetChanges? = null,
+    val talkCustody: TeamTalkCustody? = null,
 )

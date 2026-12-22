@@ -98,6 +98,7 @@ text of a decision or a request.
 - **The members of an org**, on their signed read (`GET /fed/v1/orgs/<org>/convergence`): the version of the org's definition this node holds, when it took it, and each of its teams of the org with whether it runs (see "Convergence" in protocol.md). When the owner reads `GET /api/orgs/<org>/convergence`, the home node makes that read of each other node of the org that offers it (at most 16 a refresh, and none again for 15 seconds; what they answer is kept in memory only).
 - **The members its owner lets read its funding** (`federation.fundingReaders`), on their signed read and to no one else: each funding source's id, label, kind, usage windows and when they were read, and for a Claude login a value keyed for that reader that tells it two sources report the same account (never the account id, the email, or anything of how the node reaches the source). See "Funding read by another node" in protocol.md.
 - **The AI services of the funding sources** whose usage the node collects (`funding[].collector`): it asks each for the login's usage windows, with that login's own credentials, at most every 5 minutes. For a Claude login it also reads `oauthAccount.accountUuid` of the login's `.claude.json`, and nothing else of that file, to keep its hash. It never sends them anything of the org.
+- **Microsoft** (the desktop app's voice input on Windows only): the app uses Windows' speech recognition, whose dictation is Microsoft's online speech recognition, so the audio you speak goes to Microsoft, after you agree to it in that run of the app and with **Online speech recognition** on in Windows' Settings. Agency never stores or sends the audio; the recognized words go into the message field, which is the draft the app keeps in memory, and leave only in a message you send. The agreement is kept in memory only, and is asked again after the app starts again. On Linux the app has no voice input and sends no audio anywhere.
 - **The browser's speech recognition**, only when you speak a message, a reply or a comment in the web client: the browser's own recognizer turns your speech into text, not the node. Depending on the browser and the language, that is done on the device, or the browser sends the audio to its maker's service (Chrome and Edge do, unless they can recognize on the device; Safari uses Apple's recognizer), and the page says which before the first use. The node never receives the audio and writes nothing for voice; it only serves pages with `Permissions-Policy: microphone=(self)`. What the page keeps in the browser's local storage is your voice choices: whether voice is off, the language, and the languages you agreed to speak in knowing the audio goes away. The words you speak are in the field (the message, or the inbox's reply or comment) like typed ones, and leave only when you send.
 - **Nothing else.** The node sends no telemetry of its own anywhere: the numbers in `metrics/` are read only where the node runs, or by a scrape the owner sets up.
 
@@ -158,20 +159,37 @@ which may keep it in their history until the person clears it there. Nothing of 
 After a sign-in, the Android app keeps two files under the app's private, backup-excluded `notices` directory, and a
 job that Android runs about every 15 minutes (the shortest it allows; a sleeping phone runs it later) uses them.
 `home` holds the origin of the home node and nothing else: no token, account or id. `told.json` holds the account's id,
-the keys of the requests and the ids of the devices that were told, and for each conversation the count of unread replies
-that was told; it is bounded to 500 entries of each. Neither holds a title, a label or a word of a reply.
+the keys of the requests and the ids of the devices that were told, for each conversation the count of unread replies
+that was told, and for each team's node told silent and not yet told to answer again the org's id, the digest the home
+node names that node by and when the silence began; it is bounded to 500 entries of each. Neither holds a title, a label,
+an address or a word of a reply.
+
+A third file there, `kinds`, names the kinds of notice the person turned off in the settings (reply, request, device, a
+team's node), one on each line, and nothing of an account. The job reads it at each run and makes no notification of a
+kind it names; what is new of such a kind is still recorded as told, so that turning the kind on again does not bring it
+back. It belongs to the device: a disconnect and another sign-in keep it, and removing the app's data removes it.
 
 The job reads the kept sign-in, which the app already keeps for each home node in an encrypted file of its private `admission` directory, reads the inbox, the devices and
 the conversation list of the home node, and makes a notification of the system on the device for each new request, device
-and reply: the app's words, the agent's name or a request's team and title, or none of them when the node keeps titles
-off notifications (`hidesTitles`), and never the words of a reply. It never writes or removes the kept sign-in and never
+and reply, and for each team's node that did not answer the home node for 24 hours and when it answers again: the app's
+words, the agent's name, a request's team and title or the name of a team on that node, or none of them when the node keeps
+titles off notifications (`hidesTitles`; a team is then named by its org's id and its own), and never the words of a reply. It never writes or removes the kept sign-in and never
 opens the browser sign-in: a token the node refuses, or one that cannot be read, ends the run. The kept sign-in is
 encrypted by a key that works only while the phone is unlocked, so a locked phone does not read, and the notice comes after
 the next unlock. The first read after a sign-in tells nothing and only records what is there. Nothing in these files is sent
-to a node. A disconnect removes both files and cancels the job; removing the app's data removes them too.
+to a node. A disconnect removes `home` and `told.json` and cancels the job; removing the app's data removes them too.
 
-A notification is the system's: it is kept until the person swipes it away, and it carries, for a tap to open what it is of, the ids of its org, team and request or agent, or the word for the devices page. A tap while the
-app is signed in opens that request, conversation or devices page once the app has read; a tap while no home is connected is dropped and is not kept for a later sign-in.
+The always-connected mode is a switch in the settings, off until the person switches it on. While it is on, an empty file
+`always` is in the `notices` directory, a standing notification is shown, and a service makes the same run as the job
+about every 30 seconds, with the same record of what was told, so that nothing is told twice. It keeps no sign-in of its
+own: each run reads the kept one, so a locked phone does not read, and it holds no wake lock, so a sleeping phone reads
+later. It sends the home node nothing but the reads. Switching it off or disconnecting removes the file and ends the
+service and its notification; a restart of the phone or an update of the app starts it again while the file is there.
+
+A notification is the system's: it is kept until the person swipes it away, and it carries, for a tap to open what it is of, the ids of its org, team and request or agent, or the word for the devices page or the inbox. A tap while the
+app is signed in opens that request, conversation or devices page once the app has read. A tap while no home is connected connects the app by itself to the origin in `home`, with the sign-in already kept for it
+and nothing else, then opens the same; when no sign-in is kept for that home, or the node refuses it, the tap is dropped, the person is at the connection screen, and the two files are removed. A home that cannot
+be reached for now leaves them.
 
 ## Android message drafts
 

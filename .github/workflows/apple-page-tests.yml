@@ -178,3 +178,18 @@ jobs:
         env:
           UDID: ${{ steps.simulator.outputs.udid }}
         run: python3 scripts/ci/page_process.py ios 3 "$UDID" "$PWD/web/public/frame"
+      - name: Keep what the simulator and the host know of how the probe ended
+        if: failure()
+        continue-on-error: true
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: python3 scripts/ci/page_process_evidence.py "$UDID" "$RUNNER_TEMP/page-process-evidence"
+      - name: Upload what was kept
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: page-process-ios-evidence
+          path: ${{ runner.temp }}/page-process-evidence
+          retention-days: 14
+          if-no-files-found: ignore

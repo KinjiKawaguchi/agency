@@ -48,6 +48,8 @@ impl ComposerView {
 
     /// The person pressed send: the words are checked, made into one message, and the key is asked for its signature.
     pub(super) fn press_send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The listening stops first, so that what is signed is what is in the field now.
+        self.stop_voice(cx);
         let (TalkSigning::Ready(ready), Some(target)) = (self.signing.clone(), self.target.clone())
         else {
             return;

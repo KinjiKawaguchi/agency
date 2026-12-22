@@ -6,6 +6,8 @@ mod send;
 mod status;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod voice_tests;
 mod writes;
 
 use crate::inbox::SignInGone;
@@ -22,7 +24,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use conversation::Back;
 pub use conversation::{ConversationRead, ConversationView};
-pub use send::{ComposerView, Drafts, PostMessage, TalkReady, TalkSigning};
+pub use send::{ComposerView, Drafts, PostMessage, Speech, TalkReady, TalkSigning};
 pub use writes::{PostOpener, Writes};
 
 /// One read of the agents the account may talk to; `None` is a node that has no talk.
@@ -158,6 +160,7 @@ impl TalkView {
         let view =
             cx.new(|cx| ConversationView::new(label, read, words, cx).with_composer(composer, cx));
         let back = cx.subscribe(&view, |this, _, _: &Back, cx| {
+            this.stop_listening(cx);
             this.open = None;
             // The list is read again: what was read in the conversation is counted by the node.
             this.refresh(cx);
@@ -177,6 +180,7 @@ impl TalkView {
 
     /// Stops the reads of the open conversation while the person is on another page; it stays open.
     pub(crate) fn pause_conversation(&mut self, cx: &mut Context<Self>) {
+        self.stop_listening(cx);
         if let Some((_, view, _)) = &self.open {
             view.update(cx, |view, _| view.pause());
         }

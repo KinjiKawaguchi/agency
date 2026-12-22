@@ -62,6 +62,13 @@ pub struct Me {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub root_approvals: Option<Vec<crate::held_approval::HeldApprovalUsed>>,
+    /// The nodes of the owner's teams that the push kind `teamNode` tells of now, for a client that reads the node
+    /// instead of being pushed to. Given only to the owner, and always to the owner by a node that can say them (`[]`
+    /// when there are none): a client learns from its presence that the node offers it, since no capability says it
+    /// (agency#4771). An older node leaves it out, and so does one that cannot read what it keeps of them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub team_node_notices: Option<Vec<crate::team_node_notice::TeamNodeNotice>>,
     /// Present only when the caller is a guest: a member this node hosts, signed in as itself. A client then
     /// shows no funding, home nodes or owner settings, which are not the guest's to see.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -87,11 +87,19 @@ for secret in "$p12" "$password" "$p8" "$key_id" "$issuer"; do lacks "the summar
 base=("${all[@]}")
 
 scenario "$dev_id_line"
-base=()
+summary="$work/s/summary"
+base=(GITHUB_STEP_SUMMARY="$summary")
 run
-expect "with none of the secrets it skips signing and is no failure" "$status" 0
-contains "it says the binary is not signed or notarized" "$output" "not signed or notarized"
+expect "with none of the secrets it is a failure, so that no release goes out unsigned" "$status" 1
+contains "that names them all" "$output" "missing: MACOS_CERT_P12_BASE64 MACOS_CERT_PASSWORD NOTARY_KEY_P8_BASE64 NOTARY_KEY_ID NOTARY_ISSUER_ID"
+contains "and the summary of the run says it was not signed" "$(cat "$summary")" "was not signed"
 expect "nothing is touched" "$(log_of security)$(log_of codesign)$(log_of notarytool)" ""
+
+scenario "$dev_id_line"
+base=(MACOS_CERT_P12_BASE64= MACOS_CERT_PASSWORD= NOTARY_KEY_P8_BASE64= NOTARY_KEY_ID= NOTARY_ISSUER_ID=)
+run
+expect "five empty values, as a caller that does not pass the secrets gives, are a failure" "$status" 1
+expect "and nothing is touched" "$(log_of security)$(log_of codesign)$(log_of notarytool)" ""
 base=("${all[@]}")
 
 scenario "$dev_id_line"

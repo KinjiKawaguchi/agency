@@ -1,5 +1,6 @@
 package agency.android.app.admission.browser
 
+import agency.android.client.organization.changes.OrgChangeWrite
 import agency.android.app.FakeNode
 import agency.android.app.admission.*
 import agency.android.app.admission.credentials.*
@@ -7,6 +8,7 @@ import agency.android.client.node.*
 import agency.android.client.organization.*
 import agency.android.client.organization.budget.*
 import agency.android.client.organization.convergence.*
+import agency.android.client.organization.custody.*
 import agency.android.client.organization.outcomes.*
 import agency.android.client.organization.plugins.*
 import agency.android.client.organization.progress.*
@@ -25,7 +27,7 @@ class AdmittedUnitPageTest {
     @Test fun everyReadOfTheCarrierIsAnAdmittedOne() {
         val page = Fixture().active.organizations().unitPage!!
         val members = UnitPageReads::class.java.declaredFields.filter { !it.isSynthetic }
-        assertEquals(13, members.size)
+        assertEquals(14, members.size)
         for (member in members) {
             member.isAccessible = true
             val read = member.get(page)
@@ -91,7 +93,9 @@ class AdmittedUnitPageTest {
         "convergence" to { page.convergence!!.read("acme") },
         "targets.read" to { page.targets!!.read("acme", "app") },
         "targets.set" to { page.targets!!.set("acme", "app", "activation", "41.5", "2027-03-31") },
-        "targets.clear" to { page.targets!!.clear("acme", "app", "activation") })
+        "targets.clear" to { page.targets!!.clear("acme", "app", "activation") },
+        "talkCustody.read" to { page.talkCustody!!.read("acme", "app") },
+        "talkCustody.set" to { page.talkCustody!!.set("acme", "app", true) })
 
     private fun reasonOf(answer: Any): Failure? = when (answer) {
         is UnitRead.Failed -> answer.reason
@@ -107,7 +111,8 @@ class AdmittedUnitPageTest {
         is MarksRead.Failed -> answer.reason
         is ConvergenceRead.Failed -> answer.reason
         is TargetChangesRead.Failed -> answer.reason
-        is TargetWrite.Failed -> answer.reason
+        is OrgChangeWrite.Failed -> answer.reason
+        is TalkCustodyRead.Failed -> answer.reason
         else -> null
     }
 
@@ -153,9 +158,16 @@ class AdmittedUnitPageTest {
                     },
                     targets = object : UnitTargetChanges {
                         override fun read(org: String, unit: String): TargetChangesRead { asked(org, unit); return reason?.let { TargetChangesRead.Failed(it) } ?: TargetChangesRead.Denied }
-                        override fun set(org: String, unit: String, kpi: String, value: String, by: String): TargetWrite { asked(org, unit); return written() }
-                        override fun clear(org: String, unit: String, kpi: String): TargetWrite { asked(org, unit); return written() }
-                        private fun written(): TargetWrite = reason?.let { TargetWrite.Failed(it) } ?: TargetWrite.Held("h")
+                        override fun set(org: String, unit: String, kpi: String, value: String, by: String): OrgChangeWrite { asked(org, unit); return written() }
+                        override fun clear(org: String, unit: String, kpi: String): OrgChangeWrite { asked(org, unit); return written() }
+                        private fun written(): OrgChangeWrite = reason?.let { OrgChangeWrite.Failed(it) } ?: OrgChangeWrite.Held("h")
+                    },
+                    talkCustody = object : TeamTalkCustody {
+                        override fun isOffered(org: String) = true
+                        override fun read(org: String, team: String): TalkCustodyRead { asked(org, team); return reason?.let { TalkCustodyRead.Failed(it) } ?: TalkCustodyRead.Denied }
+                        override fun set(org: String, team: String, letsBrowsers: Boolean): OrgChangeWrite {
+                            asked(org, team); return reason?.let { OrgChangeWrite.Failed(it) } ?: OrgChangeWrite.Held("h")
+                        }
                     })
 
                 /** A read reaches its source with the org (and team) it was asked for. */

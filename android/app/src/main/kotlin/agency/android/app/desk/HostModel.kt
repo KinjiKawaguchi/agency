@@ -125,10 +125,29 @@ internal class HostModel(
     /** The notice a person tapped, until the screen has opened what it names or found there is nothing to open. */
     val noticeTarget: kotlinx.coroutines.flow.StateFlow<NoticeTarget?> get() = tappedNotice
 
-    /** A tap on a notice. Nothing is kept when no home is connected or being connected: the person signs in first, and a tap from long before is not acted on then. */
+    /**
+     * A tap on a notice. With a home connected or being connected the tap waits for the screen. With none, the app connects by itself to the home the notices were set up for, with
+     * the sign-in already kept for it and nothing else, and the tap waits for that; with no such home, or one whose kept sign-in the node refuses, it is dropped and the person
+     * is where they were.
+     */
     fun noticeTapped(target: NoticeTarget) {
         val state = current.value
-        if (state.address != null || state.busy) tappedNotice.value = target
+        if (state.address != null || state.busy) { tappedNotice.value = target; return }
+        val kept = notices ?: return
+        viewModelScope.launch { connectForTap(kept, target) }
+    }
+
+    private suspend fun connectForTap(kept: agency.android.app.notices.HostNotices, target: NoticeTarget) {
+        val origin = withContext(io) { kept.keptHome() } ?: return
+        // The person may have begun to connect while the files were read: what they began is theirs.
+        if (current.value.address != null || current.value.busy || session != null || pendingAddress != null) return
+        tappedNotice.value = target
+        connect(origin)
+        val ended = current.first { !it.busy }
+        if (ended.address != null) return
+        tappedNotice.value = null
+        // A sign-in that is not usable any more ends the notices of this home; a home that could not be reached does not.
+        if (ended.problem in SIGN_IN_ENDED) kept.signedOut()
     }
 
     fun noticeOpened() { tappedNotice.value = null }

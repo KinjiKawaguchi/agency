@@ -72,6 +72,16 @@ class HostNoticeTapTest {
         compose.runOnIdle { assertNull(model.noticeTarget.value) }
     }
 
+    @Test fun aTapOnANoticeOfATeamsNodeOpensTheInbox() {
+        val model = connected()
+        fun settingsOpen() = compose.onAllNodesWithTag("settings-back").fetchSemanticsNodes().isNotEmpty()
+        compose.runOnIdle { model.noticeTapped(NoticeTarget.Devices) }
+        compose.waitUntil(5_000) { lookOrNotYet { settingsOpen() } }
+        compose.runOnIdle { model.noticeTapped(NoticeTarget.Inbox) }
+        compose.waitUntil(5_000) { lookOrNotYet { !settingsOpen() } }
+        compose.runOnIdle { assertNull(model.noticeTarget.value) }
+    }
+
     @Test fun aTapOnAConversationOpensItInTheTalk() {
         TalkTestNode().use { server ->
             val node = object : HomeNode by fake, ConversationHomeNode {
@@ -110,6 +120,15 @@ class HostNoticeTapTest {
         repeat(5) { compose.onAllNodes(isRoot()).fetchSemanticsNodes() }
         compose.runOnIdle { assertEquals(NoticeTarget.Request(request.org, request.team, request.request), model.noticeTarget.value) }
         compose.runOnIdle { reads.advanceUntilIdle() }
+        until { model.state.value.selected != null }
+        compose.runOnIdle { assertEquals("request:${request.org}:${request.team}:${request.request}", model.state.value.selected) }
+    }
+
+    @Test fun aTapWithNoHomeConnectedConnectsToTheKeptHomeAndOpensTheRequest() {
+        val notices = agency.android.app.notices.FakeHostNotices("http://127.0.0.1:4700")
+        val model = HostModel(Admission { fake }, Enrollment(FakeKeys()), Dispatchers.Main, notices = notices)
+        compose.setContent { InboxTheme { HostScreen(model) } }
+        compose.runOnIdle { model.noticeTapped(NoticeTarget.Request(request.org, request.team, request.request)) }
         until { model.state.value.selected != null }
         compose.runOnIdle { assertEquals("request:${request.org}:${request.team}:${request.request}", model.state.value.selected) }
     }
