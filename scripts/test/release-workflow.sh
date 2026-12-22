@@ -169,6 +169,9 @@ spawn broken_notarize "the signing script leaves the binary unsigned and ends we
 # shellcheck disable=SC2016  # the text is the script's
 spawn broken_notarize "the signing script ends well when a secret is empty" '/^if \[ "\${#missing/,/^fi$/ s|exit 1|exit 0|' "does not fail, as written, when any of the five secrets is empty"
 
+# attach and publish run only when what they need has passed.
+spawn broken "attach runs after a failed build too" release.yml "/^  attach:/,/^    steps:/ s|^    if: inputs.tag != ''\$|    if: always() \&\& inputs.tag != ''|" "'attach' job of release.yml does not run only for a tag"
+spawn broken "publish runs after a failed attach too" release.yml "/^  publish:/,/^    steps:/ s|^    if: inputs.tag != ''\$|    if: inputs.tag != '' \|\| always()|" "'publish' job of release.yml does not run only for a tag"
 spawn broken "the signed macOS build does not notarize" release.yml 's|run: scripts/release/notarize-macos.sh target/release/agency|run: true|' "does not sign and notarize the node (scripts/release/notarize-macos.sh)"
 spawn broken "the signed macOS build packs before it notarizes" release.yml '/^  macos-signed:/,/^  sbom:/{s|run: scripts/release/notarize-macos.sh target/release/agency|run: true|;s|\(scripts/release/package.sh target/release/agency macos arm64 dist --release\)|\1\n          scripts/release/notarize-macos.sh target/release/agency|}' "does not sign and notarize the node before it packs it"
 spawn broken "the signed macOS build does not pack with --release" release.yml 's| dist --release$| dist|' "does not pack a release's build with --release"
