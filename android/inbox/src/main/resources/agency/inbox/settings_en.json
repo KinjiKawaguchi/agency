@@ -132,6 +132,7 @@
   "appNotices.request": "When a request is waiting for you",
   "appNotices.reply": "When an AI agent replies",
   "appNotices.device": "When a browser or app is waiting to be added",
+  "appNotices.heldChange": "When a change is waiting for your signature",
   "appNotices.systemOff": "Notifications are off in Android settings. Until you turn them on, the app cannot tell you anything while it is closed.",
   "appNotices.openSettings": "Open settings",
   "rows.recoveryKey": "Recovery key",

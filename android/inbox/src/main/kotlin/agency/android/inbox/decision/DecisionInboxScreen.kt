@@ -20,22 +20,27 @@ import androidx.compose.ui.unit.dp
 /** Tag reads with their originating scope; a late read cannot enter another node/account session. */
 data class DecisionInboxRead(val scope: DecisionScope, val read: InboxReading)
 
-/** Reusable flow, not application wiring. ready must include the host's current signing/admission checks. */
+/**
+ * Reusable flow, not application wiring. ready must include the host's current signing/admission checks. The list keeps its own conditions; [asked] replaces them once, and
+ * [onAskedShown] says it was taken.
+ */
 @Composable
 fun DecisionInboxScreen(session: DecisionSession, source: DecisionInboxRead, ready: Boolean, onRetry: () -> Unit,
     onRootChange: (InboxEntry) -> Unit, modifier: Modifier = Modifier, canSign: (RequestKey) -> Boolean = { ready },
-    extraSelection: (@Composable () -> Unit)? = null, onRequestOpen: () -> Unit = {}, heldNames: agency.android.client.held.HeldNames? = agency.android.client.held.HeldNames.NONE) {
+    extraSelection: (@Composable () -> Unit)? = null, onRequestOpen: () -> Unit = {}, heldNames: agency.android.client.held.HeldNames? = agency.android.client.held.HeldNames.NONE,
+    asked: InboxConditions? = null, onAskedShown: () -> Unit = {}) {
     key(session.state.session) {
         ObserveDecisionExpiry(session)
         val read = if (source.scope == session.state.scope) source.read else Reading.Loading
-        DecisionInboxContent(session, read, ready, onRetry, onRootChange, modifier, canSign, extraSelection, onRequestOpen, heldNames)
+        DecisionInboxContent(session, read, ready, onRetry, onRootChange, modifier, canSign, extraSelection, onRequestOpen, heldNames, asked, onAskedShown)
     }
 }
 
 @Composable
 private fun DecisionInboxContent(session: DecisionSession, read: InboxReading, ready: Boolean, onRetry: () -> Unit,
     onRootChange: (InboxEntry) -> Unit, modifier: Modifier, canSign: (RequestKey) -> Boolean,
-    extraSelection: (@Composable () -> Unit)?, onRequestOpen: () -> Unit, heldNames: agency.android.client.held.HeldNames?) {
+    extraSelection: (@Composable () -> Unit)?, onRequestOpen: () -> Unit, heldNames: agency.android.client.held.HeldNames?,
+    asked: InboxConditions?, onAskedShown: () -> Unit) {
     val state = session.state
     val snapshot = read.snapshotSoFar()
     val validScope = snapshot?.me?.account?.id == state.scope.account
@@ -49,7 +54,7 @@ private fun DecisionInboxContent(session: DecisionSession, read: InboxReading, r
     val recent = RecentDecisionGroup(if (validScope) state.recent else emptyList(), ready && validScope,
         { session.retry(it, ready && validScope) }, { session.discard(it) })
     InboxLayoutScreen(item != null || extraSelection != null, list = {
-        InboxScreen(read, list, { list = it }, onRetry, heldNames = heldNames, onOpen = { entry ->
+        InboxScreen(read, list, { list = it }, onRetry, heldNames = heldNames, asked = asked, onAskedShown = onAskedShown, onOpen = { entry ->
             if (entry.change != null) onRootChange(entry)
             else if (validScope) entry.request?.let { request ->
                 snapshot.requestItem(RequestKey(entry.org, checkNotNull(entry.team), request.id))?.let { onRequestOpen(); session.change(session.state.open(it)) }

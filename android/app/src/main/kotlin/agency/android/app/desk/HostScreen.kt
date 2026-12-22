@@ -64,6 +64,7 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
             is NoticeOpening.Request -> { select(AppEntry.INBOX); model.open(opening.entry) }
             is NoticeOpening.Conversation -> { model.openTalk(opening.key); chosen = AppEntry.INBOX }
             NoticeOpening.Devices -> { model.talk.hide(); chosen = AppEntry.SETTINGS; settingsRow = DEVICES_ROW }
+            NoticeOpening.HeldChanges -> { select(AppEntry.INBOX); model.showHeldChanges() }
             else -> Unit
         }
     }
@@ -123,9 +124,11 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
             DecisionInboxScreen(decisions.session, DecisionInboxRead(decisions.session.state.scope, state.read),
                 ready = !state.busy && interactive, onRetry = model::refresh, onRootChange = model::open,
                 modifier = Modifier.weight(1f), canSign = { it.org in decisions.readyOrgs },
-                extraSelection = rootSelection, onRequestOpen = model::back, heldNames = heldNames)
+                extraSelection = rootSelection, onRequestOpen = model::back, heldNames = heldNames,
+                asked = state.askedConditions, onAskedShown = model::askedConditionsShown)
         } else InboxLayoutScreen(hasSelection = entry != null, modifier = Modifier.weight(1f), list = { layout ->
-            InboxScreen(state.read, state.list, model::listChanged, model::refresh, model::open, showExcerpt = layout.isSplit, heldNames = heldNames)
+            InboxScreen(state.read, state.list, model::listChanged, model::refresh, model::open, showExcerpt = layout.isSplit, heldNames = heldNames,
+                asked = state.askedConditions, onAskedShown = model::askedConditionsShown)
         }, item = { layout ->
             if (item != null) InboxItemScreen(item, state.drafts[item.key] ?: ItemDraft(item.key), canSend = false,
                 onDraftChange = model::draftChanged, onRespond = {}, onBack = model::back,

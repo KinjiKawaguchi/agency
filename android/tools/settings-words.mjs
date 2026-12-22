@@ -45,6 +45,7 @@ for (const language of ['en', 'ja']) {
     'appNotices.request': 'リクエストがあなたを待っているとき',
     'appNotices.reply': 'エージェントが返信したとき',
     'appNotices.device': 'ブラウザやアプリが追加を待っているとき',
+    'appNotices.heldChange': '変更があなたの署名を待っているとき',
     'appNotices.systemOff': 'Android の設定で通知がオフです。オンにするまで、アプリを閉じているときは知らせられません。',
     'appNotices.openSettings': '設定を開く',
   } : {
@@ -66,6 +67,7 @@ for (const language of ['en', 'ja']) {
     'appNotices.request': 'When a request is waiting for you',
     'appNotices.reply': 'When an AI agent replies',
     'appNotices.device': 'When a browser or app is waiting to be added',
+    'appNotices.heldChange': 'When a change is waiting for your signature',
     'appNotices.systemOff': 'Notifications are off in Android settings. Until you turn them on, the app cannot tell you anything while it is closed.',
     'appNotices.openSettings': 'Open settings',
   }

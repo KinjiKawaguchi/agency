@@ -8,7 +8,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** A tap carries its target in the extras of an intent, and an intent that names none of the three opens nothing. */
+/** A tap carries its target in the extras of an intent, and an intent that names none of them opens nothing. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class NoticeTargetTest {
@@ -16,6 +16,7 @@ class NoticeTargetTest {
         NoticeTarget.Conversation("acme", "app", "coder"),
         NoticeTarget.Request("acme", "app", "r-1"),
         NoticeTarget.Devices,
+        NoticeTarget.HeldChanges,
     )
 
     @Test fun eachTargetComesBackFromItsIntent() {

@@ -55,7 +55,7 @@ class AppNoticesSettingsRowTest {
 
     @Test fun theValueIsHowManyKindsAreOn() {
         assertEquals("Notifications of this app", row(every).title)
-        assertEquals(Reading.Complete(words.text("values.count", "count" to 3)), row(every).value)
+        assertEquals(Reading.Complete(words.text("values.count", "count" to 4)), row(every).value)
         assertEquals(Reading.Complete(words.text("values.count", "count" to 1)), row(setOf(NoticeKind.REPLY)).value)
     }
 
@@ -64,7 +64,8 @@ class AppNoticesSettingsRowTest {
         compose.onNodeWithTag("app-notices-request").assertIsOn().assertTextContains("When a request is waiting for you").performClick()
         compose.onNodeWithTag("app-notices-reply").assertIsOff().assertTextContains("When an AI agent replies").performClick()
         compose.onNodeWithTag("app-notices-device").assertIsOn().assertTextContains("When a browser or app is waiting to be added").performClick()
-        assertEquals(listOf(NoticeKind.REQUEST to false, NoticeKind.REPLY to true, NoticeKind.DEVICE to false), set)
+        compose.onNodeWithTag("app-notices-root").assertIsOn().assertTextContains("When a change is waiting for your signature").performClick()
+        assertEquals(listOf(NoticeKind.REQUEST to false, NoticeKind.REPLY to true, NoticeKind.DEVICE to false, NoticeKind.HELD_CHANGE to false), set)
         compose.onNodeWithTag("app-notices-off").assertDoesNotExist()
         compose.onNodeWithTag("app-notices-open").assertDoesNotExist()
     }
@@ -91,7 +92,7 @@ class AppNoticesSettingsRowTest {
         compose.onNodeWithTag("app-notices-reply").performClick()
         compose.onNodeWithTag("app-notices-reply").assertIsOff()
         assertEquals(every - NoticeKind.REPLY, noticeKindsFile(context).on())
-        assertEquals(Reading.Complete(words.text("values.count", "count" to 2)), row?.value)
+        assertEquals(Reading.Complete(words.text("values.count", "count" to 3)), row?.value)
     }
 
     @Test fun whatWasKeptIsWhatTheNextScreenShows() {

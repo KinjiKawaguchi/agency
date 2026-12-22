@@ -159,25 +159,26 @@ which may keep it in their history until the person clears it there. Nothing of 
 After a sign-in, the Android app keeps two files under the app's private, backup-excluded `notices` directory, and a
 job that Android runs about every 15 minutes (the shortest it allows; a sleeping phone runs it later) uses them.
 `home` holds the origin of the home node and nothing else: no token, account or id. `told.json` holds the account's id,
-the keys of the requests and the ids of the devices that were told, and for each conversation the count of unread replies
+the keys of the requests and the ids of the devices that were told, for each change held for the owner's signature that was
+told the id of its org and the id the node's push names it by (a hash of its handle, never the handle), and for each conversation the count of unread replies
 that was told; it is bounded to 500 entries of each. Neither holds a title, a label or a word of a reply.
 
-A third file there, `kinds`, names the kinds of notice the person turned off in the settings (reply, request, device), one
-on each line, and nothing of an account. The job reads it at each run and makes no notification of a kind it names; what is
+A third file there, `kinds`, names the kinds of notice the person turned off in the settings (reply, request, device, root for
+a held change), one on each line, and nothing of an account. The job reads it at each run and makes no notification of a kind it names; what is
 new of such a kind is still recorded as told, so that turning the kind on again does not bring it back. It belongs to the
 device: a disconnect and another sign-in keep it, and removing the app's data removes it.
 
 The job reads the kept sign-in, which the app already keeps for each home node in an encrypted file of its private `admission` directory, reads the inbox, the devices and
-the conversation list of the home node, and makes a notification of the system on the device for each new request, device
-and reply: the app's words, the agent's name or a request's team and title, or none of them when the node keeps titles
-off notifications (`hidesTitles`), and never the words of a reply. It never writes or removes the kept sign-in and never
+the conversation list of the home node, and makes a notification of the system on the device for each new request, device,
+reply and held change: the app's words, the agent's name, a request's team and title or the name of the org a held change is of, or none of them when the node keeps titles
+off notifications (`hidesTitles`), and never the words of a reply or what a held change changes. It never writes or removes the kept sign-in and never
 opens the browser sign-in: a token the node refuses, or one that cannot be read, ends the run. The kept sign-in is
 encrypted by a key that works only while the phone is unlocked, so a locked phone does not read, and the notice comes after
 the next unlock. The first read after a sign-in tells nothing and only records what is there. Nothing in these files is sent
 to a node. A disconnect removes `home` and `told.json` and cancels the job; removing the app's data removes them too.
 
-A notification is the system's: it is kept until the person swipes it away, and it carries, for a tap to open what it is of, the ids of its org, team and request or agent, or the word for the devices page. A tap while the
-app is signed in opens that request, conversation or devices page once the app has read. A tap while no home is connected connects the app by itself to the origin in `home`, with the sign-in already kept for it
+A notification is the system's: it is kept until the person swipes it away, and it carries, for a tap to open what it is of, the ids of its org, team and request or agent, or the word for the devices page or for the list of held changes. Its tag, by which a second read replaces it, is the key it is recorded by in `told.json`. A tap while the
+app is signed in opens that request, conversation, devices page or list once the app has read (for the list of held changes it reads the inbox again). A tap while no home is connected connects the app by itself to the origin in `home`, with the sign-in already kept for it
 and nothing else, then opens the same; when no sign-in is kept for that home, or the node refuses it, the tap is dropped, the person is at the connection screen, and the two files are removed. A home that cannot
 be reached for now leaves them.
 
