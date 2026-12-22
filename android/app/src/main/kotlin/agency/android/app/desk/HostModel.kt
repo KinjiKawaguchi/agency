@@ -2,6 +2,7 @@ package agency.android.app.desk
 
 import agency.android.app.admission.*
 import agency.android.app.enrollment.*
+import agency.android.app.notices.NoticeTarget
 import agency.android.app.decisions.*
 import agency.android.app.talk.host.*
 import agency.android.client.inbox.*
@@ -37,6 +38,7 @@ internal class HostModel(
     private var cleanup: Job? = null
     private var retiredScopes: Set<KeyScope> = emptySet()
     private var pendingAddress: NodeAddress? = null
+    private val tappedNotice = MutableStateFlow<NoticeTarget?>(null)
     private var retiredAdmissions: Set<String> = emptySet()
     private var retiredHomeOutboxes: Set<String> = emptySet()
     private var retiredTalkHomes: Set<String> = emptySet()
@@ -120,8 +122,20 @@ internal class HostModel(
         }
     }
 
+    /** The notice a person tapped, until the screen has opened what it names or found there is nothing to open. */
+    val noticeTarget: kotlinx.coroutines.flow.StateFlow<NoticeTarget?> get() = tappedNotice
+
+    /** A tap on a notice. Nothing is kept when no home is connected or being connected: the person signs in first, and a tap from long before is not acted on then. */
+    fun noticeTapped(target: NoticeTarget) {
+        val state = current.value
+        if (state.address != null || state.busy) tappedNotice.value = target
+    }
+
+    fun noticeOpened() { tappedNotice.value = null }
+
     fun disconnect() {
         notices?.signedOut()
+        tappedNotice.value = null
         talk.reset()
         departure.cancel()
         val oldOperation = operation

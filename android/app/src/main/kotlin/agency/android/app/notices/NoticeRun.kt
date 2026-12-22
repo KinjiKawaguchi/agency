@@ -47,13 +47,13 @@ internal class NoticeRun(
             account = account,
             hidesTitles = snapshot.me.hidesTitles,
             requests = snapshot.requests.map {
-                ObservedRequest("${it.key.org}/${it.key.team}/${it.key.request}", shownLabel(it.teamLabel), shownLabel(it.request.title))
+                ObservedRequest(NoticeTarget.Request(it.key.org, it.key.team, it.key.request), shownLabel(it.teamLabel), shownLabel(it.request.title))
             },
             devices = optional { node.devices().requests.map { ObservedDevice(it.deviceId, shownLabel(it.label)) } },
             replies = optional {
                 val conversations = (node as? ConversationHomeNode)?.conversations()?.takeIf { it.available && it.canMarkRead && !it.isGuest }
                 conversations?.list()?.agents?.mapNotNull { agent ->
-                    agent.unread?.let { ObservedReplies("${agent.org}/${agent.team}/${agent.talkWith}", shownLabel(agent.label), it) }
+                    agent.unread?.let { ObservedReplies(NoticeTarget.Conversation(agent.org, agent.team, agent.talkWith), shownLabel(agent.label), it) }
                 }
             },
         )

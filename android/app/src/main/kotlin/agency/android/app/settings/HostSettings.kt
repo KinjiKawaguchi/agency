@@ -43,10 +43,13 @@ internal class SettingsReads(
 
 /** The settings tab: each group lists the rows the app has built for it. */
 @Composable
-internal fun HostSettings(enabled: Boolean, state: HostState, onOpenInbox: () -> Unit, onAddToOrg: (String) -> Unit, onChangeHome: () -> Unit = {}) {
+internal fun HostSettings(
+    enabled: Boolean, state: HostState, onOpenInbox: () -> Unit, onAddToOrg: (String) -> Unit, onChangeHome: () -> Unit = {},
+    openRow: String? = null, onAskAnswered: () -> Unit = {},
+) {
     val words = SettingsWords.forLanguage(LocalConfiguration.current.locales[0].language)
     val reads = SettingsReads(hostDevices(state), hostMembers(state), hostHistory(state), hostDestinations(state), hostPlugins(state), unitLoader(state), hostRecoveryKeys(state), hostSpeed(state))
-    SettingsScreen(settingsSections(state, words, hostVoiceRow(enabled), reads, state.decisions?.removal, onOpenInbox, rememberHeldNames(state), LocalConfiguration.current.locales[0], onAddToOrg, onChangeHome), words, enabled)
+    SettingsScreen(settingsSections(state, words, hostVoiceRow(enabled), reads, state.decisions?.removal, onOpenInbox, rememberHeldNames(state), LocalConfiguration.current.locales[0], onAddToOrg, onChangeHome), words, enabled, openRow = openRow, onAskAnswered = onAskAnswered)
 }
 
 /**

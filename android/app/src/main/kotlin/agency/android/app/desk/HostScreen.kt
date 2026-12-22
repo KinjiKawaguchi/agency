@@ -1,7 +1,9 @@
 package agency.android.app.desk
 
 import agency.android.shell.*
+import agency.android.app.notices.NoticeOpening
 import agency.android.app.settings.HostSettings
+import agency.android.app.settings.devices.DEVICES_ROW
 import agency.android.app.R
 import agency.android.app.admission.SetupScreen
 import agency.android.app.held.heldApprovalUi
@@ -46,6 +48,7 @@ internal fun HostScreen(model: HostModel) {
 private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boolean) {
     val talk by model.talk.state.collectAsState()
     var chosen by remember(state.address) { mutableStateOf(AppEntry.INBOX) }
+    var settingsRow by remember(state.address) { mutableStateOf<String?>(null) }
     val entries = listOfNotNull(AppEntry.INBOX,
         AppEntry.TALK.takeIf { state.canTalk && !talk.denied },
         AppEntry.ORGANIZATION.takeIf { state.organizations != null }, AppEntry.SETTINGS)
@@ -56,6 +59,14 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
         chosen = entry
     }
     BackHandler(enabled = selected == AppEntry.ORGANIZATION || selected == AppEntry.SETTINGS) { select(AppEntry.INBOX) }
+    OpensTappedNotice(state, model, talk.denied) { opening ->
+        when (opening) {
+            is NoticeOpening.Request -> { select(AppEntry.INBOX); model.open(opening.entry) }
+            is NoticeOpening.Conversation -> { model.openTalk(opening.key); chosen = AppEntry.INBOX }
+            NoticeOpening.Devices -> { model.talk.hide(); chosen = AppEntry.SETTINGS; settingsRow = DEVICES_ROW }
+            else -> Unit
+        }
+    }
     AppShell(selected, entries, interactive, ::select) {
         Column {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -73,7 +84,7 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
                     val orgTalk = remember(organizations, state.canTalk, talk.denied) { model.organizationTalk()?.takeIf { !talk.denied } }
                     HostOrganizations(organizations, orgTalk, onSelect = null)
                 }
-                AppEntry.SETTINGS -> HostSettings(interactive, state, { select(AppEntry.INBOX) }, addThisAppTo(model, ::select), { model.departure.request() })
+                AppEntry.SETTINGS -> HostSettings(interactive, state, { select(AppEntry.INBOX) }, addThisAppTo(model, ::select), { model.departure.request() }, settingsRow) { settingsRow = null }
             }
         }
     }
