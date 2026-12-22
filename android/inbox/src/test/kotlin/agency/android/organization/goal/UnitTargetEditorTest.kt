@@ -1,5 +1,6 @@
 package agency.android.organization.goal
 
+import agency.android.client.organization.changes.OrgChangeWrite
 import agency.android.client.node.Failure
 import agency.android.client.organization.*
 import agency.android.client.organization.targets.*
@@ -23,11 +24,11 @@ import org.robolectric.annotation.Config
 class UnitTargetEditorTest {
     @get:Rule val compose = createComposeRule()
 
-    private class FakeTargets(var read: TargetChangesRead, var answer: TargetWrite = TargetWrite.Held("h")) : UnitTargetChanges {
+    private class FakeTargets(var read: TargetChangesRead, var answer: OrgChangeWrite = OrgChangeWrite.Held("h")) : UnitTargetChanges {
         val sent = mutableListOf<String>()
         override fun read(org: String, unit: String): TargetChangesRead = read
-        override fun set(org: String, unit: String, kpi: String, value: String, by: String): TargetWrite { sent += "set $org/$unit $kpi $value $by"; return answer }
-        override fun clear(org: String, unit: String, kpi: String): TargetWrite { sent += "clear $org/$unit $kpi"; return answer }
+        override fun set(org: String, unit: String, kpi: String, value: String, by: String): OrgChangeWrite { sent += "set $org/$unit $kpi $value $by"; return answer }
+        override fun clear(org: String, unit: String, kpi: String): OrgChangeWrite { sent += "clear $org/$unit $kpi"; return answer }
     }
 
     private var stale = 0
@@ -114,7 +115,7 @@ class UnitTargetEditorTest {
     }
 
     @Test fun aRefusalIsSaidInTheSheetAndNothingIsShownAsWaiting() {
-        val source = FakeTargets(ready(), TargetWrite.Refused(409, "unit dev has that target already"))
+        val source = FakeTargets(ready(), OrgChangeWrite.Refused(409, "unit dev has that target already"))
         show(source)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("target-edit-activation").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("target-edit-activation").performClick()
@@ -124,7 +125,7 @@ class UnitTargetEditorTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("target-outcome").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("target-outcome").assertTextEquals("The target was not changed. The node did not accept it: “unit dev has that target already”")
         compose.onNodeWithTag("target-held-activation").assertDoesNotExist()
-        source.answer = TargetWrite.NotKnown
+        source.answer = OrgChangeWrite.NotKnown
         compose.onNodeWithTag("target-send").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("It is not known whether this took effect.").fetchSemanticsNodes().isNotEmpty() }
     }
@@ -166,7 +167,7 @@ class UnitTargetEditorTest {
     }
 
     @Test fun aChangeSignedAtOnceReadsTheChartAgain() {
-        val source = FakeTargets(ready(), TargetWrite.Changed(5))
+        val source = FakeTargets(ready(), OrgChangeWrite.Changed(5))
         show(source)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("target-edit-activation").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("target-edit-activation").performClick()
