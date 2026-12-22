@@ -64,6 +64,23 @@ struct UnitPluginsStoreTests {
         #expect(store.rules(of: "ops", in: "acme") == nil)
     }
 
+    @Test("notify and request are offered only to a node that lists ruleActions, and not before it has answered")
+    func ruleActions() async {
+        let source = FakePlugins()
+        let store = UnitPluginsStore(source: source)
+        #expect(!store.offersRuleActions)
+        source.unitOutcome = .success(Self.unit())
+        await store.refresh(org: "acme", unit: "dev")
+        #expect(!store.offersRuleActions, "a node that lists plugins and not ruleActions")
+        source.capabilities = ["plugins", "ruleActions"]
+        await store.refresh(org: "acme", unit: "dev")
+        #expect(store.offersRuleActions)
+        let other = UnitPluginsStore(source: source)
+        source.orgOutcome = .success(Self.org(marked: []))
+        await other.refresh(org: "acme")
+        #expect(other.offersRuleActions, "the org's read says it as well")
+    }
+
     @Test("the tree marks the units the node says are marked, and none before it has answered or where it left `marked` out")
     func marked() async {
         let source = FakePlugins()
