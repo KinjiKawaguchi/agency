@@ -21,7 +21,7 @@ extension Ja {
             case .notOneLine: "1 行で入れてください。"
             case .hidden: "表示されない文字が入っています。"
             case .notWhole: "整数（\(SettingField.maxDigits) 桁まで）で入れてください。"
-            case .notAURL: "https で始まる、ホストのある URL を入れてください。"
+            case .notAURL: "https で始まる、ホスト名のある URL を入れてください。"
             case .tooManyLines: "行が多すぎます（\(SettingField.maxLines) 行までです）。"
             case .notAChoice: "選べるものの中から選んでください。"
             }
