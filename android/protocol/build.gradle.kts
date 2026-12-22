@@ -21,6 +21,8 @@ val generateProtocol = tasks.register<Exec>("generateProtocol") {
 // The two Android libraries an APK packs, built with the NDK: a build that only compiles and tests does not wait for them.
 val buildProtocolLibraries = tasks.register<Exec>("buildProtocolLibraries") {
     buildsProtocol("android")
+    // A build that is told the outputs are there, and has them where the APK takes them from, does not build them.
+    onlyIf { !(protocolNativePrebuilt && nativeOutput.get().dir("jniLibs").asFile.isDirectory) }
     outputs.dir(nativeOutput.map { it.dir("jniLibs") })
 }
 

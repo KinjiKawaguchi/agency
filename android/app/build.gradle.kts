@@ -43,6 +43,7 @@ android {
         targetSdk = 36
         versionName = releaseVersion
         versionCode = releaseCode.toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -106,4 +107,6 @@ dependencies {
     testRuntimeOnly("net.java.dev.jna:jna:5.19.1@jar")
     robolectricSdk("org.robolectric:android-all-instrumented:15-robolectric-14663667-2-i7")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
 }
