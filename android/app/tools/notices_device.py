@@ -1,0 +1,212 @@
+"""The booted emulator of the check of the notices, driven from outside the app: adb, uiautomator, the notification shade, the job scheduler and the screen lock."""
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ElementTree
+from pathlib import Path
+from typing import Callable
+
+import notices_node
+
+PACKAGE = "io.github.kinjikawaguchi.agency"
+ACTIVITY = f"{PACKAGE}/agency.android.app.MainActivity"
+# The node listens here on the machine that runs the check; the device reaches it at port 443 of its own loopback.
+NODE_PORT = 4443
+PIN = "1234"
+JOB_SERVICE = "androidx.work.impl.background.systemjob.SystemJobService"
+# Past the 15 minutes of the periodic job: WorkManager does not run one before its time, whoever asks it to.
+PERIOD_SECONDS = 16 * 60
+
+Node = dict[str, str]
+
+
+class Failed(Exception):
+    pass
+
+
+def expect(condition: bool, what: str) -> None:
+    if not condition:
+        raise Failed(what)
+
+
+def wait(what: str, read: Callable[[], object], seconds: int = 60) -> None:
+    end = time.monotonic() + seconds
+    while not read():
+        expect(time.monotonic() < end, f"{what}: not within {seconds} s")
+        time.sleep(1)
+
+
+def text(value: str) -> Callable[[Node], bool]:
+    return lambda node: node.get("text") == value
+
+
+def shown_by_app(value: str) -> Callable[[Node], bool]:
+    """Text on a screen of the app itself, not of a notification in the shade."""
+    return lambda node: node.get("package") == PACKAGE and value in node.get("text", "")
+
+
+class Device:
+    def __init__(self, adb: list[str], output: Path) -> None:
+        self.adb = adb
+        self.output = output
+
+    def run(self, *arguments: str, timeout: int = 90) -> str:
+        done = subprocess.run([*self.adb, *arguments], capture_output=True, text=True, timeout=timeout)
+        expect(done.returncode == 0, f"adb {' '.join(arguments)} failed: {done.stdout}{done.stderr}")
+        return done.stdout
+
+    def shell(self, command: str, timeout: int = 90) -> str:
+        return self.run("shell", command, timeout=timeout)
+
+    def screen(self) -> list[Node]:
+        """The nodes on the screen; none while the screen changes too fast to be dumped."""
+        try:
+            self.shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml")
+            return [node.attrib for node in ElementTree.fromstring(self.run("exec-out", "cat", "/sdcard/ui.xml")).iter("node")]
+        except (Failed, ElementTree.ParseError):
+            return []
+
+    def find(self, wanted: Callable[[Node], bool]) -> Node | None:
+        return next((node for node in self.screen() if wanted(node)), None)
+
+    def wait_for(self, what: str, wanted: Callable[[Node], bool], seconds: int = 60) -> Node:
+        found: list[Node] = []
+
+        def look() -> bool:
+            node = self.find(wanted)
+            found[:] = [] if node is None else [node]
+            return node is not None
+
+        wait(what, look, seconds)
+        return found[0]
+
+    def tap(self, node: Node) -> None:
+        left, top, right, bottom = (int(value) for value in re.findall(r"\d+", node["bounds"]))
+        self.shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+
+    def press(self, what: str, wanted: Callable[[Node], bool]) -> None:
+        self.tap(self.wait_for(what, wanted))
+
+    def scroll_to(self, what: str, wanted: Callable[[Node], bool]) -> Node:
+        for _ in range(6):
+            node = self.find(wanted)
+            if node is not None:
+                return node
+            self.shell("input swipe 540 1700 540 900 300")
+            time.sleep(1)
+        return self.wait_for(what, wanted, 10)
+
+    def capture(self, name: str) -> None:
+        with (self.output / f"{name}.png").open("wb") as file:
+            subprocess.run([*self.adb, "exec-out", "screencap", "-p"], stdout=file, timeout=60, check=False)
+
+    # The app and its job.
+
+    def open_app(self) -> None:
+        self.shell(f"am start -W -n {ACTIVITY}")
+
+    def connect(self) -> None:
+        """Starts the app afresh and gives it the node's address; it signs in with what it has kept."""
+        self.shell(f"am force-stop {PACKAGE}")
+        self.open_app()
+        self.press("the address field", text("Home node address"))
+        self.shell(f"input text 'https://{notices_node.HOST}'")
+        self.press("the connect button", text("Connect"))
+
+    def connected(self) -> None:
+        self.wait_for("the connected screen", text("Change home node"))
+
+    def close(self) -> None:
+        """Ends the app's process as the system does for memory, which keeps its scheduled job."""
+        self.shell("input keyevent KEYCODE_HOME")
+
+        def gone() -> bool:
+            return self.shell(f"am kill {PACKAGE}; pidof {PACKAGE} || true").strip() == ""
+
+        wait("the app's process to end", gone)
+
+    def jobs(self) -> list[tuple[str, str]]:
+        """The (namespace, id) of each job of the app that is scheduled."""
+        pattern = rf"JOB (?:@?(?P<space>[A-Za-z][\w.]*)[:@])?#?u\d+a\d+/(?P<id>\d+): .*{re.escape(PACKAGE)}/{re.escape(JOB_SERVICE)}"
+        found = re.finditer(pattern, self.shell("dumpsys jobscheduler"))
+        return sorted({(job["space"] or "", job["id"]) for job in found})
+
+    def pass_the_period(self) -> None:
+        self.shell(f"date @$(($(date +%s) + {PERIOD_SECONDS}))")
+
+    def run_job(self) -> None:
+        """Moves the clock past the job's period and has the system run it now."""
+        self.pass_the_period()
+        wait("the scheduled job", lambda: self.jobs())
+        for space, identifier in self.jobs():
+            named = f"-n {space} " if space else ""
+            self.shell(f"cmd jobscheduler run -f {named}{PACKAGE} {identifier}")
+
+    # The notifications.
+
+    def notices(self) -> list[tuple[str, str]]:
+        """The (title, text) of each notification of the app that is in the bar now."""
+        dump = self.shell("dumpsys notification --noredact")
+        expect(notices_node.REPLY_WORDS not in dump, "a notification holds the words of a reply")
+        posted = dump.split("Notification List:", 1)
+        if len(posted) == 1:
+            return []
+        section = re.split(r"\n  \S", posted[1], maxsplit=1)[0]
+        found = []
+        for record in section.split("NotificationRecord(")[1:]:
+            if f"pkg={PACKAGE} " not in record:
+                continue
+            title = re.search(r"android\.title=\S+ \((.*)\)\n", record)
+            body = re.search(r"android\.text=\S+ \((.*)\)\n", record)
+            found.append((title.group(1) if title else "", body.group(1) if body else ""))
+        return found
+
+    def titles(self) -> list[str]:
+        return sorted(title for title, _ in self.notices())
+
+    def tap_notice(self, title: str) -> None:
+        self.shell("cmd statusbar expand-notifications")
+        self.press(f"the notification “{title}” in the shade", text(title))
+
+    # The screen lock, the emulator's restart, and how the device reaches the node.
+
+    def lock(self) -> None:
+        self.shell("input keyevent KEYCODE_SLEEP")
+        time.sleep(10)
+
+    def unlock(self) -> None:
+        self.shell("input keyevent KEYCODE_WAKEUP")
+        time.sleep(1)
+        self.shell("wm dismiss-keyguard")
+        time.sleep(2)
+        self.shell(f"input text {PIN}; input keyevent KEYCODE_ENTER")
+        time.sleep(5)
+
+    def booted(self) -> None:
+        self.run("wait-for-device", timeout=300)
+
+        def done() -> bool:
+            try:
+                return self.shell("getprop sys.boot_completed").strip() == "1"
+            except Failed:
+                return False
+
+        wait("the boot to complete", done, 300)
+
+    def reach_the_node(self, authority: Path, name: str) -> None:
+        """Until the emulator stops or restarts: the run's authority is trusted, the node's name is this device, and its port 443 is the node's."""
+        self.run("root")
+        self.run("wait-for-device")
+        store, updatable = "/system/etc/security/cacerts", "/apex/com.android.conscrypt/cacerts"
+        self.run("push", str(authority), f"/data/local/tmp/{name}")
+        # A copy in memory of the store the system reads, with the authority added, over the system's own place and, where it has one, the updatable one.
+        self.shell(f"rm -rf /data/local/tmp/cacerts && mkdir /data/local/tmp/cacerts "
+                   f"&& (cp {updatable}/* /data/local/tmp/cacerts/ || cp {store}/* /data/local/tmp/cacerts/) && mount -t tmpfs tmpfs {store} "
+                   f"&& cp /data/local/tmp/cacerts/* /data/local/tmp/{name} {store}/ && chown root:root {store}/* && chmod 644 {store}/* "
+                   f"&& chcon u:object_r:system_file:s0 {store} {store}/*")
+        # Apps see the updatable store through the mount namespace they are forked into, so it is put over in the namespace of each process that forks them.
+        self.shell(f"for pid in $(pidof zygote zygote64); do nsenter --mount=/proc/$pid/ns/mnt -- /system/bin/mount --bind {store} {updatable}; done")
+        self.shell(f"cp /system/etc/hosts /data/local/tmp/hosts && echo '127.0.0.1 {notices_node.HOST}' >> /data/local/tmp/hosts "
+                   f"&& chmod 644 /data/local/tmp/hosts && chcon u:object_r:system_file:s0 /data/local/tmp/hosts "
+                   f"&& mount -o bind /data/local/tmp/hosts /system/etc/hosts")
+        self.run("reverse", "tcp:443", f"tcp:{NODE_PORT}")

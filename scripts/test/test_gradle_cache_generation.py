@@ -116,7 +116,7 @@ class TheKeyIsComputedInOnePlace(unittest.TestCase):
 
     def test_every_job_that_caches_gradles_dependencies_takes_its_key_from_the_action_and_says_whether_it_saves(self) -> None:
         jobs = jobs_that_cache()
-        self.assertEqual(len(jobs), 6, 'compose-inbox, compose-previews, mock-webview, the client job, the mutation job, the probe')
+        self.assertEqual(len(jobs), 7, 'compose-inbox, compose-previews, mock-webview, notices-emulator, the client job, the mutation job, the probe')
         for name, job, key, cache in jobs:
             with self.subTest(f'{name} {job}'):
                 self.assertEqual(key['uses'], USES)
