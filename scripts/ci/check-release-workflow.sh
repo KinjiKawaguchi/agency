@@ -23,6 +23,7 @@ ci_workflow="$root/.github/workflows/main.yml"
 desktop_workflow="$root/.github/workflows/release-desktop.yml"
 snapshot_workflow="$root/.github/workflows/release-snapshot.yml"
 snapshot_script="$root/scripts/release/open-snapshot-pr.sh"
+notarize_script="$root/scripts/release/notarize-macos.sh"
 failures=0
 
 # job_block <file> <job>: the lines of a job.
@@ -56,6 +57,16 @@ lacks() {
   fi
 }
 
+# under <key line> <block>: the lines that are indented more than the key line, which is as written, without comments and blank lines; nothing
+# when the block has no such line.
+under() {
+  awk -v key="$1" '
+    /^[[:space:]]*(#.*)?$/ { next }
+    inside { match($0, /^ */); if (RLENGTH <= depth) exit; print; next }
+    $0 == key { inside = 1; match($0, /^ */); depth = RLENGTH }
+  ' <<<"$2"
+}
+
 # first_line <job block> <fixed text>: the number of the first line of the job that is not a comment and holds the text, or 0.
 first_line() {
   awk -v text="$2" '!/^[[:space:]]*#/ && index($0, text) { print NR; found = 1; exit } END { if (!found) print 0 }' <<<"$1"
@@ -73,7 +84,7 @@ require_no_kept_token() {
   fi
 }
 
-[ -f "$release" ] && [ -f "$caller" ] && [ -f "$sbom_workflow" ] && [ -f "$android_workflow" ] && [ -f "$play_workflow" ] && [ -f "$resolve_workflow" ] && [ -f "$ci_workflow" ] && [ -f "$desktop_workflow" ] || { echo "no release workflows in $root" >&2; exit 2; }
+[ -f "$release" ] && [ -f "$caller" ] && [ -f "$notarize_script" ] && [ -f "$sbom_workflow" ] && [ -f "$android_workflow" ] && [ -f "$play_workflow" ] && [ -f "$resolve_workflow" ] && [ -f "$ci_workflow" ] && [ -f "$desktop_workflow" ] || { echo "no release workflows in $root" >&2; exit 2; }
 sbom_call="$(job_block "$release" sbom)"
 sbom="$(job_block "$sbom_workflow" sbom)"
 attach="$(job_block "$release" attach)"
@@ -268,6 +279,42 @@ require "the 'macos-signed' job of release.yml does not run in the environment m
 for secret in MACOS_CERT_P12_BASE64 MACOS_CERT_PASSWORD NOTARY_KEY_P8_BASE64 NOTARY_KEY_ID NOTARY_ISSUER_ID; do
   require "the 'macos-signed' job of release.yml does not pass the secret $secret to the notarization (the names are the owner's, in docs/releasing.md)." "$macos_signed" "$secret: \${{ secrets.$secret }}"
 done
+# The five secrets are those of the environment, which the job names, yet they are empty in release.yml unless the call passes each by name, and an
+# empty one is no error there (v0.26.0 went out unsigned with every job green). So the call passes them as written and nothing else, release.yml
+# asks for each, and the script fails on an empty one, which `required` does not.
+passed=""
+declared=""
+for secret in MACOS_CERT_P12_BASE64 MACOS_CERT_PASSWORD NOTARY_KEY_P8_BASE64 NOTARY_KEY_ID NOTARY_ISSUER_ID; do
+  passed+="${passed:+$'\n'}      $secret: \${{ secrets.$secret }}"
+  declared+="${declared:+$'\n'}      $secret:"$'\n'"        required: true"
+done
+if [ "$(under '    secrets:' "$builds")" != "$passed" ]; then
+  echo "the 'builds' job of release-please.yml does not pass release.yml the five secrets of the signing by name, as written, and nothing else (not secrets: inherit, which hands over every secret): one that is not passed is empty there, with no error." >&2
+  failures=$((failures + 1))
+fi
+if [ "$(under '    secrets:' "$(job_block "$release" workflow_call)")" != "$declared" ]; then
+  echo "release.yml does not declare the five secrets of the signing under on.workflow_call.secrets, each with required: true, as written: a call that leaves one out would run with it empty and no error." >&2
+  failures=$((failures + 1))
+fi
+empty_refusal="$(cat <<'CHECK'
+names=(MACOS_CERT_P12_BASE64 MACOS_CERT_PASSWORD NOTARY_KEY_P8_BASE64 NOTARY_KEY_ID NOTARY_ISSUER_ID)
+missing=()
+for name in "${names[@]}"; do
+  [ -n "${!name:-}" ] || missing+=("$name")
+done
+if [ "${#missing[@]}" -gt 0 ]; then
+  echo "notarize: signing secrets are empty; missing: ${missing[*]} (docs/releasing.md, \"Signing and notarizing the macOS build\")" >&2
+  summary "The macOS build was not signed: these secrets of the environment macos-signing are empty: ${missing[*]}."
+  exit 1
+fi
+CHECK
+)"
+if [ "$(awk '/^names=\(/ { inside = 1 } inside { print } inside && /^fi$/ { exit }' "$notarize_script")" != "$empty_refusal" ]; then
+  echo "scripts/release/notarize-macos.sh does not fail, as written, when any of the five secrets is empty: a release could go out with an unsigned macOS build." >&2
+  failures=$((failures + 1))
+fi
+forbid "scripts/release/notarize-macos.sh ends with status 0 before its last line (exit 0): a release could go out with an unsigned macOS build." "$notarize_script" "exit 0"
+
 require "the 'macos-signed' job of release.yml does not sign and notarize the node (scripts/release/notarize-macos.sh)." "$macos_signed" "scripts/release/notarize-macos.sh target/release/agency"
 require "the 'macos-signed' job of release.yml does not pack a release's build with --release." "$macos_signed" "scripts/release/package.sh target/release/agency macos arm64 dist --release"
 require "the 'macos-signed' job of release.yml does not upload its files as an artifact, so the release cannot carry them." "$macos_signed" "actions/upload-artifact"
