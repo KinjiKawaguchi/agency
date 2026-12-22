@@ -39,24 +39,29 @@ public enum PanelRules {
         }
     }
 
-    /// The parts a panel draws: those of a current answer, and none for one that is waiting, old or cannot be read, whatever else the node sent: a last good answer is not drawn as if
-    /// it were current. A panel has no `mock` among them (the node never gives one, and it is left out where it is read).
+    /// The parts a panel draws: those of a current answer and of the last good one, and none for one that is waiting or cannot be read, whatever else the node sent. The last good one is
+    /// drawn only under the words that say when it was read (`PanelBody.stale`), never as current. A panel has no `mock` among them (the node never gives one, and it is left out where
+    /// it is read).
     public static func partsShown(of panel: Panel) -> [Explanation.Part] {
-        panel.state == .ok ? panel.parts : []
+        panel.state == .ok || panel.state == .stale ? panel.parts : []
     }
 
-    /// What a panel's body says: the bars of a read that has not ended, the parts of a current answer, or that it cannot be read for every other state.
+    /// What a panel's body says: the bars of a read that has not ended, the parts of a current answer, those of the last good one with its time, or why it cannot be read (the web's
+    /// `PanelBody`).
     public enum PanelBody: Equatable, Sendable {
         case waiting
         case parts([Explanation.Part])
-        case unread
+        /// `readAt` is `nil` where the node gave no time this release can read.
+        case stale(readAt: Date?, parts: [Explanation.Part])
+        case unread(ReadFailure?)
     }
 
     public static func body(of panel: Panel) -> PanelBody {
         switch standing(of: panel) {
         case .waiting: .waiting
         case .ok: .parts(partsShown(of: panel))
-        case .stale, .unreadable: .unread
+        case .stale(let readAt): .stale(readAt: readAt, parts: partsShown(of: panel))
+        case .unreadable(let failure): .unread(failure)
         }
     }
 

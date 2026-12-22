@@ -13,8 +13,24 @@ extension Ja {
 
         /// The first piece of the line under a panel's name.
         public static let kind = "プラグイン"
-        /// In place of the answer of a panel that has no current one, and of the whole region when it could not be read.
+        /// In place of the answer of a panel that cannot be read for a reason this release does not know, and of the whole region when it could not be read.
         public static let unread = "読めません"
+
+        /// Above the last good answer of a panel that cannot be read now.
+        public static func stale(readAt: String) -> String { "\(readAt) に読んだ内容です。いまは読めません。" }
+        public static let staleUndated = "前に読んだ内容です。いまは読めません。"
+
+        /// In place of the answer of a panel that cannot be read: the node's reason.
+        public static func unread(because failure: PanelRules.ReadFailure?) -> String {
+            switch failure {
+            case .timedOut: "読めません。プラグインが時間内に答えませんでした。"
+            case .failed: "読めません。プラグインが読み取れませんでした。"
+            case .badAnswer: "読めません。ノードがプラグインの答えを受け取りませんでした。"
+            case .keyMissing: "読めません。プラグインが使う鍵が、ノードに設定されていません。"
+            case .settingsChanged: "読めません。プラグインの設定項目が変わったため、付け直してください。"
+            case nil: unread
+            }
+        }
 
         /// `守る決まり: a。b。` from the names of a panel's rules.
         public static func rulesLine(_ labels: [String]) -> String { "守る決まり: \(labels.joined(separator: "。"))。" }
