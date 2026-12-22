@@ -10,10 +10,11 @@ import kotlinx.serialization.json.JsonElement
 
 /**
  * `hidesTitles`: the node keeps titles and labels off every notification (`/api/me` leaves it out, never `false`, when it does not), so a client that shows one outside the app leaves them out too.
- * `takesHeldApprovals`: the owner's session on a node that gives `rootApprovals` (an older node leaves it out, and a guest never has it), the one sign that the node takes an approval of a held change. */
+ * `takesHeldApprovals`: the owner's session on a node that gives `rootApprovals` (an older node leaves it out, and a guest never has it), the one sign that the node takes an approval of a held change.
+ * `teamNodes`: the owner's team nodes that were silent for 24 hours, on a node that gives `teamNodeNotices`; null, and never an empty list, when the node does not say, and for a guest. */
 data class Me(
     val account: Account, val orgs: List<Org>, val rootChanges: List<RootChange>, val isGuest: Boolean, val takesHeldApprovals: Boolean = false,
-    val hidesTitles: Boolean = false,
+    val hidesTitles: Boolean = false, val teamNodes: List<agency.android.client.notices.TeamNodeNotice>? = null,
 )
 
 @Serializable

@@ -52,7 +52,7 @@ internal class NoticeRun(
         NoticeRunResult.Stopped
     }
 
-    /** The inbox decides: without it nothing is known. The devices and the replies are each left null when they cannot be read. */
+    /** The inbox decides: without it nothing is known. The devices, the replies and the team nodes are each left null when they cannot be read. */
     private fun observe(node: HomeNode, account: String): Observed? {
         val snapshot = node.inbox()
         if (snapshot.me.isGuest || snapshot.me.account.id != account) return null
@@ -72,6 +72,7 @@ internal class NoticeRun(
             heldChanges = snapshot.me.rootChanges.map { change ->
                 ObservedHeldChange(change.org, heldChangePushId(change.id), shownLabel(snapshot.me.orgs.firstOrNull { it.id == change.org }?.label ?: change.org))
             },
+            teamNodes = snapshot.me.teamNodes?.map { ObservedTeamNode(it.org, it.node, it.since, it.isBack, it.team, it.label, it.teams) },
         )
     }
 

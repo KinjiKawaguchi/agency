@@ -7,8 +7,59 @@ import org.junit.Test
 class NoticePlanTest {
     private fun observed(
         requests: List<ObservedRequest> = emptyList(), devices: List<ObservedDevice>? = emptyList(), replies: List<ObservedReplies>? = emptyList(),
-        hides: Boolean = false, account: String = "alice", heldChanges: List<ObservedHeldChange> = emptyList(),
-    ) = Observed(account, hides, requests, devices, replies, heldChanges)
+        hides: Boolean = false, account: String = "alice", teamNodes: List<ObservedTeamNode>? = emptyList(),
+        heldChanges: List<ObservedHeldChange> = emptyList(),
+    ) = Observed(account, hides, requests, devices, replies, heldChanges, teamNodes)
+
+    private val silent = ObservedTeamNode("acme", "0123456789abcdef", "2026-12-20T00:00:00Z", false, "app", "App", 1)
+    private val back = silent.copy(isBack = true)
+    private fun ofNode(isBack: Boolean, name: String = "App", teams: Long = 1) = Notice.TeamNode("team-node/acme/0123456789abcdef", name, teams, isBack)
+
+    @Test fun aSilentNodeIsToldOnceWhileItsSilenceLasts() {
+        val first = plan(observed(teamNodes = listOf(silent)), nothing)
+        assertEquals(listOf(ofNode(isBack = false)), first.notices)
+        val later = plan(observed(teamNodes = listOf(silent.copy(team = "api", label = "Api", teams = 3))), first.told)
+        assertTrue("the same silence, whichever team it is named by", later.notices.isEmpty())
+        assertTrue(plan(observed(teamNodes = listOf(silent)), later.told).notices.isEmpty())
+    }
+
+    @Test fun aNodeThatAnswersAgainIsToldOnceAndOnlyAfterItsSilenceWas() {
+        assertTrue("its silence was never told", plan(observed(teamNodes = listOf(back)), nothing).notices.isEmpty())
+        val told = plan(observed(teamNodes = listOf(silent)), nothing).told
+        val answered = plan(observed(teamNodes = listOf(back)), told)
+        assertEquals(listOf(ofNode(isBack = true)), answered.notices)
+        assertTrue(plan(observed(teamNodes = listOf(back)), answered.told).notices.isEmpty())
+    }
+
+    @Test fun anotherSilenceOfTheSameNodeIsToldAgain() {
+        val told = plan(observed(teamNodes = listOf(silent)), nothing).told
+        assertEquals(1, plan(observed(teamNodes = listOf(silent.copy(since = "2026-12-22T00:00:00Z"))), told).notices.size)
+    }
+
+    @Test fun aNodeThatLeftTheListDidNotAnswerAndNothingIsToldOfIt() {
+        val told = plan(observed(teamNodes = listOf(silent)), nothing).told
+        val gone = plan(observed(teamNodes = emptyList()), told)
+        assertTrue(gone.notices.isEmpty())
+        assertTrue(gone.told.teamNodes.isEmpty())
+    }
+
+    @Test fun aReadThatDoesNotSayTheNodesKeepsWhatWasToldOfThem() {
+        val told = plan(observed(teamNodes = listOf(silent)), nothing).told
+        val unsaid = plan(observed(teamNodes = null), told)
+        assertTrue(unsaid.notices.isEmpty())
+        assertEquals(told.teamNodes, unsaid.told.teamNodes)
+    }
+
+    @Test fun theFirstReadRecordsASilentNodeAndTellsOnlyItsEnd() {
+        val first = plan(observed(teamNodes = listOf(silent)), null)
+        assertTrue(first.notices.isEmpty())
+        assertEquals(listOf(ofNode(isBack = true)), plan(observed(teamNodes = listOf(back)), first.told).notices)
+    }
+
+    @Test fun aNodeThatHidesTitlesNamesTheTeamByItsIds() {
+        val notices = plan(observed(teamNodes = listOf(silent.copy(label = "Secret", teams = 2)), hides = true), nothing).notices
+        assertEquals(listOf(ofNode(isBack = false, name = "acme/app", teams = 2)), notices)
+    }
 
     private val request = ObservedRequest(NoticeTarget.Request("acme", "app", "r-1"), "App", "Ship it")
     private val device = ObservedDevice("d-1", "Pixel")

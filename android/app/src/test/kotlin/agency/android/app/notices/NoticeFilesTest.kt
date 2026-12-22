@@ -37,7 +37,8 @@ class NoticeFilesTest {
     @Test fun whatWasToldComesBackAndIsRemovedWithTheSignIn() {
         val file = File(folder.root, "told.json")
         val told = ToldFiles(file)
-        val record = Told("alice", setOf("acme/app/r-1"), setOf("d-1"), mapOf("acme/app/coder" to 2L), setOf("acme/86dde98cf540b29e"))
+        val record = Told("alice", setOf("acme/app/r-1"), setOf("d-1"), mapOf("acme/app/coder" to 2L), setOf("acme/86dde98cf540b29e"),
+            setOf("acme/0123456789abcdef/2026-12-20T00:00:00Z"))
         told.write(record)
         assertEquals(record, told.read())
         told.clear()
@@ -57,6 +58,12 @@ class NoticeFilesTest {
         assertNull(ToldFiles(file).read())
         file.writeText("{\"account\":\"alice\",\"requests\":[],\"devices\":[],\"replies\":{},\"extra\":1}")
         assertNull(ToldFiles(file).read())
+    }
+
+    @Test fun aRecordOfAnAppThatDidNotTellOfTeamNodesIsStillRead() {
+        val file = File(folder.root, "told.json")
+        file.writeText("{\"account\":\"alice\",\"requests\":[\"acme/app/r-1\"],\"devices\":[],\"replies\":{}}")
+        assertEquals(Told("alice", setOf("acme/app/r-1"), emptySet(), emptyMap(), teamNodes = emptySet()), ToldFiles(file).read())
     }
 
     @Test fun aWriteLeavesNoTemporaryFile() {

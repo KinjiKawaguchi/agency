@@ -295,8 +295,11 @@ The row of where notices are sent is the account's own too (any member; no guest
 when the settings are shown and again when the app returns to them, never in the background; a sign-in end stops the reads (the same lifecycle as the devices row:
 `rememberHomeRead`). Its value is how many places there are, from a whole read only. Opened, it lists each place by the name it registered with (made printable and cut to
 200 code points), its kind and when it registered; the endpoint, the token, the keys and the device it names are not read. The row is named by the pane's own words, not by
-the web's 「通知とウィジェット」, since Android has no widgets. A switch for each kind of notice waits for a way for this app to receive them (the node sends to APNs and to
-Web Push only), and stopping a place is its own change.
+the web's 「通知とウィジェット」, since Android has no widgets. Stopping a place is its own change.
+
+The row of the notices this app makes itself, by reading the node while it is closed (`docs/data.md`, "Android notices while the app is closed"), is any member's too, and first in the
+group. Its page has a switch for each kind: a request, a reply, a device waiting to be added, a change held for the owner's signature, and a team's node that does not answer for 24 hours and answers again. The last is there only
+toward a node that gives `teamNodeNotices` in `/api/me`; the row's value counts the kinds that are on among those the page shows.
 
 The row of the plugins the node can run is the owner's alone (a guest has none, and a node that answers 403 or 404 for the list has none to give: the row is left out), in the org group after the
 history. It reads `GET /api/plugins` when the settings are shown and again when the app returns to them, never in the background and never polled; a sign-in end stops the reads. Its value is how

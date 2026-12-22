@@ -17,6 +17,7 @@ class NoticeTargetTest {
         NoticeTarget.Request("acme", "app", "r-1"),
         NoticeTarget.Devices,
         NoticeTarget.HeldChanges,
+        NoticeTarget.Inbox,
     )
 
     @Test fun eachTargetComesBackFromItsIntent() {

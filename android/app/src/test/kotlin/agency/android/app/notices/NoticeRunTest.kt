@@ -9,6 +9,7 @@ import agency.android.app.admission.credentials.KeptCredential
 import agency.android.app.snapshot
 import agency.android.client.inbox.RootChange
 import agency.android.client.node.NodeAddress
+import agency.android.client.notices.TeamNodeNotice
 import agency.android.client.pairing.DeviceList
 import agency.android.client.pairing.DeviceRequest
 import agency.android.client.pairing.OrgDevices
@@ -190,6 +191,36 @@ class NoticeRunTest {
         assertEquals(Notice.Reply("reply/acme/app/coder", "Coder", NoticeTarget.Conversation("acme", "app", "coder")), notice)
         val words = NoticeWords.forLanguage("en")
         assertFalse(listOf(notice.toString(), words.title(notice), words.body(notice).orEmpty(), told.read().toString()).any { secret in it })
+    }
+
+    private fun saying(teamNodes: List<TeamNodeNotice>?, isGuest: Boolean = false) =
+        FakeNode().apply { snapshot = snapshot().let { it.copy(me = it.me.copy(teamNodes = teamNodes, isGuest = isGuest)) } }
+
+    private val silent = TeamNodeNotice("acme", "0123456789abcdef", "2026-12-20T00:00:00Z", false, "app", "App", 1)
+
+    @Test fun aSilentNodeIsToldOnceAndItsAnsweringOnce() {
+        home.write(address.origin)
+        run(signedIn(), saying(emptyList()))
+        for (node in listOf(silent, silent, silent.copy(isBack = true), silent.copy(isBack = true))) run(signedIn(), saying(listOf(node)))
+        assertEquals(listOf(false, true), posted.flatten().map { (it as Notice.TeamNode).isBack })
+        assertEquals("The node of team App has not answered for 24 hours", NoticeWords.forLanguage("en").title(posted.first().single()))
+    }
+
+    @Test fun aGuestIsToldNothing() {
+        home.write(address.origin)
+        run(signedIn(), saying(emptyList()))
+        assertEquals(NoticeRunResult.Stopped, run(signedIn(), saying(listOf(silent), isGuest = true)))
+        assertTrue(posted.isEmpty())
+    }
+
+    @Test fun aSilentNodeIsNotToldWhileItsKindIsOffNorAfter() {
+        home.write(address.origin)
+        run(signedIn(), saying(emptyList()))
+        on = NoticeKind.entries.toSet() - NoticeKind.TEAM_NODE
+        run(signedIn(), saying(listOf(silent)))
+        on = NoticeKind.entries.toSet()
+        run(signedIn(), saying(listOf(silent)))
+        assertTrue(posted.isEmpty())
     }
 
     @Test fun aReadThatCannotSeeTheRepliesKeepsWhatWasToldOfThem() {

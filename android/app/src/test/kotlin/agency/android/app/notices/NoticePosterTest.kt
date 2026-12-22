@@ -23,16 +23,26 @@ class NoticePosterTest {
     private val device = Notice.Device("device/d-1", "Pixel")
     private val heldChange = Notice.HeldChange("root/acme/86dde98cf540b29e", "Acme")
 
+    private val teamNode = Notice.TeamNode("team-node/acme/0123456789abcdef", "App", 1, false)
+    private val every = listOf(first, second, reply, device, heldChange, teamNode)
+
     private fun tapOf(notice: Notice) = shadowOf(manager.getNotification(notice.tag, 0).contentIntent)
 
+    @Test fun aNodeThatAnswersAgainReplacesTheNoticeThatItWasSilent() {
+        NoticePoster(context).post(listOf(teamNode))
+        NoticePoster(context).post(listOf(teamNode.copy(isBack = true)))
+        assertEquals(1, manager.size())
+        assertEquals("The node of team App answers again", shadowOf(manager.getNotification(teamNode.tag, 0)).contentTitle)
+    }
+
     @Test fun eachNotificationOpensTheTargetOfItsNotice() {
-        NoticePoster(context).post(listOf(first, second, reply, device, heldChange))
-        listOf(first, second, reply, device, heldChange).forEach { assertEquals(it.target, tapOf(it).savedIntent.noticeTarget()) }
+        NoticePoster(context).post(every)
+        every.forEach { assertEquals(it.target, tapOf(it).savedIntent.noticeTarget()) }
     }
 
     @Test fun twoNotificationsDoNotShareARequestCode() {
-        NoticePoster(context).post(listOf(first, second, reply, device, heldChange))
-        val codes = listOf(first, second, reply, device, heldChange).map { tapOf(it).requestCode }
+        NoticePoster(context).post(every)
+        val codes = every.map { tapOf(it).requestCode }
         assertEquals(codes.size, codes.toSet().size)
         assertNotEquals(tapOf(first).requestCode, tapOf(second).requestCode)
     }

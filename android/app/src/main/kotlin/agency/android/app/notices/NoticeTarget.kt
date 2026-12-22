@@ -2,12 +2,16 @@ package agency.android.app.notices
 
 import android.content.Intent
 
-/** What a tap on a notice opens: the conversation of an agent, a request that waits, the page of the devices that ask to be added, or the list of the changes held for the owner's signature. */
+/**
+ * What a tap on a notice opens: the conversation of an agent, a request that waits, the page of the devices that ask to be added, the list of the changes held for the owner's
+ * signature, or the inbox for a notice that is of no one thing in the app.
+ */
 internal sealed interface NoticeTarget {
     data class Conversation(val org: String, val team: String, val talkWith: String) : NoticeTarget
     data class Request(val org: String, val team: String, val request: String) : NoticeTarget
     data object Devices : NoticeTarget
     data object HeldChanges : NoticeTarget
+    data object Inbox : NoticeTarget
 }
 
 private const val KIND = "notice-kind"
@@ -21,6 +25,7 @@ internal fun NoticeTarget.extras(): Map<String, String> = when (this) {
     is NoticeTarget.Request -> mapOf(KIND to "request", FIRST to org, SECOND to team, THIRD to request)
     NoticeTarget.Devices -> mapOf(KIND to "devices")
     NoticeTarget.HeldChanges -> mapOf(KIND to "held-changes")
+    NoticeTarget.Inbox -> mapOf(KIND to "inbox")
 }
 
 /** The target an extra of strings names, or null for any kind that is not one of these or a part that is missing or empty: an intent from elsewhere opens nothing. */
@@ -31,6 +36,7 @@ internal fun noticeTargetOf(extra: (String) -> String?): NoticeTarget? {
         "request" -> NoticeTarget.Request(part(FIRST) ?: return null, part(SECOND) ?: return null, part(THIRD) ?: return null)
         "devices" -> NoticeTarget.Devices
         "held-changes" -> NoticeTarget.HeldChanges
+        "inbox" -> NoticeTarget.Inbox
         else -> null
     }
 }

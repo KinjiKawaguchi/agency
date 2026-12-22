@@ -46,5 +46,6 @@ class NoticeKindsTest {
         assertEquals(NoticeKind.REQUEST, Notice.Request("t", null, null, NoticeTarget.Request("acme", "app", "r-1")).kind)
         assertEquals(NoticeKind.DEVICE, Notice.Device("t", null).kind)
         assertEquals(NoticeKind.HELD_CHANGE, Notice.HeldChange("t", null).kind)
+        assertEquals(NoticeKind.TEAM_NODE, Notice.TeamNode("t", "App", 1, false).kind)
     }
 }

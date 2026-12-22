@@ -6,7 +6,9 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /** The kinds of notice the person can turn off, each under the name it is kept by, which is the node's name of the kind (`events` of a push registration). */
-internal enum class NoticeKind(val storedName: String) { REPLY("reply"), REQUEST("request"), DEVICE("device"), HELD_CHANGE("root") }
+internal enum class NoticeKind(val storedName: String) {
+    REPLY("reply"), REQUEST("request"), DEVICE("device"), HELD_CHANGE("root"), TEAM_NODE("teamNode")
+}
 
 internal val Notice.kind: NoticeKind
     get() = when (this) {
@@ -14,6 +16,7 @@ internal val Notice.kind: NoticeKind
         is Notice.Request -> NoticeKind.REQUEST
         is Notice.Device -> NoticeKind.DEVICE
         is Notice.HeldChange -> NoticeKind.HELD_CHANGE
+        is Notice.TeamNode -> NoticeKind.TEAM_NODE
     }
 
 private const val MOST_BYTES = 1024L

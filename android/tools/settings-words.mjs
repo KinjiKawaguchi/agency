@@ -46,6 +46,8 @@ for (const language of ['en', 'ja']) {
     'appNotices.reply': 'エージェントが返信したとき',
     'appNotices.device': 'ブラウザやアプリが追加を待っているとき',
     'appNotices.heldChange': '署名の申し出があったとき',
+    // As the owner's mock of the settings draws the kind (settings-v9, agency#5300).
+    'appNotices.teamNode': 'チームのノードが 24 時間応答しないとき、また応答したとき',
     'appNotices.systemOff': 'Android の設定で通知がオフです。オンにするまで、アプリを閉じているときは知らせられません。',
     'appNotices.openSettings': '設定を開く',
     // The always-connected mode (agency#5262).
@@ -71,6 +73,7 @@ for (const language of ['en', 'ja']) {
     'appNotices.reply': 'When an AI agent replies',
     'appNotices.device': 'When a browser or app is waiting to be added',
     'appNotices.heldChange': 'When a signature is asked for',
+    'appNotices.teamNode': 'When a team’s node does not answer for 24 hours, and when it answers again',
     'appNotices.systemOff': 'Notifications are off in Android settings. Until you turn them on, the app cannot tell you anything while it is closed.',
     'appNotices.openSettings': 'Open settings',
     'appNotices.always': 'Always connected',

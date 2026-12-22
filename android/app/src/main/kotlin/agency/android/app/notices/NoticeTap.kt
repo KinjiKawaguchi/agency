@@ -13,6 +13,7 @@ internal sealed interface NoticeOpening {
     data class Conversation(val key: ConversationKey) : NoticeOpening
     data object Devices : NoticeOpening
     data object HeldChanges : NoticeOpening
+    data object Inbox : NoticeOpening
 }
 
 /**
@@ -23,6 +24,7 @@ internal fun noticeOpening(target: NoticeTarget, entries: List<InboxEntry>?, can
     isReading -> NoticeOpening.Wait
     target is NoticeTarget.Devices -> NoticeOpening.Devices
     target is NoticeTarget.HeldChanges -> NoticeOpening.HeldChanges
+    target is NoticeTarget.Inbox -> NoticeOpening.Inbox
     target is NoticeTarget.Conversation ->
         if (canTalk) NoticeOpening.Conversation(ConversationKey(target.org, target.team, target.talkWith)) else NoticeOpening.Nothing
     target is NoticeTarget.Request ->
