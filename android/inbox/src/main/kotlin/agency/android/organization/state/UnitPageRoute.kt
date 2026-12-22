@@ -53,6 +53,8 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPag
     val specsRead = rememberSpecsReading(page.pluginSpecs, chart.org, unit, tab == "state", pluginAttempt, reads)
     val pluginControls = rememberPluginControls(page, chart.org, unit, language, pluginsRead, specsRead, reads) { pluginAttempt++ }
     val targetControls = agency.android.organization.goal.rememberTargetControls(page.targets, chart.org, unit, tab == "goal", reads, onChartStale)
+    val isTeam = chart.units.any { it.id == unit && it.team != null }
+    val talkCustody = rememberTalkCustodyControls(page.talkCustody, chart.org, unit, isTeam, tab == "state", reads, onChartStale)
     // A page opened onto the tasks keeps that tab while the tasks are read, and leaves it as any tab that goes away if they turn out not to be shown.
     val tasksVisible = (taskRead is Reading.Complete && taskRead.value != TasksRead.Denied) || (tab == "tasks" && taskRead == Reading.Loading)
     val tabs = listOfNotNull("state", "tasks".takeIf { tasksVisible }, "budget".takeIf { budgetTabShown(chart, unit, budgetRead) }, "goal",
@@ -94,7 +96,7 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPag
             "budget" -> UnitBudgetPanel(chart, unit, budgetRead, clock.instant()) { budgetAttempt++ }
             "goal" -> UnitGoalPanel(chart, unit, pluginsRead, outcomesRead, numberControls, targetControls)
             "results" -> UnitOutcomesPanel(outcomesRead) { outcomesAttempt++ }
-            else -> UnitStatePanel(chart, unit, agents, flows, links, pluginsRead, pluginControls, onOpenMember)
+            else -> UnitStatePanel(chart, unit, agents, flows, links, pluginsRead, pluginControls, talkCustody, onOpenMember)
         }
     }
 }

@@ -1,5 +1,6 @@
 package agency.android.organization.goal
 
+import agency.android.client.organization.changes.OrgChangeWrite
 import agency.android.client.organization.ChartKpi
 import agency.android.client.organization.ChartTarget
 import agency.android.client.organization.targets.*
@@ -34,7 +35,7 @@ internal sealed interface TargetRequest {
  */
 internal class TargetControls(private val ready: TargetChangesRead.Ready, private val receipt: HeldTargetChange?, private val actions: TargetActions) {
     val held: List<HeldTargetChange> = if (receipt == null || ready.held.any { it.kpi == receipt.kpi }) ready.held else ready.held + receipt
-    val outcome: TargetWrite? get() = actions.outcome
+    val outcome: OrgChangeWrite? get() = actions.outcome
     val isWorking: Boolean get() = actions.isWorking
 
     /** The KPIs a target can be set for: not those the unit has a target for (they have their own button) or has a change held for. */
@@ -51,8 +52,8 @@ internal class TargetControls(private val ready: TargetChangesRead.Ready, privat
 
 /** One request at a time: a second press while one is under way does nothing. A held answer starts the line of the change; any answer reads what waits again. */
 internal class TargetActions(private val source: UnitTargetChanges, private val org: String, private val unit: String,
-    private val scope: kotlinx.coroutines.CoroutineScope, private val reads: CoroutineContext, private val onAnswered: (TargetRequest, TargetWrite) -> Unit) {
-    var outcome by mutableStateOf<TargetWrite?>(null)
+    private val scope: kotlinx.coroutines.CoroutineScope, private val reads: CoroutineContext, private val onAnswered: (TargetRequest, OrgChangeWrite) -> Unit) {
+    var outcome by mutableStateOf<OrgChangeWrite?>(null)
         private set
     var isWorking by mutableStateOf(false)
         private set
@@ -99,8 +100,8 @@ internal fun rememberTargetControls(source: UnitTargetChanges?, org: String, uni
     val stale by rememberUpdatedState(onChartStale)
     val actions = remember(source, org, unit) {
         TargetActions(source, org, unit, scope, reads) { request, answer ->
-            if (answer is TargetWrite.Held) receipt = receiptOf(request)
-            if (answer is TargetWrite.Changed) stale()
+            if (answer is OrgChangeWrite.Held) receipt = receiptOf(request)
+            if (answer is OrgChangeWrite.Changed) stale()
             attempt++
         }
     }
