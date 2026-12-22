@@ -8,8 +8,13 @@ import kotlinx.serialization.json.JsonElement
 @Serializable data class Org(val id: String, val label: String, val teams: List<Team>, val isRoot: Boolean? = null)
 @Serializable data class Team(val id: String, val label: String)
 
-/** `takesHeldApprovals`: the owner's session on a node that gives `rootApprovals` (an older node leaves it out, and a guest never has it), the one sign that the node takes an approval of a held change. */
-data class Me(val account: Account, val orgs: List<Org>, val rootChanges: List<RootChange>, val isGuest: Boolean, val takesHeldApprovals: Boolean = false)
+/**
+ * `hidesTitles`: the node keeps titles and labels off every notification (`/api/me` leaves it out, never `false`, when it does not), so a client that shows one outside the app leaves them out too.
+ * `takesHeldApprovals`: the owner's session on a node that gives `rootApprovals` (an older node leaves it out, and a guest never has it), the one sign that the node takes an approval of a held change. */
+data class Me(
+    val account: Account, val orgs: List<Org>, val rootChanges: List<RootChange>, val isGuest: Boolean, val takesHeldApprovals: Boolean = false,
+    val hidesTitles: Boolean = false,
+)
 
 @Serializable
 internal data class MeWire(

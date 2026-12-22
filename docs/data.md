@@ -153,6 +153,23 @@ keeps titles off notifications (`hidesTitles`) or its `/api/me` cannot be read. 
 The notification goes to the desktop session's notification server on Linux, and to Windows' notifications on Windows,
 which may keep it in their history until the person clears it there. Nothing of it is sent to a node.
 
+## Android notices while the app is closed
+
+After a sign-in, the Android app keeps two files under the app's private, backup-excluded `notices` directory, and a
+job that Android runs about every 15 minutes (the shortest it allows; a sleeping phone runs it later) uses them.
+`home` holds the origin of the home node and nothing else: no token, account or id. `told.json` holds the account's id,
+the keys of the requests and the ids of the devices that were told, and for each conversation the count of unread replies
+that was told; it is bounded to 500 entries of each. Neither holds a title, a label or a word of a reply.
+
+The job reads the kept sign-in, which the app already keeps for each home node in an encrypted file of its private `admission` directory, reads the inbox, the devices and
+the conversation list of the home node, and makes a notification of the system on the device for each new request, device
+and reply: the app's words, the agent's name or a request's team and title, or none of them when the node keeps titles
+off notifications (`hidesTitles`), and never the words of a reply. It never writes or removes the kept sign-in and never
+opens the browser sign-in: a token the node refuses, or one that cannot be read, ends the run. The kept sign-in is
+encrypted by a key that works only while the phone is unlocked, so a locked phone does not read, and the notice comes after
+the next unlock. The first read after a sign-in tells nothing and only records what is there. Nothing in these files is sent
+to a node. A disconnect removes both files and cancels the job; removing the app's data removes them too.
+
 ## Android message drafts
 
 The Android draft-store component uses the app's private, backup-excluded
