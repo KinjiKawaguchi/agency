@@ -62,7 +62,7 @@ fn public_key() -> PublicKey {
 pub(super) struct FakeKey {
     key: SigningKey,
     answer: Option<Outcome>,
-    asked: Vec<SignRequest>,
+    pub(super) asked: Vec<SignRequest>,
     /// Seconds the clock moves while the person is asked.
     takes: i64,
 }
@@ -151,6 +151,7 @@ pub(super) fn parts(
         custody,
         sources: Sources { millis, random },
         drafts: Drafts::default(),
+        speech: None,
     };
     (parts, key, node)
 }

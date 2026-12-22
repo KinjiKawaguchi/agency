@@ -2,7 +2,7 @@
 //! that were opened, which stay while the page lives so that a send under way ends where it was begun.
 use super::{
     TalkView,
-    send::{ComposerView, Drafts, Parts, PostMessage, Sources, TalkSigning},
+    send::{ComposerView, Drafts, Parts, PostMessage, Sources, Speech, TalkSigning},
 };
 use desktop_client::talk::Custody;
 use desktop_talk::{Access, Place, custody_note};
@@ -20,6 +20,8 @@ pub struct Writes {
     pub sources: Sources,
     /// The words in the boxes, kept for as long as the app runs.
     pub drafts: Drafts,
+    /// The system's recognizer, for voice input in every box; none where the system has none.
+    pub speech: Option<Speech>,
 }
 
 impl Writes {
@@ -30,7 +32,13 @@ impl Writes {
             post,
             sources: Sources::system(),
             drafts,
+            speech: None,
         }
+    }
+
+    /// Voice input with `speech`, or none.
+    pub fn with_speech(self, speech: Option<Speech>) -> Self {
+        Self { speech, ..self }
     }
 }
 
@@ -65,10 +73,19 @@ impl TalkView {
             custody,
             sources: self.writes.sources,
             drafts: self.writes.drafts.clone(),
+            speech: self.writes.speech.clone(),
         };
         let words = self.words;
         let composer = cx.new(|cx| ComposerView::new(parts, words, window, cx));
         self.composers.insert(place.clone(), composer.clone());
         composer
+    }
+
+    /// The box of the open conversation stops listening: the person left it, or the page.
+    pub(super) fn stop_listening(&self, cx: &mut Context<Self>) {
+        let open = self.open.as_ref().map(|(place, _, _)| place);
+        if let Some(composer) = open.and_then(|place| self.composers.get(place)) {
+            composer.update(cx, |composer, cx| composer.stop_voice(cx));
+        }
     }
 }

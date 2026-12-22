@@ -15,9 +15,14 @@ use gpui::{AppContext, Entity, Focusable, Modifiers, TestAppContext, VisualTestC
 use gpui_component::Root;
 use std::sync::{Arc, Mutex};
 
-type Answer = Result<Option<ConversationList>, Error>;
+pub(super) type Answer = Result<Option<ConversationList>, Error>;
 
-fn agent(team: &str, label: &str, unread: Option<u32>, is_awaiting_reply: bool) -> Agent {
+pub(super) fn agent(
+    team: &str,
+    label: &str,
+    unread: Option<u32>,
+    is_awaiting_reply: bool,
+) -> Agent {
     Agent {
         org: "acme".into(),
         team: team.into(),
@@ -33,7 +38,7 @@ fn agent(team: &str, label: &str, unread: Option<u32>, is_awaiting_reply: bool) 
     }
 }
 
-fn list(agents: Vec<Agent>, unavailable: &[(&str, &str)]) -> Answer {
+pub(super) fn list(agents: Vec<Agent>, unavailable: &[(&str, &str)]) -> Answer {
     Ok(Some(ConversationList {
         agents,
         unavailable: unavailable
@@ -361,12 +366,27 @@ fn open_opening(
 fn open_keeping(
     cx: &mut TestAppContext,
     list: Answer,
+    counts: (
+        Arc<std::sync::atomic::AtomicUsize>,
+        Arc<std::sync::atomic::AtomicUsize>,
+    ),
+    conversation: Result<Option<desktop_client::talk::Conversation>, Error>,
+    drafts: Drafts,
+) -> (Entity<TalkView>, &mut VisualTestContext) {
+    open_speaking(cx, list, counts, conversation, drafts, None)
+}
+
+/// The same page, whose boxes have voice input with `speech`.
+pub(super) fn open_speaking(
+    cx: &mut TestAppContext,
+    list: Answer,
     (opened, list_reads): (
         Arc<std::sync::atomic::AtomicUsize>,
         Arc<std::sync::atomic::AtomicUsize>,
     ),
     conversation: Result<Option<desktop_client::talk::Conversation>, Error>,
     drafts: Drafts,
+    speech: Option<super::Speech>,
 ) -> (Entity<TalkView>, &mut VisualTestContext) {
     cx.update(gpui_component::init);
     let read: TalkRead = Arc::new(move || {
@@ -385,7 +405,8 @@ fn open_keeping(
     let (_, visual) = cx.add_window_view(|window, cx| {
         let talk = cx.new(|cx| {
             TalkView::new(account, read, opener, Words::English, window, cx).with_writes(
-                Writes::unavailable(Arc::new(|_| Arc::new(|_| Err(Error::Transport))), drafts),
+                Writes::unavailable(Arc::new(|_| Arc::new(|_| Err(Error::Transport))), drafts)
+                    .with_speech(speech),
             )
         });
         view = Some(talk.clone());
@@ -395,7 +416,7 @@ fn open_keeping(
     (view.unwrap(), visual)
 }
 
-fn click(visual: &mut VisualTestContext, selector: &'static str) {
+pub(super) fn click(visual: &mut VisualTestContext, selector: &'static str) {
     visual.run_until_parked();
     let bounds = visual.debug_bounds(selector).expect(selector);
     visual.simulate_click(bounds.center(), Modifiers::default());
@@ -517,7 +538,7 @@ fn a_conversation_left_is_not_read_again(cx: &mut TestAppContext) {
     );
 }
 
-fn conversation_of(label: &str) -> desktop_client::talk::Conversation {
+pub(super) fn conversation_of(label: &str) -> desktop_client::talk::Conversation {
     desktop_client::talk::Conversation {
         org: "acme".into(),
         team: "app".into(),

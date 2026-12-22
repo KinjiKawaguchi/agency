@@ -372,6 +372,51 @@ SEND_CASES = [
     ('stays-at-the-end', 'talk/conversation/entries.rs', 'self.sent_entry(shown.len() + offset, message, now, cx)', 'self.sent_entry(offset, message, now, cx)', 'a_message_the_node_took_stays_in_the_conversation_until_its_copy_takes_its_place'),
     ('stays-not-empty', 'talk/conversation/entries.rs', 'if conversation.entries.is_empty() && sent.is_empty() {', 'if conversation.entries.is_empty() {', 'a_read_that_fails_leaves_the_message_where_it_is'),
     ('stays-marked', 'talk/conversation/entries.rs', '.debug_selector(move || format!("entry-{index}-sending"))', '.debug_selector(move || format!("entry-{index}-sent"))', 'a_message_the_node_took_stays_in_the_conversation_until_its_copy_takes_its_place'),
+    # Voice input in the box: nothing is heard before the agreement, a send and leaving stop the listening, and only finished words go in.
+    ('voice-agreement', 'talk/send/voice.rs', 'speech.recognizer.sends_audio_away() && !speech.agreement.is_given()', 'false',
+     'a_recognizer_that_sends_the_audio_away_listens_only_after_the_person_agreed'),
+    ('voice-agreement-kept', 'talk/send/voice.rs', 'speech.recognizer.sends_audio_away() && !speech.agreement.is_given()', 'speech.recognizer.sends_audio_away()',
+     'a_recognizer_that_sends_the_audio_away_listens_only_after_the_person_agreed'),
+    ('voice-agreement-given', 'talk/send/voice.rs', '        speech.agreement.give();\n', '',
+     'a_recognizer_that_sends_the_audio_away_listens_only_after_the_person_agreed'),
+    ('voice-window-inactive', 'talk/send/voice.rs', 'if !window.is_window_active() {', 'if false {',
+     'another_window_taking_the_focus_stops_the_listening'),
+    ('voice-window-active', 'talk/send/voice.rs', 'if !window.is_window_active() {', 'if true {',
+     'another_window_taking_the_focus_stops_the_listening'),
+    ('voice-late-words', 'talk/send/voice.rs', '        self.voice.heard = None;\n', '',
+     'a_send_stops_the_listening_first_and_signs_only_what_is_in_the_field'),
+    ('voice-session-dropped', 'talk/send/voice.rs', '        self.voice.session = None;\n', '',
+     'a_send_stops_the_listening_first_and_signs_only_what_is_in_the_field'),
+    ('voice-held', 'talk/send/voice.rs', '.disabled(self.holds_signed_message())', '.disabled(false)',
+     'nothing_is_heard_into_a_field_that_a_send_holds'),
+    ('voice-stop', 'talk/send/voice.rs', '                    session.stop();\n', '',
+     'a_second_press_asks_the_recognizer_to_stop_and_its_end_ends_the_listening'),
+    ('voice-problem', 'talk/send/voice.rs', '                self.voice.problem = problem;\n', '',
+     'a_problem_is_said_and_typing_goes_on'),
+    ('voice-problem-cleared', 'talk/send/voice.rs', '                self.voice.problem = None;\n', '',
+     'a_problem_is_said_and_typing_goes_on'),
+    ('voice-send-stops', 'talk/send/flow.rs', '        self.stop_voice(cx);\n', '',
+     'a_send_stops_the_listening_first_and_signs_only_what_is_in_the_field'),
+    ('voice-back-stops', 'talk/mod.rs', '            this.stop_listening(cx);\n', '',
+     'leaving_the_conversation_or_the_page_stops_the_listening'),
+    ('voice-page-stops', 'talk/mod.rs', '        self.stop_listening(cx);\n', '',
+     'leaving_the_conversation_or_the_page_stops_the_listening'),
 ]
 for case in SEND_CASES:
     run_case(case, "agency-desktop")
+
+SPEECH_CASES = [
+    ('speech-gap-english', 'lib.rs', 'language == Language::English\n', 'language != Language::Japanese || true\n',
+     'japanese_words_get_no_space'),
+    ('speech-gap-white-space', 'lib.rs', '!last.is_whitespace()', 'true',
+     'english_words_get_a_space_after_a_word_and_none_after_white_space'),
+    ('speech-trim', 'lib.rs', 'let words = spoken.trim();', 'let words = spoken;',
+     'english_words_get_a_space_after_a_word_and_none_after_white_space'),
+    ('speech-privacy', 'lib.rs', 'PRIVACY_NOT_ACCEPTED => Problem::OnlineOff,', '',
+     'an_error_at_the_start_says_what_to_change_where_the_system_tells_it'),
+    ('speech-quiet-end', 'lib.rs', '0 | 5 | 7 | 8 => None,', '0 | 5 | 7 => None,',
+     'an_ended_listening_is_a_problem_only_for_what_stops_it_unasked'),
+]
+for case in SPEECH_CASES:
+    # mutants: skip next line: it only starts the speech crate's cases, which the desktop-mutants job runs and reports one by one
+    run_case(case, "desktop-speech")
