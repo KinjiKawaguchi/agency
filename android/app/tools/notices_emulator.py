@@ -112,9 +112,7 @@ def tells_nothing_after_a_disconnect(device: Device, state: notices_node.State) 
     device.connect()
     device.connected()
     device.press("the button that changes the node", text(CHANGE_NODE))
-    device.wait_for("the question", text(f"{CHANGE_NODE}?"))
-    # The button of the question has the words of the button under it, which the dump of the dialog's window leaves out.
-    device.press("the answer that changes the node", text(CHANGE_NODE))
+    # This app keeps nothing it has yet to send, so it leaves without asking.
     device.wait_for("the screen with no node", text("Home node address"))
     wait("the job to be cancelled", lambda: not device.jobs())
     wait("the standing notification to go", lambda: STANDING_TITLE not in device.titles())
