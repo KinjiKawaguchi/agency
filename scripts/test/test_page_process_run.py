@@ -146,6 +146,8 @@ class FakeProbe:
 class OneRun(unittest.TestCase):
     """`run_one` with a process table that says what the test needs and a probe that is a list of lines."""
 
+    verdict = None
+
     def run_one(self, mode: str, lines: list[str], web: dict, *, status: int = 0, running_looks: int = 99, platform: str = 'mac', listing: str = '', counted: bool = False):
         clock = Clock()
         table = {'before': dict(web.get('before', {})), 'now': dict(web.get('now', {})), 'started': False, 'popens': 0}
@@ -164,7 +166,7 @@ class OneRun(unittest.TestCase):
 
         self.evidence = []
         out = io.StringIO()
-        with unittest.mock.patch.object(CHECK, 'host_evidence', lambda *args: self.evidence.append(args)), unittest.mock.patch.object(CHECK.subprocess, 'Popen', popen), unittest.mock.patch.object(CHECK, 'ps_listing', return_value=listing), \
+        with unittest.mock.patch.object(CHECK, 'host_evidence', lambda *args: (self.evidence.append(args), self.verdict)[1]), unittest.mock.patch.object(CHECK.subprocess, 'Popen', popen), unittest.mock.patch.object(CHECK, 'ps_listing', return_value=listing), \
                 unittest.mock.patch.object(CHECK, 'candidates', candidates), unittest.mock.patch.object(CHECK, 'busy_now', busy_now), \
                 unittest.mock.patch.object(CHECK, 'process_exists', web['exists']), unittest.mock.patch.object(CHECK, 'process_state', return_value='Rs 1 00:15 20.0'), \
                 unittest.mock.patch.object(CHECK, 'linger', return_value=web.get('linger')), \
@@ -230,6 +232,26 @@ class OneRun(unittest.TestCase):
         self.assertEqual((found, self.popens), ([CHECK.ENDED_DURING_SEARCH], 1), 'a probe that stopped before its last mark crashed or was ended')
         found, _ = self.run_one('keep', self.KEEP, self.GONE, status=3, counted=True, **self.IOS_ENDED)
         self.assertEqual((found, self.popens), ([CHECK.SEARCHED_AFTER_THE_END, 'the probe ended with status 3'], 1), 'a late reading of a probe that ended with a status is not run again')
+
+    OUTSIDE = CHECK.OUTSIDE_THE_PAGE + 'a report of the probe (pageprobe.ips): EXC_CRASH'
+
+    def test_an_end_that_the_evidence_names_is_a_line_of_the_failure_and_the_trial_is_not_run_again(self):
+        self.verdict = self.OUTSIDE
+        for lines, problem in (([], CHECK.NEVER_SEARCHED), (self.KEEP[:2], CHECK.ENDED_DURING_SEARCH)):
+            with self.subTest(problem=problem):
+                found, out = self.run_one('keep', lines, self.GONE, counted=True, **self.IOS_ENDED)
+                self.assertEqual(found, [problem, self.OUTSIDE])
+                self.assertEqual(self.popens, 1)
+                self.assertNotIn('again', out)
+
+    def test_the_verdict_is_not_a_line_of_a_late_reading_which_is_run_again_and_which_the_page_may_still_have_ended(self):
+        self.verdict = self.OUTSIDE
+        found, _ = self.run_one('keep', self.KEEP, self.GONE, counted=True, **self.IOS_ENDED)
+        self.assertEqual((found, self.popens), ([CHECK.SEARCHED_AFTER_THE_END], 2))
+
+    def test_a_trial_with_nothing_to_say_of_how_the_probe_ended_has_no_verdict_line(self):
+        found, _ = self.run_one('keep', self.KEEP[:2], self.GONE, counted=True, **self.IOS_ENDED)
+        self.assertEqual(found, [CHECK.ENDED_DURING_SEARCH])
 
     def test_a_late_reading_has_its_evidence_kept_as_an_end_has(self):
         self.run_one('keep', self.KEEP, self.GONE, **self.IOS_ENDED)

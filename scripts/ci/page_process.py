@@ -21,6 +21,11 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+# mutants: skip next line: only where the sibling module is looked for; an index of the path decides nothing here
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import page_process_evidence as evidence  # noqa: E402
+
 BUSY_PERCENT = 30.0
 GONE_WITHIN_SECONDS = 2.0
 POLL_SECONDS = 0.05
@@ -224,16 +229,28 @@ def crash_reports(directory: Path, now: float) -> list[str]:
     return found or ['no crash report of the probe was written']
 
 
-def host_evidence(platform: str, target: str, trial: Trial, log: Callable[[str], None]) -> None:
-    """What was kept of a probe that ended while its page's process was searched for, since the end itself says nothing of why: what the probe printed, and on the simulator its log and the crash reports."""
+OUTSIDE_THE_PAGE = 'the end came from outside the page: '
+
+
+def host_evidence(platform: str, target: str, trial: Trial, log: Callable[[str], None]) -> str | None:
+    """What was kept of a probe that ended while its page's process was searched for, since the end itself says nothing of why: what the probe printed, and on the simulator its log and the crash reports.
+    On the simulator it answers the verdict too, which names the first thing the evidence gives (`page_process_evidence.cause_of_end`): the end of the probe's app is not the page's."""
     log('  what the probe said before it ended: ' + (' | '.join(trial.said) if trial.said else 'nothing but its marks'))
-    if platform == 'ios':
-        log('  what the simulator log says of the probe app:')
-        for line in log_of_probe(target):
-            log(f'    {line}')
-        log('  what the host wrote of a crash of the probe app:')
-        for line in crash_reports(Path.home() / 'Library' / 'Logs' / 'DiagnosticReports', time.time()):
-            log(f'    {line}')
+    if platform != 'ios':
+        return None
+    directory = Path.home() / 'Library' / 'Logs' / 'DiagnosticReports'
+    now = time.time()
+    log('  what the simulator log says of the probe app:')
+    lines = log_of_probe(target)
+    for line in lines:
+        log(f'    {line}')
+    log('  what the host wrote of a crash of the probe app:')
+    for line in crash_reports(directory, now):
+        log(f'    {line}')
+    reports = {path.name: evidence.read_capped(path) for path in evidence.reports_in_window(directory, now, REPORT_AGE_SECONDS)}
+    verdict = OUTSIDE_THE_PAGE + evidence.cause_of_end(reports, lines)
+    log(f'  {verdict}')
+    return verdict
 
 
 def say(text: str) -> None:
@@ -340,7 +357,9 @@ def run_one(platform: str, target: str, mode: str, relay: str, placement: str, l
         say(f'  {note}')
     found = problems(trial)
     if {ENDED_DURING_SEARCH, NEVER_SEARCHED, SEARCHED_AFTER_THE_END} & set(found):
-        host_evidence(platform, target, trial, say)
+        verdict = host_evidence(platform, target, trial, say)
+        if verdict and SEARCHED_AFTER_THE_END not in found:
+            found = found + [verdict]
     if mode != 'keep' and trial.pid is not None and trial.gone_after is None:
         after = linger(trial.pid, 60.0, lambda seconds, state: say(f'  {seconds:4.1f} s after the probe ended: {state}'))
         say(f'  the process ({trial.state}) {"is there 60 s after the probe ended" if after is None else f"was gone {after:.1f} s after the probe ended"}')
