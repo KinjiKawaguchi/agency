@@ -131,10 +131,11 @@ def tells_nothing_after_a_disconnect(device: Device, state: notices_node.State) 
 def prepare(device: Device, app: Path, tests: Path) -> None:
     device.run("install", "-r", str(app), timeout=300)
     device.run("install", "-r", "-t", str(tests), timeout=300)
-    device.shell(f"pm set-app-links --package {PACKAGE} 1 {notices_node.HOST}")
+    # Approved, not merely verified: the emulator's own verifier looks the test name up after the install, fails, and would otherwise take the state back.
+    device.shell(f"pm set-app-links --package {PACKAGE} STATE_APPROVED {notices_node.HOST}")
     links = device.shell(f"pm get-app-links {PACKAGE}")
     (device.output / "app-links.txt").write_text(links)
-    expect(f"{notices_node.HOST}: verified" in links, f"the app was not built to admit {notices_node.HOST}: {links}")
+    expect(f"{notices_node.HOST}: approved" in links, f"the app was not built to admit {notices_node.HOST}: {links}")
     device.shell("settings put global auto_time 0")
     device.shell("settings put system screen_off_timeout 1800000")
     device.shell(f"locksettings set-pin {PIN}")
