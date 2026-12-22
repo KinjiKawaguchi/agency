@@ -21,6 +21,20 @@ struct PluginWordsTests {
         #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
     }
 
+    @Test("what a panel says of an answer that is old or cannot be read is the web's, a sentence for each reason")
+    func panel() throws {
+        typealias W = Ja.Plugins
+        let web = try WebWords.named("unitPlugins")
+        let differences = web.mismatches([
+            ("panel.unread", [], W.unread), ("panel.stale", ["12月6日 21:10"], W.stale(readAt: "12月6日 21:10")), ("panel.staleUndated", [], W.staleUndated),
+            ("panel.reasons.timedOut", [], W.unread(because: .timedOut)), ("panel.reasons.failed", [], W.unread(because: .failed)),
+            ("panel.reasons.badAnswer", [], W.unread(because: .badAnswer)), ("panel.reasons.keyMissing", [], W.unread(because: .keyMissing)),
+            ("panel.reasons.settingsChanged", [], W.unread(because: .settingsChanged)),
+        ])
+        #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
+        #expect(W.unread(because: nil) == W.unread)
+    }
+
     @Test("the duration units are the web's")
     func durations() throws {
         let units = try WebWords.named("durationUnits")

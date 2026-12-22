@@ -36,23 +36,25 @@ struct PanelRulesTests {
         #expect(try PanelRules.standing(of: panel(state: "unreadable", reason: word, readAt: nil)) == .unreadable(failure))
     }
 
-    @Test("the parts are drawn only for a current answer: never for one that is waiting, old or cannot be read, whatever else the node sent")
+    @Test("the parts are drawn for a current answer and for the last good one: never for one that is waiting or cannot be read, whatever else the node sent")
     func partsShown() throws {
         #expect(try PanelRules.partsShown(of: panel(state: "ok")).count == 1)
-        #expect(try PanelRules.partsShown(of: panel(state: "stale")).isEmpty)
+        #expect(try PanelRules.partsShown(of: panel(state: "stale")).count == 1)
         #expect(try PanelRules.partsShown(of: panel(state: "waiting")).isEmpty)
         #expect(try PanelRules.partsShown(of: panel(state: "unreadable", reason: "failed")).isEmpty)
         #expect(try PanelRules.partsShown(of: panel(state: "paused")).isEmpty)
     }
 
-    @Test("a panel's body is bars while the first read has not ended, the parts of a current answer, and 'cannot be read' for every other state")
+    @Test("a panel's body is bars while the first read has not ended, the parts of a current answer, those of the last good one with its time, and why it cannot be read")
     func body() throws {
         #expect(try PanelRules.body(of: panel(state: "waiting", readAt: nil)) == .waiting)
         guard case .parts(let parts) = try PanelRules.body(of: panel(state: "ok")) else { Issue.record("no parts"); return }
         #expect(parts.count == 1)
-        #expect(try PanelRules.body(of: panel(state: "stale")) == .unread)
-        #expect(try PanelRules.body(of: panel(state: "unreadable", reason: "keyMissing", readAt: nil)) == .unread)
-        #expect(try PanelRules.body(of: panel(state: "paused", readAt: nil)) == .unread)
+        #expect(try PanelRules.body(of: panel(state: "stale")) == .stale(readAt: Date(timeIntervalSince1970: 1_796_559_000), parts: parts))
+        #expect(try PanelRules.body(of: panel(state: "stale", readAt: nil)) == .stale(readAt: nil, parts: parts))
+        #expect(try PanelRules.body(of: panel(state: "unreadable", reason: "keyMissing", readAt: nil)) == .unread(.keyMissing))
+        #expect(try PanelRules.body(of: panel(state: "unreadable", reason: "elsewhere", readAt: nil)) == .unread(nil))
+        #expect(try PanelRules.body(of: panel(state: "paused", readAt: nil)) == .unread(nil))
     }
 
     @Test("a panel attached to another unit is a reference of the one shown")
