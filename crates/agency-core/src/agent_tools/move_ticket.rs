@@ -231,6 +231,38 @@ mod tests {
     }
 
     #[test]
+    fn a_delegation_whose_end_is_now_still_moves_tickets() {
+        let ending = delegation("app", "lead", 2).with_until(Some(clock::format(now())));
+        assert!(may(&org(vec![ending]), "lead"));
+    }
+
+    #[test]
+    fn a_delegation_under_a_running_one_moves_tickets() {
+        let above = delegation("dev", "boss", 3).with_whole_subtree(vec![]);
+        let below = delegation("app", "lead", 2).with_under(Some(id("dev")));
+        assert!(may(&org(vec![above, below]), "lead"));
+    }
+
+    #[test]
+    fn delegations_under_each_other_in_a_ring_give_nothing_and_end_the_walk() {
+        let app = delegation("app", "lead", 2).with_under(Some(id("dev")));
+        let dev = delegation("dev", "boss", 3)
+            .with_whole_subtree(vec![])
+            .with_under(Some(id("app")));
+        let definition = org(vec![app, dev]);
+        let (sent, answer) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = sent.send(may(&definition, "lead"));
+        });
+        let walked = answer.recv_timeout(std::time::Duration::from_secs(5));
+        assert_eq!(
+            walked,
+            Ok(false),
+            "the walk up a ring ends, and gives nothing"
+        );
+    }
+
+    #[test]
     fn no_delegation_counts_while_a_recovery_waits() {
         let mut definition = org(vec![delegation("app", "lead", 2)]);
         definition.root.pending = Some(agency_proto::org::PendingRoot::default());
