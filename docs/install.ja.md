@@ -106,7 +106,7 @@ cp agency-*/agency ~/.local/bin/agency.new && mv ~/.local/bin/agency.new ~/.loca
 
 tarball には、ノードをサービスとして動かすスクリプト（macOS では `launchd-plist.sh`、`deploy-macos.sh`、`sign-macos.sh`、Linux では `systemd-unit.sh`。[launchd で動かす](#launchd-で動かす)と[systemd で動かす](#systemd-で動かすlinux)を参照）、この文書、ライセンスも入っています。バイナリには Web クライアントがすでに入っています。
 
-リリースの macOS ビルドは、チームの Developer ID の証明書で署名し、Apple の公証を受けています。公証を受けたビルドは、ブラウザでダウンロードしても、そのまま動きます。初めて動かすときは Apple のサービスに問い合わせるので、Mac がネットワークにつながっている必要があります。公証を受けているかは `spctl --assess --type execute -vv agency` で確かめられます。公証を受けたものは `source=Notarized Developer ID` と表示されます（アプリではない実行ファイルなので、`spctl` がアプリに見えないと付け加えることがありますが、公証を受けているかは `source` の行で判断します）。`codesign -dv --verbose=2 agency` は誰が署名したか（`Authority=Developer ID Application` と `Timestamp`）を表示しますが、署名だけで公証を受ける前のビルドでも同じように表示されます。この行が表示されないビルド（最初のリリースと、チームの署名用の秘密が置かれる前のリリース。[releasing.md](releasing.md) を参照）は、署名も公証もしていません。ブラウザでダウンロードしたファイルは macOS が隔離し、そのままでは開けません。`xattr -d com.apple.quarantine ~/.local/bin/agency` で印を外してください（`gh release download` と `curl` では印は付きません）。
+リリースの macOS ビルドは、チームの Developer ID の証明書で署名し、Apple の公証を受けています。公証を受けたビルドは、ブラウザでダウンロードしても、そのまま動きます。初めて動かすときは Apple のサービスに問い合わせるので、Mac がネットワークにつながっている必要があります。公証を受けているかは `spctl --assess --type execute -vv agency` で確かめられます。公証を受けたものは `source=Notarized Developer ID` と表示されます（アプリではない実行ファイルなので、`spctl` がアプリに見えないと付け加えることがありますが、公証を受けているかは `source` の行で判断します）。`codesign -dv --verbose=2 agency` は誰が署名したか（`Authority=Developer ID Application` と `Timestamp`）を表示しますが、署名だけで公証を受ける前のビルドでも同じように表示されます。この行が表示されないビルド（v0.26.0 とそれより前のリリース。[releasing.md](releasing.md) を参照）は、署名も公証もしていません。ブラウザでダウンロードしたファイルは macOS が隔離し、そのままでは開けません。`xattr -d com.apple.quarantine ~/.local/bin/agency` で印を外してください（`gh release download` と `curl` では印は付きません）。
 
 ## ローカル専用のノード
 

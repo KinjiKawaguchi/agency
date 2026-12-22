@@ -504,7 +504,14 @@ require "the 'unattached' job of release.yml does not stop when the lookup fails
 publish="$(job_block "$release" publish)"
 require_no_kept_token "publish" "$publish"
 require "the 'publish' job of release.yml does not wait for the 'attach' job (needs), so a release could be published before its files are attached." "$publish" "needs: [resolve, attach]"
-require "the 'publish' job of release.yml does not run only for a tag (if: inputs.tag != '')." "$publish" "if: inputs.tag != ''"
+# The whole line, for both: a status function beside the condition (always()) would run the job after a job it needs has failed, so that files
+# could be attached, or the release published, without a build that was signed.
+for job in attach publish; do
+  if ! grep -qx "    if: inputs.tag != ''" <<<"$(job_block "$release" "$job")"; then
+    echo "the '$job' job of release.yml does not run only for a tag, and only after the jobs it needs have passed (the whole line: if: inputs.tag != '')." >&2
+    failures=$((failures + 1))
+  fi
+done
 # shellcheck disable=SC2016  # the text of the workflow
 require "the 'publish' job of release.yml does not publish through scripts/release/publish.sh, which looks for every file of the release first." "$publish" 'scripts/release/publish.sh "$TAG"'
 # shellcheck disable=SC2016  # the text of the workflow
