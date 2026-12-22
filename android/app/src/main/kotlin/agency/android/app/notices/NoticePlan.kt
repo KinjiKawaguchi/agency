@@ -1,0 +1,66 @@
+package agency.android.app.notices
+
+/**
+ * What one read of the home node found that a person may be told of while the app is closed. A list the node did not give is null, so that what was told of it is kept as it was
+ * and nothing is told from a read that could not see it.
+ */
+internal data class Observed(
+    val account: String,
+    val hidesTitles: Boolean,
+    val requests: List<ObservedRequest>,
+    val devices: List<ObservedDevice>?,
+    val replies: List<ObservedReplies>?,
+)
+
+internal data class ObservedRequest(val key: String, val teamLabel: String, val title: String)
+internal data class ObservedDevice(val id: String, val label: String)
+
+/** `unread` is the node's count of the agent's replies after the read mark of the conversation. */
+internal data class ObservedReplies(val place: String, val agentLabel: String, val unread: Long)
+
+/** A notice of the system. A label or a title that the node keeps off notifications is null, and never a word of a reply is in one. */
+internal sealed interface Notice {
+    /** What makes two notices the same one: a second read of the same thing replaces the notification and does not stack a copy. */
+    val tag: String
+
+    data class Reply(override val tag: String, val agentLabel: String?) : Notice
+    data class Request(override val tag: String, val teamLabel: String?, val title: String?) : Notice
+    data class Device(override val tag: String, val label: String?) : Notice
+}
+
+/** What was told, kept on the device and never sent to a node. */
+internal data class Told(val account: String, val requests: Set<String>, val devices: Set<String>, val replies: Map<String, Long>)
+
+internal data class Plan(val notices: List<Notice>, val told: Told)
+
+internal const val TOLD_LIMIT = 500
+
+/**
+ * What to tell, given what was read and what was told. The first read of an account tells nothing and only records what is there, as the desktop app does, so that a sign-in
+ * does not bring every old request at once. A request or a device is told once while it waits; a conversation is told when its unread count is above the count told for it, and
+ * the told count follows the node's down, so that the next reply after another device read is told.
+ */
+internal fun plan(observed: Observed, told: Told?): Plan {
+    val first = told == null || told.account != observed.account
+    val before = if (first) null else told
+    val requests = observed.requests.take(TOLD_LIMIT)
+    val devices = observed.devices?.take(TOLD_LIMIT)
+    val replies = observed.replies?.take(TOLD_LIMIT)
+
+    val notices = buildList {
+        if (before != null) {
+            requests.filter { it.key !in before.requests }.forEach { add(Notice.Request("request/${it.key}", it.teamLabel.unlessHidden(observed), it.title.unlessHidden(observed))) }
+            devices?.filter { it.id !in before.devices }?.forEach { add(Notice.Device("device/${it.id}", it.label.unlessHidden(observed))) }
+            replies?.filter { it.unread > (before.replies[it.place] ?: 0L) }?.forEach { add(Notice.Reply("reply/${it.place}", it.agentLabel.unlessHidden(observed))) }
+        }
+    }
+    val next = Told(
+        account = observed.account,
+        requests = requests.map { it.key }.toSet(),
+        devices = devices?.map { it.id }?.toSet() ?: before?.devices.orEmpty(),
+        replies = replies?.associate { it.place to it.unread } ?: before?.replies.orEmpty(),
+    )
+    return Plan(notices, next)
+}
+
+private fun String.unlessHidden(observed: Observed): String? = if (observed.hidesTitles) null else this

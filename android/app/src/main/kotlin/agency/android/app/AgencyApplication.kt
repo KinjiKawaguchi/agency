@@ -39,7 +39,8 @@ open class AgencyApplication : Application() {
                 .authenticate(signature, confirmation)
         })
         return HostModel(admission, Enrollment(keys), decisions = decisions, messages = messages,
-            talkStorage = HostTalkStorage(androidMessageStore(this), androidMessageDraftStore(this), androidTalkRetirements(this)))
+            talkStorage = HostTalkStorage(androidMessageStore(this), androidMessageDraftStore(this), androidTalkRetirements(this)),
+            notices = agency.android.app.notices.AndroidHostNotices(this))
     }
 
     internal open val admission: Admission by lazy {
