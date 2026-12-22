@@ -19,4 +19,5 @@ internal fun UnitPageReads.admitted(boundary: OrganizationReadBoundary) = UnitPa
     pluginWrites = pluginWrites?.let { AdmittedUnitPluginWrites(it, boundary) },
     marks = marks?.let { AdmittedOrgMarks(it, boundary) },
     convergence = convergence?.let { AdmittedConvergence(it, boundary) },
-    targets = targets?.let { AdmittedTargetChanges(it, boundary) })
+    targets = targets?.let { AdmittedTargetChanges(it, boundary) },
+    talkCustody = talkCustody?.let { AdmittedTalkCustody(it, boundary) })

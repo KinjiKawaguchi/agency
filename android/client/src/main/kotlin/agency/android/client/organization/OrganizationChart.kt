@@ -14,7 +14,8 @@ data class OrganizationChart(val org: String, val label: String, val version: Lo
 data class ChartUnit(val id: String, val label: String, val parent: String?, val head: String?,
     val team: ChartTeam?, val holds: ChartHolds, val waiting: Long?, val runtimeLead: ChartRuntimeLead?,
     val targets: List<ChartTarget> = emptyList())
-data class ChartTeam(val node: String)
+/** [talkCustody] is who may write to the team's agents as the org's definition says it: none when the org says nothing, which is not the same as a list that lets nothing through. */
+data class ChartTeam(val node: String, val talkCustody: List<String>? = null)
 data class ChartHolds(val people: Long, val agents: Long)
 data class ChartRuntimeLead(val name: String, val party: String?)
 data class ChartMember(val id: String, val label: String, val kind: ChartMemberKind, val role: String?,
