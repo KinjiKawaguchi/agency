@@ -123,6 +123,19 @@ extension DeskStoreTests {
         #expect(store.draft(for: first) == DeskDraft(text: "hm", optionKey: nil), "what was typed is back in the draft")
     }
 
+    @Test("a refused comment that is discarded goes in front of what was written since, and the option picked since stays")
+    func discardedCommentKeepsTheNewDraft() async {
+        let store = makeStore()
+        await store.refresh()
+        submitter.set(failure: NodeError.http(status: 409, message: "refused: not yours"))
+        await store.send(.answer("the first comment"), for: first)
+        await store.outbox.flush()
+        store.setText("written since", for: first)
+        store.toggleOption("a", for: first)
+        store.discardDecision(store.outbox.entries[0].id)
+        #expect(store.draft(for: first) == DeskDraft(text: "the first comment\n\nwritten since", optionKey: "a"))
+    }
+
     @Test("a comment about a place of the page that is discarded comes back as its words and its place")
     func discardedPlaceComesBack() async {
         let store = makeStore()

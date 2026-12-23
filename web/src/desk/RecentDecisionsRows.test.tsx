@@ -266,7 +266,7 @@ describe('a decision kept in this browser that the node has not taken', () => {
   })
 
   it('tells a decision that was refused with the node’s lead, the node’s reason, and what discarding gives back', async () => {
-    await show({ kept: [failed('a', { status: 409, reason: 'Already decided.' })] })
+    await show({ kept: [failed('a', { chosenLabel: 'Paid plan', status: 409, reason: 'Already decided.' })] })
     expect(detailsOf(rows()[0] as HTMLElement)).toEqual([
       'The node refused the decision.',
       'The node did not accept it: “Already decided.”',
@@ -279,7 +279,7 @@ describe('a decision kept in this browser that the node has not taken', () => {
     await show({ kept: [failed('a', { isExpired: true, status: 409, reason: 'Already decided.' })] })
     expect(detailsOf(rows()[0] as HTMLElement)).toEqual([
       'This decision was signed more than seven days ago. Discard it and decide again.',
-      'Discarding it puts the request back in the list, with what you wrote.',
+      'Discarding it gives back what you wrote.',
     ])
   })
 

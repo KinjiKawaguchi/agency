@@ -47,6 +47,17 @@ export function loadDrafts(): Drafts {
 /** A draft the outbox gives back: as it is when its place is of a page's form, else its words and its option only. */
 export const draftFromKept = (kept: { text: string; choice: string | null; place?: unknown }): Draft => (isDraft(kept as unknown) ? (kept as Draft) : { text: kept.text, choice: kept.choice })
 
+/**
+ * A draft the outbox gives back, over what was written on the item since it was sent: the kept words go in front of the new ones, and the option and the place picked
+ * since stay. New words are not put under the place of the kept ones.
+ */
+export const givenBack = (since: Draft, kept: Draft): Draft => {
+  const hasNewWords = since.text.trim() !== ''
+  const place = since.place ?? (hasNewWords ? undefined : kept.place)
+  const both = kept.text.trim() === '' ? since.text : `${kept.text}\n\n${since.text}`
+  return { text: hasNewWords ? both : kept.text, choice: since.choice ?? kept.choice, ...(place === undefined ? {} : { place }) }
+}
+
 const isEntry = (entry: unknown): entry is readonly [string, Draft] => Array.isArray(entry) && typeof entry[0] === 'string' && isDraft(entry[1])
 
 /**

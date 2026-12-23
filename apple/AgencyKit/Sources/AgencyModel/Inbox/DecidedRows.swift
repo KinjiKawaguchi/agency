@@ -29,6 +29,8 @@ public struct DecidedRow: Identifiable, Equatable, Sendable {
     public let isKept: Bool
     /// Whether it stopped on this device because its signature is older than the protocol allows: it was not sent, and no node refused it.
     public let isExpired: Bool
+    /// Whether it was sent with no option picked: it may be a comment, whose request never left the list.
+    public let isWordsOnly: Bool
 
     public var isFailed: Bool {
         if case .failed = outcome { true } else { false }
@@ -63,7 +65,7 @@ public struct DecidedRow: Identifiable, Equatable, Sendable {
     public func details(at now: Date, pause: DecidedPause) -> [Detail] {
         if isWaitingForSignIn(pause) { return pause.place == .row ? [.said(Ja.InboxItem.decidedSignInEnded)] : [] }
         guard case .failed(let reason, let canSendAgain, let canDiscard) = outcome else { return [] }
-        if canDiscard { return [.said(isExpired ? Ja.InboxItem.decidedExpired : Ja.InboxItem.decidedRefused)] + (reason.map { [.reason($0)] } ?? []) + [.said(Ja.InboxItem.discardNote)] }
+        if canDiscard { return [.said(isExpired ? Ja.InboxItem.decidedExpired : Ja.InboxItem.decidedRefused)] + (reason.map { [.reason($0)] } ?? []) + [.said(isWordsOnly ? Ja.InboxItem.discardWordsNote : Ja.InboxItem.discardNote)] }
         if canSendAgain { return (waitingLine(at: now).map { [.said($0)] } ?? []) + (reason.map { [.reason($0)] } ?? []) }
         return [.said(Ja.Recent.refusedDetail(reason ?? ""))]
     }
@@ -121,7 +123,8 @@ public enum DecidedRows {
         } ?? .made
         return DecidedRow(
             id: entry.id, org: entry.org, team: entry.team, title: entry.title ?? entry.target, line: entry.chosenWords, at: entry.createdAt, outcome: outcome,
-            retryAt: entry.failure?.isFinal == false ? entry.nextAttemptAt : nil, isKept: true, isExpired: entry.isExpired
+            retryAt: entry.failure?.isFinal == false ? entry.nextAttemptAt : nil, isKept: true, isExpired: entry.isExpired,
+            isWordsOnly: entry.choice == nil
         )
     }
 
@@ -133,7 +136,7 @@ public enum DecidedRows {
             outcome = .made
         }
         return DecidedRow(
-            id: entry.id, org: entry.org, team: entry.team, title: entry.title ?? entry.target, line: entry.summaryWords, at: entry.decidedAt.date, outcome: outcome, retryAt: nil, isKept: false, isExpired: false
+            id: entry.id, org: entry.org, team: entry.team, title: entry.title ?? entry.target, line: entry.summaryWords, at: entry.decidedAt.date, outcome: outcome, retryAt: nil, isKept: false, isExpired: false, isWordsOnly: entry.choice == nil
         )
     }
 }
