@@ -85,7 +85,9 @@ def decisions(state):
     if state not in LOGGED:
         return {"entries": []}
     view = team(state)["view"]
+    # Words with no option picked are a comment on a request that has options, so a decision on one says which it picked.
     return {"entries": [{"id": f"d-{request['id']}", "org": view["org"], "team": view["team"], **request["answerWith"],
+                         **({"choice": request["options"][0]["key"]} if request.get("options") else {}),
                          "text": "Make it now", "decidedAt": "2026-01-02T00:00:00Z", "state": LOGGED[state]}
                         for request in view["requests"]]}
 

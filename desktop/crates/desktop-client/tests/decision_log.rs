@@ -25,7 +25,7 @@ fn log(entries: Vec<Value>) -> DecisionLog {
 fn a_state_is_queued_refused_with_its_reason_or_else_settled() {
     let read = |state: Value| {
         log(vec![entry("acme", "app", "answer", "r-1", state)])
-            .latest("acme", "app", "answer", "r-1")
+            .latest("acme", "app", "answer", "r-1", false)
             .cloned()
     };
     let queued = json!({"kind": "queued", "attempts": 1, "nextAt": "2026-01-02T00:01:00Z"});
@@ -54,11 +54,50 @@ fn the_newest_entry_of_the_team_kind_and_target_is_the_one_told() {
         entry("acme", "app", "judge", "app#14", queued),
     ]);
     assert!(matches!(
-        log.latest("acme", "app", "judge", "app#14"),
+        log.latest("acme", "app", "judge", "app#14", false),
         Some(LoggedState::Refused { .. })
     ));
-    assert_eq!(log.latest("acme", "app", "judge", "app#16"), None);
-    assert_eq!(log.latest("acme", "app", "answer", "app#14"), None);
+    assert_eq!(log.latest("acme", "app", "judge", "app#16", false), None);
+    assert_eq!(log.latest("acme", "app", "answer", "app#14", false), None);
+}
+
+#[test]
+fn words_alone_on_a_request_with_options_are_a_comment_and_are_passed_over() {
+    let queued = || json!({"kind": "queued", "attempts": 0, "nextAt": "2026-01-02T00:00:00Z"});
+    let mut picked = entry("acme", "app", "answer", "r-1", json!({"kind": "applied"}));
+    picked["choice"] = json!("a");
+    let log = log(vec![
+        entry("acme", "app", "answer", "r-1", queued()),
+        entry("acme", "app", "judge", "app#14", queued()),
+        picked,
+    ]);
+    assert_eq!(
+        log.latest("acme", "app", "answer", "r-1", true),
+        Some(&LoggedState::Settled)
+    );
+    assert_eq!(
+        log.latest("acme", "app", "answer", "r-1", false),
+        Some(&LoggedState::Queued),
+        "with no options, words are the answer"
+    );
+    assert_eq!(
+        log.latest("acme", "app", "judge", "app#14", true),
+        Some(&LoggedState::Queued),
+        "a judgement is no comment"
+    );
+}
+
+#[test]
+fn how_far_an_envelope_got_is_told_by_its_id() {
+    let mut other = entry("acme", "app", "answer", "r-1", json!({"kind": "applied"}));
+    other["id"] = json!("d-2");
+    let refused = json!({"kind": "refused", "message": "no"});
+    let log = log(vec![other, entry("acme", "app", "answer", "r-1", refused)]);
+    assert!(matches!(
+        log.state_of("d-1"),
+        Some(LoggedState::Refused { .. })
+    ));
+    assert_eq!(log.state_of("d-3"), None);
 }
 
 #[test]
@@ -72,7 +111,7 @@ fn the_inbox_reads_the_log_before_the_teams_and_gives_it() {
             .decisions()
             .as_ref()
             .unwrap()
-            .latest("acme", "app", "answer", "r-1"),
+            .latest("acme", "app", "answer", "r-1", false),
         Some(&LoggedState::Settled)
     );
     let paths: Vec<_> = fixture.calls().into_iter().map(|(path, _)| path).collect();
@@ -126,6 +165,6 @@ proptest! {
             .iter()
             .find(|(named, _)| *named == wanted)
             .map(|&(_, is_queued)| if is_queued { LoggedState::Queued } else { LoggedState::Settled });
-        prop_assert_eq!(log.latest(org, team, kind, target), expected.as_ref());
+        prop_assert_eq!(log.latest(org, team, kind, target, false), expected.as_ref());
     }
 }

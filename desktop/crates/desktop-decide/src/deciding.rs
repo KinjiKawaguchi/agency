@@ -53,7 +53,8 @@ pub enum Stage {
     Sending(Signed<Envelope>),
     /// Posted, with no final answer: the node may have it.
     Kept(Signed<Envelope>),
-    Sent,
+    /// The node took the decision of the envelope with this id.
+    Sent(EnvelopeId),
 }
 
 /// One decision in the making.
@@ -185,7 +186,7 @@ impl Deciding {
     pub fn read(self, now: Option<Decidable>) -> Self {
         let Some(now) = now else {
             return match self.stage {
-                Stage::Signed(_) | Stage::Sending(_) | Stage::Kept(_) | Stage::Sent => self,
+                Stage::Signed(_) | Stage::Sending(_) | Stage::Kept(_) | Stage::Sent(_) => self,
                 _ => Self {
                     stage: Stage::Gone,
                     ..self
@@ -201,7 +202,7 @@ impl Deciding {
             stage @ (Stage::Signed(_)
             | Stage::Sending(_)
             | Stage::Kept(_)
-            | Stage::Sent
+            | Stage::Sent(_)
             | Stage::Gone) => stage,
             Stage::Held if !is_changed => Stage::Reviewing { notice: None },
             _ if is_changed => Stage::Held,
@@ -247,8 +248,8 @@ impl Deciding {
     pub fn sent(self, result: Result<(), SendFailure>) -> Self {
         let is_read = self.decidable.explanation == self.read;
         match (self.stage, result) {
-            (Stage::Sending(_), Ok(())) => Self {
-                stage: Stage::Sent,
+            (Stage::Sending(document), Ok(())) => Self {
+                stage: Stage::Sent(document.body.id),
                 draft: Draft::default(),
                 ..self
             },

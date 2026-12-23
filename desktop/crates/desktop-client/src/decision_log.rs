@@ -12,10 +12,15 @@ pub struct DecisionLog {
 /// One decision of the log: the team, the kind and target of its envelope, and how far it got.
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize)]
 pub struct LoggedDecision {
+    /// The id of the decision's envelope.
+    pub id: String,
     pub org: String,
     pub team: String,
     pub kind: String,
     pub target: String,
+    /// The option picked; the node leaves it out when words were sent alone.
+    #[serde(default)]
+    pub choice: Option<String>,
     pub state: LoggedState,
 }
 
@@ -34,8 +39,16 @@ pub enum LoggedState {
 impl DecisionLog {
     /// The newest decision of the account that answers a team's request, if the log still holds one. A request says by
     /// its `answerWith` which `kind` and `target` its envelope has (protocol.md): the target of a judgement is a work
-    /// item, not the request's id, and a priority set on that item answers no request.
-    pub fn latest(&self, org: &str, team: &str, kind: &str, target: &str) -> Option<&LoggedState> {
+    /// item, not the request's id, and a priority set on that item answers no request. On a request that lists options,
+    /// words sent with none of them picked are a comment, which decides nothing and is passed over.
+    pub fn latest(
+        &self,
+        org: &str,
+        team: &str,
+        kind: &str,
+        target: &str,
+        has_options: bool,
+    ) -> Option<&LoggedState> {
         self.entries
             .iter()
             .find(|entry| {
@@ -43,7 +56,16 @@ impl DecisionLog {
                     && entry.team == team
                     && entry.kind == kind
                     && entry.target == target
+                    && !(has_options && entry.kind == "answer" && entry.choice.is_none())
             })
+            .map(|entry| &entry.state)
+    }
+
+    /// How far the envelope `id` got, if the log holds it.
+    pub fn state_of(&self, id: &str) -> Option<&LoggedState> {
+        self.entries
+            .iter()
+            .find(|entry| entry.id == id)
             .map(|entry| &entry.state)
     }
 }

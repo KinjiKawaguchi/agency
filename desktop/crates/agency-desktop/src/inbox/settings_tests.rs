@@ -135,7 +135,7 @@ fn with_the_confirmation_off_a_send_goes_straight_to_the_key(cx: &mut TestAppCon
     press(&mut app, "escape");
     decide_with_note(&mut app, "because");
     app.visual.run_until_parked();
-    assert_eq!(stage(&mut app), Stage::Sent);
+    assert!(matches!(stage(&mut app), Stage::Sent(_)));
     assert_eq!(signed(&rig), 1);
     assert_eq!(rig.key.lock().unwrap().asked, 1);
 }

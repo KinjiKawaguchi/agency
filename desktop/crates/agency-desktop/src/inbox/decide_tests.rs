@@ -8,6 +8,7 @@ use crate::pair::AddThisApp;
 use agency_proto::{Envelope, Id, PublicKey, Signed};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use desktop_client::Error;
 use desktop_decide::{Draft, Outcome, Provider, SendFailure, SignRequest, Signer, Stage};
 use desktop_inbox::{Decisions, ItemKey};
 use desktop_words::Words;
@@ -521,9 +522,14 @@ fn a_rewritten_explanation_holds_the_box_until_it_is_read(cx: &mut TestAppContex
 
 /// The fixture decision, read from a node whose log holds one entry for it in `state`.
 fn logged(state: serde_json::Value) -> Answer {
+    logged_for("d-1", state)
+}
+
+/// The same, with the entry being that of the envelope `id`.
+fn logged_for(id: &str, state: serde_json::Value) -> Answer {
     let entry = json!({
-        "id": "d-1", "org": "acme", "team": "app", "kind": "answer", "target": "r-1",
-        "text": "go", "decidedAt": "2026-01-02T00:00:00Z", "state": state,
+        "id": id, "org": "acme", "team": "app", "kind": "answer", "target": "r-1",
+        "choice": "a", "text": "go", "decidedAt": "2026-01-02T00:00:00Z", "state": state,
     });
     Answer::Logged(Box::new(decision("one")), json!({ "entries": [entry] }))
 }
@@ -595,11 +601,68 @@ fn a_decision_sent_and_then_refused_by_the_team_is_decided_again(cx: &mut TestAp
     let mut app = start(cx, Words::English, decision("one"));
     let rig = can_sign(&mut app);
     open_first(&mut app);
-    app.answer(refused());
     decide_the_first(&mut app);
-    assert_eq!(rig.node.lock().unwrap().taken.len(), 1);
+    let sent = String::from(rig.node.lock().unwrap().taken[0].body.id.clone());
+    assert!(!app.shows("decide-box"), "sent");
+    app.answer(logged_for(
+        &sent,
+        json!({"kind": "refused", "message": "no request waits"}),
+    ));
+    app.reread();
+    app.visual.run_until_parked();
     assert!(app.shows("decide-refused-by-team"));
     assert!(app.shows("decide-box"));
     decide_the_first(&mut app);
     assert_eq!(rig.node.lock().unwrap().taken.len(), 2);
+}
+
+/// The log still tells of an earlier refusal when the request is opened again, since no read succeeded after the send.
+#[gpui::test]
+fn a_request_opened_again_before_the_log_knows_the_decision_offers_no_second_one(
+    cx: &mut TestAppContext,
+) {
+    let mut app = start(cx, Words::English, refused());
+    can_sign(&mut app);
+    open_first(&mut app);
+    app.answer(Answer::Fail(Error::Rejected(503)));
+    decide_the_first(&mut app);
+    open_first(&mut app);
+    assert!(!app.shows("decide-box"));
+    assert!(!app.shows("decide-refused-by-team"));
+}
+
+/// The team refused an earlier decision. The person decides again, the node takes it, and the read after it fails.
+#[gpui::test]
+fn a_read_that_fails_after_a_decision_was_taken_offers_no_second_one(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, refused());
+    let rig = can_sign(&mut app);
+    open_first(&mut app);
+    assert!(app.shows("decide-box"));
+    app.answer(Answer::Fail(Error::Rejected(503)));
+    decide_the_first(&mut app);
+    assert_eq!(rig.node.lock().unwrap().taken.len(), 1);
+    assert!(!app.shows("decide-refused-by-team"), "the node took it");
+    assert!(!app.shows("decide-box"), "and it is not asked for again");
+}
+
+/// Every team was read once. Now another device has decided, and one other team cannot be read.
+#[gpui::test]
+fn a_read_that_misses_a_team_still_takes_the_box_of_a_queued_decision(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, decision("one"));
+    can_sign(&mut app);
+    open_first(&mut app);
+    assert!(app.shows("decide-box"));
+    let Answer::Logged(_, log) = queued() else {
+        unreachable!("queued() is a logged answer");
+    };
+    app.answer(Answer::Logged(
+        Box::new(Answer::TeamFails(Error::Transport)),
+        log,
+    ));
+    app.reread();
+    app.visual.run_until_parked();
+    assert!(
+        !app.shows("decide-box"),
+        "the log, as last read, says queued"
+    );
 }

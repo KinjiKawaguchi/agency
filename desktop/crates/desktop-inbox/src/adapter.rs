@@ -1,7 +1,7 @@
 use crate::{AccountKey, AuthorKey, ItemKey, OrgKey, TeamKey};
 use desktop_client::{
     Error, Result,
-    decision_log::LoggedState,
+    decision_log::{DecisionLog, LoggedState},
     inbox::{InboxRequest, InboxSnapshot, Request, RootChange},
 };
 use std::collections::BTreeSet;
@@ -85,6 +85,8 @@ pub(crate) struct Reply {
 pub struct InboxData {
     snapshot: InboxSnapshot,
     rows: Vec<Row>,
+    /// The decision log as last read: by this read, or else by an earlier one.
+    log: Option<DecisionLog>,
 }
 
 impl InboxData {
@@ -116,7 +118,62 @@ impl InboxData {
         {
             return Err(Error::InvalidResponse);
         }
-        Ok(Self { snapshot, rows })
+        let log = snapshot.decisions().as_ref().ok().cloned();
+        let data = Self {
+            snapshot,
+            rows,
+            log: None,
+        };
+        Ok(match log {
+            Some(log) => data.with_log(log, |_, logged| logged),
+            None => data,
+        })
+    }
+
+    /// The decision log the rows are told of; `None` when no read of it has succeeded.
+    pub fn log(&self) -> Option<&DecisionLog> {
+        self.log.as_ref()
+    }
+
+    /// This answer as the one after `before`: a log this read could not get is the last one that was read. The failure
+    /// is still told (`part_failure`).
+    pub(crate) fn after(self, before: Option<&Self>) -> Self {
+        match before.and_then(Self::log) {
+            Some(log) if self.log.is_none() => self.with_log(log.clone(), |_, logged| logged),
+            _ => self,
+        }
+    }
+
+    /// These rows, kept because a later read missed a team, told of the log that read got. The rows are older than
+    /// that log, so a decision taken since they were read is still on its way: the team's answer is not in them.
+    pub(crate) fn told_of(&self, log: &DecisionLog) -> Self {
+        self.clone()
+            .with_log(log.clone(), |held, logged| match logged {
+                Some(LoggedState::Settled) if held != Some(&LoggedState::Settled) => {
+                    Some(LoggedState::Queued)
+                }
+                logged => logged,
+            })
+    }
+
+    fn with_log(
+        self,
+        log: DecisionLog,
+        state: impl Fn(Option<&LoggedState>, Option<LoggedState>) -> Option<LoggedState>,
+    ) -> Self {
+        let rows = self
+            .rows
+            .into_iter()
+            .map(|row| Row {
+                decision: state(row.decision.as_ref(), logged_state(&log, &row)),
+                ..row
+            })
+            .collect();
+        Self {
+            rows,
+            log: Some(log),
+            ..self
+        }
     }
 
     pub fn snapshot(&self) -> &InboxSnapshot {
@@ -200,21 +257,25 @@ fn request_row(
         author: Some(author),
         author_label: Some(label.to_owned()),
         content: Content::Request(item.request.clone()),
-        decision: snapshot
-            .decisions()
-            .as_ref()
-            .ok()
-            .and_then(|log| {
-                let answer_with = &item.request.answer_with;
-                log.latest(
-                    &item.key.org,
-                    &item.key.team,
-                    &answer_with.kind,
-                    &answer_with.target,
-                )
-            })
-            .cloned(),
+        decision: None,
     })
+}
+
+/// What `log` says of the decision that answers the row's request.
+fn logged_state(log: &DecisionLog, row: &Row) -> Option<LoggedState> {
+    let (ItemKey::Request { team, .. }, Content::Request(request)) = (&row.key, &row.content)
+    else {
+        return None;
+    };
+    let answer_with = &request.answer_with;
+    log.latest(
+        &team.org.org,
+        &team.team,
+        &answer_with.kind,
+        &answer_with.target,
+        !request.options.is_empty(),
+    )
+    .cloned()
 }
 
 fn change_row(

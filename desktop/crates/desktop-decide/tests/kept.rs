@@ -62,7 +62,7 @@ fn a_decision_the_node_took_is_posted_once() {
     let mut provider = provider();
     let (deciding, _) = posted(&mut provider);
     let deciding = deciding.sent(Ok(()));
-    assert_eq!(deciding.stage(), &Stage::Sent);
+    assert!(matches!(deciding.stage(), Stage::Sent(_)));
     assert!(press(deciding, 2, &mut provider).1.is_none());
 }
 

@@ -176,7 +176,11 @@ impl InboxView {
             Some(Detail::Request(detail)) => detail.decidable(),
             _ => None,
         };
-        if let Some(decidable) = decidable {
+        let is_sent = self
+            .inbox
+            .data()
+            .is_some_and(|data| self.decisions.is_ahead_of_log(key, data));
+        if let Some(decidable) = decidable.filter(|_| !is_sent) {
             self.decisions = self.decisions.opened(key, decidable);
             let text = self
                 .decisions

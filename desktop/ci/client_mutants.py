@@ -314,6 +314,10 @@ cases = [
     ("log-queued", "decision_log.rs", "    Queued,\n", "    #[serde(rename = \"waiting\")]\n    Queued,\n", "a_state_is_queued_refused_with_its_reason_or_else_settled"),
     ("log-read", "lib.rs", ".map(|snapshot| snapshot.with_decisions(decisions))", ".inspect(|_| drop(decisions))", "the_inbox_reads_the_log_before_the_teams_and_gives_it"),
     ("log-path", "transport.rs", "/api/decisions?limit=200", "/api/decisions?limit=20", "the_inbox_reads_the_log_before_the_teams_and_gives_it"),
+    ("log-comment", "decision_log.rs", "&& !(has_options && entry.kind == \"answer\" && entry.choice.is_none())\n", "\n", "words_alone_on_a_request_with_options_are_a_comment_and_are_passed_over"),
+    ("log-comment-options", "decision_log.rs", "has_options && entry.kind", "entry.kind", "words_alone_on_a_request_with_options_are_a_comment_and_are_passed_over"),
+    ("log-comment-kind", "decision_log.rs", "entry.kind == \"answer\" && entry.choice", "entry.choice", "words_alone_on_a_request_with_options_are_a_comment_and_are_passed_over"),
+    ("log-id", "decision_log.rs", ".find(|entry| entry.id == id)", ".find(|_| true)", "how_far_an_envelope_got_is_told_by_its_id"),
 ]
 
 
