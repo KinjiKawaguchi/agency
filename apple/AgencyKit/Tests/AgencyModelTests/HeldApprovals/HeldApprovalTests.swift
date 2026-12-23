@@ -22,8 +22,8 @@ private final class Signer: DeviceSigner, @unchecked Sendable {
     }
 }
 
-private func heldTerms(id: String = "h-1", org: String = "acme", custody: String = "browser", change: String = #""kind":"clearTarget","unit":"app","kpi":"activation""#) -> HeldApprovalTerms {
-    let text = #"{"org":"\#(org)","root":"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=","account":"alice","after":2,"afterDigest":"3fd9a0763d89edfa9ac815d197c32956149d5aac51f2717a39be61970027e6db","custody":"\#(custody)","change":{"id":"\#(id)","org":"\#(org)","member":"alice",\#(change),"what":"w","receivedAt":"2026-12-17T12:00:00Z"}}"#
+private func heldTerms(id: String = "h-1", org: String = "acme", custody: String = "browser", root: String = "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=", change: String = #""kind":"clearTarget","unit":"app","kpi":"activation""#) -> HeldApprovalTerms {
+    let text = #"{"org":"\#(org)","root":"\#(root)","account":"alice","after":2,"afterDigest":"3fd9a0763d89edfa9ac815d197c32956149d5aac51f2717a39be61970027e6db","custody":"\#(custody)","change":{"id":"\#(id)","org":"\#(org)","member":"alice",\#(change),"what":"w","receivedAt":"2026-12-17T12:00:00Z"}}"#
     return try! JSONDecoder().decode(HeldApprovalTerms.self, from: Data(text.utf8))
 }
 
@@ -32,6 +32,7 @@ private final class Poster: HeldApprovalPoster, @unchecked Sendable {
     private var _sent: [SignedHeldApproval] = []
     private let answered: HeldApprovalTerms
     private var custodies: [String?]
+    private var isClockRead = false
     /// - Parameter custodies: what the org lists this app's key with, read by read (the last one stays); `nil` for an org that does not list it.
     init(_ answered: HeldApprovalTerms = heldTerms(), custodies: [String?] = ["hardware"]) { (self.answered, self.custodies) = (answered, custodies) }
     var sent: [SignedHeldApproval] { lock.withLock { _sent } }
@@ -45,8 +46,12 @@ private final class Poster: HeldApprovalPoster, @unchecked Sendable {
         let own = custody.map { #"{"addedAt":"2026-11-24T12:00:00Z","id":"my-phone","label":"Phone","publicKey":"\#(Signer.key.publicKey.string)","custody":"\#($0)"}"# }
         return try JSONDecoder().decode(DeviceList.self, from: Data(#"{"orgs":[{"org":"acme","devices":[\#(own ?? "")]}],"requests":[]}"#.utf8))
     }
-    func refreshSession() async throws -> Session { try JSONDecoder().decode(Session.self, from: Data(#"{"writeToken":"w","now":"2026-12-17T12:00:00Z"}"#.utf8)) }
-    func nodeNow() async -> Date { Timestamp.date(from: "2026-12-17T12:00:00Z")! }
+    func refreshSession() async throws -> Session {
+        lock.withLock { isClockRead = true }
+        return try JSONDecoder().decode(Session.self, from: Data(#"{"writeToken":"w","now":"2026-12-17T12:00:00Z"}"#.utf8))
+    }
+    /// An hour behind until the session is read again, as a phone whose clock is off.
+    func nodeNow() async -> Date { Timestamp.date(from: lock.withLock { isClockRead } ? "2026-12-17T12:00:00Z" : "2026-12-17T11:00:00Z")! }
 }
 
 @Suite("Held approval sender")
@@ -75,6 +80,13 @@ struct HeldApprovalSenderTests {
         ))
         #expect(Signer.key.publicKey.verifies(try #require(Data(base64Encoded: sent.signature)), over: try signedText(kind: .heldApproval, body: sent.approval.json)))
         #expect(signer.reasons == ["組織の変更を承認する: 目標を外す"])
+    }
+
+    @Test("terms whose root key is no key are refused before Face ID")
+    func malformed() async {
+        let (poster, signer) = (Poster(), Signer())
+        await #expect(throws: HeldApprovalError.malformedKey) { _ = try await HeldApprovalSender(poster: poster, signer: signer).approve(heldTerms(root: "AAAA")) }
+        #expect(signer.reasons.isEmpty && poster.sent.isEmpty)
     }
 
     @Test("each approval has a one-time id of its own")
