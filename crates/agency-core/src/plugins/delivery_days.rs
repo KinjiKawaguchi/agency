@@ -2,11 +2,11 @@
 //! plugins built into the node" in docs/protocol.md). They are those of `outcomes.connectors`: the same days, cut by the
 //! same rules, from the same delivery cache.
 use super::development::FACTS_WAIT;
-use crate::config::DeliverySite;
+use crate::config::{DeliverySite, HostedTeam};
 use crate::connectors::{day_numbers_of, facts_of, Facts, DAYS_BACK, MARGIN_DAYS};
 use crate::delivery::{DayNumbers, Period};
 use crate::node::Node;
-use crate::ports::{DeliveryDays, NotRead, UnitUnknown};
+use crate::ports::{DeliveryDays, Issues, NotRead, TeamDays, UnitUnknown, OLD_ISSUE_DAYS};
 use agency_proto::org::OrgDefinition;
 use agency_proto::{Date, Id};
 use std::collections::HashMap;
@@ -67,7 +67,40 @@ fn finished(numbers: Vec<DayNumbers>, today: &Date, read_on: Option<&Date>) -> V
         .collect()
 }
 
-/// The days of the team `unit` of `org` holds itself: never of a unit below it, and never of another node.
+/// The facts of the team's last days: those kept today, else what the source answers now; `None` when it cannot
+/// be read.
+async fn facts_for(
+    node: &Node,
+    kept: &KeptFacts,
+    team: (Id, Id),
+    today: &Date,
+    site: &DeliverySite,
+) -> Option<Facts> {
+    if let Some(facts) = kept.of(&team, today, site) {
+        return Some(facts);
+    }
+    let facts = facts_of(node, site, DAYS_READ, FACTS_WAIT).await.ok()?;
+    if facts.saw_every_day_before(today) {
+        kept.keep(team, today.clone(), site.clone(), facts.clone());
+    }
+    Some(facts)
+}
+
+/// The open issues of `site` now. A team that shares its repositories is not counted: its issues cannot be told.
+async fn issues_of(node: &Node, hosted: &HostedTeam, site: &DeliverySite) -> Issues {
+    let delivery = hosted.delivery.as_ref();
+    if delivery.is_some_and(|delivery| delivery.team_field.is_some()) {
+        return Issues::Shared;
+    }
+    // The start of the day that many days before today: the same all day, so that the cache serves it.
+    let old = Period::new(node.now(), node.utc_offset(), OLD_ISSUE_DAYS + 1).start();
+    node.delivery()
+        .open_issues_within(site, old, FACTS_WAIT)
+        .await
+        .map_or(Issues::NotRead, Issues::Counted)
+}
+
+/// What is known of the team `unit` of `org` holds itself: never of a unit below it, and never of another node.
 pub async fn days_of(
     node: &Node,
     kept: &KeptFacts,
@@ -85,27 +118,24 @@ pub async fn days_of(
     };
     let today = Period::new(node.now(), node.utc_offset(), 1).last();
     let team = (org.clone(), unit.clone());
-    let facts = match kept.of(&team, &today, &site) {
-        Some(facts) => facts,
-        None => {
-            let Ok(facts) = facts_of(node, &site, DAYS_READ, FACTS_WAIT).await else {
-                return Ok(DeliveryDays::NotRead(NotRead::NotAvailable));
-            };
-            if facts.saw_every_day_before(&today) {
-                kept.keep(team, today.clone(), site, facts.clone());
-            }
-            facts
-        }
+    // Together, so that the two waits for the source end inside the time a plugin's call has.
+    let (facts, issues) = futures_util::future::join(
+        facts_for(node, kept, team, &today, &site),
+        issues_of(node, &hosted, &site),
+    )
+    .await;
+    let Some(facts) = facts else {
+        return Ok(DeliveryDays::NotRead(NotRead::NotAvailable));
     };
     let read_on = facts.read_on.clone();
     let numbers = day_numbers_of(node, &hosted, DAYS_READ, facts)
         .await
         .numbers;
-    Ok(DeliveryDays::Read(finished(
-        numbers,
-        &today,
-        read_on.as_ref(),
-    )))
+    Ok(DeliveryDays::Read(TeamDays {
+        days: finished(numbers, &today, read_on.as_ref()),
+        today,
+        issues,
+    }))
 }
 
 #[cfg(test)]

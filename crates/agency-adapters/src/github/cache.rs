@@ -16,7 +16,9 @@
 use super::memo::Memo;
 use agency_core::config::DeliverySite;
 use agency_core::delivery::DeliveryFacts;
-use agency_core::ports::{Behind, DeliveryError, DeliverySource, RepoFacts, STILL_BEING_READ};
+use agency_core::ports::{
+    Behind, DeliveryError, DeliverySource, OpenIssues, RepoFacts, STILL_BEING_READ,
+};
 use agency_proto::clock::OffsetDateTime;
 use async_trait::async_trait;
 use std::collections::HashMap;
@@ -61,6 +63,7 @@ struct Shared<D> {
     /// What a review of progress reads besides the pull requests, by what it asked.
     repo_facts: Memo<RepoFacts>,
     behind: Memo<Behind>,
+    open_issues: Memo<OpenIssues>,
 }
 
 pub struct CachedDelivery<D> {
@@ -79,6 +82,7 @@ impl<D> CachedDelivery<D> {
                 slots: Mutex::default(),
                 repo_facts: Memo::new(fresh_for, stale_for),
                 behind: Memo::new(fresh_for, stale_for),
+                open_issues: Memo::new(fresh_for, stale_for),
             }),
         }
     }
@@ -226,6 +230,40 @@ impl<D: DeliverySource + 'static> DeliverySource for CachedDelivery<D> {
             })
             .await?;
         Ok((*kept).clone())
+    }
+
+    async fn open_issues(
+        &self,
+        site: &DeliverySite,
+        opened_before: OffsetDateTime,
+    ) -> Result<OpenIssues, DeliveryError> {
+        self.open_issues_within(site, opened_before, Duration::from_secs(3600))
+            .await
+    }
+
+    /// Kept for the repositories and the time asked about, as the pull requests are.
+    async fn open_issues_within(
+        &self,
+        site: &DeliverySite,
+        opened_before: OffsetDateTime,
+        wait: Duration,
+    ) -> Result<OpenIssues, DeliveryError> {
+        let key = format!(
+            "{:?}|{}|{}",
+            site.host,
+            site.repos.join(",").to_ascii_lowercase(),
+            opened_before.unix_timestamp()
+        );
+        let (shared, site) = (self.shared.clone(), site.clone());
+        let kept = self
+            .shared
+            .open_issues
+            .get(&key, wait, move || {
+                let (shared, site) = (shared.clone(), site.clone());
+                async move { shared.source.open_issues(&site, opened_before).await }
+            })
+            .await?;
+        Ok(*kept)
     }
 
     async fn behind(&self, site: &DeliverySite, tag: &str) -> Result<Behind, DeliveryError> {

@@ -1,5 +1,5 @@
 use super::*;
-use agency_core::ports::UnitUnknown;
+use agency_core::ports::{Issues, OpenIssues, TeamDays, UnitUnknown};
 use agency_proto::plugin::read_answer;
 use agency_proto::{Date, Timestamp};
 use std::collections::BTreeMap;
@@ -8,7 +8,9 @@ struct Fixed(Result<DeliveryDays, UnitUnknown>);
 
 #[async_trait]
 impl DeliveryDaysSource for Fixed {
-    async fn days_of(&self, _: &Id, _: &Id) -> Result<DeliveryDays, UnitUnknown> {
+    async fn days_of(&self, org: &Id, unit: &Id) -> Result<DeliveryDays, UnitUnknown> {
+        // The org and unit of the request, and no other.
+        assert_eq!((org.as_str(), unit.as_str()), ("acme", "app"));
         self.0.clone()
     }
 }
@@ -32,6 +34,15 @@ fn days() -> Vec<DayNumbers> {
         cost_per_merged_pr_usd: None,
     };
     vec![merged, quiet]
+}
+
+/// The team read on the 24th, with these days and issues.
+fn team(days: Vec<DayNumbers>, issues: Issues) -> Result<DeliveryDays, UnitUnknown> {
+    Ok(DeliveryDays::Read(TeamDays {
+        days,
+        today: Date::parse("2026-11-24").unwrap(),
+        issues,
+    }))
 }
 
 async fn read(source: Result<DeliveryDays, UnitUnknown>) -> Result<String, PluginFailure> {
@@ -64,7 +75,7 @@ fn given(answer: &str) -> Vec<(String, String, String)> {
 
 #[tokio::test]
 async fn each_day_gives_the_outputs_it_has_a_number_for_and_no_other() {
-    let answer = read(Ok(DeliveryDays::Read(days()))).await.unwrap();
+    let answer = read(team(days(), Issues::NotRead)).await.unwrap();
     let row = |output: &str, date: &str, value: &str| {
         (output.to_owned(), date.to_owned(), value.to_owned())
     };
@@ -84,7 +95,7 @@ async fn each_day_gives_the_outputs_it_has_a_number_for_and_no_other() {
 
 #[tokio::test]
 async fn the_panel_is_the_last_days_and_says_what_it_does_not_know_in_both_languages() {
-    let answer = read(Ok(DeliveryDays::Read(days()))).await.unwrap();
+    let answer = read(team(days(), Issues::NotRead)).await.unwrap();
     for words in [
         "The numbers of 2026-11-23",
         "not known",
@@ -116,10 +127,45 @@ async fn a_unit_whose_numbers_are_not_read_here_gives_none_and_says_why() {
 async fn a_source_that_cannot_be_read_or_has_no_day_is_a_failed_call() {
     for source in [
         Ok(DeliveryDays::NotRead(NotRead::NotAvailable)),
-        Ok(DeliveryDays::Read(vec![])),
+        team(vec![], Issues::NotRead),
         Err(UnitUnknown),
     ] {
         assert_eq!(read(source).await, Err(PluginFailure::Failed));
+    }
+}
+
+#[tokio::test]
+async fn the_open_issues_are_todays_numbers_and_their_own_table() {
+    let counted = Issues::Counted(OpenIssues { open: 5, older: 2 });
+    let answer = read(team(days(), counted)).await.unwrap();
+    let issues: Vec<_> = given(&answer)
+        .into_iter()
+        .filter(|(output, ..)| output.starts_with("open-issues"))
+        .collect();
+    let row =
+        |output: &str, value: &str| (output.to_owned(), "2026-11-24".to_owned(), value.to_owned());
+    assert_eq!(
+        issues,
+        [
+            row("open-issues", "5"),
+            row("open-issues-over-14-days", "2")
+        ]
+    );
+    for words in ["Open issues now", "今の未解決の issue"] {
+        assert!(answer.contains(words), "{words}: {answer}");
+    }
+}
+
+#[tokio::test]
+async fn open_issues_that_are_not_counted_give_no_number_and_say_why() {
+    for (issues, words) in [
+        (Issues::Shared, "shares its repositories with other teams"),
+        (Issues::NotRead, "Open issues could not be read."),
+    ] {
+        let answer = read(team(days(), issues)).await.unwrap();
+        assert!(answer.contains(words), "{words}: {answer}");
+        let outputs = given(&answer);
+        assert!(outputs.iter().all(|one| !one.0.starts_with("open-issues")));
     }
 }
 
@@ -127,7 +173,7 @@ async fn a_source_that_cannot_be_read_or_has_no_day_is_a_failed_call() {
 fn every_metric_of_the_connectors_is_an_output_in_its_unit() {
     let plugin = DeliveryNumbersPlugin::new(Arc::new(Fixed(Err(UnitUnknown))));
     let outputs = plugin.describe().outputs;
-    assert_eq!(outputs.len(), OUTPUTS.len());
+    assert_eq!(outputs.len(), OUTPUTS.len() + ISSUE_OUTPUTS.len());
     for (output, (name, metric)) in outputs.iter().zip(OUTPUTS) {
         assert_eq!(output.id.as_str(), name);
         assert_eq!(output.unit, metric.unit());

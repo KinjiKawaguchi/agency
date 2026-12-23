@@ -1,18 +1,21 @@
 //! The plugin "delivery numbers" ("Delivery numbers" of "The plugins built into the node" in docs/protocol.md): the day
-//! numbers of the team a unit itself holds, as outputs a KPI can take its numbers from. It is given those days by a
-//! `DeliveryDaysSource` and nothing else of the node: it connects to no origin, holds no key and reads no file.
+//! numbers and the open issues of the team a unit itself holds, as outputs a KPI can take its numbers from. It is
+//! given those by a `DeliveryDaysSource` and nothing else of the node: it connects to no origin, holds no key and
+//! reads no file.
 use super::delivery_words::{parts, unread_parts};
 use super::development_words::Language;
 use agency_core::connectors::value_of;
 use agency_core::delivery::DayNumbers;
 use agency_core::outcomes_config::Metric;
 use agency_core::ports::{
-    BuiltInKey, BuiltInPlugin, DeliveryDays, DeliveryDaysSource, NotRead, PluginFailure,
+    BuiltInKey, BuiltInPlugin, DeliveryDays, DeliveryDaysSource, Issues, NotRead, OpenIssues,
+    PluginFailure, TeamDays,
 };
 use agency_proto::explanation::Part;
+use agency_proto::outcome::KpiUnit;
 use agency_proto::plugin::{Description, OutputSpec, PluginNumber, ReadRequest, PROTOCOL};
 use agency_proto::target::TargetValue;
-use agency_proto::Id;
+use agency_proto::{Date, Id};
 use async_trait::async_trait;
 use serde_json::json;
 use std::sync::Arc;
@@ -30,6 +33,36 @@ pub(super) const OUTPUTS: [(&str, Metric); 5] = [
     ("main-red-seconds", Metric::MainRedSeconds),
     ("cost-per-merged-pr", Metric::CostPerMergedPrUsd),
 ];
+
+/// Which of the open issues an output counts.
+#[derive(Clone, Copy)]
+pub(super) enum IssueCount {
+    All,
+    /// Those open longer than 14 days.
+    Old,
+}
+
+/// The outputs of the open issues, which are counted at each read.
+pub(super) const ISSUE_OUTPUTS: [(&str, IssueCount); 2] = [
+    ("open-issues", IssueCount::All),
+    ("open-issues-over-14-days", IssueCount::Old),
+];
+
+impl IssueCount {
+    pub(super) fn of(self, issues: OpenIssues) -> u32 {
+        match self {
+            Self::All => issues.open,
+            Self::Old => issues.older,
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::All => "Open issues",
+            Self::Old => "Issues open longer than 14 days",
+        }
+    }
+}
 
 pub struct DeliveryNumbersPlugin {
     source: Arc<dyn DeliveryDaysSource>,
@@ -53,6 +86,49 @@ fn label_of(metric: Metric) -> &'static str {
         Metric::MainRedSeconds => "Time main's CI was failing",
         Metric::CostPerMergedPrUsd => "Cost per merged pull request",
     }
+}
+
+/// The open issues as today's numbers, when they were counted. The node enters a day's last once the day is over.
+fn issue_numbers(issues: Issues, today: &Date) -> Vec<PluginNumber> {
+    let Issues::Counted(issues) = issues else {
+        return vec![];
+    };
+    ISSUE_OUTPUTS
+        .iter()
+        .filter_map(|(output, count)| {
+            Some(PluginNumber {
+                output: id(output),
+                date: today.clone(),
+                value: TargetValue::parse(&count.of(issues).to_string()).ok()?,
+            })
+        })
+        .collect()
+}
+
+/// The outputs a KPI can be linked to: the metrics of a day, then the open issues.
+fn outputs() -> Vec<OutputSpec> {
+    let spec = |output: &str, label: &str, unit: KpiUnit| OutputSpec {
+        id: id(output),
+        label: label.to_owned(),
+        unit,
+    };
+    let days = OUTPUTS
+        .iter()
+        .map(|(output, metric)| spec(output, label_of(*metric), metric.unit()));
+    let issues = ISSUE_OUTPUTS
+        .iter()
+        .map(|(output, count)| spec(output, count.label(), KpiUnit::Count));
+    days.chain(issues).collect()
+}
+
+/// The answer for a team that was read: the last finished day and the open issues, and every number.
+fn team_answer(read: &TeamDays) -> Result<Vec<u8>, PluginFailure> {
+    let latest = read.days.last().ok_or(PluginFailure::Failed)?;
+    let given = numbers(&read.days)
+        .into_iter()
+        .chain(issue_numbers(read.issues, &read.today))
+        .collect();
+    answer(given, |language| parts(latest, read.issues, language))
 }
 
 /// The numbers of the days, one for each output and day that has one: a day without a median or a cost gives none.
@@ -96,7 +172,7 @@ impl BuiltInPlugin for DeliveryNumbersPlugin {
     }
 
     fn reads(&self) -> &str {
-        "The daily delivery numbers of the unit's own team over the last 30 finished days, from this node's own evaluation."
+        "The daily delivery numbers of the unit's own team over the last 30 finished days, from this node's own evaluation, and the open issues of its repositories."
     }
 
     fn key_count(&self) -> usize {
@@ -109,14 +185,7 @@ impl BuiltInPlugin for DeliveryNumbersPlugin {
             version: Some("1".to_owned()),
             settings: vec![],
             rules: vec![],
-            outputs: OUTPUTS
-                .iter()
-                .map(|(output, metric)| OutputSpec {
-                    id: id(output),
-                    label: label_of(*metric).to_owned(),
-                    unit: metric.unit(),
-                })
-                .collect(),
+            outputs: outputs(),
         }
     }
 
@@ -133,10 +202,7 @@ impl BuiltInPlugin for DeliveryNumbersPlugin {
         match read {
             // A failed read is a failed call, so that the node says so and keeps what it read last.
             DeliveryDays::NotRead(NotRead::NotAvailable) => Err(PluginFailure::Failed),
-            DeliveryDays::Read(days) => {
-                let latest = days.last().ok_or(PluginFailure::Failed)?;
-                answer(numbers(&days), |language| parts(latest, language))
-            }
+            DeliveryDays::Read(team) => team_answer(&team),
             unread => answer(vec![], |language| unread_parts(&unread, language)),
         }
     }

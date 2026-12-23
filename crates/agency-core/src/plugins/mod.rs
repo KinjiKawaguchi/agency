@@ -13,6 +13,7 @@ pub mod delivery_days;
 mod described;
 pub mod development;
 mod kpi_sources;
+pub mod node_numbers;
 mod panels;
 mod readings;
 mod reads;
