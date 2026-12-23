@@ -518,3 +518,88 @@ fn a_rewritten_explanation_holds_the_box_until_it_is_read(cx: &mut TestAppContex
     assert!(!app.shows("decide-held"));
     assert!(matches!(stage(&mut app), Stage::Reviewing { .. }));
 }
+
+/// The fixture decision, read from a node whose log holds one entry for it in `state`.
+fn logged(state: serde_json::Value) -> Answer {
+    let entry = json!({
+        "id": "d-1", "org": "acme", "team": "app", "kind": "answer", "target": "r-1",
+        "text": "go", "decidedAt": "2026-01-02T00:00:00Z", "state": state,
+    });
+    Answer::Logged(Box::new(decision("one")), json!({ "entries": [entry] }))
+}
+
+fn queued() -> Answer {
+    logged(json!({"kind": "queued", "attempts": 0, "nextAt": "2026-01-02T00:00:00Z"}))
+}
+
+fn refused() -> Answer {
+    logged(json!({"kind": "refused", "message": "no request waits"}))
+}
+
+/// The first option chosen, confirmed, and the node's answer taken in.
+fn decide_the_first(app: &mut Harness<'_>) {
+    press(app, "1");
+    press(app, "ctrl-enter");
+    app.click("confirm-send");
+    app.visual.run_until_parked();
+}
+
+#[gpui::test]
+fn a_request_whose_decision_the_node_holds_says_it_is_on_its_way_and_takes_no_other(
+    cx: &mut TestAppContext,
+) {
+    for words in [Words::English, Words::Japanese] {
+        let mut app = start(cx, words, queued());
+        let rig = can_sign(&mut app);
+        open_first(&mut app);
+        assert!(app.shows("decide-queued"));
+        assert!(!app.shows("decide-box"));
+        press(&mut app, "1");
+        press(&mut app, "ctrl-enter");
+        assert!(!app.shows("confirm-send"), "nothing to confirm");
+        assert_eq!(rig.key.lock().unwrap().asked, 0);
+        assert!(rig.node.lock().unwrap().taken.is_empty());
+    }
+}
+
+#[gpui::test]
+fn a_decision_the_team_refused_is_told_with_its_reason_and_the_box_is_there(
+    cx: &mut TestAppContext,
+) {
+    let mut app = start(cx, Words::English, refused());
+    can_sign(&mut app);
+    open_first(&mut app);
+    assert!(app.shows("decide-refused-by-team"));
+    assert!(app.shows("decide-box"));
+    assert!(!app.shows("decide-queued"));
+}
+
+#[gpui::test]
+fn after_a_decision_is_sent_the_next_read_says_what_the_node_holds(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, decision("one"));
+    let rig = can_sign(&mut app);
+    open_first(&mut app);
+    assert!(!app.shows("decide-queued"));
+    assert!(!app.shows("decide-refused-by-team"));
+    app.answer(queued());
+    decide_the_first(&mut app);
+    assert_eq!(rig.node.lock().unwrap().taken.len(), 1);
+    assert!(app.shows("decide-queued"));
+    open_first(&mut app);
+    assert!(app.shows("decide-queued"), "a second look offers no box");
+    assert!(!app.shows("decide-box"));
+}
+
+#[gpui::test]
+fn a_decision_sent_and_then_refused_by_the_team_is_decided_again(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, decision("one"));
+    let rig = can_sign(&mut app);
+    open_first(&mut app);
+    app.answer(refused());
+    decide_the_first(&mut app);
+    assert_eq!(rig.node.lock().unwrap().taken.len(), 1);
+    assert!(app.shows("decide-refused-by-team"));
+    assert!(app.shows("decide-box"));
+    decide_the_first(&mut app);
+    assert_eq!(rig.node.lock().unwrap().taken.len(), 2);
+}

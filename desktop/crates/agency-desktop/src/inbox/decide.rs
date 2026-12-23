@@ -6,6 +6,7 @@ use super::InboxView;
 use super::confirm::Signing;
 use crate::pair::AddThisApp;
 use agency_proto::{Envelope, EnvelopeId, Signed};
+use desktop_client::decision_log::LoggedState;
 use desktop_components::Prose;
 use desktop_decide::{Deciding, Draft, SendKind, Stage};
 use desktop_inbox::{Detail, ItemKey, Primary, RequestDetail, characters_over, utc_text};
@@ -37,6 +38,14 @@ impl InboxView {
         is_columned: bool,
         cx: &mut Context<Self>,
     ) -> Option<Div> {
+        if detail.row.decision == Some(LoggedState::Queued) {
+            // The node has a decision of this account on its way, made here or elsewhere: there is nothing to decide.
+            return Some(
+                div()
+                    .debug_selector(|| "decide-queued".into())
+                    .child(self.words.sending()),
+            );
+        }
         let deciding = self.decisions.get(&detail.row.key)?;
         if self.sheet.is_some() && is_columned {
             // The column keeps its place behind the confirmation; the posts do not move.
@@ -94,6 +103,14 @@ impl InboxView {
             .flex_col()
             .gap_3()
             .when(is_held, |el| el.child(self.held_note(&key, cx)))
+            .when_some(team_refusal(detail), |el, reason| {
+                el.child(
+                    div()
+                        .debug_selector(|| "decide-refused-by-team".into())
+                        .text_color(crate::colors::attention_text(cx.theme()))
+                        .child(Prose::new(self.words.team_refused(reason))),
+                )
+            })
             .when(!options.is_empty(), |el| {
                 el.child(self.options(detail, draft, cx))
             })
@@ -493,5 +510,13 @@ impl InboxView {
             self.confirm_send(cx);
         }
         cx.notify();
+    }
+}
+
+/// Why the team refused the account's newest decision for the request, when it did.
+fn team_refusal<'a>(detail: &'a RequestDetail<'_>) -> Option<&'a str> {
+    match &detail.row.decision {
+        Some(LoggedState::Refused { message }) => Some(message),
+        _ => None,
     }
 }

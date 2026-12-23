@@ -1,6 +1,7 @@
 use crate::{AccountKey, AuthorKey, ItemKey, OrgKey, TeamKey};
 use desktop_client::{
     Error, Result,
+    decision_log::LoggedState,
     inbox::{InboxRequest, InboxSnapshot, Request, RootChange},
 };
 use std::collections::BTreeSet;
@@ -33,6 +34,9 @@ pub struct Row {
     pub author: Option<AuthorKey>,
     pub author_label: Option<String>,
     pub content: Content,
+    /// How far the account's newest decision for this request got, as the node's log says it; none for a change to sign,
+    /// for a request with no decision in the log, and while the log could not be read.
+    pub decision: Option<LoggedState>,
 }
 
 impl Row {
@@ -128,6 +132,12 @@ impl InboxData {
     pub fn is_complete(&self) -> bool {
         self.snapshot.is_complete()
     }
+    /// What of the read failed while the rest was read: a team, or else the decision log, without which a request the
+    /// account has decided may be offered again.
+    pub fn part_failure(&self) -> Option<Error> {
+        self.team_failure()
+            .or_else(|| self.snapshot.decisions().as_ref().err().copied())
+    }
     /// The error of the first team whose read failed, in the order /api/me lists them.
     pub fn team_failure(&self) -> Option<Error> {
         self.snapshot.failed_teams().first().map(|team| team.error)
@@ -190,6 +200,20 @@ fn request_row(
         author: Some(author),
         author_label: Some(label.to_owned()),
         content: Content::Request(item.request.clone()),
+        decision: snapshot
+            .decisions()
+            .as_ref()
+            .ok()
+            .and_then(|log| {
+                let answer_with = &item.request.answer_with;
+                log.latest(
+                    &item.key.org,
+                    &item.key.team,
+                    &answer_with.kind,
+                    &answer_with.target,
+                )
+            })
+            .cloned(),
     })
 }
 
@@ -220,5 +244,6 @@ fn change_row(
         author: None,
         author_label: None,
         content: Content::RootChange(change.clone()),
+        decision: None,
     })
 }

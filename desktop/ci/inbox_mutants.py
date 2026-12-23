@@ -95,9 +95,9 @@ cases = [
      "reading_again_after_a_read_that_missed_a_team_shows_no_count"),
     ("partial-counted", "list.rs", "let counted = data.is_complete();", "let counted = true;",
      "a_first_read_that_missed_a_team_shows_the_teams_read_with_the_failure_and_no_count"),
-    ("partial-failure", "list.rs", ".and_then(InboxData::team_failure)", ".and_then(|_: &InboxData| None::<Error>)",
+    ("partial-failure", "list.rs", ".and_then(InboxData::part_failure)", ".and_then(|_: &InboxData| None::<Error>)",
      "a_first_read_that_missed_a_team_shows_the_teams_read_with_the_failure_and_no_count"),
-    ("partial-not-empty", "list.rs", ".and_then(InboxData::team_failure)", ".and_then(|_: &InboxData| None::<Error>)",
+    ("partial-not-empty", "list.rs", ".and_then(InboxData::part_failure)", ".and_then(|_: &InboxData| None::<Error>)",
      "a_read_that_missed_a_team_and_shows_no_row_is_not_empty"),
     ("partial-keeps-complete", "state.rs", "Ok(data) if self.data().is_some_and(InboxData::is_complete) && !data.is_complete() =>",
      "Ok(data) if false =>", "partial_client_reads_are_not_published_as_complete"),
@@ -224,7 +224,7 @@ cases = [
     ("decide-explanation", "decidable.rs", "serde_json::to_string(&request.explanation).ok()?,", "String::new(),", "a_rewritten_explanation_is_another_one_and_a_read_of_the_same_is_not"),
     ("decisions-in-flight", "decisions.rs", "Some(existing) if is_in_flight(existing.stage()) =>", "Some(existing) if false =>", "opening_a_request_in_the_middle_of_a_send_does_not_lose_the_send"),
     ("decisions-keep-draft", "decisions.rs", "Some(existing) => existing.draft().clone(),", "Some(_) => Draft::default(),", "opening_a_held_request_again_shows_the_new_explanation_and_keeps_what_was_written"),
-    ("decisions-read-now", "decisions.rs", "Some(Detail::Request(detail)) => detail.decidable(),", "Some(Detail::Request(_)) => None,", "what_was_written_is_kept_through_a_read_of_the_same_request"),
+    ("decisions-read-now", "decisions.rs", "let now = detail.and_then(|detail| detail.decidable());", "let now = detail.and_then(|_| None::<Decidable>);", "what_was_written_is_kept_through_a_read_of_the_same_request"),
     ("decisions-drop-over", "decisions.rs", "(is_listed || !is_over).then(", "(is_listed && !is_over).then(", "a_decision_signed_before_its_request_went_goes_on"),
     ("decisions-drop-gone", "decisions.rs", "(is_listed || !is_over).then(", "true.then(", "a_box_whose_request_is_no_longer_listed_is_dropped"),
     ("decisions-over-sent", "decisions.rs", "matches!(next.stage(), Stage::Gone | Stage::Sent)", "matches!(next.stage(), Stage::Gone)", "a_sent_decision_stays_while_its_request_is_listed_and_goes_when_it_is_not"),
@@ -250,6 +250,11 @@ cases = [
     ("time-text-minutes", "time.rs", "second_of_day % 3_600 / 60,", "second_of_day / 60,", "a_moment_is_said_in_the_protocols_form"),
     ("time-text-month", "time.rs", "i64::from(month <= 2)", "i64::from(month < 2)", "a_moment_said_is_read_back"),
     ("time-text-day", "time.rs", "let day = day_of_year - (153 * month_from_march + 2) / 5 + 1;", "let day = day_of_year - (153 * month_from_march + 2) / 5 + 2;", "a_moment_is_said_in_the_protocols_form"),
+    ("row-decision", "adapter.rs", "&answer_with.target,\n", "&item.request.id,\n", "a_judgement_queued_at_the_node_is_found_by_the_item_it_judges"),
+    ("part-log-failure", "adapter.rs", ".or_else(|| self.snapshot.decisions().as_ref().err().copied())", "", "a_log_that_cannot_be_read_is_told_above_the_requests_which_stay"),
+    ("decide-queued", "decidable.rs", "if self.row.decision == Some(LoggedState::Queued) {", "if false {", "a_request_with_a_decision_queued_at_the_node_is_not_decided_again"),
+    ("decisions-refused-again", "decisions.rs", "(Stage::Sent, Some(now)) if is_refused =>", "(Stage::Sent, Some(now)) if false =>", "a_sent_decision_the_team_refused_leaves_an_empty_box"),
+    ("decisions-refused-only-sent", "decisions.rs", "(Stage::Sent, Some(now)) if is_refused =>", "(_, Some(now)) if is_refused =>", "what_is_written_stays_through_a_read_that_says_the_team_refused_an_earlier_one"),
 ]
 
 

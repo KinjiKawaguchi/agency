@@ -2,6 +2,7 @@
 //! The steps of a decision are `desktop_decide::Deciding`'s; this keeps the boxes, and tells each one what a read of
 //! the inbox found.
 use crate::{Detail, InboxData, ItemKey};
+use desktop_client::decision_log::LoggedState;
 use desktop_decide::{Decidable, Deciding, Draft, SendFailure, Stage};
 use std::collections::BTreeMap;
 
@@ -40,18 +41,28 @@ impl Decisions {
     }
 
     /// Every box is told what a read of the inbox found of its request. A box that is over (sent, or its request
-    /// gone) is dropped once its request is no longer listed.
+    /// gone) is dropped once its request is no longer listed. A sent one whose decision the team then refused is
+    /// empty again: the request is still open.
     pub fn after_read(&self, data: &InboxData) -> Self {
         let boxes = self
             .boxes
             .iter()
             .filter_map(|(key, deciding)| {
-                let now = match data.detail(key) {
-                    Some(Detail::Request(detail)) => detail.decidable(),
+                let detail = match data.detail(key) {
+                    Some(Detail::Request(detail)) => Some(detail),
                     _ => None,
                 };
+                let is_refused = detail.as_ref().is_some_and(|detail| {
+                    matches!(detail.row.decision, Some(LoggedState::Refused { .. }))
+                });
+                let now = detail.and_then(|detail| detail.decidable());
                 let is_listed = now.is_some();
-                let next = deciding.clone().read(now);
+                let next = match (deciding.stage(), &now) {
+                    (Stage::Sent, Some(now)) if is_refused => {
+                        Deciding::new(now.clone(), Draft::default())
+                    }
+                    _ => deciding.clone().read(now),
+                };
                 let is_over = matches!(next.stage(), Stage::Gone | Stage::Sent);
                 (is_listed || !is_over).then(|| (key.clone(), next))
             })
