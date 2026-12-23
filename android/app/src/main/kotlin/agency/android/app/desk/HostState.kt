@@ -82,4 +82,6 @@ internal data class HostState(
     /** The node's own measurements of itself, for a member whose node can give them (the owner's alone: a node may still refuse); none for a guest. */
     val metrics: agency.android.app.admission.MetricsHomeNode? = null,
     val recoveryAddress: String? = null, val disconnecting: Boolean = false,
+    /** The kept home the app is connecting to by itself, or could not connect to; none for a connection the person asked for. */
+    val keptAddress: String? = null,
 )

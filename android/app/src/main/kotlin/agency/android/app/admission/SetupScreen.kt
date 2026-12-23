@@ -21,8 +21,11 @@ import androidx.compose.ui.unit.dp
 
 /** The native setup form: title, home address, problem and connect action. */
 @Composable
-internal fun SetupScreen(busy: Boolean, problem: HostProblem?, onConnect: (String) -> Unit, recovery: (@Composable () -> Unit)? = null) {
+internal fun SetupScreen(busy: Boolean, problem: HostProblem?, onConnect: (String) -> Unit, recovery: (@Composable () -> Unit)? = null,
+    filledAddress: String? = null,
+) {
     var address by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(filledAddress) { if (filledAddress != null && address.isEmpty()) address = filledAddress }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {

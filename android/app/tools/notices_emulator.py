@@ -33,8 +33,7 @@ def asks_once(device: Device) -> None:
     device.connect()
     device.press("the permission prompt", lambda node: node.get("resource-id", "").endswith(":id/permission_deny_button"))
     device.connected()
-    device.connect()
-    device.connected()
+    device.reopen()
     time.sleep(3)
     expect(device.find(permission_prompt) is None, "the permission was asked a second time")
     device.shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
@@ -88,8 +87,7 @@ def reads_nothing_while_locked(device: Device, state: notices_node.State) -> Non
 
 
 def switch_always_connected(device: Device) -> None:
-    device.connect()
-    device.connected()
+    device.reopen()
     device.press("the settings tab", text("Settings"))
     device.tap(device.scroll_to("the row of the app's notifications", text("Notifications of this app")))
     device.tap(device.scroll_to("the always-connected switch", text(STANDING_TITLE)))
@@ -109,8 +107,7 @@ def tells_while_always_connected(device: Device, state: notices_node.State, rest
 
 
 def tells_nothing_after_a_disconnect(device: Device, state: notices_node.State) -> None:
-    device.connect()
-    device.connected()
+    device.reopen()
     device.press("the button that changes the node", text(CHANGE_NODE))
     # This app keeps nothing it has yet to send, so it leaves without asking.
     device.wait_for("the screen with no node", text("Home node address"))
