@@ -191,7 +191,8 @@ describe('an open request with a page', () => {
       await user.click(drawerButton())
       await user.click(screen.getByRole('tab', { name: 'Comments on the page' }))
       const box = within(screen.getByRole('complementary'))
-      await user.click(box.getByRole('button', { name: 'Voice input' }))
+      // The microphone's code is loaded when a field first asks for it.
+      await user.click(await box.findByRole('button', { name: 'Voice input' }))
       await waitFor(() => expect(FakeRecognition.all.at(-1)?.isStarted).toBe(true))
       const listening = FakeRecognition.all.at(-1) as FakeRecognition
       act(() => listening.say({ text: 'Too high.', isFinal: true }))
