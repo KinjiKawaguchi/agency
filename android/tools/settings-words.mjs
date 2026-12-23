@@ -59,7 +59,7 @@ for (const language of ['en', 'ja']) {
     'members.nodes': 'ノード',
     'members.runsTeamsOnly': 'チームを動かすだけ',
     'appNotices.always': '常時接続',
-    'appNotices.alwaysAbout': 'オンの間、ホームノードを約 30 秒ごとに確かめて、早く知らせます。電池を多く使います。端末が眠っている間や、端末がこの接続を止めたときは、遅れます。',
+    'appNotices.alwaysAbout': 'オンの間、ホームノードを約 30 秒ごとに確かめて、早く知らせます。電池を多く使います。端末が眠っている間や、端末がこの接続を止めたときは、遅れます。オンの間は、端末がロックされていても確かめます。',
   } : {
     'devices.thisDevice': 'this device',
     'devices.remove.joinTwo': ' and ',
@@ -90,7 +90,7 @@ for (const language of ['en', 'ja']) {
     'appNotices.systemOff': 'Notifications are off in Android settings. Until you turn them on, the app cannot tell you anything while it is closed.',
     'appNotices.openSettings': 'Open settings',
     'appNotices.always': 'Always connected',
-    'appNotices.alwaysAbout': 'While on, the app checks your home node about every 30 seconds and tells you sooner. It uses more battery. It is slower while the device is asleep or when the device stops this connection.',
+    'appNotices.alwaysAbout': 'While on, the app checks your home node about every 30 seconds and tells you sooner. It uses more battery. It is slower while the device is asleep or when the device stops this connection. While on, it checks also while the device is locked.',
   }
   const { metrics } = await import(new URL(`../../web/src/i18n/${language}/metrics.ts`, import.meta.url))
   // The node's speed row: the web's words for what the node measured; the row's own line is the first half of the web's (the owner's answer to xweg: Android measures nothing of its own).
