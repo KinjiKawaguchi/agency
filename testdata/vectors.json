@@ -944,26 +944,6 @@
           "bad": "keyInAnswer"
         },
         "what": "an output named like the key"
-      },
-      {
-        "answer": "{\"parts\":[],\"measures\":[],\"unread\":[\"open\"]}",
-        "result": {
-          "read": {
-            "measures": [],
-            "parts": [],
-            "unread": [
-              "open"
-            ]
-          }
-        },
-        "what": "an output the read could not give"
-      },
-      {
-        "answer": "{\"parts\":[],\"measures\":[],\"unread\":\"open\"}",
-        "result": {
-          "bad": "malformed"
-        },
-        "what": "unread that is not a list of ids"
       }
     ],
     "key": "ghp_0123456789abcdef",
@@ -1277,6 +1257,30 @@
       }
     },
     "key": "ghp_0123456789abcdef"
+  },
+  "pluginUnread": {
+    "answers": [
+      {
+        "answer": "{\"parts\":[],\"measures\":[],\"unread\":[\"open\"]}",
+        "result": {
+          "read": {
+            "measures": [],
+            "parts": [],
+            "unread": [
+              "open"
+            ]
+          }
+        },
+        "what": "an output the read could not give"
+      },
+      {
+        "answer": "{\"parts\":[],\"measures\":[],\"unread\":\"open\"}",
+        "result": {
+          "bad": "malformed"
+        },
+        "what": "unread that is not a list of ids"
+      }
+    ]
   },
   "plugins": {
     "answers": [

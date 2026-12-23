@@ -196,7 +196,7 @@ pub fn part_tones() -> Value {
 /// `pluginNumbers` of the vectors: the read request of a node that says its day, and what a node makes of the numbers
 /// of an answer (agency#5079).
 pub fn plugin_numbers() -> Value {
-    const ANSWERS: [(&str, &str); 9] = [
+    const ANSWERS: [(&str, &str); 7] = [
         (
             "numbers of two outputs, one for each day",
             r#"{"parts":[],"measures":[],"numbers":[{"output":"open","date":"2026-11-23","value":"7"},{"output":"open","date":"2026-11-24","value":"6"},{"output":"wait","date":"2026-11-23","value":"-0.5"}]}"#,
@@ -222,14 +222,6 @@ pub fn plugin_numbers() -> Value {
             "an output named like the key",
             r#"{"parts":[],"measures":[],"numbers":[{"output":"ghp_0123456789abcdef","date":"2026-11-23","value":"1"}]}"#,
         ),
-        (
-            "an output the read could not give",
-            r#"{"parts":[],"measures":[],"unread":["open"]}"#,
-        ),
-        (
-            "unread that is not a list of ids",
-            r#"{"parts":[],"measures":[],"unread":"open"}"#,
-        ),
     ];
     let request = ReadRequest::new(
         id("acme"),
@@ -241,6 +233,23 @@ pub fn plugin_numbers() -> Value {
     json!({
         "key": KEY,
         "readRequest": canonical_of(&request).unwrap(),
+        "answers": ANSWERS.iter().map(|(what, raw)| json!({ "what": what, "answer": raw, "result": result(raw) })).collect::<Vec<_>>(),
+    })
+}
+
+/// `pluginUnread` of the vectors: the outputs an answer says it could not give (agency#5079).
+pub fn plugin_unread() -> Value {
+    const ANSWERS: [(&str, &str); 2] = [
+        (
+            "an output the read could not give",
+            r#"{"parts":[],"measures":[],"unread":["open"]}"#,
+        ),
+        (
+            "unread that is not a list of ids",
+            r#"{"parts":[],"measures":[],"unread":"open"}"#,
+        ),
+    ];
+    json!({
         "answers": ANSWERS.iter().map(|(what, raw)| json!({ "what": what, "answer": raw, "result": result(raw) })).collect::<Vec<_>>(),
     })
 }
