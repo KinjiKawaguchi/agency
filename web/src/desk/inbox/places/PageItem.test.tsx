@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { sampleTeamView, type Explanation, type TeamRequest, type TeamView } from '../../../api/teamview'
 import { renderApp } from '../../../test/render'
+import { watchForRelayListener } from '../../../test/pageRelay'
 import { createTestNode } from '../../../test/testDevice'
 import { FROM_RELAY, FROM_RELAY_ABOUT } from '../page/relayWords'
 import { FakeRecognition, installRecognition } from '../../../test/fakeRecognition'
@@ -36,9 +37,11 @@ const say = (data: string): void => act(() => void window.dispatchEvent(new Mess
 /** Opens the proposal with its page, and has the relay draw the page and list its places. */
 async function open(view: TeamView = withPage()) {
   const node = createTestNode({ richRequests: true, view })
+  const listening = watchForRelayListener()
   renderApp({ node, path: '/desk', enrolled: true })
   await screen.findByRole('heading', { level: 2, name: PROPOSAL })
   await screen.findByTitle('Lead’s page')
+  await listening()
   const toRelay = vi.spyOn(frameOf().contentWindow as Window, 'postMessage').mockImplementation(() => undefined)
   say(FROM_RELAY.ready)
   await waitFor(() => expect(toRelay).toHaveBeenCalled())
