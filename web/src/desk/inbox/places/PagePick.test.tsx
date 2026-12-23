@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { sampleTeamView, type Explanation, type TeamView } from '../../../api/teamview'
 import { renderApp } from '../../../test/render'
+import { watchForRelayListener } from '../../../test/pageRelay'
 import { createTestNode } from '../../../test/testDevice'
 import { FROM_RELAY, FROM_RELAY_ABOUT } from '../page/relayWords'
 
@@ -27,8 +28,10 @@ const say = (data: string): void => act(() => void window.dispatchEvent(new Mess
 const tools = () => within(screen.getByRole('group', { name: 'The thread, the comments on the page and the decision' }))
 
 async function open() {
+  const listening = watchForRelayListener()
   renderApp({ node: createTestNode({ richRequests: true, view }), path: '/desk', enrolled: true })
   await screen.findByTitle('Lead’s page')
+  await listening()
   const toRelay = vi.spyOn(frameOf().contentWindow as Window, 'postMessage').mockImplementation(() => undefined)
   say(FROM_RELAY.ready)
   await waitFor(() => expect(toRelay.mock.calls.some(([text]) => (JSON.parse(text as string) as { kind: string }).kind === 'page')).toBe(true))
@@ -77,8 +80,10 @@ describe('a place picked in the page', () => {
     const user = userEvent.setup()
     const thread = [{ from: 'alice', by: 'alice', text: '[place #cost: Cost per month]\nToo high.', at: '2026-12-10T09:00:00Z' }]
     const withThread: TeamView = { ...view, requests: view.requests.map((request) => (request.title === PROPOSAL ? { ...request, thread } : request)) }
+    const listening = watchForRelayListener()
     renderApp({ node: createTestNode({ richRequests: true, view: withThread }), path: '/desk', enrolled: true })
     await screen.findByTitle('Lead’s page')
+    await listening()
     const toRelay = vi.spyOn(frameOf().contentWindow as Window, 'postMessage').mockImplementation(() => undefined)
     say(FROM_RELAY.ready)
     await waitFor(() => expect(toRelay).toHaveBeenCalled())
@@ -102,8 +107,10 @@ describe('the pins of the comments', () => {
   const pins = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('.page-pin')]
 
   async function openWithPins() {
+    const listening = watchForRelayListener()
     renderApp({ node: createTestNode({ richRequests: true, view: withThread }), path: '/desk', enrolled: true })
     await screen.findByTitle('Lead’s page')
+    await listening()
     const toRelay = vi.spyOn(frameOf().contentWindow as Window, 'postMessage').mockImplementation(() => undefined)
     say(FROM_RELAY.ready)
     await waitFor(() => expect(toRelay.mock.calls.some(([text]) => (JSON.parse(text as string) as { kind: string }).kind === 'page')).toBe(true))
