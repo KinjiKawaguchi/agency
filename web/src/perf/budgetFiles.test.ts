@@ -62,13 +62,13 @@ describe('the budget read from its files', () => {
   )
 
   it('accepts the limits of the load test as whole numbers, and does not need them to weigh', () => {
-    expect(budgetFromFiles({ ...SCALARS, 'firstDeskColdPercentOfReference.json': '400\n', 'firstDeskWarmPercentOfReference.json': '200\n' })).toEqual(budgetFromFiles(SCALARS))
+    expect(budgetFromFiles({ ...SCALARS, 'firstDeskColdPercentOfReference.json': '400\n', 'firstDeskWarmMs.json': '678\n' })).toEqual(budgetFromFiles(SCALARS))
     expect(() => budgetFromFiles({ ...SCALARS, 'firstDeskColdPercentOfReference.json': '4.5\n' })).toThrow('a limit is one whole number of bytes above zero')
-    expect(() => budgetFromFiles({ ...SCALARS, 'firstDeskWarmPercentOfReference.json': '0\n' })).toThrow('a limit is one whole number of bytes above zero')
+    expect(() => budgetFromFiles({ ...SCALARS, 'firstDeskWarmMs.json': '0\n' })).toThrow('a limit is one whole number of bytes above zero')
   })
 
-  it('reads the budget of a base that still has the limits of the first desk in milliseconds, and ignores them', () => {
-    expect(budgetFromFiles({ ...SCALARS, 'firstDeskColdMs.json': '1000\n', 'firstDeskWarmMs.json': '500\n' })).toEqual(budgetFromFiles(SCALARS))
+  it('reads the budget of a base that still has a limit of the first desk the load test does not read, and ignores it', () => {
+    expect(budgetFromFiles({ ...SCALARS, 'firstDeskColdMs.json': '1000\n', 'firstDeskWarmPercentOfReference.json': '200\n' })).toEqual(budgetFromFiles(SCALARS))
   })
 
   it('does not take the name of a chunk for a property of an object', () => {
