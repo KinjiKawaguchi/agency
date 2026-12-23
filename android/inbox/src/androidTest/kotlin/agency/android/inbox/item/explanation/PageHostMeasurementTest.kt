@@ -191,6 +191,8 @@ class PageHostMeasurementTest {
         lines.forEach { android.util.Log.i("PageHost", it) }
         check(places.all { it.name in found.reachedByControl }) { "the control reached no sink at ${places.filter { it.name !in found.reachedByControl }.map { it.name }}: the sinks there measure nothing" }
         check(found.reachedByHost.isEmpty()) { "the host reached a sink: ${found.reachedByHost}" }
+        // Before the rows without a control: with no name sink every row of a name is one, and the list of them would not say why.
+        unreachedNameSink(found.nameControlLookups)?.let { error(it) }
         check(found.missingPaths.isEmpty()) { "a control row did not send all the paths of its attempt (name them in pathsThatDoNotArrive): ${found.missingPaths}" }
         check(found.foreign.isEmpty()) { "control rows were given hits of another row or another kind: ${found.foreign}" }
         val actualNoControl = found.withoutControl.groupBy({ it.substringBefore('/') }, { it.substringAfter('/') }).mapValues { it.value.toSet() }
@@ -209,6 +211,7 @@ class PageHostMeasurementTest {
         val controlHits = mutableSetOf<String>()
         val withoutControl = mutableListOf<String>()
         var measured = 0
+        val nameControlLookups = mutableListOf<Int>()
         val foreign = mutableListOf<String>()
         val missingPaths = mutableListOf<String>()
         val reachedByHost = mutableListOf<String>()
@@ -237,6 +240,7 @@ class PageHostMeasurementTest {
             udp += outcome.udp
             lines += row(kind, place.name, id, sink, outcome, hasControl)
             val isHit = outcome.http > 0 || outcome.udp > 0 || outcome.dns > 0
+            if (kind == "CTL" && sink == "name") found.nameControlLookups += outcome.dns
             if (kind == "HOST" && !outcome.ran) found.notRun += key
             if (kind == "HOST" && outcome.ran && !hasControl) found.withoutControl += key
             if (kind == "HOST" && outcome.ran && isSinkRow && hasControl) found.measured++
