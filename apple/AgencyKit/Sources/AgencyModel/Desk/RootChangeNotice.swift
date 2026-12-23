@@ -69,6 +69,9 @@ public struct RootChangeNotice: Equatable, Sendable {
         let unit = change.unit.map { names.unit(org, $0) ?? $0 }
         func kpi(_ id: String) -> String { names.kpi(org, id) ?? id }
         switch change.kind {
+        case "addKpi":
+            guard let new = change.newKpi, let counted = measure(of: new), let better = direction(of: new) else { return nil }
+            return Ja.RootChanges.addKpi(kpi: new.label, unit: counted, better: better)
         case "claimSeat":
             guard let seat = change.member, let label = change.label else { return nil }
             return Ja.RootChanges.claimSeat(seat: seat, label: label)
@@ -101,6 +104,26 @@ public struct RootChangeNotice: Equatable, Sendable {
             return Ja.RootChanges.unitChange(agent: agent, unit: unit, changes: lines)
         default:
             return nil
+        }
+    }
+
+    /// What a new KPI is measured in: money by its currency's code, US dollars by name. None for a unit the app has no word for, and for money with no currency.
+    private static func measure(of kpi: HeldNewKpi) -> String? {
+        switch kpi.unit {
+        case "money": kpi.currency.map { $0 == "USD" ? Ja.RootChanges.kpiUSD : $0 }
+        case "percent": Ja.RootChanges.kpiPercent
+        case "count": Ja.RootChanges.kpiCount
+        case "ratio": Ja.RootChanges.kpiRatio
+        case "seconds": Ja.RootChanges.kpiSeconds
+        default: nil
+        }
+    }
+
+    private static func direction(of kpi: HeldNewKpi) -> String? {
+        switch kpi.goodWhen {
+        case "higher": Ja.RootChanges.kpiHigher
+        case "lower": Ja.RootChanges.kpiLower
+        default: nil
         }
     }
 
