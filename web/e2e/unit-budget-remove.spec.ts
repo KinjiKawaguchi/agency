@@ -33,7 +33,7 @@ for (const one of CASES) {
       units: budgetChart.units.map(unit => ({ unit: unit.id, spentUsd: 10, capUsd: unit.id === 'research' ? 50 : 100, state: 'ok' })),
     } }))
     await page.setViewportSize(one.viewport)
-    await page.goto(`/units/research?org=acme&tab=budget&lang=${one.locale}&theme=${one.theme}`)
+    await page.goto(`/org/acme/research?tab=budget&lang=${one.locale}&theme=${one.theme}`)
     const remove = page.getByRole('button', { name: one.word, exact: true })
     await expect(remove).toBeVisible()
     await expect(page.locator('.budget-amount').filter({ has: remove })).toContainText('$50')

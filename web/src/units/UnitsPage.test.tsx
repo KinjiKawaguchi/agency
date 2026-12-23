@@ -16,11 +16,6 @@ describe('the units page', () => {
     expect(within(tree).getByRole('button', { current: true })).toHaveTextContent(first.textContent ?? '')
   })
 
-  it('takes an org the address leaves empty for none named, and draws the account’s first', async () => {
-    renderApp({ path: '/org?org=', node: createTestNode({ chart: 'sample' }), enrolled: true })
-    expect(await screen.findByRole('group', { name: 'Tree of units' })).toBeInTheDocument()
-  })
-
   it('has the tree in a sidebar: its edge makes it wider, and hidden it stays hidden over a new visit until it is shown again', async () => {
     const user = userEvent.setup()
     const node = createTestNode({ chart: 'sample' })
@@ -55,35 +50,6 @@ describe('the addresses of the org screen', () => {
     open('/org/acme/dev')
     expect(await screen.findByRole('heading', { level: 2, name: 'Development' })).toBeInTheDocument()
     expect(within(await screen.findByRole('group', { name: 'Tree of units' })).getByRole('button', { current: true })).toHaveTextContent('Development')
-  })
-
-  it.each([
-    ['an old address with the org and the unit', '/org?org=acme&unit=dev', '/org/acme/dev', ''],
-    ['an old address that names a team, which is the unit of the same id', '/org?org=acme&team=app', '/org/acme/app', ''],
-    ['an old address that names no org: the first one’s', '/org?unit=dev', '/org/acme/dev', ''],
-    ['an address of the interim page, with its tab', '/units/dev?org=acme&tab=goal', '/org/acme/dev', 'tab=goal'],
-    ['an address of the interim page that names no org', '/units/dev', '/org/acme/dev', ''],
-    ['an old address of an org only', '/org?org=acme', '/org/acme', ''],
-    ['an address of the interim page that opens a person', '/units/dev?org=acme&person=carol', '/org/acme/dev', 'person=carol'],
-  ])('sends %s to the page of the unit', async (_name, from, to, search) => {
-    const { history } = open(from)
-    await screen.findByRole('group', { name: 'Tree of units' })
-    await waitFor(() => expect(history.location.pathname).toBe(to))
-    expect(history.location.search).not.toContain('unit=')
-    expect(history.location.search).not.toContain('team=')
-    expect(history.location.search).not.toContain('org=')
-    if (search !== '') expect(history.location.search).toContain(search)
-  })
-
-  it('takes the unit of the path over the one an old search names, and leaves a search of an org’s page that names a unit alone', async () => {
-    const first = open('/org/acme/dev?org=acme&unit=app')
-    await screen.findByRole('group', { name: 'Tree of units' })
-    await waitFor(() => expect(first.history.location.pathname).toBe('/org/acme/dev'))
-    cleanup()
-    const second = open('/org/acme?unit=dev')
-    await screen.findByRole('group', { name: 'Tree of units' })
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    expect(second.history.location.pathname).toBe('/org/acme')
   })
 
   it('has no chips and no org name for an account with one org', async () => {

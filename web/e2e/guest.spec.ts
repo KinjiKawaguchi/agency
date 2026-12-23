@@ -46,7 +46,7 @@ test('a page of the ownerâ€™s is not opened for a guest, and none of the ownerâ€
   page.on('response', (response) => {
     if (response.status() === 403) refused.push(new URL(response.url()).pathname)
   })
-  await page.goto('/costs')
+  await page.goto('/org')
   await expect(page).toHaveURL(/\/desk$/)
   await expect(page.getByText('Add a second frontend agent').first()).toBeVisible()
   expect(refused).toEqual([])
