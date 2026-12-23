@@ -4,10 +4,15 @@
 mod common;
 
 use agency_adapters::client_api::reportable_routes;
-use agency_proto::diagnostics::{StoredDiagnostic, MOST_BODY_BYTES, MOST_PAYLOADS_A_DAY};
+use agency_adapters::diagnostics::FileDiagnostics;
+use agency_core::ports::DiagnosticStore;
+use agency_proto::clock::{self, OffsetDateTime};
+use agency_proto::diagnostics::{
+    DiagnosticReport, StoredDiagnostic, MOST_BODY_BYTES, MOST_PAYLOADS_A_DAY,
+};
 use common::access::PUBLIC_HOST;
 use common::guests::{call, with_guest, CAROL};
-use common::{alice, Running, TOKEN};
+use common::{agency_in, alice, Running, TOKEN};
 use reqwest::{Client, Method, StatusCode};
 use serde_json::{json, Value};
 use std::os::unix::fs::PermissionsExt;
@@ -223,6 +228,38 @@ async fn a_report_that_is_not_the_shape_is_refused_whole_and_stores_nothing() {
         assert_eq!(response.status(), 400, "{}", String::from_utf8_lossy(&body));
     }
     assert!(kept(&alice).is_empty());
+}
+
+/// The command drops what is past its retention by the machine's clock, so the payload kept here is of now.
+#[test]
+fn agency_diagnostics_prints_what_the_data_directory_keeps() {
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("node");
+    let now = OffsetDateTime::now_utc();
+    let mut sent = report();
+    sent["payloads"][1]["from"] = json!(clock::format(now));
+    sent["payloads"][1]["to"] = json!(clock::format(now));
+    let sent: DiagnosticReport = serde_json::from_value(sent).unwrap();
+    let stored = StoredDiagnostic {
+        received_at: clock::format(now),
+        client: sent.client,
+        app: sent.app,
+        os: sent.os,
+        device_class: sent.device_class,
+        payload: sent.payloads[1].clone(),
+    };
+    FileDiagnostics::new(&data)
+        .append(now, vec![stored.clone()])
+        .unwrap();
+
+    let output = agency_in(&data)
+        .args(["diagnostics", "--json"])
+        .output()
+        .unwrap();
+
+    assert!(output.status.success(), "{output:?}");
+    let printed: StoredDiagnostic = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(printed, stored);
 }
 
 #[tokio::test]

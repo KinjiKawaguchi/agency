@@ -74,7 +74,7 @@ async fn status_says_the_release_each_runtime_reported_and_which_did_not() {
     // The org's root key stays in memory: the default store is the account's own configuration directory.
     let root_keys = std::sync::Arc::new(agency_adapters::memory::MemoryRootKeys::default());
     let overrides = Overrides {
-        root_keys: Some(root_keys),
+        root_keys: Some(root_keys.clone()),
         ..Overrides::default()
     };
     let opened = open(data.clone(), overrides).unwrap();
@@ -106,4 +106,35 @@ async fn status_says_the_release_each_runtime_reported_and_which_did_not() {
         unread.ends_with("; runtime release not read yet"),
         "{unread}"
     );
+
+    // The node starts again and reads one team, whose runtime now says a release: what the others said stays.
+    drop(opened);
+    let mut config = data.load_config().unwrap();
+    config.teams = config
+        .teams
+        .iter()
+        .map(|team| {
+            if team.team == id("silent") {
+                team_answering("silent", &describe(r#","version":"1.0.0""#))
+            } else {
+                team.clone()
+            }
+        })
+        .collect();
+    data.save_config(&config).unwrap();
+    let overrides = Overrides {
+        root_keys: Some(root_keys),
+        ..Overrides::default()
+    };
+    let opened = open(data.clone(), overrides).unwrap();
+    let _ = team_usage(&opened.node, &id("acme"), &id("silent"), Some(7)).await;
+
+    let status = status_of(&data);
+    let silent = team_line(&status, "silent");
+    assert!(
+        silent.contains("; runtime release 1.0.0, read 20"),
+        "{silent}"
+    );
+    let said = team_line(&status, "said");
+    assert!(said.contains("; runtime release 0.7.2, read 20"), "{said}");
 }
