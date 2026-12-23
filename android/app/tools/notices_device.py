@@ -112,12 +112,20 @@ class Device:
         self.shell(f"am start -W -n {ACTIVITY}")
 
     def connect(self) -> None:
-        """Starts the app afresh and gives it the node's address; it signs in with what it has kept."""
-        self.shell(f"am force-stop {PACKAGE}")
-        self.open_app()
+        """Starts an app that keeps no home and gives it the node's address; it signs in with what it has kept."""
+        self.start_afresh()
         self.press("the address field", text("Home node address"))
         self.shell(f"input text '{notices_node.ADDRESS}'")
         self.press("the connect button", text("Connect"))
+
+    def start_afresh(self) -> None:
+        self.shell(f"am force-stop {PACKAGE}")
+        self.open_app()
+
+    def reopen(self) -> None:
+        """Starts an app that keeps a home: it connects to it by itself."""
+        self.start_afresh()
+        self.connected()
 
     def connected(self) -> None:
         self.wait_for("the connected screen", text("Change home node"))

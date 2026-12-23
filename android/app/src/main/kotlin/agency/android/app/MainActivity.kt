@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
         val model = (application as AgencyApplication).hostModel
         // A tap on a notice starts the activity with its target; one that is started again by turning the screen carries the same intent, and is not a tap again.
         intent.launchedNoticeTarget(isRestored = savedInstanceState != null)?.let(model::noticeTapped)
+        model.opened()
         lifecycleScope.launch { model.state.map { it.address != null }.distinctUntilChanged().collect { if (it) askOnce() } }
         setContent { InboxTheme { HostScreen(model) } }
     }

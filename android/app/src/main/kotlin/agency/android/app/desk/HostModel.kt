@@ -42,6 +42,10 @@ internal class HostModel(
     private var retiredAdmissions: Set<String> = emptySet()
     private var retiredHomeOutboxes: Set<String> = emptySet()
     private var retiredTalkHomes: Set<String> = emptySet()
+    private var hasBeenOpened = false
+    private var keptConnection: Job? = null
+    /** The tap that waits while the kept home is read from the notices' files. */
+    private var tapForKeptHome: NoticeTarget? = null
 
     val departure by lazy {
         DisconnectGuard(viewModelScope, ::inspectDeparture) { next ->
@@ -84,9 +88,10 @@ internal class HostModel(
         else pendingAddress?.let { openConnection(it.origin) }
     }
 
-    private fun openConnection(input: String) {
+    private fun openConnection(input: String, isByItself: Boolean = false) {
         talk.reset()
-        current.value = HostState(busy = true, recoveryAddress = current.value.recoveryAddress,
+        val keptAddress = input.takeIf { isByItself }
+        current.value = HostState(busy = true, keptAddress = keptAddress, recoveryAddress = current.value.recoveryAddress,
             problem = current.value.problem?.takeIf { it == HostProblem.TALK_DISCARD })
         operation = viewModelScope.launch {
             try {
@@ -116,7 +121,7 @@ internal class HostModel(
                 openMessages(active)
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
-                current.value = HostState(problem = hostProblem(error), recoveryAddress =
+                current.value = HostState(problem = hostProblem(error), keptAddress = keptAddress, recoveryAddress =
                     pendingAddress?.origin?.takeIf { hostProblem(error) == HostProblem.KEPT_SIGN_IN || current.value.recoveryAddress != null })
             }
         }
@@ -125,10 +130,16 @@ internal class HostModel(
     /** The notice a person tapped, until the screen has opened what it names or found there is nothing to open. */
     val noticeTarget: kotlinx.coroutines.flow.StateFlow<NoticeTarget?> get() = tappedNotice
 
+    /** The app was opened. The first time, with no home connected or being connected, it connects by itself to the kept home. */
+    fun opened() {
+        if (hasBeenOpened) return
+        hasBeenOpened = true
+        if (current.value.address == null && !current.value.busy) connectToKeptHome()
+    }
+
     /**
-     * A tap on a notice. With a home connected or being connected the tap waits for the screen. With none, the app connects by itself to the home the notices were set up for, with
-     * the sign-in already kept for it and nothing else, and the tap waits for that; with no such home, or one whose kept sign-in the node refuses, it is dropped and the person
-     * is where they were.
+     * A tap on a notice. With a home connected or being connected the tap waits for the screen. With none, the app connects to the kept home as when it is opened, and the tap
+     * waits for that; with no such home, or one whose kept sign-in the node refuses, it is dropped and the person is at the connection screen.
      */
     fun noticeTapped(target: NoticeTarget) {
         val state = current.value
@@ -138,16 +149,27 @@ internal class HostModel(
             tappedNotice.value = target
             return
         }
-        val kept = notices ?: return
-        viewModelScope.launch { connectForTap(kept, target) }
+        if (notices == null) return
+        tapForKeptHome = target
+        connectToKeptHome()
     }
 
-    private suspend fun connectForTap(kept: agency.android.app.notices.HostNotices, target: NoticeTarget) {
-        val origin = withContext(io) { kept.keptHome() } ?: return
-        // The person may have begun to connect while the files were read: what they began is theirs.
-        if (current.value.address != null || current.value.busy || session != null || pendingAddress != null) return
-        tappedNotice.value = target
-        connect(origin)
+    /** Connects to the home the notices were set up for, with the sign-in already kept for it and nothing else. */
+    private fun connectToKeptHome() {
+        val kept = notices ?: return
+        if (keptConnection?.isActive == true) return
+        keptConnection = viewModelScope.launch { connectTo(kept) }
+    }
+
+    private suspend fun connectTo(kept: agency.android.app.notices.HostNotices) {
+        val origin = withContext(io) { kept.keptHome() }
+        val tap = tapForKeptHome
+        tapForKeptHome = null
+        // The person may have begun to connect while the files were read: what they began is theirs. A kept home the app itself could not reach is tried again.
+        val isPersonsOwn = pendingAddress != null && current.value.keptAddress != origin
+        if (origin == null || current.value.address != null || current.value.busy || session != null || isPersonsOwn) return
+        tappedNotice.value = tap
+        openConnection(origin, isByItself = true)
         val ended = current.first { !it.busy }
         if (ended.address != null) return
         tappedNotice.value = null
