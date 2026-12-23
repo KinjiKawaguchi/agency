@@ -4,9 +4,13 @@
 mod common;
 
 use agency_core::agent_unit_changes::apply_as_agent;
+use agency_core::orgs::amend;
 use agency_core::reorganize::Reorganization;
 use agency_core::unit_take_back::{plan, take_back};
-use agency_core::ErrorKind;
+use agency_core::{node_proofs, ErrorKind};
+use agency_proto::keys::{AccountKey, PublicKey};
+use agency_proto::org::Person;
+use agency_proto::org_nodes::{NodeProof, NodeProofMode};
 use common::agent_unit::{acme, agent_key, current, delegated_on_two_nodes as delegated};
 use common::{id, Running};
 use serde_json::json;
@@ -61,6 +65,58 @@ async fn a_take_back_returns_the_reach_to_a_version_and_suspends_the_key_in_the_
     assert_eq!(doc.unit, None, "the root key signed it");
     assert_eq!(agent_ids(&alice), ["scout"]);
     assert_eq!(alice.node.store().suspended_unit_keys(&acme()).unwrap(), [id("dev")]);
+}
+
+#[tokio::test]
+async fn a_take_back_that_removes_a_member_whose_key_a_proof_names_is_refused_until_it_names_another(
+) {
+    let (alice, _bob) = delegated(5, 0).await;
+    let before = current(&alice).body.version;
+    // A member added to the unit after `before`, and a proof that names their account key.
+    let account = AccountKey::from_seed([0x61; 32]).public();
+    amend(&alice.node, &acme(), |body| {
+        let dana = Person::new(id("dana"), "Dana", id("dana"), account.clone());
+        let dana = body.person_in(dana, Some(id("dev")));
+        body.people.push(dana);
+        Ok(())
+    })
+    .unwrap();
+    let earlier_plan = plan(&alice.node, &acme(), &id("dev"), Some(before)).unwrap();
+    let name = |key: PublicKey| {
+        let proof = NodeProof::new(NodeProofMode::Require, vec![key]);
+        let label = Some("Mac".into());
+        node_proofs::set(
+            &alice.node,
+            &acme(),
+            "https://mac.example",
+            label,
+            Some(proof),
+        )
+        .unwrap();
+    };
+    name(account.clone());
+    let version = current(&alice).body.version;
+
+    let why = "the proof of node https://mac.example names the account key of a member this version removes";
+    let at_the_plan = plan(&alice.node, &acme(), &id("dev"), Some(before)).unwrap_err();
+    let at_the_signing = take_back(&alice.node, &acme(), &id("dev"), earlier_plan).unwrap_err();
+    for error in [at_the_plan, at_the_signing] {
+        assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
+        assert!(error.to_string().contains(why), "{error}");
+        assert!(error.to_string().contains("agency unit-key-suspend"), "{error}");
+    }
+    assert_eq!(current(&alice).body.version, version, "nothing was signed");
+    assert!(alice
+        .node
+        .store()
+        .suspended_unit_keys(&acme())
+        .unwrap()
+        .is_empty());
+
+    name(AccountKey::from_seed([0x62; 32]).public());
+    let plan = plan(&alice.node, &acme(), &id("dev"), Some(before)).unwrap();
+    take_back(&alice.node, &acme(), &id("dev"), plan).unwrap();
+    assert!(current(&alice).body.member(&id("dana")).is_none());
 }
 
 #[tokio::test]

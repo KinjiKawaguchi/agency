@@ -59,6 +59,7 @@ pub mod members;
 pub mod metrics_config;
 pub mod node;
 pub mod node_accounts;
+pub mod node_proofs;
 pub mod notice;
 pub mod oidc_config;
 pub mod org_chart;
