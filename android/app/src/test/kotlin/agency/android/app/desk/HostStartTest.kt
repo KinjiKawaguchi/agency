@@ -86,6 +86,29 @@ class HostStartTest {
         assertEquals(1, notices.events.count { it == "kept" })
     }
 
+    @Test fun aNoticeTappedAfterAnOpeningThatCouldNotReachTheHomeConnectsOnceItCan() {
+        node.onInbox = { throw IllegalStateException("offline") }
+        val model = opened()
+        assertNull(model.state.value.address)
+        node.onInbox = null
+        model.noticeTapped(NoticeTarget.Devices)
+        settle()
+        assertEquals(HOME, model.state.value.address)
+        assertEquals(NoticeTarget.Devices, model.noticeTarget.value)
+    }
+
+    @Test fun aNoticeTapDoesNotReplaceAHomeThePersonAskedForAndCouldNotReach() {
+        node.onInbox = { throw IllegalStateException("offline") }
+        val model = model()
+        model.connect("https://other.example")
+        settle()
+        node.onInbox = null
+        model.noticeTapped(NoticeTarget.Devices)
+        settle()
+        assertNull(model.state.value.address)
+        assertNull(model.noticeTarget.value)
+    }
+
     @Test fun aConnectionThePersonBeginsWhileTheKeptHomeIsReadIsTheirs() {
         val model = model()
         notices.onKeptHome = { model.connect("https://other.example") }

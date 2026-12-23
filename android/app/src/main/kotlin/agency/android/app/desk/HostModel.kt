@@ -165,8 +165,9 @@ internal class HostModel(
         val origin = withContext(io) { kept.keptHome() }
         val tap = tapForKeptHome
         tapForKeptHome = null
-        // The person may have begun to connect while the files were read: what they began is theirs.
-        if (origin == null || current.value.address != null || current.value.busy || session != null || pendingAddress != null) return
+        // The person may have begun to connect while the files were read: what they began is theirs. A kept home the app itself could not reach is tried again.
+        val isPersonsOwn = pendingAddress != null && current.value.keptAddress != origin
+        if (origin == null || current.value.address != null || current.value.busy || session != null || isPersonsOwn) return
         tappedNotice.value = tap
         openConnection(origin, isByItself = true)
         val ended = current.first { !it.busy }
