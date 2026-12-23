@@ -28,6 +28,15 @@ pub struct TicketElsewhere {
     pub as_of: String,
 }
 
+/// What a node hands a team's runtime of the tickets worked on elsewhere: at most `MOST_ELSEWHERE` of them, and how many more
+/// there were.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HandedElsewhere {
+    pub tickets: Vec<TicketElsewhere>,
+    /// The entries that did not fit: 0 when the list is whole.
+    pub left_out: u32,
+}
+
 /// Whether an item reference names a ticket: `<repo>#<n>`, a repository's name (ASCII letters, digits, `.`, `_` and `-`, at
 /// most 100) and a number of an issue (1 to 10 digits, no leading zero).
 pub fn is_ticket(reference: &str) -> bool {
