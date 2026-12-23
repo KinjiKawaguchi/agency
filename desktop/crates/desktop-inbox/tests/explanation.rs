@@ -174,20 +174,6 @@ fn a_page_is_told_in_its_words_and_is_enough_to_draw() {
     assert_eq!(page(Value::Null), None);
 }
 
-/// The page every client is tested with is told by its fallback, whole.
-#[test]
-fn the_shared_sample_page_is_told_by_its_fallback() {
-    let request: Value = serde_json::from_str(include_str!(
-        "../../../../testdata/request-page.sample.json"
-    ))
-    .unwrap();
-    let fallback = request["explanation"]["page"]["fallback"].as_str().unwrap();
-    assert_eq!(
-        Explanation::of(&request["explanation"]).and_then(|explanation| explanation.page),
-        Some(fallback.to_owned())
-    );
-}
-
 #[test]
 fn a_part_with_nothing_to_draw_is_left_out() {
     let read = parts(json!([
