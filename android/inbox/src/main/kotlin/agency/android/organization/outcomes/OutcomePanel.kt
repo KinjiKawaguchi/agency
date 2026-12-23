@@ -139,7 +139,7 @@ private fun MovementLine(series: KpiSeries, from: NumberOnDay, to: Double, ui: O
     val date = ui.format.day(LocalDate.parse(from.date))
     val text = if (movement.direction == Direction.UNCHANGED) words.text("outcomes.movement.same", "base" to base, "date" to date)
         else words.text("outcomes.movement.from", "word" to words.text("outcomes.movement.${movement.direction.name.lowercase()}"),
-            "change" to ui.format.change(kpi, change), "base" to base, "date" to date)
+            "change" to ui.format.change(kpi, change), "size" to ui.format.size(kpi, change), "base" to base, "date" to date)
     val color = when (movement.quality) {
         Quality.BETTER -> MaterialTheme.colorScheme.primary
         Quality.WORSE -> LocalInboxWarningColor.current

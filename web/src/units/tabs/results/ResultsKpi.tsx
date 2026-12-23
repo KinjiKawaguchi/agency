@@ -1,6 +1,6 @@
 import type { KpiSeries } from '../../../api/outcomesApi'
 import { useI18n } from '../../../i18n'
-import { formatKpiChange, formatKpiValue, isWrittenAsZero } from './format'
+import { formatKpiChange, formatKpiChangeSize, formatKpiValue, isWrittenAsZero } from './format'
 import { movementOf } from './movement'
 import { ResultsTrend } from './ResultsTrend'
 import '../../../i18n/areas/unitResults'
@@ -45,7 +45,7 @@ function Movement({ series, from, to }: { series: KpiSeries; from: { date: strin
     <p className={`unit-results-move${movement.quality === undefined ? '' : ` is-${movement.quality}`}`}>
       {movement.direction === 'unchanged'
         ? words.same(show(from.value), fmt.shortDate(from.date))
-        : words.from(words[movement.direction], formatKpiChange(to - from.value, kpi, locale, t.durationUnits), show(from.value), fmt.shortDate(from.date))}
+        : words.from(words[movement.direction], formatKpiChange(to - from.value, kpi, locale, t.durationUnits), show(from.value), fmt.shortDate(from.date), formatKpiChangeSize(to - from.value, kpi, locale, t.durationUnits))}
       {movement.quality === undefined ? null : <b className="unit-results-quality">{words[movement.quality]}</b>}
     </p>
   )

@@ -24,9 +24,12 @@ internal class OutcomeFormat(private val locale: Locale, words: OrganizationWord
 
     fun value(kpi: OutcomeKpi, number: Double): String = figures.figure(kpi.unit, kpi.currency, number)
 
+    /** How large a change is, without its direction (4 points, 3, 1.2×), for a sentence that says the direction in words. */
+    fun size(kpi: OutcomeKpi, change: Double): String = unsigned(kpi, Math.abs(change))
+
     /** A change in the KPI's own unit, with its sign: +4 points (of a percent), −3, +1.2×. */
     fun change(kpi: OutcomeKpi, change: Double): String {
-        val shown = unsigned(kpi, Math.abs(change))
+        val shown = size(kpi, change)
         return (if (isWrittenAsZero(shown)) "" else if (change > 0) "+" else "−") + shown
     }
 
