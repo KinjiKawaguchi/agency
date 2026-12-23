@@ -5,7 +5,7 @@ use super::development_words::{time_words, Language};
 use agency_core::connectors::value_of;
 use agency_core::delivery::DayNumbers;
 use agency_core::outcomes_config::Metric;
-use agency_core::ports::{DeliveryDays, Issues};
+use agency_core::ports::{DayWait, DeliveryDays, Issues};
 use agency_proto::explanation::Part;
 
 fn metric_words(metric: Metric, language: Language) -> &'static str {
@@ -122,6 +122,38 @@ fn issue_part(issues: Issues, language: Language) -> Part {
             language,
         ),
     }
+}
+
+/// How long the requests decided on the last day with a known wait had waited.
+pub(super) fn wait_part(latest: Option<&DayWait>, language: Language) -> Part {
+    let Some(day) = latest else {
+        return text(
+            "No decision of the last 30 finished days has a known wait.",
+            "直近の終わった 30 日に、待った時間の分かる決定はありません。",
+            language,
+        );
+    };
+    let date = day.date.as_str();
+    let (title, median, counted) = match language {
+        Language::English => (
+            format!("The decisions of {date}"),
+            "Median wait for a decision",
+            "Decisions counted",
+        ),
+        Language::Japanese => (
+            format!("{date} の決定"),
+            "決定を待った時間の中央値",
+            "数えた決定",
+        ),
+    };
+    let rows = vec![
+        vec![
+            median.to_owned(),
+            time_words(day.wait.median_seconds, language),
+        ],
+        vec![counted.to_owned(), day.wait.decisions.to_string()],
+    ];
+    table(title, rows, language)
 }
 
 /// The panel of a day, a row for each of its outputs, and of the open issues.

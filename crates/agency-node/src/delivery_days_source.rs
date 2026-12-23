@@ -2,7 +2,8 @@
 use crate::bound_node::BoundNode;
 use agency_core::node::Node;
 use agency_core::plugins::delivery_days::{days_of, KeptFacts};
-use agency_core::ports::{DeliveryDays, DeliveryDaysSource, UnitUnknown};
+use agency_core::plugins::delivery_waits::waits_of;
+use agency_core::ports::{DayWait, DeliveryDays, DeliveryDaysSource, UnitUnknown};
 use agency_proto::Id;
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -24,5 +25,9 @@ impl NodeDeliveryDays {
 impl DeliveryDaysSource for NodeDeliveryDays {
     async fn days_of(&self, org: &Id, unit: &Id) -> Result<DeliveryDays, UnitUnknown> {
         days_of(&*self.node.get()?, &self.kept, org, unit).await
+    }
+
+    async fn waits_of(&self, org: &Id, unit: &Id) -> Result<Vec<DayWait>, UnitUnknown> {
+        waits_of(&*self.node.get()?, org, unit)
     }
 }

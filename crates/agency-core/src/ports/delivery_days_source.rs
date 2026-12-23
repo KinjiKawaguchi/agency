@@ -30,6 +30,21 @@ pub struct TeamDays {
     pub issues: Issues,
 }
 
+/// How long the requests decided on one finished day had waited.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Wait {
+    /// The median, over those decisions, of when it was applied minus when it was asked.
+    pub median_seconds: u64,
+    /// The decisions of the day whose wait is known.
+    pub decisions: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DayWait {
+    pub date: Date,
+    pub wait: Wait,
+}
+
 /// What is known of a unit's own team.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DeliveryDays {
@@ -45,4 +60,9 @@ pub enum DeliveryDays {
 pub trait DeliveryDaysSource: Send + Sync {
     /// What is known of the team `unit` of `org` holds. Waits at most 10 seconds for the delivery source.
     async fn days_of(&self, org: &Id, unit: &Id) -> Result<DeliveryDays, UnitUnknown>;
+
+    /// The waits of the last finished days of the team `unit` of `org` holds, oldest first, from the record of the
+    /// decisions this node applied to it; none for a day without a known wait, and none at all when this node does
+    /// not run the team.
+    async fn waits_of(&self, org: &Id, unit: &Id) -> Result<Vec<DayWait>, UnitUnknown>;
 }
