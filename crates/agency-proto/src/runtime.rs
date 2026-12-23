@@ -99,6 +99,14 @@ pub enum RuntimeCall {
         )]
         #[ts(optional)]
         tickets_elsewhere: Option<Vec<crate::elsewhere::TicketElsewhere>>,
+        /// How many entries `ticketsElsewhere` left out, since it lists at most `MOST_ELSEWHERE`. Left out when the list is whole.
+        #[serde(
+            default,
+            rename = "ticketsElsewhereLeftOut",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[ts(optional)]
+        tickets_elsewhere_left_out: Option<u32>,
     },
     /// Answered with `Decided`.
     Decide { decision: RuntimeDecision },

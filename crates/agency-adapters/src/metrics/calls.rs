@@ -438,7 +438,7 @@ impl TeamRuntime for TimedRuntime {
     fn offer_tickets_elsewhere(
         &self,
         team: &HostedTeam,
-        elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere>,
+        elsewhere: agency_proto::elsewhere::HandedElsewhere,
     ) {
         self.inner.offer_tickets_elsewhere(team, elsewhere);
     }
