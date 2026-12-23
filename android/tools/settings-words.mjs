@@ -51,6 +51,13 @@ for (const language of ['en', 'ja']) {
     'appNotices.systemOff': 'Android の設定で通知がオフです。オンにするまで、アプリを閉じているときは知らせられません。',
     'appNotices.openSettings': '設定を開く',
     // The always-connected mode (agency#5262).
+    // The agents and the accounts that only run teams on the members row and its page (agency#5347): the iPhone's words.
+    'values.peopleAndAgents': '人 {people}、エージェント {agents}',
+    'members.agents': 'エージェント',
+    'members.agentsCount': '{count} 体',
+    'members.agentsPointer': '組織の画面で見る',
+    'members.nodes': 'ノード',
+    'members.runsTeamsOnly': 'チームを動かすだけ',
     'appNotices.always': '常時接続',
     'appNotices.alwaysAbout': 'オンの間、ホームノードを約 30 秒ごとに確かめて、早く知らせます。電池を多く使います。端末が眠っている間や、端末がこの接続を止めたときは、遅れます。',
   } : {
@@ -67,6 +74,12 @@ for (const language of ['en', 'ja']) {
     'devices.requests.lead': 'A request to add a new browser or app reaches your inbox.',
     'devices.requests.open': 'Check in the inbox',
     'devices.lacking.waiting': 'Waiting for device approval',
+    'values.peopleAndAgents': 'People {people}, agents {agents}',
+    'members.agents': 'Agents',
+    'members.agentsCount': 'Agents: {count}',
+    'members.agentsPointer': 'See in Organization',
+    'members.nodes': 'Nodes',
+    'members.runsTeamsOnly': 'Runs teams only',
     'rows.appNotices': 'Notifications of this app',
     'about.appNotices': 'Notifies you also while the app is closed.',
     'appNotices.request': 'When a request is waiting for you',

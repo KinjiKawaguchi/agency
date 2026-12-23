@@ -46,11 +46,11 @@ internal class SettingsReads(
 @Composable
 internal fun HostSettings(
     enabled: Boolean, state: HostState, onOpenInbox: () -> Unit, onAddToOrg: (String) -> Unit, onChangeHome: () -> Unit = {},
-    openRow: String? = null, onAskAnswered: () -> Unit = {},
+    openRow: String? = null, onAskAnswered: () -> Unit = {}, onOpenOrganization: (() -> Unit)? = null,
 ) {
     val words = SettingsWords.forLanguage(LocalConfiguration.current.locales[0].language)
     val reads = SettingsReads(hostDevices(state), hostMembers(state), hostHistory(state), hostDestinations(state), hostPlugins(state), unitLoader(state), hostRecoveryKeys(state), hostSpeed(state))
-    SettingsScreen(settingsSections(state, words, hostVoiceRow(enabled), reads, state.decisions?.removal, onOpenInbox, rememberHeldNames(state), LocalConfiguration.current.locales[0], onAddToOrg, onChangeHome, hostAppNoticesRow(state, enabled, words)), words, enabled, openRow = openRow, onAskAnswered = onAskAnswered)
+    SettingsScreen(settingsSections(state, words, hostVoiceRow(enabled), reads, state.decisions?.removal, onOpenInbox, rememberHeldNames(state), LocalConfiguration.current.locales[0], onAddToOrg, onChangeHome, hostAppNoticesRow(state, enabled, words), onOpenOrganization), words, enabled, openRow = openRow, onAskAnswered = onAskAnswered)
 }
 
 /**
@@ -61,10 +61,11 @@ internal fun settingsSections(
     removal: agency.android.app.devices.DeviceRemovalController? = null, onOpenInbox: () -> Unit = {},
     heldNames: agency.android.client.held.HeldNames? = agency.android.client.held.HeldNames.NONE,
     locale: java.util.Locale = java.util.Locale.getDefault(), onAddToOrg: (String) -> Unit = {}, onChangeHome: () -> Unit = {}, appNotices: SettingsRow? = null,
+    onOpenOrganization: (() -> Unit)? = null,
 ): List<SettingsSection> = listOf(
     SettingsSection(SettingsGroup.SECURITY, securityRows(devicesSettingsRow(reads.devices, words, removal, orgNamesOf(state), onOpenInbox, onAddToOrg), confirmSettingsRow(state.decisions?.session, words), recoveryKeySettingsRow(reads.recoveryKeys, words))),
     SettingsSection(SettingsGroup.CONNECTIONS, listOfNotNull(accountSettingsRow(state, words, onChangeHome), nodeSettingsRow(state, words), speedSettingsRow(reads.speed, state, words, locale))),
-    SettingsSection(SettingsGroup.ORG, listOfNotNull(membersSettingsRow(reads.members, words, heldNames), historySettingsRow(reads.history, words), pluginsSettingsRow(reads.plugins, reads.unitLoader, words))),
+    SettingsSection(SettingsGroup.ORG, listOfNotNull(membersSettingsRow(reads.members, words, heldNames, onOpenOrganization), historySettingsRow(reads.history, words), pluginsSettingsRow(reads.plugins, reads.unitLoader, words))),
     SettingsSection(SettingsGroup.NOTICES, listOfNotNull(appNotices, noticesSettingsRow(reads.destinations, words))),
     SettingsSection(SettingsGroup.INPUT, listOf(voice)),
 )

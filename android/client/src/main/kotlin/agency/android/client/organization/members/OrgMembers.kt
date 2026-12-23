@@ -20,13 +20,19 @@ data class OrgMember(
 /** A seat no one has taken yet, or an external party: what to ask them about and the members who answer for them. */
 data class OrgParty(val id: String, val label: String, val department: String?, val askAbout: List<String>, val answeredBy: List<String>)
 
+/** An account that only runs teams: it is no person. */
+data class MemberNode(val id: String, val label: String)
+
 /** A change that waits for the root key's node to sign it: the node's own words for it (`what`, English), when it arrived, and the fields a screen words it from (agency#3829). */
 data class HeldChange(val id: String, val what: String, val receivedAt: Instant, val fields: agency.android.client.held.HeldFields? = null)
 
-/** What the node says of one org's people (`GET /api/orgs/{org}/members`), the owner's alone. `held` is empty when none waits. */
+/**
+ * What the node says of one org's people (`GET /api/orgs/{org}/members`), the owner's alone. `held` and `nodes` are empty when there are none. `agents` is the count of the org's agents,
+ * from its chart: `null` when the node draws no chart of an org written in units, which is a count that is not known, not none.
+ */
 data class OrgPeople(
     val org: String, val members: List<OrgMember>, val seats: List<OrgParty>, val externals: List<OrgParty>,
-    val held: List<HeldChange> = emptyList(),
+    val held: List<HeldChange> = emptyList(), val nodes: List<MemberNode> = emptyList(), val agents: Int? = null,
 )
 
 fun interface OrgMembersSource { fun read(org: String): MembersRead }
