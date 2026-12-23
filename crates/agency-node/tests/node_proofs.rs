@@ -2,11 +2,12 @@
 //! key, and a change that would change nothing, or that the definition does not take, signs none.
 mod common;
 
+use agency_core::members::remove_member;
 use agency_core::{node_proofs, units, Error, ErrorKind};
 use agency_proto::org::SignedOrg;
 use agency_proto::org_nodes::{NodeProof, NodeProofMode};
 use agency_proto::{AccountKey, Id, PublicKey};
-use common::{alice, id, Running};
+use common::{alice, id, joined_bob, Running};
 
 const MAC: &str = "https://mac.example";
 
@@ -70,4 +71,35 @@ async fn the_root_key_is_never_named_as_a_nodes_proof_key() {
     );
     assert!(said.contains("proof key"), "{said}");
     assert_eq!(current(&alice).body.version, before.version);
+}
+
+#[tokio::test]
+async fn a_member_whose_key_a_proof_names_is_not_removed_until_it_names_another() {
+    let (alice, _) = alice().await;
+    let bob = joined_bob(&alice).await;
+    units::org_shape(&alice.node, &acme()).unwrap();
+    let account = bob.node.key().public();
+    let proof = |key: PublicKey| NodeProof::new(NodeProofMode::Require, vec![key]);
+    node_proofs::set(
+        &alice.node,
+        &acme(),
+        MAC,
+        Some("Mac".into()),
+        Some(proof(account)),
+    )
+    .unwrap();
+    let before = current(&alice).body.version;
+
+    let said = refused(
+        remove_member(&alice.node, &acme(), &id("bob")),
+        ErrorKind::Conflict,
+    );
+    assert!(
+        said.contains(&format!("the proof of node {MAC} names its account key")),
+        "{said}"
+    );
+    assert_eq!(current(&alice).body.version, before, "nothing was signed");
+
+    node_proofs::set(&alice.node, &acme(), MAC, None, Some(proof(key(0xa7)))).unwrap();
+    remove_member(&alice.node, &acme(), &id("bob")).unwrap();
 }

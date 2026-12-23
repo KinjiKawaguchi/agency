@@ -11,7 +11,7 @@
 mod common;
 
 use agency_proto::about::Capability;
-use agency_proto::agent_unit_keys::check_agent_change;
+use agency_proto::agent_unit_keys::{check_agent_change, Arming};
 use agency_proto::keys::{AccountKey, PublicKey};
 use agency_proto::org::{verify_successor, Device, OrgDefinition, SignedOrg, Succession};
 use agency_proto::org_nodes::{NodeProof, NodeProofMode, OrgNode};
@@ -189,4 +189,45 @@ fn a_version_uses_the_capability_exactly_when_a_node_has_a_proof() {
             uses
         );
     }
+}
+
+/// The agent-held fixture with the node of team `night`, which the Mac runs, asked for `proof`, and nothing else.
+fn night_on_the_mac(proof: NodeProof) -> SignedOrg {
+    let base = agent_delegated(&root(), &genesis(&root()));
+    let mut body = OrgDefinition::successor_of(&base, AT.into());
+    let night = body
+        .units_mut()
+        .iter_mut()
+        .find(|one| one.id == id("night"))
+        .unwrap();
+    *night = night.clone().with_team(MAC);
+    let body = body.with_nodes(mac(Some(proof)));
+    let signed = Signed::sign(Kind::Org, body, id("alice"), &root()).unwrap();
+    assert_eq!(verify_successor(&base, &signed), Ok(Succession::Root));
+    signed
+}
+
+#[test]
+fn an_agents_key_that_takes_a_proved_team_away_waits_for_the_owner() {
+    let base = night_on_the_mac(warn(vec![node_key(1)]));
+    let mut after = OrgDefinition::successor_of(&base, AT.into());
+    let night = after
+        .units_mut()
+        .iter_mut()
+        .find(|one| one.id == id("night"))
+        .unwrap();
+    night.team = None;
+    let verdict = check_agent_change(&base.body, &after, &scout_delegation()).unwrap();
+    assert_eq!(verdict.arming, vec![Arming::TeamProof(id("night"))]);
+}
+
+#[test]
+fn an_agents_key_does_not_remove_the_member_whose_key_a_proof_names() {
+    // erin is in `ops`, the agent's unit; the key is her account key in the fixture.
+    let erin = AccountKey::from_seed([0x47; 32]).public();
+    let base = night_on_the_mac(warn(vec![erin]));
+    let mut after = OrgDefinition::successor_of(&base, AT.into());
+    after.people.retain(|person| person.id != id("erin"));
+    let why = check_agent_change(&base.body, &after, &scout_delegation()).unwrap_err();
+    assert!(why.contains("whose key the proof of node"), "{why}");
 }

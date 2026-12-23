@@ -6,6 +6,8 @@
 //! stands for something else in the definition: the root's, the recovery or sequencer key (or one a started recovery
 //! names), a key of a delegation, a device's key or a revoked one. The definition does not say which member runs a node,
 //! so which account's key it is is the root's to choose.
+use crate::client::home_node_origin;
+use crate::ids::Id;
 use crate::keys::PublicKey;
 use crate::org::OrgDefinition;
 use serde::{Deserialize, Serialize};
@@ -96,6 +98,32 @@ fn reserved_keys(definition: &OrgDefinition) -> Vec<PublicKey> {
         .chain(definition.revoked.iter())
         .cloned()
         .collect()
+}
+
+impl OrgDefinition {
+    /// The proof the runtime of team `team` asks its node for: that of the entry of `nodes[]` for the node the team runs
+    /// on, the two origins compared as `home_node_origin` writes them. None for a unit that is no team.
+    pub fn team_proof(&self, team: &Id) -> Option<&NodeProof> {
+        let origin = home_node_origin(&self.team(team)?.node)?;
+        self.node(&origin)?.proof.as_ref()
+    }
+
+    /// A proof key of this definition that was a member's account key in `before` and is no member's any more, with the
+    /// origin of the node that names it: the member left, and their key would go on being taken as the node's.
+    pub fn departed_proof_key(&self, before: &OrgDefinition) -> Option<(&str, &PublicKey)> {
+        let is_account = |definition: &OrgDefinition, key: &PublicKey| {
+            definition
+                .people
+                .iter()
+                .any(|person| person.public_key.as_ref() == Some(key))
+        };
+        self.nodes()
+            .iter()
+            .filter_map(|node| node.proof.as_ref().map(|proof| (node, proof)))
+            .flat_map(|(node, proof)| proof.keys.iter().map(move |key| (node, key)))
+            .find(|(_, key)| is_account(before, key) && !is_account(self, key))
+            .map(|(node, key)| (node.origin.as_str(), key))
+    }
 }
 
 /// The form of one node's proof, on its own: one or two Ed25519 keys (what an account key is), none twice.

@@ -34,6 +34,30 @@ pub(super) fn node_changes(
             changes.push(change(NODE, format!("remove node {}", node.origin)));
         }
     }
+    team_proof_changes(before, after, changes);
+}
+
+/// What changed of the proof each team of `before` asks its node for: a team moved, or its node's proof set, says so
+/// whatever else names it. A team taken away that was asked for one says that too.
+fn team_proof_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
+    for team in before.teams() {
+        let (was, now) = (before.team_proof(&team.id), after.team_proof(&team.id));
+        let words = match (was, now) {
+            (was, now) if was == now => continue,
+            (_, None) => format!("stop asking team {} for a node's proof", team.id),
+            (None, Some(proof)) => format!(
+                "ask team {} for its node's proof ({})",
+                team.id,
+                proof.mode.name()
+            ),
+            (Some(_), Some(proof)) => format!(
+                "change the node's proof asked of team {} ({})",
+                team.id,
+                proof.mode.name()
+            ),
+        };
+        changes.push(change(NODE, words));
+    }
 }
 
 /// What changed of one node, field by field.

@@ -147,3 +147,34 @@ fn a_proof_asked_changed_or_dropped_is_said_with_each_key_in_full() {
         )]
     );
 }
+
+#[test]
+fn a_team_that_stops_being_asked_for_its_nodes_proof_says_so() {
+    let proof = NodeProof::new(
+        NodeProofMode::Require,
+        vec![AccountKey::from_seed([2; 32]).public()],
+    );
+    let placed = |nodes: Vec<OrgNode>, at: &str| {
+        let mut body = with(nodes, 1);
+        body.units_mut()
+            .push(OrgUnit::new(id("night"), "Night").with_team(at));
+        body
+    };
+    let asked = vec![mac(None, vec![]).with_proof(Some(proof))];
+    let before = placed(asked.clone(), "https://mac.example");
+    let said = every_change(&before, &placed(asked.clone(), "https://other.example"));
+    assert!(
+        has(&said, "stop asking team night for a node's proof"),
+        "{said:?}"
+    );
+    let said = every_change(&before, &placed(vec![], "https://mac.example"));
+    assert!(
+        has(&said, "stop asking team night for a node's proof"),
+        "{said:?}"
+    );
+    let said = every_change(&placed(asked.clone(), "https://other.example"), &before);
+    assert!(
+        has(&said, "ask team night for its node's proof (require)"),
+        "{said:?}"
+    );
+}
