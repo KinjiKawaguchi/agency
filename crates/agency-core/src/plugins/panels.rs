@@ -249,6 +249,7 @@ mod tests {
                 parts: vec![],
                 translations: None,
                 measures: vec![],
+                numbers: vec![],
             },
         })
     }
@@ -295,6 +296,7 @@ mod tests {
                 Id::parse("open").unwrap(),
                 value("7"),
             )],
+            numbers: vec![],
         };
         let shown = panel_rule(&rule, &attachment, Some(&answer));
         assert_eq!(
@@ -333,6 +335,7 @@ mod tests {
                     MeasureItem::new("repo-b", value("1")),
                 ]),
             ],
+            numbers: vec![],
         };
         let broken = panel_rule(&rule, &attachment, Some(&answer("7")));
         assert_eq!(broken.state, RuleState::Broken);

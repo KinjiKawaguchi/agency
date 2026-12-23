@@ -1,9 +1,10 @@
 //! Reading what a plugin's command answered: a `read` as the explanation's parts without `mock`, and a `describe`.
 //! Any breach makes the whole answer bad: the node shows the reason `badAnswer`, never the plugin's words.
+use super::numbers::{check_outputs, is_one_a_day};
 use super::settings::check_setting;
 use super::{
-    Description, Measure, MeasureItem, ReadAnswer, Translations, MAX_ITEM_NAME, MAX_LABEL,
-    MAX_MEASURES, MAX_MEASURE_ITEMS, MAX_RULES, MAX_SETTINGS,
+    Description, Measure, MeasureItem, PluginNumber, ReadAnswer, Translations, MAX_ITEM_NAME,
+    MAX_LABEL, MAX_MEASURES, MAX_MEASURE_ITEMS, MAX_NUMBERS, MAX_RULES, MAX_SETTINGS,
 };
 use super::{MAX_VERSION, PROTOCOL};
 use crate::explanation::{limits, Part, PART_TYPES};
@@ -56,14 +57,39 @@ pub fn read_answer(bytes: &[u8], keys: &[&str]) -> Result<ReadAnswer, BadAnswer>
         .map(with_printable_names)
         .collect::<Vec<_>>();
     check_measures(&measures)?;
+    let numbers = numbers_of(&value)?;
     kept(
         ReadAnswer {
             parts,
             translations,
             measures,
+            numbers,
         },
         keys,
     )
+}
+
+/// The `numbers` of an answer, none when it has no such member.
+fn numbers_of(value: &Value) -> Result<Vec<PluginNumber>, BadAnswer> {
+    let Some(numbers) = value.get("numbers") else {
+        return Ok(vec![]);
+    };
+    let numbers: Vec<PluginNumber> = serde_json::from_value(numbers.clone()).map_err(|_| {
+        BadAnswer::Malformed(
+            "the numbers are not a list of an output, a date and a value in its one form".into(),
+        )
+    })?;
+    if numbers.len() > MAX_NUMBERS {
+        return Err(BadAnswer::OverLimit(format!(
+            "more than {MAX_NUMBERS} numbers"
+        )));
+    }
+    if !is_one_a_day(&numbers) {
+        return Err(BadAnswer::Malformed(
+            "an output has two numbers for one day".into(),
+        ));
+    }
+    Ok(numbers)
 }
 
 /// A `read` answer of a command: as `read_answer` reads one, but with no `translations`, which only a plugin built
@@ -353,7 +379,7 @@ impl Description {
                 return Err("a rule is named twice".into());
             }
         }
-        Ok(())
+        check_outputs(&self.outputs)
     }
 }
 
