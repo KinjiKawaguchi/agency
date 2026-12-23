@@ -38,6 +38,7 @@ fn member(body: &OrgDefinition, person: &Person, guests: &[Guest], org: &Id) -> 
         label: person.label.clone(),
         role: person.role,
         department: body.department_of(person),
+        unit: body.placed_unit_of(person),
         is_hosted: person.is_hosted(),
         has_sign_in,
         devices: person.devices.iter().map(device).collect(),
@@ -51,6 +52,7 @@ fn seats(body: &OrgDefinition) -> Vec<OrgParty> {
             id: seat.id.clone(),
             label: seat.label.clone(),
             department: body.seat_department(seat),
+            unit: body.placed_seat_unit(seat),
             ask_about: seat.ask_about.clone(),
             answered_by: seat.relays.clone(),
         })
@@ -64,10 +66,16 @@ fn externals(body: &OrgDefinition) -> Vec<OrgParty> {
             id: external.id.clone(),
             label: external.label.clone(),
             department: None,
+            unit: None,
             ask_about: external.ask_about.clone(),
             answered_by: external.relays.clone(),
         })
         .collect()
+}
+
+/// Whether `reader` reads the org's people: every member but an answerer.
+pub(crate) fn reads_people(reader: &Person) -> bool {
+    reader.role != Role::Answerer
 }
 
 /// The org's members with their devices, its open seats and external parties, and the changes that wait for
@@ -75,7 +83,7 @@ fn externals(body: &OrgDefinition) -> Vec<OrgParty> {
 /// when they are an answerer there, who reads nothing of the org's people.
 pub fn org_members(node: &Node, org: &Id) -> Result<OrgMembers> {
     let (doc, owner) = membership(node, org)?;
-    if owner.role == Role::Answerer {
+    if !reads_people(&owner) {
         return Err(Error::new(
             ErrorKind::Forbidden,
             "an answerer does not read the org's members",

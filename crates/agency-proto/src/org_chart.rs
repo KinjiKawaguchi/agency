@@ -129,6 +129,19 @@ pub struct ChartMember {
     pub team: Option<Id>,
 }
 
+/// A seat on the chart: a place in the org that no one has taken. It is not a member: it counts in no unit's
+/// `holds`, and no one reports to it or from it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct ChartSeat {
+    pub id: Id,
+    pub label: String,
+    /// The unit it is placed in (`ChartUnit::id`). Left out for a seat placed in no unit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<Id>,
+}
+
 /// `GET /api/orgs/<org>/chart`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -163,6 +176,11 @@ pub struct OrgChart {
     pub units: Vec<ChartUnit>,
     /// Every person and agent drawn: not a seat, an external party or a node account.
     pub members: Vec<ChartMember>,
+    /// The seats no one has taken, in the definition's order, `[]` when there are none. Left out for a reader who
+    /// does not read the org's people (an answerer), and by a node older than this field: a client reads that as
+    /// "not known", never as "no seats".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seats: Option<Vec<ChartSeat>>,
 }
 
 impl OrgChart {
@@ -199,6 +217,7 @@ impl OrgChart {
                 return Err(format!("{} is listed twice", member.id));
             }
         }
+        self.check_seats(&unit_at, &member_at)?;
         let known_member = |id: &Id, what: &str| {
             member_at
                 .contains_key(id)
@@ -392,6 +411,29 @@ impl OrgChart {
 }
 
 impl OrgChart {
+    /// Each seat has an id of its own, that no member has, and names a unit of the chart or none.
+    fn check_seats(
+        &self,
+        unit_at: &std::collections::HashMap<&Id, usize>,
+        member_at: &std::collections::HashMap<&Id, &ChartMember>,
+    ) -> Result<(), String> {
+        let mut seen = std::collections::HashSet::new();
+        for seat in self.seats.iter().flatten() {
+            if member_at.contains_key(&seat.id) || !seen.insert(&seat.id) {
+                return Err(format!("{} is listed twice", seat.id));
+            }
+            if let Some(unit) = &seat.unit {
+                if !unit_at.contains_key(unit) {
+                    return Err(format!(
+                        "seat {} is in unit {unit}, which the chart does not have",
+                        seat.id
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Each target names a KPI of `kpis` once in its unit, and `kpis` lists those and no other, each once.
     fn check_targets(&self) -> Result<(), String> {
         let mut named = std::collections::HashSet::new();
@@ -806,5 +848,57 @@ mod tests {
             c.units[at].holds.agents = 9;
         })
         .contains("holds"));
+    }
+
+    fn seat(name: &str, unit: Option<&str>) -> ChartSeat {
+        ChartSeat {
+            id: id(name),
+            label: name.into(),
+            unit: unit.map(id),
+        }
+    }
+
+    /// The sample with `seats` in place of its own.
+    fn seated(seats: Vec<ChartSeat>) -> OrgChart {
+        let mut chart = sample();
+        chart.seats = Some(seats);
+        chart
+    }
+
+    #[test]
+    fn a_seat_is_in_a_unit_of_the_chart_or_in_none() {
+        let placed = seated(vec![seat("new-one", Some("app")), seat("new-two", None)]);
+        assert_eq!(placed.check(), Ok(()));
+        assert!(
+            seated(vec![seat("new-one", Some("nowhere"))])
+                .check()
+                .is_err(),
+            "a unit the chart does not have"
+        );
+    }
+
+    #[test]
+    fn a_seat_has_an_id_of_its_own() {
+        let member = sample().members[0].id.to_string();
+        assert!(
+            seated(vec![seat(&member, None)]).check().is_err(),
+            "a member's id"
+        );
+        assert!(
+            seated(vec![seat("new-one", None), seat("new-one", Some("app"))])
+                .check()
+                .is_err(),
+            "two seats of one id"
+        );
+    }
+
+    #[test]
+    fn a_chart_that_gives_no_seats_is_told_apart_from_one_that_has_none() {
+        let mut chart = sample();
+        chart.seats = None;
+        let not_given = serde_json::to_value(&chart).unwrap();
+        assert_eq!(not_given.get("seats"), None);
+        let none_there = serde_json::to_value(seated(vec![])).unwrap();
+        assert_eq!(none_there.get("seats"), Some(&serde_json::json!([])));
     }
 }
