@@ -45,7 +45,7 @@ import kotlinx.coroutines.Dispatchers
 internal fun MemberPage(chart: OrganizationChart, memberId: String, via: String?, isRootNode: Boolean?,
     onBack: () -> Unit, onOpenUnit: (String) -> Unit, states: UnitStates? = null, reads: CoroutineContext = Dispatchers.IO,
     clock: Clock = Clock.systemUTC(), tasks: UnitTasks? = null, onOpenTasks: (String, String) -> Unit = { _, _ -> },
-    links: UnitTalkLinks? = null) {
+    links: UnitTalkLinks? = null, onOpenInbox: (() -> Unit)? = null) {
     val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
     val member = chart.members.find { it.id == memberId }
     val from = chart.units.find { it.id == via }?.let { shownLabel(it.label) } ?: words.text("page.back")
@@ -67,7 +67,7 @@ internal fun MemberPage(chart: OrganizationChart, memberId: String, via: String?
         val ticketsReading = rememberTasksReading(tasks, chart.org, true, taskAttempt, reads)
         Text(kindLine(member, reading, words), color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (states != null) MemberNow(member, chart.viewer == member.id, reading, recentSectionFor(chart, member, now, ticketsReading, clock), words)
-        if (states != null && chart.viewer == member.id) WaitingOnYou(chart, states, words, reads)
+        if (states != null && chart.viewer == member.id) WaitingOnYou(chart, states, words, reads, onOpenInbox)
         val held = heldReadingOf(member, reading, ticketsReading)
         if (states != null && held != null) HeldTasks(chart, member, held, words, { taskAttempt++ }, onOpenTasks)
         Places(chart, member, words, onOpenUnit)

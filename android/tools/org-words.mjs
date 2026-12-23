@@ -99,7 +99,7 @@ for (const language of ['en', 'ja']) {
     'person.recent.unread': person.recent.unread(['{teams}']),
     ...Object.fromEntries(['title', 'empty', 'noProject', 'unnamed', 'unnamedMember'].map(key => [`person.held.${key}`, person.held[key]])),
     'person.held.unread': person.held.unread(['{teams}']),
-    ...Object.fromEntries(['title', 'none'].map(key => [`person.waiting.${key}`, person.now.waiting[key]])),
+    ...Object.fromEntries(['title', 'none', 'inbox'].map(key => [`person.waiting.${key}`, person.now.waiting[key]])),
     ...counted('person.waiting.some', count => person.now.waiting.some(count, ['{teams}'])),
     'person.waiting.team': person.now.waiting.team('{team}', '{count}'),
     'person.waiting.partial': person.now.waiting.partial(['{teams}']),

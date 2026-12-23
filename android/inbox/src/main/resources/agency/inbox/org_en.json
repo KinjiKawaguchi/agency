@@ -232,6 +232,7 @@
   "person.held.unread": "{teams} could not be read, so what they hold there is not known.",
   "person.waiting.title": "Requests for you",
   "person.waiting.none": "No requests are waiting for your answer.",
+  "person.waiting.inbox": "See them in the Inbox",
   "person.waiting.some.one": "1 request is waiting for your answer ({teams}).",
   "person.waiting.some.many": "{count} requests are waiting for your answer ({teams}).",
   "person.waiting.team": "{count} in {team}",
