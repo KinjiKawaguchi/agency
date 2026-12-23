@@ -519,7 +519,8 @@ jobs:
         background: true
         run: |
           export APKS_BUILT_FILE="$ANDROID_OUTPUT_DIR/apks-built"
-          python3 android/tools/sdkmanager_retry.py "emulator" "system-images;android-35;google_apis;x86_64"
+          timeout --kill-after=30 600 python3 android/tools/sdkmanager_retry.py "emulator" "system-images;android-35;google_apis;x86_64" \
+            || { echo '::error::The emulator and its system image were not installed within 10 minutes, or the install failed'; exit 1; }
           android/app/tools/notices-emulator.sh
       - name: Build the app and its sign-in step
         run: |
