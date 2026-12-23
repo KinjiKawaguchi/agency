@@ -44,7 +44,9 @@ class UnitOutcomesRouteTest {
         compose.onNode(results).performClick()
         compose.onNode(results).assertIsSelected()
         compose.onNodeWithTag("outcomes-panel").assertExists()
-        compose.onNodeWithTag("outcome-revenue").assertExists()
+        // The unit has a target for activation alone.
+        compose.onNodeWithTag("outcome-activation").assertExists()
+        compose.onNodeWithTag("outcome-revenue").assertDoesNotExist()
         assertEquals(listOf("acme" to 90), asked)
         compose.onNodeWithText("State").performClick()
         compose.onNodeWithTag("outcomes-panel").assertDoesNotExist()
@@ -71,7 +73,7 @@ class UnitOutcomesRouteTest {
         compose.onNode(results).performClick()
         compose.onNodeWithTag("outcomes-failed").assertExists()
         compose.onNodeWithTag("outcomes-retry").performClick()
-        compose.waitUntil { compose.onAllNodesWithTag("outcome-revenue").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil { compose.onAllNodesWithTag("outcome-activation").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("outcomes-failed").assertDoesNotExist()
         assertEquals(2, asked.size)
     }

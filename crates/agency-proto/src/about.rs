@@ -262,6 +262,8 @@ capabilities! {
     FundingReads "fundingReads" Feature r#"A node's funding for the accounts its owner lists in `federation.fundingReaders`: `GET /fed/v1/orgs/<org>/funding` (see "Funding" in protocol.md). A home node asks only the nodes that list it."#;
     History "history" Feature r#"An org's change history for the node's owner: `GET /api/orgs/<org>/history`, the entries of `agency audit --json`."#;
     HostedMembers "hostedMembers" SignedField r#"`people[].hostedBy`: a member with no node of its own, hosted by the root's node, with no `publicKey`."#;
+    KpiChanges "kpiChanges" Feature r#"The owner's app states a new KPI of the org (`kpis[]`): `POST /api/orgs/<org>/kpis`, which the root's node holds for `agency root-sign` as it does a target (see "A KPI, from the owner's client" in protocol.md)."#;
+    KpiSources "kpiSources" Feature r#"A KPI that takes its numbers from an output of an attached plugin: `GET /api/orgs/<org>/kpi-sources` and `PUT`/`DELETE /api/orgs/<org>/kpis/<kpi>/source`, and `outputs` of each plugin in `GET /api/plugins` (see "A KPI's numbers from a plugin" in protocol.md). A client offers the link only toward a node that lists it; an older node answers 404."#;
     LoopbackSignIn "loopbackSignIn" Feature r#"The desktop app's sign-in: the handoff's `via=loopback` with a port, confirmed by the owner on a page of the node before the redirect to `http://127.0.0.1:<port>/callback` (see "App sign-in" in protocol.md). It says the release knows it, not that the owner set `access.allowLoopbackSignIn`: until then `via=loopback` answers 400, naming the setting."#;
     Members "members" Feature r#"The org's members, their devices, its open seats and its held changes, for the owner: `GET /api/orgs/<org>/members`."#;
     MessagesFromAgents "messagesFromAgents" Feature r#"Agent messages between teams (agency#1373): `POST /fed/v1/teams/<org>/<team>/agent-notices/<fromTeam>/<id>`, which the node takes only after it has read the message back from the node the definition places `fromTeam` on, and `GET /fed/v1/teams/<org>/<team>/agent-messages/<id>`, where it gives back what an agent of its own team wrote (see "Agent messages" in protocol.md). A node that does not list it answers both with the 404 of a route it does not have."#;
@@ -819,6 +821,9 @@ mod tests {
             let mut about = sample();
             about.node = "x".repeat(MAX_TEXT);
             about.capabilities = vec!["a".into(); MAX_ENTRIES];
+            about.contracts.federation = vec![1; MAX_ENTRIES];
+            about.contracts.signed_text = vec![1; MAX_ENTRIES];
+            about.contracts.runtime = vec![1; MAX_ENTRIES];
             about
         };
         assert_eq!(at_limit().check(), Ok(()), "the limits are inclusive");

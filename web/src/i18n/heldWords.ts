@@ -14,6 +14,11 @@ export interface HeldChangeWords {
   setUnitBudget: (unit: string, usd: number) => string
   changeUnitBudget: (unit: string, from: number, to: number) => string
   clearUnitBudget: (unit: string, usd: number) => string
+  addKpi: (kpi: string, unit: string, better: string) => string
+  /** What a new KPI is measured in, as its sentence says it. Money is said by its currency code, and US dollars (`usd`) by name. */
+  kpiUnits: Record<'percent' | 'count' | 'ratio' | 'seconds' | 'usd', string>
+  /** Which way a new KPI is better. */
+  kpiBetter: Record<'higher' | 'lower', string>
   talkWithBrowsers: (team: string) => string
   talkWithHardwareOnly: (team: string) => string
   /** The frame of a unit's change an agent signed, with the node's own English lines (`changes`, joined with `; `) after it, unchanged. */

@@ -1,8 +1,8 @@
 //! A request's explanation, drawn as the web draws it (`web/src/desk/inbox/explanation/ExplanationView.tsx`,
 //! `PartViews.tsx` and `MockFrame.tsx`): the author's own text in the app's plain text styles, never a control and
 //! never in the app's own alert or confirmation looks. A caution is told as the author's. The web addresses in the
-//! author's free text are links, only through `linked_text` (agency#2307); the labels of a change and of bars, and a
-//! mock, have none.
+//! author's free text are links, only through `linked_text` (agency#2307); the labels of a change and of bars, a page
+//! and a mock have none.
 use super::InboxView;
 use super::linked_text::linked_text;
 use desktop_components::Prose;
@@ -33,13 +33,14 @@ fn kind(part: &Part) -> &'static str {
     }
 }
 
-/// An author's text, its lines kept, with no link: what a mock says.
+/// An author's text, its lines kept, with no link: what a page or a mock says.
 fn plain_text(text: &str) -> Div {
     div().whitespace_normal().child(Prose::new(text.to_owned()))
 }
 
 impl InboxView {
-    /// The body of the first post: the summary, the background and the parts, in the order the author gave them.
+    /// The body of the first post: the summary, what the page says, the background and the parts, in the order
+    /// the author gave them.
     pub(super) fn explanation(
         &self,
         explanation: &Explanation,
@@ -59,6 +60,9 @@ impl InboxView {
                         .text_base()
                         .font_weight(FontWeight::SEMIBOLD),
                 )
+            })
+            .when_some(explanation.page.as_deref(), |el, fallback| {
+                el.child(self.page(fallback, author, cx))
             })
             .when_some(
                 self.background(&explanation.background, cx),
@@ -315,6 +319,29 @@ impl InboxView {
             .child(div().flex().flex_col().child(head).children(body))
     }
 
+    /// The line that says an author's page or mock is not drawn here, before its words.
+    fn not_drawn(note: &'static str, cx: &Context<Self>) -> Div {
+        div()
+            .text_color(cx.theme().muted_foreground)
+            .whitespace_normal()
+            .child(Prose::new(note))
+    }
+
+    /// The request's page, told in its words as the web tells one it could not draw: the app draws no HTML.
+    fn page(&self, fallback: &str, author: &str, cx: &Context<Self>) -> Div {
+        div()
+            .debug_selector(|| "inbox-exp-page".into())
+            .flex()
+            .flex_col()
+            .gap_2()
+            .pt_3()
+            .border_t_1()
+            .border_color(cx.theme().border)
+            .child(Self::exp_title(self.words.page(author), cx))
+            .child(Self::not_drawn(self.words.page_not_drawn(), cx))
+            .child(plain_text(fallback).debug_selector(|| "inbox-exp-page-fallback".into()))
+    }
+
     /// A mock, told in its words as the web tells one it could not draw: the app draws no HTML.
     fn mock(
         &self,
@@ -333,12 +360,7 @@ impl InboxView {
                     .whitespace_normal()
                     .child(Prose::new(title.to_owned()))
             }))
-            .child(
-                div()
-                    .text_color(cx.theme().muted_foreground)
-                    .whitespace_normal()
-                    .child(Prose::new(self.words.mock_not_drawn())),
-            )
+            .child(Self::not_drawn(self.words.mock_not_drawn(), cx))
             .child(
                 plain_text(fallback).debug_selector(move || format!("inbox-exp-{index}-fallback")),
             )

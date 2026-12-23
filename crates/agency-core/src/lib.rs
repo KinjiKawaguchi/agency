@@ -50,6 +50,7 @@ pub mod held_approvals;
 pub mod invites;
 pub mod kept;
 mod kept_versions;
+pub mod kpi_changes;
 pub mod kpis;
 pub mod label_look;
 pub mod local_reach;

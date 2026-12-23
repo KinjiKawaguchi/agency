@@ -23,6 +23,9 @@ import agency.android.organization.member.NowReading
 import agency.android.organization.member.RecentTeam
 import agency.android.organization.member.recentSectionOf
 import agency.android.organization.state.FlowReading
+import agency.android.organization.state.UnitTalkLinks
+import agency.android.client.reading.Reading
+import agency.android.client.talk.TalkableAgent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import java.time.Instant
@@ -46,6 +49,11 @@ private val memberChart = OrganizationChart("acme", "Acme", 1, 2, null, "alice",
 }
 
 @PreviewTest @PhonePreviews @Composable fun MemberPageAgent() = ShowMember("builder", false)
+
+@PreviewTest @PhonePreviews @Composable fun MemberPageAgentToTalkTo() = InboxTheme {
+    val listed = TalkableAgent("acme", "dev", "開発", "builder", "ビルダー", false, orgAgent = "builder")
+    MemberPage(memberChart, "builder", "product", false, {}, {}, links = UnitTalkLinks(Reading.Complete(listOf(listed))) {})
+}
 @PreviewTest @PhonePreviews @Composable fun MemberPageViewerOnTheRootNode() = ShowMember("alice", true)
 @PreviewTest @PhonePreviews @Composable fun MemberPageNotFound() = ShowMember("nobody", false)
 

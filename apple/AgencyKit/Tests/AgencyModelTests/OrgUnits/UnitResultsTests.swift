@@ -66,7 +66,7 @@ struct UnitResultsTests {
           arguments: [("higher", Movement.Tone.better, Ja.Outcomes.better), ("lower", .worse, Ja.Outcomes.worse)])
     func rise(goodWhen: String, tone: Movement.Tone, word: String) throws {
         let move = try #require(try row(goodWhen: goodWhen, before: 3, points: [("2026-11-20", 7)]).move)
-        #expect(move.sentence == Ja.Outcomes.movementFrom(Ja.Outcomes.rose, change: "+4", base: "3", day: "10月31日"))
+        #expect(move.sentence == "10月31日の3から4上がった。")
         #expect(move.tone == tone && move.toneWord == word)
     }
 
@@ -74,14 +74,14 @@ struct UnitResultsTests {
           arguments: [("higher", Movement.Tone.worse, Ja.Outcomes.worse), ("lower", .better, Ja.Outcomes.better)])
     func fall(goodWhen: String, tone: Movement.Tone, word: String) throws {
         let move = try #require(try row(goodWhen: goodWhen, before: 9, points: [("2026-11-20", 7)]).move)
-        #expect(move.sentence == Ja.Outcomes.movementFrom(Ja.Outcomes.fell, change: "\u{2212}2", base: "9", day: "10月31日"))
+        #expect(move.sentence == "10月31日の9から2下がった。")
         #expect(move.tone == tone && move.toneWord == word)
     }
 
     @Test("a number that did not move says so, with no better or worse; a KPI that does not say which way is better colours nothing")
     func neutral() throws {
         let same = try #require(try row(before: 7, points: [("2026-11-20", 7)]).move)
-        #expect(same.sentence == Ja.Outcomes.movementSame(base: "7", day: "10月31日") && same.toneWord == nil && same.tone == .neutral)
+        #expect(same.sentence == "10月31日の7から変わっていません。" && same.toneWord == nil && same.tone == .neutral)
         let unknown = try #require(try row(goodWhen: "sideways", before: 3, points: [("2026-11-20", 7)]).move)
         #expect(unknown.toneWord == nil && unknown.tone == .neutral && unknown.sentence.contains(Ja.Outcomes.rose))
     }

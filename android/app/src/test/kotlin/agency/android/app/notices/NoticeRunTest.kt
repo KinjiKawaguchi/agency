@@ -87,7 +87,7 @@ class NoticeRunTest {
         home.write(address.origin)
         val credentials = signedIn()
         val refusing = FakeNode().apply { onInbox = { throw agency.android.client.node.NodeFailure(agency.android.client.node.Failure.NOT_ADMITTED) } }
-        assertEquals(NoticeRunResult.Stopped, run(credentials, refusing))
+        assertEquals(NoticeRunResult.Refused, run(credentials, refusing))
         assertEquals(0, credentials.removals)
         assertEquals(0, credentials.writes)
         assertTrue(posted.isEmpty())

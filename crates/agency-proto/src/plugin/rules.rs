@@ -149,6 +149,7 @@ mod tests {
             parts: vec![],
             translations: None,
             measures: vec![Measure::new(Id::parse("high").unwrap(), value(measure))],
+            numbers: vec![],
         }
     }
 
@@ -225,6 +226,7 @@ mod tests {
             parts: vec![],
             translations: None,
             measures: vec![],
+            numbers: vec![],
         };
         assert_eq!(
             evaluate(&at_most, Some(&value("0")), Some(&other)),

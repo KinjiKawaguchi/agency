@@ -1,5 +1,7 @@
 //! The answers and the body of the Client API's plugin routes ("The routes" under "Plugins"). Every one is the owner's.
-use super::{Beyond, RuleKind, RuleSpec, RuleState, RuleUnit, SettingSpec, SettingValue};
+use super::{
+    Beyond, OutputSpec, RuleKind, RuleSpec, RuleState, RuleUnit, SettingSpec, SettingValue,
+};
 use crate::explanation::Part;
 use crate::ids::Id;
 use crate::target::TargetValue;
@@ -37,7 +39,8 @@ pub struct UnitOf {
 }
 
 /// An available plugin. `keys` is left out when the node could not tell, which means the keys cannot be read, never that
-/// the plugin has none. `version`, `settings` and `rules` are its last `describe`'s; `label` and `reads` its entry's.
+/// the plugin has none. `version`, `settings`, `rules` and `outputs` are its last `describe`'s; `label` and `reads` its
+/// entry's.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, optional_fields)]
@@ -53,6 +56,8 @@ pub struct PluginEntry {
     pub keys: Option<Vec<PluginKey>>,
     pub settings: Vec<SettingSpec>,
     pub rules: Vec<RuleSpec>,
+    /// The numbers it can give a KPI day by day.
+    pub outputs: Vec<OutputSpec>,
     /// At most 100, in every org of the account, on or off.
     pub attached_to: Vec<UnitOf>,
 }
@@ -115,6 +120,36 @@ pub struct PluginAttachment {
     pub limits: Vec<RuleLimit>,
     pub on_broken: Vec<OnBroken>,
     pub every_seconds: u32,
+}
+
+/// The body of `PUT /api/orgs/<org>/kpis/<kpi>/source`: the output of the plugin attached to `unit` that the KPI takes
+/// its numbers from. An unknown member is refused (400).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct KpiSourceInput {
+    pub unit: Id,
+    pub plugin: Id,
+    pub output: Id,
+}
+
+/// A KPI that takes its numbers from an output of an attached plugin.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KpiSource {
+    pub kpi: Id,
+    pub unit: Id,
+    pub plugin: Id,
+    pub output: Id,
+}
+
+/// `GET /api/orgs/<org>/kpi-sources`, sorted by KPI: those of the KPIs and units the definition names.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KpiSourceList {
+    pub sources: Vec<KpiSource>,
 }
 
 /// How often an attachment is read: 300 to 86,400 seconds, 3,600 when left out.

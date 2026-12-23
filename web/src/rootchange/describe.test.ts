@@ -1,6 +1,7 @@
 import { en } from '../i18n/en'
 import { ja } from '../i18n/ja'
-import type { HeldChange } from './changes'
+import type { Me } from '../api/clientApi'
+import { rootChangesOf, type HeldChange } from './changes'
 import { describeChange } from './describe'
 import { NO_NAMES, type HeldNames } from './names'
 
@@ -22,6 +23,35 @@ const NAMES: HeldNames = {
   budget: (org, unit) => (org === 'acme' && unit === 'web' ? 300 : undefined),
   isReading: () => false,
 }
+
+describe('what a held addition of a KPI says (agency#5370)', () => {
+  const add = (newKpi: HeldChange['newKpi']) => change({ kind: 'addKpi', newKpi })
+  const count = { label: '登録者数', unit: 'count', goodWhen: 'higher' } as const
+
+  it('names the KPI, its unit and which way is better, in Japanese and never in the node’s English', () => {
+    expect(describeChange(add(count), JA)).toBe('組織の KPI「登録者数」を足す（単位: 件、高いほどよい）')
+    expect(describeChange(add({ ...count, unit: 'percent', goodWhen: 'lower' }), JA)).toBe('組織の KPI「登録者数」を足す（単位: %、低いほどよい）')
+    expect(describeChange(add({ ...count, unit: 'ratio' }), JA)).toContain('単位: 倍')
+    expect(describeChange(add({ ...count, unit: 'seconds' }), JA)).toContain('単位: 秒')
+    expect(describeChange(add({ label: 'Revenue', unit: 'money', currency: 'USD', goodWhen: 'higher' }), JA)).toContain('単位: ドル')
+    expect(describeChange(add({ label: 'Revenue', unit: 'money', currency: 'JPY', goodWhen: 'higher' }), JA)).toContain('単位: JPY')
+  })
+
+  it('does not wait for the definition’s names, which it does not use', () => {
+    expect(describeChange(add(count), JA, { ...NAMES, isReading: () => true })).toContain('登録者数')
+  })
+
+  it('reads the KPI from the node’s answer, and leaves the node’s words where a part is missing or unknown', () => {
+    const read = (newKpi: unknown) => describeChange(rootChangesOf({ rootChanges: [{ ...base, kind: 'addKpi', what: 'the node’s english', newKpi }] } as unknown as Me)[0]!, JA)
+    expect(read({ id: 'kpi-1', kind: 'product', ...count })).toBe('組織の KPI「登録者数」を足す（単位: 件、高いほどよい）')
+    const unread = [undefined, 'count', { ...count, label: '' }, { ...count, unit: 'kilograms' }, { ...count, unit: 'money' }, { ...count, goodWhen: 'sideways' }]
+    for (const newKpi of unread) expect(read(newKpi)).toBe('the node’s english')
+  })
+
+  it('stays the node’s English where the language has no words for it', () => {
+    expect(describeChange(add(count), EN)).toBe('the node’s english')
+  })
+})
 
 describe('what a held change says in Japanese, from its kind and fields (agency#3829)', () => {
   it('keeps the four sentences the page has always had', () => {

@@ -1,10 +1,15 @@
 package agency.android.organization.outcomes
 
+import agency.android.client.organization.ChartKpi
+import agency.android.client.organization.ChartTarget
+import agency.android.client.organization.OrganizationChart
 import agency.android.client.organization.outcomes.*
 import agency.android.client.reading.Reading
 import agency.android.inbox.LocalInboxWarningColor
 import agency.android.organization.OrganizationWords
 import agency.android.organization.budget.Muted
+import agency.android.organization.goal.GoalFormat
+import agency.android.organization.goal.goalsOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -25,26 +30,34 @@ import java.time.LocalDate
 internal data class OutcomeUi(val words: OrganizationWords, val format: OutcomeFormat, val onRetry: () -> Unit)
 
 /**
- * The org's KPIs and how they stand: the numbers are the org's, not the unit's. Each KPI says which way is better, its latest number, how it
- * moved from the number before the period and its trend. Loading and failure are the tab's own; the owner alone reads the numbers, so a node
- * that refuses them takes the tab away before this is drawn.
+ * The KPIs the unit has a target for and how they stand: the target is the unit's, the numbers are the whole org's. Each KPI says its target,
+ * which way is better, its latest number, how it moved from the number before the period and its trend. An org with no KPI and a unit with no
+ * target say so, with nothing read for them. Loading and failure are the tab's own; the owner alone reads the numbers, so a node that refuses
+ * them takes the tab away before this is drawn.
  */
 @Composable
-internal fun UnitOutcomesPanel(reading: OutcomesReading, onRetry: () -> Unit) {
+internal fun UnitOutcomesPanel(chart: OrganizationChart, unit: String, reading: OutcomesReading, onRetry: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     val words = remember(locale) { OrganizationWords.forLanguage(locale.language) }
     val ui = OutcomeUi(words, remember(locale, words) { OutcomeFormat(locale, words) }, onRetry)
+    val targets = remember(chart, unit) { goalsOf(chart, unit).mapNotNull { goal -> goal.own?.let { goal.kpi to it } } }
+    val goalFormat = remember(locale, words) { GoalFormat(locale, words) }
     Column(Modifier.testTag("outcomes-panel"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val answer = (reading as? Reading.Complete)?.value
         when {
-            answer is OutcomesRead.Ready && answer.outcomes.series.isEmpty() -> NoKpis(words)
+            chart.kpis.isEmpty() || (answer is OutcomesRead.Ready && answer.outcomes.series.isEmpty()) -> NoKpis(words)
+            targets.isEmpty() -> NoTargets(words)
             else -> {
                 Text(words.text("results.title"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Muted(words.text("results.scope"))
                 when (answer) {
                     null -> OutcomesLoading()
                     is OutcomesRead.Ready -> answer.outcomes.let { outcomes ->
-                        outcomes.series.forEach { KpiCard(it, LocalDate.parse(outcomes.until), outcomes.days, ui) }
+                        targets.forEach { (kpi, target) ->
+                            outcomes.series.find { it.kpi.id == kpi.id }?.let {
+                                KpiCard(it, targetLine(kpi, target, words, goalFormat), LocalDate.parse(outcomes.until), outcomes.days, ui)
+                            }
+                        }
                     }
                     is OutcomesRead.Failed -> OutcomesFailed(ui)
                     OutcomesRead.Denied -> Unit
@@ -60,6 +73,15 @@ private fun NoKpis(words: OrganizationWords) = Column(Modifier.testTag("outcomes
     Muted(words.text("results.empty.text"))
 }
 
+@Composable
+private fun NoTargets(words: OrganizationWords) = Column(Modifier.testTag("outcomes-no-target"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(words.text("results.noTarget.title"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+    Muted(words.text("results.noTarget.text"))
+}
+
+private fun targetLine(kpi: ChartKpi, target: ChartTarget, words: OrganizationWords, format: GoalFormat) =
+    words.text("goal.target", "value" to format.value(kpi, target.value), "date" to format.day(target.by))
+
 /** Places for what the node has not answered yet, with no number in them. */
 @Composable
 private fun OutcomesLoading() = Column(Modifier.testTag("outcomes-loading"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -74,15 +96,16 @@ private fun OutcomesFailed(ui: OutcomeUi) = Column(Modifier.testTag("outcomes-fa
     TextButton(ui.onRetry, Modifier.testTag("outcomes-retry")) { Text(ui.words.text("retry")) }
 }
 
-/** One KPI of the org: which way is better, its latest number, how it moved from the number before the period (the baseline), and its trend. */
+/** One KPI: the unit's target, which way is better, the latest number, how it moved from the number before the period (the baseline), and its trend. */
 @Composable
-private fun KpiCard(series: KpiSeries, until: LocalDate, days: Int, ui: OutcomeUi) {
+private fun KpiCard(series: KpiSeries, target: String, until: LocalDate, days: Int, ui: OutcomeUi) {
     val kpi = series.kpi
     val latest = series.points.lastOrNull()
     Column(Modifier.fillMaxWidth().testTag("outcome-${kpi.id}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         HorizontalDivider()
         Spacer(Modifier.height(8.dp))
         Text(kpi.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+        Text(target, Modifier.testTag("outcome-target-${kpi.id}"), style = MaterialTheme.typography.bodyLarge)
         kpi.goodWhen?.let { Muted(ui.words.text(if (it == GoodWhen.HIGHER) "outcomes.higher" else "outcomes.lower")) }
         if (latest == null) NoNumber(series, ui) else {
             Text(ui.format.value(kpi, latest.value), Modifier.testTag("outcome-value-${kpi.id}"), fontWeight = FontWeight.SemiBold,
@@ -116,7 +139,7 @@ private fun MovementLine(series: KpiSeries, from: NumberOnDay, to: Double, ui: O
     val date = ui.format.day(LocalDate.parse(from.date))
     val text = if (movement.direction == Direction.UNCHANGED) words.text("outcomes.movement.same", "base" to base, "date" to date)
         else words.text("outcomes.movement.from", "word" to words.text("outcomes.movement.${movement.direction.name.lowercase()}"),
-            "change" to ui.format.change(kpi, change), "base" to base, "date" to date)
+            "change" to ui.format.change(kpi, change), "size" to ui.format.size(kpi, change), "base" to base, "date" to date)
     val color = when (movement.quality) {
         Quality.BETTER -> MaterialTheme.colorScheme.primary
         Quality.WORSE -> LocalInboxWarningColor.current
