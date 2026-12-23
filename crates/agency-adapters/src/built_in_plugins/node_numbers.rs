@@ -46,7 +46,7 @@ fn numbers(days: &[LimitDay]) -> Vec<PluginNumber> {
 }
 
 fn arrival_numbers(arrivals: &ReleaseArrivals) -> Vec<PluginNumber> {
-    let ReleaseArrivals::Read(days) = arrivals else {
+    let (ReleaseArrivals::Read(days) | ReleaseArrivals::Held(days)) = arrivals else {
         return vec![];
     };
     days.iter()
@@ -60,10 +60,18 @@ fn arrival_numbers(arrivals: &ReleaseArrivals) -> Vec<PluginNumber> {
         .collect()
 }
 
+/// The output of the releases' arrival when what it takes to tell could not be read, or later days are held back.
+fn unread_outputs(arrivals: &ReleaseArrivals) -> Vec<Id> {
+    match arrivals {
+        ReleaseArrivals::NotRead | ReleaseArrivals::Held(_) => vec![id(RELEASE_ARRIVAL)],
+        ReleaseArrivals::Read(_) | ReleaseArrivals::NotTheTopUnit => vec![],
+    }
+}
+
 /// The last day releases arrived on, or why none is known.
 fn arrival_parts(arrivals: &ReleaseArrivals, language: Language) -> Vec<Part> {
     let days: &[ArrivalDay] = match arrivals {
-        ReleaseArrivals::Read(days) => days,
+        ReleaseArrivals::Read(days) | ReleaseArrivals::Held(days) => days,
         ReleaseArrivals::NotRead => {
             return text(
                 "How long releases took to reach your nodes could not be read.",
@@ -221,6 +229,7 @@ impl BuiltInPlugin for NodeNumbersPlugin {
             "parts": panel(Language::English),
             "measures": [],
             "numbers": given,
+            "unread": unread_outputs(&arrivals),
             "translations": { "ja": panel(Language::Japanese) },
         });
         serde_json::to_vec(&answer).map_err(|_| PluginFailure::Failed)

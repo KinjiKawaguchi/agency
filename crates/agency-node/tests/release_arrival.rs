@@ -4,8 +4,8 @@
 mod common;
 
 use agency_core::about::NODE_VERSION;
-use agency_core::plugins::node_numbers;
 use agency_core::peer_about::read_origin;
+use agency_core::plugins::node_numbers;
 use agency_core::ports::{ArrivalDay, ReleaseArrivals};
 use agency_core::releases::release_arrivals;
 use agency_core::views::refresh;
@@ -47,12 +47,16 @@ async fn a_day_after_a_release(bob_owns: bool) -> (Running, Running) {
     (alice, bob)
 }
 
-fn arrived_after(hours: u64) -> Option<Vec<ArrivalDay>> {
-    Some(vec![ArrivalDay {
+fn one_day(hours: u64) -> Vec<ArrivalDay> {
+    vec![ArrivalDay {
         date: Date::parse("2026-11-25").unwrap(),
         seconds: hours * 3600,
         releases: 1,
-    }])
+    }]
+}
+
+fn arrived_after(hours: u64) -> Option<ReleaseArrivals> {
+    Some(ReleaseArrivals::Read(one_day(hours)))
 }
 
 #[tokio::test]
@@ -120,4 +124,28 @@ async fn only_a_top_unit_is_told_how_long_releases_took() {
         "{top:?}"
     );
     assert_eq!(told("app").await.unwrap(), ReleaseArrivals::NotTheTopUnit);
+}
+
+#[tokio::test]
+async fn a_node_of_the_owner_not_read_for_a_whole_day_is_said_to_hold_days_back() {
+    let (mut alice, bob) = a_day_after_a_release(true).await;
+    alice.stop().await;
+    pass(&alice, &bob, Duration::hours(24));
+    let _ = refresh(&bob.node).await;
+    let found = release_arrivals(&bob.node, &id("acme")).await;
+    assert_eq!(found, arrived_after(2), "read yesterday");
+    pass(&alice, &bob, Duration::hours(24));
+    let _ = refresh(&bob.node).await;
+    let found = release_arrivals(&bob.node, &id("acme")).await;
+    assert_eq!(found, Some(ReleaseArrivals::Held(one_day(2))));
+}
+
+#[tokio::test]
+async fn a_node_of_the_owner_never_read_holds_every_day_back() {
+    let (_alice, bob) = a_day_after_a_release(true).await;
+    let mut book = bob.node.store().release_book().unwrap();
+    book.others.clear();
+    bob.node.store().save_release_book(&book).unwrap();
+    let found = release_arrivals(&bob.node, &id("acme")).await;
+    assert_eq!(found, Some(ReleaseArrivals::Held(vec![])));
 }

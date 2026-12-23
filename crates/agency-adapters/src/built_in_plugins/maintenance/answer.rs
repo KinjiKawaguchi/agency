@@ -97,6 +97,7 @@ pub fn answer(reads: &[RepositoryRead], now: OffsetDateTime) -> ReadAnswer {
         }),
         measures: measures(reads, now),
         numbers: vec![],
+        unread: vec![],
     }
 }
 

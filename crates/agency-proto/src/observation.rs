@@ -92,6 +92,10 @@ pub struct KpiSeries {
     /// The last number before the period: the baseline a movement is read from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub before: Option<Observation>,
+    /// The KPI takes its numbers from a plugin that cannot give them now: what is here was entered before.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub unread: bool,
 }
 
 /// `GET /api/orgs/<org>/outcomes?days=<n>`: a series for each KPI of the definition, in its order. The days

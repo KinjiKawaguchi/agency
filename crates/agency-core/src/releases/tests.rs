@@ -195,3 +195,16 @@ fn a_day_waits_while_a_release_first_run_on_it_has_no_date() {
     let ran = node(&runs, &["2026-11-10", "2026-11-12"]);
     assert_eq!(days(&[&ran], &releases), [day("2026-11-10", 3600, 1)]);
 }
+
+#[test]
+fn days_are_held_back_once_a_node_was_not_read_for_a_whole_day() {
+    let held = |days: &[&str]| {
+        is_held(
+            &[&node(&[], &[]), &last_read(&[], days)],
+            &date("2026-11-23"),
+        )
+    };
+    assert!(!held(&["2026-11-23"]), "read yesterday");
+    assert!(held(&["2026-11-22"]));
+    assert!(held(&[]), "never read");
+}

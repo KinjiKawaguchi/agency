@@ -49,6 +49,11 @@ fn open_from<'a>(nodes: &[&'a NodeRuns]) -> Option<&'a str> {
         .map(String::as_str)
 }
 
+/// Whether some node was last read before `yesterday`, or never: the days since are not given.
+pub(super) fn is_held(nodes: &[&NodeRuns], yesterday: &Date) -> bool {
+    open_from(nodes).is_none_or(|open| open < yesterday.as_str())
+}
+
 /// The days on which a node first ran a release that `published` has no date for: it may be one GitHub had not
 /// listed when it was asked, which belongs in that day's median.
 fn undated_days(

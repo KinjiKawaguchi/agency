@@ -44,6 +44,14 @@ it('reads only the chosen org outcomes and labels them as org numbers', async ()
   expect(screen.queryByText(/Enter a number|Show history|Settings|Cost on the same days/)).not.toBeInTheDocument()
 })
 
+it('says on a KPI that its plugin cannot be read, in the words of a plugin panel, and keeps its numbers', async () => {
+  show(() => Promise.resolve(json(answer([{ ...measured, unread: true }, missing]))))
+  const shown = await kpi()
+  expect(shown.getByText('Plugin: Cannot be read')).toBeInTheDocument()
+  expect(shown.getByText('0', { selector: '.unit-results-value' })).toBeInTheDocument()
+  expect((await kpi('Lead time')).queryByText('Plugin: Cannot be read')).not.toBeInTheDocument()
+})
+
 it('keeps a missing number distinct from a real zero and dates the latest number', async () => {
   show()
   const shown = await kpi()

@@ -6,8 +6,9 @@ use super::{
     Description, Measure, MeasureItem, PluginNumber, ReadAnswer, Translations, MAX_ITEM_NAME,
     MAX_LABEL, MAX_MEASURES, MAX_MEASURE_ITEMS, MAX_NUMBERS, MAX_RULES, MAX_SETTINGS,
 };
-use super::{MAX_VERSION, PROTOCOL};
+use super::{MAX_OUTPUTS, MAX_VERSION, PROTOCOL};
 use crate::explanation::{limits, Part, PART_TYPES};
+use crate::ids::Id;
 use crate::org::{printable, printable_text};
 use serde::Serialize;
 use serde_json::Value;
@@ -58,12 +59,14 @@ pub fn read_answer(bytes: &[u8], keys: &[&str]) -> Result<ReadAnswer, BadAnswer>
         .collect::<Vec<_>>();
     check_measures(&measures)?;
     let numbers = numbers_of(&value)?;
+    let unread = unread_of(&value)?;
     kept(
         ReadAnswer {
             parts,
             translations,
             measures,
             numbers,
+            unread,
         },
         keys,
     )
@@ -90,6 +93,21 @@ fn numbers_of(value: &Value) -> Result<Vec<PluginNumber>, BadAnswer> {
         ));
     }
     Ok(numbers)
+}
+
+/// The `unread` of an answer, none when it has no such member.
+fn unread_of(value: &Value) -> Result<Vec<Id>, BadAnswer> {
+    let Some(unread) = value.get("unread") else {
+        return Ok(vec![]);
+    };
+    let unread: Vec<Id> = serde_json::from_value(unread.clone())
+        .map_err(|_| BadAnswer::Malformed("unread is not a list of ids of outputs".into()))?;
+    if unread.len() > MAX_OUTPUTS {
+        return Err(BadAnswer::OverLimit(format!(
+            "more than {MAX_OUTPUTS} unread outputs"
+        )));
+    }
+    Ok(unread)
 }
 
 /// A `read` answer of a command: as `read_answer` reads one, but with no `translations`, which only a plugin built

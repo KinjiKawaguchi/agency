@@ -22,6 +22,7 @@ pub(crate) mod rule_requests;
 mod specs;
 
 pub use described::{describe_all, Descriptions};
+pub(crate) use kpi_sources::unread_kpis;
 pub use kpi_sources::{
     link as link_kpi, list as kpi_sources, unlink as unlink_kpi, KeptSource, KpiSources,
 };

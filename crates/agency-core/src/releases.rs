@@ -9,12 +9,12 @@ use crate::about::NODE_VERSION;
 use crate::delivery::{proto_date, Period};
 use crate::error::Result;
 use crate::node::Node;
-use crate::ports::ArrivalDay;
+use crate::ports::ReleaseArrivals;
 use agency_proto::about::{ReleaseRun, MAX_RELEASE_RUNS};
 use agency_proto::client_version::{is_older, is_version};
 use agency_proto::clock::{self, OffsetDateTime};
 use agency_proto::{Date, Id};
-use arrivals::arrivals;
+use arrivals::{arrivals, is_held};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
@@ -78,6 +78,12 @@ fn latest(first_ran: &BTreeMap<String, String>, most: usize) -> Vec<ReleaseRun> 
     });
     runs.split_off(runs.len().saturating_sub(most))
 }
+
+/// A node of the owner that this node has never read: it is one all the same.
+static NEVER_READ: NodeRuns = NodeRuns {
+    first_ran: BTreeMap::new(),
+    days: BTreeSet::new(),
+};
 
 /// What this node keeps of the releases: its own runs, and those of the other nodes it has read, by origin.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,7 +152,9 @@ fn owners_nodes<'a>(node: &Node, org: &Id, book: &'a ReleaseBook) -> Result<Vec<
             origins.insert(place.node);
         }
     }
-    let others = origins.into_iter().filter_map(|one| book.others.get(&one));
+    let others = origins
+        .into_iter()
+        .map(|one| book.others.get(&one).unwrap_or(&NEVER_READ));
     Ok(std::iter::once(&book.own).chain(others).collect())
 }
 
@@ -173,18 +181,17 @@ async fn published(node: &Node, nodes: &[&NodeRuns]) -> Option<BTreeMap<String, 
 
 /// The finished days on which releases arrived at the nodes of the owner of `org`'s account on this node; `None` when
 /// what that takes could not be read.
-pub async fn release_arrivals(node: &Node, org: &Id) -> Option<Vec<ArrivalDay>> {
+pub async fn release_arrivals(node: &Node, org: &Id) -> Option<ReleaseArrivals> {
     let book = node.store().release_book().ok()?;
     let nodes = owners_nodes(node, org, &book).ok()?;
     let published = published(node, &nodes).await?;
     let window = Period::new(node.now(), node.utc_offset(), DAYS_GIVEN + 1);
     let since = day_of(node, window.start());
     let today = window.last();
-    Some(arrivals(
-        &nodes,
-        &published,
-        node.utc_offset(),
-        &since,
-        &today,
-    ))
+    let days = arrivals(&nodes, &published, node.utc_offset(), &since, &today);
+    let yesterday = Period::new(node.now(), node.utc_offset(), 2).first();
+    Some(match is_held(&nodes, &yesterday) {
+        true => ReleaseArrivals::Held(days),
+        false => ReleaseArrivals::Read(days),
+    })
 }

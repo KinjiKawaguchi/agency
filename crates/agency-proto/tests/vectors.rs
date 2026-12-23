@@ -18,7 +18,7 @@ use common::org_nodes_vectors::{org_with_nodes, org_with_refused_nodes};
 use common::org_vectors::*;
 use common::plugin_vectors::{
     part_tones, plugin_kept_key, plugin_malformed_known_part, plugin_numbers, plugin_rule_items,
-    plugin_translations, plugin_vectors,
+    plugin_translations, plugin_unread, plugin_vectors,
 };
 use common::read_vectors::*;
 use common::root_approval_vectors::root_approval_vectors;
@@ -198,6 +198,7 @@ fn vectors_match_testdata() {
                 "orgWithWorkingSettingsRefused",
                 org_with_refused_working_settings(&key, &in_units_signed),
             ),
+            ("pluginUnread", plugin_unread()),
         ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");

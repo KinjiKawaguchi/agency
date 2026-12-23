@@ -133,17 +133,24 @@ async fn each_day_releases_arrived_on_gives_its_median_and_the_panel_says_the_la
 
 #[tokio::test]
 async fn releases_that_cannot_be_told_of_give_no_number_and_say_so() {
-    for (arrivals, words) in [
-        (ReleaseArrivals::NotRead, "could not be read"),
+    for (arrivals, words, unread) in [
+        (
+            ReleaseArrivals::NotRead,
+            "could not be read",
+            &["release-arrival-seconds"][..],
+        ),
         (
             ReleaseArrivals::Read(vec![]),
             "No release is known to have reached your nodes yet.",
+            &[],
         ),
     ] {
         let limit = Ok(WeeklyLimit::Read(vec![]));
         let (body, answer) = read_with(limit, arrivals).await.unwrap();
         assert!(body.contains(words), "{words}: {body}");
         assert!(answer.numbers.is_empty());
+        let named: Vec<&str> = answer.unread.iter().map(|one| one.as_str()).collect();
+        assert_eq!(named, unread);
     }
 }
 
@@ -153,4 +160,20 @@ fn the_outputs_are_a_percent_and_a_time() {
     let outputs = NodeNumbersPlugin::new(Arc::new(source)).describe().outputs;
     let units: Vec<KpiUnit> = outputs.into_iter().map(|one| one.unit).collect();
     assert_eq!(units, [KpiUnit::Percent, KpiUnit::Seconds]);
+}
+
+#[tokio::test]
+async fn days_held_back_leave_the_known_ones_and_name_the_output_unread() {
+    let days = vec![ArrivalDay {
+        date: Date::parse("2026-11-20").unwrap(),
+        seconds: 60,
+        releases: 1,
+    }];
+    let limit = Ok(WeeklyLimit::Read(vec![]));
+    let (body, answer) = read_with(limit, ReleaseArrivals::Held(days)).await.unwrap();
+    assert_eq!(answer.numbers.len(), 1);
+    let named: Vec<&str> = answer.unread.iter().map(|one| one.as_str()).collect();
+    assert_eq!(named, ["release-arrival-seconds"]);
+    let words = "Releases that reached your nodes on 2026-11-20";
+    assert!(body.contains(words), "{body}");
 }

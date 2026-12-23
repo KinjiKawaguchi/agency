@@ -33,6 +33,8 @@ pub struct ArrivalDay {
 pub enum ReleaseArrivals {
     /// The finished days releases arrived on, oldest first; none when none is known to have.
     Read(Vec<ArrivalDay>),
+    /// As `Read`, while a node of the owner has not been read for a whole day, or ever: later days are held back.
+    Held(Vec<ArrivalDay>),
     /// What it takes to tell could not be read: GitHub's releases, or what the node keeps.
     NotRead,
     /// The unit has a unit above it, where a number of the whole node says nothing.
