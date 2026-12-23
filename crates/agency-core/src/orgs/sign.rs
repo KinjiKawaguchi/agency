@@ -209,7 +209,8 @@ pub(crate) fn refuse_departed_proof_key(
             ErrorKind::Conflict,
             format!(
                 "the proof of node {node} names the account key of a member this version removes: \
-                 change the proof first (agency node-proof)"
+                 change the proof first (agency node-proof). A take-back refused here suspends no key: \
+                 agency unit-key-suspend stops one on its own"
             ),
         )),
         None => Ok(()),

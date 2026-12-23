@@ -103,6 +103,7 @@ async fn a_take_back_that_removes_a_member_whose_key_a_proof_names_is_refused_un
     for error in [at_the_plan, at_the_signing] {
         assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
         assert!(error.to_string().contains(why), "{error}");
+        assert!(error.to_string().contains("agency unit-key-suspend"), "{error}");
     }
     assert_eq!(current(&alice).body.version, version, "nothing was signed");
     assert!(alice
