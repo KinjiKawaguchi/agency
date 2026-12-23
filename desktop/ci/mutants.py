@@ -118,6 +118,8 @@ for name, file, deciding, replacement, test in [
      "every_free_text_of_an_explanation_makes_its_addresses_links"),
     ("link-mock", "inbox/explanation.rs", "div().whitespace_normal().child(Prose::new(text.to_owned()))",
      'linked_text("plain", text, gpui::black())', "nothing_in_a_mock_opens_anything"),
+    ("page-told", "inbox/explanation.rs", "explanation.page.as_deref()", "None::<&str>",
+     "a_request_with_a_page_says_what_the_page_shows"),
     ("item-nothing-open", "inbox/item.rs", "None if self.inbox.visible().is_some_and(|rows| !rows.is_empty()) =>",
      "None if true =>", "the_line_to_open_a_request_is_said_only_beside_rows_to_open"),
 ]:
