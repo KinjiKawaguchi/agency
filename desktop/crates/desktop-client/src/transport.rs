@@ -30,6 +30,8 @@ pub enum ReadRoute {
     },
     /// The account's devices.
     Devices,
+    /// The account's recent decisions.
+    Decisions,
 }
 
 impl ReadRoute {
@@ -44,6 +46,8 @@ impl ReadRoute {
             }
             Self::Conversations => Ok("/api/conversations".into()),
             Self::Devices => Ok("/api/devices".into()),
+            // The most the node gives: a decision that is still queued may not be among the newest few.
+            Self::Decisions => Ok("/api/decisions?limit=200".into()),
             Self::Conversation { org, team, target } => {
                 path_id(org)?;
                 path_id(team)?;

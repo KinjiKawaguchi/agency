@@ -3,7 +3,7 @@
 //! its request until the node has taken or refused it.
 mod support;
 
-use agency_proto::{Envelope, Signed};
+use agency_proto::{Envelope, EnvelopeKind, Signed};
 use desktop_decide::{Confirmation, Deciding, Notice, Provider, SendFailure, SendKind, Stage};
 use proptest::prelude::*;
 use support::{Answer, RecordingProvider, decidable, draft, envelope_id, signer};
@@ -62,7 +62,7 @@ fn a_decision_the_node_took_is_posted_once() {
     let mut provider = provider();
     let (deciding, _) = posted(&mut provider);
     let deciding = deciding.sent(Ok(()));
-    assert_eq!(deciding.stage(), &Stage::Sent);
+    assert!(matches!(deciding.stage(), Stage::Sent { .. }));
     assert!(press(deciding, 2, &mut provider).1.is_none());
 }
 
@@ -190,4 +190,44 @@ proptest! {
         }
         prop_assert_eq!(provider.requests.len(), 1);
     }
+}
+
+#[test]
+fn a_sent_box_remembers_whether_it_sent_a_comment_or_a_decision() {
+    let is_comment =
+        |kind: EnvelopeKind, options: &[&str], send: SendKind, choice: Option<&str>| {
+            let mut on = decidable(options, "first");
+            on.answer_with.kind = kind;
+            let mut provider = provider();
+            let written = Deciding::new(on, draft(choice, "Go ahead."));
+            let confirming = written.send(send, Confirmation::Ask, &signer(KEY), envelope_id(1));
+            let (asked, request) = confirming.confirm().ask_presence();
+            let outcome = provider.sign(&request.unwrap());
+            match asked.answered(outcome).sending().0.sent(Ok(())).stage() {
+                Stage::Sent { is_comment, .. } => *is_comment,
+                stage => panic!("not sent: {stage:?}"),
+            }
+        };
+    let options = ["ship", "wait"];
+    let (answer, judge) = (EnvelopeKind::Answer, EnvelopeKind::Judge);
+    assert!(is_comment(
+        answer,
+        &options,
+        SendKind::Comment,
+        Some("ship")
+    ));
+    assert!(!is_comment(
+        answer,
+        &options,
+        SendKind::Decide,
+        Some("ship")
+    ));
+    assert!(
+        !is_comment(answer, &[], SendKind::Decide, None),
+        "with no options, words are the answer"
+    );
+    assert!(
+        !is_comment(judge, &options, SendKind::Comment, None),
+        "a judgement is no comment"
+    );
 }
