@@ -397,5 +397,22 @@
   "moreAbove.one": "… 1 more level up",
   "moreAbove.many": "… {count} more levels up",
   "readFailed": "This page could not be loaded.",
-  "retry": "Read again"
+  "retry": "Read again",
+  "plugins.settings.onBroken": "When a rule is not kept",
+  "plugins.settings.notify": "Notify me",
+  "plugins.settings.request": "File a request in the inbox",
+  "plugins.settings.requestNote": "The request goes into the team's view, which the team's agents and every node that reads the team see. It says only that the unit did not keep a rule and since when, never which rule or a figure.",
+  "plugins.limits.unit.count": "Count",
+  "plugins.limits.unit.percent": "Percentage",
+  "plugins.limits.unit.seconds": "Duration",
+  "plugins.limits.unit.ratio": "Ratio",
+  "plugins.limits.side.atMost": "kept at or below the limit",
+  "plugins.limits.side.atLeast": "kept at or above the limit",
+  "plugins.limits.suffix.count": "",
+  "plugins.limits.suffix.percent": "%",
+  "plugins.limits.standing": "Default: {value}",
+  "plugins.limits.note": "An empty field sets no limit of yours (a rule with a default goes back to it).",
+  "plugins.limits.problems.notANumber": "Enter a number, 0 or more.",
+  "plugins.limits.problems.notWhole": "Enter a whole number for a count.",
+  "plugins.limits.problems.outOfRange": "The number is too large, or has too many decimal places."
 }
