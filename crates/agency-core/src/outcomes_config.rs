@@ -2,7 +2,7 @@
 //! definition holds no number and no source; which KPI reads which of the node's delivery numbers is the
 //! operator's setting on the owner's node.
 use crate::config::HostedTeam;
-use agency_proto::outcome::KpiUnit;
+use agency_proto::outcome::{Currency, KpiUnit};
 use agency_proto::Id;
 use serde::{Deserialize, Serialize};
 
@@ -26,19 +26,22 @@ pub enum Metric {
 }
 
 impl Metric {
+    /// The unit a KPI that holds the metric has.
+    pub fn unit(self) -> KpiUnit {
+        match self {
+            Self::NewFeaturesMerged => KpiUnit::Count,
+            Self::NewFeaturePrLeadMedianSeconds
+            | Self::MainRedSeconds
+            | Self::PrLeadMedianSeconds => KpiUnit::Seconds,
+            Self::CostPerMergedPrUsd => KpiUnit::Money {
+                currency: Currency::parse("USD").expect("USD is a currency code"),
+            },
+        }
+    }
+
     /// Whether a KPI in this unit can hold the metric.
     pub fn fits(self, unit: &KpiUnit) -> bool {
-        match (self, unit) {
-            (Self::NewFeaturesMerged, KpiUnit::Count) => true,
-            (
-                Self::NewFeaturePrLeadMedianSeconds
-                | Self::MainRedSeconds
-                | Self::PrLeadMedianSeconds,
-                KpiUnit::Seconds,
-            ) => true,
-            (Self::CostPerMergedPrUsd, KpiUnit::Money { currency }) => currency.as_str() == "USD",
-            _ => false,
-        }
+        &self.unit() == unit
     }
 
     /// The unit a KPI holding this metric has, in words.

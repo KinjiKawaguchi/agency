@@ -3,8 +3,8 @@
 //! connected (`outcomes.connectors`), with the source `{ kind: "connector", name: "delivery" }`. It never
 //! enters a day that already has a number of any source, so a number entered by hand stays and a day is
 //! entered once: a later correction of what GitHub said is not written over it.
-use crate::config::HostedTeam;
-use crate::delivery::{day_numbers, of_team, DayNumbers, Input, Period};
+use crate::config::{DeliverySite, HostedTeam};
+use crate::delivery::{day_numbers, of_team, DayNumbers, DeliveryFacts, Input, Period};
 use crate::evaluation::known_daily_costs;
 use crate::node::Node;
 use crate::outcomes::record_new;
@@ -13,6 +13,7 @@ use crate::ports::DeliveryError;
 use agency_proto::observation::ObservationInput;
 use agency_proto::{Date, Id};
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::Duration;
 
 /// The name a delivery number is entered under: the `name` of the observation's connector source.
 pub const SOURCE_NAME: &str = "delivery";
@@ -20,7 +21,7 @@ pub const SOURCE_NAME: &str = "delivery";
 pub const DAYS_BACK: u32 = 30;
 /// One day more is read than is entered: what GitHub gave for the first day of a period can miss a red
 /// span that began before it, so the oldest day read is never entered.
-const MARGIN_DAYS: u32 = 1;
+pub(crate) const MARGIN_DAYS: u32 = 1;
 
 /// What one pass did.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -93,45 +94,87 @@ pub fn check_units(node: &Node) -> Result<(), String> {
 }
 
 /// A team's day numbers and whether its costs were known.
-struct Read {
-    numbers: Vec<DayNumbers>,
+pub(crate) struct Read {
+    pub(crate) numbers: Vec<DayNumbers>,
     is_cost_known: bool,
-    /// The calendar day, in the node's time zone, on which GitHub was read for these numbers; `None` when the
-    /// source does not say (it read them now). A day that is not over by then is not fully seen: a pull request
-    /// merged after the read is not in it.
+    /// The `read_on` of the facts the numbers are cut from.
     read_on: Option<Date>,
 }
 
-async fn read(node: &Node, hosted: &HostedTeam, days: u32) -> Result<Read, String> {
-    let source = hosted
-        .delivery_source()
-        .ok_or("no repositories are configured for this team")?;
+/// What the delivery source said of a team's repositories, and when.
+#[derive(Clone)]
+pub(crate) struct Facts {
+    facts: DeliveryFacts,
+    /// The calendar day, in the node's time zone, on which GitHub was read; `None` when the source does not say
+    /// (it read them now). A day that is not over by then is not fully seen: a pull request merged after the read
+    /// is not in it.
+    pub(crate) read_on: Option<Date>,
+}
+
+impl Facts {
+    /// Whether the source was read on `today` or later, so that every earlier day is seen whole.
+    pub(crate) fn saw_every_day_before(&self, today: &Date) -> bool {
+        self.read_on
+            .as_ref()
+            .is_none_or(|read_on| read_on.as_str() >= today.as_str())
+    }
+}
+
+/// The facts of the last `days` days of `source`, waiting at most `wait` for a read that has to be made.
+pub(crate) async fn facts_of(
+    node: &Node,
+    source: &DeliverySite,
+    days: u32,
+    wait: Duration,
+) -> Result<Facts, String> {
     let period = Period::new(node.now(), node.utc_offset(), days);
     let facts = node
         .delivery()
-        .facts(&source, period.start())
+        .facts_within(source, period.start(), wait)
         .await
         .map_err(|DeliveryError(reason)| reason)?;
-    let costs = known_daily_costs(node, hosted, days).await;
-    let pull_requests = of_team(hosted.delivery.as_ref(), facts.pull_requests);
-    let input = Input::new(node.now(), node.utc_offset(), days)
-        .with_pull_requests(&pull_requests)
-        .with_runs(&facts.runs)
-        .with_cost_by_day(costs.as_deref());
     // The numbers may be served from a read made some time ago (they are, while a newer one is made): the time of
     // the read is the node's time less their age, and a day written from them is one that ended before it.
     let read_on = facts
         .age
         .and_then(|age| agency_proto::clock::Duration::try_from(age).ok())
         .map(|age| crate::delivery::proto_date(period.day_of(node.now() - age)));
-    Ok(Read {
-        numbers: day_numbers(&input),
-        is_cost_known: costs.is_some(),
-        read_on,
-    })
+    Ok(Facts { facts, read_on })
 }
 
-fn value_of(metric: Metric, day: &DayNumbers) -> Option<f64> {
+/// The day numbers of the team `hosted` over the last `days` days of its facts.
+pub(crate) async fn day_numbers_of(
+    node: &Node,
+    hosted: &HostedTeam,
+    days: u32,
+    read: Facts,
+) -> Read {
+    let costs = known_daily_costs(node, hosted, days).await;
+    let pull_requests = of_team(hosted.delivery.as_ref(), read.facts.pull_requests);
+    let input = Input::new(node.now(), node.utc_offset(), days)
+        .with_pull_requests(&pull_requests)
+        .with_runs(&read.facts.runs)
+        .with_cost_by_day(costs.as_deref());
+    Read {
+        numbers: day_numbers(&input),
+        is_cost_known: costs.is_some(),
+        read_on: read.read_on,
+    }
+}
+
+/// How long a pass of the connectors waits for the delivery source: it holds up no one.
+const PASS_WAIT: Duration = Duration::from_secs(3600);
+
+async fn read(node: &Node, hosted: &HostedTeam, days: u32) -> Result<Read, String> {
+    let source = hosted
+        .delivery_source()
+        .ok_or("no repositories are configured for this team")?;
+    let facts = facts_of(node, &source, days, PASS_WAIT).await?;
+    Ok(day_numbers_of(node, hosted, days, facts).await)
+}
+
+/// The number of `metric` on a day, when the day has one.
+pub fn value_of(metric: Metric, day: &DayNumbers) -> Option<f64> {
     match metric {
         Metric::NewFeaturesMerged => Some(f64::from(day.new_features_merged)),
         Metric::NewFeaturePrLeadMedianSeconds => {
