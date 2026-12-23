@@ -73,7 +73,7 @@ class OrgMembersClientTest {
         val people = (read as MembersRead.Ready).people
         val text = people.toString()
         listOf("a@b.example", "node.example", "AAAA", "BBBB", "+1", "signInAddress").forEach { assertFalse("$it is not kept", text.contains(it)) }
-        assertEquals(setOf("org", "members", "seats", "externals", "held"), OrgPeople::class.java.declaredFields.map { it.name }.toSet() - setOf("Companion"))
+        assertEquals(setOf("org", "members", "seats", "externals", "held", "nodes", "agents"), OrgPeople::class.java.declaredFields.map { it.name }.toSet() - setOf("Companion"))
     }
 
     @Test fun anAnswerIsForTheOrgAskedAndAnotherOrgsAnswerIsRefused() {
