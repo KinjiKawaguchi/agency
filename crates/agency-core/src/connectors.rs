@@ -127,18 +127,20 @@ pub(crate) async fn facts_of(
     days: u32,
     wait: Duration,
 ) -> Result<Facts, String> {
-    let period = Period::new(node.now(), node.utc_offset(), days);
+    let asked = node.now();
+    let period = Period::new(asked, node.utc_offset(), days);
     let facts = node
         .delivery()
         .facts_within(source, period.start(), wait)
         .await
         .map_err(|DeliveryError(reason)| reason)?;
     // The numbers may be served from a read made some time ago (they are, while a newer one is made): the time of
-    // the read is the node's time less their age, and a day written from them is one that ended before it.
+    // the read is the node's time when they were asked for less their age, and a day written from them is one that
+    // ended before it. The age is told later than that time, so a read is never dated after it began.
     let read_on = facts
         .age
         .and_then(|age| agency_proto::clock::Duration::try_from(age).ok())
-        .map(|age| crate::delivery::proto_date(period.day_of(node.now() - age)));
+        .map(|age| crate::delivery::proto_date(period.day_of(asked - age)));
     Ok(Facts { facts, read_on })
 }
 
