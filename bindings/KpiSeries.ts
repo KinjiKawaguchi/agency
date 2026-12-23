@@ -13,4 +13,8 @@ points: Array<Observation>,
 /**
  * The last number before the period: the baseline a movement is read from.
  */
-before?: Observation, };
+before?: Observation, 
+/**
+ * The KPI takes its numbers from a plugin that cannot give them now: what is here was entered before.
+ */
+unread?: boolean, };

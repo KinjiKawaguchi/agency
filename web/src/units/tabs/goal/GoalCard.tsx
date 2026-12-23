@@ -13,6 +13,7 @@ import '../../../i18n/areas/unitTargetEditor'
 import '../../../i18n/areas/outcomes'
 import '../../../i18n/areas/durationUnits'
 import '../../../i18n/areas/unitResults'
+import '../../../i18n/areas/unitPlugins'
 
 /** What is known of the numbers: asked, answered, not the viewer's to read (said nowhere), or failed (said once, above). */
 export type Numbers = { state: 'loading' } | { state: 'ready'; outcomes: Outcomes } | { state: 'none' } | { state: 'failed' }
@@ -78,9 +79,11 @@ function Course({ kpi, numbers }: { kpi: string; numbers: Numbers }) {
   const series = numbers.outcomes.series.find((one) => one.kpi.id === kpi)
   if (series === undefined) return null
   const latest = series.points.at(-1)
-  if (latest === undefined) return <p className="muted">{t.unitResults.noNumber}</p>
+  const unread = series.unread ? <p className="muted">{t.unitPlugins.panel.kind}: {t.unitPlugins.panel.unread}</p> : null
+  if (latest === undefined) return <>{unread}<p className="muted">{t.unitResults.noNumber}</p></>
   return (
     <div className="unit-goal-course">
+      {unread}
       <p className="muted unit-goal-whole">{t.unitGoal.wholeOrg}</p>
       <p className="unit-goal-value">{formatKpiValue(latest.value, series.kpi, locale, t.durationUnits)}</p>
       <p className="muted unit-goal-date">{t.outcomes.lastNumberIn(fmt.shortDate(latest.date))}</p>

@@ -81,7 +81,7 @@ pub async fn release_arrivals(
         return Ok(ReleaseArrivals::NotTheTopUnit);
     }
     let days = releases::release_arrivals(node, org).await;
-    Ok(days.map_or(ReleaseArrivals::NotRead, ReleaseArrivals::Read))
+    Ok(days.unwrap_or(ReleaseArrivals::NotRead))
 }
 
 #[cfg(test)]

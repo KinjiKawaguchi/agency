@@ -150,6 +150,7 @@ mod tests {
             translations: None,
             measures: vec![Measure::new(Id::parse("high").unwrap(), value(measure))],
             numbers: vec![],
+            unread: vec![],
         }
     }
 
@@ -227,6 +228,7 @@ mod tests {
             translations: None,
             measures: vec![],
             numbers: vec![],
+            unread: vec![],
         };
         assert_eq!(
             evaluate(&at_most, Some(&value("0")), Some(&other)),

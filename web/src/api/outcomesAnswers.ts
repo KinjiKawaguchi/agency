@@ -63,7 +63,7 @@ function kpi(raw: unknown): KpiInfo {
 function series(raw: unknown): KpiSeries {
   const given = asObject(raw, 'series')
   const before = optional(given.before, (value) => numberOnDay(value, 'baseline'))
-  return { kpi: kpi(given.kpi), points: asList(given.points, 'points').map((point) => numberOnDay(point, 'point')), ...(before === undefined ? {} : { before }) }
+  return { kpi: kpi(given.kpi), points: asList(given.points, 'points').map((point) => numberOnDay(point, 'point')), ...(before === undefined ? {} : { before }), ...(given.unread === true ? { unread: true } : {}) }
 }
 
 export function readOutcomes(raw: unknown): Outcomes {
