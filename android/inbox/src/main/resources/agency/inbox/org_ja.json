@@ -414,5 +414,11 @@
   "plugins.limits.note": "空にすると決まりを外します（既定のある決まりは既定に戻ります）。",
   "plugins.limits.problems.notANumber": "0 以上の数を入れてください。",
   "plugins.limits.problems.notWhole": "件数は整数で入れてください。",
-  "plugins.limits.problems.outOfRange": "大きすぎるか、小数点以下が長すぎます。"
+  "plugins.limits.problems.outOfRange": "大きすぎるか、小数点以下が長すぎます。",
+  "goal.below.title": "下の単位の目標",
+  "goal.below.none": "なし",
+  "goal.below.count.one": "1 件",
+  "goal.below.count.many": "{count} 件",
+  "goal.noKpi.title": "目標は、組織で共有する KPI ごとに決めます",
+  "goal.noKpi.text": "この組織には、KPI がまだありません。KPI（何を測るか）は組織全体で共有し、目標（いつまでに、いくつにするか）は単位ごとに決めます。"
 }
