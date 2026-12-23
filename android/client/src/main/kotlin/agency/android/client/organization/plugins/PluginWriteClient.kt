@@ -9,7 +9,7 @@ import kotlinx.serialization.json.*
  * `isPluginWritePath`'s; the write token is read first (nothing is sent if that fails) and is asked again once for the node's refusal of a stale one, and for no other 403.
  * A write whose answer did not come is [PluginWrite.NotKnown], never a failure and never done.
  */
-internal class PluginWriteClient(viewer: Me, private val channel: WriteChannel) : UnitPluginWrites {
+internal class PluginWriteClient(viewer: Me, private val channel: WriteChannel, override val offersRuleActions: Boolean = false) : UnitPluginWrites {
     private val allowed = !viewer.isGuest
     private val orgs = viewer.orgs.map { it.id }.toSet()
     private val write = AccountWrite(channel)

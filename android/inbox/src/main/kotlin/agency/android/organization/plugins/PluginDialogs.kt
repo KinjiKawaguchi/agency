@@ -6,7 +6,6 @@ import agency.android.client.text.shownLabel
 import agency.android.organization.OrganizationWords
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -47,44 +46,6 @@ internal fun AddPluginDialog(chart: OrganizationChart, org: String, unit: String
         confirmButton = {
             TextButton({ chosen?.let { plugin -> actions.run { it.add(plugin, controls.panels) } } }, Modifier.testTag("plugin-add-submit"), enabled = chosen != null && !actions.isWorking) {
                 Text(words.text("plugins.attach.submit"))
-            }
-        },
-        dismissButton = { TextButton({ actions.clear(); onClose() }, enabled = !actions.isWorking) { Text(words.text("plugins.attach.cancel")) } },
-    )
-}
-
-/** 「設定」: how often the plugin is read and whether a broken rule marks the unit in the tree. It is opened on what the attachment held then, and a save is sent only if it still does. */
-@Composable
-internal fun PluginSettingsDialog(plugin: String, opened: HeldAttachment, controls: PluginControls, words: OrganizationWords, onClose: () -> Unit) {
-    val actions = controls.actions
-    val first = remember { SettingsDraft(opened) }
-    var every by remember { mutableLongStateOf(first.everySeconds) }
-    var marks by remember { mutableStateOf(first.marks) }
-    LaunchedEffect(actions.outcome) { if (actions.outcome == PluginOutcome.Done) { actions.clear(); onClose() } }
-    AlertDialog(
-        onDismissRequest = { if (!actions.isWorking) onClose() },
-        title = { Text(words.text("plugins.settings.title")) },
-        text = {
-            Column(Modifier.testTag("plugin-settings-sheet"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(words.text("plugins.settings.interval"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                first.intervals.forEach { seconds ->
-                    Row(Modifier.fillMaxWidth().selectable(every == seconds, enabled = !actions.isWorking, role = Role.RadioButton) { every = seconds }
-                        .testTag("plugin-interval-$seconds"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RadioButton(every == seconds, null, enabled = !actions.isWorking)
-                        Text(everySaid(seconds, words))
-                    }
-                }
-                Row(Modifier.fillMaxWidth().toggleable(marks, enabled = !actions.isWorking, role = Role.Checkbox) { marks = it }.testTag("plugin-mark-option"),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Checkbox(marks, null, enabled = !actions.isWorking)
-                    Text(words.text("plugins.settings.mark"))
-                }
-                outcomeText(actions.outcome, words.text("plugins.settings.failed"), words)?.let { Text(it, Modifier.testTag("plugin-write-outcome"), color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = {
-            TextButton({ actions.run { it.save(plugin, SettingsDraft(first.held, every, marks)) } }, Modifier.testTag("plugin-settings-save"), enabled = !actions.isWorking) {
-                Text(words.text("plugins.settings.save"))
             }
         },
         dismissButton = { TextButton({ actions.clear(); onClose() }, enabled = !actions.isWorking) { Text(words.text("plugins.attach.cancel")) } },
