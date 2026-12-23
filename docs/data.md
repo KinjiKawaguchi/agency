@@ -187,10 +187,10 @@ about every 30 seconds, with the same record of what was told, so that nothing i
 phone is locked: each time it opens the kept sign-in on an unlocked phone, the service holds it (the home node's origin,
 the account's id and the token) in the app's memory, and reads with it while the phone is locked. It writes it nowhere.
 It drops it when the service ends (the switch goes off, a disconnect, or the system stops it), when the node refuses it,
-and when the kept sign-in is gone; after a restart of the phone or of the app, nothing is read until the next unlock. It
-holds no wake lock, so a sleeping phone reads later. It sends the home node nothing but the reads. Switching it off or
-disconnecting removes the file and ends the service and its notification; a restart of the phone or an update of the app
-starts it again while the file is there.
+when the kept sign-in is gone, and when the kept sign-in cannot be opened although the phone is unlocked; after a restart
+of the phone or of the app, nothing is read until the next unlock. It holds no wake lock, so a sleeping phone reads later.
+It sends the home node nothing but the reads. Switching it off or disconnecting removes the file and ends the service and
+its notification; a restart of the phone or an update of the app starts it again while the file is there.
 
 A notification is the system's: it is kept until the person swipes it away, and it carries, for a tap to open what it is of, the ids of its org, team and request or agent, or the word for the devices page, for the list of held changes or for the inbox. Its tag, by which a second read replaces it, is the key it is recorded by in `told.json` (for a team's node, without when the silence began). A tap while the
 app is signed in opens that request, conversation, devices page or list once the app has read (for the list of held changes it reads the inbox again).
