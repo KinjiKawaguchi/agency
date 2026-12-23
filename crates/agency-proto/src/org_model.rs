@@ -292,6 +292,17 @@ impl OrgDefinition {
         }
     }
 
+    /// The unit a member is placed in, a team too, in a definition written in units; none in one written with
+    /// departments, where `department_of` says the place.
+    pub fn placed_unit_of(&self, person: &Person) -> Option<Id> {
+        self.is_in_units().then(|| self.unit_of(person)).flatten()
+    }
+
+    /// The unit a seat is placed in, as `placed_unit_of`.
+    pub fn placed_seat_unit(&self, seat: &Seat) -> Option<Id> {
+        self.is_in_units().then(|| self.seat_unit(seat)).flatten()
+    }
+
     /// The department a member is shown in: the nearest unit at or above their place that is not a team
     /// (`group_at_or_above`), which a reader written for departments and teams knows. In a definition with
     /// departments it is their department.
