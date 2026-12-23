@@ -109,6 +109,8 @@ fn rule_states() -> Vec<Value> {
                 )],
                 numbers: vec![],
                 unread: vec![],
+                nothing_to_count: vec![],
+                counted_elsewhere: vec![],
             });
             let state = evaluate(&rule(kind), limit.as_ref(), read.as_ref());
             json!({ "kind": kind, "limit": limit, "measure": measure, "state": state })
@@ -254,6 +256,28 @@ pub fn plugin_unread() -> Value {
     })
 }
 
+/// `pluginUncounted` of the vectors: the outputs an answer says it has no number for although nothing failed
+/// (agency#5476).
+pub fn plugin_uncounted() -> Value {
+    const ANSWERS: [(&str, &str); 3] = [
+        (
+            "an output with nothing to count",
+            r#"{"parts":[],"measures":[],"nothingToCount":["open"]}"#,
+        ),
+        (
+            "an output another node counts",
+            r#"{"parts":[],"measures":[],"countedElsewhere":["open"]}"#,
+        ),
+        (
+            "nothingToCount that is not a list of ids",
+            r#"{"parts":[],"measures":[],"nothingToCount":"open"}"#,
+        ),
+    ];
+    json!({
+        "answers": ANSWERS.iter().map(|(what, raw)| json!({ "what": what, "answer": raw, "result": result(raw) })).collect::<Vec<_>>(),
+    })
+}
+
 /// `pluginRuleItems` of the vectors: a measure may carry the items it is made of, which the node compares with a rule's
 /// limit as it does the measure and names when they break it, the first ten with the full count (agency#3444).
 pub fn plugin_rule_items() -> Value {
@@ -319,6 +343,8 @@ pub fn plugin_rule_items() -> Value {
                 measures: vec![measure],
                 numbers: vec![],
                 unread: vec![],
+                nothing_to_count: vec![],
+                counted_elsewhere: vec![],
             };
             let named = beyond(&rule(kind), Some(&value(limit)), Some(&read));
             json!({ "kind": kind, "limit": limit, "items": items, "beyond": named })

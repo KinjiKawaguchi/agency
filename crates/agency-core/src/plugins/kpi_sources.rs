@@ -2,7 +2,7 @@
 //! links a KPI to an output of an attached plugin; after each good read the node enters the numbers of the days that
 //! are over, as a connector does: a day that already has a number, entered by hand or not, is never written over. The
 //! links are the owner's own node's, like the attachments: never signed, never in the org definition.
-use super::panels::{cannot_give, shown};
+use super::panels::{gap, shown, Gap};
 use super::reads::{kept, AttachmentOf};
 use super::{is_of, names_unit};
 use crate::delivery::Period;
@@ -17,7 +17,7 @@ use agency_proto::plugin::{
 };
 use agency_proto::{Date, Id};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[cfg(test)]
 mod day_properties;
@@ -94,22 +94,21 @@ pub fn list(node: &Node, org: &Id) -> Result<KpiSourceList> {
     Ok(KpiSourceList { sources })
 }
 
-/// The KPIs of `org` whose linked plugin cannot give their numbers now. A plugin that is off or not attached has no
-/// panel, and says nothing here either.
-pub(crate) fn unread_kpis(node: &Node, org: &Id, doc: &OrgDefinition) -> Result<HashSet<Id>> {
+/// Why each KPI of `org` whose linked plugin has no number to give has none. A plugin that is off or not attached has
+/// no panel, and says nothing here either.
+pub(crate) fn kpi_gaps(node: &Node, org: &Id, doc: &OrgDefinition) -> Result<HashMap<Id, Gap>> {
     let state = node.store().plugin_state()?;
     let shown = shown(node, org, &state, doc);
     // `shown` holds the attachments of `org` alone, so a link of another org matches none.
-    let is_unread = |link: &KeptSource| {
-        shown.iter().any(|(attachment, _)| {
-            is_of(attachment, &link.org, &link.unit, &link.plugin)
-                && cannot_give(node, attachment, &link.output)
-        })
+    let gap_of = |link: &KeptSource| {
+        let (attachment, _) = shown
+            .iter()
+            .find(|(attachment, _)| is_of(attachment, &link.org, &link.unit, &link.plugin))?;
+        gap(node, attachment, &link.output)
     };
     let links = node.store().kpi_sources()?.sources.into_iter();
     Ok(links
-        .filter(|link| is_unread(link))
-        .map(|link| link.kpi)
+        .filter_map(|link| gap_of(&link).map(|gap| (link.kpi, gap)))
         .collect())
 }
 
