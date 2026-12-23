@@ -111,7 +111,7 @@ struct KpiCourse: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let sourceUnread = row.sourceUnread { Text(sourceUnread).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+            if let sourceGap = row.sourceGap { Text(sourceGap).font(.subheadline).foregroundStyle(.secondary).wrapping() }
             if let caption { Text(caption).font(.caption).foregroundStyle(.secondary) }
             figure
             if let move { MoveLine(move: move) }

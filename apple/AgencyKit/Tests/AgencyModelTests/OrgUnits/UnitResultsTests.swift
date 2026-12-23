@@ -55,11 +55,18 @@ struct UnitResultsTests {
         #expect(row.trend == .list([.init(day: "11月1日", value: "-3"), .init(day: "11月20日", value: "7")]))
     }
 
-    @Test("a KPI whose plugin cannot be read says so beside its last number, and no other does", arguments: [(true, "プラグイン: 読めません"), (false, nil), (nil, nil)] as [(Bool?, String?)])
-    func sourceUnread(unread: Bool?, words: String?) throws {
-        let series = try OutcomeSamples.series(unit: "count", unread: unread, points: [("2026-11-20", 7)])
+    @Test("a KPI says why its plugin has no number, beside its last one; a failed read comes first, and a word this app does not know says nothing",
+          arguments: [
+            ((true, nil), "プラグイン: 読めません"), ((false, nil), nil), ((nil, nil), nil),
+            ((nil, "nothingToCount"), "プラグイン: 数える対象がありません"), ((nil, "countedElsewhere"), "プラグイン: 別のノードで数えています"),
+            ((nil, "noTeamOrRepository"), "プラグイン: 付いている単位に、数えるチームかリポジトリがありません"),
+            ((nil, "sharedRepository"), "プラグイン: リポジトリを共有しているため、数えられません"),
+            ((true, "countedElsewhere"), "プラグイン: 読めません"), ((nil, "unread"), nil), ((nil, "somethingElse"), nil),
+          ] as [((Bool?, String?), String?)])
+    func sourceGap(said: (Bool?, String?), words: String?) throws {
+        let series = try OutcomeSamples.series(unit: "count", unread: said.0, uncounted: said.1, points: [("2026-11-20", 7)])
         let row = UnitResults.Row(card: KpiCard(series: series, until: Self.until), from: Self.from, until: Self.until)
-        #expect(row.sourceUnread == words)
+        #expect(row.sourceGap == words)
         #expect(row.figure == .latest(value: "7", entered: Ja.Outcomes.lastEntered("11月20日")))
     }
 

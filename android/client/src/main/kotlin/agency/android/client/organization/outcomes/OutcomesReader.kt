@@ -24,7 +24,9 @@ private const val MOST_DAYS = 90.0
 
 private fun series(raw: JsonObject) = KpiSeries(kpi(raw["kpi"].objectValue()), raw.array("points").map { numberOnDay(it.objectValue()) },
     if (raw.has("before")) numberOnDay(raw["before"].objectValue()) else null,
-    raw.present("unread") && raw.boolean("unread"))
+    raw.present("unread") && raw.boolean("unread"),
+    // A word this app does not know says nothing.
+    word(raw, "uncounted").let { said -> Uncounted.entries.find { it.word == said } })
 
 private fun kpi(raw: JsonObject): OutcomeKpi {
     val unit = when (word(raw, "unit")) {
