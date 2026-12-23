@@ -87,8 +87,10 @@ class TheWorkflow(unittest.TestCase):
 
     def test_nothing_the_run_prints_is_kept_or_sent(self) -> None:
         text = (WORKFLOWS / 'apple-page-tests.yml').read_text()
-        for word in ('upload-artifact', 'secrets.', 'GITHUB_STEP_SUMMARY'):
+        for word in ('secrets.', 'GITHUB_STEP_SUMMARY'):
             self.assertNotIn(word, text)
+        self.assertEqual(text.count('upload-artifact@'), 1, 'only the simulator process job keeps anything, and what it keeps is judged in TheProcessJobs')
+        self.assertNotIn('upload-artifact', yaml.dump(load('apple-page-tests.yml')['jobs']['page-tests']))
         for step in load('apple-page-tests.yml')['jobs']['page-tests']['steps']:
             self.assertNotRegex(step.get('run', ''), r'\bgh\b|\bcurl\b')
 
@@ -171,12 +173,27 @@ class TheProcessJobs(unittest.TestCase):
         self.assertIn('sw_vers', text)
         self.assertIn('launchctl managername', text)
 
+    def test_a_failed_simulator_run_keeps_what_the_machine_knows_and_keeping_it_never_changes_the_verdict(self):
+        steps = self.steps_of('page-process-ios')
+        run = next(i for i, step in enumerate(steps) if 'page_process.py' in step.get('run', ''))
+        keep, upload = steps[run + 1:]
+        self.assertEqual(len(steps) - 1, run + 2, 'the two steps come last, so that they see every step before')
+        for step in (keep, upload):
+            self.assertEqual(step['if'], 'failure()')
+            self.assertIs(step['continue-on-error'], True)
+        self.assertEqual(keep['run'], 'python3 scripts/ci/page_process_evidence.py "$UDID" "$RUNNER_TEMP/page-process-evidence"')
+        self.assertEqual(keep['env'], {'UDID': '${{ steps.simulator.outputs.udid }}'}, 'nothing of the environment but the simulator is given to it')
+        self.assertEqual(upload['uses'], 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9')
+        self.assertEqual(upload['with'], {'name': 'page-process-ios-evidence', 'path': '${{ runner.temp }}/page-process-evidence', 'retention-days': 14, 'if-no-files-found': 'ignore'})
+        self.assertNotIn('page_process_evidence', self.text_of('page-process-mac'))
+
     def test_the_files_it_names_exist(self) -> None:
         for name in ('PageProbeCore.swift', 'PageProbeMac.swift', 'PageProbeIOS.swift', 'PageProbe-Info.plist'):
             self.assertTrue((ROOT / 'apple' / 'AgencyKit' / 'Tests' / 'PageProcess' / name).is_file(), name)
         for name in ('page.html', 'page.js'):
             self.assertTrue((ROOT / 'web' / 'public' / 'frame' / name).is_file(), name)
         self.assertTrue((ROOT / 'scripts' / 'ci' / 'page_process.py').is_file())
+        self.assertTrue((ROOT / 'scripts' / 'ci' / 'page_process_evidence.py').is_file())
 
 
 class TheSimulatorJob(unittest.TestCase):

@@ -185,6 +185,14 @@ jobs:
     uses: ./.github/workflows/release.yml
     with:
       tag: ${{ needs.release-please.outputs.tag_name }}
+    # The secrets of the environment macos-signing are passed by name, though they are empty here: the job that names the environment gets its
+    # values, and one that is not passed stays empty there. By name and not `inherit`, which would hand over every secret of the repository too.
+    secrets:
+      MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+      MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+      NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+      NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+      NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
     permissions:
       contents: write
       # The attach job signs the checksums with the workflow's identity.

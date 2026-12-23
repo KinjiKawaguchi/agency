@@ -1,9 +1,13 @@
 //! How agents and teams work, in words (agency#4633): a job, a brief, what an agent runs on, and a team's practices.
 //! A brief and practices are words an agent is started with, so the prompt names each change of them, whatever else the
 //! version does, and never quotes them: the owner reads them on the screens.
+//!
+//! A team's working settings (agency#5253) are named by section: which sections a version sets, changes or takes away,
+//! never their values, which the node does not read.
 use super::{change, Change};
 use agency_proto::agent_settings::RunsOn;
 use agency_proto::org::printable;
+use agency_proto::working_settings::WorkingSettings;
 use agency_proto::OrgDefinition;
 
 /// The kind of a change to how an agent or a team works: never only counted.
@@ -52,7 +56,38 @@ pub(super) fn settings_changes(
             let words = format!("{verb} the practices of team {}", unit.id);
             changes.push(change(SETTINGS, words));
         }
+        let (old, new) = (
+            before.team_working_settings(&unit.id),
+            after.team_working_settings(&unit.id),
+        );
+        let changed = changed_sections(old, new);
+        if !changed.is_empty() {
+            let words = format!(
+                "change the working settings of team {}: {}",
+                unit.id,
+                changed.join(", ")
+            );
+            changes.push(change(SETTINGS, words));
+        }
     }
+}
+
+/// The names of the sections that one of `old` and `new` has and the other has not, or that differ, in their order. A
+/// section's name is a short token (`working_settings`), so it is said as it is.
+fn changed_sections(old: Option<&WorkingSettings>, new: Option<&WorkingSettings>) -> Vec<String> {
+    let section = |settings: Option<&WorkingSettings>, name: &String| {
+        settings.and_then(|settings| settings.get(name)).cloned()
+    };
+    let names: std::collections::BTreeSet<&String> = old
+        .into_iter()
+        .chain(new)
+        .flat_map(|settings| settings.keys())
+        .collect();
+    names
+        .into_iter()
+        .filter(|name| section(old, name) != section(new, name))
+        .cloned()
+        .collect()
 }
 
 /// `claude-code`, `claude-code claude-opus-5-5`, `claude-code claude-opus-5-5 (high)`.

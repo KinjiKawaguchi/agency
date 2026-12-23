@@ -31,6 +31,9 @@
   the node's, 1 to 64 characters of `A-Za-z0-9_-`. A 401 from `approve` is the node's refusal of an
   approval that does not hold, not a sign-in that ended; the answer's version is a whole number above zero
   or the send is not known.
+- `Me.teamNodes` is the owner's team nodes that were silent for 24 hours, read from `teamNodeNotices` of `/api/me`
+  whole or not at all: null, and never an empty list, when the node leaves it out (an older one), when an entry cannot be
+  read, and for a guest. A list that cannot be read never fails the inbox.
 - A library a request's page names is read from the home node as bytes (`NodeTransport.bytes`,
   beside the text read and sharing none of its decoding): `GET /api/page-libs?url=<address>`, with the
   client headers and the admission credential, redirects refused, `Accept: application/octet-stream`, and a body past

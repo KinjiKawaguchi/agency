@@ -127,12 +127,13 @@ pub fn held_change_digest(change: &RootChangeRef) -> Option<String> {
 ///   change's own rule, `custody_needs_presence`, applied to the approver), `Hardware` for a device the definition does
 ///   not list.
 /// - `Browser`: an aim, a unit's target, a unit's weekly budget, and taking browsers out of who may write.
+/// - `None`: a version a unit's agent signed, and a new KPI (`addKpi`), both signed at the node only.
 ///
 /// The root's node also asks what the version itself needs (`root_approval::approval_custody_needed` over the body it is
 /// about to sign), and takes the higher of the two: a budget raised or taken away needs the hardware there.
 pub fn rank_needed(current: &OrgDefinition, held: &RootChangeRef) -> Option<Custody> {
     match held.kind {
-        RootChangeKind::UnitChange => None,
+        RootChangeKind::UnitChange | RootChangeKind::AddKpi => None,
         RootChangeKind::AddMember | RootChangeKind::ClaimSeat | RootChangeKind::AddDevice => {
             Some(Custody::Hardware)
         }

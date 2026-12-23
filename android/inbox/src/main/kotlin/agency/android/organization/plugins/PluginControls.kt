@@ -19,6 +19,8 @@ internal class PluginActions(private val writer: PluginWriter, private val scope
     var isWorking by mutableStateOf(false)
         private set
 
+    val offersRuleActions: Boolean get() = writer.offersRuleActions
+
     fun run(write: (PluginWriter) -> PluginOutcome) {
         if (isWorking) return
         isWorking = true

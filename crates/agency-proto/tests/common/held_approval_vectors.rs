@@ -61,6 +61,7 @@ fn held(newest: &SignedOrg) -> RootChangeRef {
         after: None,
         changes: vec![],
         custody: None,
+        new_kpi: None,
         what: "take the target for \"Activation\" off unit \"App\"".into(),
         received_at: MADE.into(),
     }

@@ -26,7 +26,8 @@ data class PanelRule(val rule: String, val label: String, val state: RuleState, 
     val beyond: Beyond? = null, val kind: RuleKind = RuleKind.AT_MOST)
 /** A rule holds when its measure is at most its limit, or at least. A kind this client does not know is [OTHER]: its limit has no direction to name. */
 enum class RuleKind { AT_MOST, AT_LEAST, OTHER }
-enum class RuleUnit { COUNT, PERCENT, SECONDS, RATIO }
+/** A unit this client does not know is [OTHER]: its figure is drawn as it came, and its limit is not one to type. */
+enum class RuleUnit { COUNT, PERCENT, SECONDS, RATIO, OTHER }
 data class Beyond(val count: Long, val items: List<String>)
 enum class PanelState { WAITING, OK, STALE, UNREADABLE }
 enum class RuleState { KEPT, BROKEN, OFF, UNKNOWN }

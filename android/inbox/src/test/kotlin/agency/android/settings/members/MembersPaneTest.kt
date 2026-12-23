@@ -35,6 +35,28 @@ class MembersPaneTest {
         InboxTheme { MembersPane(orgs.toList(), mapOf("acme" to "Acme", "globex" to "Globex"), words, now = { now }) }
     }
 
+    @Test fun theAgentsAreCountedWithAWayToTheOrganizationAndTheAccountsThatOnlyRunTeamsAreNamed() {
+        var opened = 0
+        compose.setContent {
+            InboxTheme {
+                MembersPane(listOf(acme.copy(agents = 9, nodes = listOf(MemberNode("host", "Host")))), emptyMap(), words, now = { now },
+                    onOpenOrganization = { opened++ })
+            }
+        }
+        compose.onNodeWithTag("members-agent-count").assertTextEquals("Agents: 9")
+        compose.onNodeWithTag("members-open-organization").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(1, opened)
+        compose.onNodeWithTag("members-node-host").assertExists()
+        compose.onNodeWithText("Runs teams only").assertExists()
+    }
+
+    @Test fun anOrgWithNoCountOfAgentsAndNoSuchAccountDrawsNeitherPart() {
+        show(acme)
+        compose.onNodeWithText("Agents").assertDoesNotExist()
+        compose.onNodeWithTag("members-agent-count").assertDoesNotExist()
+        compose.onNodeWithText("Nodes").assertDoesNotExist()
+    }
+
     @Test fun theMembersAreNamedWithTheirRoleHowTheyAreListedAndTheirDevices() {
         show(acme)
         compose.onNodeWithText("Alice").assertExists()

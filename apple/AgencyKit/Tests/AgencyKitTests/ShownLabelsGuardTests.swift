@@ -164,6 +164,8 @@ struct ShownLabelsGuardTests {
             "the custodies a held change lets write, each shown: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
         "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let changes: [String]?":
             "the lines of an agent's held change, each shown: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:SettingSpec.public let choices: [String]":
+            "the words a choice is one of, each shown as it decodes (`SettingSpec.init(from:)` reads them as `Shown`); the node refuses a hidden character in one, so what is sent back is what was read",
         "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:Beyond.public let items: [String]":
             "the names of what breaks a rule, each shown as it decodes (`Beyond.init(from:)` reads them as `Shown`)",
         "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:RuleLimit.public let rule: String":
@@ -222,7 +224,7 @@ struct ShownLabelsGuardTests {
         "publicKey": "a key", "newRootKey": "a key", "fingerprint": "a fingerprint", "signature": "a signature", "signer": "a signer's key", "token": "a push token", "writeToken": "a token the app sends",
         "deviceId": "an id", "pairingCode": "a code the app reads out", "url": "an address the app opens or checks (`HomeNodeURL`)", "dataDir": "a path the node writes; shown only through a check of its characters",
         "command": "shown only after `PairingStore.command(in:)` refuses a control character",
-        "inReplyTo": "the ids of the owner's messages a reply answers, matched and never drawn", "viewer": "a participant name that is matched, never drawn", "reader": "an account id that is matched, never drawn", "mine": "ids of requests", "waitingOnViewer": "participant names that are matched",
+        "inReplyTo": "the ids of the owner's messages a reply answers, matched and never drawn", "viewer": "a participant name that is matched, never drawn", "reader": "an account id that is matched, never drawn", "mine": "ids of requests", "waitingOnViewer": "participant names that are matched", "ruleRequests": "ids of the requests the node filed for a broken rule, matched against the requests and never drawn",
     ]
 
     @Test("every text or list of texts on the wire is shown, or is an identifier, or is named with why not")

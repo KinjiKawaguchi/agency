@@ -97,6 +97,7 @@ impl OrgUnit {
                 owner: None,
                 participants: std::collections::BTreeMap::new(),
                 practices: None,
+                working_settings: std::collections::BTreeMap::new(),
             }),
             ..self
         }
@@ -129,6 +130,18 @@ impl OrgUnit {
     pub fn with_practices(self, practices: Option<String>) -> Self {
         Self {
             team: self.team.map(|team| UnitTeam { practices, ..team }),
+            ..self
+        }
+    }
+
+    /// The same unit, its team working with `settings` (empty takes them away). A unit that is not a team stays as it
+    /// is.
+    pub fn with_working_settings(self, settings: crate::working_settings::WorkingSettings) -> Self {
+        Self {
+            team: self.team.map(|team| UnitTeam {
+                working_settings: settings,
+                ..team
+            }),
             ..self
         }
     }
@@ -166,6 +179,11 @@ pub struct UnitTeam {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub practices: Option<String>,
+    /// The settings the team's runtime works with (capability `teamWorkingSettings`): named sections, each a JSON value
+    /// the node does not read inside (`working_settings`). Left out while the org says none.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    #[ts(optional, type = "Record<string, unknown>")]
+    pub working_settings: crate::working_settings::WorkingSettings,
 }
 
 /// An agent of the org: it has an id and a place, and no key, no account and no devices. It is never a member, so
@@ -303,6 +321,10 @@ pub(crate) fn validate(definition: &crate::org::OrgDefinition) -> Result<(), Str
         }
         if let Some(practices) = unit.team.as_ref().and_then(|team| team.practices.as_ref()) {
             crate::agent_settings::check_practices(practices)
+                .map_err(|why| format!("unit {}'s team: {why}", unit.id))?;
+        }
+        if let Some(team) = &unit.team {
+            crate::working_settings::check_working_settings(&team.working_settings)
                 .map_err(|why| format!("unit {}'s team: {why}", unit.id))?;
         }
         if unit.plan.is_some() && unit.team.is_none() {

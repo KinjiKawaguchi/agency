@@ -28,7 +28,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun UnitStatePanel(chart: OrganizationChart, unit: String,
     agents: Map<String, UnitRead<List<AgentState>>>, flows: Map<String, FlowReading>, links: UnitTalkLinks? = null,
-    plugins: PluginsReading? = null, pluginControls: agency.android.organization.plugins.PluginControls? = null, onOpenMember: ((String) -> Unit)? = null) {
+    plugins: PluginsReading? = null, pluginControls: agency.android.organization.plugins.PluginControls? = null,
+    talkCustody: TalkCustodyControls? = null, onOpenMember: ((String) -> Unit)? = null) {
     val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -39,6 +40,7 @@ internal fun UnitStatePanel(chart: OrganizationChart, unit: String,
                 Text(words.text("state.live"), color = live, style = MaterialTheme.typography.labelMedium)
             }
         }
+        talkCustody?.let { TalkCustodyCard(chart.units.find { one -> one.id == unit }?.team?.talkCustody, it, words) }
         BoxWithConstraints {
             if (maxWidth >= 720.dp) Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                 Column(Modifier.weight(1f)) { UnitAgents(chart, unit, agents, words, links, onOpenMember) }

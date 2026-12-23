@@ -3,12 +3,19 @@ package agency.android.settings
 import agency.android.client.reading.Reading
 import agency.android.inbox.InboxTheme
 import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -130,6 +137,85 @@ class SettingsScreenTest {
         compose.runOnIdle { sections = listOf(SettingsSection(SettingsGroup.INPUT, listOf(row("voice", "Voice input"), row("other", "Other")))) }
         compose.onNodeWithText("voice screen").assertDoesNotExist()
         compose.onNodeWithText("Voice input").assertExists()
+    }
+
+    private val twoRows = listOf(SettingsSection(SettingsGroup.INPUT, listOf(row("voice", "Voice input"), row("other", "Other"))))
+
+    @Test @Config(qualifiers = "en-w900dp-h700dp")
+    fun onAWideScreenTheFirstRowsPageStandsBesideTheList_andItsRowIsTheMarkedOne() {
+        show(twoRows)
+        compose.onNodeWithTag("settings-row-voice").assertIsSelected()
+        compose.onNodeWithTag("settings-row-other").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
+        compose.onNodeWithTag("settings-back").assertDoesNotExist()
+        val line = compose.onNodeWithTag("settings-row-voice").fetchSemanticsNode().boundsInRoot
+        val page = compose.onNodeWithText("voice screen").fetchSemanticsNode().boundsInRoot
+        assertTrue("the page is beside the list", page.left >= line.right)
+    }
+
+    @Test @Config(qualifiers = "en-w900dp-h700dp")
+    fun onAWideScreenAChosenRowsPageTakesTheFirstOnesPlace_andTheListStays() {
+        show(twoRows)
+        compose.onNodeWithText("Other").performClick()
+        compose.onNodeWithText("other screen").assertExists()
+        compose.onNodeWithText("voice screen").assertDoesNotExist()
+        compose.onNodeWithTag("settings-row-other").assertIsSelected()
+        compose.onNodeWithTag("settings-row-voice").assertExists()
+    }
+
+    @Test @Config(qualifiers = "en-w900dp-h700dp")
+    fun onAWideScreenTheAccountsPageIsNotDrawnUnasked_unlessItIsTheOnlyRow() {
+        var sections by mutableStateOf(listOf(SettingsSection(SettingsGroup.CONNECTIONS, listOf(row("account", "Account"), row("node", "Home node")))))
+        compose.setContent { InboxTheme { SettingsScreen(sections, words, true) } }
+        compose.onNodeWithText("node screen").assertExists()
+        compose.onNodeWithText("account screen").assertDoesNotExist()
+        compose.runOnIdle { sections = listOf(SettingsSection(SettingsGroup.CONNECTIONS, listOf(row("account", "Account")))) }
+        compose.onNodeWithText("account screen").assertExists()
+    }
+
+    @Test @Config(qualifiers = "en-w900dp-h700dp")
+    fun whenTheScreenNarrowsAPageNobodyChoseGivesWayToTheList_andAChosenOneStaysOpen() {
+        var width by mutableStateOf(900.dp)
+        compose.setContent { InboxTheme { Box { SettingsScreen(twoRows, words, true, Modifier.width(width)) } } }
+        compose.runOnIdle { width = 400.dp }
+        compose.onNodeWithText("voice screen").assertDoesNotExist()
+        compose.onNodeWithTag("settings-row-other").assertExists()
+        compose.runOnIdle { width = 900.dp }
+        compose.onNodeWithText("Other").performClick()
+        compose.runOnIdle { width = 400.dp }
+        compose.onNodeWithText("other screen").assertExists()
+        compose.onNodeWithTag("settings-row-voice").assertDoesNotExist()
+        compose.onNodeWithTag("settings-back").performClick()
+        compose.onNodeWithTag("settings-row-voice").assertExists()
+    }
+
+    @Test @Config(qualifiers = "en-w900dp-h700dp")
+    fun onAWideScreenAndroidBackIsLeftToWhatHoldsTheSettings() {
+        lateinit var back: OnBackPressedDispatcher
+        var left = 0
+        compose.setContent {
+            back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            BackHandler { left++ }
+            InboxTheme { SettingsScreen(twoRows, words, true) }
+        }
+        compose.onNodeWithText("Other").performClick()
+        compose.runOnIdle { back.onBackPressed() }
+        compose.runOnIdle { assertEquals(1, left) }
+        compose.onNodeWithText("other screen").assertExists()
+    }
+
+    @Test @Config(qualifiers = "en-w900dp-h700dp")
+    fun whatOnePageRemembersIsNotDrawnOnAnother() {
+        val counting = { id: String, title: String ->
+            SettingsRow(id, title, null, null) {
+                var count by remember { mutableIntStateOf(0) }
+                Text("$id pressed $count", Modifier.clickable { count++ })
+            }
+        }
+        show(listOf(SettingsSection(SettingsGroup.INPUT, listOf(counting("voice", "Voice input"), counting("other", "Other")))))
+        compose.onNodeWithText("voice pressed 0").performClick()
+        compose.onNodeWithText("voice pressed 1").assertExists()
+        compose.onNodeWithText("Other").performClick()
+        compose.onNodeWithText("other pressed 0").assertExists()
     }
 
     @Test fun theWordsAreTheWebsInBothLanguages() {

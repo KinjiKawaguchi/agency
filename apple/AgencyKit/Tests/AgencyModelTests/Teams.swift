@@ -25,27 +25,27 @@ enum Teams {
     /// requests addressed to the viewer or to no one, and `waitingOnViewer` the people who wait on them.
     static func team(
         viewer: String? = "owner", reader: String? = Teams.reader, mine: [String]? = nil, waitingOnViewer: [String]? = nil,
-        source: [String: Any] = ["kind": "local"], addRequests: [[String: Any]] = [], relayedFor: [String: String]? = nil
+        source: [String: Any] = ["kind": "local"], addRequests: [[String: Any]] = [], relayedFor: [String: String]? = nil, ruleRequests: [String]? = nil
     ) -> Team {
-        Team(snapshot: snapshot(viewer: viewer, reader: reader, mine: mine, waitingOnViewer: waitingOnViewer, source: source, addRequests: addRequests, relayedFor: relayedFor))
+        Team(snapshot: snapshot(viewer: viewer, reader: reader, mine: mine, waitingOnViewer: waitingOnViewer, source: source, addRequests: addRequests, relayedFor: relayedFor, ruleRequests: ruleRequests))
     }
 
     /// The same, as the node's answer.
     static func snapshot(
         viewer: String? = "owner", reader: String? = Teams.reader, mine: [String]? = nil, waitingOnViewer: [String]? = nil,
         source: [String: Any] = ["kind": "local"], addRequests: [[String: Any]] = [], addWork: [[String: Any]] = [],
-        relayedFor: [String: String]? = nil
+        relayedFor: [String: String]? = nil, ruleRequests: [String]? = nil
     ) -> TeamSnapshot {
         let read = try! build(
             viewer: viewer, mine: mine, waitingOnViewer: waitingOnViewer, source: source, addRequests: addRequests, addWork: addWork,
-            relayedFor: relayedFor
+            relayedFor: relayedFor, ruleRequests: ruleRequests
         )
         return reader.map { read.read(by: $0) } ?? read
     }
 
     private static func build(
         viewer: String?, mine: [String]?, waitingOnViewer: [String]?, source: [String: Any], addRequests: [[String: Any]], addWork: [[String: Any]],
-        relayedFor: [String: String]?
+        relayedFor: [String: String]?, ruleRequests: [String]?
     ) throws -> TeamSnapshot {
         var view = try sample()
         var requests = view["requests"] as! [[String: Any]]
@@ -60,6 +60,7 @@ enum Teams {
         ]
         if let viewer { snapshot["viewer"] = viewer }
         if let relayedFor { snapshot["relayedFor"] = relayedFor }
+        if let ruleRequests { snapshot["ruleRequests"] = ruleRequests }
         let data = try JSONSerialization.data(withJSONObject: snapshot)
         return try JSONDecoder().decode(TeamSnapshot.self, from: data)
     }

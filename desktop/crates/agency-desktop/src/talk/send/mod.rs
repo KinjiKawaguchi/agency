@@ -10,6 +10,9 @@ mod signing;
 mod stays_tests;
 #[cfg(test)]
 mod tests;
+mod voice;
+#[cfg(test)]
+pub(super) mod voice_tests;
 
 use agency_proto::Id;
 use desktop_client::talk::Entry;
@@ -26,6 +29,7 @@ use gpui_component::{
 };
 use lines::{custody_line, draft_line, failure_line};
 pub use signing::{PostMessage, TalkReady, TalkSigning};
+pub use voice::Speech;
 
 use crate::inbox::SignInGone;
 use crate::pair::AddThisApp;
@@ -74,6 +78,7 @@ pub struct ComposerView {
     sources: Sources,
     task: Option<Task<()>>,
     drafts: Drafts,
+    voice: voice::Voice,
     _changes: Subscription,
 }
 
@@ -90,6 +95,8 @@ pub struct Parts {
     pub custody: Option<CustodyNote>,
     pub sources: Sources,
     pub drafts: Drafts,
+    /// The system's recognizer, for voice input; none where the system has none.
+    pub speech: Option<Speech>,
 }
 
 impl ComposerView {
@@ -132,6 +139,7 @@ impl ComposerView {
             sources: parts.sources,
             task: None,
             drafts: parts.drafts,
+            voice: voice::Voice::new(parts.speech),
             _changes: changes,
         }
     }
@@ -199,6 +207,7 @@ impl Render for ComposerView {
                     .child(Prose::new(custody_line(words, note)))
             }))
             .child(Input::new(&self.input).disabled(self.holds_signed_message()))
+            .children(self.voice_parts(cx))
             .children(
                 refusal
                     .and_then(|refusal| draft_line(words, refusal))

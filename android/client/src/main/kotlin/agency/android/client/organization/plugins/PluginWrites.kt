@@ -5,6 +5,8 @@ import kotlinx.serialization.json.JsonObject
 
 /** The owner's attach and detach of a plugin on a unit, written to the admitted home node only. */
 interface UnitPluginWrites {
+    /** Whether the node lists `ruleActions`: only then does it take `notify` and `request` for what a broken rule does. */
+    val offersRuleActions: Boolean get() = false
     fun attach(org: String, unit: String, plugin: String, input: AttachInput): PluginWrite
     fun detach(org: String, unit: String, plugin: String): PluginWrite
 }

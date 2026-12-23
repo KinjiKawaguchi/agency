@@ -78,6 +78,28 @@ class UnitTalkTest {
         compose.onNodeWithContentDescription("Talk to Reviewer B").assertExists()
     }
 
+    @Test fun `the page of an agent the node lists for talking has the link beside its name`() {
+        var opened: ConversationKey? = null
+        val talk = OrganizationTalk({ listOf(reviewer) }) { opened = it }
+        compose.setContent { InboxTheme { OrganizationBrowser(ready(), {}, UnitPageReads(States), EmptyCoroutineContext, talk) } }
+        compose.onNodeWithText("Product").performClick()
+        compose.onNodeWithText("Reviewer").performClick()
+
+        compose.onNodeWithTag("member-page").assertExists()
+        compose.onNodeWithContentDescription("Talk to Reviewer").assertHasClickAction().assertWidthIsAtLeast(44.dp).performClick()
+        assertEquals(reviewer.key, opened)
+    }
+
+    @Test fun `the page of an agent the node does not list has no link`() {
+        val talk = OrganizationTalk({ listOf(reviewer) }, {})
+        compose.setContent { InboxTheme { OrganizationBrowser(ready(), {}, UnitPageReads(States), EmptyCoroutineContext, talk) } }
+        compose.onNodeWithText("Product").performClick()
+        compose.onNodeWithText("Writer").performClick()
+
+        compose.onNodeWithTag("member-page").assertExists()
+        compose.onAllNodesWithContentDescription("Talk to", substring = true).assertCountEquals(0)
+    }
+
     /** Runs the reads only when the test says so, so that a read can be held without waiting on a clock. */
     private class HeldReads : CoroutineDispatcher() {
         private val queued = ArrayDeque<Runnable>()

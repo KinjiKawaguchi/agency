@@ -323,3 +323,40 @@ async fn a_view_that_cannot_be_proved_goes_without_the_teams_below_and_still_ans
         assert!(call.get(member).is_none(), "{member}: {call}");
     }
 }
+
+fn offer_tickets_elsewhere(runtime: &CommandRuntime, fake: &Fake) {
+    let elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere> =
+        serde_json::from_value(serde_json::json!([
+            { "team": "web", "ticket": "app#7", "asOf": "2026-12-22T09:00:00Z" }
+        ]))
+        .unwrap();
+    runtime.offer_tickets_elsewhere(&fake.team("app"), elsewhere);
+}
+
+#[tokio::test]
+async fn a_view_that_carries_the_tickets_worked_on_elsewhere_carries_the_proof_and_it_names_them() {
+    let fake = runtime_listing(r#"["nodeProof","ticketsElsewhere"]"#);
+    let runtime = proving();
+    offer_tickets_elsewhere(&runtime, &fake);
+    runtime.view(&fake.team("app")).await.unwrap();
+    let call = only_input(&fake, "view");
+    assert_eq!(call["ticketsElsewhere"][0]["ticket"], "app#7");
+    assert!(is_proved_by(&call, &public()), "{call}");
+    let mut changed = call.clone();
+    changed["ticketsElsewhere"][0]["ticket"] = Value::from("app#8");
+    assert!(!is_proved_by(&changed, &public()), "the ticket");
+}
+
+#[tokio::test]
+async fn a_view_that_cannot_be_proved_goes_without_the_tickets_worked_on_elsewhere_and_still_answers(
+) {
+    let fake = runtime_listing(r#"["nodeProof","ticketsElsewhere"]"#);
+    let runtime = proving();
+    runtime.offer_definition(definition_beyond_exact_numbers());
+    offer_tickets_elsewhere(&runtime, &fake);
+    runtime.view(&fake.team("app")).await.unwrap();
+    let call = only_input(&fake, "view");
+    for member in ["ticketsElsewhere", "proof"] {
+        assert!(call.get(member).is_none(), "{member}: {call}");
+    }
+}

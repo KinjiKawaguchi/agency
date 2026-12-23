@@ -12,7 +12,7 @@ You write to one agent of a team you own, in the app, and its reply comes back t
 
 - A message is not a decision. It answers no request, approves nothing and sets nothing. To decide, answer the request.
 - A message is signed by one of your devices, so the team's node can tell it is yours, and it is a signed kind of its own that no decision's signature can pass for.
-- Text goes in and out. In the iPhone and Mac apps you can also speak a message into the field (see [Speaking a message](#speaking-a-message)); what you speak becomes text, and the text is a message like any other.
+- Text goes in and out. In the iPhone and Mac apps, and in the desktop app on Windows, you can also speak a message into the field (see [Speaking a message](#speaking-a-message)); what you speak becomes text, and the text is a message like any other.
 
 ## Who can write, and from which device
 
@@ -50,6 +50,16 @@ In the iPhone and Mac apps the field has a **声で入力** (Speak) button and a
 - **Where the audio goes.** A language the device can recognize on the device is recognized there, and the audio does not leave it. For a language it cannot, the app tells you that Apple's servers would do it and asks before the first use; you can say no, and nothing is heard. Agency keeps no recording and sends no audio, and puts no audio or words in a log or a report.
 - **It stops when you leave.** The app listens only while the button is on, and stops when you press it again, when you send, when you leave the page, and when the app goes to the background or the screen is locked or you switch to another app. Nothing is sent after the screen is unlocked.
 - A microphone or speech recognition you refused stays refused until you change it in the Settings; typing is always there.
+
+### In the desktop app
+
+On Windows the box has a **Voice input** button, which works as in the iPhone and Mac apps: only words the recognizer finished go into the field, at the cursor, as part of the draft; what it still guesses at is shown under the field and let go when it stops; only **Send** or Ctrl and Enter sends, and sending stops the listening first. You speak in the app's language. While a message waits to be sent again the field is held, and the button with it.
+
+- **Where the audio goes.** The recognizer is Windows' own speech recognition, whose dictation is done by Microsoft's online speech recognition: the audio leaves the machine for Microsoft. The first press in each run of the app says so and listens only after you press **Agree**; **Not now** hears nothing. Windows also asks that **Online speech recognition** is on in its Settings (Privacy & security, Speech), and the box says so when it is off. Agency never receives the audio and keeps no recording.
+- **It stops when you leave.** It listens until you press **Stop**, send, go back to the list, go to another page, or another window takes the focus, or until Windows ends it after a long pause.
+- A microphone that Windows does not let the app use, no microphone, no network, or a language whose speech Windows does not have is said under the field, with the setting to change; typing is as it was.
+
+Linux has no speech recognizer of the system's, and the app sends no audio to a service you did not choose, so on Linux the box has no voice button and works as before. A recognizer that runs on the machine could be added later, as its own change.
 
 ## What you see
 

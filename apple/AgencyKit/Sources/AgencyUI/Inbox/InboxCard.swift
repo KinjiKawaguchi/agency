@@ -46,15 +46,19 @@ struct InboxCard: View {
                     .font(.footnote).lineLimit(3).padding(.horizontal, 8).padding(.vertical, 4).wrapping()
                     .background(Theme.hairline.opacity(0.5), in: RoundedRectangle(cornerRadius: Theme.panelCorner))
             }
-            Text(line)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .lineLimit(3)
-                .wrapping()
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if item.ruleRequest != nil { Tag(text: Ja.RuleRequest.mark, color: Theme.warning) }
+                Text(line)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+                    .wrapping()
+            }
             // Whom it is answered for has a line of its own, whole: the label is the owner's own text and may be long.
             if let line = InboxCardWords.answerLine(of: item) { Text(line).font(.footnote.weight(.semibold)).wrapping() }
         }
         .card(selected: isSelected)
+        .overlay(alignment: .leading) { if item.ruleRequest != nil { Theme.warning.frame(width: Theme.ruleWidth) } }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityValue(unreadReplies > 0 ? Ja.Inbox.newReplyMark : "")
@@ -62,7 +66,7 @@ struct InboxCard: View {
 
     /// The title, with a dot before it while there is a reply the owner has not seen.
     private var title: Text {
-        let heading = Text(InboxHighlight.text(item.request.title, words: words))
+        let heading = Text(InboxHighlight.text(item.title, words: words))
         guard unreadReplies > 0 else { return heading }
         return Text(Image(systemName: "circle.fill")).font(.system(size: 9)).foregroundStyle(Color.accentColor) + Text("  ") + heading
     }

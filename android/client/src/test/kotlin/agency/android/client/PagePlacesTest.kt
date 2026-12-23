@@ -25,6 +25,11 @@ class PagePlacesTest {
         assertEquals("", sentTextOf("  \n ", costs))
     }
 
+    @Test fun aRunOfAnyWhiteSpaceInAHeadingIsOneSpace() {
+        val spaces = "\t\n\u000B\u000C\r \u0085\u00A0\u1680\u2000\u200A\u2028\u2029\u202F\u205F\u3000"
+        assertEquals("[place #plan: a b]\nWhy?", sentTextOf("Why?", Place("plan", "a${spaces}b")))
+    }
+
     @Test fun theLineHasTheHeadingOnOneLineWithHiddenCharactersMarked() {
         val sent = sentTextOf("Why?", Place("plan", " Two\nlines‮ here "))
         assertEquals("[place #plan: Two lines? here]\nWhy?", sent)
