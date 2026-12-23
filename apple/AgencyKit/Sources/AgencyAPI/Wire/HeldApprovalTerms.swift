@@ -105,7 +105,7 @@ public struct HeldChange: Decodable, Equatable, Sendable {
     private static func value(of field: Field, in container: KeyedDecodingContainer<StrictKey>, at key: StrictKey) throws -> Value {
         switch field {
         case .weeklyBudgetUsd:
-            return .number(Int(try container.decode(UInt32.self, forKey: key)))
+            return .number(Int(clamping: try container.decode(UInt32.self, forKey: key)))
         case .custody:
             let words = try container.decode([String].self, forKey: key)
             return .texts(try words.map { try custody($0, at: container.codingPath).rawValue })
