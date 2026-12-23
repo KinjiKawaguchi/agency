@@ -120,7 +120,7 @@ fn is_due_now(node: &Node, one: &Due) -> bool {
 }
 
 /// An attachment's kept answer; one that cannot be read is none, and is written over by the next good answer.
-fn kept(node: &Node, attachment: &AttachmentOf) -> Option<KeptAnswer> {
+pub(super) fn kept(node: &Node, attachment: &AttachmentOf) -> Option<KeptAnswer> {
     node.store().plugin_answer(attachment).ok().flatten()
 }
 
@@ -192,14 +192,27 @@ async fn read(node: &Node, runner: &dyn PluginRunner, due: &Due) -> Result<()> {
     if has_failed && !outcome.has_described {
         let _ = describe_again(node, runner, &due.plugin).await;
     }
-    keep_ended(node, due, outcome).await?;
-    super::rule_requests::act(node).await
+    let kept = keep_ended(node, due, outcome).await?;
+    super::rule_requests::act(node).await?;
+    // After the rules, so that numbers that cannot be entered never hold up what a broken rule does. Outside the write
+    // lock, which each number takes for itself.
+    if let Some(kept) = kept {
+        let earlier = kept.earlier.as_ref().map(|one| &one.answer);
+        super::kpi_sources::enter(node, &due.attachment, earlier, &kept.latest).await?;
+    }
+    Ok(())
+}
+
+/// A good answer as it was kept, with the one it took the place of.
+struct Replaced {
+    earlier: Option<KeptAnswer>,
+    latest: ReadAnswer,
 }
 
 /// Notes that the plugin ran, whatever follows, and then, if the attachment is still the one that was read, how the
 /// read ended and its answer when it is a good one. When it was made again with other settings or taken away meanwhile,
 /// only that the plugin ran is noted. What could not be kept is the error, after the notes.
-async fn keep_ended(node: &Node, due: &Due, outcome: Outcome) -> Result<()> {
+async fn keep_ended(node: &Node, due: &Due, outcome: Outcome) -> Result<Option<Replaced>> {
     let which = AttachmentOf::of(&due.attachment);
     let _guard = node.write_lock().lock().await;
     let ended = node.now();
@@ -209,15 +222,16 @@ async fn keep_ended(node: &Node, due: &Due, outcome: Outcome) -> Result<()> {
     }
     let state = node.store().plugin_state()?;
     if !state.attachments.contains(&due.attachment) {
-        return Ok(());
+        return Ok(None);
     }
     let failure = outcome.answer.as_ref().err().copied();
     readings.ended(&which, LastRead { ended, failure });
     let Ok(answer) = outcome.answer else {
-        return Ok(());
+        return Ok(None);
     };
     let read_at =
         Timestamp::parse(&node.now_text()).map_err(|error| Error::internal(error.to_string()))?;
+    let earlier = self::kept(node, &which);
     let kept = KeptAnswer { read_at, answer };
     node.store().save_plugin_answer(&which, &kept)?;
     let rules = node
@@ -226,7 +240,11 @@ async fn keep_ended(node: &Node, due: &Due, outcome: Outcome) -> Result<()> {
         .map(|described| described.rules)
         .unwrap_or_default();
     broken::follow(node, &state)?;
-    broken::observe(node, &due.attachment, &rules, &kept.answer)
+    broken::observe(node, &due.attachment, &rules, &kept.answer)?;
+    Ok(Some(Replaced {
+        earlier,
+        latest: kept.answer,
+    }))
 }
 
 /// The plugin's answer for the attachment, or why there is none. A plugin with no describe for its entry as it is now
