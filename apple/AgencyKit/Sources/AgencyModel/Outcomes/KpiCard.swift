@@ -11,6 +11,8 @@ public struct Movement: Equatable, Sendable {
     public let tone: Tone
     /// The change, signed and in the unit's words.
     public let change: String
+    /// The change without its sign, for a sentence that says the direction in words.
+    public let size: String
     /// The change as a share of where it began (`+10%`); none when it began at 0.
     public let ratio: String?
     /// "上がった +4ポイント（+10%）良い方": the direction, the change, its share, and whether it is the better way when the KPI
@@ -29,6 +31,7 @@ public struct Movement: Equatable, Sendable {
         case (_, .unknown): .neutral
         }
         change = OutcomeFormat.change(delta, unit: unit)
+        size = OutcomeFormat.changeSize(delta, unit: unit)
         ratio = direction == .unchanged ? nil : OutcomeFormat.changeRatio(from: from, to: to)
         let word = switch direction {
         case .rose: Ja.Outcomes.rose

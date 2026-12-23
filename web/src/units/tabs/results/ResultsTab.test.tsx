@@ -231,10 +231,15 @@ describe('which way is better and how a KPI moved from its baseline', () => {
     expect(movement()).toBeNull()
   })
 
-  it('says them in Japanese', async () => {
-    show(() => Promise.resolve(json(answer([moved('lower', 5, 2)]))), 'ja')
+  // The whole text of the line: the direction is said by the word, so the change has no sign, and no space stands beside a particle.
+  it.each([
+    [5, 2, '11月20日の5から3下がった。良い方'],
+    [2, 5, '11月20日の2から3上がった。悪い方'],
+    [4, 4, '11月20日の4から変わっていません。'],
+  ])('says them in Japanese, as one sentence (%s to %s)', async (before, latest, says) => {
+    show(() => Promise.resolve(json(answer([moved('lower', before, latest)]))), 'ja')
     const shown = await kpi()
     expect(shown.getByText('低いほうが良い指標です。')).toBeInTheDocument()
-    expect(movement()).toHaveTextContent('11月20日 の 5 から −3 下がった。良い方')
+    expect(movement()?.textContent).toBe(says)
   })
 })

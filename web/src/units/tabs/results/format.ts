@@ -48,10 +48,15 @@ export function formatKpiAxis(value: number, kpi: KpiInfo, locale: Locale, units
 /** Whether a change is written as 0 in the unit (a yen, or a percent to two decimals, rounds it away): it is then no movement. */
 export const isWrittenAsZero = (change: number, kpi: KpiInfo, locale: Locale, units: DurationUnits): boolean => !/[1-9]/.test(formatKpiChange(Math.abs(change), kpi, locale, units).replace(/ポイント|points/, ''))
 
+/** How large a change is, in the KPI's own unit and without its direction: 4 points (of a percent), 3, 1.2×. For a sentence that says the direction in words. */
+export function formatKpiChangeSize(change: number, kpi: KpiInfo, locale: Locale, units: DurationUnits): string {
+  // The change of a percent KPI is a number of points, not a percent of a percent.
+  return kpi.unit === 'percent' ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Math.abs(change))}${locale === 'ja' ? 'ポイント' : ' points'}` : formatKpiValue(Math.abs(change), kpi, locale, units)
+}
+
 /** A change in the KPI's own unit, with its sign: +4 points (of a percent), −3, +1.2×. */
 export function formatKpiChange(change: number, kpi: KpiInfo, locale: Locale, units: DurationUnits): string {
-  // The change of a percent KPI is a number of points, not a percent of a percent.
-  const shown = kpi.unit === 'percent' ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Math.abs(change))}${locale === 'ja' ? 'ポイント' : ' points'}` : formatKpiValue(Math.abs(change), kpi, locale, units)
+  const shown = formatKpiChangeSize(change, kpi, locale, units)
   // A change that is written as 0 has no sign: "+0 points" would say a direction the number does not have.
   const isZero = !/[1-9]/.test(shown.replace(/ポイント|points/, ''))
   return `${isZero ? '' : change > 0 ? '+' : '−'}${shown}`

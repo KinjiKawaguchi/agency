@@ -110,7 +110,7 @@ for (const language of ['en', 'ja']) {
     ...Object.fromEntries(['higher', 'lower', 'noNumbers', 'chartNoData', 'listed'].map(key => [`outcomes.${key}`, outcomes[key]])),
     ...Object.fromEntries(['rose', 'fell', 'unchanged', 'better', 'worse'].map(key => [`outcomes.movement.${key}`, outcomes.movement[key]])),
     'outcomes.lastNumber': outcomes.lastNumber('{value}', '{date}'), 'outcomes.lastNumberIn': outcomes.lastNumberIn('{date}'),
-    'outcomes.trend': outcomes.trend('{label}'), 'outcomes.movement.from': outcomes.movement.from('{word}', '{change}', '{base}', '{date}'),
+    'outcomes.trend': outcomes.trend('{label}'), 'outcomes.movement.from': outcomes.movement.from('{word}', '{change}', '{base}', '{date}', '{size}'),
     'outcomes.movement.same': outcomes.movement.same('{base}', '{date}'),
     ...Object.fromEntries(['open', 'close', 'day', 'value', 'save', 'saving', 'full', 'forbidden'].map(key => [`outcomes.enter.${key}`, outcomes.enter[key]])),
     'outcomes.enter.saved': outcomes.enter.saved('{value}', '{date}'), 'outcomes.enter.problems.date': outcomes.enter.problems.date, 'outcomes.enter.problems.value': outcomes.enter.problems.value,

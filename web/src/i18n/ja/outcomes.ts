@@ -28,8 +28,8 @@ export const outcomes: Messages['outcomes'] = {
     better: '良い方',
     worse: '悪い方',
     lead: (word) => word,
-    from: (word, change, base, date) => `${date} の ${base} から ${change} ${word}。`,
-    same: (base, date) => `${date} の ${base} から変わっていません。`,
+    from: (word, _change, base, date, size) => `${date}の${base}から${size}${word}。`,
+    same: (base, date) => `${date}の${base}から変わっていません。`,
   },
   cost: {
     title: '同じ日の費用',
