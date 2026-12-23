@@ -121,22 +121,24 @@ impl DeliverySource for GithubDelivery {
         site: &DeliverySite,
         opened_before: OffsetDateTime,
     ) -> Result<OpenIssues, DeliveryError> {
-        let mut counted = OpenIssues::default();
-        for one in &site.repos {
-            let each = DeliverySite::new(vec![one.clone()]);
-            let each = match &site.host {
-                Some(host) => each.with_host(host),
-                None => each,
-            };
-            let (host, owner, name) = single_repo(&each)?;
-            let repo = Repo { host, owner, name };
-            let found = repo::open_issues(self.gh.as_ref(), &repo, opened_before)
-                .await
-                .map_err(|error| fail(host, error))?;
-            counted.open = counted.open.saturating_add(found.open);
-            counted.older = counted.older.saturating_add(found.older);
-        }
-        Ok(counted)
+        let each: Vec<DeliverySite> = site
+            .repos
+            .iter()
+            .map(|one| {
+                let each = DeliverySite::new(vec![one.clone()]);
+                match &site.host {
+                    Some(host) => each.with_host(host),
+                    None => each,
+                }
+            })
+            .collect();
+        let repos = each
+            .iter()
+            .map(|one| single_repo(one).map(|(host, owner, name)| Repo { host, owner, name }))
+            .collect::<Result<Vec<_>, _>>()?;
+        repo::open_issues(self.gh.as_ref(), &repos, opened_before)
+            .await
+            .map_err(|error| fail(site.host.as_deref(), error))
     }
 
     async fn behind(&self, site: &DeliverySite, tag: &str) -> Result<Behind, DeliveryError> {

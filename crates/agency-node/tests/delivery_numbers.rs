@@ -7,10 +7,13 @@ mod common;
 use agency_core::config::{HostedTeam, PluginConfig};
 use agency_core::delivery::{DeliveryFacts, MergedPullRequest};
 use agency_core::plugins::delivery_days::{days_of, KeptFacts};
-use agency_core::ports::{DeliveryDays, Issues, NotRead, OpenIssues, TeamDays};
+use agency_core::plugins::delivery_waits::waits_of;
+use agency_core::ports::{DayWait, DeliveryDays, Issues, NotRead, OpenIssues, TeamDays, Wait};
+use agency_proto::applied_decisions::AppliedDecision;
 use agency_proto::clock::{self, Duration};
 use agency_proto::observation::Source;
 use agency_proto::org::OrgDefinition;
+use agency_proto::{Date, EnvelopeId, EnvelopeKind};
 use common::guests::with_guest;
 use common::plugins::owner;
 use common::{
@@ -158,6 +161,45 @@ async fn open_issues_that_cannot_be_read_leave_the_days_read() {
     let read = team(&alice, &KeptFacts::default(), "app").await;
     assert_eq!(read.issues, Issues::NotRead);
     assert_eq!(read.days.len(), 30);
+}
+
+/// The line of a decision applied to `team` of acme yesterday, asked `seconds` before; no `seconds`, no time asked.
+fn decided(alice: &Running, team: &str, byte: u8, seconds: Option<u32>) {
+    let applied = at("2026-11-23T10:00:00Z");
+    let line = AppliedDecision {
+        id: EnvelopeId::from_bytes([byte; 16]),
+        applied_at: clock::format(applied),
+        asked_at: seconds.map(|seconds| clock::format(applied - Duration::seconds(seconds.into()))),
+        kind: EnvelopeKind::Answer,
+        target: "r-1".into(),
+        member: id("alice"),
+        device: id("d-1"),
+        answered_for: None,
+        text: None,
+        choice: None,
+    };
+    let store = alice.node.store();
+    store
+        .append_applied(&id("acme"), &id(team), &line, 365, &alice.node.now_text())
+        .unwrap();
+}
+
+#[tokio::test]
+async fn the_waits_are_those_of_the_units_own_record_and_never_of_a_team_below_it() {
+    let alice = running().await;
+    decided(&alice, "app", 1, Some(60));
+    decided(&alice, "app", 2, None);
+    decided(&alice, "app", 3, Some(180));
+    decided(&alice, "lib", 4, Some(9_000));
+    let of = |unit: &str| waits_of(&alice.node, &id("acme"), &id(unit)).unwrap();
+    let wait = Wait {
+        median_seconds: 120,
+        decisions: 2,
+    };
+    let date = Date::parse("2026-11-23").unwrap();
+    assert_eq!(of("app"), [DayWait { date, wait }]);
+    assert!(of("product").is_empty(), "a unit without a team has none of those below");
+    assert!(of("web").is_empty(), "a team that runs elsewhere keeps its record there");
 }
 
 #[tokio::test]

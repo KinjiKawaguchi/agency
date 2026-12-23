@@ -20,7 +20,7 @@ mod store;
 
 pub use built_in_plugin::{BuiltInKey, BuiltInPlugin};
 pub use delivery_days_source::{
-    DeliveryDays, DeliveryDaysSource, Issues, TeamDays, OLD_ISSUE_DAYS,
+    DayWait, DeliveryDays, DeliveryDaysSource, Issues, TeamDays, Wait, OLD_ISSUE_DAYS,
 };
 pub use development_source::{DevelopmentSource, NotRead, TeamNumbers, TeamReading, UnitUnknown};
 pub use diagnostics::{Appended, DiagnosticStore, NotAppended};

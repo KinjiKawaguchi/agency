@@ -41,7 +41,7 @@ impl KeptFacts {
 }
 
 /// Whether `unit` of `org` holds a team.
-fn holds_a_team(node: &Node, org: &Id, unit: &Id) -> Result<bool, UnitUnknown> {
+pub(super) fn holds_a_team(node: &Node, org: &Id, unit: &Id) -> Result<bool, UnitUnknown> {
     let definition = node
         .store()
         .load_org_shared(org)
