@@ -594,6 +594,29 @@ async fn a_day_the_machine_slept_through_is_not_written_from_what_was_read_the_e
     assert_eq!(written, Some(2.0), "{pass:?}");
 }
 
+/// The clock moves on, past what the facts' age was told against, before the node dates the read: here the read
+/// began at 23:59:55, and the clock has passed midnight by a minute when its facts arrive. It is not dated by that
+/// later time, so the day it began on is not written from it.
+#[tokio::test]
+async fn a_read_is_not_dated_by_a_clock_that_moved_on_while_it_was_answered() {
+    let (alice, _) = alice_with_connectors().await;
+    alice.clock.set("2026-11-24T00:00:05Z");
+    {
+        let mut delivery = alice.delivery.0.lock().unwrap();
+        delivery.age = Some(std::time::Duration::from_secs(10));
+        delivery.delay = std::time::Duration::from_millis(50);
+    }
+    let (pass, ()) = tokio::join!(write_finished_days(&alice.node), async {
+        while alice.delivery.0.lock().unwrap().asked.is_empty() {
+            tokio::task::yield_now().await;
+        }
+        alice.clock.set("2026-11-24T00:01:05Z");
+    });
+    assert_eq!(on(&alice, "features", "2026-11-23"), None, "{pass:?}");
+    let before = on(&alice, "features", "2026-11-22").map(|one| one.value);
+    assert_eq!(before, Some(0.0), "the days the read saw whole are written");
+}
+
 /// The org's definition cannot be read: no number is entered, and the pass says why as a failure, which a later pass
 /// may find otherwise, never as a refusal of the setting. The node still starts.
 #[tokio::test]
