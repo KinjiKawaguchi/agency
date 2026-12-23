@@ -16,6 +16,9 @@ extension Ja {
 
         public static let others = "ほかのメンバーの返信待ち"
         public static let recent = "最近の決定"
+        /// A notification or a link named a request the inbox does not hold: after every team was read, and after a read in which one could not be.
+        public static let missing = "このリクエストは、インボックスにありません。決定されたか、あなたの返事を待たなくなりました。"
+        public static let missingUnread = "このリクエストは見つかりません。読み込めなかったチームにあるのかもしれません。"
         public static let emptyTitle = "リクエストはありません"
         public static let emptyText = "チームから届くと、ここに表示されます。"
         public static let noMatchTitle = "条件に合うリクエストはありません"

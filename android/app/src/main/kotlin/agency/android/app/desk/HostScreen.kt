@@ -2,6 +2,7 @@ package agency.android.app.desk
 
 import agency.android.shell.*
 import agency.android.app.notices.NoticeOpening
+import agency.android.app.notices.missingRequestKey
 import agency.android.app.settings.HostSettings
 import agency.android.app.settings.devices.DEVICES_ROW
 import agency.android.app.R
@@ -65,6 +66,7 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
             is NoticeOpening.Request -> { select(AppEntry.INBOX); model.open(opening.entry) }
             is NoticeOpening.Conversation -> { model.openTalk(opening.key); chosen = AppEntry.INBOX }
             NoticeOpening.Inbox -> select(AppEntry.INBOX)
+            is NoticeOpening.Missing -> { select(AppEntry.INBOX); model.showMissing(opening.target) }
             NoticeOpening.Devices -> { model.talk.hide(); chosen = AppEntry.SETTINGS; settingsRow = DEVICES_ROW }
             NoticeOpening.HeldChanges -> { select(AppEntry.INBOX); model.showHeldChanges() }
             else -> Unit
@@ -122,6 +124,9 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
             model::selectOrg, model::requestDevice, model::refresh)
         if (state.recoveryAddress != null) CredentialRecovery(state, model, interactive)
         else state.problem?.let { ProblemText(it) }
+        missingRequestKey(state.namedMissing, state.read)?.let {
+            Text(words.text(it), Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        }
         if (decisions != null) {
             DecisionInboxScreen(decisions.session, DecisionInboxRead(decisions.session.state.scope, state.read),
                 ready = !state.busy && interactive, onRetry = model::refresh, onRootChange = model::open,
