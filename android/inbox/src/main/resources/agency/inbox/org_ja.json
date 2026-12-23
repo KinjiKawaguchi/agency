@@ -419,6 +419,8 @@
   "goal.below.none": "なし",
   "goal.below.count.one": "1 件",
   "goal.below.count.many": "{count} 件",
+  "results.noTarget.title": "この単位には、まだ目標がありません",
+  "results.noTarget.text": "「目標」で、この単位の目標を決めると、その KPI の数字が、ここに出ます。",
   "goal.noKpi.title": "目標は、組織で共有する KPI ごとに決めます",
   "goal.noKpi.text": "この組織には、KPI がまだありません。KPI（何を測るか）は組織全体で共有し、目標（いつまでに、いくつにするか）は単位ごとに決めます。",
   "goal.kpi.add": "組織の KPI を足す",
