@@ -309,6 +309,11 @@ public actor NodeClient {
         try await get("/api/devices")
     }
 
+    /// The terms of approving a held change: the change as the root's node holds it, and the version it would follow (`docs/protocol.md`, "An approval of a held change").
+    public func heldApprovalTerms(org: String, id: String) async throws -> HeldApprovalTerms {
+        try await get("/api/orgs/\(Self.segment(org))/root-changes/\(Self.segment(id))/approval")
+    }
+
     /// The node's time now, from the offset the last session call measured.
     public func nodeNow() -> Date {
         clock().addingTimeInterval(clockOffset)
@@ -343,6 +348,12 @@ public actor NodeClient {
     public func submitDeviceChange(_ change: SignedDeviceChange) async throws -> DeviceChangeResult {
         let body = Data(try CanonicalJSON.encode(change.json).utf8)
         return try await write("POST", "/api/devices/changes", body: body)
+    }
+
+    /// Sends an approval of a held change signed by one of the owner's devices: the root's node signs the change on it. The approval's times must come from `nodeNow()`.
+    public func approveHeld(_ approval: SignedHeldApproval) async throws -> HeldApproved {
+        let body = Data(try CanonicalJSON.encode(approval.json).utf8)
+        return try await write("POST", "/api/orgs/\(Self.segment(approval.approval.org))/root-changes/\(Self.segment(approval.approval.handle))/approve", body: body)
     }
 
     /// Sends the approval of an account's first device in an org, signed by a hardware device the person has in another org of this node, which signs the add with

@@ -16,6 +16,17 @@ public struct RootChangeNotice: Equatable, Sendable {
         public let orgID: String
         /// `nil` when the node's time cannot be read.
         public let receivedAt: Date?
+        /// The least custody of a device that may approve it from an app; `nil` where none may: the root's node takes no approvals, or not of its kind.
+        public let leastCustody: Custody?
+
+        init(id: String, what: String, org: String, orgID: String, receivedAt: Date?, leastCustody: Custody? = nil) {
+            self.id = id
+            self.what = what
+            self.org = org
+            self.orgID = orgID
+            self.receivedAt = receivedAt
+            self.leastCustody = leastCustody
+        }
     }
 
     /// The command the owner runs on the root key's node. It is the app's own word, never the node's.
@@ -29,7 +40,10 @@ public struct RootChangeNotice: Equatable, Sendable {
     /// `nil` when nothing waits, so that nothing is drawn. `names` are what the app has read of the orgs: a name is the id and no present value is said where they have none.
     public init?(me: Me, names: HeldChangeNames = .none) {
         let items = me.rootChanges.compactMap { change in
-            Self.words(of: change, names: names).map { Item(id: change.id, what: $0, org: Self.label(of: change.org, in: me.orgs), orgID: change.org, receivedAt: Timestamp.date(from: change.receivedAt)) }
+            Self.words(of: change, names: names).map { Item(
+                id: change.id, what: $0, org: Self.label(of: change.org, in: me.orgs), orgID: change.org, receivedAt: Timestamp.date(from: change.receivedAt),
+                leastCustody: me.takesApprovals ? HeldApprovalRules.leastCustody(for: change) : nil
+            ) }
         }
         guard !items.isEmpty else { return nil }
         self.items = items

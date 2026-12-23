@@ -57,6 +57,8 @@ final class NativeSession {
     let unitPage: UnitPageKit
     /// The agents the owner may talk to, read from the same client; offered only once the node has let the owner read them.
     let talk: TalkStore
+    /// Approves a change that waits for the root key with this phone's key; `nil` when this phone has no key.
+    let heldApprovals: HeldApprovalStore?
     /// The messages to agents signed on this phone that the node has not taken yet.
     let messageOutbox: MessageOutbox
     /// Signs a message with this phone's key; `nil` when this phone has no key, and a conversation then only reads.
@@ -147,6 +149,13 @@ final class NativeSession {
             confirmation: DecisionConfirmation(storage: DecisionConfirmationDefaults()),
             heldNames: client
         )
+        let inbox = desk
+        heldApprovals = signer.map { signer in
+            HeldApprovalStore(approver: HeldApprovalSender(poster: client, signer: signer)) {
+                await cache.invalidate()
+                await inbox.refresh()
+            }
+        }
         let telemetry = ClientTelemetry(sender: client, standing: { [desk] in desk.standing })
         tap.telemetry = telemetry
         self.telemetry = telemetry
