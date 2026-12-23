@@ -52,10 +52,12 @@ SHIM
 }
 
 # What a step's script sees of the job's environment: what GitHub sets, and what the steps of the Swift jobs set for themselves.
+# Never a variable named a token, whoever set it.
 run_step() {
   local name passed=()
   for name in $(compgen -e); do
     case $name in
+      *TOKEN*) ;;
       CI | GITHUB_* | RUNNER_* | AGENCY_* | EVENT | BASE | BUILD_STATE) passed+=(--env "$name") ;;
     esac
   done

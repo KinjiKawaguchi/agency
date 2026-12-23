@@ -28,11 +28,12 @@ def job(workflow: str, name: str) -> dict:
 class Runner:
     """A folder with a `docker` that records each call and refuses to pull from the registries named, and a `sleep` that does not wait."""
 
-    def __init__(self, folder: Path, refusing: tuple[str, ...] = ()) -> None:
+    def __init__(self, folder: Path, refusing: tuple[str, ...] = (), step_status: int = 0) -> None:
         self.folder = folder
         self.calls = folder / 'calls'
         refused = '|'.join(f'{name}@*' for name in refusing) or 'none'
-        self.stub('docker', f'printf "%s\\n" "$*" >> "{self.calls}"\nif [ "$1" = pull ]; then case "$3" in {refused}) exit 1 ;; esac; fi\n')
+        self.stub('docker', f'printf "%s\\n" "$*" >> "{self.calls}"\nif [ "$1" = pull ]; then case "$3" in {refused}) exit 1 ;; esac; fi\n'
+                            f'if [ "$1" = exec ]; then exit {step_status}; fi\n')
         self.stub('sleep', '')
         (folder / 'path').write_text('')
 
@@ -95,6 +96,17 @@ class RunningAStep(unittest.TestCase):
             self.assertNotIn('JAVA_HOME', call)
             self.assertNotIn('--env PATH', call)
             self.assertTrue(call.endswith(f'--workdir {os.path.realpath(folder)} swift-ci bash -e -o pipefail /t/step.sh'), call)
+
+    def test_a_step_that_fails_in_the_container_fails_with_its_status(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            runner = Runner(Path(folder), step_status=7)
+            self.assertEqual(runner.script('run', '/t/step.sh').returncode, 7)
+
+    def test_a_token_never_reaches_the_container(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            runner = Runner(Path(folder))
+            runner.script('run', '/t/step.sh', GITHUB_TOKEN='x', AGENCY_UPLOAD_TOKEN='y', ACTIONS_RUNTIME_TOKEN='z')
+            self.assertNotIn('TOKEN', runner.made('exec')[0])
 
 
 class TheJobs(unittest.TestCase):
