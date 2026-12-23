@@ -74,7 +74,7 @@ public struct DeskScreen: View {
         .haptic(trigger: pairing?.status) { HapticMoment.phoneAdded(from: $0, to: $1) }
         .onChange(of: openItemID, initial: true) { _, id in
             guard let id else { return }
-            open.select(id, among: store.items)
+            open.name(id, among: store.items)
             openItemID = nil
         }
         // A request a notification names may be newer than what the desk last read: the desk is read again, when that is not already under way.
@@ -200,6 +200,9 @@ public struct DeskScreen: View {
     /// What is said above the list: a started recovery, why there is no key, the way to add this phone, and the failures.
     @ViewBuilder
     private var aboveTheList: some View {
+        if let words = open.missingWords(isUnread: store.isReadFailing) {
+            Text(words).font(.subheadline).wrapping().notice(.secondary)
+        }
         banners
     }
 
