@@ -1,6 +1,7 @@
 package agency.android.organization.outcomes
 
 import agency.android.client.node.Failure
+import agency.android.client.organization.*
 import agency.android.client.organization.outcomes.KpiSeries
 import agency.android.client.organization.outcomes.OutcomesRead
 import agency.android.client.reading.Reading
@@ -25,7 +26,13 @@ import org.robolectric.annotation.Config
 class UnitOutcomesPanelTest {
     @get:Rule val compose = createComposeRule()
     private var retried = 0
-    private fun show(reading: OutcomesReading) = compose.setContent { InboxTheme { UnitOutcomesPanel(reading) { retried++ } } }
+    // A unit with a target for each of the sample KPIs, so that each has its card.
+    private val kpis = listOf("revenue", "activation", "lead-time", "balance").map { ChartKpi(it, it, KpiUnit.COUNT, null) }
+    private fun chartWith(targeted: List<ChartKpi>, known: List<ChartKpi> = kpis) = OrganizationChart("acme", "Acme", 1, 2, null, null,
+        listOf(ChartUnit("app", "App", null, null, null, ChartHolds(0, 0), null, null, targeted.map { ChartTarget(it.id, "45", "2027-01-31") })),
+        emptyList(), known)
+    private fun show(reading: OutcomesReading, chart: OrganizationChart = chartWith(kpis)) =
+        compose.setContent { InboxTheme { UnitOutcomesPanel(chart, "app", reading) { retried++ } } }
     private fun ready(vararg series: KpiSeries) =
         Reading.Complete(OutcomesRead.Ready(outcomes(*series))) as OutcomesReading
     private fun textOf(tag: String) = Normalizer.normalize(
@@ -113,6 +120,27 @@ class UnitOutcomesPanelTest {
         compose.onNodeWithTag("outcomes-loading").assertExists()
         compose.onNodeWithText("KPIs").assertExists()
         compose.onNodeWithTag("outcome-value-revenue").assertDoesNotExist()
+    }
+
+    @Test fun onlyTheKpisTheUnitHasATargetForHaveACardWhichSaysTheTarget() {
+        show(ready(*sampleSeries), chartWith(kpis.filter { it.id == "activation" }))
+        compose.onNodeWithTag("outcome-target-activation").assertTextEquals("Target 45, by Jan 31, 2027")
+        compose.onNodeWithTag("outcome-activation").assertExists()
+        compose.onNodeWithTag("outcome-revenue").assertDoesNotExist()
+        compose.onNodeWithTag("outcomes-no-target").assertDoesNotExist()
+    }
+
+    @Test fun aUnitWithNoTargetSaysSoWithoutWaitingForTheNumbers() {
+        show(Reading.Loading, chartWith(emptyList()))
+        compose.onNodeWithText("This unit has no target yet").assertExists()
+        compose.onNodeWithTag("outcomes-loading").assertDoesNotExist()
+        compose.onNodeWithText("KPIs").assertDoesNotExist()
+    }
+
+    @Test fun anOrgWithNoKpiIsNotToldToSetATarget() {
+        show(Reading.Loading, chartWith(emptyList(), known = emptyList()))
+        compose.onNodeWithTag("outcomes-empty").assertExists()
+        compose.onNodeWithTag("outcomes-no-target").assertDoesNotExist()
     }
 
     @Test fun aFailedReadSaysSoAndCanBeReadAgainWithNoNodeText() {
