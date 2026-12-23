@@ -374,7 +374,7 @@ describe('a new task', () => {
     const user = userEvent.setup()
     show(oneTeam, 'top', answer, 'ja', [], { createTicket: true })
     await user.click(await screen.findByRole('button', { name: '新しいタスク' }))
-    const sheet = within(screen.getByRole('dialog', { name: '新しいタスク' }))
+    const sheet = within(await screen.findByRole('dialog', { name: '新しいタスク' }))
     await user.click(sheet.getByLabelText('題'))
     await user.paste('あ'.repeat(201))
     expect(sheet.getByText('題は 200 字までです。')).toBeInTheDocument()
