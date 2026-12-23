@@ -136,6 +136,23 @@ async fn a_unit_whose_numbers_are_not_read_here_gives_none_and_says_why() {
 }
 
 #[tokio::test]
+async fn the_open_issues_of_shared_repositories_are_listed_as_shared_and_no_other_output() {
+    let counted = Issues::Counted(OpenIssues { open: 5, older: 2 });
+    for (issues, shared) in [
+        (
+            Issues::Shared,
+            json!(["open-issues", "open-issues-over-14-days"]),
+        ),
+        (Issues::NotRead, json!([])),
+        (counted, json!([])),
+    ] {
+        let answer = read(team(days(), issues)).await.unwrap();
+        let answer: serde_json::Value = serde_json::from_str(&answer).unwrap();
+        assert_eq!(answer["sharedRepository"], shared, "{issues:?}");
+    }
+}
+
+#[tokio::test]
 async fn an_output_without_a_number_is_listed_with_why() {
     let every = [
         "new-features-merged",
@@ -159,7 +176,7 @@ async fn an_output_without_a_number_is_listed_with_why() {
     ] {
         let answer = read(Ok(days.clone())).await.unwrap();
         let answer: serde_json::Value = serde_json::from_str(&answer).unwrap();
-        assert_eq!(answer["nothingToCount"], json!(nothing), "{days:?}");
+        assert_eq!(answer["noTeamOrRepository"], json!(nothing), "{days:?}");
         assert_eq!(answer["countedElsewhere"], json!(elsewhere), "{days:?}");
     }
 }

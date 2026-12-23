@@ -94,8 +94,10 @@ it('draws the course of a KPI’s numbers beside its target for the owner, and a
 
 it.each([
   [{ unread: true }, 'Plugin: Cannot be read'],
-  [{ uncounted: 'nothingToCount' }, 'Plugin: Its unit has no team or repository to count'],
+  [{ uncounted: 'nothingToCount' }, 'Plugin: Nothing to count'],
   [{ uncounted: 'countedElsewhere' }, 'Plugin: Counted on another node'],
+  [{ uncounted: 'noTeamOrRepository' }, 'Plugin: Its unit has no team or repository to count'],
+  [{ uncounted: 'sharedRepository' }, 'Plugin: Not counted, the repository is shared'],
 ])('says on a goal’s KPI what its plugin says of its number, with a number and without one: %o', async (marks, words) => {
   const node = createTestNode({ chart: 'goals', now: NOW, outcomes: true })
   const marked = createApiClient(async (request) => {

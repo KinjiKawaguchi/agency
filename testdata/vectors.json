@@ -1322,6 +1322,36 @@
       }
     ]
   },
+  "pluginUncountedCauses": {
+    "answers": [
+      {
+        "answer": "{\"parts\":[],\"measures\":[],\"noTeamOrRepository\":[\"open\"]}",
+        "result": {
+          "read": {
+            "measures": [],
+            "noTeamOrRepository": [
+              "open"
+            ],
+            "parts": []
+          }
+        },
+        "what": "an output of a unit with no team or repository"
+      },
+      {
+        "answer": "{\"parts\":[],\"measures\":[],\"sharedRepository\":[\"open\"]}",
+        "result": {
+          "read": {
+            "measures": [],
+            "parts": [],
+            "sharedRepository": [
+              "open"
+            ]
+          }
+        },
+        "what": "an output a shared repository does not let be told apart"
+      }
+    ]
+  },
   "pluginUnread": {
     "answers": [
       {

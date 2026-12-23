@@ -46,8 +46,10 @@ export const unitPlugins = {
     /** What stands in place of a body that is not a current answer: the node has no answer to show. */
     unread: 'Cannot be read',
     uncounted: {
-      nothingToCount: 'Its unit has no team or repository to count',
+      nothingToCount: 'Nothing to count',
       countedElsewhere: 'Counted on another node',
+      noTeamOrRepository: 'Its unit has no team or repository to count',
+      sharedRepository: 'Not counted, the repository is shared',
     },
     /** Above a last good answer that is not current: when it was read, with nothing that would make it current. */
     stale: (when: string) => `This was read ${when}. It cannot be read now.`,

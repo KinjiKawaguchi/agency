@@ -147,6 +147,14 @@ fn outputs() -> Vec<OutputSpec> {
     days.chain(issues).chain([wait]).collect()
 }
 
+/// The outputs of the open issues when the team's repositories are shared, so that none can be told as its own.
+fn shared_issues(issues: Issues) -> Vec<Id> {
+    match issues {
+        Issues::Shared => ISSUE_OUTPUTS.iter().map(|(output, _)| id(output)).collect(),
+        Issues::Counted(_) | Issues::NotRead => vec![],
+    }
+}
+
 /// The answer for a team that was read: the last finished day, the open issues and the last day's wait, and every
 /// number.
 fn team_answer(read: &TeamDays, waits: &[DayWait]) -> Result<Vec<u8>, PluginFailure> {
@@ -158,6 +166,7 @@ fn team_answer(read: &TeamDays, waits: &[DayWait]) -> Result<Vec<u8>, PluginFail
         .collect();
     let gaps = Gaps {
         unread: unread_issues(read.issues),
+        shared_repository: shared_issues(read.issues),
         ..Gaps::default()
     };
     answer(given, gaps, |language| {
@@ -170,7 +179,7 @@ fn team_answer(read: &TeamDays, waits: &[DayWait]) -> Result<Vec<u8>, PluginFail
 /// The answer for a team without a repository: it has no delivery numbers, and its waits all the same.
 fn no_repository_answer(read: &DeliveryDays, waits: &[DayWait]) -> Result<Vec<u8>, PluginFailure> {
     let gaps = Gaps {
-        nothing_to_count: repository_outputs(),
+        no_team_or_repository: repository_outputs(),
         ..Gaps::default()
     };
     answer(wait_numbers(waits), gaps, |language| {
@@ -200,8 +209,9 @@ fn numbers(days: &[DayNumbers]) -> Vec<PluginNumber> {
 #[derive(Default)]
 struct Gaps {
     unread: Vec<Id>,
-    nothing_to_count: Vec<Id>,
+    no_team_or_repository: Vec<Id>,
     counted_elsewhere: Vec<Id>,
+    shared_repository: Vec<Id>,
 }
 
 /// The outputs that need a repository: all but the wait for a decision.
@@ -225,8 +235,9 @@ fn answer(
         "measures": [],
         "numbers": numbers,
         "unread": gaps.unread,
-        "nothingToCount": gaps.nothing_to_count,
+        "noTeamOrRepository": gaps.no_team_or_repository,
         "countedElsewhere": gaps.counted_elsewhere,
+        "sharedRepository": gaps.shared_repository,
         "translations": { "ja": panel(Language::Japanese) },
     });
     serde_json::to_vec(&answer).map_err(|_| PluginFailure::Failed)
@@ -278,7 +289,7 @@ impl BuiltInPlugin for DeliveryNumbersPlugin {
             }
             DeliveryDays::NoTeam => {
                 let gaps = Gaps {
-                    nothing_to_count: every_output(),
+                    no_team_or_repository: every_output(),
                     ..Gaps::default()
                 };
                 answer(vec![], gaps, |language| {

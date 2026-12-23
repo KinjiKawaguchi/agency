@@ -53,8 +53,10 @@ it('says on a KPI that its plugin cannot be read, in the words of a plugin panel
 })
 
 it.each([
-  ['nothingToCount', 'Plugin: Its unit has no team or repository to count'],
+  ['nothingToCount', 'Plugin: Nothing to count'],
   ['countedElsewhere', 'Plugin: Counted on another node'],
+  ['noTeamOrRepository', 'Plugin: Its unit has no team or repository to count'],
+  ['sharedRepository', 'Plugin: Not counted, the repository is shared'],
 ] as const)('says on a KPI why its plugin has no number to take: %s', async (uncounted, words) => {
   show(() => Promise.resolve(json(answer([{ ...measured, uncounted }, missing]))))
   const shown = await kpi()

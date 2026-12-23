@@ -20,6 +20,8 @@ describe('the node’s answer about the numbers', () => {
     }
     expect(marked('nothingToCount')?.uncounted).toBe('nothingToCount')
     expect(marked('countedElsewhere')?.uncounted).toBe('countedElsewhere')
+    expect(marked('noTeamOrRepository')?.uncounted).toBe('noTeamOrRepository')
+    expect(marked('sharedRepository')?.uncounted).toBe('sharedRepository')
     expect(marked('someOtherReason')).not.toHaveProperty('uncounted')
     expect(readOutcomes(sampleOutcomes).series[0]).not.toHaveProperty('uncounted')
   })

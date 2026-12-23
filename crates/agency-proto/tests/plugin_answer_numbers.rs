@@ -26,12 +26,25 @@ fn a_key_of_digits_answered_as_a_number_is_not_kept() {
 
 #[test]
 fn an_answer_names_at_most_as_many_outputs_as_a_plugin_has_in_each_list() {
-    for name in ["unread", "nothingToCount", "countedElsewhere"] {
+    let names = [
+        "unread",
+        "nothingToCount",
+        "countedElsewhere",
+        "noTeamOrRepository",
+        "sharedRepository",
+    ];
+    for name in names {
         let read = |count: usize| {
             let listed: Vec<String> = (0..count).map(|n| format!("out-{n}")).collect();
             let answer = json!({ "parts": [], "measures": [], name: listed });
             read_answer(answer.to_string().as_bytes(), &[KEY]).map(|kept| {
-                let lists = [kept.unread, kept.nothing_to_count, kept.counted_elsewhere];
+                let lists = [
+                    kept.unread,
+                    kept.nothing_to_count,
+                    kept.counted_elsewhere,
+                    kept.no_team_or_repository,
+                    kept.shared_repository,
+                ];
                 lists.map(|list| list.len()).iter().sum::<usize>()
             })
         };

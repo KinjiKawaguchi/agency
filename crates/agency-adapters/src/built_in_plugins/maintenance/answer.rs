@@ -100,6 +100,8 @@ pub fn answer(reads: &[RepositoryRead], now: OffsetDateTime) -> ReadAnswer {
         unread: vec![],
         nothing_to_count: vec![],
         counted_elsewhere: vec![],
+        no_team_or_repository: vec![],
+        shared_repository: vec![],
     }
 }
 

@@ -110,6 +110,10 @@ pub enum Uncounted {
     NothingToCount,
     /// Another node counts it.
     CountedElsewhere,
+    /// The unit has no team, or its team no repository.
+    NoTeamOrRepository,
+    /// The unit's team shares its repositories, so what is this team's cannot be told.
+    SharedRepository,
 }
 
 /// `GET /api/orgs/<org>/outcomes?days=<n>`: a series for each KPI of the definition, in its order. The days
