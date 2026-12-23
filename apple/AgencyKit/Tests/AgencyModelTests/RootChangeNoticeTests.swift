@@ -25,6 +25,25 @@ struct RootChangeNoticeTests {
         #expect(Fixture.decode(Me.self, "me-root-changes").rootChanges.compactMap(\.device) == ["d-a652124afda7", "d-dbc298251c51"])
     }
 
+    @Test("a held addition of a KPI is said with its name, unit and direction in Japanese, never in the node's English")
+    func addedKpi() throws {
+        func said(_ newKpi: String) throws -> String? {
+            RootChangeNotice(me: try me([change(#","what":"the node's English","kind":"addKpi","newKpi":\#(newKpi)"#)]))?.items.first?.what
+        }
+        func kpi(_ rest: String) -> String { #"{"id":"kpi-1","label":"登録者数","kind":"product",\#(rest)}"# }
+        #expect(try said(kpi(#""unit":"count","goodWhen":"higher""#)) == "組織の KPI「登録者数」を足す（単位: 件、高いほどよい）")
+        #expect(try said(kpi(#""unit":"percent","goodWhen":"lower""#)) == "組織の KPI「登録者数」を足す（単位: %、低いほどよい）")
+        #expect(try said(kpi(#""unit":"ratio","goodWhen":"higher""#)) == "組織の KPI「登録者数」を足す（単位: 倍、高いほどよい）")
+        #expect(try said(kpi(#""unit":"seconds","goodWhen":"higher""#)) == "組織の KPI「登録者数」を足す（単位: 秒、高いほどよい）")
+        #expect(try said(kpi(#""unit":"money","currency":"USD","goodWhen":"higher""#)) == "組織の KPI「登録者数」を足す（単位: ドル、高いほどよい）")
+        #expect(try said(kpi(#""unit":"money","currency":"JPY","goodWhen":"higher""#)) == "組織の KPI「登録者数」を足す（単位: JPY、高いほどよい）")
+        let unread = [
+            "null", #""signups""#, #"{"unit":"count","goodWhen":"higher"}"#, kpi(#""goodWhen":"higher""#), kpi(#""unit":"usd","goodWhen":"higher""#),
+            kpi(#""unit":"money","goodWhen":"higher""#), kpi(#""unit":"count""#), kpi(#""unit":"count","goodWhen":"sideways""#),
+        ]
+        for newKpi in unread { #expect(try said(newKpi) == "the node's English", Comment(rawValue: newKpi)) }
+    }
+
     @Test("nothing is said when nothing waits")
     func none() throws {
         #expect(RootChangeNotice(me: try me([])) == nil)
