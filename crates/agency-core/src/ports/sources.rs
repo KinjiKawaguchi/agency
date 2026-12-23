@@ -87,6 +87,16 @@ pub trait DeliverySource: Send + Sync {
         self.behind(site, tag).await
     }
 
+    /// When GitHub published each of the latest releases of Agency itself, by release (`MAJOR.MINOR.PATCH`), waiting
+    /// at most `wait` for a read that has to be made.
+    async fn releases_published_within(
+        &self,
+        wait: std::time::Duration,
+    ) -> Result<std::collections::BTreeMap<String, OffsetDateTime>, DeliveryError> {
+        let _ = wait;
+        Err(DeliveryError(NOT_READ_HERE.into()))
+    }
+
     /// `facts`, waiting at most `wait` for a read that has to be made: a source that keeps what it read answers
     /// from that, as old as it is (`DeliveryFacts::read_at`), and goes on reading in the background; when nothing
     /// is kept it fails with [`STILL_BEING_READ`] after `wait`, and the read goes on for the next question. A

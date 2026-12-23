@@ -3,7 +3,8 @@
 //! funding sources. Nothing of a unit is read; the unit of the attachment only says whether it is a top one.
 use crate::delivery::{proto_date, Period};
 use crate::node::Node;
-use crate::ports::{LimitDay, UnitUnknown, UsageReading, WeeklyLimit};
+use crate::ports::{LimitDay, ReleaseArrivals, UnitUnknown, UsageReading, WeeklyLimit};
+use crate::releases;
 use agency_proto::clock::{self, UtcOffset};
 use agency_proto::org::OrgDefinition;
 use agency_proto::{Date, Id};
@@ -68,6 +69,19 @@ pub fn weekly_limit(node: &Node, org: &Id, unit: &Id) -> Result<WeeklyLimit, Uni
         node.utc_offset(),
         &today,
     )))
+}
+
+/// How long releases took to reach the owner's nodes, when `unit` is a top unit of `org`.
+pub async fn release_arrivals(
+    node: &Node,
+    org: &Id,
+    unit: &Id,
+) -> Result<ReleaseArrivals, UnitUnknown> {
+    if !is_top(node, org, unit)? {
+        return Ok(ReleaseArrivals::NotTheTopUnit);
+    }
+    let days = releases::release_arrivals(node, org).await;
+    Ok(days.map_or(ReleaseArrivals::NotRead, ReleaseArrivals::Read))
 }
 
 #[cfg(test)]

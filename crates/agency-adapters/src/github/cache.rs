@@ -22,7 +22,7 @@ use agency_core::ports::{
 };
 use agency_proto::clock::OffsetDateTime;
 use async_trait::async_trait;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use tokio::sync::watch;
@@ -66,6 +66,7 @@ struct Shared<D> {
     repo_facts: Memo<RepoFacts>,
     behind: Memo<Behind>,
     open_issues: Memo<OpenIssues>,
+    releases: Memo<BTreeMap<String, OffsetDateTime>>,
 }
 
 pub struct CachedDelivery<D> {
@@ -86,6 +87,7 @@ impl<D> CachedDelivery<D> {
                 repo_facts: Memo::new(fresh_for, stale_for, clock.clone()),
                 behind: Memo::new(fresh_for, stale_for, clock.clone()),
                 open_issues: Memo::new(fresh_for, stale_for, clock.clone()),
+                releases: Memo::new(fresh_for, stale_for, clock),
             }),
         }
     }
@@ -270,6 +272,22 @@ impl<D: DeliverySource + 'static> DeliverySource for CachedDelivery<D> {
     async fn behind(&self, site: &DeliverySite, tag: &str) -> Result<Behind, DeliveryError> {
         self.behind_within(site, tag, Duration::from_secs(3600))
             .await
+    }
+
+    async fn releases_published_within(
+        &self,
+        wait: Duration,
+    ) -> Result<BTreeMap<String, OffsetDateTime>, DeliveryError> {
+        let shared = self.shared.clone();
+        let kept = self
+            .shared
+            .releases
+            .get("agency", wait, move || {
+                let shared = shared.clone();
+                async move { shared.source.releases_published_within(wait).await }
+            })
+            .await?;
+        Ok((*kept).clone())
     }
 
     async fn behind_within(
@@ -787,5 +805,7 @@ mod tests {
     }
 }
 
+#[cfg(test)]
+mod releases;
 #[cfg(test)]
 mod sleep;

@@ -7,6 +7,7 @@ use crate::error::Result;
 use crate::invites::InviteRecord;
 use crate::outbox::Parcel;
 use crate::peer_about::PeerAbout;
+use crate::releases::ReleaseBook;
 use crate::views::Replica;
 use crate::web_push::WebSubscription;
 use agency_proto::applied_decisions::AppliedDecision;
@@ -370,6 +371,16 @@ pub trait AboutStore {
     fn save_peer_abouts(&self, org: &Id, abouts: &BTreeMap<String, PeerAbout>) -> Result<()>;
 }
 
+/// What this node keeps of Agency's releases (`releases`): empty when nothing is kept, and an error naming the file when
+/// what is kept cannot be read.
+pub trait ReleaseStore {
+    fn release_book(&self) -> Result<ReleaseBook>;
+    fn save_release_book(&self, book: &ReleaseBook) -> Result<()>;
+    /// When GitHub published each release, by release.
+    fn release_dates(&self) -> Result<BTreeMap<String, String>>;
+    fn save_release_dates(&self, dates: &BTreeMap<String, String>) -> Result<()>;
+}
+
 /// The accounts this node has taken a read from that names it (`read_auth`), kept in the data directory so that a
 /// restart does not forget them: once an account's node signs reads that way, this node takes no read that
 /// names no node from it.
@@ -475,6 +486,7 @@ pub trait Store:
     + OutcomeStore
     + ShipLedger
     + AboutStore
+    + ReleaseStore
     + BoundReaderStore
     + ClientsSeenStore
     + OwnOriginStore
@@ -503,6 +515,7 @@ impl<
             + OutcomeStore
             + ShipLedger
             + AboutStore
+            + ReleaseStore
             + BoundReaderStore
             + ClientsSeenStore
             + OwnOriginStore

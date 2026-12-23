@@ -7,7 +7,7 @@ use crate::node::Node;
 use agency_proto::applied_decisions::{AppliedDecision, AppliedDecisions};
 use agency_proto::clock::{self, OffsetDateTime};
 use agency_proto::view::Request;
-use agency_proto::{Envelope, EnvelopeId, Id, Signed};
+use agency_proto::{Envelope, EnvelopeId, EnvelopeKind, Id, Signed};
 
 /// What a read of the record asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,10 +31,11 @@ impl RecordQuery {
     }
 }
 
-/// Whether an answer with `choice` on `request` is a comment: words sent back with no option picked, on a request
-/// that has options. It decides nothing.
+/// Whether what was sent with `choice` on `request` is a comment: words sent back with no option picked, on a request
+/// that has options and is answered with an `answer`. It decides nothing. A `judge` is a judgement, in words too.
 fn is_comment(request: &Request, choice: Option<&str>) -> bool {
-    choice.is_none() && !request.options.is_empty()
+    let is_answered = request.answer_with.kind == EnvelopeKind::Answer;
+    is_answered && choice.is_none() && !request.options.is_empty()
 }
 
 /// When the wait ended by a decision with `choice` on `request` began: when the request was raised, or, when its

@@ -45,15 +45,15 @@ async fn a_node_reads_what_each_peer_speaks_and_keeps_it() {
 }
 
 #[tokio::test]
-async fn a_good_read_is_left_for_a_day() {
+async fn a_good_read_is_left_until_the_next_calendar_day() {
     let (alice, _) = alice().await;
     let bob = joined_bob(&alice).await;
     refresh(&bob.node).await.unwrap();
     let first = kept(&bob, &alice);
 
-    pass(&alice, &bob, Duration::hours(23));
+    pass(&alice, &bob, Duration::hours(11));
     refresh(&bob.node).await.unwrap();
-    assert_eq!(kept(&bob, &alice), first, "not read again before a day");
+    assert_eq!(kept(&bob, &alice), first, "not read again on the same day");
 
     pass(&alice, &bob, Duration::hours(2));
     refresh(&bob.node).await.unwrap();
