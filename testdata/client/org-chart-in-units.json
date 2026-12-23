@@ -44,6 +44,13 @@
     }
   ],
   "org": "acme",
+  "seats": [
+    {
+      "id": "dan",
+      "label": "Dan (finance)",
+      "unit": "studio"
+    }
+  ],
   "shape": 2,
   "units": [
     {

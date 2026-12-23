@@ -39,6 +39,10 @@ pub struct DirectoryMember {
     pub label: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub department: Option<Id>,
+    /// The unit they are placed in, a team's unit too, in an org written in units. Left out for one placed in no
+    /// unit, and in an org written with departments and teams, where `department` says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<Id>,
     /// `member` or `answerer`.
     pub role: String,
     /// What to ask them about, in the org's own words: what the seat they took said, when they took one.
@@ -57,6 +61,9 @@ pub struct DirectoryParty {
     pub label: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub department: Option<Id>,
+    /// The unit a seat is placed in, as `DirectoryMember::unit`. Left out for an external party, which has no place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<Id>,
     /// What to ask them about, in the org's own words.
     pub ask_about: Vec<String>,
     /// The members who answer for them, in order of preference. Empty for a seat: the team's owner does.

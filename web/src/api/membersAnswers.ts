@@ -38,6 +38,7 @@ function memberOf(raw: unknown): OrgMember {
     label: text(given.label, 'member label'),
     role,
     ...(optionalText(given.department, 'department') as { department?: string }),
+    ...(optionalText(given.unit, 'unit') as { unit?: string }),
     isHosted: given.isHosted,
     ...(given.hasSignIn === undefined ? {} : { hasSignIn: given.hasSignIn }),
     devices: asList(given.devices, 'devices').map(deviceOf),
@@ -50,6 +51,7 @@ function partyOf(raw: unknown): OrgParty {
     id: text(given.id, 'party'),
     label: text(given.label, 'party label'),
     ...(optionalText(given.department, 'department') as { department?: string }),
+    ...(optionalText(given.unit, 'unit') as { unit?: string }),
     // What to ask a party about is the org's own words, which an earlier version of the org may hold with a character that reorders a line:
     // `labelsMadePrintable` does not reach the strings of a list, so each topic is made printable here, as the node prints it.
     askAbout: asList(given.askAbout, 'topics').map((topic) => printable(text(topic, 'topic'))),
