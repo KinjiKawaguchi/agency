@@ -44,10 +44,15 @@ export const teamKey = (team: Team): string => `${team.view.org}/${team.view.tea
 /** The key of one request among all the teams': what the desk opens by, and what a decision made on it is kept under until the node has it. */
 export const requestKey = (view: Pick<TeamView, 'org' | 'team'>, request: { id: string }): string => `${view.org}:${view.team}:${request.id}`
 
+/** What a decision of the node's log that answers a request is about: the kind and target of its envelope, which the request says as its `answerWith` (docs/protocol.md). The target of a judgement is a work item, not the request's id. */
+export const answerKey = (view: Pick<TeamView, 'org' | 'team'>, answerWith: { kind: string; target: string }): string => JSON.stringify([view.org, view.team, answerWith.kind, answerWith.target])
+
 /** The team without the requests that were decided and are not yet done with (kept in the browser or queued at the node): they are not waiting on anyone any more. The same team when none of them is in it. */
 export function withoutDecided(team: Team, decided: ReadonlySet<string>): Team {
-  if (decided.size === 0 || !team.view.requests.some((request) => decided.has(requestKey(team.view, request)))) return team
-  const left = team.view.requests.filter((request) => !decided.has(requestKey(team.view, request)))
+  // Kept in the browser under the request's id; queued at the node under what its envelope answers.
+  const isDecided = (request: TeamView['requests'][number]): boolean => decided.has(requestKey(team.view, request)) || decided.has(answerKey(team.view, request.answerWith))
+  if (decided.size === 0 || !team.view.requests.some(isDecided)) return team
+  const left = team.view.requests.filter((request) => !isDecided(request))
   // What the node says is the viewer's to decide (`mine`) is cut to what is left: every count that reads it leaves the decided request too.
   return { ...team, view: { ...team.view, requests: left }, mine: new Set([...team.mine].filter((id) => left.some((request) => request.id === id))) }
 }
