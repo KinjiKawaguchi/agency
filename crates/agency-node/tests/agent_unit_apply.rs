@@ -191,3 +191,33 @@ async fn a_listed_agent_the_key_removes_leaves_the_list_in_the_same_version() {
     assert_eq!(kept.agents, vec![id("scout")], "no new delegation from the root first");
     assert_eq!(current(&alice), *fired);
 }
+
+fn seat(json: serde_json::Value) -> Reorganization {
+    serde_json::from_value(json!({ "seats": [json] })).unwrap()
+}
+
+#[tokio::test]
+async fn an_agent_adds_and_moves_a_seat_below_its_unit_and_nowhere_else() {
+    let (alice, bob) = delegated(5, 0).await;
+    let added = seat(json!({ "id": "carol", "label": "Carol", "unit": "dev" }));
+    let Sent::Marked(marked) = apply(&bob, &agent_key(), &added).await.unwrap() else {
+        panic!("held");
+    };
+    let unit = |body: &agency_proto::OrgDefinition| body.seat_unit(&body.seats[0]);
+    assert_eq!(unit(&marked.body), Some(id("dev")));
+
+    let child: Reorganization = serde_json::from_value(json!({
+        "units": [ { "id": "qa", "label": "QA", "parent": "dev" } ],
+        "seats": [ { "id": "carol", "unit": "qa" } ],
+    }))
+    .unwrap();
+    let Sent::Marked(moved) = apply(&bob, &agent_key(), &child).await.unwrap() else {
+        panic!("held");
+    };
+    assert_eq!(unit(&moved.body), Some(id("qa")));
+
+    let outside = seat(json!({ "id": "carol", "unit": "top" }));
+    let error = apply(&bob, &agent_key(), &outside).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::BadRequest, "{}", error.message);
+    assert_eq!(current(&alice), *moved, "nothing was marked");
+}
