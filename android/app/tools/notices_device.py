@@ -13,6 +13,8 @@ ACTIVITY = f"{PACKAGE}/agency.android.app.MainActivity"
 # The node listens here on the machine that runs the check; the device reaches it at port 443 of its own loopback.
 NODE_PORT = 4443
 PIN = "1234"
+# The ids of the keys of the lock screen's PIN pad start so: `key1`, `key2`, ..., `key_enter`.
+PIN_PAD = "com.android.systemui:id/key"
 JOB_SERVICE = "androidx.work.impl.background.systemjob.SystemJobService"
 JOB_WORKER = "agency.android.app.notices.NoticeWorker"
 JOB_TRIES = 3
@@ -67,8 +69,9 @@ class Device:
     def screen(self) -> list[Node]:
         """The nodes on the screen; none while the screen changes too fast to be dumped."""
         try:
-            self.shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml")
-            return [node.attrib for node in ElementTree.fromstring(self.run("exec-out", "cat", "/sdcard/ui.xml")).iter("node")]
+            # Not on the shared storage, which is closed until the first unlock after a restart, when the lock screen has to be read.
+            self.shell("rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml")
+            return [node.attrib for node in ElementTree.fromstring(self.run("exec-out", "cat", "/data/local/tmp/ui.xml")).iter("node")]
         except (Failed, ElementTree.ParseError):
             return []
 
@@ -212,20 +215,33 @@ class Device:
         self.shell("input keyevent KEYCODE_SLEEP")
         time.sleep(10)
 
-    def unlock(self) -> None:
+    def tap_the_pin(self) -> bool:
+        """Brings up the lock screen's pad and taps the PIN on it; False while the pad is not on the screen.
+
+        Tapped, not typed: a tap reaches the window it lands on, while typed keys go to whatever holds the input focus, which after a restart may never be the pad.
+        """
         self.shell("input keyevent KEYCODE_WAKEUP")
         time.sleep(1)
         self.shell("wm dismiss-keyguard")
         time.sleep(2)
-        self.shell(f"input text {PIN}; input keyevent KEYCODE_ENTER")
+        pad = {node.get("resource-id", ""): node for node in self.screen()}
+        keys = [f"{PIN_PAD}{key}" for key in [*PIN, "_enter"]]
+        if not all(key in pad for key in keys):
+            return False
+        for key in keys:
+            self.tap(pad[key])
         time.sleep(5)
+        return True
+
+    def unlock(self) -> None:
+        wait("the PIN pad", self.tap_the_pin)
 
     def unlock_after_a_restart(self) -> None:
-        """The lock screen loses what is typed before it is up, so the PIN is typed again while the user's storage is locked: the app starts only once it is open."""
+        """The PIN is entered until the user's storage is open, since the lock screen may not be up at first: the app starts only once it is."""
         def is_open() -> bool:
             state = self.shell("am get-started-user-state 0").strip()
             if state == "RUNNING_LOCKED":
-                self.unlock()
+                self.tap_the_pin()
             return state == "RUNNING_UNLOCKED"
 
         wait("the unlock after the restart", is_open, 120)
