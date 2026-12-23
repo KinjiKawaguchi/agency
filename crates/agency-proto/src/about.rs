@@ -819,6 +819,9 @@ mod tests {
             let mut about = sample();
             about.node = "x".repeat(MAX_TEXT);
             about.capabilities = vec!["a".into(); MAX_ENTRIES];
+            about.contracts.federation = vec![1; MAX_ENTRIES];
+            about.contracts.signed_text = vec![1; MAX_ENTRIES];
+            about.contracts.runtime = vec![1; MAX_ENTRIES];
             about
         };
         assert_eq!(at_limit().check(), Ok(()), "the limits are inclusive");
