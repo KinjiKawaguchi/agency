@@ -216,6 +216,7 @@ A node release lists more than 64 names no sooner than 90 days after the release
 | `orgExternals` | signed field | `externals`: people the org works with who never take a seat. |
 | `orgKpiShown` | signed field | `kpis[].shownToTeams`: a KPI whose latest number the node may hand to the harness of a team whose plan aims at it (see "Figures for a team's harness" in protocol.md). |
 | `orgKpis` | signed field | `kpis`: what the org measures. |
+| `orgNodeProof` | signed field | `nodes[].proof`: the keys a team's runtime takes a node's proof from, and whether it asks for one (see "The org's nodes" in protocol.md). The root's node sets it only when every node of the org lists it. |
 | `orgNodes` | signed field | The org's nodes in its definition (agency#4633): `nodes[]`, each with its `origin`, `label`, the kind of `runtime` it runs teams with, and its `funding` (`sevenDayThreshold`, and the `readers` who may read its funding, each pinned to a key's fingerprint), written by the root key alone (see "The org's nodes" in protocol.md). The root's node sets them only when every node of the org lists it. |
 | `orgPlan` | signed field | `teams[].plan` in the org definition: what the org intends for a team. |
 | `orgProgress` | feature | How the org is doing in one read, for the node's owner: `GET /api/orgs/<org>/progress` (see "Progress" in protocol.md). `agency mcp --reads-numbers` refuses to start toward a node that does not list it. |

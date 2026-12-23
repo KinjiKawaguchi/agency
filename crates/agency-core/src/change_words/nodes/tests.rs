@@ -1,6 +1,8 @@
 use crate::change_words::{describe, every_change};
 use agency_proto::org::Root;
-use agency_proto::org_nodes::{NodeFundingReader, NodeFundingRules, OrgNode};
+use agency_proto::org_nodes::{
+    NodeFundingReader, NodeFundingRules, NodeProof, NodeProofMode, OrgNode,
+};
 use agency_proto::org_units::OrgUnit;
 use agency_proto::{AccountKey, Id, OrgDefinition};
 
@@ -103,5 +105,45 @@ fn a_threshold_changed_among_many_changes_is_still_named() {
     assert!(
         said.contains("set the 7-day threshold of node https://mac.example to 95%"),
         "{said}"
+    );
+}
+
+#[test]
+fn a_proof_asked_changed_or_dropped_is_said_with_each_key_in_full() {
+    let key = |seed: u8| AccountKey::from_seed([seed; 32]).public();
+    let asked = |mode, seeds: &[u8]| {
+        let proof = NodeProof::new(mode, seeds.iter().map(|seed| key(*seed)).collect());
+        with(vec![mac(None, vec![]).with_proof(Some(proof))], 1)
+    };
+    let none = with(vec![mac(None, vec![])], 1);
+    let [first, second] = [2, 3].map(|seed| key(seed).encoded());
+    let node = "node https://mac.example";
+
+    let said = every_change(&none, &asked(NodeProofMode::Warn, &[2]));
+    assert_eq!(
+        said,
+        [
+            format!("ask the teams of {node} for the node's proof (warn)"),
+            format!("take key {first} for the proof of {node}"),
+        ]
+    );
+    let said = every_change(
+        &asked(NodeProofMode::Warn, &[2]),
+        &asked(NodeProofMode::Require, &[3]),
+    );
+    assert_eq!(
+        said,
+        [
+            format!("ask the teams of {node} for the node's proof (require)"),
+            format!("take key {second} for the proof of {node}"),
+            format!("no longer take key {first} for the proof of {node}"),
+        ]
+    );
+    let said = every_change(&asked(NodeProofMode::Require, &[3]), &none);
+    assert_eq!(
+        said,
+        [format!(
+            "stop asking the teams of {node} for the node's proof"
+        )]
     );
 }
