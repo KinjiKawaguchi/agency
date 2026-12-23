@@ -11,6 +11,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use ts_rs::TS;
 
+pub(crate) mod proof;
+
+pub use proof::{NodeProof, NodeProofMode, MAX_PROOF_KEYS};
+
 /// The most nodes a definition describes.
 pub const MAX_NODES: usize = 50;
 /// The most members that may read one node's funding.
@@ -35,6 +39,9 @@ pub struct OrgNode {
     /// The node's funding rules. Left out while the org says nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub funding: Option<NodeFundingRules>,
+    /// The proof a team's runtime asks the node for (capability `orgNodeProof`). Left out when it asks for none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proof: Option<NodeProof>,
 }
 
 impl OrgNode {
@@ -44,6 +51,15 @@ impl OrgNode {
             label: label.into(),
             runtime: None,
             funding: None,
+            proof: None,
+        }
+    }
+
+    /// The same node, called `label`.
+    pub fn with_label(self, label: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            ..self
         }
     }
 
@@ -55,6 +71,11 @@ impl OrgNode {
     /// The same node, with these funding rules (`None` takes them away).
     pub fn with_funding(self, funding: Option<NodeFundingRules>) -> Self {
         Self { funding, ..self }
+    }
+
+    /// The same node, asked for this proof (`None` asks for none).
+    pub fn with_proof(self, proof: Option<NodeProof>) -> Self {
+        Self { proof, ..self }
     }
 }
 
@@ -138,7 +159,7 @@ pub(crate) fn validate(definition: &OrgDefinition) -> Result<(), String> {
         }
         check_node(node)?;
     }
-    Ok(())
+    proof::check_apart(definition)
 }
 
 /// One node's fields, each in its form.
@@ -160,6 +181,9 @@ pub fn check_node(node: &OrgNode) -> Result<(), String> {
     }
     if let Some(funding) = &node.funding {
         check_funding(funding).map_err(|why| named(&why))?;
+    }
+    if let Some(proof) = &node.proof {
+        proof::check_form(proof).map_err(|why| named(&why))?;
     }
     Ok(())
 }

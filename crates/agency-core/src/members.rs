@@ -55,6 +55,28 @@ fn still_named(node: &Node, org: &OrgDefinition, member: &Id, becomes_seat: bool
             })
         })
         .map(|unit| format!("the org names it among the parties of team {}", unit.id));
+    // A proof that names the member's account key would go on taking it once they have left.
+    let account_key = org
+        .people
+        .iter()
+        .find(|person| &person.id == member)
+        .and_then(|person| person.public_key.as_ref());
+    let proofs = org
+        .nodes()
+        .iter()
+        .filter(|entry| {
+            entry
+                .proof
+                .as_ref()
+                .zip(account_key)
+                .is_some_and(|(proof, key)| proof.keys.contains(key))
+        })
+        .map(|entry| {
+            format!(
+                "the proof of node {} names its account key (agency node-proof)",
+                entry.origin
+            )
+        });
     let hosted = node.config().teams;
     let teams = hosted
         .iter()
@@ -65,6 +87,7 @@ fn still_named(node: &Node, org: &OrgDefinition, member: &Id, becomes_seat: bool
         .chain(externals)
         .chain(heads)
         .chain(defined.collect::<Vec<_>>())
+        .chain(proofs)
         .chain(teams)
         .collect()
 }
