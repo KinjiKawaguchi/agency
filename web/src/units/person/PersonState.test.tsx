@@ -6,6 +6,12 @@ import { warmUnitPages } from '../../test/warmPages'
 
 beforeAll(() => warmUnitPages())
 
+/** The tasks a person holds, once drawn: the first region of that name may be the stand-in for code still loading, which another element takes the place of. */
+async function drawnHeldTasks(name: string): Promise<HTMLElement> {
+  await waitFor(() => expect(screen.getByRole('region', { name }).querySelector('[aria-busy="true"]')).toBeNull())
+  return screen.getByRole('region', { name })
+}
+
 const pathOf = (request: Request): string => new URL(request.url, 'http://mock.local').pathname
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
@@ -133,7 +139,7 @@ describe('the recent activity and the tasks held of a person', () => {
     open('/org/acme/app?person=dana', 'en')
     expect(await screen.findByText('Recent activity')).toBeInTheDocument()
     expect(document.querySelector('.person-now .us-live')).not.toBeNull()
-    expect(await screen.findByRole('region', { name: 'Tasks they hold' })).toBeInTheDocument()
+    expect(await drawnHeldTasks('Tasks they hold')).toBeInTheDocument()
   })
 
   it('are those of the team above a person who sits in a unit of no team of its own', async () => {
@@ -188,7 +194,7 @@ describe('the page of the viewer', () => {
     expect(await screen.findByRole('region', { name: 'Requests for you' })).toBeInTheDocument()
     await waitFor(() => expect(document.querySelector('.person-head')?.textContent).toMatch(/Person · Working/))
     expect(doing.querySelector('.us-live')).not.toBeNull()
-    expect(await screen.findByRole('region', { name: 'Tasks they hold' })).toBeInTheDocument()
+    expect(await drawnHeldTasks('Tasks they hold')).toBeInTheDocument()
   })
 
   it('draws a bar in the head while the teams are read, as for a member of a team', async () => {
@@ -279,7 +285,7 @@ describe('what the review of #1961 adds', () => {
 
   it('finds the tasks a person holds by the names the node gives them, and does not say no team names them', async () => {
     open('/org/acme/app?person=dana', 'en')
-    const held = await screen.findByRole('region', { name: 'Tasks they hold' })
+    const held = await drawnHeldTasks('Tasks they hold')
     // The sample's tickets give the participant `owner` none, so the whole answer is that Dana holds nothing; without her names it would be that no team names her.
     expect(await within(held).findByText('No tasks in progress, waiting for release or next.')).toBeInTheDocument()
     expect(within(held).queryByText('Their tasks cannot be found, because no team names them.')).not.toBeInTheDocument()
@@ -290,14 +296,14 @@ describe('what the review of #1961 adds', () => {
     ['ja', 'dana', '抱えているタスク', 'どのチームにもこのメンバーの名前がないため、タスクを探せません。'],
   ] as const)('says in %s, of a member no team names, that their tasks cannot be found, with the word for what they are (%s)', async (locale, member, region, sentence) => {
     open(`/org/acme/${member === 'dana' ? 'app' : 'dev'}?person=${member === 'dana' ? 'dana' : 'dev-lead'}`, locale, { names: false })
-    const held = await screen.findByRole('region', { name: region })
+    const held = await drawnHeldTasks(region)
     await waitFor(() => expect(within(held).getByText(/タスクを探せません/)).toBeInTheDocument())
     expect(within(held).getByText(/タスクを探せません/).textContent).toBe(sentence)
   })
 
   it('says in English, of a person no team names, that no team names them', async () => {
     open('/org/acme/app?person=dana', 'en', { names: false })
-    const held = await screen.findByRole('region', { name: 'Tasks they hold' })
+    const held = await drawnHeldTasks('Tasks they hold')
     await waitFor(() => expect(held).toHaveTextContent('Their tasks cannot be found, because no team names them.'))
   })
 })
