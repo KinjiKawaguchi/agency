@@ -34,7 +34,8 @@ struct HeldApprovalTests {
         let text = try signedText(kind: .heldApproval, body: built.json)
         #expect(text == Data(try #require(signed["signingText"]?.text).utf8))
         let key = try DevicePublicKey(string: try #require(signed["publicKey"]?.text))
-        let signature = try #require(Data(base64Encoded: try #require(signed["signature"]?.text)))
+        let written = try #require(signed["signature"]?.text)
+        let signature = try #require(Data(base64Encoded: written))
         #expect(key.verifies(signature, over: text))
         #expect(!key.verifies(signature, over: try signedText(kind: .device, body: built.json)), "it is no signature of another kind")
     }
