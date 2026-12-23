@@ -1,19 +1,14 @@
 package agency.android.app
 
+import agency.android.app.patterns.writtenPatterns
 import java.io.File
+import java.util.regex.Pattern
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-private val WRITTEN_PATTERN = Regex("""(?:\bRegex\(|\bform\(|PATTERN\s*=)\s*"((?:\\.|[^"\\])*)"""")
-private val TEMPLATE = Regex("""\$\{[^}]*\}|\$[A-Za-z_]\w*""")
-
 /** What may hold a closing brace: a property or code point (`\p{..}`, `\x{..}`), any other escape, a class (`[^{}]`), a quantifier (`{2}`, `{1,}`, `{1,9}`). */
 private val MAY_CLOSE = Regex("""\\[pPxN]\{[^}]*\}|\\.|\[(?:\\.|[^\]\\])*\]|\{\d+(,\d*)?\}""")
-
-/** The pattern a Kotlin literal writes, with what its templates put in left out. */
-private fun written(literal: String): String =
-    TEMPLATE.replace(literal, "").replace(Regex("""\\([\\"$])""")) { it.groupValues[1] }
 
 private fun hasBareBrace(pattern: String): Boolean = '}' in MAY_CLOSE.replace(pattern, "")
 
@@ -28,18 +23,25 @@ private fun isRefused(pattern: String): Boolean = hasBareBrace(pattern) || hasUn
 
 /**
  * The tests run on the JVM, whose patterns take a `}` that closes nothing and the flag `U`. Android's take neither: they throw when the pattern is compiled, so the app
- * closes on a device where the JVM's tests pass. This reads the patterns written out in the main sources: the text given to `Regex(` or `form(`, and a constant named `..PATTERN`.
+ * closes on a device where the JVM's tests pass. This finds those two in the patterns written in the main sources before a device does; the emulator check compiles
+ * the same patterns with Android's own `Pattern` (`WrittenPatternsTest`).
  */
 class AndroidPatternTest {
+    private val patterns = writtenPatterns(
+        listOf("app", "inbox", "client").flatMap { module ->
+            File("../$module/src/main").walk().filter { it.extension == "kt" }.map { it.path to it.readText() }.toList()
+        }.toMap(),
+    )
+
     @Test fun noPatternOfTheMainSourcesIsOneAndroidRefuses() {
-        val patterns = listOf("app", "inbox", "client").flatMap { module ->
-            File("../$module/src/main").walk().filter { it.extension == "kt" }.flatMap { file ->
-                WRITTEN_PATTERN.findAll(file.readText()).map { file.name to written(it.groupValues[1]) }
-            }.toList()
-        }
         // The reading still finds them: without this an empty list would pass.
         assertTrue("only ${patterns.size} patterns were read", patterns.size > 20)
-        assertEquals(emptyList<Pair<String, String>>(), patterns.filter { isRefused(it.second) })
+        assertEquals(emptyList<Any>(), patterns.filter { isRefused(it.pattern) })
+    }
+
+    // A pattern read wrong would fail on the device for the reading's fault, so it is found here first.
+    @Test fun everyPatternReadCompiles() {
+        assertEquals(emptyList<Any>(), patterns.filter { runCatching { Pattern.compile(it.pattern) }.isFailure })
     }
 
     @Test fun aFlagAndroidDoesNotHaveIsFound() {
