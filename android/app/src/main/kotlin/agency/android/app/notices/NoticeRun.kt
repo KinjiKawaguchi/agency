@@ -3,14 +3,18 @@ package agency.android.app.notices
 import agency.android.app.admission.ConversationHomeNode
 import agency.android.app.admission.HomeNode
 import agency.android.app.admission.credentials.CredentialStore
+import agency.android.client.node.Failure
 import agency.android.client.node.NodeAddress
+import agency.android.client.node.NodeFailure
 import agency.android.client.text.shownLabel
 import java.security.MessageDigest
 
 /** How a run ended. Only [Told] says anything was posted. */
 internal sealed interface NoticeRunResult {
-    /** No home, no kept sign-in, a sign-in the node refused, or a read that failed: nothing was read or recorded, and the app finds out the next time it is opened. */
+    /** No home, no kept sign-in, or a read that failed: nothing was read or recorded, and the app finds out the next time it is opened. */
     data object Stopped : NoticeRunResult
+    /** The node refused the sign-in: nothing was read or recorded. */
+    data object Refused : NoticeRunResult
     data class Told(val count: Int) : NoticeRunResult
 }
 
@@ -48,6 +52,8 @@ internal class NoticeRun(
             post(notices)
             NoticeRunResult.Told(notices.size)
         } ?: NoticeRunResult.Stopped
+    } catch (failure: NodeFailure) {
+        if (failure.reason == Failure.NOT_ADMITTED) NoticeRunResult.Refused else NoticeRunResult.Stopped
     } catch (_: Exception) {
         NoticeRunResult.Stopped
     }

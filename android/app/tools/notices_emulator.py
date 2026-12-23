@@ -100,9 +100,15 @@ def tells_while_always_connected(device: Device, state: notices_node.State, rest
     state.add_request("r-3", "Told while closed?")
     # No job is run: only the mode's own reads, every 30 seconds, can tell it.
     wait("the notice of the mode", lambda: request_notice("Told while closed?") in device.notices(), 90)
+    # The mode holds the sign-in it opened while the device was unlocked, and reads with it while the device is locked.
+    device.lock()
+    state.add_request("r-4", "Told while locked?")
+    wait("the notice of the mode on a locked device", lambda: request_notice("Told while locked?") in device.notices(), 90)
+    device.unlock()
+    device.shell("input keyevent KEYCODE_HOME")
     restart()
     wait("the standing notification after the restart", lambda: STANDING_TITLE in device.titles(), 120)
-    state.add_request("r-4", "Told after the restart?")
+    state.add_request("r-5", "Told after the restart?")
     wait("the notice after the restart", lambda: request_notice("Told after the restart?") in device.notices(), 90)
 
 
@@ -114,7 +120,7 @@ def tells_nothing_after_a_disconnect(device: Device, state: notices_node.State) 
     wait("the job to be cancelled", lambda: not device.jobs())
     wait("the standing notification to go", lambda: STANDING_TITLE not in device.titles())
     told = device.notices()
-    state.add_request("r-5", "Told to nobody?")
+    state.add_request("r-6", "Told to nobody?")
     device.close()
     before = state.count("/api/me")
     device.pass_the_period()
@@ -143,6 +149,13 @@ def prepare(device: Device, app: Path, tests: Path) -> None:
     seeded = device.shell(f"am instrument -w -r -e node {notices_node.ADDRESS} -e class agency.android.app.notices.SeedSignInTest "
                           f"{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner", timeout=180)
     expect("OK (1 test)" in seeded, f"the sign-in was not kept: {seeded}")
+
+
+def compiles_the_written_patterns(device: Device) -> None:
+    # The device's patterns refuse constructs the JVM's take (agency#5323); the test names the file, the line and the pattern of each one refused.
+    ran = device.shell(f"am instrument -w -r -e class agency.android.app.patterns.WrittenPatternsTest {PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner",
+                       timeout=180)
+    expect("OK (1 test)" in ran, f"a written pattern does not compile on the device: {ran}")
 
 
 def report(device: Device) -> None:
@@ -176,10 +189,11 @@ def main(app: Path, tests: Path, output: Path, adb: list[str]) -> int:
     try:
         device.reach_the_node(ca, name)
         prepare(device, app, tests)
-        for title, step in [("the permission is asked once", lambda: asks_once(device)),
+        for title, step in [("every written pattern compiles on this device", lambda: compiles_the_written_patterns(device)),
+                            ("the permission is asked once", lambda: asks_once(device)),
                             ("a closed app tells each thing once, and a tap opens it", lambda: tells_once_and_opens_each(device, state)),
-                            ("a locked device reads nothing", lambda: reads_nothing_while_locked(device, state)),
-                            ("the always-connected mode reads while closed and after a restart", lambda: tells_while_always_connected(device, state, restart)),
+                            ("a locked device reads nothing with the mode off", lambda: reads_nothing_while_locked(device, state)),
+                            ("the always-connected mode reads while closed, while locked and after a restart", lambda: tells_while_always_connected(device, state, restart)),
                             ("a disconnected app tells nothing", lambda: tells_nothing_after_a_disconnect(device, state))]:
             print(f"check: {title}", flush=True)
             step()
