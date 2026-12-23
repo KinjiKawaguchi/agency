@@ -115,6 +115,7 @@ class AdmittedUnitPageTest {
         is ConvergenceRead.Failed -> answer.reason
         is TargetChangesRead.Failed -> answer.reason
         is OrgChangeWrite.Failed -> answer.reason
+        is HeldKpisRead.Failed -> answer.reason
         is TalkCustodyRead.Failed -> answer.reason
         else -> null
     }
