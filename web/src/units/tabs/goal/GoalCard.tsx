@@ -80,7 +80,7 @@ function Course({ kpi, numbers }: { kpi: string; numbers: Numbers }) {
   const series = numbers.outcomes.series.find((one) => one.kpi.id === kpi)
   if (series === undefined) return null
   const latest = series.points.at(-1)
-  const gap = <KpiGap series={series} />
+  const gap = <KpiGap series={series} words={t.unitPlugins.panel} />
   if (latest === undefined) return <>{gap}<p className="muted">{t.unitResults.noNumber}</p></>
   return (
     <div className="unit-goal-course">
