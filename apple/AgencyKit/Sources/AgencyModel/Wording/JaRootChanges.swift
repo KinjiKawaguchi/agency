@@ -32,6 +32,15 @@ extension Ja {
         public static func setUnitBudget(unit: String, usd: Int) -> String { "単位「\(unit)」の週次予算を \(usd) 米ドルにする" }
         public static func changeUnitBudget(unit: String, from: Int, to: Int) -> String { "単位「\(unit)」の週次予算を、\(from) 米ドルから \(to) 米ドルに変える" }
         public static func clearUnitBudget(unit: String, usd: Int) -> String { "単位「\(unit)」の週次予算（\(usd) 米ドル）を取り除く" }
+        public static func addKpi(kpi: String, unit: String, better: String) -> String { "組織の KPI「\(kpi)」を足す（単位: \(unit)、\(better)）" }
+        /// What a new KPI is measured in and which way is better, as its sentence says them.
+        public static let kpiPercent = "%"
+        public static let kpiCount = "件"
+        public static let kpiRatio = "倍"
+        public static let kpiSeconds = "秒"
+        public static let kpiUSD = "ドル"
+        public static let kpiHigher = "高いほどよい"
+        public static let kpiLower = "低いほどよい"
         public static func talkWithBrowsers(team: String) -> String { "チーム「\(team)」のエージェントに、鍵をハードウェアに置くアプリに加えて、ブラウザからも書けるようにする" }
         public static func talkWithHardwareOnly(team: String) -> String { "チーム「\(team)」のエージェントに書けるのを、鍵をハードウェアに置くブラウザやアプリだけにする" }
         /// The frame of a unit's change an agent signed; the node's own English lines (`changes`) follow it, unchanged.
