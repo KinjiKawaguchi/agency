@@ -161,6 +161,20 @@ async fn open_issues_that_cannot_be_read_leave_the_days_read() {
 }
 
 #[tokio::test]
+async fn a_day_the_machine_slept_through_is_not_given_from_what_was_read_the_evening_before() {
+    let (runtime, memory) = memory_runtime();
+    let node = node_reading_through_the_cache("alice", runtime).await;
+    let alice = set_up(alice_on(node, &memory));
+    let kept = KeptFacts::default();
+    alice.clock.set("2026-11-23T23:00:00Z");
+    team(&alice, &kept, "app").await;
+    // Asleep until the morning: the facts of the evening are served while they are read again.
+    alice.clock.set("2026-11-24T08:00:00Z");
+    let read = team(&alice, &kept, "app").await;
+    assert_eq!(read.days.last().unwrap().date.as_str(), "2026-11-22");
+}
+
+#[tokio::test]
 async fn a_unit_reads_its_own_team_and_never_one_below_it() {
     let alice = running().await;
     let found = team(&alice, &KeptFacts::default(), "app").await.days;
