@@ -526,7 +526,7 @@ fn logged(state: serde_json::Value) -> Answer {
 }
 
 /// The same, with the entry being that of the envelope `id`.
-fn logged_for(id: &str, state: serde_json::Value) -> Answer {
+pub(super) fn logged_for(id: &str, state: serde_json::Value) -> Answer {
     let entry = json!({
         "id": id, "org": "acme", "team": "app", "kind": "answer", "target": "r-1",
         "choice": "a", "text": "go", "decidedAt": "2026-01-02T00:00:00Z", "state": state,
@@ -665,4 +665,42 @@ fn a_read_that_misses_a_team_still_takes_the_box_of_a_queued_decision(cx: &mut T
         !app.shows("decide-box"),
         "the log, as last read, says queued"
     );
+}
+
+/// No decision was refused before. The node takes the decision, the read after it fails, and the person opens the
+/// request again.
+#[gpui::test]
+fn a_first_decision_taken_is_not_offered_again_before_the_log_knows_it(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, decision("one"));
+    let rig = can_sign(&mut app);
+    open_first(&mut app);
+    app.answer(Answer::Fail(Error::Rejected(503)));
+    decide_the_first(&mut app);
+    assert_eq!(rig.node.lock().unwrap().taken.len(), 1);
+    assert!(!app.shows("decide-box"), "sent");
+    open_first(&mut app);
+    assert!(
+        !app.shows("decide-box"),
+        "the node took it, and the log does not say it was refused"
+    );
+}
+
+/// A comment decides nothing, so the request stays open: its box is there again even while no read succeeds.
+#[gpui::test]
+fn a_request_opened_again_after_a_comment_has_its_box_though_the_reads_fail(
+    cx: &mut TestAppContext,
+) {
+    let mut app = start(cx, Words::English, decision("one"));
+    let rig = can_sign(&mut app);
+    open_first(&mut app);
+    app.answer(Answer::Fail(Error::Rejected(503)));
+    focus_note(&mut app);
+    app.visual.simulate_input("a thought");
+    app.visual.run_until_parked();
+    app.click("decide-comment");
+    app.click("confirm-send");
+    app.visual.run_until_parked();
+    assert_eq!(rig.node.lock().unwrap().taken.len(), 1);
+    open_first(&mut app);
+    assert!(app.shows("decide-box"));
 }

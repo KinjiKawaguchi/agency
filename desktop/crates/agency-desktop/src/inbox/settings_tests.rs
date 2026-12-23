@@ -1,6 +1,8 @@
 //! The setting for the confirmation, drawn: "do not ask again" in the confirmation, the switch that turns it back on,
 //! and that a changed explanation the person has read is confirmed whatever the setting says.
-use super::decide_tests::{Rig, can_sign, decision, focus_note, open_first, press, stage};
+use super::decide_tests::{
+    Rig, can_sign, decision, focus_note, logged_for, open_first, press, stage,
+};
 use super::tests::{Harness, start};
 use crate::preferences::Preferences;
 use desktop_decide::{Confirmation, Stage};
@@ -77,7 +79,12 @@ fn do_not_ask_again_is_kept_when_the_decision_is_sent_and_the_next_goes_straight
     assert_eq!(setting(&mut app), Confirmation::Skip);
     assert_eq!(*kept.0.lock().unwrap(), vec![Confirmation::Skip]);
 
-    app.answer(decision("one"));
+    // The team refused it, so the request is there to be decided again.
+    let sent = String::from(rig.node.lock().unwrap().taken[0].body.id.clone());
+    app.answer(logged_for(
+        &sent,
+        serde_json::json!({"kind": "refused", "message": "no request waits"}),
+    ));
     app.reread();
     app.visual.run_until_parked();
     open_first(&mut app);
@@ -135,7 +142,7 @@ fn with_the_confirmation_off_a_send_goes_straight_to_the_key(cx: &mut TestAppCon
     press(&mut app, "escape");
     decide_with_note(&mut app, "because");
     app.visual.run_until_parked();
-    assert!(matches!(stage(&mut app), Stage::Sent(_)));
+    assert!(matches!(stage(&mut app), Stage::Sent { .. }));
     assert_eq!(signed(&rig), 1);
     assert_eq!(rig.key.lock().unwrap().asked, 1);
 }

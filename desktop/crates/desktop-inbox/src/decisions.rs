@@ -41,20 +41,20 @@ impl Decisions {
         }
     }
 
-    /// The box of `key` sent a decision that the log held has not heard of, while it still tells of a refusal: that
-    /// refusal is older than the send, so the box stays sent when the request is opened again.
+    /// The box of `key` sent a decision that the log held does not know, or no read of the log has succeeded: nothing
+    /// says yet what became of it, so the box stays sent when the request is opened again. A comment decides nothing,
+    /// so its box is offered again whatever the log holds.
     pub fn is_ahead_of_log(&self, key: &ItemKey, data: &InboxData) -> bool {
-        let Some(Stage::Sent(id)) = self.get(key).map(Deciding::stage) else {
+        let Some(Stage::Sent {
+            id,
+            is_comment: false,
+        }) = self.get(key).map(Deciding::stage)
+        else {
             return false;
         };
-        let is_refusal_told = matches!(
-            data.detail(key),
-            Some(Detail::Request(detail)) if matches!(detail.row.decision, Some(LoggedState::Refused { .. }))
-        );
-        is_refusal_told
-            && data
-                .log()
-                .is_some_and(|log| log.state_of(&String::from(id.clone())).is_none())
+        data.log()
+            .and_then(|log| log.state_of(&String::from(id.clone())))
+            .is_none()
     }
 
     /// Every box is told what a read of the inbox found of its request. A box that is over (sent, or its request
@@ -79,12 +79,12 @@ impl Decisions {
                 let now = detail.and_then(|detail| detail.decidable());
                 let is_listed = now.is_some();
                 let next = match (deciding.stage(), &now) {
-                    (Stage::Sent(id), Some(now)) if is_refused(id) => {
+                    (Stage::Sent { id, .. }, Some(now)) if is_refused(id) => {
                         Deciding::new(now.clone(), Draft::default())
                     }
                     _ => deciding.clone().read(now),
                 };
-                let is_over = matches!(next.stage(), Stage::Gone | Stage::Sent(_));
+                let is_over = matches!(next.stage(), Stage::Gone | Stage::Sent { .. });
                 (is_listed || !is_over).then(|| (key.clone(), next))
             })
             .collect();
@@ -123,6 +123,6 @@ impl Decisions {
 fn is_in_flight(stage: &Stage) -> bool {
     !matches!(
         stage,
-        Stage::Reviewing { .. } | Stage::Held | Stage::Gone | Stage::Sent(_)
+        Stage::Reviewing { .. } | Stage::Held | Stage::Gone | Stage::Sent { .. }
     )
 }

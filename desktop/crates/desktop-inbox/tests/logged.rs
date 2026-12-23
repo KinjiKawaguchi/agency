@@ -71,6 +71,11 @@ fn opened(inbox: &Inbox) -> (Decisions, ItemKey) {
 
 /// The box of `key` with a decision written, confirmed and signed.
 fn signed(decisions: &Decisions, key: &ItemKey) -> Decisions {
+    signed_as(decisions, key, SendKind::Decide)
+}
+
+/// The same, sent as `send` says.
+fn signed_as(decisions: &Decisions, key: &ItemKey, send: SendKind) -> Decisions {
     let signing_key = SigningKey::from_slice(&[7; 32]).unwrap();
     let point = signing_key.verifying_key().to_sec1_point(false);
     let public =
@@ -89,7 +94,7 @@ fn signed(decisions: &Decisions, key: &ItemKey) -> Decisions {
         let (deciding, asked) = deciding
             .edit(written)
             .send(
-                SendKind::Decide,
+                send,
                 Confirmation::Skip,
                 &signer,
                 (
@@ -158,7 +163,7 @@ fn a_sent_decision_the_team_refused_leaves_an_empty_box() {
     assert_eq!(after.get(&key).unwrap().draft(), &Draft::default());
     for state in [None, Some(json!({"kind": "delivered"}))] {
         let after = sent.after_read(inbox_where(state).data().unwrap());
-        assert!(matches!(stage(&after, &key), Some(Stage::Sent(_))));
+        assert!(matches!(stage(&after, &key), Some(Stage::Sent { .. })));
     }
 }
 
@@ -218,15 +223,18 @@ fn a_refusal_of_another_decision_leaves_a_sent_box_sent() {
     let sent = sent(&decisions, &key);
     let other = inbox_read(Ok(json!({ "entries": [entry("d-9", None, refused())] })));
     let after = sent.after_read(other.data().unwrap());
-    assert!(matches!(stage(&after, &key), Some(Stage::Sent(_))));
+    assert!(matches!(stage(&after, &key), Some(Stage::Sent { .. })));
     assert!(after.is_ahead_of_log(&key, other.data().unwrap()));
-    // A log that holds the sent envelope is not behind the send, and one that tells of no refusal hides no box.
+    // A log that holds the sent envelope is not behind the send; one that does not is, whether it tells of a refusal or
+    // of nothing, and so is no log at all.
     let knows = inbox_read(Ok(json!({ "entries": [
         entry("d-9", None, refused()),
         entry(SENT, None, json!({"kind": "applied"})),
     ]})));
     assert!(!after.is_ahead_of_log(&key, knows.data().unwrap()));
-    assert!(!after.is_ahead_of_log(&key, inbox_where(None).data().unwrap()));
+    assert!(after.is_ahead_of_log(&key, inbox_where(None).data().unwrap()));
+    let unread = inbox_read(Err(desktop_client::Error::Transport));
+    assert!(after.is_ahead_of_log(&key, unread.data().unwrap()));
     assert!(!decisions.is_ahead_of_log(&key, other.data().unwrap()));
 }
 
@@ -333,4 +341,22 @@ fn rows_kept_through_a_read_that_missed_a_team_are_told_of_its_log() {
         Some(applied()),
         applied()
     )));
+}
+
+#[test]
+fn a_box_that_sent_a_comment_is_offered_again_whatever_the_log_holds() {
+    let (decisions, key) = opened(&inbox_with_an_option(vec![]));
+    let commented = signed_as(&decisions, &key, SendKind::Comment)
+        .step(&key, |deciding| deciding.sending().0)
+        .step(&key, |deciding| deciding.sent(Ok(())));
+    assert!(matches!(
+        stage(&commented, &key),
+        Some(Stage::Sent {
+            is_comment: true,
+            ..
+        })
+    ));
+    let unread = inbox_read(Err(desktop_client::Error::Transport));
+    assert!(!commented.is_ahead_of_log(&key, unread.data().unwrap()));
+    assert!(!commented.is_ahead_of_log(&key, inbox_where(None).data().unwrap()));
 }

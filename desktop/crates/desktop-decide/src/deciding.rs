@@ -8,7 +8,7 @@ use crate::complete::{NoDocument, complete};
 use crate::prepare::{NotPrepared, Prepared, prepare};
 use crate::provider::{Outcome, SignRequest};
 use crate::request::{Confirmation, Decidable, Draft, ExplanationKey, SendKind, Signer};
-use agency_proto::{Envelope, EnvelopeId, Signed};
+use agency_proto::{Envelope, EnvelopeId, EnvelopeKind, Signed};
 
 /// How a signed decision failed to reach the team's node, by kind: never with the node's text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,8 +53,12 @@ pub enum Stage {
     Sending(Signed<Envelope>),
     /// Posted, with no final answer: the node may have it.
     Kept(Signed<Envelope>),
-    /// The node took the decision of the envelope with this id.
-    Sent(EnvelopeId),
+    /// The node took the envelope with this id: a decision, or a comment, which decides nothing and leaves the request
+    /// open (protocol.md, "A comment").
+    Sent {
+        id: EnvelopeId,
+        is_comment: bool,
+    },
 }
 
 /// One decision in the making.
@@ -186,7 +190,7 @@ impl Deciding {
     pub fn read(self, now: Option<Decidable>) -> Self {
         let Some(now) = now else {
             return match self.stage {
-                Stage::Signed(_) | Stage::Sending(_) | Stage::Kept(_) | Stage::Sent(_) => self,
+                Stage::Signed(_) | Stage::Sending(_) | Stage::Kept(_) | Stage::Sent { .. } => self,
                 _ => Self {
                     stage: Stage::Gone,
                     ..self
@@ -202,7 +206,7 @@ impl Deciding {
             stage @ (Stage::Signed(_)
             | Stage::Sending(_)
             | Stage::Kept(_)
-            | Stage::Sent(_)
+            | Stage::Sent { .. }
             | Stage::Gone) => stage,
             Stage::Held if !is_changed => Stage::Reviewing { notice: None },
             _ if is_changed => Stage::Held,
@@ -248,11 +252,20 @@ impl Deciding {
     pub fn sent(self, result: Result<(), SendFailure>) -> Self {
         let is_read = self.decidable.explanation == self.read;
         match (self.stage, result) {
-            (Stage::Sending(document), Ok(())) => Self {
-                stage: Stage::Sent(document.body.id),
-                draft: Draft::default(),
-                ..self
-            },
+            (Stage::Sending(document), Ok(())) => {
+                let envelope = document.body;
+                let is_comment = envelope.kind == EnvelopeKind::Answer
+                    && envelope.payload.choice.is_none()
+                    && !self.decidable.option_keys.is_empty();
+                Self {
+                    stage: Stage::Sent {
+                        id: envelope.id,
+                        is_comment,
+                    },
+                    draft: Draft::default(),
+                    ..self
+                }
+            }
             (Stage::Sending(_), Err(SendFailure::Refused)) if !is_read => Self {
                 stage: Stage::Held,
                 ..self

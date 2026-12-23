@@ -63,7 +63,7 @@ impl InboxView {
             Stage::Reviewing { .. } | Stage::Held | Stage::Confirming(_) => {
                 Some(self.editable(detail, deciding, cx))
             }
-            Stage::Gone | Stage::Sent(_) => None,
+            Stage::Gone | Stage::Sent { .. } => None,
             Stage::Kept(document) => Some(self.kept(detail, document, cx)),
             _ => Some(
                 div()
