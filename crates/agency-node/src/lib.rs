@@ -5,6 +5,7 @@ pub mod background;
 pub mod budget;
 pub mod build_info;
 pub mod conversation_reads;
+pub mod delivery_days_source;
 pub mod development_source;
 pub mod device_reset_flow;
 pub mod export;
@@ -259,11 +260,13 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         .check(&config.url)
         .map_err(anyhow::Error::msg)?;
     let development = Arc::new(development_source::NodeDevelopment::default());
+    let delivery_days = Arc::new(delivery_days_source::NodeDeliveryDays::default());
     let built_ins = agency_core::plugins::built_in::BuiltIns::new(
         overrides.built_ins.clone().unwrap_or_else(|| {
             agency_adapters::built_in_plugins::of_the_release(
                 &agency_core::plugins::built_in::ReleaseContext::new()
-                    .with_development(development.clone()),
+                    .with_development(development.clone())
+                    .with_delivery_days(delivery_days.clone()),
             )
         }),
     );
@@ -330,6 +333,7 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
     }
     node.set_built_ins(built_ins.clone());
     development.bind(&node);
+    delivery_days.bind(&node);
     agency_core::connectors::check_units(&node).map_err(anyhow::Error::msg)?;
     let plugins = Arc::new(plugin_runner(
         &data_dir,
