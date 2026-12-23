@@ -18,18 +18,20 @@ fun OrganizationTreeRoute(client: NodeClient, onSelect: ((String, String) -> Uni
     OrganizationTreeRoute(client, client::organizations, onSelect)
 }
 
-/** The host changes session when its admission is replaced or disconnected. `reads` is where the blocking reads run. */
+/**
+ * The host changes session when its admission is replaced or disconnected. `reads` is where the blocking reads run, and `onOpenInbox` is the host's way to its inbox.
+ */
 @Composable
 fun OrganizationTreeRoute(session: Any, load: () -> Organizations, onSelect: ((String, String) -> Unit)?,
-    reads: CoroutineContext = Dispatchers.IO, talk: agency.android.organization.state.OrganizationTalk? = null) {
+    reads: CoroutineContext = Dispatchers.IO, talk: agency.android.organization.state.OrganizationTalk? = null, onOpenInbox: (() -> Unit)? = null) {
     key(session) {
-        OrganizationTreeRouteContent({ load().let { OrganizationTreeSource(it.organizations, it.unitPage, it::chart) } }, onSelect, reads, talk)
+        OrganizationTreeRouteContent({ load().let { OrganizationTreeSource(it.organizations, it.unitPage, it::chart) } }, onSelect, reads, talk, onOpenInbox)
     }
 }
 
 @Composable
 internal fun OrganizationTreeRouteContent(load: () -> OrganizationTreeSource, onSelect: ((String, String) -> Unit)?,
-    reads: CoroutineContext = Dispatchers.IO, talk: agency.android.organization.state.OrganizationTalk? = null) {
+    reads: CoroutineContext = Dispatchers.IO, talk: agency.android.organization.state.OrganizationTalk? = null, onOpenInbox: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     var attempt by remember { mutableIntStateOf(0) }
     var source by remember { mutableStateOf<OrganizationTreeSource?>(null) }
@@ -74,6 +76,6 @@ internal fun OrganizationTreeRouteContent(load: () -> OrganizationTreeSource, on
     }
     val page = source?.unitPage
     val marks = agency.android.organization.plugins.rememberOrgMarks(page?.marks, source?.organizations?.map { it.id }.orEmpty(), reads)
-    if (page != null && onSelect == null) agency.android.organization.state.OrganizationBrowser(read, retry, page, reads, talk, marks, ::refresh)
+    if (page != null && onSelect == null) agency.android.organization.state.OrganizationBrowser(read, retry, page, reads, talk, marks, ::refresh, onOpenInbox)
     else OrganizationTreeScreen(read, retry, onSelect, marks = marks)
 }

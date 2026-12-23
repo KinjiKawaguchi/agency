@@ -120,7 +120,7 @@ private fun task(ref: String, title: String, status: String) = TaskItem(ref, tit
 // What waits for the viewer, by team; and a team that could not be read, named. (No preview of the bar of the loading state.)
 @Composable private fun ShowWaiting(reading: WaitingReading.Known) = InboxTheme {
     androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) {
-        WaitingSection(memberChart, reading, OrganizationWords.forLanguage("ja"))
+        WaitingSection(memberChart, reading, OrganizationWords.forLanguage("ja")) {}
     }
 }
 

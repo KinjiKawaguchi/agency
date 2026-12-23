@@ -189,9 +189,11 @@ later. It sends the home node nothing but the reads. Switching it off or disconn
 service and its notification; a restart of the phone or an update of the app starts it again while the file is there.
 
 A notification is the system's: it is kept until the person swipes it away, and it carries, for a tap to open what it is of, the ids of its org, team and request or agent, or the word for the devices page, for the list of held changes or for the inbox. Its tag, by which a second read replaces it, is the key it is recorded by in `told.json` (for a team's node, without when the silence began). A tap while the
-app is signed in opens that request, conversation, devices page or list once the app has read (for the list of held changes it reads the inbox again). A tap while no home is connected connects the app by itself to the origin in `home`, with the sign-in already kept for it
-and nothing else, then opens the same; when no sign-in is kept for that home, or the node refuses it, the tap is dropped, the person is at the connection screen, and the two files are removed. A home that cannot
-be reached for now leaves them.
+app is signed in opens that request, conversation, devices page or list once the app has read (for the list of held changes it reads the inbox again).
+
+When the app is opened, or a notice is tapped while no home is connected, the app connects by itself to the origin in `home`, with the sign-in already kept for it and nothing else; after a tap it then opens what the
+notice is of. When no sign-in is kept for that home, or the node refuses it, the person is at the connection screen, a tap is dropped, and the two files are removed. A home that cannot be reached for now leaves
+them, and the connection screen has its address filled in.
 
 ## Android message drafts
 
