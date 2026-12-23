@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonEncoder
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
@@ -33,6 +34,16 @@ internal object LenientTexts : KSerializer<List<String>?> {
     }
     override fun serialize(encoder: Encoder, value: List<String>?) {
         (encoder as JsonEncoder).encodeJsonElement(value?.let { JsonArray(it.map(::JsonPrimitive)) } ?: JsonNull)
+    }
+}
+
+/** A new KPI, of which only the name is read: left out unless it is an object with a non-empty string `label`. */
+internal object LenientKpiLabel : KSerializer<String?> {
+    override val descriptor: SerialDescriptor = JsonElement.serializer().descriptor
+    override fun deserialize(decoder: Decoder): String? =
+        (((decoder as JsonDecoder).decodeJsonElement() as? JsonObject)?.get("label") as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotEmpty() }?.content
+    override fun serialize(encoder: Encoder, value: String?) {
+        (encoder as JsonEncoder).encodeJsonElement(value?.let { JsonObject(mapOf("label" to JsonPrimitive(it))) } ?: JsonNull)
     }
 }
 
