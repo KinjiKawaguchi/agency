@@ -171,3 +171,13 @@ fn a_line_names_the_head_that_is_checked_and_its_reason_does_not_repeat_it() {
     let why = verdict().verify_line(&wrong_key, &line).unwrap_err();
     assert!(!why.contains(&signature), "{why}");
 }
+
+#[test]
+fn a_readers_name_may_hold_hyphens_and_underscores() {
+    let signature = verdict().sign(&key());
+    for reader in ["red-1", "red_1"] {
+        let line = verdict().line(reader, &signature).unwrap();
+        let read = parse_line(&line).map(|line| line.reader);
+        assert_eq!(read, Some(reader.to_owned()));
+    }
+}
