@@ -264,6 +264,14 @@ pub struct ReadAnswer {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<Id>>", optional)]
     pub unread: Vec<Id>,
+    /// The outputs that have nothing to count in this unit, at most `MAX_OUTPUTS`: a KPI that takes one says so.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<Id>>", optional)]
+    pub nothing_to_count: Vec<Id>,
+    /// The outputs another node counts, at most `MAX_OUTPUTS`: a KPI that takes one says so.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<Id>>", optional)]
+    pub counted_elsewhere: Vec<Id>,
 }
 
 /// The renderings of a built-in plugin's parts other than English: `ja` is the one language of this version, and a

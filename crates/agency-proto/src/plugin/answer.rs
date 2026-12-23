@@ -59,7 +59,9 @@ pub fn read_answer(bytes: &[u8], keys: &[&str]) -> Result<ReadAnswer, BadAnswer>
         .collect::<Vec<_>>();
     check_measures(&measures)?;
     let numbers = numbers_of(&value)?;
-    let unread = unread_of(&value)?;
+    let unread = outputs_of(&value, "unread")?;
+    let nothing_to_count = outputs_of(&value, "nothingToCount")?;
+    let counted_elsewhere = outputs_of(&value, "countedElsewhere")?;
     kept(
         ReadAnswer {
             parts,
@@ -67,6 +69,8 @@ pub fn read_answer(bytes: &[u8], keys: &[&str]) -> Result<ReadAnswer, BadAnswer>
             measures,
             numbers,
             unread,
+            nothing_to_count,
+            counted_elsewhere,
         },
         keys,
     )
@@ -95,19 +99,19 @@ fn numbers_of(value: &Value) -> Result<Vec<PluginNumber>, BadAnswer> {
     Ok(numbers)
 }
 
-/// The `unread` of an answer, none when it has no such member.
-fn unread_of(value: &Value) -> Result<Vec<Id>, BadAnswer> {
-    let Some(unread) = value.get("unread") else {
+/// The list of outputs under `name`, none when the answer has no such member.
+fn outputs_of(value: &Value, name: &str) -> Result<Vec<Id>, BadAnswer> {
+    let Some(listed) = value.get(name) else {
         return Ok(vec![]);
     };
-    let unread: Vec<Id> = serde_json::from_value(unread.clone())
-        .map_err(|_| BadAnswer::Malformed("unread is not a list of ids of outputs".into()))?;
-    if unread.len() > MAX_OUTPUTS {
+    let listed: Vec<Id> = serde_json::from_value(listed.clone())
+        .map_err(|_| BadAnswer::Malformed(format!("{name} is not a list of ids of outputs")))?;
+    if listed.len() > MAX_OUTPUTS {
         return Err(BadAnswer::OverLimit(format!(
-            "more than {MAX_OUTPUTS} unread outputs"
+            "more than {MAX_OUTPUTS} outputs in {name}"
         )));
     }
-    Ok(unread)
+    Ok(listed)
 }
 
 /// A `read` answer of a command: as `read_answer` reads one, but with no `translations`, which only a plugin built
