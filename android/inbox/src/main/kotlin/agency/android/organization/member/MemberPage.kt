@@ -6,9 +6,13 @@ import agency.android.client.organization.OrganizationChart
 import agency.android.client.organization.state.UnitStates
 import agency.android.client.organization.tasks.UnitTasks
 import agency.android.client.text.shownLabel
+import agency.android.inbox.R
 import agency.android.organization.OrganizationWords
+import agency.android.organization.state.UnitTalkLinks
+import agency.android.organization.state.orgAgentEntry
 import agency.android.organization.state.unitTime
 import agency.android.organization.tasks.rememberTasksReading
+import agency.android.talk.TalkIconButton
 import agency.android.talk.TalkWords
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -35,11 +39,13 @@ import kotlinx.coroutines.Dispatchers
 /**
  * The page of a person or an agent, opened from the unit page: the kind, the units they are in and what the protocol lets them do today.
  * `via` is the unit it was opened from, which "back" goes to; `isRootNode` is the viewer's node holding the org's root key (`null`: not known).
+ * An agent that the node lists for talking has the talk link beside its name, when `links` is given.
  */
 @Composable
 internal fun MemberPage(chart: OrganizationChart, memberId: String, via: String?, isRootNode: Boolean?,
     onBack: () -> Unit, onOpenUnit: (String) -> Unit, states: UnitStates? = null, reads: CoroutineContext = Dispatchers.IO,
-    clock: Clock = Clock.systemUTC(), tasks: UnitTasks? = null, onOpenTasks: (String, String) -> Unit = { _, _ -> }) {
+    clock: Clock = Clock.systemUTC(), tasks: UnitTasks? = null, onOpenTasks: (String, String) -> Unit = { _, _ -> },
+    links: UnitTalkLinks? = null) {
     val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
     val member = chart.members.find { it.id == memberId }
     val from = chart.units.find { it.id == via }?.let { shownLabel(it.label) } ?: words.text("page.back")
@@ -53,7 +59,7 @@ internal fun MemberPage(chart: OrganizationChart, memberId: String, via: String?
             Text(words.text("person.notFound.text"))
             return@Column
         }
-        Text(shownLabel(member.label), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+        Name(chart.org, member, links)
         val isAgent = member.kind == ChartMemberKind.AGENT
         var taskAttempt by remember(tasks, chart.org) { mutableIntStateOf(0) }
         val now = rememberNowReads(states, chart, member, chart.viewer, reads, clock)
@@ -68,6 +74,16 @@ internal fun MemberPage(chart: OrganizationChart, memberId: String, via: String?
         Permissions(chart, member, isRootNode, words)
     }
 }
+
+@Composable
+private fun Name(org: String, member: ChartMember, links: UnitTalkLinks?) =
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(shownLabel(member.label), Modifier.weight(1f, fill = false).semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+        links?.targets?.orgAgentEntry(org, member.id)?.let { entry ->
+            val talk = TalkWords.forLanguage(LocalConfiguration.current.locales[0].language)
+            TalkIconButton(R.drawable.talk_chat, talk.text("talkToNamed", "label" to shownLabel(entry.label))) { links.open(entry.key) }
+        }
+    }
 
 @Composable
 private fun Places(chart: OrganizationChart, member: ChartMember, words: OrganizationWords, onOpenUnit: (String) -> Unit) {
