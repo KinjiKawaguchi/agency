@@ -90,11 +90,11 @@ internal fun receiptOf(request: TargetRequest): HeldTargetChange = when (request
 /**
  * The offer for the owner, read while the tab is shown and again every [HELD_READ_MS] while the page is in front: none without a source (not the owner, or a node without
  * `targetChanges`), none until the node answers, and none once it says no. `onChartStale` reads the org chart again when what the chart shows may have changed: a change that
- * stopped waiting (signed, refused or lapsed), and one the root key signed at once.
+ * stopped waiting (signed, refused or lapsed), and one the root key signed at once. A new [revision] reads again at once: the definition gained a KPI.
  */
 @Composable
 internal fun rememberTargetControls(source: UnitTargetChanges?, org: String, unit: String, isShown: Boolean, reads: CoroutineContext,
-    onChartStale: () -> Unit): TargetControls? {
+    revision: Int = 0, onChartStale: () -> Unit): TargetControls? {
     if (source == null) return null
     val scope = rememberCoroutineScope()
     var read by remember(source, org, unit) { mutableStateOf<TargetChangesRead?>(null) }
@@ -109,7 +109,7 @@ internal fun rememberTargetControls(source: UnitTargetChanges?, org: String, uni
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(source, org, unit, isShown, attempt, lifecycle) {
+    LaunchedEffect(source, org, unit, isShown, attempt, revision, lifecycle) {
         if (!isShown) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (read != TargetChangesRead.Denied) {

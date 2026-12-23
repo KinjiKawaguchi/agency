@@ -20,4 +20,5 @@ internal fun UnitPageReads.admitted(boundary: OrganizationReadBoundary) = UnitPa
     marks = marks?.let { AdmittedOrgMarks(it, boundary) },
     convergence = convergence?.let { AdmittedConvergence(it, boundary) },
     targets = targets?.let { AdmittedTargetChanges(it, boundary) },
+    kpiAdds = kpiAdds?.let { AdmittedKpiAdds(it, boundary) },
     talkCustody = talkCustody?.let { AdmittedTalkCustody(it, boundary) })

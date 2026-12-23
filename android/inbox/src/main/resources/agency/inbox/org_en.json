@@ -420,5 +420,18 @@
   "goal.below.count.one": "1 target",
   "goal.below.count.many": "{count} targets",
   "goal.noKpi.title": "A target is set for each KPI the org shares",
-  "goal.noKpi.text": "This org has no KPI yet. A KPI (what is measured) is shared by the whole org, and a target (which value, by when) is set for each unit."
+  "goal.noKpi.text": "This org has no KPI yet. A KPI (what is measured) is shared by the whole org, and a target (which value, by when) is set for each unit.",
+  "goal.kpi.add": "Add an org KPI",
+  "goal.kpi.sheetTitle": "Add a KPI",
+  "goal.kpi.name": "Name",
+  "goal.kpi.unit": "Unit",
+  "goal.kpi.units.percent": "%",
+  "goal.kpi.units.count": "Count",
+  "goal.kpi.units.usd": "US dollars",
+  "goal.kpi.units.seconds": "Seconds",
+  "goal.kpi.direction": "Which way is better",
+  "goal.kpi.higher": "Higher",
+  "goal.kpi.lower": "Lower",
+  "goal.kpi.waiting": "Adding the KPI “{label}” waits for the root key's signature.",
+  "goal.kpi.notAdded": "The KPI was not added."
 }
