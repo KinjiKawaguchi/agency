@@ -32,10 +32,12 @@ private val demoSeries = listOf(
 private fun outcomesOf(series: List<KpiSeries>) = Reading.Complete(OutcomesRead.Ready(
     Outcomes("acme", 14, "2026-11-11", "2026-11-24", "2026-11-24T12:00:00Z", series)))
 
+private val demoTargets = mapOf("revenue" to "2000000", "activation" to "45", "lead-time" to "60", "balance" to "500000")
+
 // The unit of the preview has a target for each of the demo KPIs, or for none.
 private fun aimingAt(kpis: List<String>) = outcomesChart.copy(
     kpis = demoSeries.map { ChartKpi(it.kpi.id, it.kpi.label, it.kpi.unit, it.kpi.currency) },
-    units = outcomesChart.units.map { unit -> unit.copy(targets = kpis.map { ChartTarget(it, "45", "2027-03-31") }) })
+    units = outcomesChart.units.map { unit -> unit.copy(targets = kpis.map { ChartTarget(it, demoTargets.getValue(it), "2027-03-31") }) })
 
 @Composable private fun ShowOutcomes(reading: Reading<OutcomesRead, Nothing>, targeted: List<String> = demoSeries.map { it.kpi.id }) {
     InboxTheme {
