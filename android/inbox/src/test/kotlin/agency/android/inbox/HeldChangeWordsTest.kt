@@ -2,11 +2,14 @@ package agency.android.inbox
 
 import agency.android.client.held.HeldFields
 import agency.android.client.held.HeldNames
+import agency.android.client.held.HeldNewKpi
 import agency.android.client.held.HeldTarget
 import agency.android.client.held.APPROVABLE_KINDS
 import agency.android.client.held.approvalSentence
 import agency.android.client.held.canApprove
 import agency.android.client.held.describeHeldChange
+import agency.android.client.inbox.RootChange
+import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -29,6 +32,27 @@ class HeldChangeWordsTest {
         targets = mapOf("acme/web/signups" to HeldTarget("300", "2026-12-01")), budgets = mapOf("acme/web" to 300L),
     )
     private fun said(change: HeldFields, names: HeldNames? = HeldNames.NONE) = describeHeldChange(change, names, ja)
+
+    @Test fun aNewKpiIsNamedWithItsUnitAndWhichWayIsBetterNeverInTheNodesEnglish() {
+        fun added(kpi: HeldNewKpi?) = said(change("addKpi").copy(newKpi = kpi))
+        val count = HeldNewKpi("登録者数", "count", goodWhen = "higher")
+        assertEquals("組織の KPI「登録者数」を足す（単位: 件、高いほどよい）", added(count))
+        assertEquals("組織の KPI「登録者数」を足す（単位: %、低いほどよい）", added(count.copy(unit = "percent", goodWhen = "lower")))
+        assertEquals("組織の KPI「登録者数」を足す（単位: 倍、高いほどよい）", added(count.copy(unit = "ratio")))
+        assertEquals("組織の KPI「登録者数」を足す（単位: 秒、高いほどよい）", added(count.copy(unit = "seconds")))
+        assertEquals("組織の KPI「登録者数」を足す（単位: ドル、高いほどよい）", added(count.copy(unit = "money", currency = "USD")))
+        assertEquals("組織の KPI「登録者数」を足す（単位: JPY、高いほどよい）", added(count.copy(unit = "money", currency = "JPY")))
+        val unread = listOf(null, count.copy(unit = null), count.copy(unit = "usd"), count.copy(unit = "money"), count.copy(goodWhen = null), count.copy(goodWhen = "sideways"))
+        for (kpi in unread) assertEquals("$kpi", "the node's english", added(kpi))
+    }
+
+    @Test fun theNodesAnswerIsReadIntoTheNewKpi() {
+        fun read(newKpi: String) = Json.decodeFromString<RootChange>(
+            """{"id":"h","org":"acme","kind":"addKpi","what":"the node's english","receivedAt":"2026-12-23T00:00:00Z","newKpi":$newKpi}""").fields.newKpi
+        assertEquals(HeldNewKpi("登録者数", "count", goodWhen = "higher"), read("""{"id":"kpi-1","label":"登録者数","kind":"product","unit":"count","goodWhen":"higher"}"""))
+        assertEquals(HeldNewKpi("Revenue", "money", "USD"), read("""{"label":"Revenue","unit":"money","currency":"USD","goodWhen":7}"""))
+        for (other in listOf("null", "\"signups\"", "{}", """{"label":""}""")) assertNull(other, read(other))
+    }
 
     @Test fun theFourSentencesAreAsTheyWere() {
         assertEquals("組織のメンバー Carol（carol）の追加", said(change("addMember", "member" to "carol", "label" to "Carol")))

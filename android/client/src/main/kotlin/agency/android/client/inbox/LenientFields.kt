@@ -1,5 +1,6 @@
 package agency.android.client.inbox
 
+import agency.android.client.held.HeldNewKpi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
@@ -37,13 +38,17 @@ internal object LenientTexts : KSerializer<List<String>?> {
     }
 }
 
-/** A new KPI, of which only the name is read: left out unless it is an object with a non-empty string `label`. */
-internal object LenientKpiLabel : KSerializer<String?> {
+/** A new KPI: left out unless it is an object with a non-empty string `label`; each other part is left out unless it is a non-empty string. */
+internal object LenientNewKpi : KSerializer<HeldNewKpi?> {
     override val descriptor: SerialDescriptor = JsonElement.serializer().descriptor
-    override fun deserialize(decoder: Decoder): String? =
-        (((decoder as JsonDecoder).decodeJsonElement() as? JsonObject)?.get("label") as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotEmpty() }?.content
-    override fun serialize(encoder: Encoder, value: String?) {
-        (encoder as JsonEncoder).encodeJsonElement(value?.let { JsonObject(mapOf("label" to JsonPrimitive(it))) } ?: JsonNull)
+    override fun deserialize(decoder: Decoder): HeldNewKpi? {
+        val given = (decoder as JsonDecoder).decodeJsonElement() as? JsonObject ?: return null
+        fun text(name: String) = (given[name] as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotEmpty() }?.content
+        return text("label")?.let { HeldNewKpi(it, text("unit"), text("currency"), text("goodWhen")) }
+    }
+    override fun serialize(encoder: Encoder, value: HeldNewKpi?) {
+        val parts = value?.let { mapOf("label" to it.label, "unit" to it.unit, "currency" to it.currency, "goodWhen" to it.goodWhen) }
+        (encoder as JsonEncoder).encodeJsonElement(parts?.let { all -> JsonObject(all.mapNotNull { (name, one) -> one?.let { name to JsonPrimitive(it) } }.toMap()) } ?: JsonNull)
     }
 }
 
