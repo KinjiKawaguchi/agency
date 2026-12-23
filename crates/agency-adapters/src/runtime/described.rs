@@ -113,6 +113,14 @@ impl Descriptions {
 }
 
 impl Inner {
+    /// The node's prover for a call to a runtime that described itself as `described`: only when the runtime asks for the
+    /// proof, and the node has a key to make it with.
+    pub(super) fn prover_for(&self, described: &Describe) -> Option<&super::NodeProver> {
+        self.prover
+            .as_ref()
+            .filter(|_| described.has_feature(agency_proto::runtime_proof::NODE_PROOF_FEATURE))
+    }
+
     /// Whether the team's runtime lists `op`, describing it again first when what is kept does not and is old enough.
     pub(super) async fn lists_op(&self, team: &HostedTeam, op: &str) -> Result<bool, RuntimeError> {
         Ok(self.described(team, listing(op)).await?.supports(op))

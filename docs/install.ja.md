@@ -106,7 +106,7 @@ cp agency-*/agency ~/.local/bin/agency.new && mv ~/.local/bin/agency.new ~/.loca
 
 tarball には、ノードをサービスとして動かすスクリプト（macOS では `launchd-plist.sh`、`deploy-macos.sh`、`sign-macos.sh`、Linux では `systemd-unit.sh`。[launchd で動かす](#launchd-で動かす)と[systemd で動かす](#systemd-で動かすlinux)を参照）、この文書、ライセンスも入っています。バイナリには Web クライアントがすでに入っています。
 
-リリースの macOS ビルドは、チームの Developer ID の証明書で署名し、Apple の公証を受けています。公証を受けたビルドは、ブラウザでダウンロードしても、そのまま動きます。初めて動かすときは Apple のサービスに問い合わせるので、Mac がネットワークにつながっている必要があります。公証を受けているかは `spctl --assess --type execute -vv agency` で確かめられます。公証を受けたものは `source=Notarized Developer ID` と表示されます（アプリではない実行ファイルなので、`spctl` がアプリに見えないと付け加えることがありますが、公証を受けているかは `source` の行で判断します）。`codesign -dv --verbose=2 agency` は誰が署名したか（`Authority=Developer ID Application` と `Timestamp`）を表示しますが、署名だけで公証を受ける前のビルドでも同じように表示されます。この行が表示されないビルド（最初のリリースと、チームの署名用の秘密が置かれる前のリリース。[releasing.md](releasing.md) を参照）は、署名も公証もしていません。ブラウザでダウンロードしたファイルは macOS が隔離し、そのままでは開けません。`xattr -d com.apple.quarantine ~/.local/bin/agency` で印を外してください（`gh release download` と `curl` では印は付きません）。
+リリースの macOS ビルドは、チームの Developer ID の証明書で署名し、Apple の公証を受けています。公証を受けたビルドは、ブラウザでダウンロードしても、そのまま動きます。初めて動かすときは Apple のサービスに問い合わせるので、Mac がネットワークにつながっている必要があります。公証を受けているかは `spctl --assess --type install -vv agency` で確かめられます。公証を受けたものは `accepted` と `source=Notarized Developer ID` が表示され、署名のないものは `rejected` と表示されます。`--type execute` ではなく `--type install` を使ってください。`execute` はアプリ向けで、この単体の実行ファイルには、公証を受けていても `rejected (the code is valid but does not seem to be an app)` と表示され、`source` の行は出ません（macOS 26.2 で確認）。`codesign -dv --verbose=2 agency` は誰が署名したか（`Authority=Developer ID Application` と `Timestamp`）を表示しますが、署名だけで公証を受ける前のビルドでも同じように表示されます。この行が表示されないビルド（v0.26.0 とそれより前のリリース。[releasing.md](releasing.md) を参照）は、署名も公証もしていません。ブラウザでダウンロードしたファイルは macOS が隔離し、そのままでは開けません。`xattr -d com.apple.quarantine ~/.local/bin/agency` で印を外してください（`gh release download` と `curl` では印は付きません）。
 
 ## ローカル専用のノード
 
@@ -142,6 +142,14 @@ agency status
 `agency status` に、アカウント、`Org acme (Acme), version 2, root key`、`Team on this node: acme/app (owner alice) runs <scrum> runtime` が表示されれば成功です。`agency audit --org acme` は、組織のすべての版を古い順に、誰が署名し、何を変えたかとともに一覧します。
 
 チームのランタイムはハーネスです。チームが答える前に、チームのボードに合わせてハーネスを設定してください。`team-add` と同じ `--state-dir` で `scrum init` を実行し（ハーネスの README の「Setting up a machine」を参照）、ボードが GitHub Enterprise にあるときは `--host <ホスト名>` を付けます。さらに、ノードを動かすアカウントで、その GitHub Enterprise に `gh` でサインインします（`gh auth login --hostname <ホスト名>`）。それまでは、チームのビューは `503` と `scrum-harness is not configured` を返します。設定したあとも、`gh` がボードを読むまでは `the board has not been read yet; a refresh was started` を返します。
+
+### チームのランタイムにノードの証明を求める
+
+ハーネスは、チームの仕事を変える呼び出し（`prioritize`、`moveTicket`、`createTicket`）を、ノードが作ったものでなければ断れます。ハーネスのコマンドを動かすだけのプロセスが、ノードの名前でボードを変えられなくなります。これは抑止であり、境界ではありません。ノードの鍵はファイルで、ノードのアカウントのプロセスならどれでも読めます（`docs/data.md` の「Keys」を参照）。
+
+1. ノードで `agency runtime-proof-key` を実行します。ノード自身の公開鍵が出力されます（組織の鍵ではありません）。組織の鍵がこのノードのアカウント鍵と同じときは、出力の代わりにエラーになります。先に `agency root-rotate --org <組織>` で組織の鍵を専用の鍵に移してください。
+2. チームの状態ディレクトリの `config.json` で、ハーネスに鍵を渡し、まず `warn` で始めます。`"runtime": { "nodeProof": { "mode": "warn", "key": "<出力された鍵>" } }`（`runtime` の設定がすでにあるときは、その中に `nodeProof` を足します）。ハーネスは `describe` に `nodeProof` を載せ、ノードは5分以内にそれを読み直して、仕事を変える呼び出しごとに証明を付け始めます。
+3. `warn` のハーネスは、証明のない呼び出しを受け付けたうえで数えます。直近1日にあれば、`M-NODE-PROOF-UNSIGNED` という指摘になります。この指摘が消えたら `"mode": "require"` にします。以後、証明のない呼び出しは 403 で断られます。読めない設定は、鍵のない `require` として扱われます。設定の間違いで、閉じるはずのものが開くことはありません。
 
 データディレクトリには、ノードのアカウント鍵である `account.key` ができています。
 この鍵はノードの読み取り、参加のリクエスト、組織での、署名に使う最初のブラウザの追加に署名するので、このファイルを読める人は、あなたが読めるものを読めます。
@@ -649,6 +657,12 @@ ChatGPT のプランを Codex 経由で使っている場合は、ChatGPT でロ
 
 `sevenDayThreshold` は 1 から 100 までの百分率です（既定は 80）。
 
+`config.json` の `homeOrg` が組織を指し、その組織定義がこのノードにしきい値を書いているとき（`nodes[].funding.sevenDayThreshold`。署名するのは組織のルートだけです）は、その 1 つのしきい値がすべての資金源に当たり、資金源ごとの値は読みません。ほかの組織定義にあるこのノードの記述は読みません。
+
+```json
+{ "homeOrg": "acme" }
+```
+
 ```sh
 agency funding pick --tool claude
 ```
@@ -810,6 +824,7 @@ agency funding allow --org acme --member alice
   ```
 
   `metric` は、`newFeaturesMerged`（件数）、`newFeaturePrLeadMedianSeconds`、`prLeadMedianSeconds`、`mainRedSeconds`（秒）、`costPerMergedPrUsd`（USD の金額）のどれかです。KPI の単位はそれに合うものでなければならず、合わないと、ノードは `outcomes.connectors[n].metric` を挙げて起動を拒みます。チームはこのノードで動き、`delivery` が設定されている必要があります（「Delivery metrics」を参照）。1 つの KPI には 1 つの connector です。1 日が終わると（ノードの時間帯で）、ノードはその日の数字を、source を `connector`（名前は `delivery`）として入力します。初めて起動したときは、最大で過去 30 日です。何らかの数字がすでにある日には入力しないので、手で入れた数字は残ります。1 日に入力するのは 1 回だけで（しかも、その日が終わったあとに読んだ数字からだけです。GitHub を最後に読んだ時刻より後に終わった日は、新しい読み取りを待ちます）、あとで GitHub の事実が訂正されても、書き直しません（ほかの数字と同じく、訂正は手で入力します）。中央値や費用を求める材料がない日は、数字がありません（0 ではありません）。組織の定義にまだ載っていない KPI は、載るまで待ちます。ノードが読めなかったもの（GitHub が答えない、費用のためのトークン使用量をランタイムが報告しない）は、10 分後にもう一度試し、ノードのログに 1 回だけ書きます。
+- **数字をチームに見せる。** チームの harness には、既定では数字を渡しません。管理者が KPI に印を付けます（`agency kpi-add ... --shown-to-teams`、または `agency kpi-set --org acme --kpi activation --shown-to-teams true`。`false` で外します）。これは、ほかの KPI の変更と同じく、定義の新しい版になります。印のあとは、ノードが、その KPI を狙うプランのチームの harness に、その KPI の最新の数字を、その日付と入力元（`manual`、または連携による `connector`。連携に付けた名前は送りません）付きで渡し、ほかは何も渡しません（ランタイムの `view` の `figures`。protocol.md の「Figures for a team's harness」）。チームのプランが狙っていて、印のない KPI は「共有していない」と渡され、「数字がない」とは区別されます。最初の印をルートが署名する前に、組織のすべてのノードが `orgKpiShown` を名乗っている必要があります。
 - **読み取り。** `GET /api/orgs/<組織>/outcomes/readings`（数字と同じくノードの管理者だけ）は、チームのプランが epic を狙わせた KPI が、その epic の出荷日の前後でどうだったかを返します。チームの view は完了した epic を限られた間（scrum harness では 30 日）しか載せないため、ノードは、狙われた epic が完了したと最初に見た日を `outcomes/<組織>.ships.jsonl`（同じディレクトリ、ファイルは `0600`。チーム、epic、時刻を持ち、数字は含みません）に書き、変更しません。数字と一緒に保管し、同じようにバックアップしてください。これがないと、チームの view から消えた epic の読み取りはできません。
 
 ## リポジトリの保守状態
@@ -1092,7 +1107,22 @@ agency logs --json | jq 'select(.event == "push")'   # ファイルにあるま�
 }
 ```
 
-`{org}` と `{team}` は、引数の全体か、`/` で区切られた部分の全体であれば、チームの id に置き換わります。こうしてチームごとに別の状態ディレクトリになります。チームがノードに置かれる前に、そのディレクトリを `scrum init` で準備してください。`teams` にあるチームの項目は、`runtime` の代わりにそのチームを動かし、`delivery` を与えます。チームの既定の回答者、メンバー、エージェントに書けるブラウザやアプリは定義が決めます。定義が既定の回答者を決めたチームでは、項目のそれらは読みません。定義がここに置いたチームでも、定義が既定の回答者を決めておらず `config.json` に項目もないあいだ、`config.json` に動かすコマンドがないあいだ、エージェントの鍵が足したチームならルートが署名した版にそのチームが入るまでのあいだは、提供しません。人が署名した版までさかのぼる組織の版をノードが保管していないとき（`agency audit` に保管していない版が出ます）は、`config.json` に項目があるチームも含めてどのチームも動かさず、欠けた版が戻るか、ルートが署名した版にそのチームが入るまで待ちます。どのチームがなぜそうなのかは、`agency status` とノードのログに出ます。
+`{org}` と `{team}` は、引数の全体か、`/` で区切られた部分の全体であれば、チームの id に置き換わります。こうしてチームごとに別の状態ディレクトリになります。チームがノードに置かれる前に、そのディレクトリを `scrum init` で準備してください。
+
+組織がこのノードで動かすランタイムの種類を決めているとき（`homeOrg` が指す組織の定義の `nodes[].runtime`）は、種類ごとのコマンドを `runtimes` に `runtime` と同じ書き方で書きます。名前が指すコマンドが、`runtime` の代わりにチームを動かします。
+
+```json
+"runtimes": {
+  "scrum-harness": {
+    "command": ["/usr/local/bin/scrum", "runtime"],
+    "env": { "SCRUM_STATE_DIR": "/srv/teams/{org}/{team}" }
+  }
+}
+```
+
+組織が決めた名前のコマンドが `runtimes` にないときは、ほかのコマンドで代わりに動かすことはしません。書き足すまでチームは提供されず、`agency status` にそう出ます。
+
+`teams` にあるチームの項目は、`runtime` の代わりにそのチームを動かし、`delivery` を与えます。チームの既定の回答者、メンバー、エージェントに書けるブラウザやアプリは定義が決めます。定義が既定の回答者を決めたチームでは、項目のそれらは読みません。定義がここに置いたチームでも、定義が既定の回答者を決めておらず `config.json` に項目もないあいだ、`config.json` に動かすコマンドがないあいだ（`runtime` がない、またはホームの組織が決めたランタイムのコマンドが `runtimes` にない）、エージェントの鍵が足したチームならルートが署名した版にそのチームが入るまでのあいだは、提供しません。人が署名した版までさかのぼる組織の版をノードが保管していないとき（`agency audit` に保管していない版が出ます）は、`config.json` に項目があるチームも含めてどのチームも動かさず、欠けた版が戻るか、ルートが署名した版にそのチームが入るまで待ちます。どのチームがなぜそうなのかは、`agency status` とノードのログに出ます。
 
 ### エージェントのツール：`agency mcp`
 

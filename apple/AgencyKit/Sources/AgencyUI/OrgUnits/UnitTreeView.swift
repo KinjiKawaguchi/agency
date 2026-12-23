@@ -19,6 +19,7 @@ struct UnitTreeView: View {
     /// A unit to bring into view when it changes: the one whose page was just left.
     var reveal: String?
     let isReadingStates: Bool
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     /// Whether the node says to mark the unit with "!": a plugin of the unit breaks a rule it keeps.
     var isMarked: (String) -> Bool = { _ in false }
     /// What stands under the rows and slides with no row: the versions the org's nodes hold. `nil` draws none.
@@ -78,10 +79,12 @@ struct UnitTreeView: View {
         LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                 view(of: row)
+                    .background(alignment: .leading) { UnitGuides(depth: row.depth) }
                     .background(GeometryReader { geometry in
                         let frame = geometry.frame(in: .named(Self.space))
                         Color.clear.preference(key: RowFramesKey.self, value: [index: RowFrame(minY: frame.minY, maxY: frame.maxY)])
                     })
+                    .transition(.opacity)
                     .id(row.id)
             }
         }
@@ -89,7 +92,9 @@ struct UnitTreeView: View {
         .offset(x: -shift)
         .frame(width: width, alignment: .leading)
         .clipped()
-        .animation(.easeOut(duration: 0.15), value: shift)
+        // The tree slides sideways with the spring, and does not under Reduce Motion: sideways motion during a vertical scroll is what that setting is for. The rows that a fold shows or hides come and go with it.
+        .animation(Motion.scroll(reducesMotion: reducesMotion), value: shift)
+        .moves(with: rows.map(\.id))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Ja.OrgUnits.treeLabel)
     }

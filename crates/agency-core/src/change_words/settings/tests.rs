@@ -100,3 +100,41 @@ fn a_brief_changed_among_many_changes_is_still_named() {
     let said = describe(Some(&before()), &after);
     assert!(said.contains("change the brief of agent lead"), "{said}");
 }
+
+#[test]
+fn a_change_of_a_teams_working_settings_names_its_sections_and_never_their_values() {
+    use agency_proto::working_settings::WorkingSettings;
+    let with = |settings: WorkingSettings| {
+        let mut body = before();
+        for unit in body.units_mut() {
+            *unit = unit.clone().with_working_settings(settings.clone());
+        }
+        body.version = 2;
+        body
+    };
+    let first = with(WorkingSettings::from([
+        ("alerts".to_owned(), serde_json::json!({ "channel": "ops" })),
+        ("dispatch".to_owned(), serde_json::json!("pull")),
+    ]));
+    let said = every_change(&before(), &first);
+    assert!(
+        said.iter()
+            .any(|one| one == "change the working settings of team app: alerts, dispatch"),
+        "{said:?}"
+    );
+    assert!(!said.iter().any(|one| one.contains("ops")), "{said:?}");
+
+    let second = with(WorkingSettings::from([
+        ("alerts".to_owned(), serde_json::json!({ "channel": "ops" })),
+        ("staffing".to_owned(), serde_json::json!(2)),
+    ]));
+    let said = every_change(&first, &second);
+    assert!(
+        said.iter()
+            .any(|one| one == "change the working settings of team app: dispatch, staffing"),
+        "only the sections that differ: {said:?}"
+    );
+    assert!(every_change(&second, &second)
+        .iter()
+        .all(|one| !one.contains("working settings")));
+}

@@ -44,6 +44,7 @@ dependencies = [
  "desktop-keybook",
  "desktop-notify",
  "desktop-pairing",
+ "desktop-speech",
  "desktop-talk",
  "desktop-words",
  "futures",
@@ -61,7 +62,7 @@ dependencies = [
 
 [[package]]
 name = "agency-proto"
-version = "0.23.0"
+version = "0.26.1"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
@@ -1639,6 +1640,13 @@ dependencies = [
  "desktop-decide",
  "p256",
  "serde_json",
+]
+
+[[package]]
+name = "desktop-speech"
+version = "0.4.0"
+dependencies = [
+ "windows 0.61.3",
 ]
 
 [[package]]

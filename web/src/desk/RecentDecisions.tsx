@@ -97,6 +97,7 @@ function KeptRow({ entry, teamLabel, saysPause }: { entry: KeptDecision; teamLab
   // A refusal that the page has words for is told in them (a task's priority, a new task); any other is told by what the node answered.
   const refusal = behaviorOf(entry).refusalOf(entry.status, entry.reason, entry.code)
   const refusalWords: Readonly<Record<string, string>> = entry.kind === 'ticket' ? t.desk.tray.ticketRefusals : t.desk.tray.priorityRefusals
+  // Stryker disable next-line ConditionalExpression: the words indexed by no refusal are none, as the check says
   const failedReason = (refusal === undefined ? undefined : refusalWords[refusal]) ?? writeTail(t, entry.status, entry.reason, entry.code)
   return (
     <li className={`decided is-kept${isFailed ? ' is-failed' : ''}`}>
@@ -137,7 +138,9 @@ function keptMeetsConditions(me: Me, entry: KeptDecision, conditions: Conditions
   if (entry.phase === 'failed') return true
   if (conditions.kind !== 'all' || conditions.froms.length > 0 || !isInPlaces(conditions.places, entry.org, entry.team)) return false
   const needle = needleOf(conditions.query)
-  return needle === '' || [entry.itemTitle, entry.chosenLabel ?? '' /* stand-in-ok(optional): a decision with words only has no option chosen */, entry.text, teamLabelOf(me, entry)].join('\n').toLowerCase().includes(needle)
+  // Stryker disable next-line ConditionalExpression,StringLiteral: an empty needle is in every text, so this line only spares building it
+  if (needle === '') return true
+  return [entry.itemTitle, entry.chosenLabel ?? '' /* stand-in-ok(optional): a decision with words only has no option chosen */, entry.text, teamLabelOf(me, entry)].join('\n').toLowerCase().includes(needle)
 }
 
 /**
@@ -149,7 +152,9 @@ function meetsConditions(me: Me, entry: DecisionEntry, conditions: Conditions): 
   if (entry.state.kind === 'refused') return true
   if (conditions.kind !== 'all' || conditions.froms.length > 0 || !isInPlaces(conditions.places, entry.org, entry.team)) return false
   const needle = needleOf(conditions.query)
-  return needle === '' || [entry.title ?? entry.target, entry.choiceLabel ?? entry.choice ?? '' /* stand-in-ok(optional): a decision may carry text only */, entry.text, teamLabelOf(me, entry)].join('\n').toLowerCase().includes(needle)
+  // Stryker disable next-line ConditionalExpression,StringLiteral: an empty needle is in every text, so this line only spares building it
+  if (needle === '') return true
+  return [entry.title ?? entry.target, entry.choiceLabel ?? entry.choice ?? '' /* stand-in-ok(optional): a decision may carry text only */, entry.text, teamLabelOf(me, entry)].join('\n').toLowerCase().includes(needle)
 }
 
 interface RecentDecisionsProps {

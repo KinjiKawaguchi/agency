@@ -593,6 +593,27 @@ mod tests {
     }
 
     #[test]
+    fn an_approval_notice_names_the_org_the_device_and_what_changed_and_what_to_do_if_unknown() {
+        let (org, device) = (Id::parse("acme").unwrap(), Id::parse("d-phone").unwrap());
+        let unless = "If you did not approve it, remove that device now.";
+        let (title, body) = approved_text(&org, &device, Some("let browsers write"));
+        assert_eq!(
+            title,
+            "A change to acme was signed on device d-phone's approval"
+        );
+        assert_eq!(body, format!("let browsers write. {unless}"));
+        let (title, body) = approved_text(&org, &device, None);
+        assert_eq!(
+            title,
+            "A change to acme was signed on device d-phone's approval"
+        );
+        assert_eq!(
+            body, unless,
+            "only the org and the device when titles are hidden"
+        );
+    }
+
+    #[test]
     fn a_team_node_is_named_by_its_label_or_else_by_its_ids_and_worded_by_how_many_teams_wait() {
         let (org, team) = (Id::parse("acme").unwrap(), Id::parse("app").unwrap());
         assert_eq!(team_node_name(&org, &team, None), "acme/app");

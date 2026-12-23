@@ -47,6 +47,13 @@ class MembersSettingsRowTest {
         assertEquals(Reading.Complete("0 people"), row(Reading.Complete(listOf(people("acme"))))!!.value)
     }
 
+    @Test fun theAgentsAreCountedInTheValueOnlyWhenEveryOrgHasACountOfThem() {
+        val acme = people("acme", "alice").copy(agents = 9)
+        val globex = people("globex", "bob")
+        assertEquals(Reading.Complete("People 2, agents 9"), row(Reading.Complete(listOf(acme, globex.copy(agents = 0))))!!.value)
+        assertEquals(Reading.Complete("2 people"), row(Reading.Complete(listOf(acme, globex)))!!.value)
+    }
+
     @Test fun aReadThatIsOnlyInPartKeepsTheRowAndSaysItCouldNotBeReadNeverACount() {
         val part = Reading.Partial(listOf(people("acme", "alice")), listOf(Missing("globex", MissingState.Unreadable, "TRANSPORT")))
         val row = row(part)!!

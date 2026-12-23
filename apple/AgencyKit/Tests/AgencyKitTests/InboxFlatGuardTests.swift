@@ -41,7 +41,7 @@ struct InboxFlatGuardTests {
         let files = Dictionary(uniqueKeysWithValues: Self.sources(of: Self.folders).map { ($0.path, $0.code) })
         #expect((files["AgencyKit/Sources/AgencyUI/Inbox/InboxKindChips.swift"] ?? "").contains("UnderlineTabs(items: values, title: title, label: Ja.Inbox.kindsLabel, selection: $filter)"))
         let desk = files["AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift"] ?? ""
-        #expect(desk.contains("#if os(iOS) .toolbar(.hidden, for: .navigationBar) #else .navigationTitle(Ja.Inbox.title) #endif"), "on an iPhone the entry says where the person is, and the list has no title over it")
+        #expect(desk.contains("#if os(iOS) .toolbar(.hidden, for: .navigationBar) #endif .navigationTitle(Ja.Inbox.title)"), "on an iPhone the entry says where the person is and the list has no bar over it, and its title is what the way back of a request says")
         #expect(desk.contains("#if os(iOS) .toolbar(.visible, for: .navigationBar) #endif"), "a request opened over the list keeps its own bar, with the way back")
         #expect((files["AgencyKit/Sources/AgencyUI/Desk/RequestDetail.swift"] ?? "").contains(".card() .ownRule(post.isFromViewer)"), "a post of the owner's has a rule in the margin")
     }

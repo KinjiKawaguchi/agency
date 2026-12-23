@@ -26,9 +26,11 @@ const text = (value: unknown, what: string): string => {
   return value
 }
 
+const isWholeNumber = (value: unknown): value is number => Number.isSafeInteger(value)
+
 /** A version of the definition: a whole number. The newest is 0 only when no node answered. */
 const version = (value: unknown, what: string): number => {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) throw new MalformedAnswer(what)
+  if (!isWholeNumber(value) || value < 0) throw new MalformedAnswer(what)
   return value
 }
 

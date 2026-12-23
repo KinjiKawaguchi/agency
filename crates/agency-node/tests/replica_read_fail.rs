@@ -113,6 +113,7 @@ async fn the_chart_and_the_readings_fail_while_a_replica_cannot_be_read() {
         kind: KpiKind::Product,
         unit: KpiUnit::Percent,
         good_when: GoodWhen::Higher,
+        shown_to_teams: false,
     };
     kpis::add(&alice.node, &id("acme"), kpi).unwrap();
     let allocation = Allocation { new_feature: 40, improvement: 20, maintenance: 20, debt: 15, incident: 5 };
@@ -146,11 +147,16 @@ async fn a_label_for_a_notice_is_none_when_the_replica_cannot_be_read() {
 
 /// An answer to `r-1` of the team `far`, signed by `key` (a device of alice's account), made now.
 fn answer_for_far(running: &Running, key: &AccountKey) -> Signed<Envelope> {
+    answer_for(running, key, "far")
+}
+
+/// An answer to `r-1` of `team`, signed by `key` (a device of alice's account), made now.
+fn answer_for(running: &Running, key: &AccountKey, team: &str) -> Signed<Envelope> {
     let body = Envelope {
         id: EnvelopeId::from_bytes([9; 16]),
         kind: EnvelopeKind::Answer,
         org: id("acme"),
-        team: id("far"),
+        team: id(team),
         target: "r-1".into(),
         payload: answer("yes"),
         account: running.node.account(),
@@ -181,4 +187,23 @@ async fn a_decision_for_the_team_is_not_kept_while_its_replica_cannot_be_read() 
     );
     says_it_could_not_be_read(&kept.unwrap_err().message);
     assert!(alice.node.store().recent_decisions(10).unwrap().is_empty(), "nothing was logged");
+}
+
+/// A team that runs here is answered by its runtime, not by what this node read of it elsewhere: a replica left from when
+/// it ran on another node, even one that cannot be read, is not read when a decision for it is kept.
+#[tokio::test]
+async fn a_decision_for_a_team_on_this_node_is_kept_without_reading_a_replica_of_it() {
+    let (alice, _) = alice().await;
+    let key = device(&alice).await;
+    std::fs::create_dir_all(alice.data_dir().join("replicas/acme")).unwrap();
+    std::fs::write(alice.data_dir().join("replicas/acme/app.json"), SPOILED).unwrap();
+    let kept = keep_signed(
+        &alice.node,
+        &id("alice"),
+        &id("acme"),
+        &id("app"),
+        answer_for(&alice, &key, "app"),
+        DecisionNote::default(),
+    );
+    assert!(kept.is_ok(), "{:?}", kept.err().map(|why| why.message));
 }

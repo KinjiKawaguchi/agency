@@ -62,14 +62,6 @@ extension DeskStoreTests {
         #expect(store.hasReadEnded)
     }
 
-    @Test("the shown team: a team that could not be read is its own, and a team the account does not have is missing only once every team has answered or failed")
-    func shownTeam() async throws {
-        let store = try await readTwoTeams(failing: ["web"])
-        #expect(store.scope(TeamScope(org: "acme", team: "web")) == .team(label: "web"))
-        #expect(store.scope(TeamScope(org: "acme", team: "nowhere")) == .missing(id: "nowhere"))
-        #expect(makeStore().scope(TeamScope(org: "acme", team: "nowhere")) == .reading)
-    }
-
     @Test("a team that failed in an earlier read keeps its failure while the next read is under way, so that nothing is said of it twice over")
     func failureStaysUnderWay() async throws {
         let store = try await readTwoTeams(failing: ["web"])

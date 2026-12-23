@@ -13,8 +13,6 @@ public final class ShellRouter {
             if !availableTabs.contains(tab) { tab = .desk }
             // A tapped reply that is waiting for the standing ends when the viewer, or a banner, goes to a screen meanwhile: a late answer does not take the app back.
             endWaitingTap()
-            // The desk shows only one team until the person goes to another screen, as the web's address drops it (`/desk` has no `team`).
-            if tab != .desk { deskScope = nil }
         }
     }
 
@@ -28,15 +26,10 @@ public final class ShellRouter {
 
     /// The entries of the tab bar, the rail and the sidebar.
     public var availableTabs: [AppTab] { AppTab.tabs(for: standing) }
-    /// The team the desk is asked to show only, until the person clears it or goes to another screen. The desk says whether the account has it.
-    public var deskScope: TeamScope?
     /// The unit of an org's tree a link names, until the page of units has taken it. The page says whether the account has it.
     public var unitToOpen: UnitRoute?
     /// The desk item to open on the desk (`<org>:<team>:<request>`), until the desk has taken it.
-    public var openItemID: String? {
-        // A request to open is a request of any team: the desk shows it among all.
-        didSet { if openItemID != nil { deskScope = nil } }
-    }
+    public var openItemID: String?
     /// The conversation with an AI agent a tapped reply names, until the organization screen has taken it.
     public var openConversation: ConversationRoute?
 
@@ -69,12 +62,6 @@ public final class ShellRouter {
         if tab == .settings { tab = .desk }
     }
 
-    /// The desk, on one team.
-    public func openDesk(on scope: TeamScope) {
-        tab = .desk
-        deskScope = scope
-    }
-
     /// The page of units of the organization entry, on one unit of an org (the link 組織で見る of a conversation: the unit of a team has the team's id).
     public func openUnit(org: String, unit: String) {
         // A viewer who does not have the organization is taken to the desk, and no unit is kept for a screen that will not ask for it.
@@ -92,21 +79,15 @@ public final class ShellRouter {
         tab = .organization
     }
 
-    /// The desk on every team (the link of the owner's own page to the requests that wait for their answer).
+    /// The desk (the link of the owner's own page to the requests that wait for their answer).
     public func openInbox() {
         tab = .desk
-        deskScope = nil
     }
 
     /// The desk, on one request (the link of a member's page that waits for the owner's answer): its key is `<org>:<team>:<request>`.
     public func openRequest(_ key: String) {
         tab = .desk
         openItemID = key
-    }
-
-    /// Shows every team on the desk again.
-    public func clearDeskScope() {
-        deskScope = nil
     }
 
     /// A banner was tapped.

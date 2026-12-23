@@ -212,6 +212,10 @@ mod tests {
                     "only the node's owner may send diagnostics"
                 ),
                 (
+                    "POST /api/orgs/{org}/kpis".to_owned(),
+                    "only the node's owner adds a KPI"
+                ),
+                (
                     "POST /api/orgs/{org}/outcomes/observations".to_owned(),
                     numbers
                 ),
@@ -229,6 +233,10 @@ mod tests {
                 ),
                 (
                     "POST /api/orgs/{org}/teams/{team}/agents/{name}/close".to_owned(),
+                    tools
+                ),
+                (
+                    "POST /api/orgs/{org}/teams/{team}/agents/{name}/move-ticket".to_owned(),
                     tools
                 ),
                 (
@@ -294,6 +302,7 @@ mod tests {
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/agent-messages",
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/ask",
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/close",
+                "POST /api/orgs/{org}/teams/{team}/agents/{name}/move-ticket",
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/reply",
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/talk-reply",
             ]

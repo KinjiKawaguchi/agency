@@ -116,6 +116,15 @@ pub(super) fn reach(
     }
 }
 
+/// Whether `unit` is in the reach of the delegation `d` in `definition`, as a version of its key is held to it: with
+/// `whole_subtree` every unit below the delegated one, otherwise the units `d` names, and either way the units its
+/// holder, or a holder of a delegation below it, added. The delegated unit itself is not in the reach.
+pub fn unit_in_reach(definition: &OrgDefinition, d: &AgentDelegation, unit: &Id) -> bool {
+    reach(definition, d, &holders(definition, d))
+        .units
+        .contains(unit)
+}
+
 /// The units below `unit` in `definition` and the agents in `unit` or below it: the reach of a delegation of the whole
 /// subtree, in that version.
 fn whole_subtree(definition: &OrgDefinition, unit: &Id) -> (HashSet<Id>, HashSet<Id>) {

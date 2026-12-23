@@ -12,8 +12,8 @@ use agency_core::views::{check_view, LeftOutSaid};
 use agency_proto::activity::{Activity, MAX_LIMIT};
 use agency_proto::agent_message::{RuntimeMessageFromAgent, AGENT_MESSAGE_OP};
 use agency_proto::agent_tools::{
-    AgentClose, AgentReply, AgentTalkReply, Ask, Asked, TalkReplied, ASK_OP, CLOSE_OP, REPLY_OP,
-    TALK_REPLY_OP,
+    AgentClose, AgentReply, AgentTalkReply, Ask, Asked, TalkReplied, ASK_OP, CLOSE_OP,
+    MOVE_TICKET_OP, REPLY_OP, TALK_REPLY_OP,
 };
 use agency_proto::clock;
 use agency_proto::conversation::{
@@ -21,6 +21,7 @@ use agency_proto::conversation::{
 };
 use agency_proto::create_ticket::{NewTicket, TicketCreated, CREATE_TICKET_OP};
 use agency_proto::envelope::EnvelopeKind;
+use agency_proto::figures::KpiFigure;
 use agency_proto::metrics::SeriesKind;
 use agency_proto::org::SignedOrg;
 use agency_proto::participant_metrics::ParticipantMetrics;
@@ -33,7 +34,7 @@ use agency_proto::runtime_members::RuntimeMembers;
 use agency_proto::talk_settings::TALK_SETTINGS_OP;
 use agency_proto::team_settings::{ApplySettings, SettingsApplied, APPLY_SETTINGS_OP};
 use agency_proto::tickets::Tickets;
-use agency_proto::view::{LeftOut, Request};
+use agency_proto::view::{LeftOut, Request, WorkStatus};
 use agency_proto::{
     Id, RuntimeCall, RuntimeDecision, RuntimeRequest, RuntimeResponse, TeamView, Timestamp,
     TokenUsage, RUNTIME_VERSION,
@@ -86,6 +87,36 @@ async fn call_within<T: DeserializeOwned>(
     }
 }
 
+/// `call` of an op that changes a team's work: with the node's proof when `prover` is given (the runtime asked for it).
+async fn call_changing_work<T: DeserializeOwned>(
+    runtime: &RuntimeCommand,
+    request: &RuntimeRequest,
+    prover: Option<&NodeProver>,
+) -> Result<T, RuntimeError> {
+    let Some(prover) = prover else {
+        return call(runtime, request).await;
+    };
+    let input = prover.input(request)?;
+    match run_input::<T>(runtime, input, TIMEOUT, None).await {
+        Ok(RuntimeResponse::Result(result)) => Ok(result),
+        Ok(RuntimeResponse::Error(error)) => Err(error),
+        Err(RunFailed::BeforeSpawn(error) | RunFailed::AfterSpawn(error)) => Err(error),
+    }
+}
+
+/// `call_within` of a call already written as bytes (a proved one).
+async fn call_input_within<T: DeserializeOwned>(
+    runtime: &RuntimeCommand,
+    input: Vec<u8>,
+    timeout: Duration,
+) -> Result<T, RuntimeError> {
+    match run_input::<T>(runtime, input, timeout, None).await {
+        Ok(RuntimeResponse::Result(result)) => Ok(result),
+        Ok(RuntimeResponse::Error(error)) => Err(error),
+        Err(RunFailed::BeforeSpawn(error) | RunFailed::AfterSpawn(error)) => Err(error),
+    }
+}
+
 /// How a run failed before the runtime answered: before its process existed, so that nothing was sent, or after,
 /// when it may have done the write all the same.
 enum RunFailed {
@@ -104,7 +135,19 @@ async fn run_once<T: DeserializeOwned>(
     timeout: Duration,
     hidden: Option<&str>,
 ) -> Result<RuntimeResponse<T>, RunFailed> {
-    let child = spawned(runtime, request).map_err(RunFailed::BeforeSpawn)?;
+    let input = serde_json::to_vec(request)
+        .map_err(|error| RunFailed::BeforeSpawn(unavailable(error.to_string())))?;
+    run_input(runtime, input, timeout, hidden).await
+}
+
+/// `run_once` of the exact bytes the runtime is to be given.
+async fn run_input<T: DeserializeOwned>(
+    runtime: &RuntimeCommand,
+    input: Vec<u8>,
+    timeout: Duration,
+    hidden: Option<&str>,
+) -> Result<RuntimeResponse<T>, RunFailed> {
+    let child = spawned(runtime, input).map_err(RunFailed::BeforeSpawn)?;
     answer_of(child, timeout, hidden)
         .await
         .map_err(RunFailed::AfterSpawn)
@@ -122,13 +165,12 @@ fn scrubbed(text: &str, secret: Option<&str>) -> String {
 /// The runtime's process, started with the request's input ready: nothing is sent yet.
 fn spawned(
     runtime: &RuntimeCommand,
-    request: &RuntimeRequest,
+    input: Vec<u8>,
 ) -> Result<(tokio::process::Child, Vec<u8>), RuntimeError> {
     let (program, args) = runtime
         .command
         .split_first()
         .ok_or_else(|| unavailable("the team runtime has no command"))?;
-    let input = serde_json::to_vec(request).map_err(|error| unavailable(error.to_string()))?;
     let mut command = tokio::process::Command::new(program);
     command
         .args(args)
@@ -254,12 +296,44 @@ impl<T: Clone> Shared<T> {
 /// or after the runtime has been failing for this long).
 pub const MAX_STALE: Duration = Duration::from_secs(60);
 
+/// The time a team's figures are as of, and the figures.
+type OfferedFigures = (String, Vec<KpiFigure>);
+
+/// What the node offered for a team of the teams below it that need members.
+type OfferedNeeds = Vec<agency_proto::needs::NeedsBelow>;
+
+/// What the node offered for a team of the tickets the live sessions of the org's other teams work on.
+type OfferedElsewhere = Vec<agency_proto::elsewhere::TicketElsewhere>;
+
+/// What the node says with a team's `view` beyond the call itself: each part is the node's word, so a view that carries any of them
+/// carries the node's proof when the runtime asks for it.
+#[derive(Default)]
+struct NodeWord {
+    as_of: Option<String>,
+    figures: Option<Vec<KpiFigure>>,
+    below: Option<OfferedNeeds>,
+    elsewhere: Option<OfferedElsewhere>,
+}
+
+impl NodeWord {
+    /// Whether it says anything the node vouches for: `asOf` goes only with the figures.
+    fn is_some(&self) -> bool {
+        self.figures.is_some() || self.below.is_some() || self.elsewhere.is_some()
+    }
+}
+
 /// What a runtime keeps and shares between calls. `CommandRuntime` holds it in an `Arc` so that a refresh in
 /// the background can own it.
 struct Inner {
     described: Descriptions,
     /// The latest definition the node offered for each org, handed to the runtime with its `view` (agency#2834).
     definitions: Mutex<HashMap<Id, Arc<SignedOrg>>>,
+    /// The figures the node offered for each team, and the time of the offer, handed to the runtime with its `view` when it lists `figures`.
+    figures: Mutex<HashMap<(Id, Id), OfferedFigures>>,
+    /// What the node offered for each team of the teams below it that need members, handed to the runtime with its `view` when it lists `needsMembersBelow`.
+    needs_below: Mutex<HashMap<(Id, Id), OfferedNeeds>>,
+    /// What the node offered for each team of the tickets worked on elsewhere, handed to the runtime with its `view` when it lists `ticketsElsewhere`.
+    elsewhere: Mutex<HashMap<(Id, Id), OfferedElsewhere>>,
     views: Swr<TeamView>,
     usage: Shared<TokenUsage>,
     /// Participant metrics, kept for each range and time zone like usage.
@@ -279,6 +353,8 @@ struct Inner {
     releases: Option<ReleaseLog>,
     /// How an agent's write is waited for, and tried again when the runtime does not answer (`agent_ops`).
     stall: StallPolicy,
+    /// What makes the node's proof on a call that changes a team's work, for a runtime that asks for it (`node_proof`).
+    prover: Option<NodeProver>,
 }
 
 /// How an agent's write (`ask`, `reply`, `close`, `talkReply`) is waited for when the machine the runtime runs on stalls:
@@ -332,6 +408,9 @@ impl CommandRuntime {
         let inner = Inner {
             described: Descriptions::default(),
             definitions: Mutex::default(),
+            figures: Mutex::default(),
+            needs_below: Mutex::default(),
+            elsewhere: Mutex::default(),
             views: Swr::new(VIEW_KEPT, MAX_STALE),
             usage: Shared::new(USAGE_KEPT),
             participants: Shared::new(USAGE_KEPT),
@@ -343,6 +422,7 @@ impl CommandRuntime {
             recorder: None,
             releases: None,
             stall: StallPolicy::default(),
+            prover: None,
         };
         Self {
             inner: Arc::new(inner),
@@ -377,6 +457,13 @@ impl CommandRuntime {
     /// Notes into `releases` the release that each team's runtime says it is when `describe` is read.
     pub fn reporting_releases(mut self, releases: ReleaseLog) -> Self {
         self.configuring().releases = Some(releases);
+        self
+    }
+
+    /// Proves each call of `prioritize`, `moveTicket` and `createTicket` to a runtime that lists `nodeProof` in
+    /// `describe`'s `features`, with `prover`'s key. A runtime that does not list it is sent no proof.
+    pub fn proving(mut self, prover: NodeProver) -> Self {
+        self.configuring().prover = Some(prover);
         self
     }
 
@@ -464,6 +551,49 @@ impl Inner {
         Some(Box::new(HandedDefinition(SignedOrg::clone(definition))))
     }
 
+    /// The figures handed with `view`: the ones last offered for the team, and only to a runtime that lists `figures`.
+    fn figures_for(
+        &self,
+        team: &HostedTeam,
+        described: &Describe,
+    ) -> (Option<String>, Option<Vec<KpiFigure>>) {
+        if !described.takes_figures() {
+            return (None, None);
+        }
+        let held = self.figures.lock().ok();
+        match held
+            .as_ref()
+            .and_then(|held| held.get(&(team.org.clone(), team.team.clone())))
+        {
+            Some((as_of, figures)) => (Some(as_of.clone()), Some(figures.clone())),
+            None => (None, None),
+        }
+    }
+
+    /// The teams below that need members, handed with `view`: the ones last offered for the team, and only to a runtime that lists
+    /// `needsMembersBelow`. Nothing when none was offered or the list is empty.
+    fn needs_below_for(&self, team: &HostedTeam, described: &Describe) -> Option<OfferedNeeds> {
+        if !described.takes_needs_below() {
+            return None;
+        }
+        let held = self.needs_below.lock().ok()?;
+        held.get(&(team.org.clone(), team.team.clone()))
+            .filter(|below| !below.is_empty())
+            .cloned()
+    }
+
+    /// The tickets worked on elsewhere, handed with `view`: the ones last offered for the team, and only to a runtime that lists
+    /// `ticketsElsewhere`. Nothing when none was offered or the list is empty.
+    fn elsewhere_for(&self, team: &HostedTeam, described: &Describe) -> Option<OfferedElsewhere> {
+        if !described.takes_tickets_elsewhere() {
+            return None;
+        }
+        let held = self.elsewhere.lock().ok()?;
+        held.get(&(team.org.clone(), team.team.clone()))
+            .filter(|elsewhere| !elsewhere.is_empty())
+            .cloned()
+    }
+
     /// One run of the team's view, checked.
     async fn run_view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.run_view_within(team, TIMEOUT).await
@@ -476,19 +606,39 @@ impl Inner {
         timeout: Duration,
     ) -> Result<TeamView, RuntimeError> {
         let result = async {
-            self.ensure_described(team, |_| true).await?;
-            let view: TeamView = call_within(
-                &team.runtime,
-                &request(
+            let described = self.ensure_described(team, |_| true).await?;
+            let (as_of, figures) = self.figures_for(team, &described);
+            let word = NodeWord {
+                as_of,
+                figures,
+                below: self.needs_below_for(team, &described),
+                elsewhere: self.elsewhere_for(team, &described),
+            };
+            let call_with = |word: NodeWord| {
+                request(
                     team,
                     RuntimeCall::View {
                         team_turn: true,
                         definition: self.definition_for(&team.org),
+                        as_of: word.as_of,
+                        figures: word.figures,
+                        needs_members_below: word.below,
+                        tickets_elsewhere: word.elsewhere,
                     },
-                ),
-                timeout,
-            )
-            .await?;
+                )
+            };
+            // A view that carries figures, the teams below that need members or the tickets worked on elsewhere carries the node's
+            // proof when the runtime asks for it, since each is the node's word about what a process of the same account could
+            // otherwise make up. A view that cannot be proved is sent without them: the team's view does not wait on a number or on a list.
+            let view: TeamView = match (word.is_some(), self.prover_for(&described)) {
+                (true, Some(prover)) => match prover.input(&call_with(word)) {
+                    Ok(input) => call_input_within(&team.runtime, input, timeout).await?,
+                    Err(_) => {
+                        call_within(&team.runtime, &call_with(NodeWord::default()), timeout).await?
+                    }
+                },
+                _ => call_within(&team.runtime, &call_with(word), timeout).await?,
+            };
             let (view, left_out) = check_view(view, &team.org, &team.team)
                 .map_err(|message| unavailable(format!("the team runtime {message}")))?;
             self.note_left_out(team, &left_out);
@@ -654,9 +804,11 @@ fn window_run(inner: &Arc<Inner>, team: &HostedTeam, start: clock::OffsetDateTim
 mod agent_ops;
 mod described;
 mod node_ops;
+mod node_proof;
 use agent_ops::Written;
 pub use described::DescribeAgain;
 use described::{listing, Descriptions};
+pub use node_proof::NodeProver;
 
 #[async_trait]
 impl TeamRuntime for CommandRuntime {
@@ -664,6 +816,38 @@ impl TeamRuntime for CommandRuntime {
         let org = definition.body.org.clone();
         if let Ok(mut held) = self.inner.definitions.lock() {
             held.insert(org, definition);
+        }
+    }
+
+    fn offer_figures(&self, team: &HostedTeam, as_of: String, figures: Vec<KpiFigure>) {
+        if let Ok(mut held) = self.inner.figures.lock() {
+            held.insert((team.org.clone(), team.team.clone()), (as_of, figures));
+        }
+    }
+
+    fn offer_needs_below(&self, team: &HostedTeam, below: Vec<agency_proto::needs::NeedsBelow>) {
+        if let Ok(mut held) = self.inner.needs_below.lock() {
+            held.insert((team.org.clone(), team.team.clone()), below);
+        }
+    }
+
+    async fn takes_needs_below(&self, team: &HostedTeam) -> bool {
+        match self.inner.ensure_described(team, |_| true).await {
+            Ok(described) => described.takes_needs_below(),
+            Err(_) => false,
+        }
+    }
+
+    fn offer_tickets_elsewhere(&self, team: &HostedTeam, elsewhere: OfferedElsewhere) {
+        if let Ok(mut held) = self.inner.elsewhere.lock() {
+            held.insert((team.org.clone(), team.team.clone()), elsewhere);
+        }
+    }
+
+    async fn takes_tickets_elsewhere(&self, team: &HostedTeam) -> bool {
+        match self.inner.ensure_described(team, |_| true).await {
+            Ok(described) => described.takes_tickets_elsewhere(),
+            Err(_) => false,
         }
     }
 
@@ -831,7 +1015,8 @@ impl TeamRuntime for CommandRuntime {
     ) -> Result<(), RuntimeError> {
         let started = Instant::now();
         let result = async {
-            if !self.inner.lists_op(team, PRIORITIZE_OP).await? {
+            let described = self.inner.described(team, listing(PRIORITIZE_OP)).await?;
+            if !described.supports(PRIORITIZE_OP) {
                 return Err(RuntimeError {
                     status: 404,
                     message: "the team runtime does not take priorities".into(),
@@ -843,9 +1028,13 @@ impl TeamRuntime for CommandRuntime {
                 by: by.clone(),
                 by_participant: by_participant.map(str::to_owned),
             };
-            let sent = call::<Decided>(&team.runtime, &request(team, call_with))
-                .await
-                .map(|_| ());
+            let sent = call_changing_work::<Decided>(
+                &team.runtime,
+                &request(team, call_with),
+                self.inner.prover_for(&described),
+            )
+            .await
+            .map(|_| ());
             self.inner.observe(team, &sent);
             sent
         }
@@ -855,6 +1044,45 @@ impl TeamRuntime for CommandRuntime {
             .invalidate_and_refresh(team, tickets_run(&self.inner, team));
         self.inner
             .record_call("runtime prioritize", started, &result);
+        result
+    }
+
+    /// Called only if the runtime listed `moveTicket` in `describe`; otherwise 404 without running the command. The
+    /// team's kept tickets are dropped and read again, whatever the answer, as for `prioritize`.
+    async fn move_ticket(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        target: &str,
+        status: WorkStatus,
+    ) -> Result<(), RuntimeError> {
+        let started = Instant::now();
+        let result = async {
+            let described = self.inner.described(team, listing(MOVE_TICKET_OP)).await?;
+            if !described.supports(MOVE_TICKET_OP) {
+                return Err(agency_core::ports::not_offered(MOVE_TICKET_OP));
+            }
+            let call_with = RuntimeCall::MoveTicket {
+                target: target.to_owned(),
+                status,
+                from: from.to_owned(),
+            };
+            let sent = call_changing_work::<Decided>(
+                &team.runtime,
+                &request(team, call_with),
+                self.inner.prover_for(&described),
+            )
+            .await
+            .map(|_| ());
+            self.inner.observe(team, &sent);
+            sent
+        }
+        .await;
+        self.inner
+            .tickets
+            .invalidate_and_refresh(team, tickets_run(&self.inner, team));
+        self.inner
+            .record_call("runtime moveTicket", started, &result);
         result
     }
 
@@ -868,15 +1096,20 @@ impl TeamRuntime for CommandRuntime {
     ) -> Result<TicketCreated, RuntimeError> {
         let started = Instant::now();
         let result = async {
-            if !self.inner.lists_op(team, CREATE_TICKET_OP).await? {
+            let described = self
+                .inner
+                .described(team, listing(CREATE_TICKET_OP))
+                .await?;
+            if !described.supports(CREATE_TICKET_OP) {
                 return Err(RuntimeError {
                     status: 404,
                     message: "the team runtime does not take new tickets".into(),
                 });
             }
-            let sent = call::<TicketCreated>(
+            let sent = call_changing_work::<TicketCreated>(
                 &team.runtime,
                 &request(team, RuntimeCall::CreateTicket(ticket)),
+                self.inner.prover_for(&described),
             )
             .await;
             self.inner.observe(team, &sent);

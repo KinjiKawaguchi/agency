@@ -32,6 +32,17 @@ class SettingsDraftTest {
         assertEquals(emptyList<String>(), SettingsDraft(held(onBroken = emptyList()), 3600, false).input().onBroken)
     }
 
+    @Test fun aNoticeAndARequestAreSetAndTakenOffAsTheMarkIsAndAWordThisAppDoesNotKnowStays() {
+        assertEquals(listOf("mark", "notify", "request"), SettingsDraft(held(), notifies = true, requests = true).input().onBroken)
+        assertEquals(emptyList<String>(), SettingsDraft(held(onBroken = listOf("notify", "request")), notifies = false, requests = false).input().onBroken)
+        assertEquals(listOf("mark", "later"), SettingsDraft(held(onBroken = listOf("later", "mark"))).input().onBroken)
+    }
+
+    @Test fun theLimitsChosenAreTheOnesSent() {
+        val chosen = listOf(PluginLimit("alerts", "4"))
+        assertEquals(chosen, SettingsDraft(held(), limits = chosen).input().limits)
+    }
+
     @Test fun theLimitsAndTheSettingsAreSentAsTheyCame() {
         val input = SettingsDraft(held(), 86_400, false).input()
         assertEquals(held().limits, input.limits)

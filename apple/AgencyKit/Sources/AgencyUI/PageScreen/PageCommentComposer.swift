@@ -14,6 +14,8 @@ struct PageCommentComposer: View {
     let onText: @MainActor @Sendable (String) -> Void
     let onPlace: (PagePlace?) -> Void
     let onComment: () -> Void
+    /// The voice that writes the note of the open request, the same as the box to decide has: `nil` where the app offers no voice, and the note then has no mic.
+    @Environment(\.noteVoice) private var voice
 
     private var controls: ReplyControls {
         ReplyControls(item: item, draft: draft, isSending: false, isDeviceReady: isDeviceReady, isHeld: isHeld)
@@ -28,7 +30,11 @@ struct PageCommentComposer: View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             Text(Ja.InboxItem.commentLabel(from: item.drafterName)).font(.footnote).foregroundStyle(.secondary).wrapping()
             PlacePickerView(report: pageReport, place: draft.place, isEnabled: controls.canPick, onPlace: onPlace)
-            NoteField(text: draft.text, isEnabled: controls.canPick, onText: onText)
+            HStack(alignment: .bottom, spacing: 4) {
+                NoteField(text: draft.text, isEnabled: controls.canPick, onText: onText)
+                if let voice { VoiceMicButton(voice: voice).disabled(!controls.canPick) }
+            }
+            if let voice { VoiceControls(voice: voice) }
             if controls.overLimit > 0 {
                 Text(Ja.InboxItem.commentOverLimit(controls.overLimit)).font(.footnote).foregroundStyle(Theme.warning).wrapping()
             }

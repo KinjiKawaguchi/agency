@@ -138,3 +138,64 @@ pub trait RootKeys: Send + Sync {
 
 /// Signs one message with a root key, within `RootKeys::with_signer`.
 pub type RootSigner<'a> = dyn Fn(&[u8]) -> std::result::Result<String, String> + 'a;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A store that keeps no archive: it does not define `archive`, and it makes and signs nothing.
+    struct NoArchive;
+
+    impl SequencerKeys for NoArchive {
+        fn create(&self, _org: &Id) -> std::result::Result<PublicKey, String> {
+            Err("not made here".into())
+        }
+        fn holds(&self, _org: &Id, _key: &PublicKey) -> bool {
+            true
+        }
+        fn sign(
+            &self,
+            _org: &Id,
+            _key: &PublicKey,
+            _message: &[u8],
+        ) -> std::result::Result<String, String> {
+            Err("not signed here".into())
+        }
+        fn remove(&self, _org: &Id, _key: &PublicKey) -> std::result::Result<(), String> {
+            Ok(())
+        }
+    }
+
+    impl RootKeys for NoArchive {
+        fn create(&self, _org: &Id) -> std::result::Result<PublicKey, String> {
+            Err("not made here".into())
+        }
+        fn holds(&self, _org: &Id, _key: &PublicKey) -> bool {
+            true
+        }
+        fn sign(
+            &self,
+            _org: &Id,
+            _key: &PublicKey,
+            _message: &[u8],
+            _purpose: &str,
+        ) -> std::result::Result<String, String> {
+            Err("not signed here".into())
+        }
+        fn forget(&self, _org: &Id, _key: &PublicKey) -> std::result::Result<(), String> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_store_that_keeps_no_archive_refuses_to_archive_a_key() {
+        let org = Id::parse("acme").unwrap();
+        let key = agency_proto::AccountKey::from_seed([7; 32]).public();
+        let refused = Err("this store keeps no archive".to_owned());
+        assert_eq!(
+            SequencerKeys::archive(&NoArchive, &org, &key, "acme-1"),
+            refused
+        );
+        assert_eq!(RootKeys::archive(&NoArchive, &org, &key, "acme-1"), refused);
+    }
+}

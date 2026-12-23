@@ -1,0 +1,652 @@
+{
+  "about": "A duration as the card of a KPI in seconds writes it, read as the definition's number of seconds. Every client's reader (web/src/trends/durationText.ts, android/inbox/.../goal/DurationText.kt) reads every case here. Grammar: optional spaces and tabs around the whole text; an optional sign, `-` or `−`, then spaces and tabs; then one to three terms in the order days, hours, minutes, each at most once, with spaces and tabs allowed between terms; a term is a number (ASCII digits, with an optional fraction of at least one digit after a `.`), spaces and tabs, and the unit written in the screen's own word (`units`) or as the plain letter `d`, `h`, `m`, ignoring ASCII case. The seconds are the exact sum, rounded half up to a millionth, written as a whole number with a fraction of at most 6 digits and none at its end (`-` in front unless it is zero); a sum of 1e15 seconds or more is none. No other text is a duration.",
+  "units": {
+    "en": {
+      "day": "d",
+      "hour": "h",
+      "minute": "m"
+    },
+    "ja": {
+      "day": "日",
+      "hour": "時間",
+      "minute": "分"
+    }
+  },
+  "reads": [
+    {
+      "units": "en",
+      "text": "2d",
+      "seconds": "172800"
+    },
+    {
+      "units": "en",
+      "text": "1d",
+      "seconds": "86400"
+    },
+    {
+      "units": "en",
+      "text": "0.5d",
+      "seconds": "43200"
+    },
+    {
+      "units": "en",
+      "text": "1.5h",
+      "seconds": "5400"
+    },
+    {
+      "units": "en",
+      "text": "36h",
+      "seconds": "129600"
+    },
+    {
+      "units": "en",
+      "text": "45m",
+      "seconds": "2700"
+    },
+    {
+      "units": "en",
+      "text": "0m",
+      "seconds": "0"
+    },
+    {
+      "units": "en",
+      "text": "0d",
+      "seconds": "0"
+    },
+    {
+      "units": "en",
+      "text": "1h30m",
+      "seconds": "5400"
+    },
+    {
+      "units": "en",
+      "text": "1h 30m",
+      "seconds": "5400"
+    },
+    {
+      "units": "en",
+      "text": "1d12h",
+      "seconds": "129600"
+    },
+    {
+      "units": "en",
+      "text": "1d 2h 3m",
+      "seconds": "93780"
+    },
+    {
+      "units": "en",
+      "text": "1d3m",
+      "seconds": "86580"
+    },
+    {
+      "units": "en",
+      "text": "2d3m",
+      "seconds": "172980"
+    },
+    {
+      "units": "en",
+      "text": " 2d ",
+      "seconds": "172800"
+    },
+    {
+      "units": "en",
+      "text": "\t2d\t",
+      "seconds": "172800"
+    },
+    {
+      "units": "en",
+      "text": "2D",
+      "seconds": "172800"
+    },
+    {
+      "units": "en",
+      "text": "2H",
+      "seconds": "7200"
+    },
+    {
+      "units": "en",
+      "text": "2M",
+      "seconds": "120"
+    },
+    {
+      "units": "en",
+      "text": "2 d",
+      "seconds": "172800"
+    },
+    {
+      "units": "en",
+      "text": "2\td",
+      "seconds": "172800"
+    },
+    {
+      "units": "en",
+      "text": "1d\t2h",
+      "seconds": "93600"
+    },
+    {
+      "units": "en",
+      "text": "0.1m",
+      "seconds": "6"
+    },
+    {
+      "units": "en",
+      "text": "1.1h",
+      "seconds": "3960"
+    },
+    {
+      "units": "en",
+      "text": "0.3h",
+      "seconds": "1080"
+    },
+    {
+      "units": "en",
+      "text": "0.0001h",
+      "seconds": "0.36"
+    },
+    {
+      "units": "en",
+      "text": "−2h",
+      "seconds": "-7200"
+    },
+    {
+      "units": "en",
+      "text": "-2h",
+      "seconds": "-7200"
+    },
+    {
+      "units": "en",
+      "text": "− 2h",
+      "seconds": "-7200"
+    },
+    {
+      "units": "en",
+      "text": "- 2h",
+      "seconds": "-7200"
+    },
+    {
+      "units": "en",
+      "text": "-0m",
+      "seconds": "0"
+    },
+    {
+      "units": "en",
+      "text": "−0d",
+      "seconds": "0"
+    },
+    {
+      "units": "en",
+      "text": "007d",
+      "seconds": "604800"
+    },
+    {
+      "units": "en",
+      "text": "0.50h",
+      "seconds": "1800"
+    },
+    {
+      "units": "en",
+      "text": "2.0h",
+      "seconds": "7200"
+    },
+    {
+      "units": "en",
+      "text": "0.000000125m",
+      "seconds": "0.000008"
+    },
+    {
+      "units": "en",
+      "text": "-0.000000125m",
+      "seconds": "-0.000008"
+    },
+    {
+      "units": "en",
+      "text": "0.000000124m",
+      "seconds": "0.000007"
+    },
+    {
+      "units": "en",
+      "text": "0.00000000001m",
+      "seconds": "0"
+    },
+    {
+      "units": "en",
+      "text": "-0.00000000001m",
+      "seconds": "0"
+    },
+    {
+      "units": "en",
+      "text": "0.0000000125h",
+      "seconds": "0.000045"
+    },
+    {
+      "units": "en",
+      "text": "11574074074d",
+      "seconds": "999999999993600"
+    },
+    {
+      "units": "en",
+      "text": "277777777777h",
+      "seconds": "999999999997200"
+    },
+    {
+      "units": "en",
+      "text": "16666666666666m",
+      "seconds": "999999999999960"
+    },
+    {
+      "units": "en",
+      "text": "16666666666666.6666666m",
+      "seconds": "999999999999999.999996"
+    },
+    {
+      "units": "en",
+      "text": "9999999999d",
+      "seconds": "863999999913600"
+    },
+    {
+      "units": "en",
+      "text": "1h0m",
+      "seconds": "3600"
+    },
+    {
+      "units": "en",
+      "text": "0h0m",
+      "seconds": "0"
+    },
+    {
+      "units": "en",
+      "text": "0d0h0m",
+      "seconds": "0"
+    },
+    {
+      "units": "en",
+      "text": "00000d",
+      "seconds": "0"
+    },
+    {
+      "units": "ja",
+      "text": "2日",
+      "seconds": "172800"
+    },
+    {
+      "units": "ja",
+      "text": "1.5時間",
+      "seconds": "5400"
+    },
+    {
+      "units": "ja",
+      "text": "45分",
+      "seconds": "2700"
+    },
+    {
+      "units": "ja",
+      "text": "1時間30分",
+      "seconds": "5400"
+    },
+    {
+      "units": "ja",
+      "text": "1日 12時間",
+      "seconds": "129600"
+    },
+    {
+      "units": "ja",
+      "text": "1日12時間30分",
+      "seconds": "131400"
+    },
+    {
+      "units": "ja",
+      "text": "2d",
+      "seconds": "172800"
+    },
+    {
+      "units": "ja",
+      "text": "1.5h",
+      "seconds": "5400"
+    },
+    {
+      "units": "ja",
+      "text": "45m",
+      "seconds": "2700"
+    },
+    {
+      "units": "ja",
+      "text": "2D",
+      "seconds": "172800"
+    },
+    {
+      "units": "ja",
+      "text": "−2時間",
+      "seconds": "-7200"
+    },
+    {
+      "units": "ja",
+      "text": "-2時間",
+      "seconds": "-7200"
+    },
+    {
+      "units": "ja",
+      "text": "0分",
+      "seconds": "0"
+    },
+    {
+      "units": "ja",
+      "text": "0.5日",
+      "seconds": "43200"
+    },
+    {
+      "units": "ja",
+      "text": "1日3分",
+      "seconds": "86580"
+    }
+  ],
+  "refuses": [
+    {
+      "units": "en",
+      "text": ""
+    },
+    {
+      "units": "en",
+      "text": " "
+    },
+    {
+      "units": "en",
+      "text": "\t"
+    },
+    {
+      "units": "en",
+      "text": "172800"
+    },
+    {
+      "units": "en",
+      "text": "2"
+    },
+    {
+      "units": "en",
+      "text": "2.5"
+    },
+    {
+      "units": "en",
+      "text": "d"
+    },
+    {
+      "units": "en",
+      "text": "h"
+    },
+    {
+      "units": "en",
+      "text": "m"
+    },
+    {
+      "units": "en",
+      "text": "2dd"
+    },
+    {
+      "units": "en",
+      "text": "2 days"
+    },
+    {
+      "units": "en",
+      "text": "1h2h"
+    },
+    {
+      "units": "en",
+      "text": "2d2d"
+    },
+    {
+      "units": "en",
+      "text": "30m1h"
+    },
+    {
+      "units": "en",
+      "text": "1m1d"
+    },
+    {
+      "units": "en",
+      "text": "1h1d"
+    },
+    {
+      "units": "en",
+      "text": "1.h"
+    },
+    {
+      "units": "en",
+      "text": ".5h"
+    },
+    {
+      "units": "en",
+      "text": "2d!"
+    },
+    {
+      "units": "en",
+      "text": "2d 3"
+    },
+    {
+      "units": "en",
+      "text": "2 3d"
+    },
+    {
+      "units": "en",
+      "text": "1,5h"
+    },
+    {
+      "units": "en",
+      "text": "--2d"
+    },
+    {
+      "units": "en",
+      "text": "- -2d"
+    },
+    {
+      "units": "en",
+      "text": "−−2d"
+    },
+    {
+      "units": "en",
+      "text": "2d-1h"
+    },
+    {
+      "units": "en",
+      "text": "+2d"
+    },
+    {
+      "units": "en",
+      "text": "2s"
+    },
+    {
+      "units": "en",
+      "text": "1e3m"
+    },
+    {
+      "units": "en",
+      "text": "0x10m"
+    },
+    {
+      "units": "en",
+      "text": "NaNm"
+    },
+    {
+      "units": "en",
+      "text": "Infinityd"
+    },
+    {
+      "units": "en",
+      "text": "-"
+    },
+    {
+      "units": "en",
+      "text": "−"
+    },
+    {
+      "units": "en",
+      "text": "- d"
+    },
+    {
+      "units": "en",
+      "text": "１d"
+    },
+    {
+      "units": "en",
+      "text": "٢d"
+    },
+    {
+      "units": "en",
+      "text": " 2d"
+    },
+    {
+      "units": "en",
+      "text": "2 d"
+    },
+    {
+      "units": "en",
+      "text": "2d "
+    },
+    {
+      "units": "en",
+      "text": "2d　"
+    },
+    {
+      "units": "en",
+      "text": "　2d"
+    },
+    {
+      "units": "en",
+      "text": "2d​"
+    },
+    {
+      "units": "en",
+      "text": "﻿2d"
+    },
+    {
+      "units": "en",
+      "text": "‐2d"
+    },
+    {
+      "units": "en",
+      "text": "－2d"
+    },
+    {
+      "units": "en",
+      "text": "2日"
+    },
+    {
+      "units": "en",
+      "text": "2時間"
+    },
+    {
+      "units": "en",
+      "text": "2分"
+    },
+    {
+      "units": "en",
+      "text": "2d\n"
+    },
+    {
+      "units": "en",
+      "text": "\n2d"
+    },
+    {
+      "units": "en",
+      "text": "2\nd"
+    },
+    {
+      "units": "en",
+      "text": "2d 1.h"
+    },
+    {
+      "units": "en",
+      "text": "1d 2h 3m 4m"
+    },
+    {
+      "units": "en",
+      "text": "1d 3m 2h"
+    },
+    {
+      "units": "en",
+      "text": "1,000d"
+    },
+    {
+      "units": "en",
+      "text": "1_000d"
+    },
+    {
+      "units": "en",
+      "text": "2 d d"
+    },
+    {
+      "units": "en",
+      "text": "16666666666666.6666667m"
+    },
+    {
+      "units": "en",
+      "text": "16666666666666.66666666m"
+    },
+    {
+      "units": "en",
+      "text": "16666666666667m"
+    },
+    {
+      "units": "en",
+      "text": "277777777778h"
+    },
+    {
+      "units": "en",
+      "text": "11574074075d"
+    },
+    {
+      "units": "en",
+      "text": "99999999999999999999d"
+    },
+    {
+      "units": "en",
+      "text": "1000000000000000m"
+    },
+    {
+      "units": "ja",
+      "text": ""
+    },
+    {
+      "units": "ja",
+      "text": "172800"
+    },
+    {
+      "units": "ja",
+      "text": "2 days"
+    },
+    {
+      "units": "ja",
+      "text": "2日日"
+    },
+    {
+      "units": "ja",
+      "text": "1分時間"
+    },
+    {
+      "units": "ja",
+      "text": "30分 1時間"
+    },
+    {
+      "units": "ja",
+      "text": "２日"
+    },
+    {
+      "units": "ja",
+      "text": "2日 "
+    },
+    {
+      "units": "ja",
+      "text": "2　日"
+    },
+    {
+      "units": "ja",
+      "text": "1時間時間"
+    },
+    {
+      "units": "ja",
+      "text": "2日!"
+    },
+    {
+      "units": "ja",
+      "text": "2日\n"
+    }
+  ]
+}

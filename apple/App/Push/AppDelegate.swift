@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        ForcedCrash.endIfAsked()
         UNUserNotificationCenter.current().delegate = self
         OutboxBackground.register()
         push.start()

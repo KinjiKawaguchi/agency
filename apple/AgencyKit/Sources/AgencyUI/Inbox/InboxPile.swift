@@ -88,9 +88,10 @@ struct InboxPile: View {
     private func top(_ list: InboxList) -> some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             InboxFilterBand(query: $controller.query, line: list.appliedLine(isTotalKnown: isTotalKnown), isFilterOpen: $controller.isFilterOpen, isStatic: isStatic)
-            if controller.isFilterOpen { InboxFilterPanel(query: $controller.query, places: places, drafters: drafters) }
+            if controller.isFilterOpen { InboxFilterPanel(query: $controller.query, places: places, drafters: drafters).transition(.opacity) }
             InboxKindChips(filter: $controller.filter, groups: groups)
         }
+        .moves(with: controller.isFilterOpen)
     }
 
     private func listBody(_ list: InboxList) -> some View {
@@ -99,6 +100,14 @@ struct InboxPile: View {
             if presentation.isNothing { nothing(list) } else { ForEach(list.sections) { section($0) } }
             if presentation.showsDecided { recentSection }
         }
+        // A row that leaves or arrives and a group that folds move the rows under them with the spring.
+        .moves(with: Shape(rows: list.sections.map { $0.items.map(\.id) }, folds: controller.folds))
+    }
+
+    /// What the list's motion follows: which rows there are and which groups are folded.
+    private struct Shape: Equatable {
+        let rows: [[String]]
+        let folds: InboxFolds
     }
 
     private func nothing(_ list: InboxList) -> some View {
@@ -126,7 +135,8 @@ struct InboxPile: View {
                 Text("\(count)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
             }
-            .padding(.top, 8)
+            // The heading sits at the foot of a touch area of `Theme.minTarget`; the space above it is part of the control.
+            .frame(minHeight: Theme.minTarget, alignment: .bottom)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -143,13 +153,16 @@ struct InboxPile: View {
             ForEach(section.signatures) { SignatureCard(item: $0, now: now, words: query.words) }
             ForEach(section.items) { item in
                 let card = InboxCard(item: item, now: now, words: query.words, unreadReplies: unread(item), isSelected: selection?.wrappedValue == item.id)
-                if isStatic {
-                    card
-                } else if let selection {
-                    Button { selection.wrappedValue = item.id } label: { card }.buttonStyle(.plain)
-                } else {
-                    NavigationLink(value: item.id) { card }.buttonStyle(.plain)
+                Group {
+                    if isStatic {
+                        card
+                    } else if let selection {
+                        Button { selection.wrappedValue = item.id } label: { card }.buttonStyle(.plain)
+                    } else {
+                        NavigationLink(value: item.id) { card }.buttonStyle(.plain)
+                    }
                 }
+                .transition(.opacity)
             }
         }
     }

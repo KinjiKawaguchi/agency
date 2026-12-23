@@ -178,6 +178,7 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
 
   const settle = useCallback((ids: readonly string[]) => {
     setTakenMessages((taken) => (taken.some((one) => ids.includes(one.id)) ? taken.filter((one) => !ids.includes(one.id)) : taken))
+    // Stryker disable next-line ArrayDeclaration: a state setter is the same for the component's life, so a callback that depends on it is made once either way
   }, [])
 
   const value = useMemo<Outbox>(

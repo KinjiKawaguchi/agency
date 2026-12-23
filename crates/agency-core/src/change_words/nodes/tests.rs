@@ -81,8 +81,12 @@ fn a_change_of_a_threshold_a_reader_or_a_name_is_said_and_a_removal_too() {
 }
 
 #[test]
-fn an_unchanged_node_says_nothing() {
-    let node = mac(Some(80), vec![]);
+fn an_unchanged_node_says_nothing_even_of_its_readers() {
+    let readers = vec![
+        NodeFundingReader::new(id("bob"), fingerprint(2)),
+        NodeFundingReader::new(id("carol"), fingerprint(3)),
+    ];
+    let node = mac(Some(80), readers);
     assert!(every_change(&with(vec![node.clone()], 1), &with(vec![node], 2)).is_empty());
 }
 

@@ -12,11 +12,11 @@ public struct DeskScreen: View {
     /// What the box to decide needs to take its note by voice; `nil` offers no mic.
     private let voice: VoiceKit?
     @Binding private var openItemID: String?
-    /// The team the desk is asked to show only; the screen says whether the account has it, and clears it on the link that shows every team.
-    @Binding private var scope: TeamScope?
     /// The request that is open: one value for every width. One column pushes it over the list, a wider layout draws it beside the list, and a change of
     /// width (rotation, Split View) carries it from one to the other.
     @State private var open = InboxSelection()
+    /// How many decisions were kept since this screen came up: the screen outlives the request that was decided, so the haptic of a kept decision is its.
+    @State private var decisionsKept = 0
     @State private var inbox = InboxController()
     @State private var typing = TypingState()
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -25,10 +25,9 @@ public struct DeskScreen: View {
     ///   - pairing: whether this phone is added, and how to get it added; `nil` when this phone has no key.
     ///   - notice: something the app has to say above the desk, such as why there is no key.
     ///   - openItemID: a request to open (from a notification); the screen opens it and sets this back to `nil`.
-    ///   - scope: the team to show only (from the chart); `nil` shows every team.
     ///   - onSignInAgain: runs the Access sign-in again, when the session has ended.
     public init(
-        store: DeskStore, pairing: PairingStore?, notice: String? = nil, openItemID: Binding<String?>, scope: Binding<TeamScope?> = .constant(nil),
+        store: DeskStore, pairing: PairingStore?, notice: String? = nil, openItemID: Binding<String?>,
         voice: VoiceKit? = nil, onSignInAgain: @escaping () -> Void
     ) {
         self.voice = voice
@@ -36,7 +35,6 @@ public struct DeskScreen: View {
         self.pairing = pairing
         self.notice = notice
         _openItemID = openItemID
-        _scope = scope
         self.onSignInAgain = onSignInAgain
     }
 
@@ -48,11 +46,11 @@ public struct DeskScreen: View {
                     if layout.isSplit { split(layout) } else { phone }
                 }
                 // The entry already says where the person is: on an iPhone and an iPad the list has no title bar over it and starts with its filter band; a request opened over it has its own.
+                // The title is set on every platform: where the bar is hidden it is not drawn, and the way back of a request opened over the list takes its words from it.
                 #if os(iOS)
                 .toolbar(.hidden, for: .navigationBar)
-                #else
-                .navigationTitle(Ja.Inbox.title)
                 #endif
+                .navigationTitle(Ja.Inbox.title)
                 .navigationDestination(for: String.self) { id in
                     Group {
                         if let decisionID = DecidedKey.decisionID(in: id) {
@@ -72,6 +70,8 @@ public struct DeskScreen: View {
         }
         .environment(\.typing, typing)
         .background { keys }
+        .haptic(trigger: decisionsKept) { _, _ in .success }
+        .haptic(trigger: pairing?.status) { HapticMoment.phoneAdded(from: $0, to: $1) }
         .onChange(of: openItemID, initial: true) { _, id in
             guard let id else { return }
             open.select(id, among: store.items)
@@ -115,13 +115,14 @@ public struct DeskScreen: View {
     }
 
     private func step(_ direction: Int) {
-        let list = InboxList(items: store.scopedItems(scope), filter: inbox.filter, query: inbox.query)
+        let list = InboxList(items: store.items, filter: inbox.filter, query: inbox.query)
         let ids = list.shownItemIDs(folds: inbox.folds)
         if let id = DeskKeys.neighbour(of: open.itemID, step: direction, in: ids) { open.select(id, among: store.items) }
     }
 
     /// A decision of the open item is kept: the next item opens at once, or the pile shows when no other waits for the owner.
     private func moveOn(to next: String?, in layout: InboxLayout) {
+        decisionsKept += 1
         open.select(InboxSelection.opens(afterDeciding: next, in: layout), among: store.items)
     }
 
@@ -162,7 +163,8 @@ public struct DeskScreen: View {
                 .refreshable { await reload() }
             }
         } detail: {
-            detail(layout)
+            // The request that is opened takes the place of the one that was, by a short cross-fade.
+            detail(layout).animation(Motion.fade, value: open.itemID)
         }
     }
 
@@ -171,12 +173,14 @@ public struct DeskScreen: View {
         if let id = open.itemID, let decisionID = DecidedKey.decisionID(in: id) {
             DecidedRequestScreen(store: store, decisionID: decisionID, layout: layout)
                 .id(id)
+                .transition(.opacity)
         } else if let id = open.itemID {
             RequestDetailScreen(
                 store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\.hasAnswer) ?? true,
                 itemID: id, layout: layout, voice: voice, onMoveOn: { moveOn(to: $0, in: layout) }
             )
             .id(id)
+            .transition(.opacity)
         } else {
             Text(Ja.InboxItem.nothingOpen).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(Theme.gutter)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -185,7 +189,7 @@ public struct DeskScreen: View {
 
     // MARK: What both layouts share
 
-    private var isRead: Bool { store.hasAnswer && store.scope(scope) != .reading }
+    private var isRead: Bool { store.hasAnswer }
     private var isLoading: Bool { store.readEnd == nil }
 
     private func reload() async {
@@ -193,17 +197,16 @@ public struct DeskScreen: View {
         await pairing?.refresh()
     }
 
-    /// What is said above the list: a started recovery, why there is no key, the way to add this phone, the failures, and the way back to every team.
+    /// What is said above the list: a started recovery, why there is no key, the way to add this phone, and the failures.
     @ViewBuilder
     private var aboveTheList: some View {
         banners
-        DeskScopeLine(scope: store.scope(scope), onShowAll: { scope = nil })
     }
 
     private func pile(part: InboxPile.Part) -> some View {
         InboxPile(
-            items: store.scopedItems(scope), signatures: store.scopedSignatures(scope),
-            situation: store.scopedSituation(scope), now: Date(), decided: store.decidedRows, recentFailure: store.recentFailure, isSignInEnded: store.outbox.needsSignIn,
+            items: store.items, signatures: store.signatures,
+            situation: store.situation, now: Date(), decided: store.decidedRows, recentFailure: store.recentFailure, isSignInEnded: store.outbox.needsSignIn,
             isTotalKnown: store.teamFailures.isEmpty, onSendAgain: { id in Task { await store.outbox.sendAgain(id) } }, onDiscard: { id in store.discardDecision(id) },
             onOpenDecided: { id in open.select(DecidedKey.key(of: id), among: store.items) },
             unread: { store.seen.unread(for: $0) }, part: part, selection: part == .all ? nil : openBinding, controller: inbox

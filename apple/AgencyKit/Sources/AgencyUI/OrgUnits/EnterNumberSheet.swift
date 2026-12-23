@@ -21,7 +21,7 @@ struct EnterNumberSheet: View {
     @State private var message: Message?
     @State private var isSaving = false
 
-    private enum Message {
+    private enum Message: Equatable {
         case saved(String)
         case problem(String)
     }
@@ -68,6 +68,14 @@ struct EnterNumberSheet: View {
             }
         }
         .coveredWhenInactive()
+        // What the node said of the number is felt: kept, or not. The line is cleared at each save, so a second answer of the same words is a change too.
+        .haptic(trigger: message) { _, new in
+            switch new {
+            case .saved: .success
+            case .problem: .error
+            case nil: nil
+            }
+        }
         .presentationDetents([.medium, .large])
         .roundSheet()
     }

@@ -59,6 +59,12 @@ pub struct NodeConfig {
     /// served, and `agency status` says why.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runtime: Option<RuntimeCommand>,
+    /// The command for each kind of runtime by its name (`scrum-harness`, ...), for the teams the definition places on
+    /// this node that `teams` does not name: when this node's entry in its home org (`homeOrg`, `nodes[].runtime`) names
+    /// a runtime, its command here runs them in place of `runtime` (agency#4633). `{org}` and `{team}` become the team's
+    /// ids, as in `runtime`. The definition chooses only among these: no word of it reaches a command.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub runtimes: std::collections::BTreeMap<String, RuntimeCommand>,
     /// This node's own entries for teams: each one's runtime and delivery, which override `runtime`, and, for a team
     /// the org's definition does not describe yet, its owner, participants and talk.
     #[serde(default)]
@@ -131,6 +137,11 @@ pub struct NodeConfig {
     /// machine writes it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub root_approvals: Vec<Id>,
+    /// The org whose definition describes this node (`nodes[]`, agency#4633): its entry there gives the node's funding
+    /// threshold and narrows who may read its funding. Every other org's entry for this node is ignored. Left out, the
+    /// node takes no entry and runs with this file alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub home_org: Option<Id>,
 }
 
 /// Where a node keeps the org root keys it holds.
@@ -190,6 +201,7 @@ impl NodeConfig {
             account,
             scrum: scrum.into(),
             runtime: None,
+            runtimes: std::collections::BTreeMap::new(),
             teams: vec![],
             trusted: vec![],
             funding: vec![],
@@ -210,7 +222,13 @@ impl NodeConfig {
             oldest_app: crate::app_floor::AppFloor::default(),
             plugins: vec![],
             root_approvals: vec![],
+            home_org: None,
         }
+    }
+
+    /// The same configuration, described by its entry in `home_org`'s definition (`None`: by no org's).
+    pub fn with_home_org(self, home_org: Option<Id>) -> Self {
+        Self { home_org, ..self }
     }
 
     /// The same configuration with Cloudflare Access in front of the Client API.

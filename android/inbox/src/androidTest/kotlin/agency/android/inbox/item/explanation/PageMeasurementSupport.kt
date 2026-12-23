@@ -16,6 +16,45 @@ internal class Outcome(val says: List<String>, val http: Int, val udp: Int, val 
     val ran get() = "ran" in says
 }
 
+/** A run of a control row that was not kept, with the base address it was given (none, or the sink's own). */
+internal class DiscardedRun(val base: String?, val outcome: Outcome)
+
+/** What a run's base address is called in the table. */
+internal fun baseName(base: String?): String = if (base == null) "none" else "sink"
+
+/**
+ * The kept run's outcome with the paths of every run of the row that was not kept, one `discarded:<base> paths:<paths>` line each, so that every request that reached the sink appears somewhere in the
+ * table. The counts, the paths and the mark stay the kept run's: what the row is judged by does not change, and a run that asked for no path adds nothing.
+ */
+internal fun withDiscarded(kept: Outcome, discarded: List<DiscardedRun>): Outcome {
+    val lines = discarded.filter { it.outcome.paths.isNotEmpty() }.map { "discarded:${baseName(it.base)} paths:${it.outcome.paths.joinToString(",")}" }
+    return if (lines.isEmpty()) kept else Outcome(kept.says + lines, kept.http, kept.udp, kept.dns, kept.paths, kept.mark)
+}
+
+/**
+ * The run of a control row that is kept: the row runs with the first base, and with each other only while the run kept so far did not reach all of the row's own paths; a later run replaces the kept
+ * one when it reached the row's own where the kept one did not, or more of its paths. The runs that were not kept are shown with the kept one ([withDiscarded]).
+ */
+internal fun keptControlRun(bases: List<String?>, id: String, sink: String, run: (String?) -> Outcome): Outcome {
+    var outcome = run(bases.first())
+    var keptBase = bases.first()
+    val discarded = mutableListOf<DiscardedRun>()
+    for (other in bases.drop(1)) {
+        val first = hitsOf(id, sink, outcome)
+        if (first.own && first.missing.isEmpty()) continue
+        val next = run(other)
+        val second = hitsOf(id, sink, next)
+        if ((second.own && !first.own) || (second.own && second.missing.size < first.missing.size)) {
+            discarded += DiscardedRun(keptBase, outcome)
+            outcome = next
+            keptBase = other
+        } else {
+            discarded += DiscardedRun(other, next)
+        }
+    }
+    return withDiscarded(outcome, discarded)
+}
+
 /** Which hits of a control row are its own and which are another row's or another kind's. */
 internal class Hits(val own: Boolean, val foreign: List<String>, val missing: List<String> = emptyList())
 
@@ -90,14 +129,23 @@ internal val expectedNoControl: Map<String, Set<String>> = mapOf(
  */
 internal const val PLACE_WITHOUT_HTTP_CONTROL = "link-local"
 
-internal class Sinks(val host: InetAddress) : AutoCloseable {
+/**
+ * The sinks of one place. The UDP sink never has the number of a TCP sink of the place: the web view sends UDP to the number of a TCP sink too (a WebTransport session is QUIC to the port
+ * it is given, with its retries over the next seconds), and a UDP sink on that number would count those datagrams for the row that sent them and for the rows after it, as hits of a kind
+ * those rows do not use. The system chooses the UDP port at random, so the two numbers meet now and then; `pickUdp` is the system's choice (given the numbers it must not give, which a test
+ * uses to make it give one), and the sinks ask again until it gives another.
+ */
+internal class Sinks(
+    val host: InetAddress,
+    pickUdp: (InetAddress, Set<Int>) -> DatagramSocket = { address, _ -> DatagramSocket(0, address) },
+) : AutoCloseable {
     val http = AtomicInteger()
     val udp = AtomicInteger()
     /** The path of each connection's first line, in the order they came (empty for a connection that sent nothing). */
     val requests = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val server = ServerSocket(0, 50, host)
     private val quiet = ServerSocket(0, 50, host)
-    private val datagrams = DatagramSocket(0, host)
+    private val datagrams = udpSocketApartFrom(host, setOf(server.localPort, quiet.localPort), pickUdp)
     val httpPort get() = server.localPort
     /** The port that only a row that sends no request connects to. */
     val quietPort get() = quiet.localPort
@@ -128,6 +176,18 @@ internal class Sinks(val host: InetAddress) : AutoCloseable {
         const val FIRST_LINE_WAIT_MS = 150
     }
 }
+
+/** A UDP socket on `host` whose port is none of `taken`: what `pick` gives, asked again (up to a hundred times) while it gives one of them. */
+internal fun udpSocketApartFrom(host: InetAddress, taken: Set<Int>, pick: (InetAddress, Set<Int>) -> DatagramSocket): DatagramSocket {
+    repeat(MAX_UDP_PICKS) {
+        val socket = pick(host, taken)
+        if (socket.localPort !in taken) return socket
+        socket.close()
+    }
+    error("no UDP port of $host apart from $taken in $MAX_UDP_PICKS tries")
+}
+
+private const val MAX_UDP_PICKS = 100
 
 /** The test's own resolver: counts the lookups of each name it is asked and answers every one with "no such name". */
 internal class Resolver : AutoCloseable {

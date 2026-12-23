@@ -15,7 +15,7 @@ describe('reading the convergence answer', () => {
 
   it('leaves out what the node leaves out: the newest’s time, a node’s time, and the version a team applied', () => {
     const read = readConvergence(answerWith([{ ...home, teams: [{ team: 'app', state: 'running' }] }]))
-    expect(read.newest).toEqual({ version: 5 })
+    expect(Object.keys(read.newest)).toEqual(['version'])
     expect(read.nodes[0]).not.toHaveProperty('tookAt')
     expect(read.nodes[0]).toMatchObject({ teams: [{ team: 'app', state: 'running' }] })
     expect(read.nodes[0]?.state === 'read' ? read.nodes[0].teams[0] : undefined).not.toHaveProperty('applied')
@@ -44,30 +44,57 @@ describe('reading the convergence answer', () => {
   })
 
   it.each([
-    ['no org', { newest: { version: 1 }, nodes: [] }],
-    ['no newest', { org: 'acme', nodes: [] }],
-    ['a newest version that is not a whole number', answerWith([], { version: 1.5 })],
-    ['a negative newest version', answerWith([], { version: -1 })],
-    ['a newest time that is not text', answerWith([], { version: 1, since: 3 })],
-    ['nodes that are not a list', { org: 'acme', newest: { version: 1 }, nodes: {} }],
-    ['a node with no origin', answerWith([{ ...home, node: { label: 'A' } }])],
-    ['a node with an empty label', answerWith([{ ...home, node: { origin: 'https://a', label: '' } }])],
-    ['a node with no home flag', answerWith([{ ...home, isHome: 'yes' }])],
-    ['a node state it does not know', answerWith([{ ...home, state: 'gone' }])],
-    ['a read node with no late flag', answerWith([{ ...home, isLate: undefined }])],
-    ['a read node whose version is text', answerWith([{ ...home, version: '5' }])],
-    ['a read node whose teams are not a list', answerWith([{ ...home, teams: 'app' }])],
-    ['a team with no id', answerWith([{ ...home, teams: [{ state: 'running' }] }])],
-    ['a team whose name is not an id', answerWith([{ ...home, teams: [{ team: 'App', state: 'running' }] }])],
-    ['a team whose name starts with a hyphen', answerWith([{ ...home, teams: [{ team: '-app', state: 'notStarted' }] }])],
-    ['a team whose name is longer than an id', answerWith([{ ...home, teams: [{ team: 'a'.repeat(41), state: 'notStarted' }] }])],
-    ['a team whose name has a space', answerWith([{ ...home, teams: [{ team: 'my app', state: 'running' }] }])],
-    ['a team with no state', answerWith([{ ...home, teams: [{ team: 'app' }] }])],
-    ['a running team whose applied version is text', answerWith([{ ...home, teams: [{ team: 'app', state: 'running', applied: '4' }] }])],
-    ['an unreachable node with no code', answerWith([{ node: home.node, isHome: false, state: 'unreachable', reason: 'down' }])],
-    ['an unreachable node with no reason', answerWith([{ node: home.node, isHome: false, state: 'unreachable', code: 'refused' }])],
-    ['a node not offered with no release', answerWith([{ node: home.node, isHome: false, state: 'notOffered' }])],
-  ])('refuses an answer with %s', (_what, raw) => {
+    ['an answer that is not an object', 'acme', 'answer'],
+    ['an answer that is a list', [], 'answer'],
+    ['an answer that is null', null, 'answer'],
+    ['a node that is a list', answerWith([[]]), 'node'],
+    ['no org', { newest: { version: 1 }, nodes: [] }, 'org'],
+    ['an empty org', { org: '', newest: { version: 1 }, nodes: [] }, 'org'],
+    ['no newest', { org: 'acme', nodes: [] }, 'newest version'],
+    ['a newest that is a list', { org: 'acme', newest: [], nodes: [] }, 'newest version'],
+    ['a newest version that is not a whole number', answerWith([], { version: 1.5 }), 'newest version'],
+    ['a newest version that is text', answerWith([], { version: '1' }), 'newest version'],
+    ['a negative newest version', answerWith([], { version: -1 }), 'newest version'],
+    ['a newest time that is not text', answerWith([], { version: 1, since: 3 }), 'time of the newest version'],
+    ['nodes that are not a list', { org: 'acme', newest: { version: 1 }, nodes: {} }, 'nodes'],
+    ['a node that is not an object', answerWith(['alice']), 'node'],
+    ['a node with no node record', answerWith([{ ...home, node: undefined }]), 'node'],
+    ['a node with no origin', answerWith([{ ...home, node: { label: 'A' } }]), 'origin'],
+    ['a node with an empty label', answerWith([{ ...home, node: { origin: 'https://a', label: '' } }]), 'label'],
+    ['a node with no home flag', answerWith([{ ...home, isHome: 'yes' }]), 'home flag'],
+    ['a node state it does not know', answerWith([{ ...home, state: 'gone' }]), 'node state'],
+    ['a node with no state', answerWith([{ ...home, state: undefined }]), 'node state'],
+    ['a read node with no late flag', answerWith([{ ...home, isLate: undefined }]), 'late flag'],
+    ['a read node whose version is text', answerWith([{ ...home, version: '5' }]), 'version'],
+    ['a read node whose version is negative', answerWith([{ ...home, version: -1 }]), 'version'],
+    ['a read node whose time is not text', answerWith([{ ...home, tookAt: 4 }]), 'time it took the version'],
+    ['a read node whose teams are not a list', answerWith([{ ...home, teams: 'app' }]), 'teams'],
+    ['a team that is not an object', answerWith([{ ...home, teams: ['app'] }]), 'team'],
+    ['a team with no id', answerWith([{ ...home, teams: [{ state: 'running' }] }]), 'team'],
+    ['a team whose name is not an id', answerWith([{ ...home, teams: [{ team: 'App', state: 'running' }] }]), 'team'],
+    ['a team whose name starts with a hyphen', answerWith([{ ...home, teams: [{ team: '-app', state: 'notStarted' }] }]), 'team'],
+    ['a team whose name is longer than an id', answerWith([{ ...home, teams: [{ team: 'a'.repeat(41), state: 'notStarted' }] }]), 'team'],
+    ['a team whose name has a space', answerWith([{ ...home, teams: [{ team: 'my app', state: 'running' }] }]), 'team'],
+    ['a team with no state', answerWith([{ ...home, teams: [{ team: 'app' }] }]), 'team state'],
+    ['a team whose state is not text', answerWith([{ ...home, teams: [{ team: 'app', state: 5 }] }]), 'team state'],
+    ['a running team whose applied version is text', answerWith([{ ...home, teams: [{ team: 'app', state: 'running', applied: '4' }] }]), 'applied version'],
+    ['an unreachable node with no code', answerWith([{ node: home.node, isHome: false, state: 'unreachable', reason: 'down' }]), 'reason code'],
+    ['an unreachable node with no reason', answerWith([{ node: home.node, isHome: false, state: 'unreachable', code: 'refused' }]), 'reason'],
+    ['a node not offered with no release', answerWith([{ node: home.node, isHome: false, state: 'notOffered' }]), 'release'],
+  ])('refuses an answer with %s, saying which part is bad', (_what, raw, part) => {
     expect(() => readConvergence(raw)).toThrow(MalformedAnswer)
+    expect(() => readConvergence(raw)).toThrow(`has a bad ${part}.`)
+  })
+
+  it('reads a version of 0, the newest when no node answered, and one a team applied', () => {
+    const read = readConvergence(answerWith([{ ...home, version: 0, teams: [{ team: 'app', state: 'running', applied: 0 }] }], { version: 0 }))
+    expect(read.newest).toEqual({ version: 0 })
+    expect(read.nodes[0]).toMatchObject({ version: 0, teams: [{ team: 'app', state: 'running', applied: 0 }] })
+  })
+
+  it('reads the times the node gives, of the newest version and of a node that took it', () => {
+    const read = readConvergence(answerWith([{ ...home, tookAt: '2026-12-07T11:00:00Z' }], { version: 5, since: '2026-12-07T10:00:00Z' }))
+    expect(read.newest).toEqual({ version: 5, since: '2026-12-07T10:00:00Z' })
+    expect(read.nodes[0]).toMatchObject({ tookAt: '2026-12-07T11:00:00Z' })
   })
 })

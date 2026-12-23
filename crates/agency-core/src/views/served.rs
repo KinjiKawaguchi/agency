@@ -66,6 +66,12 @@ impl LeftOutSaid {
 pub(crate) async fn runtime_view(node: &Node, hosted: &HostedTeam) -> Result<TeamView> {
     // The runtime is handed the definition with its view, so that its harness holds it before any message has passed.
     if let Some(definition) = node.store().load_org_shared(&hosted.org)? {
+        crate::team_figures::offer(node, &definition.body, hosted);
+        futures_util::future::join(
+            crate::team_needs::offer(node, &definition.body, hosted),
+            crate::team_elsewhere::offer(node, &definition.body, hosted),
+        )
+        .await;
         node.runtime().offer_definition(definition);
     }
     let view = node
@@ -113,7 +119,7 @@ pub async fn hosted_view(
     path: &str,
 ) -> Result<FederatedView> {
     let hosted = node.hosted(org, team);
-    let doc = node.store().load_org_shared(org)?;
+    let doc = crate::unseen::stored_definition(node, org);
     let definition = doc.as_deref().map(|doc| &doc.body);
     let reader = verify_team_read_once(node, definition, hosted.is_some(), auth, "GET", path)?;
     let hosted =
@@ -183,6 +189,7 @@ mod tests {
             requests: vec![],
             work: vec![],
             epics: vec![],
+            needs_members: None,
         }
     }
 

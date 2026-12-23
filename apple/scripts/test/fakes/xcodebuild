@@ -2,6 +2,9 @@
 # Stand-in for xcodebuild in the tests: records the call and leaves the files a real one would.
 # FAKE_FAIL=archive or FAKE_FAIL=export makes that step fail.
 printf 'xcodebuild %s\n' "$*" >> "$FAKE_LOG"
+# FAKE_SAY is a line that the real one prints and that the script must not pass on.
+[ -z "${FAKE_SAY:-}" ] || printf '%s\n' "$FAKE_SAY"
+[ -z "${FAKE_SAY_STDERR:-}" ] || printf '%s\n' "$FAKE_SAY_STDERR" >&2
 # What the archive would read as the pins of the project: the file it finds in the generated project, or none.
 if [ "$1" = archive ]; then
   pins="Agency.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
@@ -27,7 +30,15 @@ if [ "${FAKE_FAIL:-}" = "$step" ]; then
 fi
 while [ $# -gt 0 ]; do
   case "$1" in
-    -archivePath | -exportPath | -derivedDataPath) mkdir -p "$2"; shift 2 ;;
+    -archivePath) mkdir -p "$2"; archive_path="$2"; shift 2 ;;
+    -exportPath | -derivedDataPath) mkdir -p "$2"; shift 2 ;;
+    -exportOptionsPlist) export_options="$2"; shift 2 ;;
     *) shift ;;
   esac
 done
+# The archive holds the app, as the real one's does; FAKE_ARCHIVE=empty leaves it out.
+if [ "$step" = archive ] && [ "${FAKE_ARCHIVE:-}" != empty ]; then mkdir -p "$archive_path/Products/Applications/Agency.app"; fi
+# FAKE_ARCHIVE=two leaves a second app beside it.
+if [ "$step" = archive ] && [ "${FAKE_ARCHIVE:-}" = two ]; then mkdir -p "$archive_path/Products/Applications/Other.app"; fi
+# What the export is told: the options file, on one line, so that a test reads what is in it.
+if [ "$step" = export ] && [ -f "${export_options:-}" ]; then printf 'export options: %s\n' "$(tr '\n' ' ' < "$export_options")" >> "$FAKE_LOG"; fi

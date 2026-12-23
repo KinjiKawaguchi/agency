@@ -1,5 +1,76 @@
 # Changelog
 
+## [0.11.1](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.11.0...apple-v0.11.1) (2026-12-21)
+
+
+### Bug fixes
+
+* **apple:** name the team in the options of the Mac export ([#5205](https://github.com/KinjiKawaguchi/agency/issues/5205)) ([25ced27](https://github.com/KinjiKawaguchi/agency/commit/25ced27f426fc6c96efe0a8fce9f459de809beca))
+* **release:** change only the version line of apple/project.yml in a release ([#5206](https://github.com/KinjiKawaguchi/agency/issues/5206)) ([63aa9b9](https://github.com/KinjiKawaguchi/agency/commit/63aa9b951ac1fe9a9ace13649fb58c4d8d17fe46)), closes [#5204](https://github.com/KinjiKawaguchi/agency/issues/5204)
+
+## [0.11.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.10.0...apple-v0.11.0) (2026-12-21)
+
+
+### Features
+
+* **apple:** confirm when this phone has been added ([#4883](https://github.com/KinjiKawaguchi/agency/issues/4883)) ([cb56fb7](https://github.com/KinjiKawaguchi/agency/commit/cb56fb750089f58b2920b412a86af692437abbbd)), closes [#4703](https://github.com/KinjiKawaguchi/agency/issues/4703)
+* **apple:** crumbs and a head button on a unit page, the name once ([#4924](https://github.com/KinjiKawaguchi/agency/issues/4924)) ([2146d2d](https://github.com/KinjiKawaguchi/agency/commit/2146d2d0e29c146b8f114bba2d133279892c9f93)), closes [#4718](https://github.com/KinjiKawaguchi/agency/issues/4718)
+* **apple:** fold the org tree with a spring and honour Reduce Motion ([#5080](https://github.com/KinjiKawaguchi/agency/issues/5080)) ([afd6eb2](https://github.com/KinjiKawaguchi/agency/commit/afd6eb282d5b7318c03fb427b0d56917e896d124))
+* **apple:** haptics at commit, error and selection moments ([#5049](https://github.com/KinjiKawaguchi/agency/issues/5049)) ([950aa6b](https://github.com/KinjiKawaguchi/agency/commit/950aa6b291f1d1f7a46acfb0a283c2b8ba3d25aa))
+* **apple:** indent guides and a search in the org tree ([#4931](https://github.com/KinjiKawaguchi/agency/issues/4931)) ([a01a8fa](https://github.com/KinjiKawaguchi/agency/commit/a01a8fadd3cc7123b2ec0cdad2b5e739451de522)), closes [#4719](https://github.com/KinjiKawaguchi/agency/issues/4719)
+* **apple:** keyboard keys for the inbox on iPad and Mac ([#4909](https://github.com/KinjiKawaguchi/agency/issues/4909)) ([7d21fc2](https://github.com/KinjiKawaguchi/agency/commit/7d21fc2b2989872960255b29c94ec9faead3c27f))
+* **apple:** move new talk entries and status lines with the spring ([#5081](https://github.com/KinjiKawaguchi/agency/issues/5081)) ([439ae71](https://github.com/KinjiKawaguchi/agency/commit/439ae71a1062c2687950080f4f22dcada8e3e192))
+* **apple:** settings say when the system has notifications off ([#4907](https://github.com/KinjiKawaguchi/agency/issues/4907)) ([7f560fb](https://github.com/KinjiKawaguchi/agency/commit/7f560fb10a8009ceef53a5b83438fcdc22de5341))
+* **apple:** show listening on the composer's field and the mic ([#4880](https://github.com/KinjiKawaguchi/agency/issues/4880)) ([ac7d1f9](https://github.com/KinjiKawaguchi/agency/commit/ac7d1f99023a6bb3538c133930cdecbd11263b30)), closes [#4701](https://github.com/KinjiKawaguchi/agency/issues/4701)
+* **apple:** springs and Reduce Motion for the inbox and a request ([#5037](https://github.com/KinjiKawaguchi/agency/issues/5037)) ([4b31e0c](https://github.com/KinjiKawaguchi/agency/commit/4b31e0c72c65caafc93218f4a147a935e27c9adf))
+* **inbox:** show questions and decisions as one kind ([#4675](https://github.com/KinjiKawaguchi/agency/issues/4675)) ([8921bfd](https://github.com/KinjiKawaguchi/agency/commit/8921bfd1497df08660aec088b4eec58bf682fd11))
+
+
+### Bug fixes
+
+* **apple:** 44 pt targets in the org tree and on the member page ([#4869](https://github.com/KinjiKawaguchi/agency/issues/4869)) ([919c25a](https://github.com/KinjiKawaguchi/agency/commit/919c25a3780db7ba716619c48528ee630e5af670)), closes [#4688](https://github.com/KinjiKawaguchi/agency/issues/4688)
+* **apple:** 44 pt targets on the inbox's chips and headings ([#5010](https://github.com/KinjiKawaguchi/agency/issues/5010)) ([ecb7027](https://github.com/KinjiKawaguchi/agency/commit/ecb7027b2bedbd55665aa94300c7303a9cbde27b))
+* **apple:** a back button names the screen it returns to ([#4999](https://github.com/KinjiKawaguchi/agency/issues/4999)) ([b4a65a6](https://github.com/KinjiKawaguchi/agency/commit/b4a65a69412a06bd298fe32cdb5caf4296e6907e))
+* **apple:** a pressed agent row is highlighted on touch-down ([#4878](https://github.com/KinjiKawaguchi/agency/issues/4878)) ([cd6d84b](https://github.com/KinjiKawaguchi/agency/commit/cd6d84b1d0dbd27cd89beaf5324d56bef4cb564e)), closes [#4699](https://github.com/KinjiKawaguchi/agency/issues/4699)
+* **apple:** archive the Mac app with no key, so no Mac profile is asked for ([#5199](https://github.com/KinjiKawaguchi/agency/issues/5199)) ([d58b483](https://github.com/KinjiKawaguchi/agency/commit/d58b483b6d74d38e1bcc5fc485fc4e1c66656f17))
+* **apple:** back to the member is a pop, not a new push ([#4908](https://github.com/KinjiKawaguchi/agency/issues/4908)) ([ae1e111](https://github.com/KinjiKawaguchi/agency/commit/ae1e111b261a67f27ff2eee5dcc8ab4603be24c1)), closes [#4715](https://github.com/KinjiKawaguchi/agency/issues/4715)
+* **apple:** bind Command-Return in the box in front only ([#4936](https://github.com/KinjiKawaguchi/agency/issues/4936)) ([b4c835a](https://github.com/KinjiKawaguchi/agency/commit/b4c835a7563d61f2bf407327b906cbd1884fec71))
+* **apple:** confirm before leaving the home node ([#4893](https://github.com/KinjiKawaguchi/agency/issues/4893)) ([85015fe](https://github.com/KinjiKawaguchi/agency/commit/85015fe6d4b699a054bdbc4e6c810e31aa781aa7)), closes [#4708](https://github.com/KinjiKawaguchi/agency/issues/4708)
+* **apple:** device actions with 44 pt targets and the id set aside ([#4899](https://github.com/KinjiKawaguchi/agency/issues/4899)) ([3a8942b](https://github.com/KinjiKawaguchi/agency/commit/3a8942b6126dd2f2f04998ff20a41df842156299)), closes [#4711](https://github.com/KinjiKawaguchi/agency/issues/4711)
+* **apple:** gauges, marks and task icons grow with Dynamic Type ([#4871](https://github.com/KinjiKawaguchi/agency/issues/4871)) ([c771abb](https://github.com/KinjiKawaguchi/agency/commit/c771abb02a772a63615073dfcd5862db1d205153)), closes [#4690](https://github.com/KinjiKawaguchi/agency/issues/4690)
+* **apple:** keep the unit you came back from marked in the tree ([#4913](https://github.com/KinjiKawaguchi/agency/issues/4913)) ([1611b04](https://github.com/KinjiKawaguchi/agency/commit/1611b04e8f79cf8d0b7fc47f3e33130db8e85bbc)), closes [#4716](https://github.com/KinjiKawaguchi/agency/issues/4716)
+* **apple:** let the owner take back the voice consent ([#4894](https://github.com/KinjiKawaguchi/agency/issues/4894)) ([885340e](https://github.com/KinjiKawaguchi/agency/commit/885340e6456b8d3e53e5283c13eade9e5d4346df)), closes [#4709](https://github.com/KinjiKawaguchi/agency/issues/4709)
+* **apple:** message heads and the composer at large text sizes ([#4873](https://github.com/KinjiKawaguchi/agency/issues/4873)) ([57383a6](https://github.com/KinjiKawaguchi/agency/commit/57383a61ea09c838c122bafaf35a423a7be62c03)), closes [#4692](https://github.com/KinjiKawaguchi/agency/issues/4692)
+* **apple:** no Sendable warning of the iOS 27 SDK in the units page ([#5086](https://github.com/KinjiKawaguchi/agency/issues/5086)) ([05e10a6](https://github.com/KinjiKawaguchi/agency/commit/05e10a638097fc26628d09994dc7224afddf3b0c))
+* **apple:** one banner for one push while the app is open ([#4906](https://github.com/KinjiKawaguchi/agency/issues/4906)) ([be6e80f](https://github.com/KinjiKawaguchi/agency/commit/be6e80ff86a8d461782ef8e8ee1ec5a0b1ae1d13)), closes [#4713](https://github.com/KinjiKawaguchi/agency/issues/4713)
+* **apple:** open the agent search focused, in a round field ([#4879](https://github.com/KinjiKawaguchi/agency/issues/4879)) ([2968bf2](https://github.com/KinjiKawaguchi/agency/commit/2968bf2dbed7728106e36b2dff154b390a277523)), closes [#4700](https://github.com/KinjiKawaguchi/agency/issues/4700)
+* **apple:** pairing codes grow with Dynamic Type ([#4875](https://github.com/KinjiKawaguchi/agency/issues/4875)) ([68cc362](https://github.com/KinjiKawaguchi/agency/commit/68cc36269628c8fbc038ab642cd90edfffbc7a1e)), closes [#4693](https://github.com/KinjiKawaguchi/agency/issues/4693)
+* **apple:** results on the devices page are notices, not coloured words ([#4902](https://github.com/KinjiKawaguchi/agency/issues/4902)) ([9795cce](https://github.com/KinjiKawaguchi/agency/commit/9795cce938acc0fec3771370cc23dfe3976584b4)), closes [#4712](https://github.com/KinjiKawaguchi/agency/issues/4712)
+* **apple:** say 'not signed in yet' when the first sign-in is closed ([#4882](https://github.com/KinjiKawaguchi/agency/issues/4882)) ([67ae96d](https://github.com/KinjiKawaguchi/agency/commit/67ae96d338ad22ddf10587b52c50c19fb300cf9a))
+* **apple:** say when a request's mock is preparing or has failed ([#5031](https://github.com/KinjiKawaguchi/agency/issues/5031)) ([526cc50](https://github.com/KinjiKawaguchi/agency/commit/526cc507b209695fcfd2c5fa3bb45192310858dd))
+* **apple:** settings rows wait with a bar and do not jump ([#4897](https://github.com/KinjiKawaguchi/agency/issues/4897)) ([7dcab27](https://github.com/KinjiKawaguchi/agency/commit/7dcab27594512868b349ee084eadabdd33dc62b4))
+* **apple:** sign the Mac archive ad hoc, hide the signing identity ([#4987](https://github.com/KinjiKawaguchi/agency/issues/4987)) ([c62cbb4](https://github.com/KinjiKawaguchi/agency/commit/c62cbb4613d54208b6efb23daeb8f5c1fa32792b))
+* **apple:** taking back the voice consent ends a listening run ([#4903](https://github.com/KinjiKawaguchi/agency/issues/4903)) ([92a889d](https://github.com/KinjiKawaguchi/agency/commit/92a889db3a4a61cff7530a690991d940cb03abcc)), closes [#0](https://github.com/KinjiKawaguchi/agency/issues/0)
+* **apple:** the budget sheet scrolls at large text sizes ([#4872](https://github.com/KinjiKawaguchi/agency/issues/4872)) ([1164707](https://github.com/KinjiKawaguchi/agency/commit/1164707b1f660cd9dc47f914c994052b4bf06e07)), closes [#4691](https://github.com/KinjiKawaguchi/agency/issues/4691)
+* **apple:** the confirmation sheet scrolls and stays over the box ([#5004](https://github.com/KinjiKawaguchi/agency/issues/5004)) ([e0cd13d](https://github.com/KinjiKawaguchi/agency/commit/e0cd13dcf531b5c9e337042089733d23abc0cb1d))
+* **apple:** the decide bar stacks its buttons when they do not fit ([#5001](https://github.com/KinjiKawaguchi/agency/issues/5001)) ([64f74f7](https://github.com/KinjiKawaguchi/agency/commit/64f74f7194b1fe9819c1d01e1f29ffc5d5719945))
+* **apple:** the in-app banner honours Reduce Motion and swipes away ([#5019](https://github.com/KinjiKawaguchi/agency/issues/5019)) ([399169d](https://github.com/KinjiKawaguchi/agency/commit/399169dc96ea56e0f233c09b1ca30ea1d363957e))
+* **apple:** the inbox skeleton holds the filter band ([#4876](https://github.com/KinjiKawaguchi/agency/issues/4876)) ([b006b8f](https://github.com/KinjiKawaguchi/agency/commit/b006b8f372083eb61680524c2211c79647292e83)), closes [#4697](https://github.com/KinjiKawaguchi/agency/issues/4697)
+* **apple:** the inbox's notice line stands on a bar material ([#4877](https://github.com/KinjiKawaguchi/agency/issues/4877)) ([b6d573c](https://github.com/KinjiKawaguchi/agency/commit/b6d573c475548ea660a0a9e73923a5f218388ece)), closes [#4698](https://github.com/KinjiKawaguchi/agency/issues/4698)
+* **apple:** the mock take-out view is made ready again after its web process ends ([#5093](https://github.com/KinjiKawaguchi/agency/issues/5093)) ([a8e0419](https://github.com/KinjiKawaguchi/agency/commit/a8e04199ac423b8bf4f3ffc5adabe593379b9a3d))
+* **apple:** the pairing card's node command can be copied ([#4887](https://github.com/KinjiKawaguchi/agency/issues/4887)) ([2d5127e](https://github.com/KinjiKawaguchi/agency/commit/2d5127e2025e483d3d784af1e9d3368ad12eb6bb)), closes [#4705](https://github.com/KinjiKawaguchi/agency/issues/4705)
+* **apple:** the setup error is a notice that clears on edit ([#4886](https://github.com/KinjiKawaguchi/agency/issues/4886)) ([8cbf5eb](https://github.com/KinjiKawaguchi/agency/commit/8cbf5eb9e93035bb2bf1fd2ab5ebbacfee959d38)), closes [#4704](https://github.com/KinjiKawaguchi/agency/issues/4704)
+* **apple:** the unit page's view switch is underline tabs at 44 pt ([#4870](https://github.com/KinjiKawaguchi/agency/issues/4870)) ([c801ed0](https://github.com/KinjiKawaguchi/agency/commit/c801ed002585a72f29ee203f3ac68b2c10627832)), closes [#4689](https://github.com/KinjiKawaguchi/agency/issues/4689)
+* **apple:** the widgets' smallest text and where a tap leads ([#5008](https://github.com/KinjiKawaguchi/agency/issues/5008)) ([97651fc](https://github.com/KinjiKawaguchi/agency/commit/97651fcad406231016696c6dfee93940fcbd8107))
+* **apple:** word the Face ID purpose in the glossary's terms ([#4888](https://github.com/KinjiKawaguchi/agency/issues/4888)) ([5f945cd](https://github.com/KinjiKawaguchi/agency/commit/5f945cdecc5584b3f5e6958900f7b248117c3fbe)), closes [#4706](https://github.com/KinjiKawaguchi/agency/issues/4706)
+* **clients:** say 組織の鍵 for the root key in history and members ([#4940](https://github.com/KinjiKawaguchi/agency/issues/4940)) ([b0d68ba](https://github.com/KinjiKawaguchi/agency/commit/b0d68ba98461a2874d9a62f9d489d08f33fbd708))
+
+
+### Refactoring
+
+* **apple:** each feature keeps its wiring guard rows in its own file ([#5084](https://github.com/KinjiKawaguchi/agency/issues/5084)) ([a835123](https://github.com/KinjiKawaguchi/agency/commit/a835123bf75435ebb8f26cd8ecbc2942d108406d))
+* **apple:** key a page by a digest of its texts ([#4866](https://github.com/KinjiKawaguchi/agency/issues/4866)) ([e28635b](https://github.com/KinjiKawaguchi/agency/commit/e28635ba95330b8dcffce352442520973714340b))
+
 ## [0.10.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.9.0...apple-v0.10.0) (2026-12-18)
 
 

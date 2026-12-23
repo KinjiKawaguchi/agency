@@ -322,7 +322,7 @@ async fn post_device_change(
     let result = async {
         let org = parse_id(&org)?;
         let signed: Signed<DeviceChange> = parse_body(&bytes)?;
-        accept_device_change(&fed.node, &org, signed).await
+        accept_device_change(&fed.node, &org, signed, unseen::Asker::Federation).await
     };
     respond_root(&fed, &method, &uri, result.await)
 }
@@ -515,7 +515,14 @@ async fn post_message(
     let result = async {
         let (org, team) = (parse_id(&org)?, parse_id(&team)?);
         let signed: Signed<agency_proto::Message> = parse_body(&bytes)?;
-        agency_core::conversations::accept_message(&fed.node, &org, &team, signed).await
+        agency_core::conversations::accept_message(
+            &fed.node,
+            &org,
+            &team,
+            signed,
+            unseen::Asker::Federation,
+        )
+        .await
     };
     let result = result.await.map(|accepted| match accepted {
         Accepted::Applied => json!({ "taken": true }),

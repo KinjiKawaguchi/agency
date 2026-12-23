@@ -146,6 +146,8 @@ class FakeProbe:
 class OneRun(unittest.TestCase):
     """`run_one` with a process table that says what the test needs and a probe that is a list of lines."""
 
+    verdict = None
+
     def run_one(self, mode: str, lines: list[str], web: dict, *, status: int = 0, running_looks: int = 99, platform: str = 'mac', listing: str = '', counted: bool = False):
         clock = Clock()
         table = {'before': dict(web.get('before', {})), 'now': dict(web.get('now', {})), 'started': False, 'popens': 0}
@@ -162,8 +164,9 @@ class OneRun(unittest.TestCase):
         def candidates(platform_, listing):
             return dict(table['now'] if table['started'] else table['before'])
 
+        self.evidence = []
         out = io.StringIO()
-        with unittest.mock.patch.object(CHECK.subprocess, 'Popen', popen), unittest.mock.patch.object(CHECK, 'ps_listing', return_value=listing), \
+        with unittest.mock.patch.object(CHECK, 'host_evidence', lambda *args: (self.evidence.append(args), self.verdict)[1]), unittest.mock.patch.object(CHECK.subprocess, 'Popen', popen), unittest.mock.patch.object(CHECK, 'ps_listing', return_value=listing), \
                 unittest.mock.patch.object(CHECK, 'candidates', candidates), unittest.mock.patch.object(CHECK, 'busy_now', busy_now), \
                 unittest.mock.patch.object(CHECK, 'process_exists', web['exists']), unittest.mock.patch.object(CHECK, 'process_state', return_value='Rs 1 00:15 20.0'), \
                 unittest.mock.patch.object(CHECK, 'linger', return_value=web.get('linger')), \
@@ -207,10 +210,77 @@ class OneRun(unittest.TestCase):
         for name, extra in (('mac', {'running_looks': 0, **mac}), ('ios', ios)):
             exists = (lambda pid: True) if name == 'mac' else (lambda pid: False)
             with self.subTest(platform=name):
-                found, out = self.run_one('keep', self.KEEP, {'now': {}, 'exists': exists}, counted=True, **extra)
+                found, out = self.run_one('keep', self.KEEP[:2], {'now': {}, 'exists': exists}, counted=True, **extra)
                 self.assertEqual(found, [CHECK.ENDED_DURING_SEARCH])
-                self.assertEqual(self.popens, 1, 'a probe that was gone when the search ended is not run again')
+                self.assertEqual(self.popens, 1, 'a probe that was gone when the search ended, and had not said all its marks, is not run again')
                 self.assertNotIn('again', out)
+
+    IOS_ENDED = {'platform': 'ios', 'listing': APP_LISTING}
+    GONE = {'now': {}, 'exists': lambda pid: False}
+
+    def test_a_search_that_began_after_the_probe_said_all_its_marks_and_ended_is_a_late_reading_and_is_run_again(self):
+        for mode, lines in (('keep', self.KEEP), ('release', ['MARK loaded', 'MARK alive-5s', 'MARK releasing', 'MARK released', 'MARK after-6s']), ('watch', ['MARK loaded', 'MARK alive-3s', 'MARK told', 'MARK after-6s'])):
+            with self.subTest(mode=mode):
+                found, out = self.run_one(mode, lines, self.GONE, counted=True, **self.IOS_ENDED)
+                self.assertEqual(found, [CHECK.SEARCHED_AFTER_THE_END], 'a second late reading is red')
+                self.assertEqual(self.popens, 2)
+                self.assertIn('again: the first run was read after the probe had ended', out)
+                self.assertEqual(out.count('pid None'), 2, 'both runs are logged')
+
+    def test_a_late_reading_is_not_a_crash_and_a_crash_is_not_a_late_reading(self):
+        found, _ = self.run_one('keep', self.KEEP[:2], self.GONE, counted=True, **self.IOS_ENDED)
+        self.assertEqual((found, self.popens), ([CHECK.ENDED_DURING_SEARCH], 1), 'a probe that stopped before its last mark crashed or was ended')
+        found, _ = self.run_one('keep', self.KEEP, self.GONE, status=3, counted=True, **self.IOS_ENDED)
+        self.assertEqual((found, self.popens), ([CHECK.SEARCHED_AFTER_THE_END, 'the probe ended with status 3'], 1), 'a late reading of a probe that ended with a status is not run again')
+
+    OUTSIDE = CHECK.OUTSIDE_THE_PAGE + 'a report of the probe (pageprobe.ips): EXC_CRASH'
+
+    def test_an_end_that_the_evidence_names_is_a_line_of_the_failure_and_the_trial_is_not_run_again(self):
+        self.verdict = self.OUTSIDE
+        for lines, problem in (([], CHECK.NEVER_SEARCHED), (self.KEEP[:2], CHECK.ENDED_DURING_SEARCH)):
+            with self.subTest(problem=problem):
+                found, out = self.run_one('keep', lines, self.GONE, counted=True, **self.IOS_ENDED)
+                self.assertEqual(found, [problem, self.OUTSIDE])
+                self.assertEqual(self.popens, 1)
+                self.assertNotIn('again', out)
+
+    def test_the_verdict_is_not_a_line_of_a_late_reading_which_is_run_again_and_which_the_page_may_still_have_ended(self):
+        self.verdict = self.OUTSIDE
+        found, _ = self.run_one('keep', self.KEEP, self.GONE, counted=True, **self.IOS_ENDED)
+        self.assertEqual((found, self.popens), ([CHECK.SEARCHED_AFTER_THE_END], 2))
+
+    def test_a_trial_with_nothing_to_say_of_how_the_probe_ended_has_no_verdict_line(self):
+        found, _ = self.run_one('keep', self.KEEP[:2], self.GONE, counted=True, **self.IOS_ENDED)
+        self.assertEqual(found, [CHECK.ENDED_DURING_SEARCH])
+
+    def test_a_late_reading_has_its_evidence_kept_as_an_end_has(self):
+        self.run_one('keep', self.KEEP, self.GONE, **self.IOS_ENDED)
+        self.assertEqual(len(self.evidence), 1)
+
+    def test_the_last_mark_of_a_mode_is_the_one_the_probe_says_before_it_ends_by_itself(self):
+        self.assertEqual(CHECK.last_mark('keep'), 'alive-15s')
+        for mode in ('release', 'watch', 'watch-loading'):
+            self.assertEqual(CHECK.last_mark(mode), 'after-6s')
+
+    def test_the_trial_says_every_mark_it_read_and_a_search_is_judged_by_them(self):
+        trial = CHECK.run_trial('release', iter(['MARK loaded', 'MARK alive-5s', 'MARK releasing']), set(), lambda: {}, lambda pid: True, lambda: 0.0, lambda seconds: None, lambda pid: '', lambda text: None, lambda: False)
+        self.assertEqual(trial.marks, ['loaded', 'alive-5s', 'releasing'])
+        self.assertEqual(CHECK.problems(trial), [CHECK.ENDED_DURING_SEARCH])
+        trial = CHECK.run_trial('release', iter(['MARK loaded', 'MARK alive-5s', 'MARK releasing', 'MARK released', 'MARK after-6s']), set(), lambda: {}, lambda pid: True, lambda: 0.0, lambda seconds: None, lambda pid: '', lambda text: None, lambda: False)
+        self.assertEqual(CHECK.problems(trial), [CHECK.SEARCHED_AFTER_THE_END])
+        self.assertNotEqual(CHECK.SEARCHED_AFTER_THE_END, CHECK.ENDED_DURING_SEARCH)
+
+    def test_a_probe_that_ended_early_has_what_the_host_kept_of_it_read_and_one_that_did_not_has_not(self):
+        ios = {'platform': 'ios', 'listing': APP_LISTING}
+        ended = {'now': {}, 'exists': lambda pid: False}
+        self.run_one('keep', ['FAIL the relay did not say ready', *self.KEEP], ended, **ios)
+        self.assertEqual([(call[0], call[1], call[2].said) for call in self.evidence], [('ios', '/p', ['FAIL the relay did not say ready'])])
+        self.run_one('keep', [], ended, **ios)
+        self.assertEqual(len(self.evidence), 1, 'a probe that never searched is read too')
+        self.run_one('keep', self.KEEP, {'now': {}, 'exists': lambda pid: True}, **ios)
+        self.assertEqual(self.evidence, [], 'a probe that still ran when the search ended found nothing, and says nothing of its end')
+        self.run_one('keep', self.KEEP, {'now': {4242: 90.0}, 'exists': lambda pid: True}, **ios)
+        self.assertEqual(self.evidence, [], 'a process that was found has no end to read')
 
     def test_a_probe_that_still_ran_when_the_search_ended_and_found_nothing_is_run_again_on_both_platforms(self):
         for name, extra in (('mac', {'running_looks': 99}), ('ios', {'platform': 'ios', 'listing': APP_LISTING})):

@@ -149,15 +149,17 @@ struct UnitsPage: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text(Ja.OrgUnits.count(units: chart.units.count, members: chart.members.count)).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, Theme.gutter)
             split(
-                UnitTreeView(
-                    tree: tree, rows: rows, selected: UnitsStack.marked(chosen: chosen?.id, lastLeft: lastLeft, isSplit: isSplit), reveal: lastLeft, isReadingStates: store.isReadingStates(of: org), isMarked: { plugins?.isMarked($0, in: org) == true },
-                    footer: unitPage.convergence.map { AnyView(ConvergenceSection(store: $0, org: org)) },
-                    onSelect: { choose($0) },
-                    onToggleFold: { toggle($0, in: org) },
-                    onShowMore: { more($0, in: org) },
-                    onOpenMember: { heldStart = nil; opened = OpenedMember(id: $0.member.id, place: $0.place) },
-                    onTalk: { open($0) }
-                ),
+                UnitSearchPanel(chart: chart, tree: tree, onOpen: { open($0, org: org, tree: tree) }) {
+                    UnitTreeView(
+                        tree: tree, rows: rows, selected: UnitsStack.marked(chosen: chosen?.id, lastLeft: lastLeft, isSplit: isSplit), reveal: lastLeft, isReadingStates: store.isReadingStates(of: org), isMarked: { plugins?.isMarked($0, in: org) == true },
+                        footer: unitPage.convergence.map { AnyView(ConvergenceSection(store: $0, org: org)) },
+                        onSelect: { choose($0) },
+                        onToggleFold: { toggle($0, in: org) },
+                        onShowMore: { more($0, in: org) },
+                        onOpenMember: { heldStart = nil; opened = OpenedMember(id: $0.member.id, place: $0.place) },
+                        onTalk: { open($0) }
+                    )
+                },
                 member: stack(isSplit: isSplit).showsMember ? opened.map { opened in memberPage(opened, chart: chart, tree: tree, grouped: grouped, org: org, isSplit: isSplit) } : nil,
                 page: { unit in
                     UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { access(of: $0, org: org, unit: unit?.id) }, requested: $tab, crumbs: crumbs(of: unit, in: tree), onOpenUnit: { choose($0) }, onOpenHead: { openHead($0, of: unit) }, actions: { one in
@@ -223,13 +225,12 @@ struct UnitsPage: View {
                 // A task and a project of its タスク tab are screens pushed over it.
                 .environment(\.isUnitPageStacked, true)
             let stack = self.stack(isSplit: false)
-            let closeUnit = { (isOpen: Bool) in if !isOpen { lastLeft = selected ?? lastLeft; selected = nil; heldStart = nil } }
             tree.navigationDestination(isPresented: Binding(get: { stack.pushesMember }, set: { if !$0 { opened = nil } })) {
                 if let member {
-                    member.navigationDestination(isPresented: Binding(get: { stack.pushesUnitOverMember }, set: closeUnit)) { unitScreen }
+                    member.navigationDestination(isPresented: Binding(get: { stack.pushesUnitOverMember }, set: { closeUnit($0) })) { unitScreen }
                 }
             }
-            .navigationDestination(isPresented: Binding(get: { stack.pushesUnitOverTree }, set: closeUnit)) { unitScreen }
+            .navigationDestination(isPresented: Binding(get: { stack.pushesUnitOverTree }, set: { closeUnit($0) })) { unitScreen }
         }
     }
 
@@ -360,6 +361,20 @@ struct UnitsPage: View {
         return chart.members.first { $0.id == id }
     }
 
+    /// A match of the search is made a row of the tree, and then opened: a unit is chosen, a member's page is opened from the place whose rows they are in.
+    private func open(_ hit: UnitSearchHit, org: String, tree: UnitTree) {
+        let shown = UnitSearch.revealing(hit, in: tree, folded: folded[org, default: []], limits: limits[org, default: [:]])
+        folded[org] = shown.folded
+        limits[org] = shown.limits
+        switch hit.target {
+        case .unit(let id):
+            choose(id)
+        case .member(let id, let place):
+            heldStart = nil
+            opened = OpenedMember(id: id, place: place)
+        }
+    }
+
     /// The crumbs over a unit's page; none for a unit the chart does not have.
     private func crumbs(of unit: ChartUnit?, in tree: UnitTree) -> UnitCrumbs {
         guard let unit else { return UnitCrumbs(path: []) }
@@ -374,6 +389,12 @@ struct UnitsPage: View {
     }
 
     private func open(_ agent: TalkableAgent) { talk?.open(TalkTarget(agent)) }
+
+    /// A unit's page that was popped: the unit just left is kept for the tree, and the task it was opened for is forgotten. A method, and called from the setter of each
+    /// binding, because a closure kept in a variable is not `@Sendable` and the iOS 27 SDK warns of converting it.
+    private func closeUnit(_ isOpen: Bool) {
+        if !isOpen { lastLeft = selected ?? lastLeft; selected = nil; heldStart = nil }
+    }
 
     private func toggle(_ unit: String, in org: String) {
         var now = folded[org, default: []]

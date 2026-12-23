@@ -300,6 +300,7 @@ impl PendingRootChange {
             by: desk.by,
             weekly_budget_usd: desk.weekly_budget_usd,
             custody: desk.custody,
+            new_kpi: desk.new_kpi,
             what: self.what(),
             received_at: self.received_at.clone(),
         }
@@ -752,3 +753,6 @@ fn next_body(
         RootChange::Owner(change) => change.next_body(node, doc).map(|body| (body, None)),
     }
 }
+
+#[cfg(test)]
+mod tests;

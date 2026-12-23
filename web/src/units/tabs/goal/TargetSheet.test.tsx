@@ -125,15 +125,81 @@ describe('a sheet for a KPI the unit has no target for', () => {
     await user.selectOptions(dialog.getByLabelText('KPI'), 'satisfaction')
     expect(dialog.getByText('×')).toBeInTheDocument()
     await user.selectOptions(dialog.getByLabelText('KPI'), 'lead-time')
-    expect(dialog.getByText('seconds')).toBeInTheDocument()
+    expect(dialog.getByText('such as 2d, 1.5h, 45m')).toBeInTheDocument()
     await user.selectOptions(dialog.getByLabelText('KPI'), 'signups')
-    expect(dialog.queryByText(/^(%|×|JPY|seconds)$/)).toBeNull()
+    expect(dialog.queryByText(/^(%|×|JPY|such as 2d, 1.5h, 45m)$/)).toBeNull()
     expect(dialog.getByLabelText('Value').parentElement?.querySelector('span')).toBeNull()
   })
 
-  it('says seconds in Japanese with the Japanese word', () => {
+  it('says in Japanese how a duration is written, with the Japanese units', () => {
     const { dialog } = show(choosing(KPIS.leadTime), { locale: 'ja' })
-    expect(dialog.getByText('秒')).toBeInTheDocument()
+    expect(dialog.getByText('例: 2日、1.5時間、45分')).toBeInTheDocument()
+  })
+})
+
+describe('a sheet for a KPI in seconds', () => {
+  const LEAD = { kpi: 'lead-time', value: '172800', by: '2027-03-31' }
+
+  it('opens with the target as the card writes it, and nothing to ask until the text changes', () => {
+    const { dialog } = show(editing(KPIS.leadTime, LEAD))
+    expect(dialog.getByLabelText('Value')).toHaveValue('2d')
+    expect(dialog.getByLabelText('Value')).toHaveAttribute('inputmode', 'text')
+    expect(dialog.getByRole('button', { name: 'Ask for the change' })).toBeDisabled()
+  })
+
+  it('opens in Japanese with the card’s Japanese units', () => {
+    const { dialog } = show(editing(KPIS.leadTime, { ...LEAD, value: '5400' }), { locale: 'ja' })
+    expect(dialog.getByLabelText('値')).toHaveValue('1.5時間')
+  })
+
+  it.each([['2d', '172800'], ['1.5h', '5400'], ['45m', '2700'], ['1h30m', '5400'], ['1d 12h', '129600'], ['0m', '0'], ['−2h', '-7200']])('asks for %j as %s seconds', async (typed, seconds) => {
+    const { dialog, user, writes, completed } = show(choosing(KPIS.leadTime))
+    await user.type(dialog.getByLabelText('Value'), typed)
+    await user.type(dialog.getByLabelText('Deadline'), '2027-03-31')
+    await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
+    await waitFor(() => expect(completed).toHaveLength(1))
+    expect(writes).toEqual([{ path: '/api/orgs/acme/units/app/targets', body: { kpi: 'lead-time', value: seconds, by: '2027-03-31' } }])
+  })
+
+  it('asks in seconds for a target changed from the one the card shows', async () => {
+    const { dialog, user, writes, completed } = show(editing(KPIS.leadTime, LEAD))
+    await user.clear(dialog.getByLabelText('Value'))
+    await user.type(dialog.getByLabelText('Value'), '3d')
+    await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
+    await waitFor(() => expect(completed).toHaveLength(1))
+    expect(writes).toEqual([{ path: '/api/orgs/acme/units/app/targets', body: { kpi: 'lead-time', value: '259200', by: '2027-03-31' } }])
+  })
+
+  it('keeps the seconds of a target when only its deadline changes, whatever the card rounded', async () => {
+    const { dialog, user, writes, completed } = show(editing(KPIS.leadTime, { ...LEAD, value: '5401' }))
+    expect(dialog.getByLabelText('Value')).toHaveValue('1.5h')
+    fireEvent.change(dialog.getByLabelText('Deadline'), { target: { value: '2027-04-30' } })
+    await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
+    await waitFor(() => expect(completed).toHaveLength(1))
+    expect(writes).toEqual([{ path: '/api/orgs/acme/units/app/targets', body: { kpi: 'lead-time', value: '5401', by: '2027-04-30' } }])
+  })
+
+  it.each(['172800', '2 days', '1h2h', '30m1h', '', 'd', '1.h', '--2d', '2d!'])('refuses %j with the way a duration is written, and sends nothing', async (typed) => {
+    const { dialog, user, writes } = show(choosing(KPIS.leadTime))
+    if (typed !== '') await user.type(dialog.getByLabelText('Value'), typed)
+    await user.type(dialog.getByLabelText('Deadline'), '2027-03-31')
+    expect(dialog.getByRole('button', { name: 'Ask for the change' })).toBeDisabled()
+    if (typed !== '') {
+      expect(dialog.getByText('Write days, hours and minutes, such as 2d, 1.5h, 1h 30m or 45m.')).toBeInTheDocument()
+      expect(dialog.getByLabelText('Value')).toHaveAttribute('aria-invalid', 'true')
+    }
+    fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement)
+    await flush()
+    expect(writes).toEqual([])
+  })
+
+  it('still reads a number of another KPI as a number', async () => {
+    const { dialog, user } = show(choosing(KPIS.leadTime, KPIS.activation))
+    expect(dialog.getByLabelText('Value')).toHaveAttribute('inputmode', 'text')
+    await user.selectOptions(dialog.getByLabelText('KPI'), 'activation')
+    expect(dialog.getByLabelText('Value')).toHaveAttribute('inputmode', 'decimal')
+    await user.type(dialog.getByLabelText('Value'), '2d')
+    expect(dialog.getByText('Write a number, with a dot and up to 6 digits after it.')).toBeInTheDocument()
   })
 })
 

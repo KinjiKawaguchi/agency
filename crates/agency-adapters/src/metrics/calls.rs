@@ -418,6 +418,35 @@ impl TeamRuntime for TimedRuntime {
         self.inner.offer_definition(definition);
     }
 
+    fn offer_figures(
+        &self,
+        team: &HostedTeam,
+        as_of: String,
+        figures: Vec<agency_proto::figures::KpiFigure>,
+    ) {
+        self.inner.offer_figures(team, as_of, figures);
+    }
+
+    fn offer_needs_below(&self, team: &HostedTeam, below: Vec<agency_proto::needs::NeedsBelow>) {
+        self.inner.offer_needs_below(team, below);
+    }
+
+    async fn takes_needs_below(&self, team: &HostedTeam) -> bool {
+        self.inner.takes_needs_below(team).await
+    }
+
+    fn offer_tickets_elsewhere(
+        &self,
+        team: &HostedTeam,
+        elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere>,
+    ) {
+        self.inner.offer_tickets_elsewhere(team, elsewhere);
+    }
+
+    async fn takes_tickets_elsewhere(&self, team: &HostedTeam) -> bool {
+        self.inner.takes_tickets_elsewhere(team).await
+    }
+
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.call("runtime view", self.inner.view(team)).await
     }
@@ -507,6 +536,20 @@ impl TeamRuntime for TimedRuntime {
             "runtime prioritize",
             self.inner
                 .prioritize(team, target, priority, by, by_participant),
+        )
+        .await
+    }
+
+    async fn move_ticket(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        target: &str,
+        status: agency_proto::view::WorkStatus,
+    ) -> Result<(), RuntimeError> {
+        self.call(
+            "runtime moveTicket",
+            self.inner.move_ticket(team, from, target, status),
         )
         .await
     }

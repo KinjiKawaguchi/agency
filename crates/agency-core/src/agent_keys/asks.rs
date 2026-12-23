@@ -157,6 +157,7 @@ mod tests {
             requests: vec![request],
             work: vec![],
             epics: vec![],
+            needs_members: None,
         }
     }
 
@@ -345,6 +346,7 @@ mod red_revoke_then_note {
             requests: vec![],
             work: vec![],
             epics: vec![],
+            needs_members: None,
         }
     }
 }

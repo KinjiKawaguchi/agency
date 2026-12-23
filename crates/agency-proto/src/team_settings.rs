@@ -7,6 +7,10 @@
 //! A harness that lists the feature `agentSettings` is also handed how its team and its agents work (agency#4633): the
 //! team's practices and each agent's job, brief and what it runs on, so that the files on its machine are no longer
 //! where they are written. A harness that does not list it is handed the settings without them, as before.
+//!
+//! A harness that lists the feature `workingSettings` is also handed its team's working settings (agency#5253): the
+//! sections of `units[].team.workingSettings` as the definition says them, which the harness checks section by section,
+//! and the node does not read inside. A harness that does not list it is handed none.
 use crate::agent_settings::RunsOn;
 use crate::conversation::HandedDefinition;
 use crate::ids::Id;
@@ -21,6 +25,10 @@ pub const APPLY_SETTINGS_OP: &str = "applySettings";
 /// The feature, in `Describe::features`, of a harness that takes a team's practices and its agents' settings in
 /// `applySettings`. Only such a harness is handed them: one that does not list it refuses a field it does not know.
 pub const AGENT_SETTINGS_FEATURE: &str = "agentSettings";
+
+/// The feature, in `Describe::features`, of a harness that takes its team's working settings in `applySettings`. Only
+/// such a harness is handed them: one that does not list it refuses a field it does not know.
+pub const WORKING_SETTINGS_FEATURE: &str = "workingSettings";
 
 /// The input of `applySettings`: the team's settings, and the definition they were worked out from.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -61,6 +69,12 @@ pub struct TeamSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub practices: Option<String>,
+    /// The team's working settings (`units[].team.workingSettings`), each section as the definition says it, which the
+    /// harness checks and the node does not read inside. Left out when the definition says none, and always for a
+    /// harness that does not list `WORKING_SETTINGS_FEATURE`.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    #[ts(optional, type = "Record<string, unknown>")]
+    pub working_settings: crate::working_settings::WorkingSettings,
 }
 
 /// One participant of the harness: its name there, and the member or agent of the org it is.

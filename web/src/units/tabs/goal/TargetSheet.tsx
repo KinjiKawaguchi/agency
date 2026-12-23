@@ -6,8 +6,11 @@ import { useApi } from '../../../api/context'
 import { ApiError } from '../../../api/errors'
 import { writeFailureText } from '../../../api/writeFailure'
 import { useI18n } from '../../../i18n'
+import { durationSeconds } from '../../../trends/durationText'
+import { formatKpiValue } from '../results/format'
 import { isCalendarDay, valueProblem, valueUnit } from './targetForm'
 import { targetChangeCalls, type TargetChangeAnswer, type TargetRequest } from './targetChanges'
+import '../../../i18n/areas/durationUnits'
 import '../../../i18n/areas/unitTargetEditor'
 import './targetSheet.css'
 
@@ -43,25 +46,30 @@ export default function TargetSheet(props: Props) {
 }
 
 function TargetForm({ org, unit, mode, onClose, onComplete }: Props) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const api = useApi()
   const ids = { kpi: useId(), value: useId(), day: useId(), unit: useId(), hint: useId() }
   const own = 'own' in mode ? mode.own : undefined
+  // The field opens with the target as the card writes it: a duration for a KPI in seconds, else the definition's own text.
+  const ownText = 'own' in mode ? (mode.kpi.unit === 'seconds' ? formatKpiValue(Number(mode.own.value), mode.kpi, locale, t.durationUnits) : mode.own.value) : ''
   const [kpiId, setKpiId] = useState(() => ('kpi' in mode ? mode.kpi.id : mode.choices[0]?.id))
-  const [value, setValue] = useState(own?.value ?? '') // stand-in-ok(device): the draft of a form the viewer fills in; an empty field is not a value of the node
+  const [value, setValue] = useState(ownText)
   // Stryker disable next-line StringLiteral: a date field takes no text that is not a day, so any other start is shown empty
   const [day, setDay] = useState(own?.by ?? '') // stand-in-ok(device): the draft of a form the viewer fills in; an empty field is not a value of the node
   const [isDayTouched, setIsDayTouched] = useState(false)
   const kpi = 'kpi' in mode ? mode.kpi : mode.choices.find((one) => one.id === kpiId)
-  const unitText = kpi === undefined ? undefined : valueUnit(kpi, t.unitTargetEditor.seconds)
+  const unitText = kpi === undefined ? undefined : valueUnit(kpi, t.unitTargetEditor.durationHint)
   const mutation = useMutation({
     mutationFn: (request: TargetRequest) => (request.kind === 'clear' ? api.calls(targetChangeCalls).clear(org, unit, request.input) : api.calls(targetChangeCalls).set(org, unit, request.input)),
     onSuccess: (answer, request) => onComplete(answer, request),
     retry: false,
   })
-  const problem = value === '' ? undefined : valueProblem(value)
-  const draft = kpi !== undefined && value !== '' && problem === undefined && isCalendarDay(day) ? { kpi: kpi.id, value, by: day } : undefined
-  const isChanged = own === undefined || value !== own.value || day !== own.by
+  const isDuration = kpi?.unit === 'seconds'
+  // What the definition holds: for a duration, its seconds (the target as it stands when the text was not touched, since the card rounds what it writes).
+  const sent = isDuration ? (own !== undefined && value === ownText ? own.value : durationSeconds(value, t.durationUnits)) : value
+  const problem = value === '' ? undefined : isDuration ? (sent === undefined ? 'duration' : undefined) : valueProblem(value)
+  const draft = kpi !== undefined && sent !== undefined && value !== '' && problem === undefined && isCalendarDay(day) ? { kpi: kpi.id, value: sent, by: day } : undefined
+  const isChanged = own === undefined || value !== ownText || day !== own.by
   const isRefused = mutation.error instanceof ApiError && (mutation.error.status === 403 || mutation.error.status === 404)
   const isLocked = mutation.isPending || isRefused
   const send = (request: TargetRequest) => { if (!isLocked) mutation.mutate(request) }
@@ -77,11 +85,11 @@ function TargetForm({ org, unit, mode, onClose, onComplete }: Props) {
       )}
       <label htmlFor={ids.value}>{t.unitTargetEditor.valueInput}</label>
       <div className="target-sheet-value">
-        <input id={ids.value} inputMode="decimal" autoComplete="off" value={value} disabled={isLocked} aria-invalid={problem !== undefined} aria-describedby={problem === undefined ? undefined : ids.hint}
+        <input id={ids.value} inputMode={isDuration ? 'text' : 'decimal'} autoComplete="off" value={value} disabled={isLocked} aria-invalid={problem !== undefined} aria-describedby={problem === undefined ? undefined : ids.hint}
           onChange={(event) => setValue(event.target.value)} />
         {unitText === undefined ? null : <span id={ids.unit} className="muted">{unitText}</span>}
       </div>
-      {problem === undefined ? null : <p id={ids.hint} className="target-sheet-error">{problem === 'trailingZero' ? t.unitTargetEditor.valueTrailingZero : t.unitTargetEditor.valueForm}</p>}
+      {problem === undefined ? null : <p id={ids.hint} className="target-sheet-error">{problem === 'trailingZero' ? t.unitTargetEditor.valueTrailingZero : problem === 'duration' ? t.unitTargetEditor.valueDuration : t.unitTargetEditor.valueForm}</p>}
       <label htmlFor={ids.day}>{t.unitTargetEditor.dayInput}</label>
       <input id={ids.day} type="date" value={day} disabled={isLocked} aria-invalid={isDayTouched && !isCalendarDay(day)} onChange={(event) => { setDay(event.target.value); setIsDayTouched(true) }} />
       {isDayTouched && !isCalendarDay(day) ? <p className="target-sheet-error">{t.unitTargetEditor.dayInvalid}</p> : null}

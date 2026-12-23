@@ -11,7 +11,7 @@ beforeAll(() => warmUnitPages())
 const NOW = new Date('2026-11-24T12:00:00Z')
 
 /** The Goal tab of the unit `app`, as the owner (`outcomes`) or as a viewer the node refuses the numbers to; `answer` stands in for the node's answer to an entry. */
-function open(options: { outcomes?: boolean; locale?: 'en' | 'ja'; answer?: () => Response | Promise<Response>; history?: () => Response | Promise<Response> } = {}) {
+function open(options: { outcomes?: boolean; unit?: string; locale?: 'en' | 'ja'; answer?: () => Response | Promise<Response>; history?: () => Response | Promise<Response> } = {}) {
   const node = createTestNode({ chart: 'goals', now: NOW, ...(options.outcomes === false ? {} : { outcomes: true }) })
   const sent: Array<{ method: string; body: string }> = []
   const client = createApiClient(async (request) => {
@@ -23,7 +23,7 @@ function open(options: { outcomes?: boolean; locale?: 'en' | 'ja'; answer?: () =
     if (isObservations && request.method === 'GET' && options.history !== undefined) return options.history()
     return node.handle(request)
   })
-  renderApp({ path: '/org/acme/app?tab=goal', locale: options.locale ?? 'en', node, client, enrolled: true })
+  renderApp({ path: `/org/acme/${options.unit ?? 'app'}?tab=goal`, locale: options.locale ?? 'en', node, client, enrolled: true })
   return sent
 }
 const card = async (name = 'Activation') => within(await screen.findByRole('article', { name }, { timeout: 5000 }))
@@ -79,6 +79,44 @@ describe('entering a number', () => {
     await user.click(kpi.getByRole('button', { name: 'Save' }))
     expect(await kpi.findByRole('alert')).toHaveTextContent('The number must be written with digits')
     expect(sent).toEqual([])
+  })
+
+  it('takes a KPI in seconds as a duration, as its card writes it, and sends the seconds', async () => {
+    const user = userEvent.setup()
+    const sent = open({ unit: 'dev' })
+    const kpi = await card('Lead time of a feature')
+    await user.click(await kpi.findByRole('button', { name: 'Enter a number' }))
+    const field = kpi.getByLabelText('Number')
+    expect(field).toHaveAttribute('placeholder', 'such as 2d, 1.5h, 45m')
+    expect(field).toHaveAttribute('inputmode', 'text')
+    await user.type(field, '1h30m')
+    await user.click(kpi.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(JSON.parse(sent[0]?.body ?? '{}')).toEqual({ kpi: 'lead-time', date: '2026-11-24', value: 5400 })
+    expect(await screen.findByText('Saved 1.5h for 2026-11-24.')).toBeInTheDocument()
+  })
+
+  it.each(['172800', '2 days', '1h2h', 'forty'])('says how a duration is written when %j is typed for a KPI in seconds, and sends nothing', async (typed) => {
+    const user = userEvent.setup()
+    const sent = open({ unit: 'dev' })
+    const kpi = await card('Lead time of a feature')
+    await user.click(await kpi.findByRole('button', { name: 'Enter a number' }))
+    await user.type(kpi.getByLabelText('Number'), typed)
+    await user.click(kpi.getByRole('button', { name: 'Save' }))
+    expect(await kpi.findByRole('alert')).toHaveTextContent('Write days, hours and minutes, such as 2d, 1.5h, 1h 30m or 45m.')
+    expect(sent).toEqual([])
+  })
+
+  it('has no hint for a KPI that is a number, and still says its own sentence for a value that is none', async () => {
+    const user = userEvent.setup()
+    open()
+    const kpi = await card()
+    await user.click(await kpi.findByRole('button', { name: 'Enter a number' }))
+    expect(kpi.getByLabelText('Number')).not.toHaveAttribute('placeholder')
+    expect(kpi.getByLabelText('Number')).toHaveAttribute('inputmode', 'decimal')
+    await user.type(kpi.getByLabelText('Number'), '2d')
+    await user.click(kpi.getByRole('button', { name: 'Save' }))
+    expect(await kpi.findByRole('alert')).toHaveTextContent('The number must be written with digits')
   })
 
   it.each([

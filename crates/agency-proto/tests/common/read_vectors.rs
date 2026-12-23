@@ -57,11 +57,26 @@ pub fn agent_call() -> serde_json::Value {
     })
 }
 
-/// The sample view of `testdata/teamview.sample.json` as a reader named `owner` is answered it.
+/// The sample view of `testdata/teamview.sample.json` as a reader named `owner` is answered it, without the parents and
+/// priorities its work items show (`parents`, `priority`, `effectivePriority`): a vector is the bytes of one answer and
+/// never changes, so the vectors made from this view are those of a view without the keys, and
+/// `view_tag_with_parents_vector` adds them itself.
 pub fn sample_answer() -> FederatedView {
+    use agency_proto::view::WorkItem;
     let text = include_str!("../../../../testdata/teamview.sample.json");
+    let sample: agency_proto::TeamView = serde_json::from_str(text).unwrap();
+    let work = sample
+        .work
+        .into_iter()
+        .map(|item| WorkItem {
+            parents: vec![],
+            priority: None,
+            effective_priority: None,
+            ..item
+        })
+        .collect();
     FederatedView {
-        view: serde_json::from_str(text).unwrap(),
+        view: agency_proto::TeamView { work, ..sample },
         viewer: Some("owner".into()),
         answers_for: vec![],
         may_message: false,

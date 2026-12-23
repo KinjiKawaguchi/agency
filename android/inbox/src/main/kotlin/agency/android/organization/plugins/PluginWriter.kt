@@ -25,6 +25,8 @@ internal class PluginWriter(private val org: String, private val unit: String, p
     private val plugins: UnitPlugins, private val specs: UnitPluginSpecs, private val writes: UnitPluginWrites) {
     private val isWriting = AtomicBoolean(false)
 
+    val offersRuleActions: Boolean get() = writes.offersRuleActions
+
     fun add(plugin: String, shown: List<PluginPanel>): PluginOutcome = exclusive {
         if (shown.any { isOwn(it, plugin) }) return@exclusive PluginOutcome.AlreadyAttached
         val panels = freshPanels() ?: return@exclusive PluginOutcome.NotRead

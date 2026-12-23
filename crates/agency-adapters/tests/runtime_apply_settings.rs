@@ -35,6 +35,7 @@ fn settings() -> ApplySettings {
             talk_custody: vec![Custody::Hardware],
             plan: None,
             practices: None,
+            working_settings: Default::default(),
         },
         definition: HandedDefinition(Signed::sign(Kind::Org, body, id("alice"), &root).unwrap()),
     }

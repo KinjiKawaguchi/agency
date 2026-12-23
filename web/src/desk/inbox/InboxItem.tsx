@@ -44,6 +44,7 @@ const PageItem = lazy(() => import('./places/PageItem'))
 /** One open request. A request with a page that is drawn has the page in its main area and the rest in its header (`PageItem`); any other is read as posts. */
 export function InboxItem(props: InboxItemProps) {
   const { explanation } = props.item.request
+  // Stryker disable next-line ConditionalExpression,EqualityOperator: the desk page asks the same question of the same cache for the open request before this is drawn, so the answer is there whether or not this asks
   const isRich = useRichRequests(explanation !== undefined)
   if (!isRich || !hasPageIn(explanation)) return <PostsItem {...props} />
   return (
@@ -64,9 +65,11 @@ function PostsItem({ me, item, draft, signing, conditions, onConditionsChange, o
   const box = useRef<HTMLDivElement>(null)
   const isBoxInView = useInView(box, isWide ? article : undefined)
   const [isSheetOpen, setIsSheetOpen] = useState(false)
+  // Stryker disable next-line ArrayDeclaration: a state setter is the same for the component's life, so a callback that depends on it is made once either way
   const closeSheet = useCallback(() => setIsSheetOpen(false), [])
   // An explanation replaced under an open box: the box closes, and the note is what is left to read.
   useEffect(() => {
+    // Stryker disable next-line ConditionalExpression: the buttons that open the box are disabled while an explanation is held, so the box is never open when it stops being held; closing it then would change nothing
     if (isHeld) setIsSheetOpen(false)
   }, [isHeld])
   return (

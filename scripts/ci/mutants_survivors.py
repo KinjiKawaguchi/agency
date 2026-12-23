@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """The survivors of the nightly mutants, kept in one open issue per area (agency#3083, agency#4922).
 
-    mutants_survivors.py issues --repo OWNER/NAME --head SHA [--rust DIR...] [--web FILE]
+    mutants_survivors.py issues --repo OWNER/NAME --head SHA --selection FILE [--rust DIR...] [--web FILE]
 
 `--rust` is the folders of the shards, each with its outcomes (`outcomes.json`) and the list of the mutants cargo-mutants made (`mutants.json`); `--web` is
 Stryker's `mutation.json`. A survivor is a mutant that no test noticed; a timeout and a mutant that was not confirmed by the tests of the whole workspace are named
 with them. A mutant a test caught, or one that does not build, is judged too. The mutants made are all those of the lines the night changed, the ones a shard had
 no time to run included: a run that is stopped at its limit writes the outcomes of those that ran, and its list still has the rest.
+
+`--selection` is the night's plan (`selection.json` of `mutants_nightly.py`): the files it took and how many mutants each makes. A shard that left no list
+(its job was lost, or stopped before cargo-mutants listed) may hold any mutant of any of them, so a file whose lists name fewer mutants than the plan counted is
+short, and no line of it is ticked that night: not on the ground that the run made no such mutant, and not on the ground that the one it caught was the line's
+only one. A survivor is still added, and a line whose mutant survived again is still unticked, since the shard that ran them said so. The summary names each
+short file. The files the night did not list in full are judged again the next night from their old base (`mutants_nightly.py state`).
 
 An area is a crate of `crates/` (agency-core, agency-proto, ...), the web client (`web/`), or else the first folder of the file's path. An area has one open issue,
 `test(<scope>): pin or name the surviving mutants of <area>`, with the label `mutants-area`, that lists its lines under their file as a task list. Only an issue
@@ -15,7 +21,10 @@ issue and files no other:
 
 - a survivor that is not listed is added under its file;
 - a listed line is ticked when its file is gone at the head, when the run caught that line's own mutant, or when the run made mutants of that line and that
-  mutant is not one of them (the line has no such mutant any more); a ticked line whose mutant survives again is unticked;
+  mutant is not one of them (the line has no such mutant any more), the last two only for a file of which every planned mutant was listed (see
+  `--selection`); a ticked line whose mutant survives again is unticked;
+- a listed line whose mutant the run could not confirm by the tests of the whole workspace is left as it is, ticked or not, unless that mutant also survived
+  or timed out: the run ran out of time, which says nothing of the tests;
 - a line the run made no mutant of is left as it is: a night makes mutants only of the lines `main` changed.
 
 An area with no open issue gets one, with the label, when it has a survivor. A night that judged nothing touches no issue.
@@ -33,7 +42,8 @@ from pathlib import Path
 from typing import Callable, NamedTuple
 
 MUTANT_NAME = re.compile(r'^(?P<file>[^:]+):(?P<line>\d+):(?P<column>\d+): (?P<change>.*)$')
-KINDS = {'MissedMutant': 'survived', 'Timeout': 'timed out', 'Unconfirmed': 'not confirmed by the tests of the whole workspace'}
+UNCONFIRMED = 'not confirmed by the tests of the whole workspace'
+KINDS = {'MissedMutant': 'survived', 'Timeout': 'timed out', 'Unconfirmed': UNCONFIRMED}
 CAUGHT = ('CaughtMutant', 'Unviable')
 WEB_KINDS = {'Survived': 'survived', 'Timeout': 'timed out'}
 WEB_CAUGHT = ('Killed', 'CompileError', 'RuntimeError', 'Ignored')
@@ -166,11 +176,14 @@ def render(issue: Issue) -> str:
     return '\n\n'.join(part for part in parts + [issue.after] if part) + '\n'
 
 
-def judged_item(item: Item, judged: list[Mutant], made: list[Mutant]) -> Item:
-    """A listed line after the run: open when its own mutant survived, ticked when it was caught or when the run made mutants of the line and not that one."""
+def judged_item(item: Item, judged: list[Mutant], made: list[Mutant], can_tick: bool) -> Item:
+    """A listed line after the run: open when its own mutant survived, ticked when it was caught or when the run made mutants of the line and not that one,
+    and as it was when its mutant was not confirmed. Where `can_tick` is false (a shard left no list of the file's mutants), only a survivor changes it."""
     own = [mutant for mutant in judged if item.names(mutant)]
-    if any(mutant.kind for mutant in own):
+    if any(mutant.kind not in ('', UNCONFIRMED) for mutant in own):
         return item._replace(ticked=False)
+    if not can_tick or any(mutant.kind == UNCONFIRMED for mutant in own):
+        return item
     if own:
         return item._replace(ticked=True)
     made_here = [mutant for mutant in made if mutant.line == item.line]
@@ -179,10 +192,10 @@ def judged_item(item: Item, judged: list[Mutant], made: list[Mutant]) -> Item:
     return item
 
 
-def judge(items: tuple[Item, ...], judged: list[Mutant], made: list[Mutant]) -> tuple[Item, ...]:
+def judge(items: tuple[Item, ...], judged: list[Mutant], made: list[Mutant], can_tick: bool) -> tuple[Item, ...]:
     """The listed lines of one file after a run that judged and made these of its mutants, with its new survivors added."""
     survivors = [mutant for mutant in judged if mutant.kind]
-    kept = tuple(judged_item(item, judged, made) for item in items)
+    kept = tuple(judged_item(item, judged, made, can_tick) for item in items)
     new = dict.fromkeys(Item(False, mutant.line, f'{mutant.change} ({mutant.kind})') for mutant in sorted(survivors)
                         if not any(item.names(mutant) for item in items))
     return tuple(sorted(kept + tuple(new), key=lambda item: item.line))
@@ -195,8 +208,8 @@ def by_file(mutants: list[Mutant]) -> dict[str, list[Mutant]]:
     return found
 
 
-def updated(issue: Issue, mutants: list[Mutant], is_gone: Callable[[str], bool], made: list[Mutant] = ()) -> Issue:
-    """The issue after a run that judged and made these mutants of its area; a listed file that is gone has all its lines ticked."""
+def updated(issue: Issue, mutants: list[Mutant], is_gone: Callable[[str], bool], made: list[Mutant] = (), short: frozenset[str] = frozenset()) -> Issue:
+    """The issue after a run that judged and made these mutants of its area; a listed file that is gone has all its lines ticked, and a file in `short` none."""
     judged, listed = by_file(mutants), by_file(list(made))
     files = {}
     for file in set(issue.files) | {mutant.file for mutant in mutants if mutant.kind}:
@@ -204,7 +217,7 @@ def updated(issue: Issue, mutants: list[Mutant], is_gone: Callable[[str], bool],
         if file in issue.files and is_gone(file):
             files[file] = tuple(item._replace(ticked=True) for item in items)
         else:
-            files[file] = judge(items, judged.get(file, []), listed.get(file, []))
+            files[file] = judge(items, judged.get(file, []), listed.get(file, []), file not in short)
     return issue._replace(files=files)
 
 
@@ -237,18 +250,18 @@ class Gh:
     def is_gone(self, file: str) -> bool:
         return not self.run(['git', 'ls-tree', '--name-only', self.head, '--', file]).strip()
 
-    def keep(self, area: str, mutants: list[Mutant], issue: tuple[int, str] | None, made: list[Mutant] = ()) -> str | None:
+    def keep(self, area: str, mutants: list[Mutant], issue: tuple[int, str] | None, made: list[Mutant] = (), short: frozenset[str] = frozenset()) -> str | None:
         """Edits the area's open issue for this run's mutants, or opens one when there is none and a mutant survived; says what it did."""
         title = title_of(area)
         if issue is None:
             if not any(mutant.kind for mutant in mutants):
                 return None
-            body = render(updated(Issue(INTRO, {}, DONE), mutants, self.is_gone, made))
+            body = render(updated(Issue(INTRO, {}, DONE), mutants, self.is_gone, made, short))
             self.run(['gh', 'issue', 'create', '--repo', self.repo, '--title', title, '--label', LABEL, '--body', body])
             return f'opened: {title}'
         number, body = issue
         before = parse_body(body)
-        after = updated(before, mutants, self.is_gone, made)
+        after = updated(before, mutants, self.is_gone, made, short)
         if render(after) == render(before):
             return f'unchanged #{number}: {title}'
         self.run(['gh', 'issue', 'edit', str(number), '--repo', self.repo, '--body', render(after)])
@@ -276,15 +289,37 @@ def collect(rust: list[str], web: str | None) -> tuple[list[Mutant], list[Mutant
     return judged, made
 
 
+def planned_counts(selection: dict) -> dict[str, int]:
+    """How many mutants the night planned for each file it took."""
+    return {path: selection['counts'][path] for path in selection['taken']}
+
+
+def short_files(planned: dict[str, int], made: list[Mutant]) -> dict[str, tuple[int, int]]:
+    """The planned files whose lists name fewer mutants than the plan counted, with the two numbers: a shard that left no list may hold the rest."""
+    listed: dict[str, int] = {}
+    for mutant in made:
+        listed[mutant.file] = listed.get(mutant.file, 0) + 1
+    return {path: (listed.get(path, 0), count) for path, count in sorted(planned.items()) if listed.get(path, 0) < count}
+
+
+def short_note(short: dict[str, tuple[int, int]]) -> str:
+    """The line of the summary that says no line of these files was ticked, and why."""
+    files = ', '.join(f'`{path}` ({listed} of {planned})' for path, (listed, planned) in short.items())
+    return ('No line is ticked in the files below, since the lists of the shards name fewer mutants than the night planned (a shard left no list): '
+            f'{files}. They are judged again the next night.')
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument('command', choices=['issues'])
     parser.add_argument('--repo', required=True)
     parser.add_argument('--head', required=True)
+    parser.add_argument('--selection', required=True)
     parser.add_argument('--rust', nargs='*', default=[])
     parser.add_argument('--web')
     arguments = parser.parse_args(argv)
     mutants, made = collect(arguments.rust, arguments.web)
+    short = short_files(planned_counts(json.loads(Path(arguments.selection).read_text(encoding='utf-8'))), made)
     if mutants:
         gh = Gh(arguments.repo, arguments.head, shell)
         issues = gh.open_issues()
@@ -295,9 +330,11 @@ def main(argv: list[str] | None = None) -> int:
         for mutant in made:
             made_by_area.setdefault(area_of(mutant.file), []).append(mutant)
         for area in sorted(set(by_area) | set(issues)):
-            said = gh.keep(area, by_area.get(area, []), issues.get(area), made_by_area.get(area, []))
+            said = gh.keep(area, by_area.get(area, []), issues.get(area), made_by_area.get(area, []), frozenset(short))
             if said:
                 print(said)
+    if short:
+        print(short_note(short))
     print(f'{sum(1 for mutant in mutants if mutant.kind)} survivors of {len(mutants)} judged')
     return 0
 

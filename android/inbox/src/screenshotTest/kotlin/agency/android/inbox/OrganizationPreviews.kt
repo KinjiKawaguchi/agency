@@ -6,6 +6,14 @@ import android.content.res.Configuration
 import agency.android.client.organization.*
 import agency.android.client.node.Failure
 import agency.android.organization.*
+import agency.android.client.organization.custody.HeldTalkCustody
+import agency.android.client.organization.custody.TalkCustodyRead
+import agency.android.organization.state.TalkCustodyCard
+import agency.android.organization.state.TalkCustodyControls
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
@@ -44,3 +52,17 @@ private val organizationReady = Reading.Complete(listOf(
 @Composable fun OrganizationEnglish() = ShowOrganization(Reading.Complete(listOf(
     treeBranch("acme", "Acme", ChartRead.Ready(treeChart("acme", listOf(treeUnit("root", "Product"), treeUnit("app", "App", "root"))))),
 )))
+
+private fun custodyControls(read: TalkCustodyRead?, held: HeldTalkCustody? = null) = TalkCustodyControls(read, held, null, false, {}, {})
+
+@Composable private fun ShowTalkCustody(cards: List<Pair<List<String>?, TalkCustodyControls>>) {
+    InboxTheme { Surface(Modifier.fillMaxSize()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        cards.forEach { (custody, controls) -> TalkCustodyCard(custody, controls, OrganizationWords.forLanguage("ja")) }
+    } } }
+}
+
+/** The card as the org says nothing, as browsers are let in, and while a change waits for the root key. */
+@PreviewTest @PhonePreviews @Composable fun OrganizationTalkCustody() = ShowTalkCustody(listOf(
+    null to custodyControls(TalkCustodyRead.Ready(null)),
+    listOf("hardware", "browser") to custodyControls(TalkCustodyRead.Ready(null)),
+    listOf("hardware") to custodyControls(TalkCustodyRead.Ready(null), HeldTalkCustody("1", true))))

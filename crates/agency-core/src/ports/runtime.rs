@@ -10,6 +10,7 @@ use agency_proto::runtime::{Describe, RuntimeError, WriteId};
 use agency_proto::runtime_members::RuntimeMembers;
 use agency_proto::team_settings::{ApplySettings, SettingsApplied};
 use agency_proto::tickets::Tickets;
+use agency_proto::view::WorkStatus;
 use agency_proto::{Id, RuntimeDecision, TeamView, Timestamp, TokenUsage};
 use async_trait::async_trait;
 
@@ -24,6 +25,33 @@ pub trait TeamRuntime: Send + Sync {
     /// The org's definition this node holds now (the root's latest version), offered before a read of a team, for
     /// the runtime to be handed with its next `view` (agency#2834). A runtime that takes none ignores it.
     fn offer_definition(&self, definition: std::sync::Arc<agency_proto::org::SignedOrg>);
+    /// The latest figure of each KPI the team's plan aims at, as of `as_of`, offered before a read of the team, for the
+    /// runtime to be handed with its next `view` when it lists `figures` (`FIGURES_FEATURE`). A runtime that takes none
+    /// ignores it. What is offered replaces what was offered for the team.
+    fn offer_figures(
+        &self,
+        team: &HostedTeam,
+        as_of: String,
+        figures: Vec<agency_proto::figures::KpiFigure>,
+    );
+    /// What the views of the teams below the team's unit say of members they need, offered before a read of the team, for the
+    /// runtime to be handed with its next `view` when it lists `needsMembersBelow` (`NEEDS_BELOW_FEATURE`). A runtime that
+    /// takes none ignores it. What is offered replaces what was offered for the team; an empty list offers nothing.
+    fn offer_needs_below(&self, team: &HostedTeam, below: Vec<agency_proto::needs::NeedsBelow>);
+    /// Whether the team's runtime would be handed the teams below that need members: it lists `needsMembersBelow`. The node reads the
+    /// views of the teams below only when it would, so that a runtime that takes none does not make a read of its team wait on them.
+    async fn takes_needs_below(&self, team: &HostedTeam) -> bool;
+    /// The tickets the live sessions of the org's other teams work on, offered before a read of the team, for the runtime to be
+    /// handed with its next `view` when it lists `ticketsElsewhere` (`TICKETS_ELSEWHERE_FEATURE`). A runtime that takes none
+    /// ignores it. What is offered replaces what was offered for the team; an empty list offers nothing.
+    fn offer_tickets_elsewhere(
+        &self,
+        team: &HostedTeam,
+        elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere>,
+    );
+    /// Whether the team's runtime would be handed the tickets worked on elsewhere: it lists `ticketsElsewhere`. The node reads the
+    /// views of the other teams for it only when it would, so that a runtime that takes none does not make a read of its team wait.
+    async fn takes_tickets_elsewhere(&self, team: &HostedTeam) -> bool;
     /// The team's view as its people read it: the open requests whose turn is the addressee's only.
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError>;
     /// The team's view with the open requests in both turns (`Request::waiting`), for an agent's own tools only. A
@@ -89,6 +117,17 @@ pub trait TeamRuntime: Send + Sync {
         priority: PriorityChoice,
         by: &Id,
         by_participant: Option<&str>,
+    ) -> Result<(), RuntimeError>;
+
+    /// Moves the ticket `target` names (its `moveWith`) to `status` on the board, for the agent `from`, which the node
+    /// has checked holds the team's unit by a delegation of it or in a delegation's reach. A runtime that cannot move tickets answers 404, as a `PartialRuntime` that
+    /// does not implement it does.
+    async fn move_ticket(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        target: &str,
+        status: WorkStatus,
     ) -> Result<(), RuntimeError>;
 
     /// Makes one ticket on the team's board, as `ticket.by` (the team's owner), and gives its item reference. The

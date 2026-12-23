@@ -33,6 +33,9 @@ struct RequestDetailScreen: View {
     @State private var boxBottom: CGFloat?
     /// The sheet that is up: the box to decide the bar opened, or the confirmation of what is about to be sent.
     @State private var sheet: ActiveSheet?
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    /// The confirmation that is up over the box sheet, when the decision was made from the box in it: cancelling it shows the box again.
+    @State private var confirmationOverBox: PendingConfirmation?
     /// The owner ticked "次回から、この確認を表示しない" on the confirmation that is up.
     @State private var skipsNext = false
     /// The explanation the owner was shown when the request was opened, or when they last said they had read a new one; `nil` until the request has been read.
@@ -44,6 +47,11 @@ struct RequestDetailScreen: View {
     private var isHeld: Bool {
         guard let watch, let item = store.item(itemID) else { return false }
         return watch.isHeld(now: store.explanation(of: item))
+    }
+
+    private struct PendingConfirmation: Identifiable {
+        let reply: DeskReply
+        var id: String { "confirm" }
     }
 
     private enum ActiveSheet: Identifiable {
@@ -60,7 +68,9 @@ struct RequestDetailScreen: View {
 
     var body: some View {
         Group {
-            if let item = store.item(itemID), let page = pageToShow(in: item) {
+            if let item = store.item(itemID), let rule = item.ruleRequest {
+                ScrollView { RuleRequestDetail(item: item, rule: rule).padding(Theme.gutter) }
+            } else if let item = store.item(itemID), let page = pageToShow(in: item) {
                 pageScreen(item, page: page)
             } else if layout.hasBoxColumn, let item = store.item(itemID) {
                 columns(item)
@@ -75,6 +85,8 @@ struct RequestDetailScreen: View {
             watch = ExplanationWatch(seeing: store.explanation(of: item))
         }
         .environment(\.noteVoice, voice)
+        // A send that failed is felt once, whichever box says it.
+        .haptic(trigger: failure) { HapticMoment.failureAppeared(from: $0, to: $1) }
     }
 
     // MARK: The widest layout: the request, and the box to decide in a column of its own
@@ -137,7 +149,7 @@ struct RequestDetailScreen: View {
             onPick: { store.toggleOption($0, for: itemID) },
             onDecide: { decide(item) },
             onComment: { comment() },
-            onJumpToFirst: { withAnimation { proxy?.scrollTo(RequestDetail.firstPostID, anchor: .top) } },
+            onJumpToFirst: { withAnimation(Motion.scroll(reducesMotion: reducesMotion)) { proxy?.scrollTo(RequestDetail.firstPostID, anchor: .top) } },
             onPlace: { store.setPlace($0, for: itemID) }
         )
         // Looking at a request is seeing its replies; one that comes while it is open is seen too.
@@ -196,7 +208,7 @@ struct RequestDetailScreen: View {
     private func sheetContent(_ active: ActiveSheet) -> some View {
         switch active {
         case .box: boxSheet
-        case .confirm(let reply): confirmSheet(reply)
+        case .confirm(let reply): confirmSheet(reply) { sheet = nil }
         }
     }
 
@@ -225,24 +237,27 @@ struct RequestDetailScreen: View {
                 ToolbarItem(placement: .cancellationAction) { Button(Ja.InboxItem.close) { sheet = nil } }
             }
         }
+        // A decision made from the box in this sheet is confirmed over it, so that cancelling shows the box the owner came from.
+        .sheet(item: $confirmationOverBox) { pending in confirmSheet(pending.reply) { confirmationOverBox = nil } }
         .presentationDetents([.large])
         .roundSheet()
     }
 
     @ViewBuilder
-    private func confirmSheet(_ reply: DeskReply) -> some View {
+    private func confirmSheet(_ reply: DeskReply, onCancel: @escaping () -> Void) -> some View {
         if let item = store.item(itemID) {
             ConfirmSheet(
                 summary: ConfirmationSummary(item: item, reply: reply), skipsNext: $skipsNext,
                 onSend: {
                     // An explanation that was replaced while the confirmation was up is not signed on: the sheet closes and the notice is what is left.
-                    guard !isHeld else { sheet = nil; return }
+                    guard !isHeld else { sheet = nil; confirmationOverBox = nil; return }
                     // The checkbox and the setting are one value: ticking it here turns the confirmation off, and the setting turns it back on.
                     if skipsNext { store.confirmation.set(isRequired: false) }
                     sheet = nil
+                    confirmationOverBox = nil
                     Task { await send(reply) }
                 },
-                onCancel: { sheet = nil }
+                onCancel: onCancel
             )
             .presentationDetents([.medium, .large])
             .roundSheet()
@@ -280,7 +295,7 @@ struct RequestDetailScreen: View {
         if store.confirmation.isRequired || watch?.isConfirmationForced == true {
             watch?.confirmationShown()
             skipsNext = false
-            sheet = .confirm(reply)
+            if case .box = sheet { confirmationOverBox = PendingConfirmation(reply: reply) } else { sheet = .confirm(reply) }
         } else {
             Task { await send(reply) }
         }

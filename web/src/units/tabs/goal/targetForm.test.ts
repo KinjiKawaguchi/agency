@@ -35,7 +35,7 @@ describe('the day of a target', () => {
 describe('the unit a value is written in', () => {
   const kpi = (extra: Record<string, string>): Kpi => ({ id: 'k', label: 'K', kind: 'product', goodWhen: 'higher', ...extra } as Kpi)
 
-  it('is what the definition gives: a percent sign, a times sign, the currency code, the word for seconds', () => {
+  it('is what the definition gives: a percent sign, a times sign, the currency code, the hint for a duration', () => {
     expect(valueUnit(kpi({ unit: 'percent' }), 'seconds')).toBe('%')
     expect(valueUnit(kpi({ unit: 'ratio' }), 'seconds')).toBe('×')
     expect(valueUnit(kpi({ unit: 'money', currency: 'JPY' }), 'seconds')).toBe('JPY')

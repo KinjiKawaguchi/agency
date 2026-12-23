@@ -22,9 +22,12 @@ data class InboxListState(
     val seen: SeenReplies = SeenReplies(), val selected: String? = null,
 ) {
     fun open(entry: InboxEntry): InboxListState = copy(seen = seen.open(entry), selected = entry.key)
+
+    /** The list with exactly these conditions, no group folded and nothing open. */
+    fun showing(conditions: InboxConditions): InboxListState = copy(conditions = conditions, folded = emptySet(), selected = null)
 }
 
-/** The header and conditions stay above the independently scrolling list. */
+/** The header and conditions stay above the independently scrolling list. [asked] replaces the conditions once, and [onAskedShown] says it was taken. */
 @Composable
 fun InboxScreen(
     read: InboxReading, ui: InboxListState, onChange: (InboxListState) -> Unit,
@@ -33,6 +36,7 @@ fun InboxScreen(
     recent: RecentDecisionGroup? = null,
     /** What the org's names say for the held changes; none while they are being read (the node's own words stand). */
     heldNames: agency.android.client.held.HeldNames? = agency.android.client.held.HeldNames.NONE,
+    asked: InboxConditions? = null, onAskedShown: () -> Unit = {},
 ) {
     val language = LocalConfiguration.current.locales[0].language
     val words = remember(language) { InboxWords.forLanguage(language) }
@@ -42,8 +46,12 @@ fun InboxScreen(
     val entries = remember(snapshot, words, decided, heldNames) { snapshot?.entries(words, heldNames)?.filterNot { entry ->
         entry.request?.let { decided.hides(RequestKey(entry.org, checkNotNull(entry.team), it.id), it) } == true
     } }
-    LaunchedEffect(snapshot) {
-        if (entries != null) onChange(ui.copy(seen = ui.seen.receive(entries)))
+    // One change for both: each writes the whole state, so two of them after one drawing would lose the first.
+    LaunchedEffect(snapshot, asked) {
+        if (entries == null && asked == null) return@LaunchedEffect
+        val received = if (entries == null) ui else ui.copy(seen = ui.seen.receive(entries))
+        onChange(if (asked == null) received else received.showing(asked))
+        if (asked != null) onAskedShown()
     }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(words.text("title"), fontSize = 26.sp, modifier = Modifier.semantics { heading() })

@@ -174,6 +174,41 @@ async fn the_phone_approves_letting_browsers_write_and_the_node_signs_it() {
     assert!(alice.root_keys.prompts().iter().all(|one| !one.contains("browsers")), "no presence prompt");
 }
 
+/// Once the node signs a held change on an approval, the owner's devices are told so once: which device approved it, the
+/// version it signed, and what the change was (the node does not hide titles).
+#[tokio::test]
+async fn the_owner_is_told_once_that_a_device_approved_a_held_change_and_what_it_was() {
+    use agency_core::notice::NoticeKind;
+    use agency_core::push::notify_waiting;
+    let (alice, phone, _, _) = ready().await;
+    let token = json!({ "token": "ab12".repeat(16), "environment": "sandbox", "label": "iPhone", "events": ["root"] });
+    let (status, answer) = call(&alice, "/api/push/tokens", Some(token)).await;
+    assert_eq!(status, 200, "{answer}");
+    notify_waiting(&alice.node).await.unwrap();
+    let handle = hold_browsers(&alice);
+    let signed_in = approve(&alice, &handle, &phone).await.unwrap();
+    notify_waiting(&alice.node).await.unwrap();
+    notify_waiting(&alice.node).await.unwrap();
+    let told: Vec<NoticeKind> = alice
+        .notifier
+        .0
+        .lock()
+        .unwrap()
+        .sent
+        .iter()
+        .map(|(_, notice)| notice.kind.clone())
+        .filter(|kind| matches!(kind, NoticeKind::RootApproved { .. }))
+        .collect();
+    assert_eq!(told.len(), 1, "once: {told:?}");
+    let NoticeKind::RootApproved { org, device, version, what, .. } = &told[0] else {
+        unreachable!()
+    };
+    assert_eq!(org, &id("acme"));
+    assert_eq!(device, &phone.public().device_id());
+    assert_eq!(*version, signed_in);
+    assert!(what.is_some(), "the change is named where titles are not hidden: {told:?}");
+}
+
 /// The node's table decides, by the change it holds: a browser never approves what lets browsers write.
 #[tokio::test]
 async fn a_browser_never_approves_letting_browsers_write() {
@@ -185,6 +220,30 @@ async fn a_browser_never_approves_letting_browsers_write() {
     }
     assert_eq!(written_by(&alice), None);
     assert_eq!(waiting(&alice).len(), 1, "it still waits");
+}
+
+/// A refusal for want of custody names the custody the change needs, and the node's log keeps it with the org, the device
+/// and the reason.
+#[tokio::test]
+async fn a_refused_approval_names_the_custody_it_needs_and_is_logged() {
+    let (alice, _, browser, _) = ready().await;
+    let handle = hold_browsers(&alice);
+    let error = approve(&alice, &handle, &browser).await.unwrap_err();
+    assert_eq!(
+        error.message,
+        "this change is approved only from a device whose key is kept as hardware"
+    );
+    let log = std::fs::read_to_string(alice.data_dir().join("logs/node.jsonl")).unwrap();
+    let said = format!(
+        "refused an approval of a held change of acme from device {}: {}",
+        browser.public().device_id(),
+        error.message
+    );
+    let logged = log
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .any(|line| line["level"] == "warn" && line["message"] == said.as_str());
+    assert!(logged, "{log}");
 }
 
 /// The device rule applied to the approver: removing a browser of alice's, sent from her laptop (a file key, which
@@ -363,7 +422,7 @@ async fn a_kind_off_the_table_is_never_signed_on_an_approval() {
 
 /// At most so many approvals of an org are looked at in a minute, refused ones included.
 #[tokio::test]
-async fn approvals_are_limited_in_a_minute() {
+async fn approvals_are_limited_in_a_minute_and_looked_at_again_once_it_passed() {
     let (alice, _, browser, _) = ready().await;
     let handle = hold_browsers(&alice);
     for _ in 0..MOST_APPROVALS_PER_MINUTE {
@@ -372,6 +431,11 @@ async fn approvals_are_limited_in_a_minute() {
     }
     let error = approve(&alice, &handle, &browser).await.unwrap_err();
     assert_eq!(error.kind, ErrorKind::TooMany, "{error:?}");
+    alice
+        .clock
+        .advance(agency_proto::clock::Duration::seconds(60));
+    let error = approve(&alice, &handle, &browser).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Forbidden, "a minute on: {error:?}");
 }
 
 /// The routes: `/api/me` tells the owner that the node takes approvals (`rootApprovals`, empty before any), the owner

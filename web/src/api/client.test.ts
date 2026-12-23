@@ -141,3 +141,17 @@ describe('the write token, which changes each time the node starts', () => {
     }
   })
 })
+
+describe('a read', () => {
+  it('asks for JSON, and its request is not cancelled by itself', async () => {
+    const requests: Request[] = []
+    const node = createTestNode()
+    const api = createApiClient((request) => {
+      requests.push(request)
+      return node.handle(request)
+    })
+    await api.me()
+    expect(requests.at(-1)?.headers.get('accept')).toBe('application/json')
+    expect(requests.at(-1)?.signal.aborted).toBe(false)
+  })
+})

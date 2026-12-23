@@ -30,10 +30,13 @@ import java.time.LocalDate
  * whose numbers they are, each card also carries the latest number of its KPI and its course, from the reading the Results tab makes ([outcomes]);
  * with no reading given, or one the node refused, no number is drawn. For the owner toward a node that takes target changes ([targets]), the tab also offers to set a target, to
  * change or take out the unit's own, and says what waits for the root key. [openedSheet] is the sheet the tab opens with (none: the tab opens closed).
+ * Under the targets come the units below, each opened by [onOpenBelow]. An org with no KPI is told what a KPI and a target are instead:
+ * only the owner's read of the definition ([targets]) can say there is none, since the chart lists just the KPIs some unit has a target for.
  */
 @Composable
 internal fun UnitGoalPanel(chart: OrganizationChart, unit: String, plugins: agency.android.organization.plugins.PluginsReading? = null,
-    outcomes: OutcomesReading? = null, numbers: NumberControls? = null, targets: TargetControls? = null, openedSheet: SheetMode? = null) {
+    outcomes: OutcomesReading? = null, numbers: NumberControls? = null, targets: TargetControls? = null, openedSheet: SheetMode? = null,
+    onOpenBelow: (String) -> Unit = {}) {
     val locale = LocalConfiguration.current.locales[0]
     val words = remember(locale) { OrganizationWords.forLanguage(locale.language) }
     val format = remember(locale, words) { GoalFormat(locale, words) }
@@ -49,11 +52,15 @@ internal fun UnitGoalPanel(chart: OrganizationChart, unit: String, plugins: agen
             if (choices.isNotEmpty()) OutlinedButton({ sheet = SheetMode.New(choices) }, Modifier.testTag("target-new")) { Text(words.text("goal.edit.setTarget")) }
         }
         val opened = sheet
-        if (targets != null && opened != null) key(opened) { TargetSheet(unitLabel, opened, targets, words) { sheet = null } }
+        if (targets != null && opened != null) key(opened) { TargetSheet(unitLabel, opened, targets, words, format) { sheet = null } }
         targets?.let { controls ->
             TargetNotices(controls.held, { controls.kpi(it, chart.kpis) }, own, words, format, locale.language == "ja")
         }
-        if (goals.isEmpty()) NoGoals(words) else {
+        val rules = agency.android.organization.plugins.rulesOfReading(plugins, unit)
+        val hasNoKpi = chart.kpis.isEmpty() && targets?.hasNoKpi == true
+        if (hasNoKpi) {
+            if (rules.isEmpty()) NoKpi(words)
+        } else if (goals.isEmpty()) NoGoals(words) else {
             Muted(words.text("goal.scope"))
             GoalNumbersNote(outcomes, words)
             goals.forEach { goal ->
@@ -64,7 +71,7 @@ internal fun UnitGoalPanel(chart: OrganizationChart, unit: String, plugins: agen
             }
             if (goals.any { it.above != null }) Muted(words.text("goal.aboutAbove"), Modifier.testTag("goal-about-above"))
         }
-        val rules = agency.android.organization.plugins.rulesOfReading(plugins, unit)
+        if (!hasNoKpi) TargetsBelow(remember(chart, unit) { unitsBelowOf(chart, unit) }, words, onOpenBelow)
         if (rules.isNotEmpty()) agency.android.organization.plugins.RulesToKeepSection(rules, chart, goals.isNotEmpty(), words)
     }
 }
@@ -76,6 +83,14 @@ internal class CardEdit(val isEnabled: Boolean, val onEdit: () -> Unit)
 private fun NoGoals(words: OrganizationWords) = Column(Modifier.testTag("goal-empty"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Text(words.text("goal.empty.title"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
     Muted(words.text("goal.empty.text"))
+}
+
+/** The org shares no KPI yet, so there is nothing a unit could have a target for. */
+@Composable
+private fun NoKpi(words: OrganizationWords) = Column(Modifier.testTag("goal-no-kpi"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Muted(words.text("goal.empty.title"))
+    Text(words.text("goal.noKpi.title"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+    Muted(words.text("goal.noKpi.text"))
 }
 
 @Composable

@@ -12,6 +12,7 @@ use agency_proto::runtime::{Describe, RuntimeError, WriteId};
 use agency_proto::runtime_members::RuntimeMembers;
 use agency_proto::team_settings::{ApplySettings, SettingsApplied, APPLY_SETTINGS_OP};
 use agency_proto::tickets::Tickets;
+use agency_proto::view::WorkStatus;
 use agency_proto::{Id, RuntimeDecision, TeamView, Timestamp, TokenUsage};
 use async_trait::async_trait;
 
@@ -23,6 +24,27 @@ use async_trait::async_trait;
 #[async_trait]
 pub trait PartialRuntime: Send + Sync {
     fn offer_definition(&self, _definition: std::sync::Arc<agency_proto::org::SignedOrg>) {}
+    fn offer_figures(
+        &self,
+        _team: &HostedTeam,
+        _as_of: String,
+        _figures: Vec<agency_proto::figures::KpiFigure>,
+    ) {
+    }
+    fn offer_needs_below(&self, _team: &HostedTeam, _below: Vec<agency_proto::needs::NeedsBelow>) {}
+    async fn takes_needs_below(&self, _team: &HostedTeam) -> bool {
+        true
+    }
+    fn offer_tickets_elsewhere(
+        &self,
+        _team: &HostedTeam,
+        _elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere>,
+    ) {
+    }
+    /// A runtime that keeps nothing of what it is offered makes no read of the other teams for it.
+    async fn takes_tickets_elsewhere(&self, _team: &HostedTeam) -> bool {
+        false
+    }
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError>;
     async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.view(team).await
@@ -101,6 +123,16 @@ pub trait PartialRuntime: Send + Sync {
             status: 404,
             message: "the team runtime does not take new tickets".into(),
         })
+    }
+
+    async fn move_ticket(
+        &self,
+        _team: &HostedTeam,
+        _from: &str,
+        _target: &str,
+        _status: WorkStatus,
+    ) -> Result<(), RuntimeError> {
+        Err(not_offered(agency_proto::agent_tools::MOVE_TICKET_OP))
     }
 
     async fn message(
@@ -206,6 +238,35 @@ impl<T: PartialRuntime> TeamRuntime for T {
         PartialRuntime::offer_definition(self, definition)
     }
 
+    fn offer_figures(
+        &self,
+        team: &HostedTeam,
+        as_of: String,
+        figures: Vec<agency_proto::figures::KpiFigure>,
+    ) {
+        PartialRuntime::offer_figures(self, team, as_of, figures)
+    }
+
+    fn offer_needs_below(&self, team: &HostedTeam, below: Vec<agency_proto::needs::NeedsBelow>) {
+        PartialRuntime::offer_needs_below(self, team, below)
+    }
+
+    async fn takes_needs_below(&self, team: &HostedTeam) -> bool {
+        PartialRuntime::takes_needs_below(self, team).await
+    }
+
+    fn offer_tickets_elsewhere(
+        &self,
+        team: &HostedTeam,
+        elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere>,
+    ) {
+        PartialRuntime::offer_tickets_elsewhere(self, team, elsewhere)
+    }
+
+    async fn takes_tickets_elsewhere(&self, team: &HostedTeam) -> bool {
+        PartialRuntime::takes_tickets_elsewhere(self, team).await
+    }
+
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         PartialRuntime::view(self, team).await
     }
@@ -302,6 +363,16 @@ impl<T: PartialRuntime> TeamRuntime for T {
         wait_seconds: u32,
     ) -> Result<agency_proto::conversation::ConversationFeed, RuntimeError> {
         PartialRuntime::conversation(self, team, after, limit, wait_seconds).await
+    }
+
+    async fn move_ticket(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        target: &str,
+        status: WorkStatus,
+    ) -> Result<(), RuntimeError> {
+        PartialRuntime::move_ticket(self, team, from, target, status).await
     }
 
     async fn ask(&self, team: &HostedTeam, from: &str, ask: Ask) -> Result<Asked, RuntimeError> {
@@ -446,5 +517,126 @@ mod tests {
                 Some(Err(404))
             );
         }
+    }
+
+    #[test]
+    fn a_partial_runtime_answers_each_write_it_does_not_implement_as_one_that_does_not_list_it() {
+        use agency_proto::agent_message::{MessageFromAgent, RuntimeMessageFromAgent};
+        use agency_proto::conversation::RuntimeMessage;
+        use agency_proto::message::Message;
+        use agency_proto::org::{OrgDefinition, Root};
+        use agency_proto::{AccountKey, EnvelopeId, Kind, Signed};
+        let id = |text: &str| Id::parse(text).expect("an id");
+        let team = HostedTeam::new(
+            id("acme"),
+            id("app"),
+            id("alice"),
+            RuntimeCommand::of(vec![]),
+        );
+        let key = AccountKey::from_seed([1; 32]);
+        let at = "2026-12-01T12:00:00Z";
+        let expires_at = Timestamp::parse(at).expect("a time");
+        let definition = Signed::sign(
+            Kind::Org,
+            OrgDefinition::new(
+                id("acme"),
+                "Acme".into(),
+                Root::new(id("alice"), key.public()),
+                at.into(),
+            ),
+            id("alice"),
+            &key,
+        )
+        .expect("a definition");
+        let signed = Signed::sign(
+            Kind::Message,
+            Message {
+                id: EnvelopeId::from_bytes([1; 16]),
+                org: id("acme"),
+                team: id("app"),
+                to: "author".into(),
+                text: "hi".into(),
+                in_reply_to: None,
+                account: id("alice"),
+                at: at.into(),
+            },
+            id("alice"),
+            &key,
+        )
+        .expect("a message");
+        let message = RuntimeMessage {
+            signed,
+            definition,
+            by: id("alice"),
+            by_participant: "owner".into(),
+            by_label: "Alice".into(),
+            expires_at: expires_at.clone(),
+        };
+        let from_agent = RuntimeMessageFromAgent {
+            message: MessageFromAgent {
+                id: EnvelopeId::from_bytes([2; 16]),
+                org: id("acme"),
+                team: id("app"),
+                to: "author".into(),
+                from_team: id("web"),
+                from: "reviewer".into(),
+                text: "hi".into(),
+                in_reply_to: None,
+                at: at.into(),
+            },
+            expires_at,
+        };
+        let reply = AgentReply {
+            request: "r-1".into(),
+            text: "yes".into(),
+        };
+        let close = AgentClose {
+            request: "r-1".into(),
+            note: None,
+        };
+        let talk = AgentTalkReply {
+            in_reply_to: EnvelopeId::from_bytes([3; 16]),
+            text: "hi".into(),
+        };
+        let refused = |status: u16, message: &str| {
+            Some(Err::<(), _>(RuntimeError {
+                status,
+                message: message.into(),
+            }))
+        };
+        let bare: &dyn TeamRuntime = &Bare;
+        let alice = id("alice");
+        assert_eq!(
+            bare.prioritize(&team, "t-1", PriorityChoice::High, &alice, None)
+                .now_or_never(),
+            refused(404, "the team runtime does not take priorities")
+        );
+        assert_eq!(
+            bare.message(&team, message).now_or_never(),
+            refused(404, "the team runtime takes no messages")
+        );
+        assert_eq!(
+            bare.reply(&team, "author", reply).now_or_never(),
+            Some(Err(not_offered(agency_proto::agent_tools::REPLY_OP)))
+        );
+        assert_eq!(
+            bare.close(&team, "author", close).now_or_never(),
+            Some(Err(not_offered(agency_proto::agent_tools::CLOSE_OP)))
+        );
+        assert_eq!(
+            bare.agent_message(&team, from_agent).now_or_never(),
+            Some(Err(not_offered(
+                agency_proto::agent_message::AGENT_MESSAGE_OP
+            )))
+        );
+        assert_eq!(
+            bare.talk_reply(&team, "author", talk).now_or_never(),
+            Some(Err(not_offered(agency_proto::agent_tools::TALK_REPLY_OP)))
+        );
+        assert_eq!(
+            bare.move_ticket(&team, "author", "t-1", WorkStatus::Done)
+                .now_or_never(),
+            Some(Err(not_offered(agency_proto::agent_tools::MOVE_TICKET_OP)))
+        );
     }
 }

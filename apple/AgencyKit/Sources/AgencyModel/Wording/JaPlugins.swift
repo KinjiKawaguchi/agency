@@ -13,8 +13,24 @@ extension Ja {
 
         /// The first piece of the line under a panel's name.
         public static let kind = "プラグイン"
-        /// In place of the answer of a panel that has no current one, and of the whole region when it could not be read.
+        /// In place of the answer of a panel that cannot be read for a reason this release does not know, and of the whole region when it could not be read.
         public static let unread = "読めません"
+
+        /// Above the last good answer of a panel that cannot be read now.
+        public static func stale(readAt: String) -> String { "\(readAt) に読んだ内容です。いまは読めません。" }
+        public static let staleUndated = "前に読んだ内容です。いまは読めません。"
+
+        /// In place of the answer of a panel that cannot be read: the node's reason.
+        public static func unread(because failure: PanelRules.ReadFailure?) -> String {
+            switch failure {
+            case .timedOut: "読めません。プラグインが時間内に答えませんでした。"
+            case .failed: "読めません。プラグインが読み取れませんでした。"
+            case .badAnswer: "読めません。ノードがプラグインの答えを受け取りませんでした。"
+            case .keyMissing: "読めません。プラグインが使う鍵が、ノードに設定されていません。"
+            case .settingsChanged: "読めません。プラグインの設定項目が変わったため、付け直してください。"
+            case nil: unread
+            }
+        }
 
         /// `守る決まり: a。b。` from the names of a panel's rules.
         public static func rulesLine(_ labels: [String]) -> String { "守る決まり: \(labels.joined(separator: "。"))。" }
@@ -49,8 +65,12 @@ extension Ja {
         public static let settings = "設定"
         public static func settingsTitle(_ name: String) -> String { "\(name)の設定" }
         public static let intervalLabel = "読む間隔"
-        public static let onBrokenLabel = "決まりを守れていないとき"
+        public static let onBrokenLabel = "決まりを守れないとき"
         public static let markOption = "組織の木で、単位に印を付ける"
+        public static let notifyOption = "通知する"
+        public static let requestOption = "インボックスにリクエストを出す"
+        /// Under the switches, where the request is offered: who sees it and what they see.
+        public static let requestNote = "リクエストはチームのビューに入り、チームのエージェントとチームを読むノードが見ます。見えるのは、単位が決まりを守れていないことといつからかだけで、どの決まりかと数字は見えません。"
         public static let save = "保存する"
         public static let saveFailed = "プラグインの設定を保存できませんでした。"
         /// What was being done, then what happened.

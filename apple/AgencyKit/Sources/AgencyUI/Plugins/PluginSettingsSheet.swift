@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The sheet of a plugin's settings on a unit (the owner's mock, 「‹name›の設定」): how often it is read, and what a broken rule does, which is to mark the unit in the tree (the one thing
+/// The sheet of a plugin's settings on a unit (the owner's mock, 「‹name›の設定」): how often it is read, the limits of its rules, the plugin's own settings, and what a broken rule does, which is to mark the unit in the tree (the one thing
 /// the node takes in this version). 保存する sends the attachment again with what was chosen and what the node gave back as it came.
 struct PluginSettingsSheet: View {
     let store: UnitPluginsStore
@@ -20,7 +20,9 @@ struct PluginSettingsSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.spacing) {
                 Text(Ja.Plugins.settingsTitle(name)).font(.title3.weight(.semibold)).wrapping()
+                if draft.settingsChanged { Text(Ja.PluginSettings.changed).font(.subheadline).wrapping().notice(Theme.warning) }
                 interval
+                columns
                 marking
                 if let failure { Text(failure).font(.subheadline).wrapping().notice(Theme.danger) }
                 buttons
@@ -44,10 +46,57 @@ struct PluginSettingsSheet: View {
         }
     }
 
+    /// The rules' limits and the plugin's own settings: side by side where the sheet is wide (a Mac window, from 720 points of window), one under the other otherwise, and only the one there
+    /// is when the other has nothing to show.
+    @ViewBuilder
+    private var columns: some View {
+        if draft.rules.isEmpty || draft.settings.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.spacing) { limits; ownSettings }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 24) {
+                    limits.frame(maxWidth: .infinity, alignment: .topLeading)
+                    ownSettings.frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+                .frame(minWidth: Self.sideBySideWidth)
+                VStack(alignment: .leading, spacing: Theme.spacing) { limits; ownSettings }
+            }
+        }
+    }
+
+    /// The width of the sheet's content from which the two columns stand side by side.
+    private static let sideBySideWidth: CGFloat = 680
+
+    @ViewBuilder
+    private var ownSettings: some View {
+        if !draft.settings.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(Ja.PluginSettings.title).font(.footnote).foregroundStyle(.secondary)
+                ForEach($draft.settings) { $field in SettingFieldRow(field: $field) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var limits: some View {
+        if !draft.rules.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(Ja.PluginLimits.title).font(.footnote).foregroundStyle(.secondary)
+                ForEach($draft.rules) { $field in RuleLimitRow(field: $field) }
+                Text(Ja.PluginLimits.note).font(.footnote).foregroundStyle(.secondary).wrapping()
+            }
+        }
+    }
+
     private var marking: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(Ja.Plugins.onBrokenLabel).font(.footnote).foregroundStyle(.secondary)
             Toggle(Ja.Plugins.markOption, isOn: $draft.marks).font(.subheadline).frame(minHeight: 44)
+            if draft.offersActions {
+                Toggle(Ja.Plugins.notifyOption, isOn: $draft.notifies).font(.subheadline).frame(minHeight: 44)
+                Toggle(Ja.Plugins.requestOption, isOn: $draft.requests).font(.subheadline).frame(minHeight: 44)
+                Text(Ja.Plugins.requestNote).font(.footnote).foregroundStyle(.secondary).wrapping()
+            }
         }
     }
 
@@ -56,7 +105,7 @@ struct PluginSettingsSheet: View {
             Button(action: save) { Text(Ja.Plugins.save).font(.headline).frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-                .disabled(isSaving)
+                .disabled(isSaving || !draft.canSave)
             Button { dismiss() } label: { Text(Ja.Plugins.cancel).font(.headline).frame(maxWidth: .infinity) }
                 .buttonStyle(.bordered)
                 .controlSize(.large)

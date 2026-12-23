@@ -204,6 +204,7 @@ async fn a_batch_keeps_the_aims_of_a_team_and_the_same_batch_again_is_a_conflict
                 currency: Currency::parse("JPY").unwrap(),
             },
             good_when: GoodWhen::Higher,
+            shown_to_teams: false,
         },
     )
     .unwrap();

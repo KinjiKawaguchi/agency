@@ -21,6 +21,20 @@ struct PluginWordsTests {
         #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
     }
 
+    @Test("what a panel says of an answer that is old or cannot be read is the web's, a sentence for each reason")
+    func panel() throws {
+        typealias W = Ja.Plugins
+        let web = try WebWords.named("unitPlugins")
+        let differences = web.mismatches([
+            ("panel.unread", [], W.unread), ("panel.stale", ["12月6日 21:10"], W.stale(readAt: "12月6日 21:10")), ("panel.staleUndated", [], W.staleUndated),
+            ("panel.reasons.timedOut", [], W.unread(because: .timedOut)), ("panel.reasons.failed", [], W.unread(because: .failed)),
+            ("panel.reasons.badAnswer", [], W.unread(because: .badAnswer)), ("panel.reasons.keyMissing", [], W.unread(because: .keyMissing)),
+            ("panel.reasons.settingsChanged", [], W.unread(because: .settingsChanged)),
+        ])
+        #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
+        #expect(W.unread(because: nil) == W.unread)
+    }
+
     @Test("the duration units are the web's")
     func durations() throws {
         let units = try WebWords.named("durationUnits")
@@ -33,7 +47,9 @@ struct PluginWordsTests {
     func settings() {
         typealias W = Ja.Plugins
         #expect(W.settings == "設定" && W.settingsTitle("リポジトリの状態") == "リポジトリの状態の設定")
-        #expect(W.intervalLabel == "読む間隔" && W.onBrokenLabel == "決まりを守れていないとき" && W.markOption == "組織の木で、単位に印を付ける")
+        #expect(W.intervalLabel == "読む間隔" && W.onBrokenLabel == "決まりを守れないとき" && W.markOption == "組織の木で、単位に印を付ける")
+        #expect(W.notifyOption == "通知する" && W.requestOption == "インボックスにリクエストを出す")
+        #expect(W.requestNote == "リクエストはチームのビューに入り、チームのエージェントとチームを読むノードが見ます。見えるのは、単位が決まりを守れていないことといつからかだけで、どの決まりかと数字は見えません。")
         #expect(W.save == "保存する" && W.cancel == "やめる" && W.saveFailed == "プラグインの設定を保存できませんでした。")
         #expect(W.every(seconds: 3_600) == "1 時間ごと" && W.every(seconds: 86_400) == "1 日ごと")
     }

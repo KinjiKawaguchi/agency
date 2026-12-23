@@ -62,7 +62,15 @@ jobs:
         run: |
           log="$RUNNER_TEMP/swift-test.log"
           status=0
-          swift test -c release -Xswiftc -enable-testing > "$log" 2>&1 || status=$?
+          # The suite that makes pages hang runs in a process of its own, after the others, as apple-page-tests.yml runs it: among the other suites of the package its page's window never counts as
+          # shown on this runner and its beats come late, so a page that is healthy is told hung (agency#5088).
+          swift test -c release -Xswiftc -enable-testing --skip PageHangSessionTests > "$log" 2>&1 || status=$?
+          swift test -c release -Xswiftc -enable-testing --filter PageHangSessionTests >> "$log" 2>&1 || status=$?
+          # A filter that matches nothing passes without running a test: the suite has to be named as passed.
+          if ! grep -qE 'Suite "A hung page.s session lets its view go.*passed' "$log"; then
+            echo "the suite PageHangSessionTests did not run and pass" >> "$log"
+            status=1
+          fi
           token=$(uuidgen)
           echo "::stop-commands::$token"
           echo "warnings of the build:"

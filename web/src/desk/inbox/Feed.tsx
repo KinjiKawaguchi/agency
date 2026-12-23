@@ -42,11 +42,15 @@ export function Feed({ item, viewerId, places, isPageApart = false }: { item: Fe
   const firstId = `first-post-${item.key}`
   const nameOf = (from: string): string => (item.view === undefined ? undefined : personOf(item.view, from))?.label ?? printable(from)
   const raisedBy = item.drafter?.label ?? printable(request.from)
+  const jumpToFirst = (): void => {
+    // Stryker disable next-line OptionalChaining: the first post is drawn in the same list as the button that asks for it, so it is always found; a browser without `scrollIntoView` or `matchMedia` is left alone, which Feed.test.tsx tries
+    document.getElementById(firstId)?.scrollIntoView?.({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true ? 'auto' : 'smooth', block: 'start' })
+  }
   return (
     <ol className="inbox-thread" aria-label={text.label}>
       {messages.length > SHOWN ? (
         <li className="inbox-fold">
-          <button type="button" className="btn quiet" onClick={() => document.getElementById(firstId)?.scrollIntoView?.({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true ? 'auto' : 'smooth', block: 'start' })}>
+          <button type="button" className="btn quiet" onClick={jumpToFirst}>
             {text.jumpToFirst}
           </button>
         </li>

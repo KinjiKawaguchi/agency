@@ -63,7 +63,7 @@ struct RoundCornersGuardTests {
             ("buttonBorderShape(.capsule)", "a bordered button is a capsule"),
             ("presentationCornerRadius(Theme.panelCorner)", "a sheet has the panel corner"),
             (".background(Theme.card, in: Theme.controlCorner)", "a field is a capsule"),
-            (".overlay(Theme.controlCorner.stroke(Theme.hairline))", "with its hairline"),
+            (".overlay(Theme.controlCorner.stroke(Theme.hairline).drawingGroup())", "with its hairline, drawn on a layer of its own"),
             (".contentShape(Theme.controlCorner) .onTapGesture { focused.wrappedValue = true }", "a press anywhere in it focuses the field, which a plain field does only where its text is"),
         ] {
             #expect(round.contains(code), "\(why)")

@@ -56,6 +56,9 @@ struct WireArithmeticGuardTests {
         Exception(file: "Talk/Identity.swift", kind: "Int(_:)", snippet: "Int(hash % UInt32(hueCount))", why: "the remainder of a UInt32 by a small count, which fits an Int"),
         Exception(file: "Talk/Identity.swift", kind: "Int(_:)", snippet: "UInt32(hueCount)", why: "the count of hues, a small constant"),
         Exception(file: "Telemetry/CallSample.swift", kind: "Int(_:)", snippet: "Int(max(0, milliseconds))", why: "an Int64 count of milliseconds of a local clock, which fits an Int on a 64-bit device"),
+        Exception(file: "Plugins/LimitEntry.swift", kind: "Int(_:)", snippet: "Int64(integer)", why: "a text of ASCII digits at most 7 long (checked on the line before), so the product with a million and with the seconds of a day fits an Int64"),
+        Exception(file: "Plugins/LimitEntry.swift", kind: "Int(_:)", snippet: "Int64(padded)", why: "a fraction of ASCII digits padded to exactly 6, which fits an Int64"),
+        Exception(file: "Plugins/SettingField.swift", kind: "Int(_:)", snippet: "Int(typed)", why: "a text of at most 9 ASCII digits (checked on the line before), with a minus sign at most, which fits an Int"),
         Exception(file: "Inbox/InboxList.swift", kind: "fold", snippet: "$0 + $1.count }", why: lengths),
         Exception(file: "Widget/DeskReading.swift", kind: "fold", snippet: "$1.teams.count }", why: lengths),
     ]

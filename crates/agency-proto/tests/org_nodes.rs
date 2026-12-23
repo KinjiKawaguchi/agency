@@ -192,3 +192,32 @@ fn a_unit_key_that_changes_its_own_subtree_is_still_taken_beside_the_nodes() {
     });
     assert!(verify_successor(&person_base(), &next).is_ok());
 }
+
+/// The Mac's entry naming another runtime than the base's, and nothing else changed.
+fn the_mac_running(runtime: &str) -> Vec<OrgNode> {
+    vec![the_mac().with_runtime(Some(runtime.to_owned()))]
+}
+
+#[test]
+fn a_unit_key_never_changes_the_runtime_a_node_runs() {
+    let next = unit_signed(&person_base(), |body| {
+        *body = body.clone().with_nodes(the_mac_running("codex-runner"));
+    });
+    let why = verify_successor(&person_base(), &next).unwrap_err();
+    assert!(
+        why.contains("changes only what is below that unit"),
+        "refused for another cause: {why}"
+    );
+}
+
+#[test]
+fn an_agents_key_never_changes_the_runtime_a_node_runs() {
+    let before = agent_base().body;
+    let after = OrgDefinition::successor_of(&agent_base(), AT.into())
+        .with_nodes(the_mac_running("codex-runner"));
+    let why = check_agent_change(&before, &after, &scout_delegation()).unwrap_err();
+    assert!(
+        why.contains("changes only what is in its reach"),
+        "refused for another cause: {why}"
+    );
+}

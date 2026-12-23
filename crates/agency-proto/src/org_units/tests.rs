@@ -226,6 +226,7 @@ fn units_exist_nest_without_a_cycle_and_not_too_deep() {
         owner: None,
         participants: Default::default(),
         practices: None,
+        working_settings: Default::default(),
     }))
     .contains("node URL"));
     let deep = |levels: usize| {
@@ -613,6 +614,7 @@ fn with_targets() -> OrgDefinition {
         kind: KpiKind::Product,
         unit: KpiUnit::Percent,
         good_when: GoodWhen::Higher,
+        shown_to_teams: false,
     };
     let mut org = acme();
     org.kpis = vec![kpi("activation"), kpi("revenue")];
@@ -670,6 +672,7 @@ fn an_org_holds_at_most_a_thousand_targets() {
             kind: KpiKind::Business,
             unit: KpiUnit::Count,
             good_when: GoodWhen::Higher,
+            shown_to_teams: false,
         })
         .collect();
     let all: Vec<_> = (0..100).map(|n| target(&format!("k{n}"), "1")).collect();

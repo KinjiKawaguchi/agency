@@ -264,39 +264,6 @@ struct ShellRouterTests {
         #expect(guest.tab == .desk && guest.openConversation == nil)
     }
 
-    // MARK: The links on a team's heading in the chart
-
-    @Test("the desk opened on a team is that team's: the tab, and the team to show only")
-    func openDeskOnATeam() {
-        let router = ShellRouter(standing: .member)
-        router.tab = .organization
-        router.openDesk(on: TeamScope(org: "acme", team: "web"))
-        #expect(router.tab == .desk && router.deskScope == TeamScope(org: "acme", team: "web"), "the scope is not lost by the tab it set")
-    }
-
-    @Test("the scope ends when the person goes to another screen, and when a request of any team is opened; a banner or a push for one does not keep it")
-    func deskScopeEnds() throws {
-        let router = ShellRouter(standing: .member)
-        router.openDesk(on: TeamScope(org: "acme", team: "web"))
-        router.tab = .talk
-        #expect(router.deskScope == nil, "leaving the desk shows every team next time, as the web's address does")
-        router.openDesk(on: TeamScope(org: "acme", team: "web"))
-        router.open(try link(["org": "acme", "team": "app", "request": "r-1"]))
-        #expect(router.tab == .desk && router.deskScope == nil && router.openItemID != nil, "a request of another team is shown among all")
-        router.openDesk(on: TeamScope(org: "acme", team: "web"))
-        router.open(banner(.request, .desk(itemID: "acme:app:r-1")))
-        #expect(router.deskScope == nil)
-    }
-
-    @Test("the scope is cleared by the link that shows every team, and by nothing that keeps the desk open")
-    func clearDeskScope() {
-        let router = ShellRouter(standing: .member)
-        router.openDesk(on: TeamScope(org: "acme", team: "web"))
-        #expect(router.deskScope != nil, "opening the desk on a team does not clear it")
-        router.clearDeskScope()
-        #expect(router.deskScope == nil && router.tab == .desk)
-    }
-
     @Test("a unit opened from a link: the page of units of the organization and the unit, and the unit stays until the page has taken it")
     func openUnitOfAnOrg() {
         let router = ShellRouter(standing: .member)

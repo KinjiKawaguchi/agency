@@ -13,6 +13,7 @@ pub mod page_check;
 pub mod passphrase_prompt;
 pub mod plan_suggest;
 pub mod progress_table;
+pub mod runtime_proof;
 pub mod said_once;
 pub mod store_files;
 use agency_adapters::access::{
@@ -35,7 +36,7 @@ use agency_adapters::peers::HttpPeers;
 use agency_adapters::plugin_runner::{BuiltInRunner, CommandPlugins, Plugins, SharedEnvironment};
 use agency_adapters::refusal_log::RefusalLog;
 use agency_adapters::root_keys::FileRootKeys;
-use agency_adapters::runtime::CommandRuntime;
+use agency_adapters::runtime::{CommandRuntime, NodeProver};
 use agency_adapters::runtime_releases::ReleaseLog;
 use agency_adapters::server;
 use agency_adapters::system::{OsRandom, SystemClock, TokioWriteLock};
@@ -290,6 +291,11 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
             overrides.runtime.unwrap_or_else(|| {
                 Arc::new(
                     CommandRuntime::with_log(logger.sink(LogLevel::Warn, "runtime"))
+                        .proving(NodeProver::new(
+                            agency_proto::AccountKey::from_seed(key.seed()),
+                            clock.clone(),
+                            random.clone(),
+                        ))
                         .recording(recorder.clone())
                         .reporting_releases(release_log),
                 )
@@ -644,9 +650,10 @@ fn served_at_start(
     data: &DataDir,
     config: &agency_core::config::NodeConfig,
 ) -> agency_core::served_teams::Served {
-    use agency_core::served_teams::{decided_version, from_store, orgs_of, Local};
+    use agency_core::served_teams::{decided_version, from_store, named_runtime, orgs_of, Local};
     let origin = agency_proto::client::home_node_origin(&config.url);
-    let local = Local::of(config, origin.as_deref());
+    let named = named_runtime(config, data);
+    let local = Local::of(config, origin.as_deref(), &named);
     from_store(data, &orgs_of(config), &local, &|doc| {
         decided_version(data, doc).map(Arc::new)
     })

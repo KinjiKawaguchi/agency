@@ -71,6 +71,7 @@ function storedValue(): string | null {
   }
 }
 
+// Stryker disable BlockStatement: the catch gives undefined with or without the return in it, as a function that ends does
 const parsed = (raw: string): unknown => {
   try {
     return JSON.parse(raw)
@@ -78,11 +79,15 @@ const parsed = (raw: string): unknown => {
     return undefined
   }
 }
+// Stryker restore BlockStatement
 
 const isSamePlace = (one: Place | undefined, other: Place | undefined): boolean => one?.id === other?.id && one?.heading === other?.heading
 
-const isSameDraft = (one: Draft | undefined, other: Draft | undefined): boolean =>
-  one === other || (one !== undefined && other !== undefined && one.text === other.text && one.choice === other.choice && isSamePlace(one.place, other.place))
+function isSameDraft(one: Draft | undefined, other: Draft): boolean {
+  // Stryker disable next-line ConditionalExpression,EqualityOperator: a draft is equal to itself field by field, so this line only spares the comparison
+  if (one === other) return true
+  return one !== undefined && one.text === other.text && one.choice === other.choice && isSamePlace(one.place, other.place)
+}
 
 /**
  * What the store holds after the drafts changed from `before` to `after`: the stored drafts with only those changes made to them. Two fields of one tab (a request's and the talk

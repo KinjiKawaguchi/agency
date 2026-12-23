@@ -48,7 +48,7 @@ internal fun PluginPanels(chart: OrganizationChart, unit: String, reading: Plugi
             }
             if (isAdding && controls != null) AddPluginDialog(chart, read.answer.org, unit, controls, words) { isAdding = false }
             val own = setting?.let { id -> read.answer.panels.firstOrNull { it.plugin == id && it.unit == unit } }
-            if (own?.held != null && controls != null) PluginSettingsDialog(own.plugin, own.held!!, controls, words) { setting = null }
+            if (own?.held != null && controls != null) PluginSettingsDialog(own.plugin, own.held!!, own.rules, controls, words) { setting = null }
         }
     }
 }

@@ -25,10 +25,8 @@ public struct WidgetContent: View {
         self.showsLinks = showsLinks
     }
 
-    /// The link of the widget as a whole: the first request, when there is one.
-    public static func link(for snapshot: WidgetSnapshot?) -> URL? {
-        snapshot?.requests.first.flatMap { RequestLink(org: $0.org, team: $0.team, request: $0.request) }.map(WidgetLink.url(for:))
-    }
+    /// The link of the widget as a whole: the inbox. The widgets show a count, so a tap on one leads to the list the count is of; only a request in the medium widget opens itself.
+    public static let link = WidgetLink.inboxURL
 
     public var body: some View {
         switch layout {
@@ -67,7 +65,7 @@ public struct WidgetContent: View {
     private var circular: some View {
         VStack(spacing: 0) {
             Text(countText).font(.title2.weight(.bold).monospacedDigit()).minimumScaleFactor(0.6)
-            Text(WidgetWording.displayName).font(.system(size: 9)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(WidgetWording.displayName).font(.caption2).lineLimit(1)
         }
     }
 
@@ -87,7 +85,7 @@ public struct WidgetContent: View {
 
     private var small: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(WidgetWording.displayName).font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            Text(WidgetWording.displayName).font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(countText).font(.system(size: 40, weight: .bold, design: .rounded).monospacedDigit())
                 Text("件").font(.footnote).foregroundStyle(.secondary)
@@ -99,7 +97,7 @@ public struct WidgetContent: View {
                 Text(emptyText).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            if let staleNote { Text(staleNote).font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1) }
+            if let staleNote { Text(staleNote).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -107,11 +105,11 @@ public struct WidgetContent: View {
     private var medium: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(WidgetWording.displayName).font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                Text(WidgetWording.displayName).font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
                 Text(countText).font(.system(size: 44, weight: .bold, design: .rounded).monospacedDigit())
                 Text(WidgetWording.waitingLabel).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
                 Spacer(minLength: 0)
-                if let staleNote { Text(staleNote).font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(2) }
+                if let staleNote { Text(staleNote).font(.caption2).foregroundStyle(.secondary).lineLimit(2) }
             }
             .frame(width: 96, alignment: .leading)
             VStack(alignment: .leading, spacing: 6) {

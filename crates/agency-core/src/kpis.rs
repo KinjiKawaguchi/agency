@@ -15,6 +15,8 @@ pub struct Change {
     pub label: Option<String>,
     pub unit: Option<KpiUnit>,
     pub good_when: Option<GoodWhen>,
+    /// Whether a team whose plan aims at the KPI may be shown its latest number (`Kpi::shown_to_teams`).
+    pub shown_to_teams: Option<bool>,
 }
 
 fn not_found(what: &str, id: &Id, org: &Id) -> Error {
@@ -31,17 +33,20 @@ fn find_kpi<'a>(body: &'a mut OrgDefinition, id: &Id) -> Result<&'a mut Kpi> {
 
 /// States a KPI of the org. Its id must be new.
 pub fn add(node: &Node, org: &Id, kpi: Kpi) -> Result<SignedOrg> {
-    amend(node, org, |body| {
-        if body.kpis.iter().any(|one| one.id == kpi.id) {
-            return Err(Error::new(
-                ErrorKind::Conflict,
-                format!("KPI {} already exists", kpi.id),
-            )
-            .with_code(RefusalCode::KpiExists));
-        }
-        body.kpis.push(kpi);
-        Ok(())
-    })
+    amend(node, org, |body| put_kpi(body, kpi))
+}
+
+/// Puts `kpi` in the definition under a new id.
+pub(crate) fn put_kpi(body: &mut OrgDefinition, kpi: Kpi) -> Result<()> {
+    if body.kpis.iter().any(|one| one.id == kpi.id) {
+        return Err(Error::new(
+            ErrorKind::Conflict,
+            format!("KPI {} already exists", kpi.id),
+        )
+        .with_code(RefusalCode::KpiExists));
+    }
+    body.kpis.push(kpi);
+    Ok(())
 }
 
 /// Changes a KPI's label, unit, or direction. A KPI's kind and id stay: the numbers kept for it on the
@@ -58,6 +63,9 @@ pub fn change(node: &Node, org: &Id, id: &Id, change: Change) -> Result<SignedOr
         }
         if let Some(good_when) = change.good_when {
             kpi.good_when = good_when;
+        }
+        if let Some(shown) = change.shown_to_teams {
+            kpi.shown_to_teams = shown;
         }
         if *kpi == before {
             return Err(Error::new(

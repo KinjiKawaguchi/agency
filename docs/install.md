@@ -102,7 +102,7 @@ cp agency-*/agency ~/.local/bin/agency.new && mv ~/.local/bin/agency.new ~/.loca
 
 The tarball also holds the script that runs the node as a service (`launchd-plist.sh`, `deploy-macos.sh` and `sign-macos.sh` on macOS, `systemd-unit.sh` on Linux; see [Run it with launchd](#run-it-with-launchd) and [Run it with systemd](#run-it-with-systemd-linux)), these guides, and the licenses. The binary already holds the web client.
 
-A macOS build of a release is signed with the team's Developer ID certificate and notarized by Apple, and a notarized build runs as it is, even when it was downloaded with a browser. Apple's service is asked the first time it runs, so the Mac needs the network then. Check that a build is notarized with `spctl --assess --type execute -vv agency`: a notarized one shows `source=Notarized Developer ID` (for a bare command-line binary `spctl` may add that it does not seem to be an app: the `source` line is what says it is notarized). `codesign -dv --verbose=2 agency` shows who signed it (`Authority=Developer ID Application` and a `Timestamp`), which a signed build shows before it is notarized too. A build that shows no such line (the first releases, or a release made before the team's signing secrets were set, docs/releasing.md) is not signed and not notarized: a file downloaded with a browser is quarantined by macOS and will not open; remove the mark with `xattr -d com.apple.quarantine ~/.local/bin/agency` (`gh release download` and `curl` do not add it).
+A macOS build of a release is signed with the team's Developer ID certificate and notarized by Apple, and a notarized build runs as it is, even when it was downloaded with a browser. Apple's service is asked the first time it runs, so the Mac needs the network then. Check that a build is notarized with `spctl --assess --type install -vv agency`: a notarized one prints `accepted` and `source=Notarized Developer ID`, and one that is not signed prints `rejected`. Use `--type install`, not `--type execute`: that one is for apps, and for this bare command-line binary it prints `rejected (the code is valid but does not seem to be an app)` with no `source` line, although the build is notarized (seen on macOS 26.2). `codesign -dv --verbose=2 agency` shows who signed it (`Authority=Developer ID Application` and a `Timestamp`), which a signed build shows before it is notarized too. A build that shows no such line (v0.26.0 and the releases before it, docs/releasing.md) is not signed and not notarized: a file downloaded with a browser is quarantined by macOS and will not open; remove the mark with `xattr -d com.apple.quarantine ~/.local/bin/agency` (`gh release download` and `curl` do not add it).
 
 ## A local-only node
 
@@ -138,6 +138,14 @@ agency status
 `agency status` should show the account, `Org acme (Acme), version 2, root key`, and `Team on this node: acme/app (owner alice) runs <scrum> runtime`.
 
 The team's runtime is the harness, and it has to be set up for the team's board before the team answers: run `scrum init` with the same `--state-dir` as `team-add` (see "Setting up a machine" in the harness's README), with `--host <host>` when the board is on a GitHub Enterprise host, and sign `gh` in to that host as the account that runs the node (`gh auth login --hostname <host>`). Until then the team's view answers `503` with `scrum-harness is not configured`, and after that with `the board has not been read yet; a refresh was started` until `gh` has read the board. `agency audit --org acme` lists every version of the org, who signed it, and what it changed, oldest first.
+
+### Ask the team's runtime for the node's proof
+
+The harness can refuse a call that changes the team's work (`prioritize`, `moveTicket`, `createTicket`) unless the node made it, so that a process that only runs the harness's command cannot change the board in the node's name. This is a deterrent, not a boundary: the node's key is a file that every process of the node's account can read (see "Keys" in `docs/data.md`).
+
+1. On the node, run `agency runtime-proof-key`. It prints the node's public key (the node's own key, never an org's root key). Where an org's root key is this node's account key it prints an error instead: move the root first with `agency root-rotate --org <org>`.
+2. In the `config.json` of the team's state directory, give the harness the key and start with `warn`: `"runtime": { "nodeProof": { "mode": "warn", "key": "<the printed key>" } }` (add `nodeProof` to the `runtime` section if it has one). The harness then lists `nodeProof` in its `describe`, and the node, which asks again within five minutes, starts to prove each call that changes work.
+3. In `warn` the harness takes a call with no proof and counts it, as the finding `M-NODE-PROOF-UNSIGNED` while one came in the last day. When that finding is gone, set `"mode": "require"`: the harness then refuses a call with no proof with 403. A setting the harness cannot read counts as `require` with no key, so that a mistake never opens what it was written to close.
 
 The data directory now holds `account.key`, the node's account key. It signs the node's reads, join requests, and your first device in an org, so anyone who can read it can read what you can read.
 The org's root key, which signs every version of the org (its members, devices, and teams), is kept apart from it, in `~/.config/agency/root-keys/` (one file per org and key, readable by its owner only), and is read only when a version is signed.
@@ -614,6 +622,12 @@ The program that launches agent sessions can ask the node which subscription a n
 
 `sevenDayThreshold` is a percent from 1 to 100 (default 80).
 
+When `homeOrg` in `config.json` names an org whose definition describes this node with a threshold (`nodes[].funding.sevenDayThreshold`, which only the org's root signs), that one threshold applies to every source and the sources' own are not read. Another org's description of this node is never read.
+
+```json
+{ "homeOrg": "acme" }
+```
+
 ```sh
 agency funding pick --tool claude
 ```
@@ -775,6 +789,7 @@ The org states what it measures (its KPIs) in its definition, with no number. Th
   ```
 
   `metric` is one of `newFeaturesMerged` (a count), `newFeaturePrLeadMedianSeconds`, `prLeadMedianSeconds` and `mainRedSeconds` (seconds), and `costPerMergedPrUsd` (money in USD); the KPI's unit must be that one, and the node refuses to start, naming `outcomes.connectors[n].metric`, when it is not. The team must run on this node and have `delivery` set (see "Delivery metrics"), and a KPI has one connector. Once a day is over (in the node's time zone) the node enters that day's number with the source `connector` named `delivery`, for the last 30 days at most when it first starts. It never enters a day that already has a number of any kind, so a number entered by hand stays, and it enters a day once (and only from numbers read after the day was over: a day that ended after GitHub was last read waits for a newer read): when GitHub's facts are corrected later, the number is not written again (enter a corrected one by hand to replace it, as for any number). A day with nothing to compute a median or a cost from has no number, which is not 0; a KPI that the org's definition does not list yet waits until it does. What the node could not read (GitHub not answering, a runtime that gives no token usage for the cost) is tried again after ten minutes and said once in the node's log.
+- **Showing a number to a team.** A team's harness is handed no number by default. The owner marks a KPI with `agency kpi-add ... --shown-to-teams` (or `agency kpi-set --org acme --kpi activation --shown-to-teams true`; `false` takes it back), which is a new version of the definition like any KPI change, and from then on the node hands the harness of a team whose plan aims at that KPI the latest number it holds for it, with the day it is of and whether it was typed by the owner or brought by a connector (`manual` or `connector`; a connector's own name is never sent), and nothing else (`figures` of the runtime's `view`, see "Figures for a team's harness" in protocol.md). A KPI the team's plan aims at that is not marked is handed as "not shared", which is not the same as "no number". Every node of the org must list `orgKpiShown` before the root signs the first mark.
 - **The readings.** `GET /api/orgs/<org>/outcomes/readings` (the owner only, like the numbers) says how each KPI a team's plan aims an epic at stood around the day the epic shipped. A team's view keeps a finished epic for a limited time (30 days for the scrum harness), so the node writes the day it first sees an aimed epic finished into `outcomes/<org>.ships.jsonl` (the same directory, the file `0600`; it holds a team, an epic and a time, and no number) and never changes it. Keep it with the numbers, and back it up the same way: without it, a reading of an epic that left the team's view cannot be made.
 
 ## The maintenance state of repositories
@@ -1054,7 +1069,20 @@ The node serves the teams that the org's definition places on its `url`, and sto
 }
 ```
 
-`{org}` and `{team}`, as a whole argument or a whole part between `/`, become the team's ids, so each team has a state directory of its own; set the directory up with `scrum init` before the team is placed on the node. A team's entry in `teams` runs it in place of `runtime`, and gives its `delivery`. The definition says the team's owner, its participants and who may write to its agents; for a team whose owner it names, those of the entry are not read. A team the definition places here is not served while it names no owner and `config.json` has no entry for it, while `config.json` has no command to run it, or, when an agent's key added it, until a version the root signs has it. A node that does not keep the org's versions back to one a person signed (`agency audit` lists a version not kept) runs none of its teams, its own entries in `teams` included, until the missing version is back or a version the root signs has them. `agency status` and the node's log name each one, with why.
+`{org}` and `{team}`, as a whole argument or a whole part between `/`, become the team's ids, so each team has a state directory of its own; set the directory up with `scrum init` before the team is placed on the node.
+
+When the org names the kind of runtime this node runs (`nodes[].runtime` in the definition of the org `homeOrg` names), give each kind its command in `runtimes`, written as `runtime` is; the named one runs the teams in place of `runtime`:
+
+```json
+"runtimes": {
+  "scrum-harness": {
+    "command": ["/usr/local/bin/scrum", "runtime"],
+    "env": { "SCRUM_STATE_DIR": "/srv/teams/{org}/{team}" }
+  }
+}
+```
+
+A name the org gives with no command in `runtimes` runs no team with another command in its place: the teams are not served until you add it, and `agency status` says so. A team's entry in `teams` runs it in place of `runtime`, and gives its `delivery`. The definition says the team's owner, its participants and who may write to its agents; for a team whose owner it names, those of the entry are not read. A team the definition places here is not served while it names no owner and `config.json` has no entry for it, while `config.json` has no command to run it (no `runtime`, or no command in `runtimes` for the runtime the home org names), or, when an agent's key added it, until a version the root signs has it. A node that does not keep the org's versions back to one a person signed (`agency audit` lists a version not kept) runs none of its teams, its own entries in `teams` included, until the missing version is back or a version the root signs has them. `agency status` and the node's log name each one, with why.
 
 To write to the team's agents from the app, see [Talking to a team's agents](talk.md): which device can write, and how to turn it on for a team and off again.
 

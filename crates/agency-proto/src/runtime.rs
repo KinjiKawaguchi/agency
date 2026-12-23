@@ -49,7 +49,7 @@ impl RuntimeRequest {
 }
 
 /// The operation and its input. `describe`, `view`, and `decide` are required; `tokenUsage`, `activity`,
-/// `participantMetrics`, `members`, `tickets`, `prioritize`, `createTicket`, `applySettings` and the others are optional, and the node calls one only when `Describe::ops` lists it.
+/// `participantMetrics`, `members`, `tickets`, `prioritize`, `createTicket`, `moveTicket`, `applySettings` and the others are optional, and the node calls one only when `Describe::ops` lists it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "op", rename_all = "camelCase")]
 #[ts(export)]
@@ -71,6 +71,34 @@ pub enum RuntimeCall {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         definition: Option<Box<crate::conversation::HandedDefinition>>,
+        /// The time of this view, to the second in UTC: sent with `figures`, and only to a runtime that lists
+        /// `FIGURES_FEATURE`, so that the age of a figure is counted from the node's clock.
+        #[serde(default, rename = "asOf", skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        as_of: Option<String>,
+        /// The latest figure of each KPI the team's plan aims at (`KpiFigure`), one entry for each. Left out for a runtime that
+        /// does not list `FIGURES_FEATURE`; a list with no entry says that the team has no aim.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        figures: Option<Vec<crate::figures::KpiFigure>>,
+        /// What the views of the teams below this team's unit say of members they need (`NeedsBelow`), one entry for each team that
+        /// says so. Left out for a runtime that does not list `NEEDS_BELOW_FEATURE`, and when no team below does.
+        #[serde(
+            default,
+            rename = "needsMembersBelow",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[ts(optional)]
+        needs_members_below: Option<Vec<crate::needs::NeedsBelow>>,
+        /// The tickets the live sessions of the org's other teams work on (`TicketElsewhere`), each with its team and the time of the
+        /// view it is read from. Left out for a runtime that does not list `TICKETS_ELSEWHERE_FEATURE`, and when there is none.
+        #[serde(
+            default,
+            rename = "ticketsElsewhere",
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[ts(optional)]
+        tickets_elsewhere: Option<Vec<crate::elsewhere::TicketElsewhere>>,
     },
     /// Answered with `Decided`.
     Decide { decision: RuntimeDecision },
@@ -114,6 +142,14 @@ pub enum RuntimeCall {
         )]
         #[ts(optional)]
         by_participant: Option<String>,
+    },
+    /// Answered with `Decided`: moves the ticket `target` names (a ticket's `moveWith`) to `status` on the board, for
+    /// the agent `from`, which the node has checked holds the team's unit by a delegation of it or in a delegation's reach (agency#4632). A move never goes through
+    /// `Decide`.
+    MoveTicket {
+        target: String,
+        status: crate::view::WorkStatus,
+        from: String,
     },
     /// Answered with `TicketCreated`: makes one ticket on the board (`NewTicket`), at most one for the envelope's `id`.
     /// A ticket is never made through `Decide`.
@@ -368,6 +404,21 @@ impl Describe {
     /// Whether it lists `feature` in `features`.
     pub fn has_feature(&self, feature: &str) -> bool {
         self.features.iter().any(|one| one == feature)
+    }
+
+    /// Whether it takes `figures` with `view` (`FIGURES_FEATURE`).
+    pub fn takes_figures(&self) -> bool {
+        self.has_feature(crate::figures::FIGURES_FEATURE)
+    }
+
+    /// Whether it takes `needsMembersBelow` with `view` (`NEEDS_BELOW_FEATURE`).
+    pub fn takes_needs_below(&self) -> bool {
+        self.has_feature(crate::needs::NEEDS_BELOW_FEATURE)
+    }
+
+    /// Whether it takes `ticketsElsewhere` with `view` (`TICKETS_ELSEWHERE_FEATURE`).
+    pub fn takes_tickets_elsewhere(&self) -> bool {
+        self.has_feature(crate::elsewhere::TICKETS_ELSEWHERE_FEATURE)
     }
 
     /// Whether it answers the same `writeId` once, so that a write that was not answered in time may be sent again.

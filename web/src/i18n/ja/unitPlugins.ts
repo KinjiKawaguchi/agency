@@ -6,6 +6,7 @@ export const unitPlugins: Messages['unitPlugins'] = {
     title: 'プラグインを足す',
     scope: (unit) => `${unit} に付けます。下の単位にも出ます。`,
     taken: (name) => `${name}（付いています）`,
+    notAvailable: 'このノードにまだないプラグインは、ここでは足せません。ノードのマシンで config.json の「plugins」に書き足し、ノードを起動し直すと、設定の「入れられるもの」に出ます。エージェントが書いたプラグインはリクエストで届きますが、決めても足されません。',
     submit: '足す',
     cancel: 'やめる',
     failed: 'プラグインを足せませんでした。',
