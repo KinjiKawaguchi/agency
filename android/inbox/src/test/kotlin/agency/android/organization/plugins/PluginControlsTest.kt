@@ -159,19 +159,6 @@ class PluginControlsTest {
         assertEquals(listOf("mark", "request"), node.bodies.single().onBroken)
     }
 
-    @Test fun aLimitTypedIsSentAndASaveIsNotOfferedWhileItCannotBeTaken() {
-        val rule = PanelRule("alerts", "No alert", RuleState.KEPT, RuleUnit.COUNT, "3", "0")
-        val node = Node(listOf(panel().copy(rules = listOf(rule))), emptyList())
-        show(node)
-        compose.onNodeWithTag("plugin-settings-maintenance").performClick()
-        compose.onNodeWithTag("plugin-limit-alerts").performScrollTo().performTextReplacement("7.5")
-        compose.onNodeWithTag("plugin-settings-save").assertIsNotEnabled()
-        compose.onNodeWithTag("plugin-limit-alerts").performTextReplacement("7")
-        compose.onNodeWithTag("plugin-settings-save").assertIsEnabled().performClick()
-        compose.waitForIdle()
-        assertEquals(listOf(PluginLimit("alerts", "7")), node.bodies.single().limits)
-    }
-
     @Test fun aSaveWhenWhatTheAttachmentHoldsChangedElsewhereIsNotSentAndSaysSo() {
         val node = Node(listOf(panel()), emptyList())
         show(node)

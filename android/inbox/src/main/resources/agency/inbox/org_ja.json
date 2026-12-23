@@ -398,7 +398,7 @@
   "moreAbove.many": "… ほか {count} 段上まで",
   "readFailed": "このページを読み込めませんでした。",
   "retry": "もう一度読み込む",
-  "plugins.settings.onBroken": "決まりを守れないとき",
+  "plugins.settings.onBroken": "決まりを守れていないとき",
   "plugins.settings.notify": "通知する",
   "plugins.settings.request": "インボックスにリクエストを出す",
   "plugins.settings.requestNote": "リクエストはチームのビューに入り、チームのエージェントとチームを読むノードが見ます。見えるのは、単位が決まりを守れていないことといつからかだけで、どの決まりかと数字は見えません。",

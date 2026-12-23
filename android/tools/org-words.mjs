@@ -39,9 +39,9 @@ for (const language of ['en', 'ja']) {
   assert.equal(plugins.panel.rules(['x', 'y', 'z']), `${rulesPrefix}x${rulesSeparator}y${rulesSeparator}z${rulesSuffix}`)
   // A word with a count is given twice, for 1 (`.one`) and for any other count (`.many`), as `moreAbove` is: the app picks by the count.
   const counted = (key, word) => ({ [`${key}.one`]: word(1), [`${key}.many`]: word('{count}') })
-  // The limits of a plugin's rules, and a notice and a request for a broken one: the web offers neither, so these are the Apple apps' words.
+  // The limits of a plugin's rules, and a notice and a request for a broken one: the web offers neither, so these follow the approved mock and the Apple apps.
   const native = language === 'ja' ? {
-    'plugins.settings.onBroken': '決まりを守れないとき',
+    'plugins.settings.onBroken': '決まりを守れていないとき',
     'plugins.settings.notify': '通知する',
     'plugins.settings.request': 'インボックスにリクエストを出す',
     'plugins.settings.requestNote': 'リクエストはチームのビューに入り、チームのエージェントとチームを読むノードが見ます。見えるのは、単位が決まりを守れていないことといつからかだけで、どの決まりかと数字は見えません。',
