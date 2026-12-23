@@ -44,6 +44,7 @@
     "history",
     "hostedMembers",
     "kpiChanges",
+    "kpiSources",
     "loopbackSignIn",
     "members",
     "messagesFromAgents",
