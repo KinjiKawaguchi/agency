@@ -130,7 +130,11 @@ async fn a_404_is_noted_only_for_a_peer_that_was_read() {
     let bob = joined_bob(&alice).await;
     note_not_found(&bob.node, &id("acme"), &alice.url()).unwrap();
     assert!(
-        bob.node.store().peer_abouts(&id("acme")).unwrap().is_empty(),
+        bob.node
+            .store()
+            .peer_abouts(&id("acme"))
+            .unwrap()
+            .is_empty(),
         "nothing to mark yet"
     );
     refresh(&bob.node).await.unwrap();

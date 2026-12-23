@@ -31,6 +31,8 @@ export interface KpiSeries {
   points: NumberOnDay[]
   /** The last number before the period: the baseline a movement is read from. */
   before?: NumberOnDay
+  /** The plugin the KPI takes its numbers from cannot give them now. */
+  unread?: boolean
 }
 
 export interface Outcomes {

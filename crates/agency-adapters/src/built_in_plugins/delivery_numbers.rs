@@ -108,6 +108,14 @@ fn issue_numbers(issues: Issues, today: &Date) -> Vec<PluginNumber> {
         .collect()
 }
 
+/// The outputs of the open issues when they could not be counted this time.
+fn unread_issues(issues: Issues) -> Vec<Id> {
+    match issues {
+        Issues::NotRead => ISSUE_OUTPUTS.iter().map(|(output, _)| id(output)).collect(),
+        Issues::Counted(_) | Issues::Shared => vec![],
+    }
+}
+
 /// The median wait of each day that has one.
 fn wait_numbers(waits: &[DayWait]) -> Vec<PluginNumber> {
     waits
@@ -148,7 +156,7 @@ fn team_answer(read: &TeamDays, waits: &[DayWait]) -> Result<Vec<u8>, PluginFail
         .chain(issue_numbers(read.issues, &read.today))
         .chain(wait_numbers(waits))
         .collect();
-    answer(given, |language| {
+    answer(given, unread_issues(read.issues), |language| {
         let mut shown = parts(latest, read.issues, language);
         shown.push(wait_part(waits.last(), language));
         shown
@@ -157,7 +165,7 @@ fn team_answer(read: &TeamDays, waits: &[DayWait]) -> Result<Vec<u8>, PluginFail
 
 /// The answer for a team without a repository: it has no delivery numbers, and its waits all the same.
 fn no_repository_answer(read: &DeliveryDays, waits: &[DayWait]) -> Result<Vec<u8>, PluginFailure> {
-    answer(wait_numbers(waits), |language| {
+    answer(wait_numbers(waits), vec![], |language| {
         let mut shown = unread_parts(read, language);
         shown.push(wait_part(waits.last(), language));
         shown
@@ -183,12 +191,14 @@ fn numbers(days: &[DayNumbers]) -> Vec<PluginNumber> {
 /// The answer's bytes: the panel in both languages and the numbers.
 fn answer(
     numbers: Vec<PluginNumber>,
+    unread: Vec<Id>,
     panel: impl Fn(Language) -> Vec<Part>,
 ) -> Result<Vec<u8>, PluginFailure> {
     let answer = json!({
         "parts": panel(Language::English),
         "measures": [],
         "numbers": numbers,
+        "unread": unread,
         "translations": { "ja": panel(Language::Japanese) },
     });
     serde_json::to_vec(&answer).map_err(|_| PluginFailure::Failed)
@@ -238,7 +248,7 @@ impl BuiltInPlugin for DeliveryNumbersPlugin {
             read @ DeliveryDays::NotRead(NotRead::NoRepositories) => {
                 no_repository_answer(&read, &waits)
             }
-            unread => answer(vec![], |language| unread_parts(&unread, language)),
+            unread => answer(vec![], vec![], |language| unread_parts(&unread, language)),
         }
     }
 }

@@ -92,6 +92,19 @@ it('draws the course of a KPI’s numbers beside its target for the owner, and a
   expect(await leadTime.findByText('No number has been entered yet.')).toBeInTheDocument()
 })
 
+it('says on a goal’s KPI that its plugin cannot be read, with a number and without one', async () => {
+  const node = createTestNode({ chart: 'goals', now: NOW, outcomes: true })
+  const marked = createApiClient(async (request) => {
+    const response = await node.handle(request)
+    if (!new URL(request.url, 'http://mock.local').pathname.endsWith('/outcomes')) return response
+    const body = (await response.json()) as { series: object[] }
+    return new Response(JSON.stringify({ ...body, series: body.series.map((one) => ({ ...one, unread: true })) }), { headers: response.headers })
+  })
+  renderApp({ path: '/org/acme/app?tab=goal', locale: 'en', node, client: marked, enrolled: true })
+  expect(await (await card('Activation')).findByText('Plugin: Cannot be read')).toBeInTheDocument()
+  expect(await (await card('Lead time of a feature')).findByText('Plugin: Cannot be read')).toBeInTheDocument()
+})
+
 it('does not say anything about the numbers to a reader who is not the owner, and still shows the targets', async () => {
   open('app')
   const activation = await card('Activation')

@@ -232,3 +232,20 @@ fn every_metric_of_the_connectors_is_an_output_in_its_unit() {
         assert_eq!(output.unit, metric.unit());
     }
 }
+
+#[tokio::test]
+async fn the_open_issues_are_named_unread_only_when_they_could_not_be_counted() {
+    let counted = Issues::Counted(OpenIssues { open: 5, older: 2 });
+    for (issues, unread) in [
+        (
+            Issues::NotRead,
+            json!(["open-issues", "open-issues-over-14-days"]),
+        ),
+        (Issues::Shared, json!([])),
+        (counted, json!([])),
+    ] {
+        let answer = read(team(days(), issues)).await.unwrap();
+        let answer: serde_json::Value = serde_json::from_str(&answer).unwrap();
+        assert_eq!(answer["unread"], unread, "{issues:?}");
+    }
+}

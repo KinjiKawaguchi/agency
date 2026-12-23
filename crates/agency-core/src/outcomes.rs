@@ -5,6 +5,7 @@ use crate::client::membership;
 use crate::delivery::Period;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
+use crate::plugins::unread_kpis;
 use agency_proto::clock::{CalendarDate, Month};
 use agency_proto::observation::{
     valid_history_limit, KpiSeries, Observation, ObservationInput, Outcomes, Source,
@@ -154,6 +155,7 @@ pub fn outcomes(node: &Node, org: &Id, days: Option<u32>) -> Result<Outcomes> {
     let period = Period::new(node.now(), node.utc_offset(), days);
     let (from, until) = (period.first(), period.last());
     let counted = effective(node.store().observations(org)?);
+    let unread = unread_kpis(node, org, &doc.body)?;
     let series = doc
         .body
         .kpis
@@ -173,6 +175,7 @@ pub fn outcomes(node: &Node, org: &Id, days: Option<u32>) -> Result<Outcomes> {
                 kpi: kpi.clone(),
                 points,
                 before,
+                unread: unread.contains(&kpi.id),
             }
         })
         .collect();

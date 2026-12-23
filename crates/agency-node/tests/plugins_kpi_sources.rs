@@ -123,7 +123,8 @@ async fn the_last_number_a_read_gave_for_a_day_is_entered_once_the_day_is_over()
 }
 
 #[tokio::test]
-async fn a_number_that_is_there_is_never_written_over_and_a_link_made_after_a_read_enters_at_once() {
+async fn a_number_that_is_there_is_never_written_over_and_a_link_made_after_a_read_enters_at_once()
+{
     let (alice, dir) = with_output().await;
     let (before, yesterday) = (day(&alice, 2), day(&alice, 1));
     let by_hand = json!({ "kpi": "open-work", "date": yesterday, "value": 7.0 });
@@ -153,10 +154,22 @@ async fn a_link_is_refused_what_cannot_give_the_kpi_its_numbers() {
     let (alice, _dir) = with_output().await;
     for (kpi, body, wanted) in [
         ("revenue", link(), 400),
-        ("open-work", json!({ "unit": "app", "plugin": "deps", "output": "nothing" }), 400),
-        ("open-work", json!({ "unit": "product", "plugin": "deps", "output": "open" }), 404),
+        (
+            "open-work",
+            json!({ "unit": "app", "plugin": "deps", "output": "nothing" }),
+            400,
+        ),
+        (
+            "open-work",
+            json!({ "unit": "product", "plugin": "deps", "output": "open" }),
+            404,
+        ),
         ("nothing", link(), 404),
-        ("open-work", json!({ "unit": "app", "plugin": "deps", "output": "open", "org": "acme" }), 400),
+        (
+            "open-work",
+            json!({ "unit": "app", "plugin": "deps", "output": "open", "org": "acme" }),
+            400,
+        ),
     ] {
         let path = format!("/api/orgs/acme/kpis/{kpi}/source");
         let (status, answer) = owner(&alice, Method::PUT, &path, Some(body.clone())).await;
@@ -179,7 +192,11 @@ async fn an_unlinked_kpi_and_a_detached_plugin_enter_nothing_more() {
     assert_eq!(owner(&alice, Method::DELETE, ATTACHED, None).await.0, 204);
     attach(&alice, json!({ "settings": { "repos": ["acme/app"] } })).await;
     let (_, list) = owner(&alice, Method::GET, SOURCES, None).await;
-    assert_eq!(list, json!({ "sources": [] }), "the link went with the attachment");
+    assert_eq!(
+        list,
+        json!({ "sources": [] }),
+        "the link went with the attachment"
+    );
 }
 
 #[tokio::test]
@@ -216,7 +233,11 @@ async fn nobody_but_the_owner_reaches_the_links_an_agents_key_and_its_machine_in
     assert!(!answer.status().is_success(), "{}", answer.status());
 
     let (_, list) = owner(&alice, Method::GET, SOURCES, None).await;
-    assert_eq!(list, json!({ "sources": [] }), "no refused call linked anything");
+    assert_eq!(
+        list,
+        json!({ "sources": [] }),
+        "no refused call linked anything"
+    );
 }
 
 #[tokio::test]
@@ -230,4 +251,57 @@ async fn an_agents_delegated_unit_key_reaches_no_link() {
         let is_refused = matches!(status.as_u16(), 401 | 403);
         assert!(is_refused, "{more:?}: {status} {answer}");
     }
+}
+
+/// The KPIs whose series say that their plugin cannot give a number. Asked of the node itself, since the owner's
+/// sign-in does not last as long as these tests move the clock.
+fn unread(alice: &Running) -> Vec<String> {
+    let outcomes = agency_core::outcomes::outcomes(&alice.node, &id("acme"), None).unwrap();
+    let marked = outcomes.series.into_iter().filter(|one| one.unread);
+    marked.map(|one| one.kpi.id.as_str().to_owned()).collect()
+}
+
+/// Reads the plugin again, a day on, when it answers that it could not give `outputs`.
+async fn read_without(alice: &Running, dir: &TempDir, outputs: &[&str]) {
+    let mut given = answer();
+    given["unread"] = json!(outputs);
+    std::fs::write(dir.path().join("answer.json"), given.to_string()).unwrap();
+    later(alice, 86_400);
+    assert_eq!(alice.read_plugins().await, 1);
+}
+
+#[tokio::test]
+async fn a_linked_kpi_says_when_its_plugin_cannot_give_the_number() {
+    let (alice, dir) = with_output().await;
+    owner(&alice, Method::PUT, SOURCE, Some(link())).await;
+    assert!(unread(&alice).is_empty(), "nothing has been read yet");
+    read_without(&alice, &dir, &[]).await;
+    assert!(unread(&alice).is_empty());
+    read_without(&alice, &dir, &["other"]).await;
+    assert!(unread(&alice).is_empty(), "another output's");
+    read_without(&alice, &dir, &["open"]).await;
+    assert_eq!(unread(&alice), ["open-work"]);
+    read_without(&alice, &dir, &[]).await;
+    assert!(unread(&alice).is_empty());
+}
+
+#[tokio::test]
+async fn a_linked_kpi_says_so_while_the_plugins_panel_is_not_current_and_not_while_it_is_off() {
+    let (alice, dir) = with_output().await;
+    owner(&alice, Method::PUT, SOURCE, Some(link())).await;
+    set_mode(dir.path(), "fail");
+    alice.read_plugins().await;
+    assert_eq!(unread(&alice), ["open-work"], "never read");
+    set_mode(dir.path(), "ok");
+    read_without(&alice, &dir, &[]).await;
+    assert!(unread(&alice).is_empty());
+    set_mode(dir.path(), "fail");
+    later(&alice, 86_400);
+    alice.read_plugins().await;
+    assert_eq!(unread(&alice), ["open-work"], "the last answer is stale");
+    // Back to where the owner's sign-in is still good.
+    later(&alice, -172_800);
+    let (status, made) = owner(&alice, Method::POST, "/api/plugins/deps/off", None).await;
+    assert_eq!(status, 200, "{made}");
+    assert!(unread(&alice).is_empty(), "off: no panel says anything");
 }

@@ -260,6 +260,10 @@ pub struct ReadAnswer {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<PluginNumber>>", optional)]
     pub numbers: Vec<PluginNumber>,
+    /// The outputs this read could not give, at most `MAX_OUTPUTS`: a KPI that takes one says it cannot be read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<Id>>", optional)]
+    pub unread: Vec<Id>,
 }
 
 /// The renderings of a built-in plugin's parts other than English: `ja` is the one language of this version, and a

@@ -105,7 +105,7 @@ fn unit_and_above(definition: &OrgDefinition, unit: &Id) -> Option<Vec<Id>> {
 }
 
 /// The attachments of `org` that are shown: of a plugin that is on and available, on a unit the definition names.
-fn shown(
+pub(super) fn shown(
     node: &Node,
     org: &Id,
     state: &PluginState,
@@ -186,6 +186,20 @@ fn panel_state(
     }
 }
 
+/// Whether `attachment` cannot give the numbers of `output` now: its panel would be `unreadable` or `stale`, or the
+/// answer it shows names the output as not read. Before its first read has ended nothing is said.
+pub(super) fn cannot_give(node: &Node, attachment: &PluginAttachment, output: &Id) -> bool {
+    let read = reading(node, &AttachmentOf::of(attachment));
+    let every = Duration::seconds(i64::from(attachment.every_seconds));
+    match panel_state(&read, every, node.now()).0 {
+        PanelState::Waiting => false,
+        PanelState::Unreadable | PanelState::Stale => true,
+        PanelState::Ok => read
+            .kept
+            .is_some_and(|kept| kept.answer.unread.contains(output)),
+    }
+}
+
 /// A rule with the owner's limit (else its default), evaluated against `answer`, and the measure where the plugin gave
 /// one.
 fn panel_rule(
@@ -250,6 +264,7 @@ mod tests {
                 translations: None,
                 measures: vec![],
                 numbers: vec![],
+                unread: vec![],
             },
         })
     }
@@ -297,6 +312,7 @@ mod tests {
                 value("7"),
             )],
             numbers: vec![],
+            unread: vec![],
         };
         let shown = panel_rule(&rule, &attachment, Some(&answer));
         assert_eq!(
@@ -336,6 +352,7 @@ mod tests {
                 ]),
             ],
             numbers: vec![],
+            unread: vec![],
         };
         let broken = panel_rule(&rule, &attachment, Some(&answer("7")));
         assert_eq!(broken.state, RuleState::Broken);

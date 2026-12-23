@@ -6,6 +6,7 @@ import { ResultsTrend } from './ResultsTrend'
 import '../../../i18n/areas/unitResults'
 import '../../../i18n/areas/outcomes'
 import '../../../i18n/areas/durationUnits'
+import '../../../i18n/areas/unitPlugins'
 
 /** One KPI of the org: which way is better, its latest number, and how it moved from the number before the period (the baseline), better or worse by that way. */
 export function ResultsKpi({ series, until, days }: { series: KpiSeries; until: string; days: number }) {
@@ -17,6 +18,7 @@ export function ResultsKpi({ series, until, days }: { series: KpiSeries; until: 
     <article className="unit-results-kpi" aria-label={series.kpi.label}>
       <h4>{series.kpi.label}</h4>
       {goodWhen === undefined ? null : <p className="muted unit-results-good">{goodWhen === 'higher' ? t.outcomes.higher : t.outcomes.lower}</p>}
+      {series.unread ? <p className="muted">{t.unitPlugins.panel.kind}: {t.unitPlugins.panel.unread}</p> : null}
       {latest === undefined ? (
         <>
           <p className="muted">{series.before === undefined ? t.unitResults.noNumber : t.outcomes.noNumbers}</p>
