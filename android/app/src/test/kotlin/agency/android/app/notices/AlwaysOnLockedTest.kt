@@ -31,12 +31,13 @@ class AlwaysOnLockedTest {
     private val context: Application = RuntimeEnvironment.getApplication()
     private val token = "token-kept-in-memory-only"
     private var isLocked = false
+    private var isBroken = false
     private val node = FakeNode()
     private val scheduled = mutableListOf<() -> Unit>()
 
     private val kept = object : CredentialStore {
         override fun read(address: NodeAddress): KeptCredential {
-            if (isLocked) throw CredentialUnavailable()
+            if (isLocked || isBroken) throw CredentialUnavailable()
             return KeptCredential(address, "alice", token)
         }
         override fun write(credential: KeptCredential) = error("the mode never writes the sign-in")
@@ -93,6 +94,14 @@ class AlwaysOnLockedTest {
         assertEquals(0, readsOfOneRun(scheduled.single()))
         lock(false)
         assertEquals(1, readsOfOneRun(scheduled.single()))
+    }
+
+    /** The service asks the device whether it is locked: one that always answered "locked" would read here with the held sign-in. */
+    @Test fun onAnUnlockedPhoneAKeptSignInThatDoesNotOpenReadsNothing() {
+        begin()
+        assertEquals(1, readsOfOneRun(scheduled.single()))
+        isBroken = true
+        assertEquals(0, readsOfOneRun(scheduled.single()))
     }
 
     @Test fun aSignInTheNodeRefusesIsForgotten() {
