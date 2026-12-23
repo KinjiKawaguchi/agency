@@ -418,6 +418,7 @@ async fn node_trying_the_versions_for(
                 delivery.clone(),
                 std::time::Duration::from_secs(600),
                 std::time::Duration::from_secs(86_400),
+                Arc::new(clock.clone()),
             ))
         } else {
             Arc::new(delivery.clone())

@@ -13,7 +13,7 @@ use agency_core::ports::ConfigStore as _;
 use agency_proto::clock;
 use agency_proto::observation::{Observation, ObservationInput, Source};
 use agency_proto::outcome::{Currency, GoodWhen, Kpi, KpiKind, KpiUnit};
-use common::{alice, id, Running};
+use common::{alice, alice_on, id, memory_runtime, node_reading_through_the_cache, Running};
 use std::sync::{Arc, Mutex};
 
 const USAGE: &str = include_str!("../../../testdata/tokenusage.sample.json");
@@ -95,6 +95,12 @@ fn connector(kpi: &str, metric: Metric) -> Connector {
 /// and a connector for each KPI.
 async fn alice_with_connectors() -> (Running, Arc<Mutex<MemoryRuntimeState>>) {
     let (alice, memory) = alice().await;
+    connect(&alice, &memory);
+    (alice, memory)
+}
+
+/// Gives alice's node what `alice_with_connectors` has.
+fn connect(alice: &Running, memory: &Mutex<MemoryRuntimeState>) {
     let usd = KpiUnit::Money {
         currency: Currency::parse("USD").unwrap(),
     };
@@ -124,7 +130,6 @@ async fn alice_with_connectors() -> (Running, Arc<Mutex<MemoryRuntimeState>>) {
         .unwrap();
     alice.delivery.0.lock().unwrap().facts = Some(Ok(facts()));
     memory.lock().unwrap().usage = Some(serde_json::from_str(USAGE).unwrap());
-    (alice, memory)
 }
 
 fn of(alice: &Running, kpi: &str) -> Vec<Observation> {
@@ -560,6 +565,33 @@ async fn a_day_that_ended_after_the_numbers_were_read_is_not_written_from_them()
         on(&alice, "features", "2026-11-23").map(|one| one.value),
         Some(1.0)
     );
+}
+
+#[tokio::test]
+async fn a_day_the_machine_slept_through_is_not_written_from_what_was_read_the_evening_before() {
+    let (runtime, memory) = memory_runtime();
+    let node = node_reading_through_the_cache("alice", runtime).await;
+    let alice = alice_on(node, &memory);
+    connect(&alice, &memory);
+    alice.clock.set("2026-11-23T23:00:00Z");
+    write_finished_days(&alice.node).await;
+    // A feature merges before midnight, and the machine sleeps until the morning.
+    let mut later = facts();
+    later.pull_requests.push(pull_request(
+        3,
+        "feat: late",
+        "2026-11-23T23:10:00Z",
+        "2026-11-23T23:30:00Z",
+    ));
+    alice.delivery.0.lock().unwrap().facts = Some(Ok(later));
+    alice.clock.set("2026-11-24T08:00:00Z");
+    let pass = write_finished_days(&alice.node).await;
+    assert_eq!(on(&alice, "features", "2026-11-23"), None, "{pass:?}");
+    // The read that began then has seen the whole day.
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    let pass = write_finished_days(&alice.node).await;
+    let written = on(&alice, "features", "2026-11-23").map(|one| one.value);
+    assert_eq!(written, Some(2.0), "{pass:?}");
 }
 
 /// The org's definition cannot be read: no number is entered, and the pass says why as a failure, which a later pass

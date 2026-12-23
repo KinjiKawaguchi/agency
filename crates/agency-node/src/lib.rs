@@ -319,6 +319,7 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
                 GithubDelivery::new(Arc::new(TimedGh::new(GhCli::default(), recorder.clone()))),
                 DELIVERY_FRESH,
                 DELIVERY_STALE,
+                clock.clone(),
             ))
         }),
         notifier,
