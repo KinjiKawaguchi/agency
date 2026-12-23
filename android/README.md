@@ -29,7 +29,7 @@ CI's `notices-emulator` job installs the app on an emulator, stands up a test no
 and drives the notices of a closed app from outside
 ([`app/tools/notices_emulator.py`](app/tools/notices_emulator.py)): the permission
 prompt, one notification for each new thing, what a tap opens, a locked screen, the
-always-connected mode and a restart, and a disconnect.
+always-connected mode (also on a locked screen) and a restart, and a disconnect.
 
 An emulator does not show these, which need a real device:
 
