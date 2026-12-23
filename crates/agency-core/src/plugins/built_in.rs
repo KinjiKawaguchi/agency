@@ -1,7 +1,7 @@
 //! The plugins built into this node and which of them `config.json` names. A plugin built into the node is code of the
 //! release, known by an id that begins `agency-`: the prefix is the node's, so that the id of a command of the owner's
 //! never meets it (the switch, the attachments and the settings are kept by id).
-use crate::ports::{BuiltInPlugin, DeliveryDaysSource, DevelopmentSource};
+use crate::ports::{BuiltInPlugin, DeliveryDaysSource, DevelopmentSource, NodeNumbersSource};
 use agency_proto::Id;
 use std::sync::Arc;
 
@@ -42,6 +42,7 @@ impl std::fmt::Debug for BuiltIns {
 pub struct ReleaseContext {
     development: Option<Arc<dyn DevelopmentSource>>,
     delivery_days: Option<Arc<dyn DeliveryDaysSource>>,
+    node_numbers: Option<Arc<dyn NodeNumbersSource>>,
 }
 
 impl ReleaseContext {
@@ -71,5 +72,17 @@ impl ReleaseContext {
 
     pub fn delivery_days(&self) -> Option<&Arc<dyn DeliveryDaysSource>> {
         self.delivery_days.as_ref()
+    }
+
+    /// The same context, with the source of the plugin "node numbers".
+    pub fn with_node_numbers(self, source: Arc<dyn NodeNumbersSource>) -> Self {
+        Self {
+            node_numbers: Some(source),
+            ..self
+        }
+    }
+
+    pub fn node_numbers(&self) -> Option<&Arc<dyn NodeNumbersSource>> {
+        self.node_numbers.as_ref()
     }
 }

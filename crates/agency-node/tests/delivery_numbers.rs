@@ -7,13 +7,15 @@ mod common;
 use agency_core::config::{HostedTeam, PluginConfig};
 use agency_core::delivery::{DeliveryFacts, MergedPullRequest};
 use agency_core::plugins::delivery_days::{days_of, KeptFacts};
-use agency_core::ports::{DeliveryDays, NotRead};
+use agency_core::ports::{DeliveryDays, Issues, NotRead, OpenIssues, TeamDays};
 use agency_proto::clock::{self, Duration};
 use agency_proto::observation::Source;
 use agency_proto::org::OrgDefinition;
 use common::guests::with_guest;
 use common::plugins::owner;
-use common::{id, put_org_in_units, Running};
+use common::{
+    alice_on, id, memory_runtime, node_reading_through_the_cache, put_org_in_units, Running,
+};
 use reqwest::Method;
 use serde_json::{json, Value};
 
@@ -47,6 +49,10 @@ fn facts() -> DeliveryFacts {
 /// hosts `app` and `lib`, each with a repository of its own.
 async fn running() -> Running {
     let (alice, _) = with_guest().await;
+    set_up(alice)
+}
+
+fn set_up(alice: Running) -> Running {
     alice
         .node
         .update_config(|config| {
@@ -86,12 +92,78 @@ async fn days(alice: &Running, kept: &KeptFacts, unit: &str) -> DeliveryDays {
         .unwrap()
 }
 
+/// The team of `unit`, which is read.
+async fn team(alice: &Running, kept: &KeptFacts, unit: &str) -> TeamDays {
+    match days(alice, kept, unit).await {
+        DeliveryDays::Read(team) => team,
+        other => panic!("{unit} is read: {other:?}"),
+    }
+}
+
+fn counts(alice: &Running, open: u32, older: u32) {
+    let issues = OpenIssues { open, older };
+    alice.delivery.0.lock().unwrap().issues = Some(Ok(issues));
+}
+
+#[tokio::test]
+async fn the_open_issues_are_those_of_the_units_own_repositories_now() {
+    let alice = running().await;
+    counts(&alice, 5, 2);
+    let read = team(&alice, &KeptFacts::default(), "app").await;
+    assert_eq!(read.today.as_str(), "2026-11-24");
+    assert_eq!(read.issues, Issues::Counted(OpenIssues { open: 5, older: 2 }));
+    let state = alice.delivery.0.lock().unwrap();
+    let asked: Vec<_> = state
+        .issues_asked
+        .iter()
+        .map(|(site, old)| (site.repos.clone(), clock::format(*old)))
+        .collect();
+    let own = vec!["acme/app".to_owned()];
+    assert_eq!(asked, [(own, "2026-11-10T00:00:00Z".to_owned())]);
+}
+
+#[tokio::test]
+async fn many_reads_in_a_cache_window_count_the_issues_once() {
+    let (runtime, memory) = memory_runtime();
+    let node = node_reading_through_the_cache("alice", runtime).await;
+    let alice = set_up(alice_on(node, &memory));
+    counts(&alice, 5, 2);
+    let kept = KeptFacts::default();
+    for _ in 0..3 {
+        let read = team(&alice, &kept, "app").await;
+        assert_eq!(read.issues, Issues::Counted(OpenIssues { open: 5, older: 2 }));
+    }
+    assert_eq!(alice.delivery.0.lock().unwrap().issues_asked.len(), 1);
+}
+
+#[tokio::test]
+async fn a_team_that_shares_its_repositories_is_given_no_count_and_asks_for_none() {
+    let alice = running().await;
+    counts(&alice, 5, 2);
+    alice
+        .node
+        .update_config(|config| {
+            let app = config.teams.remove(0);
+            config.teams.insert(0, app.with_team_value("Team", "app"));
+        })
+        .unwrap();
+    let read = team(&alice, &KeptFacts::default(), "app").await;
+    assert_eq!(read.issues, Issues::Shared);
+    assert!(alice.delivery.0.lock().unwrap().issues_asked.is_empty());
+}
+
+#[tokio::test]
+async fn open_issues_that_cannot_be_read_leave_the_days_read() {
+    let alice = running().await;
+    let read = team(&alice, &KeptFacts::default(), "app").await;
+    assert_eq!(read.issues, Issues::NotRead);
+    assert_eq!(read.days.len(), 30);
+}
+
 #[tokio::test]
 async fn a_unit_reads_its_own_team_and_never_one_below_it() {
     let alice = running().await;
-    let DeliveryDays::Read(found) = days(&alice, &KeptFacts::default(), "app").await else {
-        panic!("app is read");
-    };
+    let found = team(&alice, &KeptFacts::default(), "app").await.days;
     assert_eq!(found.len(), 30);
     assert_eq!(found[0].date.as_str(), "2026-10-25");
     assert_eq!(found[29].date.as_str(), "2026-11-23");
@@ -157,9 +229,7 @@ async fn facts_read_before_a_day_was_over_give_no_number_for_it_and_are_read_aga
     let alice = running().await;
     alice.delivery.0.lock().unwrap().age = Some(std::time::Duration::from_secs(13 * 3600));
     let kept = KeptFacts::default();
-    let DeliveryDays::Read(found) = days(&alice, &kept, "app").await else {
-        panic!("app is read");
-    };
+    let found = team(&alice, &kept, "app").await.days;
     assert_eq!(found.last().unwrap().date.as_str(), "2026-11-22");
     days(&alice, &kept, "app").await;
     assert_eq!(asked(&alice).len(), 2);
