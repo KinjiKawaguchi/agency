@@ -147,7 +147,9 @@ def prepare(device: Device, app: Path, tests: Path) -> None:
 
 def report(device: Device) -> None:
     device.capture("failed")
-    for name, command in [("jobs", "dumpsys jobscheduler"), ("notifications", "dumpsys notification --noredact")]:
+    for name, command in [("jobs", "dumpsys jobscheduler"), ("notifications", "dumpsys notification --noredact"),
+                          # Which window holds the focus, when a screen did not take what was done to it.
+                          ("windows", "dumpsys window"), ("input", "dumpsys input"), ("events", "logcat -d -b events")]:
         # A device that is gone is often why the check failed: what it cannot say is left out, and the failure stays the one reported.
         try:
             (device.output / f"{name}.txt").write_text(device.shell(command))
