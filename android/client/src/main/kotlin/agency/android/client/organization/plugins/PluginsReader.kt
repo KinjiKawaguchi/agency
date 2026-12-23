@@ -71,7 +71,7 @@ private val TARGET_VALUE = Regex("-?(0|[1-9][0-9]{0,14})(\\.[0-9]{0,5}[1-9])?")
 /** The rule, or `null` when its figures do not parse: the other members are checked as before and fail the answer. */
 private fun readRule(raw: JsonObject): PanelRule? {
     val kind = ruleKinds[raw.text("kind")] ?: RuleKind.OTHER
-    val unit = ruleUnits[raw.text("unit")] ?: RuleUnit.RATIO
+    val unit = ruleUnits[raw.text("unit")] ?: RuleUnit.OTHER
     val rule = raw.text("rule")
     val label = raw.label("label")
     val state = ruleStates[raw.text("state", nonempty = false)] ?: RuleState.UNKNOWN

@@ -38,9 +38,11 @@ class PluginControlsTest {
         val bodies = java.util.Collections.synchronizedList(mutableListOf<AttachInput>())
         var write: PluginWrite = PluginWrite.Done(Attached("maintenance", 3600))
         var ended = 0
+        var takesActions = false
         val plugins = UnitPlugins { org, unit, _ -> PluginsRead.Ready(UnitPanels(org, unit, panels)) }
         val specSource = UnitPluginSpecs { SpecsRead.Ready(specs) }
         val writes = object : UnitPluginWrites {
+            override val offersRuleActions get() = takesActions
             override fun attach(org: String, unit: String, plugin: String, input: AttachInput): PluginWrite { sent += "PUT $plugin"; bodies += input; return write }
             override fun detach(org: String, unit: String, plugin: String): PluginWrite { sent += "DELETE $plugin"; return write }
         }
@@ -136,6 +138,38 @@ class PluginControlsTest {
         assertEquals(listOf("PUT maintenance"), node.sent)
         assertEquals(AttachInput(86_400, listOf("notify"), held.limits, held.settings), node.bodies.single())
         compose.onNodeWithTag("plugin-settings-sheet").assertDoesNotExist()
+    }
+
+    @Test fun aNoticeAndARequestAreOfferedOnlyToANodeThatTakesThem() {
+        show(Node(listOf(panel()), emptyList()))
+        compose.onNodeWithTag("plugin-settings-maintenance").performClick()
+        compose.onNodeWithTag("plugin-mark-option").assertExists()
+        for (tag in listOf("plugin-notify-option", "plugin-request-option", "plugin-request-note")) compose.onNodeWithTag(tag).assertDoesNotExist()
+    }
+
+    @Test fun aRequestIsOfferedWithWhoSeesItAndBothAreSavedAsChosen() {
+        val node = Node(listOf(panel()), emptyList()).apply { takesActions = true }
+        show(node)
+        compose.onNodeWithTag("plugin-settings-maintenance").performClick()
+        compose.onNodeWithTag("plugin-notify-option").performScrollTo().assertIsOn().performClick()
+        compose.onNodeWithTag("plugin-request-option").performScrollTo().assertIsOff().performClick()
+        compose.onNodeWithTag("plugin-request-note").assertExists()
+        compose.onNodeWithTag("plugin-settings-save").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("mark", "request"), node.bodies.single().onBroken)
+    }
+
+    @Test fun aLimitTypedIsSentAndASaveIsNotOfferedWhileItCannotBeTaken() {
+        val rule = PanelRule("alerts", "No alert", RuleState.KEPT, RuleUnit.COUNT, "3", "0")
+        val node = Node(listOf(panel().copy(rules = listOf(rule))), emptyList())
+        show(node)
+        compose.onNodeWithTag("plugin-settings-maintenance").performClick()
+        compose.onNodeWithTag("plugin-limit-alerts").performScrollTo().performTextReplacement("7.5")
+        compose.onNodeWithTag("plugin-settings-save").assertIsNotEnabled()
+        compose.onNodeWithTag("plugin-limit-alerts").performTextReplacement("7")
+        compose.onNodeWithTag("plugin-settings-save").assertIsEnabled().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(PluginLimit("alerts", "7")), node.bodies.single().limits)
     }
 
     @Test fun aSaveWhenWhatTheAttachmentHoldsChangedElsewhereIsNotSentAndSaysSo() {

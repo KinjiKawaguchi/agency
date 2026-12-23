@@ -58,7 +58,15 @@ class AdmittedUnitPluginWritesTest {
         assertEquals(listOf("attach acme/site/q 7200", "detach globex/app/p"), f.asked)
     }
 
+    @Test fun whetherTheNodeTakesANoticeAndARequestIsWhatTheSourceSays() {
+        for (takes in listOf(true, false)) {
+            val f = Fixture(); f.takesActions = takes
+            assertEquals(takes, f.active.organizations().unitPage!!.pluginWrites!!.offersRuleActions)
+        }
+    }
+
     private class Fixture {
+        var takesActions = false
         val address = NodeAddress.parse("https://example.test")
         val lifecycle = CredentialLifecycle(MemoryCredentials())
         val active = AdmittedHomeNode(lifecycle.begin(address), lifecycle, "alice")
@@ -75,6 +83,7 @@ class AdmittedUnitPluginWritesTest {
                 override val organizations = listOf(OrganizationRef("acme", "Acme"))
                 override fun chart(org: String) = ChartRead.Unsupported
                 private val writes = object : UnitPluginWrites {
+                    override val offersRuleActions get() = takesActions
                     override fun attach(org: String, unit: String, plugin: String, input: AttachInput): PluginWrite { calls++; asked += "attach $org/$unit/$plugin ${input.everySeconds}"; during(); return result ?: PluginWrite.Done(Attached(plugin, 3600)) }
                     override fun detach(org: String, unit: String, plugin: String): PluginWrite { calls++; asked += "detach $org/$unit/$plugin"; during(); return result ?: PluginWrite.Done(null) }
                 }

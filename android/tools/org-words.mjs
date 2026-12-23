@@ -1,4 +1,4 @@
-// The tree pane uses the web's approved org words; no native wording fork.
+// The tree pane uses the web's approved org words; no native wording fork. Only what the web has no screen for is written here (`native`).
 import { readFile, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
@@ -39,6 +39,34 @@ for (const language of ['en', 'ja']) {
   assert.equal(plugins.panel.rules(['x', 'y', 'z']), `${rulesPrefix}x${rulesSeparator}y${rulesSeparator}z${rulesSuffix}`)
   // A word with a count is given twice, for 1 (`.one`) and for any other count (`.many`), as `moreAbove` is: the app picks by the count.
   const counted = (key, word) => ({ [`${key}.one`]: word(1), [`${key}.many`]: word('{count}') })
+  // The limits of a plugin's rules, and a notice and a request for a broken one: the web offers neither, so these are the Apple apps' words.
+  const native = language === 'ja' ? {
+    'plugins.settings.onBroken': '決まりを守れないとき',
+    'plugins.settings.notify': '通知する',
+    'plugins.settings.request': 'インボックスにリクエストを出す',
+    'plugins.settings.requestNote': 'リクエストはチームのビューに入り、チームのエージェントとチームを読むノードが見ます。見えるのは、単位が決まりを守れていないことといつからかだけで、どの決まりかと数字は見えません。',
+    'plugins.limits.unit.count': '件数', 'plugins.limits.unit.percent': '割合', 'plugins.limits.unit.seconds': '時間', 'plugins.limits.unit.ratio': '比',
+    'plugins.limits.side.atMost': '以下なら守れています', 'plugins.limits.side.atLeast': '以上なら守れています',
+    'plugins.limits.suffix.count': '件', 'plugins.limits.suffix.percent': '%',
+    'plugins.limits.standing': '既定 {value}',
+    'plugins.limits.note': '空にすると決まりを外します（既定のある決まりは既定に戻ります）。',
+    'plugins.limits.problems.notANumber': '0 以上の数を入れてください。',
+    'plugins.limits.problems.notWhole': '件数は整数で入れてください。',
+    'plugins.limits.problems.outOfRange': '大きすぎるか、小数点以下が長すぎます。',
+  } : {
+    'plugins.settings.onBroken': 'When a rule is not kept',
+    'plugins.settings.notify': 'Notify me',
+    'plugins.settings.request': 'File a request in the inbox',
+    'plugins.settings.requestNote': "The request goes into the team's view, which the team's agents and every node that reads the team see. It says only that the unit did not keep a rule and since when, never which rule or a figure.",
+    'plugins.limits.unit.count': 'Count', 'plugins.limits.unit.percent': 'Percentage', 'plugins.limits.unit.seconds': 'Duration', 'plugins.limits.unit.ratio': 'Ratio',
+    'plugins.limits.side.atMost': 'kept at or below the limit', 'plugins.limits.side.atLeast': 'kept at or above the limit',
+    'plugins.limits.suffix.count': '', 'plugins.limits.suffix.percent': '%',
+    'plugins.limits.standing': 'Default: {value}',
+    'plugins.limits.note': 'An empty field sets no limit of yours (a rule with a default goes back to it).',
+    'plugins.limits.problems.notANumber': 'Enter a number, 0 or more.',
+    'plugins.limits.problems.notWhole': 'Enter a whole number for a count.',
+    'plugins.limits.problems.outOfRange': 'The number is too large, or has too many decimal places.',
+  }
   const expected = {
     'page.tabs.tasks': words.page.tabs.tasks, 'page.tabs.budget': words.page.tabs.budget, 'page.tabs.goal': words.page.tabs.goal, 'page.tabs.results': words.page.tabs.results,
     ...Object.fromEntries(['title', 'scope', 'empty.title', 'empty.text', 'noNumber'].map(key => [`results.${key}`, lookup(results, key)])),
@@ -166,6 +194,7 @@ for (const language of ['en', 'ja']) {
     showMore: words.showMore('{shown}', '{rest}'),
     'moreAbove.one': words.moreAbove(1), 'moreAbove.many': words.moreAbove('{count}'),
     readFailed: app.pageLoad.failed, retry: inbox.failed.retry,
+    ...native,
   }
   assert(Object.values(expected).every(value => typeof value === 'string'))
   const path = new URL(`../inbox/src/main/resources/agency/inbox/org_${language}.json`, import.meta.url)

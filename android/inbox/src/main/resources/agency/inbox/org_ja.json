@@ -397,5 +397,22 @@
   "moreAbove.one": "… ほか 1 段上まで",
   "moreAbove.many": "… ほか {count} 段上まで",
   "readFailed": "このページを読み込めませんでした。",
-  "retry": "もう一度読み込む"
+  "retry": "もう一度読み込む",
+  "plugins.settings.onBroken": "決まりを守れないとき",
+  "plugins.settings.notify": "通知する",
+  "plugins.settings.request": "インボックスにリクエストを出す",
+  "plugins.settings.requestNote": "リクエストはチームのビューに入り、チームのエージェントとチームを読むノードが見ます。見えるのは、単位が決まりを守れていないことといつからかだけで、どの決まりかと数字は見えません。",
+  "plugins.limits.unit.count": "件数",
+  "plugins.limits.unit.percent": "割合",
+  "plugins.limits.unit.seconds": "時間",
+  "plugins.limits.unit.ratio": "比",
+  "plugins.limits.side.atMost": "以下なら守れています",
+  "plugins.limits.side.atLeast": "以上なら守れています",
+  "plugins.limits.suffix.count": "件",
+  "plugins.limits.suffix.percent": "%",
+  "plugins.limits.standing": "既定 {value}",
+  "plugins.limits.note": "空にすると決まりを外します（既定のある決まりは既定に戻ります）。",
+  "plugins.limits.problems.notANumber": "0 以上の数を入れてください。",
+  "plugins.limits.problems.notWhole": "件数は整数で入れてください。",
+  "plugins.limits.problems.outOfRange": "大きすぎるか、小数点以下が長すぎます。"
 }
