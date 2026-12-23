@@ -276,3 +276,14 @@ fn a_node_write_id_is_32_lowercase_hex_of_its_bytes_and_debug_does_not_show_it()
     assert_eq!(WriteId::parse("0123456789ABCDEF0123"), None);
     assert_eq!(format!("{id:?}"), "WriteId(..)");
 }
+
+#[test]
+fn a_ticket_to_move_is_named_in_one_short_line() {
+    let move_of = |ticket: &str| AgentMoveTicket {
+        ticket: ticket.into(),
+        status: crate::view::WorkStatus::Done,
+    };
+    assert_eq!(move_of("acme/app#12").check(), Ok(()));
+    assert!(move_of(&"x".repeat(limits::NAME + 1)).check().is_err());
+    assert!(move_of("acme/app#12\nacme/app#13").check().is_err());
+}
