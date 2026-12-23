@@ -112,7 +112,7 @@ fn a_decision_goes_to_the_team_it_names_as_the_envelope_that_was_signed() {
 fn only_a_decision_the_node_has_reads_as_sent() {
     for (answer, said) in [
         (Ok(DecisionAnswer::Taken), Ok(())),
-        (Ok(DecisionAnswer::SignInGone), Err(SendFailure::Refused)),
+        (Ok(DecisionAnswer::SignInGone), Err(SendFailure::SignInGone)),
         (
             Ok(DecisionAnswer::DeviceNotAccepted),
             Err(SendFailure::Refused),

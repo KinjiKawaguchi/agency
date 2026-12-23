@@ -126,6 +126,11 @@ impl FrameView {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn inbox(&self) -> &Entity<InboxView> {
+        &self.inbox
+    }
+
     /// The conversation the person has in front of them: the one open on talk, while talk is the page shown.
     pub(crate) fn conversation_on_screen(&self, cx: &App) -> Option<desktop_talk::Place> {
         let is_on_talk = !self.is_adding && self.shown_page(cx) == Page::Talk;

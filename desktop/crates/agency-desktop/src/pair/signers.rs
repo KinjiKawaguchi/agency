@@ -84,11 +84,10 @@ where
 pub(super) fn delivered(answer: Result<DecisionAnswer, Error>) -> Result<(), SendFailure> {
     match answer {
         Ok(DecisionAnswer::Taken) => Ok(()),
-        Ok(
-            DecisionAnswer::SignInGone
-            | DecisionAnswer::DeviceNotAccepted
-            | DecisionAnswer::Refused,
-        ) => Err(SendFailure::Refused),
+        Ok(DecisionAnswer::DeviceNotAccepted | DecisionAnswer::Refused) => {
+            Err(SendFailure::Refused)
+        }
+        Ok(DecisionAnswer::SignInGone) => Err(SendFailure::SignInGone),
         Ok(DecisionAnswer::NotAnswering) => Err(SendFailure::Unreachable),
         Ok(DecisionAnswer::Busy) | Err(_) => Err(SendFailure::Other),
     }

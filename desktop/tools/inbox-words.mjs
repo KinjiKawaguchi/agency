@@ -37,7 +37,9 @@ const labels = {
   explanation_changed: 'explanation.changed', explanation_read: 'explanation.changedRead',
   item_missing: 'detail.missing', refused_lead: 'decided.refusedLead',   sending: 'desk.tray.sending', note_label_open: 'desk.paper.noteLabelOpen', option_recommended: 'box.recommended',
   // What is said of a decision the node did not take: the web's head, then what happened.
-  send_failed: 'desk.paper.sendFailed', could_not_answer: 'app.couldNotAnswer',
+  send_failed: 'desk.paper.sendFailed',
+  // The button of a kept decision.
+  kept_send_again: 'decided.resend',
   // The setting that turns the confirmation back on, and the button that opens it.
   settings_button: 'nav.settings', settings_title: 'desk.inbox.settings.title', settings_label: 'desk.inbox.settings.label',
   settings_on_note: 'desk.inbox.settings.onNote', settings_off_note: 'desk.inbox.settings.offNote',
@@ -46,6 +48,8 @@ const labels = {
 // key): the web's own sentence is the source, and a change that finds its part not exactly once fails.
 const changed = {
   confirm_hint: ['confirm.hint', [[['this browser', 'this app']], [['このブラウザ', 'このアプリ']]]],
+  // Without the web's last sentence: a kept decision is sent again, not decided again.
+  decision_not_known: ['decided.unconfirmed', [[[' If it did, deciding again is refused.', '']], [['届いていたときは、もう一度決めても、受け付けられません。', '']]]],
 }
 // A web function of the key that sends, given the desktop app's key (it has no Command key): the sentence is fixed when the words are generated.
 const keyed = { box_keys: ['box.keys', 'Ctrl'] }

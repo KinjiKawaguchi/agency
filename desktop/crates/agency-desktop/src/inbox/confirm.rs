@@ -1,12 +1,11 @@
 //! What happens after the box's send: the confirmation that says the decision back, the key that signs it, and the
 //! node that takes it. The steps are the state machine's (`desktop-decide`); this draws them and runs the two that wait,
 //! the key's answer and the node's, off the window's thread.
-use super::InboxView;
+use super::{InboxView, SignInGone};
 use agency_proto::{Envelope, Signed};
 use desktop_components::Prose;
 use desktop_decide::{
-    Confirmation, Deciding, NoDocument, Notice, Outcome, Prepared, Provider, SendFailure, Signer,
-    Stage,
+    Confirmation, NoDocument, Notice, Outcome, Prepared, Provider, SendFailure, Signer,
 };
 use desktop_inbox::{ItemKey, RequestDetail};
 use gpui::{Div, div, prelude::*};
@@ -136,14 +135,10 @@ impl InboxView {
                 Some(self.words.signing_key_gone().to_owned())
             }
             Notice::NoDocument(_) => Some(self.words.signing_failed().to_owned()),
-            Notice::NotSent(failure) => {
-                let tail = match failure {
-                    SendFailure::Unreachable => self.words.sign_in_unreachable(),
-                    SendFailure::Refused => self.words.sign_in_not_accepted(),
-                    SendFailure::Other => self.words.could_not_answer(),
-                };
-                Some(self.words.write_failure(self.words.send_failed(), tail))
-            }
+            Notice::Refused => Some(
+                self.words
+                    .write_failure(self.words.send_failed(), self.words.sign_in_not_accepted()),
+            ),
             // The box already says what a decision lacks (an option to pick, words past the limit).
             Notice::NotPrepared(_) => None,
         }
@@ -188,23 +183,33 @@ impl InboxView {
 
     /// The key answered. A signature is sent on; any other answer is back in the box with what was written.
     fn signed(&mut self, key: &ItemKey, outcome: Outcome, cx: &mut Context<Self>) {
-        let Signing::Ready(ready) = self.signing.clone() else {
-            return;
-        };
         self.decisions = self
             .decisions
             .step(key, |deciding| deciding.answered(outcome));
+        cx.notify();
+        self.post_signed(key, cx);
+    }
+
+    /// The person asks for the open request's kept decision to be sent again: the same document, and the key is not
+    /// asked.
+    pub(super) fn send_again(&mut self, cx: &mut Context<Self>) {
+        let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
+            return;
+        };
+        self.post_signed(&key, cx);
+    }
+
+    /// Posts the signed document of the box, when it has one to post.
+    fn post_signed(&mut self, key: &ItemKey, cx: &mut Context<Self>) {
+        let Signing::Ready(ready) = self.signing.clone() else {
+            return;
+        };
         let mut document = None;
-        if matches!(
-            self.decisions.get(key).map(Deciding::stage),
-            Some(Stage::Signed(_))
-        ) {
-            self.decisions = self.decisions.step(key, |deciding| {
-                let (deciding, signed) = deciding.sending();
-                document = signed;
-                deciding
-            });
-        }
+        self.decisions = self.decisions.step(key, |deciding| {
+            let (deciding, signed) = deciding.sending();
+            document = signed;
+            deciding
+        });
         cx.notify();
         let Some(document) = document else {
             return;
@@ -222,7 +227,8 @@ impl InboxView {
         .detach();
     }
 
-    /// The home node answered. A decision it took empties the box, and the inbox is read again to drop the request.
+    /// The home node answered. A decision it took empties the box, and the inbox is read again to drop the request. A
+    /// sign-in found gone leads to the sign-in, with the decision kept.
     fn delivered(
         &mut self,
         key: &ItemKey,
@@ -233,6 +239,9 @@ impl InboxView {
         self.decisions = self.decisions.step(key, |deciding| deciding.sent(result));
         if is_taken {
             self.refresh(cx);
+        }
+        if result == Err(SendFailure::SignInGone) {
+            cx.emit(SignInGone);
         }
         cx.notify();
     }

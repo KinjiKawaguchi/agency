@@ -14,7 +14,7 @@ use desktop_client::{
     signin::{CredentialStore, TokenKey, TokenStore},
 };
 use desktop_decide::Holds;
-use desktop_inbox::{AccountKey, SignInScreen, Start, start};
+use desktop_inbox::{AccountKey, Decisions, SignInScreen, Start, start};
 use desktop_notify::Notifier;
 use desktop_words::Words;
 use gpui::{AnyView, Context, Entity, FontWeight, Subscription, Task, Window, div, prelude::*};
@@ -29,6 +29,9 @@ pub struct AppView {
     shown: Option<AnyView>,
     /// The words in the talk boxes, which outlive the page: a sign-in that ends builds the page again.
     drafts: Drafts,
+    /// The signed decisions with no final answer, which outlive the page as the words do: a new sign-in must not sign
+    /// another decision for a request whose first one the node may have.
+    kept: Decisions,
     /// The account the talk boxes were last built for: another account's sign-in starts with no words in them.
     drafts_account: Option<String>,
     /// The pairs whose key a page of this window holds: a page built again for a new sign-in finds the pair held while the
@@ -78,6 +81,7 @@ impl AppView {
             store: store.clone(),
             shown: None,
             drafts: Drafts::default(),
+            kept: Decisions::default(),
             drafts_account: None,
             holds: Holds::default(),
             task: None,
@@ -137,15 +141,23 @@ impl AppView {
             cx.new(|cx| InboxView::signed_in(account.clone(), reads.inbox, words, window, cx));
         let on_gone = {
             let key = key.clone();
+            let inbox = inbox.downgrade();
             move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                // A decision that may be with the node goes on to the next inbox of this account.
+                if let Some(inbox) = inbox.upgrade() {
+                    this.kept = inbox.read(cx).unresolved();
+                }
                 this.forget(key.clone());
                 this.show_sign_in(SignInScreen::Expired, window, cx);
             }
         };
         if self.drafts_account.as_deref() != Some(key.account()) {
             self.drafts = Drafts::default();
+            self.kept = Decisions::default();
             self.drafts_account = Some(key.account().to_owned());
         }
+        let kept = std::mem::take(&mut self.kept);
+        inbox.update(cx, |view, _| view.begin_with(kept));
         let drafts = self.drafts.clone();
         let sources = Sources {
             talk: reads.talk.clone(),

@@ -12,7 +12,7 @@ output = root / "artifacts"
 output.mkdir(exist_ok=True)
 
 NO_DOCUMENT = "stage: reviewing(Some(Notice::NoDocument(why))),"
-NOT_SENT = "stage: reviewing(Some(Notice::NotSent(why))),"
+REFUSED = "stage: reviewing(Some(Notice::Refused)),"
 EMPTIED = "\n                    draft: Draft::default(),"
 
 # (name, file, [(deciding text, replacement), ...], test): every edit of a case is applied together.
@@ -62,7 +62,8 @@ cases = [
        "Stage::AwaitingPresence { is_stale: true, .. } if false => Self {")],
      "a_rewritten_explanation_during_the_check_sends_nothing_even_when_signed"),
     ("held-after-send", "deciding.rs",
-     [("(Stage::Sending(_), Err(_)) if !is_read => Self {", "(Stage::Sending(_), Err(_)) if false => Self {")],
+     [("(Stage::Sending(_), Err(SendFailure::Refused)) if !is_read => Self {",
+       "(Stage::Sending(_), Err(SendFailure::Refused)) if false => Self {")],
      "a_send_not_taken_after_a_rewrite_holds_the_box_for_the_new_explanation"),
     ("held-on-poll", "deciding.rs",
      [("Stage::Held if !is_changed => Stage::Reviewing { notice: None },", "Stage::Held => Stage::Reviewing { notice: None },")],
@@ -82,8 +83,23 @@ cases = [
      "a_cancel_or_a_failure_keeps_what_was_written"),
     ("draft-unsigned", "deciding.rs", [(NO_DOCUMENT, NO_DOCUMENT + EMPTIED)],
      "a_cancel_or_a_failure_keeps_what_was_written"),
-    ("draft-not-sent", "deciding.rs", [(NOT_SENT, NOT_SENT + EMPTIED)],
+    ("draft-refused", "deciding.rs", [(REFUSED, REFUSED + EMPTIED)],
      "a_cancel_or_a_failure_keeps_what_was_written"),
+    ("refused-kept", "deciding.rs",
+     [("(Stage::Sending(_), Err(SendFailure::Refused)) => Self {",
+       "(Stage::Sending(_), Err(SendFailure::Refused)) if false => Self {")],
+     "a_refused_decision_may_be_made_anew"),
+    ("unanswered-not-kept", "deciding.rs",
+     [("stage: Stage::Kept(document),", "stage: reviewing(None),"),
+      ("(Stage::Sending(document), Err(_)) => Self {", "(Stage::Sending(_), Err(_)) => Self {")],
+     "a_decision_the_node_may_have_is_not_followed_by_another_one"),
+    ("kept-not-sent-again", "deciding.rs",
+     [("Stage::Signed(document) | Stage::Kept(document) => (", "Stage::Signed(document) => (")],
+     "a_decision_the_node_may_have_is_not_followed_by_another_one"),
+    ("kept-let-go-when-gone", "deciding.rs",
+     [("Stage::Signed(_) | Stage::Sending(_) | Stage::Kept(_) | Stage::Sent => self,",
+       "Stage::Signed(_) | Stage::Sending(_) | Stage::Sent => self,")],
+     "nothing_the_box_reads_or_is_told_lets_go_of_a_kept_document"),
     ("qual-software", "qualify.rs", [("if policy.provider != ProviderKind::Hardware {", "if policy.provider == ProviderKind::Unknown {")],
      "a_key_is_accepted_only_when_every_fact_of_its_policy_allows_it"),
     ("qual-imported", "qualify.rs", [("if !policy.is_generated_in_provider {", "if false {")], "a_key_is_accepted_only_when_every_fact_of_its_policy_allows_it"),
