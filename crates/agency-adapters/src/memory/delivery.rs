@@ -4,7 +4,7 @@ use agency_core::delivery::DeliveryFacts;
 use agency_core::ports::{Behind, DeliveryError, DeliverySource, OpenIssues, RepoFacts};
 use agency_proto::clock::OffsetDateTime;
 use async_trait::async_trait;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 
 /// What a `MemoryDelivery` answers, and what it was asked.
@@ -21,6 +21,11 @@ pub struct MemoryDeliveryState {
     /// What it answers of a repository besides its pull requests, by the repository's name in lower case; a
     /// repository not here fails as GitHub being unavailable.
     pub repos: HashMap<String, Result<RepoFacts, String>>,
+    /// When the releases of Agency were published, or the reason it fails with; `None` fails as GitHub being
+    /// unavailable.
+    pub published: Option<Result<BTreeMap<String, OffsetDateTime>, String>>,
+    /// How often the releases were read.
+    pub published_asked: usize,
     /// The open issues it answers, or the reason it fails with; `None` fails as GitHub being unavailable.
     pub issues: Option<Result<OpenIssues, String>>,
     /// The site and the time asked about of each read of the open issues.
@@ -95,6 +100,22 @@ impl DeliverySource for MemoryDelivery {
         let repo = site.repos.first().map(|repo| repo.to_ascii_lowercase());
         match repo.and_then(|repo| state.repos.get(&repo)) {
             Some(Ok(facts)) => Ok(facts.clone()),
+            Some(Err(reason)) => Err(DeliveryError(reason.clone())),
+            None => Err(DeliveryError("GitHub did not answer the request".into())),
+        }
+    }
+
+    async fn releases_published_within(
+        &self,
+        _wait: std::time::Duration,
+    ) -> Result<BTreeMap<String, OffsetDateTime>, DeliveryError> {
+        let mut state = self
+            .0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        state.published_asked += 1;
+        match &state.published {
+            Some(Ok(published)) => Ok(published.clone()),
             Some(Err(reason)) => Err(DeliveryError(reason.clone())),
             None => Err(DeliveryError("GitHub did not answer the request".into())),
         }

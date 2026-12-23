@@ -332,6 +332,7 @@ async fn refresh_teams(node: &Node, due: Due) -> Result<()> {
                 .map(|place| (org.clone(), place.clone()))
         })
         .collect();
+    let org_ids: Vec<Id> = orgs.iter().map(|doc| doc.body.org.clone()).collect();
     let replicas = stream::iter(elsewhere)
         .map(|(org, place)| async move { refresh_replica(node, &org, &place).await })
         .buffer_unordered(READS_AT_ONCE)
@@ -348,5 +349,7 @@ async fn refresh_teams(node: &Node, due: Due) -> Result<()> {
         .buffer_unordered(READS_AT_ONCE)
         .collect::<Vec<Result<()>>>();
     let (replicas, peers) = futures_util::future::join(replicas, peers).await;
-    replicas.into_iter().chain(peers).collect()
+    // After the peers were read, so that what they said today is kept today.
+    let noted = crate::releases::note(node, &org_ids);
+    replicas.into_iter().chain(peers).chain([noted]).collect()
 }

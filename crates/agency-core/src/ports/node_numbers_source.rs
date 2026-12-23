@@ -20,8 +20,29 @@ pub enum WeeklyLimit {
     NotTheTopUnit,
 }
 
+/// A day on which releases of Agency arrived at the owner's nodes, and the median of the seconds each took from its
+/// publication.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ArrivalDay {
+    pub date: Date,
+    pub seconds: u64,
+    pub releases: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReleaseArrivals {
+    /// The finished days releases arrived on, oldest first; none when none is known to have.
+    Read(Vec<ArrivalDay>),
+    /// What it takes to tell could not be read: GitHub's releases, or what the node keeps.
+    NotRead,
+    /// The unit has a unit above it, where a number of the whole node says nothing.
+    NotTheTopUnit,
+}
+
 #[async_trait]
 pub trait NodeNumbersSource: Send + Sync {
+    /// How long releases took to reach the owner's nodes, for an attachment at `unit` of `org`.
+    async fn release_arrivals(&self, org: &Id, unit: &Id) -> Result<ReleaseArrivals, UnitUnknown>;
     /// The node's weekly limit by day, for an attachment at `unit` of `org`.
     async fn weekly_limit(&self, org: &Id, unit: &Id) -> Result<WeeklyLimit, UnitUnknown>;
 }
