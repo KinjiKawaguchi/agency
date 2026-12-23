@@ -12,10 +12,10 @@ test.afterEach(() => {
   expect(errors()).toEqual([])
 })
 
-test('the old costs address opens the Budget tab of the top unit, and the menu has no costs and no evaluation', async ({ page, request }) => {
+test('the organization entry has no menu of pages', async ({ page, request }) => {
   await resetNode(request, { chart: 'sample' })
-  await page.goto('/costs')
-  await expect(page).toHaveURL(/\/org\/[^/?]+\/[^/?]+\?tab=budget$/)
+  await page.goto('/org')
+  await expect(page.getByRole('group', { name: 'Tree of units' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Organization pages' })).toHaveCount(0)
 })
 

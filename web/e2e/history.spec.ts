@@ -44,10 +44,9 @@ test('reads a long history whole, page after page, and lists it newest first', a
   await expect(versions.last()).toHaveText('Version 1')
 })
 
-test('has no row in the settings on a node that does not report the history, and the old address leads to the settings', async ({ page, request }) => {
+test('has no row in the settings on a node that does not report the history', async ({ page, request }) => {
   await resetNode(request, {})
-  await page.goto('/history')
-  await expect(page).toHaveURL(/\/settings\?item=history$/)
+  await page.goto('/settings?item=history')
   await expect(page.getByRole('button', { name: /^Browsers and apps/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^History/ })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'History' })).toHaveCount(0)

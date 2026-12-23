@@ -6,7 +6,7 @@ const NOTICE = 'This device is not added yet. To decide or comment, it has to be
 
 describe('the notice to add this device', () => {
   it('is on a screen that is not about devices, for a device that is not added', async () => {
-    renderApp({ path: '/overview', node: createMockNode(), enrolled: false, keyStore: memoryKeyStore() })
+    renderApp({ path: '/org', node: createMockNode(), enrolled: false, keyStore: memoryKeyStore() })
     expect(await screen.findByText(NOTICE)).toBeInTheDocument()
   })
 
