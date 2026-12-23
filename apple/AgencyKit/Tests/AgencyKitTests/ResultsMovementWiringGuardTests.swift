@@ -11,7 +11,7 @@ struct ResultsMovementWiringGuardTests {
     static let required: [(code: String, why: String)] = [
         ("if let betterWhen = row.betterWhen { Text(betterWhen)", "a KPI says which way is better when the node says"),
         ("KpiCourse(row: row, move: row.move)", "the results tab gives the course the movement of the row"),
-        ("if let sourceUnread = row.sourceUnread { Text(sourceUnread)", "the course says that the plugin the number comes from cannot be read"),
+        ("if let sourceGap = row.sourceGap { Text(sourceGap)", "the course says why the plugin the number comes from has none to give"),
         ("if let move { MoveLine(move: move) }", "the course draws the movement between the number and its trend"),
         ("Text(Ja.Outcomes.whole(word)).bold().foregroundStyle(move.tone == .better ? Color.green : Theme.danger)", "the word of better or worse is written whole and coloured as the tone says"),
     ]

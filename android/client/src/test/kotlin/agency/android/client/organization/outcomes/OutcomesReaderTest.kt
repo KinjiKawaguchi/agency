@@ -38,6 +38,17 @@ class OutcomesReaderTest {
         invalid(series(0) { it + ("unread" to JsonPrimitive("yes")) })
     }
 
+    @Test fun aSeriesSaysWhyItsPluginHasNoNumberInTheWordsThisAppKnows() {
+        fun said(word: JsonPrimitive) = readOutcomes(series(0) { it + ("uncounted" to word) }).series[0].uncounted
+        assertNull(readOutcomes(outcomesSample()).series[0].uncounted)
+        assertEquals(Uncounted.NOTHING_TO_COUNT, said(JsonPrimitive("nothingToCount")))
+        assertEquals(Uncounted.COUNTED_ELSEWHERE, said(JsonPrimitive("countedElsewhere")))
+        assertEquals(Uncounted.NO_TEAM_OR_REPOSITORY, said(JsonPrimitive("noTeamOrRepository")))
+        assertEquals(Uncounted.SHARED_REPOSITORY, said(JsonPrimitive("sharedRepository")))
+        assertNull(said(JsonPrimitive("somethingElse")))
+        assertNull(said(JsonPrimitive(1)))
+    }
+
     @Test fun aCurrencyBelongsToMoneyAlone() {
         assertNull(readOutcomes(kpi { it + ("unit" to JsonPrimitive("percent")) }).series[0].kpi.currency)
         assertNull(readOutcomes(kpi { it - "currency" }).series[0].kpi.currency)

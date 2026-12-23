@@ -5,6 +5,7 @@ import agency.android.client.organization.*
 import agency.android.client.organization.outcomes.KpiSeries
 import agency.android.client.organization.outcomes.OutcomesRead
 import agency.android.client.reading.Reading
+import agency.android.client.organization.outcomes.Uncounted
 import agency.android.inbox.InboxTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
@@ -65,6 +66,13 @@ class UnitOutcomesPanelTest {
         show(ready(*sampleSeries.mapIndexed { at, one -> if (at == 0) one.copy(unread = true) else one }.toTypedArray()))
         compose.onAllNodesWithText("Plugin: Cannot be read").assertCountEquals(1)
         assertEquals("¥1,350,000", textOf("outcome-value-revenue"))
+    }
+
+    @Test fun aKpiWhosePluginHasNoNumberToGiveSaysWhy() {
+        val first = sampleSeries.first()
+        show(ready(*Uncounted.entries.mapIndexed { at, why -> first.copy(kpi = first.kpi.copy(id = kpis[at].id), uncounted = why) }.toTypedArray()))
+        for (words in listOf("Nothing to count", "Counted on another node", "Its unit has no team or repository to count",
+            "Not counted, the repository is shared")) compose.onAllNodesWithText("Plugin: $words").assertCountEquals(1)
     }
 
     @Test fun aNumberIsReadAsMovedFromItsBaselineAndCalledBetterOrWorse() {
