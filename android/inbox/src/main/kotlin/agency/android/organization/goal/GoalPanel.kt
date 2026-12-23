@@ -30,7 +30,8 @@ import java.time.LocalDate
  * whose numbers they are, each card also carries the latest number of its KPI and its course, from the reading the Results tab makes ([outcomes]);
  * with no reading given, or one the node refused, no number is drawn. For the owner toward a node that takes target changes ([targets]), the tab also offers to set a target, to
  * change or take out the unit's own, and says what waits for the root key. [openedSheet] is the sheet the tab opens with (none: the tab opens closed).
- * Under the targets come the units below, each opened by [onOpenBelow]. An org with no KPI is told what a KPI and a target are instead.
+ * Under the targets come the units below, each opened by [onOpenBelow]. An org with no KPI is told what a KPI and a target are instead:
+ * only the owner's read of the definition ([targets]) can say there is none, since the chart lists just the KPIs some unit has a target for.
  */
 @Composable
 internal fun UnitGoalPanel(chart: OrganizationChart, unit: String, plugins: agency.android.organization.plugins.PluginsReading? = null,
@@ -56,7 +57,8 @@ internal fun UnitGoalPanel(chart: OrganizationChart, unit: String, plugins: agen
             TargetNotices(controls.held, { controls.kpi(it, chart.kpis) }, own, words, format, locale.language == "ja")
         }
         val rules = agency.android.organization.plugins.rulesOfReading(plugins, unit)
-        if (chart.kpis.isEmpty()) {
+        val hasNoKpi = chart.kpis.isEmpty() && targets?.hasNoKpi == true
+        if (hasNoKpi) {
             if (rules.isEmpty()) NoKpi(words)
         } else if (goals.isEmpty()) NoGoals(words) else {
             Muted(words.text("goal.scope"))
@@ -69,7 +71,7 @@ internal fun UnitGoalPanel(chart: OrganizationChart, unit: String, plugins: agen
             }
             if (goals.any { it.above != null }) Muted(words.text("goal.aboutAbove"), Modifier.testTag("goal-about-above"))
         }
-        if (chart.kpis.isNotEmpty()) TargetsBelow(remember(chart, unit) { unitsBelowOf(chart, unit) }, words, onOpenBelow)
+        if (!hasNoKpi) TargetsBelow(remember(chart, unit) { unitsBelowOf(chart, unit) }, words, onOpenBelow)
         if (rules.isNotEmpty()) agency.android.organization.plugins.RulesToKeepSection(rules, chart, goals.isNotEmpty(), words)
     }
 }

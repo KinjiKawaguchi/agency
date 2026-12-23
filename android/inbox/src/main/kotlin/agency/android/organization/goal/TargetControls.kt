@@ -38,6 +38,9 @@ internal class TargetControls(private val ready: TargetChangesRead.Ready, privat
     val outcome: OrgChangeWrite? get() = actions.outcome
     val isWorking: Boolean get() = actions.isWorking
 
+    /** The definition, as the node answered it, lists no KPI. */
+    val hasNoKpi: Boolean get() = ready.kpis.isEmpty()
+
     /** The KPIs a target can be set for: not those the unit has a target for (they have their own button) or has a change held for. */
     fun choices(own: List<ChartTarget>): List<ChartKpi> = ready.kpis.filter { kpi -> own.none { it.kpi == kpi.id } && held.none { it.kpi == kpi.id } }
 
