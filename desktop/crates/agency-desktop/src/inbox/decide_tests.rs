@@ -9,7 +9,7 @@ use agency_proto::{Envelope, Id, PublicKey, Signed};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use desktop_decide::{Draft, Outcome, Provider, SendFailure, SignRequest, Signer, Stage};
-use desktop_inbox::ItemKey;
+use desktop_inbox::{Decisions, ItemKey};
 use desktop_words::Words;
 use gpui::{Focusable, TestAppContext};
 use p256::ecdsa::signature::hazmat::PrehashSigner;
@@ -150,6 +150,20 @@ pub(super) fn open_first(app: &mut Harness<'_>) {
         .find(|row| row.ends_with(&row_ending("r-1")))
         .expect("a row for r-1");
     app.click(Box::leak(row.into_boxed_str()));
+}
+
+/// The boxes of an inbox whose one decision was posted and not answered, for the tests of the app around it.
+pub(crate) fn kept_decisions(cx: &mut TestAppContext) -> Decisions {
+    let mut app = start(cx, Words::English, decision("one"));
+    let rig = can_sign(&mut app);
+    open_first(&mut app);
+    rig.node.lock().unwrap().answer = Err(SendFailure::Unreachable);
+    press(&mut app, "1");
+    press(&mut app, "ctrl-enter");
+    app.click("confirm-send");
+    app.visual.run_until_parked();
+    app.view
+        .read_with(&*app.visual, |view, _| view.unresolved())
 }
 
 pub(super) fn first_key(app: &mut Harness<'_>) -> ItemKey {

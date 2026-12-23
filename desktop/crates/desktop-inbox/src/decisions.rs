@@ -2,7 +2,7 @@
 //! The steps of a decision are `desktop_decide::Deciding`'s; this keeps the boxes, and tells each one what a read of
 //! the inbox found.
 use crate::{Detail, InboxData, ItemKey};
-use desktop_decide::{Decidable, Deciding, Draft, Stage};
+use desktop_decide::{Decidable, Deciding, Draft, SendFailure, Stage};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Default)]
@@ -13,6 +13,11 @@ pub struct Decisions {
 impl Decisions {
     pub fn get(&self, key: &ItemKey) -> Option<&Deciding> {
         self.boxes.get(key)
+    }
+
+    /// No request has a box.
+    pub fn is_empty(&self) -> bool {
+        self.boxes.is_empty()
     }
 
     /// The person opened the request. Its box shows the explanation as it is now, with what was written there kept; a
@@ -49,6 +54,27 @@ impl Decisions {
                 let next = deciding.clone().read(now);
                 let is_over = matches!(next.stage(), Stage::Gone | Stage::Sent);
                 (is_listed || !is_over).then(|| (key.clone(), next))
+            })
+            .collect();
+        Self { boxes }
+    }
+
+    /// The boxes whose decision is signed and has no final answer, each as a kept one: what a new inbox of the same
+    /// account begins with, so that a new sign-in signs no second decision. A post under way counts as not answered,
+    /// since its answer comes to the inbox that is gone.
+    pub fn unresolved(&self) -> Self {
+        let boxes = self
+            .boxes
+            .iter()
+            .filter(|(_, deciding)| {
+                matches!(
+                    deciding.stage(),
+                    Stage::Signed(_) | Stage::Sending(_) | Stage::Kept(_)
+                )
+            })
+            .map(|(key, deciding)| {
+                let posted = deciding.clone().sending().0;
+                (key.clone(), posted.sent(Err(SendFailure::Other)))
             })
             .collect();
         Self { boxes }

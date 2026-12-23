@@ -1,10 +1,17 @@
 //! The confirmation and what follows it, drawn: the decision said back before the key is asked, a cancel that says
 //! nothing, a decision signed and sent once, and each way it can fail.
-use super::decide_tests::{Rig, can_sign, decision, draft, focus_note, open_first, press, stage};
+use super::SignInGone;
+use super::decide_tests::{
+    Rig, can_sign, decision, draft, first_key, focus_note, open_first, press, stage,
+};
 use super::tests::{Harness, start};
-use desktop_decide::{NoDocument, NotPrepared, Notice, Outcome, SendFailure, Stage};
+use desktop_decide::{Deciding, NoDocument, NotPrepared, Notice, Outcome, SendFailure, Stage};
 use desktop_words::Words;
 use gpui::TestAppContext;
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
 
 fn ready(cx: &mut TestAppContext) -> (Harness<'_>, Rig) {
     let mut app = start(cx, Words::English, decision("one"));
@@ -151,20 +158,75 @@ fn a_cancelled_check_says_nothing_and_a_failed_one_says_so(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn a_decision_the_node_did_not_take_is_back_in_the_box_with_why(cx: &mut TestAppContext) {
+fn a_decision_the_node_refused_is_back_in_the_box_with_why(cx: &mut TestAppContext) {
     let (mut app, rig) = confirming(cx, "because");
-    rig.node.lock().unwrap().answer = Err(SendFailure::Unreachable);
+    rig.node.lock().unwrap().answer = Err(SendFailure::Refused);
     app.click("confirm-send");
     app.visual.run_until_parked();
     assert_eq!(taken(&rig), 1);
     assert_eq!(
         stage(&mut app),
         Stage::Reviewing {
-            notice: Some(Notice::NotSent(SendFailure::Unreachable))
+            notice: Some(Notice::Refused)
         }
     );
     assert!(app.shows("decide-notice") && app.shows("decide-box"));
     assert_eq!(draft(&mut app).text, "because");
+}
+
+#[gpui::test]
+fn a_decision_with_no_answer_is_sent_again_as_it_was_signed(cx: &mut TestAppContext) {
+    let (mut app, rig) = confirming(cx, "because");
+    rig.node.lock().unwrap().answer = Err(SendFailure::Unreachable);
+    app.click("confirm-send");
+    app.visual.run_until_parked();
+    assert!(matches!(stage(&mut app), Stage::Kept(_)));
+    assert!(app.shows("decide-kept") && app.shows("decide-kept-note"));
+    assert!(
+        !app.shows("decide-box") && !app.shows("decide-notice"),
+        "nothing to write another decision in, and no word that it was not sent"
+    );
+    press(&mut app, "2");
+    press(&mut app, "ctrl-enter");
+    assert_eq!((asked(&rig), taken(&rig)), (1, 1), "no second decision");
+    app.click("decide-send-again");
+    app.visual.run_until_parked();
+    assert!(matches!(stage(&mut app), Stage::Kept(_)));
+    rig.node.lock().unwrap().answer = Ok(());
+    app.click("decide-send-again");
+    app.visual.run_until_parked();
+    assert_eq!(stage(&mut app), Stage::Sent);
+    assert_eq!(asked(&rig), 1, "the key is asked for the first send only");
+    let posted = rig.node.lock().unwrap().taken.clone();
+    assert_eq!(posted.len(), 3);
+    assert!(posted.iter().all(|document| document == &posted[0]));
+}
+
+#[gpui::test]
+fn a_decision_that_finds_the_sign_in_gone_tells_the_app_and_is_kept(cx: &mut TestAppContext) {
+    let (mut app, rig) = confirming(cx, "because");
+    let told = Arc::new(AtomicUsize::new(0));
+    let counted = told.clone();
+    let view = app.view.clone();
+    app.visual.update(|_, cx| {
+        cx.subscribe(&view, move |_, _: &SignInGone, _| {
+            counted.fetch_add(1, Ordering::SeqCst);
+        })
+        .detach();
+    });
+    rig.node.lock().unwrap().answer = Err(SendFailure::SignInGone);
+    app.click("confirm-send");
+    app.visual.run_until_parked();
+    assert_eq!(told.load(Ordering::SeqCst), 1);
+    assert!(matches!(stage(&mut app), Stage::Kept(_)));
+    let next = app
+        .view
+        .read_with(&*app.visual, |view, _| view.unresolved());
+    let key = first_key(&mut app);
+    assert!(matches!(
+        next.get(&key).map(Deciding::stage),
+        Some(Stage::Kept(_))
+    ));
 }
 
 #[gpui::test]
@@ -192,14 +254,8 @@ fn each_notice_has_its_own_words(cx: &mut TestAppContext) {
             Some(words.signing_failed())
         );
     }
-    for (failure, tail) in [
-        (SendFailure::Unreachable, words.sign_in_unreachable()),
-        (SendFailure::Refused, words.sign_in_not_accepted()),
-        (SendFailure::Other, words.could_not_answer()),
-    ] {
-        assert_eq!(
-            say(Notice::NotSent(failure)),
-            Some(words.write_failure(words.send_failed(), tail))
-        );
-    }
+    assert_eq!(
+        say(Notice::Refused),
+        Some(words.write_failure(words.send_failed(), words.sign_in_not_accepted()))
+    );
 }

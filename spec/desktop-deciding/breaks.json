@@ -61,11 +61,11 @@
   },
   {
     "invariant": "DraftKept",
-    "break": "a send the home node did not take empties the box",
+    "break": "a decision the node refused empties the box",
     "edits": [
       [
-        "IF rev = seen THEN \"reviewing\" ELSE \"held\"\n    /\\ UNCHANGED <<draft, ",
-        "IF rev = seen THEN \"reviewing\" ELSE \"held\"\n    /\\ draft' = \"empty\"\n    /\\ UNCHANGED <<"
+        "IF rev = seen THEN \"reviewing\" ELSE \"held\"\n    /\\ open' = open - 1\n    /\\ UNCHANGED <<draft, ",
+        "IF rev = seen THEN \"reviewing\" ELSE \"held\"\n    /\\ open' = open - 1\n    /\\ draft' = \"empty\"\n    /\\ UNCHANGED <<"
       ]
     ]
   },
@@ -81,7 +81,7 @@
   },
   {
     "invariant": "SignedOnWhatWasRead",
-    "break": "a send the home node did not take reopens the box on the explanation read before a rewrite",
+    "break": "a decision the node refused reopens the box on the explanation read before a rewrite",
     "edits": [
       [
         "/\\ stage' = IF rev = seen THEN \"reviewing\" ELSE \"held\"",
@@ -116,6 +116,26 @@
       [
         "    /\\ forced' = TRUE\n",
         "    /\\ UNCHANGED forced\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "OneOpenDecision",
+    "break": "a send with no answer goes back to the box, where another decision can be signed",
+    "edits": [
+      [
+        "/\\ stage' = \"kept\"\n",
+        "/\\ stage' = \"reviewing\"\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "OneOpenDecision",
+    "break": "a rewrite read while a decision is kept holds the box, where another one can be signed",
+    "edits": [
+      [
+        "stage' = IF stage \\in Unsigned THEN \"held\" ELSE stage",
+        "stage' = IF stage \\in Unsigned \\cup {\"kept\"} THEN \"held\" ELSE stage"
       ]
     ]
   }
