@@ -26,6 +26,8 @@ interface Load {
   isControlled: boolean
   /** The reference work, measured just before the browser of this load was made (see `referenceMs`). */
   referenceMs: number
+  /** Warm only: the reference work measured just before this load, in a browser context of its own. Written down, not judged. */
+  eachReferenceMs?: number
 }
 
 declare global {
@@ -117,7 +119,10 @@ async function warm(browser: Browser): Promise<Load[]> {
   expect(ready, 'the worker is installed').toBe(true)
   await load(page)
   const loads: Load[] = []
-  for (let run = 0; run < RUNS; run++) loads.push({ ...(await load(page)), referenceMs: reference })
+  for (let run = 0; run < RUNS; run++) {
+    const eachReferenceMs = await referenceMs(browser)
+    loads.push({ ...(await load(page)), referenceMs: reference, eachReferenceMs })
+  }
   await context.close()
   expect(loads.every((one) => one.isControlled), 'every warm load is served through the worker').toBe(true)
   return loads
@@ -133,14 +138,15 @@ test('draws the first request of the desk within the budget, cold and warm', asy
     warm: { firstContentfulPaintMs: median(warmLoads.map((one) => one.firstContentfulPaintMs)), firstDeskMs: median(warmLoads.map((one) => one.firstDeskMs)) },
   }
   const reference = { cold: median(coldLoads.map((one) => one.referenceMs)), warm: median(warmLoads.map((one) => one.referenceMs)) }
+  const eachReference = median(warmLoads.map((one) => one.eachReferenceMs ?? Number.NaN))
   const percentOfReference = { cold: (100 * numbers.cold.firstDeskMs) / reference.cold, warm: (100 * numbers.warm.firstDeskMs) / reference.warm }
-  const line = `load (processor ${SLOWDOWN}x slower, median of ${RUNS}): cold first paint ${numbers.cold.firstContentfulPaintMs.toFixed(0)} ms, first desk ${numbers.cold.firstDeskMs.toFixed(0)} ms; warm first paint ${numbers.warm.firstContentfulPaintMs.toFixed(0)} ms, first desk ${numbers.warm.firstDeskMs.toFixed(0)} ms (first desk, min/median/max of ${RUNS}: cold ${spread(coldLoads.map((one) => one.firstDeskMs))}; warm ${spread(warmLoads.map((one) => one.firstDeskMs))}; first paint: cold ${spread(coldLoads.map((one) => one.firstContentfulPaintMs))}; warm ${spread(warmLoads.map((one) => one.firstContentfulPaintMs))}; reference work, min/median/max: cold ${spread(coldLoads.map((one) => one.referenceMs))}; warm ${spread(warmLoads.map((one) => one.referenceMs))}; first desk as a percent of the reference work: cold ${percentOfReference.cold.toFixed(0)}, warm ${percentOfReference.warm.toFixed(0)})`
+  const line = `load (processor ${SLOWDOWN}x slower, median of ${RUNS}): cold first paint ${numbers.cold.firstContentfulPaintMs.toFixed(0)} ms, first desk ${numbers.cold.firstDeskMs.toFixed(0)} ms; warm first paint ${numbers.warm.firstContentfulPaintMs.toFixed(0)} ms, first desk ${numbers.warm.firstDeskMs.toFixed(0)} ms (first desk, min/median/max of ${RUNS}: cold ${spread(coldLoads.map((one) => one.firstDeskMs))}; warm ${spread(warmLoads.map((one) => one.firstDeskMs))}; first paint: cold ${spread(coldLoads.map((one) => one.firstContentfulPaintMs))}; warm ${spread(warmLoads.map((one) => one.firstContentfulPaintMs))}; reference work, min/median/max: cold ${spread(coldLoads.map((one) => one.referenceMs))}; warm ${spread(warmLoads.map((one) => one.referenceMs))}; first desk as a percent of the reference work: cold ${percentOfReference.cold.toFixed(0)}, warm ${percentOfReference.warm.toFixed(0)}; not judged: warm reference before each load ${spread(warmLoads.map((one) => one.eachReferenceMs ?? Number.NaN))}, percent of it ${((100 * numbers.warm.firstDeskMs) / eachReference).toFixed(0)})`
   console.log(line)
   // The run's log shows a passing test's own output nowhere, so the reading goes to the reporter as an attachment, which prints it as an annotation of the check run (e2e/noticeReporter.ts).
   await test.info().attach(NOTICE_ATTACHMENT, {
     body: loadNotice({
       cold: { firstPaintMs: numbers.cold.firstContentfulPaintMs, firstDeskMs: numbers.cold.firstDeskMs, referenceMs: reference.cold },
-      warm: { firstPaintMs: numbers.warm.firstContentfulPaintMs, firstDeskMs: numbers.warm.firstDeskMs, referenceMs: reference.warm },
+      warm: { firstPaintMs: numbers.warm.firstContentfulPaintMs, firstDeskMs: numbers.warm.firstDeskMs, referenceMs: reference.warm, eachReferenceMs: eachReference },
     }),
     contentType: 'text/plain',
   })
