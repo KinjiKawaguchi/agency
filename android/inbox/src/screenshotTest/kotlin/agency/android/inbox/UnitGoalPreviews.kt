@@ -154,3 +154,7 @@ annotation class DurationPreviews
 @PreviewTest @DurationPreviews @Composable fun DurationEntryEmpty() = ShowDurationEntry("", null)
 @PreviewTest @DurationPreviews @Composable fun DurationEntryTyped() = ShowDurationEntry("1h 30m", null)
 @PreviewTest @DurationPreviews @Composable fun DurationEntryRefused() = ShowDurationEntry("5400", EntryOutcome.Problem(NumberProblem.VALUE))
+
+// An org with no KPI yet: what a KPI and a target are.
+@PreviewTest @PhonePreviews @Composable fun UnitGoalNoKpi() =
+    ShowGoal(goalChart.copy(kpis = emptyList(), units = goalChart.units.map { it.copy(targets = emptyList()) }), "product")

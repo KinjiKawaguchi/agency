@@ -45,7 +45,8 @@ internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) 
                 key(selection) {
                     val opened = member
                     if (opened == null) UnitPageRoute(chart, selection!!.unit, page, !wide, reads, links, tasksOf = selection!!.tasksOf, onOpenMember = { member = it },
-                        onChartStale = { onChartStale(chart.org) }, onBack = { selection = null })
+                        onChartStale = { onChartStale(chart.org) }, opensTargets = selection!!.opensTargets,
+                        onOpenBelow = { below -> selection = TreePosition(selection!!.org, below, opensTargets = true) }, onBack = { selection = null })
                     else MemberPage(chart, opened, selection!!.unit, branch?.org?.isRoot, onBack = { member = null },
                         onOpenUnit = { unit -> selection = TreePosition(selection!!.org, unit) }, states = page.states, reads = reads, tasks = page.tasks,
                         onOpenTasks = { team, name -> selection = TreePosition(selection!!.org, team, name) }, onOpenInbox = onOpenInbox)

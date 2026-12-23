@@ -1,4 +1,10 @@
 {
+  "goal.below.title": "下の単位の目標",
+  "goal.below.none": "なし",
+  "goal.below.count.one": "1 件",
+  "goal.below.count.many": "{count} 件",
+  "goal.noKpi.title": "目標は、組織で共有する KPI ごとに決めます",
+  "goal.noKpi.text": "この組織には、KPI がまだありません。KPI（何を測るか）は組織全体で共有し、目標（いつまでに、いくつにするか）は単位ごとに決めます。",
   "page.tabs.tasks": "タスク",
   "page.tabs.budget": "予算",
   "page.tabs.goal": "目標",
