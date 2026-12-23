@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '../api/client'
 import { HISTORY_MOST_PAGES, HISTORY_PAGE } from '../api/lazyQueries/history'
 import { phoneWidth } from '../test/phoneWidth'
@@ -151,7 +151,8 @@ describe('the owner’s history, in the settings', () => {
       return new Promise<Response>(() => undefined)
     })
     renderApp({ path: '/settings?item=history', node, client, enrolled: true })
-    await vi.waitFor(() => expect(asked).toBeGreaterThan(0))
+    // The suite's waitFor: vi.waitFor gives up after a second of its own, less than drawing the app and loading the row's code can take on a busy machine.
+    await waitFor(() => expect(asked).toBeGreaterThan(0))
     expect(document.querySelector('.skeleton, [aria-busy="true"]')).not.toBeNull()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(versionsShown()).toHaveLength(0)
