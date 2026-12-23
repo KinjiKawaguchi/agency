@@ -32,8 +32,9 @@ pub trait PartialRuntime: Send + Sync {
     ) {
     }
     fn offer_needs_below(&self, _team: &HostedTeam, _below: Vec<agency_proto::needs::NeedsBelow>) {}
+    /// A runtime that does not list `needsBelow` makes no read of the teams below for it.
     async fn takes_needs_below(&self, _team: &HostedTeam) -> bool {
-        true
+        false
     }
     fn offer_tickets_elsewhere(
         &self,
@@ -517,6 +518,23 @@ mod tests {
                 Some(Err(404))
             );
         }
+    }
+
+    #[test]
+    fn a_partial_runtime_that_does_not_implement_the_offers_takes_none_of_them() {
+        let id = |text: &str| Id::parse(text).expect("an id");
+        let team = HostedTeam::new(
+            id("acme"),
+            id("app"),
+            id("alice"),
+            RuntimeCommand::of(vec![]),
+        );
+        let bare: &dyn TeamRuntime = &Bare;
+        assert_eq!(bare.takes_needs_below(&team).now_or_never(), Some(false));
+        assert_eq!(
+            bare.takes_tickets_elsewhere(&team).now_or_never(),
+            Some(false)
+        );
     }
 
     #[test]
