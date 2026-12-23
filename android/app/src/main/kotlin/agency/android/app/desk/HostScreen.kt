@@ -33,9 +33,10 @@ import androidx.compose.ui.semantics.*
 internal fun HostScreen(model: HostModel) {
     val state by model.state.collectAsState()
     val departure by model.departure.state.collectAsState()
-    BackHandler(enabled = state.address == null && state.busy && !state.disconnecting) { model.departure.request() }
+    // Back during a connection the person asked for changes their mind about that home. A connection the app began by itself is not theirs to take back: Back leaves the app.
+    BackHandler(enabled = state.address == null && state.busy && !state.disconnecting && state.keptAddress == null) { model.departure.request() }
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
-        if (state.address == null) SetupScreen(state.busy, state.problem, model::connect,
+        if (state.address == null) SetupScreen(state.busy, state.problem, model::connect, filledAddress = state.keptAddress,
             recovery = if (state.recoveryAddress != null || state.disconnecting) {
                 { CredentialRecovery(state, model, departure == null) }
             } else null)
