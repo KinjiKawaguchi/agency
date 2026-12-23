@@ -31,6 +31,13 @@ class OutcomesReaderTest {
         assertNull(readOutcomes(kpi { it + ("goodWhen" to JsonPrimitive(1)) }).series[0].kpi.goodWhen)
     }
 
+    @Test fun aSeriesSaysItsPluginCannotBeReadOnlyWhenTheNodeSaysSo() {
+        assertFalse(readOutcomes(outcomesSample()).series[0].unread)
+        assertTrue(readOutcomes(series(0) { it + ("unread" to JsonPrimitive(true)) }).series[0].unread)
+        assertFalse(readOutcomes(series(0) { it + ("unread" to JsonPrimitive(false)) }).series[0].unread)
+        invalid(series(0) { it + ("unread" to JsonPrimitive("yes")) })
+    }
+
     @Test fun aCurrencyBelongsToMoneyAlone() {
         assertNull(readOutcomes(kpi { it + ("unit" to JsonPrimitive("percent")) }).series[0].kpi.currency)
         assertNull(readOutcomes(kpi { it - "currency" }).series[0].kpi.currency)

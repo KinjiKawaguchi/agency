@@ -55,6 +55,14 @@ struct UnitResultsTests {
         #expect(row.trend == .list([.init(day: "11月1日", value: "-3"), .init(day: "11月20日", value: "7")]))
     }
 
+    @Test("a KPI whose plugin cannot be read says so beside its last number, and no other does", arguments: [(true, "プラグイン: 読めません"), (false, nil), (nil, nil)] as [(Bool?, String?)])
+    func sourceUnread(unread: Bool?, words: String?) throws {
+        let series = try OutcomeSamples.series(unit: "count", unread: unread, points: [("2026-11-20", 7)])
+        let row = UnitResults.Row(card: KpiCard(series: series, until: Self.until), from: Self.from, until: Self.until)
+        #expect(row.sourceUnread == words)
+        #expect(row.figure == .latest(value: "7", entered: Ja.Outcomes.lastEntered("11月20日")))
+    }
+
     @Test("a KPI says which way is better when the node says, and nothing when it does not")
     func betterWhen() throws {
         #expect(try row(goodWhen: "higher", points: [("2026-11-20", 7)]).betterWhen == Ja.Outcomes.higher)

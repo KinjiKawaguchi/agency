@@ -61,6 +61,12 @@ class UnitOutcomesPanelTest {
         compose.onNodeWithText("Lower is better.").assertExists()
     }
 
+    @Test fun aKpiWhosePluginCannotBeReadSaysSoAndKeepsItsNumber() {
+        show(ready(*sampleSeries.mapIndexed { at, one -> if (at == 0) one.copy(unread = true) else one }.toTypedArray()))
+        compose.onAllNodesWithText("Plugin: Cannot be read").assertCountEquals(1)
+        assertEquals("¥1,350,000", textOf("outcome-value-revenue"))
+    }
+
     @Test fun aNumberIsReadAsMovedFromItsBaselineAndCalledBetterOrWorse() {
         show(ready(*sampleSeries))
         assertEquals("rose +¥150,000 since Oct 31 (¥1,200,000).", textOf("outcome-move-revenue").removeSuffix(" better"))

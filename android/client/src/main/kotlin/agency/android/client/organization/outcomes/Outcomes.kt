@@ -24,7 +24,7 @@ data class Outcomes(val org: String, val days: Int, val from: String, val until:
     val series: List<KpiSeries>)
 
 /** [points] are the days that have a number, oldest first: a day with none is a gap, never 0. [before] is the baseline a movement is read from. */
-data class KpiSeries(val kpi: OutcomeKpi, val points: List<NumberOnDay>, val before: NumberOnDay?)
+data class KpiSeries(val kpi: OutcomeKpi, val points: List<NumberOnDay>, val before: NumberOnDay?, val unread: Boolean = false)
 
 /** [goodWhen] is absent when the node said nothing or something this app does not know: the movement is then not called better or worse. */
 data class OutcomeKpi(val id: String, val label: String, val unit: KpiUnit, val currency: String?, val goodWhen: GoodWhen?)

@@ -111,11 +111,8 @@ private struct GoalCard: View {
         case .none, .failed: EmptyView()
         case .ready(let rows):
             if let row = rows[goal.id] {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(Ja.UnitGoal.wholeOrg).font(.caption).foregroundStyle(.secondary)
-                    KpiCourse(row: row)
-                }
-                .coveredWhenInactive()
+                KpiCourse(row: row, caption: Ja.UnitGoal.wholeOrg)
+                    .coveredWhenInactive()
             }
         }
     }
