@@ -67,14 +67,18 @@ internal fun draftRequest(mode: SheetMode, kpi: String?, value: String, day: Str
 }
 
 /** What a request that did not end in a change or a held one says, in the words of the plugins' writes: the screen's sentence and then what the node answered. */
-internal fun targetOutcomeText(outcome: OrgChangeWrite?, words: OrganizationWords): String? {
+internal fun targetOutcomeText(outcome: OrgChangeWrite?, words: OrganizationWords): String? =
+    changeOutcomeText(outcome, words.text("goal.edit.notChanged"), words)
+
+/** The same for any org change of the tab, whose own sentence for "nothing changed" is [notChanged]. */
+internal fun changeOutcomeText(outcome: OrgChangeWrite?, notChanged: String, words: OrganizationWords): String? {
     val said = when (outcome) {
         null, is OrgChangeWrite.Held, is OrgChangeWrite.Changed -> return null
         is OrgChangeWrite.Refused -> PluginOutcome.Refused(outcome.status, outcome.reason)
         is OrgChangeWrite.Failed -> PluginOutcome.Failed(outcome.reason)
         OrgChangeWrite.NotKnown -> PluginOutcome.NotKnown
     }
-    return outcomeText(said, words.text("goal.edit.notChanged"), words)
+    return outcomeText(said, notChanged, words)
 }
 
 /**
