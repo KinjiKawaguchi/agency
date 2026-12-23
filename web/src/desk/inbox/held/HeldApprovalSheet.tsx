@@ -1,11 +1,10 @@
 import { Fragment } from 'react'
-import type { RootChangeRef } from '../../../api/clientApi'
 import { useI18n } from '../../../i18n'
 import '../../../i18n/areas/deviceCustody'
 import '../../../i18n/areas/heldApproval'
 import type { ShownField } from '../../../i18n/en/heldApproval'
 import { pageWordsOf } from '../../../rootchange/describe'
-import type { HeldTerms } from '../../../rootchange/approval/terms'
+import type { HeldTerms, ReadChange } from '../../../rootchange/approval/terms'
 import { useHeldNames } from '../../../rootchange/useHeldNames'
 import { printable } from '../../../shared/printable'
 import { DecideSheet } from '../DecideSheet'
@@ -62,7 +61,7 @@ export function HeldApprovalSheet({ terms, orgLabel, isSending, onConfirm, onCan
 }
 
 /** One field as the sheet says it: a kind and a custody in the page's words, lines one after the other, and every text made printable. */
-function shownValue(change: RootChangeRef, field: ShownField, t: ReturnType<typeof useI18n>['t']): string | undefined {
+function shownValue(change: ReadChange, field: ShownField, t: ReturnType<typeof useI18n>['t']): string | undefined {
   const where = t.deviceCustody.where
   switch (field) {
     case 'kind':

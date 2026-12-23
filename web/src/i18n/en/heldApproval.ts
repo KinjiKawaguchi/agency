@@ -1,8 +1,8 @@
 // Approving a change that waits for the root key's signature, from this browser (docs/glossary.md, "Approve a held change"). Loaded with the change's detail (areas/heldApproval.ts).
-import type { RootChangeKind, RootChangeRef } from '../../api/clientApi'
+import type { ReadChange, ReadKind } from '../../rootchange/approval/terms'
 
 /** The fields of a held change the sheet lists, as the approval names them: every one but the change's handle, its org, the node's words and when it came. */
-export type ShownField = Exclude<keyof RootChangeRef, 'id' | 'org' | 'what' | 'receivedAt'>
+export type ShownField = Exclude<keyof ReadChange, 'id' | 'org' | 'what' | 'receivedAt'>
 
 export const heldApproval = {
   approve: 'Approve here',
@@ -31,7 +31,7 @@ export const heldApproval = {
     addMember: 'Add a member', addDevice: 'Add a device', removeDevice: 'Remove a device', renameDevice: 'Rename a device', claimSeat: 'A seat becomes a member', setAim: 'Set an aim',
     clearAim: 'Take an aim off', setTarget: 'Set a target', clearTarget: 'Take a target off', setUnitBudget: 'Set a unit’s weekly budget', clearUnitBudget: 'Take a unit’s weekly budget away',
     unitChange: 'An agent’s change to a unit', setTalkCustody: 'Who may write to a team’s agents',
-  } satisfies Record<RootChangeKind, string>,
+  } satisfies Record<ReadKind, string>,
 }
 
 // This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.

@@ -9,10 +9,16 @@ import { MalformedAnswer } from '../../api/malformedAnswer'
  * read is refused and not dropped, since the root's node digests every field it holds and would refuse the approval after the owner
  * was asked; so is a kind the page does not know, and a change of another org than the terms' (as `agency-client-protocol` reads them).
  */
-export type HeldTerms = Omit<HeldApprovalTerms, 'change'> & { change: RootChangeRef }
+export type HeldTerms = Omit<HeldApprovalTerms, 'change'> & { change: ReadChange }
 
-/** Every kind of held change: a kind added to the protocol is a compile error here until it is read. */
-const KINDS: Record<RootChangeKind, true> = {
+/** The kinds the page reads: every one but a new KPI, which no device approves (`rank_needed`) and whose `newKpi` the sheet does not show. */
+export type ReadKind = Exclude<RootChangeKind, 'addKpi'>
+
+/** A held change as the page reads it, every field of which the sheet shows. */
+export type ReadChange = Omit<RootChangeRef, 'kind' | 'newKpi'> & { kind: ReadKind }
+
+/** Every kind the page reads: a kind added to the protocol is a compile error here until it is read or left out by name. */
+const KINDS: Record<ReadKind, true> = {
   addMember: true, addDevice: true, removeDevice: true, renameDevice: true, claimSeat: true, setAim: true, clearAim: true,
   setTarget: true, clearTarget: true, setUnitBudget: true, clearUnitBudget: true, unitChange: true, setTalkCustody: true,
 }
@@ -30,7 +36,7 @@ const isTexts: Reader = (value) => Array.isArray(value) && value.every(isText)
 const isCustodies: Reader = (value) => Array.isArray(value) && value.every(isCustody)
 
 /** The fields of a held change, each with what its value must be; `what` and `receivedAt` are read but never digested. */
-const CHANGE_FIELDS: Readonly<Record<keyof RootChangeRef, { read: Reader; isRequired: boolean }>> = {
+const CHANGE_FIELDS: Readonly<Record<keyof ReadChange, { read: Reader; isRequired: boolean }>> = {
   id: { read: isText, isRequired: true },
   org: { read: isText, isRequired: true },
   kind: { read: (value) => typeof value === 'string' && Object.hasOwn(KINDS, value), isRequired: true },
@@ -82,6 +88,6 @@ export function readHeldTerms(raw: unknown): HeldTerms {
   const given = raw.change as Record<string, unknown>
   if (!holds(given, CHANGE_FIELDS) || given.org !== raw.org) throw new MalformedAnswer('held change')
   const { changes, ...rest } = given
-  const change = (Array.isArray(changes) && changes.length > 0 ? { ...rest, changes } : rest) as RootChangeRef
+  const change = (Array.isArray(changes) && changes.length > 0 ? { ...rest, changes } : rest) as ReadChange
   return { ...(raw as Omit<HeldApprovalTerms, 'change'>), change }
 }

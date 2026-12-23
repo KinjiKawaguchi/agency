@@ -20,6 +20,7 @@ describe('who may be offered to approve a held change from this browser', () => 
 
   it('offers no kind no device approves, nor one this page does not know', () => {
     expect(leastCustodyFor({ kind: 'unitChange' })).toBeUndefined()
+    expect(leastCustodyFor({ kind: 'addKpi' })).toBeUndefined()
     expect(leastCustodyFor({ kind: 'aNewKind' })).toBeUndefined()
     expect(approvalOfferOf(ON, { kind: 'unitChange' }, 'hardware')).toBe('notApprovable')
   })

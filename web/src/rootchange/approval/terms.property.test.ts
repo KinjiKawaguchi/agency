@@ -68,6 +68,12 @@ describe('the terms of an approval, read for the sheet and the digest at once', 
     }))
   })
 
+  it('refuse a new KPI, by its kind and by its field, since the sheet shows neither', () => {
+    const newKpi = { id: 'signups', label: 'Sign-ups', kind: 'product', unit: 'count', goodWhen: 'higher' }
+    expect(() => readHeldTerms(termsOf({ ...VECTOR_TERMS.change, kind: 'addKpi' }))).toThrow()
+    expect(() => readHeldTerms(termsOf({ ...VECTOR_TERMS.change, newKpi }))).toThrow()
+  })
+
   it('refuse terms whose custody is not one of the three, or whose version is not a whole number', () => {
     expect(() => readHeldTerms({ ...VECTOR_TERMS, custody: 'phone' })).toThrow()
     expect(() => readHeldTerms({ ...VECTOR_TERMS, after: 2.5 })).toThrow()
