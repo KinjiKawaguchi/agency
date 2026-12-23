@@ -24,20 +24,8 @@ pub enum Signing {
     Unavailable,
     /// A key the app may sign with, and the app is not yet a device of the account: the box says so and offers the page
     /// where it asks to be added (#2138).
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "made once the app has a key it may sign with (#2138)"
-        )
-    )]
     NotAdded,
-    /// A key that signs and a way to deliver what it signed; the platform's key provider (#2138) gives the first,
-    /// and until it exists only tests have one.
-    #[cfg_attr(
-        not(any(test, feature = "capture-fixtures")),
-        expect(dead_code, reason = "made by the platform's key provider (#2138)")
-    )]
+    /// A key that signs and a way to deliver what it signed: the app's own key, once the node lists it (`pair::Signers`).
     Ready(Box<Ready>),
 }
 
@@ -50,10 +38,15 @@ pub struct Ready {
 }
 
 impl InboxView {
-    /// Gives the view the key it signs with, for the capture build.
-    #[cfg(feature = "capture-fixtures")]
-    pub(crate) fn set_signing(&mut self, signing: Signing) {
+    #[cfg(test)]
+    pub(crate) fn signing(&self) -> &Signing {
+        &self.signing
+    }
+
+    /// What the box signs with from now on. What was written stays in its box.
+    pub(crate) fn set_signing(&mut self, signing: Signing, cx: &mut Context<Self>) {
         self.signing = signing;
+        cx.notify();
     }
 
     /// The confirmation card: what is about to be signed and sent, said back before the key signs it.

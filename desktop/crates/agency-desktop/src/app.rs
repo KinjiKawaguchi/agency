@@ -164,8 +164,9 @@ impl AppView {
                 let on_gone = on_gone.clone();
                 move |this, _, SignInGone, window, cx| on_gone(this, window, cx)
             }),
-            cx.subscribe_in(&talk, window, move |this, _, SignInGone, window, cx| {
-                on_gone(this, window, cx)
+            cx.subscribe_in(&talk, window, {
+                let on_gone = on_gone.clone();
+                move |this, _, SignInGone, window, cx| on_gone(this, window, cx)
             }),
         ];
         let add = pairing_page(
@@ -178,6 +179,11 @@ impl AppView {
             cx,
         );
         let frame = cx.new(|cx| FrameView::new(inbox, talk, add, words, cx));
+        self.subscriptions.push(cx.subscribe_in(
+            &frame,
+            window,
+            move |this, _, SignInGone, window, cx| on_gone(this, window, cx),
+        ));
         let on_screen = frame.downgrade();
         self.replies = Some(cx.new(|cx| {
             ReplyWatch::new(

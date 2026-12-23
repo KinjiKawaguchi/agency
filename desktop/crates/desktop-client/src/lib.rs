@@ -1,5 +1,7 @@
-//! The desktop Client API boundary: reads, and the two writes of talk (a signed message and a read mark). No device keys, signing or sign-in flow.
+//! The desktop Client API boundary: reads, the two writes of talk (a signed message and a read mark), the post of a signed
+//! decision, and the request to add this device. No device keys or signing.
 mod about;
+pub mod decisions;
 pub mod devices;
 mod error;
 mod identity;
@@ -23,6 +25,7 @@ pub use transport::{
     WriteResponse, WriteRoute, WriteTransport,
 };
 
+use decisions::{DecisionAnswer, decision_answer};
 use devices::{DeviceListing, RequestAnswer, request_answer};
 use inbox::{FailedTeam, InboxSnapshot, Me, TeamSnapshot};
 use printable::made_printable;
@@ -226,12 +229,34 @@ impl<T: ReadTransport + WriteTransport> ReadClient<T> {
             response.status,
             &response.body,
             response.retry_after.as_deref(),
-            || match self.me() {
-                Ok(_) => Some(true),
-                Err(Error::SignInNotTaken | Error::Redirect) => Some(false),
-                Err(_) => None,
-            },
+            || self.is_signed_in(),
         ))
+    }
+
+    /// Whether a read with the same sign-in is taken, or `None` when it cannot say: what tells a 401 with no code apart.
+    fn is_signed_in(&self) -> Option<bool> {
+        match self.me() {
+            Ok(_) => Some(true),
+            Err(Error::SignInNotTaken | Error::Redirect) => Some(false),
+            Err(_) => None,
+        }
+    }
+
+    /// Posts the signed decision `body` (`SignedDecisionInput` as JSON), byte for byte, to the team's envelopes. A transport
+    /// that fails is an answer that did not come (`NotAnswering`): the node may have kept the decision.
+    pub fn post_decision(&self, org: &str, team: &str, body: &[u8]) -> Result<DecisionAnswer> {
+        let route = WriteRoute::Decision {
+            org: org.to_owned(),
+            team: team.to_owned(),
+        };
+        match self.post(&route, body) {
+            Ok(response) => Ok(decision_answer(response.status, &response.body, || {
+                self.is_signed_in()
+            })),
+            Err(Error::Transport) => Ok(DecisionAnswer::NotAnswering),
+            Err(Error::Redirect) => Ok(DecisionAnswer::SignInGone),
+            Err(error) => Err(error),
+        }
     }
 
     /// Tells the node that the conversation was shown through the entry `through` (an entry of the conversation the

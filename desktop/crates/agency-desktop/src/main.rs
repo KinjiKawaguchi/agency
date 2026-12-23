@@ -139,7 +139,7 @@ fn open_window(
                 cx.new(|cx| inbox::InboxView::development(account, address, words, window, cx));
             #[cfg(feature = "capture-fixtures")]
             if let Some(signing) = signing {
-                inbox.update(cx, |view, _| view.set_signing(signing));
+                inbox.update(cx, |view, cx| view.set_signing(signing, cx));
             }
             cx.new(|cx| Root::new(inbox, window, cx))
         }
