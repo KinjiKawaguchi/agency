@@ -23,7 +23,8 @@ internal fun readOutcomes(body: String): Outcomes {
 private const val MOST_DAYS = 90.0
 
 private fun series(raw: JsonObject) = KpiSeries(kpi(raw["kpi"].objectValue()), raw.array("points").map { numberOnDay(it.objectValue()) },
-    if (raw.has("before")) numberOnDay(raw["before"].objectValue()) else null)
+    if (raw.has("before")) numberOnDay(raw["before"].objectValue()) else null,
+    raw.present("unread") && raw.boolean("unread"))
 
 private fun kpi(raw: JsonObject): OutcomeKpi {
     val unit = when (word(raw, "unit")) {

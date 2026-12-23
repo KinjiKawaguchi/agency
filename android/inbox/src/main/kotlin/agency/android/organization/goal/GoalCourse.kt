@@ -7,6 +7,7 @@ import agency.android.organization.budget.Muted
 import agency.android.organization.outcomes.OutcomeTrend
 import agency.android.organization.outcomes.OutcomeUi
 import agency.android.organization.outcomes.OutcomesReading
+import agency.android.organization.outcomes.SourceUnread
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +48,7 @@ internal fun GoalCourse(reading: OutcomesReading?, kpi: String, ui: OutcomeUi) {
     val series = answer.outcomes.series.firstOrNull { it.kpi.id == kpi } ?: return
     val latest = series.points.lastOrNull()
     Column(Modifier.fillMaxWidth().padding(top = 12.dp).testTag("goal-course-$kpi"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SourceUnread(series, ui)
         if (latest == null) Muted(ui.words.text("results.noNumber")) else {
             Muted(ui.words.text("goal.wholeOrg"))
             Text(ui.format.value(series.kpi, latest.value), Modifier.testTag("goal-value-$kpi"), fontWeight = FontWeight.SemiBold,

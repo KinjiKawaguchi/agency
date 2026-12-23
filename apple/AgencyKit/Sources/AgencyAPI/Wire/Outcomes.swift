@@ -24,6 +24,8 @@ public struct KpiSeries: Decodable, Equatable, Sendable {
     public let points: [KpiObservation]
     /// The last number before the period: the baseline a movement is read from.
     public let before: KpiObservation?
+    /// True when the KPI takes its numbers from a plugin that cannot give them now; left out otherwise.
+    public let unread: Bool?
 }
 
 /// A measure the org states. It holds no number.

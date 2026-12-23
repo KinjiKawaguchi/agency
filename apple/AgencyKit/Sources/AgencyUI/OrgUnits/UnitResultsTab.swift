@@ -106,9 +106,13 @@ struct KpiCourse: View {
     let row: UnitResults.Row
     /// How the number moved from the one before the period, between the number and its course; the goal tab leaves it out.
     var move: UnitResults.Row.Move?
+    /// Whose numbers these are, above the number; the results tab says it once for all of them.
+    var caption: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if let sourceUnread = row.sourceUnread { Text(sourceUnread).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+            if let caption { Text(caption).font(.caption).foregroundStyle(.secondary) }
             figure
             if let move { MoveLine(move: move) }
             trend
