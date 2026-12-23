@@ -3,6 +3,7 @@
 use super::*;
 use crate::clock;
 use crate::org::{Person, Root};
+use crate::outcome::{GoodWhen, Kpi, KpiKind, KpiUnit};
 use crate::root_approval::{RootApproval, MOST_APPROVAL_SECONDS};
 use crate::AccountKey;
 
@@ -104,6 +105,7 @@ fn held_of(kind: RootChangeKind) -> RootChangeRef {
         after: None,
         changes: vec![],
         custody: None,
+        new_kpi: None,
         what: "take the target for \"Activation\" off unit \"App\"".into(),
         received_at: AT.into(),
     }
@@ -229,6 +231,7 @@ fn a_held_change_that_differs_in_any_field_is_another_change() {
             "custody",
             Box::new(|c| c.custody = Some(vec![Custody::Browser])),
         ),
+        ("newKpi", Box::new(|c| c.new_kpi = Some(signups()))),
     ];
     for (field, change) in changes {
         let mut other = held();
@@ -417,6 +420,7 @@ fn the_table_says_what_custody_approves_each_kind() {
         (RootChangeKind::ClearTarget, browser),
         (RootChangeKind::SetUnitBudget, browser),
         (RootChangeKind::ClearUnitBudget, browser),
+        (RootChangeKind::AddKpi, None),
     ];
     for (kind, needed) in rows {
         assert_eq!(rank_needed(&current, &held_of(kind)), needed, "{kind:?}");
@@ -510,8 +514,20 @@ fn a_draft_approval_is_no_held_approval() {
     assert!(!phone.public_key.verify(&text, &signed_draft.signature));
 }
 
-/// Every held kind, each list of `setTalkCustody`: no device approves a version an agent's unit key signed, nothing below
-/// a browser approves anything, and nothing below the hardware approves what puts a key in the org or lets browsers write.
+fn signups() -> Kpi {
+    Kpi {
+        id: id("signups"),
+        label: "Sign-ups".into(),
+        kind: KpiKind::Product,
+        unit: KpiUnit::Count,
+        good_when: GoodWhen::Higher,
+        shown_to_teams: false,
+    }
+}
+
+/// Every held kind, each list of `setTalkCustody`: no device approves a version an agent's unit key signed or a new KPI,
+/// nothing below a browser approves anything, and nothing below the hardware approves what puts a key in the org or lets
+/// browsers write.
 /// The kinds are a closed list, so this is the whole of the table: a kind added fails to compile in `every_kind` until it
 /// is listed here and in the table.
 #[test]
@@ -530,7 +546,8 @@ fn every_kind_is_in_the_table_and_none_arms_below_the_hardware() {
             | RootChangeKind::SetUnitBudget
             | RootChangeKind::ClearUnitBudget
             | RootChangeKind::UnitChange
-            | RootChangeKind::SetTalkCustody => kind,
+            | RootChangeKind::SetTalkCustody
+            | RootChangeKind::AddKpi => kind,
         }
     }
     let kinds = [
@@ -547,6 +564,7 @@ fn every_kind_is_in_the_table_and_none_arms_below_the_hardware() {
         RootChangeKind::ClearUnitBudget,
         RootChangeKind::UnitChange,
         RootChangeKind::SetTalkCustody,
+        RootChangeKind::AddKpi,
     ];
     let current = newest().body;
     let devices = [
@@ -569,8 +587,8 @@ fn every_kind_is_in_the_table_and_none_arms_below_the_hardware() {
                     ..held_of(kind)
                 };
                 let needed = rank_needed(&current, &change);
-                if kind == RootChangeKind::UnitChange {
-                    assert_eq!(needed, None);
+                if matches!(kind, RootChangeKind::UnitChange | RootChangeKind::AddKpi) {
+                    assert_eq!(needed, None, "{kind:?}");
                     continue;
                 }
                 let needed = needed.unwrap_or_else(|| panic!("{kind:?} is in the table"));

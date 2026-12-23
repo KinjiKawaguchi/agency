@@ -59,6 +59,11 @@ pub enum OwnerChange {
         team: Id,
         custody: Vec<agency_proto::Custody>,
     },
+    /// The org states `kpi` (docs/protocol.md, "A KPI, from the owner's client").
+    AddKpi {
+        by: Id,
+        kpi: agency_proto::outcome::Kpi,
+    },
 }
 
 /// What the owner's desk shows of a held owner change beside its words (`RootChangeRef`).
@@ -73,6 +78,7 @@ pub(crate) struct DeskFields {
     pub by: Option<agency_proto::timestamp::Date>,
     pub weekly_budget_usd: Option<u32>,
     pub custody: Option<Vec<agency_proto::Custody>>,
+    pub new_kpi: Option<agency_proto::outcome::Kpi>,
 }
 
 impl OwnerChange {
@@ -85,7 +91,8 @@ impl OwnerChange {
             | Self::ClearTarget { by, .. }
             | Self::SetUnitBudget { by, .. }
             | Self::ClearUnitBudget { by, .. }
-            | Self::SetTalkCustody { by, .. } => by,
+            | Self::SetTalkCustody { by, .. }
+            | Self::AddKpi { by, .. } => by,
         }
     }
 
@@ -98,6 +105,7 @@ impl OwnerChange {
             Self::SetUnitBudget { .. } => RootChangeKind::SetUnitBudget,
             Self::ClearUnitBudget { .. } => RootChangeKind::ClearUnitBudget,
             Self::SetTalkCustody { .. } => RootChangeKind::SetTalkCustody,
+            Self::AddKpi { .. } => RootChangeKind::AddKpi,
         }
     }
 
@@ -136,6 +144,7 @@ impl OwnerChange {
             Self::SetTalkCustody { team, custody, .. } => {
                 crate::talk_custody_changes::apply(body, team, custody)
             }
+            Self::AddKpi { kpi, .. } => crate::kpis::put_kpi(body, kpi.clone()),
         }
     }
 
@@ -157,7 +166,8 @@ impl OwnerChange {
             Self::SetAim { .. }
             | Self::SetTarget { .. }
             | Self::SetUnitBudget { .. }
-            | Self::SetTalkCustody { .. } => true,
+            | Self::SetTalkCustody { .. }
+            | Self::AddKpi { .. } => true,
             Self::ClearAim { .. } | Self::ClearTarget { .. } | Self::ClearUnitBudget { .. } => {
                 false
             }
@@ -219,6 +229,7 @@ impl OwnerChange {
             Self::SetTalkCustody { team, custody, .. } => {
                 crate::talk_custody_changes::words(team, custody, current)
             }
+            Self::AddKpi { kpi, .. } => crate::kpi_changes::words(kpi),
         }
     }
 
@@ -273,6 +284,10 @@ impl OwnerChange {
             Self::SetTalkCustody { team, custody, .. } => DeskFields {
                 team: Some(team.clone()),
                 custody: Some(custody.clone()),
+                ..DeskFields::default()
+            },
+            Self::AddKpi { kpi, .. } => DeskFields {
+                new_kpi: Some(kpi.clone()),
                 ..DeskFields::default()
             },
         }
@@ -378,6 +393,7 @@ mod quoted_tests {
             r#"{"id":"h1","org":"acme","receivedAt":"2026-12-02T10:00:00Z","order":3,"change":{"kind":"setAim","by":"alice","team":"app","epic":"app#10","kpi":"activation","replaces":null}}"#,
             r#"{"id":"h2","org":"acme","receivedAt":"2026-12-02T10:00:01Z","order":4,"change":{"kind":"setAim","by":"alice","team":"app","epic":"app#10","kpi":"retention","replaces":"activation"},"signedVersion":7}"#,
             r#"{"id":"h3","org":"acme","receivedAt":"2026-12-02T10:00:02Z","order":5,"change":{"kind":"clearAim","by":"alice","team":"app","epic":"free text \"x\"","kpi":"activation"}}"#,
+            r#"{"id":"h4","org":"acme","receivedAt":"2026-12-02T10:00:03Z","order":6,"change":{"kind":"addKpi","by":"alice","kpi":{"id":"signups","label":"Sign-ups","kind":"product","unit":"count","goodWhen":"higher"}}}"#,
         ];
         for text in kept {
             let held: PendingRootChange = serde_json::from_str(text).unwrap();
@@ -427,6 +443,14 @@ mod quoted_tests {
             TargetValue::parse("41.5").unwrap(),
             Date::parse("2027-03-31").unwrap(),
         );
+        let signups = agency_proto::outcome::Kpi {
+            id: id("signups"),
+            label: "Sign-ups".into(),
+            kind: agency_proto::outcome::KpiKind::Product,
+            unit: agency_proto::outcome::KpiUnit::Count,
+            good_when: agency_proto::outcome::GoodWhen::Higher,
+            shown_to_teams: false,
+        };
         let (team, kpi, unit) = (Some(id("app")), Some(id("activation")), Some(id("dev")));
         let epic = Some("app#10".to_owned());
         let cases = [
@@ -505,6 +529,16 @@ mod quoted_tests {
                 },
                 DeskFields {
                     unit,
+                    ..DeskFields::default()
+                },
+            ),
+            (
+                OwnerChange::AddKpi {
+                    by: by.clone(),
+                    kpi: signups.clone(),
+                },
+                DeskFields {
+                    new_kpi: Some(signups),
                     ..DeskFields::default()
                 },
             ),

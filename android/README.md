@@ -31,6 +31,12 @@ and drives the notices of a closed app from outside
 prompt, one notification for each new thing, what a tap opens, a locked screen, the
 always-connected mode (also on a locked screen) and a restart, and a disconnect.
 
+Before those, it compiles every pattern written in the main sources with the
+device's own `Pattern`
+([`WrittenPatternsTest`](app/src/androidTest/kotlin/agency/android/app/patterns/WrittenPatternsTest.kt)):
+Android refuses constructs the JVM's unit tests take, and such a pattern closes
+the app. A value only the running app puts into a pattern stands as `1`.
+
 An emulator does not show these, which need a real device:
 
 - what a device maker's battery saving does to the periodic job or to the

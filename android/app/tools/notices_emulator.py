@@ -151,6 +151,13 @@ def prepare(device: Device, app: Path, tests: Path) -> None:
     expect("OK (1 test)" in seeded, f"the sign-in was not kept: {seeded}")
 
 
+def compiles_the_written_patterns(device: Device) -> None:
+    # The device's patterns refuse constructs the JVM's take (agency#5323); the test names the file, the line and the pattern of each one refused.
+    ran = device.shell(f"am instrument -w -r -e class agency.android.app.patterns.WrittenPatternsTest {PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner",
+                       timeout=180)
+    expect("OK (1 test)" in ran, f"a written pattern does not compile on the device: {ran}")
+
+
 def report(device: Device) -> None:
     device.capture("failed")
     for name, command in [("jobs", "dumpsys jobscheduler"), ("notifications", "dumpsys notification --noredact"),
@@ -182,7 +189,8 @@ def main(app: Path, tests: Path, output: Path, adb: list[str]) -> int:
     try:
         device.reach_the_node(ca, name)
         prepare(device, app, tests)
-        for title, step in [("the permission is asked once", lambda: asks_once(device)),
+        for title, step in [("every written pattern compiles on this device", lambda: compiles_the_written_patterns(device)),
+                            ("the permission is asked once", lambda: asks_once(device)),
                             ("a closed app tells each thing once, and a tap opens it", lambda: tells_once_and_opens_each(device, state)),
                             ("a locked device reads nothing with the mode off", lambda: reads_nothing_while_locked(device, state)),
                             ("the always-connected mode reads while closed, while locked and after a restart", lambda: tells_while_always_connected(device, state, restart)),

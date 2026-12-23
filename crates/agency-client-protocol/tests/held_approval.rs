@@ -218,6 +218,17 @@ fn every_field_of_a_change_is_read_and_none_is_invented() {
 }
 
 #[test]
+fn a_new_kpi_is_not_offered_while_its_fields_are_not_shown() {
+    let mut other = terms();
+    other["change"]["kind"] = json!("addKpi");
+    assert!(read_held_terms(other.to_string()).is_ok());
+    other["change"]["newKpi"] = json!({
+        "id": "signups", "label": "Sign-ups", "kind": "product", "unit": "count", "goodWhen": "higher",
+    });
+    assert_eq!(read_held_terms(other.to_string()).unwrap_err(), BAD);
+}
+
+#[test]
 fn the_node_s_words_and_the_time_it_came_bind_nothing() {
     let (phone, body) = phone();
     let mut other = terms();
