@@ -123,3 +123,17 @@ async fn what_is_not_a_change_never_reaches_the_holder() {
     }
     assert!(holder.given().is_empty());
 }
+
+#[tokio::test]
+async fn a_change_of_seats_alone_reaches_the_holder() {
+    let holder = Holder::answering(Ok(Applied::Marked { version: 7 }));
+    let seats = json!({ "seats": [{ "id": "carol", "label": "Carol", "unit": "dev" }] });
+    let answer = call(&agent(), &holder, seats).await;
+    assert_eq!(answer["isError"], false, "{answer}");
+    let given = holder.given();
+    assert_eq!(given[0].0.seats.len(), 1);
+    assert!(
+        tool("dev")["inputSchema"]["properties"]["seats"].is_object(),
+        "the tool says it takes seats"
+    );
+}
