@@ -48,6 +48,28 @@ pub trait DeliverySource: Send + Sync {
         self.repo_facts(site, since, request_label).await
     }
 
+    /// The open issues of the repositories of `site` (and its host), and those of them opened before
+    /// `opened_before`.
+    async fn open_issues(
+        &self,
+        site: &DeliverySite,
+        opened_before: OffsetDateTime,
+    ) -> Result<OpenIssues, DeliveryError> {
+        let _ = (site, opened_before);
+        Err(DeliveryError(NOT_READ_HERE.into()))
+    }
+
+    /// `open_issues`, waiting at most `wait` for a read that has to be made, as `facts_within` does.
+    async fn open_issues_within(
+        &self,
+        site: &DeliverySite,
+        opened_before: OffsetDateTime,
+        wait: std::time::Duration,
+    ) -> Result<OpenIssues, DeliveryError> {
+        let _ = wait;
+        self.open_issues(site, opened_before).await
+    }
+
     /// How far the default branch of the one repository of `site` is ahead of `tag`.
     async fn behind(&self, site: &DeliverySite, tag: &str) -> Result<Behind, DeliveryError> {
         let _ = (site, tag);
@@ -105,6 +127,14 @@ pub struct RepoFacts {
     pub open_requests: Vec<OpenRequest>,
     /// The releases published since the period began.
     pub releases: Vec<ReleaseCut>,
+}
+
+/// The open issues (never pull requests) of a team's repositories, at the time they were read.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct OpenIssues {
+    pub open: u32,
+    /// Of those, the ones opened before the time the question named.
+    pub older: u32,
 }
 
 /// How far the default branch of a repository is ahead of a tag.

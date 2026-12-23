@@ -8,7 +8,7 @@ mod runs;
 
 use agency_core::config::{is_host_name, DeliverySite};
 use agency_core::delivery::DeliveryFacts;
-use agency_core::ports::{Behind, DeliveryError, DeliverySource, RepoFacts};
+use agency_core::ports::{Behind, DeliveryError, DeliverySource, OpenIssues, RepoFacts};
 use agency_proto::clock::OffsetDateTime;
 use agency_proto::evaluation::split_repository;
 use async_trait::async_trait;
@@ -114,6 +114,29 @@ impl DeliverySource for GithubDelivery {
         repo::repo_facts(self.gh.as_ref(), &repo, since, request_label)
             .await
             .map_err(|error| fail(host, error))
+    }
+
+    async fn open_issues(
+        &self,
+        site: &DeliverySite,
+        opened_before: OffsetDateTime,
+    ) -> Result<OpenIssues, DeliveryError> {
+        let mut counted = OpenIssues::default();
+        for one in &site.repos {
+            let each = DeliverySite::new(vec![one.clone()]);
+            let each = match &site.host {
+                Some(host) => each.with_host(host),
+                None => each,
+            };
+            let (host, owner, name) = single_repo(&each)?;
+            let repo = Repo { host, owner, name };
+            let found = repo::open_issues(self.gh.as_ref(), &repo, opened_before)
+                .await
+                .map_err(|error| fail(host, error))?;
+            counted.open = counted.open.saturating_add(found.open);
+            counted.older = counted.older.saturating_add(found.older);
+        }
+        Ok(counted)
     }
 
     async fn behind(&self, site: &DeliverySite, tag: &str) -> Result<Behind, DeliveryError> {

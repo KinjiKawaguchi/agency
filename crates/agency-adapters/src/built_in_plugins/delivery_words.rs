@@ -1,11 +1,11 @@
 //! The words of the plugin "delivery numbers", in English and in Japanese, and its panel: the numbers of the last day
-//! that has them, or why there are none.
-use super::delivery_numbers::OUTPUTS;
+//! that has them and the open issues, or why there are none.
+use super::delivery_numbers::{IssueCount, ISSUE_OUTPUTS, OUTPUTS};
 use super::development_words::{time_words, Language};
 use agency_core::connectors::value_of;
 use agency_core::delivery::DayNumbers;
 use agency_core::outcomes_config::Metric;
-use agency_core::ports::DeliveryDays;
+use agency_core::ports::{DeliveryDays, Issues};
 use agency_proto::explanation::Part;
 
 fn metric_words(metric: Metric, language: Language) -> &'static str {
@@ -49,28 +49,98 @@ fn cell(metric: Metric, day: &DayNumbers, language: Language) -> String {
     }
 }
 
-/// The panel of a day: a row for each output.
-pub(super) fn parts(day: &DayNumbers, language: Language) -> Vec<Part> {
-    let date = day.date.as_str();
-    let (title, columns) = match language {
-        Language::English => (format!("The numbers of {date}"), ["Number", "Value"]),
-        Language::Japanese => (format!("{date} の数値"), ["項目", "値"]),
+fn issue_words(count: IssueCount, language: Language) -> &'static str {
+    let (english, japanese) = match count {
+        IssueCount::All => ("Open issues", "未解決の issue"),
+        IssueCount::Old => (
+            "Issues open longer than 14 days",
+            "14 日を超えて未解決の issue",
+        ),
     };
-    vec![Part::Table {
+    match language {
+        Language::English => english,
+        Language::Japanese => japanese,
+    }
+}
+
+fn columns(language: Language) -> Vec<String> {
+    match language {
+        Language::English => ["Number", "Value"],
+        Language::Japanese => ["項目", "値"],
+    }
+    .map(str::to_owned)
+    .to_vec()
+}
+
+fn text(english: &str, japanese: &str, language: Language) -> Part {
+    let text = match language {
+        Language::English => english,
+        Language::Japanese => japanese,
+    };
+    Part::Text {
+        title: None,
+        text: text.to_owned(),
+        tone: None,
+    }
+}
+
+fn table(title: String, rows: Vec<Vec<String>>, language: Language) -> Part {
+    Part::Table {
         title: Some(title),
-        columns: columns.map(str::to_owned).to_vec(),
-        rows: OUTPUTS
-            .iter()
-            .map(|(_, metric)| {
-                vec![
-                    metric_words(*metric, language).to_owned(),
-                    cell(*metric, day, language),
-                ]
-            })
-            .collect(),
+        columns: columns(language),
+        rows,
         recommended: None,
         tones: None,
-    }]
+    }
+}
+
+/// The open issues now, or why they are not counted.
+fn issue_part(issues: Issues, language: Language) -> Part {
+    match issues {
+        Issues::Counted(counted) => {
+            let title = match language {
+                Language::English => "Open issues now",
+                Language::Japanese => "今の未解決の issue",
+            };
+            let rows = ISSUE_OUTPUTS
+                .iter()
+                .map(|(_, count)| {
+                    let words = issue_words(*count, language).to_owned();
+                    vec![words, count.of(counted).to_string()]
+                })
+                .collect();
+            table(title.to_owned(), rows, language)
+        }
+        Issues::Shared => text(
+            "Open issues are not counted: this team shares its repositories with other teams, so an issue cannot be told as this team's.",
+            "このチームはリポジトリをほかのチームと共有していて、issue をこのチームのものと区別できないため、未解決の issue は数えません。",
+            language,
+        ),
+        Issues::NotRead => text(
+            "Open issues could not be read.",
+            "未解決の issue を読めませんでした。",
+            language,
+        ),
+    }
+}
+
+/// The panel of a day, a row for each of its outputs, and of the open issues.
+pub(super) fn parts(day: &DayNumbers, issues: Issues, language: Language) -> Vec<Part> {
+    let date = day.date.as_str();
+    let title = match language {
+        Language::English => format!("The numbers of {date}"),
+        Language::Japanese => format!("{date} の数値"),
+    };
+    let rows = OUTPUTS
+        .iter()
+        .map(|(_, metric)| {
+            vec![
+                metric_words(*metric, language).to_owned(),
+                cell(*metric, day, language),
+            ]
+        })
+        .collect();
+    vec![table(title, rows, language), issue_part(issues, language)]
 }
 
 /// The panel of a unit whose numbers are not this node's to give.
@@ -86,13 +156,5 @@ pub(super) fn unread_parts(read: &DeliveryDays, language: Language) -> Vec<Part>
             "この単位のチームにはリポジトリが設定されていません。",
         ),
     };
-    let text = match language {
-        Language::English => english,
-        Language::Japanese => japanese,
-    };
-    vec![Part::Text {
-        title: None,
-        text: text.to_owned(),
-        tone: None,
-    }]
+    vec![text(english, japanese, language)]
 }

@@ -2,6 +2,7 @@
 //! hosts, keeps replicas of teams on other nodes, sends signed decisions through its outbox, and serves
 //! the web client with its Client API.
 pub mod background;
+mod bound_node;
 pub mod budget;
 pub mod build_info;
 pub mod conversation_reads;
@@ -10,6 +11,7 @@ pub mod development_source;
 pub mod device_reset_flow;
 pub mod export;
 pub mod mcp;
+pub mod node_numbers_source;
 pub mod page_check;
 pub mod passphrase_prompt;
 pub mod plan_suggest;
@@ -261,12 +263,14 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         .map_err(anyhow::Error::msg)?;
     let development = Arc::new(development_source::NodeDevelopment::default());
     let delivery_days = Arc::new(delivery_days_source::NodeDeliveryDays::default());
+    let node_numbers = Arc::new(node_numbers_source::NodeNumbers::default());
     let built_ins = agency_core::plugins::built_in::BuiltIns::new(
         overrides.built_ins.clone().unwrap_or_else(|| {
             agency_adapters::built_in_plugins::of_the_release(
                 &agency_core::plugins::built_in::ReleaseContext::new()
                     .with_development(development.clone())
-                    .with_delivery_days(delivery_days.clone()),
+                    .with_delivery_days(delivery_days.clone())
+                    .with_node_numbers(node_numbers.clone()),
             )
         }),
     );
@@ -334,6 +338,7 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
     node.set_built_ins(built_ins.clone());
     development.bind(&node);
     delivery_days.bind(&node);
+    node_numbers.bind(&node);
     agency_core::connectors::check_units(&node).map_err(anyhow::Error::msg)?;
     let plugins = Arc::new(plugin_runner(
         &data_dir,

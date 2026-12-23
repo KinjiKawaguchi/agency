@@ -8,7 +8,7 @@
 use super::gh::{Gh, GhError};
 use super::runs::default_branch;
 use super::Repo;
-use agency_core::ports::{Behind, OpenRequest, ReleaseCut, RepoFacts};
+use agency_core::ports::{Behind, OpenIssues, OpenRequest, ReleaseCut, RepoFacts};
 use agency_proto::clock::{self, OffsetDateTime};
 
 /// A tag as it goes into a request path: what a release tag is made of, and nothing else.
@@ -31,7 +31,7 @@ fn is_label(label: &str) -> bool {
 }
 
 /// The arguments of a search for the issues of `repo` closed since `since` (with `label`, when given), answering their
-/// number. A search that GitHub says is incomplete is an error, never a number that is too low.
+/// number.
 fn count_closed_args(repo: &Repo<'_>, since: OffsetDateTime, label: Option<&str>) -> Vec<String> {
     let mut query = format!(
         "repo:{} is:issue is:closed closed:>={}",
@@ -41,6 +41,22 @@ fn count_closed_args(repo: &Repo<'_>, since: OffsetDateTime, label: Option<&str>
     if let Some(label) = label {
         query.push_str(&format!(" label:\"{label}\""));
     }
+    count_args(repo, &query)
+}
+
+/// The arguments of a search for the open issues of `repo` (opened before `opened_before`, when given),
+/// answering their number.
+fn count_open_args(repo: &Repo<'_>, opened_before: Option<OffsetDateTime>) -> Vec<String> {
+    let mut query = format!("repo:{} is:issue is:open", repo.full_name());
+    if let Some(before) = opened_before {
+        query.push_str(&format!(" created:<{}", clock::format(before)));
+    }
+    count_args(repo, &query)
+}
+
+/// A search of the issues that answers how many `query` finds. A search that GitHub says is incomplete is an
+/// error, never a number that is too low.
+fn count_args(repo: &Repo<'_>, query: &str) -> Vec<String> {
     repo.api(
         [
             "search/issues",
@@ -155,6 +171,21 @@ pub async fn repo_facts(
     })
 }
 
+/// The open issues of `repo`, and those of them opened before `opened_before`.
+pub async fn open_issues(
+    gh: &dyn Gh,
+    repo: &Repo<'_>,
+    opened_before: OffsetDateTime,
+) -> Result<OpenIssues, GhError> {
+    let all = count_open_args(repo, None);
+    let older = count_open_args(repo, Some(opened_before));
+    let (all, older) = tokio::try_join!(gh.run(&all), gh.run(&older))?;
+    Ok(OpenIssues {
+        open: read_count(&all).ok_or(GhError::Failed)?,
+        older: read_count(&older).ok_or(GhError::Failed)?,
+    })
+}
+
 /// How far the default branch of `repo` is ahead of `tag`: the commits, and how many of them begin with `feat`.
 pub async fn behind(gh: &dyn Gh, repo: &Repo<'_>, tag: &str) -> Result<Behind, GhError> {
     if !is_tag(tag) {
@@ -218,6 +249,26 @@ mod tests {
         assert_eq!(read_count("313\n"), Some(313));
         assert_eq!(read_count("none"), None);
         assert_eq!(read_count(""), None);
+    }
+
+    #[test]
+    fn the_open_issues_are_counted_by_a_search_of_issues_alone() {
+        let repo = Repo {
+            host: None,
+            owner: "acme",
+            name: "app",
+        };
+        let all = count_open_args(&repo, None).join(" ");
+        assert!(
+            all.contains("q=repo:acme/app is:issue is:open") && !all.contains("created:"),
+            "{all}"
+        );
+        let older = count_open_args(&repo, Some(at("2026-11-10T00:00:00Z"))).join(" ");
+        assert!(
+            older.contains("is:issue is:open created:<2026-11-10T00:00:00Z"),
+            "{older}"
+        );
+        assert!(older.contains("incomplete_results"));
     }
 
     #[test]
