@@ -37,8 +37,10 @@ export const unitPlugins: Messages['unitPlugins'] = {
     },
     unread: '読めません',
     uncounted: {
-      nothingToCount: '付いている単位に、数えるチームかリポジトリがありません',
+      nothingToCount: '数える対象がありません',
       countedElsewhere: '別のノードで数えています',
+      noTeamOrRepository: '付いている単位に、数えるチームかリポジトリがありません',
+      sharedRepository: 'リポジトリを共有しているため、数えられません',
     },
     stale: (when) => `${when} に読んだ内容です。いまは読めません。`,
     staleUndated: '前に読んだ内容です。いまは読めません。',

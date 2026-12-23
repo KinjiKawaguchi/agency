@@ -20,7 +20,7 @@ use common::org_nodes_vectors::{
 use common::org_vectors::*;
 use common::plugin_vectors::{
     part_tones, plugin_kept_key, plugin_malformed_known_part, plugin_numbers, plugin_rule_items,
-    plugin_translations, plugin_uncounted, plugin_unread, plugin_vectors,
+    plugin_translations, plugin_uncounted, plugin_uncounted_causes, plugin_unread, plugin_vectors,
 };
 use common::read_vectors::*;
 use common::root_approval_vectors::root_approval_vectors;
@@ -210,6 +210,7 @@ fn vectors_match_testdata() {
             ),
             ("pluginUnread", plugin_unread()),
             ("pluginUncounted", plugin_uncounted()),
+            ("pluginUncountedCauses", plugin_uncounted_causes()),
         ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");

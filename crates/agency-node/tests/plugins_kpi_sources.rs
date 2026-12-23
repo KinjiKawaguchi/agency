@@ -350,6 +350,8 @@ async fn a_linked_kpi_says_why_its_plugin_has_no_number_to_take() {
     for (name, why) in [
         ("nothingToCount", Uncounted::NothingToCount),
         ("countedElsewhere", Uncounted::CountedElsewhere),
+        ("noTeamOrRepository", Uncounted::NoTeamOrRepository),
+        ("sharedRepository", Uncounted::SharedRepository),
     ] {
         read_listing(&alice, &dir, &[(name, "open")]).await;
         assert_eq!(uncounted(&alice), [("open-work".to_owned(), why)], "{name}");
