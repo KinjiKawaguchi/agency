@@ -262,6 +262,38 @@ fn nothing_in_a_mock_opens_anything(cx: &mut TestAppContext) {
     assert_eq!(app.visual.opened_url(), None);
 }
 
+/// A request whose only body is its page says what the page shows, under the summary and in place of the context, and
+/// an address in its words opens nothing.
+#[gpui::test]
+fn a_request_with_a_page_says_what_the_page_shows(cx: &mut TestAppContext) {
+    let with_page = json!({
+        "summary": "Pick a plan",
+        "background": {"about": "The plan for May", "whyNow": "", "ifNobodyDecides": ""},
+        "parts": [],
+        "page": {"html": "<!doctype html><p>chart</p>", "fallback": "https://example.com/plan shows plan A costs less"},
+    });
+    let mut app = open(cx, team(with_page, true), 1560.);
+    assert!(
+        !app.shows("inbox-context"),
+        "the explanation takes its place"
+    );
+    let [summary, page, background] = [
+        "inbox-exp-summary",
+        "inbox-exp-page",
+        "inbox-exp-background",
+    ]
+    .map(|selector| app.bounds(selector).expect(selector).origin.y);
+    assert!(summary < page && page < background);
+    click_first_words(&mut app, "inbox-exp-page-fallback");
+    assert_eq!(app.visual.opened_url(), None);
+}
+
+#[gpui::test]
+fn a_request_without_a_page_says_nothing_of_one(cx: &mut TestAppContext) {
+    let mut app = open(cx, team(explanation(every_part()), true), 1560.);
+    assert!(!app.shows("inbox-exp-page"));
+}
+
 /// The body of the function `name` in the source `text`: from its `fn` to the next one.
 fn body_of<'a>(text: &'a str, name: &str) -> &'a str {
     let start = text
@@ -272,7 +304,7 @@ fn body_of<'a>(text: &'a str, name: &str) -> &'a str {
 }
 
 /// The links of an author's text come only from `linked_text`, which takes the rule from `desktop_inbox::links`; the
-/// labels of a change and of bars, and a mock, are drawn without it. Only it and the sign-in's bridge open an address.
+/// labels of a change and of bars, a page and a mock are drawn without it. Only it and the sign-in's bridge open an address.
 #[test]
 fn links_are_made_only_by_linked_text_and_never_in_a_mock_or_a_label() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -299,7 +331,7 @@ fn links_are_made_only_by_linked_text_and_never_in_a_mock_or_a_label() {
     makers.sort();
     assert_eq!(makers, ["bridge.rs", "linked_text.rs"]);
     let explanation = include_str!("explanation.rs");
-    for name in ["mock", "delta_row", "bar"] {
+    for name in ["page", "mock", "delta_row", "bar"] {
         assert!(
             !body_of(explanation, name).contains("linked_text"),
             "{name} draws no link"

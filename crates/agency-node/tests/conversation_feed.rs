@@ -97,6 +97,33 @@ async fn the_team_node_keeps_a_reply_to_its_owners_message_and_drops_one_to_no_m
 }
 
 #[tokio::test]
+async fn the_started_reads_take_the_runtimes_reply_unasked() {
+    let (alice, memory, phone) = ready().await;
+    let message = handed(&alice, &phone).await;
+    memory.lock().unwrap().conversation =
+        vec![delivered(&alice, &message), reply(&alice, "r-1", &message)];
+
+    agency_node::conversation_reads::start(alice.node.clone(), alice.logger());
+
+    let replied = || {
+        alice
+            .node
+            .store()
+            .conversation(&id("acme"), &id("app"))
+            .unwrap()
+            .iter()
+            .any(|one| matches!(&one.entry, RecordEntry::Reply { id, .. } if id == "r-1"))
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        while !replied() {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the node reads the runtime on its own");
+}
+
+#[tokio::test]
 async fn the_feed_answers_the_owner_their_entries_after_its_cursor_from_what_the_node_kept() {
     let (alice, bob, memory, phone) = remote().await;
     let signed = written(&alice, &phone, "web", "Where are we?");

@@ -2,6 +2,7 @@
 //! `agency-plugin/1` exchange with a plugin's command, its rules, and the answers of the Client API's plugin routes.
 //! What a plugin reads is business data: it stays on the owner's node and is read only by the owner.
 mod answer;
+mod numbers;
 mod routes;
 mod rules;
 mod settings;
@@ -9,6 +10,7 @@ mod settings;
 pub use answer::{
     read_answer, read_command_answer, read_describe, BadAnswer, MAX_ANSWER_BYTES, MIN_KEY_CHARS,
 };
+pub use numbers::{OutputSpec, PluginNumber, MAX_NUMBERS, MAX_OUTPUTS};
 pub use routes::*;
 pub use rules::{beyond, evaluate, Beyond, RuleState, MAX_BEYOND_SHOWN};
 pub use settings::{check_setting, MAX_CHOICES, MAX_INTEGER, MAX_LINES, MAX_TEXT, MAX_URL};
@@ -16,7 +18,7 @@ pub use settings::{check_setting, MAX_CHOICES, MAX_INTEGER, MAX_LINES, MAX_TEXT,
 use crate::explanation::Part;
 use crate::ids::Id;
 use crate::target::TargetValue;
-use crate::timestamp::Timestamp;
+use crate::timestamp::{Date, Timestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use ts_rs::TS;
@@ -118,6 +120,10 @@ pub struct Description {
     pub version: Option<String>,
     pub settings: Vec<SettingSpec>,
     pub rules: Vec<RuleSpec>,
+    /// The numbers it can give day by day, at most `MAX_OUTPUTS`: left out when it gives none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<OutputSpec>>", optional)]
+    pub outputs: Vec<OutputSpec>,
 }
 
 /// What the node writes to a command's stdin to learn what it takes and offers.
@@ -154,6 +160,9 @@ pub struct ReadRequest {
     pub unit: Id,
     pub settings: BTreeMap<String, SettingValue>,
     pub now: Timestamp,
+    /// The node's calendar day at `now`, in its time zone: what a plugin dates its numbers by.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub today: Option<Date>,
 }
 
 impl ReadRequest {
@@ -170,6 +179,14 @@ impl ReadRequest {
             unit,
             settings,
             now,
+            today: None,
+        }
+    }
+
+    pub fn with_today(self, today: Date) -> Self {
+        Self {
+            today: Some(today),
+            ..self
         }
     }
 }
@@ -239,6 +256,10 @@ pub struct ReadAnswer {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub translations: Option<Translations>,
     pub measures: Vec<Measure>,
+    /// The numbers of its outputs, at most `MAX_NUMBERS`, one for each output and day.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<PluginNumber>>", optional)]
+    pub numbers: Vec<PluginNumber>,
 }
 
 /// The renderings of a built-in plugin's parts other than English: `ja` is the one language of this version, and a

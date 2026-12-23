@@ -40,7 +40,7 @@ for (const language of ['en', 'ja']) {
   // A word with a count is given twice, for 1 (`.one`) and for any other count (`.many`), as `moreAbove` is: the app picks by the count.
   const counted = (key, word) => ({ [`${key}.one`]: word(1), [`${key}.many`]: word('{count}') })
   // Words the web has no screen for, after the approved mock and the Apple apps: the limits of a plugin's rules, a notice and a request for a
-  // broken one, the targets of the units below and an org with no KPI.
+  // broken one, the targets of the units below, an org with no KPI and adding one, and a unit with no target.
   const native = language === 'ja' ? {
     'plugins.settings.onBroken': '決まりを守れていないとき',
     'plugins.settings.notify': '通知する',
@@ -55,8 +55,23 @@ for (const language of ['en', 'ja']) {
     'plugins.limits.problems.notWhole': '件数は整数で入れてください。',
     'plugins.limits.problems.outOfRange': '大きすぎるか、小数点以下が長すぎます。',
     'goal.below.title': '下の単位の目標', 'goal.below.none': 'なし', 'goal.below.count.one': '1 件', 'goal.below.count.many': '{count} 件',
+    'results.noTarget.title': 'この単位には、まだ目標がありません',
+    'results.noTarget.text': '「目標」で、この単位の目標を決めると、その KPI の数字が、ここに出ます。',
     'goal.noKpi.title': '目標は、組織で共有する KPI ごとに決めます',
     'goal.noKpi.text': 'この組織には、KPI がまだありません。KPI（何を測るか）は組織全体で共有し、目標（いつまでに、いくつにするか）は単位ごとに決めます。',
+    'goal.kpi.add': '組織の KPI を足す',
+    'goal.kpi.sheetTitle': 'KPI を足す',
+    'goal.kpi.name': '名前',
+    'goal.kpi.unit': '単位',
+    'goal.kpi.units.percent': '%',
+    'goal.kpi.units.count': '件',
+    'goal.kpi.units.usd': 'ドル',
+    'goal.kpi.units.seconds': '秒',
+    'goal.kpi.direction': 'よい向き',
+    'goal.kpi.higher': '高いほどよい',
+    'goal.kpi.lower': '低いほどよい',
+    'goal.kpi.waiting': 'KPI「{label}」を足す変更が、組織の鍵の署名を待っています。',
+    'goal.kpi.notAdded': 'KPI は追加されませんでした。',
   } : {
     'plugins.settings.onBroken': 'When a rule is not kept',
     'plugins.settings.notify': 'Notify me',
@@ -71,8 +86,23 @@ for (const language of ['en', 'ja']) {
     'plugins.limits.problems.notWhole': 'Enter a whole number for a count.',
     'plugins.limits.problems.outOfRange': 'The number is too large, or has too many decimal places.',
     'goal.below.title': 'Targets of the units below', 'goal.below.none': 'None', 'goal.below.count.one': '1 target', 'goal.below.count.many': '{count} targets',
+    'results.noTarget.title': 'This unit has no target yet',
+    'results.noTarget.text': 'Set a target for this unit under Targets, and the numbers of its KPI show here.',
     'goal.noKpi.title': 'A target is set for each KPI the org shares',
     'goal.noKpi.text': 'This org has no KPI yet. A KPI (what is measured) is shared by the whole org, and a target (which value, by when) is set for each unit.',
+    'goal.kpi.add': 'Add an org KPI',
+    'goal.kpi.sheetTitle': 'Add a KPI',
+    'goal.kpi.name': 'Name',
+    'goal.kpi.unit': 'Unit',
+    'goal.kpi.units.percent': '%',
+    'goal.kpi.units.count': 'Count',
+    'goal.kpi.units.usd': 'US dollars',
+    'goal.kpi.units.seconds': 'Seconds',
+    'goal.kpi.direction': 'Which way is better',
+    'goal.kpi.higher': 'Higher',
+    'goal.kpi.lower': 'Lower',
+    'goal.kpi.waiting': 'Adding the KPI “{label}” waits for the root key\'s signature.',
+    'goal.kpi.notAdded': 'The KPI was not added.',
   }
   const expected = {
     'page.tabs.tasks': words.page.tabs.tasks, 'page.tabs.budget': words.page.tabs.budget, 'page.tabs.goal': words.page.tabs.goal, 'page.tabs.results': words.page.tabs.results,

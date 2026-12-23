@@ -177,16 +177,20 @@ app's words, the agent's name, a request's team and title, the name of the org a
 that node, or none of them when the node keeps titles off notifications (`hidesTitles`; a team is then named by its org's id
 and its own), and never the words of a reply or what a held change changes. It never writes or removes the kept sign-in and never
 opens the browser sign-in: a token the node refuses, or one that cannot be read, ends the run. The kept sign-in is
-encrypted by a key that works only while the phone is unlocked, so a locked phone does not read, and the notice comes after
-the next unlock. The first read after a sign-in tells nothing and only records what is there. Nothing in these files is sent
+encrypted by a key that works only while the phone is unlocked, so for this job a locked phone does not read, and the
+notice comes after the next unlock. The first read after a sign-in tells nothing and only records what is there. Nothing in these files is sent
 to a node. A disconnect removes `home` and `told.json` and cancels the job; removing the app's data removes them too.
 
 The always-connected mode is a switch in the settings, off until the person switches it on. While it is on, an empty file
 `always` is in the `notices` directory, a standing notification is shown, and a service makes the same run as the job
-about every 30 seconds, with the same record of what was told, so that nothing is told twice. It keeps no sign-in of its
-own: each run reads the kept one, so a locked phone does not read, and it holds no wake lock, so a sleeping phone reads
-later. It sends the home node nothing but the reads. Switching it off or disconnecting removes the file and ends the
-service and its notification; a restart of the phone or an update of the app starts it again while the file is there.
+about every 30 seconds, with the same record of what was told, so that nothing is told twice. It also reads while the
+phone is locked: each time it opens the kept sign-in on an unlocked phone, the service holds it (the home node's origin,
+the account's id and the token) in the app's memory, and reads with it while the phone is locked. It writes it nowhere.
+It drops it when the service ends (the switch goes off, a disconnect, or the system stops it), when the node refuses it,
+when the kept sign-in is gone, and when the kept sign-in cannot be opened although the phone is unlocked; after a restart
+of the phone or of the app, nothing is read until the next unlock. It holds no wake lock, so a sleeping phone reads later.
+It sends the home node nothing but the reads. Switching it off or disconnecting removes the file and ends the service and
+its notification; a restart of the phone or an update of the app starts it again while the file is there.
 
 A notification is the system's: it is kept until the person swipes it away, and it carries, for a tap to open what it is of, the ids of its org, team and request or agent, or the word for the devices page, for the list of held changes or for the inbox. Its tag, by which a second read replaces it, is the key it is recorded by in `told.json` (for a team's node, without when the silence began). A tap while the
 app is signed in opens that request, conversation, devices page or list once the app has read (for the list of held changes it reads the inbox again).

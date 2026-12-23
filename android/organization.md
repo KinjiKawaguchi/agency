@@ -267,6 +267,27 @@ change made; a 200 is a change only for the org and the unit asked, with a versi
 
 The words are the web's (`unitGoal` and `unitTargetEditor`), read by `android/tools/org-words.mjs`.
 
+### Adding the first KPI
+
+A target is set for a KPI, and KPIs are the org's. Where the definition, as the owner's read above answers
+it, lists none, the tab says what a KPI and a target are, and the owner adds the first one there
+(`docs/protocol.md`, "A KPI, from the owner's client"). It is held for the root key or signed at once, as a
+target is.
+
+- **Who is offered it.** As for a target, toward a node that lists `kpiChanges`. 「組織の KPI を足す」 is
+  drawn once `/api/me` has answered who waits and the owner of the root; a unit whose plugins show rules
+  draws the rules alone.
+- **The sheet.** The name (at most 80 characters), what it is measured in (%, 件, ドル, 秒; dollars are money
+  in USD) and which way is better. The route also takes an id and a kind, which the owner is not asked for.
+  The id is `kpi-` and 12 hex digits of a SHA-256 of the unit, the direction and the name, so the same KPI
+  asked for twice is one held change, and one the definition already states is refused (409) instead of
+  stated twice. The kind is `business` for dollars and `product` otherwise; no client shows it.
+- **What waits.** One line for each new KPI that the node holds, by name, read every 15 seconds while the
+  tab shows that the org has none. Once one is signed, the definition lists it and the tab offers a target.
+
+The request is `POST /api/orgs/<org>/kpis`, a line of the write routes. A 200 is a change only for the org
+and the KPI asked, with a version. These words are the app's own, after the approved mock.
+
 ## Outcomes reads
 
 `Organizations.outcomes` reads the org's KPI numbers (`GET /api/orgs/<org>/outcomes?days=<days>`,
