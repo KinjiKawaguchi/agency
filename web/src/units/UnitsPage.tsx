@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Navigate, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import type { Me } from '../api/clientApi'
 import { useApi } from '../api/context'
 import { aboutQuery, meQuery } from '../api/queries'
@@ -34,8 +34,6 @@ interface Props {
   unit: string | undefined
   /** The tab the address names, if any. */
   tab: unknown
-  /** The unit an old address named in its search (`?unit=` or `?team=`) without naming the org: it is opened in the account's first org. */
-  legacyUnit?: string | undefined
   /** The assignee the address narrows the tasks to (`?assignee=`), if any. */
   assignee?: unknown
   /** The member whose page is open, if the address names one. */
@@ -163,7 +161,7 @@ function OldNode() {
 }
 
 /** The org screen: the tree of units of an org, the left side, and the page of the unit that is open, the right side (agency#1514). */
-export function UnitsPage({ org: named, unit, tab: namedTab, legacyUnit, person: namedPerson, assignee: namedAssignee, task, heldBy, via }: Props) {
+export function UnitsPage({ org: named, unit, tab: namedTab, person: namedPerson, assignee: namedAssignee, task, heldBy, via }: Props) {
   const org = textOf(named)
   const tab = tabOf(namedTab)
   const { t } = useI18n()
@@ -171,9 +169,6 @@ export function UnitsPage({ org: named, unit, tab: namedTab, legacyUnit, person:
   const { data: me } = useSuspenseQuery(meQuery(api))
   const { data: about } = useSuspenseQuery(aboutQuery(api))
   const choice = useOrgChoice(me, 'org')
-  const first = me.orgs[0]?.id
-  // An old address that names a unit and no org is the first org's.
-  if (org === undefined && legacyUnit !== undefined && first !== undefined) return <Navigate to="/org/{-$org}/{-$unit}" params={{ org: first, unit: legacyUnit }} search={{ tab, ...(textOf(namedPerson) === undefined ? {} : { person: textOf(namedPerson) }) }} replace />
   // The orgs chosen, or every org; and the org whose unit is open, which stays drawn though the choice leaves it out.
   const shown = me.orgs.filter((one) => choice.shown.includes(one.id) || one.id === org)
   return (

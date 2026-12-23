@@ -65,7 +65,7 @@ describe('what a member hosted by the node has', () => {
     expect(screen.queryByText(BOBS)).not.toBeInTheDocument()
   })
 
-  it.each(['/', '/overview', '/org', '/members', '/history', '/people', '/costs', '/evaluation', '/live', '/outcomes', '/nowhere'])('is sent from %s to their decisions, and none of the owner’s reads is made', async (path) => {
+  it.each(['/', '/org', '/nowhere'])('is sent from %s to their decisions, and none of the owner’s reads is made', async (path) => {
     const { client, paths } = recording(guestNode())
     const { history } = renderApp({ node: guestNode(), client, path, enrolled: true })
     await waitFor(() => expect(history.location.pathname).toBe('/desk'))
@@ -245,6 +245,6 @@ describe('how the node says a viewer is a guest', () => {
 
   it('has the desk and the devices as the pages of a guest, with what is under them, and no other', () => {
     expect(['/desk', '/desk/', '/devices', '/devices/x'].map(isGuestPage)).toEqual([true, true, true, true])
-    expect(['/', '/overview', '/org', '/members', '/history', '/people', '/costs', '/evaluation', '/live', '/outcomes', '/deskx', '/devicesx', '/x/desk'].map(isGuestPage)).toEqual(Array(13).fill(false))
+    expect(['/', '/org', '/talk', '/nowhere', '/deskx', '/devicesx', '/x/desk'].map(isGuestPage)).toEqual(Array(7).fill(false))
   })
 })

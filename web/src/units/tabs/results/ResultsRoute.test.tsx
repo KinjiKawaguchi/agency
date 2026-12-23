@@ -38,7 +38,7 @@ describe('the results tab of a viewer the node refuses', () => {
   const open = (handler: (request: Request, node: ReturnType<typeof createTestNode>) => Promise<Response>, retryDelays: readonly number[] = [0]) => {
     const node = createTestNode({ chart: 'sample', outcomes: true, now: new Date('2026-11-24T12:00:00Z') })
     const fetcher = vi.fn((request: Request) => handler(request, node))
-    const view = renderApp({ path: '/units/dev?tab=results', node, client: createApiClient(fetcher), enrolled: true, retryDelays })
+    const view = renderApp({ path: '/org/acme/dev?tab=results', node, client: createApiClient(fetcher), enrolled: true, retryDelays })
     return { fetcher, outcomesReads: () => fetcher.mock.calls.filter(([request]) => isOutcomes(request)).length, ...view }
   }
 

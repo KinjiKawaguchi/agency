@@ -38,9 +38,14 @@ describe('the inbox with a team the node cannot read', () => {
     expect(document.querySelectorAll('.inbox-unread-team')).toHaveLength(1)
   })
 
-  it('still says a team it could not read when an old address chose another team, as the filters do', async () => {
+  it('still says a team it could not read when the filters chose another team', async () => {
     const { node, client } = teamsDown(/\/teams\/site\/view$/)
-    renderApp({ path: '/desk?team=acme%2Fapp', node, client, enrolled: true, retryDelays: QUICK })
+    const user = userEvent.setup()
+    renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: QUICK })
+    await screen.findByRole('option', { name: new RegExp(PROPOSAL) })
+    await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
+    await user.click(within(screen.getByRole('group', { name: 'Organizations and teams (any number)' })).getByRole('button', { name: 'App' }))
     expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
     const line = await waitFor(() => teamLine('Site'))
     expect(within(line).getByText(TEAM_FAILED)).toBeInTheDocument()

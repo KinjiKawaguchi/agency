@@ -31,7 +31,7 @@ for (const state of STATES) for (const locale of ['ja', 'en'] as const) for (con
     await resetNode(request, { chart: 'sample' })
     await budgetNode(page, state.budget)
     await page.setViewportSize({ width: 1440, height: 1000 })
-    await page.goto(`/units/design?org=acme&tab=budget&lang=${locale}&theme=${theme}`)
+    await page.goto(`/org/acme/design?tab=budget&lang=${locale}&theme=${theme}`)
     await expect(page.locator('.budget-allocation .gauge-box')).not.toHaveCount(0)
     const said = await page.locator('.gauge-box:has(.gauge-limit-label)').evaluateAll((bars, amount) => bars
       .filter(bar => bar.closest('.sub-card') === null).map(bar => (bar.textContent ?? '').split(amount).length - 1), state.amount)
