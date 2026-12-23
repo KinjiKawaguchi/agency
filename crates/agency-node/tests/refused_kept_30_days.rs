@@ -37,3 +37,15 @@ async fn the_node_deletes_the_refused_parcels_past_30_days_by_its_own_clock_and_
     assert!(!root.join("refused/past.json").exists());
     assert!(root.join("outbox/waiting.json").exists(), "the outbox is not pruned");
 }
+
+#[tokio::test]
+async fn the_nodes_daily_pass_deletes_a_refused_parcel_past_30_days() {
+    let (alice, _) = alice().await;
+    let now = SystemTime::from(alice.node.now());
+    let past = alice.data_dir().join("refused/past.json");
+    write_aged(&past, Duration::from_secs(31 * 24 * 3600), now);
+
+    agency_node::background::prune_refused(alice.node.clone(), alice.logger()).await;
+
+    assert!(!past.exists());
+}
