@@ -3,4 +3,4 @@
 /**
  * Why a plugin that answered has no number for a KPI.
  */
-export type Uncounted = "nothingToCount" | "countedElsewhere";
+export type Uncounted = "nothingToCount" | "countedElsewhere" | "noTeamOrRepository" | "sharedRepository";

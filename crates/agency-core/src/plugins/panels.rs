@@ -213,6 +213,14 @@ fn gap_in(answer: &ReadAnswer, output: &Id) -> Option<Gap> {
     let said = [
         (&answer.unread, Gap::Unread),
         (
+            &answer.no_team_or_repository,
+            Gap::Uncounted(Uncounted::NoTeamOrRepository),
+        ),
+        (
+            &answer.shared_repository,
+            Gap::Uncounted(Uncounted::SharedRepository),
+        ),
+        (
             &answer.nothing_to_count,
             Gap::Uncounted(Uncounted::NothingToCount),
         ),
@@ -292,6 +300,8 @@ mod tests {
                 unread: vec![],
                 nothing_to_count: vec![],
                 counted_elsewhere: vec![],
+                no_team_or_repository: vec![],
+                shared_repository: vec![],
             },
         })
     }
@@ -342,6 +352,8 @@ mod tests {
             unread: vec![],
             nothing_to_count: vec![],
             counted_elsewhere: vec![],
+            no_team_or_repository: vec![],
+            shared_repository: vec![],
         };
         let shown = panel_rule(&rule, &attachment, Some(&answer));
         assert_eq!(
@@ -384,6 +396,8 @@ mod tests {
             unread: vec![],
             nothing_to_count: vec![],
             counted_elsewhere: vec![],
+            no_team_or_repository: vec![],
+            shared_repository: vec![],
         };
         let broken = panel_rule(&rule, &attachment, Some(&answer("7")));
         assert_eq!(broken.state, RuleState::Broken);
