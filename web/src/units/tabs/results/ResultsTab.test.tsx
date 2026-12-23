@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -242,4 +243,8 @@ describe('which way is better and how a KPI moved from its baseline', () => {
     expect(shown.getByText('低いほうが良い指標です。')).toBeInTheDocument()
     expect(movement()?.textContent).toBe(says)
   })
+})
+
+it('moves the word of better or worse to the next line whole', () => {
+  expect(readFileSync('src/units/tabs/results/results.css', 'utf8')).toMatch(/\.unit-results-quality \{[^}]*white-space: nowrap/)
 })
