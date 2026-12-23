@@ -5,6 +5,7 @@ use agency_proto::clock::OffsetDateTime;
 use async_trait::async_trait;
 
 mod built_in_plugin;
+mod delivery_days_source;
 mod development_source;
 mod diagnostics;
 mod keys;
@@ -17,6 +18,7 @@ mod sources;
 mod store;
 
 pub use built_in_plugin::{BuiltInKey, BuiltInPlugin};
+pub use delivery_days_source::{DeliveryDays, DeliveryDaysSource};
 pub use development_source::{DevelopmentSource, NotRead, TeamNumbers, TeamReading, UnitUnknown};
 pub use diagnostics::{Appended, DiagnosticStore, NotAppended};
 pub use keys::{RootKeys, RootSigner, SequencerKeys, UnitMark};

@@ -1656,7 +1656,7 @@ Forecast { source: Id, tool, sevenDayThreshold, state: "ok" | "unknown" | "notEn
 
 ### Numbers the node works out
 
-A KPI of the owner's node can take its daily number from the node's own delivery numbers. `outcomes.connectors` in the node's `config.json` (the definition holds no number and no source) lists `{ org, team, kpi, metric }`, with the team running on the node and having `delivery`, a KPI listed at most once, and `metric` one of:
+A KPI of the owner's node can take its daily number from the node's own delivery numbers. `outcomes.connectors` in the node's `config.json` (the definition holds no number and no source) lists `{ org, team, kpi, metric }`, with the team running on the node and having `delivery`, a KPI listed at most once, and `metric` one of the following (the plugin `agency-delivery` gives the same numbers to a KPI the owner links to it):
 
 | `metric` | the day's number | unit of the KPI |
 |---|---|---|
@@ -1867,6 +1867,16 @@ The numbers of the delivery evaluation ("Evaluation") for the last 7 days, for t
   There is no rule on the cost per item: the units of a rule have no money.
 
 `GET /api/plugins` lists the entries of `config.json` in their order, built-in plugins among them; a built-in plugin's entry has `provider: "node"`, and its `keys` are as for a command's.
+
+#### Delivery numbers (`agency-delivery`)
+
+The daily delivery numbers of the team a unit holds, as outputs a KPI can take its numbers from ("A KPI's numbers from a plugin"). Its entry in `config.json` is `{ "id": "agency-delivery" }`: it has no keys, no settings, no `url` and no rules.
+
+- **What it reads.** Only the delivery numbers of **the team the unit it is attached to holds itself**, when that team runs on this node: never of a unit below it, of another unit, or of the node as a whole (the medians of several teams cannot be added, and attaching a plugin to a unit gives it that unit's numbers and no more). A unit with no team, a team on another node and a team with no repository give no number, and the panel says which. The plugin is given those days by the node and **never the node, a store, a file, a key or a client of any kind**.
+- **Its outputs** are the metrics of `outcomes.connectors` ("Numbers the node works out"), with the same units and cut by day by the same rules: `new-features-merged` (`count`), `new-feature-lead-seconds`, `lead-seconds` and `main-red-seconds` (`seconds`), and `cost-per-merged-pr` (`money` in `USD`). A day with no pull request to take a median or a cost from has no number for that output, never 0, and neither does a day's cost when the team's runtime reports no token usage.
+- **Its days** are the last 30 finished days. A day that was not over when the delivery source was read is not given, so a number that is entered is taken from all of its day. A number the KPI already has is never written over, so a KPI that has both a connector and a link takes each day once.
+- **What it asks of the delivery source.** It asks through the evaluation's delivery cache, for the 30 days, the day before them (which is never given, since what the source says of the first day of a period can miss a red span that began before it) and today. Once it has facts read today, it uses them until the day changes, whatever the attachment's interval. Until then it asks at each read of the plugin, as the cache allows. A read waits at most 10 seconds; one that could not be read is a failed read of the plugin, and the node keeps what it read last.
+- **The panel** is one `table` part: the five numbers of the last day that has them, in English and in Japanese.
 
 #### `agency-maintenance`
 
