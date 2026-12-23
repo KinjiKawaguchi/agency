@@ -128,6 +128,9 @@ private fun NoNumber(series: KpiSeries, ui: OutcomeUi) {
         "date" to ui.format.day(LocalDate.parse(before.date))))
 }
 
+/** A Japanese word with a word joiner between its characters, so that a line ends before or after it and never inside; an English word has no such break. */
+private fun whole(word: String) = if (word.all { it.code < 128 }) word else word.toList().joinToString("\u2060")
+
 /** The movement from the baseline to the latest number; coloured only when the node says which way is better. */
 @Composable
 private fun MovementLine(series: KpiSeries, from: NumberOnDay, to: Double, ui: OutcomeUi) {
@@ -150,7 +153,7 @@ private fun MovementLine(series: KpiSeries, from: NumberOnDay, to: Double, ui: O
         append(text)
         movement.quality?.let {
             append(" ")
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(words.text("outcomes.movement.${it.name.lowercase()}")) }
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(whole(words.text("outcomes.movement.${it.name.lowercase()}"))) }
         }
     }
     Text(line, Modifier.testTag("outcome-move-${kpi.id}"), color = color, style = MaterialTheme.typography.bodyMedium)

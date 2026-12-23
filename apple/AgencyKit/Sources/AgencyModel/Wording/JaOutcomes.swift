@@ -34,6 +34,8 @@ extension Ja {
         public static let unchanged = "変わらず"
         public static let better = "良い方"
         public static let worse = "悪い方"
+        /// The word with a word joiner between its characters, so that a line ends before or after it and never inside.
+        public static func whole(_ word: String) -> String { word.map(String.init).joined(separator: "\u{2060}") }
 
         /// "上がった +4ポイント（+10%）良い方": the direction, the change, the change as a share of where it began (left out when
         /// that was 0), and, when the KPI says which way is better, whether this is it. No change is only "変わらず".
