@@ -42,7 +42,10 @@ start() {
   docker run --detach --name "$CONTAINER" --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --volume "$RUNNER_TEMP:$RUNNER_TEMP" "$image" tail -f /dev/null
   shims=$RUNNER_TEMP/swift-shell
   mkdir -p "$shims"
-  printf '#!/usr/bin/env bash\nexec bash "%s" run "$1"\n' "$GITHUB_WORKSPACE/apple/scripts/swift-container.sh" > "$shims/swift-shell"
+  cat > "$shims/swift-shell" <<SHIM
+#!/usr/bin/env bash
+exec bash "$GITHUB_WORKSPACE/apple/scripts/swift-container.sh" run "\$1"
+SHIM
   chmod +x "$shims/swift-shell"
   printf '%s\n' "$shims" >> "$GITHUB_PATH"
   say "running in $image"
