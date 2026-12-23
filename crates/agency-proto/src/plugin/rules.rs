@@ -151,6 +151,8 @@ mod tests {
             measures: vec![Measure::new(Id::parse("high").unwrap(), value(measure))],
             numbers: vec![],
             unread: vec![],
+            nothing_to_count: vec![],
+            counted_elsewhere: vec![],
         }
     }
 
@@ -229,6 +231,8 @@ mod tests {
             measures: vec![],
             numbers: vec![],
             unread: vec![],
+            nothing_to_count: vec![],
+            counted_elsewhere: vec![],
         };
         assert_eq!(
             evaluate(&at_most, Some(&value("0")), Some(&other)),

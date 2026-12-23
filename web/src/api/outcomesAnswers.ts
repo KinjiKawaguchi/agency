@@ -63,7 +63,12 @@ function kpi(raw: unknown): KpiInfo {
 function series(raw: unknown): KpiSeries {
   const given = asObject(raw, 'series')
   const before = optional(given.before, (value) => numberOnDay(value, 'baseline'))
-  return { kpi: kpi(given.kpi), points: asList(given.points, 'points').map((point) => numberOnDay(point, 'point')), ...(before === undefined ? {} : { before }), ...(given.unread === true ? { unread: true } : {}) }
+  return { kpi: kpi(given.kpi), points: asList(given.points, 'points').map((point) => numberOnDay(point, 'point')), ...(before === undefined ? {} : { before }), ...(given.unread === true ? { unread: true } : {}), ...uncounted(given.uncounted) }
+}
+
+/** A reason this client does not know says nothing. */
+function uncounted(raw: unknown): Pick<KpiSeries, 'uncounted'> {
+  return raw === 'nothingToCount' || raw === 'countedElsewhere' ? { uncounted: raw } : {}
 }
 
 export function readOutcomes(raw: unknown): Outcomes {

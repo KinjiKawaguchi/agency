@@ -52,6 +52,17 @@ it('says on a KPI that its plugin cannot be read, in the words of a plugin panel
   expect((await kpi('Lead time')).queryByText('Plugin: Cannot be read')).not.toBeInTheDocument()
 })
 
+it.each([
+  ['nothingToCount', 'Plugin: Its unit has no team or repository to count'],
+  ['countedElsewhere', 'Plugin: Counted on another node'],
+] as const)('says on a KPI why its plugin has no number to take: %s', async (uncounted, words) => {
+  show(() => Promise.resolve(json(answer([{ ...measured, uncounted }, missing]))))
+  const shown = await kpi()
+  expect(shown.getByText(words)).toBeInTheDocument()
+  expect(shown.getByText('0', { selector: '.unit-results-value' })).toBeInTheDocument()
+  expect((await kpi('Lead time')).queryByText(words)).not.toBeInTheDocument()
+})
+
 it('keeps a missing number distinct from a real zero and dates the latest number', async () => {
   show()
   const shown = await kpi()

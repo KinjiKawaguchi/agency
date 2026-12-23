@@ -1258,6 +1258,43 @@
     },
     "key": "ghp_0123456789abcdef"
   },
+  "pluginUncounted": {
+    "answers": [
+      {
+        "answer": "{\"parts\":[],\"measures\":[],\"nothingToCount\":[\"open\"]}",
+        "result": {
+          "read": {
+            "measures": [],
+            "nothingToCount": [
+              "open"
+            ],
+            "parts": []
+          }
+        },
+        "what": "an output with nothing to count"
+      },
+      {
+        "answer": "{\"parts\":[],\"measures\":[],\"countedElsewhere\":[\"open\"]}",
+        "result": {
+          "read": {
+            "countedElsewhere": [
+              "open"
+            ],
+            "measures": [],
+            "parts": []
+          }
+        },
+        "what": "an output another node counts"
+      },
+      {
+        "answer": "{\"parts\":[],\"measures\":[],\"nothingToCount\":\"open\"}",
+        "result": {
+          "bad": "malformed"
+        },
+        "what": "nothingToCount that is not a list of ids"
+      }
+    ]
+  },
   "pluginUnread": {
     "answers": [
       {

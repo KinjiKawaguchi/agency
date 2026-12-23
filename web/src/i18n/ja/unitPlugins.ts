@@ -36,6 +36,10 @@ export const unitPlugins: Messages['unitPlugins'] = {
       days: (count) => `${count} 日ごと`,
     },
     unread: '読めません',
+    uncounted: {
+      nothingToCount: '付いている単位に、数えるチームかリポジトリがありません',
+      countedElsewhere: '別のノードで数えています',
+    },
     stale: (when) => `${when} に読んだ内容です。いまは読めません。`,
     staleUndated: '前に読んだ内容です。いまは読めません。',
     reasons: {

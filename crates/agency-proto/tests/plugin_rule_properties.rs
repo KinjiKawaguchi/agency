@@ -82,6 +82,8 @@ fn read(measure: Option<i128>) -> ReadAnswer {
             .collect(),
         numbers: vec![],
         unread: vec![],
+        nothing_to_count: vec![],
+        counted_elsewhere: vec![],
     }
 }
 
@@ -153,6 +155,8 @@ fn with_items(items: &[i128]) -> ReadAnswer {
         measures: vec![Measure::new(id("m"), value(0)).with_items(items)],
         numbers: vec![],
         unread: vec![],
+        nothing_to_count: vec![],
+        counted_elsewhere: vec![],
     }
 }
 
@@ -198,7 +202,7 @@ proptest! {
 
     #[test]
     fn a_rule_over_no_measure_or_no_read_names_no_item(limit in millionths(), kind in kind()) {
-        let other = ReadAnswer { parts: vec![], translations: None, measures: vec![], numbers: vec![], unread: vec![] };
+        let other = ReadAnswer { parts: vec![], translations: None, measures: vec![], numbers: vec![], unread: vec![], nothing_to_count: vec![], counted_elsewhere: vec![] };
         prop_assert_eq!(beyond(&rule(kind, None), Some(&value(limit)), Some(&other)), None);
         prop_assert_eq!(beyond(&rule(kind, None), Some(&value(limit)), None), None);
     }

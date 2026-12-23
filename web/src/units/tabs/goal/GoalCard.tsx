@@ -3,6 +3,7 @@ import type { KpiSeries, Outcomes } from '../../../api/outcomesApi'
 import { useI18n } from '../../../i18n'
 import { IconButton } from '../../../icons/IconButton'
 import { formatKpiValue } from '../results/format'
+import { KpiGap } from '../results/KpiGap'
 import { Skeleton } from '../../../shared/Skeleton'
 import { ResultsTrend } from '../results/ResultsTrend'
 import type { Goal } from './goalModel'
@@ -79,11 +80,11 @@ function Course({ kpi, numbers }: { kpi: string; numbers: Numbers }) {
   const series = numbers.outcomes.series.find((one) => one.kpi.id === kpi)
   if (series === undefined) return null
   const latest = series.points.at(-1)
-  const unread = series.unread ? <p className="muted">{t.unitPlugins.panel.kind}: {t.unitPlugins.panel.unread}</p> : null
-  if (latest === undefined) return <>{unread}<p className="muted">{t.unitResults.noNumber}</p></>
+  const gap = <KpiGap series={series} />
+  if (latest === undefined) return <>{gap}<p className="muted">{t.unitResults.noNumber}</p></>
   return (
     <div className="unit-goal-course">
-      {unread}
+      {gap}
       <p className="muted unit-goal-whole">{t.unitGoal.wholeOrg}</p>
       <p className="unit-goal-value">{formatKpiValue(latest.value, series.kpi, locale, t.durationUnits)}</p>
       <p className="muted unit-goal-date">{t.outcomes.lastNumberIn(fmt.shortDate(latest.date))}</p>
