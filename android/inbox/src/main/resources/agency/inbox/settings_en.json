@@ -143,7 +143,7 @@
   "appNotices.systemOff": "Notifications are off in Android settings. Until you turn them on, the app cannot tell you anything while it is closed.",
   "appNotices.openSettings": "Open settings",
   "appNotices.always": "Always connected",
-  "appNotices.alwaysAbout": "While on, the app checks your home node about every 30 seconds and tells you sooner. It uses more battery. It is slower while the device is asleep or when the device stops this connection.",
+  "appNotices.alwaysAbout": "While on, the app checks your home node about every 30 seconds and tells you sooner. It uses more battery. It is slower while the device is asleep or when the device stops this connection. While on, it checks also while the device is locked.",
   "rows.recoveryKey": "Recovery key",
   "about.recoveryKey": "Whether the org has the key that takes it back if its root key is lost.",
   "values.keyMade": "Made",

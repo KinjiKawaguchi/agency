@@ -27,6 +27,7 @@ crates/agency-adapters Port adapters: data directory, HTTP in and out, team runt
 crates/agency-node     Wiring and the `agency` CLI
 docs/protocol.md       The protocol specification
 docs/glossary.md       The terms, in English and Japanese
+docs/private-units.md  The design of units shown to part of the org only (not built yet)
 testdata/vectors.json  Language-independent test vectors (a key from a fixed seed, canonical JSON, a signature)
 ```
 

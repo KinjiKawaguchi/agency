@@ -16,6 +16,7 @@ use super::readings::{BeingRead, LastRead};
 use super::specs::fits;
 use super::{names_unit, PluginState};
 use crate::config::PluginConfig;
+use crate::delivery::Period;
 use crate::error::{Error, Result};
 use crate::node::Node;
 use crate::ports::PluginRunner;
@@ -265,12 +266,14 @@ fn request_for(
     fits(description, &settings, &due.attachment.limits)
         .map_err(|_| UnreadableReason::SettingsChanged)?;
     let now = Timestamp::parse(&node.now_text()).map_err(|_| UnreadableReason::Failed)?;
-    Ok(ReadRequest::new(
+    let today = Period::new(node.now(), node.utc_offset(), 1).last();
+    let request = ReadRequest::new(
         due.attachment.org.clone(),
         due.attachment.unit.clone(),
         settings,
         now,
-    ))
+    );
+    Ok(request.with_today(today))
 }
 
 /// What the node knows of an attachment's reads: its kept answer and how its last read since the start ended.

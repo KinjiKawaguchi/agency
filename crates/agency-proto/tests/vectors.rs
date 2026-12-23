@@ -17,7 +17,7 @@ use common::held_approval_vectors::held_approval_vectors;
 use common::org_nodes_vectors::{org_with_nodes, org_with_refused_nodes};
 use common::org_vectors::*;
 use common::plugin_vectors::{
-    part_tones, plugin_kept_key, plugin_malformed_known_part, plugin_rule_items,
+    part_tones, plugin_kept_key, plugin_malformed_known_part, plugin_numbers, plugin_rule_items,
     plugin_translations, plugin_vectors,
 };
 use common::read_vectors::*;
@@ -153,6 +153,7 @@ fn vectors_match_testdata() {
             ),
             ("rootRecoveryNode", root_recovery_node(&key, &org)),
             ("pluginRuleItems", plugin_rule_items()),
+            ("pluginNumbers", plugin_numbers()),
             ("partTones", part_tones()),
             ("pluginTranslations", plugin_translations()),
             ("deviceChangeRemove", device_change_remove()),

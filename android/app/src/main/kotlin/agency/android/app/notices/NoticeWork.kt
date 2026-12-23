@@ -36,11 +36,11 @@ internal fun noticeRun(context: Context, credentials: CredentialStore, node: (No
     NoticeRun(noticeHomeFile(context), credentials, toldFiles(context), node, post, noticeKindsFile(context)::on)
 
 /** One run as the periodic job and the always-connected mode make it. It tells nothing, and reads nothing, unless the app's notifications are allowed. */
-internal fun runNotices(context: Context) {
+internal fun runNotices(context: Context, credentials: CredentialStore = androidCredentialStore(context)): NoticeRunResult {
     val poster = NoticePoster(context)
-    if (!poster.isAllowed()) return
+    if (!poster.isAllowed()) return NoticeRunResult.Stopped
     val release = AppRelease(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString())
-    noticeRun(context, androidCredentialStore(context), { address, token -> ClientHomeNode(NodeClient.admitted(address, release, token)) }, poster::post).run()
+    return noticeRun(context, credentials, { address, token -> ClientHomeNode(NodeClient.admitted(address, release, token)) }, poster::post).run()
 }
 
 /** What runs while the app is closed. */
