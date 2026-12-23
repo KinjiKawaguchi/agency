@@ -20,7 +20,7 @@ struct ReadingLineTests {
         #expect(line.headline == "完了の前 40%（2026年10月15日）→ 完了のあと 44%（2026年11月10日）")
         let movement = try #require(line.movement)
         #expect(movement.direction == .rose && movement.tone == .better)
-        #expect(movement.text == "上がった +4ポイント（+10%）良\u{2060}い\u{2060}方")
+        #expect(movement.text == "上がった +4ポイント（+10%）良い方")
         #expect(line.note == "完了のあとで数値が動きました。この仕事が動かしたとは言えません。")
         #expect(line.overlap(titleOf: { $0 }) == "同じ期間に完了した次の仕事とは区別できません: app#12")
         #expect(line.overlap(titleOf: { _ in "Search" }) == "同じ期間に完了した次の仕事とは区別できません: Search", "the works are named by the titles the caller gives")
