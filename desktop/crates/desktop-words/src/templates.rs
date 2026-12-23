@@ -101,6 +101,13 @@ impl Words {
         }
     }
 
+    pub fn page(self, author: &str) -> String {
+        match self {
+            Self::English => format!("{author}’s page"),
+            Self::Japanese => format!("{author} のページ"),
+        }
+    }
+
     pub fn comment_label(self, from: &str) -> String {
         match self {
             Self::English => format!("Comment (optional). A question goes here too. Sent without a decision, it reaches {from} and waits for a reply. Written with a decision, it is a note."),

@@ -300,6 +300,7 @@ impl PendingRootChange {
             by: desk.by,
             weekly_budget_usd: desk.weekly_budget_usd,
             custody: desk.custody,
+            new_kpi: desk.new_kpi,
             what: self.what(),
             received_at: self.received_at.clone(),
         }

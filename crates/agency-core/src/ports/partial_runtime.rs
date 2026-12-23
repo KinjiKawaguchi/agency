@@ -32,8 +32,9 @@ pub trait PartialRuntime: Send + Sync {
     ) {
     }
     fn offer_needs_below(&self, _team: &HostedTeam, _below: Vec<agency_proto::needs::NeedsBelow>) {}
+    /// A runtime that does not list `needsBelow` makes no read of the teams below for it.
     async fn takes_needs_below(&self, _team: &HostedTeam) -> bool {
-        true
+        false
     }
     fn offer_tickets_elsewhere(
         &self,
@@ -517,6 +518,148 @@ mod tests {
                 Some(Err(404))
             );
         }
+    }
+
+    fn app_team() -> HostedTeam {
+        let id = |text: &str| Id::parse(text).expect("an id");
+        HostedTeam::new(
+            id("acme"),
+            id("app"),
+            id("alice"),
+            RuntimeCommand::of(vec![]),
+        )
+    }
+
+    /// A runtime that takes every offer, and names each one it was handed.
+    #[derive(Default)]
+    struct Offered(std::sync::Mutex<Vec<&'static str>>);
+
+    impl Offered {
+        fn note(&self, offer: &'static str) {
+            self.0.lock().expect("the offers").push(offer);
+        }
+    }
+
+    #[async_trait]
+    impl PartialRuntime for Offered {
+        fn offer_definition(&self, _: std::sync::Arc<agency_proto::org::SignedOrg>) {
+            self.note("definition");
+        }
+        fn offer_figures(
+            &self,
+            _: &HostedTeam,
+            _: String,
+            _: Vec<agency_proto::figures::KpiFigure>,
+        ) {
+            self.note("figures");
+        }
+        fn offer_needs_below(&self, _: &HostedTeam, _: Vec<agency_proto::needs::NeedsBelow>) {
+            self.note("needsBelow");
+        }
+        async fn takes_needs_below(&self, _: &HostedTeam) -> bool {
+            true
+        }
+        fn offer_tickets_elsewhere(
+            &self,
+            _: &HostedTeam,
+            _: agency_proto::elsewhere::HandedElsewhere,
+        ) {
+            self.note("ticketsElsewhere");
+        }
+        async fn takes_tickets_elsewhere(&self, _: &HostedTeam) -> bool {
+            true
+        }
+        async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+            PartialRuntime::view(&Bare, team).await
+        }
+        async fn decide(
+            &self,
+            team: &HostedTeam,
+            decision: RuntimeDecision,
+        ) -> Result<(), RuntimeError> {
+            PartialRuntime::decide(&Bare, team, decision).await
+        }
+        async fn token_usage(
+            &self,
+            team: &HostedTeam,
+            days: u32,
+        ) -> Result<TokenUsage, RuntimeError> {
+            PartialRuntime::token_usage(&Bare, team, days).await
+        }
+        async fn activity(
+            &self,
+            team: &HostedTeam,
+            since: &Timestamp,
+            limit: u32,
+        ) -> Result<Activity, RuntimeError> {
+            PartialRuntime::activity(&Bare, team, since, limit).await
+        }
+        async fn talk_setup(
+            &self,
+            team: &HostedTeam,
+        ) -> Result<crate::talk_check::TalkSetup, RuntimeError> {
+            PartialRuntime::talk_setup(&Bare, team).await
+        }
+    }
+
+    #[test]
+    fn a_partial_runtimes_own_offers_are_handed_to_it_and_said_to_be_taken() {
+        use agency_proto::org::{OrgDefinition, Root};
+        use agency_proto::{AccountKey, Kind, Signed};
+        let id = |text: &str| Id::parse(text).expect("an id");
+        let key = AccountKey::from_seed([1; 32]);
+        let definition = Signed::sign(
+            Kind::Org,
+            OrgDefinition::new(
+                id("acme"),
+                "Acme".into(),
+                Root::new(id("alice"), key.public()),
+                "2026-12-01T12:00:00Z".into(),
+            ),
+            id("alice"),
+            &key,
+        )
+        .expect("a definition");
+        let team = app_team();
+        let offered = Offered::default();
+        let runtime: &dyn TeamRuntime = &offered;
+        runtime.offer_definition(std::sync::Arc::new(definition));
+        runtime.offer_figures(&team, "2026-12-01".into(), vec![]);
+        runtime.offer_needs_below(&team, vec![]);
+        runtime.offer_tickets_elsewhere(&team, Default::default());
+        assert_eq!(
+            *offered.0.lock().expect("the offers"),
+            ["definition", "figures", "needsBelow", "ticketsElsewhere"]
+        );
+        assert_eq!(runtime.takes_needs_below(&team).now_or_never(), Some(true));
+        assert_eq!(
+            runtime.takes_tickets_elsewhere(&team).now_or_never(),
+            Some(true)
+        );
+    }
+
+    #[test]
+    fn a_partial_runtimes_refusal_of_a_decision_is_the_one_answered() {
+        let decision = serde_json::from_value(serde_json::json!({
+            "kind": "answer", "target": "r-1", "by": "alice", "payload": { "text": "", "choice": "a" }
+        }))
+        .expect("a decision");
+        let bare: &dyn TeamRuntime = &Bare;
+        assert_eq!(
+            bare.decide(&app_team(), decision).now_or_never(),
+            Some(Err(not_offered("decide")))
+        );
+    }
+
+    #[test]
+    fn a_partial_runtime_that_does_not_implement_the_offers_takes_none_of_them() {
+        let team = app_team();
+        let bare: &dyn TeamRuntime = &Bare;
+        assert_eq!(bare.takes_needs_below(&team).now_or_never(), Some(false));
+        assert_eq!(
+            bare.takes_tickets_elsewhere(&team).now_or_never(),
+            Some(false)
+        );
     }
 
     #[test]

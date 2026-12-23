@@ -23,7 +23,7 @@ const labels = {
   you: 'thread.you', jump_to_first: 'thread.jumpToFirst', fold_older: 'thread.foldOlder',
   background: 'explanation.background', about: 'explanation.about', why_now: 'explanation.whyNow',
   if_nobody_decides: 'explanation.ifNobodyDecides', terms: 'explanation.terms',
-  mock_not_drawn: 'explanation.mockNotDrawn', source: 'explanation.source', recommended: 'explanation.recommended',
+  page_not_drawn: 'explanation.pageNotDrawn', mock_not_drawn: 'explanation.mockNotDrawn', source: 'explanation.source', recommended: 'explanation.recommended',
   done: 'explanation.done', to_do: 'explanation.todo',
   // The sign-in screen says these as the web does (its own sentences go in `signin.rs`).
   sign_in_unreachable: 'app.unreachable', sign_in_busy: 'app.writeBusy', sign_in_not_accepted: 'app.writeNotAccepted',
@@ -60,7 +60,7 @@ const templates = {
   root_rename_device: ['rootChanges.renameDevice', ['device', '&str'], ['label', '&str'], ['member', '&str']],
   from: ['detail.from', ['name', '&str'], ['when', '&str']], chose: ['thread.chose', ['choice', '&str']],
   read_document: ['thread.readDocument', ['characters', '&str']],
-  caution: ['explanation.caution', ['author', '&str']], mock: ['explanation.mock', ['author', '&str']],
+  caution: ['explanation.caution', ['author', '&str']], mock: ['explanation.mock', ['author', '&str']], page: ['explanation.page', ['author', '&str']],
   comment_label: ['box.commentLabel', ['from', '&str']], decide_with: ['box.decideWith', ['option', '&str']],
   reply_with: ['box.replyWith', ['option', '&str']], over_limit: ['box.overLimit', ['most', '&str'], ['over', '&str']],
   confirm_chose: ['confirm.chose', ['choice', '&str']], confirm_note: ['confirm.note', ['text', '&str']],

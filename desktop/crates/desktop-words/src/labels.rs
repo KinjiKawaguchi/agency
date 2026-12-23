@@ -283,6 +283,13 @@ impl Words {
         }
     }
 
+    pub const fn page_not_drawn(self) -> &'static str {
+        match self {
+            Self::English => "The page could not be drawn here. What it says:",
+            Self::Japanese => "ここではページを表示できませんでした。内容は次のとおりです。",
+        }
+    }
+
     pub const fn mock_not_drawn(self) -> &'static str {
         match self {
             Self::English => "The mock could not be drawn here. What it shows:",

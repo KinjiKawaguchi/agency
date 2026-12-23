@@ -78,6 +78,10 @@ fn parse_terms(json: &str) -> Result<HeldApprovalTerms, ProtocolError> {
     if terms.change.org != terms.org {
         return Err(invalid());
     }
+    // `HeldChangeFields` carries no new KPI, so the owner would not be shown what the digest binds: not offered.
+    if terms.change.new_kpi.is_some() {
+        return Err(invalid());
+    }
     check_change_keys(json, &terms)?;
     Ok(terms)
 }

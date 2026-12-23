@@ -39,6 +39,8 @@ data class RootChange(
     @Serializable(with = LenientCount::class) val weeklyBudgetUsd: Long? = null,
     @Serializable(with = LenientTexts::class) val custody: List<String>? = null,
     @Serializable(with = LenientTexts::class) val changes: List<String>? = null,
+    /** The name of the KPI an `addKpi` change asks for. */
+    @Serializable(with = LenientKpiLabel::class) val newKpi: String? = null,
 ) {
     /** The change as it is worded from. */
     val fields: agency.android.client.held.HeldFields get() = agency.android.client.held.HeldFields(

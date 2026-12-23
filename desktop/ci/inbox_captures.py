@@ -44,9 +44,11 @@ def long_thread():
 
 
 def explanation():
-    """An explanation with every kind of part the app draws, in fictional words."""
+    """An explanation with a page and every kind of part the app draws, in fictional words."""
     return {
         "summary": "Make the release key now, or after the build review?",
+        "page": {"html": "<!doctype html><p>Chart</p>",
+                 "fallback": "A chart of the two ways: the build waits 0 days if the key is made now, 2 after the review."},
         "background": {
             "about": "The key that signs the desktop builds, as https://example.com/release-key says.",
             "whyNow": "The next build is due on Friday.",
