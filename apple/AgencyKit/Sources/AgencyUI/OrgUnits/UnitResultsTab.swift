@@ -94,7 +94,7 @@ private struct MoveLine: View {
 
     var body: some View {
         if let word = move.toneWord {
-            (Text(move.sentence) + Text(" ") + Text(word).bold().foregroundStyle(move.tone == .better ? Color.green : Theme.danger)).font(.caption).foregroundStyle(.secondary).wrapping()
+            (Text(move.sentence) + Text(" ") + Text(Ja.Outcomes.whole(word)).bold().foregroundStyle(move.tone == .better ? Color.green : Theme.danger)).font(.caption).foregroundStyle(.secondary).wrapping()
         } else {
             Text(move.sentence).font(.caption).foregroundStyle(.secondary).wrapping()
         }

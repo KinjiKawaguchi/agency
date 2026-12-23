@@ -12,7 +12,7 @@ struct ResultsMovementWiringGuardTests {
         ("if let betterWhen = row.betterWhen { Text(betterWhen)", "a KPI says which way is better when the node says"),
         ("KpiCourse(row: row, move: row.move)", "the results tab gives the course the movement of the row"),
         ("if let move { MoveLine(move: move) }", "the course draws the movement between the number and its trend"),
-        ("Text(word).bold().foregroundStyle(move.tone == .better ? Color.green : Theme.danger)", "the word of better or worse is written and coloured as the tone says"),
+        ("Text(Ja.Outcomes.whole(word)).bold().foregroundStyle(move.tone == .better ? Color.green : Theme.danger)", "the word of better or worse is written whole and coloured as the tone says"),
     ]
 
     static func missing(in text: String) -> [String] {
