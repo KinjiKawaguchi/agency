@@ -59,12 +59,12 @@ private object NoTargetChanges : UnitTargetChanges {
 }
 
 /** The owner's tab as the node answered it: every KPI of the definition, and the changes that wait for the root key. */
-@Composable private fun ShowOwnerGoal(unit: String, held: List<HeldTargetChange> = emptyList(), sheet: SheetMode? = null) {
+@Composable private fun ShowOwnerGoal(unit: String, held: List<HeldTargetChange> = emptyList(), sheet: SheetMode? = null, chart: OrganizationChart = goalChart) {
     val scope = rememberCoroutineScope()
-    val controls = remember { TargetControls(TargetChangesRead.Ready(goalChart.kpis, held), null, TargetActions(NoTargetChanges, "acme", unit, scope, EmptyCoroutineContext) { _, _ -> }) }
+    val controls = remember { TargetControls(TargetChangesRead.Ready(chart.kpis, held), null, TargetActions(NoTargetChanges, "acme", unit, scope, EmptyCoroutineContext) { _, _ -> }) }
     InboxTheme {
-        UnitPageFrame(goalChart, unit, true, {}, selectedTab = "goal", tabs = listOf("state", "tasks", "budget", "goal")) {
-            UnitGoalPanel(goalChart, unit, targets = controls, openedSheet = sheet)
+        UnitPageFrame(chart, unit, true, {}, selectedTab = "goal", tabs = listOf("state", "tasks", "budget", "goal")) {
+            UnitGoalPanel(chart, unit, targets = controls, openedSheet = sheet)
         }
     }
 }
@@ -154,3 +154,7 @@ annotation class DurationPreviews
 @PreviewTest @DurationPreviews @Composable fun DurationEntryEmpty() = ShowDurationEntry("", null)
 @PreviewTest @DurationPreviews @Composable fun DurationEntryTyped() = ShowDurationEntry("1h 30m", null)
 @PreviewTest @DurationPreviews @Composable fun DurationEntryRefused() = ShowDurationEntry("5400", EntryOutcome.Problem(NumberProblem.VALUE))
+
+// An org with no KPI yet, as the owner's read of the definition says it: what a KPI and a target are.
+@PreviewTest @PhonePreviews @Composable fun UnitGoalNoKpi() =
+    ShowOwnerGoal("product", chart = goalChart.copy(kpis = emptyList(), units = goalChart.units.map { it.copy(targets = emptyList()) }))
