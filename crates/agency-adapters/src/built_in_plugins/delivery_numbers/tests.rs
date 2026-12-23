@@ -1,10 +1,10 @@
 use super::*;
-use agency_core::ports::{Issues, OpenIssues, TeamDays, UnitUnknown};
+use agency_core::ports::{DayWait, Issues, OpenIssues, TeamDays, UnitUnknown, Wait};
 use agency_proto::plugin::read_answer;
 use agency_proto::{Date, Timestamp};
 use std::collections::BTreeMap;
 
-struct Fixed(Result<DeliveryDays, UnitUnknown>);
+struct Fixed(Result<DeliveryDays, UnitUnknown>, Vec<DayWait>);
 
 #[async_trait]
 impl DeliveryDaysSource for Fixed {
@@ -12,6 +12,11 @@ impl DeliveryDaysSource for Fixed {
         // The org and unit of the request, and no other.
         assert_eq!((org.as_str(), unit.as_str()), ("acme", "app"));
         self.0.clone()
+    }
+
+    async fn waits_of(&self, org: &Id, unit: &Id) -> Result<Vec<DayWait>, UnitUnknown> {
+        assert_eq!((org.as_str(), unit.as_str()), ("acme", "app"));
+        Ok(self.1.clone())
     }
 }
 
@@ -46,7 +51,14 @@ fn team(days: Vec<DayNumbers>, issues: Issues) -> Result<DeliveryDays, UnitUnkno
 }
 
 async fn read(source: Result<DeliveryDays, UnitUnknown>) -> Result<String, PluginFailure> {
-    let plugin = DeliveryNumbersPlugin::new(Arc::new(Fixed(source)));
+    read_with(source, vec![]).await
+}
+
+async fn read_with(
+    source: Result<DeliveryDays, UnitUnknown>,
+    waits: Vec<DayWait>,
+) -> Result<String, PluginFailure> {
+    let plugin = DeliveryNumbersPlugin::new(Arc::new(Fixed(source, waits)));
     let request = ReadRequest::new(
         Id::parse("acme").unwrap(),
         Id::parse("app").unwrap(),
@@ -169,11 +181,52 @@ async fn open_issues_that_are_not_counted_give_no_number_and_say_why() {
     }
 }
 
+fn waited(date: &str, median_seconds: u64, decisions: u32) -> DayWait {
+    DayWait {
+        date: Date::parse(date).unwrap(),
+        wait: Wait {
+            median_seconds,
+            decisions,
+        },
+    }
+}
+
+#[tokio::test]
+async fn each_day_with_a_known_wait_gives_its_median_with_and_without_a_repository() {
+    let waits = vec![waited("2026-11-21", 60, 1), waited("2026-11-23", 3_600, 4)];
+    let unread = Ok(DeliveryDays::NotRead(NotRead::NoRepositories));
+    for source in [team(days(), Issues::NotRead), unread] {
+        let answer = read_with(source, waits.clone()).await.unwrap();
+        let medians: Vec<_> = given(&answer)
+            .into_iter()
+            .filter(|(output, ..)| output == WAIT)
+            .map(|(_, date, value)| (date, value))
+            .collect();
+        let on = |date: &str, value: &str| (date.to_owned(), value.to_owned());
+        assert_eq!(medians, [on("2026-11-21", "60"), on("2026-11-23", "3600")]);
+        for words in ["The decisions of 2026-11-23", "2026-11-23 の決定"] {
+            assert!(answer.contains(words), "{words}: {answer}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_team_with_no_known_wait_gives_no_number_and_says_so() {
+    let answer = read(team(days(), Issues::NotRead)).await.unwrap();
+    assert!(answer.contains("has a known wait"), "{answer}");
+    assert!(given(&answer).iter().all(|one| one.0 != WAIT));
+}
+
 #[test]
 fn every_metric_of_the_connectors_is_an_output_in_its_unit() {
-    let plugin = DeliveryNumbersPlugin::new(Arc::new(Fixed(Err(UnitUnknown))));
+    let plugin = DeliveryNumbersPlugin::new(Arc::new(Fixed(Err(UnitUnknown), vec![])));
     let outputs = plugin.describe().outputs;
-    assert_eq!(outputs.len(), OUTPUTS.len() + ISSUE_OUTPUTS.len());
+    assert_eq!(outputs.len(), OUTPUTS.len() + ISSUE_OUTPUTS.len() + 1);
+    let wait = outputs.last().unwrap();
+    assert_eq!(
+        (wait.id.as_str(), wait.unit.clone()),
+        (WAIT, KpiUnit::Seconds)
+    );
     for (output, (name, metric)) in outputs.iter().zip(OUTPUTS) {
         assert_eq!(output.id.as_str(), name);
         assert_eq!(output.unit, metric.unit());

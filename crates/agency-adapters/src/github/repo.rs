@@ -44,14 +44,22 @@ fn count_closed_args(repo: &Repo<'_>, since: OffsetDateTime, label: Option<&str>
     count_args(repo, &query)
 }
 
-/// The arguments of a search for the open issues of `repo` (opened before `opened_before`, when given),
-/// answering their number.
-fn count_open_args(repo: &Repo<'_>, opened_before: Option<OffsetDateTime>) -> Vec<String> {
-    let mut query = format!("repo:{} is:issue is:open", repo.full_name());
+/// The arguments of a search for the open issues of `repos`, all on the host of `first` (opened before
+/// `opened_before`, when given), answering their number: one search, however many they are.
+fn count_open_args(
+    first: &Repo<'_>,
+    repos: &[Repo<'_>],
+    opened_before: Option<OffsetDateTime>,
+) -> Vec<String> {
+    let named: Vec<String> = repos
+        .iter()
+        .map(|repo| format!("repo:{}", repo.full_name()))
+        .collect();
+    let mut query = format!("{} is:issue is:open", named.join(" "));
     if let Some(before) = opened_before {
         query.push_str(&format!(" created:<{}", clock::format(before)));
     }
-    count_args(repo, &query)
+    count_args(first, &query)
 }
 
 /// A search of the issues that answers how many `query` finds. A search that GitHub says is incomplete is an
@@ -171,14 +179,41 @@ pub async fn repo_facts(
     })
 }
 
-/// The open issues of `repo`, and those of them opened before `opened_before`.
+/// The most repositories asked for at once, before a count over several.
+const LOOKS_AT_ONCE: usize = 5;
+
+/// Fails unless the login is shown `repo` under that name. It is asked of the repository itself, which spends none
+/// of the searches GitHub allows.
+async fn is_there(gh: &dyn Gh, repo: &Repo<'_>) -> Result<(), GhError> {
+    let path = format!("repos/{}", repo.full_name());
+    let args = repo.api(
+        [path.as_str(), "--jq", ".full_name"]
+            .map(String::from)
+            .to_vec(),
+    );
+    let named = gh.run(&args).await?;
+    let is_it = named.trim().eq_ignore_ascii_case(&repo.full_name());
+    is_it.then_some(()).ok_or(GhError::Failed)
+}
+
+/// The open issues of `repos`, which are on one host, and those of them opened before `opened_before`. A search
+/// over several repositories leaves out one it cannot show and answers for the rest, so each of several is asked
+/// for first: a count is never too low in silence.
 pub async fn open_issues(
     gh: &dyn Gh,
-    repo: &Repo<'_>,
+    repos: &[Repo<'_>],
     opened_before: OffsetDateTime,
 ) -> Result<OpenIssues, GhError> {
-    let all = count_open_args(repo, None);
-    let older = count_open_args(repo, Some(opened_before));
+    // A search that names no repository would count the issues of all of GitHub.
+    let first = repos.first().ok_or(GhError::Failed)?;
+    if repos.len() > 1 {
+        for some in repos.chunks(LOOKS_AT_ONCE) {
+            let looks = some.iter().map(|repo| is_there(gh, repo));
+            futures_util::future::try_join_all(looks).await?;
+        }
+    }
+    let all = count_open_args(first, repos, None);
+    let older = count_open_args(first, repos, Some(opened_before));
     let (all, older) = tokio::try_join!(gh.run(&all), gh.run(&older))?;
     Ok(OpenIssues {
         open: read_count(&all).ok_or(GhError::Failed)?,
@@ -258,12 +293,17 @@ mod tests {
             owner: "acme",
             name: "app",
         };
-        let all = count_open_args(&repo, None).join(" ");
+        let all = count_open_args(&repo, std::slice::from_ref(&repo), None).join(" ");
         assert!(
             all.contains("q=repo:acme/app is:issue is:open") && !all.contains("created:"),
             "{all}"
         );
-        let older = count_open_args(&repo, Some(at("2026-11-10T00:00:00Z"))).join(" ");
+        let older = count_open_args(
+            &repo,
+            std::slice::from_ref(&repo),
+            Some(at("2026-11-10T00:00:00Z")),
+        )
+        .join(" ");
         assert!(
             older.contains("is:issue is:open created:<2026-11-10T00:00:00Z"),
             "{older}"

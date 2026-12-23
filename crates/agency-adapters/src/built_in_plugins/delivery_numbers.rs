@@ -2,14 +2,14 @@
 //! numbers and the open issues of the team a unit itself holds, as outputs a KPI can take its numbers from. It is
 //! given those by a `DeliveryDaysSource` and nothing else of the node: it connects to no origin, holds no key and
 //! reads no file.
-use super::delivery_words::{parts, unread_parts};
+use super::delivery_words::{parts, unread_parts, wait_part};
 use super::development_words::Language;
 use agency_core::connectors::value_of;
 use agency_core::delivery::DayNumbers;
 use agency_core::outcomes_config::Metric;
 use agency_core::ports::{
-    BuiltInKey, BuiltInPlugin, DeliveryDays, DeliveryDaysSource, Issues, NotRead, OpenIssues,
-    PluginFailure, TeamDays,
+    BuiltInKey, BuiltInPlugin, DayWait, DeliveryDays, DeliveryDaysSource, Issues, NotRead,
+    OpenIssues, PluginFailure, TeamDays,
 };
 use agency_proto::explanation::Part;
 use agency_proto::outcome::KpiUnit;
@@ -21,6 +21,9 @@ use serde_json::json;
 use std::sync::Arc;
 
 pub const ID: &str = "agency-delivery";
+
+/// The output of the wait for a decision, a number for each finished day that has one.
+const WAIT: &str = "decision-wait-seconds";
 
 /// The outputs, each the metric it gives, in the order the panel lists them.
 pub(super) const OUTPUTS: [(&str, Metric); 5] = [
@@ -105,7 +108,21 @@ fn issue_numbers(issues: Issues, today: &Date) -> Vec<PluginNumber> {
         .collect()
 }
 
-/// The outputs a KPI can be linked to: the metrics of a day, then the open issues.
+/// The median wait of each day that has one.
+fn wait_numbers(waits: &[DayWait]) -> Vec<PluginNumber> {
+    waits
+        .iter()
+        .filter_map(|day| {
+            Some(PluginNumber {
+                output: id(WAIT),
+                date: day.date.clone(),
+                value: TargetValue::parse(&day.wait.median_seconds.to_string()).ok()?,
+            })
+        })
+        .collect()
+}
+
+/// The outputs a KPI can be linked to: the metrics of a day, then the open issues and the wait for a decision.
 fn outputs() -> Vec<OutputSpec> {
     let spec = |output: &str, label: &str, unit: KpiUnit| OutputSpec {
         id: id(output),
@@ -118,17 +135,33 @@ fn outputs() -> Vec<OutputSpec> {
     let issues = ISSUE_OUTPUTS
         .iter()
         .map(|(output, count)| spec(output, count.label(), KpiUnit::Count));
-    days.chain(issues).collect()
+    let wait = spec(WAIT, "Median wait for a decision", KpiUnit::Seconds);
+    days.chain(issues).chain([wait]).collect()
 }
 
-/// The answer for a team that was read: the last finished day and the open issues, and every number.
-fn team_answer(read: &TeamDays) -> Result<Vec<u8>, PluginFailure> {
+/// The answer for a team that was read: the last finished day, the open issues and the last day's wait, and every
+/// number.
+fn team_answer(read: &TeamDays, waits: &[DayWait]) -> Result<Vec<u8>, PluginFailure> {
     let latest = read.days.last().ok_or(PluginFailure::Failed)?;
     let given = numbers(&read.days)
         .into_iter()
         .chain(issue_numbers(read.issues, &read.today))
+        .chain(wait_numbers(waits))
         .collect();
-    answer(given, |language| parts(latest, read.issues, language))
+    answer(given, |language| {
+        let mut shown = parts(latest, read.issues, language);
+        shown.push(wait_part(waits.last(), language));
+        shown
+    })
+}
+
+/// The answer for a team without a repository: it has no delivery numbers, and its waits all the same.
+fn no_repository_answer(read: &DeliveryDays, waits: &[DayWait]) -> Result<Vec<u8>, PluginFailure> {
+    answer(wait_numbers(waits), |language| {
+        let mut shown = unread_parts(read, language);
+        shown.push(wait_part(waits.last(), language));
+        shown
+    })
 }
 
 /// The numbers of the days, one for each output and day that has one: a day without a median or a cost gives none.
@@ -172,7 +205,7 @@ impl BuiltInPlugin for DeliveryNumbersPlugin {
     }
 
     fn reads(&self) -> &str {
-        "The daily delivery numbers of the unit's own team over the last 30 finished days, from this node's own evaluation, and the open issues of its repositories."
+        "The daily delivery numbers of the unit's own team over the last 30 finished days, from this node's own evaluation, the open issues of its repositories, and how long its requests waited for a decision, from this node's record of the decisions applied to it."
     }
 
     fn key_count(&self) -> usize {
@@ -194,15 +227,17 @@ impl BuiltInPlugin for DeliveryNumbersPlugin {
         request: &ReadRequest,
         _keys: &[BuiltInKey],
     ) -> Result<Vec<u8>, PluginFailure> {
-        let read = self
-            .source
-            .days_of(&request.org, &request.unit)
-            .await
-            .map_err(|_| PluginFailure::Failed)?;
+        let (org, unit) = (&request.org, &request.unit);
+        let unknown = |_| PluginFailure::Failed;
+        let read = self.source.days_of(org, unit).await.map_err(unknown)?;
+        let waits = self.source.waits_of(org, unit).await.map_err(unknown)?;
         match read {
             // A failed read is a failed call, so that the node says so and keeps what it read last.
             DeliveryDays::NotRead(NotRead::NotAvailable) => Err(PluginFailure::Failed),
-            DeliveryDays::Read(team) => team_answer(&team),
+            DeliveryDays::Read(team) => team_answer(&team, &waits),
+            read @ DeliveryDays::NotRead(NotRead::NoRepositories) => {
+                no_repository_answer(&read, &waits)
+            }
             unread => answer(vec![], |language| unread_parts(&unread, language)),
         }
     }
