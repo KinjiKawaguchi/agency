@@ -143,7 +143,7 @@
   "members.nodes": "ノード",
   "members.runsTeamsOnly": "チームを動かすだけ",
   "appNotices.always": "常時接続",
-  "appNotices.alwaysAbout": "オンの間、ホームノードを約 30 秒ごとに確かめて、早く知らせます。電池を多く使います。端末が眠っている間や、端末がこの接続を止めたときは、遅れます。",
+  "appNotices.alwaysAbout": "オンの間、ホームノードを約 30 秒ごとに確かめて、早く知らせます。電池を多く使います。端末が眠っている間や、端末がこの接続を止めたときは、遅れます。オンの間は、端末がロックされていても確かめます。",
   "rows.recoveryKey": "復旧の鍵",
   "about.recoveryKey": "組織の鍵をなくしたときに、組織を取り戻す鍵があるかどうかです。",
   "values.keyMade": "あります",
