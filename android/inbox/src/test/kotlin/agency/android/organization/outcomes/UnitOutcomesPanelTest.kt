@@ -59,6 +59,13 @@ class UnitOutcomesPanelTest {
         assertTrue(textOf("outcome-move-activation").endsWith("worse"))
     }
 
+    // The word says the direction, so the change has no sign, and no space stands beside a particle.
+    @Test @Config(qualifiers = "ja-w390dp-h844dp") fun theMovementIsOneJapaneseSentence() {
+        show(ready(*sampleSeries))
+        assertEquals("10月31日の¥1,200,000から¥150,000上がった。 良い方", textOf("outcome-move-revenue"))
+        assertEquals("11月10日の45%から3.5ポイント下がった。 悪い方", textOf("outcome-move-activation"))
+    }
+
     @Test fun aKpiWithNoNumberAndNoBaselineSaysSoAndDrawsNothingForIt() {
         show(ready(*sampleSeries))
         compose.onNodeWithText("No number has been entered yet.").assertExists()

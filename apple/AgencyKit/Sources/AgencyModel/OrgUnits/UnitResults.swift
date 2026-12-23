@@ -86,7 +86,7 @@ public enum UnitResults {
             }
             let sentence = movement.direction == .unchanged
                 ? Ja.Outcomes.movementSame(base: base, day: day)
-                : Ja.Outcomes.movementFrom(direction, change: movement.change, base: base, day: day)
+                : Ja.Outcomes.movementFrom(direction, size: movement.size, base: base, day: day)
             let toneWord: String? = switch movement.tone {
             case .better: Ja.Outcomes.better
             case .worse: Ja.Outcomes.worse
