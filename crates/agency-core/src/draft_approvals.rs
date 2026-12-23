@@ -24,7 +24,7 @@ use agency_proto::clock;
 use agency_proto::org::{Custody, SignedOrg};
 use agency_proto::root_approval::{
     approval_custody_needed, check_root_approval, draft_digest, draft_words, words_digest,
-    DraftApproval, DraftApprovalTerms, DraftApproved, HeldDraft, APPROVAL_SKEW_SECONDS,
+    DraftApproval, DraftApprovalTerms, DraftApproved, DraftBase, HeldDraft, APPROVAL_SKEW_SECONDS,
 };
 use agency_proto::{Id, OrgDefinition};
 use serde::{Deserialize, Serialize};
@@ -49,6 +49,16 @@ struct Weighed {
     draft: String,
     words: Vec<String>,
     custody: Custody,
+}
+
+/// What a client makes a draft of `org` from: the newest version as it was signed. Refused where no draft would be taken
+/// for the org's settings (approvals off, no root key here, a root key that asks for presence), before anyone edits one.
+pub fn base(node: &Node, org: &Id) -> Result<DraftBase> {
+    let current = signable_org(node, org)?;
+    Ok(DraftBase {
+        digest: current.digest(),
+        definition: current.body,
+    })
 }
 
 /// What a client reads before a device approves `draft` as the next version of `org`.

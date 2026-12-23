@@ -9,6 +9,17 @@ use crate::signed::Signed;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+/// What a client makes a draft from (`GET /api/orgs/<org>/draft`): the newest version's body exactly as it was signed,
+/// in the shape it was written in (`GET /api/orgs/<org>` shows an org written in units as departments and teams), and
+/// the digest the draft names as its `prev`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct DraftBase {
+    pub definition: OrgDefinition,
+    pub digest: String,
+}
+
 /// The root's node's answer to a draft (`POST /api/orgs/<org>/draft`): what an approval of it must name, the node's words
 /// for the difference, one change to a line, and the least custody of the device that may approve it. Whatever carries
 /// it may change it: a field changed only makes the approval one the node refuses.

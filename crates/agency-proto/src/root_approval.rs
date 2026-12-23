@@ -21,7 +21,7 @@ mod custody;
 mod draft;
 mod words;
 pub use custody::{approval_custody_needed, NeverApproved};
-pub use draft::{DraftApproval, DraftApprovalTerms, DraftApproved};
+pub use draft::{DraftApproval, DraftApprovalTerms, DraftApproved, DraftBase};
 pub use words::draft_words;
 
 /// The longest an approval lives: from `at` to `ends`, checked on the node's clock.

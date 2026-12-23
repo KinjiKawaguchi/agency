@@ -146,13 +146,20 @@ async fn approve(alice: &Running, draft: &OrgDefinition, key: &AccountKey) -> ag
 }
 
 async fn call(running: &Running, path: &str, body: &Value) -> (u16, Value) {
-    let response = reqwest::Client::new()
-        .post(format!("{}{path}", running.url()))
+    let request = reqwest::Client::new().post(format!("{}{path}", running.url()));
+    answer(request.header("x-agency-token", TOKEN).json(body)).await
+}
+
+async fn read(running: &Running, path: &str) -> (u16, Value) {
+    answer(reqwest::Client::new().get(format!("{}{path}", running.url()))).await
+}
+
+/// Sends `request` as the owner, signed in through Access.
+async fn answer(request: reqwest::RequestBuilder) -> (u16, Value) {
+    let response = request
         .header("host", PUBLIC_HOST)
         .header("cf-ray", "1")
         .header("cf-access-jwt-assertion", access_token(OWNER, |_| {}))
-        .header("x-agency-token", TOKEN)
-        .json(body)
         .send()
         .await
         .unwrap();
@@ -189,6 +196,28 @@ async fn the_phone_approves_a_draft_over_the_routes_and_the_node_signs_exactly_i
         phone.public().device_id()
     );
     assert!(log.contains(&said), "{log}");
+}
+
+/// What a client can do with nothing but the routes: it reads the newest version as it was signed, in units, edits that
+/// JSON and names its digest, and the node takes the draft and words only what was edited. Refused while approvals are off.
+#[tokio::test]
+async fn a_client_makes_a_draft_from_what_the_base_route_gives_it() {
+    let (alice, _, _, _) = ready().await;
+    let (status, base) = read(&alice, "/api/orgs/acme/draft").await;
+    assert_eq!(status, 200, "{base}");
+    let current = newest(&alice);
+    assert_eq!(base, json!({ "definition": current.body, "digest": current.digest() }));
+    let mut next = base["definition"].clone();
+    next["version"] = json!(current.body.version + 1);
+    next["prev"] = base["digest"].clone();
+    next["at"] = json!(alice.node.now_text());
+    next["units"][1]["label"] = json!("Mobile app");
+    let (status, terms) = call(&alice, "/api/orgs/acme/draft", &next).await;
+    assert_eq!(status, 200, "{terms}");
+    assert_eq!(terms["words"], json!([r#"units[app].label: "App" → "Mobile app""#]));
+    held_approvals::set(&alice.node, &id("acme"), false).unwrap();
+    let (status, refused) = read(&alice, "/api/orgs/acme/draft").await;
+    assert_eq!(status, 409, "{refused}");
 }
 
 /// A browser approves what the table lets it (a budget made lower), and nothing it does not (a label); a file key
