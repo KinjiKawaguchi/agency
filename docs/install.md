@@ -839,12 +839,13 @@ Once the org is in units:
   - Where the agent runs, `unit-key-create --org acme --unit dev --agent scout` makes its key in a file only that account reads (`$XDG_CONFIG_HOME/agency/agent-keys/`, never inside a git work tree) and prints the public key for the command above. Every process of that OS account can use the file: run each agent that holds one under an account of its own. `unit-apply --org acme --unit dev --agent scout --key-file <file> --file changes.json [--note "<words of whoever asked>"]` signs a list of changes below `dev` as that agent and sends it to the root's node, which marks it, or tells you it holds it for the owner.
   - **Taking back.** On the root's node, `unit-take-back --org acme --unit dev [--version <n>]` shows what returning everything the key may change to version `n` (default: the version before the newest the key signed) would do, signs it with the root key, and in the same step suspends the key of `dev` and of every delegation below it; `unit-key-resume` lets one again. `unit-key-suspend` alone stops marking without a version. `agent-key revoke`, run on the root's node, also suspends a delegation whose key is the revoked grant's key; run on another node it says that the delegation goes on until the root suspends or removes it.
 - `dept-add`, `dept-set`, `dept-remove`, `team-add`, `team-dept`, `team-set`, `team-move`, `team-plan` and `team-remove` keep working on both shapes. In units a team may be put under another team (`team-dept --dept <a team's id>`).
-- `org-apply --org acme --file changes.json` applies a list of changes as one version, for a later reorganization: all of it or nothing, so one change the org refuses writes nothing. The file is JSON; a field you leave out stays as it is, and `null` clears it (a new unit or agent needs its `label`; a unit's `node` makes it a team run by that node, as `unit-set --node` does, and `null` makes it no team; `team-move` moves a team that is on a node already):
+- `org-apply --org acme --file changes.json` applies a list of changes as one version, for a later reorganization: all of it or nothing, so one change the org refuses writes nothing. The file is JSON; a field you leave out stays as it is, and `null` clears it (a new unit, agent, or seat needs its `label`; a seat is a place no one has taken yet, which `seat-add --unit` and `seat-set --unit` place too; a unit's `node` makes it a team run by that node, as `unit-set --node` does, and `null` makes it no team; `team-move` moves a team that is on a node already):
 
   ```json
   {
     "units": [ { "id": "studio", "label": "Studio", "parent": "product", "head": "alice", "node": "https://agency.example.com" } ],
     "agents": [ { "id": "planner", "label": "Planner", "unit": "studio" } ],
+    "seats": [ { "id": "carol", "label": "Carol", "unit": "studio" } ],
     "head": "alice",
     "remove": { "units": [], "agents": [] }
   }
