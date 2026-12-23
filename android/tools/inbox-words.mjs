@@ -8,7 +8,7 @@ const keys = [
   'applied.label', 'applied.clear', 'applied.none', 'card.hitFirst', 'card.hitDocument', 'card.hitOption',
   'card.signOnRoot', 'loading', 'empty.title', 'empty.text', 'noMatch.title', 'noMatch.text', 'noMatch.clear',
   'failed.title', 'failed.retry', 'bar.close', 'bar.label', 'bar.decideOrComment', 'bar.comment', 'bar.sheet',
-  'detail.back', 'detail.onlyThisTeam', 'detail.nothingOpen', 'card.othersLineUnnamed', 'box.options', 'box.recommended',
+  'detail.back', 'detail.onlyThisTeam', 'detail.nothingOpen', 'detail.missing', 'detail.missingUnread', 'card.othersLineUnnamed', 'box.options', 'box.recommended',
   'box.replyLabel', 'box.decide', 'box.reply', 'box.comment', 'box.needOption',
   'thread.label', 'thread.you', 'thread.jumpToFirst', 'thread.foldOlder',
   'confirm.label', 'confirm.title', 'confirm.commentOnly', 'confirm.skip', 'confirm.send', 'confirm.cancel',
