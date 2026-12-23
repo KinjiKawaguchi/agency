@@ -232,6 +232,7 @@
   "person.held.unread": "{teams} を読めませんでした。そこで抱えているものは分かりません。",
   "person.waiting.title": "あなた宛てのリクエスト",
   "person.waiting.none": "あなたの返事を待っているリクエストは、ありません。",
+  "person.waiting.inbox": "インボックスで見る",
   "person.waiting.some.one": "あなたの返事を待っているリクエストが 1 件あります（{teams}）。",
   "person.waiting.some.many": "あなたの返事を待っているリクエストが {count} 件あります（{teams}）。",
   "person.waiting.team": "{team} {count} 件",
