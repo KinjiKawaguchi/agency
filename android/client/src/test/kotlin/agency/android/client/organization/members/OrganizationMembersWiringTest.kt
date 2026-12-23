@@ -18,4 +18,42 @@ class OrganizationMembersWiringTest {
         assertTrue(reader!!.read("acme") is MembersRead.Ready)
         assertEquals(listOf("/api/orgs/acme/members"), asked)
     }
+
+    private fun chart(shape: Int) = """{"org":"acme","label":"Acme","version":1,"shape":$shape,"units":[],"members":[
+        {"id":"alice","label":"Alice","kind":"person","role":"member","heads":[]},
+        {"id":"helper","label":"Helper","kind":"agent","heads":[]},
+        {"id":"writer","label":"Writer","kind":"agent","heads":[]}]}"""
+
+    private fun read(capabilities: Set<String>, chart: NodeResponse): Pair<OrgPeople, List<String>> {
+        val asked = mutableListOf<String>()
+        val client = OrganizationClient(capabilities, viewer) { path -> asked += path; if (path.endsWith("/chart")) chart else NodeResponse(200, answer) }
+        return (client.members!!.read("acme") as MembersRead.Ready).people to asked
+    }
+
+    @Test fun theAgentsAreCountedFromTheChartOfAnOrgWrittenInUnits() {
+        val (people, asked) = read(setOf("members", "orgChart"), NodeResponse(200, chart(2)))
+        assertEquals(2, people.agents)
+        assertEquals(listOf("/api/orgs/acme/members", "/api/orgs/acme/chart"), asked)
+    }
+
+    @Test fun anOrgNotWrittenInUnitsOrWithNoChartHasNoCountOfAgentsRatherThanNone() {
+        assertNull(read(setOf("members", "orgChart"), NodeResponse(200, chart(1))).first.agents)
+        assertNull(read(setOf("members", "orgChart"), NodeResponse(500, "")).first.agents)
+        assertNull(read(setOf("members"), NodeResponse(200, chart(2))).first.agents)
+    }
+
+    @Test fun theChartIsNotAskedForPeopleThatCannotBeRead() {
+        val asked = mutableListOf<String>()
+        val client = OrganizationClient(setOf("members", "orgChart"), viewer) { path -> asked += path; NodeResponse(403, "") }
+        assertEquals(MembersRead.Denied, client.members!!.read("acme"))
+        assertEquals(listOf("/api/orgs/acme/members"), asked)
+    }
+
+    @Test fun theAccountsThatOnlyRunTeamsAreReadApartFromThePeople() {
+        val listed = """{"org":"acme","members":[],"seats":[],"externals":[],"nodes":[{"id":"host","label":"Host","account":"host"}]}"""
+        val client = OrganizationClient(setOf("members"), viewer) { NodeResponse(200, listed) }
+        assertEquals(listOf(MemberNode("host", "Host")), (client.members!!.read("acme") as MembersRead.Ready).people.nodes)
+        val twice = listed.replace("}]}", "},{\"id\":\"host\",\"label\":\"Again\"}]}")
+        assertTrue(OrganizationClient(setOf("members"), viewer) { NodeResponse(200, twice) }.members!!.read("acme") is MembersRead.Failed)
+    }
 }

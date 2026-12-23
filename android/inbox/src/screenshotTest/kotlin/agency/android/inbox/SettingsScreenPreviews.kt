@@ -98,7 +98,8 @@ private fun acmePeople(): agency.android.client.organization.members.OrgPeople {
     val seat = agency.android.client.organization.members.OrgParty("seat1", "経理", "ops", listOf("請求書", "支払い"), listOf("alice"))
     val vendor = agency.android.client.organization.members.OrgParty("ext", "取引先", null, emptyList(), emptyList())
     val waiting = agency.android.client.organization.members.HeldChange("h1", "add member dave (Dave)", java.time.Instant.parse("2026-11-10T09:00:00Z"))
-    return agency.android.client.organization.members.OrgPeople("acme", listOf(alice, bob), listOf(seat), listOf(vendor), listOf(waiting))
+    return agency.android.client.organization.members.OrgPeople("acme", listOf(alice, bob), listOf(seat), listOf(vendor), listOf(waiting),
+        listOf(agency.android.client.organization.members.MemberNode("host", "ホスト")), agents = 9)
 }
 
 /** The org's people open: the members with their devices, the seats no one has taken and the external parties. */
