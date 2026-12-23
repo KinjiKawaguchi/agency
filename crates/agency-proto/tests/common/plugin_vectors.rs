@@ -7,6 +7,7 @@ use agency_proto::plugin::{
     MeasureItem, ReadAnswer, ReadRequest, RuleKind, RuleSpec, RuleUnit, SettingValue,
 };
 use agency_proto::target::TargetValue;
+use agency_proto::timestamp::Date;
 use agency_proto::Timestamp;
 use serde_json::{json, Value};
 
@@ -106,6 +107,7 @@ fn rule_states() -> Vec<Value> {
                     id("m"),
                     TargetValue::parse(raw).unwrap(),
                 )],
+                numbers: vec![],
             });
             let state = evaluate(&rule(kind), limit.as_ref(), read.as_ref());
             json!({ "kind": kind, "limit": limit, "measure": measure, "state": state })
@@ -190,6 +192,50 @@ pub fn part_tones() -> Value {
     })
 }
 
+/// `pluginNumbers` of the vectors: the read request of a node that says its day, and what a node makes of the numbers
+/// of an answer (agency#5079).
+pub fn plugin_numbers() -> Value {
+    const ANSWERS: [(&str, &str); 7] = [
+        (
+            "numbers of two outputs, one for each day",
+            r#"{"parts":[],"measures":[],"numbers":[{"output":"open","date":"2026-11-23","value":"7"},{"output":"open","date":"2026-11-24","value":"6"},{"output":"wait","date":"2026-11-23","value":"-0.5"}]}"#,
+        ),
+        ("no numbers, as before", r#"{"parts":[],"measures":[]}"#),
+        (
+            "two numbers of an output for one day",
+            r#"{"parts":[],"measures":[],"numbers":[{"output":"open","date":"2026-11-23","value":"7"},{"output":"open","date":"2026-11-23","value":"6"}]}"#,
+        ),
+        (
+            "a date that is no day",
+            r#"{"parts":[],"measures":[],"numbers":[{"output":"open","date":"2026-02-30","value":"1"}]}"#,
+        ),
+        (
+            "a value that is a JSON number",
+            r#"{"parts":[],"measures":[],"numbers":[{"output":"open","date":"2026-11-23","value":1}]}"#,
+        ),
+        (
+            "numbers that are not a list",
+            r#"{"parts":[],"measures":[],"numbers":{}}"#,
+        ),
+        (
+            "an output named like the key",
+            r#"{"parts":[],"measures":[],"numbers":[{"output":"ghp_0123456789abcdef","date":"2026-11-23","value":"1"}]}"#,
+        ),
+    ];
+    let request = ReadRequest::new(
+        id("acme"),
+        id("app"),
+        Default::default(),
+        Timestamp::parse(super::AT).unwrap(),
+    )
+    .with_today(Date::parse("2026-11-24").unwrap());
+    json!({
+        "key": KEY,
+        "readRequest": canonical_of(&request).unwrap(),
+        "answers": ANSWERS.iter().map(|(what, raw)| json!({ "what": what, "answer": raw, "result": result(raw) })).collect::<Vec<_>>(),
+    })
+}
+
 /// `pluginRuleItems` of the vectors: a measure may carry the items it is made of, which the node compares with a rule's
 /// limit as it does the measure and names when they break it, the first ten with the full count (agency#3444).
 pub fn plugin_rule_items() -> Value {
@@ -253,6 +299,7 @@ pub fn plugin_rule_items() -> Value {
                 parts: vec![],
                 translations: None,
                 measures: vec![measure],
+                numbers: vec![],
             };
             let named = beyond(&rule(kind), Some(&value(limit)), Some(&read));
             json!({ "kind": kind, "limit": limit, "items": items, "beyond": named })

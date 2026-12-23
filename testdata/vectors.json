@@ -871,6 +871,84 @@
       "bad": "malformed"
     }
   },
+  "pluginNumbers": {
+    "answers": [
+      {
+        "answer": "{\"parts\":[],\"measures\":[],\"numbers\":[{\"output\":\"open\",\"date\":\"2026-11-23\",\"value\":\"7\"},{\"output\":\"open\",\"date\":\"2026-11-24\",\"value\":\"6\"},{\"output\":\"wait\",\"date\":\"2026-11-23\",\"value\":\"-0.5\"}]}",
+        "result": {
+          "read": {
+            "measures": [],
+            "numbers": [
+              {
+                "date": "2026-11-23",
+                "output": "open",
+                "value": "7"
+              },
+              {
+                "date": "2026-11-24",
+                "output": "open",
+                "value": "6"
+              },
+              {
+                "date": "2026-11-23",
+                "output": "wait",
+                "value": "-0.5"
+              }
+            ],
+            "parts": []
+          }
+        },
+        "what": "numbers of two outputs, one for each day"
+      },
+      {
+        "answer": "{\"parts\":[],\"measures\":[]}",
+        "result": {
+          "read": {
+            "measures": [],
+            "parts": []
+          }
+        },
+        "what": "no numbers, as before"
+      },
+      {
+        "answer": "{\"parts\":[],\"measures\":[],\"numbers\":[{\"output\":\"open\",\"date\":\"2026-11-23\",\"value\":\"7\"},{\"output\":\"open\",\"date\":\"2026-11-23\",\"value\":\"6\"}]}",
+        "result": {
+          "bad": "malformed"
+        },
+        "what": "two numbers of an output for one day"
+      },
+      {
+        "answer": "{\"parts\":[],\"measures\":[],\"numbers\":[{\"output\":\"open\",\"date\":\"2026-02-30\",\"value\":\"1\"}]}",
+        "result": {
+          "bad": "malformed"
+        },
+        "what": "a date that is no day"
+      },
+      {
+        "answer": "{\"parts\":[],\"measures\":[],\"numbers\":[{\"output\":\"open\",\"date\":\"2026-11-23\",\"value\":1}]}",
+        "result": {
+          "bad": "malformed"
+        },
+        "what": "a value that is a JSON number"
+      },
+      {
+        "answer": "{\"parts\":[],\"measures\":[],\"numbers\":{}}",
+        "result": {
+          "bad": "malformed"
+        },
+        "what": "numbers that are not a list"
+      },
+      {
+        "answer": "{\"parts\":[],\"measures\":[],\"numbers\":[{\"output\":\"ghp_0123456789abcdef\",\"date\":\"2026-11-23\",\"value\":\"1\"}]}",
+        "result": {
+          "bad": "keyInAnswer"
+        },
+        "what": "an output named like the key"
+      }
+    ],
+    "key": "ghp_0123456789abcdef",
+    "readRequest": "{\"now\":\"2026-11-24T12:00:00Z\",\"op\":\"read\",\"org\":\"acme\",\"plugin\":\"agency-plugin/1\",\"settings\":{},\"today\":\"2026-11-24\",\"unit\":\"app\"}"
+  },
   "pluginRuleItems": {
     "answers": [
       {
