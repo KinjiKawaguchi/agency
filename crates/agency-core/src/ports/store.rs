@@ -452,6 +452,10 @@ pub trait PluginStore {
     /// act again on every open breaking.
     fn rule_breakings(&self) -> Result<crate::plugins::breakings::RuleBreakings>;
     fn save_rule_breakings(&self, record: &crate::plugins::breakings::RuleBreakings) -> Result<()>;
+    /// Which plugin output each linked KPI takes its numbers from: none when none was ever kept, and an error when
+    /// one is kept that cannot be read, which must never be written over.
+    fn kpi_sources(&self) -> Result<crate::plugins::KpiSources>;
+    fn save_kpi_sources(&self, sources: &crate::plugins::KpiSources) -> Result<()>;
 }
 
 pub trait Store:
