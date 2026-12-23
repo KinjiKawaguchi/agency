@@ -51,7 +51,9 @@ async fn a_view_carries_the_tickets_only_to_a_runtime_that_lists_the_feature() {
         "a whole list says nothing of what it left out"
     );
 
+    // A runtime of its own: the one above answers from the view it kept, and would not call again.
     let longer = answering(DESCRIBE_ELSEWHERE);
+    let runtime = CommandRuntime::default();
     runtime.offer_tickets_elsewhere(&longer.team("app"), cut("app#7", 3));
     runtime.view(&longer.team("app")).await.unwrap();
     assert_eq!(asked(&longer)["ticketsElsewhereLeftOut"], 3);
