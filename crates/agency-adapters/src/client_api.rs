@@ -49,6 +49,7 @@ mod funding;
 mod guests;
 mod held_approvals;
 mod history;
+mod kpi_changes;
 mod members;
 mod metrics;
 mod orgs;
@@ -181,7 +182,7 @@ const ROUTES: &[Route] = &[
 ];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 28] = [
+const PARTS: [&[Route]; 29] = [
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -210,6 +211,7 @@ const PARTS: [&[Route]; 28] = [
     talk_custody_changes::ROUTES,
     held_approvals::ROUTES,
     page_libs::ROUTES,
+    kpi_changes::ROUTES,
 ];
 
 /// Every route behind the guard, as declared.
@@ -289,6 +291,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(talk_custody_changes::routes())
         .merge(held_approvals::routes())
         .merge(page_libs::routes())
+        .merge(kpi_changes::routes())
         .merge(test_routes())
         // After routing, for every route above: a local agent's write reaches only a route that declares it.
         .route_layer(middleware::from_fn(admission::confirm_local_agent))

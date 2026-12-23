@@ -93,6 +93,7 @@ fn held(kind: RootChangeKind) -> RootChangeRef {
         after: None,
         changes: vec![],
         custody: None,
+        new_kpi: None,
         what: String::new(),
         received_at: String::new(),
     }

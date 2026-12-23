@@ -55,6 +55,16 @@ internal fun keptControlRun(bases: List<String?>, id: String, sink: String, run:
     return withDiscarded(outcome, discarded)
 }
 
+/**
+ * What to say when the name sink was not reached at all, or null. It is given the lookups each control row of a name had. A name's sink is the test's own resolver, which the device's port 53 is sent
+ * to: when not one control's lookup arrived there, the rows of names measured nothing, and that is said apart from a row that lost its control, since the cause is the device's resolver or the
+ * redirect and not a row (agency#5365).
+ */
+internal fun unreachedNameSink(controlLookups: List<Int>): String? =
+    if (controlLookups.isEmpty() || controlLookups.any { it > 0 }) null else
+        "the name sink was not reachable at all: none of the ${controlLookups.size} controls of a name had a lookup at the test's resolver (port ${Resolver.PORT}), " +
+            "so no row of a name was measured; look at the emulator's resolver and the redirect of port 53, not at the rows"
+
 /** Which hits of a control row are its own and which are another row's or another kind's. */
 internal class Hits(val own: Boolean, val foreign: List<String>, val missing: List<String> = emptyList())
 

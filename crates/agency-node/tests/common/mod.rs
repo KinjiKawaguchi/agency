@@ -164,6 +164,11 @@ impl Running {
         self.opened.start_due_plugin_reads().unwrap()
     }
 
+    /// Starts the loop that starts the due reads, as `agency serve` does.
+    pub fn start_plugin_reads(&self) {
+        self.opened.start_plugin_reads();
+    }
+
     /// The node's HTTP app, to call without a socket (with a chosen peer address).
     pub fn app(&self) -> axum::Router {
         self.opened
