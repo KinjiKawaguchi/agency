@@ -76,11 +76,14 @@ public struct KpiCard: Equatable, Identifiable, Sendable {
     public let unit: Kpi.Unit
     /// The KPI itself, which entering a number for it needs.
     public let kpi: Kpi
+    /// The plugin the KPI takes its numbers from cannot give them now.
+    public let isSourceUnread: Bool
 
     /// - Parameter until: the period's last day, which a day in the same year is written without its year.
     public init(series: KpiSeries, until: String? = nil) {
         let kpi = series.kpi
         self.kpi = kpi
+        isSourceUnread = series.unread == true
         id = kpi.id
         label = kpi.label
         unit = kpi.unit
