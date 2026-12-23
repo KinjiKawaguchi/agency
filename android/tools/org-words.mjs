@@ -39,7 +39,18 @@ for (const language of ['en', 'ja']) {
   assert.equal(plugins.panel.rules(['x', 'y', 'z']), `${rulesPrefix}x${rulesSeparator}y${rulesSeparator}z${rulesSuffix}`)
   // A word with a count is given twice, for 1 (`.one`) and for any other count (`.many`), as `moreAbove` is: the app picks by the count.
   const counted = (key, word) => ({ [`${key}.one`]: word(1), [`${key}.many`]: word('{count}') })
+  // Words the approved organization mock draws and the web app does not have: the app's own.
+  const own = language === 'ja' ? {
+    'goal.below.title': '下の単位の目標', 'goal.below.none': 'なし', 'goal.below.count.one': '1 件', 'goal.below.count.many': '{count} 件',
+    'goal.noKpi.title': '目標は、組織で共有する KPI ごとに決めます',
+    'goal.noKpi.text': 'この組織には、KPI がまだありません。KPI（何を測るか）は組織全体で共有し、目標（いつまでに、いくつにするか）は単位ごとに決めます。',
+  } : {
+    'goal.below.title': 'Targets of the units below', 'goal.below.none': 'None', 'goal.below.count.one': '1 target', 'goal.below.count.many': '{count} targets',
+    'goal.noKpi.title': 'A target is set for each KPI the org shares',
+    'goal.noKpi.text': 'This org has no KPI yet. A KPI (what is measured) is shared by the whole org, and a target (which value, by when) is set for each unit.',
+  }
   const expected = {
+    ...own,
     'page.tabs.tasks': words.page.tabs.tasks, 'page.tabs.budget': words.page.tabs.budget, 'page.tabs.goal': words.page.tabs.goal, 'page.tabs.results': words.page.tabs.results,
     ...Object.fromEntries(['title', 'scope', 'empty.title', 'empty.text', 'noNumber'].map(key => [`results.${key}`, lookup(results, key)])),
     ...Object.fromEntries(['higher', 'lower', 'noNumbers', 'chartNoData', 'listed'].map(key => [`outcomes.${key}`, outcomes[key]])),

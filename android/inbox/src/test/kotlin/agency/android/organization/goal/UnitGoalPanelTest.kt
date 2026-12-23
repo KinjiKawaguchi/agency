@@ -4,6 +4,7 @@ import agency.android.client.organization.*
 import agency.android.inbox.InboxTheme
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,5 +53,33 @@ class UnitGoalPanelTest {
         show(goalChart().copy(kpis = emptyList(), units = goalChart().units.map { it.copy(targets = emptyList()) }), "product")
         compose.onNodeWithText("This unit has no targets yet").assertExists()
         compose.onNodeWithTag("goal-revenue").assertDoesNotExist()
+        compose.onNodeWithText("This org has no KPI yet.", substring = true).assertExists()
+        compose.onNodeWithText("A target is set for each KPI the org shares").assertExists()
+        compose.onNodeWithTag("goal-below-dev").assertDoesNotExist()
+    }
+
+    @Test fun eachUnitBelowSaysHowManyTargetsItHasAndOpens() {
+        var opened = emptyList<String>()
+        compose.setContent { InboxTheme { UnitGoalPanel(goalChart(), "product", onOpenBelow = { opened = opened + it }) } }
+        compose.onNodeWithText("Targets of the units below").assertExists()
+        compose.onNodeWithTag("goal-below-dev").assertTextContains("1 target")
+        compose.onNodeWithTag("goal-below-studio").assertTextContains("1 target")
+        // Only the units directly below: App is in Dev, Lab is beside Product.
+        compose.onNodeWithTag("goal-below-app").assertDoesNotExist()
+        compose.onNodeWithTag("goal-below-lab").assertDoesNotExist()
+        compose.onNodeWithTag("goal-below-dev").performClick()
+        compose.runOnIdle { assertEquals(listOf("dev"), opened) }
+    }
+
+    @Test fun aUnitBelowWithNoneOrSeveralTargetsSaysSo() {
+        show(goalChart(), "dev")
+        compose.onNodeWithTag("goal-below-app").assertTextContains("None")
+        val units = goalChart().units.map { if (it.id == "app") it.copy(targets = goalChart().units.first().targets) else it }
+        assertEquals(listOf(2), unitsBelowOf(goalChart().copy(units = units), "dev").map { it.targets })
+    }
+
+    @Test fun aUnitWithNoneBelowHasNoSuchList() {
+        show(goalChart(), "lab")
+        compose.onNodeWithText("Targets of the units below").assertDoesNotExist()
     }
 }

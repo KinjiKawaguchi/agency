@@ -1,4 +1,10 @@
 {
+  "goal.below.title": "Targets of the units below",
+  "goal.below.none": "None",
+  "goal.below.count.one": "1 target",
+  "goal.below.count.many": "{count} targets",
+  "goal.noKpi.title": "A target is set for each KPI the org shares",
+  "goal.noKpi.text": "This org has no KPI yet. A KPI (what is measured) is shared by the whole org, and a target (which value, by when) is set for each unit.",
   "page.tabs.tasks": "Tasks",
   "page.tabs.budget": "Budget",
   "page.tabs.goal": "Targets",
