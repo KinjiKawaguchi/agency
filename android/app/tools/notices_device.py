@@ -220,6 +220,16 @@ class Device:
         self.shell(f"input text {PIN}; input keyevent KEYCODE_ENTER")
         time.sleep(5)
 
+    def unlock_after_a_restart(self) -> None:
+        """The lock screen loses what is typed before it is up, so the PIN is typed again while the user's storage is locked: the app starts only once it is open."""
+        def is_open() -> bool:
+            state = self.shell("am get-started-user-state 0").strip()
+            if state == "RUNNING_LOCKED":
+                self.unlock()
+            return state == "RUNNING_UNLOCKED"
+
+        wait("the unlock after the restart", is_open, 120)
+
     def booted(self) -> None:
         self.run("wait-for-device", timeout=300)
 

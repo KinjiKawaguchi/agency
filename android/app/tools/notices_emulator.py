@@ -172,7 +172,7 @@ def main(app: Path, tests: Path, output: Path, adb: list[str]) -> int:
         device.booted()
         # Before the unlock, so that the app, which starts after it, is forked with the authority in its store.
         device.reach_the_node(ca, name)
-        device.unlock()
+        device.unlock_after_a_restart()
 
     try:
         device.reach_the_node(ca, name)
