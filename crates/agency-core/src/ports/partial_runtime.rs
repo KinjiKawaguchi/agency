@@ -39,7 +39,7 @@ pub trait PartialRuntime: Send + Sync {
     fn offer_tickets_elsewhere(
         &self,
         _team: &HostedTeam,
-        _elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere>,
+        _elsewhere: agency_proto::elsewhere::HandedElsewhere,
     ) {
     }
     /// A runtime that keeps nothing of what it is offered makes no read of the other teams for it.
@@ -259,7 +259,7 @@ impl<T: PartialRuntime> TeamRuntime for T {
     fn offer_tickets_elsewhere(
         &self,
         team: &HostedTeam,
-        elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere>,
+        elsewhere: agency_proto::elsewhere::HandedElsewhere,
     ) {
         PartialRuntime::offer_tickets_elsewhere(self, team, elsewhere)
     }
@@ -562,7 +562,7 @@ mod tests {
         fn offer_tickets_elsewhere(
             &self,
             _: &HostedTeam,
-            _: Vec<agency_proto::elsewhere::TicketElsewhere>,
+            _: agency_proto::elsewhere::HandedElsewhere,
         ) {
             self.note("ticketsElsewhere");
         }
@@ -626,7 +626,7 @@ mod tests {
         runtime.offer_definition(std::sync::Arc::new(definition));
         runtime.offer_figures(&team, "2026-12-01".into(), vec![]);
         runtime.offer_needs_below(&team, vec![]);
-        runtime.offer_tickets_elsewhere(&team, vec![]);
+        runtime.offer_tickets_elsewhere(&team, Default::default());
         assert_eq!(
             *offered.0.lock().expect("the offers"),
             ["definition", "figures", "needsBelow", "ticketsElsewhere"]

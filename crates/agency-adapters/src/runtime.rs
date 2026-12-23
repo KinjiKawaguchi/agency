@@ -303,7 +303,7 @@ type OfferedFigures = (String, Vec<KpiFigure>);
 type OfferedNeeds = Vec<agency_proto::needs::NeedsBelow>;
 
 /// What the node offered for a team of the tickets the live sessions of the org's other teams work on.
-type OfferedElsewhere = Vec<agency_proto::elsewhere::TicketElsewhere>;
+type OfferedElsewhere = agency_proto::elsewhere::HandedElsewhere;
 
 /// What the node says with a team's `view` beyond the call itself: each part is the node's word, so a view that carries any of them
 /// carries the node's proof when the runtime asks for it.
@@ -319,6 +319,22 @@ impl NodeWord {
     /// Whether it says anything the node vouches for: `asOf` goes only with the figures.
     fn is_some(&self) -> bool {
         self.figures.is_some() || self.below.is_some() || self.elsewhere.is_some()
+    }
+}
+
+/// The two members of `view` that say the tickets worked on elsewhere: the list, and, only when it was cut, how many it left out.
+fn wire_of(
+    elsewhere: Option<OfferedElsewhere>,
+) -> (
+    Option<Vec<agency_proto::elsewhere::TicketElsewhere>>,
+    Option<u32>,
+) {
+    match elsewhere {
+        Some(handed) => (
+            Some(handed.tickets),
+            (handed.left_out > 0).then_some(handed.left_out),
+        ),
+        None => (None, None),
     }
 }
 
@@ -590,7 +606,7 @@ impl Inner {
         }
         let held = self.elsewhere.lock().ok()?;
         held.get(&(team.org.clone(), team.team.clone()))
-            .filter(|elsewhere| !elsewhere.is_empty())
+            .filter(|elsewhere| !elsewhere.tickets.is_empty())
             .cloned()
     }
 
@@ -615,6 +631,7 @@ impl Inner {
                 elsewhere: self.elsewhere_for(team, &described),
             };
             let call_with = |word: NodeWord| {
+                let (tickets_elsewhere, tickets_elsewhere_left_out) = wire_of(word.elsewhere);
                 request(
                     team,
                     RuntimeCall::View {
@@ -623,7 +640,8 @@ impl Inner {
                         as_of: word.as_of,
                         figures: word.figures,
                         needs_members_below: word.below,
-                        tickets_elsewhere: word.elsewhere,
+                        tickets_elsewhere,
+                        tickets_elsewhere_left_out,
                     },
                 )
             };
