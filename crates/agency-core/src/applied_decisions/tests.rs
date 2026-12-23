@@ -91,6 +91,22 @@ fn a_comment_ends_no_wait_and_starts_none_again() {
 }
 
 #[test]
+fn a_judgement_in_words_alone_decides_though_the_request_has_options() {
+    let judged = |thread: &[Message]| {
+        let mut pending = request(true, thread);
+        pending.answer_with.kind = EnvelopeKind::Judge;
+        asked_at(&pending, None)
+    };
+    assert_eq!(judged(&[]), at("2026-11-23T08:00:00Z"));
+    // Words with no option picked were a judgement too, so what came back after them starts the next wait.
+    let came_back = [
+        Comment("2026-11-23T09:00:00Z"),
+        Team("2026-11-23T10:00:00Z"),
+    ];
+    assert_eq!(judged(&came_back), at("2026-11-23T10:00:00Z"));
+}
+
+#[test]
 fn words_on_a_request_without_options_are_its_decision() {
     assert_eq!(
         asked_at(&request(false, &[]), None),

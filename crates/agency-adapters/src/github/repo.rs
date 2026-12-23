@@ -9,7 +9,9 @@ use super::gh::{Gh, GhError};
 use super::runs::default_branch;
 use super::Repo;
 use agency_core::ports::{Behind, OpenIssues, OpenRequest, ReleaseCut, RepoFacts};
+use agency_proto::client_version::is_version;
 use agency_proto::clock::{self, OffsetDateTime};
+use std::collections::BTreeMap;
 
 /// A tag as it goes into a request path: what a release tag is made of, and nothing else.
 fn is_tag(tag: &str) -> bool {
@@ -179,7 +181,28 @@ pub async fn repo_facts(
     })
 }
 
-/// The most repositories asked for at once, before a count over several.
+/// The repository Agency itself is released from.
+const AGENCY: Repo<'static> = Repo {
+    host: None,
+    owner: "KinjiKawaguchi",
+    name: "agency",
+};
+
+/// When GitHub published each of the latest releases of Agency's nodes (a tag `vMAJOR.MINOR.PATCH`; the apps' releases
+/// have tags of other forms), by release.
+pub async fn releases_published(gh: &dyn Gh) -> Result<BTreeMap<String, OffsetDateTime>, GhError> {
+    let path = format!("repos/{}/releases?per_page=100", AGENCY.full_name());
+    let jq = ".[] | select(.draft | not) | [.tag_name, .published_at] | @tsv";
+    let args = AGENCY.api([path.as_str(), "--jq", jq].map(String::from).to_vec());
+    let listed = read_releases(&gh.run(&args).await?, OffsetDateTime::UNIX_EPOCH);
+    let of_node = |one: ReleaseCut| {
+        let release = one.tag.strip_prefix('v')?.to_owned();
+        is_version(&release).then_some((release, one.published_at))
+    };
+    Ok(listed.into_iter().filter_map(of_node).collect())
+}
+
+/// The most repositories asked about at once, before their open issues are counted.
 const LOOKS_AT_ONCE: usize = 5;
 
 /// Fails unless the login is shown `repo` under that name. It is asked of the repository itself, which spends none
@@ -196,9 +219,26 @@ async fn is_there(gh: &dyn Gh, repo: &Repo<'_>) -> Result<(), GhError> {
     is_it.then_some(()).ok_or(GhError::Failed)
 }
 
+/// Fails unless the login reads the issues of `repo`: it may see a repository and not its issues (a fine-grained
+/// token grants the two apart). One item of them is asked of the repository, which spends no search either.
+async fn reads_issues(gh: &dyn Gh, repo: &Repo<'_>) -> Result<(), GhError> {
+    let path = format!("repos/{}/issues?per_page=1", repo.full_name());
+    let args = repo.api([path.as_str(), "--jq", "length"].map(String::from).to_vec());
+    gh.run(&args).await.map(drop)
+}
+
+/// What is asked of a repository before the search that counts it.
+async fn look_at(gh: &dyn Gh, repo: &Repo<'_>, is_one_of_several: bool) -> Result<(), GhError> {
+    // A search of one repository that is not there is refused by GitHub itself.
+    if is_one_of_several {
+        is_there(gh, repo).await?;
+    }
+    reads_issues(gh, repo).await
+}
+
 /// The open issues of `repos`, which are on one host, and those of them opened before `opened_before`. A search
-/// over several repositories leaves out one it cannot show and answers for the rest, so each of several is asked
-/// for first: a count is never too low in silence.
+/// leaves out a repository whose issues it may not show and answers for the rest, so each is asked about first:
+/// a count is never too low in silence.
 pub async fn open_issues(
     gh: &dyn Gh,
     repos: &[Repo<'_>],
@@ -206,11 +246,10 @@ pub async fn open_issues(
 ) -> Result<OpenIssues, GhError> {
     // A search that names no repository would count the issues of all of GitHub.
     let first = repos.first().ok_or(GhError::Failed)?;
-    if repos.len() > 1 {
-        for some in repos.chunks(LOOKS_AT_ONCE) {
-            let looks = some.iter().map(|repo| is_there(gh, repo));
-            futures_util::future::try_join_all(looks).await?;
-        }
+    let is_one_of_several = repos.len() > 1;
+    for some in repos.chunks(LOOKS_AT_ONCE) {
+        let looks = some.iter().map(|repo| look_at(gh, repo, is_one_of_several));
+        futures_util::future::try_join_all(looks).await?;
     }
     let all = count_open_args(first, repos, None);
     let older = count_open_args(first, repos, Some(opened_before));

@@ -25,7 +25,9 @@ pub use delivery_days_source::{
 pub use development_source::{DevelopmentSource, NotRead, TeamNumbers, TeamReading, UnitUnknown};
 pub use diagnostics::{Appended, DiagnosticStore, NotAppended};
 pub use keys::{RootKeys, RootSigner, SequencerKeys, UnitMark};
-pub use node_numbers_source::{LimitDay, NodeNumbersSource, WeeklyLimit};
+pub use node_numbers_source::{
+    ArrivalDay, LimitDay, NodeNumbersSource, ReleaseArrivals, WeeklyLimit,
+};
 pub use notices::{Journal, Notifier};
 pub use partial_runtime::PartialRuntime;
 pub use peers::{DefinitionAccess, PeerError, Peers, ViewRead};
@@ -39,7 +41,7 @@ pub use store::{
     AboutStore, AgentKeyStore, AppliedLog, AuditStore, BoundReaderStore, ClaimStore,
     ClientsSeenStore, ConversationStore, DecisionLogStore, DeviceRequestStore, GuestStore,
     InviteStore, OrgStore, OutboxBell, OutboxStore, OutcomeStore, OwnOriginStore, PendingRootStore,
-    PluginStore, PushStore, ReplicaStore, ShipLedger, ShipRecord, Store,
+    PluginStore, PushStore, ReleaseStore, ReplicaStore, ShipLedger, ShipRecord, Store,
 };
 
 pub trait Clock: Send + Sync {

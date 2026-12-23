@@ -1,9 +1,10 @@
 //! The plugin "node numbers" ("Node numbers" of "The plugins built into the node" in docs/protocol.md): the numbers of
 //! the node as a whole, as outputs a KPI can take its numbers from. It is given those by a `NodeNumbersSource` and
 //! nothing else of the node: it connects to no origin, holds no key, reads no file and nothing of any unit.
-use super::development_words::Language;
+use super::development_words::{time_words, Language};
 use agency_core::ports::{
-    BuiltInKey, BuiltInPlugin, LimitDay, NodeNumbersSource, PluginFailure, WeeklyLimit,
+    ArrivalDay, BuiltInKey, BuiltInPlugin, LimitDay, NodeNumbersSource, PluginFailure,
+    ReleaseArrivals, WeeklyLimit,
 };
 use agency_proto::explanation::Part;
 use agency_proto::outcome::KpiUnit;
@@ -16,6 +17,7 @@ use std::sync::Arc;
 
 pub const ID: &str = "agency-node";
 const WEEKLY_LIMIT: &str = "weekly-limit-used";
+const RELEASE_ARRIVAL: &str = "release-arrival-seconds";
 
 pub struct NodeNumbersPlugin {
     source: Arc<dyn NodeNumbersSource>,
@@ -41,6 +43,64 @@ fn numbers(days: &[LimitDay]) -> Vec<PluginNumber> {
             })
         })
         .collect()
+}
+
+fn arrival_numbers(arrivals: &ReleaseArrivals) -> Vec<PluginNumber> {
+    let ReleaseArrivals::Read(days) = arrivals else {
+        return vec![];
+    };
+    days.iter()
+        .filter_map(|day| {
+            Some(PluginNumber {
+                output: id(RELEASE_ARRIVAL),
+                date: day.date.clone(),
+                value: TargetValue::parse(&day.seconds.to_string()).ok()?,
+            })
+        })
+        .collect()
+}
+
+/// The last day releases arrived on, or why none is known.
+fn arrival_parts(arrivals: &ReleaseArrivals, language: Language) -> Vec<Part> {
+    let days: &[ArrivalDay] = match arrivals {
+        ReleaseArrivals::Read(days) => days,
+        ReleaseArrivals::NotRead => {
+            return text(
+                "How long releases took to reach your nodes could not be read.",
+                "release がノードに届くまでの時間は、読み取れませんでした。",
+                language,
+            )
+        }
+        // The panel says it once, for the limit.
+        ReleaseArrivals::NotTheTopUnit => return vec![],
+    };
+    let Some(latest) = days.last() else {
+        return text(
+            "No release is known to have reached your nodes yet.",
+            "ノードに届いたと分かる release は、まだありません。",
+            language,
+        );
+    };
+    let date = latest.date.as_str();
+    let (title, columns, row) = match language {
+        Language::English => (
+            format!("Releases that reached your nodes on {date}"),
+            ["Releases", "Median time from a release"],
+            latest.releases.to_string(),
+        ),
+        Language::Japanese => (
+            format!("{date} にノードに届いた release"),
+            ["release の数", "公開からの時間の中央値"],
+            latest.releases.to_string(),
+        ),
+    };
+    vec![Part::Table {
+        title: Some(title),
+        columns: columns.map(str::to_owned).to_vec(),
+        rows: vec![vec![row, time_words(latest.seconds, language)]],
+        recommended: None,
+        tones: None,
+    }]
 }
 
 fn text(english: &str, japanese: &str, language: Language) -> Vec<Part> {
@@ -107,7 +167,7 @@ impl BuiltInPlugin for NodeNumbersPlugin {
     }
 
     fn reads(&self) -> &str {
-        "The share of the weekly usage limit used, from the readings this node's collector takes of its funding sources. The whole node's number, for a top unit."
+        "The share of the weekly usage limit used, from the readings this node's collector takes of its funding sources, and how long releases of Agency took to reach your nodes, from when they first ran them and GitHub's dates of the releases. The whole node's numbers, for a top unit."
     }
 
     fn key_count(&self) -> usize {
@@ -120,11 +180,18 @@ impl BuiltInPlugin for NodeNumbersPlugin {
             version: Some("1".to_owned()),
             settings: vec![],
             rules: vec![],
-            outputs: vec![OutputSpec {
-                id: id(WEEKLY_LIMIT),
-                label: "Weekly usage limit used".to_owned(),
-                unit: KpiUnit::Percent,
-            }],
+            outputs: vec![
+                OutputSpec {
+                    id: id(WEEKLY_LIMIT),
+                    label: "Weekly usage limit used".to_owned(),
+                    unit: KpiUnit::Percent,
+                },
+                OutputSpec {
+                    id: id(RELEASE_ARRIVAL),
+                    label: "Time from a release to your nodes".to_owned(),
+                    unit: KpiUnit::Seconds,
+                },
+            ],
         }
     }
 
@@ -133,20 +200,28 @@ impl BuiltInPlugin for NodeNumbersPlugin {
         request: &ReadRequest,
         _keys: &[BuiltInKey],
     ) -> Result<Vec<u8>, PluginFailure> {
-        let read = self
-            .source
-            .weekly_limit(&request.org, &request.unit)
-            .await
-            .map_err(|_| PluginFailure::Failed)?;
-        let given = match &read {
+        let (read, arrivals) = futures_util::future::join(
+            self.source.weekly_limit(&request.org, &request.unit),
+            self.source.release_arrivals(&request.org, &request.unit),
+        )
+        .await;
+        let read = read.map_err(|_| PluginFailure::Failed)?;
+        let arrivals = arrivals.map_err(|_| PluginFailure::Failed)?;
+        let mut given = match &read {
             WeeklyLimit::Read(days) => numbers(days),
             WeeklyLimit::NotTheTopUnit => vec![],
         };
+        given.extend(arrival_numbers(&arrivals));
+        let panel = |language| {
+            let mut shown = parts(&read, language);
+            shown.extend(arrival_parts(&arrivals, language));
+            shown
+        };
         let answer = json!({
-            "parts": parts(&read, Language::English),
+            "parts": panel(Language::English),
             "measures": [],
             "numbers": given,
-            "translations": { "ja": parts(&read, Language::Japanese) },
+            "translations": { "ja": panel(Language::Japanese) },
         });
         serde_json::to_vec(&answer).map_err(|_| PluginFailure::Failed)
     }

@@ -13,6 +13,7 @@ use agency_core::ports::{Behind, DeliveryError, DeliverySource, OpenIssues, Repo
 use agency_proto::clock::OffsetDateTime;
 use agency_proto::evaluation::split_repository;
 use async_trait::async_trait;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 pub use cache::CachedDelivery;
@@ -115,6 +116,15 @@ impl DeliverySource for GithubDelivery {
         repo::repo_facts(self.gh.as_ref(), &repo, since, request_label)
             .await
             .map_err(|error| fail(host, error))
+    }
+
+    async fn releases_published_within(
+        &self,
+        _wait: std::time::Duration,
+    ) -> Result<BTreeMap<String, OffsetDateTime>, DeliveryError> {
+        repo::releases_published(self.gh.as_ref())
+            .await
+            .map_err(|error| fail(None, error))
     }
 
     async fn open_issues(

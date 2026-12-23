@@ -91,6 +91,7 @@ pub mod read_auth;
 pub mod readings;
 pub mod recovery;
 pub mod recovery_key_state;
+pub mod releases;
 pub mod reorganize;
 pub mod routes;
 mod seat_links;

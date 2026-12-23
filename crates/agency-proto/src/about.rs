@@ -38,6 +38,19 @@ pub struct Contracts {
     pub client_api: ClientApiRange,
 }
 
+/// A release a node ran, and when it first did.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReleaseRun {
+    /// `MAJOR.MINOR.PATCH`.
+    pub release: String,
+    pub first_ran_at: String,
+}
+
+/// The most releases a node says it ran: its latest.
+pub const MAX_RELEASE_RUNS: usize = 10;
+
 /// `GET /api/about` and `GET /fed/v1/orgs/<org>/about`. The federation answer never has `oldestApp`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -63,6 +76,10 @@ pub struct About {
     /// has a sign-out: a node that lists `signOut` and leaves it out has none. The federation answer never does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sign_out: Option<String>,
+    /// The latest releases the node ran, and when it first ran each. Only the federation answer carries it; a node
+    /// that leaves it out has not said, which is not that it ran none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release_runs: Option<Vec<ReleaseRun>>,
 }
 
 /// The commit a node's binary was built from.
@@ -127,6 +144,12 @@ impl About {
             || !floor
                 .into_iter()
                 .all(|(platform, version)| is_text(platform) && is_text(version))
+            || self.release_runs.iter().any(|runs| {
+                runs.len() > MAX_ENTRIES
+                    || !runs
+                        .iter()
+                        .all(|run| is_text(&run.release) && is_text(&run.first_ran_at))
+            })
         {
             return Err("sent an answer beyond the limits".into());
         }
@@ -154,6 +177,7 @@ impl About {
             oldest_app: None,
             build: None,
             sign_out: None,
+            release_runs: None,
         }
     }
 
@@ -774,6 +798,28 @@ mod tests {
         assert!(with(longest + "a").check().is_err());
         assert!(with(String::new()).check().is_err());
         assert!(with("/s?a\nb".into()).check().is_err());
+    }
+
+    #[test]
+    fn the_releases_a_node_ran_are_kept_within_the_limits_and_left_out_when_it_says_none() {
+        let with = |count: usize, release: &str| {
+            let run = ReleaseRun {
+                release: release.into(),
+                first_ran_at: "2026-11-24T12:00:00Z".into(),
+            };
+            About {
+                release_runs: Some(vec![run; count]),
+                ..About::of_release("0.3.0")
+            }
+        };
+        assert_eq!(with(MAX_ENTRIES, "0.3.0").check(), Ok(()));
+        assert!(with(MAX_ENTRIES + 1, "0.3.0").check().is_err());
+        assert!(with(1, "").check().is_err());
+        assert!(with(1, "0.3\n0").check().is_err());
+        let silent = serde_json::to_value(About::of_release("0.3.0")).unwrap();
+        assert!(silent.get("releaseRuns").is_none(), "{silent}");
+        let said = serde_json::to_value(with(1, "0.3.0")).unwrap();
+        assert_eq!(said["releaseRuns"][0]["firstRanAt"], "2026-11-24T12:00:00Z");
     }
 
     #[test]
