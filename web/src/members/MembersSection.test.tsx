@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
+import { phoneWidth } from '../test/phoneWidth'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 
@@ -173,11 +174,33 @@ describe('the owner’s members, in the settings', () => {
       asked.push(new URL(request.url, 'http://mock.local').pathname)
       return node.handle(request)
     })
+    // A phone's width, where the list is the whole screen: beside the list the devices would be open, which ask what
+    // the node says of itself to rename a device, as a guest may (docs/protocol.md).
+    const restore = phoneWidth()
+    try {
+      renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+      await otherRow()
+      expect(membersRow()).not.toBeInTheDocument()
+      expect(asked.some((path) => path.endsWith('/members'))).toBe(false)
+      expect(asked).not.toContain('/api/about')
+    } finally {
+      restore()
+    }
+  })
+
+  it('reads no members for a hosted member, even once the node has said what it takes', async () => {
+    const node = createTestNode({ members: true, deviceRename: true, guest: { member: 'dave', label: 'Dave' } })
+    const asked: string[] = []
+    const client = createApiClient((request) => {
+      asked.push(new URL(request.url, 'http://mock.local').pathname)
+      return node.handle(request)
+    })
     renderApp({ path: '/settings?item=members', node, client, enrolled: true })
-    await otherRow()
+    // The devices beside the list have read what the node says of itself, to rename one: that answer is now in the cache
+    // the rows' access reads.
+    expect((await screen.findAllByRole('button', { name: /^Rename / })).length).toBeGreaterThan(0)
     expect(membersRow()).not.toBeInTheDocument()
     expect(asked.some((path) => path.endsWith('/members'))).toBe(false)
-    expect(asked).not.toContain('/api/about')
   })
 
   it('says it in Japanese', async () => {
