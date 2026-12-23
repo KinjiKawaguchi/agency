@@ -297,7 +297,7 @@ pub(crate) fn is_party(body: &OrgDefinition, id: &Id) -> bool {
         || body.agents().iter().any(|one| &one.id == id)
 }
 
-pub(crate) fn check_agent_unit(body: &OrgDefinition, unit: &Option<Id>) -> Result<()> {
+pub(crate) fn check_unit_exists(body: &OrgDefinition, unit: &Option<Id>) -> Result<()> {
     match unit {
         Some(unit) if !body.is_unit_id_taken(unit) => Err(not_found("unit", unit, &body.org)),
         _ => Ok(()),
@@ -316,7 +316,7 @@ pub fn add_agent(node: &Node, org: &Id, agent: Agent) -> Result<SignedOrg> {
                 ),
             ));
         }
-        check_agent_unit(body, &agent.unit)?;
+        check_unit_exists(body, &agent.unit)?;
         check_agent_label(body, &agent.label)?;
         let mut agents = body.agents().to_vec();
         agents.push(agent);
@@ -336,7 +336,7 @@ pub fn change_agent(node: &Node, org: &Id, id: &Id, change: AgentChange) -> Resu
         let renamed = change.label.is_some();
         agent.label = change.label.unwrap_or_else(|| agent.label.clone());
         agent.unit = change.unit.unwrap_or_else(|| agent.unit.clone());
-        check_agent_unit(body, &agent.unit)?;
+        check_unit_exists(body, &agent.unit)?;
         if renamed {
             check_agent_label(body, &agent.label)?;
         }
