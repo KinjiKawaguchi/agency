@@ -9,7 +9,7 @@ import type { KpiUnitName } from "./KpiUnitName.js";
  * The body of `POST /api/orgs/<org>/kpis`: a KPI the org starts to state, with what `agency kpi-add` takes. Whether
  * a team is shown its number is not asked here: it is not.
  */
-export type KpiInput = { id: Id, label: string, kind: KpiKind, unit: KpiUnitName,
+export type KpiInput = { id: Id, label: string, kind: KpiKind, unit: KpiUnitName, 
 /**
  * The ISO 4217 code of a money KPI, and of no other.
  */

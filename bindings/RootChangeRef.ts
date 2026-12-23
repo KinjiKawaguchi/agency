@@ -80,11 +80,11 @@ changes?: Array<string>,
 /**
  * The custodies a `setTalkCustody` lets write to the agents of `team`.
  */
-custody?: Array<Custody>,
+custody?: Array<Custody>, 
 /**
  * The KPI an `addKpi` states, whole.
  */
-newKpi?: Kpi,
+newKpi?: Kpi, 
 /**
  * What it changes, in English words: "add member carol (Carol)", "add device iPhone for bob".
  */
