@@ -2,6 +2,7 @@ package agency.android.client.organization.plugins
 
 import agency.android.client.inbox.*
 import agency.android.client.node.*
+import agency.android.client.organization.OrganizationClient
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -19,6 +20,17 @@ class PluginWriteClientTest {
         assertEquals(PluginWrite.Failed(Failure.INVALID_INPUT), f.client.attach("../acme", "app", "p", AttachInput()))
         assertEquals(PluginWrite.Failed(Failure.INVALID_INPUT), f.client.detach("acme", "app", "p/../x"))
         assertTrue(guest.calls.isEmpty() && f.calls.isEmpty())
+    }
+
+    @Test fun aNoticeAndARequestAreOfferedOnlyWhereTheNodeListsRuleActions() {
+        val channel = object : WriteChannel {
+            override fun session() = NodeResponse(200, "{}")
+            override fun send(method: HttpMethod, path: String, token: String, body: String?) = NodeResponse(204, "")
+        }
+        fun offers(capabilities: Set<String>) = OrganizationClient(capabilities, Me(Account("owner", "Owner"), emptyList(), emptyList(), false), channel) { NodeResponse(200, "{}") }
+            .unitPage.pluginWrites!!.offersRuleActions
+        assertTrue(offers(setOf("plugins", "ruleActions")))
+        assertFalse(offers(setOf("plugins")))
     }
 
     @Test fun anAddSendsNothingButBraces() {

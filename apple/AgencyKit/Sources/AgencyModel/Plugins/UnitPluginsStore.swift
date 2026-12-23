@@ -63,6 +63,8 @@ public final class UnitPluginsStore {
     public private(set) var catalog: Catalog = .loading
     /// The Access session ended: the sign-in has to run again before anything else works.
     public private(set) var needsSignIn = false
+    /// Whether the node lists `ruleActions`: only then does it take `notify` and `request` for what a broken rule does, so only then are they offered. False until the node has said.
+    public private(set) var offersRuleActions = false
 
     /// A unit of an org: ids are only unique inside an org.
     public struct UnitKey: Hashable, Sendable {
@@ -89,10 +91,12 @@ public final class UnitPluginsStore {
         guard orgs[org]?.isRefused != true, readingOrgs.insert(org).inserted else { return }
         defer { readingOrgs.remove(org) }
         do {
-            guard try await source.about().has(.plugins) else {
+            let about = try await source.about()
+            guard about.has(.plugins) else {
                 orgs[org] = OrgEntry(isRefused: true)
                 return
             }
+            offersRuleActions = about.has(.ruleActions)
             let answer = try await source.orgPlugins(org: org)
             needsSignIn = false
             orgs[org] = OrgEntry(answer: answer)
@@ -115,10 +119,12 @@ public final class UnitPluginsStore {
         guard units[key]?.isRefused != true, readingUnits.insert(key).inserted else { return }
         defer { readingUnits.remove(key) }
         do {
-            guard try await source.about().has(.plugins) else {
+            let about = try await source.about()
+            guard about.has(.plugins) else {
                 units[key] = UnitEntry(isRefused: true)
                 return
             }
+            offersRuleActions = about.has(.ruleActions)
             let answer = try await source.unitPlugins(org: org, unit: unit)
             needsSignIn = false
             units[key] = UnitEntry(answer: answer)
@@ -186,6 +192,12 @@ public final class UnitPluginsStore {
     public var attachable: [PluginEntry] {
         guard case .list(let plugins) = catalog else { return [] }
         return PanelRules.attachable(plugins)
+    }
+
+    /// The settings a plugin describes, once the node has said what it can run: none before that, and none for a plugin it does not list.
+    public func specs(of plugin: String) -> [SettingSpec] {
+        guard case .list(let plugins) = catalog else { return [] }
+        return plugins.first { $0.id == plugin }?.settings ?? []
     }
 
     /// Attaches a plugin to a unit with the plugin's own defaults, and reads the unit's panels and the org's marks again. Answers what went wrong, or `nil`.

@@ -220,6 +220,10 @@ mod tests {
                     "only the node's owner approves a draft of the org"
                 ),
                 (
+                    "POST /api/orgs/{org}/kpis".to_owned(),
+                    "only the node's owner adds a KPI"
+                ),
+                (
                     "POST /api/orgs/{org}/outcomes/observations".to_owned(),
                     numbers
                 ),

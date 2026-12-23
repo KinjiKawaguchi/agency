@@ -43,6 +43,7 @@ android {
         targetSdk = 36
         versionName = releaseVersion
         versionCode = releaseCode.toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -59,6 +60,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     packaging { jniLibs.useLegacyPackaging = false }
+    sourceSets {
+        // The reading of the written patterns is shared by the unit tests and the test on a device, whose APK carries the main sources it reads.
+        named("test") { kotlin.directories.add("src/sharedTest/kotlin") }
+        named("androidTest") {
+            kotlin.directories.add("src/sharedTest/kotlin")
+            assets.directories.addAll(listOf("src/main/kotlin", "../inbox/src/main/kotlin", "../client/src/main/kotlin"))
+        }
+    }
     testOptions.unitTests.isIncludeAndroidResources = true
     testOptions.unitTests.all { test ->
         test.systemProperty("agency.fixtures", rootProject.file("../testdata").absolutePath)
@@ -106,4 +115,6 @@ dependencies {
     testRuntimeOnly("net.java.dev.jna:jna:5.19.1@jar")
     robolectricSdk("org.robolectric:android-all-instrumented:15-robolectric-14663667-2-i7")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
 }

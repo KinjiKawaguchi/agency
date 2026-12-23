@@ -62,6 +62,15 @@ broken_config() {
   [ "$status" -eq 1 ] || fail "$1: wanted a failure, got $status: $output"
   case "$output" in *"$3"*) ;; *) fail "$1: the output does not hold '$3': $output" ;; esac
 }
+# broken_notarize <what is wrong> <sed script> <text the output must hold>: the same for the script that signs the macOS build.
+broken_notarize() {
+  fresh_root
+  sed -i "$2" "$place/root/scripts/release/notarize-macos.sh"
+  if cmp -s scripts/release/notarize-macos.sh "$place/root/scripts/release/notarize-macos.sh"; then fail "$1: the change did not apply"; return; fi
+  run
+  [ "$status" -eq 1 ] || fail "$1: wanted a failure, got $status: $output"
+  case "$output" in *"$3"*) ;; *) fail "$1: the output does not hold '$3': $output" ;; esac
+}
 # spawn <command> [argument...]: runs the case in the background, in a place of its own, when fewer than $jobs_at_once are running.
 spawn() {
   mine || return 0
@@ -76,7 +85,7 @@ fresh_root() {
   mkdir -p "$place/root/.github/workflows"
   cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/release-sbom.yml .github/workflows/release-android.yml .github/workflows/android-play-internal.yml .github/workflows/release-resolve-ref.yml .github/workflows/main.yml .github/workflows/release-desktop.yml .github/workflows/release-snapshot.yml .github/workflows/pr.yml "$place/root/.github/workflows/"
   mkdir -p "$place/root/scripts/release"
-  cp scripts/release/open-snapshot-pr.sh "$place/root/scripts/release/"
+  cp scripts/release/open-snapshot-pr.sh scripts/release/notarize-macos.sh "$place/root/scripts/release/"
   cp release-please-config.json "$place/root/"
 }
 run() { status=0; output="$("$check_script" "$place/root" 2>&1)" || status=$?; }
@@ -140,6 +149,29 @@ spawn broken "the unsigned macOS build names an environment" release.yml '/^  ma
 spawn broken "the unsigned macOS build reads a secret" release.yml '/^  macos:/,/^  macos-signed:/ s|^          ref: |          token: ${{ secrets.NOTARY_KEY_ID }}\n          ref: |' "'macos' job of release.yml reads a secret"
 # shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "a secret of the notarization is not passed" release.yml 's|NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}|NOTARY_KEY_ID: ${{ secrets.OTHER_KEY_ID }}|' "does not pass the secret NOTARY_KEY_ID"
+# The signing's secrets reach release.yml only when the call passes them, and an empty one stops the release.
+passed_not="does not pass release.yml the five secrets of the signing by name"
+declared_not="does not declare the five secrets of the signing under on.workflow_call.secrets"
+for secret in MACOS_CERT_P12_BASE64 MACOS_CERT_PASSWORD NOTARY_KEY_P8_BASE64 NOTARY_KEY_ID NOTARY_ISSUER_ID; do
+  spawn broken "the call does not pass $secret" release-please.yml "/^      $secret: /d" "$passed_not"
+  spawn broken "release.yml does not require $secret" release.yml "/^      $secret:\$/{n;s|required: true|required: false|}" "$declared_not"
+  spawn broken_notarize "the signing script does not ask for $secret" "s|^\(names=(.*\)$secret|\1|" "does not fail, as written, when any of the five secrets is empty"
+done
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the call hands release.yml every secret in place of the five names" release-please.yml '/^  builds:/,/^  snapshot:/{s|^    secrets:$|    secrets: inherit|;/^      [A-Z0-9_]*: \${{ secrets\./d}' "$passed_not"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the call passes another secret under a name" release-please.yml 's|NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}|NOTARY_KEY_ID: ${{ secrets.OTHER_KEY_ID }}|' "$passed_not"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the call passes a secret more than the five" release-please.yml '/^  builds:/,/^  snapshot:/ s|^    secrets:$|    secrets:\n      OTHER: ${{ secrets.OTHER }}|' "$passed_not"
+spawn broken "release.yml declares no secret for its caller" release.yml '/^  workflow_call:/,/^  pull_request:/{/^    secrets:$/,/^        required: true$/d}' "$declared_not"
+# shellcheck disable=SC2016  # the text is the script's
+spawn broken_notarize "the signing script leaves the binary unsigned and ends well when none of the secrets is set" 's|^if \[ "\${#missing\[@\]}" -gt 0 \]; then$|if [ "${#missing[@]}" -eq 5 ]; then exit 0; fi\n\&|' "exit 0"
+# shellcheck disable=SC2016  # the text is the script's
+spawn broken_notarize "the signing script ends well when a secret is empty" '/^if \[ "\${#missing/,/^fi$/ s|exit 1|exit 0|' "does not fail, as written, when any of the five secrets is empty"
+
+# attach and publish run only when what they need has passed.
+spawn broken "attach runs after a failed build too" release.yml "/^  attach:/,/^    steps:/ s|^    if: inputs.tag != ''\$|    if: always() \&\& inputs.tag != ''|" "'attach' job of release.yml does not run only for a tag"
+spawn broken "publish runs after a failed attach too" release.yml "/^  publish:/,/^    steps:/ s|^    if: inputs.tag != ''\$|    if: inputs.tag != '' \|\| always()|" "'publish' job of release.yml does not run only for a tag"
 spawn broken "the signed macOS build does not notarize" release.yml 's|run: scripts/release/notarize-macos.sh target/release/agency|run: true|' "does not sign and notarize the node (scripts/release/notarize-macos.sh)"
 spawn broken "the signed macOS build packs before it notarizes" release.yml '/^  macos-signed:/,/^  sbom:/{s|run: scripts/release/notarize-macos.sh target/release/agency|run: true|;s|\(scripts/release/package.sh target/release/agency macos arm64 dist --release\)|\1\n          scripts/release/notarize-macos.sh target/release/agency|}' "does not sign and notarize the node before it packs it"
 spawn broken "the signed macOS build does not pack with --release" release.yml 's| dist --release$| dist|' "does not pack a release's build with --release"

@@ -11,8 +11,7 @@
 #   NOTARY_KEY_ID           that key's id
 #   NOTARY_ISSUER_ID        the id of the issuer of the key
 #
-# With none of the five set the binary stays unsigned and the script says so (exit 0): the secrets are not there until the owner has made them. With
-# some of them set and not all, it fails and names the missing ones, since a release that was meant to be signed must not go out unsigned by a slip.
+# With any of the five empty it fails and names the missing ones (exit 1): it runs only for a release with a tag, which must not go out unsigned.
 # Otherwise: the certificate goes into a keychain made for this run, which is deleted at the end (the user's search list is put back); the binary is
 # signed with scripts/sign-macos.sh (hardened runtime, a secure timestamp), zipped, submitted with notarytool, and waited for. Anything but
 # "Accepted" is a failure (exit 1), with Apple's log of the submission. A bare binary cannot be stapled: a Mac that runs a notarized one asks Apple's
@@ -40,13 +39,9 @@ missing=()
 for name in "${names[@]}"; do
   [ -n "${!name:-}" ] || missing+=("$name")
 done
-if [ "${#missing[@]}" -eq "${#names[@]}" ]; then
-  say "no signing secrets are set, so the binary is not signed or notarized (the owner has not made them yet: docs/releasing.md, \"Signing and notarizing the macOS build\")."
-  summary "The macOS build is not signed or notarized: the secrets of the environment macos-signing are not set."
-  exit 0
-fi
 if [ "${#missing[@]}" -gt 0 ]; then
-  echo "notarize: some signing secrets are set and not all; missing: ${missing[*]}" >&2
+  echo "notarize: signing secrets are empty; missing: ${missing[*]} (docs/releasing.md, \"Signing and notarizing the macOS build\")" >&2
+  summary "The macOS build was not signed: these secrets of the environment macos-signing are empty: ${missing[*]}."
   exit 1
 fi
 

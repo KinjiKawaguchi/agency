@@ -31,7 +31,13 @@ internal class NoticeHomeFile(private val file: File) {
 }
 
 @Serializable
-private data class ToldFile(val account: String, val requests: List<String>, val devices: List<String>, val replies: Map<String, Long>)
+private data class ToldFile(
+    val account: String, val requests: List<String>, val devices: List<String>, val replies: Map<String, Long>,
+    /** Left out by an app that did not tell of held changes: what is there is then recorded and not told. */
+    val heldChanges: List<String>? = null,
+    /** Left out by an app that did not tell of team nodes: it told of none. */
+    val teamNodes: List<String> = emptyList(),
+)
 
 /** What was told, for one home node and account. A file that cannot be read is no record: the next read only records what is there. */
 internal class ToldFiles(private val file: File) {
@@ -39,10 +45,14 @@ internal class ToldFiles(private val file: File) {
 
     fun read(): Told? = try {
         file.readBounded()?.let { json.decodeFromString<ToldFile>(it) }?.let {
-            Told(it.account, it.requests.toSet(), it.devices.toSet(), it.replies)
+            Told(it.account, it.requests.toSet(), it.devices.toSet(), it.replies, it.heldChanges?.toSet(), it.teamNodes.toSet())
         }
     } catch (_: Exception) { null }
 
-    fun write(told: Told) = file.writeWhole(json.encodeToString(ToldFile(told.account, told.requests.sorted(), told.devices.sorted(), told.replies)))
+    fun write(told: Told) = file.writeWhole(
+        json.encodeToString(
+            ToldFile(told.account, told.requests.sorted(), told.devices.sorted(), told.replies, told.heldChanges?.sorted(), told.teamNodes.sorted()),
+        ),
+    )
     fun clear() { file.delete() }
 }

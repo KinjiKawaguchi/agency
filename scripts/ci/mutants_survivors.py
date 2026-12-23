@@ -23,6 +23,8 @@ issue and files no other:
 - a listed line is ticked when its file is gone at the head, when the run caught that line's own mutant, or when the run made mutants of that line and that
   mutant is not one of them (the line has no such mutant any more), the last two only for a file of which every planned mutant was listed (see
   `--selection`); a ticked line whose mutant survives again is unticked;
+- a listed line whose mutant the run could not confirm by the tests of the whole workspace is left as it is, ticked or not, unless that mutant also survived
+  or timed out: the run ran out of time, which says nothing of the tests;
 - a line the run made no mutant of is left as it is: a night makes mutants only of the lines `main` changed.
 
 An area with no open issue gets one, with the label, when it has a survivor. A night that judged nothing touches no issue.
@@ -40,7 +42,8 @@ from pathlib import Path
 from typing import Callable, NamedTuple
 
 MUTANT_NAME = re.compile(r'^(?P<file>[^:]+):(?P<line>\d+):(?P<column>\d+): (?P<change>.*)$')
-KINDS = {'MissedMutant': 'survived', 'Timeout': 'timed out', 'Unconfirmed': 'not confirmed by the tests of the whole workspace'}
+UNCONFIRMED = 'not confirmed by the tests of the whole workspace'
+KINDS = {'MissedMutant': 'survived', 'Timeout': 'timed out', 'Unconfirmed': UNCONFIRMED}
 CAUGHT = ('CaughtMutant', 'Unviable')
 WEB_KINDS = {'Survived': 'survived', 'Timeout': 'timed out'}
 WEB_CAUGHT = ('Killed', 'CompileError', 'RuntimeError', 'Ignored')
@@ -174,12 +177,12 @@ def render(issue: Issue) -> str:
 
 
 def judged_item(item: Item, judged: list[Mutant], made: list[Mutant], can_tick: bool) -> Item:
-    """A listed line after the run: open when its own mutant survived, ticked when it was caught or when the run made mutants of the line and not that one.
-    Where `can_tick` is false (a shard left no list of the file's mutants), only a survivor changes it."""
+    """A listed line after the run: open when its own mutant survived, ticked when it was caught or when the run made mutants of the line and not that one,
+    and as it was when its mutant was not confirmed. Where `can_tick` is false (a shard left no list of the file's mutants), only a survivor changes it."""
     own = [mutant for mutant in judged if item.names(mutant)]
-    if any(mutant.kind for mutant in own):
+    if any(mutant.kind not in ('', UNCONFIRMED) for mutant in own):
         return item._replace(ticked=False)
-    if not can_tick:
+    if not can_tick or any(mutant.kind == UNCONFIRMED for mutant in own):
         return item
     if own:
         return item._replace(ticked=True)

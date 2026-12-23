@@ -14,17 +14,18 @@ class OrganizationClient internal constructor(capabilities: Set<String>, viewer:
         plugins = agency.android.client.organization.plugins.UnitPluginsClient(viewer, get),
         pluginSpecs = agency.android.client.organization.plugins.UnitPluginSpecsClient(viewer, get),
         marks = agency.android.client.organization.plugins.OrgMarksClient(viewer, get),
-        pluginWrites = write?.let { agency.android.client.organization.plugins.PluginWriteClient(viewer, it) },
+        pluginWrites = write?.let { agency.android.client.organization.plugins.PluginWriteClient(viewer, it, "ruleActions" in capabilities) },
         progress = agency.android.client.organization.progress.ProjectProgressClient(capabilities, viewer, get),
         budgets = agency.android.client.organization.budget.BudgetClient(capabilities, viewer, get),
         funding = agency.android.client.organization.budget.FundingClient(capabilities, viewer, get),
         outcomes = agency.android.client.organization.outcomes.OutcomesClient(viewer, get),
         outcomeNumbers = write?.let { agency.android.client.organization.outcomes.OutcomeNumbersClient(viewer, it, get) },
         convergence = agency.android.client.organization.convergence.ConvergenceClient(capabilities, viewer, get),
-        targets = write?.takeIf { "targetChanges" in capabilities && !viewer.isGuest }?.let { agency.android.client.organization.targets.TargetChangeClient(viewer, get, it) })
+        targets = write?.takeIf { "targetChanges" in capabilities && !viewer.isGuest }?.let { agency.android.client.organization.targets.TargetChangeClient(viewer, get, it) },
+        talkCustody = write?.takeIf { "talkCustodyChanges" in capabilities && !viewer.isGuest }?.let { agency.android.client.organization.custody.TalkCustodyClient(viewer, get, it) })
     /** The owner's read of an org's people, for a node that serves it (the capability `members`). */
     override val members: agency.android.client.organization.members.OrgMembersSource? =
-        if ("members" in capabilities) agency.android.client.organization.members.OrgMembersClient(viewer, get) else null
+        if ("members" in capabilities) agency.android.client.organization.members.withAgents(agency.android.client.organization.members.OrgMembersClient(viewer, get), ::chart) else null
     /** The owner's read of an org's history, for a node that serves it (the capability `history`). */
     override val history: agency.android.client.organization.history.OrgHistorySource? =
         if ("history" in capabilities) agency.android.client.organization.history.OrgHistoryClient(viewer, get) else null

@@ -24,7 +24,8 @@ const val MOST_HEADING = 200
 const val MOST_OPTION = 200
 
 private val LINE = Regex("^\\[place #([^\\s:\\]]+): ([^\\n]*)\\]\\n")
-private val RUNS_OF_SPACE = Regex("(?U)\\s+")
+/** A run of Unicode's white space, written out: the JVM's `\s` takes ASCII only without its flag `U`, which Android's patterns do not have. */
+private val RUNS_OF_SPACE = Regex("[\\u0009-\\u000D\\u0085\\p{Z}]+")
 
 /** The line that names a place: its heading on one line, as it was shown. */
 fun placeLine(place: Place): String = "[place #${place.id}: ${shownLabel(place.heading.replace(RUNS_OF_SPACE, " ").trim())}]"

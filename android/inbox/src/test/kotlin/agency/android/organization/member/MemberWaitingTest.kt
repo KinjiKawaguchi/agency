@@ -129,6 +129,23 @@ class MemberWaitingTest {
         assertEquals(2, team.asked.size)
     }
 
+    private fun showWithAWayToTheInbox(team: Team, open: () -> Unit) = compose.setContent {
+        InboxTheme { MemberPage(chart, "alice", "Product", false, {}, {}, team, EmptyCoroutineContext, clock, onOpenInbox = open) }
+    }
+
+    @Test fun whatWaitsHasAWayToTheInbox() {
+        var opened = 0
+        showWithAWayToTheInbox(Team(mapOf("Product" to UnitRead.Ready(0), "App" to UnitRead.Ready(1)))) { opened++ }
+        compose.onNodeWithText("See them in the Inbox").performScrollTo().performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test fun whereNoneIsKnownToWaitThereIsNoWayToTheInbox() {
+        showWithAWayToTheInbox(Team(mapOf("Product" to UnitRead.Ready(0), "App" to UnitRead.Failed(Failure.TRANSPORT)))) {}
+        compose.onNodeWithText("Requests for you").assertExists()
+        compose.onNodeWithText("See them in the Inbox").assertDoesNotExist()
+    }
+
     @Test fun aPageWithoutReadsHasNoSuchSection() {
         show(null)
         compose.onNodeWithText("Requests for you").assertDoesNotExist()

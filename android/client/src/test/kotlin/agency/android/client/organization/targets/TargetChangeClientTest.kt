@@ -1,5 +1,6 @@
 package agency.android.client.organization.targets
 
+import agency.android.client.organization.changes.OrgChangeWrite
 import agency.android.client.inbox.*
 import agency.android.client.node.*
 import agency.android.client.organization.ChartKpi
@@ -12,11 +13,11 @@ import org.junit.Test
 class TargetChangeClientTest {
     @Test fun aGuestAndAnOrgThisNodeIsNotTheRootOfAreRefusedBeforeTheNetwork() {
         val guest = TargetFixture(guest = true)
-        assertEquals(TargetWrite.Refused(403, ""), guest.client.set("acme", "app", "activation", "41.5", "2027-03-31"))
+        assertEquals(OrgChangeWrite.Refused(403, ""), guest.client.set("acme", "app", "activation", "41.5", "2027-03-31"))
         assertEquals(TargetChangesRead.Denied, guest.client.read("acme", "app"))
         val f = TargetFixture()
-        assertEquals(TargetWrite.Refused(403, ""), f.client.clear("member", "app", "activation"))
-        assertEquals(TargetWrite.Refused(403, ""), f.client.clear("unsaid", "app", "activation"))
+        assertEquals(OrgChangeWrite.Refused(403, ""), f.client.clear("member", "app", "activation"))
+        assertEquals(OrgChangeWrite.Refused(403, ""), f.client.clear("unsaid", "app", "activation"))
         assertEquals(TargetChangesRead.Denied, f.client.read("member", "app"))
         assertEquals(TargetChangesRead.Denied, f.client.read("outside", "app"))
         assertTrue(guest.calls.isEmpty() && f.calls.isEmpty())
@@ -27,9 +28,9 @@ class TargetChangeClientTest {
         val bad = listOf(Triple("Activation", "41.5", "2027-03-31"), Triple("activation", "41.50", "2027-03-31"), Triple("activation", "-0", "2027-03-31"),
             Triple("activation", "041", "2027-03-31"), Triple("activation", "1e3", "2027-03-31"), Triple("activation", "1".repeat(16), "2027-03-31"),
             Triple("activation", "41.5", "2027-02-30"), Triple("activation", "41.5", "2027-3-31"), Triple("activation", "41.5", ""))
-        for ((kpi, value, by) in bad) assertEquals("$kpi $value $by", TargetWrite.Failed(Failure.INVALID_INPUT), f.client.set("acme", "app", kpi, value, by))
-        assertEquals(TargetWrite.Failed(Failure.INVALID_INPUT), f.client.clear("acme", "app", "a/b"))
-        assertEquals(TargetWrite.Failed(Failure.INVALID_INPUT), f.client.set("acme", "../app", "activation", "41.5", "2027-03-31"))
+        for ((kpi, value, by) in bad) assertEquals("$kpi $value $by", OrgChangeWrite.Failed(Failure.INVALID_INPUT), f.client.set("acme", "app", kpi, value, by))
+        assertEquals(OrgChangeWrite.Failed(Failure.INVALID_INPUT), f.client.clear("acme", "app", "a/b"))
+        assertEquals(OrgChangeWrite.Failed(Failure.INVALID_INPUT), f.client.set("acme", "../app", "activation", "41.5", "2027-03-31"))
         assertTrue(f.calls.isEmpty())
     }
 
@@ -44,35 +45,35 @@ class TargetChangeClientTest {
     @Test fun a202IsHeldByItsHandleAndNeverAChangeMade() {
         val f = TargetFixture(); f.status = 202
         f.answer = """{"pending":"aB3_-x","message":"waits for the owner"}"""
-        assertEquals(TargetWrite.Held("aB3_-x"), f.client.set("acme", "app", "activation", "41.5", "2027-03-31"))
+        assertEquals(OrgChangeWrite.Held("aB3_-x"), f.client.set("acme", "app", "activation", "41.5", "2027-03-31"))
         for (body in listOf("""{"pending":"aB3","version":4}""", """{"pending":""}""", """{"pending":"a b"}""", """{"pending":4}""", """{"message":"x"}""", "null", "")) {
             f.answer = body
-            assertEquals(body, TargetWrite.NotKnown, f.client.clear("acme", "app", "activation"))
+            assertEquals(body, OrgChangeWrite.NotKnown, f.client.clear("acme", "app", "activation"))
         }
     }
 
     @Test fun a200IsTheVersionSignedForTheOrgAndUnitAskedAndNoOther() {
         val f = TargetFixture(); f.status = 200
         f.answer = """{"org":"acme","unit":"app","version":7}"""
-        assertEquals(TargetWrite.Changed(7), f.client.set("acme", "app", "activation", "41.5", "2027-03-31"))
+        assertEquals(OrgChangeWrite.Changed(7), f.client.set("acme", "app", "activation", "41.5", "2027-03-31"))
         for (body in listOf("""{"org":"other","unit":"app","version":7}""", """{"org":"acme","unit":"site","version":7}""", """{"org":"acme","unit":"app","version":"7"}""",
             """{"org":"acme","unit":"app","version":-1}""", """{"org":"acme","unit":"app"}""", "{}")) {
             f.answer = body
-            assertEquals(body, TargetWrite.NotKnown, f.client.set("acme", "app", "activation", "41.5", "2027-03-31"))
+            assertEquals(body, OrgChangeWrite.NotKnown, f.client.set("acme", "app", "activation", "41.5", "2027-03-31"))
         }
     }
 
     @Test fun aSignInEndIsAFailureAndAnyOtherRefusalIsTheNodesAnswer() {
         val f = TargetFixture()
-        for (status in listOf(302, 401)) { f.status = status; assertEquals(TargetWrite.Failed(Failure.NOT_ADMITTED), f.client.clear("acme", "app", "activation")) }
+        for (status in listOf(302, 401)) { f.status = status; assertEquals(OrgChangeWrite.Failed(Failure.NOT_ADMITTED), f.client.clear("acme", "app", "activation")) }
         for (status in listOf(400, 403, 404, 409)) {
             f.status = status; f.answer = """{"error":"unit app has a target for activation already"}"""
-            assertEquals(TargetWrite.Refused(status, "unit app has a target for activation already"), f.client.clear("acme", "app", "activation"))
+            assertEquals(OrgChangeWrite.Refused(status, "unit app has a target for activation already"), f.client.clear("acme", "app", "activation"))
         }
-        f.status = 429; assertEquals(TargetWrite.Refused(429, ""), f.client.clear("acme", "app", "activation"))
-        for (status in listOf(500, 503)) { f.status = status; assertEquals(TargetWrite.NotKnown, f.client.clear("acme", "app", "activation")) }
+        f.status = 429; assertEquals(OrgChangeWrite.Refused(429, ""), f.client.clear("acme", "app", "activation"))
+        for (status in listOf(500, 503)) { f.status = status; assertEquals(OrgChangeWrite.NotKnown, f.client.clear("acme", "app", "activation")) }
         val after = TargetFixture(); after.sendFailure = Failure.TRANSPORT
-        assertEquals("a write that may have gone out is not known", TargetWrite.NotKnown, after.client.clear("acme", "app", "activation"))
+        assertEquals("a write that may have gone out is not known", OrgChangeWrite.NotKnown, after.client.clear("acme", "app", "activation"))
     }
 
     @Test fun aReadGivesTheDefinitionsKpisAndOnlyThisUnitsTargetChanges() {

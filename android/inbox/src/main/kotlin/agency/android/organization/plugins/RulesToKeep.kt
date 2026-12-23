@@ -40,7 +40,7 @@ internal fun figureText(unit: RuleUnit, value: String, words: OrganizationWords)
     } ?: value
     RuleUnit.COUNT -> words.text("plugins.rules.value.count", "value" to value)
     RuleUnit.PERCENT -> words.text("plugins.rules.value.percent", "value" to value)
-    RuleUnit.RATIO -> words.text("plugins.rules.value.ratio", "value" to value)
+    RuleUnit.RATIO, RuleUnit.OTHER -> words.text("plugins.rules.value.ratio", "value" to value)
 }
 
 /** The words of a kind's limit: 上限 for a maximum, 下限 for a minimum. A kind this client does not know has none, for either would say a direction it does not know. */

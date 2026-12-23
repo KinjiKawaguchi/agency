@@ -19,6 +19,9 @@ internal enum class HostProblem {
     ADDRESS, SIGN_IN, KEPT_SIGN_IN, CONNECTION, UPDATE_APP, UPDATE_NODE, HARDWARE, ENROLLMENT, ACCOUNT_CHANGED, LABEL, SAVED_DECISIONS, DECISION_NOT_KEPT, TALK_DISCARD,
 }
 
+/** The problems that say a kept sign-in is of no use any more, as against a home that could not be reached for now. */
+internal val SIGN_IN_ENDED = setOf(HostProblem.SIGN_IN, HostProblem.KEPT_SIGN_IN, HostProblem.ACCOUNT_CHANGED)
+
 internal fun hostProblem(error: Exception): HostProblem = when (error) {
     is agency.android.app.talk.storage.TalkRetirementIncomplete -> HostProblem.TALK_DISCARD
     is DecisionNotKept -> HostProblem.DECISION_NOT_KEPT
@@ -60,6 +63,8 @@ internal data class HostState(
     /** Null when no pairing applies: not signed in, a guest, or no org. */
     val enrollment: EnrollmentRead? = null,
     val list: InboxListState = InboxListState(), val selected: String? = null,
+    /** What a tap on a notice asks the inbox to list, until the inbox that keeps its own conditions has taken it. */
+    val askedConditions: InboxConditions? = null,
     val drafts: Map<RequestKey, ItemDraft> = emptyMap(),
     val decisions: HostDecisions? = null, val canTalk: Boolean = false,
     val messages: agency.android.app.talk.host.HostMessages? = null,
@@ -77,4 +82,6 @@ internal data class HostState(
     /** The node's own measurements of itself, for a member whose node can give them (the owner's alone: a node may still refuse); none for a guest. */
     val metrics: agency.android.app.admission.MetricsHomeNode? = null,
     val recoveryAddress: String? = null, val disconnecting: Boolean = false,
+    /** The kept home the app is connecting to by itself, or could not connect to; none for a connection the person asked for. */
+    val keptAddress: String? = null,
 )

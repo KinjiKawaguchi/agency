@@ -13,7 +13,8 @@ use crate::push::Candidate;
 use crate::views::{reads_teams, Replica};
 use agency_proto::clock::{self, Duration};
 use agency_proto::digest::sha256_hex;
-use agency_proto::{Id, OrgDefinition};
+use agency_proto::team_node_notice::{TeamNodeNotice, TeamNodeState};
+use agency_proto::{Id, OrgDefinition, Timestamp};
 use std::collections::BTreeMap;
 
 /// How long a team node must not have answered before the owner is told.
@@ -76,38 +77,33 @@ fn groups(node: &Node) -> Result<Vec<Group>> {
     Ok(found)
 }
 
-fn notice(group: &Group, teams: &[&TeamOnNode], is_hidden: bool, is_back: bool) -> Option<Notice> {
-    let first = teams.first()?;
-    // The label the org's definition gives the team, which its root signed, and never the one the team's node says.
-    let label = (!is_hidden).then(|| first.label.clone());
-    Some(Notice {
-        kind: NoticeKind::TeamNode {
-            org: group.org.clone(),
-            team: first.id.clone(),
-            label,
-            teams: u32::try_from(teams.len()).unwrap_or(u32::MAX),
-            is_back,
-        },
-        badge: 0,
-    })
+/// A silence of one node that is told of, in the state it is in now.
+struct Outage {
+    org: Id,
+    node: String,
+    /// When its first read failed.
+    since: String,
+    is_back: bool,
+    /// A read of one of its teams fails now. Beside `is_back` it is the start of what may become another silence.
+    is_failing: bool,
+    /// The first by id of the teams that wait on the node, its label in the org's definition, and how many wait.
+    team: Id,
+    label: String,
+    teams: u32,
 }
 
-/// The notices about the team nodes that do not answer, or answered again, by key. `notified` is the list of what was
-/// told: it says which outage is open. A notice stays a candidate for as long as it is true, so that a destination that
-/// failed to take it is sent it again (`push_retries`); only a key not yet told is sent.
-pub(crate) fn team_node_candidates(
-    node: &Node,
-    is_hidden: bool,
-    notified: &[String],
-) -> Result<Vec<Candidate>> {
+/// The silences of 24 hours that go on, and for each node that answers again the last one that was told. `notified` is
+/// the list of what was told: it says which silence is open.
+fn outages(node: &Node, notified: &[String]) -> Result<Vec<Outage>> {
     let now = node.now();
-    let mut candidates = vec![];
+    let mut found = vec![];
     for group in groups(node)? {
         let prefix = format!("{GONE}{}/{}/", group.org, group.node);
-        let own = |key: &&String| key.starts_with(&prefix);
-        let latest_key = notified.iter().rev().find(own);
-        let latest_since = latest_key.map(|key| key[prefix.len()..].to_owned());
-        let is_closed = latest_since.as_ref().is_some_and(|since| {
+        let told = notified
+            .iter()
+            .rev()
+            .find_map(|key| key.strip_prefix(&prefix));
+        let is_closed = told.is_some_and(|since| {
             let back = format!("{BACK}{}/{}/{since}", group.org, group.node);
             notified.contains(&back)
         });
@@ -116,41 +112,106 @@ pub(crate) fn team_node_candidates(
             .iter()
             .filter(|team| team.replica.failing_since.is_some())
             .collect();
-        if failing.is_empty() {
-            // Answering: the end of an outage that was told, whether or not that was told too.
-            let Some(since) = latest_since else { continue };
-            let all: Vec<&TeamOnNode> = group.teams.iter().collect();
-            if let Some(notice) = notice(&group, &all, is_hidden, true) {
-                candidates.push(Candidate {
-                    key: format!("{BACK}{}/{}/{since}", group.org, group.node),
-                    notice,
-                });
-            }
-            continue;
-        }
-        let since = match latest_since {
+        let is_failing = !failing.is_empty();
+        let (since, is_back) = match told {
             // The outage that was told is still going on.
-            Some(since) if !is_closed => since,
-            _ => {
-                let earliest = failing
-                    .iter()
-                    .filter_map(|team| team.replica.failing_since.as_deref())
-                    .filter_map(|text| clock::parse(text).map(|at| (at, text)))
-                    .min_by_key(|(at, _)| *at);
-                match earliest {
-                    Some((at, text)) if now - at >= Duration::hours(GONE_AFTER_HOURS) => {
-                        text.to_owned()
-                    }
-                    _ => continue,
-                }
-            }
+            Some(since) if is_failing && !is_closed => (since, false),
+            _ => match (silent_since(&failing, now), told) {
+                (Some(since), _) => (since, false),
+                // Answering: the end of an outage that was told, whether or not that was told too.
+                (None, Some(since)) => (since, true),
+                (None, None) => continue,
+            },
         };
-        if let Some(notice) = notice(&group, &failing, is_hidden, false) {
-            candidates.push(Candidate {
-                key: format!("{GONE}{}/{}/{since}", group.org, group.node),
-                notice,
-            });
-        }
+        let waiting: Vec<&TeamOnNode> = if is_back {
+            group.teams.iter().collect()
+        } else {
+            failing
+        };
+        let Some(first) = waiting.first() else {
+            continue;
+        };
+        found.push(Outage {
+            org: group.org.clone(),
+            node: group.node.clone(),
+            since: since.to_owned(),
+            is_back,
+            is_failing,
+            team: first.id.clone(),
+            label: first.label.clone(),
+            teams: u32::try_from(waiting.len()).unwrap_or(u32::MAX),
+        });
     }
-    Ok(candidates)
+    Ok(found)
+}
+
+/// When the earliest of the failing reads was made, if that is `GONE_AFTER_HOURS` ago.
+fn silent_since<'a>(failing: &[&'a TeamOnNode], now: clock::OffsetDateTime) -> Option<&'a str> {
+    let (at, text) = failing
+        .iter()
+        .filter_map(|team| team.replica.failing_since.as_deref())
+        .filter_map(|text| clock::parse(text).map(|at| (at, text)))
+        .min_by_key(|(at, _)| *at)?;
+    (now - at >= Duration::hours(GONE_AFTER_HOURS)).then_some(text)
+}
+
+/// The notices about the team nodes that do not answer, or answered again, by key. A notice stays a candidate for as
+/// long as it is true, so that a destination that failed to take it is sent it again (`push_retries`); only a key not
+/// yet told is sent.
+pub(crate) fn team_node_candidates(
+    node: &Node,
+    is_hidden: bool,
+    notified: &[String],
+) -> Result<Vec<Candidate>> {
+    let candidate = |outage: Outage| Candidate {
+        key: format!(
+            "{}{}/{}/{}",
+            if outage.is_back { BACK } else { GONE },
+            outage.org,
+            outage.node,
+            outage.since
+        ),
+        notice: Notice {
+            kind: NoticeKind::TeamNode {
+                org: outage.org,
+                team: outage.team,
+                label: (!is_hidden).then_some(outage.label),
+                teams: outage.teams,
+                is_back: outage.is_back,
+            },
+            badge: 0,
+        },
+    };
+    Ok(outages(node, notified)?
+        .into_iter()
+        // "Answers again" is not sent late while a read of the node fails.
+        .filter(|outage| !(outage.is_back && outage.is_failing))
+        .map(candidate)
+        .collect())
+}
+
+/// What the push kind `teamNode` tells of now, for the owner's client that reads it (`teamNodeNotices` of `/api/me`):
+/// the same nodes, by the same bound and names. The end of an outage is given until the next one is told, also while a
+/// read of the node fails for less than 24 hours, so that a client that reads now and then does not miss it.
+pub fn team_node_notices(node: &Node) -> Result<Vec<TeamNodeNotice>> {
+    let notified = node.store().notified()?.unwrap_or_default();
+    let notice = |outage: Outage| {
+        Some(TeamNodeNotice {
+            since: Timestamp::parse(&outage.since).ok()?,
+            org: outage.org,
+            node: outage.node,
+            state: if outage.is_back {
+                TeamNodeState::Back
+            } else {
+                TeamNodeState::Gone
+            },
+            team: outage.team,
+            label: outage.label,
+            teams: outage.teams,
+        })
+    };
+    Ok(outages(node, &notified)?
+        .into_iter()
+        .filter_map(notice)
+        .collect())
 }

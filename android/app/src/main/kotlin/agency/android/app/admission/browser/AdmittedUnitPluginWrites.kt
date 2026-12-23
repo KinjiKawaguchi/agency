@@ -10,6 +10,7 @@ import agency.android.client.organization.plugins.*
  * A write the node did not take because the sign-in ended ends the admission.
  */
 internal class AdmittedUnitPluginWrites(private val source: UnitPluginWrites, private val boundary: OrganizationReadBoundary) : UnitPluginWrites {
+    override val offersRuleActions get() = source.offersRuleActions
     override fun attach(org: String, unit: String, plugin: String, input: AttachInput): PluginWrite = admittedWrite { source.attach(org, unit, plugin, input) }
     override fun detach(org: String, unit: String, plugin: String): PluginWrite = admittedWrite { source.detach(org, unit, plugin) }
 

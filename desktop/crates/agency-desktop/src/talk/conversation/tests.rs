@@ -462,6 +462,7 @@ fn open_with_box(cx: &mut TestAppContext, first: Answer) -> (Harness<'_>, Entity
             custody: None,
             sources: Sources::system(),
             drafts: Drafts::default(),
+            speech: None,
         };
         let box_ = cx.new(|cx| ComposerView::new(parts, Words::English, window, cx));
         let page = cx.new(|cx| {

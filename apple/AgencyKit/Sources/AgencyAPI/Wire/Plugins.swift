@@ -164,23 +164,30 @@ public enum PanelLanguage: String, Sendable {
     case japanese = "ja"
 }
 
-/// A setting a plugin takes, as the sheet that attaches it needs it: its name and whether the plugin has a default for it. A setting this app cannot read leaves the plugin out of the list.
+/// A setting a plugin takes, as the sheet that attaches it needs it: its name, the words to choose from for a `choice`, and the default the plugin gives for it. A setting this app cannot read
+/// leaves the plugin out of the list.
 public struct SettingSpec: Decodable, Equatable, Sendable {
     public let name: String
     @Shown public private(set) var label: String
     /// `text`, `integer`, `lines`, `url` or `choice`; a word this release does not know is kept as it came.
     public let kind: String
+    /// What a `choice` is one of, in the plugin's order; empty for any other kind.
+    public let choices: [String]
     /// Whether the plugin gives a value for it when the owner gives none.
     public let hasDefault: Bool
+    /// That value, when it is of a form this app reads (a text, a whole number or lines).
+    public let defaultValue: SettingValue?
 
-    private enum Keys: String, CodingKey { case name, label, kind, `default` }
+    private enum Keys: String, CodingKey { case name, label, kind, choices, `default` }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
         name = try container.decode(String.self, forKey: .name)
         _label = try container.decode(Shown.self, forKey: .label)
         kind = try container.decode(String.self, forKey: .kind)
+        choices = try container.decodeIfPresent([Shown].self, forKey: .choices)?.map(\.wrappedValue) ?? []
         hasDefault = try container.contains(.default) && !container.decodeNil(forKey: .default)
+        defaultValue = try? container.decodeIfPresent(SettingValue.self, forKey: .default)
     }
 }
 

@@ -3,6 +3,9 @@ package agency.android.app
 import agency.android.app.desk.HostScreen
 import agency.android.inbox.InboxTheme
 import android.Manifest
+import agency.android.app.notices.launchedNoticeTarget
+import agency.android.app.notices.noticeTarget
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -22,8 +25,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val model = (application as AgencyApplication).hostModel
+        // A tap on a notice starts the activity with its target; one that is started again by turning the screen carries the same intent, and is not a tap again.
+        intent.launchedNoticeTarget(isRestored = savedInstanceState != null)?.let(model::noticeTapped)
+        model.opened()
         lifecycleScope.launch { model.state.map { it.address != null }.distinctUntilChanged().collect { if (it) askOnce() } }
         setContent { InboxTheme { HostScreen(model) } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.noticeTarget()?.let((application as AgencyApplication).hostModel::noticeTapped)
     }
 
     /** The system's own prompt, once, after the first sign-in: the notices of a closed app need it, and a person who says no is not asked again. */

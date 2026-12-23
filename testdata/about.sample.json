@@ -43,6 +43,7 @@
     "fundingReads",
     "history",
     "hostedMembers",
+    "kpiChanges",
     "loopbackSignIn",
     "members",
     "messagesFromAgents",

@@ -39,6 +39,27 @@ for (const language of ['en', 'ja']) {
     'devices.requests.open': 'インボックスで確かめる',
     // The inbox's pairing card says this while a request waits (pairing_waiting); the web's sentence adds that the screen switches by itself, which the settings do not do.
     'devices.lacking.waiting': 'このアプリの承認を待っています',
+    // The notices this app makes on its own (agency#5261): the web has no such switches. The kinds are the iPhone's words, and the lead approved the rest.
+    'rows.appNotices': 'このアプリの通知',
+    'about.appNotices': 'アプリを閉じているときも通知します。',
+    'appNotices.request': 'リクエストがあなたを待っているとき',
+    'appNotices.reply': 'エージェントが返信したとき',
+    'appNotices.device': 'ブラウザやアプリが追加を待っているとき',
+    'appNotices.heldChange': '署名の申し出があったとき',
+    // As the owner's mock of the settings draws the kind (settings-v9, agency#5300).
+    'appNotices.teamNode': 'チームのノードが 24 時間応答しないとき、また応答したとき',
+    'appNotices.systemOff': 'Android の設定で通知がオフです。オンにするまで、アプリを閉じているときは知らせられません。',
+    'appNotices.openSettings': '設定を開く',
+    // The always-connected mode (agency#5262).
+    // The agents and the accounts that only run teams on the members row and its page (agency#5347): the iPhone's words.
+    'values.peopleAndAgents': '人 {people}、エージェント {agents}',
+    'members.agents': 'エージェント',
+    'members.agentsCount': '{count} 体',
+    'members.agentsPointer': '組織の画面で見る',
+    'members.nodes': 'ノード',
+    'members.runsTeamsOnly': 'チームを動かすだけ',
+    'appNotices.always': '常時接続',
+    'appNotices.alwaysAbout': 'オンの間、ホームノードを約 30 秒ごとに確かめて、早く知らせます。電池を多く使います。端末が眠っている間や、端末がこの接続を止めたときは、遅れます。',
   } : {
     'devices.thisDevice': 'this device',
     'devices.remove.joinTwo': ' and ',
@@ -53,6 +74,23 @@ for (const language of ['en', 'ja']) {
     'devices.requests.lead': 'A request to add a new browser or app reaches your inbox.',
     'devices.requests.open': 'Check in the inbox',
     'devices.lacking.waiting': 'Waiting for device approval',
+    'values.peopleAndAgents': 'People {people}, agents {agents}',
+    'members.agents': 'Agents',
+    'members.agentsCount': 'Agents: {count}',
+    'members.agentsPointer': 'See in Organization',
+    'members.nodes': 'Nodes',
+    'members.runsTeamsOnly': 'Runs teams only',
+    'rows.appNotices': 'Notifications of this app',
+    'about.appNotices': 'Notifies you also while the app is closed.',
+    'appNotices.request': 'When a request is waiting for you',
+    'appNotices.reply': 'When an AI agent replies',
+    'appNotices.device': 'When a browser or app is waiting to be added',
+    'appNotices.heldChange': 'When a signature is asked for',
+    'appNotices.teamNode': 'When a team’s node does not answer for 24 hours, and when it answers again',
+    'appNotices.systemOff': 'Notifications are off in Android settings. Until you turn them on, the app cannot tell you anything while it is closed.',
+    'appNotices.openSettings': 'Open settings',
+    'appNotices.always': 'Always connected',
+    'appNotices.alwaysAbout': 'While on, the app checks your home node about every 30 seconds and tells you sooner. It uses more battery. It is slower while the device is asleep or when the device stops this connection.',
   }
   const { metrics } = await import(new URL(`../../web/src/i18n/${language}/metrics.ts`, import.meta.url))
   // The node's speed row: the web's words for what the node measured; the row's own line is the first half of the web's (the owner's answer to xweg: Android measures nothing of its own).

@@ -18,6 +18,7 @@ desktop-inbox = { path = "../desktop-inbox" }
 desktop-keybook = { path = "../desktop-keybook" }
 desktop-notify = { path = "../desktop-notify" }
 desktop-pairing = { path = "../desktop-pairing" }
+desktop-speech = { path = "../desktop-speech" }
 desktop-talk = { path = "../desktop-talk" }
 desktop-words = { path = "../desktop-words" }
 gpui.workspace = true

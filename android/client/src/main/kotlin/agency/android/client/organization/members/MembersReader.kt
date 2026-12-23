@@ -31,7 +31,14 @@ internal fun readPeople(body: String, org: String): OrgPeople {
     requireNode(externals.map { it.id }.distinct().size == externals.size)
     val held = if (raw.present("held")) raw.list("held", MOST_HELD).map { held(it, org) } else emptyList()
     requireNode(held.map { it.id }.distinct().size == held.size)
-    return OrgPeople(org, members, seats, externals, held)
+    val nodes = if (raw.present("nodes")) raw.list("nodes", MOST_MEMBERS).map(::hostingAccount) else emptyList()
+    requireNode(nodes.map { it.id }.distinct().size == nodes.size)
+    return OrgPeople(org, members, seats, externals, held, nodes)
+}
+
+private fun hostingAccount(element: JsonElement): MemberNode {
+    val raw = element.obj()
+    return MemberNode(raw.id("id"), raw.label("label"))
 }
 
 /** A held change of the org asked: its id, kind and member are checked and its words are made printable and cut; it names no key. */

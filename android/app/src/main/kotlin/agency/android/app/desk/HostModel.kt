@@ -2,6 +2,7 @@ package agency.android.app.desk
 
 import agency.android.app.admission.*
 import agency.android.app.enrollment.*
+import agency.android.app.notices.NoticeTarget
 import agency.android.app.decisions.*
 import agency.android.app.talk.host.*
 import agency.android.client.inbox.*
@@ -37,9 +38,14 @@ internal class HostModel(
     private var cleanup: Job? = null
     private var retiredScopes: Set<KeyScope> = emptySet()
     private var pendingAddress: NodeAddress? = null
+    private val tappedNotice = MutableStateFlow<NoticeTarget?>(null)
     private var retiredAdmissions: Set<String> = emptySet()
     private var retiredHomeOutboxes: Set<String> = emptySet()
     private var retiredTalkHomes: Set<String> = emptySet()
+    private var hasBeenOpened = false
+    private var keptConnection: Job? = null
+    /** The tap that waits while the kept home is read from the notices' files. */
+    private var tapForKeptHome: NoticeTarget? = null
 
     val departure by lazy {
         DisconnectGuard(viewModelScope, ::inspectDeparture) { next ->
@@ -82,9 +88,10 @@ internal class HostModel(
         else pendingAddress?.let { openConnection(it.origin) }
     }
 
-    private fun openConnection(input: String) {
+    private fun openConnection(input: String, isByItself: Boolean = false) {
         talk.reset()
-        current.value = HostState(busy = true, recoveryAddress = current.value.recoveryAddress,
+        val keptAddress = input.takeIf { isByItself }
+        current.value = HostState(busy = true, keptAddress = keptAddress, recoveryAddress = current.value.recoveryAddress,
             problem = current.value.problem?.takeIf { it == HostProblem.TALK_DISCARD })
         operation = viewModelScope.launch {
             try {
@@ -114,14 +121,67 @@ internal class HostModel(
                 openMessages(active)
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
-                current.value = HostState(problem = hostProblem(error), recoveryAddress =
+                current.value = HostState(problem = hostProblem(error), keptAddress = keptAddress, recoveryAddress =
                     pendingAddress?.origin?.takeIf { hostProblem(error) == HostProblem.KEPT_SIGN_IN || current.value.recoveryAddress != null })
             }
         }
     }
 
+    /** The notice a person tapped, until the screen has opened what it names or found there is nothing to open. */
+    val noticeTarget: kotlinx.coroutines.flow.StateFlow<NoticeTarget?> get() = tappedNotice
+
+    /** The app was opened. The first time, with no home connected or being connected, it connects by itself to the kept home. */
+    fun opened() {
+        if (hasBeenOpened) return
+        hasBeenOpened = true
+        if (current.value.address == null && !current.value.busy) connectToKeptHome()
+    }
+
+    /**
+     * A tap on a notice. With a home connected or being connected the tap waits for the screen. With none, the app connects to the kept home as when it is opened, and the tap
+     * waits for that; with no such home, or one whose kept sign-in the node refuses, it is dropped and the person is at the connection screen.
+     */
+    fun noticeTapped(target: NoticeTarget) {
+        val state = current.value
+        if (state.address != null || state.busy) {
+            // The job may have read the change after this screen did, so the list is read again before it is shown. A home being connected is being read already.
+            if (target == NoticeTarget.HeldChanges) refresh()
+            tappedNotice.value = target
+            return
+        }
+        if (notices == null) return
+        tapForKeptHome = target
+        connectToKeptHome()
+    }
+
+    /** Connects to the home the notices were set up for, with the sign-in already kept for it and nothing else. */
+    private fun connectToKeptHome() {
+        val kept = notices ?: return
+        if (keptConnection?.isActive == true) return
+        keptConnection = viewModelScope.launch { connectTo(kept) }
+    }
+
+    private suspend fun connectTo(kept: agency.android.app.notices.HostNotices) {
+        val origin = withContext(io) { kept.keptHome() }
+        val tap = tapForKeptHome
+        tapForKeptHome = null
+        // The person may have begun to connect while the files were read: what they began is theirs. A kept home the app itself could not reach is tried again.
+        val isPersonsOwn = pendingAddress != null && current.value.keptAddress != origin
+        if (origin == null || current.value.address != null || current.value.busy || session != null || isPersonsOwn) return
+        tappedNotice.value = tap
+        openConnection(origin, isByItself = true)
+        val ended = current.first { !it.busy }
+        if (ended.address != null) return
+        tappedNotice.value = null
+        // A sign-in that is not usable any more ends the notices of this home; a home that could not be reached does not.
+        if (ended.problem in SIGN_IN_ENDED) kept.signedOut()
+    }
+
+    fun noticeOpened() { tappedNotice.value = null }
+
     fun disconnect() {
         notices?.signedOut()
+        tappedNotice.value = null
         talk.reset()
         departure.cancel()
         val oldOperation = operation
@@ -298,7 +358,15 @@ internal class HostModel(
             it.change(it.state.copy(selected = null, confirmation = null))
         }
         current.update { it.copy(selected = entry.key, list = it.list.open(entry)) }
+        openSelectedRequestToSign()
     }
+
+    /** The inbox with the changes held for the owner's signature and nothing else, and no item open. */
+    fun showHeldChanges() {
+        current.value.decisions?.session?.let { it.change(it.state.copy(selected = null, confirmation = null)) }
+        current.update { it.copy(selected = null, askedConditions = InboxConditions(kind = InboxGroup.SIGNATURES)) }
+    }
+    fun askedConditionsShown() { current.update { it.copy(askedConditions = null) } }
     fun back() { current.update { it.copy(selected = null, list = it.list.copy(selected = null)) } }
     fun draftChanged(draft: ItemDraft) { current.update { it.copy(drafts = it.drafts + (draft.key to draft)) } }
     fun filterTeam(key: RequestKey) {
@@ -321,9 +389,24 @@ internal class HostModel(
         try {
             host.restore()
             current.update { it.copy(decisions = host) }
+            openSelectedRequestToSign()
             refreshDecisions(snapshot)
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { host.unavailable(); current.update { it.copy(problem = hostProblem(error)) } }
+    }
+
+    /**
+     * The screen that signs keeps its own selection and reads none of the host's: a request the host was asked to open, as by a tap on its notice, is opened in it, at once or
+     * when that screen comes. The host then keeps none, so that one step back closes it.
+     */
+    private fun openSelectedRequestToSign() {
+        val state = current.value
+        val session = state.decisions?.session ?: return
+        val snapshot = state.read.snapshotSoFar() ?: return
+        val entry = snapshot.entries().firstOrNull { it.key == state.selected } ?: return
+        val item = entry.team?.let { team -> entry.request?.let { snapshot.requestItem(RequestKey(entry.org, team, it.id)) } } ?: return
+        session.change(session.state.open(item))
+        current.update { it.copy(selected = null) }
     }
 
     private suspend fun refreshDecisions(snapshot: InboxSnapshot) {

@@ -3,6 +3,7 @@
 //! changes").
 use crate::ids::Id;
 use crate::org::SignedOrg;
+use crate::outcome::{Currency, GoodWhen, Kpi, KpiKind, KpiUnit};
 use crate::target::TargetValue;
 use crate::timestamp::Date;
 use serde::{Deserialize, Serialize};
@@ -93,6 +94,9 @@ pub struct RootChangeRef {
     /// The custodies a `setTalkCustody` lets write to the agents of `team`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub custody: Option<Vec<crate::org::Custody>>,
+    /// The KPI an `addKpi` states, whole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new_kpi: Option<Kpi>,
     /// What it changes, in English words: "add member carol (Carol)", "add device iPhone for bob".
     pub what: String,
     pub received_at: String,
@@ -133,6 +137,9 @@ pub enum RootChangeKind {
     /// The owner's app says which devices may write to a team's agents (docs/protocol.md, "Who may write, from the
     /// owner's client"): `member` is the owner, and `team` and `custody` say what.
     SetTalkCustody,
+    /// The owner's app states a new KPI of the org (docs/protocol.md, "A KPI, from the owner's client"): `member` is the
+    /// owner, and `newKpi` says what.
+    AddKpi,
 }
 
 /// The body of `POST /api/orgs/<org>/teams/<team>/aims` and `…/aims/clear`: a project's aim, as the team's plan
@@ -157,6 +164,68 @@ pub struct AimInput {
 pub struct AimChanged {
     pub org: Id,
     pub team: Id,
+    #[ts(type = "number")]
+    pub version: u64,
+}
+
+/// What a KPI counts, as a client names it; `money` names its currency beside it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum KpiUnitName {
+    Money,
+    Percent,
+    Count,
+    Ratio,
+    Seconds,
+}
+
+/// The body of `POST /api/orgs/<org>/kpis`: a KPI the org starts to state, with what `agency kpi-add` takes. Whether
+/// a team is shown its number is not asked here: it is not.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export, optional_fields)]
+pub struct KpiInput {
+    pub id: Id,
+    pub label: String,
+    pub kind: KpiKind,
+    pub unit: KpiUnitName,
+    /// The ISO 4217 code of a money KPI, and of no other.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub currency: Option<Currency>,
+    pub good_when: GoodWhen,
+}
+
+impl KpiInput {
+    /// The KPI it states, or why its unit and its currency do not go together.
+    pub fn into_kpi(self) -> Result<Kpi, &'static str> {
+        let unit = match (self.unit, self.currency) {
+            (KpiUnitName::Money, Some(currency)) => KpiUnit::Money { currency },
+            (KpiUnitName::Money, None) => return Err("a money KPI names its currency"),
+            (_, Some(_)) => return Err("only a money KPI names a currency"),
+            (KpiUnitName::Percent, None) => KpiUnit::Percent,
+            (KpiUnitName::Count, None) => KpiUnit::Count,
+            (KpiUnitName::Ratio, None) => KpiUnit::Ratio,
+            (KpiUnitName::Seconds, None) => KpiUnit::Seconds,
+        };
+        Ok(Kpi {
+            id: self.id,
+            label: self.label,
+            kind: self.kind,
+            unit,
+            good_when: self.good_when,
+            shown_to_teams: false,
+        })
+    }
+}
+
+/// The answer to a new KPI the root's key signed at once: the version that states it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KpiAdded {
+    pub org: Id,
+    pub kpi: Id,
     #[ts(type = "number")]
     pub version: u64,
 }
