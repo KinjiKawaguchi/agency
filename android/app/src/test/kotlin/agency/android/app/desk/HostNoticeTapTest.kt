@@ -10,9 +10,9 @@ import agency.android.app.lookOrNotYet
 import agency.android.app.waitForText
 import agency.android.app.enrollment.Enrollment
 import agency.android.app.notices.NoticeTarget
-import agency.android.app.decisions.HostDecisionFactory
-import agency.android.app.decisions.MemoryDecisionStore
-import agency.android.app.signing.DecisionAuthentication
+import agency.android.app.decisions.*
+import agency.android.app.signing.*
+import agency.android.client.inbox.RootChange
 import agency.android.client.talk.ConversationKey
 import agency.android.client.talk.Conversations
 import agency.android.inbox.InboxTheme
@@ -20,6 +20,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -114,6 +116,66 @@ class HostNoticeTapTest {
         compose.waitUntil(5_000) { lookOrNotYet { compose.onAllNodesWithTag("settings-back").fetchSemanticsNodes().isNotEmpty() } }
         compose.onNodeWithTag("settings-back").assertExists()
         compose.runOnIdle { assertNull(model.noticeTarget.value) }
+    }
+
+    private fun holdAChange() {
+        fake.snapshot = fake.snapshot.copy(me = fake.snapshot.me.copy(rootChanges = listOf(
+            RootChange("h-0123", "acme", "future", "Root change", "2026-12-01T00:00:00Z"))))
+    }
+
+    private fun showsOnlyTheHeldChange() {
+        compose.waitForText("Root change")
+        compose.onNodeWithText("Make a key?").assertDoesNotExist()
+    }
+
+    @Test fun aTapOnAHeldChangeReadsAgainAndListsTheHeldChangesAlone() {
+        val model = connected()
+        holdAChange()
+        compose.runOnIdle { model.noticeTapped(NoticeTarget.HeldChanges) }
+        showsOnlyTheHeldChange()
+        compose.runOnIdle { assertNull(model.noticeTarget.value) }
+    }
+
+    @Test fun aTapOnAHeldChangeListsThemInTheInboxThatDecidesAndClosesTheOpenRequest() {
+        val keys = FakeKeys()
+        val factory = HostDecisionFactory(MemoryDecisionStore(), keys, SigningFixture().keys, DecisionAuthentication { signature, _ -> signature }, { false }, {}, io = Dispatchers.Main)
+        val model = HostModel(Admission { fake }, Enrollment(keys), Dispatchers.Main, factory)
+        compose.setContent { InboxTheme { HostScreen(model) } }
+        try {
+            compose.runOnIdle { model.connect("http://127.0.0.1:4700") }
+            compose.waitForText("Make a key?")
+            until { model.state.value.decisions != null }
+            compose.onNodeWithText("Make a key?").performClick()
+            until { model.state.value.decisions?.session?.state?.selected != null }
+            holdAChange()
+            compose.runOnIdle { model.noticeTapped(NoticeTarget.HeldChanges) }
+            showsOnlyTheHeldChange()
+            compose.runOnIdle {
+                assertNull(model.state.value.decisions?.session?.state?.selected)
+                assertNull(model.state.value.askedConditions)
+            }
+            // It was asked once: the conditions are the person's to change afterwards.
+            compose.onNodeWithTag("kind:ALL").performClick()
+            compose.waitForText("Make a key?")
+        } finally { compose.runOnIdle { model.disconnect() } }
+    }
+
+    @Test fun aTapWithNoHomeConnectedKeepsTheHeldChangesAloneOnceTheScreenThatSignsIsThere() {
+        holdAChange()
+        val keys = FakeKeys()
+        // The screen that signs is opened on a dispatcher that is held, so that it comes after the tap was answered.
+        val signingWork = kotlinx.coroutines.test.TestCoroutineScheduler()
+        val factory = HostDecisionFactory(MemoryDecisionStore(), keys, SigningFixture().keys, DecisionAuthentication { signature, _ -> signature }, { false }, {},
+            io = kotlinx.coroutines.test.StandardTestDispatcher(signingWork))
+        val model = HostModel(Admission { fake }, Enrollment(keys), Dispatchers.Main, factory, notices = agency.android.app.notices.FakeHostNotices("http://127.0.0.1:4700"))
+        compose.setContent { InboxTheme { HostScreen(model) } }
+        try {
+            compose.runOnIdle { model.noticeTapped(NoticeTarget.HeldChanges) }
+            showsOnlyTheHeldChange()
+            compose.runOnIdle { assertNull(model.state.value.decisions) }
+            compose.waitUntil(5_000) { lookOrNotYet { signingWork.advanceUntilIdle(); model.state.value.decisions != null } }
+            showsOnlyTheHeldChange()
+        } finally { compose.runOnIdle { model.disconnect() } }
     }
 
     @Test fun aTapOnANoticeOfATeamsNodeOpensTheInbox() {
