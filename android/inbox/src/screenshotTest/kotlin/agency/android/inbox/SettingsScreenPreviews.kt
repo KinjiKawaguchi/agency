@@ -49,6 +49,20 @@ fun SettingsListWithValuesBeingRead() = Frame {
     ), words, true, {}, Modifier.widthIn(max = 460.dp))
 }
 
+/** A wide screen: the list, and beside it the page of its first row until one is chosen, that row marked. */
+@PreviewTest @Preview(name = "wide-light", widthDp = 900, heightDp = 560, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "wide-dark", widthDp = 900, heightDp = 560, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_YES) @Composable
+fun SettingsListBesideThePage() = Frame {
+    val device = { id: String, name: String -> agency.android.client.pairing.Device(id, "KEY-$id", name) }
+    val list = agency.android.client.pairing.DeviceList(listOf(agency.android.client.pairing.OrgDevices("acme",
+        listOf(device("d1", "Chrome (MacBook)"), device("d2", "Safari (MacBook)"), device("d3", "Agency (Pixel)")))), emptyList())
+    SettingsScreen(listOf(
+        SettingsSection(SettingsGroup.SECURITY, listOf(devicesRow { agency.android.settings.devices.DevicesPane(list, Modifier.weight(1f)) }, confirmRow(true))),
+        SettingsSection(SettingsGroup.CONNECTIONS, listOf(nodeRow(Reading.Complete("0.8.0")))),
+        SettingsSection(SettingsGroup.INPUT, listOf(voiceRow())),
+    ), words, true)
+}
+
 /** A row open: the way back, its name and the line it says of itself, then its own screen. */
 @PreviewTest @SettingsScreenPreviews @Composable
 fun SettingsVoiceRowOpen() = Frame {
