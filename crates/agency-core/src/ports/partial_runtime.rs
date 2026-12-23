@@ -39,7 +39,7 @@ pub trait PartialRuntime: Send + Sync {
     fn offer_tickets_elsewhere(
         &self,
         _team: &HostedTeam,
-        _elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere>,
+        _elsewhere: agency_proto::elsewhere::HandedElsewhere,
     ) {
     }
     /// A runtime that keeps nothing of what it is offered makes no read of the other teams for it.
@@ -259,7 +259,7 @@ impl<T: PartialRuntime> TeamRuntime for T {
     fn offer_tickets_elsewhere(
         &self,
         team: &HostedTeam,
-        elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere>,
+        elsewhere: agency_proto::elsewhere::HandedElsewhere,
     ) {
         PartialRuntime::offer_tickets_elsewhere(self, team, elsewhere)
     }

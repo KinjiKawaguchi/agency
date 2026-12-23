@@ -47,7 +47,7 @@ pub trait TeamRuntime: Send + Sync {
     fn offer_tickets_elsewhere(
         &self,
         team: &HostedTeam,
-        elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere>,
+        elsewhere: agency_proto::elsewhere::HandedElsewhere,
     );
     /// Whether the team's runtime would be handed the tickets worked on elsewhere: it lists `ticketsElsewhere`. The node reads the
     /// views of the other teams for it only when it would, so that a runtime that takes none does not make a read of its team wait.
