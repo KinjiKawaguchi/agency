@@ -68,8 +68,11 @@ function series(raw: unknown): KpiSeries {
 
 /** A reason this client does not know says nothing. */
 function uncounted(raw: unknown): Pick<KpiSeries, 'uncounted'> {
-  return raw === 'nothingToCount' || raw === 'countedElsewhere' ? { uncounted: raw } : {}
+  const known = UNCOUNTED.find((one) => one === raw)
+  return known === undefined ? {} : { uncounted: known }
 }
+
+const UNCOUNTED = ['nothingToCount', 'countedElsewhere', 'noTeamOrRepository', 'sharedRepository'] as const
 
 export function readOutcomes(raw: unknown): Outcomes {
   const given = asObject(raw, 'answer')

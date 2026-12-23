@@ -62,6 +62,8 @@ pub fn read_answer(bytes: &[u8], keys: &[&str]) -> Result<ReadAnswer, BadAnswer>
     let unread = outputs_of(&value, "unread")?;
     let nothing_to_count = outputs_of(&value, "nothingToCount")?;
     let counted_elsewhere = outputs_of(&value, "countedElsewhere")?;
+    let no_team_or_repository = outputs_of(&value, "noTeamOrRepository")?;
+    let shared_repository = outputs_of(&value, "sharedRepository")?;
     kept(
         ReadAnswer {
             parts,
@@ -71,6 +73,8 @@ pub fn read_answer(bytes: &[u8], keys: &[&str]) -> Result<ReadAnswer, BadAnswer>
             unread,
             nothing_to_count,
             counted_elsewhere,
+            no_team_or_repository,
+            shared_repository,
         },
         keys,
     )
