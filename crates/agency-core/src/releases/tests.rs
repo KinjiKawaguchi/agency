@@ -16,8 +16,18 @@ fn run(release: &str, first_ran_at: &str) -> ReleaseRun {
     }
 }
 
-/// A node that first ran these releases at these times, and ran on these days.
+/// The day the numbers are asked for.
+const TODAY: &str = "2026-11-24";
+
+/// A node that first ran these releases at these times and ran on these days, and was read today.
 fn node(runs: &[(&str, &str)], days: &[&str]) -> NodeRuns {
+    let mut node = last_read(runs, days);
+    node.days.insert(TODAY.to_owned());
+    node
+}
+
+/// The same node, not read since the last of `days`.
+fn last_read(runs: &[(&str, &str)], days: &[&str]) -> NodeRuns {
     NodeRuns {
         first_ran: runs
             .iter()
@@ -41,7 +51,7 @@ fn days(nodes: &[&NodeRuns], releases: &[(&str, &str)]) -> Vec<(String, u64, usi
         &published(releases),
         UtcOffset::UTC,
         &date("2026-11-01"),
-        &date("2026-11-24"),
+        &date(TODAY),
     );
     found
         .into_iter()
@@ -72,6 +82,7 @@ fn it_has_not_arrived_while_a_node_that_ran_that_day_has_not_run_it_or_cannot_sa
     assert!(days(&[&has_it, &older], RELEASE).is_empty());
     assert!(days(&[&has_it, &silent], RELEASE).is_empty());
     assert!(days(&[&node(&[], &[])], RELEASE).is_empty());
+    assert!(days(&[&has_it, &last_read(&[], &[])], RELEASE).is_empty());
 }
 
 #[test]
@@ -83,7 +94,9 @@ fn a_skipped_release_arrived_when_a_later_one_first_ran() {
         ],
         &["2026-11-10"],
     );
-    let found = days(&[&skipped], RELEASE);
+    // The later one came out on a day the node is not known to have run, so only the skipped one is timed.
+    let releases = [RELEASE[0], ("0.10.0", "2026-11-09T09:00:00Z")];
+    let found = days(&[&skipped], &releases);
     assert_eq!(found, [day("2026-11-11", 86_400, 1)]);
 }
 
@@ -93,9 +106,11 @@ fn what_a_node_says_may_be_cut_short_of_the_release_and_then_tells_nothing() {
         .map(|n| (format!("0.{n}.0"), "2026-11-15T00:00:00Z".to_owned()))
         .collect();
     let runs: Vec<(&str, &str)> = later.iter().map(|(a, b)| (&a[..], &b[..])).collect();
-    assert!(days(&[&node(&runs, &["2026-11-10"])], RELEASE).is_empty());
+    let listed = later.iter().map(|(a, _)| (&a[..], "2026-11-14T00:00:00Z"));
+    let releases: Vec<(&str, &str)> = listed.chain(RELEASE.iter().copied()).collect();
+    assert!(days(&[&node(&runs, &["2026-11-10"])], &releases).is_empty());
     // One fewer is all it has run, so its first of them is when it got the release.
-    let found = days(&[&node(&runs[1..], &["2026-11-10"])], RELEASE);
+    let found = days(&[&node(&runs[1..], &["2026-11-10"])], &releases);
     assert_eq!(found.len(), 1);
 }
 
@@ -150,4 +165,33 @@ fn a_node_keeps_the_first_time_of_a_release_and_the_latest_releases_and_days() {
     assert_eq!(long.days.len(), DAYS_KEPT);
     assert!(long.days.contains("2026-11-10"), "the latest days are kept");
     assert!(!long.days.contains("2026-01-01"));
+}
+
+#[test]
+fn a_day_is_given_only_once_every_node_was_read_after_it() {
+    let here = node(&[("0.2.0", "2026-11-10T11:00:00Z")], &["2026-11-10"]);
+    let run = [("0.2.0", "2026-11-10T10:30:00Z")];
+    // Read on the day itself: it may run another release before the day ends.
+    let there = last_read(&run, &["2026-11-10"]);
+    assert!(days(&[&here, &there], RELEASE).is_empty());
+    let there = last_read(&run, &["2026-11-10", "2026-11-11"]);
+    assert_eq!(
+        days(&[&here, &there], RELEASE),
+        [day("2026-11-10", 3600, 1)]
+    );
+}
+
+#[test]
+fn a_day_waits_while_a_release_first_run_on_it_has_no_date() {
+    let releases = [
+        ("0.2.0", "2026-11-10T10:00:00Z"),
+        ("0.3.0", "2026-11-12T10:00:00Z"),
+    ];
+    let runs = [
+        ("0.2.0", "2026-11-10T11:00:00Z"),
+        ("0.3.0", "2026-11-12T11:00:00Z"),
+        ("0.4.0", "2026-11-12T23:00:00Z"),
+    ];
+    let ran = node(&runs, &["2026-11-10", "2026-11-12"]);
+    assert_eq!(days(&[&ran], &releases), [day("2026-11-10", 3600, 1)]);
 }

@@ -134,17 +134,18 @@ fn owners_nodes<'a>(node: &Node, org: &Id, book: &'a ReleaseBook) -> Result<Vec<
         return Ok(vec![&book.own]);
     };
     let me = node.url();
-    let is_owned = |team: &Id| {
-        let replica = node.store().load_replica(org, team).ok().flatten();
-        replica.is_some_and(|replica| replica.may_message)
-    };
-    let origins: BTreeSet<String> = definition
+    let mut origins = BTreeSet::new();
+    let elsewhere = definition
         .body
         .teams()
-        .filter(|place| !node.runs_here(org, &place.id) && place.node != me)
-        .filter(|place| is_owned(&place.id))
-        .map(|place| place.node)
-        .collect();
+        .filter(|place| !node.runs_here(org, &place.id) && place.node != me);
+    for place in elsewhere {
+        // A kept view that cannot be read is an error, never a team of another owner.
+        let replica = node.store().load_replica(org, &place.id)?;
+        if replica.is_some_and(|replica| replica.may_message) {
+            origins.insert(place.node);
+        }
+    }
     let others = origins.into_iter().filter_map(|one| book.others.get(&one));
     Ok(std::iter::once(&book.own).chain(others).collect())
 }
