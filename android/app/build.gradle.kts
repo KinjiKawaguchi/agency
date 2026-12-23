@@ -60,6 +60,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     packaging { jniLibs.useLegacyPackaging = false }
+    sourceSets {
+        // The reading of the written patterns is shared by the unit tests and the test on a device, whose APK carries the main sources it reads.
+        named("test") { kotlin.directories.add("src/sharedTest/kotlin") }
+        named("androidTest") {
+            kotlin.directories.add("src/sharedTest/kotlin")
+            assets.directories.addAll(listOf("src/main/kotlin", "../inbox/src/main/kotlin", "../client/src/main/kotlin"))
+        }
+    }
     testOptions.unitTests.isIncludeAndroidResources = true
     testOptions.unitTests.all { test ->
         test.systemProperty("agency.fixtures", rootProject.file("../testdata").absolutePath)

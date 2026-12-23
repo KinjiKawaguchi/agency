@@ -238,6 +238,22 @@ class UpdateTests(unittest.TestCase):
         files = self.update([Mutant(self.A, 12, 'delete ! in g', 'survived')])
         self.assertEqual(files[self.A][1], Item(False, 12, 'delete ! in g (survived) (#77)'))
 
+    def test_a_ticked_line_whose_mutant_was_not_confirmed_stays_ticked(self):
+        files = self.update([Mutant(self.A, 12, 'delete ! in g', survivors.UNCONFIRMED)])
+        self.assertEqual(files[self.A][1], Item(True, 12, 'delete ! in g (survived) (#77)'))
+
+    def test_an_open_line_whose_mutant_was_not_confirmed_stays_open_even_when_one_of_its_name_was_caught(self):
+        files = self.update([Mutant(self.A, 10, 'replace == with != in f', ''), Mutant(self.A, 10, 'replace == with != in f', survivors.UNCONFIRMED)])
+        self.assertEqual(files[self.A][0], Item(False, 10, 'replace == with != in f (survived)'))
+
+    def test_a_ticked_line_is_unticked_when_one_of_its_name_survived_beside_one_not_confirmed(self):
+        files = self.update([Mutant(self.A, 12, 'delete ! in g', survivors.UNCONFIRMED), Mutant(self.A, 12, 'delete ! in g', 'timed out')])
+        self.assertFalse(files[self.A][1].ticked)
+
+    def test_a_new_mutant_that_was_not_confirmed_is_listed_open(self):
+        files = self.update([Mutant(self.A, 1, 'delete !', survivors.UNCONFIRMED)])
+        self.assertEqual(files[self.A][0], Item(False, 1, 'delete ! (not confirmed by the tests of the whole workspace)'))
+
     def test_a_line_names_a_mutant_of_its_line_and_change_only(self):
         item = Item(False, 10, 'delete ! in g (survived) (#77)')
         self.assertTrue(item.names(Mutant('a.rs', 10, 'delete ! in g', '')))
