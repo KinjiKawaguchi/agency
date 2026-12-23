@@ -253,6 +253,21 @@ async fn an_agents_delegated_unit_key_reaches_no_link() {
     }
 }
 
+/// Both files decide which KPI says that its plugin cannot give a number: without either, the answer would say less
+/// than is true, so there is none.
+#[tokio::test]
+async fn the_outcomes_are_not_read_without_the_attachments_or_the_links() {
+    for file in ["plugins/state.json", "kpi-sources.json"] {
+        let (alice, _dir) = with_output().await;
+        owner(&alice, Method::PUT, SOURCE, Some(link())).await;
+        let (status, answer) = owner(&alice, Method::GET, OUTCOMES, None).await;
+        assert_eq!(status, 200, "{file}: {answer}");
+        std::fs::write(alice.data_dir().join(file), "{ not json").unwrap();
+        let (status, answer) = owner(&alice, Method::GET, OUTCOMES, None).await;
+        assert_eq!(status, 500, "{file}: {answer}");
+    }
+}
+
 /// The KPIs whose series say that their plugin cannot give a number. Asked of the node itself, since the owner's
 /// sign-in does not last as long as these tests move the clock.
 fn unread(alice: &Running) -> Vec<String> {
