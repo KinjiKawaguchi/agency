@@ -5,7 +5,7 @@ mod common;
 
 use agency_adapters::runtime::CommandRuntime;
 use agency_core::ports::TeamRuntime;
-use agency_proto::elsewhere::TicketElsewhere;
+use agency_proto::elsewhere::HandedElsewhere;
 use common::*;
 use serde_json::{json, Value};
 
@@ -24,11 +24,16 @@ fn asked(fake: &Fake) -> Value {
     serde_json::from_str(&fake.read("last-view.json")).unwrap()
 }
 
-fn elsewhere(ticket: &str) -> Vec<TicketElsewhere> {
-    serde_json::from_value(json!([
+fn elsewhere(ticket: &str) -> HandedElsewhere {
+    cut(ticket, 0)
+}
+
+fn cut(ticket: &str, left_out: u32) -> HandedElsewhere {
+    let tickets = serde_json::from_value(json!([
         { "team": "web", "ticket": ticket, "asOf": "2026-12-22T09:00:00Z" }
     ]))
-    .unwrap()
+    .unwrap();
+    HandedElsewhere { tickets, left_out }
 }
 
 #[tokio::test]
@@ -41,6 +46,15 @@ async fn a_view_carries_the_tickets_only_to_a_runtime_that_lists_the_feature() {
         asked(&listing)["ticketsElsewhere"],
         json!([{ "team": "web", "ticket": "app#7", "asOf": "2026-12-22T09:00:00Z" }])
     );
+    assert!(
+        asked(&listing).get("ticketsElsewhereLeftOut").is_none(),
+        "a whole list says nothing of what it left out"
+    );
+
+    let longer = answering(DESCRIBE_ELSEWHERE);
+    runtime.offer_tickets_elsewhere(&longer.team("app"), cut("app#7", 3));
+    runtime.view(&longer.team("app")).await.unwrap();
+    assert_eq!(asked(&longer)["ticketsElsewhereLeftOut"], 3);
 
     let plain = answering(DESCRIBE);
     let runtime = CommandRuntime::default();
@@ -65,7 +79,7 @@ async fn a_view_carries_none_before_any_were_offered_and_none_for_an_empty_offer
     );
 
     runtime.offer_tickets_elsewhere(&fake.team("app"), elsewhere("app#7"));
-    runtime.offer_tickets_elsewhere(&fake.team("app"), vec![]);
+    runtime.offer_tickets_elsewhere(&fake.team("app"), HandedElsewhere::default());
     runtime.view(&fake.team("app")).await.unwrap();
     assert!(
         asked(&fake).get("ticketsElsewhere").is_none(),

@@ -7,7 +7,7 @@ use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::ports::{PartialRuntime, TeamRuntime};
 use agency_core::units::{self, UnitChange};
 use agency_core::views::Replica;
-use agency_proto::elsewhere::TicketElsewhere;
+use agency_proto::elsewhere::{HandedElsewhere, TicketElsewhere};
 use agency_proto::org_units::OrgUnit;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::view::PersonStatus;
@@ -38,13 +38,13 @@ struct Spy {
     inner: Arc<dyn TeamRuntime>,
     down: Vec<&'static str>,
     takes: bool,
-    offered: Mutex<Vec<Vec<TicketElsewhere>>>,
+    offered: Mutex<Vec<HandedElsewhere>>,
     read: Mutex<Vec<String>>,
 }
 
 #[async_trait::async_trait]
 impl PartialRuntime for Spy {
-    fn offer_tickets_elsewhere(&self, team: &HostedTeam, elsewhere: Vec<TicketElsewhere>) {
+    fn offer_tickets_elsewhere(&self, team: &HostedTeam, elsewhere: HandedElsewhere) {
         if team.team.as_str() == "app" {
             self.offered.lock().unwrap().push(elsewhere);
         }
@@ -206,7 +206,7 @@ async fn a_team_is_handed_what_the_live_agents_of_every_other_team_hold() {
     let offered = spy.offered.lock().unwrap();
     let elsewhere = offered.last().expect("offered before the read");
     assert_eq!(
-        as_json(elsewhere),
+        as_json(&elsewhere.tickets),
         json!([
             { "team": "web", "ticket": "web#1", "asOf": "2026-11-24T12:00:00Z" },
             { "team": "lab", "ticket": "lab#1", "asOf": "2026-11-22T10:00:00Z" },
@@ -222,7 +222,7 @@ async fn a_team_never_read_is_left_out() {
     let (alice, spy, _bob) = org(vec![], true).await;
     read_app(&alice).await;
     let offered = spy.offered.lock().unwrap();
-    let teams: Vec<&str> = offered.last().unwrap().iter().map(|one| one.team.as_str()).collect();
+    let teams: Vec<&str> = offered.last().unwrap().tickets.iter().map(|one| one.team.as_str()).collect();
     assert_eq!(teams, vec!["web", "down", "side"], "lab and far have no copy yet");
 }
 
