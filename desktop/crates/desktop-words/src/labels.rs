@@ -521,10 +521,10 @@ impl Words {
         }
     }
 
-    pub const fn could_not_answer(self) -> &'static str {
+    pub const fn kept_send_again(self) -> &'static str {
         match self {
-            Self::English => "The node could not answer just now. Try again in a moment.",
-            Self::Japanese => "ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。",
+            Self::English => "Send again",
+            Self::Japanese => "再送信",
         }
     }
 
@@ -567,6 +567,13 @@ impl Words {
         match self {
             Self::English => "It is signed in this app, then sent to the team’s node. It cannot be taken back once signed. This is asked every time you decide, until you choose below not to be asked again.",
             Self::Japanese => "このアプリで署名してから、チームのノードへ送ります。署名のあとは取り消せません。この確認は、下で表示しないことを選ぶまで、決めるたびに出ます。",
+        }
+    }
+
+    pub const fn decision_not_known(self) -> &'static str {
+        match self {
+            Self::English => "The result of sending could not be confirmed. It may have reached the team.",
+            Self::Japanese => "送信の結果を確認できませんでした。届いている場合があります。",
         }
     }
 

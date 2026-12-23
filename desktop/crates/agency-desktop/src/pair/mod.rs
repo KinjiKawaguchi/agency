@@ -11,16 +11,13 @@
         reason = "a build opens the page only with a key store it may sign with (`wiring`), and no release has one yet (#2138)"
     )
 )]
-use crate::talk::{PostMessage, PostOpener, TalkReady, TalkSigning};
 use agency_proto::PublicKey;
-use desktop_client::{ReadTransport, WriteTransport, signin::KeptFor};
+use desktop_client::signin::KeptFor;
 use desktop_components::Prose;
 use desktop_decide::{
     BookStore, DeviceKey, DeviceNode, Hold, KeyStore, RawKey, replace_device_key,
 };
-use desktop_pairing::HttpDeviceNode;
 use desktop_pairing::{Failure, NameProblem, Screen, name_problem};
-use desktop_talk::Place;
 use desktop_words::{PairingSystem, Words};
 use gpui::{Context, Entity, EventEmitter, Subscription, Task, Window, div, prelude::*, px};
 use gpui_component::{
@@ -32,10 +29,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 mod approval;
+mod signers;
 pub(crate) mod starting;
 #[cfg(test)]
 mod tests;
 pub(crate) mod wiring;
+
+pub use signers::{Posts, Signers};
 
 /// How long the page waits before it reads the node's list again while a request waits to be approved.
 const READ_EVERY: Duration = Duration::from_secs(5);
@@ -47,50 +47,15 @@ pub trait Backend: Send {
     fn ask(&mut self, screen: &Screen, name: &str) -> Screen;
     /// Reads the node's list for a request that waits.
     fn read(&mut self, screen: &Screen) -> Screen;
-    /// Gives the key up to sign with, once the app is added: the key moves into the signing state, and the post goes
+    /// Gives the key up to sign with, once the app is added: the key moves into the signing state, and the posts go
     /// through the node's own client, which says the pair the key signs for. Consumes the backend, so nothing of the key
     /// stays behind. Only a page that says it is added calls it (`PairView::take_signing`).
-    #[cfg_attr(
-        all(windows, feature = "windows-device-key", not(test)),
-        expect(
-            dead_code,
-            reason = "the app takes the key for signing only once the page says it is added, the next step of #2138"
-        )
-    )]
-    fn into_signing(self: Box<Self>) -> Option<TalkSigners>;
+    fn into_signing(self: Box<Self>) -> Option<Signers>;
     /// Makes the app a new key, in place of the one the node said was removed, and holds it from then on: the old key is
     /// dropped in the same step and never signs again. Only a backend whose own last request for its pair ended in the
     /// node saying the key was removed makes one; any other, and one that could not, leaves everything as it was and says
     /// `false`.
     fn replace_key(&mut self) -> bool;
-}
-
-/// What the app writes to agents with, once the app is added: the key's signing state and the post of the client that
-/// the key's pair came from. They are made together, from one node, so the signer of a message and the client that posts
-/// it are one sign-in's.
-#[cfg_attr(
-    all(windows, feature = "windows-device-key", not(test)),
-    expect(
-        dead_code,
-        reason = "the app takes the key for signing only once the page says it is added, the next step of #2138"
-    )
-)]
-pub struct TalkSigners {
-    pub signing: TalkSigning,
-    pub post: PostOpener,
-}
-
-/// A node whose own client posts what the key signs, and which gives its client up for that.
-pub trait Posts {
-    /// The post of the node's client, for the place of each conversation. Consumes the node.
-    #[cfg_attr(
-        all(windows, feature = "windows-device-key", not(test)),
-        expect(
-            dead_code,
-            reason = "the app takes the key for signing only once the page says it is added, the next step of #2138"
-        )
-    )]
-    fn post_opener(self) -> PostOpener;
 }
 
 /// The app's own key and the node of its sign-in, as pairing sees them: the key is borrowed for each step.
@@ -187,29 +152,9 @@ where
         true
     }
 
-    fn into_signing(self: Box<Self>) -> Option<TalkSigners> {
+    fn into_signing(self: Box<Self>) -> Option<Signers> {
         let Self { key, node, .. } = *self;
-        // The pair is the node's (`KeptFor`), and a key of another pair is refused.
-        let ready = TalkReady::of(key, &node).ok()?;
-        Some(TalkSigners {
-            signing: TalkSigning::Ready(Box::new(ready)),
-            post: node.post_opener(),
-        })
-    }
-}
-
-impl<T> Posts for HttpDeviceNode<T>
-where
-    T: ReadTransport + WriteTransport + Send + Sync + 'static,
-{
-    fn post_opener(self) -> PostOpener {
-        let client = Arc::new(self.into_client());
-        Arc::new(move |place: &Place| {
-            let (client, org, team) = (client.clone(), place.org.clone(), place.team.clone());
-            let post: PostMessage =
-                Arc::new(move |body: &[u8]| client.post_message(&org, &team, body));
-            post
-        })
+        Signers::of(key, node)
     }
 }
 
@@ -280,14 +225,7 @@ impl PairView {
 
     /// The key and the node, handed to the app for signing: only once the node lists the key, and once. The page keeps
     /// nothing of the key afterwards (its backend is empty), so a later step asks nothing.
-    #[cfg_attr(
-        all(windows, feature = "windows-device-key", not(test)),
-        expect(
-            dead_code,
-            reason = "the app takes the key for signing only once the page says it is added, the next step of #2138"
-        )
-    )]
-    pub fn take_signing(&mut self) -> Option<TalkSigners> {
+    pub fn take_signing(&mut self) -> Option<Signers> {
         let Screen::Added { .. } = self.screen else {
             return None;
         };

@@ -5,7 +5,7 @@
 use super::InboxView;
 use super::confirm::Signing;
 use crate::pair::AddThisApp;
-use agency_proto::EnvelopeId;
+use agency_proto::{Envelope, EnvelopeId, Signed};
 use desktop_components::Prose;
 use desktop_decide::{Deciding, Draft, SendKind, Stage};
 use desktop_inbox::{Detail, ItemKey, Primary, RequestDetail, characters_over, utc_text};
@@ -55,6 +55,7 @@ impl InboxView {
                 Some(self.editable(detail, deciding, cx))
             }
             Stage::Gone | Stage::Sent => None,
+            Stage::Kept(document) => Some(self.kept(detail, document, cx)),
             _ => Some(
                 div()
                     .debug_selector(|| "decide-in-flight".into())
@@ -114,11 +115,7 @@ impl InboxView {
                 )
             })
             .children(self.notice_line(deciding, cx))
-            .child(match &self.signing {
-                Signing::Unavailable => self.cannot_sign(cx),
-                Signing::NotAdded => self.not_added(cx),
-                Signing::Ready(_) => self.buttons(detail, draft, is_held, cx),
-            })
+            .child(self.where_it_signs(cx, |this, cx| this.buttons(detail, draft, is_held, cx)))
     }
 
     fn options(&self, detail: &RequestDetail<'_>, draft: &Draft, cx: &mut Context<Self>) -> Div {
@@ -292,6 +289,70 @@ impl InboxView {
                         cx.notify();
                     })),
             )
+    }
+
+    /// A decision that is signed and has no final answer: what it says, that the node may have it, and the button that
+    /// sends the same one again. Nothing of it can be changed.
+    fn kept(
+        &self,
+        detail: &RequestDetail<'_>,
+        document: &Signed<Envelope>,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let payload = &document.body.payload;
+        // The request may have been rewritten since it was signed: an option that is gone is named by its key.
+        let chose = payload.choice.as_deref().map(|key| {
+            let option = detail
+                .request
+                .options
+                .iter()
+                .find(|option| option.key == key);
+            self.words
+                .confirm_chose(option.map_or(key, |option| option.text.as_str()))
+        });
+        div()
+            .debug_selector(|| "decide-kept".into())
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap_3()
+            .child(Prose::new(chose.unwrap_or_else(|| {
+                self.words.confirm_comment_only().to_owned()
+            })))
+            .when(!payload.text.is_empty(), |el| {
+                el.child(
+                    div()
+                        .debug_selector(|| "decide-kept-note".into())
+                        .child(Prose::new(self.words.confirm_note(&payload.text))),
+                )
+            })
+            .child(
+                div()
+                    .text_color(crate::colors::attention_text(cx.theme()))
+                    .child(Prose::new(self.words.decision_not_known())),
+            )
+            .child(self.where_it_signs(cx, |this, cx| {
+                div().child(
+                    Button::new("decide-send-again")
+                        .debug_selector(|| "decide-send-again".into())
+                        .primary()
+                        .label(this.words.kept_send_again())
+                        .on_click(cx.listener(|this, _, _, cx| this.send_again(cx))),
+                )
+            }))
+    }
+
+    /// `buttons` where this app's key can sign, and why there are none where it cannot.
+    fn where_it_signs(
+        &self,
+        cx: &mut Context<Self>,
+        buttons: impl FnOnce(&Self, &mut Context<Self>) -> Div,
+    ) -> Div {
+        match &self.signing {
+            Signing::Unavailable => self.cannot_sign(cx),
+            Signing::NotAdded => self.not_added(cx),
+            Signing::Ready(_) => buttons(self, cx),
+        }
     }
 
     /// Why the last send made nothing, when it is to be said.

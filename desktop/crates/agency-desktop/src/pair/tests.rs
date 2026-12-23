@@ -2,11 +2,12 @@
 //! key is a fake store's, the node a fake that answers what the test says and keeps what it was asked.
 mod hold_tests;
 mod release_tests;
+mod signers_tests;
 mod starting_tests;
 mod wiring_tests;
 
-use super::{Added, Back, Backend, KeyAndNode, PairView, Posts, SignInAgain};
-use crate::talk::{PostMessage, PostOpener, TalkSigning};
+use super::{Added, Back, Backend, KeyAndNode, PairView, Posts, SignInAgain, signers::NodePosts};
+use crate::talk::{PostMessage, TalkSigning};
 use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Id, PublicKey};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -175,6 +176,8 @@ struct NodeState {
     reads: usize,
     /// What was posted through the node's own client, as the app's talk box posts a message.
     posts: Vec<Vec<u8>>,
+    /// The requests decided through the same client, as the decide box delivers a decision.
+    decided: Vec<String>,
 }
 
 /// A node the test keeps hold of.
@@ -196,16 +199,24 @@ impl KeptFor for Node {
 }
 
 impl Posts for Node {
-    fn post_opener(self) -> PostOpener {
+    fn into_posts(self) -> NodePosts {
         let state = self.state;
-        Arc::new(move |_: &Place| {
-            let state = state.clone();
-            let post: PostMessage = Arc::new(move |body: &[u8]| {
-                state.lock().unwrap().posts.push(body.to_vec());
-                Ok(MessageAnswer::SignInGone)
-            });
-            post
-        })
+        let deciding = state.clone();
+        NodePosts {
+            messages: Arc::new(move |_: &Place| {
+                let state = state.clone();
+                let post: PostMessage = Arc::new(move |body: &[u8]| {
+                    state.lock().unwrap().posts.push(body.to_vec());
+                    Ok(MessageAnswer::SignInGone)
+                });
+                post
+            }),
+            decisions: Arc::new(move |document| {
+                let target = document.body.target.to_string();
+                deciding.lock().unwrap().decided.push(target);
+                Ok(())
+            }),
+        }
     }
 }
 
@@ -847,7 +858,7 @@ fn the_signing_and_the_post_are_one_clients_and_a_key_of_another_pair_is_refused
     let signers = Box::new(backend_of(alices))
         .into_signing()
         .expect("the pair the client says");
-    assert!(matches!(signers.signing, TalkSigning::Ready(_)));
+    assert!(matches!(signers.messages, TalkSigning::Ready(_)));
     let _ = (signers.post)(&the_lead())(b"{}");
     assert_eq!(
         first.lock().unwrap().posts.len(),
