@@ -325,11 +325,14 @@ async fn a_view_that_cannot_be_proved_goes_without_the_teams_below_and_still_ans
 }
 
 fn offer_tickets_elsewhere(runtime: &CommandRuntime, fake: &Fake) {
-    let elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere> =
-        serde_json::from_value(serde_json::json!([
-            { "team": "web", "ticket": "app#7", "asOf": "2026-12-22T09:00:00Z" }
-        ]))
-        .unwrap();
+    let tickets = serde_json::from_value(serde_json::json!([
+        { "team": "web", "ticket": "app#7", "asOf": "2026-12-22T09:00:00Z" }
+    ]))
+    .unwrap();
+    let elsewhere = agency_proto::elsewhere::HandedElsewhere {
+        tickets,
+        left_out: 0,
+    };
     runtime.offer_tickets_elsewhere(&fake.team("app"), elsewhere);
 }
 
