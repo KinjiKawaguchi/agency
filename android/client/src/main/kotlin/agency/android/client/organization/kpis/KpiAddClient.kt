@@ -64,5 +64,5 @@ internal class KpiAddClient(viewer: Me, get: (String) -> NodeResponse, channel: 
 
 /** The new KPIs of one org that wait, oldest first; one the node named in a form this client does not read is left out. */
 internal fun heldKpisOf(changes: List<RootChange>, org: String): List<HeldKpi> = changes.mapNotNull { change ->
-    change.newKpi?.takeIf { change.org == org && change.kind == "addKpi" }?.let { HeldKpi(change.id, it) }
+    change.newKpi?.takeIf { change.org == org && change.kind == "addKpi" }?.let { HeldKpi(change.id, it.label) }
 }

@@ -1,6 +1,6 @@
 import type { Messages } from '../i18n/en'
 import { printable } from '../shared/printable'
-import type { HeldChange } from './changes'
+import type { HeldChange, HeldKpi } from './changes'
 import { NO_NAMES, type HeldNames } from './names'
 
 type Words = Messages['desk']['rootChanges']
@@ -19,12 +19,19 @@ export function describeChange(change: HeldChange, text: Words, names: HeldNames
   if (kind === 'removeDevice' && member !== undefined && device !== undefined) return text.removeDevice(device, member)
   if (kind === 'renameDevice' && member !== undefined && device !== undefined && label !== undefined) return text.renameDevice(device, label, member)
   // While the org's definition is read for the first time its names are not known: the node's words stand, and are not replaced by ids.
-  if (text.held === undefined || names.isReading(change.org)) return change.what ?? text.unknownChange
+  // A new KPI is said from the change alone: no name of the definition is in it.
+  if (text.held === undefined || (kind !== 'addKpi' && names.isReading(change.org))) return change.what ?? text.unknownChange
   return heldWords(change, text.held, names) ?? change.what ?? text.unknownChange
 }
 
+/** What a new KPI is measured in: money by its currency's code, US dollars by name. */
+function kpiUnit(kpi: HeldKpi, words: NonNullable<Words['held']>): string {
+  if (kpi.unit !== 'money') return words.kpiUnits[kpi.unit]
+  return kpi.currency === 'USD' ? words.kpiUnits.usd : printable(kpi.currency)
+}
+
 function heldWords(change: HeldChange, words: NonNullable<Words['held']>, names: HeldNames): string | undefined {
-  const { org, kind, member, label, team, epic, kpi, replaces, unit, value, by, weeklyBudgetUsd, custody, changes } = change
+  const { org, kind, member, label, team, epic, kpi, replaces, unit, value, by, weeklyBudgetUsd, custody, changes, newKpi } = change
   const teamName = team === undefined ? undefined : printable(names.team(org, team) ?? team)
   const unitName = unit === undefined ? undefined : printable(names.unit(org, unit) ?? unit)
   const kpiName = (id: string) => printable(names.kpi(org, id) ?? id)
@@ -32,6 +39,8 @@ function heldWords(change: HeldChange, words: NonNullable<Words['held']>, names:
   switch (kind) {
     case 'claimSeat':
       return member !== undefined && label !== undefined ? words.claimSeat(printable(member), printable(label)) : undefined
+    case 'addKpi':
+      return newKpi === undefined ? undefined : words.addKpi(printable(newKpi.label), kpiUnit(newKpi, words), words.kpiBetter[newKpi.goodWhen])
     case 'setAim':
       if (teamName === undefined || epic === undefined || kpi === undefined) return undefined
       return replaces === undefined ? words.setAim(teamName, printable(epic), kpiName(kpi)) : words.changeAim(teamName, printable(epic), kpiName(replaces), kpiName(kpi))
