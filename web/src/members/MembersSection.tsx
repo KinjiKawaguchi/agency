@@ -1,9 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useApi } from '../api/context'
 import { failureText } from '../api/failure'
 import { meQuery } from '../api/queries'
-import { membersQuery } from '../api/lazyQueries/members'
+import { membersQuery, waitingClaimsQuery } from '../api/lazyQueries/members'
 import { useI18n } from '../i18n'
 import { completeOf, errorOf } from '../reading/reading'
+import { isNotTheOwner } from '../reading/useOwnerAccess'
 import { useRead } from '../reading/useRead'
 import { OrgFilter } from '../shared/OrgFilter'
 import { Loading, Skeleton } from '../shared/Skeleton'
@@ -12,6 +14,7 @@ import { OrgMembersView } from './OrgMembersView'
 import type { MembersAccess } from './useMembersAccess'
 import './members.css'
 import '../i18n/areas/members'
+import '../i18n/areas/settingsScreen'
 
 interface SectionProps {
   /** What the owner's read of the org's members has shown so far: the settings row reads it, for the list and for this. */
@@ -46,11 +49,24 @@ function OrgMembersFor({ org }: { org: string }) {
   const { t } = useI18n()
   const api = useApi()
   const members = useRead(membersQuery(api, org))
+  const claims = useRead(waitingClaimsQuery(api))
+  const queries = useQueryClient()
   if (members.status === 'unreadable') return <p className="empty" role="alert">{failureText(t, errorOf(members.failures))}</p>
   if (members.status !== 'complete') return <Loading quiet><Skeleton kind="short" /></Loading>
+  // A node with no list of claims (403, 404) has none to show and nothing to say.
+  const isUnread = claims.status === 'unreadable' && !isNotTheOwner(errorOf(claims.failures))
   return (
     <>
-      <OrgMembersView members={members.value} />
+      {isUnread ? (
+        <p className="empty" role="alert">
+          {t.members.claims.unread}{' '}
+          <button type="button" className="btn quiet" onClick={() => void queries.invalidateQueries({ queryKey: ['claims'] })}>
+            {t.settingsScreen.failed.retry}
+          </button>
+        </p>
+      ) : null}
+      {/* A list that has not been read offers no new link, since a new link would end a claim someone may be waiting on. */}
+      <OrgMembersView members={members.value} claims={completeOf(claims)?.claims.filter((claim) => claim.org === org)} />
       <p className="muted mb-source">{t.members.source(`/api/orgs/${encodeURIComponent(org)}/members`)}</p>
     </>
   )

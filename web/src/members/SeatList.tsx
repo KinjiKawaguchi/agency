@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { OrgParty } from '../api/clientApi'
 import { useApi } from '../api/context'
 import { failureText } from '../api/failure'
@@ -14,14 +15,15 @@ interface Props {
   seats: readonly OrgParty[]
   labels: ReadonlyMap<string, string>
   empty: string
+  actionOf?: (seat: OrgParty) => ReactNode
 }
 
 /** The seats no one has taken. A seat placed in a unit is said by that unit's name, which the org's chart gives: the chart is read only where a seat names a unit. */
 export function SeatList(props: Props) {
-  return props.seats.some((seat) => seat.unit !== undefined) ? <SeatsInUnits {...props} /> : <PartyList parties={props.seats} labels={props.labels} empty={props.empty} />
+  return props.seats.some((seat) => seat.unit !== undefined) ? <SeatsInUnits {...props} /> : <PartyList parties={props.seats} labels={props.labels} empty={props.empty} actionOf={props.actionOf} />
 }
 
-function SeatsInUnits({ org, seats, labels, empty }: Props) {
+function SeatsInUnits({ org, seats, labels, empty, actionOf }: Props) {
   const { t } = useI18n()
   const api = useApi()
   const chart = useRead(orgChartQuery(api, org))
@@ -36,7 +38,7 @@ function SeatsInUnits({ org, seats, labels, empty }: Props) {
   return (
     <>
       {chart.status === 'unreadable' ? <p className="empty" role="alert">{t.loading.failed(t.orgUnits.what, failureText(t, errorOf(chart.failures)))}</p> : null}
-      <PartyList parties={seats} labels={labels} empty={empty} placeOf={placeOf} />
+      <PartyList parties={seats} labels={labels} empty={empty} placeOf={placeOf} actionOf={actionOf} />
     </>
   )
 }
