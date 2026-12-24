@@ -1,6 +1,8 @@
 //! A client's decision is kept and answered at once (202 `queued`) and applied to the team's runtime in the
 //! background, with retries; sending it again is safe; where it ended is in the decision log.
 mod common;
+#[path = "decision_queue/order.rs"]
+mod order;
 
 use agency_adapters::memory::MemoryRuntimeState;
 use agency_core::config::{HostedTeam, RuntimeCommand};

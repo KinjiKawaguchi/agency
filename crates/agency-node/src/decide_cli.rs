@@ -49,8 +49,7 @@ pub async fn decide(node: &Node, data: &DataDir, args: Decide) -> Result<()> {
         match outcome {
             Decided::Applied => "Applied to the team on this node".to_owned(),
             Decided::Delivered => "Delivered to the team's node".to_owned(),
-            Decided::Queued(why) =>
-                format!("The team's node is unreachable; the decision waits in the outbox ({why})"),
+            Decided::Queued(why) => format!("The decision waits in the outbox ({why})"),
             Decided::Refused(why) => format!("The team's node refused: {why}"),
         }
     );

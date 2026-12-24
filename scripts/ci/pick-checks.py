@@ -129,6 +129,7 @@ MODEL_CODE: dict[str, tuple[str, ...]] = {
     'request-let-go': ('crates/agency-core/src/plugins/rule_requests.rs', 'crates/agency-core/src/plugins/breakings/mod.rs'),
     'seat-links': ('crates/agency-core/src/seat_links.rs',),
     'served-teams': ('crates/agency-core/src/served_teams.rs',),
+    'node-outbox': ('crates/agency-core/src/outbox.rs', 'crates/agency-core/src/outbox/order.rs'),
     'key-move': ('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift',),
     'desktop-deciding': ('desktop/crates/desktop-decide/src/deciding.rs',),
     'desktop-sending': ('desktop/crates/desktop-talk/src/send.rs',),
@@ -229,7 +230,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.cargo/**',), ('rust', 'mutation'), 'the mutants settings'),
     # The rule model's own code comes first: a path two models name (breakings/mod.rs is the rule model's and the let-go model's) selects the rule model's two legs too.
     (code_of('rule-breakings'), ('rust', 'mutation', 'proofs', 'proofs-rules'), 'the Rust code of the rule model of spec/ (MODEL_CODE): its two legs run too'),
-    (code_of('owner-changes', 'claims', 'plugin-slots', 'plugin-reads', 'rule-requests', 'request-let-go', 'seat-links', 'served-teams'), ('rust', 'mutation', 'proofs'), 'the Rust code a model of spec/ stands for (MODEL_CODE)'),
+    (code_of('owner-changes', 'claims', 'plugin-slots', 'plugin-reads', 'rule-requests', 'request-let-go', 'seat-links', 'served-teams', 'node-outbox'), ('rust', 'mutation', 'proofs'), 'the Rust code a model of spec/ stands for (MODEL_CODE)'),
     (('crates/agency-core/src/conversations/refusal.rs',), ('rust', 'mutation', 'web', 'apple', 'desktop'),
      'the refusals the web page, the Apple apps and the desktop app name word for word: a web test, an Apple test and a desktop test read the file'),
     (MACOS_CODE, ('rust', 'mutation', 'macos'), 'code that only macOS compiles: the macOS tests run too'),
