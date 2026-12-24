@@ -3,6 +3,7 @@
 //! key, and nothing the app could sign with.
 use crate::SendFailure;
 use agency_proto::{Envelope, EnvelopeId, Signed};
+use std::io::Write;
 
 /// An envelope could not be kept or dropped.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,7 +48,8 @@ pub fn post_kept(
     post: impl FnOnce(&Signed<Envelope>) -> Result<(), SendFailure>,
 ) -> Result<(), SendFailure> {
     if store.keep(document).is_err() {
-        eprintln!("agency-desktop: {NOT_KEPT}");
+        // A standard error that cannot be written does not hold the decision back either.
+        let _ = writeln!(std::io::stderr(), "agency-desktop: {NOT_KEPT}");
     }
     let result = post(document);
     if matches!(result, Ok(()) | Err(SendFailure::Refused)) {

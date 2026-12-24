@@ -1,6 +1,6 @@
 //! A decision with no final answer is there again after the app starts again: its box shows what was signed and sends
 //! the same envelope, and its file goes with the answer.
-use super::decide_tests::{Rig, can_sign, decision, open_first, press};
+use super::decide_tests::{Rig, can_sign, decision, draft, focus_note, open_first, press};
 use super::tests::{Harness, Node, start};
 use super::{InboxView, Read};
 use desktop_client::{ClientIdentity, ReadClient};
@@ -76,6 +76,9 @@ fn decided_and_ended(cx: &mut TestAppContext, directory: &Directory) {
     open_first(&mut app);
     rig.node.lock().unwrap().answer = Err(SendFailure::Unreachable);
     press(&mut app, "1");
+    focus_note(&mut app);
+    app.visual.simulate_input("why");
+    app.visual.run_until_parked();
     press(&mut app, "ctrl-enter");
     app.click("confirm-send");
     app.visual.run_until_parked();
@@ -98,6 +101,35 @@ fn after_a_restart_the_same_envelope_is_sent_again_and_its_file_goes(cx: &mut Te
     assert_eq!(rig.node.lock().unwrap().taken, kept);
     assert_eq!(rig.key.lock().unwrap().asked, 0, "the key is not asked");
     assert!(directory.store().load().is_empty());
+}
+
+/// Another process of the app: the request is open and written in before the file is seen.
+#[gpui::test]
+fn a_decision_found_on_disk_takes_an_open_box_and_the_words_typed_there_come_back(
+    cx: &mut TestAppContext,
+) {
+    let directory = Directory::new("open");
+    decided_and_ended(cx, &directory);
+    let mut app = start(cx, Words::English, decision("one"));
+    let rig = can_sign(&mut app);
+    open_first(&mut app);
+    focus_note(&mut app);
+    app.visual.simulate_input("more");
+    app.visual.run_until_parked();
+    let store = Arc::new(directory.store());
+    app.view.update(&mut *app.visual, |view, cx| {
+        view.use_kept_store(store);
+        view.refresh(cx);
+    });
+    app.visual.run_until_parked();
+    assert!(app.shows("decide-kept"));
+    rig.node.lock().unwrap().answer = Err(SendFailure::Refused);
+    app.click("decide-send-again");
+    assert_eq!(draft(&mut app).text, "why\n\nmore");
+    let shown = app.view.read_with(&*app.visual, |view, cx| {
+        view.note.read(cx).value().to_string()
+    });
+    assert_eq!(shown, "why\n\nmore");
 }
 
 #[gpui::test]

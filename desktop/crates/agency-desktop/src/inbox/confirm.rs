@@ -237,7 +237,8 @@ impl InboxView {
         cx: &mut Context<Self>,
     ) {
         let is_taken = result.is_ok();
-        self.decisions = self.decisions.step(key, |deciding| deciding.sent(result));
+        let decisions = self.decisions.step(key, |deciding| deciding.sent(result));
+        self.take_decisions(decisions);
         if is_taken {
             self.refresh(cx);
         }

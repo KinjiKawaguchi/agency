@@ -104,6 +104,8 @@ pub struct InboxView {
     is_skip_next_checked: bool,
     /// What is written in the open request's box; its text is the box's draft.
     note: Entity<InputState>,
+    /// The open box's words changed other than by typing, and the note does not show them yet.
+    is_note_stale: bool,
     words: Words,
     read: Read,
     task: Option<Task<()>>,
@@ -162,6 +164,7 @@ impl InboxView {
             preferences: Arc::new(preferences::InMemory::default()),
             kept_store: Arc::new(NoKeptStore),
             is_skip_next_checked: false,
+            is_note_stale: false,
             note,
             words,
             read,
@@ -376,7 +379,8 @@ impl InboxView {
                     .inbox
                     .finish_refresh(&refresh, result, |change| titles::root_title(words, change));
                 if let Some(data) = this.inbox.data() {
-                    this.decisions = this.decisions.restored(&waiting, data).after_read(data);
+                    let decisions = this.decisions.restored(&waiting, data).after_read(data);
+                    this.take_decisions(decisions);
                 }
                 cx.notify();
             })
@@ -482,6 +486,7 @@ impl Render for InboxView {
         let shows_item = !is_wide && self.opened.is_shown && self.inbox.selected().is_some();
         self.settle_sheet(window);
         self.keep_focus(is_wide, shows_item, window);
+        self.show_box_words(window, cx);
         let page = div()
             .id("inbox")
             .key_context(KEY_CONTEXT)

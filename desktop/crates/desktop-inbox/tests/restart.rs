@@ -3,7 +3,7 @@ mod support;
 
 use agency_proto::{Envelope, EnvelopeId, Signed};
 use desktop_client::decision_log::DecisionLog;
-use desktop_decide::{KeptStore, NotWritten, Stage};
+use desktop_decide::{Draft, KeptStore, NotWritten, SendFailure, Stage};
 use desktop_inbox::{Decisions, Inbox, ItemKey, unsettled};
 use serde_json::{Value, json};
 use std::sync::Mutex;
@@ -122,6 +122,74 @@ fn a_listed_request_gets_its_kept_decision_back_in_its_box() {
     assert!(none.is_empty());
 }
 
+/// Another process of the app, or a read that could not open the folder at first: the box was opened before the
+/// envelope on disk was seen.
+#[test]
+fn an_open_box_with_nothing_signed_gives_way_to_the_kept_decision() {
+    let inbox = inbox_read(Ok(json!({"entries": []})));
+    let data = inbox.data().unwrap();
+    let key = key_of(&inbox);
+    let Some(desktop_inbox::Detail::Request(detail)) = data.detail(&key) else {
+        panic!("not a request");
+    };
+    let opened = Decisions::default().opened(&key, detail.decidable().unwrap());
+    let kept = document("2026-01-09T00:00:00Z", "r-1");
+    let restored = opened.restored(std::slice::from_ref(&kept), data);
+    assert_eq!(stage(&restored, &key), Some(&Stage::Kept(kept)));
+}
+
+#[test]
+fn a_box_whose_decision_was_sent_is_left_as_it_is() {
+    let inbox = inbox_read(Ok(json!({"entries": []})));
+    let key = key_of(&inbox);
+    let mut body = serde_json::to_value(document("2026-01-09T00:00:00Z", "r-1")).unwrap();
+    body["body"]["payload"]["choice"] = "ship".into();
+    let decision: Signed<Envelope> = serde_json::from_value(body).unwrap();
+    let kept =
+        Decisions::default().restored(std::slice::from_ref(&decision), inbox.data().unwrap());
+    let sent = kept.step(&key, |deciding| deciding.sending().0.sent(Ok(())));
+    let before = stage(&sent, &key).cloned();
+    assert!(matches!(
+        before,
+        Some(Stage::Sent {
+            is_comment: false,
+            ..
+        })
+    ));
+    let after = sent.restored(&[decision], inbox.data().unwrap());
+    assert_eq!(stage(&after, &key), before.as_ref());
+}
+
+/// What was typed in the box before the kept decision took it is not lost.
+#[test]
+fn what_was_written_in_an_open_box_comes_back_when_the_kept_decision_is_answered() {
+    let inbox = inbox_read(Ok(json!({"entries": []})));
+    let data = inbox.data().unwrap();
+    let key = key_of(&inbox);
+    let Some(desktop_inbox::Detail::Request(detail)) = data.detail(&key) else {
+        panic!("not a request");
+    };
+    let more = Draft {
+        choice: None,
+        text: "More.".to_owned(),
+    };
+    let written = Decisions::default()
+        .opened(&key, detail.decidable().unwrap())
+        .step(&key, |deciding| deciding.edit(more));
+    let restored = written.restored(&[document("2026-01-09T00:00:00Z", "r-1")], data);
+    let words = |decisions: &Decisions| decisions.get(&key).unwrap().draft().text.clone();
+    assert_eq!(words(&restored), "go");
+    let answered = |result| restored.step(&key, |deciding| deciding.sending().0.sent(result));
+    assert_eq!(words(&answered(Err(SendFailure::Refused))), "go\n\nMore.");
+    let sent = answered(Ok(()));
+    assert_eq!(words(&sent), "More.");
+    // Refused later, as the log says: the box is open again and keeps them.
+    let refusal = inbox_read(Ok(json!({"entries": [entry(refused())]})));
+    let after = sent.after_read(refusal.data().unwrap());
+    assert!(matches!(stage(&after, &key), Some(Stage::Reviewing { .. })));
+    assert_eq!(words(&after), "More.");
+}
+
 #[test]
 fn an_envelope_of_another_kind_or_team_answers_no_request() {
     let inbox = inbox_read(Ok(json!({"entries": []})));
@@ -130,7 +198,7 @@ fn an_envelope_of_another_kind_or_team_answers_no_request() {
         body["body"][field] = value.into();
         let other = serde_json::from_value(body).unwrap();
         let restored = Decisions::default().restored(&[other], inbox.data().unwrap());
-        assert!(restored.is_empty(), "{field}");
+        assert_eq!(stage(&restored, &key_of(&inbox)), None, "{field}");
     }
 }
 
@@ -148,10 +216,8 @@ fn a_kept_box_takes_the_answer_the_log_has_for_its_envelope() {
     ));
     let taken = inbox_read(Ok(json!({"entries": [entry(queued())]})));
     let after = kept.after_read(taken.data().unwrap());
-    assert!(
-        !matches!(stage(&after, &key), Some(Stage::Kept(_))),
-        "the node has it: nothing to send again"
-    );
+    // The node has it: nothing to send again.
+    assert!(!matches!(stage(&after, &key), Some(Stage::Kept(_))));
     let refusal = inbox_read(Ok(json!({"entries": [entry(refused())]})));
     let after = kept.after_read(refusal.data().unwrap());
     assert!(matches!(stage(&after, &key), Some(Stage::Reviewing { .. })));

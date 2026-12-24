@@ -12,7 +12,6 @@ output = root / "artifacts"
 output.mkdir(exist_ok=True)
 
 NO_DOCUMENT = "stage: reviewing(Some(Notice::NoDocument(why))),"
-REFUSED = "stage: reviewing(Some(Notice::Refused)),"
 EMPTIED = "\n                    draft: Draft::default(),"
 
 # (name, file, [(deciding text, replacement), ...], test): every edit of a case is applied together.
@@ -62,8 +61,7 @@ cases = [
        "Stage::AwaitingPresence { is_stale: true, .. } if false => Self {")],
      "a_rewritten_explanation_during_the_check_sends_nothing_even_when_signed"),
     ("held-after-send", "deciding.rs",
-     [("(Stage::Sending(_), Err(SendFailure::Refused)) if !is_read => Self {",
-       "(Stage::Sending(_), Err(SendFailure::Refused)) if false => Self {")],
+     [("stage: if is_read {", "stage: if true {")],
      "a_send_not_taken_after_a_rewrite_holds_the_box_for_the_new_explanation"),
     ("held-on-poll", "deciding.rs",
      [("Stage::Held if !is_changed => Stage::Reviewing { notice: None },", "Stage::Held => Stage::Reviewing { notice: None },")],
@@ -83,8 +81,26 @@ cases = [
      "a_cancel_or_a_failure_keeps_what_was_written"),
     ("draft-unsigned", "deciding.rs", [(NO_DOCUMENT, NO_DOCUMENT + EMPTIED)],
      "a_cancel_or_a_failure_keeps_what_was_written"),
-    ("draft-refused", "deciding.rs", [(REFUSED, REFUSED + EMPTIED)],
+    ("draft-refused", "deciding.rs",
+     [("draft: self.draft.followed_by(&self.aside),", "draft: Draft::default(),")],
      "a_cancel_or_a_failure_keeps_what_was_written"),
+    ("aside-refused", "deciding.rs",
+     [("draft: self.draft.followed_by(&self.aside),", "draft: self.draft,")],
+     "what_was_set_aside_goes_behind_what_was_refused_and_stays_once_taken"),
+    ("aside-taken", "deciding.rs", [("draft: self.aside,", "draft: Draft::default(),")],
+     "what_was_set_aside_goes_behind_what_was_refused_and_stays_once_taken"),
+    ("aside-said-twice", "deciding.rs", [("let aside = if written == self.draft {", "let aside = if false {")],
+     "what_was_set_aside_goes_behind_what_was_refused_and_stays_once_taken"),
+    ("aside-blank", "request.rs",
+     [("let has_new_words = !since.text.trim().is_empty();", "let has_new_words = true;")],
+     "what_was_written_since_goes_behind_the_words_and_over_the_option"),
+    ("aside-option", "request.rs",
+     [("choice: since.choice.clone().or_else(|| self.choice.clone()),", "choice: self.choice.clone(),")],
+     "what_was_written_since_goes_behind_the_words_and_over_the_option"),
+    ("kept-over-read", "deciding.rs", [("read: open.read.clone(),", "")],
+     "a_kept_decision_in_the_place_of_an_open_box_does_not_read_a_changed_explanation_for_the_person"),
+    ("kept-over-forced", "deciding.rs", [("is_confirmation_forced: open.is_confirmation_forced,", "")],
+     "a_kept_decision_in_the_place_of_an_open_box_does_not_read_a_changed_explanation_for_the_person"),
     ("refused-kept", "deciding.rs",
      [("(Stage::Sending(_), Err(SendFailure::Refused)) => Self {",
        "(Stage::Sending(_), Err(SendFailure::Refused)) if false => Self {")],
@@ -130,7 +146,11 @@ cases = [
      "another_account_or_node_does_not_read_them"),
     ("kept-file-forget", "desktop-keybook:kept.rs", [("removed(&self.file(id, KEPT))\n", "Ok(())\n")],
      "what_is_kept_is_read_back_by_another_store_oldest_first_and_goes_when_forgotten"),
-    ("kept-file-lock", "desktop-keybook:kept.rs", [("lock.lock().map_err(|_| NotWritten)?;\n", "\n")],
+    ("kept-file-lock", "desktop-keybook:kept.rs", [("match lock.try_lock() {", "match Ok::<(), TryLockError>(()) {")],
+     "a_write_waits_for_the_writer_before_it"),
+    ("kept-file-lock-limit", "desktop-keybook:kept.rs", [("if Instant::now() < until => {", "if true => {")],
+     "a_write_gives_up_on_a_writer_that_keeps_the_lock"),
+    ("kept-file-lock-read", "desktop-keybook:kept.rs", [("if lock.is_some() && path.extension()? == TEMPORARY {", "if path.extension()? == TEMPORARY {")],
      "a_file_another_writer_has_not_finished_is_not_taken_for_a_leftover"),
     ("qual-software", "qualify.rs", [("if policy.provider != ProviderKind::Hardware {", "if policy.provider == ProviderKind::Unknown {")],
      "a_key_is_accepted_only_when_every_fact_of_its_policy_allows_it"),

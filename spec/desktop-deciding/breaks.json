@@ -84,8 +84,8 @@
     "break": "a decision the node refused reopens the box on the explanation read before a rewrite",
     "edits": [
       [
-        "/\\ stage' = IF rev = seen THEN \"reviewing\" ELSE \"held\"",
-        "/\\ stage' = \"reviewing\""
+        "/\\ stage' = IF rev = seen THEN \"reviewing\" ELSE \"held\"\n    /\\ open'",
+        "/\\ stage' = \"reviewing\"\n    /\\ open'"
       ]
     ]
   },
@@ -124,8 +124,8 @@
     "break": "a send with no answer goes back to the box, where another decision can be signed",
     "edits": [
       [
-        "/\\ stage' = \"kept\"\n",
-        "/\\ stage' = \"reviewing\"\n"
+        "/\\ stage' = \"kept\"\n    /\\ UNCHANGED",
+        "/\\ stage' = \"reviewing\"\n    /\\ UNCHANGED"
       ]
     ]
   },
@@ -146,6 +146,46 @@
       [
         "/\\ stage' = IF disk THEN \"kept\" ELSE \"reviewing\"",
         "/\\ stage' = \"reviewing\""
+      ]
+    ]
+  },
+  {
+    "invariant": "PreparedOnWhatWasShown",
+    "break": "a kept decision that takes an open box reads a rewritten explanation for the person",
+    "edits": [
+      [
+        "    /\\ disk' = TRUE\n    /\\ seen' = seen\n",
+        "    /\\ disk' = TRUE\n    /\\ seen' = rev\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "ConfirmedAfterRead",
+    "break": "a kept decision that takes an open box forgets the confirmation reading asked for",
+    "edits": [
+      [
+        "    /\\ forced' = forced\n    /\\ UNCHANGED <<draft, rev, prepRev, stale",
+        "    /\\ forced' = FALSE\n    /\\ UNCHANGED <<draft, rev, prepRev, stale"
+      ]
+    ]
+  },
+  {
+    "invariant": "PreparedOnWhatWasShown",
+    "break": "a decision the log says the team refused opens the box on a rewritten explanation as if read",
+    "edits": [
+      [
+        "    /\\ stage' = IF rev = seen THEN \"reviewing\" ELSE \"held\"\n    /\\ draft' = \"written\"\n    /\\ seen' = seen\n",
+        "    /\\ stage' = \"reviewing\"\n    /\\ draft' = \"written\"\n    /\\ seen' = rev\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "ConfirmedAfterRead",
+    "break": "a decision the log says the team refused forgets the confirmation reading asked for",
+    "edits": [
+      [
+        "    /\\ forced' = forced\n    /\\ UNCHANGED <<rev, prepRev, stale",
+        "    /\\ forced' = FALSE\n    /\\ UNCHANGED <<rev, prepRev, stale"
       ]
     ]
   },

@@ -28,6 +28,11 @@
 (*   SendAgain      `Deciding::sending` of a kept decision                 *)
 (*   Restart        the app ends and starts again: a box is kept again from *)
 (*                  its envelope on disk (`Deciding::kept`)                *)
+(*   TakesOver      a read finds on disk an envelope that another process   *)
+(*                  of the app signed, and it takes the open box, with     *)
+(*                  what the person read there (`Deciding::in_place_of`)   *)
+(*   LogRefuses     the decision log says that the team refused a decision  *)
+(*                  the home node had taken (`Decisions::after_read`)      *)
 (*   disk           whether the envelope is on disk (`KeptStore`, written   *)
 (*                  and dropped by `post_kept`)                            *)
 (*   open           ghost: the documents signed for the request that the   *)
@@ -60,9 +65,9 @@ Stages == {"reviewing", "held", "gone", "confirming", "prepared", "awaiting", "s
 Unsigned == {"reviewing", "held", "confirming", "prepared"}
 Signed == {"signed", "sending", "kept", "sent"}
 
-VARIABLES stage, draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open, disk
+VARIABLES stage, draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open, disk, shown
 
-vars == <<stage, draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open, disk>>
+vars == <<stage, draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open, disk, shown>>
 
 Init ==
     /\ stage = "reviewing"
@@ -79,6 +84,7 @@ Init ==
     /\ readUnconfirmed = FALSE
     /\ open = 0
     /\ disk = FALSE
+    /\ shown = 1
 
 (* The person sends from the box: confirmed first when their setting asks it, or when they read a changed one and
    have confirmed no send since. *)
@@ -204,9 +210,37 @@ Restart ==
     /\ readUnconfirmed' = FALSE
     /\ UNCHANGED <<draft, rev, prepRev, sends, asks, docRev, answeredOn, disk>>
 
+(* The team refuses a decision that the home node had taken: the box is open again, and what the person read stays what
+   they read. *)
+LogRefuses ==
+    /\ stage = "sent"
+    /\ stage' = IF rev = seen THEN "reviewing" ELSE "held"
+    /\ draft' = "written"
+    /\ seen' = seen
+    /\ forced' = forced
+    /\ UNCHANGED <<rev, prepRev, stale, sends, asks, docRev, answeredOn, readUnconfirmed, open, disk>>
+
+(* Another process's envelope takes a box with nothing signed. What the person read stays what they read, and the
+   confirmation it asked for stays asked. *)
+TakesOver ==
+    /\ stage \in {"reviewing", "held"}
+    /\ open = 0
+    /\ stage' = "kept"
+    /\ open' = 1
+    /\ disk' = TRUE
+    /\ seen' = seen
+    /\ forced' = forced
+    /\ UNCHANGED <<draft, rev, prepRev, stale, sends, asks, docRev, answeredOn, readUnconfirmed>>
+
+(* `shown` is the ghost of what the person was told the explanation is: it moves only when they read it in the box, and
+   when the app starts again and shows the box anew. *)
 Next ==
-    \/ Send \/ Confirm \/ Cancel \/ Ask \/ AnswerSigned \/ AnswerNone
-    \/ Rewrite \/ Poll \/ Close \/ ReadIt \/ Sending \/ Sent \/ Refused \/ Unanswered \/ SendAgain \/ Restart
+    \/ /\ \/ Send \/ Confirm \/ Cancel \/ Ask \/ AnswerSigned \/ AnswerNone
+          \/ Rewrite \/ Poll \/ Close \/ Sending \/ Sent \/ Refused \/ Unanswered \/ SendAgain
+          \/ TakesOver \/ LogRefuses
+       /\ UNCHANGED shown
+    \/ /\ ReadIt \/ Restart
+       /\ shown' = rev
 
 Spec == Init /\ [][Next]_vars
 
@@ -228,6 +262,7 @@ TypeOK ==
     /\ readUnconfirmed \in BOOLEAN
     /\ open \in 0..MaxSends
     /\ disk \in BOOLEAN
+    /\ shown \in 1..MaxRev
 
 (* Every signature follows one send by the person: the provider is asked at most once for each, and never again
    after a cancel or an error. *)
@@ -241,7 +276,10 @@ SignedOnWhatWasRead == stage \in Signed => docRev = answeredOn
 DraftKept == draft = "empty" => stage = "sent"
 
 (* After the person read a rewritten explanation, nothing goes to the key until a send is confirmed. *)
-ConfirmedAfterRead == readUnconfirmed => stage \notin {"prepared", "awaiting"} \cup Signed
+ConfirmedAfterRead == readUnconfirmed => stage \notin {"prepared", "awaiting", "signed"}
+
+(* A decision is prepared on the explanation the person was told of, also in a box a kept decision took for a while. *)
+PreparedOnWhatWasShown == stage \in {"confirming", "prepared", "awaiting"} => prepRev = shown
 
 (* While the node may have a decision of the request, no other one is signed for it. *)
 OneOpenDecision == open <= 1

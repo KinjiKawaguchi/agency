@@ -41,16 +41,37 @@ impl Decisions {
         }
     }
 
-    /// Each request a read lists that has no box gets back the decision kept for it from before: a kept one, sent
-    /// again only when the person says.
+    /// Each request a read lists whose box holds nothing signed gets back the decision kept for it from before: a kept
+    /// one, sent again only when the person says. What was written in the box is set aside, and not lost.
     pub fn restored(&self, kept: &[Signed<Envelope>], data: &InboxData) -> Self {
         kept.iter().fold(self.clone(), |decisions, document| {
             match data.answered_by(&document.body) {
-                Some((key, decidable)) if decisions.get(&key).is_none() => {
-                    decisions.with(&key, Deciding::kept(decidable, document.clone()))
+                Some((key, decidable)) if decisions.gives_way(&key) => {
+                    let kept = Deciding::kept(decidable, document.clone());
+                    let kept = match decisions.get(&key) {
+                        Some(open) => kept.in_place_of(open),
+                        None => kept,
+                    };
+                    decisions.with(&key, kept)
                 }
                 _ => decisions,
             }
+        })
+    }
+
+    /// Nothing in the box of `key` is signed or under way, so that a kept decision takes its place: the request has no
+    /// box, or one that another decision could still be signed in.
+    fn gives_way(&self, key: &ItemKey) -> bool {
+        self.get(key).is_none_or(|deciding| {
+            let stage = deciding.stage();
+            !is_in_flight(stage)
+                && !matches!(
+                    stage,
+                    Stage::Sent {
+                        is_comment: false,
+                        ..
+                    }
+                )
         })
     }
 
@@ -89,7 +110,10 @@ impl Decisions {
                 let is_listed = now.is_some();
                 let next = match (deciding.stage(), &now) {
                     (Stage::Sent { id, .. }, Some(now)) if is_refused(id) => {
-                        Deciding::new(now.clone(), Draft::default())
+                        // What the person read stays what they read: a changed explanation holds the box.
+                        Deciding::new(now.clone(), deciding.draft().clone())
+                            .in_place_of(deciding)
+                            .read(Some(now.clone()))
                     }
                     (Stage::Kept(document), _) if logged(&document.body.id).is_some() => {
                         let answer = if is_refused(&document.body.id) {

@@ -172,6 +172,27 @@ fn a_sent_decision_the_team_refused_leaves_an_empty_box() {
     }
 }
 
+/// The same request with a rewritten explanation, and the log as `state` says.
+fn inbox_rewritten(state: Value) -> Inbox {
+    let mut team = team("acme", "app", "Title", vec![]);
+    let request = overlay(
+        &team["view"]["requests"][0],
+        json!({"explanation": {"parts": [{"type": "source", "text": "Rewritten"}]}}),
+    );
+    team["view"]["requests"] = json!([request]);
+    let log = Ok(json!({ "entries": [entry(SENT, None, state)] }));
+    let snapshot = read_with_log(me_for(std::slice::from_ref(&team)), vec![team], log).unwrap();
+    complete(&Inbox::new(account()), snapshot)
+}
+
+#[test]
+fn a_refusal_from_the_log_does_not_read_a_rewritten_explanation_for_the_person() {
+    let (decisions, key) = opened(&inbox_where(None));
+    let sent = sent(&decisions, &key);
+    let after = sent.after_read(inbox_rewritten(refused()).data().unwrap());
+    assert_eq!(stage(&after, &key), Some(&Stage::Held));
+}
+
 #[test]
 fn what_is_written_stays_through_a_read_that_says_the_team_refused_an_earlier_one() {
     let (decisions, key) = opened(&inbox_where(Some(refused())));

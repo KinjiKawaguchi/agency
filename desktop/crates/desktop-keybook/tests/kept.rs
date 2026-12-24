@@ -2,11 +2,12 @@
 //! the folder of its node and account, and gone when it is forgotten.
 use agency_proto::{Envelope, EnvelopeId, EnvelopeKind, Id, Payload, Signed};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use desktop_decide::KeptStore;
+use desktop_decide::{KeptStore, NotWritten};
 use desktop_keybook::FileKeptStore;
 use p256::ecdsa::SigningKey;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
@@ -88,13 +89,29 @@ fn a_file_another_writer_has_not_finished_is_not_taken_for_a_leftover() {
     let half = dir.join(format!("{}.tmp", "05".repeat(16)));
     fs::write(&half, b"{").unwrap();
     let held = writing(&dir);
-    let other = store.clone();
-    let load = thread::spawn(move || other.load().len());
-    thread::sleep(Duration::from_millis(300));
-    assert!(half.exists(), "a load waits for the writer");
+    assert_eq!(store.load().len(), 1, "a read does not wait for the writer");
+    assert!(half.exists(), "the writer's file is left to it");
     drop(held);
-    assert_eq!(load.join().unwrap(), 1);
+    assert_eq!(store.load().len(), 1);
     assert!(!half.exists());
+}
+
+#[test]
+fn a_write_gives_up_on_a_writer_that_keeps_the_lock() {
+    let folder = Folder::new("stuck");
+    let store = folder.store();
+    store.keep(&document(1, LATER)).unwrap();
+    let dir = folder.files().remove(0).parent().unwrap().to_owned();
+    let held = writing(&dir);
+    let other = store.clone();
+    let (done, answered) = mpsc::channel();
+    thread::spawn(move || done.send(other.keep(&document(2, LATER))));
+    assert_eq!(
+        answered.recv_timeout(Duration::from_secs(30)),
+        Ok(Err(NotWritten))
+    );
+    assert_eq!(folder.files().len(), 1);
+    drop(held);
 }
 
 #[test]
