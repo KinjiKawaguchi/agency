@@ -26,6 +26,9 @@ extension Ja.Settings {
 
         public static let nodesHeading = "ノード"
         public static let runsTeamsOnly = "チームを動かすだけ"
+        public static let thisNode = "このノード"
+        /// The orgs this node holds, at the end of its line: two are joined as the mock joins them, more are listed.
+        public static func heldOrgs(_ names: [String]) -> String { names.joined(separator: names.count == 2 ? " と " : "、") }
 
         public static let unreadable = "読み込めません。"
     }
