@@ -199,6 +199,24 @@ fn a_colour_outside_the_tokens_is_named_wherever_it_is_written() {
 }
 
 #[test]
+fn a_token_block_cut_down_to_what_the_page_uses_names_only_the_token_it_changes() {
+    let cut = |ink: &str| {
+        let html = with_body("").replace(
+            tokens(),
+            &format!(":root {{\n  --panel: light-dark(#ffffff, #15171b);\n  --ink: {ink};\n  --ok: light-dark(#148a4f, #3ccf82)\n}}"),
+        );
+        assert!(!html.contains("--bg"));
+        problems(&page_of(&html), &two_options())
+    };
+    assert_eq!(cut("light-dark(#121418, #eef0f3)"), vec![]);
+    let changed = cut("light-dark(#121418, #ff0000)");
+    assert!(
+        changed.len() == 2 && changed.iter().all(|problem| problem.line == Some(4)),
+        "both colours of the changed line, and no other: {changed:?}"
+    );
+}
+
+#[test]
 fn a_token_a_selector_or_a_word_that_is_no_colour_is_never_taken_for_one() {
     for written in [
         "<style>#abc { color: var(--ink); grid-area: navy; }</style>",
