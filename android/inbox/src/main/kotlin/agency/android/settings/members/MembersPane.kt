@@ -53,7 +53,10 @@ fun MembersPane(
         shown.agents?.let { agents -> Section(words.text("members.agents")) { AgentCount(agents, words, onOpenOrganization) } }
         if (shown.nodes.isNotEmpty()) Section(words.text("members.nodes")) { shown.nodes.forEach { NodeLine(it, words) } }
         val names = shown.members.associate { it.id to it.label }
-        Section(words.text("members.seats")) { PartyList(shown.seats, names, words.text("members.noSeats"), words) }
+        Section(words.text("members.seats")) {
+            if (shown.unitLabels == null && shown.seats.any { it.unit != null }) Text(words.text("members.unitsUnread"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            PartyList(shown.seats, names, words.text("members.noSeats"), words, shown.unitLabels)
+        }
         Section(words.text("members.externals")) { PartyList(shown.externals, names, words.text("members.noExternals"), words) }
         Section(words.text("members.held")) { HeldList(shown.held, words, at, heldNames) }
     }

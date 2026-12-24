@@ -400,6 +400,8 @@
   "showMore": "さらに {shown} 件を表示（残り {rest}）",
   "moreAbove.one": "… ほか 1 段上まで",
   "moreAbove.many": "… ほか {count} 段上まで",
+  "notJoined": "まだ参加していない",
+  "seatLabel": "{name}、まだ参加していない",
   "readFailed": "このページを読み込めませんでした。",
   "retry": "もう一度読み込む",
   "plugins.settings.onBroken": "決まりを守れていないとき",

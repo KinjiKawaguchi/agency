@@ -26,7 +26,7 @@ class OrganizationClient internal constructor(capabilities: Set<String>, viewer:
         talkCustody = write?.takeIf { "talkCustodyChanges" in capabilities && !viewer.isGuest }?.let { agency.android.client.organization.custody.TalkCustodyClient(viewer, get, it) })
     /** The owner's read of an org's people, for a node that serves it (the capability `members`). */
     override val members: agency.android.client.organization.members.OrgMembersSource? =
-        if ("members" in capabilities) agency.android.client.organization.members.withAgents(agency.android.client.organization.members.OrgMembersClient(viewer, get), ::chart) else null
+        if ("members" in capabilities) agency.android.client.organization.members.withChart(agency.android.client.organization.members.OrgMembersClient(viewer, get), ::chart) else null
     /** The owner's read of an org's history, for a node that serves it (the capability `history`). */
     override val history: agency.android.client.organization.history.OrgHistorySource? =
         if ("history" in capabilities) agency.android.client.organization.history.OrgHistoryClient(viewer, get) else null

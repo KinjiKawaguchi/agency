@@ -42,6 +42,19 @@ class OrganizationMembersWiringTest {
         assertNull(read(setOf("members"), NodeResponse(200, chart(2))).first.agents)
     }
 
+    @Test fun theUnitsAreNamedFromTheChartAndAreNotKnownWithoutIt() {
+        val drawn = chart(2).replace("\"units\":[]", """"units":[{"id":"dev","label":"Development","holds":{"people":0,"agents":0}}]""")
+        assertEquals(mapOf("dev" to "Development"), read(setOf("members", "orgChart"), NodeResponse(200, drawn)).first.unitLabels)
+        assertNull(read(setOf("members", "orgChart"), NodeResponse(500, "")).first.unitLabels)
+        assertNull(read(setOf("members"), NodeResponse(200, drawn)).first.unitLabels)
+    }
+
+    @Test fun aSeatKeepsTheUnitItIsPlacedIn() {
+        val listed = """{"org":"acme","members":[],"seats":[{"id":"dan","label":"Dan","unit":"dev","askAbout":[],"answeredBy":[]},{"id":"eve","label":"Eve","askAbout":[],"answeredBy":[]}],"externals":[]}"""
+        val client = OrganizationClient(setOf("members"), viewer) { NodeResponse(200, listed) }
+        assertEquals(listOf("dev", null), (client.members!!.read("acme") as MembersRead.Ready).people.seats.map { it.unit })
+    }
+
     @Test fun theChartIsNotAskedForPeopleThatCannotBeRead() {
         val asked = mutableListOf<String>()
         val client = OrganizationClient(setOf("members", "orgChart"), viewer) { path -> asked += path; NodeResponse(403, "") }

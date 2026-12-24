@@ -18,8 +18,8 @@ const section = async (name: string) =>
     }),
   )
 /** A node whose members answer is `answer`, whatever the sample says. */
-const answering = (answer: unknown) => {
-  const node = createTestNode({ members: true })
+const answering = (answer: unknown, options: Parameters<typeof createTestNode>[0] = {}) => {
+  const node = createTestNode({ members: true, ...options })
   return { node, client: createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname.endsWith('/members') ? new Response(JSON.stringify(answer), { headers: { 'content-type': 'application/json' } }) : node.handle(request))) }
 }
 const refused = (status: number) => (): Promise<Response> => Promise.resolve(new Response(JSON.stringify({ error: 'no' }), { status, headers: { 'content-type': 'application/json' } }))
@@ -143,6 +143,48 @@ describe('the owner’s members, in the settings', () => {
     expect(seats.getByText('Answered by BOB')).toBeInTheDocument()
     expect(seats.getByText('The team’s owner answers.')).toBeInTheDocument()
     expect(seats.getByText('Nothing to ask about is stated.')).toBeInTheDocument()
+  })
+
+  it('says of a seat placed in a unit the unit’s name alone, no place where the chart lacks the unit, and the department of a seat in none', async () => {
+    const seat = (id: string, unit?: string) => ({ id, label: id, department: 'ops', ...(unit === undefined ? {} : { unit }), askAbout: [], answeredBy: [] })
+    const { node, client } = answering({ org: 'acme', members: [], seats: [seat('dan', 'dev'), seat('eve', 'gone'), seat('fay')], externals: [] }, { chart: 'sample' })
+    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    const seats = await section('Open seats')
+    const placeOf = (label: string) => within(seats.getByText(label).closest('li') as HTMLElement)
+    expect(await placeOf('dan').findByText('Development')).toBeInTheDocument()
+    expect(placeOf('dan').queryByText('Department ops')).toBeNull()
+    expect(placeOf('eve').queryByText('Department ops')).toBeNull()
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull()
+    expect(placeOf('fay').getByText('Department ops')).toBeInTheDocument()
+  })
+
+  it('holds the place of a seat in a unit while the chart that names it is read', async () => {
+    const answer = { org: 'acme', members: [], seats: [{ id: 'dan', label: 'dan', department: 'ops', unit: 'dev', askAbout: [], answeredBy: [] }], externals: [] }
+    const node = createTestNode({ members: true })
+    const client = createApiClient(async (request) => {
+      const { pathname } = new URL(request.url, 'http://mock.local')
+      if (pathname.endsWith('/chart')) return new Promise<Response>(() => undefined)
+      return pathname.endsWith('/members') ? new Response(JSON.stringify(answer), { headers: { 'content-type': 'application/json' } }) : node.handle(request)
+    })
+    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    const row = (await (await section('Open seats')).findByText('dan')).closest('li') as HTMLElement
+    expect(row.querySelector('[aria-busy="true"]')).not.toBeNull()
+    expect(within(row).queryByText('Department ops')).toBeNull()
+  })
+
+  it('says why a seat’s unit cannot be named when the chart cannot be read, and names no place for it', async () => {
+    const answer = { org: 'acme', members: [], seats: [{ id: 'dan', label: 'dan', department: 'ops', unit: 'dev', askAbout: [], answeredBy: [] }], externals: [] }
+    const node = createTestNode({ members: true })
+    const client = createApiClient(async (request) => {
+      const { pathname } = new URL(request.url, 'http://mock.local')
+      if (pathname.endsWith('/chart')) return refused(500)()
+      return pathname.endsWith('/members') ? new Response(JSON.stringify(answer), { headers: { 'content-type': 'application/json' } }) : node.handle(request)
+    })
+    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    const seats = await section('Open seats')
+    expect(await seats.findByRole('alert')).toHaveTextContent('the units')
+    expect(seats.queryByText('Department ops')).toBeNull()
+    expect(seats.getByText('dan').closest('li')?.querySelector('[aria-busy="true"]')).toBeNull()
   })
 
   it('draws what to ask about without a character that reorders the line', async () => {

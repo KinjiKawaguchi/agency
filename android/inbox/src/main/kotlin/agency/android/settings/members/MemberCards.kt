@@ -38,15 +38,18 @@ internal fun MemberCard(member: OrgMember, words: SettingsWords, now: Instant) {
     }
 }
 
-/** The seats no one has taken, or the external parties: what to ask each about and who answers for them (named by the members' labels). */
+/**
+ * The seats no one has taken, or the external parties: where a seat is, what to ask each about and who answers for them (named by the members' labels). A seat placed in a unit is said
+ * by that unit's name alone, from `units`; where the name is not known, no place is said.
+ */
 @Composable
-internal fun PartyList(parties: List<OrgParty>, names: Map<String, String>, empty: String, words: SettingsWords) {
+internal fun PartyList(parties: List<OrgParty>, names: Map<String, String>, empty: String, words: SettingsWords, units: Map<String, String>? = null) {
     if (parties.isEmpty()) Text(empty, color = muted(), style = MaterialTheme.typography.bodyMedium)
     parties.forEach { party ->
         Column(Modifier.fillMaxWidth().testTag("party-${party.id}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(party.label, fontWeight = FontWeight.Bold)
-                party.department?.let { Text(words.text("members.department", "id" to it), color = muted()) }
+                placeOf(party, units, words)?.let { Text(it, color = muted()) }
             }
             Text(if (party.askAbout.isEmpty()) words.text("members.noTopics") else words.text("members.askAbout", "topics" to party.askAbout.joinToString(", ")),
                 color = muted(), style = MaterialTheme.typography.bodyMedium)
@@ -56,6 +59,10 @@ internal fun PartyList(parties: List<OrgParty>, names: Map<String, String>, empt
         }
     }
 }
+
+private fun placeOf(party: OrgParty, units: Map<String, String>?, words: SettingsWords): String? =
+    // A chart that does not have the unit (the members answer is the newer one) says no place for the seat.
+    if (party.unit != null) units?.get(party.unit) else party.department?.let { words.text("members.department", "id" to it) }
 
 /** The changes that wait for the root key's signature: the node's words for each and when it arrived, as plain text. */
 @Composable
