@@ -6,7 +6,7 @@ use super::decide_tests::{
     Rig, can_sign, decision, draft, first_key, focus_note, open_first, press, signer, stage,
 };
 use super::tests::{Harness, start};
-use crate::pair::SigningLost;
+use crate::pair::{AddThisApp, SigningLost};
 use desktop_decide::{Deciding, NoDocument, NotPrepared, Notice, Outcome, SendFailure, Stage};
 use desktop_words::Words;
 use gpui::TestAppContext;
@@ -173,6 +173,10 @@ fn a_decision_the_node_refused_is_back_in_the_box_with_why(cx: &mut TestAppConte
         }
     );
     assert!(app.shows("decide-notice") && app.shows("decide-box"));
+    assert!(
+        !app.shows("decide-add"),
+        "adding the app mends no such refusal"
+    );
     assert_eq!(draft(&mut app).text, "because");
 }
 
@@ -256,10 +260,12 @@ fn each_notice_has_its_own_words(cx: &mut TestAppContext) {
             Some(words.signing_failed())
         );
     }
-    assert_eq!(
-        say(Notice::Refused),
-        Some(words.write_failure(words.send_failed(), words.sign_in_not_accepted()))
-    );
+    for refused in [Notice::Refused, Notice::DeviceNotAccepted] {
+        assert_eq!(
+            say(refused),
+            Some(words.write_failure(words.send_failed(), words.sign_in_not_accepted()))
+        );
+    }
 }
 
 /// The losses of the signing key that the box tells the app from now on.
@@ -288,29 +294,57 @@ fn set_signing(app: &mut Harness<'_>, signing: Signing) {
 fn a_key_that_signs_nothing_more_is_told_to_the_app_and_the_box_offers_to_add_it(
     cx: &mut TestAppContext,
 ) {
-    for is_key_gone in [true, false] {
-        let (mut app, rig) = confirming(cx, "because");
-        let told = losses(&mut app);
-        if is_key_gone {
-            rig.key.lock().unwrap().answer = Some(Outcome::KeyInvalidated);
-        } else {
-            rig.node.lock().unwrap().answer = Err(SendFailure::DeviceNotAccepted);
-        }
-        app.click("confirm-send");
-        app.visual.run_until_parked();
-        let device = signer().device;
-        assert_eq!(*told.lock().unwrap(), [SigningLost { device }]);
-        let ready = app
-            .view
-            .read_with(&*app.visual, |view, _| view.signing().clone());
-        set_signing(&mut app, Signing::NotAdded);
-        assert!(app.shows("decide-notice") && app.shows("decide-add"));
-        assert!(!app.shows("decide-primary"));
-        assert_eq!(draft(&mut app).text, "because");
-        set_signing(&mut app, ready);
-        assert_eq!(stage(&mut app), Stage::Reviewing { notice: None });
-        assert_eq!(draft(&mut app).text, "because");
-    }
+    let (mut app, rig) = confirming(cx, "because");
+    let told = losses(&mut app);
+    rig.key.lock().unwrap().answer = Some(Outcome::KeyInvalidated);
+    app.click("confirm-send");
+    app.visual.run_until_parked();
+    let device = signer().device;
+    assert_eq!(*told.lock().unwrap(), [SigningLost { device }]);
+    let ready = app
+        .view
+        .read_with(&*app.visual, |view, _| view.signing().clone());
+    set_signing(&mut app, Signing::NotAdded);
+    assert!(app.shows("decide-notice") && app.shows("decide-add"));
+    assert!(!app.shows("decide-primary"));
+    assert_eq!(draft(&mut app).text, "because");
+    set_signing(&mut app, ready);
+    assert_eq!(stage(&mut app), Stage::Reviewing { notice: None });
+    assert_eq!(draft(&mut app).text, "because");
+}
+
+/// The request's org does not list this app, and another org of the account may: the box offers the page beside its own
+/// buttons, the app is told of no loss, and the box signs on.
+#[gpui::test]
+fn a_decision_refused_for_the_app_offers_the_page_in_its_box_and_leaves_the_key_in_use(
+    cx: &mut TestAppContext,
+) {
+    let (mut app, rig) = confirming(cx, "because");
+    let told = losses(&mut app);
+    let pages = Arc::new(AtomicUsize::new(0));
+    let counted = pages.clone();
+    let view = app.view.clone();
+    app.visual.update(|_, cx| {
+        cx.subscribe(&view, move |_, _: &AddThisApp, _| {
+            counted.fetch_add(1, Ordering::SeqCst);
+        })
+        .detach();
+    });
+    rig.node.lock().unwrap().answer = Err(SendFailure::DeviceNotAccepted);
+    app.click("confirm-send");
+    app.visual.run_until_parked();
+    assert!(told.lock().unwrap().is_empty());
+    let ready = app
+        .view
+        .read_with(&*app.visual, |view, _| view.signing().clone());
+    assert!(matches!(ready, Signing::Ready(_)));
+    assert!(app.shows("decide-notice") && app.shows("decide-primary"));
+    assert_eq!(draft(&mut app).text, "because");
+    app.click("decide-add");
+    assert_eq!(pages.load(Ordering::SeqCst), 1);
+    set_signing(&mut app, ready);
+    assert_eq!(stage(&mut app), Stage::Reviewing { notice: None });
+    assert_eq!(draft(&mut app).text, "because");
 }
 
 #[gpui::test]
@@ -326,6 +360,7 @@ fn any_other_end_of_a_send_says_nothing_of_the_key(cx: &mut TestAppContext) {
     for answer in [
         Ok(()),
         Err(SendFailure::Refused),
+        Err(SendFailure::DeviceNotAccepted),
         Err(SendFailure::Unreachable),
         Err(SendFailure::SignInGone),
         Err(SendFailure::Other),

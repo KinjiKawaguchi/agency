@@ -147,7 +147,7 @@ impl InboxView {
                 Some(self.words.signing_key_gone().to_owned())
             }
             Notice::NoDocument(_) => Some(self.words.signing_failed().to_owned()),
-            Notice::Refused => Some(
+            Notice::Refused | Notice::DeviceNotAccepted => Some(
                 self.words
                     .write_failure(self.words.send_failed(), self.words.sign_in_not_accepted()),
             ),
@@ -233,7 +233,6 @@ impl InboxView {
             return;
         };
         let deliver = ready.deliver.clone();
-        let device = document.signer.clone();
         let key = key.clone();
         let store = self.kept_store.clone();
         let answer = cx.background_executor().spawn(async move {
@@ -241,20 +240,19 @@ impl InboxView {
         });
         cx.spawn(async move |this, cx| {
             let result = answer.await;
-            this.update(cx, |this, cx| this.delivered(&key, result, device, cx))
+            this.update(cx, |this, cx| this.delivered(&key, result, cx))
                 .ok();
         })
         .detach();
     }
 
     /// The home node answered. A decision it took empties the box, and the inbox is read again to drop the request. A
-    /// sign-in found gone leads to the sign-in, with the decision kept, and a `device` whose signature the node does not take
-    /// is told to the app.
+    /// sign-in found gone leads to the sign-in, with the decision kept. An org that does not list this app is a matter of this
+    /// box alone, which offers the page: the key signs on for the account's other orgs.
     fn delivered(
         &mut self,
         key: &ItemKey,
         result: Result<(), SendFailure>,
-        device: Id,
         cx: &mut Context<Self>,
     ) {
         let is_taken = result.is_ok();
@@ -263,10 +261,8 @@ impl InboxView {
         if is_taken {
             self.refresh(cx);
         }
-        match result {
-            Err(SendFailure::SignInGone) => cx.emit(SignInGone),
-            Err(SendFailure::DeviceNotAccepted) => cx.emit(SigningLost { device }),
-            _ => {}
+        if result == Err(SendFailure::SignInGone) {
+            cx.emit(SignInGone);
         }
         cx.notify();
     }

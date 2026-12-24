@@ -165,8 +165,8 @@ where
 /// The person pressed the button of a notice that says the app is not added: the page where it asks to be added is wanted.
 pub struct AddThisApp;
 
-/// The key of `device` signs nothing more for the account: the key store no longer gives it, or the node no longer takes
-/// the device. The boxes that signed with it offer the page that adds the app.
+/// The key of `device` signs nothing more: the key store no longer gives it. The boxes that signed with it offer the page
+/// that adds the app. An org that does not take the device is not this: the key still signs for the others.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SigningLost {
     pub device: Id,

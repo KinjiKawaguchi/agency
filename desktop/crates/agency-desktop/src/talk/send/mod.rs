@@ -18,7 +18,9 @@ use agency_proto::Id;
 use desktop_client::talk::Entry;
 use desktop_components::Prose;
 use desktop_decide::MessageTarget;
-use desktop_talk::{CustodyNote, Draft, MOST_CHARACTERS, Place, Sending, SentMessages};
+use desktop_talk::{
+    CustodyNote, Draft, Failure, MOST_CHARACTERS, Place, Sending, SentMessages, Unposted,
+};
 use desktop_words::{Words, integer};
 pub use drafts::Drafts;
 use gpui::{App, Context, Entity, EventEmitter, Subscription, Task, Window, div, prelude::*};
@@ -270,7 +272,7 @@ impl ComposerView {
     }
 
     /// What can be pressed now: nothing while the key or the node is asked; to send again or to write again after a
-    /// failure; to send otherwise, when there is a key to sign with and words that can be sent.
+    /// failure, and to open the page for this app where the org does not list it; to send otherwise, when there is a key to sign with and words that can be sent.
     fn buttons(&self, can_send: bool, cx: &mut Context<Self>) -> gpui::Div {
         let words = self.words;
         let row = div().flex().gap_2();
@@ -286,13 +288,7 @@ impl ComposerView {
                             .text_color(cx.theme().muted_foreground)
                             .child(Prose::new(words.pairing_entry_talk())),
                     )
-                    .child(
-                        Button::new("composer-add")
-                            .debug_selector(|| "composer-add".into())
-                            .primary()
-                            .label(words.pairing_ask())
-                            .on_click(cx.listener(|_, _, _, cx| cx.emit(AddThisApp))),
-                    );
+                    .child(self.add_button(cx));
             }
             return row.child(
                 div()
@@ -314,8 +310,11 @@ impl ComposerView {
                 )
                 .child(self.write_again_button(cx));
         }
-        if self.sending.failure().is_some() {
-            return row.child(self.write_again_button(cx));
+        if let Some(failure) = self.sending.failure() {
+            let offers_page = *failure == Failure::Unposted(Unposted::DeviceNotAccepted);
+            return row
+                .when(offers_page, |el| el.child(self.add_button(cx)))
+                .child(self.write_again_button(cx));
         }
         let is_busy = self.sending.is_signing() || self.sending.is_posting();
         let label = if self.sending.is_signing() {
@@ -331,6 +330,15 @@ impl ComposerView {
                 .disabled(!can_send || is_busy)
                 .on_click(cx.listener(|this, _, window, cx| this.press_send(window, cx))),
         )
+    }
+
+    /// Opens the page where this app asks to be added.
+    fn add_button(&self, cx: &mut Context<Self>) -> Button {
+        Button::new("composer-add")
+            .debug_selector(|| "composer-add".into())
+            .primary()
+            .label(self.words.pairing_ask())
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(AddThisApp)))
     }
 
     fn write_again_button(&self, cx: &mut Context<Self>) -> Button {

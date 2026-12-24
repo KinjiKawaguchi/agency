@@ -8,8 +8,9 @@
 //!
 //! With that page the boxes start as "not added". Once the node lists the app's key the page gives the key up, once, and
 //! the frame hands it to both boxes; without the page they keep saying that this app cannot sign. When either box finds
-//! that the key signs nothing more (the store lost it, or the node no longer takes the device), both are "not added" again,
-//! and the page starts again when the person asks for it.
+//! that the key signs nothing more (the store lost it), both are "not added" again. An org that does not take the device
+//! leaves the key in use for the others, and only the box that was refused offers the page. The page starts again when the
+//! person asks for it.
 use crate::{
     inbox::{InboxView, SignInGone, WIDE_VIEWPORT, confirm::Signing},
     pair::{AddThisApp, Added, Back, PairView, SignInAgain, SigningLost},

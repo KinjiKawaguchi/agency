@@ -196,13 +196,13 @@ impl ComposerView {
                 cx.emit(Sent);
             }
             PostAnswer::Failed(Unposted::SignInGone) => cx.emit(SignInGone),
-            PostAnswer::Failed(Unposted::DeviceNotAccepted) => self.tell_signing_lost(cx),
+            // An org that does not list this app is a matter of this box alone, which offers the page (`buttons`).
             PostAnswer::Failed(_) => {}
         }
         cx.notify();
     }
 
-    /// The key of this send signs nothing more for the account: the app offers the page that adds it.
+    /// The key of this send signs nothing more: the app offers the page that adds it.
     fn tell_signing_lost(&self, cx: &mut Context<Self>) {
         if let Some(device) = self.signing_device.clone() {
             cx.emit(SigningLost { device });

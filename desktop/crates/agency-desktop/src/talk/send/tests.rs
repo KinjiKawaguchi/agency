@@ -920,17 +920,49 @@ fn mend(box_: &mut Rig<'_>) {
 fn a_key_that_signs_nothing_more_is_told_with_its_device_and_the_words_stay(
     cx: &mut TestAppContext,
 ) {
-    for (outcome, answer) in [
-        (Some(Outcome::KeyInvalidated), QUEUED),
-        (None, Ok(MessageAnswer::DeviceNotAccepted)),
+    let (mut box_, told) = told_of_the_key(cx, Some(Outcome::KeyInvalidated), QUEUED);
+    let device = public_key().device_id();
+    assert_eq!(told, [SigningLost { device }]);
+    assert!(box_.sending().failure().is_some());
+    mend(&mut box_);
+    assert_eq!(box_.sending().failure(), None, "what stopped it is mended");
+    assert_eq!(box_.field(), "hello");
+}
+
+/// The conversation's org does not list this app, and another org of the account may: the box offers the page beside "write
+/// again", and the app is told of no loss.
+#[gpui::test]
+fn a_message_refused_for_the_app_offers_the_page_in_its_box_and_tells_no_loss(
+    cx: &mut TestAppContext,
+) {
+    let (mut box_, told) = told_of_the_key(cx, None, Ok(MessageAnswer::DeviceNotAccepted));
+    assert!(told.is_empty());
+    let pages = Arc::new(AtomicUsize::new(0));
+    let (counted, view) = (pages.clone(), box_.view.clone());
+    box_.visual.update(|_, cx| {
+        cx.subscribe(&view, move |_, _: &AddThisApp, _| {
+            counted.fetch_add(1, Ordering::SeqCst);
+        })
+        .detach();
+    });
+    assert!(box_.is_drawn("composer-failure") && box_.is_drawn("composer-write-again"));
+    box_.click("composer-add");
+    assert_eq!(pages.load(Ordering::SeqCst), 1);
+    assert_eq!(box_.field(), "hello");
+    mend(&mut box_);
+    assert_eq!(box_.sending().failure(), None, "what stopped it is mended");
+}
+
+#[gpui::test]
+fn any_other_failure_of_a_message_offers_no_page(cx: &mut TestAppContext) {
+    for answer in [
+        Ok(MessageAnswer::Refused(None)),
+        Ok(MessageAnswer::SignInGone),
+        Err(Error::Transport),
     ] {
-        let (mut box_, told) = told_of_the_key(cx, outcome, answer);
-        let device = public_key().device_id();
-        assert_eq!(told, [SigningLost { device }]);
-        assert!(box_.sending().failure().is_some());
-        mend(&mut box_);
-        assert_eq!(box_.sending().failure(), None, "what stopped it is mended");
-        assert_eq!(box_.field(), "hello");
+        let (mut box_, _) = told_of_the_key(cx, None, answer);
+        assert!(box_.is_drawn("composer-write-again"));
+        assert!(!box_.is_drawn("composer-add"));
     }
 }
 

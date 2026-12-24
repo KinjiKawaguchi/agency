@@ -77,14 +77,17 @@ fn every_failure_but_a_refusal_keeps_the_document() {
 
 #[test]
 fn a_refused_decision_may_be_made_anew() {
-    for failure in [SendFailure::Refused, SendFailure::DeviceNotAccepted] {
+    for (failure, notice) in [
+        (SendFailure::Refused, Notice::Refused),
+        (SendFailure::DeviceNotAccepted, Notice::DeviceNotAccepted),
+    ] {
         let mut provider = provider();
         let (deciding, first) = posted(&mut provider);
         let refused = deciding.sent(Err(failure));
         assert_eq!(
             refused.stage(),
             &Stage::Reviewing {
-                notice: Some(Notice::Refused)
+                notice: Some(notice)
             },
             "{failure:?}"
         );

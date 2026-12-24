@@ -5,7 +5,7 @@ use super::*;
 use crate::inbox::confirm::{Ready, Signing};
 use crate::pair::{Signers, SigningLost};
 use crate::talk::{PostMessage, TalkReady, TalkSigning};
-use agency_proto::{Id, PublicKey};
+use agency_proto::{Id, PublicKey, conversation_answers::SignedMessageInput};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use desktop_client::talk::MessageAnswer;
 use desktop_decide::{Outcome, Provider, SignRequest};
@@ -29,16 +29,34 @@ impl Provider for Key {
     }
 }
 
-/// How often a backend was made, the key was asked and a message was posted, and what has become of the key.
+/// How often a backend was made and the key was asked, the org of each message that was posted, and what has become of the
+/// key.
 #[derive(Clone, Default)]
 struct Counts {
     made: Arc<AtomicUsize>,
     asked: Arc<AtomicUsize>,
-    posted: Arc<AtomicUsize>,
+    posted: Arc<Mutex<Vec<String>>>,
     /// The key store no longer gives the key.
     is_key_gone: Arc<AtomicBool>,
-    /// The node no longer takes the device.
-    is_device_removed: Arc<AtomicBool>,
+    /// The second org does not list the device.
+    is_refused_in_second: Arc<AtomicBool>,
+}
+
+impl Counts {
+    /// The orgs of the messages posted so far, in order.
+    fn posted(&self) -> Vec<String> {
+        self.posted.lock().unwrap().clone()
+    }
+}
+
+/// The account's second org, whose agent is the second row of the talk page.
+const SECOND: &str = "second";
+
+fn agent_of_second() -> Agent {
+    Agent {
+        org: SECOND.into(),
+        ..agent(None)
+    }
 }
 
 /// The key that the page gives up the `turn`th time it is asked for one: each time another.
@@ -89,9 +107,13 @@ impl Backend for Answers {
             messages: TalkSigning::Ready(Box::new(ready)),
             post: Arc::new(move |_| {
                 let counts = counts.clone();
-                let post: PostMessage = Arc::new(move |_| {
-                    counts.posted.fetch_add(1, Ordering::SeqCst);
-                    Ok(if counts.is_device_removed.load(Ordering::SeqCst) {
+                let post: PostMessage = Arc::new(move |body| {
+                    let input: SignedMessageInput = serde_json::from_slice(body).unwrap();
+                    let org = input.message.body.org.to_string();
+                    let is_refused =
+                        org == SECOND && counts.is_refused_in_second.load(Ordering::SeqCst);
+                    counts.posted.lock().unwrap().push(org);
+                    Ok(if is_refused {
                         MessageAnswer::DeviceNotAccepted
                     } else {
                         MessageAnswer::NotAnswering
@@ -123,11 +145,22 @@ fn open_answering(
             counts: given.clone(),
         })
     });
-    let opener: ConversationOpener =
-        Arc::new(|_| Arc::new(|| Ok(Some(quiet_conversation()))) as ConversationRead);
+    let opener: ConversationOpener = Arc::new(|place| {
+        Arc::new(move || {
+            Ok(Some(Conversation {
+                org: place.org.clone(),
+                ..quiet_conversation()
+            }))
+        }) as ConversationRead
+    });
     let frame = open_with_backend(
         cx,
-        || Ok(Some(answer(vec![None]))),
+        || {
+            Ok(Some(ConversationList {
+                agents: vec![agent(None), agent_of_second()],
+                unavailable: vec![],
+            }))
+        },
         opener,
         Some(new_backend),
     );
@@ -207,7 +240,7 @@ fn an_app_that_is_added_signs_in_both_boxes_and_in_a_conversation_opened_before(
     // The box that was open before signs what was written in it, once, and posts it through the key's own client.
     frame.click("composer-send");
     assert_eq!(counts.asked.load(Ordering::SeqCst), 1);
-    assert_eq!(counts.posted.load(Ordering::SeqCst), 1);
+    assert_eq!(counts.posted(), ["acme"]);
 }
 
 #[gpui::test]
@@ -242,31 +275,35 @@ fn a_sign_in_gone_on_the_page_is_told_to_the_app_when_the_person_asks_to_sign_in
     assert!(matches!(frame.inbox_signing(), Signing::NotAdded));
 }
 
-/// The app is added, a conversation is open with words written in it, and the next send finds what `lose` did to the key.
-fn open_and_lose(cx: &mut TestAppContext, lose: impl FnOnce(&Counts)) -> (Harness<'_>, Counts) {
+/// The app is added from the conversation of `row`, and words are written to the agents of both orgs.
+fn open_added<'a>(cx: &'a mut TestAppContext, row: &'static str) -> (Harness<'a>, Counts) {
     let (mut frame, counts) = open_answering(cx, added(), true);
-    let place = desktop_talk::Place::of(&agent(None));
-    frame
-        .talk
-        .read_with(frame.visual, |talk, _| talk.drafts().keep(&place, "Hello"));
+    for agent in [agent(None), agent_of_second()] {
+        let place = desktop_talk::Place::of(&agent);
+        frame
+            .talk
+            .read_with(frame.visual, |talk, _| talk.drafts().keep(&place, "Hello"));
+    }
     frame.click("rail-talk");
-    frame.click("talk-row-0");
+    frame.click(row);
     frame.click("composer-add");
     frame.click("pair-ask");
     assert_eq!(frame.device(), Some(key_of(1).1.device_id()));
-    lose(&counts);
-    frame.click("composer-send");
     (frame, counts)
 }
 
 /// The box that found the key gone shows the button that adds the app; the page starts again behind it, and the app signs
 /// with its new key what was written before: nothing is restarted.
-fn adds_the_app_again(mut frame: Harness<'_>, counts: &Counts) {
+#[gpui::test]
+fn a_key_that_is_lost_while_the_app_runs_leads_to_the_page_that_adds_it_again(
+    cx: &mut TestAppContext,
+) {
+    let (mut frame, counts) = open_added(cx, "talk-row-0");
+    counts.is_key_gone.store(true, Ordering::SeqCst);
+    frame.click("composer-send");
+    assert!(counts.posted().is_empty());
     assert!(frame.offers_the_page(), "both boxes, whichever found it");
-    let (asked, posted) = (&counts.asked, &counts.posted);
-    let before = (asked.load(Ordering::SeqCst), posted.load(Ordering::SeqCst));
     counts.is_key_gone.store(false, Ordering::SeqCst);
-    counts.is_device_removed.store(false, Ordering::SeqCst);
     assert_eq!(counts.made.load(Ordering::SeqCst), 1);
     frame.click("composer-add");
     assert!(frame.is_adding());
@@ -281,30 +318,43 @@ fn adds_the_app_again(mut frame: Harness<'_>, counts: &Counts) {
     assert!(matches!(frame.talk_signing(), TalkSigning::Ready(_)));
     // What was written is still there, and one press sends it: the failed send is over.
     frame.click("composer-send");
-    let after = (asked.load(Ordering::SeqCst), posted.load(Ordering::SeqCst));
-    assert_eq!(after, (before.0 + 1, before.1 + 1));
+    assert_eq!(counts.asked.load(Ordering::SeqCst), 2);
+    assert_eq!(counts.posted(), ["acme"]);
 }
 
+/// An account in two orgs, whose second one does not list the device: the box that was refused offers the page, and the
+/// app signs on for the first org, before the page is opened and while it is open. Added again, it sends what was refused.
 #[gpui::test]
-fn a_key_that_is_lost_while_the_app_runs_leads_to_the_page_that_adds_it_again(
+fn a_device_that_one_org_refuses_signs_on_for_the_other_and_the_refused_box_offers_the_page(
     cx: &mut TestAppContext,
 ) {
-    let (frame, counts) = open_and_lose(cx, |counts| {
-        counts.is_key_gone.store(true, Ordering::SeqCst);
-    });
-    assert_eq!(counts.posted.load(Ordering::SeqCst), 0);
-    adds_the_app_again(frame, &counts);
-}
-
-#[gpui::test]
-fn a_device_that_is_removed_while_the_app_runs_leads_to_the_page_that_adds_it_again(
-    cx: &mut TestAppContext,
-) {
-    let (frame, counts) = open_and_lose(cx, |counts| {
-        counts.is_device_removed.store(true, Ordering::SeqCst);
-    });
-    assert_eq!(counts.posted.load(Ordering::SeqCst), 1);
-    adds_the_app_again(frame, &counts);
+    let (mut frame, counts) = open_added(cx, "talk-row-1");
+    let first_key = Some(key_of(1).1.device_id());
+    counts.is_refused_in_second.store(true, Ordering::SeqCst);
+    frame.click("composer-send");
+    assert_eq!(counts.posted(), [SECOND]);
+    assert_eq!(frame.device(), first_key, "the decide box signs on");
+    assert!(matches!(frame.talk_signing(), TalkSigning::Ready(_)));
+    frame.click("conversation-back");
+    frame.click("talk-row-0");
+    frame.click("composer-send");
+    assert_eq!(counts.posted(), [SECOND, "acme"]);
+    frame.click("conversation-back");
+    frame.click("talk-row-1");
+    frame.click("composer-add");
+    assert!(frame.is_adding());
+    assert_eq!(
+        counts.made.load(Ordering::SeqCst),
+        2,
+        "the page starts again"
+    );
+    assert_eq!(frame.device(), first_key, "also while the page is open");
+    counts.is_refused_in_second.store(false, Ordering::SeqCst);
+    frame.click("pair-ask");
+    assert!(!frame.is_adding());
+    assert_eq!(frame.device(), Some(key_of(2).1.device_id()));
+    frame.click("composer-send");
+    assert_eq!(counts.posted(), [SECOND, "acme", SECOND]);
 }
 
 /// The decide box tells the loss of the key it signs with; one told of a key the app no longer signs with (its answer came

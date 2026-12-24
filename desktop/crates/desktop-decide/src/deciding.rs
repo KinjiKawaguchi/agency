@@ -16,8 +16,8 @@ pub enum SendFailure {
     Unreachable,
     /// The node refused this decision, and refuses it again however often it is sent.
     Refused,
-    /// The node refused it because it does not take the device that signed it as one of the account's: final too, and
-    /// nothing this key signs for the team is taken until the app is added again.
+    /// The node refused it because the org it is for does not list the device that signed it: final too, and nothing this
+    /// key signs for that org is taken until the app is added there. Other orgs of the account may list it.
     DeviceNotAccepted,
     /// The sign-in is gone: the decision is sent again after a new one.
     SignInGone,
@@ -38,6 +38,8 @@ pub enum Notice {
     NoDocument(NoDocument),
     /// The node refused the decision.
     Refused,
+    /// The node refused it because its org does not list this app: the box offers the page that adds it.
+    DeviceNotAccepted,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -319,7 +321,11 @@ impl Deciding {
             }
             (Stage::Sending(_), Err(why)) if why.is_final() => Self {
                 stage: if is_read {
-                    reviewing(Some(Notice::Refused))
+                    reviewing(Some(if why == SendFailure::DeviceNotAccepted {
+                        Notice::DeviceNotAccepted
+                    } else {
+                        Notice::Refused
+                    }))
                 } else {
                     Stage::Held
                 },
