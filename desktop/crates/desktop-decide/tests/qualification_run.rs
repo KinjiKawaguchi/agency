@@ -4,7 +4,7 @@ mod support;
 
 use agency_proto::PublicKey;
 use desktop_decide::{
-    Check, KeyPolicy, KeyUnderTest, Outcome, Provider, ProviderKind, SignRequest, Verdict,
+    Check, KeyPolicy, KeyUnderTest, Outcome, Provider, ProviderKind, Record, SignRequest, Verdict,
     Versions, run_qualification, write_record,
 };
 use support::{high, low, public, signing_key};
@@ -116,6 +116,13 @@ impl KeyUnderTest for Fake {
     }
 }
 
+fn is_every_check_passed(record: &Record) -> bool {
+    record
+        .checks
+        .iter()
+        .all(|finding| finding.verdict == Verdict::Passed)
+}
+
 fn failed_checks(fake: &mut Fake) -> Vec<Check> {
     run_qualification(fake)
         .checks
@@ -126,16 +133,21 @@ fn failed_checks(fake: &mut Fake) -> Vec<Check> {
 }
 
 #[test]
-fn a_provider_that_holds_up_under_every_step_is_qualified() {
+fn a_provider_that_holds_up_under_every_step_passes_every_check_of_the_run() {
     let record = run_qualification(&mut Fake::default());
-    assert!(record.is_qualified(), "{record:?}");
-    assert_eq!(record.checks.len(), 8);
+    assert!(is_every_check_passed(&record), "{record:?}");
+    let checks: Vec<Check> = record.checks.iter().map(|finding| finding.check).collect();
+    assert_eq!(checks, Check::ALL[..8]);
+    assert!(
+        !record.is_qualified(),
+        "the key store's checks are not in it yet"
+    );
 }
 
 #[test]
 fn a_high_s_signature_is_still_a_valid_signature() {
     let record = run_qualification(&mut Fake::with(|fake| fake.gives_high_s = true));
-    assert!(record.is_qualified(), "{record:?}");
+    assert!(is_every_check_passed(&record), "{record:?}");
 }
 
 #[test]
