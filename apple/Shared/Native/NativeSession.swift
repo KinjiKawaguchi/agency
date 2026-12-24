@@ -181,7 +181,8 @@ final class NativeSession {
             budgets: UnitBudgetKit(budgets: UnitBudgetsStore(source: client), spend: TeamSpendStore(source: client), funding: OrgFundingStore(source: client), change: UnitBudgetChangeStore(source: client)),
             plugins: UnitPluginsStore(source: client),
             activity: ActivityStreamStore(source: client, options: .recentActivity),
-            convergence: ConvergenceStore(source: client)
+            convergence: ConvergenceStore(source: client),
+            talkCustody: TalkCustodyStore(source: client)
         )
         talk = TalkStore(source: client, search: client)
         messageOutbox = MessageOutbox(storage: FileMessageOutboxStorage(host: homeNode.host), submitter: client)

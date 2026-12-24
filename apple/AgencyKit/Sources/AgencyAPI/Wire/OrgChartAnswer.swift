@@ -116,8 +116,13 @@ public struct ChartTarget: Decodable, Equatable, Sendable {
 public struct ChartTeam: Decodable, Equatable, Sendable {
     /// The origin of the node the team runs on.
     public let node: String
+    /// Who may write to the team's agents, as the definition says; `nil` when it says nothing, which is not "the hardware only" (the team's node then decides).
+    public let talkCustody: [Custody]?
 
-    public init(node: String) { self.node = node }
+    public init(node: String, talkCustody: [Custody]? = nil) {
+        self.node = node
+        self.talkCustody = talkCustody
+    }
 }
 
 /// How many people and agents a unit holds, with the units under it.
