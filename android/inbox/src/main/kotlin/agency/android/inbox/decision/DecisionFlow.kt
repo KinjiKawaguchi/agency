@@ -73,7 +73,8 @@ data class DecisionFlow(
     private fun enqueue(item: RequestItem, response: ItemResponse): DecisionStep {
         val command = DecisionCommand(scope, session, UUID.randomUUID().toString(), response, item.notes(response))
         val entry = RecentDecision(command, item, draft(item))
-        return DecisionStep(copy(confirmation = null, selected = null, recent = listOf(entry) + recent), entry.attempt)
+        // The words are with the decision now: a request that stays listed (after a comment) is written on afresh.
+        return DecisionStep(copy(confirmation = null, selected = null, drafts = drafts - item.key, recent = listOf(entry) + recent), entry.attempt)
     }
 
     /** Retry the same command; the host must reuse its signed envelope, never sign a second decision. */
@@ -98,7 +99,7 @@ data class DecisionFlow(
     fun notSent(attempt: DecisionAttempt): DecisionFlow {
         if (attempt.command.scope != scope || attempt.command.session != session) return this
         val entry = recent.firstOrNull { it.attempt == attempt && it.phase == DecisionPhase.PENDING } ?: return this
-        return copy(recent = recent - entry, drafts = drafts + (entry.response.key to entry.draft), selected = entry.response.key)
+        return copy(recent = recent - entry, drafts = givenBack(entry), selected = entry.response.key)
     }
 
     /** Expiry never signs again; discard restores the draft for a fresh owner action. */
@@ -110,6 +111,9 @@ data class DecisionFlow(
 
     fun discard(id: String): DecisionFlow {
         val entry = recent.firstOrNull { it.command.id == id && it.needsAttention } ?: return this
-        return copy(recent = recent - entry, drafts = drafts + (entry.response.key to entry.draft))
+        return copy(recent = recent - entry, drafts = givenBack(entry))
     }
+
+    private fun givenBack(entry: RecentDecision): Map<RequestKey, ItemDraft> =
+        drafts + (entry.response.key to entry.draft.givenBack(drafts[entry.response.key]))
 }
