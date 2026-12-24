@@ -9,7 +9,9 @@ use agency_proto::{Envelope, EnvelopeId, Signed};
 use desktop_client::decision_log::LoggedState;
 use desktop_components::Prose;
 use desktop_decide::{Deciding, Draft, SendKind, Stage};
-use desktop_inbox::{Detail, ItemKey, Primary, RequestDetail, characters_over, utc_text};
+use desktop_inbox::{
+    Decisions, Detail, ItemKey, Primary, RequestDetail, characters_over, utc_text,
+};
 use desktop_words::integer;
 use gpui::{App, Div, KeyBinding, SharedString, Window, actions, div, prelude::*, px};
 use gpui_component::{ActiveTheme, Disableable, Sizable, button::*, input::Input};
@@ -464,6 +466,30 @@ impl InboxView {
         match self.inbox.data()?.detail(key)? {
             Detail::Request(detail) => Some(detail),
             Detail::RootChange(_) => None,
+        }
+    }
+
+    /// The words the open request's box holds.
+    fn open_words(&self) -> Option<String> {
+        let key = &self.inbox.selected()?.key;
+        let deciding = self.decisions.get(key)?;
+        Some(deciding.draft().text.clone())
+    }
+
+    /// Takes `decisions` for the boxes. Words of the open box that change other than by typing (a decision kept from
+    /// before takes it, or gives back what was set aside) are shown in the note at the next drawing.
+    pub(super) fn take_decisions(&mut self, decisions: Decisions) {
+        let before = self.open_words();
+        self.decisions = decisions;
+        self.is_note_stale |= self.open_words() != before;
+    }
+
+    /// Writes the open box's words into the note where they changed under it.
+    pub(super) fn show_box_words(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.is_note_stale) {
+            let words = self.open_words().unwrap_or_default();
+            self.note
+                .update(cx, |input, cx| input.set_value(words, window, cx));
         }
     }
 

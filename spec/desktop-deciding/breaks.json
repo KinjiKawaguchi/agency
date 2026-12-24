@@ -64,8 +64,8 @@
     "break": "a decision the node refused empties the box",
     "edits": [
       [
-        "IF rev = seen THEN \"reviewing\" ELSE \"held\"\n    /\\ open' = open - 1\n    /\\ UNCHANGED <<draft, ",
-        "IF rev = seen THEN \"reviewing\" ELSE \"held\"\n    /\\ open' = open - 1\n    /\\ draft' = \"empty\"\n    /\\ UNCHANGED <<"
+        "IF rev = seen THEN \"reviewing\" ELSE \"held\"\n    /\\ open' = open - 1\n    /\\ disk' = FALSE\n    /\\ UNCHANGED <<draft, ",
+        "IF rev = seen THEN \"reviewing\" ELSE \"held\"\n    /\\ open' = open - 1\n    /\\ disk' = FALSE\n    /\\ draft' = \"empty\"\n    /\\ UNCHANGED <<"
       ]
     ]
   },
@@ -84,8 +84,8 @@
     "break": "a decision the node refused reopens the box on the explanation read before a rewrite",
     "edits": [
       [
-        "/\\ stage' = IF rev = seen THEN \"reviewing\" ELSE \"held\"",
-        "/\\ stage' = \"reviewing\""
+        "/\\ stage' = IF rev = seen THEN \"reviewing\" ELSE \"held\"\n    /\\ open'",
+        "/\\ stage' = \"reviewing\"\n    /\\ open'"
       ]
     ]
   },
@@ -124,8 +124,8 @@
     "break": "a send with no answer goes back to the box, where another decision can be signed",
     "edits": [
       [
-        "/\\ stage' = \"kept\"\n",
-        "/\\ stage' = \"reviewing\"\n"
+        "/\\ stage' = \"kept\"\n    /\\ UNCHANGED",
+        "/\\ stage' = \"reviewing\"\n    /\\ UNCHANGED"
       ]
     ]
   },
@@ -136,6 +136,86 @@
       [
         "stage' = IF stage \\in Unsigned THEN \"held\" ELSE stage",
         "stage' = IF stage \\in Unsigned \\cup {\"kept\"} THEN \"held\" ELSE stage"
+      ]
+    ]
+  },
+  {
+    "invariant": "OneOpenDecision",
+    "break": "a restart forgets the envelope on disk, so another decision can be signed",
+    "edits": [
+      [
+        "/\\ stage' = IF disk THEN \"kept\" ELSE \"reviewing\"",
+        "/\\ stage' = \"reviewing\""
+      ]
+    ]
+  },
+  {
+    "invariant": "PreparedOnWhatWasShown",
+    "break": "a kept decision that takes an open box reads a rewritten explanation for the person",
+    "edits": [
+      [
+        "    /\\ disk' = TRUE\n    /\\ seen' = seen\n",
+        "    /\\ disk' = TRUE\n    /\\ seen' = rev\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "ConfirmedAfterRead",
+    "break": "a kept decision that takes an open box forgets the confirmation reading asked for",
+    "edits": [
+      [
+        "    /\\ forced' = forced\n    /\\ UNCHANGED <<draft, rev, prepRev, stale",
+        "    /\\ forced' = FALSE\n    /\\ UNCHANGED <<draft, rev, prepRev, stale"
+      ]
+    ]
+  },
+  {
+    "invariant": "PreparedOnWhatWasShown",
+    "break": "a decision the log says the team refused opens the box on a rewritten explanation as if read",
+    "edits": [
+      [
+        "    /\\ stage' = IF rev = seen THEN \"reviewing\" ELSE \"held\"\n    /\\ draft' = \"written\"\n    /\\ seen' = seen\n",
+        "    /\\ stage' = \"reviewing\"\n    /\\ draft' = \"written\"\n    /\\ seen' = rev\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "ConfirmedAfterRead",
+    "break": "a decision the log says the team refused forgets the confirmation reading asked for",
+    "edits": [
+      [
+        "    /\\ forced' = forced\n    /\\ UNCHANGED <<rev, prepRev, stale",
+        "    /\\ forced' = FALSE\n    /\\ UNCHANGED <<rev, prepRev, stale"
+      ]
+    ]
+  },
+  {
+    "invariant": "OnDiskWhileUnanswered",
+    "break": "the envelope is posted before it is written",
+    "edits": [
+      [
+        "/\\ stage' = \"sending\"\n    /\\ disk' = TRUE\n    /\\ UNCHANGED <<",
+        "/\\ stage' = \"sending\"\n    /\\ UNCHANGED <<disk, "
+      ]
+    ]
+  },
+  {
+    "invariant": "OnDiskWhileUnanswered",
+    "break": "a decision the node took stays on disk",
+    "edits": [
+      [
+        "/\\ draft' = \"empty\"\n    /\\ open' = open - 1\n    /\\ disk' = FALSE\n    /\\ UNCHANGED <<",
+        "/\\ draft' = \"empty\"\n    /\\ open' = open - 1\n    /\\ UNCHANGED <<disk, "
+      ]
+    ]
+  },
+  {
+    "invariant": "OnDiskWhileUnanswered",
+    "break": "a decision the node refused stays on disk",
+    "edits": [
+      [
+        "ELSE \"held\"\n    /\\ open' = open - 1\n    /\\ disk' = FALSE\n    /\\ UNCHANGED <<",
+        "ELSE \"held\"\n    /\\ open' = open - 1\n    /\\ UNCHANGED <<disk, "
       ]
     ]
   }
