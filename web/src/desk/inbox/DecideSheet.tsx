@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useI18n } from '../../i18n'
+import './sheet.css'
 
 interface DecideSheetProps {
   children: ReactNode

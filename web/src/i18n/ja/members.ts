@@ -28,4 +28,20 @@ export const members: Messages['members'] = {
   noneHeld: '組織の鍵の署名を待つ変更はありません。',
   heldAt: (what, when) => `${what}(受信: ${when})`,
   source: (path) => `エージェントが読む同じ数字: GET ${path}。`,
+  claims: {
+    heading: '承認待ち',
+    code: '相手の画面の照合コード',
+    confirm: '承認する',
+    reject: '断る',
+    failed: '送れませんでした。',
+    unread: '承認待ちを読み込めませんでした。',
+  },
+  link: {
+    make: '招待リンクを作成する',
+    email: 'メールアドレス',
+    copy: 'コピー',
+    failed: '作成できませんでした。',
+    emailInvalid: 'メールアドレスの形ではありません。',
+    localOnly: 'このリンクは、ノードのあるコンピューターでだけ開けます。',
+  },
 }
