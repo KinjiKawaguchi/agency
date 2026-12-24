@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Navigate, useNavigate } from '@tanstack/react-router'
-import type { Me } from '../api/clientApi'
+import type { Me, OrgChart } from '../api/clientApi'
 import { useApi } from '../api/context'
 import { aboutQuery, meQuery } from '../api/queries'
 import { orgChartQuery } from '../api/lazyQueries/chart'
@@ -12,6 +12,7 @@ import { Loading, Skeleton } from '../shared/Skeleton'
 import { Sidebar } from '../shared/sidebar/Sidebar'
 import { SIDEBARS } from '../shared/sidebar/sidebars'
 import { useSidebar } from '../shared/sidebar/useSidebar'
+import { SeatCircle } from './SeatCircle'
 import { INDENT } from './unitModel'
 import { showsConvergence } from './convergence/access'
 import { OrgConvergence } from './convergence/OrgConvergence'
@@ -64,6 +65,19 @@ function UnitsSkeleton() {
   )
 }
 
+/** How many seats no one has taken, after the count of members: nothing where the node does not say the seats, or the org has none. */
+function SeatCount({ seats }: { seats: OrgChart['seats'] }) {
+  const { t, fmt } = useI18n()
+  if (seats === undefined || seats.length === 0) return null
+  return (
+    <span className="units-seats" title={t.orgUnits.notJoined}>
+      <SeatCircle size={14} />
+      <span aria-hidden="true">{fmt.integer(seats.length)}</span>
+      <span className="sr-only">{t.orgUnits.seatsCount(seats.length)}</span>
+    </span>
+  )
+}
+
 /** The tree of one org: how many units and participants it has, and the tree. An org with no unit says so where its tree would be. */
 function OrgTree({ org, selected, person, tab }: { org: string; selected: string | undefined; person: string | undefined; tab: UnitTab }) {
   const { t } = useI18n()
@@ -82,7 +96,10 @@ function OrgTree({ org, selected, person, tab }: { org: string; selected: string
   }
   return (
     <>
-      <p className="units-count">{t.orgUnits.count(chart.units.length, chart.members.length)}</p>
+      <p className="units-count">
+        {t.orgUnits.count(chart.units.length, chart.members.length)}
+        <SeatCount seats={chart.seats} />
+      </p>
       <UnitTree org={org} chart={chart} agentStates={agentStates} marked={marked} selected={selected} openedPerson={person} onSelect={(next) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: next }, search: { tab } })} onOpenPerson={(member, from) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: from }, search: { tab, person: member } })} />
     </>
   )

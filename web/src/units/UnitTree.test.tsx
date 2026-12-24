@@ -150,3 +150,21 @@ describe('the tree of units', () => {
   })
 })
 
+describe('the seats in the tree', () => {
+  const chart: OrgChart = { ...chartOf(unit('a')), seats: [{ id: 'dan', label: 'Dan', unit: 'a' }] }
+
+  it('draws a seat as a dashed circle and its name, which says on hover and to a screen reader that no one has joined it, and opens nothing', () => {
+    show(chart)
+    const row = tree().querySelector('[data-seat="dan"]') as HTMLElement
+    expect(within(row).getByText('Dan')).toHaveAttribute('aria-hidden', 'true')
+    expect(within(row).getByText('Dan, not yet joined')).toHaveClass('sr-only')
+    expect(within(row).getByTitle('Not yet joined')).toContainElement(row.querySelector('.seat-circle') as HTMLElement)
+    expect(within(row).queryByRole('button')).toBeNull()
+  })
+
+  it('stacks the unit of a seat that is the row being read, as it does of a person', async () => {
+    show({ ...chartOf(unit('a')), seats: Array.from({ length: 8 }, (_, index) => ({ id: `s${index}`, label: `Seat ${index}`, unit: 'a' })) })
+    await scrolledTo(4)
+    expect(within(screen.getByRole('group', { name: 'Units above' })).getByRole('button', { name: 'Unit a' })).toBeInTheDocument()
+  })
+})

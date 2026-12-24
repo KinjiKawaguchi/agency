@@ -400,6 +400,8 @@
   "showMore": "Show {shown} more ({rest} left)",
   "moreAbove.one": "… 1 more level up",
   "moreAbove.many": "… {count} more levels up",
+  "notJoined": "Not yet joined",
+  "seatLabel": "{name}, not yet joined",
   "readFailed": "This page could not be loaded.",
   "retry": "Read again",
   "plugins.settings.onBroken": "When a rule is not kept",

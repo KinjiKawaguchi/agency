@@ -4,6 +4,7 @@ import { describeChange } from '../rootchange/describe'
 import { useHeldNames } from '../rootchange/useHeldNames'
 import { MemberCard } from './MemberCard'
 import { PartyList } from './PartyList'
+import { SeatList } from './SeatList'
 import '../i18n/areas/members'
 
 /** What the node says of one org's people: its members, the seats that are open, the external parties, and the changes that wait for the root key. */
@@ -29,7 +30,7 @@ export function OrgMembersView({ members }: { members: OrgMembers }) {
       </section>
       <section className="mb-section">
         <h2 className="sub-head">{text.seats}</h2>
-        <PartyList parties={members.seats} labels={names} empty={text.noSeats} />
+        <SeatList org={members.org} seats={members.seats} labels={names} empty={text.noSeats} />
       </section>
       <section className="mb-section">
         <h2 className="sub-head">{text.externals}</h2>

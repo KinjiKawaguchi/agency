@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
+import sample from '../../../testdata/orgchart.sample.json'
 
 describe('the units page', () => {
   it('draws the tree of the org’s units with their count, and opens the page of one in the address', async () => {
@@ -14,6 +15,25 @@ describe('the units page', () => {
     await user.click(first)
     await waitFor(() => expect(history.location.pathname).toMatch(/^\/org\/acme\/[^/]+$/))
     expect(within(tree).getByRole('button', { current: true })).toHaveTextContent(first.textContent ?? '')
+  })
+
+  it('counts the seats beside the units and the members, apart from them', async () => {
+    renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    await screen.findByRole('group', { name: 'Tree of units' })
+    expect(screen.getByText(`Not yet joined ${sample.seats.length}`)).toBeInTheDocument()
+    expect(screen.getAllByTitle('Not yet joined').length).toBeGreaterThan(1)
+  })
+
+  it('counts no seats where the org has none', async () => {
+    const node = createTestNode({ chart: 'sample' })
+    const client = createApiClient(async (request) => {
+      if (!new URL(request.url, 'http://mock.local').pathname.endsWith('/chart')) return node.handle(request)
+      return new Response(JSON.stringify({ ...sample, seats: [] }), { headers: { 'content-type': 'application/json' } })
+    })
+    renderApp({ path: '/org', node, client, enrolled: true })
+    await screen.findByRole('group', { name: 'Tree of units' })
+    expect(screen.queryByTitle('Not yet joined')).toBeNull()
+    expect(screen.queryByText(/^Not yet joined/)).toBeNull()
   })
 
   it('takes an org the address leaves empty for none named, and draws the account’s first', async () => {

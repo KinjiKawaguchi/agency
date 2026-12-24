@@ -131,6 +131,7 @@
   "members.agents": "Agents",
   "members.agentsCount": "Agents: {count}",
   "members.agentsPointer": "See in Organization",
+  "members.unitsUnread": "Could not load the units.",
   "members.nodes": "Nodes",
   "members.runsTeamsOnly": "Runs teams only",
   "rows.appNotices": "Notifications of this app",
