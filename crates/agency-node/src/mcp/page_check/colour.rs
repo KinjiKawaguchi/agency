@@ -1,5 +1,6 @@
 //! Where a page writes a colour of its own instead of one of the app's tokens (`var(--…)`, section 2 of
 //! docs/request-page-guide.md). The `:root` rule that defines the tokens is the one place a colour value is written.
+use crate::mcp::request_page;
 
 /// Functions whose value is a colour.
 const COLOUR_FUNCTIONS: [&str; 10] = [
@@ -70,7 +71,8 @@ pub(super) const ATTRIBUTES: [&str; 6] = [
     "color",
 ];
 
-/// The colours written in a style sheet, each with its offset in `css`, leaving out the rule that defines the tokens.
+/// The colours written in a style sheet, each with its offset in `css`, leaving out the rule that defines the tokens and
+/// any declaration the guide's token block has: a page that keeps only the tokens it uses has no colour of its own.
 pub(super) fn in_style_sheet(css: &str) -> Vec<(usize, String)> {
     let tokens = token_rule(css);
     let mut found = Vec::new();
@@ -82,9 +84,11 @@ pub(super) fn in_style_sheet(css: &str) -> Vec<(usize, String)> {
                 if let Some(start) = body_start.take() {
                     let is_tokens = tokens.as_ref().is_some_and(|range| range.contains(&start));
                     if !is_tokens {
+                        let body = &css[start..at];
                         found.extend(
-                            in_declarations(&css[start..at])
+                            in_declarations(body)
                                 .into_iter()
+                                .filter(|(offset, _)| !is_of_the_guide(body, *offset))
                                 .map(|(offset, colour)| (start + offset, colour)),
                         );
                     }
@@ -94,6 +98,18 @@ pub(super) fn in_style_sheet(css: &str) -> Vec<(usize, String)> {
         }
     }
     found
+}
+
+/// Whether the declaration of `body` that holds `offset` is one of the guide's token block, word for word.
+fn is_of_the_guide(body: &str, offset: usize) -> bool {
+    let start = body[..offset].rfind(';').map_or(0, |at| at + 1);
+    let end = body[offset..]
+        .find(';')
+        .map_or(body.len(), |at| offset + at);
+    let declaration = body[start..end].trim();
+    request_page::tokens()
+        .split(';')
+        .any(|token| token.trim() == declaration)
 }
 
 /// The colours in a list of declarations (`prop: value; …`), as a rule's body or a `style` attribute holds.
