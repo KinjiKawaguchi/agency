@@ -14,10 +14,11 @@ internal const val RECENT_DECISIONS = 20
 
 @Serializable internal data class DecisionLogWire(val entries: List<DecisionLogEntryWire>)
 
-@Serializable internal data class DecisionLogEntryWire(val id: String, val org: String, val team: String, val target: String,
+@Serializable internal data class DecisionLogEntryWire(val id: String, val org: String, val team: String, val kind: String, val target: String,
+    val choice: String? = null,
     val title: String? = null, val decidedAt: String, val state: DecisionStateWire)
 
-/** Only the kind and a refusal's message are read: the other states (`applied`, `delivered`, `queued`) ask nothing of the person. */
+/** The kind and a refusal's message: `applied` and `delivered` ask nothing of the app, and `queued` keeps its request off the list ([QueuedSend]). */
 @Serializable internal data class DecisionStateWire(val kind: String, val message: String? = null)
 
 /** The refused decisions of the log that belong to a team of `me`, newest first as the node listed them. */

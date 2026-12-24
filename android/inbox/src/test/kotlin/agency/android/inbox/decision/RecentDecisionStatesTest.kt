@@ -103,4 +103,11 @@ class RecentDecisionStatesTest {
         compose.onAllNodesWithText(failed).assertCountEquals(3)
         compose.onAllNodesWithText(words.text("decided.discardNote")).assertCountEquals(3)
     }
+
+    @Test fun aRefusedCommentSaysDiscardingGivesBackTheWordsAndNotThatItsRequestReturns() {
+        val comment = item.response(ItemDraft(item.key, "go", "Not this week"), commentOnly = true)!!
+        show(row(1, DecisionResult.Expired).let { it.copy(command = it.command.copy(response = comment)) })
+        compose.onNodeWithText(words.text("decided.discardWordsNote")).assertExists()
+        compose.onNodeWithText(words.text("decided.discardNote")).assertDoesNotExist()
+    }
 }

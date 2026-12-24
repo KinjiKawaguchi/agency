@@ -12,7 +12,7 @@ const keys = [
   'box.replyLabel', 'box.decide', 'box.reply', 'box.comment', 'box.needOption',
   'thread.label', 'thread.you', 'thread.jumpToFirst', 'thread.foldOlder',
   'confirm.label', 'confirm.title', 'confirm.commentOnly', 'confirm.skip', 'confirm.send', 'confirm.cancel',
-  'decided.title', 'decided.commentOnly', 'decided.failed', 'decided.resend', 'decided.discard', 'decided.discardNote',
+  'decided.title', 'decided.commentOnly', 'decided.failed', 'decided.resend', 'decided.discard', 'decided.discardNote', 'decided.discardWordsNote',
   'decided.retryingNow', 'decided.refusedLead', 'decided.expired',
   'decided.unconfirmed', 'decided.signInEnded',
   'settings.title', 'settings.label', 'settings.onNote', 'settings.offNote', 'settings.hint',
