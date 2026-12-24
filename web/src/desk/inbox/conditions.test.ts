@@ -2,7 +2,7 @@ import type { Me } from '../../api/clientApi'
 import type { TeamRequest } from '../../api/teamview'
 import { sampleTeamView } from '../../api/teamview'
 import { teamOf } from '../../test/views'
-import { conditionsNaming, haystackOf, hitOf, isNarrowed, matchesRequest, matchesSign, NO_CONDITIONS, piecesOf, sortedEntries, type Conditions } from './conditions'
+import { haystackOf, hitOf, isNarrowed, matchesRequest, matchesSign, NO_CONDITIONS, piecesOf, sortedEntries, type Conditions } from './conditions'
 import { requestEntryOf, signEntryOf, type RequestEntry } from './entries'
 import { openItems } from '../items'
 import { seenAfter, unreadOf } from './seen'
@@ -140,15 +140,5 @@ describe('what the viewer has read of a request', () => {
     expect(seenAfter(met, [request], undefined)).toBe(met)
     expect(seenAfter({ [request.key]: 1 }, [request], undefined)).toEqual({ [request.key]: 1 })
     expect(seenAfter({ [request.key]: 1 }, [request], request.key)).toEqual({ [request.key]: 3 })
-  })
-})
-
-describe('the conditions an old address that named one team opens the inbox with', () => {
-  it('chooses the team as a place when the address names one team of one org', () => {
-    expect(conditionsNaming('lab/notebook')).toEqual({ ...NO_CONDITIONS, places: ['lab/notebook'] })
-  })
-
-  it('names nothing for no team, an org alone, an empty side, or more than one slash', () => {
-    for (const team of [undefined, '', 'lab', 'lab/', '/notebook', 'lab/notebook/more']) expect(conditionsNaming(team)).toEqual(NO_CONDITIONS)
   })
 })

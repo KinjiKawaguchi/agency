@@ -16,7 +16,7 @@ import '../i18n/areas/settingsScreen'
 import './settings.css'
 
 interface SettingsPageProps {
-  /** The org the address names (an old link to the members or the history carries one): where the rows that show one org begin. */
+  /** The org the address names, if any: where the rows that show one org begin. */
   org?: string | undefined
   /** The open row's id, kept in the address so that a link opens the same row. */
   selected: string | undefined

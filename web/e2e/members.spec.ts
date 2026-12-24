@@ -35,10 +35,9 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
-test('has no row in the settings on a node that does not report members, and the old address leads to the settings', async ({ page, request }) => {
+test('has no row in the settings on a node that does not report members', async ({ page, request }) => {
   await resetNode(request, {})
-  await page.goto('/members')
-  await expect(page).toHaveURL(/\/settings\?item=members$/)
+  await page.goto('/settings?item=members')
   await expect(page.getByRole('button', { name: /^Browsers and apps/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Members/ })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Members' })).toHaveCount(0)

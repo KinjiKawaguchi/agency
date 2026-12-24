@@ -17,13 +17,6 @@ export interface Conditions {
 
 export const NO_CONDITIONS: Conditions = { query: '', places: [], froms: [], kind: 'all', sort: 'recent' }
 
-/** The conditions an old address that named one team (`/desk?team=org/team`) opens the inbox with: that team as a place, as the filters choose it. Anything else names nothing. */
-export function conditionsNaming(team: string | undefined): Conditions {
-  if (team === undefined) return NO_CONDITIONS
-  const parts = team.split('/')
-  return parts.length === 2 && parts.every((part) => part !== '') ? { ...NO_CONDITIONS, places: [team] } : NO_CONDITIONS
-}
-
 /** The words as they are searched: trimmed and lower-cased; nothing when there is nothing to search. */
 export const needleOf = (query: string): string => query.trim().toLowerCase()
 
