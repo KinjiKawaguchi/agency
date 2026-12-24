@@ -42,9 +42,11 @@ struct OrgPeopleContent: View {
                 part(of: reading)
             }
         }
-        // It is about the node and not about one org, so it stands outside the orgs' parts.
+        // It is about the node and not about one org, so it stands outside the orgs' parts, further from the last one than two orgs stand from each other: with no heading it
+        // would otherwise read as that org's.
         if !heldOrgs.isEmpty {
             SettingsBlock { NodeLine(name: Ja.Settings.Members.thisNode, note: Ja.Settings.Members.heldOrgs(heldOrgs)) }
+                .padding(.top, 2 * Theme.spacing)
         }
     }
 
