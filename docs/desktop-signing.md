@@ -105,7 +105,8 @@ Only the person's press on that offer makes one, and that press starts again fro
 A key that answers with another public key than the one kept is not offered a replacement, since what holds its name is not the app's key.
 The app makes the page, its store and its book without opening or writing anything; the book is the folder `keys` of the app's own directory (`%APPDATA%\Agency\keys` on Windows), made at its first read.
 A build opens the page only with the Windows key store, which the `windows-device-key` feature of `agency-desktop` adds, and no release turns it on until a machine's qualification is recorded: a test fails if a release workflow or a file at any depth of `desktop/release` names it or asks for every feature, or if `agency-desktop`'s default features, followed through the features they name, turn it on; and the Windows checks lint that build. Each window keeps one hold on its pairs for its pages, and only the key book's file lock is shared between two processes of the app, so the run that forgets retired keys (P13) must take the window's own hold, and a page in another process is kept off the pair only by the book's lock.
-Every other build makes no page, and the decide box and the talk box say this app cannot sign.
+Such a build also reads the qualification record of the machine it runs on when it would make the page, after each sign-in, and makes neither the page nor the key store without one that passed ([the record on the machine](#the-record-on-the-machine)), whatever the key itself reports.
+Every other build, and a build on a machine that is not qualified, makes no page, and the decide box and the talk box say this app cannot sign.
 On a build with the page, the decide box and the talk box say the app is not added until the node lists its key. Then the page gives the key up, once, and both boxes, a conversation already open included, sign with that one key, one prompt at a time, and post through the client whose sign-in the key's pair came from; a key of another pair is refused.
 While the app runs, either box may find that this key signs nothing more: the key store no longer gives it. Both boxes then say the app is not added, under the reason the send failed, with the button that opens the page; what was written stays. The page starts again as at the app's start, with no restart of the app: its next press opens the kept key, or finds it lost or removed and offers a new one. An answer about a key the app no longer signs with changes nothing, and a signature that was asked for before the loss is still posted through its own client.
 The node may also answer that the org a decision or a message is for does not list the device. Another org of the account may list it, so the key stays in use: only the box that was refused shows the button that opens the page, under the reason, and the app signs on for the other orgs.
@@ -154,6 +155,18 @@ The record never holds a private scalar, a PIN or an authentication secret, beca
 On Windows the run is `cargo run -p desktop-cng --bin qualify -- record.json` (from the `desktop` folder), which makes a key in the platform crypto provider of CNG, reads its implementation type, export policy and UI policy from the key, and asks the person at the keyboard to cancel one prompt and to say, after each signature, whether Windows asked them to confirm it: CNG does not report that itself.
 The key is made with no export or archiving and with the UI policy that forces the highest protection; neither is taken on trust, the run reads both back.
 The run then makes a key under a name of its own through the app's key store, opens it again, tries to make one over it, and deletes it, and records what the machine answered. A key already under that name is left alone and the checks say so. The run's own key is made under a name that no device key can have (`agency-desktop-…` in any case is refused).
+
+### The record on the machine
+
+The Windows run also keeps its record at `%LOCALAPPDATA%\Agency\qualification.json`, for the app of the same person on the same machine. It removes the earlier one before it checks anything and keeps the new one whatever it found, so a run that fails or does not finish leaves the machine not qualified.
+The app accepts a machine only when that file is a whole record, about the key provider the app uses, in which each of the checks above is present and passed. No file, a file that cannot be read, another provider, or a check that is missing, failed or `not-run` all mean that nothing is signed on this machine.
+`read_machine_record` alone makes a `QualifiedMachine`, and the app's key store (`CngStore::on`) is made only from one; the store without it is the qualification run's own, and a test reads the sources for any other use.
+
+What this does not show:
+
+- The file says what the run on this machine wrote, and is not signed: a person who writes or copies it by hand is not kept from it. It is in the local folder because `%APPDATA%` can follow a person to a machine the record says nothing about.
+- The record names the Windows version but is not bound to it, since Windows changes its version with each monthly update. Run the qualification again after an update of the TPM's firmware or a new version of Windows.
+- The app reads the record when it would make the page, not at each signature: a run that fails while the app is open takes effect at the next sign-in or start.
 
 No hardware test or mutant has been run for this documentation change.
 Review must settle the hardware-only choice and the per-operation presence contract; platform qualification then determines which signing adapters can ship.
