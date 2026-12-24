@@ -38,6 +38,53 @@
   overflow-wrap: anywhere;
 }
 
+.mb-code {
+  margin: 0 0 8px;
+  font-family: var(--mono);
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+
+.mb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.mb-failure {
+  margin: 4px 0;
+  color: var(--seal);
+}
+
+.mb-link-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mb-link-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mb-link-form input {
+  width: 100%;
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.mb-link {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
 .mb-source {
   margin-top: 24px;
   font-size: 13px;

@@ -13,6 +13,8 @@ import { membersCalls } from '../../api/calls/members'
 import { metricsCalls } from '../../api/calls/metrics'
 import { outcomesCalls } from '../../api/calls/outcomes'
 import { pluginsCalls } from '../../api/calls/plugins'
+import { seatClaimsCalls } from '../../api/calls/seatClaims'
+import { WAITING_CLAIM } from '../../mock/features/members'
 import { ticketsCalls } from '../../api/calls/tickets'
 import { unitPluginsCalls } from '../../api/calls/unitPlugins'
 import { usageCalls } from '../../api/calls/usage'
@@ -102,6 +104,7 @@ export const SURFACES: readonly Surface[] = [
   { name: 'orgHistory', path: `/api/orgs/${ORG}/history`, fixtures: [read('history.sample.json')], run: (api) => api.calls(historyCalls).orgHistory(ORG, {}) },
   { name: 'orgConvergence', path: `/api/orgs/${ORG}/convergence`, fixtures: [convergenceAt(ORG, new Date('2026-12-07T12:00:00Z')) as unknown as Node], run: (api) => api.calls(convergenceCalls).orgConvergence(ORG) },
   { name: 'orgMembers', path: `/api/orgs/${ORG}/members`, fixtures: [read('client/org-members.json'), read('client/org-members-in-units.json')], run: (api) => api.calls(membersCalls).orgMembers(ORG) },
+  { name: 'waitingClaims', path: '/api/claims', fixtures: [{ claims: [WAITING_CLAIM] } as unknown as Node], run: (api) => api.calls(seatClaimsCalls).waitingClaims() },
   { name: 'outcomes', path: `/api/orgs/${ORG}/outcomes`, fixtures: [read('outcomes.sample.json')], run: (api) => api.calls(outcomesCalls).outcomes(ORG, 30) },
   { name: 'readings', path: `/api/orgs/${ORG}/outcomes/readings`, fixtures: [read('readings.sample.json')], run: (api) => api.calls(outcomesCalls).readings(ORG) },
   { name: 'orgTickets', path: `/api/orgs/${ORG}/tickets`, fixtures: [read('client/tickets.json')], run: (api) => api.calls(ticketsCalls).orgTickets(ORG) },

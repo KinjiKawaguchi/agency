@@ -9,10 +9,12 @@ interface Props {
   empty: string
   /** Where a party is, said beside its name, given what its department alone would say. The department when absent. */
   placeOf?: (party: OrgParty, department: string | undefined) => ReactNode
+  /** What can be done about a party, under what is said of it. */
+  actionOf?: (party: OrgParty) => ReactNode
 }
 
 /** The seats no one has taken, or the external parties: where each is, what to ask it about and who answers for it. */
-export function PartyList({ parties, labels, empty, placeOf }: Props) {
+export function PartyList({ parties, labels, empty, placeOf, actionOf }: Props) {
   const { t } = useI18n()
   const text = t.members
   if (parties.length === 0) return <p className="muted">{empty}</p>
@@ -29,6 +31,7 @@ export function PartyList({ parties, labels, empty, placeOf }: Props) {
             </p>
             <p className="muted">{party.askAbout.length === 0 ? text.noTopics : text.askAbout(party.askAbout.join(', '))}</p>
             <p className="muted">{party.answeredBy.length === 0 ? text.ownerAnswers : text.answeredBy(party.answeredBy.map((id) => labels.get(id) ?? id).join(', '))}</p>
+            {actionOf?.(party)}
           </li>
         )
       })}
