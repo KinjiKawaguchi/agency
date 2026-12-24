@@ -119,7 +119,8 @@ private fun DecisionProblemRow(entry: RecentDecision, title: String, words: Inbo
     }
     detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     if (result is DecisionResult.Refused) result.reason.text?.let { Text(shownLabel(it), style = MaterialTheme.typography.bodySmall) }
-    Text(words.text("decided.discardNote"), style = MaterialTheme.typography.bodySmall)
+    // With no option picked there were only words, and after a comment the request never left the list.
+    Text(words.text(if (entry.response.choice == null) "decided.discardWordsNote" else "decided.discardNote"), style = MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = onDiscard, modifier = Modifier.semantics {
             contentDescription = words.text("decided.discardFor", "title" to title)

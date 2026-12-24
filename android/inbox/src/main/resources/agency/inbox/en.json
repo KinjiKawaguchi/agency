@@ -76,6 +76,7 @@
   "decided.resend": "Send again",
   "decided.discard": "Discard",
   "decided.discardNote": "Discarding it puts the request back in the list, with what you wrote.",
+  "decided.discardWordsNote": "Discarding it gives back what you wrote.",
   "decided.retryingNow": "Not sent yet. Trying again now.",
   "decided.refusedLead": "The node refused the decision.",
   "decided.expired": "This decision was signed more than seven days ago. Discard it and decide again.",
