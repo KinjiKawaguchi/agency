@@ -7,7 +7,7 @@ use crate::node::Node;
 use crate::orgs::{is_root, load};
 use crate::pending_root::{self, PendingRootChange, RootChange};
 use crate::ports::AllowedSigner;
-use agency_proto::claim::ScreenPrompt;
+use agency_proto::claim::{claim_id, ScreenPrompt};
 use agency_proto::clock::{Duration, OffsetDateTime};
 use agency_proto::org::{printable, SignedOrg};
 use agency_proto::{Id, PublicKey};
@@ -17,11 +17,12 @@ use std::sync::{Arc, Mutex, MutexGuard};
 /// The most prompts a node puts on its screen for claims in one minute.
 pub const MOST_PROMPTS_PER_MINUTE: usize = 3;
 
-/// How long after a prompt that was refused, or ran out of time, the same held confirmation is not asked about.
+/// How long after a prompt that was refused, or ran out of time, the same seat's claim is not asked about.
 pub const PROMPT_PAUSE_MINUTES: i64 = 10;
 
 /// The node's prompts for claims: at most one on the screen at a time. In memory only, so a restarted node may ask
-/// again once the owner confirms again.
+/// again once the owner confirms again. The prompt that is up is known by its held change, and a pause by the claim
+/// id (the org and the seat), which stays when the claim or its held change is another.
 #[derive(Default)]
 pub(crate) struct Prompts {
     up: Option<String>,
@@ -30,7 +31,7 @@ pub(crate) struct Prompts {
 }
 
 impl Prompts {
-    fn may_show(&self, held: &str, now: OffsetDateTime) -> bool {
+    fn may_show(&self, claim: &str, now: OffsetDateTime) -> bool {
         let recent = self
             .shown
             .iter()
@@ -38,14 +39,14 @@ impl Prompts {
             .count();
         let is_paused = self
             .refused
-            .get(held)
+            .get(claim)
             .is_some_and(|at| now - *at < Duration::minutes(PROMPT_PAUSE_MINUTES));
         self.up.is_none() && recent < MOST_PROMPTS_PER_MINUTE && !is_paused
     }
 
-    /// Whether the prompt for `held` goes up now; it is up until `close`.
-    fn show(&mut self, held: &str, now: OffsetDateTime) -> bool {
-        if !self.may_show(held, now) {
+    /// Whether the prompt for the held change `held` of `claim` goes up now; it is up until `close`.
+    fn show(&mut self, held: &str, claim: &str, now: OffsetDateTime) -> bool {
+        if !self.may_show(claim, now) {
             return false;
         }
         self.shown.retain(|at| now - *at < Duration::minutes(1));
@@ -54,12 +55,12 @@ impl Prompts {
         true
     }
 
-    fn close(&mut self, held: &str, refused_at: Option<OffsetDateTime>) {
+    fn close(&mut self, claim: &str, refused_at: Option<OffsetDateTime>) {
         self.up = None;
         if let Some(at) = refused_at {
             self.refused
                 .retain(|_, before| at - *before < Duration::minutes(PROMPT_PAUSE_MINUTES));
-            self.refused.insert(held.to_owned(), at);
+            self.refused.insert(claim.to_owned(), at);
         }
     }
 }
@@ -76,6 +77,7 @@ pub struct Prompt {
     prompts: Arc<Mutex<Prompts>>,
     org: Id,
     held: String,
+    claim: String,
     key: PublicKey,
     purpose: String,
     refused_at: Option<OffsetDateTime>,
@@ -83,7 +85,7 @@ pub struct Prompt {
 
 impl Drop for Prompt {
     fn drop(&mut self) {
-        locked(&self.prompts).close(&self.held, self.refused_at);
+        locked(&self.prompts).close(&self.claim, self.refused_at);
     }
 }
 
@@ -108,13 +110,14 @@ pub fn state(node: &Node, org: &Id, seat: &Id) -> Result<Option<ScreenPrompt>> {
         return Ok(Some(ScreenPrompt::Up));
     }
     Ok(prompts
-        .may_show(&held.id, node.now())
+        .may_show(&claim_id(org, seat), node.now())
         .then_some(ScreenPrompt::Ready))
 }
 
-/// The words of the prompt: the seat and the pairing code, for the owner to compare with the app. The browser's name
-/// for itself is left out, so that no words of the person who claims stand in the prompt.
-fn words(current: &SignedOrg, change: &PendingRootChange) -> Option<String> {
+/// The claim id a held confirmation is for, and the words of its prompt: the seat and the pairing code, for the owner
+/// to compare with the app. The browser's name for itself is left out, so that no words of the person who claims stand
+/// in the prompt.
+fn asked_about(current: &SignedOrg, change: &PendingRootChange) -> Option<(String, String)> {
     let RootChange::ClaimSeat {
         seat,
         seat_label,
@@ -123,12 +126,13 @@ fn words(current: &SignedOrg, change: &PendingRootChange) -> Option<String> {
     else {
         return None;
     };
-    Some(format!(
+    let words = format!(
         "Sign 1 change for {}: host seat {seat} ({}) as a member (pairing code {})",
         current.body.org,
         printable(seat_label),
         device.public_key.pairing_code()
-    ))
+    );
+    Some((claim_id(&current.body.org, seat), words))
 }
 
 /// Puts up the prompt for the held confirmation `held` of `org`, or `None` when none may go up now.
@@ -137,21 +141,22 @@ pub fn raise(node: &Node, org: &Id, held: &str) -> Result<Option<Prompt>> {
     if !can_ask(node, &current) {
         return Ok(None);
     }
-    let purpose = pending_root::waiting(node)?
+    let asked = pending_root::waiting(node)?
         .iter()
         .find(|one| &one.org == org && one.id == held)
-        .and_then(|one| words(&current, one));
-    let Some(purpose) = purpose else {
+        .and_then(|one| asked_about(&current, one));
+    let Some((claim, purpose)) = asked else {
         return Ok(None);
     };
     let now = node.now();
-    if !locked(node.screen_prompts()).show(held, now) {
+    if !locked(node.screen_prompts()).show(held, &claim, now) {
         return Ok(None);
     }
     Ok(Some(Prompt {
         prompts: Arc::clone(node.screen_prompts()),
         org: org.clone(),
         held: held.to_owned(),
+        claim,
         key: current.body.root.public_key,
         purpose,
         refused_at: Some(now),

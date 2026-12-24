@@ -221,3 +221,24 @@ async fn a_local_confirm_never_raises_the_prompt() {
     assert_eq!(list["claims"][0]["id"], "acme.dave", "{list}");
     assert!(list["claims"][0].get("screenPrompt").is_none(), "{list}");
 }
+
+#[tokio::test]
+async fn the_pause_after_a_no_is_the_seats_so_a_new_claim_of_it_waits_too() {
+    let alice = with_a_key_that_prompts().await;
+    alice.root_keys.refuse(true);
+    assert_eq!(confirm(&alice).await.0, 202);
+    after_the_prompt(&alice).await;
+    assert_eq!(alice.root_keys.prompts().len(), 1);
+    let second = AccountKey::from_seed([0x72; 32]).public();
+    let invite = claims::seat_invite(&alice.node, &id("acme"), id("dave"), DAVE).unwrap();
+    let link_code = invite.link.split("code=").nth(1).unwrap();
+    claims::redeem(&alice.node, link_code, DAVE, &second.encoded(), "Phone")
+        .await
+        .unwrap();
+    let again = json!({ "pairingCode": second.pairing_code() });
+    let (status, answer) = owner(&alice, Method::POST, CONFIRM, Some(again)).await;
+    assert_eq!(status, 202, "{answer}");
+    let claims = after_the_prompt(&alice).await;
+    assert_eq!(alice.root_keys.prompts().len(), 1);
+    assert!(claims[0].get("screenPrompt").is_none(), "{claims:?}");
+}
