@@ -68,6 +68,8 @@ pub struct Deciding {
     read: ExplanationKey,
     is_confirmation_forced: bool,
     draft: Draft,
+    /// What was written in the box before a decision kept from before took it: given back once that one is answered.
+    aside: Draft,
     stage: Stage,
 }
 
@@ -79,7 +81,45 @@ impl Deciding {
             decidable,
             is_confirmation_forced: false,
             draft,
+            aside: Draft::default(),
             stage: Stage::Reviewing { notice: None },
+        }
+    }
+
+    /// The box of a request whose decision was kept from before this run: signed, with no final answer known. What was
+    /// written is the envelope's, so a refusal gives it back.
+    pub fn kept(decidable: Decidable, signed: Signed<Envelope>) -> Self {
+        let payload = &signed.body.payload;
+        let draft = Draft {
+            choice: payload.choice.clone(),
+            text: payload.text.clone(),
+        };
+        Self {
+            stage: Stage::Kept(signed),
+            ..Self::new(decidable, draft)
+        }
+    }
+
+    /// The box with `written`, what the person had in it before a kept decision took it, set aside. Nothing of it is
+    /// lost: a comment taken leaves it in the box, and a refusal puts it behind the words refused.
+    pub fn with_aside(self, written: Draft) -> Self {
+        // A box that already shows the signed words holds nothing of its own to give back.
+        let aside = if written == self.draft {
+            Draft::default()
+        } else {
+            written
+        };
+        Self { aside, ..self }
+    }
+
+    /// This kept decision in the place of the box `open`: what was written there is set aside, and what the person read
+    /// there stays what they read, so that after a refusal a changed explanation still holds the box, and one read but
+    /// not confirmed is still confirmed.
+    pub fn in_place_of(self, open: &Self) -> Self {
+        Self {
+            read: open.read.clone(),
+            is_confirmation_forced: open.is_confirmation_forced,
+            ..self.with_aside(open.draft.clone())
         }
     }
 
@@ -246,9 +286,9 @@ impl Deciding {
         }
     }
 
-    /// The home node answered the send. Only a sent decision empties the box. A refused one goes back to the box, held
-    /// if the explanation was rewritten while it was being sent, so the next send is made on the new one. Any other
-    /// failure says nothing final of the document: it is kept.
+    /// The home node answered the send. Only a sent decision empties the box, of all but what was set aside. A refused
+    /// one goes back to the box, held if the explanation was rewritten while it was being sent, so the next send is made
+    /// on the new one. Any other failure says nothing final of the document: it is kept.
     pub fn sent(self, result: Result<(), SendFailure>) -> Self {
         let is_read = self.decidable.explanation == self.read;
         match (self.stage, result) {
@@ -262,16 +302,19 @@ impl Deciding {
                         id: envelope.id,
                         is_comment,
                     },
-                    draft: Draft::default(),
+                    draft: self.aside,
+                    aside: Draft::default(),
                     ..self
                 }
             }
-            (Stage::Sending(_), Err(SendFailure::Refused)) if !is_read => Self {
-                stage: Stage::Held,
-                ..self
-            },
             (Stage::Sending(_), Err(SendFailure::Refused)) => Self {
-                stage: reviewing(Some(Notice::Refused)),
+                stage: if is_read {
+                    reviewing(Some(Notice::Refused))
+                } else {
+                    Stage::Held
+                },
+                draft: self.draft.followed_by(&self.aside),
+                aside: Draft::default(),
                 ..self
             },
             (Stage::Sending(document), Err(_)) => Self {

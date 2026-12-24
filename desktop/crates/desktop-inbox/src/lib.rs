@@ -7,6 +7,7 @@ mod detail;
 mod explanation;
 mod filters;
 mod identity;
+mod kept;
 pub mod links;
 mod list;
 mod signin;
@@ -25,6 +26,7 @@ pub use explanation::{
 };
 pub use filters::{Excerpt, Filters, Scope, highlights};
 pub use identity::{AccountKey, AuthorKey, ItemKey, OrgKey, TeamKey};
+pub use kept::unsettled;
 pub use list::{Failure, List, Nothing, Summary};
 pub use signin::{Control, SignInFailure, SignInScreen};
 pub use start::{

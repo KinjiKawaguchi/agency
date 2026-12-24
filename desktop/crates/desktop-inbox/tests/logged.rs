@@ -144,11 +144,16 @@ fn a_read_that_finds_the_decision_queued_takes_the_box_away() {
 }
 
 #[test]
-fn a_kept_decision_stays_while_the_node_holds_one_for_its_request() {
+fn a_kept_decision_stays_while_the_node_holds_another_one_for_its_request() {
     let (decisions, key) = opened(&inbox_where(None));
     let kept = signed(&decisions, &key).unresolved();
-    let after = kept.after_read(inbox_where(Some(queued())).data().unwrap());
+    let other = "02020202020202020202020202020202";
+    let held = inbox_read(Ok(json!({"entries": [entry(other, None, queued())]})));
+    let after = kept.after_read(held.data().unwrap());
     assert!(matches!(stage(&after, &key), Some(Stage::Kept(_))));
+    // The node holds this very envelope: it arrived, and there is nothing to send again.
+    let after = kept.after_read(inbox_where(Some(queued())).data().unwrap());
+    assert_eq!(stage(&after, &key), None);
 }
 
 #[test]
@@ -165,6 +170,27 @@ fn a_sent_decision_the_team_refused_leaves_an_empty_box() {
         let after = sent.after_read(inbox_where(state).data().unwrap());
         assert!(matches!(stage(&after, &key), Some(Stage::Sent { .. })));
     }
+}
+
+/// The same request with a rewritten explanation, and the log as `state` says.
+fn inbox_rewritten(state: Value) -> Inbox {
+    let mut team = team("acme", "app", "Title", vec![]);
+    let request = overlay(
+        &team["view"]["requests"][0],
+        json!({"explanation": {"parts": [{"type": "source", "text": "Rewritten"}]}}),
+    );
+    team["view"]["requests"] = json!([request]);
+    let log = Ok(json!({ "entries": [entry(SENT, None, state)] }));
+    let snapshot = read_with_log(me_for(std::slice::from_ref(&team)), vec![team], log).unwrap();
+    complete(&Inbox::new(account()), snapshot)
+}
+
+#[test]
+fn a_refusal_from_the_log_does_not_read_a_rewritten_explanation_for_the_person() {
+    let (decisions, key) = opened(&inbox_where(None));
+    let sent = sent(&decisions, &key);
+    let after = sent.after_read(inbox_rewritten(refused()).data().unwrap());
+    assert_eq!(stage(&after, &key), Some(&Stage::Held));
 }
 
 #[test]

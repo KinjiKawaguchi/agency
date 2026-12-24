@@ -1,9 +1,11 @@
-use crate::{AccountKey, AuthorKey, ItemKey, OrgKey, TeamKey};
+use crate::{AccountKey, AuthorKey, Detail, ItemKey, OrgKey, TeamKey};
+use agency_proto::Envelope;
 use desktop_client::{
     Error, Result,
     decision_log::{DecisionLog, LoggedState},
     inbox::{InboxRequest, InboxSnapshot, Request, RootChange},
 };
+use desktop_decide::Decidable;
 use std::collections::BTreeSet;
 
 /// What the inbox sorts its rows by: a request waits for the member's answer, whatever its kind (the owner does not
@@ -127,6 +129,22 @@ impl InboxData {
         Ok(match log {
             Some(log) => data.with_log(log, |_, logged| logged),
             None => data,
+        })
+    }
+
+    /// The box of the request `envelope` answers, and what is decided there; none when no request listed takes a
+    /// decision of its kind at its target.
+    pub(crate) fn answered_by(&self, envelope: &Envelope) -> Option<(ItemKey, Decidable)> {
+        self.rows.iter().find_map(|row| {
+            let Some(Detail::Request(detail)) = self.detail(&row.key) else {
+                return None;
+            };
+            let decidable = detail.decidable()?;
+            let is_answered = decidable.org == envelope.org
+                && decidable.team == envelope.team
+                && decidable.answer_with.kind == envelope.kind
+                && decidable.answer_with.target == envelope.target;
+            is_answered.then(|| (row.key.clone(), decidable))
         })
     }
 
