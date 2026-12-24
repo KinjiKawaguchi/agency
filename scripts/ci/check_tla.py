@@ -6,7 +6,7 @@ plugin runner's slots (spec/plugin-slots) and of the place of a plugin built int
 requests (spec/request-let-go), of the move of a device key (spec/key-move), of the Android app's organization reads
 (spec/android-organization-reads) and of its talk host (spec/android-*: drafts and their editor, signing,
 signed-message retention, delivery, admitted conversation calls, disconnect and voice capture) and of the desktop app's
-decisions and messages (spec/desktop-deciding, spec/desktop-sending), of the order in which the web and iPhone apps
+decisions and messages (spec/desktop-deciding, spec/desktop-sending), of the order in which the web, iPhone and Android apps
 send the answers to one request (spec/answer-order) and of the order the node's outbox sends answers in
 (spec/node-outbox) with TLC. A model is
 written in TLA+ (`<Module>.tla`) or, when it checks safety only, in Quint (`<Module>.qnt`, made into TLA+ by
