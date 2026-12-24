@@ -74,6 +74,30 @@ fn the_record_that_qualify_writes_holds_the_key_stores_checks() {
     );
 }
 
+/// The run takes the earlier qualification back before it makes any key, leaves the machine's key only after every other
+/// check is in the record, and saves that record where the app reads it.
+#[test]
+fn qualify_leaves_the_machines_key_last_and_the_record_where_the_app_reads_it() {
+    let retracted = at(
+        QUALIFY,
+        "desktop_decide::retract_machine_key(&mut CngStore)",
+    );
+    let made = at(QUALIFY, "Qualifying::create(");
+    let joined = at(QUALIFY, "record.with_checks(");
+    let kept = at(
+        QUALIFY,
+        "let record = desktop_decide::keep_machine_key(&mut CngStore, &record);",
+    );
+    let written = at(QUALIFY, "desktop_decide::write_record(");
+    let saved = at(
+        QUALIFY,
+        "FileQualification::at(&app_directory).save(&record)",
+    );
+    assert!(QUALIFY.contains("Some(app_directory) = app_directory_of_this_machine()"));
+    assert!(retracted < made && made < joined && joined < kept);
+    assert!(kept < written && kept < saved);
+}
+
 #[test]
 fn a_raw_key_of_the_store_is_no_provider() {
     let code: String = KEY

@@ -11,7 +11,7 @@
 use crate::provider::{Outcome, Provider, SignRequest};
 use crate::qualify::{KeyPolicy, qualify};
 use agency_proto::PublicKey;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 /// The text every signature of the run is over: the same bytes each time, so that two signatures differ only in
@@ -19,7 +19,7 @@ use sha2::{Digest, Sha256};
 const TEXT: &[u8] = b"agency desktop key qualification";
 
 /// The versions the record names: the operating system and the key provider, as the machine reports them.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Versions {
     pub os: String,
     pub provider: String,
@@ -45,7 +45,7 @@ pub trait KeyUnderTest: Provider {
 }
 
 /// One thing the run checks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Check {
     PolicyAccepted,
@@ -61,10 +61,31 @@ pub enum Check {
     StoreReopensTheSameKey,
     StoreNeverReplacesAKey,
     StoreDeletesTheKey,
+    MachineKeyIsKept,
+}
+
+impl Check {
+    /// Every check of a whole run: a record qualifies a machine only with each of them.
+    pub const ALL: [Self; 14] = [
+        Self::PolicyAccepted,
+        Self::PrivateExportRefused,
+        Self::TwoSignaturesVerify,
+        Self::EachSignatureAskedPresence,
+        Self::CancellationMakesNoSignature,
+        Self::SilentAttemptMakesNoSignature,
+        Self::ReopenedKeySigns,
+        Self::KeyLossIsReported,
+        Self::StoreOpensNothingForAMissingName,
+        Self::StoreMakesAKeyThatQualifies,
+        Self::StoreReopensTheSameKey,
+        Self::StoreNeverReplacesAKey,
+        Self::StoreDeletesTheKey,
+        Self::MachineKeyIsKept,
+    ];
 }
 
 /// What a check found.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "result", content = "detail", rename_all = "kebab-case")]
 pub enum Verdict {
     Passed,
@@ -74,7 +95,7 @@ pub enum Verdict {
 }
 
 /// One check and what it found.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Finding {
     pub check: Check,
     #[serde(flatten)]
@@ -82,11 +103,14 @@ pub struct Finding {
 }
 
 /// The public record of one run.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
     pub versions: Versions,
     /// The public key, as the protocol writes it.
     pub public_key: String,
+    /// The public key of the key the run left in this machine's store (`keep_machine_key`), when every check passed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine_key: Option<String>,
     pub checks: Vec<Finding>,
 }
 
@@ -97,11 +121,22 @@ impl Finding {
 }
 
 impl Record {
-    /// Every check passed: the provider may be reported as qualified on this machine.
+    /// Every check the record holds passed: a run that did all its checks may report the provider as qualified. A record
+    /// read back from a file is judged by `has_passed_every_check`, which misses none.
     pub fn is_qualified(&self) -> bool {
         self.checks
             .iter()
             .all(|finding| finding.verdict == Verdict::Passed)
+    }
+
+    /// The record holds each check of a whole run once, and each passed.
+    pub fn has_passed_every_check(&self) -> bool {
+        self.checks.len() == Check::ALL.len()
+            && Check::ALL.iter().all(|check| {
+                self.checks
+                    .iter()
+                    .any(|finding| finding.check == *check && finding.verdict == Verdict::Passed)
+            })
     }
 
     /// The record with the checks of another part of the run after its own: a record that holds a check that did not
@@ -143,6 +178,7 @@ pub fn run(key: &mut impl KeyUnderTest) -> Record {
     Record {
         versions: key.versions(),
         public_key: public_key.encoded(),
+        machine_key: None,
         checks,
     }
 }

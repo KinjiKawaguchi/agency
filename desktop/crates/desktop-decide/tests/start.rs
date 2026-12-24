@@ -3,10 +3,13 @@
 mod support;
 
 use desktop_decide::{
-    BookFailure, BookStore, KeyBook, KeyRecord, KeyScope, NotStarted, ProviderFacts, Unavailable,
-    start_device_key,
+    BookFailure, BookStore, DeviceKey, KeyBook, KeyRecord, KeyScope, NotStarted, ProviderFacts,
+    Unavailable, machine_reference,
 };
-use support::{Call, FakeStore, GOOD_FACTS, id, public, signing_key};
+use support::{
+    Call, FakeStore, GOOD_FACTS, MACHINE_KEY, RecordingProvider, Records, id, passed_record,
+    public, signing_key,
+};
 
 fn scope() -> KeyScope {
     KeyScope::new("https://node.example", id("alice"))
@@ -80,6 +83,25 @@ impl BookStore for Books {
         }
         Ok(())
     }
+}
+
+/// The start on a machine that is qualified (`tests/machine.rs` has the others). The machine's key is in the store for the
+/// start only, and its one opening is taken out of the calls, so that a test reads what became of the pair's key.
+fn start_device_key(
+    store: &mut FakeStore,
+    books: &mut Books,
+    scope: &KeyScope,
+) -> Result<DeviceKey<RecordingProvider>, NotStarted> {
+    let machine = machine_reference();
+    store
+        .keys
+        .insert(machine.clone(), (MACHINE_KEY, GOOD_FACTS));
+    let earlier = store.calls.len();
+    let mut records = Records::of(Some(passed_record()));
+    let started = desktop_decide::start_device_key(store, books, &mut records, scope);
+    assert_eq!(store.calls.remove(earlier), Call::Open(machine.clone()));
+    assert!(store.keys.remove(&machine).is_some());
+    started
 }
 
 fn is_not_started<T>(result: Result<T, NotStarted>) -> NotStarted {

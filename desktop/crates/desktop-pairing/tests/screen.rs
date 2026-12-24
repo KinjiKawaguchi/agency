@@ -329,6 +329,7 @@ fn every_failure() -> Vec<Failure> {
     .into_iter()
     .chain(refusals.map(Unavailable::Refused));
     let not_started = [
+        NotStarted::MachineNotQualified,
         NotStarted::BookUnread,
         NotStarted::BookChanged,
         NotStarted::BookNotWritten,

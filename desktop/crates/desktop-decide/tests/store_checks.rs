@@ -231,6 +231,7 @@ fn a_record_holds_the_store_checks_after_its_own_and_qualifies_only_if_all_passe
                 provider: "provider".into(),
             },
             public_key: "p256:key".into(),
+            machine_key: None,
             checks: vec![own.clone()],
         };
         base.with_checks(vec![Finding {

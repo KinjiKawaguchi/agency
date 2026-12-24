@@ -270,6 +270,18 @@ impl Words {
         }
     }
 
+    /// This machine has no record of a qualification that passed: no key was opened or made, and nothing was sent.
+    pub const fn pairing_machine_not_qualified(self) -> &'static str {
+        match self {
+            Self::English => {
+                "This app cannot sign on this machine: no key check that passed is recorded here. Nothing was sent. Decide from a browser or app that you already sign with."
+            }
+            Self::Japanese => {
+                "このマシンには、鍵の検査に合格した記録がないため、このアプリは署名できません。何も送っていません。すでに署名に使っているブラウザやアプリから決定してください。"
+            }
+        }
+    }
+
     /// The key kept could not be opened, or none could be made: nothing was sent.
     pub const fn pairing_key_unusable(self) -> &'static str {
         match self {
@@ -373,6 +385,7 @@ mod tests {
             words.pairing_keys_changed().to_owned(),
             words.pairing_keys_not_written().to_owned(),
             words.pairing_keys_not_confirmed().to_owned(),
+            words.pairing_machine_not_qualified().to_owned(),
             words.pairing_key_unusable().to_owned(),
             words.pairing_entry_decide().to_owned(),
             words.pairing_entry_talk().to_owned(),

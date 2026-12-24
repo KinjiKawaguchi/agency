@@ -6,6 +6,7 @@ mod signers_tests;
 mod starting_tests;
 mod wiring_tests;
 
+use super::starting::Records;
 use super::{
     Added, Back, Backend, KeyAndNode, NewBackend, PairView, Posts, SignInAgain, signers::NodePosts,
 };
@@ -19,9 +20,10 @@ use desktop_client::{
     talk::{MessageAnswer, TalkWith},
 };
 use desktop_decide::{
-    AskedFor, BookFailure, BookStore, DeviceNode, HeldKey, KeyBook, KeyScope, KeyStore, ListedOrg,
-    Listing, NodeFailure, Outcome, ProviderFacts, ProviderKind, RawKey, SignRequest, StoreFailure,
-    make_device_key,
+    AskedFor, BookFailure, BookStore, Check, DeviceNode, Finding, HeldKey, KeyBook, KeyScope,
+    KeyStore, ListedOrg, Listing, NodeFailure, Outcome, ProviderFacts, ProviderKind,
+    QualificationRecords, RawKey, Record, SignRequest, StoreFailure, Verdict, Versions,
+    machine_reference, make_device_key,
 };
 use desktop_pairing::{Failure, Screen};
 use desktop_talk::Place;
@@ -118,13 +120,62 @@ fn numbered(number: u8) -> PublicKey {
     PublicKey::try_from(format!("p256:{}", STANDARD.encode(point.as_bytes()))).unwrap()
 }
 
+/// The number of the key a qualified machine keeps.
+const MACHINE_NUMBER: u8 = 200;
+
+/// What a store answers for `reference` on a qualified machine: the machine's key, and none for any other name.
+fn machine_key_at(reference: &str, dropped: &Arc<AtomicUsize>) -> Option<HeldKey<Counted>> {
+    (reference == machine_reference()).then(|| HeldKey {
+        key: Counted(dropped.clone()),
+        public: numbered(MACHINE_NUMBER),
+        facts: ProviderFacts {
+            provider: ProviderKind::Hardware,
+            is_exportable: false,
+            is_archivable: false,
+            asks_presence_each_use: true,
+        },
+    })
+}
+
+/// The record of a run that passed every check on the machine of `machine_key_at`.
+fn passed_record() -> Record {
+    Record {
+        versions: Versions {
+            os: "ExampleOS 1.0".into(),
+            provider: "Example provider 2.0".into(),
+        },
+        public_key: numbered(5).encoded(),
+        machine_key: Some(numbered(MACHINE_NUMBER).encoded()),
+        checks: Check::ALL
+            .map(|check| Finding {
+                check,
+                verdict: Verdict::Passed,
+            })
+            .to_vec(),
+    }
+}
+
+/// The machine's record in memory.
+struct MachineRecord(Option<Record>);
+
+impl QualificationRecords for MachineRecord {
+    fn load(&mut self) -> Option<Record> {
+        self.0.clone()
+    }
+}
+
+fn qualified() -> Records {
+    Box::new(MachineRecord(Some(passed_record())))
+}
+
+/// A platform store with no key but the machine's; it makes numbered ones.
 struct NumberedStore(Keys);
 
 impl KeyStore for NumberedStore {
     type Key = Counted;
 
-    fn open(&mut self, _: &str) -> Result<HeldKey<Counted>, StoreFailure> {
-        Err(StoreFailure::Missing)
+    fn open(&mut self, reference: &str) -> Result<HeldKey<Counted>, StoreFailure> {
+        machine_key_at(reference, &Arc::default()).ok_or(StoreFailure::Missing)
     }
 
     fn create(&mut self, _: &str) -> Result<HeldKey<Counted>, StoreFailure> {

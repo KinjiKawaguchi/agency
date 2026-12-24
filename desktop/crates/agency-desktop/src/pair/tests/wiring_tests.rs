@@ -1,12 +1,13 @@
 //! The page as the app wires it: making it (the store, the book in its folder, the node) opens and writes nothing, the book is
 //! in the app's own directory, and a key the book keeps and the store lost offers a new key on the page.
 use super::super::starting::NodeOf;
-use super::super::wiring::{book_folder, node_of_sign_in, starting_backend};
+use super::super::wiring::{book_folder, node_of_sign_in, records_in, starting_backend};
 use super::starting_tests::starting;
 use super::*;
 use desktop_client::Token;
 use desktop_client::signin::{StoreError, TokenStore};
 use desktop_decide::Holds;
+use desktop_keybook::FileQualification;
 use std::path::{Path, PathBuf};
 
 /// A store that counts every call: building and drawing the page must make none.
@@ -16,9 +17,9 @@ struct CountingStore(Arc<AtomicUsize>);
 impl KeyStore for CountingStore {
     type Key = Counted;
 
-    fn open(&mut self, _: &str) -> Result<HeldKey<Counted>, StoreFailure> {
+    fn open(&mut self, reference: &str) -> Result<HeldKey<Counted>, StoreFailure> {
         self.0.fetch_add(1, Ordering::SeqCst);
-        Err(StoreFailure::Missing)
+        machine_key_at(reference, &Arc::default()).ok_or(StoreFailure::Missing)
     }
 
     fn create(&mut self, _: &str) -> Result<HeldKey<Counted>, StoreFailure> {
@@ -72,7 +73,13 @@ fn making_and_drawing_the_page_opens_no_key_reads_no_sign_in_and_writes_nothing(
             })
         })
     };
-    let backend = starting_backend(store.clone(), book.clone(), node_of, Holds::default());
+    let backend = starting_backend(
+        store.clone(),
+        book.clone(),
+        records_in(&folder.0),
+        node_of,
+        Holds::default(),
+    );
     let (_, visual) = cx.add_window_view(|window, cx| {
         let page = cx.new(|cx| {
             PairView::new(
@@ -104,12 +111,22 @@ fn making_and_drawing_the_page_opens_no_key_reads_no_sign_in_and_writes_nothing(
         !folder.0.exists(),
         "nothing is written: not even the book's folder"
     );
-    // The first press is what reads them.
-    let bounds = visual.debug_bounds("pair-ask").unwrap();
-    visual.simulate_click(bounds.center(), Modifiers::default());
-    visual.run_until_parked();
+    let press = |visual: &mut VisualTestContext| {
+        let bounds = visual.debug_bounds("pair-ask").unwrap();
+        visual.simulate_click(bounds.center(), Modifiers::default());
+        visual.run_until_parked();
+    };
+    // The first press reads the sign-in and the machine's record, and with no record asks the store and the book nothing.
+    press(visual);
     assert_eq!(sign_ins.load(Ordering::SeqCst), 1);
-    assert!(store.0.load(Ordering::SeqCst) > 0);
+    assert_eq!(store.0.load(Ordering::SeqCst), 0);
+    assert!(!folder.0.exists());
+    // With the record the qualification run leaves in the app's directory, a press goes on to them.
+    FileQualification::at(&folder.0)
+        .save(&passed_record())
+        .unwrap();
+    press(visual);
+    assert!(store.0.load(Ordering::SeqCst) > 1);
     assert!(book.is_dir());
 }
 

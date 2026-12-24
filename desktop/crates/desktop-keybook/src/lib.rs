@@ -14,10 +14,16 @@
 //! - A book that cannot be read is `Failed` and never an empty book: an empty book would let the app act as if no key existed.
 //!   Only a missing file is empty. The file has a version, no field the app does not know, and a size cap.
 //!
+//! `FileQualification` keeps the record of the machine's qualification run, which the app reads before it opens a key.
+//!
 //! `FileKeptStore` keeps the signed envelopes with no final answer, one file for each, with the same care for who
 //! reads them.
+mod directory;
 mod file;
 mod kept;
+mod qualification;
 
+pub use directory::{app_directory_in, app_directory_of_this_machine};
 pub use file::FileKeyBook;
 pub use kept::FileKeptStore;
+pub use qualification::FileQualification;

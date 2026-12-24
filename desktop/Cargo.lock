@@ -1571,6 +1571,7 @@ dependencies = [
  "agency-proto",
  "base64 0.23.1",
  "desktop-decide",
+ "desktop-keybook",
  "windows-sys 0.59.0",
 ]
 
