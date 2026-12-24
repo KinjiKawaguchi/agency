@@ -14,11 +14,13 @@ use common::agent_unit_key_vectors::{
 };
 use common::device_vectors::*;
 use common::held_approval_vectors::held_approval_vectors;
-use common::org_nodes_vectors::{org_with_nodes, org_with_refused_nodes};
+use common::org_nodes_vectors::{
+    org_with_node_proof, org_with_nodes, org_with_refused_node_proofs, org_with_refused_nodes,
+};
 use common::org_vectors::*;
 use common::plugin_vectors::{
     part_tones, plugin_kept_key, plugin_malformed_known_part, plugin_numbers, plugin_rule_items,
-    plugin_translations, plugin_unread, plugin_vectors,
+    plugin_translations, plugin_uncounted, plugin_uncounted_causes, plugin_unread, plugin_vectors,
 };
 use common::read_vectors::*;
 use common::root_approval_vectors::root_approval_vectors;
@@ -188,6 +190,14 @@ fn vectors_match_testdata() {
                 "orgWithNodesRefused",
                 org_with_refused_nodes(&key, &in_units_signed),
             ),
+            (
+                "orgWithNodeProof",
+                org_with_node_proof(&key, &in_units_signed),
+            ),
+            (
+                "orgWithNodeProofRefused",
+                org_with_refused_node_proofs(&key, &in_units_signed),
+            ),
             ("heldApproval", held_approval_vectors(&key)),
             ("orgWithSharedKpi", org_with_shared_kpi(&key, &org)),
             (
@@ -199,6 +209,8 @@ fn vectors_match_testdata() {
                 org_with_refused_working_settings(&key, &in_units_signed),
             ),
             ("pluginUnread", plugin_unread()),
+            ("pluginUncounted", plugin_uncounted()),
+            ("pluginUncountedCauses", plugin_uncounted_causes()),
         ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");

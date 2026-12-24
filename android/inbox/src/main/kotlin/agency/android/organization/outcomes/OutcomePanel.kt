@@ -107,7 +107,7 @@ private fun KpiCard(series: KpiSeries, target: String, until: LocalDate, days: I
         Text(kpi.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
         Text(target, Modifier.testTag("outcome-target-${kpi.id}"), style = MaterialTheme.typography.bodyLarge)
         kpi.goodWhen?.let { Muted(ui.words.text(if (it == GoodWhen.HIGHER) "outcomes.higher" else "outcomes.lower")) }
-        SourceUnread(series, ui)
+        SourceGap(series, ui)
         if (latest == null) NoNumber(series, ui) else {
             Text(ui.format.value(kpi, latest.value), Modifier.testTag("outcome-value-${kpi.id}"), fontWeight = FontWeight.SemiBold,
                 style = MaterialTheme.typography.headlineSmall)
@@ -121,10 +121,11 @@ private fun KpiCard(series: KpiSeries, target: String, until: LocalDate, days: I
     }
 }
 
-/** That the plugin the KPI takes its numbers from cannot be read, in the words of a plugin's panel; nothing otherwise. */
+/** Why the plugin the number comes from has none to give, in the words of a plugin's panel; nothing otherwise. */
 @Composable
-internal fun SourceUnread(series: KpiSeries, ui: OutcomeUi) {
-    if (series.unread) Muted("${ui.words.text("plugins.kind")}: ${ui.words.text("plugins.unread")}")
+internal fun SourceGap(series: KpiSeries, ui: OutcomeUi) {
+    val why = if (series.unread) "plugins.unread" else series.uncounted?.let { "plugins.uncounted.${it.word}" } ?: return
+    Muted("${ui.words.text("plugins.kind")}: ${ui.words.text(why)}")
 }
 
 @Composable

@@ -22,10 +22,11 @@ pub(crate) mod rule_requests;
 mod specs;
 
 pub use described::{describe_all, Descriptions};
-pub(crate) use kpi_sources::unread_kpis;
+pub(crate) use kpi_sources::kpi_gaps;
 pub use kpi_sources::{
     link as link_kpi, list as kpi_sources, unlink as unlink_kpi, KeptSource, KpiSources,
 };
+pub(crate) use panels::Gap;
 pub use panels::{org_plugins, unit_plugins};
 pub use readings::{LastRead, Readings};
 pub use reads::{read_due, reading, start_due, AttachmentOf, KeptAnswer, Reading};

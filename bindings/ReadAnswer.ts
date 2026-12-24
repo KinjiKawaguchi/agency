@@ -22,4 +22,21 @@ numbers?: Array<PluginNumber>,
 /**
  * The outputs this read could not give, at most `MAX_OUTPUTS`: a KPI that takes one says it cannot be read.
  */
-unread?: Array<Id>, };
+unread?: Array<Id>, 
+/**
+ * The outputs that have nothing to count in this unit, at most `MAX_OUTPUTS`: a KPI that takes one says so.
+ */
+nothingToCount?: Array<Id>, 
+/**
+ * The outputs another node counts, at most `MAX_OUTPUTS`: a KPI that takes one says so.
+ */
+countedElsewhere?: Array<Id>, 
+/**
+ * The outputs with nothing to count because the unit has no team, or its team no repository, at most
+ * `MAX_OUTPUTS`.
+ */
+noTeamOrRepository?: Array<Id>, 
+/**
+ * The outputs that cannot be told apart because the unit's team shares its repositories, at most `MAX_OUTPUTS`.
+ */
+sharedRepository?: Array<Id>, };

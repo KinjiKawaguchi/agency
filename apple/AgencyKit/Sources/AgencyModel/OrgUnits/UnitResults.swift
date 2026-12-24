@@ -54,8 +54,8 @@ public enum UnitResults {
         public let label: String
         /// "Higher is better" or "lower is better", when the node says; nothing otherwise.
         public let betterWhen: String?
-        /// That the plugin the number comes from cannot be read, in the words of a plugin's panel; nothing otherwise.
-        public let sourceUnread: String?
+        /// Why the plugin the number comes from has none to give, in the words of a plugin's panel; nothing otherwise.
+        public let sourceGap: String?
         public let figure: Figure
         public let move: Move?
         public let trend: Trend
@@ -68,7 +68,7 @@ public enum UnitResults {
             case .lower: Ja.Outcomes.lower
             case .unknown: nil
             }
-            sourceUnread = card.isSourceUnread ? "\(Ja.Plugins.kind): \(Ja.Plugins.unread)" : nil
+            sourceGap = card.sourceGap.map { "\(Ja.Plugins.kind): \(Ja.Plugins.gap($0))" }
             move = Self.move(of: card, until: until)
             figure = switch card.figure {
             case .latest(let text, let day): .latest(value: text, entered: Ja.Outcomes.lastEntered(day))

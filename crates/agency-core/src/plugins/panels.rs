@@ -8,6 +8,7 @@ use crate::config::PluginConfig;
 use crate::error::{Error, Result};
 use crate::node::Node;
 use agency_proto::clock::{self, Duration, OffsetDateTime};
+use agency_proto::observation::Uncounted;
 use agency_proto::org::OrgDefinition;
 use agency_proto::plugin::{
     beyond, evaluate, Language, OnBroken, OrgAttachment, OrgPlugins, Panel, PanelRule, PanelState,
@@ -186,18 +187,50 @@ fn panel_state(
     }
 }
 
-/// Whether `attachment` cannot give the numbers of `output` now: its panel would be `unreadable` or `stale`, or the
-/// answer it shows names the output as not read. Before its first read has ended nothing is said.
-pub(super) fn cannot_give(node: &Node, attachment: &PluginAttachment, output: &Id) -> bool {
+/// Why `attachment` has no number of `output` to give.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Gap {
+    /// It cannot give it now: its panel would be `unreadable` or `stale`, or the answer it shows names the output as
+    /// not read.
+    Unread,
+    /// The answer it shows says why there is nothing to give.
+    Uncounted(Uncounted),
+}
+
+/// The gap of `output` in what `attachment` shows now. Before its first read has ended nothing is said.
+pub(super) fn gap(node: &Node, attachment: &PluginAttachment, output: &Id) -> Option<Gap> {
     let read = reading(node, &AttachmentOf::of(attachment));
     let every = Duration::seconds(i64::from(attachment.every_seconds));
     match panel_state(&read, every, node.now()).0 {
-        PanelState::Waiting => false,
-        PanelState::Unreadable | PanelState::Stale => true,
-        PanelState::Ok => read
-            .kept
-            .is_some_and(|kept| kept.answer.unread.contains(output)),
+        PanelState::Waiting => None,
+        PanelState::Unreadable | PanelState::Stale => Some(Gap::Unread),
+        PanelState::Ok => read.kept.and_then(|kept| gap_in(&kept.answer, output)),
     }
+}
+
+/// What `answer` says of `output`: a read that failed for it comes before a reason there is nothing to count.
+fn gap_in(answer: &ReadAnswer, output: &Id) -> Option<Gap> {
+    let said = [
+        (&answer.unread, Gap::Unread),
+        (
+            &answer.no_team_or_repository,
+            Gap::Uncounted(Uncounted::NoTeamOrRepository),
+        ),
+        (
+            &answer.shared_repository,
+            Gap::Uncounted(Uncounted::SharedRepository),
+        ),
+        (
+            &answer.nothing_to_count,
+            Gap::Uncounted(Uncounted::NothingToCount),
+        ),
+        (
+            &answer.counted_elsewhere,
+            Gap::Uncounted(Uncounted::CountedElsewhere),
+        ),
+    ];
+    let found = said.into_iter().find(|(listed, _)| listed.contains(output));
+    found.map(|(_, gap)| gap)
 }
 
 /// A rule with the owner's limit (else its default), evaluated against `answer`, and the measure where the plugin gave
@@ -265,6 +298,10 @@ mod tests {
                 measures: vec![],
                 numbers: vec![],
                 unread: vec![],
+                nothing_to_count: vec![],
+                counted_elsewhere: vec![],
+                no_team_or_repository: vec![],
+                shared_repository: vec![],
             },
         })
     }
@@ -313,6 +350,10 @@ mod tests {
             )],
             numbers: vec![],
             unread: vec![],
+            nothing_to_count: vec![],
+            counted_elsewhere: vec![],
+            no_team_or_repository: vec![],
+            shared_repository: vec![],
         };
         let shown = panel_rule(&rule, &attachment, Some(&answer));
         assert_eq!(
@@ -353,6 +394,10 @@ mod tests {
             ],
             numbers: vec![],
             unread: vec![],
+            nothing_to_count: vec![],
+            counted_elsewhere: vec![],
+            no_team_or_repository: vec![],
+            shared_repository: vec![],
         };
         let broken = panel_rule(&rule, &attachment, Some(&answer("7")));
         assert_eq!(broken.state, RuleState::Broken);

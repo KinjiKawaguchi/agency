@@ -147,6 +147,14 @@ fn outputs() -> Vec<OutputSpec> {
     days.chain(issues).chain([wait]).collect()
 }
 
+/// The outputs of the open issues when the team's repositories are shared, so that none can be told as its own.
+fn shared_issues(issues: Issues) -> Vec<Id> {
+    match issues {
+        Issues::Shared => ISSUE_OUTPUTS.iter().map(|(output, _)| id(output)).collect(),
+        Issues::Counted(_) | Issues::NotRead => vec![],
+    }
+}
+
 /// The answer for a team that was read: the last finished day, the open issues and the last day's wait, and every
 /// number.
 fn team_answer(read: &TeamDays, waits: &[DayWait]) -> Result<Vec<u8>, PluginFailure> {
@@ -156,7 +164,12 @@ fn team_answer(read: &TeamDays, waits: &[DayWait]) -> Result<Vec<u8>, PluginFail
         .chain(issue_numbers(read.issues, &read.today))
         .chain(wait_numbers(waits))
         .collect();
-    answer(given, unread_issues(read.issues), |language| {
+    let gaps = Gaps {
+        unread: unread_issues(read.issues),
+        shared_repository: shared_issues(read.issues),
+        ..Gaps::default()
+    };
+    answer(given, gaps, |language| {
         let mut shown = parts(latest, read.issues, language);
         shown.push(wait_part(waits.last(), language));
         shown
@@ -165,7 +178,11 @@ fn team_answer(read: &TeamDays, waits: &[DayWait]) -> Result<Vec<u8>, PluginFail
 
 /// The answer for a team without a repository: it has no delivery numbers, and its waits all the same.
 fn no_repository_answer(read: &DeliveryDays, waits: &[DayWait]) -> Result<Vec<u8>, PluginFailure> {
-    answer(wait_numbers(waits), vec![], |language| {
+    let gaps = Gaps {
+        no_team_or_repository: repository_outputs(),
+        ..Gaps::default()
+    };
+    answer(wait_numbers(waits), gaps, |language| {
         let mut shown = unread_parts(read, language);
         shown.push(wait_part(waits.last(), language));
         shown
@@ -188,17 +205,39 @@ fn numbers(days: &[DayNumbers]) -> Vec<PluginNumber> {
         .collect()
 }
 
+/// The outputs an answer has no number of, by why.
+#[derive(Default)]
+struct Gaps {
+    unread: Vec<Id>,
+    no_team_or_repository: Vec<Id>,
+    counted_elsewhere: Vec<Id>,
+    shared_repository: Vec<Id>,
+}
+
+/// The outputs that need a repository: all but the wait for a decision.
+fn repository_outputs() -> Vec<Id> {
+    let all = every_output().into_iter();
+    all.filter(|output| output.as_str() != WAIT).collect()
+}
+
+fn every_output() -> Vec<Id> {
+    outputs().into_iter().map(|one| one.id).collect()
+}
+
 /// The answer's bytes: the panel in both languages and the numbers.
 fn answer(
     numbers: Vec<PluginNumber>,
-    unread: Vec<Id>,
+    gaps: Gaps,
     panel: impl Fn(Language) -> Vec<Part>,
 ) -> Result<Vec<u8>, PluginFailure> {
     let answer = json!({
         "parts": panel(Language::English),
         "measures": [],
         "numbers": numbers,
-        "unread": unread,
+        "unread": gaps.unread,
+        "noTeamOrRepository": gaps.no_team_or_repository,
+        "countedElsewhere": gaps.counted_elsewhere,
+        "sharedRepository": gaps.shared_repository,
         "translations": { "ja": panel(Language::Japanese) },
     });
     serde_json::to_vec(&answer).map_err(|_| PluginFailure::Failed)
@@ -248,7 +287,24 @@ impl BuiltInPlugin for DeliveryNumbersPlugin {
             read @ DeliveryDays::NotRead(NotRead::NoRepositories) => {
                 no_repository_answer(&read, &waits)
             }
-            unread => answer(vec![], vec![], |language| unread_parts(&unread, language)),
+            DeliveryDays::NoTeam => {
+                let gaps = Gaps {
+                    no_team_or_repository: every_output(),
+                    ..Gaps::default()
+                };
+                answer(vec![], gaps, |language| {
+                    unread_parts(&DeliveryDays::NoTeam, language)
+                })
+            }
+            DeliveryDays::OnAnotherNode => {
+                let gaps = Gaps {
+                    counted_elsewhere: every_output(),
+                    ..Gaps::default()
+                };
+                answer(vec![], gaps, |language| {
+                    unread_parts(&DeliveryDays::OnAnotherNode, language)
+                })
+            }
         }
     }
 }

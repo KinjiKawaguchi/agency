@@ -24,7 +24,8 @@ pub use receive::{
     recovery_takes_effect, INVITE_CODE_IN_QUERY_UNTIL, VERSIONS_ANSWER_BYTES, VERSIONS_PER_ANSWER,
 };
 pub(crate) use sign::{
-    identities, refuse_new_hidden_labels, refuse_new_reserved_ids, sign, sign_by,
+    identities, refuse_departed_proof_key, refuse_new_hidden_labels, refuse_new_reserved_ids, sign,
+    sign_by,
 };
 pub use sign::{is_root, MAX_VERSION_BYTES};
 

@@ -3,7 +3,7 @@
 //! key of the unit and of every delegation below it. What the delegation cannot change is not touched.
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
-use crate::orgs::amend;
+use crate::orgs::{amend, refuse_departed_proof_key};
 use crate::unit_delegations::root_only;
 use agency_proto::agent_unit_keys::{delegation_of, taken_back};
 use agency_proto::org::{OrgDefinition, SignedOrg};
@@ -47,6 +47,8 @@ pub fn plan(node: &Node, org: &Id, unit: &Id, version: Option<u64>) -> Result<Ta
     let earlier = earlier_version(node, &current, target)?;
     let since = versions_since(node, &current, target)?;
     let restored = taken_back(current.body.clone(), &earlier.body, &since, delegation);
+    // The owner reads the refusal before the key is asked for.
+    refuse_departed_proof_key(&current.body, &restored)?;
     let below = subtree(&current.body, unit);
     let mut suspends: Vec<Id> = current
         .body

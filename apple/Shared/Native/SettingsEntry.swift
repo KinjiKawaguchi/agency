@@ -14,6 +14,8 @@ struct SettingsEntry: View {
     let widgets: WidgetPreferencesStore
     let devices: DevicesStore?
     let nodeSpeed: NodeSpeedStore?
+    /// What the home node says of the signed-in account, from the desk's read of it.
+    let account: SettingsAccount
     let orgPeople: OrgPeopleStore?
     let recoveryKeys: OrgRecoveryKeysStore?
     let orgHistory: OrgHistoryStore?
@@ -40,7 +42,7 @@ struct SettingsEntry: View {
     @State private var isConfirmingLeave = false
 
     var body: some View {
-        SettingsScreen(groups: SettingsGroups.offering(speed: nodeSpeed, people: orgPeople, history: orgHistory, plugins: pluginsSettings, recoveryKeys: recoveryKeys), values: values, open: $open) { row in
+        SettingsScreen(groups: SettingsGroups.offering(speed: nodeSpeed, people: orgPeople, history: orgHistory, plugins: pluginsSettings, recoveryKeys: recoveryKeys, account: account), values: values, open: $open) { row in
             detail(row)
         }
         // The speed row says the median of the last day, as the web's does: the node is asked once the settings open.
@@ -72,7 +74,8 @@ struct SettingsEntry: View {
             deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }, isConfirmationRequired: confirmation.isRequired,
             isNoticeOn: !notifications.preferences.pushKinds.isEmpty, homeNodeHost: homeNode.host, speed: SettingsSpeed(nodeSpeed?.reading(forDays: 1) ?? .loading), voice: voice.summary,
             people: SettingsPeople(orgPeople), history: SettingsHistory(orgHistory), plugins: SettingsPlugins(pluginsSettings),
-            recoveryKey: SettingsRecoveryKey(recoveryKeys), isDevicesUnreadable: devices?.isUnreadable == true, noticeAuthorization: systemNotice.authorization
+            recoveryKey: SettingsRecoveryKey(recoveryKeys), isDevicesUnreadable: devices?.isUnreadable == true, noticeAuthorization: systemNotice.authorization,
+            account: account
         )
     }
 
@@ -81,6 +84,7 @@ struct SettingsEntry: View {
     @ViewBuilder
     private func detail(_ row: SettingsRow) -> some View {
         switch row {
+        case .account: AccountSettingsPage(account: account)
         case .devices: devicesRow
         case .confirm: ConfirmationSettingsPage(confirmation: confirmation)
         case .recoveryKey: RecoveryKeySettingsPage(store: recoveryKeys)

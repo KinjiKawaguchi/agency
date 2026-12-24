@@ -4,6 +4,7 @@
 mod common;
 
 use agency_proto::clock::{self, Duration};
+use agency_proto::observation::Uncounted;
 use agency_proto::org::OrgDefinition;
 use common::agent_keys::{grant_in, key, send_with, sign};
 use common::agent_unit::{agent_key, delegated};
@@ -253,6 +254,21 @@ async fn an_agents_delegated_unit_key_reaches_no_link() {
     }
 }
 
+/// Both files decide which KPI says that its plugin cannot give a number: without either, the answer would say less
+/// than is true, so there is none.
+#[tokio::test]
+async fn the_outcomes_are_not_read_without_the_attachments_or_the_links() {
+    for file in ["plugins/state.json", "kpi-sources.json"] {
+        let (alice, _dir) = with_output().await;
+        owner(&alice, Method::PUT, SOURCE, Some(link())).await;
+        let (status, answer) = owner(&alice, Method::GET, OUTCOMES, None).await;
+        assert_eq!(status, 200, "{file}: {answer}");
+        std::fs::write(alice.data_dir().join(file), "{ not json").unwrap();
+        let (status, answer) = owner(&alice, Method::GET, OUTCOMES, None).await;
+        assert_eq!(status, 500, "{file}: {answer}");
+    }
+}
+
 /// The KPIs whose series say that their plugin cannot give a number. Asked of the node itself, since the owner's
 /// sign-in does not last as long as these tests move the clock.
 fn unread(alice: &Running) -> Vec<String> {
@@ -304,4 +320,53 @@ async fn a_linked_kpi_says_so_while_the_plugins_panel_is_not_current_and_not_whi
     let (status, made) = owner(&alice, Method::POST, "/api/plugins/deps/off", None).await;
     assert_eq!(status, 200, "{made}");
     assert!(unread(&alice).is_empty(), "off: no panel says anything");
+}
+
+/// Why each KPI that says its plugin has no number to take has none.
+fn uncounted(alice: &Running) -> Vec<(String, Uncounted)> {
+    let outcomes = agency_core::outcomes::outcomes(&alice.node, &id("acme"), None).unwrap();
+    let why = outcomes.series.into_iter().filter_map(|one| {
+        let kpi = one.kpi.id.as_str().to_owned();
+        one.uncounted.map(|why| (kpi, why))
+    });
+    why.collect()
+}
+
+/// Reads the plugin again, a day on, when it lists its outputs under each name of `lists`.
+async fn read_listing(alice: &Running, dir: &TempDir, lists: &[(&str, &str)]) {
+    let mut given = answer();
+    for (name, output) in lists {
+        given[*name] = json!([output]);
+    }
+    std::fs::write(dir.path().join("answer.json"), given.to_string()).unwrap();
+    later(alice, 86_400);
+    assert_eq!(alice.read_plugins().await, 1);
+}
+
+#[tokio::test]
+async fn a_linked_kpi_says_why_its_plugin_has_no_number_to_take() {
+    let (alice, dir) = with_output().await;
+    owner(&alice, Method::PUT, SOURCE, Some(link())).await;
+    for (name, why) in [
+        ("nothingToCount", Uncounted::NothingToCount),
+        ("countedElsewhere", Uncounted::CountedElsewhere),
+        ("noTeamOrRepository", Uncounted::NoTeamOrRepository),
+        ("sharedRepository", Uncounted::SharedRepository),
+    ] {
+        read_listing(&alice, &dir, &[(name, "open")]).await;
+        assert_eq!(uncounted(&alice), [("open-work".to_owned(), why)], "{name}");
+        assert!(unread(&alice).is_empty(), "{name}: nothing failed");
+        read_listing(&alice, &dir, &[(name, "other")]).await;
+        assert!(uncounted(&alice).is_empty(), "{name}: another output's");
+    }
+    // A read that failed for the output comes first: the two are never said together.
+    let both = [("unread", "open"), ("nothingToCount", "open")];
+    read_listing(&alice, &dir, &both).await;
+    assert_eq!(unread(&alice), ["open-work"]);
+    assert!(uncounted(&alice).is_empty());
+    // A panel that is no longer current says that it cannot be read, not what it said before.
+    read_listing(&alice, &dir, &[("nothingToCount", "open")]).await;
+    later(&alice, 86_400);
+    assert!(uncounted(&alice).is_empty());
+    assert_eq!(unread(&alice), ["open-work"]);
 }

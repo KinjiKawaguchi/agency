@@ -1,5 +1,6 @@
 import type { KpiSeries } from '../../../api/outcomesApi'
 import { useI18n } from '../../../i18n'
+import { KpiGap } from './KpiGap'
 import { formatKpiChange, formatKpiChangeSize, formatKpiValue, isWrittenAsZero } from './format'
 import { movementOf } from './movement'
 import { ResultsTrend } from './ResultsTrend'
@@ -18,7 +19,7 @@ export function ResultsKpi({ series, until, days }: { series: KpiSeries; until: 
     <article className="unit-results-kpi" aria-label={series.kpi.label}>
       <h4>{series.kpi.label}</h4>
       {goodWhen === undefined ? null : <p className="muted unit-results-good">{goodWhen === 'higher' ? t.outcomes.higher : t.outcomes.lower}</p>}
-      {series.unread ? <p className="muted">{t.unitPlugins.panel.kind}: {t.unitPlugins.panel.unread}</p> : null}
+      <KpiGap series={series} words={t.unitPlugins.panel} />
       {latest === undefined ? (
         <>
           <p className="muted">{series.before === undefined ? t.unitResults.noNumber : t.outcomes.noNumbers}</p>

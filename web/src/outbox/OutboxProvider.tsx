@@ -1,13 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../api/client'
-import type { DecisionEntry } from '../api/clientApi'
 import { useApi } from '../api/context'
 import { decisionsQuery, meQuery, TEAM_KEY, TICKETS_KEY } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
 import { completeOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
-import { afterFailure, classify, dueEntries, expired, isExpiredDecision, nextDueAt, priorityKey, sendAgain, takenMessage, ticketKey, type KeptMessage, type OutboxEntry } from './entry'
+import { afterFailure, classify, dueEntries, expired, isExpiredDecision, nextDueAt, sendAgain, takenMessage, type KeptMessage, type OutboxEntry } from './entry'
+import { keptKey, loggedKey } from './hiddenKeys'
 import { behaviorOf } from './kinds'
 import { loadOutbox, OUTBOX_STORAGE_KEY, saveOutbox } from './storage'
 
@@ -41,10 +41,6 @@ const OutboxContext = createContext<Outbox>(NONE)
 
 /** The decisions in flight, and what is kept off the pile. Outside a provider there are none (a page that never decides). */
 export const useOutbox = (): Outbox => useContext(OutboxContext)
-
-/** What a decision of the log is about, as the desk keys it: a request, or, for a priority, the ticket, or, for a new ticket, the decision itself (a key of its own, which no request has). */
-const itemKeyOf = (entry: DecisionEntry): string =>
-  entry.kind === 'prioritize' ? priorityKey(entry.org, entry.team, entry.target) : entry.kind === 'createTicket' ? ticketKey(entry.org, entry.team, entry.id) : `${entry.org}:${entry.team}:${entry.target}`
 
 const failureOf = (error: unknown): Parameters<typeof classify>[0] => {
   if (error instanceof SignInExpiredError) return { message: error.message, isSignIn: true }
@@ -136,8 +132,8 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
         update(entry.id, () => undefined)
         // A message does not leave the screen with the outbox: it stays, as written, until the conversation read after this holds it.
         if (entry.kind === 'message') setTakenMessages((taken) => [...taken.filter((one) => one.id !== entry.id), takenMessage(entry)])
-        setSettling((keys) => new Set([...keys, entry.itemKey]))
-        void Promise.all(behaviorOf(entry).invalidates().map((queryKey) => queryClient.invalidateQueries({ queryKey }))).finally(() => setSettling((keys) => new Set([...keys].filter((key) => key !== entry.itemKey))))
+        setSettling((keys) => new Set([...keys, keptKey(entry)]))
+        void Promise.all(behaviorOf(entry).invalidates().map((queryKey) => queryClient.invalidateQueries({ queryKey }))).finally(() => setSettling((keys) => new Set([...keys].filter((key) => key !== keptKey(entry)))))
       } catch (error) {
         update(entry.id, (current) => afterFailure(current, classify(failureOf(error)), now()))
       } finally {
@@ -164,10 +160,10 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
   const me = useRead(meQuery(api))
   const log = completeOf(useRead({ ...decisionsQuery(api), enabled: me.status === 'complete', refetchInterval: hasPending ? WATCH_MS : decisionsQuery(api).refetchInterval }))
   const queuedKeys = useMemo(
-    () => new Set((log?.entries ?? [] /* stand-in-ok(optional): before the log has been read nothing is known to be queued; the entries kept here hide their own requests */).flatMap((entry) => (entry.state.kind === 'queued' ? [itemKeyOf(entry)] : []))),
+    () => new Set((log?.entries ?? [] /* stand-in-ok(optional): before the log has been read nothing is known to be queued; the entries kept here hide their own requests */).flatMap((entry) => (entry.state.kind === 'queued' ? [loggedKey(entry)] : []))),
     [log],
   )
-  const hiddenKeys = useMemo(() => new Set([...entries.map((entry) => entry.itemKey), ...settling, ...queuedKeys]), [entries, queuedKeys, settling])
+  const hiddenKeys = useMemo(() => new Set([...entries.map(keptKey), ...settling, ...queuedKeys]), [entries, queuedKeys, settling])
 
   // A decision that was queued at the node and is not any more has ended: the team's view says what became of its request.
   const wasQueued = useRef<ReadonlySet<string>>(new Set())

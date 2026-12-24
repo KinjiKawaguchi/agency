@@ -25,15 +25,31 @@ fn a_key_of_digits_answered_as_a_number_is_not_kept() {
 }
 
 #[test]
-fn an_answer_names_at_most_as_many_unread_outputs_as_a_plugin_has() {
-    let read = |count: usize| {
-        let unread: Vec<String> = (0..count).map(|n| format!("out-{n}")).collect();
-        let answer = json!({ "parts": [], "measures": [], "unread": unread });
-        read_answer(answer.to_string().as_bytes(), &[KEY]).map(|kept| kept.unread.len())
-    };
-    assert_eq!(read(MAX_OUTPUTS), Ok(MAX_OUTPUTS));
-    assert!(matches!(
-        read(MAX_OUTPUTS + 1),
-        Err(BadAnswer::OverLimit(_))
-    ));
+fn an_answer_names_at_most_as_many_outputs_as_a_plugin_has_in_each_list() {
+    let names = [
+        "unread",
+        "nothingToCount",
+        "countedElsewhere",
+        "noTeamOrRepository",
+        "sharedRepository",
+    ];
+    for name in names {
+        let read = |count: usize| {
+            let listed: Vec<String> = (0..count).map(|n| format!("out-{n}")).collect();
+            let answer = json!({ "parts": [], "measures": [], name: listed });
+            read_answer(answer.to_string().as_bytes(), &[KEY]).map(|kept| {
+                let lists = [
+                    kept.unread,
+                    kept.nothing_to_count,
+                    kept.counted_elsewhere,
+                    kept.no_team_or_repository,
+                    kept.shared_repository,
+                ];
+                lists.map(|list| list.len()).iter().sum::<usize>()
+            })
+        };
+        assert_eq!(read(MAX_OUTPUTS), Ok(MAX_OUTPUTS), "{name}");
+        let over = read(MAX_OUTPUTS + 1);
+        assert!(matches!(over, Err(BadAnswer::OverLimit(_))), "{name}");
+    }
 }
