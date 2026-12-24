@@ -14,6 +14,7 @@ class HeldApprovalOverTheWireTest {
         requests += "$path ${headers["x-agency-client-api"]}"
         NodeResponse(200, when (path) {
             "/api/me" -> me
+            "/api/about" -> about
             "/api/orgs/acme/root-changes/$handle/approval" -> terms
             else -> error("Unexpected path $path")
         })
@@ -27,9 +28,9 @@ class HeldApprovalOverTheWireTest {
         assertEquals(listOf("/api/me 1", "/api/orgs/acme/root-changes/$handle/approval 1"), requests)
     }
 
-    @Test fun aNodeThatGivesNoListIsNeverAskedForTerms() {
+    @Test fun aNodeThatGivesNoListAndNoNameIsNeverAskedForTerms() {
         val requests = mutableListOf<String>()
         assertNull(client(fixture("me-root-changes"), requests).heldApprovals())
-        assertEquals(listOf("/api/me 1"), requests)
+        assertEquals(listOf("/api/me 1", "/api/about 1"), requests)
     }
 }

@@ -52,7 +52,7 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
         val capabilities = about().capabilities
         val richRequests = "richRequests" in capabilities
         val requestPages = "requestPages" in capabilities
-        val me = me()
+        val me = me().offeredApprovals(capabilities)
         // Before the teams: a decision a team takes between the two reads is then still held as queued here, and is not offered again.
         val log = decode<DecisionLogWire>(get("/api/decisions?limit=$RECENT_DECISIONS"))
         val teams = me.orgs.flatMap { org -> org.teams.map { team ->
@@ -74,9 +74,20 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
     /** The account's signed changes of its devices, sent to this home node; recreate it when admission changes. */
     fun deviceChanges(): DeviceChanges = DeviceChangeClient(writeChannel())
 
-    /** The approval of a held change, only where the owner's session is on a node that gives `rootApprovals`: none toward an older node, and none for a guest. */
-    fun heldApprovals(): HeldApprovals? =
-        if (me().takesHeldApprovals) HeldApprovalClient({ path -> transport.exchange(path, headers, null) }, writeChannel()) else null
+    /**
+     * The approval of a held change, only where the owner's session is on a node that lists `heldApprovals` or gives `rootApprovals`: none toward an older node, and none for a guest.
+     * The node's capabilities are read only when `/api/me` does not already say it.
+     */
+    fun heldApprovals(): HeldApprovals? {
+        val viewer = me()
+        if (viewer.isGuest) return null
+        val isOffered = viewer.takesHeldApprovals || viewer.offeredApprovals(about().capabilities).takesHeldApprovals
+        return if (isOffered) HeldApprovalClient({ path -> transport.exchange(path, headers, null) }, writeChannel()) else null
+    }
+
+    /** A node that lists the name takes approvals, whether or not it gives the list; a guest is offered none either way. */
+    private fun Me.offeredApprovals(capabilities: List<String>): Me =
+        if (isGuest || "heldApprovals" !in capabilities) this else copy(takesHeldApprovals = true)
 
     /** The account's newest decisions as the count of undelivered ones reads them; a log that cannot be read whole is a failure, never a count of some. */
     fun decisionLog(): DecisionLog = readDecisionLog(get("/api/decisions?limit=$MOST_LOGGED_DECISIONS"))
