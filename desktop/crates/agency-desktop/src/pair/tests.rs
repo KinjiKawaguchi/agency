@@ -6,7 +6,9 @@ mod signers_tests;
 mod starting_tests;
 mod wiring_tests;
 
-use super::{Added, Back, Backend, KeyAndNode, PairView, Posts, SignInAgain, signers::NodePosts};
+use super::{
+    Added, Back, Backend, KeyAndNode, NewBackend, PairView, Posts, SignInAgain, signers::NodePosts,
+};
 use crate::talk::{PostMessage, TalkSigning};
 use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Id, PublicKey};
@@ -28,12 +30,23 @@ use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext};
 use gpui_component::Root;
 use p256::ecdsa::SigningKey;
 use std::{
+    cell::RefCell,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::Duration,
 };
+
+/// The maker of a page that is not started again: it gives `backend`, once.
+fn only(backend: Box<dyn Backend>) -> NewBackend {
+    let once = RefCell::new(Some(backend));
+    Box::new(move || {
+        once.borrow_mut()
+            .take()
+            .expect("the page is not started again")
+    })
+}
 
 fn public_key() -> PublicKey {
     let key = SigningKey::from_slice(&[9; 32]).unwrap();
@@ -308,7 +321,8 @@ fn open_with(cx: &mut TestAppContext, words: Words, is_replacing: bool) -> Page<
         (back.clone(), added.clone(), sign_in.clone());
     let mut view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
-        let page = cx.new(|cx| PairView::new(backend, PairingSystem::Windows, words, window, cx));
+        let page =
+            cx.new(|cx| PairView::new(only(backend), PairingSystem::Windows, words, window, cx));
         cx.subscribe(&page, move |_, _, _: &Back, _| {
             counted_back.fetch_add(1, Ordering::SeqCst);
         })

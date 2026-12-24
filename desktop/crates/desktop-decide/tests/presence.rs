@@ -140,6 +140,7 @@ fn a_cancel_or_a_failure_keeps_what_was_written() {
     for failure in [
         SendFailure::Unreachable,
         SendFailure::Refused,
+        SendFailure::DeviceNotAccepted,
         SendFailure::SignInGone,
         SendFailure::Other,
     ] {

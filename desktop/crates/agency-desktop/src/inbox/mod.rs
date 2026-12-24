@@ -87,6 +87,7 @@ pub struct SignInGone;
 
 impl EventEmitter<SignInGone> for InboxView {}
 impl EventEmitter<crate::pair::AddThisApp> for InboxView {}
+impl EventEmitter<crate::pair::SigningLost> for InboxView {}
 
 pub struct InboxView {
     inbox: Inbox,

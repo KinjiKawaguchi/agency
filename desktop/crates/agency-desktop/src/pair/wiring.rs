@@ -6,7 +6,7 @@
 //! is qualified yet, so the Windows store is part of a build only with the `windows-device-key` feature, which no release turns
 //! on. A build without it makes no page, and the decide box and the talk box say this app cannot sign.
 use super::{
-    Backend, PairView, Posts,
+    Backend, NewBackend, PairView, Posts,
     starting::{NodeOf, StartsOnAsk},
 };
 use desktop_client::{
@@ -75,8 +75,8 @@ pub fn pairing_page<V: 'static>(
     window: &mut Window,
     cx: &mut Context<V>,
 ) -> Option<Entity<PairView>> {
-    let (backend, system) = platform_backend(origin, store, key, holds)?;
-    Some(cx.new(|cx| PairView::new(backend, system, words, window, cx)))
+    let (new_backend, system) = platform_backend(origin, store, key, holds)?;
+    Some(cx.new(|cx| PairView::new(new_backend, system, words, window, cx)))
 }
 
 /// The Windows key store and the book in the app's directory, on a build with `windows-device-key`.
@@ -86,15 +86,18 @@ fn platform_backend(
     store: &Arc<dyn TokenStore>,
     key: &TokenKey,
     holds: &Holds,
-) -> Option<(Box<dyn Backend>, desktop_words::PairingSystem)> {
-    let directory = crate::preferences::app_directory_of_this_machine()?;
-    let backend = starting_backend(
-        desktop_cng::CngStore,
-        book_folder(&directory),
-        node_of_sign_in(origin, store, key),
-        holds.clone(),
-    );
-    Some((backend, desktop_words::PairingSystem::Windows))
+) -> Option<(NewBackend, desktop_words::PairingSystem)> {
+    let book = book_folder(&crate::preferences::app_directory_of_this_machine()?);
+    let (origin, store, key, holds) = (origin.clone(), store.clone(), key.clone(), holds.clone());
+    let new_backend: NewBackend = Box::new(move || {
+        starting_backend(
+            desktop_cng::CngStore,
+            book.clone(),
+            node_of_sign_in(&origin, &store, &key),
+            holds.clone(),
+        )
+    });
+    Some((new_backend, desktop_words::PairingSystem::Windows))
 }
 
 /// No store this build may sign with: no page.
@@ -104,6 +107,6 @@ fn platform_backend(
     _: &Arc<dyn TokenStore>,
     _: &TokenKey,
     _: &Holds,
-) -> Option<(Box<dyn Backend>, desktop_words::PairingSystem)> {
+) -> Option<(NewBackend, desktop_words::PairingSystem)> {
     None
 }
