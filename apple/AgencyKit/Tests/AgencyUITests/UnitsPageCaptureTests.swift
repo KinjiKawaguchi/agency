@@ -96,8 +96,12 @@ struct UnitsPageCaptureTests {
         return #"{"id":"\#(id)","label":"\#(label)","kind":"\#(kind)","unit":\#(unit.map { "\"\($0)\"" } ?? "null"),"heads":[]\#(teamField)}"#
     }
 
-    private func chart(units: [String], members: [String]) -> OrgChartAnswer {
-        let json = #"{"org":"acme","label":"Acme","version":1,"head":null,"units":[\#(units.joined(separator: ","))],"members":[\#(members.joined(separator: ","))],"shape":2}"#
+    private func seat(_ id: String, _ label: String, unit: String?) -> String {
+        #"{"id":"\#(id)","label":"\#(label)"\#(unit.map { ",\"unit\":\"\($0)\"" } ?? "")}"#
+    }
+
+    private func chart(units: [String], members: [String], seats: [String] = []) -> OrgChartAnswer {
+        let json = #"{"org":"acme","label":"Acme","version":1,"head":null,"units":[\#(units.joined(separator: ","))],"members":[\#(members.joined(separator: ","))],"seats":[\#(seats.joined(separator: ","))],"shape":2}"#
         return try! JSONDecoder().decode(OrgChartAnswer.self, from: Data(json.utf8))
     }
 
@@ -107,7 +111,8 @@ struct UnitsPageCaptureTests {
             members: [
                 member("lead", "Lead", "agent", unit: "app"), member("swe", "Swe", "agent", unit: "product"), member("qa", "Qa", "agent", unit: "app"),
                 member("ann", "Ann", "person", unit: "product", team: "app"), member("bob", "Bob", "person", unit: "platform", team: "app"),
-            ]
+            ],
+            seats: [seat("frank", "Frank", unit: "app"), seat("grace", "Grace", unit: "platform"), seat("heidi", "Heidi", unit: nil)]
         )
     }
 

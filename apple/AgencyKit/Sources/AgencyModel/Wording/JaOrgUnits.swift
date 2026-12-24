@@ -6,6 +6,12 @@ extension Ja {
         public static let title = "単位"
         public static let treeLabel = "単位の木"
         public static func count(units: Int, members: Int) -> String { "単位 \(JaFormat.integer(units)) つ、メンバー \(JaFormat.integer(members)) 人" }
+        /// What a seat's dashed circle means: the tooltip of a seat's row and of the count of seats, never written beside either.
+        public static let notJoined = "まだ参加していない"
+        /// A seat's row for the screen reader, which sees no circle.
+        public static func seatLabel(_ name: String) -> String { "\(name)、\(notJoined)" }
+        /// The count of seats for the screen reader.
+        public static func seatsCount(_ count: Int) -> String { "\(notJoined) \(JaFormat.integer(count))" }
         /// The label of the units that stand above the row being read.
         public static let above = "上の単位"
         public static func moreAbove(_ hidden: Int) -> String { "… ほか \(JaFormat.integer(hidden)) 段上まで" }

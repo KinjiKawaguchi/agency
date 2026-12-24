@@ -111,6 +111,8 @@ struct UnitTreeView: View {
             }
         case .member(let member, let depth):
             UnitMemberRow(member: member, depth: depth, isReadingStates: isReadingStates, onOpen: { onOpenMember(member) }, onTalk: onTalk)
+        case .seat(let seat, let depth):
+            UnitSeatRow(seat: seat, depth: depth)
         case .more(let parent, let depth, let rest):
             UnitMoreRow(depth: depth, rest: rest) { onShowMore(parent) }
         }
