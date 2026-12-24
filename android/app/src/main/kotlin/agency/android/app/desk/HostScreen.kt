@@ -105,7 +105,7 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
         entry.team?.let { snapshot.requestItem(RequestKey(entry.org, it, request.id)) }
     }
     val decisions = state.decisions
-    // An approval is offered only toward a node that gives the owner `rootApprovals`, and only for a change the app words from its fields.
+    // An approval is offered only to the owner toward a node that takes approvals, and only for a change the app words from its fields.
     val approval = decisions?.heldApproval?.takeIf { snapshot?.me?.takesHeldApprovals == true }?.let { controller ->
         val orgs = snapshot?.me?.orgs.orEmpty()
         heldApprovalUi(controller, heldNames, words.held, { org -> orgs.firstOrNull { it.id == org }?.label?.let(::shownLabel) ?: org }, model::refresh)
