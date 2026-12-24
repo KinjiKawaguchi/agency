@@ -129,12 +129,30 @@ pub trait RootKeys: Send + Sync {
         let signer = |message: &[u8]| self.sign(org, key, message, purpose);
         work(&signer)
     }
+    /// Whether this store can ask for presence with nobody at a terminal, by a prompt the platform puts on this
+    /// machine's screen (a keychain; not a passphrase). Only then may the node that serves ask.
+    fn prompts_on_screen(&self) -> bool {
+        false
+    }
+    /// Asks for presence on this machine's screen, saying `purpose`, and hands back a signer of `key` for one run.
+    /// Blocks until the owner answers or the prompt's time runs out.
+    fn ask(
+        &self,
+        _org: &Id,
+        _key: &PublicKey,
+        _purpose: &str,
+    ) -> std::result::Result<AllowedSigner, String> {
+        Err("this store puts no prompt on the screen".into())
+    }
     /// Whether a key made here cannot be copied out (a keychain), so that an org must have a recovery key
     /// before its root moves here: without one, losing this machine would lose the org.
     fn needs_recovery(&self) -> bool {
         false
     }
 }
+
+/// A signer of one root key the owner has just allowed at a prompt (`RootKeys::ask`), dropped after the run.
+pub type AllowedSigner = Box<dyn Fn(&[u8]) -> std::result::Result<String, String> + Send>;
 
 /// Signs one message with a root key, within `RootKeys::with_signer`.
 pub type RootSigner<'a> = dyn Fn(&[u8]) -> std::result::Result<String, String> + 'a;

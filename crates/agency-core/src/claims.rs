@@ -100,8 +100,15 @@ pub struct SeatInvite {
     pub local_only: bool,
 }
 
-/// Makes the one open claim link for `seat`, replacing any earlier one for it.
+/// Makes the one open claim link for `seat`, replacing any earlier one for it. It holds the lock of the org's
+/// versions, which the command and the node that serves both see, so that two calls for one seat leave one link.
 pub fn seat_invite(node: &Node, org: &Id, seat: Id, email: &str) -> Result<SeatInvite> {
+    let _versions = crate::orgs::hold_versions(node, org)?;
+    make_link(node, org, seat, email)
+}
+
+/// `seat_invite`, for a caller that holds the lock of `org`'s versions.
+fn make_link(node: &Node, org: &Id, seat: Id, email: &str) -> Result<SeatInvite> {
     let current = load(node, org)?;
     if !is_root(node, &current) {
         return Err(Error::new(
@@ -153,15 +160,16 @@ pub fn seat_invite(node: &Node, org: &Id, seat: Id, email: &str) -> Result<SeatI
 }
 
 /// `seat_invite` for a caller that runs beside the other writers of claims, as the Client API does: under the write
-/// lock, so that two calls for one seat leave one open link.
+/// lock too, taken after the lock of the versions.
 pub async fn seat_invite_from_client(
     node: &Node,
     org: &Id,
     seat: Id,
     email: &str,
 ) -> Result<SeatInvite> {
+    let _versions = crate::orgs::hold_versions(node, org)?;
     let _guard = node.write_lock().lock().await;
-    seat_invite(node, org, seat, email)
+    make_link(node, org, seat, email)
 }
 
 fn unknown() -> Error {

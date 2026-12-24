@@ -178,5 +178,15 @@
         "    /\\ st[l] = \"redeemed\"\n    /\\ st' = [st EXCEPT ![l] = \"confirmed\"]\n"
       ]
     ]
+  },
+  {
+    "invariant": "SignedWhatThePromptNamed",
+    "break": "the touch signs whatever confirmation the seat holds by then (`claim_presence::sign` looks it up by its seat, not by the handle the prompt named)",
+    "edits": [
+      [
+        "IF asked \\in held THEN Check(asked, asked.k)\n",
+        "IF \\E h \\in held : SameSeat(h.l, asked.l) /\\ ~h.signed\n       THEN \\E h \\in {o \\in held : SameSeat(o.l, asked.l) /\\ ~o.signed} : Check(h, asked.k)\n"
+      ]
+    ]
   }
 ]
