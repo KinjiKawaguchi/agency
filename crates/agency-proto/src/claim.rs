@@ -103,6 +103,26 @@ pub struct ClaimConfirmInput {
     pub pairing_code: String,
 }
 
+/// What the owner sends to make a seat's claim link: the address of the person it is for. An unknown field is refused.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct ClaimLinkInput {
+    pub email: String,
+}
+
+/// A claim link just made. The link holds the secret code, which the node keeps no copy of: it is answered this once.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ClaimLink {
+    pub link: String,
+    /// The address the link was made for, as the node keeps it
+    pub email: String,
+    /// The node has no sign-in in front of it, so the link opens on the node's own machine only
+    pub local_only: bool,
+}
+
 /// The answer to a confirm: the seat is now a member the node hosts, in this version of the org's definition.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

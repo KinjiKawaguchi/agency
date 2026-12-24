@@ -103,4 +103,9 @@ pub struct OrgMembers {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<RootChangeRef>>", optional)]
     pub held: Vec<RootChangeRef>,
+    /// `true` on the node that holds the org's root key, where the owner can make a claim link for an open seat
+    /// (`POST /api/orgs/<org>/seats/<seat>/claim-link`). Left out elsewhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub can_invite: Option<bool>,
 }
