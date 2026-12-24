@@ -1,0 +1,173 @@
+package agency.android.settings.members
+
+import agency.android.client.held.HeldFields
+import agency.android.client.organization.claims.*
+import agency.android.client.organization.members.*
+import agency.android.inbox.InboxTheme
+import agency.android.settings.SettingsWords
+import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import java.time.Instant
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The people who wait to take a seat and the seats' claim links, on the members pane. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "en-w390dp-h844dp")
+class SeatClaimsTest {
+    @get:Rule val compose = createComposeRule()
+    private val words = SettingsWords.forLanguage("en")
+    private val now = Instant.parse("2026-11-10T12:00:00Z")
+    private val seat = OrgParty("finance", "Finance", null, emptyList(), emptyList())
+    private val other = OrgParty("audit", "Audit", null, emptyList(), emptyList())
+    private val acme = OrgPeople("acme", emptyList(), listOf(seat, other), emptyList(), canInvite = true)
+    private val claim = WaitingClaim("acme.audit", "acme", "audit", "Audit", "Firefox on Windows", "3f2a-9c01-77be", now)
+    private val asked = mutableListOf<String>()
+
+    private fun state(
+        waiting: ClaimsRead? = ClaimsRead.Ready(listOf(claim)), outcomes: Map<String, ClaimOutcome> = emptyMap(), sending: Set<String> = emptySet(),
+    ) = SeatClaimsState(
+        waiting, sending, outcomes, confirm = { asked += "confirm ${it.id}" }, reject = { asked += "reject ${it.id}" }, retry = { asked += "retry" },
+        makeLink = { _, _, _ -> ClaimWrite.NotKnown },
+    )
+
+    private fun show(claims: SeatClaimsState, people: OrgPeople = acme) = compose.setContent {
+        InboxTheme { MembersPane(listOf(people), emptyMap(), words, now = { now }, claims = claims) }
+    }
+
+    private fun press(tag: String) = compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+
+    @Test fun someoneWhoWaitsIsShownWithTheCodeToCompareAndCanBeApprovedOrRefused() {
+        show(state())
+        compose.onNodeWithText("Firefox on Windows").assertExists()
+        compose.onNodeWithText("3f2a-9c01-77be").assertExists()
+        press("claim-confirm-acme.audit")
+        press("claim-reject-acme.audit")
+        assertEquals(listOf("confirm acme.audit", "reject acme.audit"), asked)
+    }
+
+    @Test fun aClaimOfAnotherOrgIsNotShownAndNoHeadingStandsForNone() {
+        show(state(ClaimsRead.Ready(listOf(claim.copy(id = "globex.audit", org = "globex")))))
+        compose.onNodeWithTag("claim-globex.audit").assertDoesNotExist()
+        compose.onNodeWithText("Waiting for approval").assertDoesNotExist()
+    }
+
+    @Test fun aConfirmationTheRootKeyHasNotSignedIsSaidAndIsNotSentAgain() {
+        val held = HeldChange("h1", "take seat audit", now, HeldFields("claimSeat", "acme", "take seat audit", member = "audit"))
+        show(state(), acme.copy(held = listOf(held)))
+        compose.onNodeWithTag("claim-held-acme.audit").assertExists()
+        compose.onNodeWithTag("claim-confirm-acme.audit").assertDoesNotExist()
+        compose.onNodeWithTag("claim-reject-acme.audit").assertExists()
+    }
+
+    @Test fun aHeldConfirmationIsSaidOnItsClaimAndNotAgainInTheHeldList() {
+        val held = HeldChange("h1", "take seat audit", now, HeldFields("claimSeat", "acme", "take seat audit", member = "audit"))
+        show(state(), acme.copy(held = listOf(held)))
+        compose.onNodeWithTag("held-h1").assertDoesNotExist()
+        compose.onAllNodesWithText("Waiting for the root key").assertCountEquals(1)
+    }
+
+    @Test fun aHeldConfirmationWithNoWaitingClaimIsListedWithTheSeatsName() {
+        val held = HeldChange("h1", "take seat audit", now, HeldFields("claimSeat", "acme", "take seat audit", member = "audit", label = "Firefox"))
+        compose.setContent {
+            InboxTheme {
+                MembersPane(listOf(acme.copy(held = listOf(held))), emptyMap(), SettingsWords.forLanguage("ja"), now = { now }, claims = state(ClaimsRead.Ready(emptyList())))
+            }
+        }
+        compose.onNodeWithTag("held-h1").assertTextContains("まだ参加していない人 Audit を", substring = true)
+    }
+
+    @Test fun theNodesAnswerThatItHoldsTheConfirmationSaysSoBeforeTheListDoes() {
+        show(state(outcomes = mapOf("acme.audit" to ClaimOutcome.HELD)))
+        compose.onNodeWithTag("claim-held-acme.audit").assertExists()
+        compose.onNodeWithTag("claim-confirm-acme.audit").assertDoesNotExist()
+    }
+
+    @Test fun whileAnAnswerIsSentItIsNotSentTwiceAndAFailureIsSaid() {
+        show(state(outcomes = mapOf("acme.audit" to ClaimOutcome.FAILED), sending = setOf("acme.audit")))
+        compose.onNodeWithTag("claim-confirm-acme.audit").assertIsNotEnabled()
+        compose.onNodeWithTag("claim-reject-acme.audit").assertIsNotEnabled()
+        compose.onNodeWithText("This could not be sent.").assertExists()
+    }
+
+    @Test fun aSeatOffersItsLinkOnlyOnTheRootsNodeAndWhileNoOneWaitsForIt() {
+        show(state())
+        compose.onNodeWithTag("claim-link-finance").assertExists()
+        compose.onNodeWithTag("claim-link-audit").assertDoesNotExist()
+    }
+
+    @Test fun aNodeWithoutTheRootKeyOffersNoLink() {
+        show(state(ClaimsRead.Ready(emptyList())), acme.copy(canInvite = false))
+        compose.onNodeWithTag("claim-link-finance").assertDoesNotExist()
+    }
+
+    @Test fun claimsThatCouldNotBeReadAreSaidAndNoSeatOffersALinkThatMightEndOne() {
+        show(state(ClaimsRead.Failed(agency.android.client.node.Failure.TRANSPORT)))
+        compose.onNodeWithTag("claims-unread").assertExists()
+        compose.onNodeWithText("Read again").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("retry"), asked)
+        compose.onNodeWithTag("claim-link-finance").assertDoesNotExist()
+    }
+
+    @Test fun theFormAsksForTheAddressThenShowsTheLinkToCopy() {
+        var came by mutableStateOf<ClaimWrite<ClaimLink>?>(null)
+        var email by mutableStateOf("")
+        var copied: String? = null
+        compose.setContent {
+            InboxTheme { ClaimLinkForm("Finance", email, came, false, words, { email = it }, { asked += "make $email" }, { copied = it }) }
+        }
+        compose.onNodeWithTag("claim-link-make").assertIsNotEnabled()
+        compose.onNodeWithTag("claim-link-email").performTextInput("carol@example.com")
+        press("claim-link-make")
+        assertEquals(listOf("make carol@example.com"), asked)
+        came = ClaimWrite.Refused(409, "claimEmailIsGuest")
+        compose.onNodeWithText("That address already belongs to a guest.").assertExists()
+        came = ClaimWrite.Done(ClaimLink("https://acme.example/claim#code=abc", false))
+        compose.onNodeWithText("https://acme.example/claim#code=abc").assertExists()
+        compose.onNodeWithTag("claim-link-email").assertDoesNotExist()
+        press("claim-link-copy")
+        assertEquals("https://acme.example/claim#code=abc", copied)
+    }
+
+    @Test fun eachAnswerThatMadeNoLinkHasItsWords() {
+        assertEquals("members.link.emailIsOwner", failureKey(ClaimWrite.Refused(409, "claimEmailIsOwner")))
+        assertEquals("members.link.emailIsGuest", failureKey(ClaimWrite.Refused(409, "claimEmailIsGuest")))
+        assertEquals("members.link.emailInvalid", failureKey(ClaimWrite.Refused(400, "invalid")))
+        assertEquals("members.link.failed", failureKey(ClaimWrite.Refused(404, "notFound")))
+        assertEquals("members.link.failed", failureKey(ClaimWrite.NotKnown))
+    }
+
+    @Test fun anAnswerThatIsHeldIsKeptOnItsClaimAndThePeopleAreReadAgain() {
+        var reads = 0
+        var changed = 0
+        val claims = object : SeatClaims {
+            override fun waiting(): ClaimsRead { reads++; return ClaimsRead.Ready(listOf(claim)) }
+            override fun makeLink(org: String, seat: String, email: String): ClaimWrite<ClaimLink> = ClaimWrite.NotKnown
+            override fun confirm(claim: String, pairingCode: String): ClaimWrite<Confirmation> {
+                asked += "confirm $claim $pairingCode"
+                return ClaimWrite.Done(Confirmation.HELD)
+            }
+            override fun reject(claim: String): ClaimWrite<Unit> = ClaimWrite.Done(Unit)
+        }
+        compose.setContent {
+            InboxTheme {
+                val state = rememberSeatClaims(Unit, claims, { changed++ }, Dispatchers.Unconfined)
+                MembersPane(listOf(acme), emptyMap(), words, now = { now }, claims = state)
+            }
+        }
+        compose.waitForIdle()
+        press("claim-confirm-acme.audit")
+        compose.waitForIdle()
+        assertEquals(listOf("confirm acme.audit 3f2a-9c01-77be"), asked)
+        compose.onNodeWithTag("claim-held-acme.audit").assertExists()
+        assertEquals(1, changed)
+        assertEquals(2, reads)
+    }
+}

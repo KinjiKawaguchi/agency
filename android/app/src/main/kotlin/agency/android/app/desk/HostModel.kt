@@ -116,6 +116,7 @@ internal class HostModel(
                     devices = if (snapshot.me.isGuest) null else node::devices,
                     destinations = (node as? DestinationsHomeNode)?.takeUnless { snapshot.me.isGuest }?.let { it::destinations },
                     plugins = (node as? PluginsHomeNode)?.takeUnless { snapshot.me.isGuest },
+                    claims = (node as? agency.android.app.admission.SeatClaimsHomeNode)?.takeUnless { snapshot.me.isGuest },
                     metrics = (node as? MetricsHomeNode)?.takeUnless { snapshot.me.isGuest })
                 readEnrollment()
                 openDecisions(active, snapshot)
