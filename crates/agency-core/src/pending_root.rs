@@ -651,6 +651,29 @@ pub(crate) fn run_signatures(
 ) -> Result<SignRun> {
     let org = &current.body.org;
     let key = current.body.root.public_key.clone();
+    run_signatures_with(node, current, held, vet, &|work| {
+        if key == node.key().public() {
+            let account = |text: &[u8]| Ok(node.key().sign(text));
+            work(&account)
+        } else {
+            node.root_keys()
+                .with_signer(org, &key, &purpose_of(&current.body, held), work)
+        }
+    })
+}
+
+/// The work of one run of signatures, done with the root key's signer.
+type SigningWork<'a> = dyn FnMut(&crate::ports::RootSigner) -> std::result::Result<(), String> + 'a;
+
+/// `run_signatures`, with the signer of the root key got by `unlock`, which hands it to the run's work.
+pub(crate) fn run_signatures_with(
+    node: &Node,
+    current: &SignedOrg,
+    held: &[PendingRootChange],
+    vet: &dyn Fn(&agency_proto::OrgDefinition) -> Result<()>,
+    unlock: &dyn Fn(&mut SigningWork) -> std::result::Result<(), String>,
+) -> Result<SignRun> {
+    let org = &current.body.org;
     let mut run = SignRun::default();
     let mut unreadable = None;
     let mut refused = None;
@@ -688,13 +711,7 @@ pub(crate) fn run_signatures(
         }
         Ok(())
     };
-    let answer = if key == node.key().public() {
-        let account = |text: &[u8]| Ok(node.key().sign(text));
-        work(&account)
-    } else {
-        node.root_keys()
-            .with_signer(org, &key, &purpose_of(&current.body, held), &mut work)
-    };
+    let answer = unlock(&mut work);
     if let Some(error) = unreadable.or(refused) {
         return Err(error);
     }

@@ -3,7 +3,8 @@
 (* The claim of a seat (docs/protocol.md, "Claim link"): the owner makes a *)
 (* link for a seat, the person redeems it with a device key, and the owner *)
 (* confirms the claim, from the terminal or, when the root key asks for    *)
-(* the owner's presence, held for `agency root-sign`. A redeemed claim     *)
+(* the owner's presence, held for `agency root-sign` or for the node's own *)
+(* presence prompt. A redeemed claim                                       *)
 (* that is not confirmed ends after seven days; a rejected one is gone.    *)
 (*                                                                         *)
 (* Two seats: a key and a claim of one are seen by the other, and a new   *)
@@ -51,6 +52,11 @@
 (*                the version is published, `orgs::publish`, then          *)
 (*                `mark_confirmed`; `run` is the run, `members` the        *)
 (*                versions that made the seat a member                     *)
+(*   asked        the held confirmation the node's presence prompt names    *)
+(*                (`claim_presence::Prompt`), or `NotAsked` with no prompt  *)
+(*   Ask, AnswerNo, AnswerYes   `claim_presence::raise`, `answer` refused,  *)
+(*                and `sign`: what the owner allows signs the confirmation  *)
+(*                the prompt named if it is still held, and no other        *)
 (*   Stop         the node stops: the run in memory is lost, the files    *)
 (*                stay; a member whose run stopped is `cut`                *)
 (*   ConfirmAgain `confirm` for a seat that is a member already with the   *)
@@ -114,9 +120,9 @@ Links == SeatA \cup SeatB
 (* Two links are for the same seat. *)
 SameSeat(l, o) == (l \in SeatA /\ o \in SeatA) \/ (l \in SeatB /\ o \in SeatB)
 
-VARIABLES mLeft, st, eLeft, inTime, key, redeems, made, held, run, members
+VARIABLES mLeft, st, eLeft, inTime, key, redeems, made, held, run, members, asked
 
-vars == <<mLeft, st, eLeft, inTime, key, redeems, made, held, run, members>>
+vars == <<mLeft, st, eLeft, inTime, key, redeems, made, held, run, members, asked>>
 
 NoKey == "none"
 
@@ -156,7 +162,10 @@ Told(l) ==
     ELSE IF st[l] = "confirmed" THEN "in"
     ELSE "nothing"
 
-IdleRun == [pc |-> "idle", l |-> 0, k |-> NoKey, seen |-> NoKey, inTime |-> TRUE]
+IdleRun == [pc |-> "idle", l |-> 0, k |-> NoKey, seen |-> NoKey, inTime |-> TRUE, named |-> NoKey]
+
+(* No prompt is on the node's screen. *)
+NotAsked == [l |-> 0, k |-> NoKey, seen |-> NoKey, signed |-> FALSE]
 
 Init ==
     /\ mLeft = [l \in Links |-> Days]
@@ -169,6 +178,7 @@ Init ==
     /\ held = {}
     /\ run = IdleRun
     /\ members = {}
+    /\ asked = NotAsked
 
 ----------------------------------------------------------------------------
 (* The owner makes a link; the person redeems it. *)
@@ -178,7 +188,7 @@ SeatInvite(l) ==
     /\ l \notin made
     /\ made' = made \cup {l}
     /\ st' = [o \in Links |-> IF o = l THEN "open" ELSE IF SameSeat(o, l) THEN "none" ELSE st[o]]
-    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, held, run, members>>
+    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, held, run, members, asked>>
 
 (* The code is spent once: a link that is not open is unknown. Nothing is kept for an expired link, nor for a key
    another claim holds. *)
@@ -191,7 +201,7 @@ Redeem(l, k) ==
     /\ eLeft' = [eLeft EXCEPT ![l] = Days]
     /\ inTime' = [inTime EXCEPT ![l] = ~Expired(l)]
     /\ redeems' = [redeems EXCEPT ![l] = @ + 1]
-    /\ UNCHANGED <<mLeft, made, held, run, members>>
+    /\ UNCHANGED <<mLeft, made, held, run, members, asked>>
 
 ----------------------------------------------------------------------------
 (* The owner confirms, from the terminal, with the pairing code of the key it saw on the person's screen: the claim
@@ -204,7 +214,7 @@ ConfirmNow(l, s) ==
     /\ ~KeyIsMember(key[l])
     /\ members' = members \cup {[l |-> l, k |-> key[l], seen |-> s, inTime |-> ~Ended(l), cut |-> FALSE]}
     /\ st' = [st EXCEPT ![l] = "confirmed"]
-    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, made, held, run>>
+    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, made, held, run, asked>>
 
 (* The claim `confirm` finds when the seat is a member with its key already: redeemed, the end ignored, as
    `mark_confirmed` finds it. *)
@@ -217,7 +227,7 @@ ConfirmAgain(l, s) ==
     /\ s = key[l]
     /\ \E m \in members : m.l = l /\ m.k = key[l]
     /\ st' = [st EXCEPT ![l] = "confirmed"]
-    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, made, held, run, members>>
+    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, made, held, run, members, asked>>
 
 (* The node marks, by itself, the claim of a seat that is a member with its key: a run that stopped before the mark,
    whichever way the owner confirmed. A run that has marked it first finds it marked (`mark_confirmed`). *)
@@ -226,13 +236,13 @@ NodeMarks(l) ==
     /\ st[l] = "redeemed"
     /\ \E m \in members : m.l = l /\ m.k = key[l]
     /\ st' = [st EXCEPT ![l] = "confirmed"]
-    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, made, held, run, members>>
+    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, made, held, run, members, asked>>
 
 (* The owner refuses it: the record is removed, and the link stays spent. *)
 Reject(l) ==
     /\ IsWaiting(l)
     /\ st' = [st EXCEPT ![l] = "none"]
-    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, made, held, run, members>>
+    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, made, held, run, members, asked>>
 
 ----------------------------------------------------------------------------
 (* The owner confirms from the client, and the root key asks for presence: the confirmation is held, and signed in
@@ -243,21 +253,49 @@ Hold(l, s) ==
     /\ IsWaiting(l)
     /\ s = key[l]
     /\ held' = {h \in held : ~SameSeat(h.l, l)} \cup {[l |-> l, k |-> key[l], seen |-> s, signed |-> FALSE]}
-    /\ UNCHANGED <<mLeft, st, eLeft, inTime, key, redeems, made, run, members>>
+    /\ UNCHANGED <<mLeft, st, eLeft, inTime, key, redeems, made, run, members, asked>>
 
 (* The held change the run has. *)
 RunsHeld == [l |-> run.l, k |-> run.k, seen |-> run.seen, signed |-> FALSE]
 
 (* When the root signs a held confirmation, it is checked again: a claim that no longer waits with that key, or whose
    key is a member's, is dropped. The end is looked at once more in RunKeep, which is the check that decides. *)
-RunCheck(h) ==
+Check(h, named) ==
     /\ run.pc = "idle"
     /\ h \in held
     /\ ~h.signed
     /\ IF CanHost(h.l, h.k) /\ ~KeyIsMember(h.k)
-       THEN run' = [pc |-> "checked", l |-> h.l, k |-> h.k, seen |-> h.seen, inTime |-> TRUE] /\ UNCHANGED held
+       THEN /\ run' = [pc |-> "checked", l |-> h.l, k |-> h.k, seen |-> h.seen, inTime |-> TRUE, named |-> named]
+            /\ UNCHANGED held
        ELSE held' = held \ {h} /\ UNCHANGED run
     /\ UNCHANGED <<mLeft, st, eLeft, inTime, key, redeems, made, members>>
+
+(* A run of `agency root-sign`: no prompt of the node's names what it signs. *)
+RunCheck(h) == Check(h, NoKey) /\ UNCHANGED asked
+
+----------------------------------------------------------------------------
+(* The node's own presence prompt, for one held confirmation at a time. *)
+
+Ask(h) ==
+    /\ asked = NotAsked
+    /\ h \in held
+    /\ ~h.signed
+    /\ asked' = h
+    /\ UNCHANGED <<mLeft, st, eLeft, inTime, key, redeems, made, held, run, members>>
+
+(* The owner refuses at the prompt, or its time runs out. *)
+AnswerNo ==
+    /\ asked # NotAsked
+    /\ asked' = NotAsked
+    /\ UNCHANGED <<mLeft, st, eLeft, inTime, key, redeems, made, held, run, members>>
+
+(* The owner allows it: the confirmation the prompt named is signed if it is still held, and no other. *)
+AnswerYes ==
+    /\ asked # NotAsked
+    /\ run.pc = "idle"
+    /\ IF asked \in held THEN Check(asked, asked.k)
+       ELSE UNCHANGED <<mLeft, st, eLeft, inTime, key, redeems, made, held, run, members>>
+    /\ asked' = NotAsked
 
 (* Once more before the version is published: the person's address becomes the member's sign-in. The run keeps
    whether the claim still waited at this moment. *)
@@ -266,7 +304,7 @@ RunKeep ==
     /\ IF CanHost(run.l, run.k)
        THEN run' = [run EXCEPT !.pc = "kept", !.inTime = ~Ended(run.l)]
        ELSE run' = IdleRun
-    /\ UNCHANGED <<mLeft, st, eLeft, inTime, key, redeems, made, held, members>>
+    /\ UNCHANGED <<mLeft, st, eLeft, inTime, key, redeems, made, held, members, asked>>
 
 (* orgs::publish: the seat is a member, and the held change reads as signed (its `SigningMark`). *)
 RunPublish ==
@@ -274,7 +312,7 @@ RunPublish ==
     /\ members' = members \cup {[l |-> run.l, k |-> run.k, seen |-> run.seen, inTime |-> run.inTime, cut |-> FALSE]}
     /\ run' = [run EXCEPT !.pc = "published"]
     /\ held' = IF RunsHeld \in held THEN (held \ {RunsHeld}) \cup {[RunsHeld EXCEPT !.signed = TRUE]} ELSE held
-    /\ UNCHANGED <<mLeft, st, eLeft, inTime, key, redeems, made>>
+    /\ UNCHANGED <<mLeft, st, eLeft, inTime, key, redeems, made, asked>>
 
 (* The claim is marked confirmed. It has no end to look at: the root has signed and the version is out. A claim that
    is no longer there to mark ends the run with an error. *)
@@ -284,7 +322,7 @@ RunMark ==
        THEN st' = [st EXCEPT ![run.l] = "confirmed"] /\ held' = held \ {[RunsHeld EXCEPT !.signed = TRUE]}
        ELSE UNCHANGED <<st, held>>
     /\ run' = IdleRun
-    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, made, members>>
+    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, made, members, asked>>
 
 (* The node stops: the run in memory is lost, the files stay. A member the run had made is not marked. *)
 Stop ==
@@ -292,7 +330,7 @@ Stop ==
     /\ run' = IdleRun
     /\ members' = {IF run.pc = "published" /\ m.l = run.l /\ m.k = run.k THEN [m EXCEPT !.cut = TRUE] ELSE m :
                     m \in members}
-    /\ UNCHANGED <<mLeft, st, eLeft, inTime, key, redeems, made, held>>
+    /\ UNCHANGED <<mLeft, st, eLeft, inTime, key, redeems, made, held, asked>>
 
 ----------------------------------------------------------------------------
 (* A day passes, at any moment: a made link and a redeemed claim have one day less. A day that finds none left changes
@@ -300,13 +338,14 @@ Stop ==
 Tick ==
     /\ mLeft' = [l \in Links |-> IF l \in made THEN Dec(mLeft[l]) ELSE mLeft[l]]
     /\ eLeft' = [l \in Links |-> Dec(eLeft[l])]
-    /\ UNCHANGED <<st, inTime, key, redeems, made, held, run, members>>
+    /\ UNCHANGED <<st, inTime, key, redeems, made, held, run, members, asked>>
 
 Next ==
     \/ \E l \in Links : SeatInvite(l) \/ Reject(l) \/ NodeMarks(l)
     \/ \E l \in Links, s \in Keys : ConfirmNow(l, s) \/ ConfirmAgain(l, s) \/ Hold(l, s)
     \/ \E l \in Links, k \in Keys : Redeem(l, k)
-    \/ \E h \in held : RunCheck(h)
+    \/ \E h \in held : RunCheck(h) \/ Ask(h)
+    \/ AnswerNo \/ AnswerYes
     \/ RunKeep \/ RunPublish \/ RunMark \/ Stop
     \/ Tick
 
@@ -335,6 +374,7 @@ TypeOK ==
          /\ redeems[l] \in 0..1
     /\ run.pc \in {"idle", "checked", "kept", "published"}
     /\ run.inTime \in BOOLEAN
+    /\ asked.l \in Links \cup {0}
     /\ \A h \in held : h.l \in Links /\ h.k \in Keys /\ h.seen \in Keys /\ h.signed \in BOOLEAN
     /\ \A m \in members : m.l \in Links /\ m.k \in Keys /\ m.seen \in Keys /\ m.inTime \in BOOLEAN /\ m.cut \in BOOLEAN
 
@@ -364,6 +404,9 @@ NoTwoMembersHoldOneKey == \A m, n \in members : m # n => m.k # n.k
 (* The owner confirms the key it compared: the member's device is the key whose pairing code the owner read off the
    person's screen, not another that the claim came to hold. *)
 ConfirmedWhatTheOwnerSaw == \A m \in members : m.seen = m.k
+
+(* A run that began at the node's prompt signs the key of the confirmation the prompt named. *)
+SignedWhatThePromptNamed == run.pc # "idle" /\ run.named # NoKey => run.k = run.named
 
 (* A claim makes the seat a member only if it still waited when it was last looked at, before the version was
    published: one that had ended signs nothing. The version may be published after the end. `inTime` of a member is

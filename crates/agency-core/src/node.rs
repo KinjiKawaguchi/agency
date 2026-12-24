@@ -60,6 +60,8 @@ pub struct Node {
     /// When the owner's devices asked to sign a held change of each org on an approval, in the last minute
     /// (`held_approvals`): counted in memory only, since a restart losing them costs at most another minute's approvals.
     approvals_asked: Mutex<HashMap<Id, Vec<OffsetDateTime>>>,
+    /// The presence prompts for claims on this node's screen (see `claim_presence`); in memory only.
+    screen_prompts: std::sync::Arc<Mutex<crate::claim_presence::Prompts>>,
     /// When a catch-up of an org to a version, started by a posted version, last failed (see `orgs::receive_posted`):
     /// in memory only, so that the reposts of one version read the root's node once a `CATCH_UP_WAIT_SECONDS`.
     failed_catch_ups: Mutex<HashMap<(Id, u64), OffsetDateTime>>,
@@ -147,6 +149,7 @@ impl Node {
             answers: Mutex::default(),
             unit_requests: Mutex::default(),
             approvals_asked: Mutex::default(),
+            screen_prompts: Default::default(),
             failed_catch_ups: Mutex::default(),
             is_serving: AtomicBool::new(false),
             funding_overview: Mutex::default(),
@@ -458,6 +461,10 @@ impl Node {
 
     pub(crate) fn sequencer_keys(&self) -> &dyn crate::ports::SequencerKeys {
         self.ports.sequencer_keys.as_ref()
+    }
+
+    pub(crate) fn screen_prompts(&self) -> &std::sync::Arc<Mutex<crate::claim_presence::Prompts>> {
+        &self.screen_prompts
     }
 
     pub(crate) fn write_lock(&self) -> &dyn WriteLock {

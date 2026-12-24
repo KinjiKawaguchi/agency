@@ -198,3 +198,22 @@ async fn a_link_asked_from_a_client_is_made_under_the_write_lock() {
     assert!(made.is_ok(), "{made:?}");
     assert_eq!(alice.node.store().claims().unwrap().len(), 1);
 }
+
+/// The write lock is one process's own, so the command and the node that serves meet on the lock of the org's
+/// versions.
+#[test]
+fn a_link_waits_for_whoever_holds_the_orgs_versions() {
+    let alice = Arc::new(node_of("alice"));
+    orgs::create(&alice.node, id("acme"), "Acme".into()).unwrap();
+    seats::add_seat(&alice.node, &id("acme"), carol_seat()).unwrap();
+    let held = alice.node.store().lock_versions(&id("acme"), true).unwrap();
+    let asking = alice.clone();
+    let made = std::thread::spawn(move || {
+        let seat = id("carol");
+        claims::seat_invite(&asking.node, &id("acme"), seat, "carol@example.com").map(|_| ())
+    });
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(!made.is_finished(), "it waits");
+    drop(held);
+    made.join().unwrap().unwrap();
+}

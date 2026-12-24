@@ -18,6 +18,7 @@ pub mod budget;
 pub mod capabilities;
 pub mod change_plan;
 pub mod change_words;
+pub mod claim_presence;
 pub mod claims;
 pub mod client;
 pub mod clients_seen;
