@@ -56,7 +56,7 @@ pub(crate) fn cents(cost: f64) -> f64 {
 
 /// `part` over `whole`, left out when there is no whole.
 pub(crate) fn quotient(part: f64, whole: f64) -> Option<f64> {
-    (whole > 0.0).then(|| part / whole)
+    (whole > 0.0).then_some(part / whole)
 }
 
 /// A ratio to three places, as a screen shows it.

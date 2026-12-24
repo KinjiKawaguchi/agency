@@ -26,6 +26,6 @@ export const members: Messages['members'] = {
   held: '組織の鍵の署名待ち',
   heldLead: 'このノードに届き、組織の鍵の署名を待っている変更です:',
   noneHeld: '組織の鍵の署名を待つ変更はありません。',
-  heldAt: (what, when) => `${what}(${when}に受信)`,
+  heldAt: (what, when) => `${what}(受信: ${when})`,
   source: (path) => `エージェントが読む同じ数字: GET ${path}。`,
 }

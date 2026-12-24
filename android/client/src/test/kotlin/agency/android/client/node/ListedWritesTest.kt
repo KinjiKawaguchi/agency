@@ -32,8 +32,8 @@ import org.junit.Test
  * | a GET has to be a route | every read through the real transport |
  * | the body rule removed, or a DELETE needs a body, or a PUT needs none | [aBodyGoesWithAPostAndAPutAndWithNoOtherMethod], [aListedWriteDetach], [aListedWriteAttach] |
  * | the origin guard loses its `/` test or its `//` test | [aPathThatNamesAnotherOriginIsRefusedBeforeAnythingIsSent] |
- * | one of the fifteen routes removed | the `aListedWrite...` test of that route, and [theListIsTheFifteenWritesThatAreTested] |
- * | a route added for another method of a listed path | [aListedPathRefusesEveryOtherWriteMethod], [theListIsTheFifteenWritesThatAreTested] |
+ * | one of the eighteen routes removed | the `aListedWrite...` test of that route, and [theListIsTheEighteenWritesThatAreTested] |
+ * | a route added for another method of a listed path | [aListedPathRefusesEveryOtherWriteMethod], [theListIsTheEighteenWritesThatAreTested] |
  * | the method of the plugin switch is PUT | [aListedWritePluginSwitch] |
  * | an exact path matched by its start | [anyWriteToAPathThatIsNotListedIsRefusedBeforeAnythingIsSent] |
  * | a path form matched by a part of it | [anyWriteToAPathThatIsNotListedIsRefusedBeforeAnythingIsSent] |
@@ -72,6 +72,12 @@ class ListedWritesTest {
         client.organizations().unitPage.outcomeNumbers!!.enter("acme", NumberInput("revenue", java.time.LocalDate.of(2026, 12, 4), java.math.BigDecimal("12.5")))
     }
 
+    @Test fun aListedWriteClaimLink() = assertSent(CLAIM_LINK) { client, _ -> client.seatClaims().makeLink("acme", "finance", "carol@example.com") }
+
+    @Test fun aListedWriteClaimConfirm() = assertSent(CLAIM_CONFIRM) { client, _ -> client.seatClaims().confirm("acme.finance", "3f2a-9c01-77be") }
+
+    @Test fun aListedWriteClaimReject() = assertSent(CLAIM_REJECT) { client, _ -> client.seatClaims().reject("acme.finance") }
+
     @Test fun aListedWriteDecision() = assertSent(DECISION) { client, _ ->
         client.sendDecision(SignedDecisionSubmission("""{"body":{"kind":"answer","org":"acme","team":"app"}}"""))
     }
@@ -82,7 +88,7 @@ class ListedWritesTest {
 
     @Test fun aListedWriteReadMark() = assertSent(READ_MARK) { client, _ -> client.conversations().markRead(ConversationKey("acme", "app", "Agent_1"), "entry-1") }
 
-    @Test fun theListIsTheFifteenWritesThatAreTested() {
+    @Test fun theListIsTheEighteenWritesThatAreTested() {
         assertEquals(LISTED.size, WRITE_ROUTES.size)
         for (route in WRITE_ROUTES) {
             val named = LISTED.filter { (method, path) -> route.method == method && route.isPath(path) }
@@ -175,7 +181,10 @@ private val TARGET_SET = HttpMethod.POST to "/api/orgs/acme/units/app/targets"
 private val TARGET_CLEAR = HttpMethod.POST to "/api/orgs/acme/units/app/targets/clear"
 private val KPI_ADD = HttpMethod.POST to "/api/orgs/acme/kpis"
 private val TALK_CUSTODY = HttpMethod.POST to "/api/orgs/acme/teams/app/talk-custody"
-private val LISTED = listOf(REDEEM, DEVICE_REQUEST, DEVICE_CHANGE, PLUGIN_SWITCH, ATTACH, DETACH, TARGET_SET, TARGET_CLEAR, KPI_ADD, TALK_CUSTODY, OUTCOME_NUMBER, DECISION, MESSAGE, TALK_SEARCH, READ_MARK)
+private val CLAIM_LINK = HttpMethod.POST to "/api/orgs/acme/seats/finance/claim-link"
+private val CLAIM_CONFIRM = HttpMethod.POST to "/api/claims/acme.finance/confirm"
+private val CLAIM_REJECT = HttpMethod.POST to "/api/claims/acme.finance/reject"
+private val LISTED = listOf(REDEEM, DEVICE_REQUEST, DEVICE_CHANGE, PLUGIN_SWITCH, ATTACH, DETACH, TARGET_SET, TARGET_CLEAR, KPI_ADD, TALK_CUSTODY, OUTCOME_NUMBER, DECISION, MESSAGE, TALK_SEARCH, READ_MARK, CLAIM_LINK, CLAIM_CONFIRM, CLAIM_REJECT)
 
 /** Paths close to a listed one, and paths of the node that no write is sent to: a query, an extra or a missing segment, an escape, a dot segment, a case, a form of an id that is not one. */
 private val UNLISTED_PATHS = listOf(
@@ -187,6 +196,9 @@ private val UNLISTED_PATHS = listOf(
     "/api/orgs/acme/units/app/plugins", "/api/orgs/acme/units/app/plugins/p/x", "/api/orgs/acme/units/app/plugins/p?x=1", "/api/orgs/acme/units/../plugins/p",
     "/api/orgs/acme/units/app/target", "/api/orgs/acme/units/app/targets/", "/api/orgs/acme/units/app/targets?x=1", "/api/orgs/acme/units/app/targets/clear/",
     "/api/orgs/acme/teams/app/talk-custody/", "/api/orgs/acme/teams/app/talk-custody?x=1", "/api/orgs/acme/units/app/talk-custody", "/api/orgs/acme/teams/../talk-custody",
+    "/api/claims", "/api/claims/acme/confirm", "/api/claims/acme.finance", "/api/claims/acme.finance/confirm/", "/api/claims/acme.finance/confirm?x=1", "/api/claims/acme.finance.x/confirm",
+    "/api/claims/../reject", "/api/claims/acme.finance/approve", "/api/orgs/acme/seats/finance/claim-link/", "/api/orgs/acme/seats/finance/claim-link?x=1", "/api/orgs/acme/seats/../claim-link",
+    "/api/orgs/acme/seats/Finance/claim-link", "/api/orgs/acme/seats/finance", "/x/api/claims/acme.finance/reject",
     "/api/orgs/acme/kpi", "/api/orgs/acme/kpis/", "/api/orgs/acme/kpis?x=1", "/api/orgs/acme/kpis/signups", "/api/orgs/../kpis", "/api/orgs/Acme/kpis",
     "/api/orgs/acme/units/app/targets/remove", "/api/orgs/acme/units/app/targets/clear?x=1", "/api/orgs/acme/units/../targets", "/api/orgs/acme/units/App/targets",
     "/api/orgs/acme/outcomes", "/api/orgs/acme/outcomes/observations/", "/api/orgs/acme/outcomes/observations?kpi=x", "/api/orgs/acme/outcomes/observations/x", "/api/orgs/acme/outcomes/observation",

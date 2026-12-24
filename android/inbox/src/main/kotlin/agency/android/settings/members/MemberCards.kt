@@ -43,7 +43,10 @@ internal fun MemberCard(member: OrgMember, words: SettingsWords, now: Instant) {
  * by that unit's name alone, from `units`; where the name is not known, no place is said.
  */
 @Composable
-internal fun PartyList(parties: List<OrgParty>, names: Map<String, String>, empty: String, words: SettingsWords, units: Map<String, String>? = null) {
+internal fun PartyList(
+    parties: List<OrgParty>, names: Map<String, String>, empty: String, words: SettingsWords, units: Map<String, String>? = null,
+    action: @Composable (OrgParty) -> Unit = {},
+) {
     if (parties.isEmpty()) Text(empty, color = muted(), style = MaterialTheme.typography.bodyMedium)
     parties.forEach { party ->
         Column(Modifier.fillMaxWidth().testTag("party-${party.id}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -56,6 +59,7 @@ internal fun PartyList(parties: List<OrgParty>, names: Map<String, String>, empt
             Text(if (party.answeredBy.isEmpty()) words.text("members.ownerAnswers")
                 else words.text("members.answeredBy", "names" to party.answeredBy.joinToString(", ") { names[it] ?: it }),
                 color = muted(), style = MaterialTheme.typography.bodyMedium)
+            action(party)
         }
     }
 }
@@ -66,7 +70,10 @@ private fun placeOf(party: OrgParty, units: Map<String, String>?, words: Setting
 
 /** The changes that wait for the root key's signature: the node's words for each and when it arrived, as plain text. */
 @Composable
-internal fun HeldList(held: List<HeldChange>, words: SettingsWords, now: Instant, names: agency.android.client.held.HeldNames? = agency.android.client.held.HeldNames.NONE) {
+internal fun HeldList(
+    held: List<HeldChange>, words: SettingsWords, now: Instant, names: agency.android.client.held.HeldNames? = agency.android.client.held.HeldNames.NONE,
+    seatNames: Map<String, String> = emptyMap(),
+) {
     val locale = LocalConfiguration.current.locales[0]
     if (held.isEmpty()) {
         Text(words.text("members.noneHeld"), color = muted(), style = MaterialTheme.typography.bodyMedium)
@@ -74,7 +81,10 @@ internal fun HeldList(held: List<HeldChange>, words: SettingsWords, now: Instant
     }
     Text(words.text("members.heldLead"), color = muted(), style = MaterialTheme.typography.bodyMedium)
     held.forEach { change ->
-        val what = agency.android.client.held.describeHeldChange(change.fields ?: agency.android.client.held.HeldFields(null, "", change.what), names, words.held)
+        val given = change.fields ?: agency.android.client.held.HeldFields(null, "", change.what)
+        // A claim names its seat by id; the seat is listed on this screen by its name.
+        val fields = if (given.kind == "claimSeat") given.copy(member = seatNames[given.member] ?: given.member) else given
+        val what = agency.android.client.held.describeHeldChange(fields, names, words.held)
         Text(words.text("members.heldAt", "what" to what, "when" to relativeTime(change.receivedAt, now, locale, words)),
             Modifier.testTag("held-${change.id}"), style = MaterialTheme.typography.bodyMedium)
     }

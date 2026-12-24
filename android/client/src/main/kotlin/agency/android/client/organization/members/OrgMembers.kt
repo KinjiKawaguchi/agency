@@ -35,6 +35,8 @@ data class OrgPeople(
     val org: String, val members: List<OrgMember>, val seats: List<OrgParty>, val externals: List<OrgParty>,
     val held: List<HeldChange> = emptyList(), val nodes: List<MemberNode> = emptyList(), val agents: Int? = null,
     val unitLabels: Map<String, String>? = null,
+    /** The node holds the org's root key and makes a claim link for one of the [seats]. */
+    val canInvite: Boolean = false,
 )
 
 fun interface OrgMembersSource { fun read(org: String): MembersRead }

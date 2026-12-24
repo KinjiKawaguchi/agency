@@ -31,10 +31,13 @@ typealias OwnerReading<T> = Reading<List<T>, String>
 /** One read of every org: the reading, the orgs' names, the source of later reads, and whether the node ended the sign-in. */
 class OwnerAnswer<T, S>(val reading: OwnerReading<T>, val orgNames: Map<String, String>, val source: S?, val isEnded: Boolean)
 
-/** What the settings hold of an owner's reads, and the way to ask again after a failure, and to say that a read made later ended the sign-in. */
+/**
+ * What the settings hold of an owner's reads, and the way to ask again after a failure, and to say that a read made later ended the sign-in. [refresh] reads again with what was read still shown,
+ * for after something the owner did.
+ */
 class OwnerReads<T, S>(
     val reading: OwnerReading<T>, val orgNames: Map<String, String>, val source: S?, val isEnded: Boolean,
-    val retry: () -> Unit, val end: () -> Unit,
+    val retry: () -> Unit, val end: () -> Unit, val refresh: () -> Unit,
 )
 
 /**
@@ -63,7 +66,7 @@ fun <T, S : Any> rememberOwnerReads(
             }
         }
     }
-    return OwnerReads(reading, names, source, isEnded, { if (!isEnded) { reading = Reading.Loading; attempt++ } }, { isEnded = true })
+    return OwnerReads(reading, names, source, isEnded, { if (!isEnded) { reading = Reading.Loading; attempt++ } }, { isEnded = true }, { attempt++ })
 }
 
 internal suspend fun <T, S : Any> readOwner(load: () -> Organizations, sourceOf: (Organizations) -> S?, readOf: (S, String) -> OwnerRead<T>): OwnerAnswer<T, S> = coroutineScope {
