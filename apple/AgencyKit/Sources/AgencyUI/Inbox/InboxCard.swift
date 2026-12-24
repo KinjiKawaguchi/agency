@@ -86,13 +86,28 @@ struct InboxCard: View {
 
 }
 
-/// A change that waits for the root key: what it changes, from which org and when, and where it is signed.
+/// A change that waits for the root key: what it changes, from which org and when, where it is signed, and, where this device may approve it, the button that opens it.
 struct SignatureCard: View {
     let item: RootChangeNotice.Item
     let now: Date
     var words = ""
+    /// Opens the approval of the change; `nil` where this device does not approve it.
+    var onApprove: (() -> Void)?
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            facts.accessibilityElement(children: .combine)
+            if let onApprove {
+                Text(Ja.HeldApproval.offer).font(.footnote).foregroundStyle(.secondary).wrapping()
+                Button(action: onApprove) { Text(Ja.HeldApproval.approve) }
+                    .buttonStyle(.bordered)
+                    .accessibilityHint(item.what)
+            }
+        }
+        .card()
+    }
+
+    private var facts: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 PlaceTag(text: item.org)
@@ -103,8 +118,6 @@ struct SignatureCard: View {
             Text(Ja.Inbox.signAt).font(.footnote).foregroundStyle(.secondary).wrapping()
             Text(RootChangeNotice.command).font(.footnote.monospaced()).textSelection(.enabled).wrapping()
         }
-        .card()
-        .accessibilityElement(children: .combine)
     }
 }
 #endif

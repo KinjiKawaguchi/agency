@@ -2,6 +2,7 @@ import type { OrgChart } from '../api/clientApi'
 import { areaOfUnit, buildAreas, type Card } from './areas'
 
 type ChartUnit = OrgChart['units'][number]
+type ChartSeat = NonNullable<OrgChart['seats']>[number]
 
 /** How many children of a unit show before "show more", and how many each "show more" adds. */
 export const PAGE = 20
@@ -17,6 +18,8 @@ export interface UnitTree {
   childrenOf: (id: string) => readonly string[]
   /** The people and agents drawn in a unit, its head first (a head of several units is drawn in each); the ones the org put in no unit for `undefined`. */
   peopleOf: (unit: string | undefined) => readonly Card[]
+  /** The seats placed in a unit, in the order the node gave; the ones placed in no unit for `undefined`. None where the node does not say the seats. */
+  seatsOf: (unit: string | undefined) => readonly ChartSeat[]
   /** The units from the top one down to this one, itself last; empty for a unit the chart does not have. */
   pathOf: (id: string) => readonly ChartUnit[]
 }
@@ -47,6 +50,9 @@ export function treeOf(chart: OrgChart): UnitTree {
     // stand-in-ok(optional): the children of a unit of a chart that has come; a unit with none is not in the map.
     else children.set(unit.parent, [...(children.get(unit.parent) ?? []), unit.id])
   }
+  const seats = new Map<string | undefined, ChartSeat[]>()
+  // stand-in-ok(optional): a node that gives no seats to this reader leaves them out; none is drawn and none is counted.
+  for (const seat of chart.seats ?? []) seats.set(seat.unit, [...(seats.get(seat.unit) ?? []), seat])
   return {
     units,
     roots,
@@ -54,6 +60,8 @@ export function treeOf(chart: OrgChart): UnitTree {
     childrenOf: (id) => children.get(id) ?? [],
     // stand-in-ok(optional): the people of a unit of a chart that has come; one that holds none has no cards.
     peopleOf: (unit) => (unit === undefined ? areas.root.cards : (areaOfUnit(areas, unit)?.cards ?? [])),
+    // stand-in-ok(optional): a place of a chart that has come that holds no seat.
+    seatsOf: (unit) => seats.get(unit) ?? [],
     pathOf: (id) => {
       const path: ChartUnit[] = []
       const seen = new Set<string>()
@@ -70,11 +78,12 @@ export function treeOf(chart: OrgChart): UnitTree {
 export type Row =
   | { kind: 'unit'; id: string; depth: number; hasChildren: boolean; isOpen: boolean }
   | { kind: 'person'; card: Card; unit: string | undefined; depth: number }
+  | { kind: 'seat'; seat: ChartSeat; unit: string | undefined; depth: number }
   | { kind: 'more'; parent: string; depth: number; rest: number }
 
 /**
- * The rows of the whole tree, as deep as the org is: a unit, then its people and agents (the head first) and its children if it is open. Of many children the first `limit` show (`PAGE` by
- * default, more once asked for), then a row that says how many are left. A unit that is in no unit's way down from a top unit (a cycle) is not drawn.
+ * The rows of the whole tree, as deep as the org is: a unit, then its people and agents (the head first), its seats and its children if it is open. Of many children the first `limit` show
+ * (`PAGE` by default, more once asked for), then a row that says how many are left. A unit that is in no unit's way down from a top unit (a cycle) is not drawn.
  */
 export function rowsOf(tree: UnitTree, folded: ReadonlySet<string>, limits: Readonly<Record<string, number>>): Row[] {
   const rows: Row[] = []
@@ -82,16 +91,19 @@ export function rowsOf(tree: UnitTree, folded: ReadonlySet<string>, limits: Read
     if (way.has(id)) return
     const kids = tree.childrenOf(id)
     const people = tree.peopleOf(id)
+    const seats = tree.seatsOf(id)
     const isOpen = !folded.has(id)
-    rows.push({ kind: 'unit', id, depth, hasChildren: kids.length > 0 || people.length > 0, isOpen })
+    rows.push({ kind: 'unit', id, depth, hasChildren: kids.length > 0 || people.length > 0 || seats.length > 0, isOpen })
     if (!isOpen) return
     for (const card of people) rows.push({ kind: 'person', card, unit: id, depth: depth + 1 })
+    for (const seat of seats) rows.push({ kind: 'seat', seat, unit: id, depth: depth + 1 })
     const limit = limits[id] ?? PAGE
     const next = new Set(way).add(id)
     for (const kid of kids.slice(0, limit)) walk(kid, depth + 1, next)
     if (kids.length > limit) rows.push({ kind: 'more', parent: id, depth: depth + 1, rest: kids.length - limit })
   }
   for (const card of tree.peopleOf(undefined)) rows.push({ kind: 'person', card, unit: undefined, depth: 0 })
+  for (const seat of tree.seatsOf(undefined)) rows.push({ kind: 'seat', seat, unit: undefined, depth: 0 })
   for (const root of tree.roots) walk(root, 0, new Set())
   return rows
 }

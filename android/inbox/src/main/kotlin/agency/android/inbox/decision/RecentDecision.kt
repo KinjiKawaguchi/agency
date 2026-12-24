@@ -2,6 +2,7 @@ package agency.android.inbox.decision
 
 import agency.android.client.inbox.Request
 import agency.android.client.inbox.RequestKey
+import agency.android.client.inbox.isComment
 import agency.android.client.text.*
 import agency.android.inbox.InboxConditions
 import agency.android.inbox.item.*
@@ -56,13 +57,16 @@ data class RecentDecision(
     /** How long the thread was when it was decided: the node's answer to the decision is a post after that. */
     val threadSize: Int get() = item.request.thread.orEmpty().size
 
+    /** Words alone on a request with options decide nothing. */
+    val isComment: Boolean get() = item.request.isComment(response.choice)
+
     /**
-     * Whether this decision keeps `request` out of the owner's way. One the node has not taken does. One it has taken
+     * Whether this decision keeps `request` out of the owner's way. A comment never does. One the node has not taken does. One it has taken
      * does until the node lists the request again with a post after the decision: an answer gives the turn to the
      * team, and the author's reply gives it back (a request the owner answers more than once is one request).
      */
     fun stands(key: RequestKey, request: Request): Boolean =
-        response.key == key && (phase != DecisionPhase.ACCEPTED || request.thread.orEmpty().size <= threadSize)
+        !isComment && response.key == key && (phase != DecisionPhase.ACCEPTED || request.thread.orEmpty().size <= threadSize)
 
     /** Match the web's recent group: failures stay visible; kind/author filters exclude decisions. */
     fun matches(conditions: InboxConditions): Boolean {

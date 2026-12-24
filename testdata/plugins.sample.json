@@ -15,6 +15,7 @@
         "rules": [
           { "id": "slow", "label": "Answers within", "kind": "atMost", "measure": "seconds", "unit": "seconds", "default": "2" }
         ],
+        "outputs": [],
         "attachedTo": [{ "org": "acme", "unit": "app" }]
       },
       {
@@ -32,6 +33,7 @@
         "rules": [
           { "id": "no-high", "label": "No high alerts", "kind": "atMost", "measure": "high", "unit": "count", "default": "0" }
         ],
+        "outputs": [{ "id": "open", "label": "Open alerts", "unit": "count" }],
         "attachedTo": []
       },
       {
@@ -42,6 +44,7 @@
         "isOn": false,
         "settings": [],
         "rules": [],
+        "outputs": [],
         "attachedTo": []
       }
     ]

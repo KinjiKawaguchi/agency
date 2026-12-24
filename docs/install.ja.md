@@ -151,6 +151,8 @@ agency status
 2. チームの状態ディレクトリの `config.json` で、ハーネスに鍵を渡し、まず `warn` で始めます。`"runtime": { "nodeProof": { "mode": "warn", "key": "<出力された鍵>" } }`（`runtime` の設定がすでにあるときは、その中に `nodeProof` を足します）。ハーネスは `describe` に `nodeProof` を載せ、ノードは5分以内にそれを読み直して、仕事を変える呼び出しごとに証明を付け始めます。
 3. `warn` のハーネスは、証明のない呼び出しを受け付けたうえで数えます。直近1日にあれば、`M-NODE-PROOF-UNSIGNED` という指摘になります。この指摘が消えたら `"mode": "require"` にします。以後、証明のない呼び出しは 403 で断られます。読めない設定は、鍵のない `require` として扱われます。設定の間違いで、閉じるはずのものが開くことはありません。
 
+鍵とモードは、組織の定義にも書けます。署名した変更 1 回で、そのノードのすべてのチームに届きます。組織の鍵があるノードで `agency node-proof --org acme --node https://host.example --mode warn --key <出力された鍵>` を実行します（組織の定義にまだそのノードの説明がないときは `--label <名前>` を付けます。ノードの鍵を入れ替える間は `--key` を 2 回指定します。`--off` は証明を求めません）。先に、組織のすべてのノードが `orgNodeProof` に対応している必要があります。また、定義から証明の設定を読むハーネスになるまで、各ハーネスは `config.json` の設定に従います（KinjiKawaguchi/scrum-harness#528）。
+
 データディレクトリには、ノードのアカウント鍵である `account.key` ができています。
 この鍵はノードの読み取り、参加のリクエスト、組織での、署名に使う最初のブラウザの追加に署名するので、このファイルを読める人は、あなたが読めるものを読めます。
 組織のすべての版（メンバー、署名に使うブラウザやアプリ、チーム）に署名する組織の鍵は、これとは別に `~/.config/agency/root-keys/` に置かれます（組織と鍵ごとに 1 ファイルで、ファイルの所有者だけが読めます）。読み出されるのは版に署名するときだけです。
@@ -874,12 +876,13 @@ unit の形になったあとは次のコマンドを使います。
   - エージェントが動く場所では、`unit-key-create --org acme --unit dev --agent scout` がそのアカウントだけが読めるファイル（`$XDG_CONFIG_HOME/agency/agent-keys/`、git の作業ツリーの中には作りません）に鍵を作り、上のコマンドに渡す公開鍵を表示します。その OS アカウントのどのプロセスもファイルを使えるので、鍵を持つエージェントごとに別のアカウントで動かしてください。`unit-apply --org acme --unit dev --agent scout --key-file <ファイル> --file changes.json [--note "<リクエストした人の言葉>"]` は、`dev` の下の変更の一覧をそのエージェントとして署名してルートのノードに送ります。ルートのノードは印を付けるか、所有者の確認待ちとして保留したと答えます。
   - **引き戻し。** ルートのノードで `unit-take-back --org acme --unit dev [--version <n>]` を実行すると、鍵が変更できるものすべてを版 `n`（既定は、その unit の鍵が最後に署名した版の 1 つ前）に戻すと何が起きるかを示し、組織の鍵で署名して、同じ手順で `dev` とその下のすべての委任の鍵を停止します。再開は `unit-key-resume` です。`unit-key-suspend` だけなら、版を作らずに印を付けるのをやめます。ルートのノードで実行した `agent-key revoke` は、鍵がその許可と同じ委任も停止します。別のノードで実行した場合は、ルートのノードが停止または削除するまで委任が続くと表示します。
 - `dept-add`、`dept-set`、`dept-remove`、`team-add`、`team-dept`、`team-set`、`team-move`、`team-plan`、`team-remove` は、どちらの形でもそのまま使えます。unit の形では、チームを別のチームの下に置けます（`team-dept --dept <チームの id>`）。
-- `org-apply --org acme --file changes.json` は、あとの組織替えのために、変更の一覧を 1 つの版として適用します。全部か、何もしないかのどちらかで、組織が断る変更が 1 つでもあれば何も書きません。ファイルは JSON で、書かなかった項目はそのままになり、`null` で空にできます（新しい unit とエージェントには `label` が要ります。unit の `node` は、`unit-set --node` と同じく、その unit をそのノードが動かすチームにし、`null` でチームでなくします。すでにノードにあるチームは `team-move` で動かします）。
+- `org-apply --org acme --file changes.json` は、あとの組織替えのために、変更の一覧を 1 つの版として適用します。全部か、何もしないかのどちらかで、組織が断る変更が 1 つでもあれば何も書きません。ファイルは JSON で、書かなかった項目はそのままになり、`null` で空にできます（新しい unit、エージェント、まだ参加していない人には `label` が要ります。まだ参加していない人は `seats` に書き、`seat-add --unit` と `seat-set --unit` でも unit に置けます。unit の `node` は、`unit-set --node` と同じく、その unit をそのノードが動かすチームにし、`null` でチームでなくします。すでにノードにあるチームは `team-move` で動かします）。
 
   ```json
   {
     "units": [ { "id": "studio", "label": "Studio", "parent": "product", "head": "alice", "node": "https://agency.example.com" } ],
     "agents": [ { "id": "planner", "label": "Planner", "unit": "studio" } ],
+    "seats": [ { "id": "carol", "label": "Carol", "unit": "studio" } ],
     "head": "alice",
     "remove": { "units": [], "agents": [] }
   }

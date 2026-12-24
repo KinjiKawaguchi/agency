@@ -85,7 +85,7 @@ impl Inbox {
             ReadStatus::Failed(error) => Some(Failure::from(error)),
             ReadStatus::Ready => self
                 .data()
-                .and_then(InboxData::team_failure)
+                .and_then(InboxData::part_failure)
                 .map(Failure::from),
             _ => None,
         };

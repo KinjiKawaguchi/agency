@@ -3,6 +3,7 @@ package agency.android.app.desk
 import agency.android.app.admission.*
 import agency.android.app.enrollment.*
 import agency.android.app.notices.NoticeTarget
+import agency.android.app.notices.lists
 import agency.android.app.decisions.*
 import agency.android.app.talk.host.*
 import agency.android.client.inbox.*
@@ -115,6 +116,7 @@ internal class HostModel(
                     devices = if (snapshot.me.isGuest) null else node::devices,
                     destinations = (node as? DestinationsHomeNode)?.takeUnless { snapshot.me.isGuest }?.let { it::destinations },
                     plugins = (node as? PluginsHomeNode)?.takeUnless { snapshot.me.isGuest },
+                    claims = (node as? agency.android.app.admission.SeatClaimsHomeNode)?.takeUnless { snapshot.me.isGuest },
                     metrics = (node as? MetricsHomeNode)?.takeUnless { snapshot.me.isGuest })
                 readEnrollment()
                 openDecisions(active, snapshot)
@@ -144,8 +146,8 @@ internal class HostModel(
     fun noticeTapped(target: NoticeTarget) {
         val state = current.value
         if (state.address != null || state.busy) {
-            // The job may have read the change after this screen did, so the list is read again before it is shown. A home being connected is being read already.
-            if (target == NoticeTarget.HeldChanges) refresh()
+            // The job may have read the change, or the request, after this screen did, so the list is read again before it is shown. A home being connected is being read already.
+            if (target == NoticeTarget.HeldChanges || target is NoticeTarget.Request && !state.read.lists(target)) refresh()
             tappedNotice.value = target
             return
         }
@@ -357,17 +359,23 @@ internal class HostModel(
         if (entry.change != null) current.value.decisions?.session?.let {
             it.change(it.state.copy(selected = null, confirmation = null))
         }
-        current.update { it.copy(selected = entry.key, list = it.list.open(entry)) }
+        current.update { it.copy(selected = entry.key, list = it.list.open(entry), namedMissing = null) }
         openSelectedRequestToSign()
     }
 
     /** The inbox with the changes held for the owner's signature and nothing else, and no item open. */
     fun showHeldChanges() {
         current.value.decisions?.session?.let { it.change(it.state.copy(selected = null, confirmation = null)) }
-        current.update { it.copy(selected = null, askedConditions = InboxConditions(kind = InboxGroup.SIGNATURES)) }
+        current.update { it.copy(selected = null, namedMissing = null, askedConditions = InboxConditions(kind = InboxGroup.SIGNATURES)) }
     }
     fun askedConditionsShown() { current.update { it.copy(askedConditions = null) } }
-    fun back() { current.update { it.copy(selected = null, list = it.list.copy(selected = null)) } }
+    fun back() { current.update { it.copy(selected = null, list = it.list.copy(selected = null), namedMissing = null) } }
+
+    /** The inbox with no item open, saying that it does not hold the request a notice named. */
+    fun showMissing(target: NoticeTarget.Request) {
+        current.value.decisions?.session?.let { it.change(it.state.copy(selected = null, confirmation = null)) }
+        current.update { it.copy(selected = null, list = it.list.copy(selected = null), namedMissing = target) }
+    }
     fun draftChanged(draft: ItemDraft) { current.update { it.copy(drafts = it.drafts + (draft.key to draft)) } }
     fun filterTeam(key: RequestKey) {
         current.update { it.copy(selected = null, list = it.list.copy(selected = null,

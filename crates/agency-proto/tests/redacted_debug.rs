@@ -72,7 +72,8 @@ fn a_web_push_registration_does_not_print_its_endpoint_or_keys() {
 
 #[test]
 fn a_claim_input_and_an_invite_and_a_join_request_do_not_print_their_code() {
-    let claim: ClaimInput = read(json!({ "code": SECRET, "publicKey": "k", "label": "Firefox" }));
+    let claim: ClaimInput =
+        read(json!({ "code": SECRET, "publicKey": "k", "label": "Firefox", "signature": SECRET }));
     assert_redacted(&format!("{claim:?}"), &[SECRET], &["ClaimInput", "Firefox"]);
 
     let invite = Invite {

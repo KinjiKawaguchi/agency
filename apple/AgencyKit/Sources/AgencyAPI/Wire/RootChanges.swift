@@ -40,13 +40,15 @@ public struct RootChangeRef: Decodable, Equatable, Sendable {
     public let custody: [String]?
     /// What a held `unitChange` does, one change to a line, in the node's English; left out when the node gives none or one that is not a list of texts.
     public let changes: [String]?
+    /// The KPI an `addKpi` asks for; left out when the node gives none or one without a name.
+    public let newKpi: HeldNewKpi?
 
     public init(
         id: String, org: String, what: String? = nil, receivedAt: String,
         kind: String? = nil, member: String? = nil, label: String? = nil, device: String? = nil,
         unit: String? = nil, weeklyBudgetUsd: Int? = nil,
         team: String? = nil, epic: String? = nil, kpi: String? = nil, replaces: String? = nil, value: String? = nil, by: String? = nil,
-        custody: [String]? = nil, changes: [String]? = nil
+        custody: [String]? = nil, changes: [String]? = nil, newKpi: HeldNewKpi? = nil
     ) {
         self.id = id
         self.org = org
@@ -66,16 +68,15 @@ public struct RootChangeRef: Decodable, Equatable, Sendable {
         self.by = by
         self.custody = custody
         self.changes = changes
+        self.newKpi = newKpi
     }
 
-    private enum Keys: String, CodingKey { case id, org, what, receivedAt, kind, member, label, device, unit, weeklyBudgetUsd, team, epic, kpi, replaces, value, by, custody, changes }
+    private enum Keys: String, CodingKey { case id, org, what, receivedAt, kind, member, label, device, unit, weeklyBudgetUsd, team, epic, kpi, replaces, value, by, custody, changes, newKpi }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
         // Whatever the node's words name (a member's label, a device) is shown with its hidden characters as `?`.
-        func text(_ key: Keys) -> String? {
-            (try? container.decodeIfPresent(String.self, forKey: key)).flatMap { $0 }.flatMap { $0.isEmpty ? nil : NodeLabel.shown($0) }
-        }
+        func text(_ key: Keys) -> String? { container.heldText(key) }
         // A list of texts: left out unless it is a list and every entry is a text, so that a change with a line it cannot read says the node's own words.
         func texts(_ key: Keys) -> [String]? {
             guard let list = (try? container.decodeIfPresent([String].self, forKey: key)).flatMap({ $0 }), !list.isEmpty, !list.contains(where: \.isEmpty) else { return nil }
@@ -89,8 +90,44 @@ public struct RootChangeRef: Decodable, Equatable, Sendable {
             kind: text(.kind), member: text(.member), label: text(.label), device: text(.device),
             unit: text(.unit), weeklyBudgetUsd: (try? container.decodeIfPresent(Int.self, forKey: .weeklyBudgetUsd)).flatMap { $0 },
             team: text(.team), epic: text(.epic), kpi: text(.kpi), replaces: text(.replaces), value: text(.value), by: text(.by),
-            custody: texts(.custody), changes: texts(.changes)
+            custody: texts(.custody), changes: texts(.changes),
+            newKpi: (try? container.decodeIfPresent(HeldNewKpi.self, forKey: .newKpi)).flatMap { $0 }
         )
+    }
+}
+
+/// The KPI a held `addKpi` asks for, as far as an app says it: its name, what it is measured in and which way is better.
+public struct HeldNewKpi: Decodable, Equatable, Sendable {
+    public let label: String
+    /// `money`, `percent`, `count`, `ratio` or `seconds`, as the node wrote it.
+    public let unit: String?
+    /// The currency's code, for `money`.
+    public let currency: String?
+    /// `higher` or `lower`.
+    public let goodWhen: String?
+
+    public init(label: String, unit: String? = nil, currency: String? = nil, goodWhen: String? = nil) {
+        self.label = label
+        self.unit = unit
+        self.currency = currency
+        self.goodWhen = goodWhen
+    }
+
+    private enum Keys: String, CodingKey { case label, unit, currency, goodWhen }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: Keys.self)
+        guard let label = container.heldText(.label) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "A new KPI has no name."))
+        }
+        self.init(label: label, unit: container.heldText(.unit), currency: container.heldText(.currency), goodWhen: container.heldText(.goodWhen))
+    }
+}
+
+private extension KeyedDecodingContainer {
+    /// A text of a held change, with its hidden characters as `?`; none when it is left out, empty or not a text.
+    func heldText(_ key: Key) -> String? {
+        (try? decodeIfPresent(String.self, forKey: key)).flatMap { $0 }.flatMap { $0.isEmpty ? nil : NodeLabel.shown($0) }
     }
 }
 

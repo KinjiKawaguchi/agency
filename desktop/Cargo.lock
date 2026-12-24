@@ -1606,6 +1606,7 @@ dependencies = [
  "p256",
  "regex",
  "serde_json",
+ "time",
  "url",
 ]
 
@@ -1619,6 +1620,7 @@ dependencies = [
  "p256",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "windows-sys 0.59.0",
 ]
 

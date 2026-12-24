@@ -5,6 +5,7 @@ pub mod access;
 pub mod agent_keys;
 pub mod agent_unit;
 pub mod built_in_fake;
+pub mod claims;
 pub mod evaluation;
 pub mod guests;
 pub mod handoff;
@@ -162,6 +163,11 @@ impl Running {
     /// started.
     pub fn start_due_plugin_reads(&self) -> usize {
         self.opened.start_due_plugin_reads().unwrap()
+    }
+
+    /// Starts the loop that starts the due reads, as `agency serve` does.
+    pub fn start_plugin_reads(&self) {
+        self.opened.start_plugin_reads();
     }
 
     /// The node's HTTP app, to call without a socket (with a chosen peer address).
@@ -413,6 +419,7 @@ async fn node_trying_the_versions_for(
                 delivery.clone(),
                 std::time::Duration::from_secs(600),
                 std::time::Duration::from_secs(86_400),
+                Arc::new(clock.clone()),
             ))
         } else {
             Arc::new(delivery.clone())

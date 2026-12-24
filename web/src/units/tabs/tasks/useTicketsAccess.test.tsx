@@ -81,8 +81,9 @@ describe('tickets access for each org', () => {
       return path.endsWith('/tickets') && !path.includes('/acme/') ? failure(503) : node.handle(request)
     })
     await waitFor(() => expect(result.current.byOrg.get('lab')?.status).toBe('unknown'))
+    // Each org is read apart, so the failure of one says nothing of whether the other has answered.
+    await waitFor(() => expect(result.current.byOrg.get('acme')).toEqual({ status: 'available' }))
     expect(result.current).toMatchObject({ status: 'available', orgs: ['acme'] })
-    expect(result.current.byOrg.get('acme')).toEqual({ status: 'available' })
   })
 
   it('does not turn another org’s pending read into a refusal', async () => {

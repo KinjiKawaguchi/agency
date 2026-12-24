@@ -12,6 +12,7 @@ import agency.android.organization.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -58,6 +59,20 @@ class UnitPageTest {
         compose.onNodeWithText("Nothing has happened in this unit yet.").assertDoesNotExist()
         compose.runOnIdle { flows = mapOf("App" to FlowReading().answered(UnitRead.Ready(emptyPage))) }
         compose.onNodeWithText("Nothing has happened in this unit yet.").assertExists()
+    }
+    @Test fun theSeatsOfTheUnitStandUnderItsHeadAsNamesThatOpenNothingAndSayOnALongPressThatNoOneHasJoined() {
+        val chart = sample().copy(seats = listOf(ChartSeat("dan", "Dan", "Product"), ChartSeat("eve", "Eve", "App"), ChartSeat("fay", "Fay", null)))
+        compose.setContent { InboxTheme { UnitPageFrame(chart, "Product", false, {}) {} } }
+        compose.onNodeWithContentDescription("Dan, not yet joined").assertExists().assertHasNoClickAction().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithContentDescription("Eve, not yet joined").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Fay, not yet joined").assertDoesNotExist()
+        compose.onNodeWithText("Not yet joined").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Dan, not yet joined").performTouchInput { longClick() }
+        compose.onNodeWithText("Not yet joined").assertExists()
+    }
+    @Test fun aChartThatDoesNotSayTheSeatsDrawsNoSeatRow() {
+        compose.setContent { InboxTheme { UnitPageFrame(sample(), "Product", false, {}) {} } }
+        compose.onNodeWithContentDescription("not yet joined", substring = true).assertDoesNotExist()
     }
     @Test fun noAgentIsDifferentFromAnAgentWhoseStateCannotBeRead() {
         val chart = sample().copy(members = listOf(ChartMember("a", "Reviewer", ChartMemberKind.AGENT,

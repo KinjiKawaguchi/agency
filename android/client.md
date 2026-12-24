@@ -23,8 +23,9 @@
   the key. Signing uses that membership's id, including an owner-chosen device id.
   Device labels use the node's Unicode whitespace trimming, 1–80 code point limit
   and hidden-character rules; invalid labels fail locally with a specific message.
-- `NodeClient.heldApprovals()` is the owner's approval of a held root change, and is none unless `/api/me`
-  gives `rootApprovals` as a list (an older node leaves it out; a guest never has it; no capability names it).
+- `NodeClient.heldApprovals()` is the owner's approval of a held root change, and is none unless the node
+  lists `heldApprovals` or `/api/me` gives `rootApprovals` as a list (a node from before the name gives only
+  the list, an older one neither; a guest never has it).
   `terms` reads `GET /api/orgs/<org>/root-changes/<id>/approval` and `approve` sends the signed approval to
   `POST .../approve`, once, with the write token as every account write. Both texts are passed as they are:
   the signing library reads the terms and makes the approval, and this client reads neither. The handle is

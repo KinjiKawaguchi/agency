@@ -60,6 +60,7 @@ pub struct TalkView {
 
 impl EventEmitter<SignInGone> for TalkView {}
 impl EventEmitter<crate::pair::AddThisApp> for TalkView {}
+impl EventEmitter<crate::pair::SigningLost> for TalkView {}
 
 impl TalkView {
     #[cfg(test)]

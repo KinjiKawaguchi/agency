@@ -2,6 +2,8 @@
 /* Wide: the list on the left and the page of the open unit on the right. A phone shows one of them, the page once a unit is open. */
 .units-page { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .units-count { margin: 0 0 8px; color: var(--ink-2); font-size: 14px; }
+.units-seats { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; vertical-align: middle; }
+.seat-circle { flex: none; box-sizing: border-box; border: 1px dashed var(--ink-3); border-radius: 50%; }
 .units-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 32px; align-items: start; }
 .units-split[data-open] .units-list { display: none; }
 .units-split:not([data-open]) .units-detail { display: none; }
@@ -130,6 +132,7 @@ span.unit-fold { cursor: default; }
 .unit-dot.is-idle { border: 2px solid var(--ink-3); }
 .unit-dot.is-away { background: var(--idle); }
 .unit-dot.is-loading { background: var(--hover); }
+.unit-seat { color: var(--ink-2); }
 .unit-person-name { padding: 0; border: none; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .unit-person-name:hover { text-decoration: underline; }
 .unit-person-name[aria-current='true'] { font-weight: 700; }

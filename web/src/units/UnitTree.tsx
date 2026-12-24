@@ -5,6 +5,7 @@ import { useFolding } from './foldState'
 import type { PersonState } from '../api/teamview'
 import { Face } from '../people/Face'
 import { TalkToOrgAgent } from '../talk/TalkTo'
+import { SeatCircle } from './SeatCircle'
 import type { AgentStates } from './useAgentStates'
 import { INDENT, PAGE, firstVisible, rowsOf, shiftOf, stackOf, treeOf, type UnitTree as Tree } from './unitModel'
 import './units.css'
@@ -15,8 +16,8 @@ import '../i18n/areas/unitPlugins'
 /** From this level on, a row says its level, since the steps no longer say it (the tree slides left as it is read). */
 const SAYS_LEVEL_FROM = 4
 
-/** A "show more" row stands in its parent and a person is under their unit, so the way of both includes that unit; a unit's own row stacks only what is above it. */
-const isOnItsUnitsWay = (row: HTMLElement): boolean => row.dataset.more !== undefined || row.dataset.person !== undefined
+/** A "show more" row stands in its parent, and a person and a seat are under their unit, so the way of each includes that unit; a unit's own row stacks only what is above it. */
+const isOnItsUnitsWay = (row: HTMLElement): boolean => row.dataset.more !== undefined || row.dataset.person !== undefined || row.dataset.seat !== undefined
 
 /**
  * What an agent is doing, as a dot: working is filled green, idle is a ring, not running is grey. A state the team did not give, or does not know, has no dot
@@ -171,6 +172,22 @@ export function UnitTree({ org, chart, selected, onSelect, onOpenPerson, openedP
                   </button>
                 </span>
                 {member.kind === 'agent' ? <TalkToOrgAgent org={org} member={member.id} className="unit-talk" /> : null}
+              </div>
+            )
+          }
+          if (row.kind === 'seat') {
+            const { seat } = row
+            // stand-in-ok(routing): the unit a row of the tree is under, for the layout to read back; a seat placed in no unit is under none.
+            const underUnit = row.unit ?? ''
+            // A seat has nothing to open: its name, and that no one has joined it, on hover and to a screen reader.
+            return (
+              <div key={`seat-${seat.id}`} className="unit-row" style={style} data-row="" data-depth={row.depth} data-unit={underUnit} data-seat={seat.id}>
+                <span className="unit-fold" />
+                <span className="unit-person unit-seat" title={text.notJoined}>
+                  <SeatCircle size={28} />
+                  <span className="unit-name" aria-hidden="true">{seat.label}</span>
+                  <span className="sr-only">{text.seatLabel(seat.label)}</span>
+                </span>
               </div>
             )
           }

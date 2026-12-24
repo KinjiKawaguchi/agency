@@ -3,6 +3,7 @@ import type { KpiSeries, Outcomes } from '../../../api/outcomesApi'
 import { useI18n } from '../../../i18n'
 import { IconButton } from '../../../icons/IconButton'
 import { formatKpiValue } from '../results/format'
+import { KpiGap } from '../results/KpiGap'
 import { Skeleton } from '../../../shared/Skeleton'
 import { ResultsTrend } from '../results/ResultsTrend'
 import type { Goal } from './goalModel'
@@ -13,6 +14,7 @@ import '../../../i18n/areas/unitTargetEditor'
 import '../../../i18n/areas/outcomes'
 import '../../../i18n/areas/durationUnits'
 import '../../../i18n/areas/unitResults'
+import '../../../i18n/areas/unitPlugins'
 
 /** What is known of the numbers: asked, answered, not the viewer's to read (said nowhere), or failed (said once, above). */
 export type Numbers = { state: 'loading' } | { state: 'ready'; outcomes: Outcomes } | { state: 'none' } | { state: 'failed' }
@@ -78,9 +80,11 @@ function Course({ kpi, numbers }: { kpi: string; numbers: Numbers }) {
   const series = numbers.outcomes.series.find((one) => one.kpi.id === kpi)
   if (series === undefined) return null
   const latest = series.points.at(-1)
-  if (latest === undefined) return <p className="muted">{t.unitResults.noNumber}</p>
+  const gap = <KpiGap series={series} words={t.unitPlugins.panel} />
+  if (latest === undefined) return <>{gap}<p className="muted">{t.unitResults.noNumber}</p></>
   return (
     <div className="unit-goal-course">
+      {gap}
       <p className="muted unit-goal-whole">{t.unitGoal.wholeOrg}</p>
       <p className="unit-goal-value">{formatKpiValue(latest.value, series.kpi, locale, t.durationUnits)}</p>
       <p className="muted unit-goal-date">{t.outcomes.lastNumberIn(fmt.shortDate(latest.date))}</p>

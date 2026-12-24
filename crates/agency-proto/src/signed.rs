@@ -34,6 +34,8 @@ pub enum Kind {
     HeldApproval,
     /// A reader's `PASS` on one commit of a pull request (`verdict::Verdict`, agency#4354).
     Verdict,
+    /// A browser's redeem of a claim link, signed by the device key it sends (`claim::redeem_text`).
+    ClaimRedeem,
 }
 
 impl Kind {
@@ -53,6 +55,7 @@ impl Kind {
             Self::RootApproval => "agency/v1/root-approval\n",
             Self::HeldApproval => "agency/v1/held-approval\n",
             Self::Verdict => "agency/v1/verdict\n",
+            Self::ClaimRedeem => "agency/v1/claim-redeem\n",
         }
     }
 

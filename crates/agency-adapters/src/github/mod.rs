@@ -3,15 +3,17 @@ mod cache;
 mod gh;
 mod memo;
 mod pulls;
+mod read_at;
 mod repo;
 mod runs;
 
 use agency_core::config::{is_host_name, DeliverySite};
 use agency_core::delivery::DeliveryFacts;
-use agency_core::ports::{Behind, DeliveryError, DeliverySource, RepoFacts};
+use agency_core::ports::{Behind, DeliveryError, DeliverySource, OpenIssues, RepoFacts};
 use agency_proto::clock::OffsetDateTime;
 use agency_proto::evaluation::split_repository;
 use async_trait::async_trait;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 pub use cache::CachedDelivery;
@@ -114,6 +116,40 @@ impl DeliverySource for GithubDelivery {
         repo::repo_facts(self.gh.as_ref(), &repo, since, request_label)
             .await
             .map_err(|error| fail(host, error))
+    }
+
+    async fn releases_published_within(
+        &self,
+        _wait: std::time::Duration,
+    ) -> Result<BTreeMap<String, OffsetDateTime>, DeliveryError> {
+        repo::releases_published(self.gh.as_ref())
+            .await
+            .map_err(|error| fail(None, error))
+    }
+
+    async fn open_issues(
+        &self,
+        site: &DeliverySite,
+        opened_before: OffsetDateTime,
+    ) -> Result<OpenIssues, DeliveryError> {
+        let each: Vec<DeliverySite> = site
+            .repos
+            .iter()
+            .map(|one| {
+                let each = DeliverySite::new(vec![one.clone()]);
+                match &site.host {
+                    Some(host) => each.with_host(host),
+                    None => each,
+                }
+            })
+            .collect();
+        let repos = each
+            .iter()
+            .map(|one| single_repo(one).map(|(host, owner, name)| Repo { host, owner, name }))
+            .collect::<Result<Vec<_>, _>>()?;
+        repo::open_issues(self.gh.as_ref(), &repos, opened_before)
+            .await
+            .map_err(|error| fail(site.host.as_deref(), error))
     }
 
     async fn behind(&self, site: &DeliverySite, tag: &str) -> Result<Behind, DeliveryError> {

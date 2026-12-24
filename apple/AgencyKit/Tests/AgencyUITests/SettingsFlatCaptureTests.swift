@@ -50,6 +50,8 @@ struct SettingsFlatCaptureTests {
     /// The screen of each row that the package holds, with what it needs.
     private func page(_ name: String) -> AnyView {
         switch name {
+        case "account": AnyView(AccountSettingsPage(account: .named("Alice")))
+        case "account-unread": AnyView(AccountSettingsPage(account: .unread))
         case "confirm": AnyView(ConfirmationSettingsPage(confirmation: DecisionConfirmation()))
         case "notice":
             AnyView(NoticeSettingsPage(
@@ -102,7 +104,7 @@ struct SettingsFlatCaptureTests {
         return longest
     }
 
-    @Test("the screens of the rows have no card fill and no frame at either edge of a block, on every device, light and dark", arguments: ["confirm", "notice", "voice"])
+    @Test("the screens of the rows have no card fill and no frame at either edge of a block, on every device, light and dark", arguments: ["account", "account-unread", "confirm", "notice", "voice"])
     func noFrameNoFill(row: String) {
         for device in Self.devices {
             for scheme in Self.schemes {

@@ -96,6 +96,12 @@ pub fn answer(reads: &[RepositoryRead], now: OffsetDateTime) -> ReadAnswer {
             ja: parts(reads, now, Tongue::Japanese),
         }),
         measures: measures(reads, now),
+        numbers: vec![],
+        unread: vec![],
+        nothing_to_count: vec![],
+        counted_elsewhere: vec![],
+        no_team_or_repository: vec![],
+        shared_repository: vec![],
     }
 }
 

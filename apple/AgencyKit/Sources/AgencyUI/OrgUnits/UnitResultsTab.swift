@@ -94,7 +94,7 @@ private struct MoveLine: View {
 
     var body: some View {
         if let word = move.toneWord {
-            (Text(move.sentence) + Text(" ") + Text(word).bold().foregroundStyle(move.tone == .better ? Color.green : Theme.danger)).font(.caption).foregroundStyle(.secondary).wrapping()
+            (Text(move.sentence) + Text(" ") + Text(Ja.Outcomes.whole(word)).bold().foregroundStyle(move.tone == .better ? Color.green : Theme.danger)).font(.caption).foregroundStyle(.secondary).wrapping()
         } else {
             Text(move.sentence).font(.caption).foregroundStyle(.secondary).wrapping()
         }
@@ -106,9 +106,13 @@ struct KpiCourse: View {
     let row: UnitResults.Row
     /// How the number moved from the one before the period, between the number and its course; the goal tab leaves it out.
     var move: UnitResults.Row.Move?
+    /// Whose numbers these are, above the number; the results tab says it once for all of them.
+    var caption: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if let sourceGap = row.sourceGap { Text(sourceGap).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+            if let caption { Text(caption).font(.caption).foregroundStyle(.secondary) }
             figure
             if let move { MoveLine(move: move) }
             trend

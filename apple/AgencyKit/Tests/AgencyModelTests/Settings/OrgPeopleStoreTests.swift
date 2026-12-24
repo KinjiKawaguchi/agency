@@ -70,6 +70,20 @@ struct OrgPeopleStoreTests {
         #expect(!none.isOffered)
     }
 
+    @Test("this node is said to hold the offered orgs, by name and in the node's order, one whose read failed among them, and no other")
+    func heldOrgs() async throws {
+        let source = ScriptedPeople()
+        source.set("a", people: .success(try people("a", labels: ["X"])))
+        source.set("down", people: .failure(NodeError.http(status: 503, message: nil)))
+        source.set("refused", people: .failure(NodeError.http(status: 403, message: nil)))
+        let store = OrgPeopleStore(source: source)
+        #expect(store.heldOrgs.isEmpty)
+        await store.refresh(orgs: [try ref("down"), try ref("other", isRoot: false), try ref("refused"), try ref("a")])
+        #expect(store.heldOrgs == ["Org down", "Org a"])
+        #expect(Ja.Settings.Members.heldOrgs(["Acme", "Lab"]) == "Acme と Lab")
+        #expect(Ja.Settings.Members.heldOrgs(["a"]) == "a" && Ja.Settings.Members.heldOrgs(["a", "b", "c"]) == "a、b、c")
+    }
+
     @Test("the agents are counted only from a chart written in units, and are not known, which is not 0, when the chart cannot be read")
     func agents() async throws {
         let source = ScriptedPeople()

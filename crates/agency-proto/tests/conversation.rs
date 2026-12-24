@@ -384,6 +384,7 @@ fn a_view_carries_the_definition_only_when_the_node_gives_one() {
         figures: None,
         needs_members_below: None,
         tickets_elsewhere: None,
+        tickets_elsewhere_left_out: None,
     };
     let wire =
         serde_json::to_value(RuntimeRequest::new(id("acme"), id("app"), plain.clone())).unwrap();
@@ -400,6 +401,7 @@ fn a_view_carries_the_definition_only_when_the_node_gives_one() {
         figures: None,
         needs_members_below: None,
         tickets_elsewhere: None,
+        tickets_elsewhere_left_out: None,
     };
     let wire =
         serde_json::to_value(RuntimeRequest::new(id("acme"), id("app"), handed.clone())).unwrap();

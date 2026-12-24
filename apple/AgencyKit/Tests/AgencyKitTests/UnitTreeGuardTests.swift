@@ -16,6 +16,13 @@ struct UnitTreeGuardTests {
     static let required: [(file: String, code: String, why: String)] = [
         ("UnitsPage.swift", "let rows = UnitLayout.rows(", "the rows are the model's: the slide, the stack and the 20 at a time are tested there"),
         ("UnitsPage.swift", "of: tree, folded: folded[org, default: []], limits: limits[org, default: [:]],", "the rows are of what the viewer folded and asked to see more of, kept by org"),
+        ("UnitsPage.swift", "members: { grouped[$0, default: []] }, seats: { seats[$0, default: []] }", "the seats no one has taken are rows of the tree"),
+        ("UnitsPage.swift", "if let seats = UnitSeats.count(in: chart) { SeatCount(count: seats) }", "the count of seats is drawn only where the node says of some"),
+        ("UnitTreeView.swift", "case .seat(let seat, let depth): UnitSeatRow(seat: seat, depth: depth)", "a seat's row is drawn, and is handed nothing to open"),
+        ("UnitSeatViews.swift", "SeatCircle(diameter: 20) Text(seat.label)", "a seat's row is the dashed circle and the name"),
+        ("UnitSeatViews.swift", ".frame(minHeight: Theme.minTarget) .tooltip(Ja.OrgUnits.notJoined)", "the long press of a seat's row has a target of 44 points"),
+        ("UnitSeatViews.swift", ".tooltip(Ja.OrgUnits.notJoined) .accessibilityElement(children: .ignore) .accessibilityLabel(Ja.OrgUnits.seatLabel(seat.label))", "what the circle means is the row's tooltip and what the screen reader says"),
+        ("UnitSeatViews.swift", ".tooltip(Ja.OrgUnits.notJoined) .accessibilityElement(children: .ignore) .accessibilityLabel(Ja.OrgUnits.seatsCount(count))", "the count of seats says what it counts in the same two ways"),
         ("UnitsPage.swift", "if !now.insert(unit).inserted { now.remove(unit) }", "a unit that is folded is opened by the same tap"),
         ("UnitsPage.swift", "now[unit, default: UnitLayout.page] += UnitLayout.page", "each ask for more adds one page of children"),
         ("UnitsPage.swift", "let states = store.memberStates(of: org)", "what the teams' views say is read once for the tree and the state tab alike"),
@@ -75,6 +82,13 @@ struct UnitTreeGuardTests {
         ("UnitsPage.swift", "isMarked: { plugins?.isMarked($0, in: org) == true },", "the tree marks a unit with \"!\" when the node says it is marked, and never by counting broken rules"),
         ("UnitsPage.swift", "plugins: pluginsScope(org: org, unit: unit.id, tree: tree),", "the 状態 tab draws the plugins of the unit"),
         ("UnitStateTab.swift", "if let plugins { UnitPluginPanels(store: plugins.store, org: plugins.org, unit: plugins.unit, label: plugins.label) }", "the plugin panels are drawn on the 状態 tab for the unit whose page it is"),
+        ("UnitStateTab.swift", "if let custody { UnitTalkCustody(scope: custody) } Text(Ja.UnitState.title).font(.headline)", "who may write to the team is above 「いまの動き」"),
+        ("UnitStateTab.swift", ".polling(id: custody?.org) { if let custody { await custody.store.refresh(org: custody.org) } }", "what waits for the root key is read again while the tab is open, and anew for another org"),
+        ("UnitsPage.swift", "guard let custody = unitPage.talkCustody, let team = unit.team, store.orgs.contains(where: { $0.id == org && $0.isRoot }) else { return nil }", "who may write is offered only for a team, in an org whose root key this node holds"),
+        ("UnitsPage.swift", "custody: custodyScope(org: org, unit: unit),", "the 状態 tab is given the team whose writers it says"),
+        ("UnitTalkCustody.swift", "if standing != .hidden {", "nothing is drawn for a viewer who is not the owner or a node that does not take the change"),
+        ("UnitTalkCustody.swift", "if was, !now { scope.onChartStale() }", "a change that stopped waiting reads the chart again, which says whether it was made"),
+        ("UnitTalkCustody.swift", "if case .changed = answer { scope.onChartStale() }", "a change the key signed at once reads the chart again"),
         ("UnitGoalTab.swift", "case .empty: if rules.isEmpty { GoalEmpty() }", "a unit with no target that has rules to keep is not said to have no goal"),
         ("UnitGoalTab.swift", "if let plugins, !rules.isEmpty { PluginRulesSection(rules: rules, hasTargets: content != .empty, label: plugins.label) }", "the rules the unit's plugins keep are drawn on the 目標 tab, apart from the targets"),
         ("UnitTreeRows.swift", "if isMarked { RuleMark() }", "the mark is beside the name of a marked unit"),
@@ -229,6 +243,14 @@ struct UnitTreeGuardTests {
         #expect(missing.isEmpty, Comment(rawValue: missing.joined(separator: "\n")))
     }
 
+    @Test("a seat's row opens nothing")
+    func seatsOpenNothing() throws {
+        let code = try Self.code("UnitSeatViews.swift")
+        for forbidden in ["Button", "onTapGesture", "NavigationLink"] {
+            #expect(!code.contains(forbidden), "UnitSeatViews.swift has \(forbidden): a seat has no page")
+        }
+    }
+
     @Test("a row of a person or an agent carries no role or affiliation tag, as on the web")
     func noRoleTags() throws {
         for file in ["UnitTreeRows.swift", "UnitTreeView.swift", "UnitsPage.swift"] {
@@ -249,7 +271,7 @@ struct UnitTreeGuardTests {
 
     @Test("no state stands in for one the node did not give, and no zero for a count the node did not")
     func noStandIns() throws {
-        for file in ["UnitsPage.swift", "UnitTreeView.swift", "UnitTreeRows.swift", "UnitStateTab.swift", "UnitParticipantsView.swift", "UnitTasksTab.swift", "UnitTaskRows.swift", "UnitTaskBoard.swift", "UnitTaskDetailView.swift", "TaskIcons.swift"] {
+        for file in ["UnitsPage.swift", "UnitTreeView.swift", "UnitTreeRows.swift", "UnitSeatViews.swift", "UnitStateTab.swift", "UnitParticipantsView.swift", "UnitTasksTab.swift", "UnitTaskRows.swift", "UnitTaskBoard.swift", "UnitTaskDetailView.swift", "TaskIcons.swift"] {
             let code = try Self.code(file)
             // The geometry of the tree's scrolling is not a value of the node, so `UnitTreeView` may default a measure to 0.
             let banned = ["?? .idle", "?? .working", "?? .away"] + (file == "UnitTreeView.swift" ? [] : ["?? 0", "|| 0"])

@@ -27,6 +27,7 @@ mod logs_cli;
 mod mcp_cli;
 mod member_cli;
 mod metrics_cli;
+mod node_proof_cli;
 mod org_cli;
 mod org_forget_cli;
 mod outcome_cli;
@@ -125,6 +126,7 @@ enum Command {
     OutcomeList(outcome_cli::OutcomeList),
     KpiAdd(kpi_cli::KpiAdd),
     KpiSet(kpi_cli::KpiSet),
+    NodeProof(node_proof_cli::NodeProofSet),
     KpiRemove(kpi_cli::KpiRemove),
     PlanAim(kpi_cli::PlanAim),
     PlanUnaim(kpi_cli::PlanUnaim),
@@ -333,6 +335,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::OutcomeList(args) => outcome_cli::outcome_list(&node, args)?,
         Command::KpiAdd(args) => kpi_cli::kpi_add(&node, args)?,
         Command::KpiSet(args) => kpi_cli::kpi_set(&node, args)?,
+        Command::NodeProof(args) => node_proof_cli::node_proof(&node, args)?,
         Command::KpiRemove(args) => kpi_cli::kpi_remove(&node, args)?,
         Command::PlanAim(args) => kpi_cli::plan_aim(&node, args)?,
         Command::PlanUnaim(args) => kpi_cli::plan_unaim(&node, args)?,

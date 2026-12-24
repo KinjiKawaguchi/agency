@@ -95,18 +95,23 @@ impl Inbox {
         match result
             .and_then(|snapshot| InboxData::from_snapshot(&self.account, snapshot, root_title))
         {
-            // A read that missed a team does not replace one that read every team: that team's rows would go.
+            // A read that missed a team does not replace one that read every team: that team's rows would go. The log
+            // it got is told to the rows that stay.
             Ok(data) if self.data().is_some_and(InboxData::is_complete) && !data.is_complete() => {
                 Self {
                     status: ReadStatus::Failed(
                         data.team_failure().unwrap_or(Error::InvalidResponse),
                     ),
                     pending: None,
+                    data: match (self.data(), data.log()) {
+                        (Some(held), Some(log)) => Some(Arc::new(held.told_of(log))),
+                        _ => self.data.clone(),
+                    },
                     ..self.clone()
                 }
             }
             Ok(data) => Self {
-                data: Some(Arc::new(data)),
+                data: Some(Arc::new(data.after(self.data()))),
                 status: ReadStatus::Ready,
                 pending: None,
                 ..self.clone()

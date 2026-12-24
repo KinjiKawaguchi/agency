@@ -258,7 +258,8 @@ describe('the budget change sheet', () => {
   })
   it('shows a previously held change only for this org and unit, in the approved Japanese words', async () => {
     show({ locale: 'ja', held: [pending(800)] })
-    expect(await screen.findByRole('status')).toHaveTextContent('週次予算を $800 にする変更が、組織の鍵の署名を待っています。署名されるまで、今の $50 のままです。')
+    // What stands in for the code while it loads is a status too, so the words are waited for and not the first status.
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('週次予算を $800 にする変更が、組織の鍵の署名を待っています。署名されるまで、今の $50 のままです。'))
   })
   it('does not confuse another unit or org’s held change with this one', async () => {
     show({ held: [{ ...pending(800), org: 'other' }, { ...pending(800), unit: 'product' }, { ...pending(800), kind: 'setTarget' }] })

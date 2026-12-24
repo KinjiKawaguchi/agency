@@ -4,7 +4,7 @@
 //! `agency_core::plugins`.
 use super::{json_body, parse_id, respond, ClientApi, Route, Shared};
 use agency_core::plugins;
-use agency_proto::plugin::{Language, PluginAttachInput, MIN_KEY_CHARS};
+use agency_proto::plugin::{KpiSourceInput, Language, PluginAttachInput, MIN_KEY_CHARS};
 use axum::body::Bytes;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
@@ -19,6 +19,8 @@ const ON: &str = "/api/plugins/{plugin}/on";
 const OFF: &str = "/api/plugins/{plugin}/off";
 const ATTACHMENT: &str = "/api/orgs/{org}/units/{unit}/plugins/{plugin}";
 const ORG_PLUGINS: &str = "/api/orgs/{org}/plugins";
+const ORG_KPI_SOURCES: &str = "/api/orgs/{org}/kpi-sources";
+const KPI_SOURCE: &str = "/api/orgs/{org}/kpis/{kpi}/source";
 const UNIT_PLUGINS: &str = "/api/orgs/{org}/units/{unit}/plugins";
 const OWNER_ONLY: &str = "only the node's owner reads and changes its plugins";
 
@@ -30,6 +32,9 @@ pub(super) const ROUTES: &[Route] = &[
     Route::delete(ATTACHMENT).owner_only(OWNER_ONLY),
     Route::get(ORG_PLUGINS).owner_only(OWNER_ONLY),
     Route::get(UNIT_PLUGINS).owner_only(OWNER_ONLY),
+    Route::get(ORG_KPI_SOURCES).owner_only(OWNER_ONLY),
+    Route::put(KPI_SOURCE).owner_only(OWNER_ONLY),
+    Route::delete(KPI_SOURCE).owner_only(OWNER_ONLY),
 ];
 
 pub(super) fn routes() -> Router<Arc<ClientApi>> {
@@ -40,6 +45,8 @@ pub(super) fn routes() -> Router<Arc<ClientApi>> {
         .route(ATTACHMENT, put(put_attachment).delete(delete_attachment))
         .route(ORG_PLUGINS, get(get_org_plugins))
         .route(UNIT_PLUGINS, get(get_unit_plugins))
+        .route(ORG_KPI_SOURCES, get(get_kpi_sources))
+        .route(KPI_SOURCE, put(put_kpi_source).delete(delete_kpi_source))
 }
 
 /// Whether the variable `env` of the node's process holds a key: set, and long enough to be passed.
@@ -102,6 +109,40 @@ async fn delete_attachment(
 async fn get_org_plugins(api: Shared, Path(org): Path<String>) -> Response {
     match parse_id(&org) {
         Ok(org) => respond(plugins::org_plugins(&api.node, &org)),
+        Err(error) => respond::<()>(Err(error)),
+    }
+}
+
+async fn get_kpi_sources(api: Shared, Path(org): Path<String>) -> Response {
+    match parse_id(&org) {
+        Ok(org) => respond(plugins::kpi_sources(&api.node, &org)),
+        Err(error) => respond::<()>(Err(error)),
+    }
+}
+
+async fn put_kpi_source(
+    api: Shared,
+    Path((org, kpi)): Path<(String, String)>,
+    bytes: Bytes,
+) -> Response {
+    let parsed = (|| {
+        let input: KpiSourceInput = json_body(&bytes, "KPI source")?;
+        Ok((parse_id(&org)?, parse_id(&kpi)?, input))
+    })();
+    match parsed {
+        Ok((org, kpi, input)) => respond(plugins::link_kpi(&api.node, &org, &kpi, input).await),
+        Err(error) => respond::<()>(Err(error)),
+    }
+}
+
+async fn delete_kpi_source(api: Shared, Path((org, kpi)): Path<(String, String)>) -> Response {
+    let parsed = (|| Ok((parse_id(&org)?, parse_id(&kpi)?)))();
+    let (org, kpi) = match parsed {
+        Ok(parsed) => parsed,
+        Err(error) => return respond::<()>(Err(error)),
+    };
+    match plugins::unlink_kpi(&api.node, &org, &kpi).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(error) => respond::<()>(Err(error)),
     }
 }

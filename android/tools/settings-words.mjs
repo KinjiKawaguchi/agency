@@ -13,7 +13,7 @@ for (const language of ['en', 'ja']) {
   const { settingsScreen: words } = await import(new URL(`../../web/src/i18n/${language}/settingsScreen.ts`, import.meta.url))
   const { members } = await import(new URL(`../../web/src/i18n/${language}/members.ts`, import.meta.url))
   const { history } = await import(new URL(`../../web/src/i18n/${language}/history.ts`, import.meta.url))
-  const { time } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
+  const { time, app } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
   const { notices } = await import(new URL(`../../web/src/i18n/${language}/notices.ts`, import.meta.url))
   const { settingsPlugins: plugins } = await import(new URL(`../../web/src/i18n/${language}/settingsPlugins.ts`, import.meta.url))
   const { inbox } = await import(new URL(`../../web/src/i18n/${language}/inbox.ts`, import.meta.url))
@@ -56,10 +56,11 @@ for (const language of ['en', 'ja']) {
     'members.agents': 'エージェント',
     'members.agentsCount': '{count} 体',
     'members.agentsPointer': '組織の画面で見る',
+    'members.unitsUnread': '単位を読み込めませんでした。',
     'members.nodes': 'ノード',
     'members.runsTeamsOnly': 'チームを動かすだけ',
     'appNotices.always': '常時接続',
-    'appNotices.alwaysAbout': 'オンの間、ホームノードを約 30 秒ごとに確かめて、早く知らせます。電池を多く使います。端末が眠っている間や、端末がこの接続を止めたときは、遅れます。',
+    'appNotices.alwaysAbout': 'オンの間、ホームノードを約 30 秒ごとに確かめて、早く知らせます。電池を多く使います。端末が眠っている間や、端末がこの接続を止めたときは、遅れます。オンの間は、端末がロックされていても確かめます。',
   } : {
     'devices.thisDevice': 'this device',
     'devices.remove.joinTwo': ' and ',
@@ -78,6 +79,7 @@ for (const language of ['en', 'ja']) {
     'members.agents': 'Agents',
     'members.agentsCount': 'Agents: {count}',
     'members.agentsPointer': 'See in Organization',
+    'members.unitsUnread': 'Could not load the units.',
     'members.nodes': 'Nodes',
     'members.runsTeamsOnly': 'Runs teams only',
     'rows.appNotices': 'Notifications of this app',
@@ -90,7 +92,7 @@ for (const language of ['en', 'ja']) {
     'appNotices.systemOff': 'Notifications are off in Android settings. Until you turn them on, the app cannot tell you anything while it is closed.',
     'appNotices.openSettings': 'Open settings',
     'appNotices.always': 'Always connected',
-    'appNotices.alwaysAbout': 'While on, the app checks your home node about every 30 seconds and tells you sooner. It uses more battery. It is slower while the device is asleep or when the device stops this connection.',
+    'appNotices.alwaysAbout': 'While on, the app checks your home node about every 30 seconds and tells you sooner. It uses more battery. It is slower while the device is asleep or when the device stops this connection. While on, it checks also while the device is locked.',
   }
   const { metrics } = await import(new URL(`../../web/src/i18n/${language}/metrics.ts`, import.meta.url))
   // The node's speed row: the web's words for what the node measured; the row's own line is the first half of the web's (the owner's answer to xweg: Android measures nothing of its own).
@@ -138,6 +140,9 @@ for (const language of ['en', 'ja']) {
     'members.noTopics': members.noTopics,
     'members.answeredBy': members.answeredBy('{names}'),
     'members.ownerAnswers': members.ownerAnswers,
+    // The claim link and the waiting claims (agency#5552): the web's words.
+    ...Object.fromEntries(Object.entries(members.claims).map(([key, text]) => [`members.claims.${key}`, text])),
+    ...Object.fromEntries(Object.entries(members.link).map(([key, text]) => [`members.link.${key}`, text])),
     'rows.history': words.rows.history,
     'about.history': words.about.history,
     'history.version': history.version('{number}'),
@@ -177,6 +182,9 @@ for (const language of ['en', 'ja']) {
     'notices.kinds.browser': notices.destinations.kinds.browser,
     'notices.kinds.app': notices.destinations.kinds.app,
     'notices.registered': notices.destinations.registered('{when}'),
+    // The node's refusals of an address, in the web's words.
+    'members.link.emailIsOwner': app.writeRefusal.claimEmailIsOwner,
+    'members.link.emailIsGuest': app.writeRefusal.claimEmailIsGuest,
     'members.held': members.held,
     'members.heldLead': members.heldLead,
     'members.noneHeld': members.noneHeld,
@@ -283,6 +291,9 @@ for (const language of ['en', 'ja']) {
       'root.setUnitBudget': rootChanges.held.setUnitBudget('{unit}', '{usd}'),
       'root.changeUnitBudget': rootChanges.held.changeUnitBudget('{unit}', '{from}', '{to}'),
       'root.clearUnitBudget': rootChanges.held.clearUnitBudget('{unit}', '{usd}'),
+      'root.addKpi': rootChanges.held.addKpi('{kpi}', '{unit}', '{better}'),
+      ...Object.fromEntries(Object.entries(rootChanges.held.kpiUnits).map(([unit, word]) => [`root.kpiUnit.${unit}`, word])),
+      ...Object.fromEntries(Object.entries(rootChanges.held.kpiBetter).map(([way, word]) => [`root.kpiBetter.${way}`, word])),
       'root.talkWithBrowsers': rootChanges.held.talkWithBrowsers('{team}'),
       'root.talkWithHardwareOnly': rootChanges.held.talkWithHardwareOnly('{team}'),
       'root.unitChange': rootChanges.held.unitChange('{agent}', '{unit}', '{changes}'),

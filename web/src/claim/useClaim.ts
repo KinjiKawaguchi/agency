@@ -3,6 +3,7 @@ import { useApi } from '../api/context'
 import { ApiError, type ApiClient } from '../api/client'
 import { SignInExpiredError } from '../api/session'
 import { writeFailureKind } from '../api/writeFailure'
+import { claimRedeemText } from '../device/signing'
 import { useSettledDeviceKey, type DeviceKeyState } from '../device/useDeviceKey'
 import { useI18n } from '../i18n'
 import { forgetClaimCode, takeClaimCode } from './claimCode'
@@ -93,7 +94,13 @@ async function claim({ current }: Needs): Promise<ClaimView> {
   }
   const key = await current.settledKey()
   if (key.status !== 'ready') return key.status === 'failed' ? { step: 'failed', problem: 'key-failed', reason: key.reason } : { step: 'unsupported' }
-  return current.api.calls(claimCalls).redeemClaim({ code, publicKey: key.key.publicKey, label: current.label }).then((claimed) => {
+  let signature: string
+  try {
+    signature = await key.key.sign(claimRedeemText(code))
+  } catch (error) {
+    return { step: 'failed', problem: 'key-failed', reason: error instanceof Error ? error.message : String(error) }
+  }
+  return current.api.calls(claimCalls).redeemClaim({ code, publicKey: key.key.publicKey, label: current.label, signature }).then((claimed) => {
     forgetClaimCode()
     return stepOf(claimed, key.key.pairingCode)
   }, failed)

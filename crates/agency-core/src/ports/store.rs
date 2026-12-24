@@ -7,6 +7,7 @@ use crate::error::Result;
 use crate::invites::InviteRecord;
 use crate::outbox::Parcel;
 use crate::peer_about::PeerAbout;
+use crate::releases::ReleaseBook;
 use crate::views::Replica;
 use crate::web_push::WebSubscription;
 use agency_proto::applied_decisions::AppliedDecision;
@@ -370,6 +371,16 @@ pub trait AboutStore {
     fn save_peer_abouts(&self, org: &Id, abouts: &BTreeMap<String, PeerAbout>) -> Result<()>;
 }
 
+/// What this node keeps of Agency's releases (`releases`): empty when nothing is kept, and an error naming the file when
+/// what is kept cannot be read.
+pub trait ReleaseStore {
+    fn release_book(&self) -> Result<ReleaseBook>;
+    fn save_release_book(&self, book: &ReleaseBook) -> Result<()>;
+    /// When GitHub published each release, by release.
+    fn release_dates(&self) -> Result<BTreeMap<String, String>>;
+    fn save_release_dates(&self, dates: &BTreeMap<String, String>) -> Result<()>;
+}
+
 /// The accounts this node has taken a read from that names it (`read_auth`), kept in the data directory so that a
 /// restart does not forget them: once an account's node signs reads that way, this node takes no read that
 /// names no node from it.
@@ -452,6 +463,10 @@ pub trait PluginStore {
     /// act again on every open breaking.
     fn rule_breakings(&self) -> Result<crate::plugins::breakings::RuleBreakings>;
     fn save_rule_breakings(&self, record: &crate::plugins::breakings::RuleBreakings) -> Result<()>;
+    /// Which plugin output each linked KPI takes its numbers from: none when none was ever kept, and an error when
+    /// one is kept that cannot be read, which must never be written over.
+    fn kpi_sources(&self) -> Result<crate::plugins::KpiSources>;
+    fn save_kpi_sources(&self, sources: &crate::plugins::KpiSources) -> Result<()>;
 }
 
 pub trait Store:
@@ -471,6 +486,7 @@ pub trait Store:
     + OutcomeStore
     + ShipLedger
     + AboutStore
+    + ReleaseStore
     + BoundReaderStore
     + ClientsSeenStore
     + OwnOriginStore
@@ -499,6 +515,7 @@ impl<
             + OutcomeStore
             + ShipLedger
             + AboutStore
+            + ReleaseStore
             + BoundReaderStore
             + ClientsSeenStore
             + OwnOriginStore

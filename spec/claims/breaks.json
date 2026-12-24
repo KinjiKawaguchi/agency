@@ -74,8 +74,8 @@
     "break": "a held confirmation is signed for a key that is a member's already (the check when the root signs leaves it out)",
     "edits": [
       [
-        "IF CanHost(h.l, h.k) /\\ ~KeyIsMember(h.k)",
-        "IF CanHost(h.l, h.k)"
+        "IF Waiting(h.l, h.k) # {} /\\ ~KeyIsMember(h.k)",
+        "IF Waiting(h.l, h.k) # {}"
       ]
     ]
   },
@@ -94,8 +94,8 @@
     "break": "the sign-in is kept for a claim that ended before the version is published (`keep_sign_in` does not look at the end)",
     "edits": [
       [
-        "    /\\ IF CanHost(run.l, run.k)\n       THEN run' = [run EXCEPT !.pc = \"kept\", !.inTime = ~Ended(run.l)]",
-        "    /\\ IF st[run.l] = \"redeemed\" /\\ key[run.l] = run.k\n       THEN run' = [run EXCEPT !.pc = \"kept\", !.inTime = ~Ended(run.l)]"
+        "    /\\ IF Waiting(run.l, run.k) # {}\n       THEN \\E o \\in Waiting(run.l, run.k) : run' = [run EXCEPT !.pc = \"kept\", !.l = o, !.inTime = ~Ended(o)]",
+        "    /\\ IF \\E o \\in Links : SameSeat(o, run.l) /\\ st[o] = \"redeemed\" /\\ key[o] = run.k\n       THEN \\E o \\in {c \\in Links : SameSeat(c, run.l) /\\ st[c] = \"redeemed\" /\\ key[c] = run.k} :\n              run' = [run EXCEPT !.pc = \"kept\", !.l = o, !.inTime = ~Ended(o)]"
       ]
     ]
   },
@@ -176,6 +176,26 @@
       [
         "    /\\ st[l] = \"redeemed\"\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n    /\\ st' = [st EXCEPT ![l] = \"confirmed\"]\n",
         "    /\\ st[l] = \"redeemed\"\n    /\\ st' = [st EXCEPT ![l] = \"confirmed\"]\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "SignedWhatThePromptNamed",
+    "break": "the touch signs whatever confirmation the seat holds by then (`claim_presence::sign` looks it up by its seat, not by the handle the prompt named)",
+    "edits": [
+      [
+        "IF asked \\in held THEN Check(asked, asked.k)\n",
+        "IF \\E h \\in held : SameSeat(h.l, asked.l) /\\ ~h.signed\n       THEN \\E h \\in {o \\in held : SameSeat(o.l, asked.l) /\\ ~o.signed} : Check(h, asked.k)\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "SignsTheClaimTheOwnerConfirmed",
+    "break": "a redeem takes a key the browser does not show it holds (`redeem` does not ask `proves_key`)",
+    "edits": [
+      [
+        "    /\\ \\A o \\in Links : (SameSeat(o, l) /\\ key[o] = k) => SameAddress(o, l)\n",
+        ""
       ]
     ]
   }

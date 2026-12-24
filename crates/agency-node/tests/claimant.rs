@@ -3,6 +3,7 @@
 //! write token, and each client address gets a few tries a minute. Alice's node is behind Access.
 mod common;
 
+use agency_proto::claim::ClaimInput;
 use agency_core::claims;
 use agency_core::seats;
 use agency_proto::seat::Seat;
@@ -55,7 +56,7 @@ async fn call(
 }
 
 fn redeem_body(code: &str, key: &AccountKey) -> Value {
-    json!({ "code": code, "publicKey": key.public().encoded(), "label": "Firefox on Windows" })
+    serde_json::to_value(ClaimInput::signed(code, key, "Firefox on Windows")).unwrap()
 }
 
 /// A path of the route table with its parameters filled in.

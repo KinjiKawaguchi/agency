@@ -2,11 +2,13 @@
 // `bindings/`. Nothing else in the app writes these shapes down: when the generated types land, this file is replaced by
 // imports of them, and the rest of `src/claim/` does not change.
 
-/** What this browser sends to take a seat: the code of the link and the public key it just made. */
+/** What this browser sends to take a seat: the code of the link, the public key it just made, and that key's signature over the code. */
 export interface ClaimInput {
   code: string
   publicKey: string
   label: string
+  /** Shows the node that this browser holds the key: its signature over the code, of the kind `claim-redeem`. */
+  signature: string
 }
 
 /** Where the claim stands: waiting for the owner to compare the pairing code and confirm, or done. */

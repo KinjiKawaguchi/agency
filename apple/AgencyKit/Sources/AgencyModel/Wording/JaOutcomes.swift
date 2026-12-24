@@ -24,15 +24,18 @@ extension Ja {
         /// Which way is better for a KPI that says so, as the web's results tab words it.
         public static let higher = "高いほうが良い指標です。"
         public static let lower = "低いほうが良い指標です。"
-        /// "11月3日 の 100 から +4 上がった。": the number before the period and its day, the change and the direction.
-        public static func movementFrom(_ direction: String, change: String, base: String, day: String) -> String { "\(day) の \(base) から \(change) \(direction)。" }
-        public static func movementSame(base: String, day: String) -> String { "\(day) の \(base) から変わっていません。" }
+        /// "11月3日の100から4上がった。": the number before the period and its day, how large the change is and its direction.
+        /// The word says the direction, so the size has no sign.
+        public static func movementFrom(_ direction: String, size: String, base: String, day: String) -> String { "\(day)の\(base)から\(size)\(direction)。" }
+        public static func movementSame(base: String, day: String) -> String { "\(day)の\(base)から変わっていません。" }
 
         public static let rose = "上がった"
         public static let fell = "下がった"
         public static let unchanged = "変わらず"
         public static let better = "良い方"
         public static let worse = "悪い方"
+        /// The word with a word joiner between its characters, so that a line ends before or after it and never inside.
+        public static func whole(_ word: String) -> String { word.map(String.init).joined(separator: "\u{2060}") }
 
         /// "上がった +4ポイント（+10%）良い方": the direction, the change, the change as a share of where it began (left out when
         /// that was 0), and, when the KPI says which way is better, whether this is it. No change is only "変わらず".

@@ -17,6 +17,9 @@ const MOST_DECIMALS: i64 = 3;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Explanation {
     pub summary: Option<String>,
+    /// What the request's page says in words (protocol.md, "Request pages"). The app draws no HTML, so the page, the
+    /// request's main body, is told by its `fallback`, right after the summary as in the explanation's plain text.
+    pub page: Option<String>,
     pub background: Background,
     /// In the order the author gave them.
     pub parts: Vec<Part>,
@@ -310,6 +313,11 @@ fn background_of(background: Option<&Value>) -> Background {
     }
 }
 
+/// The words of the request's page, or none when it has no page or the page says nothing.
+fn page_of(page: Option<&Value>) -> Option<String> {
+    text_of(page?.get("fallback"))
+}
+
 impl Background {
     fn is_empty(&self) -> bool {
         self.about.is_none()
@@ -325,6 +333,7 @@ impl Explanation {
     pub fn of(explanation: &Value) -> Option<Self> {
         let explanation = explanation.as_object()?;
         let summary = line_of(explanation.get("summary"));
+        let page = page_of(explanation.get("page"));
         let background = background_of(explanation.get("background"));
         let parts: Vec<Part> = explanation
             .get("parts")
@@ -334,11 +343,12 @@ impl Explanation {
             .filter_map(Value::as_object)
             .filter_map(part_of)
             .collect();
-        if summary.is_none() && background.is_empty() && parts.is_empty() {
+        if summary.is_none() && page.is_none() && background.is_empty() && parts.is_empty() {
             return None;
         }
         Some(Self {
             summary,
+            page,
             background,
             parts,
         })

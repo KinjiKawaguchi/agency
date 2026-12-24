@@ -350,7 +350,7 @@ describe('a call that is answered with what is not its answer', () => {
     ['budget', (api: ReturnType<typeof createApiClient>) => api.calls(budgetCalls).budget('acme', 'app')],
     ['orgDefinition', (api: ReturnType<typeof createApiClient>) => api.orgDefinition('acme')],
     ['claimState', (api: ReturnType<typeof createApiClient>) => api.calls(claimCalls).claimState()],
-    ['redeemClaim', (api: ReturnType<typeof createApiClient>) => api.calls(claimCalls).redeemClaim({ code: 'c', publicKey: 'k', label: 'l' })],
+    ['redeemClaim', (api: ReturnType<typeof createApiClient>) => api.calls(claimCalls).redeemClaim({ code: 'c', publicKey: 'k', label: 'l', signature: 's' })],
   ])('%s fails as the node not answering, a 503, and not with an error of the reader', async (_name, call) => {
     for (const body of ['{}', '[]', 'null', '"text"', '7']) {
       const failure = await call(answering(body)).then(
@@ -369,7 +369,7 @@ describe('a call that is answered with what is not its answer', () => {
       asked.push(`${request.method} ${new URL(request.url, 'http://mock.local').pathname}`)
       return Promise.resolve(new Response(JSON.stringify(state), { status: 200, headers: { 'content-type': 'application/json' } }))
     })
-    expect(await api.calls(claimCalls).redeemClaim({ code: 'c', publicKey: 'k', label: 'l' })).toEqual(state)
+    expect(await api.calls(claimCalls).redeemClaim({ code: 'c', publicKey: 'k', label: 'l', signature: 's' })).toEqual(state)
     expect(await api.calls(claimCalls).claimState()).toEqual(state)
     expect(asked).toEqual(['POST /api/claim', 'GET /api/claim'])
   })

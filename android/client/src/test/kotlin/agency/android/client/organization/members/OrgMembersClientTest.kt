@@ -66,6 +66,14 @@ class OrgMembersClientTest {
         assertEquals(emptyList<String>(), people.externals.single().answeredBy)
     }
 
+    @Test fun aClaimLinkIsOfferedOnlyWhereTheNodeSaysItCanMakeOne() {
+        fun canInvite(extra: String) = (Fixture().ask(body(extra = extra)) as MembersRead.Ready).people.canInvite
+        assertTrue(canInvite(""","canInvite":true"""))
+        assertFalse(canInvite(""","canInvite":false"""))
+        assertFalse(canInvite(""))
+        assertTrue(refused(body(extra = ""","canInvite":"yes"""")))
+    }
+
     @Test fun onlyTheListedFieldsAreReadAndAnExtraOneIsNeverKept() {
         val f = Fixture()
         val read = f.ask(body(members = member(extra = ""","email":"a@b.example","address":"https://node.example/x","key":"AAAA","phone":"+1"""",
@@ -73,7 +81,7 @@ class OrgMembersClientTest {
         val people = (read as MembersRead.Ready).people
         val text = people.toString()
         listOf("a@b.example", "node.example", "AAAA", "BBBB", "+1", "signInAddress").forEach { assertFalse("$it is not kept", text.contains(it)) }
-        assertEquals(setOf("org", "members", "seats", "externals", "held", "nodes", "agents"), OrgPeople::class.java.declaredFields.filterNot { it.isSynthetic }.map { it.name }.toSet() - setOf("Companion"))
+        assertEquals(setOf("org", "members", "seats", "externals", "held", "nodes", "agents", "unitLabels", "canInvite"), OrgPeople::class.java.declaredFields.filterNot { it.isSynthetic }.map { it.name }.toSet() - setOf("Companion"))
     }
 
     @Test fun anAnswerIsForTheOrgAskedAndAnotherOrgsAnswerIsRefused() {

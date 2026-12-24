@@ -2,10 +2,12 @@
 //! node that takes it. The steps are the state machine's (`desktop-decide`); this draws them and runs the two that wait,
 //! the key's answer and the node's, off the window's thread.
 use super::{InboxView, SignInGone};
-use agency_proto::{Envelope, Signed};
+use crate::pair::SigningLost;
+use agency_proto::{Envelope, Id, Signed};
 use desktop_components::Prose;
 use desktop_decide::{
-    Confirmation, NoDocument, Notice, Outcome, Prepared, Provider, SendFailure, Signer,
+    Confirmation, Deciding, NoDocument, Notice, Outcome, Prepared, Provider, SendFailure, Signer,
+    post_kept,
 };
 use desktop_inbox::{ItemKey, RequestDetail};
 use gpui::{Div, div, prelude::*};
@@ -42,10 +44,20 @@ impl InboxView {
         &self.signing
     }
 
-    /// What the box signs with from now on. What was written stays in its box.
+    /// What the box signs with from now on. What was written stays in its box. With a key, no box says any more why its last
+    /// send made nothing; without one, a confirmation that is open is closed, since nothing can sign what it shows.
     pub(crate) fn set_signing(&mut self, signing: Signing, cx: &mut Context<Self>) {
+        self.decisions = match signing {
+            Signing::Ready(_) => self.decisions.each(Deciding::without_notice),
+            Signing::NotAdded | Signing::Unavailable => self.decisions.each(Deciding::cancel),
+        };
         self.signing = signing;
         cx.notify();
+    }
+
+    /// Whether the box signs with the key of `device`.
+    pub(crate) fn signs_with(&self, device: &Id) -> bool {
+        matches!(&self.signing, Signing::Ready(ready) if ready.signer.device == *device)
     }
 
     /// The confirmation card: what is about to be signed and sent, said back before the key signs it.
@@ -135,7 +147,7 @@ impl InboxView {
                 Some(self.words.signing_key_gone().to_owned())
             }
             Notice::NoDocument(_) => Some(self.words.signing_failed().to_owned()),
-            Notice::Refused => Some(
+            Notice::Refused | Notice::DeviceNotAccepted => Some(
                 self.words
                     .write_failure(self.words.send_failed(), self.words.sign_in_not_accepted()),
             ),
@@ -175,35 +187,41 @@ impl InboxView {
         });
         cx.spawn(async move |this, cx| {
             let outcome = answer.await;
-            this.update(cx, |this, cx| this.signed(&key, outcome, cx))
+            this.update(cx, |this, cx| this.signed(&key, outcome, &ready, cx))
                 .ok();
         })
         .detach();
     }
 
-    /// The key answered. A signature is sent on; any other answer is back in the box with what was written.
-    fn signed(&mut self, key: &ItemKey, outcome: Outcome, cx: &mut Context<Self>) {
+    /// The key of `ready` answered. A signature is sent on through its own client, whatever the box signs with by now; any
+    /// other answer is back in the box with what was written, and a key that is gone is told to the app.
+    fn signed(&mut self, key: &ItemKey, outcome: Outcome, ready: &Ready, cx: &mut Context<Self>) {
+        if outcome == Outcome::KeyInvalidated {
+            cx.emit(SigningLost {
+                device: ready.signer.device.clone(),
+            });
+        }
         self.decisions = self
             .decisions
             .step(key, |deciding| deciding.answered(outcome));
         cx.notify();
-        self.post_signed(key, cx);
+        self.post_signed(key, ready, cx);
     }
 
     /// The person asks for the open request's kept decision to be sent again: the same document, and the key is not
     /// asked.
     pub(super) fn send_again(&mut self, cx: &mut Context<Self>) {
-        let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
-            return;
-        };
-        self.post_signed(&key, cx);
-    }
-
-    /// Posts the signed document of the box, when it has one to post.
-    fn post_signed(&mut self, key: &ItemKey, cx: &mut Context<Self>) {
         let Signing::Ready(ready) = self.signing.clone() else {
             return;
         };
+        let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
+            return;
+        };
+        self.post_signed(&key, &ready, cx);
+    }
+
+    /// Posts the signed document of the box through the client of `ready`, when it has one to post.
+    fn post_signed(&mut self, key: &ItemKey, ready: &Ready, cx: &mut Context<Self>) {
         let mut document = None;
         self.decisions = self.decisions.step(key, |deciding| {
             let (deciding, signed) = deciding.sending();
@@ -216,9 +234,10 @@ impl InboxView {
         };
         let deliver = ready.deliver.clone();
         let key = key.clone();
-        let answer = cx
-            .background_executor()
-            .spawn(async move { deliver(&document) });
+        let store = self.kept_store.clone();
+        let answer = cx.background_executor().spawn(async move {
+            post_kept(store.as_ref(), &document, |document| deliver(document))
+        });
         cx.spawn(async move |this, cx| {
             let result = answer.await;
             this.update(cx, |this, cx| this.delivered(&key, result, cx))
@@ -228,7 +247,8 @@ impl InboxView {
     }
 
     /// The home node answered. A decision it took empties the box, and the inbox is read again to drop the request. A
-    /// sign-in found gone leads to the sign-in, with the decision kept.
+    /// sign-in found gone leads to the sign-in, with the decision kept. An org that does not list this app is a matter of this
+    /// box alone, which offers the page: the key signs on for the account's other orgs.
     fn delivered(
         &mut self,
         key: &ItemKey,
@@ -236,7 +256,8 @@ impl InboxView {
         cx: &mut Context<Self>,
     ) {
         let is_taken = result.is_ok();
-        self.decisions = self.decisions.step(key, |deciding| deciding.sent(result));
+        let decisions = self.decisions.step(key, |deciding| deciding.sent(result));
+        self.take_decisions(decisions);
         if is_taken {
             self.refresh(cx);
         }

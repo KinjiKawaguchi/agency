@@ -101,6 +101,13 @@ impl Words {
         }
     }
 
+    pub fn page(self, author: &str) -> String {
+        match self {
+            Self::English => format!("{author}’s page"),
+            Self::Japanese => format!("{author} のページ"),
+        }
+    }
+
     pub fn comment_label(self, from: &str) -> String {
         match self {
             Self::English => format!("Comment (optional). A question goes here too. Sent without a decision, it reaches {from} and waits for a reply. Written with a decision, it is a note."),
@@ -140,6 +147,13 @@ impl Words {
         match self {
             Self::English => format!("Note: {text}"),
             Self::Japanese => format!("補足: {text}"),
+        }
+    }
+
+    pub fn team_refused(self, reason: &str) -> String {
+        match self {
+            Self::English => format!("The team’s node refused the decision: {reason}"),
+            Self::Japanese => format!("チームのノードが決定を受け付けませんでした: {reason}"),
         }
     }
 
