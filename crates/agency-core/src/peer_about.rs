@@ -1,6 +1,6 @@
 //! What this node has read of the other nodes of an org: their release, contracts and capabilities
 //! (docs/compatibility.md, "Discovery"). It is read by a signed read of each peer's `about`, kept for the org
-//! and the peer's origin, read again daily, and at once (but not more than every ten minutes) after a call to
+//! and the peer's origin, read again once each calendar day, and at once (but not more than every ten minutes) after a call to
 //! the peer answers 404. A failed read keeps the last good answer and says why it failed; the root's check
 //! (see `orgs::amend`) treats an answer that is not recent as no answer.
 use crate::error::Result;
@@ -8,13 +8,11 @@ use crate::node::Node;
 use crate::read_auth::sign_for_peer;
 use crate::routes;
 use agency_proto::about::About;
-use agency_proto::clock::{self, Duration, OffsetDateTime};
+use agency_proto::clock::{self, Duration, OffsetDateTime, UtcOffset};
 use agency_proto::{Id, OrgDefinition};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// How long an answer is left before it is read again.
-pub const REFRESH_AFTER: Duration = Duration::hours(24);
 /// How long after a failed read, or after a 404 from the peer, before it is read again.
 pub const RETRY_AFTER: Duration = Duration::minutes(10);
 
@@ -54,8 +52,9 @@ pub(crate) fn peer_origins(node: &Node, definition: &OrgDefinition) -> BTreeSet<
 }
 
 /// Whether the peer is to be read now: never read, a failed read or a 404 since and ten minutes passed, or a
-/// good read a day old.
-pub(crate) fn is_due(kept: Option<&PeerAbout>, now: OffsetDateTime) -> bool {
+/// good read made on another calendar day than today, in the node's time zone at `offset`, so that each day the
+/// peer answers on is one it was read on.
+pub(crate) fn is_due(kept: Option<&PeerAbout>, now: OffsetDateTime, offset: UtcOffset) -> bool {
     let Some(kept) = kept else { return true };
     let is_older_than = |at: Option<&str>, limit: Duration| {
         at.and_then(clock::parse).is_none_or(|at| now - at >= limit)
@@ -63,7 +62,9 @@ pub(crate) fn is_due(kept: Option<&PeerAbout>, now: OffsetDateTime) -> bool {
     if kept.error.is_some() || kept.should_read_again {
         return is_older_than(Some(&kept.tried_at), RETRY_AFTER);
     }
-    is_older_than(kept.read_at.as_deref(), REFRESH_AFTER)
+    let day = |at: OffsetDateTime| at.to_offset(offset).date();
+    let read_at = kept.read_at.as_deref().and_then(clock::parse);
+    read_at.is_none_or(|at| day(at) != day(now))
 }
 
 async fn read_one(node: &Node, org: &Id, origin: &str, previous: Option<&PeerAbout>) -> PeerAbout {
@@ -114,7 +115,7 @@ pub async fn refresh(node: &Node, definition: &OrgDefinition) -> Result<()> {
     let mut kept = before.clone();
     kept.retain(|origin, _| origins.contains(origin));
     for origin in &origins {
-        if is_due(kept.get(origin), node.now()) {
+        if is_due(kept.get(origin), node.now(), node.utc_offset()) {
             let next = read_one(node, org, origin, kept.get(origin)).await;
             if next.error.is_none() {
                 // It answered: the replicas of its teams that wait for it are read at the next pass.
@@ -182,6 +183,10 @@ mod tests {
 
     const NOW: &str = "2026-11-24T12:00:00Z";
 
+    fn due(kept: Option<&PeerAbout>, now: &str) -> bool {
+        is_due(kept, at(now), UtcOffset::UTC)
+    }
+
     fn read(read_at: &str) -> PeerAbout {
         PeerAbout {
             about: Some(About::of_release("0.3.0")),
@@ -220,17 +225,25 @@ mod tests {
 
     #[test]
     fn a_peer_never_read_is_read_now() {
-        assert!(is_due(None, at(NOW)));
+        assert!(due(None, NOW));
     }
 
     #[test]
-    fn a_good_read_is_left_for_a_day() {
-        assert!(!is_due(Some(&read("2026-11-23T12:00:01Z")), at(NOW)));
-        assert!(
-            is_due(Some(&read("2026-11-23T12:00:00Z")), at(NOW)),
-            "exactly a day old is due"
-        );
-        assert!(is_due(Some(&read("2026-11-20T12:00:00Z")), at(NOW)));
+    fn a_good_read_is_left_until_the_next_calendar_day() {
+        let early = read("2026-11-24T00:00:00Z");
+        assert!(!due(Some(&early), "2026-11-24T23:59:59Z"));
+        let late = read("2026-11-23T23:50:00Z");
+        assert!(due(Some(&late), "2026-11-24T00:00:00Z"), "ten minutes old");
+        assert!(due(Some(&read("2026-11-20T12:00:00Z")), NOW));
+    }
+
+    #[test]
+    fn the_calendar_day_is_the_nodes_time_zones() {
+        let nine_ahead = UtcOffset::from_hms(9, 0, 0).unwrap();
+        let kept = read("2026-11-24T14:59:00Z");
+        let now = at("2026-11-24T15:00:00Z");
+        assert!(is_due(Some(&kept), now, nine_ahead));
+        assert!(!is_due(Some(&kept), now, UtcOffset::UTC));
     }
 
     #[test]
@@ -240,8 +253,8 @@ mod tests {
             error: Some("unreachable".into()),
             ..read("2026-11-20T12:00:00Z")
         };
-        assert!(!is_due(Some(&failed("2026-11-24T11:50:01Z")), at(NOW)));
-        assert!(is_due(Some(&failed("2026-11-24T11:50:00Z")), at(NOW)));
+        assert!(!due(Some(&failed("2026-11-24T11:50:01Z")), NOW));
+        assert!(due(Some(&failed("2026-11-24T11:50:00Z")), NOW));
     }
 
     #[test]
@@ -252,10 +265,10 @@ mod tests {
             ..read(tried_at)
         };
         assert!(
-            !is_due(Some(&asked("2026-11-24T11:55:00Z")), at(NOW)),
+            !due(Some(&asked("2026-11-24T11:55:00Z")), NOW),
             "read five minutes ago"
         );
-        assert!(is_due(Some(&asked("2026-11-24T11:50:00Z")), at(NOW)));
+        assert!(due(Some(&asked("2026-11-24T11:50:00Z")), NOW));
     }
 
     #[test]
@@ -264,6 +277,6 @@ mod tests {
             read_at: Some("not a time".into()),
             ..read(NOW)
         };
-        assert!(is_due(Some(&broken), at(NOW)));
+        assert!(due(Some(&broken), NOW));
     }
 }

@@ -1,0 +1,42 @@
+[
+  {
+    "invariant": "InTheOrderKept",
+    "break": "nothing waits for an earlier answer to its request",
+    "edits": [
+      [
+        "number[b] < number[a]",
+        "number[b] < 0"
+      ]
+    ]
+  },
+  {
+    "invariant": "InTheOrderKept",
+    "break": "only an earlier answer that is due holds back, so one waiting for its next try is passed",
+    "edits": [
+      [
+        "Behind(a) == \\E b \\in Waiting : ",
+        "Behind(a) == \\E b \\in Waiting : due[b] /\\ "
+      ]
+    ]
+  },
+  {
+    "invariant": "InTheOrderKept",
+    "break": "every answer is given the same number, as when only the second it was kept in tells them apart",
+    "edits": [
+      [
+        "![a] = Greatest + 1]",
+        "![a] = 1]"
+      ]
+    ]
+  },
+  {
+    "property": "EveryAnswerEnds",
+    "break": "a refused answer still holds back the ones after it",
+    "edits": [
+      [
+        "Behind(a) == \\E b \\in Waiting : ",
+        "Behind(a) == \\E b \\in {x \\in Answers : state[x] \\in {\"waiting\", \"refused\"}} : "
+      ]
+    ]
+  }
+]

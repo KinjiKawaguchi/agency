@@ -85,6 +85,13 @@ async function render(surface: Surface, address: string, body: Body, status: num
   return { container, paths }
 }
 
+/** A render once the code it loads on demand is there: a unit's tab draws nothing while its code loads, which `settle` cannot tell from a page that is done. */
+async function renderWithItsCode(surface: Surface, address: string, body: Body, status: number): Promise<void> {
+  const { paths } = await render(surface, address, body, status)
+  await vi.dynamicImportSettled()
+  await settle(paths)
+}
+
 const violationsOf = (): string[] => thrown.filter((error) => !isNamedError(error)).map((error) => (error instanceof Error ? `${error.name}: ${error.message.slice(0, 160)}\n${error.stack?.split('\n').find((line) => line.includes('/src/') && !line.includes('/test/')) ?? ''}` : String(error).slice(0, 160)))
 
 /** The claim page is a person's first page: they are not enrolled yet, and it has none of the app's bar. */
@@ -199,9 +206,9 @@ export function describeScreenFuzz(part: number, parts: number): void {
       const differences: string[] = []
       for (const address of SCREENS[surface.name] ?? []) {
         // The first render of an address loads the page's lazy parts, which a later one finds there: it is not the one to compare with.
-        await render(surface, address, write(surface.fixtures[0] ?? null), 200)
+        await renderWithItsCode(surface, address, write(surface.fixtures[0] ?? null), 200)
         cleanup()
-        await render(surface, address, `{"error":"${NODE_REASON}"}`, 503)
+        await renderWithItsCode(surface, address, `{"error":"${NODE_REASON}"}`, 503)
         const expected = wordsOf(NODE_REASON)
         cleanup()
         for (const { body, reason } of unreadable) {

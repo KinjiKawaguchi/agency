@@ -9,8 +9,8 @@ import AgencyKit
 struct SettingsRowsTests {
     @Test("the headings and rows are in the owner's order, with only the rows this app has")
     func order() {
-        #expect(SettingsGroups.standard.map(\.heading) == ["セキュリティ", "つながり", "組織", "通知", "入力"])
-        #expect(SettingsGroups.standard.map(\.rows) == [[.devices, .confirm, .recoveryKey], [.node, .speed], [.members, .history, .plugins], [.notice], [.voice]])
+        #expect(SettingsGroups.standard.map(\.heading) == [nil, "セキュリティ", "つながり", "組織", "通知", "入力"])
+        #expect(SettingsGroups.standard.map(\.rows) == [[.account], [.devices, .confirm, .recoveryKey], [.node, .speed], [.members, .history, .plugins], [.notice], [.voice]])
         #expect(SettingsGroups.first == .devices)
     }
 
@@ -18,7 +18,7 @@ struct SettingsRowsTests {
     func complete() {
         let placed = SettingsGroups.standard.flatMap(\.rows)
         #expect(Set(placed) == Set(SettingsRow.allCases) && placed.count == SettingsRow.allCases.count)
-        #expect(SettingsRow.allCases.map(Ja.Settings.title(of:)) == ["署名に使うブラウザとアプリ", "決める前の確認", "復旧の鍵", "ホームノード", "ノードの応答速度", "組織のメンバー", "組織の変更履歴", "プラグイン", "通知とウィジェット", "声で入力"])
+        #expect(SettingsRow.allCases.map(Ja.Settings.title(of:)) == ["アカウント", "署名に使うブラウザとアプリ", "決める前の確認", "復旧の鍵", "ホームノード", "ノードの応答速度", "組織のメンバー", "組織の変更履歴", "プラグイン", "通知とウィジェット", "声で入力"])
     }
 
     @Test("a row says at its right end only what the app knows")
@@ -76,11 +76,11 @@ struct SettingsRowsTests {
     @Test("a value the node has not given yet is waited for with a bar, a list that could not be read says so, and a value the node will not give is not waited for")
     func waiting() {
         let unread = SettingsValues(deviceCount: nil, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "h")
-        #expect(SettingsRow.allCases.filter(unread.isWaiting) == [.devices, .recoveryKey, .speed, .members], "each is nil until read, and none is 0 or empty")
+        #expect(SettingsRow.allCases.filter(unread.isWaiting) == [.account, .devices, .recoveryKey, .speed, .members], "each is nil until read, and none is 0 or empty")
         #expect(SettingsRow.allCases.filter { unread.text(of: $0) == nil && !unread.isWaiting(for: $0) } == [.history, .plugins], "these rows are drawn only once the node has answered")
         let failed = SettingsValues(deviceCount: nil, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "h", speed: .unreadable, people: .unreadable, isDevicesUnreadable: true)
         #expect(failed.text(of: .devices) == "読み込めません" && !failed.isWaiting(for: .devices) && !failed.isWaiting(for: .speed) && !failed.isWaiting(for: .members))
-        let read = SettingsValues(deviceCount: 0, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "h", speed: .notMeasured, people: .counts(people: 1, agents: nil), recoveryKey: .state(.made))
+        let read = SettingsValues(deviceCount: 0, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "h", speed: .notMeasured, people: .counts(people: 1, agents: nil), recoveryKey: .state(.made), account: .named("Alice"))
         #expect(SettingsRow.allCases.allSatisfy { !read.isWaiting(for: $0) } && read.text(of: .devices) == "0 つ", "0 devices is read, not waited for")
     }
 
@@ -95,7 +95,7 @@ struct SettingsRowsTests {
         #expect(SettingsGroups.offering(speed: store, people: nil, history: nil, plugins: nil).flatMap(\.rows).contains(.speed), "until the node has said no")
         await store.refresh()
         #expect(store.isHidden && !SettingsGroups.offering(speed: store, people: nil, history: nil, plugins: nil).flatMap(\.rows).contains(.speed))
-        #expect(SettingsGroups.offering(isSpeedOffered: true, isPeopleOffered: true, isHistoryOffered: true, isPluginsOffered: true, isRecoveryKeyOffered: true) == SettingsGroups.standard)
+        #expect(SettingsGroups.offering(isSpeedOffered: true, isPeopleOffered: true, isHistoryOffered: true, isPluginsOffered: true, isRecoveryKeyOffered: true, isAccountOffered: true) == SettingsGroups.standard)
         #expect(SettingsGroups.offering(isSpeedOffered: false).flatMap(\.rows) == [.devices, .confirm, .node, .notice, .voice])
     }
 

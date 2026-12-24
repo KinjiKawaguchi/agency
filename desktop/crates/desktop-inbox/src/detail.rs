@@ -41,7 +41,7 @@ pub struct RequestDetail<'a> {
     /// The posts after the first explanation, the newest first.
     pub posts: Vec<PostLine<'a>>,
     /// What is drawn of the request's structured explanation; none when it has nothing to draw.
-    pub explanation: Option<Explanation>,
+    pub explanation: Option<Box<Explanation>>,
 }
 
 #[derive(Debug)]
@@ -135,7 +135,11 @@ impl InboxData {
                 .filter(|name| label_of(name).is_some())
                 .count(),
             posts,
-            explanation: request.explanation.as_ref().and_then(Explanation::of),
+            explanation: request
+                .explanation
+                .as_ref()
+                .and_then(Explanation::of)
+                .map(Box::new),
         })
     }
 }

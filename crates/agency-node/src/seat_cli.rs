@@ -40,9 +40,9 @@ pub struct SeatAdd {
     seat: String,
     #[arg(long)]
     label: String,
-    /// The department it is in
-    #[arg(long)]
-    dept: Option<String>,
+    /// The unit it is in (in an org written with departments, the department)
+    #[arg(long, visible_alias = "dept")]
+    unit: Option<String>,
     /// What to ask this seat about; repeat it for each
     #[arg(long = "ask-about")]
     ask_about: Vec<String>,
@@ -60,12 +60,12 @@ pub struct SeatSet {
     seat: String,
     #[arg(long)]
     label: Option<String>,
-    /// The department it is in
-    #[arg(long, conflicts_with = "no_dept")]
-    dept: Option<String>,
-    /// Puts it in no department
-    #[arg(long)]
-    no_dept: bool,
+    /// The unit it is in (in an org written with departments, the department)
+    #[arg(long, visible_alias = "dept", conflicts_with = "no_unit")]
+    unit: Option<String>,
+    /// Puts it in no unit (no department)
+    #[arg(long, visible_alias = "no-dept")]
+    no_unit: bool,
     /// What to ask it about, replacing the list; repeat it for each
     #[arg(long = "ask-about", conflicts_with = "clear_ask_about")]
     ask_about: Vec<String>,
@@ -153,8 +153,8 @@ pub fn seat_add(node: &Node, args: SeatAdd) -> Result<()> {
     let seat = Seat::new(id(&args.seat)?, args.label)
         .with_ask_about(args.ask_about)
         .with_relays(ids(&args.answered_by)?);
-    let department = args.dept.as_deref().map(id).transpose()?;
-    let doc = seats::add_seat_in(node, &id(&args.org)?, seat, department)?;
+    let unit = args.unit.as_deref().map(id).transpose()?;
+    let doc = seats::add_seat_in(node, &id(&args.org)?, seat, unit)?;
     report(
         format!("Added seat {} to org {}", args.seat, args.org),
         &doc,
@@ -163,7 +163,7 @@ pub fn seat_add(node: &Node, args: SeatAdd) -> Result<()> {
 }
 
 pub fn seat_set(node: &Node, args: SeatSet) -> Result<()> {
-    let department = match (args.no_dept, args.dept.as_deref()) {
+    let department = match (args.no_unit, args.unit.as_deref()) {
         (true, _) => Some(None),
         (false, given) => given.map(id).transpose()?.map(Some),
     };
@@ -262,14 +262,17 @@ pub fn seat_lines(body: &OrgDefinition) -> Vec<String> {
             .map(|one| one.as_str().to_owned())
             .collect::<Vec<_>>()
     };
+    let nowhere = if body.is_in_units() {
+        "no unit"
+    } else {
+        "no department"
+    };
     let seats = body.seats.iter().map(|seat| {
         format!(
             "  Seat {} ({}), in {}, ask about: {}, answered by: {}",
             seat.id,
             printable(&seat.label),
-            body.seat_unit(seat)
-                .as_ref()
-                .map_or("no department", Id::as_str),
+            body.seat_unit(seat).as_ref().map_or(nowhere, Id::as_str),
             printable(&list_or_none(&seat.ask_about)),
             if seat.relays.is_empty() {
                 "the team's owner".to_owned()
@@ -288,4 +291,32 @@ pub fn seat_lines(body: &OrgDefinition) -> Vec<String> {
         )
     });
     seats.chain(externals).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::{Command, FromArgMatches};
+
+    fn parsed<T: Args + FromArgMatches>(flags: &[&str]) -> T {
+        let command = T::augment_args(Command::new("seat"));
+        let line = ["seat", "--org", "acme", "--seat", "carol"]
+            .iter()
+            .chain(flags);
+        T::from_arg_matches(&command.try_get_matches_from(line).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn a_seats_place_is_named_by_unit_or_by_department() {
+        for flag in ["--unit", "--dept"] {
+            let added: SeatAdd = parsed(&["--label", "Carol", flag, "ops"]);
+            assert_eq!(added.unit.as_deref(), Some("ops"), "{flag}");
+            let set: SeatSet = parsed(&[flag, "ops"]);
+            assert_eq!(set.unit.as_deref(), Some("ops"), "{flag}");
+        }
+        for flag in ["--no-unit", "--no-dept"] {
+            let set: SeatSet = parsed(&[flag]);
+            assert!(set.no_unit && set.unit.is_none(), "{flag}");
+        }
+    }
 }

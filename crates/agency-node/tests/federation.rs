@@ -58,6 +58,24 @@ async fn invite_join_replica_and_signed_decision() {
     assert!(pending(&bob.node).unwrap().is_empty());
 }
 
+/// The CLI's way tries at once, unless an earlier answer to the request still waits in the outbox.
+#[tokio::test]
+async fn an_answer_sent_after_a_queued_one_waits_behind_it() {
+    let (mut alice, memory) = alice().await;
+    let bob = joined_bob(&alice).await;
+    common::for_bob(&alice, &memory, "r-1");
+    let bob_key = device(&bob).await;
+    alice.stop().await;
+    let first = decide_as(&bob, &bob_key, "r-1", answer("a")).await.unwrap();
+    assert!(matches!(first, Decided::Queued(_)), "{first:?}");
+    alice.start().await;
+
+    let second = decide_as(&bob, &bob_key, "r-1", answer("b")).await.unwrap();
+    let waits = "an earlier answer to the same request is still to be delivered";
+    assert_eq!(second, Decided::Queued(waits.to_owned()));
+    assert!(memory.lock().unwrap().applied.is_empty());
+}
+
 #[tokio::test]
 async fn decisions_wait_while_the_team_node_sleeps_and_arrive_after() {
     let (mut alice, memory) = alice().await;

@@ -10,7 +10,7 @@ mod decide;
 pub(crate) use decide::bind_keys;
 pub(crate) use item::WIDE as WIDE_VIEWPORT;
 #[cfg(test)]
-mod decide_tests;
+pub(crate) mod decide_tests;
 mod element_ids;
 mod explanation;
 #[cfg(test)]
@@ -176,7 +176,11 @@ impl InboxView {
             Some(Detail::Request(detail)) => detail.decidable(),
             _ => None,
         };
-        if let Some(decidable) = decidable {
+        let is_sent = self
+            .inbox
+            .data()
+            .is_some_and(|data| self.decisions.is_ahead_of_log(key, data));
+        if let Some(decidable) = decidable.filter(|_| !is_sent) {
             self.decisions = self.decisions.opened(key, decidable);
             let text = self
                 .decisions
@@ -297,6 +301,16 @@ impl InboxView {
         }
         view.refresh(cx);
         view
+    }
+
+    /// The signed decisions with no final answer, for the inbox that takes this one's place.
+    pub(crate) fn unresolved(&self) -> Decisions {
+        self.decisions.unresolved()
+    }
+
+    /// Begins with the kept decisions of the inbox before this one.
+    pub(crate) fn begin_with(&mut self, kept: Decisions) {
+        self.decisions = kept;
     }
 
     /// Starts a read that supersedes any read under way. The answer is applied to the state as it is then.

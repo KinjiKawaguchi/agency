@@ -449,6 +449,26 @@ async fn a_read_whose_answer_cannot_be_kept_still_holds_back_the_next() {
     until("the second read", || reads(dir.path()) == 2).await;
 }
 
+/// The loop `agency serve` starts looks again every ten seconds (`PLUGIN_TICK`): this waits past its second look.
+#[tokio::test]
+async fn a_look_that_cannot_read_the_attachments_is_said_once_while_it_goes_on() {
+    let (alice, _dir) = attached().await;
+    std::fs::write(alice.data_dir().join("plugins/state.json"), "{ not json").unwrap();
+    let log = alice.data_dir().join("logs/node.jsonl");
+    let said = || {
+        std::fs::read_to_string(&log)
+            .unwrap_or_default()
+            .matches("the plugins could not be read")
+            .count()
+    };
+
+    alice.start_plugin_reads();
+
+    until("the failure in the log", || said() == 1).await;
+    tokio::time::sleep(std::time::Duration::from_secs(12)).await;
+    assert_eq!(said(), 1, "the second look said nothing more");
+}
+
 #[tokio::test]
 async fn the_answer_of_a_read_whose_attachment_was_made_again_meanwhile_is_not_kept() {
     let (alice, dir) = with_plugin(|dir| deps(dir).with_timeout_seconds(5)).await;

@@ -9,6 +9,7 @@ import agency.android.app.enrollment.AccountChanged
 import agency.android.app.enrollment.Enrollment
 import agency.android.app.notices.FakeHostNotices
 import agency.android.app.notices.NoticeTarget
+import agency.android.app.snapshot
 import android.os.Looper
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -45,6 +46,36 @@ class HostNoticeTargetTest {
         model.noticeTapped(NoticeTarget.Devices)
         settle()
         assertFalse("kept" in notices.events)
+    }
+
+    private fun readsOnTap(target: NoticeTarget): Int {
+        val model = connected()
+        val before = node.reads
+        model.noticeTapped(target)
+        settle()
+        return node.reads - before
+    }
+
+    @Test fun aTapOnARequestTheInboxDoesNotHoldReadsTheInboxAgain() {
+        assertEquals(1, readsOnTap(NoticeTarget.Request("acme", "app", "gone")))
+    }
+
+    @Test fun aTapOnARequestTheInboxHoldsReadsNothing() {
+        val key = snapshot().requests.first().key
+        assertEquals(0, readsOnTap(NoticeTarget.Request(key.org, key.team, key.request)))
+    }
+
+    @Test fun theMissingRequestIsKeptUntilThePersonGoesBack() {
+        val model = connected()
+        val gone = NoticeTarget.Request("acme", "app", "gone")
+        model.showMissing(gone)
+        assertEquals(gone, model.state.value.namedMissing)
+        model.back()
+        assertNull(model.state.value.namedMissing)
+        // A tap on a change held for a signature asks for that list, which says nothing of the request.
+        model.showMissing(gone)
+        model.showHeldChanges()
+        assertNull(model.state.value.namedMissing)
     }
 
     @Test fun aDisconnectDropsATapThatWasNotAnsweredYet() {

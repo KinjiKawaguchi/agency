@@ -11,6 +11,8 @@ const complete = { ...listSample, unavailable: [] }
 const menu = async (): Promise<HTMLElement> => screen.findByRole('navigation', { name: 'Main menu' })
 const talkEntry = (main: HTMLElement): HTMLElement => within(main).getByRole('link', { name: /^Talk/ })
 const badgeOf = (link: HTMLElement): Element | null => link.querySelector('.nav-slot > .nav-count')
+// The talk entry has its own reads (the viewer, what the node lists, the list), which the other entries' counts do not wait for.
+const talkCountSettled = (main: HTMLElement) => waitFor(() => expect(talkEntry(main).querySelector('.skeleton-count')).toBeNull())
 const nodeWith = (options: object) => createTestNode({ conversations: true, conversationUnread: true, conversationAnswers: { list: complete }, ...options })
 
 describe('the badge on the talk entry', () => {
@@ -70,7 +72,7 @@ describe('the badge on the talk entry', () => {
   it('shows no badge at all on a node that keeps no read marks, although the list is there', async () => {
     renderApp({ path: '/desk', node: createTestNode({ conversations: true, conversationAnswers: { list: complete } }), enrolled: true })
     const main = await menu()
-    await waitFor(() => expect(within(main).getByRole('link', { name: /^Inbox/ }).querySelector('.nav-count.skeleton-count')).toBeNull())
+    await talkCountSettled(main)
     expect(talkEntry(main).querySelector('.nav-count')).toBeNull()
     expect(talkEntry(main)).not.toHaveAttribute('aria-label')
   })
@@ -78,7 +80,7 @@ describe('the badge on the talk entry', () => {
   it('shows no badge on a node that has no conversations', async () => {
     renderApp({ path: '/desk', enrolled: true })
     const main = await menu()
-    await waitFor(() => expect(within(main).getByRole('link', { name: /^Inbox/ }).querySelector('.nav-count.skeleton-count')).toBeNull())
+    await talkCountSettled(main)
     expect(talkEntry(main).querySelector('.nav-count')).toBeNull()
   })
 

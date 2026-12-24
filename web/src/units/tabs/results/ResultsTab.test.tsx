@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -41,6 +42,27 @@ it('reads only the chosen org outcomes and labels them as org numbers', async ()
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   expect(screen.queryByText(/Enter a number|Show history|Settings|Cost on the same days/)).not.toBeInTheDocument()
+})
+
+it('says on a KPI that its plugin cannot be read, in the words of a plugin panel, and keeps its numbers', async () => {
+  show(() => Promise.resolve(json(answer([{ ...measured, unread: true }, missing]))))
+  const shown = await kpi()
+  expect(shown.getByText('Plugin: Cannot be read')).toBeInTheDocument()
+  expect(shown.getByText('0', { selector: '.unit-results-value' })).toBeInTheDocument()
+  expect((await kpi('Lead time')).queryByText('Plugin: Cannot be read')).not.toBeInTheDocument()
+})
+
+it.each([
+  ['nothingToCount', 'Plugin: Nothing to count'],
+  ['countedElsewhere', 'Plugin: Counted on another node'],
+  ['noTeamOrRepository', 'Plugin: Its unit has no team or repository to count'],
+  ['sharedRepository', 'Plugin: Not counted, the repository is shared'],
+] as const)('says on a KPI why its plugin has no number to take: %s', async (uncounted, words) => {
+  show(() => Promise.resolve(json(answer([{ ...measured, uncounted }, missing]))))
+  const shown = await kpi()
+  expect(shown.getByText(words)).toBeInTheDocument()
+  expect(shown.getByText('0', { selector: '.unit-results-value' })).toBeInTheDocument()
+  expect((await kpi('Lead time')).queryByText(words)).not.toBeInTheDocument()
 })
 
 it('keeps a missing number distinct from a real zero and dates the latest number', async () => {
@@ -231,10 +253,19 @@ describe('which way is better and how a KPI moved from its baseline', () => {
     expect(movement()).toBeNull()
   })
 
-  it('says them in Japanese', async () => {
-    show(() => Promise.resolve(json(answer([moved('lower', 5, 2)]))), 'ja')
+  // The whole text of the line: the direction is said by the word, so the change has no sign, and no space stands beside a particle.
+  it.each([
+    [5, 2, '11月20日の5から3下がった。良い方'],
+    [2, 5, '11月20日の2から3上がった。悪い方'],
+    [4, 4, '11月20日の4から変わっていません。'],
+  ])('says them in Japanese, as one sentence (%s to %s)', async (before, latest, says) => {
+    show(() => Promise.resolve(json(answer([moved('lower', before, latest)]))), 'ja')
     const shown = await kpi()
     expect(shown.getByText('低いほうが良い指標です。')).toBeInTheDocument()
-    expect(movement()).toHaveTextContent('11月20日 の 5 から −3 下がった。良い方')
+    expect(movement()?.textContent).toBe(says)
   })
+})
+
+it('moves the word of better or worse to the next line whole', () => {
+  expect(readFileSync('src/units/tabs/results/results.css', 'utf8')).toMatch(/\.unit-results-quality \{[^}]*white-space: nowrap/)
 })

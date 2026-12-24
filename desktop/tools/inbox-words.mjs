@@ -23,7 +23,7 @@ const labels = {
   you: 'thread.you', jump_to_first: 'thread.jumpToFirst', fold_older: 'thread.foldOlder',
   background: 'explanation.background', about: 'explanation.about', why_now: 'explanation.whyNow',
   if_nobody_decides: 'explanation.ifNobodyDecides', terms: 'explanation.terms',
-  mock_not_drawn: 'explanation.mockNotDrawn', source: 'explanation.source', recommended: 'explanation.recommended',
+  page_not_drawn: 'explanation.pageNotDrawn', mock_not_drawn: 'explanation.mockNotDrawn', source: 'explanation.source', recommended: 'explanation.recommended',
   done: 'explanation.done', to_do: 'explanation.todo',
   // The sign-in screen says these as the web does (its own sentences go in `signin.rs`).
   sign_in_unreachable: 'app.unreachable', sign_in_busy: 'app.writeBusy', sign_in_not_accepted: 'app.writeNotAccepted',
@@ -37,7 +37,9 @@ const labels = {
   explanation_changed: 'explanation.changed', explanation_read: 'explanation.changedRead',
   item_missing: 'detail.missing', refused_lead: 'decided.refusedLead',   sending: 'desk.tray.sending', note_label_open: 'desk.paper.noteLabelOpen', option_recommended: 'box.recommended',
   // What is said of a decision the node did not take: the web's head, then what happened.
-  send_failed: 'desk.paper.sendFailed', could_not_answer: 'app.couldNotAnswer',
+  send_failed: 'desk.paper.sendFailed',
+  // The button of a kept decision.
+  kept_send_again: 'decided.resend',
   // The setting that turns the confirmation back on, and the button that opens it.
   settings_button: 'nav.settings', settings_title: 'desk.inbox.settings.title', settings_label: 'desk.inbox.settings.label',
   settings_on_note: 'desk.inbox.settings.onNote', settings_off_note: 'desk.inbox.settings.offNote',
@@ -46,6 +48,8 @@ const labels = {
 // key): the web's own sentence is the source, and a change that finds its part not exactly once fails.
 const changed = {
   confirm_hint: ['confirm.hint', [[['this browser', 'this app']], [['このブラウザ', 'このアプリ']]]],
+  // Without the web's last sentence: a kept decision is sent again, not decided again.
+  decision_not_known: ['decided.unconfirmed', [[[' If it did, deciding again is refused.', '']], [['届いていたときは、もう一度決めても、受け付けられません。', '']]]],
 }
 // A web function of the key that sends, given the desktop app's key (it has no Command key): the sentence is fixed when the words are generated.
 const keyed = { box_keys: ['box.keys', 'Ctrl'] }
@@ -60,10 +64,12 @@ const templates = {
   root_rename_device: ['rootChanges.renameDevice', ['device', '&str'], ['label', '&str'], ['member', '&str']],
   from: ['detail.from', ['name', '&str'], ['when', '&str']], chose: ['thread.chose', ['choice', '&str']],
   read_document: ['thread.readDocument', ['characters', '&str']],
-  caution: ['explanation.caution', ['author', '&str']], mock: ['explanation.mock', ['author', '&str']],
+  caution: ['explanation.caution', ['author', '&str']], mock: ['explanation.mock', ['author', '&str']], page: ['explanation.page', ['author', '&str']],
   comment_label: ['box.commentLabel', ['from', '&str']], decide_with: ['box.decideWith', ['option', '&str']],
   reply_with: ['box.replyWith', ['option', '&str']], over_limit: ['box.overLimit', ['most', '&str'], ['over', '&str']],
   confirm_chose: ['confirm.chose', ['choice', '&str']], confirm_note: ['confirm.note', ['text', '&str']],
+  // What is said of a decision the node's log holds as refused by the team.
+  team_refused: ['desk.paper.refused', ['reason', '&str']],
 }
 const counts = { posts: 'card.posts', new_replies: 'card.newReplies', blocked: 'detail.blocked', show_older: 'thread.showOlder' }
 // How long ago, in the browser's words: the web says these with Intl.RelativeTimeFormat

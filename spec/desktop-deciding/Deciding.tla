@@ -11,7 +11,7 @@
 (*                  come back to it, with a notice), "held" `Stage::Held`, *)
 (*                  "gone" `Stage::Gone`, "confirming", "prepared",        *)
 (*                  "awaiting" `Stage::AwaitingPresence`, "signed",        *)
-(*                  "sending", "sent"                                      *)
+(*                  "sending", "kept" `Stage::Kept`, "sent"                *)
 (*   Send           `Deciding::send`: `prepare` from the box, on the       *)
 (*                  explanation the person read (`Prepared::read`)         *)
 (*   Ask            `Deciding::ask_presence`: the one `SignRequest` of a   *)
@@ -23,6 +23,11 @@
 (*                  without the request                                    *)
 (*   ReadIt         `Deciding::read_explanation`                           *)
 (*   Sending, Sent  `Deciding::sending` and `Deciding::sent`               *)
+(*   Refused, Unanswered  `Deciding::sent` with `SendFailure::Refused`, and *)
+(*                  with any other failure                                 *)
+(*   SendAgain      `Deciding::sending` of a kept decision                 *)
+(*   open           ghost: the documents signed for the request that the   *)
+(*                  node has neither taken nor refused                     *)
 (*   rev, seen      the explanation now (`Decidable::explanation`), and    *)
 (*                  the one the person read (`Deciding::read`)             *)
 (*   prepRev        the explanation a prepared decision was made on        *)
@@ -45,13 +50,13 @@ EXTENDS Naturals
 
 CONSTANTS MaxRev, MaxSends
 
-Stages == {"reviewing", "held", "gone", "confirming", "prepared", "awaiting", "signed", "sending", "sent"}
+Stages == {"reviewing", "held", "gone", "confirming", "prepared", "awaiting", "signed", "sending", "kept", "sent"}
 Unsigned == {"reviewing", "held", "confirming", "prepared"}
-Signed == {"signed", "sending", "sent"}
+Signed == {"signed", "sending", "kept", "sent"}
 
-VARIABLES stage, draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed
+VARIABLES stage, draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open
 
-vars == <<stage, draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed>>
+vars == <<stage, draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open>>
 
 Init ==
     /\ stage = "reviewing"
@@ -66,6 +71,7 @@ Init ==
     /\ docRev = 0
     /\ answeredOn = 0
     /\ readUnconfirmed = FALSE
+    /\ open = 0
 
 (* The person sends from the box: confirmed first when their setting asks it, or when they read a changed one and
    have confirmed no send since. *)
@@ -75,7 +81,7 @@ Send ==
     /\ sends' = sends + 1
     /\ prepRev' = seen
     /\ \E ask \in BOOLEAN : stage' = IF ask \/ forced THEN "confirming" ELSE "prepared"
-    /\ UNCHANGED <<draft, rev, seen, stale, forced, asks, docRev, answeredOn, readUnconfirmed>>
+    /\ UNCHANGED <<draft, rev, seen, stale, forced, asks, docRev, answeredOn, readUnconfirmed, open>>
 
 (* Only confirming spends a confirmation that reading a changed explanation asked for. *)
 Confirm ==
@@ -83,12 +89,12 @@ Confirm ==
     /\ stage' = "prepared"
     /\ forced' = FALSE
     /\ readUnconfirmed' = FALSE
-    /\ UNCHANGED <<draft, rev, seen, prepRev, stale, sends, asks, docRev, answeredOn>>
+    /\ UNCHANGED <<draft, rev, seen, prepRev, stale, sends, asks, docRev, answeredOn, open>>
 
 Cancel ==
     /\ stage = "confirming"
     /\ stage' = "reviewing"
-    /\ UNCHANGED <<draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed>>
+    /\ UNCHANGED <<draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open>>
 
 (* The one request of a prepared decision. *)
 Ask ==
@@ -96,21 +102,21 @@ Ask ==
     /\ stage' = "awaiting"
     /\ stale' = FALSE
     /\ asks' = asks + 1
-    /\ UNCHANGED <<draft, rev, seen, prepRev, forced, sends, docRev, answeredOn, readUnconfirmed>>
+    /\ UNCHANGED <<draft, rev, seen, prepRev, forced, sends, docRev, answeredOn, readUnconfirmed, open>>
 
 (* The provider answers with a signature: a document, unless the explanation changed meanwhile. *)
 AnswerSigned ==
     /\ stage = "awaiting"
     /\ IF stale
-       THEN stage' = "held" /\ UNCHANGED <<docRev, answeredOn>>
-       ELSE stage' = "signed" /\ docRev' = prepRev /\ answeredOn' = rev
+       THEN stage' = "held" /\ UNCHANGED <<docRev, answeredOn, open>>
+       ELSE stage' = "signed" /\ docRev' = prepRev /\ answeredOn' = rev /\ open' = open + 1
     /\ UNCHANGED <<draft, rev, seen, prepRev, stale, forced, sends, asks, readUnconfirmed>>
 
 (* The provider answers with no signature (a cancel, an error, a lost key): back to the box, no retry. *)
 AnswerNone ==
     /\ stage = "awaiting"
     /\ stage' = IF stale THEN "held" ELSE "reviewing"
-    /\ UNCHANGED <<draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed>>
+    /\ UNCHANGED <<draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open>>
 
 (* The team's runtime rewrites the explanation, and the app reads it. *)
 Rewrite ==
@@ -120,13 +126,13 @@ Rewrite ==
        THEN stale' = TRUE /\ UNCHANGED stage
        ELSE /\ stage' = IF stage \in Unsigned THEN "held" ELSE stage
             /\ UNCHANGED stale
-    /\ UNCHANGED <<draft, seen, prepRev, forced, sends, asks, docRev, answeredOn, readUnconfirmed>>
+    /\ UNCHANGED <<draft, seen, prepRev, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open>>
 
 (* The request is no longer open. *)
 Close ==
     /\ stage \notin Signed \cup {"gone"}
     /\ stage' = "gone"
-    /\ UNCHANGED <<draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed>>
+    /\ UNCHANGED <<draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open>>
 
 (* The person reads the changed explanation: it is the one decisions are made on, and the next send is confirmed. *)
 ReadIt ==
@@ -135,35 +141,49 @@ ReadIt ==
     /\ seen' = rev
     /\ forced' = TRUE
     /\ readUnconfirmed' = TRUE
-    /\ UNCHANGED <<draft, rev, prepRev, stale, sends, asks, docRev, answeredOn>>
+    /\ UNCHANGED <<draft, rev, prepRev, stale, sends, asks, docRev, answeredOn, open>>
 
 (* A read that finds the explanation as it was: the box held for a rewrite opens only when the explanation is again
    the one the person read. *)
 Poll ==
     /\ stage' = IF stage = "held" /\ rev = seen THEN "reviewing" ELSE stage
-    /\ UNCHANGED <<draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed>>
+    /\ UNCHANGED <<draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open>>
 
 Sending ==
     /\ stage = "signed"
     /\ stage' = "sending"
-    /\ UNCHANGED <<draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed>>
+    /\ UNCHANGED <<draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open>>
 
 Sent ==
     /\ stage = "sending"
     /\ stage' = "sent"
     /\ draft' = "empty"
+    /\ open' = open - 1
     /\ UNCHANGED <<rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed>>
 
-(* The home node could not be reached, or refused: back to the box with what was written, held when the
-   explanation was rewritten while the decision was being sent. *)
-NotSent ==
+(* The node refused the decision, which is final: back to the box with what was written, held when the explanation was
+   rewritten while the decision was being sent. *)
+Refused ==
     /\ stage = "sending"
     /\ stage' = IF rev = seen THEN "reviewing" ELSE "held"
+    /\ open' = open - 1
     /\ UNCHANGED <<draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed>>
+
+(* No final answer: the node may have it, so the document is kept. *)
+Unanswered ==
+    /\ stage = "sending"
+    /\ stage' = "kept"
+    /\ UNCHANGED <<draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open>>
+
+(* The person sends the kept document again: the provider is not asked. *)
+SendAgain ==
+    /\ stage = "kept"
+    /\ stage' = "sending"
+    /\ UNCHANGED <<draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open>>
 
 Next ==
     \/ Send \/ Confirm \/ Cancel \/ Ask \/ AnswerSigned \/ AnswerNone
-    \/ Rewrite \/ Poll \/ Close \/ ReadIt \/ Sending \/ Sent \/ NotSent
+    \/ Rewrite \/ Poll \/ Close \/ ReadIt \/ Sending \/ Sent \/ Refused \/ Unanswered \/ SendAgain
 
 Spec == Init /\ [][Next]_vars
 
@@ -183,6 +203,7 @@ TypeOK ==
     /\ docRev \in 0..MaxRev
     /\ answeredOn \in 0..MaxRev
     /\ readUnconfirmed \in BOOLEAN
+    /\ open \in 0..MaxSends
 
 (* Every signature follows one send by the person: the provider is asked at most once for each, and never again
    after a cancel or an error. *)
@@ -197,5 +218,8 @@ DraftKept == draft = "empty" => stage = "sent"
 
 (* After the person read a rewritten explanation, nothing goes to the key until a send is confirmed. *)
 ConfirmedAfterRead == readUnconfirmed => stage \notin {"prepared", "awaiting"} \cup Signed
+
+(* While the node may have a decision of the request, no other one is signed for it. *)
+OneOpenDecision == open <= 1
 
 =============================================================================

@@ -27,7 +27,8 @@ export const outcomes = {
     better: 'better',
     worse: 'worse',
     lead: (word: string) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`,
-    from: (word: string, change: string, base: string, date: string) => `${word.charAt(0).toUpperCase()}${word.slice(1)} ${change} since ${date} (${base}).`,
+    // `change` has its sign; `size` is the same without it, for a language whose sentence says the direction in words.
+    from: (word: string, change: string, base: string, date: string, _size: string) => `${word.charAt(0).toUpperCase()}${word.slice(1)} ${change} since ${date} (${base}).`,
     same: (base: string, date: string) => `Unchanged since ${date} (${base}).`,
   },
   cost: {

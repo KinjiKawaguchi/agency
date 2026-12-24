@@ -9,8 +9,12 @@
 pub mod breakings;
 mod broken;
 pub mod built_in;
+pub mod delivery_days;
+pub mod delivery_waits;
 mod described;
 pub mod development;
+mod kpi_sources;
+pub mod node_numbers;
 mod panels;
 mod readings;
 mod reads;
@@ -18,6 +22,11 @@ pub(crate) mod rule_requests;
 mod specs;
 
 pub use described::{describe_all, Descriptions};
+pub(crate) use kpi_sources::kpi_gaps;
+pub use kpi_sources::{
+    link as link_kpi, list as kpi_sources, unlink as unlink_kpi, KeptSource, KpiSources,
+};
+pub(crate) use panels::Gap;
 pub use panels::{org_plugins, unit_plugins};
 pub use readings::{LastRead, Readings};
 pub use reads::{read_due, reading, start_due, AttachmentOf, KeptAnswer, Reading};
@@ -150,7 +159,11 @@ fn entry(
             .as_ref()
             .map(|one| one.settings.clone())
             .unwrap_or_default(),
-        rules: described.map(|one| one.rules).unwrap_or_default(),
+        rules: described
+            .as_ref()
+            .map(|one| one.rules.clone())
+            .unwrap_or_default(),
+        outputs: described.map(|one| one.outputs).unwrap_or_default(),
         attached_to: attached_to(node, &plugin.id, state),
     }
 }
@@ -338,6 +351,7 @@ pub async fn detach(node: &Node, org: &Id, unit: &Id, plugin: &Id) -> Result<()>
     let _guard = node.write_lock().lock().await;
     let state = node.store().plugin_state()?.without(org, unit, plugin);
     node.store().save_plugin_state(&state)?;
+    kpi_sources::forget(node, org, unit, plugin)?;
     made_again(node, org, unit, plugin)?;
     broken::follow(node, &state)
 }

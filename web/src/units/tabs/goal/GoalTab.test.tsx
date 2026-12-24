@@ -92,6 +92,25 @@ it('draws the course of a KPI’s numbers beside its target for the owner, and a
   expect(await leadTime.findByText('No number has been entered yet.')).toBeInTheDocument()
 })
 
+it.each([
+  [{ unread: true }, 'Plugin: Cannot be read'],
+  [{ uncounted: 'nothingToCount' }, 'Plugin: Nothing to count'],
+  [{ uncounted: 'countedElsewhere' }, 'Plugin: Counted on another node'],
+  [{ uncounted: 'noTeamOrRepository' }, 'Plugin: Its unit has no team or repository to count'],
+  [{ uncounted: 'sharedRepository' }, 'Plugin: Not counted, the repository is shared'],
+])('says on a goal’s KPI what its plugin says of its number, with a number and without one: %o', async (marks, words) => {
+  const node = createTestNode({ chart: 'goals', now: NOW, outcomes: true })
+  const marked = createApiClient(async (request) => {
+    const response = await node.handle(request)
+    if (!new URL(request.url, 'http://mock.local').pathname.endsWith('/outcomes')) return response
+    const body = (await response.json()) as { series: object[] }
+    return new Response(JSON.stringify({ ...body, series: body.series.map((one) => ({ ...one, ...marks })) }), { headers: response.headers })
+  })
+  renderApp({ path: '/org/acme/app?tab=goal', locale: 'en', node, client: marked, enrolled: true })
+  expect(await (await card('Activation')).findByText(words)).toBeInTheDocument()
+  expect(await (await card('Lead time of a feature')).findByText(words)).toBeInTheDocument()
+})
+
 it('does not say anything about the numbers to a reader who is not the owner, and still shows the targets', async () => {
   open('app')
   const activation = await card('Activation')

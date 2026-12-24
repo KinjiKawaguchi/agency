@@ -53,7 +53,8 @@ fn every_call_has_the_actual_app_identity_and_discovery_is_first() {
             path
         })
         .collect();
-    assert_eq!(paths, ["/api/about", "/api/me", support::TEAM_PATH]);
+    let log = "/api/decisions?limit=200";
+    assert_eq!(paths, ["/api/about", "/api/me", log, support::TEAM_PATH]);
 }
 
 #[test]

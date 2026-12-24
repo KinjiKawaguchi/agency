@@ -303,10 +303,9 @@ type OfferedFigures = (String, Vec<KpiFigure>);
 type OfferedNeeds = Vec<agency_proto::needs::NeedsBelow>;
 
 /// What the node offered for a team of the tickets the live sessions of the org's other teams work on.
-type OfferedElsewhere = Vec<agency_proto::elsewhere::TicketElsewhere>;
+type OfferedElsewhere = agency_proto::elsewhere::HandedElsewhere;
 
-/// What the node says with a team's `view` beyond the call itself: each part is the node's word, so a view that carries any of them
-/// carries the node's proof when the runtime asks for it.
+/// What the node says with a team's `view` beyond the call itself: each part is the node's word.
 #[derive(Default)]
 struct NodeWord {
     as_of: Option<String>,
@@ -315,10 +314,19 @@ struct NodeWord {
     elsewhere: Option<OfferedElsewhere>,
 }
 
-impl NodeWord {
-    /// Whether it says anything the node vouches for: `asOf` goes only with the figures.
-    fn is_some(&self) -> bool {
-        self.figures.is_some() || self.below.is_some() || self.elsewhere.is_some()
+/// The two members of `view` that say the tickets worked on elsewhere: the list, and, only when it was cut, how many it left out.
+fn wire_of(
+    elsewhere: Option<OfferedElsewhere>,
+) -> (
+    Option<Vec<agency_proto::elsewhere::TicketElsewhere>>,
+    Option<u32>,
+) {
+    match elsewhere {
+        Some(handed) => (
+            Some(handed.tickets),
+            (handed.left_out > 0).then_some(handed.left_out),
+        ),
+        None => (None, None),
     }
 }
 
@@ -590,7 +598,7 @@ impl Inner {
         }
         let held = self.elsewhere.lock().ok()?;
         held.get(&(team.org.clone(), team.team.clone()))
-            .filter(|elsewhere| !elsewhere.is_empty())
+            .filter(|elsewhere| !elsewhere.tickets.is_empty())
             .cloned()
     }
 
@@ -615,6 +623,7 @@ impl Inner {
                 elsewhere: self.elsewhere_for(team, &described),
             };
             let call_with = |word: NodeWord| {
+                let (tickets_elsewhere, tickets_elsewhere_left_out) = wire_of(word.elsewhere);
                 request(
                     team,
                     RuntimeCall::View {
@@ -623,21 +632,22 @@ impl Inner {
                         as_of: word.as_of,
                         figures: word.figures,
                         needs_members_below: word.below,
-                        tickets_elsewhere: word.elsewhere,
+                        tickets_elsewhere,
+                        tickets_elsewhere_left_out,
                     },
                 )
             };
-            // A view that carries figures, the teams below that need members or the tickets worked on elsewhere carries the node's
-            // proof when the runtime asks for it, since each is the node's word about what a process of the same account could
-            // otherwise make up. A view that cannot be proved is sent without them: the team's view does not wait on a number or on a list.
-            let view: TeamView = match (word.is_some(), self.prover_for(&described)) {
-                (true, Some(prover)) => match prover.input(&call_with(word)) {
+            // Every view to a runtime that asks for a proof carries one, a view with none of the node's word too: the runtime takes
+            // a list, or that there is none, from a proved call alone, so that a list that has emptied is dropped at this view. A
+            // view that cannot be proved is sent without the node's word: the team's view does not wait on a number or on a list.
+            let view: TeamView = match self.prover_for(&described) {
+                Some(prover) => match prover.input(&call_with(word)) {
                     Ok(input) => call_input_within(&team.runtime, input, timeout).await?,
                     Err(_) => {
                         call_within(&team.runtime, &call_with(NodeWord::default()), timeout).await?
                     }
                 },
-                _ => call_within(&team.runtime, &call_with(word), timeout).await?,
+                None => call_within(&team.runtime, &call_with(word), timeout).await?,
             };
             let (view, left_out) = check_view(view, &team.org, &team.team)
                 .map_err(|message| unavailable(format!("the team runtime {message}")))?;

@@ -156,6 +156,11 @@ final class NativeSession {
                 await inbox.refresh()
             }
         }
+        // Whoever signed in now may be another account: nothing read for the one before is kept to be said again.
+        signIn.didSignIn = { [weak cache, weak desk] in
+            await cache?.invalidate()
+            desk?.signedIn()
+        }
         let telemetry = ClientTelemetry(sender: client, standing: { [desk] in desk.standing })
         tap.telemetry = telemetry
         self.telemetry = telemetry

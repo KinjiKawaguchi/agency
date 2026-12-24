@@ -33,5 +33,6 @@
 .unit-goal-reading p { margin: 4px 0 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .unit-goal-move.is-better { color: var(--ok); }
 .unit-goal-move.is-worse { color: var(--seal); }
-.unit-goal-quality { margin-left: 8px; font-weight: 600; }
+/* The word moves to the next line whole: Japanese would break it between any two of its characters. */
+.unit-goal-quality { margin-left: 8px; font-weight: 600; white-space: nowrap; }
 .unit-goal-overlap { padding-left: 10px; border-left: 2px solid var(--border-strong); }

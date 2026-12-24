@@ -1,18 +1,23 @@
 //! The steps of one decision, from the box to the node. Each step takes the state and gives the next one; a step that
 //! does not apply to the current stage gives it back unchanged. The stages are the TLA+ model's
 //! (`spec/desktop-deciding/Deciding.tla`): reviewing, confirming, prepared, awaiting presence, signed, sending, sent;
-//! a cancel, a refusal and a failure go back to reviewing with what was written, and a notice of why.
+//! a cancel, a refusal and a failure go back to reviewing with what was written, and a notice of why. A decision whose
+//! post ended with no final answer is kept: the node may have it, so the same document is what is sent next, and no
+//! other one is signed for the request until the node has taken or refused it.
 use crate::complete::{NoDocument, complete};
 use crate::prepare::{NotPrepared, Prepared, prepare};
 use crate::provider::{Outcome, SignRequest};
 use crate::request::{Confirmation, Decidable, Draft, ExplanationKey, SendKind, Signer};
-use agency_proto::{Envelope, EnvelopeId, Signed};
+use agency_proto::{Envelope, EnvelopeId, EnvelopeKind, Signed};
 
 /// How a signed decision failed to reach the team's node, by kind: never with the node's text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SendFailure {
     Unreachable,
+    /// The node refused this decision, and refuses it again however often it is sent: the one final failure.
     Refused,
+    /// The sign-in is gone: the decision is sent again after a new one.
+    SignInGone,
     Other,
 }
 
@@ -21,7 +26,8 @@ pub enum SendFailure {
 pub enum Notice {
     NotPrepared(NotPrepared),
     NoDocument(NoDocument),
-    NotSent(SendFailure),
+    /// The node refused the decision.
+    Refused,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -45,7 +51,14 @@ pub enum Stage {
     },
     Signed(Signed<Envelope>),
     Sending(Signed<Envelope>),
-    Sent,
+    /// Posted, with no final answer: the node may have it.
+    Kept(Signed<Envelope>),
+    /// The node took the envelope with this id: a decision, or a comment, which decides nothing and leaves the request
+    /// open (protocol.md, "A comment").
+    Sent {
+        id: EnvelopeId,
+        is_comment: bool,
+    },
 }
 
 /// One decision in the making.
@@ -173,11 +186,11 @@ impl Deciding {
     }
 
     /// A read of the request arrived: `None` when it is no longer open. A changed explanation holds the box and drops
-    /// a decision not yet signed; once signed, the decision goes on as it was.
+    /// a decision not yet signed; once signed, the decision goes on as it was, a kept one included.
     pub fn read(self, now: Option<Decidable>) -> Self {
         let Some(now) = now else {
             return match self.stage {
-                Stage::Signed(_) | Stage::Sending(_) | Stage::Sent => self,
+                Stage::Signed(_) | Stage::Sending(_) | Stage::Kept(_) | Stage::Sent { .. } => self,
                 _ => Self {
                     stage: Stage::Gone,
                     ..self
@@ -190,7 +203,11 @@ impl Deciding {
                 prepared,
                 is_stale: is_stale || is_changed,
             },
-            stage @ (Stage::Signed(_) | Stage::Sending(_) | Stage::Sent | Stage::Gone) => stage,
+            stage @ (Stage::Signed(_)
+            | Stage::Sending(_)
+            | Stage::Kept(_)
+            | Stage::Sent { .. }
+            | Stage::Gone) => stage,
             Stage::Held if !is_changed => Stage::Reviewing { notice: None },
             _ if is_changed => Stage::Held,
             stage => stage,
@@ -214,10 +231,11 @@ impl Deciding {
         }
     }
 
-    /// The signed document to send to the home node, once.
+    /// The signed document to send to the home node: once when it is signed, and once more each time the person sends a
+    /// kept one again, always the same document.
     pub fn sending(self) -> (Self, Option<Signed<Envelope>>) {
         match self.stage {
-            Stage::Signed(document) => (
+            Stage::Signed(document) | Stage::Kept(document) => (
                 Self {
                     stage: Stage::Sending(document.clone()),
                     ..self
@@ -228,22 +246,36 @@ impl Deciding {
         }
     }
 
-    /// The home node answered the send. Only a sent decision empties the box. One that was not taken goes back to the
-    /// box, held if the explanation was rewritten while it was being sent, so the next send is made on the new one.
+    /// The home node answered the send. Only a sent decision empties the box. A refused one goes back to the box, held
+    /// if the explanation was rewritten while it was being sent, so the next send is made on the new one. Any other
+    /// failure says nothing final of the document: it is kept.
     pub fn sent(self, result: Result<(), SendFailure>) -> Self {
         let is_read = self.decidable.explanation == self.read;
         match (self.stage, result) {
-            (Stage::Sending(_), Ok(())) => Self {
-                stage: Stage::Sent,
-                draft: Draft::default(),
-                ..self
-            },
-            (Stage::Sending(_), Err(_)) if !is_read => Self {
+            (Stage::Sending(document), Ok(())) => {
+                let envelope = document.body;
+                let is_comment = envelope.kind == EnvelopeKind::Answer
+                    && envelope.payload.choice.is_none()
+                    && !self.decidable.option_keys.is_empty();
+                Self {
+                    stage: Stage::Sent {
+                        id: envelope.id,
+                        is_comment,
+                    },
+                    draft: Draft::default(),
+                    ..self
+                }
+            }
+            (Stage::Sending(_), Err(SendFailure::Refused)) if !is_read => Self {
                 stage: Stage::Held,
                 ..self
             },
-            (Stage::Sending(_), Err(why)) => Self {
-                stage: reviewing(Some(Notice::NotSent(why))),
+            (Stage::Sending(_), Err(SendFailure::Refused)) => Self {
+                stage: reviewing(Some(Notice::Refused)),
+                ..self
+            },
+            (Stage::Sending(document), Err(_)) => Self {
+                stage: Stage::Kept(document),
                 ..self
             },
             (stage, _) => Self { stage, ..self },

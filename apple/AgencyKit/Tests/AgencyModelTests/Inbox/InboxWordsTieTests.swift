@@ -45,6 +45,7 @@ struct InboxWordsTieTests {
             ("decided.title", [], W.recent),
             // The open request, the box to decide, the bar, the posts, the confirmation, what was decided, the explanation and the settings' row.
             ("detail.from", ["Lead", "4 時間前"], I.from("Lead", when: "4 時間前")), ("detail.blocked", ["3"], I.blocked(3)), ("detail.nothingOpen", [], I.nothingOpen),
+            ("detail.missing", [], W.missing), ("detail.missingUnread", [], W.missingUnread),
             ("box.options", [], I.options), ("box.recommended", [], I.recommended), ("box.replyLabel", [], I.replyLabel), ("box.commentLabel", ["Lead"], I.commentLabel(from: "Lead")),
             ("box.decide", [], I.decide), ("box.reply", [], I.reply), ("box.decideWith", ["Yes"], I.decideWith("Yes")), ("box.replyWith", ["Yes"], I.replyWith("Yes")),
             ("box.comment", [], I.comment), ("box.needOption", [], I.needOption),
@@ -56,7 +57,7 @@ struct InboxWordsTieTests {
             ("confirm.label", [], I.confirmLabel), ("confirm.title", [], I.confirmTitle), ("confirm.commentOnly", [], I.commentOnly), ("confirm.chose", ["Yes"], I.chose("Yes")),
             ("confirm.note", ["Thanks"], I.note("Thanks")), ("confirm.skip", [], I.confirmSkip), ("confirm.send", [], I.confirmSend), ("confirm.cancel", [], I.confirmCancel),
             ("decided.failed", [], I.decidedFailed), ("decided.resend", [], I.resend), ("decided.discard", [], I.discard),
-            ("decided.refusedLead", [], I.decidedRefused), ("decided.discardNote", [], I.discardNote), ("decided.signInEnded", [], I.decidedSignInEnded), ("decided.expired", [], I.decidedExpired),
+            ("decided.refusedLead", [], I.decidedRefused), ("decided.discardNote", [], I.discardNote), ("decided.discardWordsNote", [], I.discardWordsNote), ("decided.signInEnded", [], I.decidedSignInEnded), ("decided.expired", [], I.decidedExpired),
             // A recent decision opened to read.
             ("decided.tag", [], I.Decided.tag), ("decided.decidedAt", ["5 分前"], I.Decided.decidedAt("5 分前")), ("decided.chosen", [], I.Decided.chosen),
             ("decided.yourNote", [], I.Decided.yourNote), ("decided.yourComment", [], I.Decided.yourComment), ("decided.noRequest", [], I.Decided.noRequest),

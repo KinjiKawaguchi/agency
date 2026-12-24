@@ -2,7 +2,7 @@
 //! "An agent-held delegation"). The one function that decides it, `check_agent_change`, is pure: two definitions and
 //! a delegation in, a verdict or the reason it is refused out.
 use super::labels::is_label_ok;
-use super::placement::check_team_nodes;
+use super::placement::{check_team_nodes, check_team_proofs};
 use super::seats::check_seats;
 use super::{AgentDelegation, MAX_ADDED_AGENTS, MAX_ADDED_EXTERNALS, MAX_ADDED_UNITS};
 use crate::ids::Id;
@@ -22,6 +22,8 @@ pub enum Arming {
     DelegationSet(Id),
     /// A team placed on a node that runs no team of the version this one follows: the team's unit and the node as written.
     TeamPlaced(Id, String),
+    /// A team asked for a node's proof that is not asked for the same one any more: the team's unit.
+    TeamProof(Id),
 }
 
 impl fmt::Display for Arming {
@@ -36,6 +38,10 @@ impl fmt::Display for Arming {
                     "places the team of unit {id} on {node}, a node that runs no team of the org"
                 )
             }
+            Self::TeamProof(id) => write!(
+                f,
+                "changes or drops the node's proof asked of the team of unit {id}"
+            ),
         }
     }
 }
@@ -304,6 +310,11 @@ pub fn check_agent_change(
             "a version signed by an agent's key does not remove or change the holder".into(),
         );
     }
+    if let Some((node, _)) = after.departed_proof_key(before) {
+        return Err(format!(
+            "a version signed by an agent's key does not remove the member whose key the proof of node {node} names"
+        ));
+    }
     if owner_places(before) != owner_places(after) {
         return Err(
             "a version signed by an agent's key does not change where the owner is named".into(),
@@ -326,6 +337,7 @@ pub fn check_agent_change(
     )?;
     check_delegations(before, after, &below, &gone, &mut verdict);
     check_team_nodes(before, after, &mut verdict);
+    check_team_proofs(before, after, &mut verdict);
     check_budget(before, after, d)?;
     Ok(verdict)
 }

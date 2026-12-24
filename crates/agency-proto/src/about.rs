@@ -38,6 +38,19 @@ pub struct Contracts {
     pub client_api: ClientApiRange,
 }
 
+/// A release a node ran, and when it first did.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReleaseRun {
+    /// `MAJOR.MINOR.PATCH`.
+    pub release: String,
+    pub first_ran_at: String,
+}
+
+/// The most releases a node says it ran: its latest.
+pub const MAX_RELEASE_RUNS: usize = 10;
+
 /// `GET /api/about` and `GET /fed/v1/orgs/<org>/about`. The federation answer never has `oldestApp`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -63,6 +76,10 @@ pub struct About {
     /// has a sign-out: a node that lists `signOut` and leaves it out has none. The federation answer never does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sign_out: Option<String>,
+    /// The latest releases the node ran, and when it first ran each. Only the federation answer carries it; a node
+    /// that leaves it out has not said, which is not that it ran none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release_runs: Option<Vec<ReleaseRun>>,
 }
 
 /// The commit a node's binary was built from.
@@ -127,6 +144,12 @@ impl About {
             || !floor
                 .into_iter()
                 .all(|(platform, version)| is_text(platform) && is_text(version))
+            || self.release_runs.iter().any(|runs| {
+                runs.len() > MAX_ENTRIES
+                    || !runs
+                        .iter()
+                        .all(|run| is_text(&run.release) && is_text(&run.first_ran_at))
+            })
         {
             return Err("sent an answer beyond the limits".into());
         }
@@ -154,6 +177,7 @@ impl About {
             oldest_app: None,
             build: None,
             sign_out: None,
+            release_runs: None,
         }
     }
 
@@ -263,6 +287,7 @@ capabilities! {
     History "history" Feature r#"An org's change history for the node's owner: `GET /api/orgs/<org>/history`, the entries of `agency audit --json`."#;
     HostedMembers "hostedMembers" SignedField r#"`people[].hostedBy`: a member with no node of its own, hosted by the root's node, with no `publicKey`."#;
     KpiChanges "kpiChanges" Feature r#"The owner's app states a new KPI of the org (`kpis[]`): `POST /api/orgs/<org>/kpis`, which the root's node holds for `agency root-sign` as it does a target (see "A KPI, from the owner's client" in protocol.md)."#;
+    KpiSources "kpiSources" Feature r#"A KPI that takes its numbers from an output of an attached plugin: `GET /api/orgs/<org>/kpi-sources` and `PUT`/`DELETE /api/orgs/<org>/kpis/<kpi>/source`, and `outputs` of each plugin in `GET /api/plugins` (see "A KPI's numbers from a plugin" in protocol.md). A client offers the link only toward a node that lists it; an older node answers 404."#;
     LoopbackSignIn "loopbackSignIn" Feature r#"The desktop app's sign-in: the handoff's `via=loopback` with a port, confirmed by the owner on a page of the node before the redirect to `http://127.0.0.1:<port>/callback` (see "App sign-in" in protocol.md). It says the release knows it, not that the owner set `access.allowLoopbackSignIn`: until then `via=loopback` answers 400, naming the setting."#;
     Members "members" Feature r#"The org's members, their devices, its open seats and its held changes, for the owner: `GET /api/orgs/<org>/members`."#;
     MessagesFromAgents "messagesFromAgents" Feature r#"Agent messages between teams (agency#1373): `POST /fed/v1/teams/<org>/<team>/agent-notices/<fromTeam>/<id>`, which the node takes only after it has read the message back from the node the definition places `fromTeam` on, and `GET /fed/v1/teams/<org>/<team>/agent-messages/<id>`, where it gives back what an agent of its own team wrote (see "Agent messages" in protocol.md). A node that does not list it answers both with the 404 of a route it does not have."#;
@@ -271,6 +296,7 @@ capabilities! {
     OrgExternals "orgExternals" SignedField r#"`externals`: people the org works with who never take a seat."#;
     OrgKpiShown "orgKpiShown" SignedField r#"`kpis[].shownToTeams`: a KPI whose latest number the node may hand to the harness of a team whose plan aims at it (see "Figures for a team's harness" in protocol.md)."#;
     OrgKpis "orgKpis" SignedField r#"`kpis`: what the org measures."#;
+    OrgNodeProof "orgNodeProof" SignedField r#"`nodes[].proof`: the keys a team's runtime takes a node's proof from, and whether it asks for one (see "The org's nodes" in protocol.md). The root's node sets it only when every node of the org lists it."#;
     OrgNodes "orgNodes" SignedField r#"The org's nodes in its definition (agency#4633): `nodes[]`, each with its `origin`, `label`, the kind of `runtime` it runs teams with, and its `funding` (`sevenDayThreshold`, and the `readers` who may read its funding, each pinned to a key's fingerprint), written by the root key alone (see "The org's nodes" in protocol.md). The root's node sets them only when every node of the org lists it."#;
     OrgPlan "orgPlan" SignedField r#"`teams[].plan` in the org definition: what the org intends for a team."#;
     OrgProgress "orgProgress" Feature r#"How the org is doing in one read, for the node's owner: `GET /api/orgs/<org>/progress` (see "Progress" in protocol.md). `agency mcp --reads-numbers` refuses to start toward a node that does not list it."#;
@@ -367,6 +393,9 @@ impl Capability {
         }
         if !definition.nodes.is_empty() {
             used.insert(Capability::OrgNodes);
+        }
+        if definition.nodes.iter().any(|node| node.proof.is_some()) {
+            used.insert(Capability::OrgNodeProof);
         }
         let root = &definition.root;
         let has_added = definition.units.iter().any(|one| one.added_by().is_some())
@@ -614,6 +643,9 @@ mod tests {
         ("nodes[].funding.readers", Capability::OrgNodes),
         ("nodes[].funding.readers[].member", Capability::OrgNodes),
         ("nodes[].funding.readers[].key", Capability::OrgNodes),
+        ("nodes[].proof", Capability::OrgNodeProof),
+        ("nodes[].proof.mode", Capability::OrgNodeProof),
+        ("nodes[].proof.keys", Capability::OrgNodeProof),
         ("people[].unit", Capability::UnitShape),
         ("people[].kind", Capability::UnitShape),
         ("seats[].unit", Capability::UnitShape),
@@ -776,6 +808,28 @@ mod tests {
     }
 
     #[test]
+    fn the_releases_a_node_ran_are_kept_within_the_limits_and_left_out_when_it_says_none() {
+        let with = |count: usize, release: &str| {
+            let run = ReleaseRun {
+                release: release.into(),
+                first_ran_at: "2026-11-24T12:00:00Z".into(),
+            };
+            About {
+                release_runs: Some(vec![run; count]),
+                ..About::of_release("0.3.0")
+            }
+        };
+        assert_eq!(with(MAX_ENTRIES, "0.3.0").check(), Ok(()));
+        assert!(with(MAX_ENTRIES + 1, "0.3.0").check().is_err());
+        assert!(with(1, "").check().is_err());
+        assert!(with(1, "0.3\n0").check().is_err());
+        let silent = serde_json::to_value(About::of_release("0.3.0")).unwrap();
+        assert!(silent.get("releaseRuns").is_none(), "{silent}");
+        let said = serde_json::to_value(with(1, "0.3.0")).unwrap();
+        assert_eq!(said["releaseRuns"][0]["firstRanAt"], "2026-11-24T12:00:00Z");
+    }
+
+    #[test]
     fn an_answer_is_kept_only_within_the_limits() {
         let sample = || About::of_release("0.3.0");
         assert_eq!(sample().check(), Ok(()));
@@ -820,6 +874,9 @@ mod tests {
             let mut about = sample();
             about.node = "x".repeat(MAX_TEXT);
             about.capabilities = vec!["a".into(); MAX_ENTRIES];
+            about.contracts.federation = vec![1; MAX_ENTRIES];
+            about.contracts.signed_text = vec![1; MAX_ENTRIES];
+            about.contracts.runtime = vec![1; MAX_ENTRIES];
             about
         };
         assert_eq!(at_limit().check(), Ok(()), "the limits are inclusive");

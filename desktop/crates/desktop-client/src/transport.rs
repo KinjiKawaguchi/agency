@@ -30,6 +30,8 @@ pub enum ReadRoute {
     },
     /// The account's devices.
     Devices,
+    /// The account's recent decisions.
+    Decisions,
 }
 
 impl ReadRoute {
@@ -44,6 +46,8 @@ impl ReadRoute {
             }
             Self::Conversations => Ok("/api/conversations".into()),
             Self::Devices => Ok("/api/devices".into()),
+            // The most the node gives: a decision that is still queued may not be among the newest few.
+            Self::Decisions => Ok("/api/decisions?limit=200".into()),
             Self::Conversation { org, team, target } => {
                 path_id(org)?;
                 path_id(team)?;
@@ -73,9 +77,11 @@ pub struct ReadResponse {
     pub body: Vec<u8>,
 }
 
-/// The writes: a signed message to an agent, the read mark of a conversation, and a request to add a device.
+/// The writes: a signed decision, a signed message to an agent, the read mark of a conversation, and a request to add a device.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum WriteRoute {
+    /// Where a team takes the signed decisions of its people.
+    Decision { org: String, team: String },
     /// Where a team takes the signed messages to its agents.
     Message { org: String, team: String },
     /// The newest entry of a conversation that has been on the screen.
@@ -91,6 +97,11 @@ pub enum WriteRoute {
 impl WriteRoute {
     pub fn path(&self) -> Result<String> {
         match self {
+            Self::Decision { org, team } => {
+                path_id(org)?;
+                path_id(team)?;
+                Ok(format!("/api/orgs/{org}/teams/{team}/envelopes"))
+            }
             Self::Message { org, team } => {
                 path_id(org)?;
                 path_id(team)?;

@@ -144,6 +144,18 @@ impl ComposerView {
         }
     }
 
+    /// What the box signs and posts with from now on. The words in the field stay.
+    pub(in crate::talk) fn set_signing(
+        &mut self,
+        signing: TalkSigning,
+        post: PostMessage,
+        cx: &mut Context<Self>,
+    ) {
+        self.signing = signing;
+        self.post = post;
+        cx.notify();
+    }
+
     /// The words in the field now.
     pub(in crate::talk) fn text(&self, cx: &App) -> String {
         self.input.read(cx).value().to_string()

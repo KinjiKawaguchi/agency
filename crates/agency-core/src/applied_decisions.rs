@@ -6,7 +6,8 @@ use crate::error::{Error, Result};
 use crate::node::Node;
 use agency_proto::applied_decisions::{AppliedDecision, AppliedDecisions};
 use agency_proto::clock::{self, OffsetDateTime};
-use agency_proto::{Envelope, EnvelopeId, Id, Signed};
+use agency_proto::view::Request;
+use agency_proto::{Envelope, EnvelopeId, EnvelopeKind, Id, Signed};
 
 /// What a read of the record asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,6 +31,32 @@ impl RecordQuery {
     }
 }
 
+/// Whether what was sent with `choice` on `request` is a comment: words sent back with no option picked, on a request
+/// that has options and is answered with an `answer`. It decides nothing. A `judge` is a judgement, in words too.
+fn is_comment(request: &Request, choice: Option<&str>) -> bool {
+    let is_answered = request.answer_with.kind == EnvelopeKind::Answer;
+    is_answered && choice.is_none() && !request.options.is_empty()
+}
+
+/// When the wait ended by a decision with `choice` on `request` began: when the request was raised, or, when its
+/// thread holds an earlier decision, when the first message after the last one came, which brought it back. A
+/// comment neither ends a wait nor starts one again, so its own line has none; and none when nothing follows the
+/// last decision, so that no wait is made up.
+pub(crate) fn asked_at(request: &Request, choice: Option<&str>) -> Option<String> {
+    if is_comment(request, choice) {
+        return None;
+    }
+    let thread = request.thread.as_deref().unwrap_or_default();
+    let decided = thread.iter().rposition(|message| {
+        message.by.is_some() && !is_comment(request, message.choice.as_deref())
+    });
+    let at = match decided {
+        Some(decided) => &thread.get(decided + 1)?.at,
+        None => &request.created_at,
+    };
+    Some(at.as_str().to_owned())
+}
+
 /// Adds the line of a decision just applied to a team this node runs. `member` and the device are the ones the node
 /// verified; `answered_for` is the seat or external party the decision answered for. The decision stands whatever
 /// happens here: it is applied and its id kept, so a failure to keep the line is said in the journal (with the
@@ -39,12 +66,14 @@ pub(crate) fn note_applied(
     signed: &Signed<Envelope>,
     member: &Id,
     answered_for: Option<&Id>,
+    asked_at: Option<String>,
 ) {
     let envelope = &signed.body;
     let config = node.config().audit;
     let line = AppliedDecision {
         id: envelope.id.clone(),
         applied_at: node.now_text(),
+        asked_at,
         kind: envelope.kind,
         target: envelope.target.clone(),
         member: member.clone(),
@@ -115,3 +144,6 @@ pub fn applied_decisions(
     entries.truncate(query.limit);
     Ok(AppliedDecisions { entries, more })
 }
+
+#[cfg(test)]
+mod tests;

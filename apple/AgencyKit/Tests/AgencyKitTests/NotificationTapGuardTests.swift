@@ -15,7 +15,8 @@ struct NotificationTapGuardTests {
     private static let desk = "Sources/AgencyUI/Desk/DeskScreen.swift"
 
     private static let lines: [(file: String, code: String, why: String)] = [
-        (desk, "open.select(id, among: store.items) openItemID = nil", "the desk takes the request the router holds, knowing whether it is in the inbox"),
+        (desk, "open.name(id, among: store.items) openItemID = nil", "the desk takes the request the router holds as one named from outside, knowing whether it is in the inbox"),
+        (desk, "if let words = open.missingWords(isUnread: store.isReadFailing) { Text(words)", "the inbox says why a named request did not open"),
         (desk, ".onChange(of: store.items) { keepOpen() }", "a change of the inbox's items settles what is open"),
         (desk, ".onChange(of: store.readEnd) { keepOpen() }", "the end of a read settles what is open: a request the read ended without is let go of then, not before"),
         (desk, "open.keep(among: store.items, isReadEnded: store.hasReadEnded)", "what is open is kept while a read is under way, with what the desk knows of it"),

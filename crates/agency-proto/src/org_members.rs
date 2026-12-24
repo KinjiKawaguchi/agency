@@ -40,6 +40,10 @@ pub struct OrgMember {
     pub role: Role,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub department: Option<Id>,
+    /// The unit they are placed in, a team's unit too, in an org written in units. Left out for one placed in no
+    /// unit, and in an org written with departments and teams, where `department` says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<Id>,
     /// Whether the root's node hosts the member (a guest): it has no node of its own.
     pub is_hosted: bool,
     /// For a hosted member only: whether a sign-in is set for it on this node. Never the address. Left out
@@ -58,6 +62,9 @@ pub struct OrgParty {
     pub label: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub department: Option<Id>,
+    /// The unit a seat is placed in, as `OrgMember::unit`. Left out for an external party, which has no place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<Id>,
     /// What to ask them about, in the org's own words.
     pub ask_about: Vec<String>,
     /// The members who answer for them, in order of preference. Empty for a seat that names none: the team's

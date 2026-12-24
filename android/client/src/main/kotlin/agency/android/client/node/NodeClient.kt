@@ -53,6 +53,8 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
         val richRequests = "richRequests" in capabilities
         val requestPages = "requestPages" in capabilities
         val me = me()
+        // Before the teams: a decision a team takes between the two reads is then still held as queued here, and is not offered again.
+        val log = decode<DecisionLogWire>(get("/api/decisions?limit=$RECENT_DECISIONS"))
         val teams = me.orgs.flatMap { org -> org.teams.map { team ->
             decode<TeamSnapshot>(get("/api/orgs/${pathId(org.id)}/teams/${pathId(team.id)}/view"))
                 .also { requireNode(it.view.org == org.id && it.view.team == team.id) }
@@ -60,8 +62,7 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
                     it.copy(explanation = if (!richRequests) null else if (requestPages) it.explanation else withoutPage(it.explanation))
                 })) }
         } }
-        val log = decode<DecisionLogWire>(get("/api/decisions?limit=$RECENT_DECISIONS"))
-        return InboxSnapshot(me, teams, refusedLater(log, me))
+        return InboxSnapshot(me, teams, refusedLater(log, me), queuedSends(log))
     }
 
     /** The libraries of a request's page, from this home node; none when the node does not list `requestPages`. Recreate it when admission changes. */

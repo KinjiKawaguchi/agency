@@ -155,5 +155,16 @@
       "reportsTo": "alice",
       "heads": []
     }
+  ],
+  "seats": [
+    {
+      "id": "frank",
+      "label": "Frank",
+      "unit": "app"
+    },
+    {
+      "id": "grace",
+      "label": "Grace"
+    }
   ]
 }
