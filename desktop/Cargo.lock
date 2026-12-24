@@ -1571,7 +1571,7 @@ dependencies = [
  "agency-proto",
  "base64 0.23.1",
  "desktop-decide",
- "windows-sys 0.59.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -1621,7 +1621,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
- "windows-sys 0.59.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
