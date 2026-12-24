@@ -48,13 +48,15 @@ export function loadDrafts(): Drafts {
 export const draftFromKept = (kept: { text: string; choice: string | null; place?: unknown }): Draft => (isDraft(kept as unknown) ? (kept as Draft) : { text: kept.text, choice: kept.choice })
 
 /**
- * A draft the outbox gives back, over what was written on the item since it was sent: the kept words go in front of the new ones, and the option and the place picked
- * since stay. New words are not put under the place of the kept ones.
+ * A draft the outbox gives back, over what was written on the item since it was sent: the kept words go in front of the new ones, and the option picked since stays.
+ * A place is kept only where it is true of all the words: of two sets of words, the one both are about; else the one picked since, or the kept one's.
  */
 export const givenBack = (since: Draft, kept: Draft): Draft => {
   const hasNewWords = since.text.trim() !== ''
-  const place = since.place ?? (hasNewWords ? undefined : kept.place)
-  const both = kept.text.trim() === '' ? since.text : `${kept.text}\n\n${since.text}`
+  const hasKeptWords = kept.text.trim() !== ''
+  const picked = since.place ?? (hasNewWords ? undefined : kept.place)
+  const place = hasNewWords && hasKeptWords && !isSamePlace(since.place, kept.place) ? undefined : picked
+  const both = hasKeptWords ? `${kept.text}\n\n${since.text}` : since.text
   return { text: hasNewWords ? both : kept.text, choice: since.choice ?? kept.choice, ...(place === undefined ? {} : { place }) }
 }
 

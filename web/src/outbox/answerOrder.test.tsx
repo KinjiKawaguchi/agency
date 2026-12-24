@@ -1,0 +1,95 @@
+/** The answers to one request are sent in the order written, so that the node has a comment before the decision after it (spec/answer-order). */
+import { QueryClientProvider } from '@tanstack/react-query'
+import { act, render, waitFor } from '@testing-library/react'
+import { createApiClient } from '../api/client'
+import type { Envelope, Signed } from '../api/clientApi'
+import { ApiProvider } from '../api/context'
+import { createQueryClient } from '../app/queryClient'
+import { dueEntries, nextDueAt, type KeptDecision } from './entry'
+import { OutboxProvider, useOutbox, type Outbox } from './OutboxProvider'
+
+const NOW = Date.parse('2026-11-27T01:00:00Z')
+
+const answer = (id: string, overrides: Partial<KeptDecision> = {}): KeptDecision => ({
+  kind: 'answer', id, org: 'acme', team: 'app', itemKey: 'acme:app:r-1', itemTitle: 'Ship it?', text: 'Go.', draft: { text: 'Go.', choice: null }, envelope: { body: { id, at: new Date().toISOString(), payload: {} }, signer: 'alice', signature: 'sig' } as unknown as Signed<Envelope>, createdAt: '2026-11-27T01:00:00Z', attempts: 0, phase: 'sending', ...overrides,
+})
+
+const due = (entries: KeptDecision[], inFlight: string[] = []): string[] => dueEntries(entries, new Set(inFlight), NOW).map((one) => one.id)
+
+describe('an answer behind an earlier one on the same request', () => {
+  it('waits while the earlier one is under way or waits for its next try', () => {
+    expect(due([answer('a'), answer('b')])).toEqual(['a'])
+    expect(due([answer('a'), answer('b')], ['a'])).toEqual([])
+    expect(due([answer('a', { phase: 'retrying', nextAt: '2026-11-27T01:00:05Z' }), answer('b')])).toEqual([])
+  })
+
+  it('goes once the earlier one stopped: a refused one holds nothing', () => {
+    expect(due([answer('a', { phase: 'failed' }), answer('b'), answer('c')])).toEqual(['b'])
+  })
+
+  it('waits for no other request and for no other kind of entry, and nothing else waits for it', () => {
+    expect(due([answer('a'), answer('b'), answer('c', { itemKey: 'acme:app:r-2' })])).toEqual(['a', 'c'])
+    expect(due([answer('a'), answer('b', { kind: 'priority' })])).toEqual(['a', 'b'])
+    expect(due([answer('a', { kind: 'priority' }), answer('b')])).toEqual(['a', 'b'])
+  })
+
+  it('sets no timer while it is held, so that a time that has come does not wake the page again and again', () => {
+    const held = answer('b', { phase: 'retrying', nextAt: '2026-11-27T00:00:00Z' })
+    expect(nextDueAt([answer('a', { phase: 'retrying', nextAt: '2026-11-27T01:00:05Z' }), held])).toBe(NOW + 5_000)
+    expect(nextDueAt([answer('a'), held])).toBeUndefined()
+    expect(nextDueAt([held])).toBe(NOW - 3_600_000)
+  })
+})
+
+/** The outbox alone, over a node whose answers to the posts are given by hand. */
+function overANodeAnsweringByHand() {
+  const current: { outbox: Outbox | undefined } = { outbox: undefined }
+  const posts: { id: string; take: (status?: number) => void }[] = []
+  const client = createApiClient(async (request) => {
+    if (request.method !== 'POST') return new Promise<Response>(() => undefined)
+    const sent = (await request.json()) as { envelope: { body: { id: string } } }
+    return new Promise<Response>((resolve) => posts.push({ id: sent.envelope.body.id, take: (status = 200) => resolve(new Response('{"error":"no"}', { status, headers: { 'content-type': 'application/json' } })) }))
+  })
+  function Probe() {
+    current.outbox = useOutbox()
+    return null
+  }
+  render(
+    <QueryClientProvider client={createQueryClient([])}>
+      <ApiProvider client={client}>
+        <OutboxProvider>
+          <Probe />
+        </OutboxProvider>
+      </ApiProvider>
+    </QueryClientProvider>,
+  )
+  return { outbox: (): Outbox => current.outbox as Outbox, posts }
+}
+
+describe('the outbox', () => {
+  beforeEach(() => window.localStorage.clear())
+  afterEach(() => window.localStorage.clear())
+
+  it('posts the next answer to a request once the node has taken the one before it', async () => {
+    const { outbox, posts } = overANodeAnsweringByHand()
+    act(() => outbox().enqueue(answer('comment')))
+    act(() => outbox().enqueue(answer('decision')))
+    act(() => outbox().enqueue(answer('other', { itemKey: 'acme:app:r-2' })))
+    await waitFor(() => expect(posts.map((post) => post.id)).toEqual(['comment', 'other']))
+    act(() => posts[0]?.take())
+    await waitFor(() => expect(posts.map((post) => post.id)).toEqual(['comment', 'other', 'decision']))
+  })
+
+  it('gives up only an entry that stopped: one under way still holds the next', async () => {
+    const { outbox, posts } = overANodeAnsweringByHand()
+    act(() => outbox().enqueue(answer('comment')))
+    act(() => outbox().enqueue(answer('decision')))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    act(() => outbox().discard('comment'))
+    expect(outbox().entries.map((entry) => entry.id)).toEqual(['comment', 'decision'])
+    act(() => posts[0]?.take(409))
+    await waitFor(() => expect(posts.map((post) => post.id)).toEqual(['comment', 'decision']))
+    act(() => outbox().discard('comment'))
+    expect(outbox().entries.map((entry) => entry.id)).toEqual(['decision'])
+  })
+})

@@ -136,6 +136,19 @@ extension DeskStoreTests {
         #expect(store.draft(for: first) == DeskDraft(text: "the first comment\n\nwritten since", optionKey: "a"))
     }
 
+    @Test("words given back keep a page's place only where it is true of all of them")
+    func placeOfBothWords() {
+        let costs = PagePlace(id: "costs", heading: "What it costs")
+        let dates = PagePlace(id: "dates", heading: "Dates")
+        let kept = DeskDraft(text: "old", place: costs)
+        #expect(kept.keeping(DeskDraft(text: "new", place: costs)) == DeskDraft(text: "old\n\nnew", place: costs))
+        #expect(kept.keeping(DeskDraft(text: "new", place: dates)) == DeskDraft(text: "old\n\nnew"))
+        #expect(kept.keeping(DeskDraft(text: "new")) == DeskDraft(text: "old\n\nnew"))
+        #expect(DeskDraft(text: "old").keeping(DeskDraft(text: "new", place: dates)) == DeskDraft(text: "old\n\nnew"))
+        #expect(kept.keeping(DeskDraft(text: " ", place: dates)) == DeskDraft(text: "old", place: dates))
+        #expect(DeskDraft(text: "", place: costs).keeping(DeskDraft(text: "new", place: dates)) == DeskDraft(text: "new", place: dates))
+    }
+
     @Test("a comment about a place of the page that is discarded comes back as its words and its place")
     func discardedPlaceComesBack() async {
         let store = makeStore()
