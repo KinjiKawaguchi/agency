@@ -42,6 +42,6 @@ export const members: Messages['members'] = {
     copy: 'コピー',
     failed: '作成できませんでした。',
     emailInvalid: 'メールアドレスの形ではありません。',
-    localOnly: 'このリンクは、ノードのあるコンピューターでだけ開けます。',
+    localOnly: 'このリンクは、ノードのあるマシンでだけ開けます。',
   },
 }

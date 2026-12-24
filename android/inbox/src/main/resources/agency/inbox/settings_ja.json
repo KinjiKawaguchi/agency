@@ -56,7 +56,7 @@
   "members.link.copy": "コピー",
   "members.link.failed": "作成できませんでした。",
   "members.link.emailInvalid": "メールアドレスの形ではありません。",
-  "members.link.localOnly": "このリンクは、ノードのあるコンピューターでだけ開けます。",
+  "members.link.localOnly": "このリンクは、ノードのあるマシンでだけ開けます。",
   "rows.history": "組織の変更履歴",
   "about.history": "ノードが保管している組織の版を、新しい順に見ます。組織の鍵がいつ署名したか、署名が何を示したか、何を変えたかです。読むだけで、署名の判定は、この画面ではなくノードが行います。",
   "history.version": "版 {number}",

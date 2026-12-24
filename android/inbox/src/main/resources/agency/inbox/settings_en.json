@@ -56,7 +56,7 @@
   "members.link.copy": "Copy",
   "members.link.failed": "The link could not be created.",
   "members.link.emailInvalid": "This is not an email address.",
-  "members.link.localOnly": "This link opens only on the computer the node runs on.",
+  "members.link.localOnly": "This link opens only on the machine the node runs on.",
   "rows.history": "History",
   "about.history": "Every version of the org the node keeps, newest first: when the root signed it, what its signature showed, and what it changed. It is read-only, and the signature is the node’s verdict, not this page’s.",
   "history.version": "Version {number}",

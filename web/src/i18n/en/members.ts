@@ -41,7 +41,7 @@ export const members = {
     copy: 'Copy',
     failed: 'The link could not be created.',
     emailInvalid: 'This is not an email address.',
-    localOnly: 'This link opens only on the computer the node runs on.',
+    localOnly: 'This link opens only on the machine the node runs on.',
   },
 } as const
 
