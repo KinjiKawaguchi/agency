@@ -86,7 +86,7 @@ fn the_confirmed_decision_is_signed_and_sent_once_and_says_nothing_of_it(cx: &mu
     app.click("confirm-send");
     app.visual.run_until_parked();
     assert_eq!((asked(&rig), taken(&rig)), (1, 1));
-    assert_eq!(stage(&mut app), Stage::Sent);
+    assert!(matches!(stage(&mut app), Stage::Sent { .. }));
     assert!(!app.shows("decide-box") && !app.shows("confirm-sheet"));
     assert!(!app.shows("decide-notice"), "no word that it was sent");
     assert_eq!(
@@ -195,7 +195,7 @@ fn a_decision_with_no_answer_is_sent_again_as_it_was_signed(cx: &mut TestAppCont
     rig.node.lock().unwrap().answer = Ok(());
     app.click("decide-send-again");
     app.visual.run_until_parked();
-    assert_eq!(stage(&mut app), Stage::Sent);
+    assert!(matches!(stage(&mut app), Stage::Sent { .. }));
     assert_eq!(asked(&rig), 1, "the key is asked for the first send only");
     let posted = rig.node.lock().unwrap().taken.clone();
     assert_eq!(posted.len(), 3);

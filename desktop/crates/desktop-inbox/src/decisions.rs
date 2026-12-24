@@ -2,6 +2,8 @@
 //! The steps of a decision are `desktop_decide::Deciding`'s; this keeps the boxes, and tells each one what a read of
 //! the inbox found.
 use crate::{Detail, InboxData, ItemKey};
+use agency_proto::EnvelopeId;
+use desktop_client::decision_log::LoggedState;
 use desktop_decide::{Decidable, Deciding, Draft, SendFailure, Stage};
 use std::collections::BTreeMap;
 
@@ -39,20 +41,50 @@ impl Decisions {
         }
     }
 
+    /// The box of `key` sent a decision that the log held does not know, or no read of the log has succeeded: nothing
+    /// says yet what became of it, so the box stays sent when the request is opened again. A comment decides nothing,
+    /// so its box is offered again whatever the log holds.
+    pub fn is_ahead_of_log(&self, key: &ItemKey, data: &InboxData) -> bool {
+        let Some(Stage::Sent {
+            id,
+            is_comment: false,
+        }) = self.get(key).map(Deciding::stage)
+        else {
+            return false;
+        };
+        data.log()
+            .and_then(|log| log.state_of(&String::from(id.clone())))
+            .is_none()
+    }
+
     /// Every box is told what a read of the inbox found of its request. A box that is over (sent, or its request
-    /// gone) is dropped once its request is no longer listed.
+    /// gone) is dropped once its request is no longer listed. A sent one whose own envelope the log says the team
+    /// refused is empty again: the request is still open.
     pub fn after_read(&self, data: &InboxData) -> Self {
         let boxes = self
             .boxes
             .iter()
             .filter_map(|(key, deciding)| {
-                let now = match data.detail(key) {
-                    Some(Detail::Request(detail)) => detail.decidable(),
+                let detail = match data.detail(key) {
+                    Some(Detail::Request(detail)) => Some(detail),
                     _ => None,
                 };
+                let is_refused = |id: &EnvelopeId| {
+                    matches!(
+                        data.log()
+                            .and_then(|log| log.state_of(&String::from(id.clone()))),
+                        Some(LoggedState::Refused { .. })
+                    )
+                };
+                let now = detail.and_then(|detail| detail.decidable());
                 let is_listed = now.is_some();
-                let next = deciding.clone().read(now);
-                let is_over = matches!(next.stage(), Stage::Gone | Stage::Sent);
+                let next = match (deciding.stage(), &now) {
+                    (Stage::Sent { id, .. }, Some(now)) if is_refused(id) => {
+                        Deciding::new(now.clone(), Draft::default())
+                    }
+                    _ => deciding.clone().read(now),
+                };
+                let is_over = matches!(next.stage(), Stage::Gone | Stage::Sent { .. });
                 (is_listed || !is_over).then(|| (key.clone(), next))
             })
             .collect();
@@ -91,6 +123,6 @@ impl Decisions {
 fn is_in_flight(stage: &Stage) -> bool {
     !matches!(
         stage,
-        Stage::Reviewing { .. } | Stage::Held | Stage::Gone | Stage::Sent
+        Stage::Reviewing { .. } | Stage::Held | Stage::Gone | Stage::Sent { .. }
     )
 }

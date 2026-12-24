@@ -307,6 +307,17 @@ cases = [
     ("request-redirect", "lib.rs", "Err(Error::Redirect) => Ok(RequestAnswer::SignInGone),", "Err(Error::Redirect) => Err(Error::Redirect),", "a_transport_that_fails_is_an_answer_that_did_not_come_and_a_redirect_the_sign_in_gone"),
     ("kept-for", "signin/bound.rs", "    fn kept_for(&self) -> &TokenKey {\n        &self.key\n    }", "    fn kept_for(&self) -> &TokenKey {\n        static OTHER: std::sync::OnceLock<TokenKey> = std::sync::OnceLock::new();\n        OTHER.get_or_init(|| TokenKey::new(&NodeOrigin::new(\"https://other.example\").unwrap(), \"mallory\").unwrap())\n    }", "a_stored_transport_says_whom_its_token_was_kept_for"),
     ("devices-read", "lib.rs", "DeviceListing::read(self.answer(&ReadRoute::Devices)?)", "Ok(DeviceListing { orgs: Vec::new(), node_command: None, requests: None })", "the_devices_are_read_by_org_as_the_keys_the_node_lists"),
+    ("log-org", "decision_log.rs", "entry.org == org\n", "true\n", "the_newest_entry_of_the_team_kind_and_target_is_the_one_told"),
+    ("log-team", "decision_log.rs", "&& entry.team == team\n", "\n", "the_newest_entry_of_the_team_kind_and_target_is_the_one_told"),
+    ("log-kind", "decision_log.rs", "&& entry.kind == kind\n", "\n", "the_newest_entry_of_the_team_kind_and_target_is_the_one_told"),
+    ("log-target", "decision_log.rs", "&& entry.target == target\n", "\n", "the_newest_entry_of_the_team_kind_and_target_is_the_one_told"),
+    ("log-queued", "decision_log.rs", "    Queued,\n", "    #[serde(rename = \"waiting\")]\n    Queued,\n", "a_state_is_queued_refused_with_its_reason_or_else_settled"),
+    ("log-read", "lib.rs", ".map(|snapshot| snapshot.with_decisions(decisions))", ".inspect(|_| drop(decisions))", "the_inbox_reads_the_log_before_the_teams_and_gives_it"),
+    ("log-path", "transport.rs", "/api/decisions?limit=200", "/api/decisions?limit=20", "the_inbox_reads_the_log_before_the_teams_and_gives_it"),
+    ("log-comment", "decision_log.rs", "&& !(has_options && entry.kind == \"answer\" && entry.choice.is_none())\n", "\n", "words_alone_on_a_request_with_options_are_a_comment_and_are_passed_over"),
+    ("log-comment-options", "decision_log.rs", "has_options && entry.kind", "entry.kind", "words_alone_on_a_request_with_options_are_a_comment_and_are_passed_over"),
+    ("log-comment-kind", "decision_log.rs", "entry.kind == \"answer\" && entry.choice", "entry.choice", "words_alone_on_a_request_with_options_are_a_comment_and_are_passed_over"),
+    ("log-id", "decision_log.rs", ".find(|entry| entry.id == id)", ".find(|_| true)", "how_far_an_envelope_got_is_told_by_its_id"),
 ]
 
 

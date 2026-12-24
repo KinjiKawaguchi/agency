@@ -218,9 +218,9 @@ fn a_sent_decision_stays_while_its_request_is_listed_and_goes_when_it_is_not() {
     let sent = signed(&decisions, &key)
         .step(&key, |deciding| deciding.sending().0)
         .step(&key, |deciding| deciding.sent(Ok(())));
-    assert_eq!(boxed(&sent, &key).stage(), &Stage::Sent);
+    assert!(matches!(boxed(&sent, &key).stage(), Stage::Sent { .. }));
     let listed = sent.after_read(inbox.data().unwrap());
-    assert_eq!(boxed(&listed, &key).stage(), &Stage::Sent);
+    assert!(matches!(boxed(&listed, &key).stage(), Stage::Sent { .. }));
     assert!(
         listed
             .after_read(empty_inbox().data().unwrap())
