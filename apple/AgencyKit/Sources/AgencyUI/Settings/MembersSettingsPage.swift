@@ -20,15 +20,18 @@ public struct MembersSettingsPage: View {
         SettingsPage {
             SettingsHead(.members)
             if let store {
-                OrgPeopleContent(readings: store.readings, onOpenOrganization: onOpenOrganization, onTryAgain: { Task { await store.refresh() } })
+                OrgPeopleContent(
+                    readings: store.readings, heldOrgs: store.heldOrgs, onOpenOrganization: onOpenOrganization, onTryAgain: { Task { await store.refresh() } }
+                )
             }
         }
     }
 }
 
-/// The page's content, without the store: one part for each org, under its name when there is more than one.
+/// The page's content, without the store: one part for each org, under its name when there is more than one, and once, after them, this node and the orgs it holds.
 struct OrgPeopleContent: View {
     let readings: [OrgPeopleReading]
+    let heldOrgs: [String]
     var onOpenOrganization: (() -> Void)?
     var onTryAgain: (() -> Void)?
 
@@ -38,6 +41,12 @@ struct OrgPeopleContent: View {
                 if readings.count > 1, let label = reading.whole?.orgLabel { Text(label).font(.headline).wrapping() }
                 part(of: reading)
             }
+        }
+        // It is about the node and not about one org, so it stands outside the orgs' parts, further from the last one than two orgs stand from each other: with no heading it
+        // would otherwise read as that org's.
+        if !heldOrgs.isEmpty {
+            SettingsBlock { NodeLine(name: Ja.Settings.Members.thisNode, note: Ja.Settings.Members.heldOrgs(heldOrgs)) }
+                .padding(.top, 2 * Theme.spacing)
         }
     }
 
@@ -98,13 +107,7 @@ private struct OrgPeopleBlocks: View {
         if !people.hostingAccounts.isEmpty {
             SettingsBlock(heading: Ja.Settings.Members.nodesHeading) {
                 ForEach(people.hostingAccounts) { account in
-                    SettingsLine {
-                        HStack(spacing: 10) {
-                            Text(account.label).wrapping()
-                            Spacer(minLength: 0)
-                            Text(Ja.Settings.Members.runsTeamsOnly).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    }
+                    NodeLine(name: account.label, note: Ja.Settings.Members.runsTeamsOnly)
                 }
             }
         }
@@ -117,6 +120,23 @@ private struct OrgPeopleBlocks: View {
 
     private func name(of person: OrgPerson) -> String {
         person.id == people.viewerId ? "\(person.label)（\(Ja.Settings.Members.you)）" : person.label
+    }
+}
+
+/// One node's line: its name, and at the end what it does.
+private struct NodeLine: View {
+    let name: String
+    let note: String
+
+    var body: some View {
+        SettingsLine {
+            HStack(spacing: 10) {
+                Text(name).wrapping()
+                Spacer(minLength: 0)
+                // Not `wrapping()`, which would give the note half the line: a short one stays at the end of the line and a long one wraps there.
+                Text(note).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 #endif
