@@ -99,6 +99,44 @@ class SeatClaimsTest {
         compose.onNodeWithTag("claim-confirm-acme.audit").assertDoesNotExist()
     }
 
+    @Test fun whileTheNodeAsksOnItsScreenThatIsSaidAndNothingIsConfirmedFromHere() {
+        show(state(ClaimsRead.Ready(listOf(claim.copy(screenPrompt = ScreenPrompt.UP)))))
+        compose.onNodeWithTag("claim-asking-acme.audit").assertTextEquals("Check on the Mac")
+        compose.onNodeWithTag("claim-held-acme.audit").assertDoesNotExist()
+        compose.onNodeWithTag("claim-confirm-acme.audit").assertDoesNotExist()
+        compose.onNodeWithTag("claim-reject-acme.audit").assertExists()
+    }
+
+    @Test fun aHeldConfirmationTheNodeWouldAskAboutCanBeSentAgain() {
+        show(state(ClaimsRead.Ready(listOf(claim.copy(screenPrompt = ScreenPrompt.READY)))))
+        compose.onNodeWithTag("claim-held-acme.audit").assertExists()
+        compose.onNodeWithTag("claim-asking-acme.audit").assertDoesNotExist()
+        press("claim-confirm-acme.audit")
+        assertEquals(listOf("confirm acme.audit"), asked)
+    }
+
+    @Test fun theClaimsAreReadAgainWhileThePromptIsUpAndThePeopleOnceTheClaimIsGone() {
+        var reads = 0
+        var changed = 0
+        val claims = object : SeatClaims {
+            override fun waiting(): ClaimsRead = ClaimsRead.Ready(if (++reads < 3) listOf(claim.copy(screenPrompt = ScreenPrompt.UP)) else emptyList())
+            override fun makeLink(org: String, seat: String, email: String): ClaimWrite<ClaimLink> = ClaimWrite.NotKnown
+            override fun confirm(claim: String, pairingCode: String): ClaimWrite<Confirmation> = ClaimWrite.NotKnown
+            override fun reject(claim: String): ClaimWrite<Unit> = ClaimWrite.NotKnown
+        }
+        compose.setContent {
+            InboxTheme { MembersPane(listOf(acme), emptyMap(), words, now = { now }, claims = rememberSeatClaims(Unit, claims, { changed++ }, Dispatchers.Unconfined)) }
+        }
+        compose.waitForIdle()
+        repeat(4) {
+            compose.mainClock.advanceTimeBy(PROMPT_POLL_MILLIS + 100)
+            compose.waitForIdle()
+        }
+        assertEquals(3, reads)
+        assertEquals(1, changed)
+        compose.onNodeWithTag("claim-acme.audit").assertDoesNotExist()
+    }
+
     @Test fun whileAnAnswerIsSentItIsNotSentTwiceAndAFailureIsSaid() {
         show(state(outcomes = mapOf(claim.answerKey to ClaimOutcome.FAILED), sending = setOf("acme.audit")))
         compose.onNodeWithTag("claim-confirm-acme.audit").assertIsNotEnabled()
