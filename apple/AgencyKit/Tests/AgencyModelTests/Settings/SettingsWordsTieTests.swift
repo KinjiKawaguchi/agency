@@ -9,7 +9,7 @@ struct SettingsWordsTieTests {
     private static func settingsPairs() -> [(key: String, args: [String], app: String)] {
         typealias W = Ja.Settings
         return [
-            ("title", [], W.title),
+            ("title", [], W.title), ("rows.account", [], W.title(of: .account)),
             ("groups.security", [], W.security), ("groups.connections", [], W.connections), ("groups.notices", [], W.notifications), ("groups.look", [], W.display), ("groups.input", [], W.input),
             ("rows.browsers", [], W.title(of: .devices)), ("rows.confirm", [], W.title(of: .confirm)), ("rows.node", [], W.title(of: .node)),
             ("rows.speed", [], W.title(of: .speed)), ("rows.recoveryKey", [], W.title(of: .recoveryKey)), ("rows.notices", [], W.title(of: .notice)), ("rows.voice", [], W.title(of: .voice)),

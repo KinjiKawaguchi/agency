@@ -59,6 +59,8 @@ public final class DeskStore {
     /// store made for the same node and account as one that had been told (after a key reset) starts from what that one knew, until the
     /// node says it again; otherwise it starts as `loading`.
     public private(set) var standing: Standing = .loading
+    /// The name the home node gives the account, once it has said.
+    public private(set) var accountLabel: String?
     public private(set) var recentFailure: String?
     /// What the desk has read of the account's teams, by `org/team`: `loading` until a team has answered, `partial` while some have not (still being read, or unreadable),
     /// `complete` once every team has an answer (a team whose later read failed keeps its last one, and the reading says so with `refreshFailed`), `unreadable` when the
@@ -201,6 +203,7 @@ public final class DeskStore {
             recoveries = RecoveryNotice.all(in: me.orgs)
             rootChanges = RootChangeNotice(me: me, names: await heldChangeNames(for: me))
             standing = Standing(me: me)
+            accountLabel = me.account.label
             let keys = Set(me.orgs.flatMap { org in org.teams.map { "\(org.id)/\($0.id)" } })
             var snapshots: [(key: String, result: Result<TeamSnapshot, Error>)] = []
             // Each team is shown as soon as it answers, so one that is not ready does not hold back the others.
