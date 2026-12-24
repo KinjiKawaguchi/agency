@@ -56,6 +56,7 @@ fn the_envelope_is_kept_while_it_is_posted_and_after_an_answer_that_is_not_final
     for (answer, is_left) in [
         (Ok(()), false),
         (Err(SendFailure::Refused), false),
+        (Err(SendFailure::DeviceNotAccepted), false),
         (Err(SendFailure::Unreachable), true),
         (Err(SendFailure::SignInGone), true),
         (Err(SendFailure::Other), true),

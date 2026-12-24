@@ -11,7 +11,7 @@
         reason = "a build opens the page only with a key store it may sign with (`wiring`), and no release has one yet (#2138)"
     )
 )]
-use agency_proto::PublicKey;
+use agency_proto::{Id, PublicKey};
 use desktop_client::signin::KeptFor;
 use desktop_components::Prose;
 use desktop_decide::{
@@ -57,6 +57,10 @@ pub trait Backend: Send {
     /// `false`.
     fn replace_key(&mut self) -> bool;
 }
+
+/// Makes the page a backend: at its start, and each time it starts again after its key was given up. Making one opens and
+/// asks nothing.
+pub type NewBackend = Box<dyn Fn() -> Box<dyn Backend>>;
 
 /// The app's own key and the node of its sign-in, as pairing sees them: the key is borrowed for each step.
 pub struct KeyAndNode<K, N> {
@@ -161,6 +165,13 @@ where
 /// The person pressed the button of a notice that says the app is not added: the page where it asks to be added is wanted.
 pub struct AddThisApp;
 
+/// The key of `device` signs nothing more for the account: the key store no longer gives it, or the node no longer takes
+/// the device. The boxes that signed with it offer the page that adds the app.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SigningLost {
+    pub device: Id,
+}
+
 /// The person went back to where they came from.
 pub struct Back;
 
@@ -174,7 +185,8 @@ pub struct PairView {
     words: Words,
     screen: Screen,
     input: Entity<InputState>,
-    /// The key and the node: the page's steps lock it, and `take_signing` takes it out for good.
+    new_backend: NewBackend,
+    /// The key and the node: the page's steps lock it, and `take_signing` takes it out. `start_again` puts a new one in.
     backend: Arc<Mutex<Option<Box<dyn Backend>>>>,
     /// A step waits on the node.
     is_working: bool,
@@ -193,10 +205,10 @@ impl EventEmitter<Added> for PairView {}
 impl EventEmitter<SignInAgain> for PairView {}
 
 impl PairView {
-    /// The page for the app on `system`, asking with `backend`. The name starts as the system's, which the person may
-    /// change.
+    /// The page for the app on `system`, asking with what `new_backend` makes. The name starts as the system's, which the
+    /// person may change.
     pub fn new(
-        backend: Box<dyn Backend>,
+        new_backend: NewBackend,
         system: PairingSystem,
         words: Words,
         window: &mut Window,
@@ -209,11 +221,13 @@ impl PairView {
                 cx.notify();
             }
         });
+        let backend = Arc::new(Mutex::new(Some(new_backend())));
         Self {
             words,
             screen: Screen::start(first),
             input,
-            backend: Arc::new(Mutex::new(Some(backend))),
+            new_backend,
+            backend,
             is_working: false,
             is_approval_open: false,
             is_making_key: false,
@@ -233,6 +247,19 @@ impl PairView {
         // started) leaves the key where it is, and the app asks again.
         let backend = self.backend.try_lock().ok()?.take()?;
         backend.into_signing()
+    }
+
+    /// The person wants the page. One that has said the app is added has no key to ask with, so it starts again as a new
+    /// page does, with a backend of its own: the next press opens the kept key, or finds it lost or removed and offers a
+    /// new one. A page that asks or waits goes on as it is.
+    pub fn start_again(&mut self, cx: &mut Context<Self>) {
+        let Screen::Added { .. } = self.screen else {
+            return;
+        };
+        let name = self.name(cx);
+        self.backend = Arc::new(Mutex::new(Some((self.new_backend)())));
+        self.screen = Screen::start(&name);
+        cx.notify();
     }
 
     /// Whether the page still holds a key.

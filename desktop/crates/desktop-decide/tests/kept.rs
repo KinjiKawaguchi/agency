@@ -77,18 +77,36 @@ fn every_failure_but_a_refusal_keeps_the_document() {
 
 #[test]
 fn a_refused_decision_may_be_made_anew() {
-    let mut provider = provider();
-    let (deciding, first) = posted(&mut provider);
-    let refused = deciding.sent(Err(SendFailure::Refused));
-    assert_eq!(
-        refused.stage(),
-        &Stage::Reviewing {
-            notice: Some(Notice::Refused)
-        }
-    );
-    assert_eq!(refused.draft(), &draft(Some("ship"), "Go ahead."));
-    let (_, second) = press(refused.edit(draft(Some("wait"), "")), 2, &mut provider);
-    assert_ne!(second.unwrap().body.id, first.body.id);
+    for failure in [SendFailure::Refused, SendFailure::DeviceNotAccepted] {
+        let mut provider = provider();
+        let (deciding, first) = posted(&mut provider);
+        let refused = deciding.sent(Err(failure));
+        assert_eq!(
+            refused.stage(),
+            &Stage::Reviewing {
+                notice: Some(Notice::Refused)
+            },
+            "{failure:?}"
+        );
+        assert_eq!(refused.draft(), &draft(Some("ship"), "Go ahead."));
+        let (_, second) = press(refused.edit(draft(Some("wait"), "")), 2, &mut provider);
+        assert_ne!(second.unwrap().body.id, first.body.id);
+    }
+}
+
+/// Once the app is added again the box says no more why its last send made nothing, and keeps what was written; a decision
+/// the node may have stays kept.
+#[test]
+fn a_box_lets_go_of_its_notice_alone_and_of_no_kept_decision() {
+    let (deciding, _) = posted(&mut provider());
+    let mended = deciding
+        .clone()
+        .sent(Err(SendFailure::DeviceNotAccepted))
+        .without_notice();
+    assert_eq!(mended.stage(), &Stage::Reviewing { notice: None });
+    assert_eq!(mended.draft(), &draft(Some("ship"), "Go ahead."));
+    let kept = deciding.sent(Err(SendFailure::Unreachable));
+    assert_eq!(kept.clone().without_notice(), kept);
 }
 
 #[test]

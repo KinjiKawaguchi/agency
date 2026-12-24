@@ -1,8 +1,9 @@
 //! What the boxes sign with, from the frame that has the page where the app asks to be added: "not added" until the node
-//! lists the app's key, then that key in both boxes, a conversation opened before included.
+//! lists the app's key, then that key in both boxes, a conversation opened before included, until either box finds that
+//! the key signs nothing more: then the page again, with no restart.
 use super::*;
 use crate::inbox::confirm::{Ready, Signing};
-use crate::pair::Signers;
+use crate::pair::{Signers, SigningLost};
 use crate::talk::{PostMessage, TalkReady, TalkSigning};
 use agency_proto::{Id, PublicKey};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -10,30 +11,48 @@ use desktop_client::talk::MessageAnswer;
 use desktop_decide::{Outcome, Provider, SignRequest};
 use desktop_pairing::Failure;
 use p256::ecdsa::{Signature, SigningKey, signature::hazmat::PrehashSigner};
-use std::sync::Mutex;
+use std::sync::{Mutex, atomic::AtomicBool};
 
 struct Key {
     key: SigningKey,
-    asked: Arc<AtomicUsize>,
+    counts: Counts,
 }
 
 impl Provider for Key {
     fn sign(&mut self, request: &SignRequest) -> Outcome {
-        self.asked.fetch_add(1, Ordering::SeqCst);
+        self.counts.asked.fetch_add(1, Ordering::SeqCst);
+        if self.counts.is_key_gone.load(Ordering::SeqCst) {
+            return Outcome::KeyInvalidated;
+        }
         let signature: Signature = self.key.sign_prehash(&request.digest).unwrap();
         Outcome::Signed(signature.normalize_s().to_bytes().to_vec())
     }
 }
 
-/// How often the key was asked and a message was posted.
+/// How often a backend was made, the key was asked and a message was posted, and what has become of the key.
 #[derive(Clone, Default)]
 struct Counts {
+    made: Arc<AtomicUsize>,
     asked: Arc<AtomicUsize>,
     posted: Arc<AtomicUsize>,
+    /// The key store no longer gives the key.
+    is_key_gone: Arc<AtomicBool>,
+    /// The node no longer takes the device.
+    is_device_removed: Arc<AtomicBool>,
+}
+
+/// The key that the page gives up the `turn`th time it is asked for one: each time another.
+fn key_of(turn: usize) -> (SigningKey, PublicKey) {
+    let key = SigningKey::from_slice(&[u8::try_from(turn).unwrap(); 32]).unwrap();
+    let point = key.verifying_key().to_sec1_point(false);
+    let public =
+        PublicKey::try_from(format!("p256:{}", STANDARD.encode(point.as_bytes()))).unwrap();
+    (key, public)
 }
 
 /// A page backend whose press ends on `screen`, and which gives a key up when `gives_key`.
 struct Answers {
+    turn: usize,
     screen: Screen,
     gives_key: bool,
     counts: Counts,
@@ -52,12 +71,12 @@ impl Backend for Answers {
         if !self.gives_key {
             return None;
         }
-        let key = SigningKey::from_slice(&[9; 32]).unwrap();
-        let point = key.verifying_key().to_sec1_point(false);
-        let public =
-            PublicKey::try_from(format!("p256:{}", STANDARD.encode(point.as_bytes()))).unwrap();
-        let Counts { asked, posted } = self.counts;
-        let provider: Arc<Mutex<dyn Provider + Send>> = Arc::new(Mutex::new(Key { key, asked }));
+        let (key, public) = key_of(self.turn);
+        let counts = self.counts;
+        let provider: Arc<Mutex<dyn Provider + Send>> = Arc::new(Mutex::new(Key {
+            key,
+            counts: counts.clone(),
+        }));
         let account = Id::parse("alice").unwrap();
         let ready = TalkReady::new(account, public.device_id(), public, provider).unwrap();
         let (signer, provider) = ready.parts();
@@ -69,10 +88,14 @@ impl Backend for Answers {
             })),
             messages: TalkSigning::Ready(Box::new(ready)),
             post: Arc::new(move |_| {
-                let posted = posted.clone();
+                let counts = counts.clone();
                 let post: PostMessage = Arc::new(move |_| {
-                    posted.fetch_add(1, Ordering::SeqCst);
-                    Ok(MessageAnswer::NotAnswering)
+                    counts.posted.fetch_add(1, Ordering::SeqCst);
+                    Ok(if counts.is_device_removed.load(Ordering::SeqCst) {
+                        MessageAnswer::DeviceNotAccepted
+                    } else {
+                        MessageAnswer::NotAnswering
+                    })
                 });
                 post
             }),
@@ -90,18 +113,23 @@ fn open_answering(
     gives_key: bool,
 ) -> (Harness<'_>, Counts) {
     let counts = Counts::default();
-    let backend = Answers {
-        screen,
-        gives_key,
-        counts: counts.clone(),
-    };
+    let given = counts.clone();
+    let new_backend: NewBackend = Box::new(move || {
+        let turn = given.made.fetch_add(1, Ordering::SeqCst) + 1;
+        Box::new(Answers {
+            turn,
+            screen: screen.clone(),
+            gives_key,
+            counts: given.clone(),
+        })
+    });
     let opener: ConversationOpener =
         Arc::new(|_| Arc::new(|| Ok(Some(quiet_conversation()))) as ConversationRead);
     let frame = open_with_backend(
         cx,
         || Ok(Some(answer(vec![None]))),
         opener,
-        Some(Box::new(backend)),
+        Some(new_backend),
     );
     (frame, counts)
 }
@@ -117,6 +145,20 @@ impl Harness<'_> {
         self.visual.run_until_parked();
         self.inbox
             .read_with(self.visual, |inbox, _| inbox.signing().clone())
+    }
+
+    /// Whether both boxes offer the page that adds the app.
+    fn offers_the_page(&mut self) -> bool {
+        matches!(self.inbox_signing(), Signing::NotAdded)
+            && matches!(self.talk_signing(), TalkSigning::NotAdded)
+    }
+
+    /// The device whose key the decide box signs with.
+    fn device(&mut self) -> Option<Id> {
+        match self.inbox_signing() {
+            Signing::Ready(ready) => Some(ready.signer.device),
+            _ => None,
+        }
     }
 
     fn talk_signing(&mut self) -> TalkSigning {
@@ -198,4 +240,103 @@ fn a_sign_in_gone_on_the_page_is_told_to_the_app_when_the_person_asks_to_sign_in
     frame.click("pair-sign-in");
     assert_eq!(gone.load(Ordering::SeqCst), 1);
     assert!(matches!(frame.inbox_signing(), Signing::NotAdded));
+}
+
+/// The app is added, a conversation is open with words written in it, and the next send finds what `lose` did to the key.
+fn open_and_lose(cx: &mut TestAppContext, lose: impl FnOnce(&Counts)) -> (Harness<'_>, Counts) {
+    let (mut frame, counts) = open_answering(cx, added(), true);
+    let place = desktop_talk::Place::of(&agent(None));
+    frame
+        .talk
+        .read_with(frame.visual, |talk, _| talk.drafts().keep(&place, "Hello"));
+    frame.click("rail-talk");
+    frame.click("talk-row-0");
+    frame.click("composer-add");
+    frame.click("pair-ask");
+    assert_eq!(frame.device(), Some(key_of(1).1.device_id()));
+    lose(&counts);
+    frame.click("composer-send");
+    (frame, counts)
+}
+
+/// The box that found the key gone shows the button that adds the app; the page starts again behind it, and the app signs
+/// with its new key what was written before: nothing is restarted.
+fn adds_the_app_again(mut frame: Harness<'_>, counts: &Counts) {
+    assert!(frame.offers_the_page(), "both boxes, whichever found it");
+    let (asked, posted) = (&counts.asked, &counts.posted);
+    let before = (asked.load(Ordering::SeqCst), posted.load(Ordering::SeqCst));
+    counts.is_key_gone.store(false, Ordering::SeqCst);
+    counts.is_device_removed.store(false, Ordering::SeqCst);
+    assert_eq!(counts.made.load(Ordering::SeqCst), 1);
+    frame.click("composer-add");
+    assert!(frame.is_adding());
+    assert_eq!(
+        counts.made.load(Ordering::SeqCst),
+        2,
+        "the page starts again"
+    );
+    frame.click("pair-ask");
+    assert!(!frame.is_adding());
+    assert_eq!(frame.device(), Some(key_of(2).1.device_id()));
+    assert!(matches!(frame.talk_signing(), TalkSigning::Ready(_)));
+    // What was written is still there, and one press sends it: the failed send is over.
+    frame.click("composer-send");
+    let after = (asked.load(Ordering::SeqCst), posted.load(Ordering::SeqCst));
+    assert_eq!(after, (before.0 + 1, before.1 + 1));
+}
+
+#[gpui::test]
+fn a_key_that_is_lost_while_the_app_runs_leads_to_the_page_that_adds_it_again(
+    cx: &mut TestAppContext,
+) {
+    let (frame, counts) = open_and_lose(cx, |counts| {
+        counts.is_key_gone.store(true, Ordering::SeqCst);
+    });
+    assert_eq!(counts.posted.load(Ordering::SeqCst), 0);
+    adds_the_app_again(frame, &counts);
+}
+
+#[gpui::test]
+fn a_device_that_is_removed_while_the_app_runs_leads_to_the_page_that_adds_it_again(
+    cx: &mut TestAppContext,
+) {
+    let (frame, counts) = open_and_lose(cx, |counts| {
+        counts.is_device_removed.store(true, Ordering::SeqCst);
+    });
+    assert_eq!(counts.posted.load(Ordering::SeqCst), 1);
+    adds_the_app_again(frame, &counts);
+}
+
+/// The decide box tells the loss of the key it signs with; one told of a key the app no longer signs with (its answer came
+/// after the app was added again) takes nothing away.
+#[gpui::test]
+fn a_loss_the_decide_box_tells_counts_for_the_key_in_use_and_for_no_other(cx: &mut TestAppContext) {
+    let (mut frame, _) = open_answering(cx, added(), true);
+    frame.ask_for_the_page_from_the_inbox();
+    frame.click("pair-ask");
+    for (turn, is_lost) in [(2, false), (1, true)] {
+        let device = key_of(turn).1.device_id();
+        frame
+            .inbox
+            .update(frame.visual, |_, cx| cx.emit(SigningLost { device }));
+        assert_eq!(frame.offers_the_page(), is_lost, "{turn}");
+    }
+}
+
+/// A send that ends after the person left its conversation still tells the loss.
+#[gpui::test]
+fn a_loss_is_heard_from_a_box_whose_conversation_was_left(cx: &mut TestAppContext) {
+    let (mut frame, _) = open_answering(cx, added(), true);
+    frame.click("rail-talk");
+    frame.click("talk-row-0");
+    frame.click("composer-add");
+    frame.click("pair-ask");
+    let place = desktop_talk::Place::of(&agent(None));
+    let composer = frame
+        .talk
+        .read_with(frame.visual, |talk, _| talk.composer_at(&place).unwrap());
+    frame.click("conversation-back");
+    let device = key_of(1).1.device_id();
+    composer.update(frame.visual, |_, cx| cx.emit(SigningLost { device }));
+    assert!(frame.offers_the_page());
 }

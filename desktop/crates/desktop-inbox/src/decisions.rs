@@ -41,6 +41,16 @@ impl Decisions {
         }
     }
 
+    /// The same step of every box.
+    pub fn each(&self, step: impl Fn(Deciding) -> Deciding) -> Self {
+        let boxes = self
+            .boxes
+            .iter()
+            .map(|(key, deciding)| (key.clone(), step(deciding.clone())))
+            .collect();
+        Self { boxes }
+    }
+
     /// Each request a read lists whose box holds nothing signed gets back the decision kept for it from before: a kept
     /// one, sent again only when the person says. What was written in the box is set aside, and not lost.
     pub fn restored(&self, kept: &[Signed<Envelope>], data: &InboxData) -> Self {

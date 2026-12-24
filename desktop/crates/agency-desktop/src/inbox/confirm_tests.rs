@@ -1,15 +1,17 @@
 //! The confirmation and what follows it, drawn: the decision said back before the key is asked, a cancel that says
 //! nothing, a decision signed and sent once, and each way it can fail.
 use super::SignInGone;
+use super::confirm::Signing;
 use super::decide_tests::{
-    Rig, can_sign, decision, draft, first_key, focus_note, open_first, press, stage,
+    Rig, can_sign, decision, draft, first_key, focus_note, open_first, press, signer, stage,
 };
 use super::tests::{Harness, start};
+use crate::pair::SigningLost;
 use desktop_decide::{Deciding, NoDocument, NotPrepared, Notice, Outcome, SendFailure, Stage};
 use desktop_words::Words;
 use gpui::TestAppContext;
 use std::sync::{
-    Arc,
+    Arc, Mutex,
     atomic::{AtomicUsize, Ordering},
 };
 
@@ -258,4 +260,100 @@ fn each_notice_has_its_own_words(cx: &mut TestAppContext) {
         say(Notice::Refused),
         Some(words.write_failure(words.send_failed(), words.sign_in_not_accepted()))
     );
+}
+
+/// The losses of the signing key that the box tells the app from now on.
+fn losses(app: &mut Harness<'_>) -> Arc<Mutex<Vec<SigningLost>>> {
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let kept = told.clone();
+    let view = app.view.clone();
+    app.visual.update(|_, cx| {
+        cx.subscribe(&view, move |_, lost: &SigningLost, _| {
+            kept.lock().unwrap().push(lost.clone());
+        })
+        .detach();
+    });
+    told
+}
+
+fn set_signing(app: &mut Harness<'_>, signing: Signing) {
+    app.view
+        .update(&mut *app.visual, |view, cx| view.set_signing(signing, cx));
+    app.visual.run_until_parked();
+}
+
+/// Once the app says it is not added, the box says why the last send made nothing, over the button that adds the app; once it
+/// is added again, only what was written is left.
+#[gpui::test]
+fn a_key_that_signs_nothing_more_is_told_to_the_app_and_the_box_offers_to_add_it(
+    cx: &mut TestAppContext,
+) {
+    for is_key_gone in [true, false] {
+        let (mut app, rig) = confirming(cx, "because");
+        let told = losses(&mut app);
+        if is_key_gone {
+            rig.key.lock().unwrap().answer = Some(Outcome::KeyInvalidated);
+        } else {
+            rig.node.lock().unwrap().answer = Err(SendFailure::DeviceNotAccepted);
+        }
+        app.click("confirm-send");
+        app.visual.run_until_parked();
+        let device = signer().device;
+        assert_eq!(*told.lock().unwrap(), [SigningLost { device }]);
+        let ready = app
+            .view
+            .read_with(&*app.visual, |view, _| view.signing().clone());
+        set_signing(&mut app, Signing::NotAdded);
+        assert!(app.shows("decide-notice") && app.shows("decide-add"));
+        assert!(!app.shows("decide-primary"));
+        assert_eq!(draft(&mut app).text, "because");
+        set_signing(&mut app, ready);
+        assert_eq!(stage(&mut app), Stage::Reviewing { notice: None });
+        assert_eq!(draft(&mut app).text, "because");
+    }
+}
+
+#[gpui::test]
+fn any_other_end_of_a_send_says_nothing_of_the_key(cx: &mut TestAppContext) {
+    for outcome in [Outcome::Cancelled, Outcome::Failed, Outcome::SilentContext] {
+        let (mut app, rig) = confirming(cx, "");
+        let told = losses(&mut app);
+        rig.key.lock().unwrap().answer = Some(outcome);
+        app.click("confirm-send");
+        app.visual.run_until_parked();
+        assert!(told.lock().unwrap().is_empty());
+    }
+    for answer in [
+        Ok(()),
+        Err(SendFailure::Refused),
+        Err(SendFailure::Unreachable),
+        Err(SendFailure::SignInGone),
+        Err(SendFailure::Other),
+    ] {
+        let (mut app, rig) = confirming(cx, "");
+        let told = losses(&mut app);
+        rig.node.lock().unwrap().answer = answer;
+        app.click("confirm-send");
+        app.visual.run_until_parked();
+        assert!(told.lock().unwrap().is_empty(), "{answer:?}");
+    }
+}
+
+/// The talk box may find the key gone while a decision is being confirmed, or while the key is asked for one: the
+/// confirmation closes, and what the key does sign goes on through the client it was asked for.
+#[gpui::test]
+fn a_key_that_goes_while_a_decision_is_made_leaves_none_that_is_stuck(cx: &mut TestAppContext) {
+    let (mut app, rig) = confirming(cx, "because");
+    set_signing(&mut app, Signing::NotAdded);
+    assert_eq!(stage(&mut app), Stage::Reviewing { notice: None });
+    assert!(!app.shows("confirm-sheet"));
+    assert_eq!((asked(&rig), taken(&rig)), (0, 0));
+    let (mut app, rig) = confirming(cx, "because");
+    app.view.update(&mut *app.visual, |view, cx| {
+        view.confirm_send(cx);
+        view.set_signing(Signing::NotAdded, cx);
+    });
+    app.visual.run_until_parked();
+    assert_eq!((asked(&rig), taken(&rig)), (1, 1));
+    assert!(matches!(stage(&mut app), Stage::Sent { .. }));
 }

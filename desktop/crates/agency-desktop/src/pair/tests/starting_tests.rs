@@ -353,8 +353,15 @@ fn the_page_says_the_key_is_in_use_while_another_holds_the_pair(cx: &mut TestApp
     let backend: Box<dyn Backend> = Box::new(starting(&keys, &state, &holds));
     let mut view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
-        let page =
-            cx.new(|cx| PairView::new(backend, PairingSystem::Windows, Words::English, window, cx));
+        let page = cx.new(|cx| {
+            PairView::new(
+                only(backend),
+                PairingSystem::Windows,
+                Words::English,
+                window,
+                cx,
+            )
+        });
         view = Some(page.clone());
         Root::new(page, window, cx)
     });
@@ -502,8 +509,8 @@ fn the_page_says_the_sentence_of_the_failure_of_the_start(cx: &mut TestAppContex
         let words = Words::English;
         let mut view = None;
         let (_, visual) = cx.add_window_view(|window, cx| {
-            let page =
-                cx.new(|cx| PairView::new(backend, PairingSystem::Windows, words, window, cx));
+            let page = cx
+                .new(|cx| PairView::new(only(backend), PairingSystem::Windows, words, window, cx));
             view = Some(page.clone());
             Root::new(page, window, cx)
         });
@@ -528,8 +535,15 @@ fn a_press_while_the_first_one_waits_makes_no_second_key_and_asks_once(cx: &mut 
     let backend: Box<dyn Backend> = Box::new(starting(&keys, &state, &Holds::default()));
     let mut view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
-        let page =
-            cx.new(|cx| PairView::new(backend, PairingSystem::Windows, Words::English, window, cx));
+        let page = cx.new(|cx| {
+            PairView::new(
+                only(backend),
+                PairingSystem::Windows,
+                Words::English,
+                window,
+                cx,
+            )
+        });
         view = Some(page.clone());
         Root::new(page, window, cx)
     });

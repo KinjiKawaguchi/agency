@@ -14,11 +14,21 @@ use agency_proto::{Envelope, EnvelopeId, EnvelopeKind, Signed};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SendFailure {
     Unreachable,
-    /// The node refused this decision, and refuses it again however often it is sent: the one final failure.
+    /// The node refused this decision, and refuses it again however often it is sent.
     Refused,
+    /// The node refused it because it does not take the device that signed it as one of the account's: final too, and
+    /// nothing this key signs for the team is taken until the app is added again.
+    DeviceNotAccepted,
     /// The sign-in is gone: the decision is sent again after a new one.
     SignInGone,
     Other,
+}
+
+impl SendFailure {
+    /// The node's answer is final: it does not have the decision and never takes this document.
+    pub const fn is_final(self) -> bool {
+        matches!(self, Self::Refused | Self::DeviceNotAccepted)
+    }
 }
 
 /// Why the last send made nothing, shown in the box. A cancel is one too, and the screens draw no words for it.
@@ -179,7 +189,7 @@ impl Deciding {
         }
     }
 
-    /// The person cancelled the confirmation.
+    /// The person cancelled the confirmation, or the key it would be signed with is gone.
     pub fn cancel(self) -> Self {
         match self.stage {
             Stage::Confirming(_) => self.back_to_box(None),
@@ -307,7 +317,7 @@ impl Deciding {
                     ..self
                 }
             }
-            (Stage::Sending(_), Err(SendFailure::Refused)) => Self {
+            (Stage::Sending(_), Err(why)) if why.is_final() => Self {
                 stage: if is_read {
                     reviewing(Some(Notice::Refused))
                 } else {
@@ -322,6 +332,14 @@ impl Deciding {
                 ..self
             },
             (stage, _) => Self { stage, ..self },
+        }
+    }
+
+    /// What stopped the last send is mended (the app was added again): the box no longer says why it made nothing.
+    pub fn without_notice(self) -> Self {
+        match self.stage {
+            Stage::Reviewing { .. } => self.back_to_box(None),
+            _ => self,
         }
     }
 

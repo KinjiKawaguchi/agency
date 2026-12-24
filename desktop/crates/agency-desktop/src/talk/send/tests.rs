@@ -4,7 +4,7 @@
 use super::lines::{custody_line, draft_line, failure_line};
 use super::{ComposerView, Drafts, Parts, PostMessage, Sent, Sources, TalkReady, TalkSigning};
 use crate::inbox::SignInGone;
-use crate::pair::AddThisApp;
+use crate::pair::{AddThisApp, SigningLost};
 use agency_proto::{
     Id, Kind, Message, PublicKey, Signed, conversation_answers::SignedMessageInput,
 };
@@ -884,4 +884,80 @@ fn a_press_while_a_send_is_under_way_moves_neither_its_time_nor_its_words(cx: &m
         "the hour is counted from the send that began"
     );
     assert_eq!(sent, "first words");
+}
+
+/// What a box tells of its key when its one send ends as `answer` and `outcome` say, and the box after it.
+fn told_of_the_key(
+    cx: &mut TestAppContext,
+    outcome: Option<Outcome>,
+    answer: Result<MessageAnswer, Error>,
+) -> (Rig<'_>, Vec<SigningLost>) {
+    let mut box_ = rig(cx, vec![answer], true, None);
+    box_.key.lock().unwrap().answer = outcome;
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let (kept, view) = (told.clone(), box_.view.clone());
+    box_.visual.update(|_, cx| {
+        cx.subscribe(&view, move |_, lost: &SigningLost, _| {
+            kept.lock().unwrap().push(lost.clone());
+        })
+        .detach();
+    });
+    box_.write("hello");
+    box_.click("composer-send");
+    let told = told.lock().unwrap().clone();
+    (box_, told)
+}
+
+/// The box signs with a key again, the post as it was.
+fn mend(box_: &mut Rig<'_>) {
+    box_.view.update(box_.visual, |view, cx| {
+        let (signing, post) = (view.signing.clone(), view.post.clone());
+        view.set_signing(signing, post, cx);
+    });
+}
+
+#[gpui::test]
+fn a_key_that_signs_nothing_more_is_told_with_its_device_and_the_words_stay(
+    cx: &mut TestAppContext,
+) {
+    for (outcome, answer) in [
+        (Some(Outcome::KeyInvalidated), QUEUED),
+        (None, Ok(MessageAnswer::DeviceNotAccepted)),
+    ] {
+        let (mut box_, told) = told_of_the_key(cx, outcome, answer);
+        let device = public_key().device_id();
+        assert_eq!(told, [SigningLost { device }]);
+        assert!(box_.sending().failure().is_some());
+        mend(&mut box_);
+        assert_eq!(box_.sending().failure(), None, "what stopped it is mended");
+        assert_eq!(box_.field(), "hello");
+    }
+}
+
+#[gpui::test]
+fn any_other_end_of_a_send_says_nothing_of_the_key(cx: &mut TestAppContext) {
+    for (outcome, answer) in [
+        (Some(Outcome::Cancelled), QUEUED),
+        (Some(Outcome::Failed), QUEUED),
+        (None, QUEUED),
+        (None, Ok(MessageAnswer::SignInGone)),
+        (None, Err(Error::Transport)),
+    ] {
+        assert!(told_of_the_key(cx, outcome, answer).1.is_empty());
+    }
+}
+
+/// A message the node may have is sent again as it was signed, also after the app was added again.
+#[gpui::test]
+fn a_message_the_node_may_have_is_still_the_same_one_after_the_key_is_mended(
+    cx: &mut TestAppContext,
+) {
+    let (mut box_, _) = told_of_the_key(cx, None, Err(Error::Transport));
+    mend(&mut box_);
+    assert!(box_.sending().can_retry());
+    box_.click("composer-send-again");
+    let posted = box_.posted();
+    assert_eq!(posted.len(), 2);
+    assert_eq!(posted[0], posted[1]);
+    assert_eq!(box_.asked(), 1);
 }

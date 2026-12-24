@@ -2,6 +2,7 @@
 //! as many times as the person asks for, and the words leave the field only when the node took the message.
 use super::{ComposerView, Sent, TalkReady, TalkSigning};
 use crate::inbox::SignInGone;
+use crate::pair::SigningLost;
 use agency_proto::EnvelopeId;
 use desktop_client::{Error, talk::MessageAnswer};
 use desktop_decide::{
@@ -74,6 +75,7 @@ impl ComposerView {
         // Only a send that begins has a time and words of its own: a press while another is under way changes neither.
         self.started = started;
         self.sent_words = draft.text().to_owned();
+        self.signing_device = Some(ready.signer.device.clone());
         match prepare_message(&target, draft.text(), &ready.signer, (id, at)) {
             Ok(prepared) => self.ask(&ready, prepared, window, cx),
             Err(_) => self.sending = self.sending.unsigned(Unsigned::ProviderFailed),
@@ -121,7 +123,12 @@ impl ComposerView {
                 self.sending = next;
                 self.run(effect, window, cx);
             }
-            Err(no_document) => self.sending = self.sending.unsigned(unsigned_of(no_document)),
+            Err(no_document) => {
+                if no_document == NoDocument::KeyInvalidated {
+                    self.tell_signing_lost(cx);
+                }
+                self.sending = self.sending.unsigned(unsigned_of(no_document));
+            }
         }
         cx.notify();
     }
@@ -189,9 +196,17 @@ impl ComposerView {
                 cx.emit(Sent);
             }
             PostAnswer::Failed(Unposted::SignInGone) => cx.emit(SignInGone),
+            PostAnswer::Failed(Unposted::DeviceNotAccepted) => self.tell_signing_lost(cx),
             PostAnswer::Failed(_) => {}
         }
         cx.notify();
+    }
+
+    /// The key of this send signs nothing more for the account: the app offers the page that adds it.
+    fn tell_signing_lost(&self, cx: &mut Context<Self>) {
+        if let Some(device) = self.signing_device.clone() {
+            cx.emit(SigningLost { device });
+        }
     }
 }
 

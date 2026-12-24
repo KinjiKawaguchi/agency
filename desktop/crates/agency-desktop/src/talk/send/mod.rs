@@ -32,7 +32,7 @@ pub use signing::{PostMessage, TalkReady, TalkSigning};
 pub use voice::Speech;
 
 use crate::inbox::SignInGone;
-use crate::pair::AddThisApp;
+use crate::pair::{AddThisApp, SigningLost};
 
 /// From this many characters on, the box says how many it holds of the most a message may.
 const COUNT_FROM: usize = 3_600;
@@ -73,6 +73,9 @@ pub struct ComposerView {
     sent: SentMessages,
     /// When the message of the send under way was made, in the clock's milliseconds.
     started: i64,
+    /// The device whose key the send under way was given to, which may not be the one the box signs with by the time of the
+    /// answer; none before the first send.
+    signing_device: Option<Id>,
     /// The words of the send under way, as they were when it began: what leaves the field when the node takes it.
     sent_words: String,
     sources: Sources,
@@ -85,6 +88,7 @@ pub struct ComposerView {
 impl EventEmitter<Sent> for ComposerView {}
 impl EventEmitter<SignInGone> for ComposerView {}
 impl EventEmitter<AddThisApp> for ComposerView {}
+impl EventEmitter<SigningLost> for ComposerView {}
 
 /// What a box is made of: where it writes, how it signs and posts, and what the list said of the team's custody.
 pub struct Parts {
@@ -135,6 +139,7 @@ impl ComposerView {
             sending: Sending::new(),
             sent: SentMessages::new(),
             started: 0,
+            signing_device: None,
             sent_words: String::new(),
             sources: parts.sources,
             task: None,
@@ -144,13 +149,18 @@ impl ComposerView {
         }
     }
 
-    /// What the box signs and posts with from now on. The words in the field stay.
+    /// What the box signs and posts with from now on. The words in the field stay. With a key, a send that failed for good is
+    /// over: what stopped it is mended, and the next press is a new message. A message the node may have is still sent again
+    /// as it was signed.
     pub(in crate::talk) fn set_signing(
         &mut self,
         signing: TalkSigning,
         post: PostMessage,
         cx: &mut Context<Self>,
     ) {
+        if matches!(signing, TalkSigning::Ready(_)) && !self.sending.can_retry() {
+            self.sending = self.sending.write_again().0;
+        }
         self.signing = signing;
         self.post = post;
         cx.notify();

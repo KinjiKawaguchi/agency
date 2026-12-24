@@ -4,6 +4,7 @@ use super::{
     TalkView,
     send::{ComposerView, Drafts, Parts, PostMessage, Sources, Speech, TalkSigning},
 };
+use crate::pair::SigningLost;
 use desktop_client::talk::Custody;
 use desktop_talk::{Access, Place, custody_note};
 use gpui::{AppContext, Context, Entity, Window};
@@ -49,6 +50,12 @@ impl TalkView {
     #[cfg(test)]
     pub(crate) fn signing(&self) -> &TalkSigning {
         &self.writes.signing
+    }
+
+    /// The box of the conversation at `place`, when one was opened.
+    #[cfg(test)]
+    pub(crate) fn composer_at(&self, place: &Place) -> Option<Entity<ComposerView>> {
+        self.composers.get(place).cloned()
     }
 
     /// What every box signs with from now on, and the post that takes it to the home node when it is another: the boxes
@@ -105,6 +112,11 @@ impl TalkView {
         };
         let words = self.words;
         let composer = cx.new(|cx| ComposerView::new(parts, words, window, cx));
+        // Heard from the box itself, which outlives its conversation's page: a send may end after the person left it.
+        cx.subscribe(&composer, |_, _, lost: &SigningLost, cx| {
+            cx.emit(lost.clone())
+        })
+        .detach();
         self.composers.insert(place.clone(), composer.clone());
         composer
     }
