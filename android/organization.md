@@ -348,7 +348,6 @@ day read out by touching or dragging over the plot. A KPI with a number below ze
 of drawn, as on the web. A KPI with no number says so, with its last baseline when it has one, and an
 org with no KPI says that. The words are the web's (`unitResults`, `outcomes`).
 
-Not drawn: the outlook to the deadline that the mock shows. The web has neither it nor its words.
 The figures are written as the targets' are, so a KPI's currency is its own in every language; a
 change in a percent KPI is in points, the word of the language the app is in.
 
