@@ -144,6 +144,7 @@ EXAMPLES = {
     'the signed message retention model maps to this store': ('android/app/src/main/kotlin/agency/android/app/talk/outbox/FileMessageStore.kt', {'android', 'proofs'}),
     'the disconnect confirmation lifecycle': ('android/app/src/main/kotlin/agency/android/app/desk/DisconnectGuard.kt', {'android', 'proofs'}),
     'the voice capture lifecycle': ('android/app/src/main/kotlin/agency/android/app/talk/voice/VoiceCapture.kt', {'android', 'proofs'}),
+    'the Android code a model of spec/ stands for (MODEL_CODE)': ('android/app/src/main/kotlin/agency/android/app/decisions/DecisionOutbox.kt', {'android', 'proofs'}),
     'the Android apps': ('android/app/src/main/AndroidManifest.xml', {'android'}),
     'the packaging scripts, tested with the scripts': ('desktop/packaging/make.sh', {'desktop', 'desktop-on-windows', 'repo'}),
     "the desktop's word generator and its check; a test of the picker reads the generator for the web files it loads": ('desktop/tools/inbox-words.mjs', {'desktop', 'desktop-words', 'repo'}),
