@@ -76,6 +76,8 @@ public struct About: Decodable, Equatable, Sendable {
         case convergence
         /// The node takes a device change `"op": "rename"`, which gives one of the person's devices a new label (`docs/protocol.md`, "Devices").
         case deviceRename
+        /// The node takes the owner's change of who may write to a team's agents (`POST /api/orgs/<org>/teams/<team>/talk-custody`).
+        case talkCustodyChanges
     }
 }
 
