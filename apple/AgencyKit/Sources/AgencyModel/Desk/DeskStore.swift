@@ -376,7 +376,7 @@ public final class DeskStore {
         guard !entry.isPriority, !entry.isNewTicket else { return }
         // The text was signed with the line of its place first: the draft is given back as the words and their place.
         let placed = PagePlaces.placed(entry.text)
-        drafts[entry.itemID] = DeskDraft(text: placed.body, optionKey: entry.choice, place: placed.place)
+        drafts[entry.itemID] = DeskDraft(text: placed.body, optionKey: entry.choice, place: placed.place).keeping(draft(for: entry.itemID))
         storage.save(drafts)
     }
 
