@@ -2,6 +2,10 @@
 //! first and removed once delivered. Unreachable nodes are retried with backoff; a parcel refused with a
 //! 4xx (other than 408 and 429) is not retried and moves to the refused box. A decision for a team on this
 //! node waits here too, until a background task applies it to the team's runtime (see `kept`).
+mod order;
+
+pub(crate) use order::{is_behind_an_answer, numbered};
+
 use crate::error::Result;
 use crate::kept::apply_here;
 use crate::node::Node;
@@ -36,6 +40,10 @@ pub struct Parcel {
     pub attempts: u32,
     pub next_at: String,
     pub last_error: Option<String>,
+    /// For a decision, the number it got when the node kept it: greater than that of every parcel then waiting. 0 for
+    /// the other parcels, and for one kept by a release that numbered none.
+    #[serde(default)]
+    pub order: u64,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -77,6 +85,7 @@ impl Parcel {
             attempts: 0,
             next_at: now.to_owned(),
             last_error: None,
+            order: 0,
         }
     }
 }
@@ -362,7 +371,8 @@ impl Drop for LaneHeld<'_> {
 /// node) in the order the parcels were queued
 /// (so that versions of an org arrive in order), and to several nodes at once. Once a node is unreachable, its
 /// other parcels wait for their next attempt instead of each waiting for the same timeout now; and a version that
-/// is waiting for its next attempt holds back the later versions of its org for that node. A lane that another call
+/// is waiting for its next attempt holds back the later versions of its org for that node, and an answer that is still
+/// to be delivered holds back the later answers to its request. A lane that another call
 /// is delivering is left to it, so calls may overlap: one that waits for a node or a runtime that does not answer
 /// holds back that lane only, and the next call delivers the others.
 pub async fn deliver_due(node: &Node) -> Result<Vec<Outcome>> {
@@ -419,7 +429,8 @@ async fn deliver_lane(node: &Node, lane_of_parcels: String) -> Result<Vec<Outcom
 }
 
 /// The parcels for one node, oldest first: each that is due is delivered, until one finds the node unreachable.
-/// A version that is not due yet holds back the later versions of its org, which the node could take only after it.
+/// A version that is not due yet holds back the later versions of its org, which the node could take only after it,
+/// and an answer waits while an earlier one to its request is still here.
 async fn deliver_in_order(node: &Node, parcels: Vec<Parcel>) -> Result<Vec<Outcome>> {
     let Swept {
         kept: mut parcels,
@@ -436,13 +447,19 @@ async fn deliver_in_order(node: &Node, parcels: Vec<Parcel>) -> Result<Vec<Outco
         )
         .await;
     }
-    // Two versions of an org queued in the same second go in version order: a node takes only the next one.
+    // Two versions of an org queued in the same second go in version order: a node takes only the next one. Two
+    // decisions of the same second go in the order the node kept them: an envelope's id is random.
     let version = |parcel: &Parcel| match &parcel.body {
         ParcelBody::Org(doc) => doc.body.version,
         _ => 0,
     };
     parcels.sort_by(|one, other| {
-        (&one.queued_at, version(one), &one.id).cmp(&(&other.queued_at, version(other), &other.id))
+        (&one.queued_at, version(one), one.order, &one.id).cmp(&(
+            &other.queued_at,
+            version(other),
+            other.order,
+            &other.id,
+        ))
     });
     let now = node.now();
     let mut waiting_orgs: Vec<agency_proto::Id> = vec![];
@@ -454,6 +471,9 @@ async fn deliver_in_order(node: &Node, parcels: Vec<Parcel>) -> Result<Vec<Outco
         let is_due = clock::parse(&parcel.next_at).is_none_or(|at| at <= now);
         if !is_due {
             waiting_orgs.extend(org.cloned());
+            continue;
+        }
+        if is_behind_an_answer(node, parcel)? {
             continue;
         }
         let outcome = deliver(node, parcel).await?;
