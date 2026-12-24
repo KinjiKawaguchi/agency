@@ -141,13 +141,14 @@ struct UnitsPage: View {
         // The members of every place are grouped once for the chart, not found again for each row.
         let states = store.memberStates(of: org)
         let grouped = UnitMembers.all(in: chart, states: states, talkAgent: { member in talk?.agents.first { $0.org == org && $0.orgAgent == member } })
+        let seats = UnitSeats.all(in: chart)
         let rows = UnitLayout.rows(
-            of: tree, folded: folded[org, default: []], limits: limits[org, default: [:]], members: { grouped[$0, default: []] }
+            of: tree, folded: folded[org, default: []], limits: limits[org, default: [:]], members: { grouped[$0, default: []] }, seats: { seats[$0, default: []] }
         )
         // A unit that left the chart in a later read is no longer chosen: no page is kept open for it.
         let chosen = selected.flatMap { tree.units[$0] }
         return VStack(alignment: .leading, spacing: 8) {
-            Text(Ja.OrgUnits.count(units: chart.units.count, members: chart.members.count)).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, Theme.gutter)
+            counts(of: chart)
             split(
                 UnitSearchPanel(chart: chart, tree: tree, onOpen: { open($0, org: org, tree: tree) }) {
                     UnitTreeView(
@@ -200,6 +201,15 @@ struct UnitsPage: View {
             if requested?.org != now { selected = nil }
         }
         .onChange(of: chosen == nil) { _, isGone in if isGone { selected = nil } }
+    }
+
+    /// How many units and members the org has, and how many seats no one has taken.
+    private func counts(of chart: OrgChartAnswer) -> some View {
+        HStack(spacing: 10) {
+            Text(Ja.OrgUnits.count(units: chart.units.count, members: chart.members.count))
+            if let seats = UnitSeats.count(in: chart) { SeatCount(count: seats) }
+        }
+        .font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, Theme.gutter)
     }
 
     /// The tree alone on a phone, with the page pushed over it once a unit is chosen; the tree and the page side by side from 720 points.
