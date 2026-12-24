@@ -35,6 +35,7 @@ export const members: Messages['members'] = {
     reject: '断る',
     failed: '送れませんでした。',
     unread: '承認待ちを読み込めませんでした。',
+    onMac: 'Mac で確認してください',
   },
   link: {
     make: '招待リンクを作成する',

@@ -85,5 +85,12 @@ private fun claim(element: JsonElement): WaitingClaim {
     requireNode(id == "$org.$seat")
     val code = raw.text("pairingCode")
     requireNode(code.isNotEmpty() && code.length <= MOST_TEXT && !hasHidden(code))
-    return WaitingClaim(id, org, seat, raw.label("seatLabel", MOST_TEXT), raw.label("deviceLabel", MOST_TEXT), code, raw.time("redeemedAt"))
+    return WaitingClaim(id, org, seat, raw.label("seatLabel", MOST_TEXT), raw.label("deviceLabel", MOST_TEXT), code, raw.time("redeemedAt"), prompt(raw))
+}
+
+/** A word this app does not know is read as no prompt: the claim is then shown as the node's list of held changes says. */
+private fun prompt(raw: JsonObject): ScreenPrompt? = if ("screenPrompt" !in raw) null else when (raw.text("screenPrompt")) {
+    "up" -> ScreenPrompt.UP
+    "ready" -> ScreenPrompt.READY
+    else -> null
 }

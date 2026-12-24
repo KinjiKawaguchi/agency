@@ -1,5 +1,6 @@
 package agency.android.settings.members
 
+import agency.android.client.organization.claims.ScreenPrompt
 import agency.android.client.organization.claims.WaitingClaim
 import agency.android.client.organization.members.HeldChange
 import agency.android.settings.SettingsWords
@@ -30,7 +31,7 @@ internal fun isHeld(claim: WaitingClaim, held: List<HeldChange>, outcome: ClaimO
 
 /**
  * The people who wait for the owner: the seat, the browser's name, and the pairing code to compare with that person's screen. A confirmation that waits for the root key is said in place of
- * the button that sends it.
+ * the button that sends it. While the node asks on its own screen, that is said and no confirm is offered; where a confirm would raise that prompt, the button is offered again.
  */
 @Composable
 internal fun WaitingClaimRows(claims: List<WaitingClaim>, held: List<HeldChange>, state: SeatClaimsState, words: SettingsWords) {
@@ -42,10 +43,13 @@ internal fun WaitingClaimRows(claims: List<WaitingClaim>, held: List<HeldChange>
             Text(claim.deviceLabel, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             Text(words.text("members.claims.code"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Text(claim.pairingCode, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Monospace)
-            val isWaitingForRoot = isHeld(claim, held, outcome)
-            if (isWaitingForRoot) Text(words.text("members.held"), Modifier.testTag("claim-held-${claim.id}"), style = MaterialTheme.typography.bodyMedium)
+            val isAsking = claim.screenPrompt == ScreenPrompt.UP
+            val isWaitingForRoot = claim.screenPrompt != null || isHeld(claim, held, outcome)
+            val isConfirmable = !isWaitingForRoot || claim.screenPrompt == ScreenPrompt.READY
+            if (isAsking) Text(words.text("members.claims.onMac"), Modifier.testTag("claim-asking-${claim.id}"), style = MaterialTheme.typography.bodyMedium)
+            else if (isWaitingForRoot) Text(words.text("members.held"), Modifier.testTag("claim-held-${claim.id}"), style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!isWaitingForRoot) Button({ state.confirm(claim) }, Modifier.testTag("claim-confirm-${claim.id}"), enabled = isIdle) { Text(words.text("members.claims.confirm")) }
+                if (isConfirmable) Button({ state.confirm(claim) }, Modifier.testTag("claim-confirm-${claim.id}"), enabled = isIdle) { Text(words.text("members.claims.confirm")) }
                 OutlinedButton({ state.reject(claim) }, Modifier.testTag("claim-reject-${claim.id}"), enabled = isIdle) { Text(words.text("members.claims.reject")) }
             }
             if (outcome == ClaimOutcome.FAILED) Text(words.text("members.claims.failed"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
