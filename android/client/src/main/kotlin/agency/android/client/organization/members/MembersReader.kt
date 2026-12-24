@@ -89,7 +89,7 @@ private fun party(element: JsonElement): OrgParty {
     val raw = element.obj()
     val topics = raw.list("askAbout", MOST_TOPICS).map { shown(it.string()) }
     val answerers = raw.list("answeredBy", MOST_ANSWERERS).map { nodeId(it.string()) }
-    return OrgParty(raw.id("id"), raw.label("label"), raw.optionalId("department"), topics, answerers)
+    return OrgParty(raw.id("id"), raw.label("label"), raw.optionalId("department"), topics, answerers, raw.optionalId("unit"))
 }
 
 private fun JsonObject.optionalId(key: String): String? = if (present(key)) id(key) else null

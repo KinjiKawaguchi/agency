@@ -232,6 +232,7 @@ for (const language of ['en', 'ja']) {
     fold: words.fold('{name}'), unfold: words.unfold('{name}'), level: words.level('{count}'),
     showMore: words.showMore('{shown}', '{rest}'),
     'moreAbove.one': words.moreAbove(1), 'moreAbove.many': words.moreAbove('{count}'),
+    notJoined: words.notJoined, seatLabel: words.seatLabel('{name}'),
     readFailed: app.pageLoad.failed, retry: inbox.failed.retry,
     ...native,
   }
