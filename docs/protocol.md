@@ -212,7 +212,7 @@ The root may delegate a unit to an agent of it instead of a person, so that the 
   - a person's place, and who heads a unit, and the removal of a person or of a device;
   - the targets of the units below;
   - budgets: lowered, or raised while the total of the subtree stays within `weeklyBudgetCeilingUsd`: a raise past it is refused, and a version never raises a total that is already past it;
-  - seats: added, removed, renamed, with who relays them, which is a member of the unit or of a unit under it, never anyone else; a seat that a claim waits on is not removed (the root's node checks it, since a claim is its own record);
+  - seats: added, removed, renamed, moved within the subtree, with who relays them, which is a member of the unit or of a unit under it, never anyone else; a seat that a claim waits on is not removed (the root's node checks it, since a claim is its own record);
   - external parties of the reach: ones the key adds, or whose relays it changes, are relayed only by members of the unit or of a unit under it; one the owner handed over keeps the relays it has, and the key moves them to members of the unit only;
   - a delegation below the unit, removed (the holder under it then signs nothing), or its lists without what the version removes.
 - **Arming: never in a delegated version.** A version that does any of these is refused as a version of this key, and the root's node, instead of answering 400, holds the change for the owner ("Held for the owner"):
