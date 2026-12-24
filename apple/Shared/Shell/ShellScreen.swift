@@ -13,7 +13,7 @@ struct ShellScreen: View {
         switch tab {
         case .desk:
             DeskScreen(
-                store: session.desk, pairing: session.pairing, notice: model.notice, openItemID: Bindable(model.router).openItemID,
+                store: session.desk, pairing: session.pairing, approvals: session.heldApprovals, notice: model.notice, openItemID: Bindable(model.router).openItemID,
                 voice: voiceKit, onSignInAgain: signInAgain
             )
             // The link of a request the node filed for a broken rule is the talk's own link to a unit's place on the org screen.
