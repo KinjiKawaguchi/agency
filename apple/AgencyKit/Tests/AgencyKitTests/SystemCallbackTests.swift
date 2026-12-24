@@ -58,46 +58,36 @@ struct SystemCallbackTests {
         }
     }
 
-    /// A thread by the id the operating system gives it. The id of a thread is compared, not a `Foundation.Thread` object, which is a wrapper that another run of the same thread
-    /// need not hand out again.
-    private struct ThreadId: @unchecked Sendable {
-        let id = pthread_self()
-        func isCurrent() -> Bool { pthread_equal(id, pthread_self()) != 0 }
-    }
-
-    /// The thread the main actor runs on, asked of the main actor itself.
-    private static func mainActorThread() async -> ThreadId { await MainActor.run { ThreadId() } }
-
-    /// Where the code that calls this runs: "main" on the process's main thread or on the thread the main actor ran a job on, "other" anywhere else.
-    private static func place(mainActorThread: ThreadId) -> String {
-        Thread.isMainThread || mainActorThread.isCurrent() ? "main" : "other"
+    /// Notes `thing` for work that runs on the main actor, and traps anywhere else, in an optimized build too. The actor is asked, not the thread: on Linux nothing holds
+    /// the main actor to one thread.
+    private static func noteOnMainActor(_ thing: String, in seen: Seen) {
+        MainActor.preconditionIsolated()
+        seen.add(thing)
     }
 
     /// Lets the main actor run what is queued on it: a job asked for after the work was queued runs after it, because the main actor takes them in turn. This is the way to
     /// know the work was run, in place of a wait for a time.
     private static func drainMainActor() async { await MainActor.run {} }
 
-    @Test("a handler without a thing runs its work on the main thread, whichever thread called it")
+    @Test("a handler without a thing runs its work on the main actor, whichever thread called it")
     func toMainRunsOnMain() async {
         let seen = Seen()
-        let main = await Self.mainActorThread()
-        let handler = SystemCallback.toMain { seen.add(Self.place(mainActorThread: main)) }
+        let handler = SystemCallback.toMain { Self.noteOnMainActor("run", in: seen) }
         await fromAnotherThread { handler() }
         await Self.drainMainActor()
         await seen.wait(forCount: 1)
-        #expect(seen.all == ["main"])
+        #expect(seen.all == ["run"])
     }
 
-    @Test("a handler with a thing hands it over, even a thing that is not Sendable, and the work runs on the main thread")
+    @Test("a handler with a thing hands it over, even a thing that is not Sendable, and the work runs on the main actor")
     func toMainWithAThing() async {
         final class Thing { let name = "task" }
         let seen = Seen()
-        let main = await Self.mainActorThread()
-        let handler: @Sendable (Thing) -> Void = SystemCallback.toMain { (thing: Thing) in seen.add("\(thing.name) \(Self.place(mainActorThread: main))") }
+        let handler: @Sendable (Thing) -> Void = SystemCallback.toMain { (thing: Thing) in Self.noteOnMainActor(thing.name, in: seen) }
         await fromAnotherThread { handler(Thing()) }
         await Self.drainMainActor()
         await seen.wait(forCount: 1)
-        #expect(seen.all == ["task main"])
+        #expect(seen.all == ["task"])
     }
 
     @Test("hop returns the task that ends with the work, so that what follows it can wait")
@@ -111,25 +101,24 @@ struct SystemCallbackTests {
     @Test("a value asked for at once is answered, from the main actor itself without waiting for the queue it is on, and from another thread by the main queue")
     func onMainAnswers() async {
         let answers = Seen()
-        await fromAnotherThread { answers.add("other: \(SystemCallback.onMain { MainActor.assertIsolated(); return 41 + 1 })") }
-        let fromMain = await MainActor.run { SystemCallback.onMain { MainActor.assertIsolated(); return 41 + 1 } }
+        await fromAnotherThread { answers.add("other: \(SystemCallback.onMain { MainActor.preconditionIsolated(); return 41 + 1 })") }
+        let fromMain = await MainActor.run { SystemCallback.onMain { MainActor.preconditionIsolated(); return 41 + 1 } }
         answers.add("main: \(fromMain)")
         #expect(answers.all == ["other: 42", "main: 42"])
     }
 
-    @Test("an observer is told on the main thread of a notification posted from another one, once for each post, and not after it is removed")
+    @Test("an observer is told on the main actor of a notification posted from another thread, once for each post, and not after it is removed")
     func observeTellsMain() async {
         let center = NotificationCenter()
         let name = Notification.Name("system-callback-test")
         let seen = Seen()
-        let main = await Self.mainActorThread()
-        let tokens = SystemCallback.observe([name], in: center) { _ in seen.add(Self.place(mainActorThread: main)) }
+        let tokens = SystemCallback.observe([name], in: center) { _ in Self.noteOnMainActor("told", in: seen) }
         #expect(tokens.count == 1)
         await fromAnotherThread { center.post(name: name, object: nil) }
         await fromAnotherThread { center.post(name: name, object: nil) }
         await Self.drainMainActor()
         await seen.wait(forCount: 2)
-        #expect(seen.all == ["main", "main"])
+        #expect(seen.all == ["told", "told"])
         for token in tokens { center.removeObserver(token) }
         await fromAnotherThread { center.post(name: name, object: nil) }
         await Self.drainMainActor()

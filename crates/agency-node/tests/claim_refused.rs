@@ -5,6 +5,7 @@
 //! A request that holds no sign-in learns nothing of it.
 mod common;
 
+use agency_proto::claim::ClaimInput;
 use agency_core::{claims, seats};
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
@@ -12,7 +13,7 @@ use common::access::{access_token, behind_access_with_runtime, PUBLIC_HOST};
 use common::oidc_issuer::{behind_oidc, token, Issuer, AUDIENCE};
 use common::{id, Running, TOKEN};
 use reqwest::Method;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 const CAROL: &str = "carol@example.com";
 const GATEWAY_SIGN_OUT: &str = "/oauth2/sign_out?rd=https%3A%2F%2Flogin.example.com%2Flogout";
@@ -27,7 +28,7 @@ fn link_for_carol(running: &Running) -> String {
 
 fn redeem_body(code: &str) -> Value {
     let key = AccountKey::from_seed([0x71; 32]);
-    json!({ "code": code, "publicKey": key.public().encoded(), "label": "Firefox on Windows" })
+    serde_json::to_value(ClaimInput::signed(code, &key, "Firefox on Windows")).unwrap()
 }
 
 /// A request at the public host with the sign-in header the node is set up with, the write token, and `body`.

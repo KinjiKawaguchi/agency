@@ -2,11 +2,14 @@
 //! key is a fake store's, the node a fake that answers what the test says and keeps what it was asked.
 mod hold_tests;
 mod release_tests;
+mod signers_tests;
 mod starting_tests;
 mod wiring_tests;
 
-use super::{Added, Back, Backend, KeyAndNode, PairView, Posts, SignInAgain};
-use crate::talk::{PostMessage, PostOpener, TalkSigning};
+use super::{
+    Added, Back, Backend, KeyAndNode, NewBackend, PairView, Posts, SignInAgain, signers::NodePosts,
+};
+use crate::talk::{PostMessage, TalkSigning};
 use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Id, PublicKey};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -27,12 +30,23 @@ use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext};
 use gpui_component::Root;
 use p256::ecdsa::SigningKey;
 use std::{
+    cell::RefCell,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::Duration,
 };
+
+/// The maker of a page that is not started again: it gives `backend`, once.
+fn only(backend: Box<dyn Backend>) -> NewBackend {
+    let once = RefCell::new(Some(backend));
+    Box::new(move || {
+        once.borrow_mut()
+            .take()
+            .expect("the page is not started again")
+    })
+}
 
 fn public_key() -> PublicKey {
     let key = SigningKey::from_slice(&[9; 32]).unwrap();
@@ -175,6 +189,8 @@ struct NodeState {
     reads: usize,
     /// What was posted through the node's own client, as the app's talk box posts a message.
     posts: Vec<Vec<u8>>,
+    /// The requests decided through the same client, as the decide box delivers a decision.
+    decided: Vec<String>,
 }
 
 /// A node the test keeps hold of.
@@ -196,16 +212,24 @@ impl KeptFor for Node {
 }
 
 impl Posts for Node {
-    fn post_opener(self) -> PostOpener {
+    fn into_posts(self) -> NodePosts {
         let state = self.state;
-        Arc::new(move |_: &Place| {
-            let state = state.clone();
-            let post: PostMessage = Arc::new(move |body: &[u8]| {
-                state.lock().unwrap().posts.push(body.to_vec());
-                Ok(MessageAnswer::SignInGone)
-            });
-            post
-        })
+        let deciding = state.clone();
+        NodePosts {
+            messages: Arc::new(move |_: &Place| {
+                let state = state.clone();
+                let post: PostMessage = Arc::new(move |body: &[u8]| {
+                    state.lock().unwrap().posts.push(body.to_vec());
+                    Ok(MessageAnswer::SignInGone)
+                });
+                post
+            }),
+            decisions: Arc::new(move |document| {
+                let target = document.body.target.to_string();
+                deciding.lock().unwrap().decided.push(target);
+                Ok(())
+            }),
+        }
     }
 }
 
@@ -297,7 +321,8 @@ fn open_with(cx: &mut TestAppContext, words: Words, is_replacing: bool) -> Page<
         (back.clone(), added.clone(), sign_in.clone());
     let mut view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
-        let page = cx.new(|cx| PairView::new(backend, PairingSystem::Windows, words, window, cx));
+        let page =
+            cx.new(|cx| PairView::new(only(backend), PairingSystem::Windows, words, window, cx));
         cx.subscribe(&page, move |_, _, _: &Back, _| {
             counted_back.fetch_add(1, Ordering::SeqCst);
         })
@@ -847,7 +872,7 @@ fn the_signing_and_the_post_are_one_clients_and_a_key_of_another_pair_is_refused
     let signers = Box::new(backend_of(alices))
         .into_signing()
         .expect("the pair the client says");
-    assert!(matches!(signers.signing, TalkSigning::Ready(_)));
+    assert!(matches!(signers.messages, TalkSigning::Ready(_)));
     let _ = (signers.post)(&the_lead())(b"{}");
     assert_eq!(
         first.lock().unwrap().posts.len(),

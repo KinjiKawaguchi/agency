@@ -531,7 +531,7 @@ impl Words {
     pub fn composer_cannot_add_in(self, org: &str) -> String {
         match self {
             Self::English => format!("This device is not added in {org}, or was removed from it. Add it there to write to an agent. What you wrote is kept."),
-            Self::Japanese => format!("このブラウザは、{org} に追加されていないか、{org} から外されています。{org} に追加すると、エージェントにメッセージを送れます。書いた内容は残してあります。"),
+            Self::Japanese => format!("このアプリは、{org} に追加されていないか、{org} から外されています。{org} に追加すると、エージェントにメッセージを送れます。書いた内容は残してあります。"),
         }
     }
 

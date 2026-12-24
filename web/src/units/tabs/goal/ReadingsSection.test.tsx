@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { render, screen, within } from '@testing-library/react'
 import type { KpiInfo, Reading, Readings } from '../../../api/outcomesApi'
 import { I18nProvider } from '../../../i18n'
@@ -109,4 +110,8 @@ it.each([
   expect(row('partial').queryByText(/^Before it shipped/)).not.toBeInTheDocument()
   expect(document.querySelector('.unit-goal-move')).toBeNull()
   expect(row('partial').queryByText(/does not say the work moved it/)).not.toBeInTheDocument()
+})
+
+it('moves the word of better or worse to the next line whole', () => {
+  expect(readFileSync('src/units/tabs/goal/goal.css', 'utf8')).toMatch(/\.unit-goal-quality \{[^}]*white-space: nowrap/)
 })

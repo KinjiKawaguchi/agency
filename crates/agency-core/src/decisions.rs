@@ -3,7 +3,7 @@
 use crate::config::HostedTeam;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
-use crate::outbox::{deliver, enqueue, Outcome, Parcel, ParcelBody};
+use crate::outbox::{deliver, enqueue, is_behind_an_answer, numbered, Outcome, Parcel, ParcelBody};
 use crate::unseen;
 use crate::views::{self, is_addressed_to, Reader};
 use agency_proto::client::RelayedFor;
@@ -128,7 +128,8 @@ pub enum Decided {
     Applied,
     /// Delivered to the team's node.
     Delivered,
-    /// The team's node could not be reached, so the envelope waits in the outbox.
+    /// The envelope waits in the outbox, for the reason given: the team's node could not be reached, or an earlier
+    /// answer to the same request is still to be delivered.
     Queued(String),
     Refused(String),
 }
@@ -185,7 +186,11 @@ pub(crate) fn runtime_refusal(error: RuntimeError) -> Error {
     Error::new(kind, error.message)
 }
 
-/// Queues a signed envelope for the team's node, logs it, and tries to deliver it now.
+/// Why a decision queued behind another answer to its request was not tried.
+const WAITS_FOR_AN_ANSWER: &str = "an earlier answer to the same request is still to be delivered";
+
+/// Queues a signed envelope for the team's node, logs it, and tries to deliver it now, unless an earlier answer to its
+/// request is still to be delivered: it then goes after that one, with the outbox.
 pub(crate) async fn send_envelope(
     node: &Node,
     to: String,
@@ -193,11 +198,21 @@ pub(crate) async fn send_envelope(
     record: DecisionRecord,
 ) -> Result<Decided> {
     let parcel = Parcel::new(to, ParcelBody::Envelope(Box::new(signed)), &node.now_text());
-    enqueue(node, &parcel)?;
+    let parcel = {
+        let _intake = node.intake();
+        let parcel = numbered(node, parcel)?;
+        enqueue(node, &parcel)?;
+        parcel
+    };
     node.store().append_decision(&record)?;
+    if is_behind_an_answer(node, &parcel)? {
+        return Ok(Decided::Queued(WAITS_FOR_AN_ANSWER.to_owned()));
+    }
     Ok(match deliver(node, &parcel).await? {
         Outcome::Delivered => Decided::Delivered,
-        Outcome::Unreachable(message) => Decided::Queued(message),
+        Outcome::Unreachable(message) => {
+            Decided::Queued(format!("the team's node is unreachable: {message}"))
+        }
         Outcome::Refused(message) => Decided::Refused(message),
     })
 }
@@ -374,7 +389,7 @@ pub(crate) async fn accept_envelope_for(
             }
         })
         .await?;
-        crate::applied_decisions::note_applied(node, &signed, &person.id, None);
+        crate::applied_decisions::note_applied(node, &signed, &person.id, None, None);
         return Ok((Accepted::Applied, Answered::default()));
     }
     let definition = definition.ok_or_else(|| Error::internal("the org's definition is gone"))?;
@@ -397,7 +412,10 @@ pub(crate) async fn accept_envelope_for(
     })
     .await?;
     let party = on_behalf_of.as_ref().map(|party| &party.id);
-    crate::applied_decisions::note_applied(node, &signed, &person.id, party);
+    let asked = answered.request.as_ref().and_then(|request| {
+        crate::applied_decisions::asked_at(request, envelope.payload.choice.as_deref())
+    });
+    crate::applied_decisions::note_applied(node, &signed, &person.id, party, asked);
     Ok((Accepted::Applied, answered))
 }
 

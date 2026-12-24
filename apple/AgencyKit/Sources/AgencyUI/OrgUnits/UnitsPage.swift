@@ -141,13 +141,14 @@ struct UnitsPage: View {
         // The members of every place are grouped once for the chart, not found again for each row.
         let states = store.memberStates(of: org)
         let grouped = UnitMembers.all(in: chart, states: states, talkAgent: { member in talk?.agents.first { $0.org == org && $0.orgAgent == member } })
+        let seats = UnitSeats.all(in: chart)
         let rows = UnitLayout.rows(
-            of: tree, folded: folded[org, default: []], limits: limits[org, default: [:]], members: { grouped[$0, default: []] }
+            of: tree, folded: folded[org, default: []], limits: limits[org, default: [:]], members: { grouped[$0, default: []] }, seats: { seats[$0, default: []] }
         )
         // A unit that left the chart in a later read is no longer chosen: no page is kept open for it.
         let chosen = selected.flatMap { tree.units[$0] }
         return VStack(alignment: .leading, spacing: 8) {
-            Text(Ja.OrgUnits.count(units: chart.units.count, members: chart.members.count)).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, Theme.gutter)
+            counts(of: chart)
             split(
                 UnitSearchPanel(chart: chart, tree: tree, onOpen: { open($0, org: org, tree: tree) }) {
                     UnitTreeView(
@@ -202,6 +203,15 @@ struct UnitsPage: View {
         .onChange(of: chosen == nil) { _, isGone in if isGone { selected = nil } }
     }
 
+    /// How many units and members the org has, and how many seats no one has taken.
+    private func counts(of chart: OrgChartAnswer) -> some View {
+        HStack(spacing: 10) {
+            Text(Ja.OrgUnits.count(units: chart.units.count, members: chart.members.count))
+            if let seats = UnitSeats.count(in: chart) { SeatCount(count: seats) }
+        }
+        .font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, Theme.gutter)
+    }
+
     /// The tree alone on a phone, with the page pushed over it once a unit is chosen; the tree and the page side by side from 720 points.
     @ViewBuilder
     private func split<Tree: View, Page: View, Member: View>(
@@ -254,7 +264,7 @@ struct UnitsPage: View {
                 let teams = UnitSubtree.teamsUnder(unit.id, org: org, in: tree)
                 UnitStateTab(
                     participants: UnitParticipants.make(teams: teams) { store.teamRead(org: $0.org, team: $0.team) }, plugins: pluginsScope(org: org, unit: unit.id, tree: tree),
-                    talk: talk, onTryAgain: { Task { await store.refresh() } }
+                    custody: custodyScope(org: org, unit: unit), talk: talk, onTryAgain: { Task { await store.refresh() } }
                 )
             }
         case .tasks:
@@ -276,6 +286,12 @@ struct UnitsPage: View {
     /// The plugins of a unit, with the names of the org's units for where one is attached.
     private func pluginsScope(org: String, unit: String, tree: UnitTree) -> PluginsScope? {
         plugins.map { store in PluginsScope(store: store, org: org, unit: unit, label: { tree.units[$0]?.label ?? $0 }) }
+    }
+
+    /// Who may write to the unit's team: only for a unit that is a team, in an org whose root key this node holds. A team's id is its unit's.
+    private func custodyScope(org: String, unit: ChartUnit) -> TalkCustodyScope? {
+        guard let custody = unitPage.talkCustody, let team = unit.team, store.orgs.contains(where: { $0.id == org && $0.isRoot }) else { return nil }
+        return TalkCustodyScope(store: custody, org: org, team: unit.id, custody: team.talkCustody) { Task { await store.refresh() } }
     }
 
     /// A unit of the tree was chosen: nothing opened from a member's page stays open beside it.

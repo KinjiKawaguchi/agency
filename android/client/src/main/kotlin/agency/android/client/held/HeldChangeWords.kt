@@ -11,7 +11,11 @@ data class HeldFields(
     val team: String? = null, val epic: String? = null, val kpi: String? = null, val replaces: String? = null, val unit: String? = null,
     val value: String? = null, val by: String? = null, val weeklyBudgetUsd: Long? = null, val custody: List<String>? = null, val changes: List<String>? = null,
     val keyCustody: String? = null, val key: String? = null, val keyCode: String? = null,
+    val newKpi: HeldNewKpi? = null,
 )
+
+/** The KPI an `addKpi` asks for, as the node wrote it: its name, and, for the sentence, what it is measured in and which way is better. */
+data class HeldNewKpi(val label: String, val unit: String? = null, val currency: String? = null, val goodWhen: String? = null)
 
 /** The words of a screen for a held change: [has] tells whether the language words a kind (English shows the node's own English for the kinds beyond the first four). */
 interface HeldWords {
@@ -74,6 +78,17 @@ private fun custodyLine(change: HeldFields, words: HeldWords): List<String>? {
     return if (words.has("root.keyCustody")) listOf(words.text("root.keyCustody", "custody" to words.text(name))) else null
 }
 
+/** The units a KPI counts in other than money, as the node names them. */
+private val PLAIN_UNITS = setOf("percent", "count", "ratio", "seconds")
+
+/** The sentence of a new KPI, or none where its unit or direction is not one the app has a word for. Money is said by its currency code, US dollars by name. */
+private fun newKpiSentence(kpi: HeldNewKpi, words: HeldWords): String? {
+    val unit = if (kpi.unit == "money") kpi.currency?.let { if (it == "USD") words.text("root.kpiUnit.usd") else shownLabel(it) }
+    else kpi.unit?.takeIf { it in PLAIN_UNITS }?.let { words.text("root.kpiUnit.$it") }
+    val better = "root.kpiBetter.${kpi.goodWhen}".takeIf(words::has)?.let { words.text(it) }
+    return if (unit == null || better == null) null else words.text("root.addKpi", "kpi" to shownLabel(kpi.label), "unit" to unit, "better" to better)
+}
+
 private fun held(change: HeldFields, read: HeldNames?, words: HeldWords): String? {
     val kind = change.kind ?: return null
     // A talk custody change has two sentences, by whether the browser is in the list; the kind itself has no key.
@@ -97,6 +112,7 @@ private fun held(change: HeldFields, read: HeldNames?, words: HeldWords): String
             val device = shown(change.device)
             if (member != null && device != null && label != null) words.text(key, "device" to device, "label" to label, "member" to member) else null
         }
+        "addKpi" -> change.newKpi?.let { newKpiSentence(it, words) }
         "claimSeat" -> if (member != null && label != null) words.text(key, "seat" to member, "label" to label) else null
         "setAim" -> {
             val epic = shown(change.epic)

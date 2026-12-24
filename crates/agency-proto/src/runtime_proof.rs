@@ -529,6 +529,7 @@ mod tests {
             Kind::RootApproval,
             Kind::HeldApproval,
             Kind::Verdict,
+            Kind::ClaimRedeem,
         ];
         for kind in &kinds {
             match kind {
@@ -545,7 +546,8 @@ mod tests {
                 | Kind::AgentCall
                 | Kind::RootApproval
                 | Kind::HeldApproval
-                | Kind::Verdict => {}
+                | Kind::Verdict
+                | Kind::ClaimRedeem => {}
             }
         }
         kinds

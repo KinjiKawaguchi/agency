@@ -1,11 +1,13 @@
 import type { KpiSeries } from '../../../api/outcomesApi'
 import { useI18n } from '../../../i18n'
-import { formatKpiChange, formatKpiValue, isWrittenAsZero } from './format'
+import { KpiGap } from './KpiGap'
+import { formatKpiChange, formatKpiChangeSize, formatKpiValue, isWrittenAsZero } from './format'
 import { movementOf } from './movement'
 import { ResultsTrend } from './ResultsTrend'
 import '../../../i18n/areas/unitResults'
 import '../../../i18n/areas/outcomes'
 import '../../../i18n/areas/durationUnits'
+import '../../../i18n/areas/unitPlugins'
 
 /** One KPI of the org: which way is better, its latest number, and how it moved from the number before the period (the baseline), better or worse by that way. */
 export function ResultsKpi({ series, until, days }: { series: KpiSeries; until: string; days: number }) {
@@ -17,6 +19,7 @@ export function ResultsKpi({ series, until, days }: { series: KpiSeries; until: 
     <article className="unit-results-kpi" aria-label={series.kpi.label}>
       <h4>{series.kpi.label}</h4>
       {goodWhen === undefined ? null : <p className="muted unit-results-good">{goodWhen === 'higher' ? t.outcomes.higher : t.outcomes.lower}</p>}
+      <KpiGap series={series} words={t.unitPlugins.panel} />
       {latest === undefined ? (
         <>
           <p className="muted">{series.before === undefined ? t.unitResults.noNumber : t.outcomes.noNumbers}</p>
@@ -45,7 +48,7 @@ function Movement({ series, from, to }: { series: KpiSeries; from: { date: strin
     <p className={`unit-results-move${movement.quality === undefined ? '' : ` is-${movement.quality}`}`}>
       {movement.direction === 'unchanged'
         ? words.same(show(from.value), fmt.shortDate(from.date))
-        : words.from(words[movement.direction], formatKpiChange(to - from.value, kpi, locale, t.durationUnits), show(from.value), fmt.shortDate(from.date))}
+        : words.from(words[movement.direction], formatKpiChange(to - from.value, kpi, locale, t.durationUnits), show(from.value), fmt.shortDate(from.date), formatKpiChangeSize(to - from.value, kpi, locale, t.durationUnits))}
       {movement.quality === undefined ? null : <b className="unit-results-quality">{words[movement.quality]}</b>}
     </p>
   )

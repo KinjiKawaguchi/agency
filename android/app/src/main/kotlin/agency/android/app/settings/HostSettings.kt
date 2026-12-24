@@ -15,6 +15,7 @@ import agency.android.app.settings.confirm.confirmSettingsRow
 import agency.android.app.settings.devices.devicesSettingsRow
 import agency.android.app.settings.devices.hostDevices
 import agency.android.app.settings.members.hostMembers
+import agency.android.app.settings.members.hostSeatClaims
 import agency.android.app.settings.members.membersSettingsRow
 import agency.android.app.settings.account.accountSettingsRow
 import agency.android.app.settings.node.nodeSettingsRow
@@ -40,6 +41,7 @@ internal class SettingsReads(
     val plugins: agency.android.settings.plugins.PluginsState? = null, val unitLoader: () -> agency.android.client.organization.Organizations? = { null },
     val recoveryKeys: agency.android.settings.HomeReadState<List<agency.android.client.organization.recovery.OrgRecoveryKey>>? = null,
     val speed: agency.android.settings.HomeReadState<agency.android.client.metrics.MetricsRead>? = null,
+    val claims: agency.android.settings.members.SeatClaimsState? = null,
 )
 
 /** The settings tab: each group lists the rows the app has built for it. */
@@ -49,7 +51,8 @@ internal fun HostSettings(
     openRow: String? = null, onAskAnswered: () -> Unit = {}, onOpenOrganization: (() -> Unit)? = null,
 ) {
     val words = SettingsWords.forLanguage(LocalConfiguration.current.locales[0].language)
-    val reads = SettingsReads(hostDevices(state), hostMembers(state), hostHistory(state), hostDestinations(state), hostPlugins(state), unitLoader(state), hostRecoveryKeys(state), hostSpeed(state))
+    val members = hostMembers(state)
+    val reads = SettingsReads(hostDevices(state), members, hostHistory(state), hostDestinations(state), hostPlugins(state), unitLoader(state), hostRecoveryKeys(state), hostSpeed(state), hostSeatClaims(state, members))
     SettingsScreen(settingsSections(state, words, hostVoiceRow(enabled), reads, state.decisions?.removal, onOpenInbox, rememberHeldNames(state), LocalConfiguration.current.locales[0], onAddToOrg, onChangeHome, hostAppNoticesRow(state, enabled, words), onOpenOrganization), words, enabled, openRow = openRow, onAskAnswered = onAskAnswered)
 }
 
@@ -65,7 +68,7 @@ internal fun settingsSections(
 ): List<SettingsSection> = listOf(
     SettingsSection(SettingsGroup.SECURITY, securityRows(devicesSettingsRow(reads.devices, words, removal, orgNamesOf(state), onOpenInbox, onAddToOrg), confirmSettingsRow(state.decisions?.session, words), recoveryKeySettingsRow(reads.recoveryKeys, words))),
     SettingsSection(SettingsGroup.CONNECTIONS, listOfNotNull(accountSettingsRow(state, words, onChangeHome), nodeSettingsRow(state, words), speedSettingsRow(reads.speed, state, words, locale))),
-    SettingsSection(SettingsGroup.ORG, listOfNotNull(membersSettingsRow(reads.members, words, heldNames, onOpenOrganization), historySettingsRow(reads.history, words), pluginsSettingsRow(reads.plugins, reads.unitLoader, words))),
+    SettingsSection(SettingsGroup.ORG, listOfNotNull(membersSettingsRow(reads.members, words, heldNames, onOpenOrganization, reads.claims), historySettingsRow(reads.history, words), pluginsSettingsRow(reads.plugins, reads.unitLoader, words))),
     SettingsSection(SettingsGroup.NOTICES, listOfNotNull(appNotices, noticesSettingsRow(reads.destinations, words))),
     SettingsSection(SettingsGroup.INPUT, listOf(voice)),
 )

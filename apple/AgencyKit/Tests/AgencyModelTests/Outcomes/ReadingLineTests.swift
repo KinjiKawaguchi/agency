@@ -35,10 +35,10 @@ struct ReadingLineTests {
             """#
             return ReadingLine(reading: try JSONDecoder().decode(AimReading.self, from: Data(json.utf8)), kpi: kpis.first { $0.id == "activation" }).movementText
         }
-        #expect(try text(40, 45, ratio: 0.125) == "上がった +5ポイント (+13%)良い方")
-        #expect(try text(45, 40, ratio: -0.111) == "下がった \u{2212}5ポイント (\u{2212}11%)悪い方")
-        #expect(try text(40, 45, ratio: 0.0000001) == "上がった +5ポイント (0%)良い方")
-        #expect(try text(40, 45, ratio: nil) == "上がった +5ポイント良い方")
+        #expect(try text(40, 45, ratio: 0.125) == "上がった +5ポイント (+13%)良\u{2060}い\u{2060}方")
+        #expect(try text(45, 40, ratio: -0.111) == "下がった \u{2212}5ポイント (\u{2212}11%)悪\u{2060}い\u{2060}方")
+        #expect(try text(40, 45, ratio: 0.0000001) == "上がった +5ポイント (0%)良\u{2060}い\u{2060}方")
+        #expect(try text(40, 45, ratio: nil) == "上がった +5ポイント良\u{2060}い\u{2060}方")
         #expect(try text(40, 40, ratio: 0) == "変わらず 0ポイント (0%)", "the web writes the zero change and the share of an unchanged reading too")
         #expect(try text(40, 40, ratio: nil) == "変わらず 0ポイント")
     }

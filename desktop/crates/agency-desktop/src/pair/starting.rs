@@ -8,7 +8,7 @@
 //! the page says so and offers a new key, and only the person's press makes one (`replace_key`). That press starts again
 //! from the book as it is then, and replaces the key it keeps only when that key is found gone or refused again, through
 //! `replace_device_key`; a press that makes nothing can be pressed again.
-use super::{Backend, KeyAndNode, Posts, TalkSigners};
+use super::{Backend, KeyAndNode, Posts, Signers};
 use agency_proto::PublicKey;
 use desktop_client::signin::KeptFor;
 use desktop_decide::{
@@ -185,7 +185,7 @@ where
         }
     }
 
-    fn into_signing(self: Box<Self>) -> Option<TalkSigners> {
+    fn into_signing(self: Box<Self>) -> Option<Signers> {
         match self.state {
             State::Started(started) => started.into_signing(),
             State::Starting(_) | State::Moving => None,

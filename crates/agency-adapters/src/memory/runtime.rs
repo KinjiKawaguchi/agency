@@ -369,7 +369,7 @@ impl TeamRuntime for MemoryRuntime {
     fn offer_tickets_elsewhere(
         &self,
         _team: &HostedTeam,
-        _elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere>,
+        _elsewhere: agency_proto::elsewhere::HandedElsewhere,
     ) {
     }
 

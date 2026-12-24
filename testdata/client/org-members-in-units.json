@@ -1,4 +1,5 @@
 {
+  "canInvite": true,
   "externals": [
     {
       "answeredBy": [
@@ -48,7 +49,8 @@
       "id": "alice",
       "isHosted": false,
       "label": "ALICE",
-      "role": "member"
+      "role": "member",
+      "unit": "product"
     },
     {
       "department": "product",
@@ -63,7 +65,8 @@
       "id": "bob",
       "isHosted": false,
       "label": "BOB",
-      "role": "member"
+      "role": "member",
+      "unit": "app"
     },
     {
       "department": "studio",
@@ -79,7 +82,8 @@
       "id": "carol",
       "isHosted": true,
       "label": "Carol",
-      "role": "member"
+      "role": "member",
+      "unit": "studio"
     }
   ],
   "nodes": [
@@ -100,7 +104,8 @@
       ],
       "department": "studio",
       "id": "dan",
-      "label": "Dan (finance)"
+      "label": "Dan (finance)",
+      "unit": "studio"
     }
   ]
 }

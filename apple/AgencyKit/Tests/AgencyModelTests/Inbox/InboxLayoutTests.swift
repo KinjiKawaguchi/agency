@@ -119,6 +119,49 @@ struct InboxLayoutTests {
         #expect(controller.filter == .all && !controller.query.isActive && controller.isFilterOpen, "the filters stay open: closing them is the owner's")
     }
 
+    @Test("a named request the inbox does not hold is said to be missing, until another request is opened")
+    func namedAndMissing() throws {
+        let items = Desk.openItems([Teams.team()])
+        let first = try #require(items.first)
+        var selection = InboxSelection()
+        selection.name("gone", among: items)
+        #expect(selection.itemID == "gone" && selection.missingWords(isUnread: false) == nil)
+        // The stack hands back what it holds: the request is still the named one.
+        selection.follow(stack: ["gone"], in: .phone)
+        selection.keep(among: items, isReadEnded: true)
+        #expect(selection.itemID == nil && selection.missingID == "gone")
+        #expect(selection.missingWords(isUnread: false) == Ja.Inbox.missing)
+        #expect(selection.missingWords(isUnread: true) == Ja.Inbox.missingUnread)
+        selection.follow(stack: [], in: .phone)
+        selection.keep(among: items, isReadEnded: true)
+        #expect(selection.missingID == "gone", "an empty stack, and a read that does not hold it, say nothing new")
+        selection.follow(stack: [first.id], in: .phone)
+        #expect(selection.missingID == nil)
+    }
+
+    @Test("what was said of a named request ends once the inbox holds it")
+    func missingEndsWhenListed() throws {
+        let items = Desk.openItems([Teams.team()])
+        let first = try #require(items.first)
+        var selection = InboxSelection()
+        selection.name(first.id, among: [])
+        selection.keep(among: [], isReadEnded: true)
+        #expect(selection.missingID == first.id)
+        selection.keep(among: items, isReadEnded: true)
+        #expect(selection.missingID == nil)
+    }
+
+    @Test("another request picked after a named one says nothing when it leaves the inbox")
+    func pickedAfterNamedSaysNothing() throws {
+        let items = Desk.openItems([Teams.team()])
+        let first = try #require(items.first)
+        var selection = InboxSelection()
+        selection.name("gone", among: items)
+        selection.follow(stack: [first.id], in: .phone)
+        selection.keep(among: [], isReadEnded: true)
+        #expect(selection.itemID == nil && selection.missingID == nil)
+    }
+
     @Test("after a decision a phone goes back to the list, and a split layout opens the next request")
     func afterDeciding() {
         for layout in [InboxLayout.wide, .veryWide] {

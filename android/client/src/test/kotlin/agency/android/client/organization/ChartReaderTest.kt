@@ -53,6 +53,20 @@ class ChartReaderTest {
         invalid(row("members") { it + ("role" to JsonPrimitive("unknown")) })
     }
 
+    @Test fun theSeatsAreReadWhereTheNodeSaysThemAndAreNotKnownWhereItDoesNot() {
+        assertEquals(listOf(ChartSeat("dan", "Dan (finance)", "studio")), readChart(fixture("org-chart-in-units")).seats)
+        assertNull(readChart(chartBody { it - "seats" }).seats)
+        fun with(vararg seats: String) = chartBody { it + ("seats" to Json.parseToJsonElement(seats.joinToString(",", "[", "]"))) }
+        assertEquals(emptyList<ChartSeat>(), readChart(with()).seats)
+        val unit = readChart(with()).units.first().id
+        assertEquals(listOf(ChartSeat("eve", "Eve", unit), ChartSeat("fay", "Fay", null)),
+            readChart(with("""{"id":"eve","label":"Eve","unit":"$unit"}""", """{"id":"fay","label":"Fay"}""")).seats)
+        invalid(with("""{"id":"eve","label":"Eve","unit":"missing"}"""))
+        invalid(with("""{"id":"eve","label":"Eve"}""", """{"id":"eve","label":"Again"}"""))
+        invalid(with("""{"id":"eve"}"""))
+        invalid(chartBody { it + ("seats" to JsonNull) })
+    }
+
     @Test fun futureFieldsAreIgnoredButKnownDisplayFieldsAreMadePrintable() {
         val unsafe = "Name\n\u202eend"
         val chart = readChart(chartBody { root ->

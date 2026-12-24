@@ -20,6 +20,19 @@ pub fn signed_read(key: &AccountKey) -> serde_json::Value {
     })
 }
 
+/// A browser's redeem of a claim link (`agency/v1/claim-redeem`), signed by the device key it sends (seed 9).
+pub fn claim_redeem(key: &AccountKey) -> serde_json::Value {
+    use agency_proto::claim::{redeem_text, ClaimInput};
+    let code = "AAECAwQFBgcICQoLDA0ODw";
+    let input = ClaimInput::signed(code, key, "Phone");
+    serde_json::json!({
+        "code": code,
+        "publicKey": input.public_key,
+        "text": String::from_utf8(redeem_text(code)).unwrap(),
+        "signature": input.signature,
+    })
+}
+
 /// An agent's call with its agent key (`agency/v1/agent-call`), as the key of seed 11 makes it: a write with a body,
 /// and a read with a query, each with the canonical JSON the key signs.
 pub fn agent_call() -> serde_json::Value {

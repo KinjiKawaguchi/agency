@@ -44,7 +44,7 @@ describe('corners', () => {
   })
 
   it('rounds the top of the sheet that rises on a phone, and all of it where it floats', () => {
-    const sheet = source('desk/inbox/layout.css')
+    const sheet = source('desk/inbox/sheet.css')
     expect(sheet).toContain('border-radius: var(--radius-panel) var(--radius-panel) 0 0;')
     expect(sheet).toMatch(/\.inbox-sheet\s*\{[^}]*border-radius: var\(--radius-panel\);/)
   })

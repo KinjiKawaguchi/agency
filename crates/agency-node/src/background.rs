@@ -242,4 +242,9 @@ mod tests {
             "after a success the same failure is said again"
         );
     }
+
+    #[test]
+    fn refused_parcels_are_looked_for_once_a_day() {
+        assert_eq!(REFUSED_PRUNE_EVERY, Duration::from_secs(86_400));
+    }
 }

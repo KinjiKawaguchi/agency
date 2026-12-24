@@ -17,6 +17,12 @@ pub struct AppliedDecision {
     pub id: EnvelopeId,
     /// When this node applied it (RFC 3339, by the node's clock).
     pub applied_at: String,
+    /// On a decision that ends a request's wait, when that wait began: when the request was raised, or, after an
+    /// earlier decision, when the team's reply brought it back (RFC 3339). Left out on a comment, which ends no
+    /// wait, when the decision answers no request (`prioritize`, `createTicket`), when the time cannot be told,
+    /// and on a line written without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked_at: Option<String>,
     pub kind: EnvelopeKind,
     /// The request or ticket the decision is about.
     pub target: String,
@@ -96,5 +102,6 @@ mod tests {
         let line = r#"{"id":"00000000000000000000000000000000","appliedAt":"2026-11-24T12:00:00Z","kind":"answer","target":"r-1","member":"alice","device":"d-1","extra":1}"#;
         let read: AppliedDecision = serde_json::from_str(line).unwrap();
         assert_eq!(read.target, "r-1");
+        assert_eq!(read.asked_at, None, "a line without it says nothing");
     }
 }

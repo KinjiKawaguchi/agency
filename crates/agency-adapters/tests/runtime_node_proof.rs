@@ -231,12 +231,25 @@ async fn the_proof_of_a_view_names_its_figures_and_its_time() {
 }
 
 #[tokio::test]
-async fn a_view_with_no_figures_and_a_view_to_a_runtime_that_does_not_ask_carry_no_proof() {
-    let asking = runtime_listing(r#"["nodeProof","figures"]"#);
+async fn a_view_with_nothing_of_the_nodes_word_carries_the_proof_too() {
+    let fake = runtime_listing(r#"["nodeProof","figures","needsMembersBelow","ticketsElsewhere"]"#);
     let runtime = proving();
-    runtime.view(&asking.team("app")).await.unwrap();
-    assert!(only_input(&asking, "view").get("proof").is_none());
+    // Lists that have emptied: the call leaves them out, and its proof is what lets the runtime take that as the node's word.
+    runtime.offer_needs_below(&fake.team("app"), vec![]);
+    runtime.offer_tickets_elsewhere(&fake.team("app"), Default::default());
+    runtime.view(&fake.team("app")).await.unwrap();
+    let call = only_input(&fake, "view");
+    for member in ["figures", "needsMembersBelow", "ticketsElsewhere"] {
+        assert!(call.get(member).is_none(), "{member}: {call}");
+    }
+    assert!(is_proved_by(&call, &public()), "{call}");
+    let mut changed = call.clone();
+    changed["team"] = Value::from("other");
+    assert!(!is_proved_by(&changed, &public()), "the team");
+}
 
+#[tokio::test]
+async fn a_view_to_a_runtime_that_does_not_ask_carries_no_proof() {
     for features in [r#"["figures"]"#, r#"["figures","nodeproof"]"#] {
         let fake = runtime_listing(features);
         let runtime = proving();
@@ -325,11 +338,14 @@ async fn a_view_that_cannot_be_proved_goes_without_the_teams_below_and_still_ans
 }
 
 fn offer_tickets_elsewhere(runtime: &CommandRuntime, fake: &Fake) {
-    let elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere> =
-        serde_json::from_value(serde_json::json!([
-            { "team": "web", "ticket": "app#7", "asOf": "2026-12-22T09:00:00Z" }
-        ]))
-        .unwrap();
+    let tickets = serde_json::from_value(serde_json::json!([
+        { "team": "web", "ticket": "app#7", "asOf": "2026-12-22T09:00:00Z" }
+    ]))
+    .unwrap();
+    let elsewhere = agency_proto::elsewhere::HandedElsewhere {
+        tickets,
+        left_out: 0,
+    };
     runtime.offer_tickets_elsewhere(&fake.team("app"), elsewhere);
 }
 

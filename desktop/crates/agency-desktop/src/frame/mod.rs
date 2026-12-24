@@ -5,14 +5,21 @@
 //! The page where the app asks to be added is none of the rail's: a notice in the decide box or the talk box asks for it,
 //! it takes the main pane with the rail beside it, and going back (or being added) gives the pane to the page the person
 //! was on. It exists only where the app has a key it may sign with, so a frame made without it never shows it.
+//!
+//! With that page the boxes start as "not added". Once the node lists the app's key the page gives the key up, once, and
+//! the frame hands it to both boxes; without the page they keep saying that this app cannot sign. When either box finds
+//! that the key signs nothing more (the store lost it), both are "not added" again. An org that does not take the device
+//! leaves the key in use for the others, and only the box that was refused offers the page. The page starts again when the
+//! person asks for it.
 use crate::{
-    inbox::{InboxView, WIDE_VIEWPORT},
-    pair::{AddThisApp, Added, Back, PairView},
-    talk::TalkView,
+    inbox::{InboxView, SignInGone, WIDE_VIEWPORT, confirm::Signing},
+    pair::{AddThisApp, Added, Back, PairView, SignInAgain, SigningLost},
+    talk::{TalkSigning, TalkView},
 };
+use agency_proto::Id;
 use desktop_talk::{Page, pages};
 use desktop_words::Words;
-use gpui::{App, Div, Entity, Subscription, Window, div, prelude::*, px};
+use gpui::{App, Div, Entity, EventEmitter, Subscription, Window, div, prelude::*, px};
 use gpui_component::{ActiveTheme, Selectable, button::*};
 
 #[cfg(test)]
@@ -31,6 +38,9 @@ pub struct FrameView {
     words: Words,
     _subscriptions: Vec<Subscription>,
 }
+
+/// The page that adds the app found the sign-in gone, and the person asked to sign in again.
+impl EventEmitter<SignInGone> for FrameView {}
 
 impl FrameView {
     #[cfg(test)]
@@ -52,7 +62,18 @@ impl FrameView {
         ];
         if let Some(add) = &add {
             subscriptions.push(cx.subscribe(add, |this, _, _: &Back, cx| this.close_add(cx)));
-            subscriptions.push(cx.subscribe(add, |this, _, _: &Added, cx| this.close_add(cx)));
+            subscriptions.push(cx.subscribe(add, |this, add, _: &Added, cx| {
+                this.sign_with_the_key_of(&add, cx);
+                this.close_add(cx);
+            }));
+            subscriptions.push(cx.subscribe(add, |_, _, _: &SignInAgain, cx| cx.emit(SignInGone)));
+            subscriptions.push(cx.subscribe(&inbox, |this, _, lost: &SigningLost, cx| {
+                this.stop_signing_with(&lost.device, cx);
+            }));
+            subscriptions.push(cx.subscribe(&talk, |this, _, lost: &SigningLost, cx| {
+                this.stop_signing_with(&lost.device, cx);
+            }));
+            say_not_added(&inbox, &talk, cx);
         }
         Self {
             page: Page::Inbox,
@@ -73,10 +94,32 @@ impl FrameView {
 
     /// A notice asked for the page where the app asks to be added: it is shown when the app has one.
     fn open_add(&mut self, cx: &mut Context<Self>) {
-        if self.add.is_some() {
+        if let Some(add) = &self.add {
+            add.update(cx, |add, cx| add.start_again(cx));
             self.is_adding = true;
             cx.notify();
         }
+    }
+
+    /// A box found that the key of `device` signs nothing more: neither box signs with it, and both offer the page. An
+    /// answer that comes after the app was added with another key says nothing of the new one.
+    fn stop_signing_with(&self, device: &Id, cx: &mut Context<Self>) {
+        if self.inbox.read(cx).signs_with(device) {
+            say_not_added(&self.inbox, &self.talk, cx);
+        }
+    }
+
+    /// The node lists the app's key: the page gives it up, and both boxes sign with it from now on. A page that gives none
+    /// leaves the boxes as they are.
+    fn sign_with_the_key_of(&self, add: &Entity<PairView>, cx: &mut Context<Self>) {
+        let Some(signers) = add.update(cx, |add, _| add.take_signing()) else {
+            return;
+        };
+        self.inbox
+            .update(cx, |inbox, cx| inbox.set_signing(signers.decisions, cx));
+        self.talk.update(cx, |talk, cx| {
+            talk.set_signing(signers.messages, Some(signers.post), cx);
+        });
     }
 
     /// The person went back, or the app was added: the page they were on is shown again.
@@ -97,6 +140,11 @@ impl FrameView {
         } else {
             Page::Inbox
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn inbox(&self) -> &Entity<InboxView> {
+        &self.inbox
     }
 
     /// The conversation the person has in front of them: the one open on talk, while talk is the page shown.
@@ -194,6 +242,14 @@ impl FrameView {
                     .map(|page| self.entry(*page, current, is_wide, cx)),
             )
     }
+}
+
+/// Both boxes say that the app is not added, with the button that opens the page for it.
+fn say_not_added(inbox: &Entity<InboxView>, talk: &Entity<TalkView>, cx: &mut Context<FrameView>) {
+    inbox.update(cx, |inbox, cx| inbox.set_signing(Signing::NotAdded, cx));
+    talk.update(cx, |talk, cx| {
+        talk.set_signing(TalkSigning::NotAdded, None, cx);
+    });
 }
 
 impl Render for FrameView {

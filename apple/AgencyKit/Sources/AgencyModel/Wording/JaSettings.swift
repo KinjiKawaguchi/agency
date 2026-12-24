@@ -16,6 +16,7 @@ extension Ja {
         // The rows
         public static func title(of row: SettingsRow) -> String {
             switch row {
+            case .account: "アカウント"
             case .devices: "署名に使うブラウザとアプリ"
             case .confirm: Ja.InboxItem.confirmRow
             case .recoveryKey: "復旧の鍵"
@@ -29,9 +30,10 @@ extension Ja {
             }
         }
 
-        /// The sentence under the title of a screen.
+        /// The sentence under the title of a screen; the account's screen has none.
         public static func lead(of row: SettingsRow) -> String {
             switch row {
+            case .account: ""
             case .devices: "この名前のブラウザとアプリが、あなたの決定に署名できます。"
             case .confirm: "決定に署名する前に、確認の画面を出すかどうかです。"
             case .recoveryKey: "組織の鍵をなくしたときに、組織を取り戻す鍵があるかどうかです。"

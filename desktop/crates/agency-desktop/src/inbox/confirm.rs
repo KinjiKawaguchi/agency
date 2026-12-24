@@ -1,12 +1,13 @@
 //! What happens after the box's send: the confirmation that says the decision back, the key that signs it, and the
 //! node that takes it. The steps are the state machine's (`desktop-decide`); this draws them and runs the two that wait,
 //! the key's answer and the node's, off the window's thread.
-use super::InboxView;
-use agency_proto::{Envelope, Signed};
+use super::{InboxView, SignInGone};
+use crate::pair::SigningLost;
+use agency_proto::{Envelope, Id, Signed};
 use desktop_components::Prose;
 use desktop_decide::{
     Confirmation, Deciding, NoDocument, Notice, Outcome, Prepared, Provider, SendFailure, Signer,
-    Stage,
+    post_kept,
 };
 use desktop_inbox::{ItemKey, RequestDetail};
 use gpui::{Div, div, prelude::*};
@@ -24,20 +25,8 @@ pub enum Signing {
     Unavailable,
     /// A key the app may sign with, and the app is not yet a device of the account: the box says so and offers the page
     /// where it asks to be added (#2138).
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "made once the app has a key it may sign with (#2138)"
-        )
-    )]
     NotAdded,
-    /// A key that signs and a way to deliver what it signed; the platform's key provider (#2138) gives the first,
-    /// and until it exists only tests have one.
-    #[cfg_attr(
-        not(any(test, feature = "capture-fixtures")),
-        expect(dead_code, reason = "made by the platform's key provider (#2138)")
-    )]
+    /// A key that signs and a way to deliver what it signed: the app's own key, once the node lists it (`pair::Signers`).
     Ready(Box<Ready>),
 }
 
@@ -50,10 +39,25 @@ pub struct Ready {
 }
 
 impl InboxView {
-    /// Gives the view the key it signs with, for the capture build.
-    #[cfg(feature = "capture-fixtures")]
-    pub(crate) fn set_signing(&mut self, signing: Signing) {
+    #[cfg(test)]
+    pub(crate) fn signing(&self) -> &Signing {
+        &self.signing
+    }
+
+    /// What the box signs with from now on. What was written stays in its box. With a key, no box says any more why its last
+    /// send made nothing; without one, a confirmation that is open is closed, since nothing can sign what it shows.
+    pub(crate) fn set_signing(&mut self, signing: Signing, cx: &mut Context<Self>) {
+        self.decisions = match signing {
+            Signing::Ready(_) => self.decisions.each(Deciding::without_notice),
+            Signing::NotAdded | Signing::Unavailable => self.decisions.each(Deciding::cancel),
+        };
         self.signing = signing;
+        cx.notify();
+    }
+
+    /// Whether the box signs with the key of `device`.
+    pub(crate) fn signs_with(&self, device: &Id) -> bool {
+        matches!(&self.signing, Signing::Ready(ready) if ready.signer.device == *device)
     }
 
     /// The confirmation card: what is about to be signed and sent, said back before the key signs it.
@@ -143,14 +147,10 @@ impl InboxView {
                 Some(self.words.signing_key_gone().to_owned())
             }
             Notice::NoDocument(_) => Some(self.words.signing_failed().to_owned()),
-            Notice::NotSent(failure) => {
-                let tail = match failure {
-                    SendFailure::Unreachable => self.words.sign_in_unreachable(),
-                    SendFailure::Refused => self.words.sign_in_not_accepted(),
-                    SendFailure::Other => self.words.could_not_answer(),
-                };
-                Some(self.words.write_failure(self.words.send_failed(), tail))
-            }
+            Notice::Refused | Notice::DeviceNotAccepted => Some(
+                self.words
+                    .write_failure(self.words.send_failed(), self.words.sign_in_not_accepted()),
+            ),
             // The box already says what a decision lacks (an option to pick, words past the limit).
             Notice::NotPrepared(_) => None,
         }
@@ -187,40 +187,57 @@ impl InboxView {
         });
         cx.spawn(async move |this, cx| {
             let outcome = answer.await;
-            this.update(cx, |this, cx| this.signed(&key, outcome, cx))
+            this.update(cx, |this, cx| this.signed(&key, outcome, &ready, cx))
                 .ok();
         })
         .detach();
     }
 
-    /// The key answered. A signature is sent on; any other answer is back in the box with what was written.
-    fn signed(&mut self, key: &ItemKey, outcome: Outcome, cx: &mut Context<Self>) {
-        let Signing::Ready(ready) = self.signing.clone() else {
-            return;
-        };
+    /// The key of `ready` answered. A signature is sent on through its own client, whatever the box signs with by now; any
+    /// other answer is back in the box with what was written, and a key that is gone is told to the app.
+    fn signed(&mut self, key: &ItemKey, outcome: Outcome, ready: &Ready, cx: &mut Context<Self>) {
+        if outcome == Outcome::KeyInvalidated {
+            cx.emit(SigningLost {
+                device: ready.signer.device.clone(),
+            });
+        }
         self.decisions = self
             .decisions
             .step(key, |deciding| deciding.answered(outcome));
+        cx.notify();
+        self.post_signed(key, ready, cx);
+    }
+
+    /// The person asks for the open request's kept decision to be sent again: the same document, and the key is not
+    /// asked.
+    pub(super) fn send_again(&mut self, cx: &mut Context<Self>) {
+        let Signing::Ready(ready) = self.signing.clone() else {
+            return;
+        };
+        let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
+            return;
+        };
+        self.post_signed(&key, &ready, cx);
+    }
+
+    /// Posts the signed document of the box through the client of `ready`, when it has one to post.
+    fn post_signed(&mut self, key: &ItemKey, ready: &Ready, cx: &mut Context<Self>) {
         let mut document = None;
-        if matches!(
-            self.decisions.get(key).map(Deciding::stage),
-            Some(Stage::Signed(_))
-        ) {
-            self.decisions = self.decisions.step(key, |deciding| {
-                let (deciding, signed) = deciding.sending();
-                document = signed;
-                deciding
-            });
-        }
+        self.decisions = self.decisions.step(key, |deciding| {
+            let (deciding, signed) = deciding.sending();
+            document = signed;
+            deciding
+        });
         cx.notify();
         let Some(document) = document else {
             return;
         };
         let deliver = ready.deliver.clone();
         let key = key.clone();
-        let answer = cx
-            .background_executor()
-            .spawn(async move { deliver(&document) });
+        let store = self.kept_store.clone();
+        let answer = cx.background_executor().spawn(async move {
+            post_kept(store.as_ref(), &document, |document| deliver(document))
+        });
         cx.spawn(async move |this, cx| {
             let result = answer.await;
             this.update(cx, |this, cx| this.delivered(&key, result, cx))
@@ -229,7 +246,9 @@ impl InboxView {
         .detach();
     }
 
-    /// The home node answered. A decision it took empties the box, and the inbox is read again to drop the request.
+    /// The home node answered. A decision it took empties the box, and the inbox is read again to drop the request. A
+    /// sign-in found gone leads to the sign-in, with the decision kept. An org that does not list this app is a matter of this
+    /// box alone, which offers the page: the key signs on for the account's other orgs.
     fn delivered(
         &mut self,
         key: &ItemKey,
@@ -237,9 +256,13 @@ impl InboxView {
         cx: &mut Context<Self>,
     ) {
         let is_taken = result.is_ok();
-        self.decisions = self.decisions.step(key, |deciding| deciding.sent(result));
+        let decisions = self.decisions.step(key, |deciding| deciding.sent(result));
+        self.take_decisions(decisions);
         if is_taken {
             self.refresh(cx);
+        }
+        if result == Err(SendFailure::SignInGone) {
+            cx.emit(SignInGone);
         }
         cx.notify();
     }

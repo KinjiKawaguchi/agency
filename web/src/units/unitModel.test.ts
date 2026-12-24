@@ -29,7 +29,7 @@ describe('the units of an org as a tree', () => {
 
 describe('the rows of the tree', () => {
   const tree = treeOf(chartOf(unit('a'), unit('b', 'a'), unit('c', 'a'), unit('d', 'b'), unit('e')))
-  const ids = (rows: ReturnType<typeof rowsOf>) => rows.map((row) => (row.kind === 'unit' ? `${row.id}@${row.depth}` : row.kind === 'person' ? `~${row.card.member.id}@${row.depth}` : `+${row.parent}@${row.depth}`))
+  const ids = (rows: ReturnType<typeof rowsOf>) => rows.map((row) => (row.kind === 'unit' ? `${row.id}@${row.depth}` : row.kind === 'person' ? `~${row.card.member.id}@${row.depth}` : row.kind === 'seat' ? `o${row.seat.id}@${row.depth}` : `+${row.parent}@${row.depth}`))
 
   it('shows the whole tree, a level to the right of its parent, until a unit is folded', () => {
     expect(ids(rowsOf(tree, new Set(), {}))).toEqual(['a@0', 'b@1', 'd@2', 'c@1', 'e@0'])
@@ -96,7 +96,7 @@ describe('where the tree slides and what stays on top', () => {
 describe('the people and agents under a unit', () => {
   const chart = withMembers(chartOf(unit('a'), unit('b', 'a')), member('m1', 'a'), member('m2', 'a', true), member('m3', 'b'), member('m0'))
   const tree = treeOf({ ...chart, units: chart.units.map((one) => (one.id === 'a' ? { ...one, head: 'm2' } : one)) })
-  const ids = (rows: ReturnType<typeof rowsOf>) => rows.map((row) => (row.kind === 'unit' ? `${row.id}@${row.depth}` : row.kind === 'person' ? `~${row.card.member.id}@${row.depth}` : `+${row.parent}@${row.depth}`))
+  const ids = (rows: ReturnType<typeof rowsOf>) => rows.map((row) => (row.kind === 'unit' ? `${row.id}@${row.depth}` : row.kind === 'person' ? `~${row.card.member.id}@${row.depth}` : row.kind === 'seat' ? `o${row.seat.id}@${row.depth}` : `+${row.parent}@${row.depth}`))
 
   it('puts the head first, then the others, a level inside their unit, and those in no unit at the top', () => {
     expect(ids(rowsOf(tree, new Set(), {}))).toEqual(['~m0@0', 'a@0', '~m2@1', '~m1@1', 'b@1', '~m3@2'])
@@ -105,5 +105,27 @@ describe('the people and agents under a unit', () => {
   it('hides them with a folded unit, and counts a unit with only people as one that opens', () => {
     expect(ids(rowsOf(tree, new Set(['a']), {}))).toEqual(['~m0@0', 'a@0'])
     expect(rowsOf(tree, new Set(), {}).find((row) => row.kind === 'unit' && row.id === 'b')).toMatchObject({ hasChildren: true })
+  })
+})
+
+describe('the rows of seats', () => {
+  const seat = (id: string, unit?: string) => ({ id, label: id, ...(unit === undefined ? {} : { unit }) })
+  const chart = { ...withMembers(chartOf(unit('a'), unit('b', 'a'), unit('c')), member('m1', 'a'), member('m0')), seats: [seat('s2', 'a'), seat('s0'), seat('s1', 'a'), seat('s3', 'c')] }
+  const tree = treeOf(chart)
+  const ids = (rows: ReturnType<typeof rowsOf>) => rows.map((row) => (row.kind === 'unit' ? row.id : row.kind === 'person' ? `~${row.card.member.id}` : row.kind === 'seat' ? `o${row.seat.id}@${row.depth}` : '+'))
+
+  it('puts a unit’s seats after its people and before its units, in the node’s order, and those placed in no unit at the top', () => {
+    expect(ids(rowsOf(tree, new Set(), {}))).toEqual(['~m0', 'os0@0', 'a', '~m1', 'os2@1', 'os1@1', 'b', 'c', 'os3@1'])
+  })
+
+  it('opens and folds a unit that holds only seats', () => {
+    expect(rowsOf(tree, new Set(), {}).find((row) => row.kind === 'unit' && row.id === 'c')).toMatchObject({ hasChildren: true })
+    expect(ids(rowsOf(tree, new Set(['c']), {}))).not.toContain('os3@1')
+  })
+
+  it('draws none where the node does not say the seats', () => {
+    const unsaid = treeOf(chartOf(unit('a')))
+    expect(unsaid.seatsOf('a')).toEqual([])
+    expect(rowsOf(unsaid, new Set(), {})).toEqual([{ kind: 'unit', id: 'a', depth: 0, hasChildren: false, isOpen: true }])
   })
 })

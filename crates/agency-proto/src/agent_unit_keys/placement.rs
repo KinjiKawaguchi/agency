@@ -33,3 +33,20 @@ pub(super) fn check_team_nodes(
         }
     }
 }
+
+/// Marks `verdict` arming for each team of `before` that is asked for a node's proof and is not asked for the same one in
+/// `after`: moved to a node with another or none, or taken away, so that it cannot be added again elsewhere by a later
+/// version. What a team takes as its node's proof is the root's (docs/protocol.md, "The org's nodes"); where a team runs
+/// is not, so the two are tied here.
+pub(super) fn check_team_proofs(
+    before: &OrgDefinition,
+    after: &OrgDefinition,
+    verdict: &mut Verdict,
+) {
+    for team in before.teams() {
+        let asked = before.team_proof(&team.id);
+        if asked.is_some() && after.team_proof(&team.id) != asked {
+            verdict.arming.push(Arming::TeamProof(team.id));
+        }
+    }
+}

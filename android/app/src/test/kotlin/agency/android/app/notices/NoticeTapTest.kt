@@ -1,9 +1,11 @@
 package agency.android.app.notices
 
 import agency.android.app.snapshot
+import agency.android.client.reading.Reading
 import agency.android.client.talk.ConversationKey
 import agency.android.inbox.entries
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Where a tapped notice goes, given what the inbox shows now. */
@@ -17,14 +19,31 @@ class NoticeTapTest {
         assertEquals(entries.first { it.request?.id == key.request }, (opening as NoticeOpening.Request).entry)
     }
 
-    @Test fun aRequestThatIsNoLongerShownOpensNothing() {
-        assertEquals(NoticeOpening.Nothing, noticeOpening(request.copy(request = "gone"), entries, canTalk = false, isReading = false))
-        assertEquals(NoticeOpening.Nothing, noticeOpening(request, null, canTalk = false, isReading = false))
+    @Test fun aRequestThatIsNoLongerShownIsSaidToBeMissing() {
+        val gone = request.copy(request = "gone")
+        assertEquals(NoticeOpening.Missing(gone), noticeOpening(gone, entries, canTalk = false, isReading = false))
+        assertEquals(NoticeOpening.Missing(request), noticeOpening(request, null, canTalk = false, isReading = false))
+    }
+
+    @Test fun aRequestMissingAfterEveryTeamWasReadIsSaidToBeGone() {
+        val gone = request.copy(request = "gone")
+        assertEquals("detail.missing", missingRequestKey(gone, Reading.Complete(snapshot())))
+        assertNull(missingRequestKey(request, Reading.Complete(snapshot())))
+        assertNull(missingRequestKey(null, Reading.Complete(snapshot())))
+        assertNull(missingRequestKey(gone, Reading.Loading))
+    }
+
+    @Test fun aRequestMissingAfterAReadThatFellShortMayBeInWhatWasNotRead() {
+        val gone = request.copy(request = "gone")
+        assertEquals("detail.missingUnread", missingRequestKey(gone, Reading.Partial(snapshot(), emptyList())))
+        assertEquals("detail.missingUnread", missingRequestKey(gone, Reading.Complete(snapshot(), refreshFailed = "503")))
+        assertEquals("detail.missingUnread", missingRequestKey(gone, Reading.Unreadable(emptyList())))
     }
 
     @Test fun aRequestOfAnotherTeamWithTheSameIdIsNotTheOne() {
-        assertEquals(NoticeOpening.Nothing, noticeOpening(request.copy(team = "other"), entries, canTalk = false, isReading = false))
-        assertEquals(NoticeOpening.Nothing, noticeOpening(request.copy(org = "other"), entries, canTalk = false, isReading = false))
+        listOf(request.copy(team = "other"), request.copy(org = "other")).forEach {
+            assertEquals(NoticeOpening.Missing(it), noticeOpening(it, entries, canTalk = false, isReading = false))
+        }
     }
 
     @Test fun aConversationOpensOnlyWhereTalkingIsOffered() {

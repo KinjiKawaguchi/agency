@@ -63,6 +63,8 @@ internal data class HostState(
     /** Null when no pairing applies: not signed in, a guest, or no org. */
     val enrollment: EnrollmentRead? = null,
     val list: InboxListState = InboxListState(), val selected: String? = null,
+    /** The request a tapped notice named that the inbox did not hold, until the person opens something in the inbox. */
+    val namedMissing: agency.android.app.notices.NoticeTarget.Request? = null,
     /** What a tap on a notice asks the inbox to list, until the inbox that keeps its own conditions has taken it. */
     val askedConditions: InboxConditions? = null,
     val drafts: Map<RequestKey, ItemDraft> = emptyMap(),
@@ -79,6 +81,8 @@ internal data class HostState(
     val destinations: (() -> agency.android.client.notices.DestinationList)? = null,
     /** The plugins the admitted node can run and the switch of each, for a member whose node can say them; none for a guest. */
     val plugins: agency.android.app.admission.PluginsHomeNode? = null,
+    /** The claim links and waiting claims of the admitted node, for a member whose node can give them (the owner's alone); none for a guest. */
+    val claims: agency.android.app.admission.SeatClaimsHomeNode? = null,
     /** The node's own measurements of itself, for a member whose node can give them (the owner's alone: a node may still refuse); none for a guest. */
     val metrics: agency.android.app.admission.MetricsHomeNode? = null,
     val recoveryAddress: String? = null, val disconnecting: Boolean = false,

@@ -199,3 +199,51 @@ async fn a_judgement_in_words_from_a_hardware_key_is_taken() {
     assert_eq!(sent(&alice, signed).await.unwrap(), Accepted::Applied);
     assert_eq!(memory.lock().unwrap().applied[0].payload.text, "Approve it, and do this next");
 }
+
+/// A request `r-9` with options, raised at 08:00, as an agent's `ask` puts one in the team's view.
+fn ask_with_options(memory: &Memory) {
+    let request = serde_json::from_value(serde_json::json!({
+        "id": "r-9", "kind": "proposal", "title": "t", "context": "c", "from": "lead",
+        "createdAt": "2026-01-01T08:00:00Z", "blocks": [],
+        "options": [
+            { "key": "a", "text": "go", "isRecommended": false },
+            { "key": "b", "text": "stop", "isRecommended": false },
+        ],
+        "answerWith": { "kind": "answer", "target": "r-9" },
+    }))
+    .unwrap();
+    memory.lock().unwrap().asked.push(request);
+}
+
+/// The team's reply to the comment on `r-9`, which gives the turn back.
+fn reply_to_the_comment(memory: &Memory) {
+    let reply = serde_json::from_value(serde_json::json!(
+        { "from": "lead", "text": "because", "at": "2026-01-01T09:00:00Z" }
+    ))
+    .unwrap();
+    let mut state = memory.lock().unwrap();
+    let request = &mut state.asked[0];
+    request.thread.get_or_insert_with(Vec::new).push(reply);
+    request.waiting = None;
+}
+
+/// The decision record's `askedAt` ("The decision record" in docs/protocol.md).
+#[tokio::test]
+async fn a_comment_ends_no_wait_and_the_decision_after_it_counts_from_the_first_ask() {
+    let (alice, memory) = alice().await;
+    let phone = AccountKey::generate();
+    add_kept(&alice, &phone, Custody::Hardware).await;
+    ask_with_options(&memory);
+    let comment = sign_answer(&alice, &phone, "r-9", words("why?", None));
+    assert_eq!(sent(&alice, comment).await.unwrap(), Accepted::Applied);
+    reply_to_the_comment(&memory);
+    alice
+        .clock
+        .advance(agency_proto::clock::Duration::minutes(1));
+    let choice = signed_answer(&alice, &phone, "r-9", "a");
+    assert_eq!(sent(&alice, choice).await.unwrap(), Accepted::Applied);
+    let (acme, app, now) = (id("acme"), id("app"), alice.node.now_text());
+    let lines = alice.node.store().applied_lines(&acme, &app, 365, &now);
+    let asked: Vec<_> = lines.iter().map(|line| line.asked_at.as_deref()).collect();
+    assert_eq!(asked, [None, Some("2026-01-01T08:00:00Z")]);
+}

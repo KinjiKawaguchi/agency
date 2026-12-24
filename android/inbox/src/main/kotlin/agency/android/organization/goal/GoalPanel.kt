@@ -32,11 +32,12 @@ import java.time.LocalDate
  * change or take out the unit's own, and says what waits for the root key. [openedSheet] is the sheet the tab opens with (none: the tab opens closed).
  * Under the targets come the units below, each opened by [onOpenBelow]. An org with no KPI is told what a KPI and a target are instead:
  * only the owner's read of the definition ([targets]) can say there is none, since the chart lists just the KPIs some unit has a target for.
+ * There the owner can add the first one ([kpiAdds]).
  */
 @Composable
 internal fun UnitGoalPanel(chart: OrganizationChart, unit: String, plugins: agency.android.organization.plugins.PluginsReading? = null,
     outcomes: OutcomesReading? = null, numbers: NumberControls? = null, targets: TargetControls? = null, openedSheet: SheetMode? = null,
-    onOpenBelow: (String) -> Unit = {}) {
+    onOpenBelow: (String) -> Unit = {}, kpiAdds: KpiAddControls? = null) {
     val locale = LocalConfiguration.current.locales[0]
     val words = remember(locale) { OrganizationWords.forLanguage(locale.language) }
     val format = remember(locale, words) { GoalFormat(locale, words) }
@@ -59,7 +60,10 @@ internal fun UnitGoalPanel(chart: OrganizationChart, unit: String, plugins: agen
         val rules = agency.android.organization.plugins.rulesOfReading(plugins, unit)
         val hasNoKpi = chart.kpis.isEmpty() && targets?.hasNoKpi == true
         if (hasNoKpi) {
-            if (rules.isEmpty()) NoKpi(words)
+            if (rules.isEmpty()) {
+                NoKpi(words)
+                kpiAdds?.let { AddKpi(it, words) }
+            }
         } else if (goals.isEmpty()) NoGoals(words) else {
             Muted(words.text("goal.scope"))
             GoalNumbersNote(outcomes, words)

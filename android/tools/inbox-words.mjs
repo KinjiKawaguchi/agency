@@ -8,11 +8,11 @@ const keys = [
   'applied.label', 'applied.clear', 'applied.none', 'card.hitFirst', 'card.hitDocument', 'card.hitOption',
   'card.signOnRoot', 'loading', 'empty.title', 'empty.text', 'noMatch.title', 'noMatch.text', 'noMatch.clear',
   'failed.title', 'failed.retry', 'bar.close', 'bar.label', 'bar.decideOrComment', 'bar.comment', 'bar.sheet',
-  'detail.back', 'detail.onlyThisTeam', 'detail.nothingOpen', 'card.othersLineUnnamed', 'box.options', 'box.recommended',
+  'detail.back', 'detail.onlyThisTeam', 'detail.nothingOpen', 'detail.missing', 'detail.missingUnread', 'card.othersLineUnnamed', 'box.options', 'box.recommended',
   'box.replyLabel', 'box.decide', 'box.reply', 'box.comment', 'box.needOption',
   'thread.label', 'thread.you', 'thread.jumpToFirst', 'thread.foldOlder',
   'confirm.label', 'confirm.title', 'confirm.commentOnly', 'confirm.skip', 'confirm.send', 'confirm.cancel',
-  'decided.title', 'decided.commentOnly', 'decided.failed', 'decided.resend', 'decided.discard', 'decided.discardNote',
+  'decided.title', 'decided.commentOnly', 'decided.failed', 'decided.resend', 'decided.discard', 'decided.discardNote', 'decided.discardWordsNote',
   'decided.retryingNow', 'decided.refusedLead', 'decided.expired',
   'decided.unconfirmed', 'decided.signInEnded',
   'settings.title', 'settings.label', 'settings.onNote', 'settings.offNote', 'settings.hint',
@@ -71,7 +71,7 @@ for (const match of appWords.matchAll(/<(string|item)\b[^>]*>([\s\S]*?)<\/\1>/g)
 // The codes of the protocol's list (docs/protocol.md, "Reason codes"), in its order, and `unknown` for a code a newer node writes.
 const reasonCodes = ['couldNotReach', 'refused', 'notServed', 'badAnswer', 'notAsked', 'unknown']
 // The held-change sentences the web words in Japanese beyond addMember, addDevice, removeDevice and renameDevice, by the key they have in `rootChanges.held`.
-const heldKinds = ['claimSeat', 'setAim', 'changeAim', 'clearAim', 'setTarget', 'changeTarget', 'clearTarget', 'setUnitBudget', 'changeUnitBudget', 'clearUnitBudget', 'talkWithBrowsers', 'talkWithHardwareOnly', 'unitChange']
+const heldKinds = ['claimSeat', 'setAim', 'changeAim', 'clearAim', 'setTarget', 'changeTarget', 'clearTarget', 'setUnitBudget', 'changeUnitBudget', 'clearUnitBudget', 'addKpi', 'talkWithBrowsers', 'talkWithHardwareOnly', 'unitChange']
 const lookup = (root, path) => path.split('.').reduce((object, key) => object[key], root)
 for (const locale of ['en', 'ja']) {
   const { inbox: webInbox } = await import(new URL(`../../web/src/i18n/${locale}/inbox.ts`, import.meta.url))
@@ -93,6 +93,12 @@ for (const locale of ['en', 'ja']) {
     assert(template, `${locale}: review the held ${key} wording function`)
     return [`root.${key}`, template.replace(/\$\{(\w+)\}/g, '{$1}')]
   }) : []
+  // The words inside a new KPI's sentence: what it is measured in and which way is better.
+  if (locale === 'ja') {
+    const { rootChanges: { held } } = await import(new URL(`../../web/src/i18n/${locale}/rootChanges.ts`, import.meta.url))
+    heldWords.push(...Object.entries(held.kpiUnits).map(([unit, word]) => [`root.kpiUnit.${unit}`, word]),
+      ...Object.entries(held.kpiBetter).map(([way, word]) => [`root.kpiBetter.${way}`, word]))
+  }
   const refusedNoReason = desk.match(/\brefused: [^\n]+=> `([^`]+): \$\{reason\}`/)?.[1]
   assert(refusedNoReason, `${locale}: review the paper.refused wording function`)
   const entries = [

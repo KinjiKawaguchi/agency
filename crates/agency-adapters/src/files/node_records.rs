@@ -3,7 +3,10 @@ use super::{io_error, write_json, DataDir};
 use crate::strict_read::read_one_strict;
 use agency_core::clients_seen::ClientsSeen;
 use agency_core::peer_about::PeerAbout;
-use agency_core::ports::{AboutStore, BoundReaderStore, ClientsSeenStore, OwnOriginStore};
+use agency_core::ports::{
+    AboutStore, BoundReaderStore, ClientsSeenStore, OwnOriginStore, ReleaseStore,
+};
+use agency_core::releases::ReleaseBook;
 use agency_core::{Error, Result};
 use agency_proto::Id;
 use std::collections::{BTreeMap, BTreeSet};
@@ -48,6 +51,28 @@ impl AboutStore for DataDir {
 
     fn save_peer_abouts(&self, org: &Id, abouts: &BTreeMap<String, PeerAbout>) -> Result<()> {
         write_json(&self.dir("about").join(format!("{org}.json")), abouts)
+    }
+}
+
+impl ReleaseStore for DataDir {
+    fn release_book(&self) -> Result<ReleaseBook> {
+        let kept = read_one_strict(&self.0.join("releases.json"))
+            .map_err(|error| Error::internal(error.message))?;
+        Ok(kept.unwrap_or_default())
+    }
+
+    fn save_release_book(&self, book: &ReleaseBook) -> Result<()> {
+        write_json(&self.0.join("releases.json"), book)
+    }
+
+    fn release_dates(&self) -> Result<BTreeMap<String, String>> {
+        let kept = read_one_strict(&self.0.join("release-dates.json"))
+            .map_err(|error| Error::internal(error.message))?;
+        Ok(kept.unwrap_or_default())
+    }
+
+    fn save_release_dates(&self, dates: &BTreeMap<String, String>) -> Result<()> {
+        write_json(&self.0.join("release-dates.json"), dates)
     }
 }
 

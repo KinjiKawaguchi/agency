@@ -438,11 +438,14 @@ async fn approvals_are_limited_in_a_minute_and_looked_at_again_once_it_passed() 
     assert_eq!(error.kind, ErrorKind::Forbidden, "a minute on: {error:?}");
 }
 
-/// The routes: `/api/me` tells the owner that the node takes approvals (`rootApprovals`, empty before any), the owner
-/// reads the terms and sends the approval, and `/api/me` then names the device it was signed on.
+/// The routes: `/api/about` lists `heldApprovals` and `/api/me` gives the owner `rootApprovals` (empty before any), the
+/// owner reads the terms and sends the approval, and `/api/me` then names the device it was signed on.
 #[tokio::test]
 async fn the_owner_approves_over_the_routes_and_every_device_sees_it() {
     let (alice, phone, _, _) = ready().await;
+    let (status, about) = call(&alice, "/api/about", None).await;
+    assert_eq!(status, 200, "{about}");
+    assert!(about["capabilities"].as_array().unwrap().contains(&json!("heldApprovals")), "{about}");
     let (status, me) = call(&alice, "/api/me", None).await;
     assert_eq!(status, 200, "{me}");
     assert_eq!(me["rootApprovals"], json!([]), "present though empty, for a client to know: {me}");

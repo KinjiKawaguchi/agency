@@ -175,7 +175,9 @@ describe('the page of a person or an agent', () => {
       const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
       const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/tickets' ? ok({ ...held, teams: [{ ...held.teams[0], epics: [], withoutEpic: [] }] })() : node.handle(request)))
       renderApp({ path: '/org/acme/app?person=app-lead', locale: 'ja', node, client, enrolled: true })
-      expect(await screen.findByText('抱えているタスク')).toBeInTheDocument()
+      // The first region of that name may be the stand-in for code still loading, which another element takes the place of.
+      await waitFor(() => expect(screen.getByRole('region', { name: '抱えているタスク' }).querySelector('[aria-busy="true"]')).toBeNull())
+      expect(screen.getByText('抱えているタスク')).toBeInTheDocument()
     })
 
     it('says in English that an agent holding none in progress, waiting for release or next holds nothing to list, while it is named by a team', async () => {

@@ -48,7 +48,7 @@ export function createMockClaim(options: MockClaimOptions | undefined) {
       return write().then(async (answer) => {
         if (answer instanceof Response) return answer
         const input = answer.body as Partial<ClaimInput> | null
-        if (input === null || typeof input.code !== 'string' || typeof input.publicKey !== 'string' || input.code !== options.code || isUsed) return failure('unknown')
+        if (input === null || typeof input.code !== 'string' || typeof input.publicKey !== 'string' || typeof input.signature !== 'string' || input.code !== options.code || isUsed) return failure('unknown')
         if (options.failWith !== undefined) return failure(options.failWith, options.signOut)
         isUsed = true
         claimed = { state: 'waiting', seat: options.seat ?? 'Carol (finance)', org: options.org ?? 'Acme', pairingCode: options.answersCode ?? (await pairingCodeOf(input.publicKey)) }

@@ -140,20 +140,15 @@ fn a_cancel_or_a_failure_keeps_what_was_written() {
     for failure in [
         SendFailure::Unreachable,
         SendFailure::Refused,
+        SendFailure::DeviceNotAccepted,
+        SendFailure::SignInGone,
         SendFailure::Other,
     ] {
         let mut provider = RecordingProvider::new(KEY, Answer::Low);
         let (deciding, document) =
             check(send(open_box(), Confirmation::Skip), &mut provider).sending();
         assert!(document.is_some());
-        let deciding = deciding.sent(Err(failure));
-        assert_eq!(
-            deciding.stage(),
-            &Stage::Reviewing {
-                notice: Some(Notice::NotSent(failure))
-            }
-        );
-        assert_eq!(deciding.draft(), &written, "{failure:?}");
+        assert_eq!(deciding.sent(Err(failure)).draft(), &written, "{failure:?}");
     }
     let mut provider = RecordingProvider::new(KEY, Answer::Low);
     let (deciding, _) = check(send(open_box(), Confirmation::Skip), &mut provider).sending();

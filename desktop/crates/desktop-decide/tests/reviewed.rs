@@ -303,7 +303,7 @@ fn a_send_not_taken_after_a_rewrite_holds_the_box_for_the_new_explanation() {
     let outcome = provider.sign(&request.unwrap());
     let (deciding, document) = deciding.answered(outcome).read(rewritten()).sending();
     assert!(document.is_some(), "what the person checked is sent");
-    let deciding = deciding.sent(Err(desktop_decide::SendFailure::Unreachable));
+    let deciding = deciding.sent(Err(desktop_decide::SendFailure::Refused));
     assert_eq!(
         deciding.stage(),
         &Stage::Held,

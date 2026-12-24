@@ -9,11 +9,15 @@ import { resetNode } from './helpers'
 // machine (the network is not what is measured), the median of 5 loads. Cold is a browser that has never seen the page; warm is the
 // same browser loading it again, with whatever it kept. The budget is in web/budget/, with the sizes of the bundle.
 //
-// The limit is a percent of the time a fixed piece of script work takes in the same run (`referenceMs`), not milliseconds: a shared runner is
+// The cold limit is a percent of the time a fixed piece of script work takes in the same run (`referenceMs`), not milliseconds: a shared runner is
 // two times faster or slower from one run to the next (CI read 163 to 330 ms for the reference work in five runs, and 525 to 905 ms for the
 // first desk cold), and a limit in milliseconds then fails for the runner and not for the client. Part of the first desk does not follow the
 // processor (a line through ten readings has about 230 ms cold that does not move with the reference work, of the 525 to 905), which is why the percent is higher on a fast runner (cold 322 to 328) than on a slow one
-// (249 to 283); the limits are set above the fast runner's, with the room the first ones had.
+// (249 to 283); the limit is set above the fast runner's, with the room the first ones had.
+//
+// The warm limit is in milliseconds: the warm first desk hardly follows the speed of the runner (in 34 readings of CI on main its correlation with
+// the reference work was 0.03, where cold's was 0.91), so as a percent of that work it fails a fast runner for being fast. The limit is 200% of the
+// median reference work of those readings (339 ms). The percent of both loads is still written out.
 const RUNS = 5
 const SLOWDOWN = 4
 
@@ -147,5 +151,5 @@ test('draws the first request of the desk within the budget, cold and warm', asy
   if (process.env.GITHUB_STEP_SUMMARY !== undefined) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n**Web client load**: ${line}\n`)
   const limit = (name: string): number => Number(JSON.parse(readFileSync(join(import.meta.dirname, '..', 'budget', `${name}.json`), 'utf8')))
   expect(percentOfReference.cold, `cold: the first request of the desk. ${line}`).toBeLessThan(limit('firstDeskColdPercentOfReference'))
-  expect(percentOfReference.warm, `warm: the first request of the desk. ${line}`).toBeLessThan(limit('firstDeskWarmPercentOfReference'))
+  expect(numbers.warm.firstDeskMs, `warm: the first request of the desk. ${line}`).toBeLessThan(limit('firstDeskWarmMs'))
 })

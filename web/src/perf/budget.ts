@@ -52,13 +52,13 @@ const SCALAR_LIMITS = [
 ] as const
 
 /** The limits of the load test (e2e/load.spec.ts reads them itself): not of the weight, so the weighing does not need them, but each is a whole number when it is there. */
-const LOAD_TEST_LIMITS = ['firstDeskColdPercentOfReference', 'firstDeskWarmPercentOfReference'] as const
+const LOAD_TEST_LIMITS = ['firstDeskColdPercentOfReference', 'firstDeskWarmMs'] as const
 
 /** Limits that a base of a pull request may hold in its own `web/budget/` and this script does not read: the base is weighed with the scripts of the pull request (growth-against-base.sh). */
-const BASE_ONLY_LIMITS = ['firstDeskColdMs', 'firstDeskWarmMs'] as const
+const BASE_ONLY_LIMITS = ['firstDeskColdMs', 'firstDeskWarmPercentOfReference'] as const
 
 function limitOf(path: string, text: string): number {
-  const refusal = new Error(`web/budget/${path}: a limit is one whole number of bytes above zero (for the load test, a percent).`)
+  const refusal = new Error(`web/budget/${path}: a limit is one whole number of bytes above zero (for the load test, a percent or milliseconds).`)
   let value: unknown
   try {
     value = JSON.parse(text)

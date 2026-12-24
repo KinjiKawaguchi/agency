@@ -80,6 +80,12 @@ fn read(measure: Option<i128>) -> ReadAnswer {
             .map(|one| Measure::new(id("m"), value(one)))
             .into_iter()
             .collect(),
+        numbers: vec![],
+        unread: vec![],
+        nothing_to_count: vec![],
+        counted_elsewhere: vec![],
+        no_team_or_repository: vec![],
+        shared_repository: vec![],
     }
 }
 
@@ -149,6 +155,12 @@ fn with_items(items: &[i128]) -> ReadAnswer {
         parts: vec![],
         translations: None,
         measures: vec![Measure::new(id("m"), value(0)).with_items(items)],
+        numbers: vec![],
+        unread: vec![],
+        nothing_to_count: vec![],
+        counted_elsewhere: vec![],
+        no_team_or_repository: vec![],
+        shared_repository: vec![],
     }
 }
 
@@ -194,7 +206,7 @@ proptest! {
 
     #[test]
     fn a_rule_over_no_measure_or_no_read_names_no_item(limit in millionths(), kind in kind()) {
-        let other = ReadAnswer { parts: vec![], translations: None, measures: vec![] };
+        let other = ReadAnswer { parts: vec![], translations: None, measures: vec![], numbers: vec![], unread: vec![], nothing_to_count: vec![], counted_elsewhere: vec![], no_team_or_repository: vec![], shared_repository: vec![] };
         prop_assert_eq!(beyond(&rule(kind, None), Some(&value(limit)), Some(&other)), None);
         prop_assert_eq!(beyond(&rule(kind, None), Some(&value(limit)), None), None);
     }

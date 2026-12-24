@@ -4,6 +4,7 @@ use super::{
     TalkView,
     send::{ComposerView, Drafts, Parts, PostMessage, Sources, Speech, TalkSigning},
 };
+use crate::pair::SigningLost;
 use desktop_client::talk::Custody;
 use desktop_talk::{Access, Place, custody_note};
 use gpui::{AppContext, Context, Entity, Window};
@@ -46,6 +47,40 @@ impl Writes {
 const OWN_CUSTODY: Custody = Custody::Hardware;
 
 impl TalkView {
+    #[cfg(test)]
+    pub(crate) fn signing(&self) -> &TalkSigning {
+        &self.writes.signing
+    }
+
+    /// The box of the conversation at `place`, when one was opened.
+    #[cfg(test)]
+    pub(crate) fn composer_at(&self, place: &Place) -> Option<Entity<ComposerView>> {
+        self.composers.get(place).cloned()
+    }
+
+    /// What every box signs with from now on, and the post that takes it to the home node when it is another: the boxes
+    /// opened before too, whose words stay.
+    pub(crate) fn set_signing(
+        &mut self,
+        signing: TalkSigning,
+        post: Option<PostOpener>,
+        cx: &mut Context<Self>,
+    ) {
+        let post = post.unwrap_or_else(|| self.writes.post.clone());
+        self.writes = Writes {
+            signing: signing.clone(),
+            post: post.clone(),
+            ..self.writes.clone()
+        };
+        for (place, composer) in &self.composers {
+            let post = post(place);
+            composer.update(cx, |composer, cx| {
+                composer.set_signing(signing.clone(), post, cx);
+            });
+        }
+        cx.notify();
+    }
+
     /// The box for the conversation at `place`: the one opened before, or a new one with what the list says of the team's
     /// custody.
     pub(super) fn composer_for(
@@ -77,6 +112,11 @@ impl TalkView {
         };
         let words = self.words;
         let composer = cx.new(|cx| ComposerView::new(parts, words, window, cx));
+        // Heard from the box itself, which outlives its conversation's page: a send may end after the person left it.
+        cx.subscribe(&composer, |_, _, lost: &SigningLost, cx| {
+            cx.emit(lost.clone())
+        })
+        .detach();
         self.composers.insert(place.clone(), composer.clone());
         composer
     }

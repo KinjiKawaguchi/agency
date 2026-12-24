@@ -5,7 +5,7 @@ mod common;
 
 use agency_core::claims::{self, ClaimState};
 use agency_core::{orgs, seats, ErrorKind};
-use agency_proto::claim::{ClaimProgress, ClaimStatus};
+use agency_proto::claim::{ClaimInput, ClaimProgress, ClaimStatus, redeem_text};
 use agency_proto::clock::Duration;
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
@@ -37,13 +37,7 @@ async fn redeem(
     email: &str,
     key: &AccountKey,
 ) -> agency_core::Result<ClaimStatus> {
-    claims::redeem(
-        &alice.node,
-        code,
-        email,
-        &key.public().encoded(),
-        "Firefox on Windows",
-    )
+    claims::redeem(&alice.node, &ClaimInput::signed(code, key, "Firefox on Windows"), email)
     .await
 }
 
@@ -161,7 +155,14 @@ async fn a_seat_that_has_gone_and_keys_or_labels_that_cannot_be_used_refuse_and_
         (own_key.as_str(), ErrorKind::Conflict),
     ];
     for (text, kind) in bad_keys {
-        let error = claims::redeem(&alice.node, &code, CAROL, text, "Phone")
+        // The node's own key signs for itself, so that what refuses it is that the org has it.
+        let input = ClaimInput {
+            code: code.clone(),
+            public_key: text.to_owned(),
+            label: "Phone".to_owned(),
+            signature: alice.node.key().sign(&redeem_text(&code)),
+        };
+        let error = claims::redeem(&alice.node, &input, CAROL)
             .await
             .unwrap_err();
         assert_eq!(error.kind, kind, "{text:?}");
@@ -169,8 +170,8 @@ async fn a_seat_that_has_gone_and_keys_or_labels_that_cannot_be_used_refuse_and_
     }
     let long = "x".repeat(81);
     for label in ["", long.as_str(), "ph\u{202e}one", "line\nbreak"] {
-        let phone = key(0x71).public().encoded();
-        let error = claims::redeem(&alice.node, &code, CAROL, &phone, label)
+        let input = ClaimInput::signed(&code, &key(0x71), label);
+        let error = claims::redeem(&alice.node, &input, CAROL)
             .await
             .unwrap_err();
         assert_eq!(error.kind, ErrorKind::BadRequest, "{label:?}");
@@ -184,6 +185,29 @@ async fn a_seat_that_has_gone_and_keys_or_labels_that_cannot_be_used_refuse_and_
     seats::remove_seat(&alice.node, &id("acme"), &id("carol")).unwrap();
     let gone = redeem(&alice, &code, CAROL, &key(0x71)).await.unwrap_err();
     assert_eq!(gone.kind, ErrorKind::NotFound, "{gone:?}");
+}
+
+/// A device key's text is no secret: the key is taken only from a browser that signs the link's code with it.
+#[tokio::test]
+async fn a_key_the_browser_does_not_show_it_holds_is_refused_and_the_link_is_not_spent() {
+    let (alice, code) = with_a_link().await;
+    let (named, other) = (key(0x71), key(0x72));
+    let unproved = [
+        (String::new(), "no signature"),
+        (other.sign(&redeem_text(&code)), "another key's signature"),
+        (named.sign(&redeem_text("another code")), "a signature over another code"),
+        (named.sign(code.as_bytes()), "a signature of the code under no kind"),
+    ];
+    for (signature, what) in unproved {
+        let input = ClaimInput {
+            signature,
+            ..ClaimInput::signed(&code, &named, "Phone")
+        };
+        let error = claims::redeem(&alice.node, &input, CAROL).await.unwrap_err();
+        assert_eq!(error.kind, ErrorKind::BadRequest, "{what}: {error:?}");
+        assert_eq!(record_of(&alice, &code).state, ClaimState::Open, "{what}");
+    }
+    redeem(&alice, &code, CAROL, &named).await.unwrap();
 }
 
 /// A link redeems the seat it was made for: removing the seat ends the links made for it, whatever the index of links

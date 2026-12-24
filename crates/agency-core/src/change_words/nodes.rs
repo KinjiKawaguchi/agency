@@ -1,9 +1,10 @@
 //! The org's nodes, in words (agency#4633): a node added, removed or renamed, the runtime it runs, its 7-day threshold,
-//! and who may read its funding. A reader reads the node's funding and a threshold decides which login new sessions run
-//! on, so the prompt names each change of a node, whatever else the version does.
+//! who may read its funding, and the proof its teams ask it for. A reader reads the node's funding, a threshold decides
+//! which login new sessions run on and a proof key decides whose calls a team takes as the node's, so the prompt names
+//! each change of a node, whatever else the version does, and each key in full, as `agency runtime-proof-key` prints it.
 use super::{change, Change};
 use agency_proto::org::printable;
-use agency_proto::org_nodes::{NodeFundingReader, OrgNode};
+use agency_proto::org_nodes::{NodeFundingReader, NodeProof, OrgNode};
 use agency_proto::OrgDefinition;
 
 /// The kind of a change to the org's nodes: never only counted.
@@ -32,6 +33,30 @@ pub(super) fn node_changes(
         if after.node(&node.origin).is_none() {
             changes.push(change(NODE, format!("remove node {}", node.origin)));
         }
+    }
+    team_proof_changes(before, after, changes);
+}
+
+/// What changed of the proof each team of `before` asks its node for: a team moved, or its node's proof set, says so
+/// whatever else names it. A team taken away that was asked for one says that too.
+fn team_proof_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
+    for team in before.teams() {
+        let (was, now) = (before.team_proof(&team.id), after.team_proof(&team.id));
+        let words = match (was, now) {
+            (was, now) if was == now => continue,
+            (_, None) => format!("stop asking team {} for a node's proof", team.id),
+            (None, Some(proof)) => format!(
+                "ask team {} for its node's proof ({})",
+                team.id,
+                proof.mode.name()
+            ),
+            (Some(_), Some(proof)) => format!(
+                "change the node's proof asked of team {} ({})",
+                team.id,
+                proof.mode.name()
+            ),
+        };
+        changes.push(change(NODE, words));
     }
 }
 
@@ -73,6 +98,9 @@ fn field_changes(old: &OrgNode, new: &OrgNode, changes: &mut Vec<Change>) {
             Some(_) => {}
         }
     }
+    for words in proof_changes(origin, old.proof.as_ref(), new.proof.as_ref()) {
+        say(words);
+    }
     let stopped = was
         .iter()
         .filter(|one: &&NodeFundingReader| !now.iter().any(|reader| reader.member == one.member));
@@ -82,6 +110,40 @@ fn field_changes(old: &OrgNode, new: &OrgNode, changes: &mut Vec<Change>) {
             reader.member
         ));
     }
+}
+
+/// What changed of the proof the teams of node `origin` ask it for: whether they ask, how, and each key taken or
+/// dropped.
+fn proof_changes(origin: &str, old: Option<&NodeProof>, new: Option<&NodeProof>) -> Vec<String> {
+    let mut said = Vec::new();
+    match (old, new) {
+        (None, None) => return said,
+        (Some(_), None) => {
+            return vec![format!(
+                "stop asking the teams of node {origin} for the node's proof"
+            )]
+        }
+        (old, Some(new)) if old.map(|proof| proof.mode) != Some(new.mode) => said.push(format!(
+            "ask the teams of node {origin} for the node's proof ({})",
+            new.mode.name()
+        )),
+        _ => {}
+    }
+    let keys = |proof: Option<&NodeProof>| proof.map_or_else(Vec::new, |proof| proof.keys.clone());
+    let (was, now) = (keys(old), keys(new));
+    for key in now.iter().filter(|key| !was.contains(key)) {
+        said.push(format!(
+            "take key {} for the proof of node {origin}",
+            key.encoded()
+        ));
+    }
+    for key in was.iter().filter(|key| !now.contains(key)) {
+        said.push(format!(
+            "no longer take key {} for the proof of node {origin}",
+            key.encoded()
+        ));
+    }
+    said
 }
 
 /// Who may read `node`'s funding: none when it has no funding rules.

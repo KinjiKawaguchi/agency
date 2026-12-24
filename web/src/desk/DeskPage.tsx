@@ -16,7 +16,7 @@ import { useI18n } from '../i18n'
 import { RecoveryNotice } from '../recovery/RecoveryNotice'
 import { ReplicaNotice } from '../shared/ReplicaNotice'
 import { useToast } from '../shared/Toasts'
-import { choiceAfterPress, draftFromKept, draftOf, withDraft, withoutDraft, type Draft } from './drafts'
+import { choiceAfterPress, draftFromKept, givenBack, draftOf, withDraft, withoutDraft, type Draft } from './drafts'
 import { DraftStorageProvider, useStoredDrafts } from './draftStorage'
 import { canDecide, openItems, resolveSelection, stepKey, stepSelection, type DeskItem } from './items'
 import { actionsOf } from './inbox/DecideBox'
@@ -100,7 +100,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   )
   // A decision the owner gives up before the node took it comes back on the pile with what was typed.
   // Stryker disable next-line ArrayDeclaration: the outbox's `onDiscard` keeps its listeners in a ref, so the one registered first still hears every discard
-  useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).draftReturnsTo === 'desk' ? setDrafts((now) => withDraft(now, entry.itemKey, draftFromKept(entry.draft))) : undefined)), [outbox])
+  useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).draftReturnsTo === 'desk' ? setDrafts((now) => withDraft(now, entry.itemKey, givenBack(draftOf(now, entry.itemKey), draftFromKept(entry.draft)))) : undefined)), [outbox])
 
   /** Opens the document; where the paper sits below the pile, brings it into view so the tap visibly does something. */
   // On a phone the list and the open request are two screens, one at a time; wider, they are side by side and a request is always open.

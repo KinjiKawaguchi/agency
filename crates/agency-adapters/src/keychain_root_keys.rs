@@ -4,7 +4,7 @@
 //! gets that prompt. The binary asks for presence before it reads the seed, and reads it only to sign,
 //! never at start, so a process of the owner's OS user can neither read the key silently nor sign with
 //! it unseen. The Secure Enclave cannot hold it: it holds P-256 keys only, and root keys are Ed25519.
-use agency_core::ports::{RootKeys, RootSigner};
+use agency_core::ports::{AllowedSigner, RootKeys, RootSigner};
 use agency_proto::{AccountKey, Id, PublicKey};
 
 /// The keychain service the items are kept under; each item's account is `<org>/<fingerprint>`.
@@ -162,6 +162,15 @@ impl RootKeys for KeychainRootKeys {
 
     fn needs_presence(&self) -> bool {
         true
+    }
+
+    fn prompts_on_screen(&self) -> bool {
+        true
+    }
+
+    fn ask(&self, org: &Id, key: &PublicKey, purpose: &str) -> Result<AllowedSigner, String> {
+        let secret = self.unlock(org, key, purpose)?;
+        Ok(Box::new(move |message: &[u8]| Ok(secret.sign(message))))
     }
 
     fn sign(

@@ -14,12 +14,15 @@
 //! start hold every pull request a later one asks for (the numbers only count what merged in their period).
 //! Nothing is written to disk, and a failed read is never kept.
 use super::memo::Memo;
+use super::read_at::ReadAt;
 use agency_core::config::DeliverySite;
 use agency_core::delivery::DeliveryFacts;
-use agency_core::ports::{Behind, DeliveryError, DeliverySource, RepoFacts, STILL_BEING_READ};
+use agency_core::ports::{
+    Behind, Clock, DeliveryError, DeliverySource, OpenIssues, RepoFacts, STILL_BEING_READ,
+};
 use agency_proto::clock::OffsetDateTime;
 use async_trait::async_trait;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use tokio::sync::watch;
@@ -29,7 +32,7 @@ type Key = (Option<String>, String);
 
 /// What one read of one repository brought.
 struct Kept {
-    at: Instant,
+    at: ReadAt,
     since: OffsetDateTime,
     facts: DeliveryFacts,
 }
@@ -57,10 +60,13 @@ struct Shared<D> {
     source: D,
     fresh_for: Duration,
     stale_for: Duration,
+    clock: Arc<dyn Clock>,
     slots: Mutex<HashMap<Key, Arc<Slot>>>,
     /// What a review of progress reads besides the pull requests, by what it asked.
     repo_facts: Memo<RepoFacts>,
     behind: Memo<Behind>,
+    open_issues: Memo<OpenIssues>,
+    releases: Memo<BTreeMap<String, OffsetDateTime>>,
 }
 
 pub struct CachedDelivery<D> {
@@ -69,33 +75,36 @@ pub struct CachedDelivery<D> {
 
 impl<D> CachedDelivery<D> {
     /// `fresh_for` is how long what was read is served without reading again; `stale_for` how long it is served
-    /// while a read replaces it.
-    pub fn new(source: D, fresh_for: Duration, stale_for: Duration) -> Self {
+    /// while a read replaces it; the ages are told by `clock`, which counts the time the machine slept.
+    pub fn new(source: D, fresh_for: Duration, stale_for: Duration, clock: Arc<dyn Clock>) -> Self {
         Self {
             shared: Arc::new(Shared {
                 source,
                 fresh_for,
                 stale_for,
                 slots: Mutex::default(),
-                repo_facts: Memo::new(fresh_for, stale_for),
-                behind: Memo::new(fresh_for, stale_for),
+                clock: clock.clone(),
+                repo_facts: Memo::new(fresh_for, stale_for, clock.clone()),
+                behind: Memo::new(fresh_for, stale_for, clock.clone()),
+                open_issues: Memo::new(fresh_for, stale_for, clock.clone()),
+                releases: Memo::new(fresh_for, stale_for, clock),
             }),
         }
     }
 }
 
 impl Slot {
-    fn look(&self, since: OffsetDateTime, fresh_for: Duration, stale_for: Duration) -> Look {
+    fn look<D>(&self, since: OffsetDateTime, shared: &Shared<D>) -> Look {
         let Some(kept) = locked(&self.kept).clone() else {
             return Look::Nothing;
         };
         if kept.since > since {
             return Look::Nothing;
         }
-        let age = kept.at.elapsed();
-        if age < fresh_for {
+        let age = kept.at.age(&*shared.clock);
+        if age < shared.fresh_for {
             Look::Fresh(kept)
-        } else if age < stale_for {
+        } else if age < shared.stale_for {
             Look::Stale(kept)
         } else {
             Look::Nothing
@@ -122,13 +131,11 @@ impl<D: DeliverySource + 'static> Shared<D> {
         let (tell, receiver) = watch::channel(None);
         *flight = Some(receiver.clone());
         let (shared, slot) = (self.clone(), slot.clone());
+        // As old as its beginning: what changed while it was being read may not be in it.
+        let at = ReadAt::now(&*shared.clock);
         tokio::spawn(async move {
             let outcome = shared.source.facts(&site, since).await.map(|facts| {
-                let kept = Arc::new(Kept {
-                    at: Instant::now(),
-                    since,
-                    facts,
-                });
+                let kept = Arc::new(Kept { at, since, facts });
                 *locked(&slot.kept) = Some(kept.clone());
                 kept
             });
@@ -153,7 +160,7 @@ impl<D: DeliverySource + 'static> Shared<D> {
             }
         };
         loop {
-            match slot.look(since, self.fresh_for, self.stale_for) {
+            match slot.look(since, self) {
                 Look::Fresh(kept) => return Ok(kept),
                 Look::Stale(kept) => {
                     self.read(&slot, site(), since);
@@ -228,9 +235,59 @@ impl<D: DeliverySource + 'static> DeliverySource for CachedDelivery<D> {
         Ok((*kept).clone())
     }
 
+    async fn open_issues(
+        &self,
+        site: &DeliverySite,
+        opened_before: OffsetDateTime,
+    ) -> Result<OpenIssues, DeliveryError> {
+        self.open_issues_within(site, opened_before, Duration::from_secs(3600))
+            .await
+    }
+
+    /// Kept for the repositories and the time asked about, as the pull requests are.
+    async fn open_issues_within(
+        &self,
+        site: &DeliverySite,
+        opened_before: OffsetDateTime,
+        wait: Duration,
+    ) -> Result<OpenIssues, DeliveryError> {
+        let key = format!(
+            "{:?}|{}|{}",
+            site.host,
+            site.repos.join(",").to_ascii_lowercase(),
+            opened_before.unix_timestamp()
+        );
+        let (shared, site) = (self.shared.clone(), site.clone());
+        let kept = self
+            .shared
+            .open_issues
+            .get(&key, wait, move || {
+                let (shared, site) = (shared.clone(), site.clone());
+                async move { shared.source.open_issues(&site, opened_before).await }
+            })
+            .await?;
+        Ok(*kept)
+    }
+
     async fn behind(&self, site: &DeliverySite, tag: &str) -> Result<Behind, DeliveryError> {
         self.behind_within(site, tag, Duration::from_secs(3600))
             .await
+    }
+
+    async fn releases_published_within(
+        &self,
+        wait: Duration,
+    ) -> Result<BTreeMap<String, OffsetDateTime>, DeliveryError> {
+        let shared = self.shared.clone();
+        let kept = self
+            .shared
+            .releases
+            .get("agency", wait, move || {
+                let shared = shared.clone();
+                async move { shared.source.releases_published_within(wait).await }
+            })
+            .await?;
+        Ok((*kept).clone())
     }
 
     async fn behind_within(
@@ -300,7 +357,7 @@ impl<D: DeliverySource + 'static> DeliverySource for CachedDelivery<D> {
                     run.repo = named(&run.repo);
                     run
                 }));
-            let age = one.at.elapsed();
+            let age = one.at.age(&*self.shared.clock);
             facts.age = Some(facts.age.map_or(age, |oldest| oldest.max(age)));
         }
         Ok(facts)
@@ -311,6 +368,7 @@ impl<D: DeliverySource + 'static> DeliverySource for CachedDelivery<D> {
 mod tests {
     use super::*;
     use crate::memory::MemoryDelivery;
+    use crate::system::SystemClock;
     use agency_proto::clock;
 
     fn at(raw: &str) -> OffsetDateTime {
@@ -329,7 +387,7 @@ mod tests {
             state.delay = delay;
         }
         (
-            CachedDelivery::new(memory.clone(), fresh_for, stale_for),
+            CachedDelivery::new(memory.clone(), fresh_for, stale_for, Arc::new(SystemClock)),
             memory,
         )
     }
@@ -457,8 +515,9 @@ mod tests {
             "the read went on in the background"
         );
         let third = delivery.facts(&repos, since).await.unwrap();
+        // As old as the read that began at the second question, not as the one before it.
         assert!(
-            third.age.unwrap() < Duration::from_millis(400),
+            third.age.unwrap() < began.elapsed() + Duration::from_millis(100),
             "and its numbers are served next: {:?}",
             third.age
         );
@@ -518,6 +577,7 @@ mod tests {
             },
             minute(),
             minute(),
+            Arc::new(SystemClock),
         );
         let repos = source(None, &["acme/app"]);
         let since = at("2026-11-10T00:00:00Z");
@@ -744,3 +804,8 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod releases;
+#[cfg(test)]
+mod sleep;

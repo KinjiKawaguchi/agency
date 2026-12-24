@@ -36,6 +36,8 @@ pub(super) enum Answer {
     /// The fixture viewer in a second team, `web`, whose read fails with this error; `app` answers with its two
     /// requests the viewer's.
     TeamFails(Error),
+    /// The first answer, from a node whose decision log says this.
+    Logged(Box<Answer>, Value),
 }
 
 pub(super) fn inbox(mine: Vec<&'static str>) -> Answer {
@@ -46,15 +48,29 @@ pub(super) fn inbox(mine: Vec<&'static str>) -> Answer {
     }
 }
 
-struct Node(Answer);
+pub(super) struct Node(pub(super) Answer);
 
 impl ReadTransport for Node {
     fn get(&self, route: &ReadRoute, _: &ClientIdentity) -> Result<ReadResponse> {
-        let (mine, roots, reply) = match &self.0 {
+        let (first, log) = match &self.0 {
+            Answer::Logged(answer, log) => (answer.as_ref(), log.clone()),
+            answer => (answer, json!({"entries": []})),
+        };
+        if let Answer::Fail(error) = first {
+            return Err(*error);
+        }
+        if matches!(route, ReadRoute::Decisions) {
+            return Ok(ReadResponse {
+                status: 200,
+                body: serde_json::to_vec(&log).unwrap(),
+            });
+        }
+        let (mine, roots, reply) = match first {
+            Answer::Logged(..) | Answer::Fail(_) => unreachable!("answered above"),
             Answer::Inbox { mine, roots, reply } => (mine.clone(), *roots, *reply),
             Answer::Team(body) | Answer::RichTeam(body) => {
                 let body = match route {
-                    ReadRoute::About if matches!(self.0, Answer::RichTeam(_)) => {
+                    ReadRoute::About if matches!(first, Answer::RichTeam(_)) => {
                         json!({"capabilities": ["richRequests"]})
                     }
                     ReadRoute::About => {
@@ -67,7 +83,8 @@ impl ReadTransport for Node {
                     ReadRoute::TeamView { .. } => body.clone(),
                     ReadRoute::Conversations
                     | ReadRoute::Conversation { .. }
-                    | ReadRoute::Devices => {
+                    | ReadRoute::Devices
+                    | ReadRoute::Decisions => {
                         return Err(Error::Transport);
                     }
                 };
@@ -76,7 +93,6 @@ impl ReadTransport for Node {
                     body: serde_json::to_vec(&body).unwrap(),
                 });
             }
-            Answer::Fail(error) => return Err(*error),
             Answer::TeamFails(error) => match route {
                 ReadRoute::TeamView { team, .. } if team == "web" => return Err(*error),
                 _ => (vec!["r-1", "r-2"], false, false),
@@ -91,7 +107,7 @@ impl ReadTransport for Node {
             }
             ReadRoute::Me => {
                 let mut me = fixture("me.json");
-                if matches!(&self.0, Answer::TeamFails(_)) {
+                if matches!(first, Answer::TeamFails(_)) {
                     me["orgs"][0]["teams"]
                         .as_array_mut()
                         .unwrap()
@@ -112,7 +128,10 @@ impl ReadTransport for Node {
                 }
                 team
             }
-            ReadRoute::Conversations | ReadRoute::Conversation { .. } | ReadRoute::Devices => {
+            ReadRoute::Conversations
+            | ReadRoute::Conversation { .. }
+            | ReadRoute::Devices
+            | ReadRoute::Decisions => {
                 return Err(Error::Transport);
             }
         };
@@ -124,11 +143,11 @@ impl ReadTransport for Node {
 }
 
 pub(super) struct Harness<'a> {
-    account: AccountKey,
+    pub(super) account: AccountKey,
     pub(super) view: Entity<InboxView>,
     pub(super) visual: &'a mut VisualTestContext,
-    answer: Arc<Mutex<Answer>>,
-    calls: Arc<AtomicUsize>,
+    pub(super) answer: Arc<Mutex<Answer>>,
+    pub(super) calls: Arc<AtomicUsize>,
 }
 
 impl Harness<'_> {

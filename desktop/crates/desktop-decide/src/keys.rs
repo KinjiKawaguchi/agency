@@ -365,7 +365,7 @@ impl KeyBook {
                 .iter()
                 .map(&record)
                 .collect::<Result<Vec<_>, _>>()?;
-            let current = pair.current.as_ref().map(&record).transpose()?;
+            let current = pair.current.as_ref().map(record).transpose()?;
             let in_order = retired
                 .windows(2)
                 .all(|two| two[0].generation < two[1].generation);

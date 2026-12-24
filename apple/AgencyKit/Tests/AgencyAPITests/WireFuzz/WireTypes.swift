@@ -37,6 +37,9 @@ struct WireType: Sendable {
     /// An org definition that states a plan, as `testdata/` has none: the shares of a team's effort and its budget for a week.
     static let orgWithPlan = #"{"org":"acme","teams":[{"id":"other"},{"id":"app","plan":{"allocation":{"newFeature":50,"improvement":20,"maintenance":20,"debt":10,"incident":0},"weeklyBudgetUsd":140}}]}"#
 
+    /// The terms of approving a held change, as `testdata/vectors.json` (`heldApproval`) has them.
+    static let heldApprovalTerms = #"{"org":"acme","root":"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=","account":"alice","after":2,"afterDigest":"3fd9a0763d89edfa9ac815d197c32956149d5aac51f2717a39be61970027e6db","custody":"browser","change":{"id":"q3K9","org":"acme","kind":"clearTarget","member":"alice","unit":"app","kpi":"activation","what":"take the target off","receivedAt":"2026-12-17T12:00:00Z"}}"#
+
     /// Every type a `NodeClient` call answers with, and the types a node's answer is read through that the client does not name (the error body, the explanation a request carries).
     /// A type with no fixture is fed random and mutated JSON from the names of the others.
     static let all: [WireType] = [
@@ -66,6 +69,9 @@ struct WireType: Sendable {
         WireType(DeviceList.self, fixtures: ["client/device-list", "client/device-list-p256"]),
         WireType(DeviceRequest.self, fixtures: ["client/device-request"]),
         WireType(DeviceChangeResult.self, fixtures: ["client/device-change-result", "client/device-change-result-queued"]),
+        WireType(HeldApprovalTerms.self, fixtures: [WireType.heldApprovalTerms]),
+        WireType(HeldApproved.self, fixtures: [#"{"org":"acme","version":3}"#]),
+        WireType(TalkCustodyAnswer.self, fixtures: [#"{"org":"acme","team":"dev","version":3}"#, #"{"pending":"h-1","message":"waits"}"#]),
         WireType(Session.self, fixtures: ["client/session"]),
         WireType(About.self, fixtures: ["about.sample"]),
         WireType(RegisteredPushToken.self, fixtures: ["client/push-token"]),

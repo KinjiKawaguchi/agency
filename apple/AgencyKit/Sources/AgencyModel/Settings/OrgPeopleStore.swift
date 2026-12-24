@@ -48,6 +48,8 @@ public typealias OrgPeopleReading = Reading<OrgPeople, String>
 public final class OrgPeopleStore {
     /// What each offered org's last read came to, in the order the orgs were given.
     public private(set) var readings: [OrgPeopleReading] = []
+    /// The names of the offered orgs, in the order of `readings`: what this node holds, as the page says of it.
+    public private(set) var heldOrgs: [String] = []
     @ObservationIgnored private var byOrg: [String: OrgPeopleReading] = [:]
     @ObservationIgnored private let source: any OrgPeopleSource
 
@@ -66,21 +68,22 @@ public final class OrgPeopleStore {
 
     /// The orgs that are read, which are the ones this node holds the root of.
     func refresh(orgs candidates: [OrgRef]) async {
-        var offered: [String] = []
+        var offered: [OrgRef] = []
         var latest = byOrg
         for candidate in candidates where candidate.isRoot {
             switch await read(candidate) {
             case .cancelled: return
             case .notTheViewers: latest[candidate.id] = nil
             case .reading(let reading):
-                offered.append(candidate.id)
+                offered.append(candidate)
                 // What is on screen for an org stays when a refresh fails.
                 if latest[candidate.id]?.whole != nil, reading.whole == nil { continue }
                 latest[candidate.id] = reading
             }
         }
         byOrg = latest
-        readings = offered.compactMap { latest[$0] }
+        readings = offered.compactMap { latest[$0.id] }
+        heldOrgs = offered.map(\.label)
     }
 
     private enum Outcome {

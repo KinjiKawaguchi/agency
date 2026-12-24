@@ -122,6 +122,10 @@ mod tests {
             routes,
             [
                 (
+                    "DELETE /api/orgs/{org}/kpis/{kpi}/source".to_owned(),
+                    plugins
+                ),
+                (
                     "DELETE /api/orgs/{org}/units/{unit}/plugins/{plugin}".to_owned(),
                     plugins
                 ),
@@ -150,6 +154,7 @@ mod tests {
                     "GET /api/orgs/{org}/history".to_owned(),
                     "only the node's owner may read the org's history"
                 ),
+                ("GET /api/orgs/{org}/kpi-sources".to_owned(), plugins),
                 (
                     "GET /api/orgs/{org}/members".to_owned(),
                     "only the node's owner may read the org's members"
@@ -224,6 +229,10 @@ mod tests {
                     "only the node's owner approves a change held for the root key"
                 ),
                 (
+                    "POST /api/orgs/{org}/seats/{seat}/claim-link".to_owned(),
+                    "only the node's owner makes a claim link"
+                ),
+                (
                     "POST /api/orgs/{org}/teams/{team}/agents/{name}/agent-messages".to_owned(),
                     tools
                 ),
@@ -281,6 +290,7 @@ mod tests {
                 ),
                 ("POST /api/plugins/{plugin}/off".to_owned(), plugins),
                 ("POST /api/plugins/{plugin}/on".to_owned(), plugins),
+                ("PUT /api/orgs/{org}/kpis/{kpi}/source".to_owned(), plugins),
                 (
                     "PUT /api/orgs/{org}/units/{unit}/plugins/{plugin}".to_owned(),
                     plugins

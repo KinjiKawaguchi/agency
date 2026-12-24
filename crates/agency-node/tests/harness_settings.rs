@@ -143,6 +143,31 @@ async fn a_harness_that_does_not_take_them_is_never_run_for_them() {
     assert_eq!(kept.outcome, Outcome::NotTaken);
 }
 
+#[tokio::test]
+async fn the_started_node_hands_a_teams_harness_its_settings_unasked() {
+    let (alice, memory) = alice().await;
+    memory.lock().unwrap().node_writes.description = Some(Ok(describing(&[
+        "describe",
+        "view",
+        "decide",
+        APPLY_SETTINGS_OP,
+    ])));
+
+    agency_node::background::start(
+        alice.node.clone(),
+        alice.logger(),
+        agency_node::background::Schedule::default(),
+    );
+
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        while memory.lock().unwrap().settings_handed.is_empty() {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the node hands the settings on its own");
+}
+
 /// Signs a version of acme written in units, whose team `app` works by `practices`.
 fn give_app_practices(node: &agency_core::node::Node, practices: &str) {
     agency_core::orgs::amend(node, &id("acme"), |body| {

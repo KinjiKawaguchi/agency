@@ -90,6 +90,7 @@ EXAMPLES = {
     'the Rust code a model of spec/ stands for (MODEL_CODE)': ('crates/agency-adapters/src/plugin_runner/slots.rs', {'rust', 'mutation', 'proofs'}),
     'the Rust code of the rule model of spec/ (MODEL_CODE): its two legs run too': ('crates/agency-core/src/plugins/breakings/mod.rs', {'rust', 'mutation', 'proofs', 'proofs-rules'}),
     'the Swift code a model of spec/ stands for (MODEL_CODE)': ('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift', {'apple', 'apple-build', 'apple-mutants', 'proofs'}),
+    'the web code a model of spec/ stands for (MODEL_CODE)': ('web/src/outbox/entry.ts', {'web', 'mutation', 'proofs'}),
     'the desktop code a model of spec/ stands for (MODEL_CODE)': ('desktop/crates/desktop-decide/src/deciding.rs', {'desktop', 'desktop-mutants', 'proofs', 'kani'}),
     'the code the TLA+ models of the organization reads and of the admitted conversation calls stand for': ('android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt', {'android', 'proofs'}),
     'the refusals the web page, the Apple apps and the desktop app name word for word: a web test, an Apple test and a desktop test read the file': ('crates/agency-core/src/conversations/refusal.rs', {'rust', 'mutation', 'web', 'apple', 'desktop'}),
@@ -143,6 +144,7 @@ EXAMPLES = {
     'the signed message retention model maps to this store': ('android/app/src/main/kotlin/agency/android/app/talk/outbox/FileMessageStore.kt', {'android', 'proofs'}),
     'the disconnect confirmation lifecycle': ('android/app/src/main/kotlin/agency/android/app/desk/DisconnectGuard.kt', {'android', 'proofs'}),
     'the voice capture lifecycle': ('android/app/src/main/kotlin/agency/android/app/talk/voice/VoiceCapture.kt', {'android', 'proofs'}),
+    'the Android code a model of spec/ stands for (MODEL_CODE)': ('android/app/src/main/kotlin/agency/android/app/decisions/DecisionOutbox.kt', {'android', 'proofs'}),
     'the Android apps': ('android/app/src/main/AndroidManifest.xml', {'android'}),
     'the packaging scripts, tested with the scripts': ('desktop/packaging/make.sh', {'desktop', 'desktop-on-windows', 'repo'}),
     "the desktop's word generator and its check; a test of the picker reads the generator for the web files it loads": ('desktop/tools/inbox-words.mjs', {'desktop', 'desktop-words', 'repo'}),
@@ -161,10 +163,11 @@ EXAMPLES = {
 
 
 def proofs_areas_of(model):
-    """The areas that run the shards of check_tla.py the configurations of a model of spec/ are in: `proofs` for the shard `others`, `proofs-rules` for the two legs of the rule model."""
+    """The areas that run the shards of check_tla.py the configurations of a model of spec/ are in: `proofs-rules` for the two legs of the rule model, `proofs` for every other shard."""
     configs = [config for directory, _, config in CHECK_TLA.MODELS if directory.split('/')[0] == model]
     assert configs, f'{model} has no configuration in MODELS of check_tla.py'
-    return {'proofs-rules' if config in CHECK_TLA.SEPARATE.values() else 'proofs' for config in configs}
+    rule_legs = {CHECK_TLA.SEPARATE[shard] for shard in ('rule-breakings', 'rule-breakings-node')}
+    return {'proofs-rules' if config in rule_legs else 'proofs' for config in configs}
 
 
 def selected(*paths):
@@ -623,6 +626,7 @@ class GlobTest(unittest.TestCase):
 
         self.assertEqual(selected('crates/agency-adapters/src/plugin_runner/limits.rs'), {'rust', 'mutation', 'e2e'}, 'the rest of the runner does not run the models')
         self.assertEqual(selected('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift'), {'apple', 'apple-build', 'apple-mutants', 'proofs'})
+        self.assertEqual(selected('apple/AgencyKit/Sources/AgencyModel/Desk/Outbox/KeptOutbox.swift'), {'apple', 'apple-build', 'apple-mutants', 'proofs'})
         self.assertEqual(selected('desktop/crates/desktop-decide/src/deciding.rs'), {'desktop', 'desktop-words', 'desktop-mutants', 'proofs', 'kani'})
 
 

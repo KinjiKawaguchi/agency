@@ -10,7 +10,9 @@ const groupTitles = (): string[] => screen.getAllByRole('heading', { level: 2 })
 describe('the organization section of the settings', () => {
   it('stands after the connections and before the notifications, with the members and the change history', async () => {
     renderApp({ path: '/settings', node: createTestNode({ members: true, history: 3 }), enrolled: true })
+    // Each row waits for a read of its own, so both are waited for.
     await screen.findByRole('button', { name: /^Members/ })
+    await screen.findByRole('button', { name: /^History/ })
     expect(groupTitles()).toEqual(['Security', 'Connections', 'Organization', 'Notifications', 'Input', 'Display'])
     const list = within(screen.getByRole('heading', { level: 2, name: 'Organization' }).parentElement as HTMLElement)
     const rows = list.getAllByRole('button')
@@ -22,8 +24,8 @@ describe('the organization section of the settings', () => {
   it('says it in Japanese, in the owner’s order', async () => {
     renderApp({ path: '/settings', node: createTestNode({ members: true, history: 3 }), enrolled: true, locale: 'ja' })
     await screen.findByRole('button', { name: /^組織のメンバー/ })
+    expect(await screen.findByRole('button', { name: /^組織の変更履歴/ })).toBeInTheDocument()
     expect(groupTitles()).toEqual(['セキュリティ', 'つながり', '組織', '通知', '入力', '表示'])
-    expect(screen.getByRole('button', { name: /^組織の変更履歴/ })).toBeInTheDocument()
   })
 
   it('says how many people the org has in the row of the members, and never a number it has not been given', async () => {

@@ -1,0 +1,72 @@
+[
+  {
+    "invariant": "Order",
+    "break": "no answer waits for an earlier one",
+    "edits": [
+      [
+        "Free == SelectSeq(kept, LAMBDA a : Due(a) /\\ ~Held(a))\n",
+        "Free == SelectSeq(kept, LAMBDA a : Due(a))\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "Order",
+    "break": "\"Send again\" posts at once, past the hold",
+    "edits": [
+      [
+        "Wake(a) ==\n    /\\ a \\in KeptSet\n    /\\ phase[a] # \"failed\"\n    /\\ a \\notin inFlight\n    /\\ phase' = [phase EXCEPT ![a] = \"sending\"]\n    /\\ UNCHANGED <<kept, written, old, inFlight, atNode, discarded, isSignedIn, restarts, signOuts>>\n",
+        "Wake(a) ==\n    /\\ a \\in KeptSet\n    /\\ phase[a] # \"failed\"\n    /\\ a \\notin inFlight\n    /\\ phase' = [phase EXCEPT ![a] = \"sending\"]\n    /\\ inFlight' = inFlight \\cup {a}\n    /\\ UNCHANGED <<kept, written, old, atNode, discarded, isSignedIn, restarts, signOuts>>\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "NodeOrder",
+    "break": "the hold sees only what is under way, so an answer that waits for its next try is passed over",
+    "edits": [
+      [
+        "Held(a) == \\E b \\in Ahead(a) : RequestOf(b) = RequestOf(a) /\\ phase[b] # \"failed\"\n",
+        "Held(a) == \\E b \\in Ahead(a) : RequestOf(b) = RequestOf(a) /\\ b \\in inFlight\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "OneAtATime",
+    "break": "an answer under way can be discarded, which lets the next one go beside it",
+    "edits": [
+      [
+        "Discard(a) ==\n    /\\ a \\in KeptSet\n    /\\ phase[a] = \"failed\"\n",
+        "Discard(a) ==\n    /\\ a \\in KeptSet\n    /\\ phase[a] = \"failed\" \\/ a \\in inFlight\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "NothingElseWaits",
+    "break": "the places are given before the held answers are left out, so that they take them",
+    "edits": [
+      [
+        "Free == SelectSeq(kept, LAMBDA a : Due(a) /\\ ~Held(a))\n",
+        "Free == LET due == SelectSeq(kept, LAMBDA a : Due(a))\n            first == IF Len(due) < Places - Cardinality(inFlight) THEN due ELSE SubSeq(due, 1, Places - Cardinality(inFlight))\n        IN SelectSeq(first, LAMBDA a : ~Held(a))\n"
+      ]
+    ]
+  },
+  {
+    "property": "Progress",
+    "break": "an answer that stopped for good still holds the next",
+    "edits": [
+      [
+        "Held(a) == \\E b \\in Ahead(a) : RequestOf(b) = RequestOf(a) /\\ phase[b] # \"failed\"\n",
+        "Held(a) == \\E b \\in Ahead(a) : RequestOf(b) = RequestOf(a)\n"
+      ]
+    ]
+  },
+  {
+    "property": "Progress",
+    "break": "an answer over its age is tried for ever",
+    "edits": [
+      [
+        "    /\\ IF a \\in old\n",
+        "    /\\ IF FALSE\n"
+      ]
+    ]
+  }
+]

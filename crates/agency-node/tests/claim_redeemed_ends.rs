@@ -3,6 +3,7 @@
 //! key is free for another claim. Each test holds both sides of the end: the last second before it and the end itself.
 mod common;
 
+use agency_proto::claim::ClaimInput;
 use agency_core::claims;
 use agency_core::seats;
 use agency_core::ErrorKind;
@@ -42,13 +43,7 @@ async fn redeem(
     email: &str,
     key: &AccountKey,
 ) -> agency_core::Result<()> {
-    claims::redeem(
-        &alice.node,
-        code,
-        email,
-        &key.public().encoded(),
-        "Firefox on Windows",
-    )
+    claims::redeem(&alice.node, &ClaimInput::signed(code, key, "Firefox on Windows"), email)
     .await
     .map(|_| ())
 }

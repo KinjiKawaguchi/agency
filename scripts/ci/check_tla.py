@@ -6,7 +6,9 @@ plugin runner's slots (spec/plugin-slots) and of the place of a plugin built int
 requests (spec/request-let-go), of the move of a device key (spec/key-move), of the Android app's organization reads
 (spec/android-organization-reads) and of its talk host (spec/android-*: drafts and their editor, signing,
 signed-message retention, delivery, admitted conversation calls, disconnect and voice capture) and of the desktop app's
-decisions and messages (spec/desktop-deciding, spec/desktop-sending) with TLC. A model is
+decisions and messages (spec/desktop-deciding, spec/desktop-sending), of the order in which the web, iPhone and Android apps
+send the answers to one request (spec/answer-order) and of the order the node's outbox sends answers in
+(spec/node-outbox) with TLC. A model is
 written in TLA+ (`<Module>.tla`) or, when it checks safety only, in Quint (`<Module>.qnt`, made into TLA+ by
 scripts/ci/check_tla_lower.py); a model that needs liveness, fairness or ENABLED stays in TLA+.
 
@@ -81,13 +83,16 @@ MODELS = (
     ("served-teams", "ServedTeams", "ServedTeams"),
     ("desktop-deciding", "Deciding", "Deciding"),
     ("desktop-sending", "Sending", "Sending"),
+    ("answer-order", "AnswerOrder", "AnswerOrder"),
+    ("node-outbox", "Outbox", "Outbox"),
 )
 SECTIONS = ("INVARIANTS", "PROPERTY")
 
 # The shards of a run in CI (`--shard`): each has a runner of its own. The two configurations of the rule model are 94 and 108 million
 # states, and took 11 minutes each on the four CPUs they shared with each other and with every other run; each has a shard of its own,
 # and every other configuration is in `others`, so that a model added to MODELS is checked without being named here (agency#2400).
-SEPARATE = {"rule-breakings": "RuleBreakings", "rule-breakings-node": "RuleBreakingsNode"}
+# AnswerOrder checks a liveness property: with 466 thousand states it took 13 minutes beside the other models, of the 20 a job has, so it has a shard too (agency#5530).
+SEPARATE = {"rule-breakings": "RuleBreakings", "rule-breakings-node": "RuleBreakingsNode", "answer-order": "AnswerOrder"}
 OTHERS = "others"
 SHARD_NAMES = (*SEPARATE, OTHERS)
 

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { sampleTeamView, type Explanation, type TeamRequest, type TeamView } from '../../../api/teamview'
 import { renderApp } from '../../../test/render'
+import { watchForRelayListener } from '../../../test/pageRelay'
 import { createTestNode } from '../../../test/testDevice'
 import { FROM_RELAY, FROM_RELAY_ABOUT } from '../page/relayWords'
 import { FakeRecognition, installRecognition } from '../../../test/fakeRecognition'
@@ -36,9 +37,11 @@ const say = (data: string): void => act(() => void window.dispatchEvent(new Mess
 /** Opens the proposal with its page, and has the relay draw the page and list its places. */
 async function open(view: TeamView = withPage()) {
   const node = createTestNode({ richRequests: true, view })
+  const listening = watchForRelayListener()
   renderApp({ node, path: '/desk', enrolled: true })
   await screen.findByRole('heading', { level: 2, name: PROPOSAL })
   await screen.findByTitle('Lead’s page')
+  await listening()
   const toRelay = vi.spyOn(frameOf().contentWindow as Window, 'postMessage').mockImplementation(() => undefined)
   say(FROM_RELAY.ready)
   await waitFor(() => expect(toRelay).toHaveBeenCalled())
@@ -191,7 +194,8 @@ describe('an open request with a page', () => {
       await user.click(drawerButton())
       await user.click(screen.getByRole('tab', { name: 'Comments on the page' }))
       const box = within(screen.getByRole('complementary'))
-      await user.click(box.getByRole('button', { name: 'Voice input' }))
+      // The microphone's code is loaded when a field first asks for it.
+      await user.click(await box.findByRole('button', { name: 'Voice input' }))
       await waitFor(() => expect(FakeRecognition.all.at(-1)?.isStarted).toBe(true))
       const listening = FakeRecognition.all.at(-1) as FakeRecognition
       act(() => listening.say({ text: 'Too high.', isFinal: true }))
