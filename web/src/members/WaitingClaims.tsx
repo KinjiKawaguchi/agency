@@ -25,7 +25,8 @@ export function WaitingClaims({ claims, held, answers }: Props) {
         const isWaitingForRoot = outcome === 'held' || held.some((change) => isConfirmationOf(change, claim))
         const isSending = answers.sending.has(claim.id)
         return (
-          <li key={claim.id} className="mb-member" aria-label={claim.seatLabel}>
+          // A newer link's claim on the same seat is another card: the code the owner is comparing never changes in place under the button.
+          <li key={answerKey(claim)} className="mb-member" aria-label={claim.seatLabel}>
             <p className="mb-name">
               <b>{claim.seatLabel}</b>
             </p>

@@ -44,6 +44,22 @@ describe('who waits for the owner, on the members screen', () => {
     expect(sent).toEqual([{ path: '/api/claims/acme.dan/confirm', body: { pairingCode: '3f2a-9c01-77be' } }])
   })
 
+  it('draws the claim of a newer link as another card, so that no code changes under the button', async () => {
+    let code = '3f2a-9c01-77be'
+    const claim = () => ({ claims: [{ id: 'acme.dan', org: 'acme', seat: 'dan', seatLabel: 'Dan (finance)', deviceLabel: 'Firefox on Windows', pairingCode: code, redeemedAt: '2026-11-20T09:00:00Z' }] })
+    open({}, (_request, path) => {
+      if (path === '/api/claims') return json(claim())
+      if (!path.endsWith('/confirm')) return undefined
+      code = '8d14-02c7-5ab9'
+      return json({ error: 'not that code' }, 409)
+    })
+    const first = await screen.findByRole('listitem', { name: 'Dan (finance)' })
+    await userEvent.click(within(first).getByRole('button', { name: 'Approve' }))
+    expect(await screen.findByText('8d14-02c7-5ab9')).toBeInTheDocument()
+    expect(first).not.toBeInTheDocument()
+    expect(screen.queryByText('This could not be sent.')).not.toBeInTheDocument()
+  })
+
   it('refuses a claim', async () => {
     const { sent } = open()
     await userEvent.click((await card()).getByRole('button', { name: 'Refuse' }))
