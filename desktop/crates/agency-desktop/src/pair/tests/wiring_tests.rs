@@ -1,12 +1,12 @@
 //! The page as the app wires it: making it (the store, the book in its folder, the node) opens and writes nothing, the book is
 //! in the app's own directory, and a key the book keeps and the store lost offers a new key on the page.
 use super::super::starting::NodeOf;
-use super::super::wiring::{book_folder, node_of_sign_in, starting_backend};
+use super::super::wiring::{book_folder, node_of_sign_in, on_qualified_machine, starting_backend};
 use super::starting_tests::starting;
 use super::*;
 use desktop_client::Token;
 use desktop_client::signin::{StoreError, TokenStore};
-use desktop_decide::Holds;
+use desktop_decide::{Check, Finding, Holds, Record, Verdict, Versions, keep_machine_record};
 use std::path::{Path, PathBuf};
 
 /// A store that counts every call: building and drawing the page must make none.
@@ -111,6 +111,47 @@ fn making_and_drawing_the_page_opens_no_key_reads_no_sign_in_and_writes_nothing(
     assert_eq!(sign_ins.load(Ordering::SeqCst), 1);
     assert!(store.0.load(Ordering::SeqCst) > 0);
     assert!(book.is_dir());
+}
+
+/// A store whose every key passes `qualify` signs nothing on a machine with no record of a run that passed: no backend is made,
+/// so the frame has no page and the boxes say the app cannot sign. With the record, the same store opens the page.
+#[test]
+fn a_key_that_would_qualify_is_not_used_on_a_machine_with_no_passed_record() {
+    const PROVIDER: &str = "Example provider";
+    let folder = Folder::new("machine-record");
+    let path = folder.0.join("qualification.json");
+    let state = Arc::new(Mutex::new(NodeState::default()));
+    let keys = Keys::default();
+    let backends = |record: Option<&Path>| {
+        let (keys, state) = (keys.clone(), state.clone());
+        on_qualified_machine(record, PROVIDER, |_| {
+            Box::new(move || Box::new(starting(&keys, &state, &Holds::default())))
+        })
+    };
+    let record = |verdict: Verdict| Record {
+        versions: Versions {
+            os: "ExampleOS 1.0".to_owned(),
+            provider: PROVIDER.to_owned(),
+        },
+        public_key: "p256:key".to_owned(),
+        checks: Check::ALL
+            .map(|check| Finding {
+                check,
+                verdict: verdict.clone(),
+            })
+            .to_vec(),
+    };
+    assert!(backends(None).is_none(), "no folder for a record");
+    assert!(backends(Some(&path)).is_none(), "no record");
+    keep_machine_record(&path, &record(Verdict::NotRun)).unwrap();
+    assert!(backends(Some(&path)).is_none(), "no run that passed");
+    assert_eq!(keys.made.load(Ordering::SeqCst), 0);
+
+    keep_machine_record(&path, &record(Verdict::Passed)).unwrap();
+    let new_backend = backends(Some(&path)).expect("the machine is qualified");
+    let screen = new_backend().ask(&Screen::start("Desk app"), "Desk app");
+    assert!(matches!(screen, Screen::Waiting { .. }));
+    assert_eq!(keys.made.load(Ordering::SeqCst), 1, "the same store's key");
 }
 
 #[test]
