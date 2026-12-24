@@ -49,6 +49,15 @@ struct OrgChartWireTests {
         #expect(try JSONDecoder().decode(OrgChartAnswer.self, from: Fixtures.sample("orgchart")).isInUnits, "the node's sample is an org in units")
     }
 
+    @Test("the seats are read in the node's order, one in a unit and one in none; an org with none says an empty list, and a node that leaves the field out says nothing, which is not none")
+    func seats() throws {
+        let sample = try JSONDecoder().decode(OrgChartAnswer.self, from: Fixtures.sample("orgchart"))
+        #expect(sample.seats == [ChartSeat(id: "frank", label: "Frank", unit: "app"), ChartSeat(id: "grace", label: "Grace")])
+        let head = #"{"org":"a","label":"A","version":1,"units":[],"members":[]"#
+        #expect(try decode(head + #","seats":[]}"#).seats == [])
+        #expect(try decode(head + "}").seats == nil)
+    }
+
     @Test("a member's kind the app does not know is read as unknown, and never as a person or an agent")
     func unknownKind() throws {
         let chart = try decode(#"{"org":"a","label":"A","version":1,"units":[],"members":[{"id":"x","label":"X","kind":"robot","heads":[]}]}"#)
@@ -68,13 +77,14 @@ struct OrgChartWireTests {
         #expect(!About(capabilities: ["budget"]).has(.orgChart))
     }
 
-    @Test("the names the node gives are shown without the characters that reorder them: the org, a unit, a member and the runtime's lead")
+    @Test("the names the node gives are shown without the characters that reorder them: the org, a unit, a member, the runtime's lead and a seat")
     func shownNames() throws {
         let bad = "Eve\u{202E}cba"
-        let json = #"{"org":"a","label":"\#(bad)","version":1,"units":[{"id":"u","label":"\#(bad)","holds":{"people":0,"agents":0},"runtimeLead":{"name":"\#(bad)"}}],"members":[{"id":"m","label":"\#(bad)","kind":"person","heads":[]}]}"#
+        let json = #"{"org":"a","label":"\#(bad)","version":1,"units":[{"id":"u","label":"\#(bad)","holds":{"people":0,"agents":0},"runtimeLead":{"name":"\#(bad)"}}],"members":[{"id":"m","label":"\#(bad)","kind":"person","heads":[]}],"seats":[{"id":"s","label":"\#(bad)"}]}"#
         let chart = try decode(json)
         let shown = "Eve?cba"
         #expect(chart.label == shown && chart.units[0].label == shown && chart.members[0].label == shown && chart.units[0].runtimeLead?.name == shown)
+        #expect(chart.seats?.first?.label == shown)
     }
 
     @Test("the client asks the chart of the org, with the org's id quoted into the path")

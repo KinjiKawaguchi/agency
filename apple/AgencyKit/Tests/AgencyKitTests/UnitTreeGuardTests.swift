@@ -16,6 +16,12 @@ struct UnitTreeGuardTests {
     static let required: [(file: String, code: String, why: String)] = [
         ("UnitsPage.swift", "let rows = UnitLayout.rows(", "the rows are the model's: the slide, the stack and the 20 at a time are tested there"),
         ("UnitsPage.swift", "of: tree, folded: folded[org, default: []], limits: limits[org, default: [:]],", "the rows are of what the viewer folded and asked to see more of, kept by org"),
+        ("UnitsPage.swift", "members: { grouped[$0, default: []] }, seats: { seats[$0, default: []] }", "the seats no one has taken are rows of the tree"),
+        ("UnitsPage.swift", "if let seats = UnitSeats.count(in: chart) { SeatCount(count: seats) }", "the count of seats is drawn only where the node says of some"),
+        ("UnitTreeView.swift", "case .seat(let seat, let depth): UnitSeatRow(seat: seat, depth: depth)", "a seat's row is drawn, and is handed nothing to open"),
+        ("UnitSeatViews.swift", "SeatCircle(diameter: 20) Text(seat.label)", "a seat's row is the dashed circle and the name"),
+        ("UnitSeatViews.swift", ".tooltip(Ja.OrgUnits.notJoined) .accessibilityElement(children: .ignore) .accessibilityLabel(Ja.OrgUnits.seatLabel(seat.label))", "what the circle means is the row's tooltip and what the screen reader says"),
+        ("UnitSeatViews.swift", ".tooltip(Ja.OrgUnits.notJoined) .accessibilityElement(children: .ignore) .accessibilityLabel(Ja.OrgUnits.seatsCount(count))", "the count of seats says what it counts in the same two ways"),
         ("UnitsPage.swift", "if !now.insert(unit).inserted { now.remove(unit) }", "a unit that is folded is opened by the same tap"),
         ("UnitsPage.swift", "now[unit, default: UnitLayout.page] += UnitLayout.page", "each ask for more adds one page of children"),
         ("UnitsPage.swift", "let states = store.memberStates(of: org)", "what the teams' views say is read once for the tree and the state tab alike"),
@@ -229,6 +235,14 @@ struct UnitTreeGuardTests {
         #expect(missing.isEmpty, Comment(rawValue: missing.joined(separator: "\n")))
     }
 
+    @Test("a seat's row opens nothing")
+    func seatsOpenNothing() throws {
+        let code = try Self.code("UnitSeatViews.swift")
+        for forbidden in ["Button", "onTapGesture", "NavigationLink"] {
+            #expect(!code.contains(forbidden), "UnitSeatViews.swift has \(forbidden): a seat has no page")
+        }
+    }
+
     @Test("a row of a person or an agent carries no role or affiliation tag, as on the web")
     func noRoleTags() throws {
         for file in ["UnitTreeRows.swift", "UnitTreeView.swift", "UnitsPage.swift"] {
@@ -249,7 +263,7 @@ struct UnitTreeGuardTests {
 
     @Test("no state stands in for one the node did not give, and no zero for a count the node did not")
     func noStandIns() throws {
-        for file in ["UnitsPage.swift", "UnitTreeView.swift", "UnitTreeRows.swift", "UnitStateTab.swift", "UnitParticipantsView.swift", "UnitTasksTab.swift", "UnitTaskRows.swift", "UnitTaskBoard.swift", "UnitTaskDetailView.swift", "TaskIcons.swift"] {
+        for file in ["UnitsPage.swift", "UnitTreeView.swift", "UnitTreeRows.swift", "UnitSeatViews.swift", "UnitStateTab.swift", "UnitParticipantsView.swift", "UnitTasksTab.swift", "UnitTaskRows.swift", "UnitTaskBoard.swift", "UnitTaskDetailView.swift", "TaskIcons.swift"] {
             let code = try Self.code(file)
             // The geometry of the tree's scrolling is not a value of the node, so `UnitTreeView` may default a measure to 0.
             let banned = ["?? .idle", "?? .working", "?? .away"] + (file == "UnitTreeView.swift" ? [] : ["?? 0", "|| 0"])

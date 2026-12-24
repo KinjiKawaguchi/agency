@@ -21,8 +21,14 @@ public struct OrgChartAnswer: Decodable, Equatable, Sendable {
     public let kpis: [Kpi]?
     /// How the org is written: `2` when in units. `nil` when the node does not say (an older node), which is read as 1.
     public let shape: ChartShape?
+    /// The places no one has taken yet, in the definition's order (`docs/protocol.md`, "The org chart"); empty when the org has none. `nil` when the node does not say (an older
+    /// node, or a reader who may not see them), which is not "no seats".
+    public let seats: [ChartSeat]?
 
-    public init(org: String, label: String, version: Int, head: String? = nil, viewer: String? = nil, units: [ChartUnit], members: [ChartMember], kpis: [Kpi]? = nil, shape: Int? = nil) {
+    public init(
+        org: String, label: String, version: Int, head: String? = nil, viewer: String? = nil, units: [ChartUnit], members: [ChartMember], kpis: [Kpi]? = nil, shape: Int? = nil,
+        seats: [ChartSeat]? = nil
+    ) {
         self.org = org
         self.label = label
         self.version = version
@@ -32,6 +38,7 @@ public struct OrgChartAnswer: Decodable, Equatable, Sendable {
         self.members = members
         self.kpis = kpis
         self.shape = shape.map(ChartShape.init(number:))
+        self.seats = seats
     }
 
     /// Whether the chart is the one to draw: only an org written in units, where the node's agents sit in the units. An org written in
@@ -134,6 +141,20 @@ public struct ChartRuntimeLead: Decodable, Equatable, Sendable {
     public init(name: String, party: String? = nil) {
         self.name = name
         self.party = party
+    }
+}
+
+/// A place in the org that has a name and that no one has taken yet (`seats[]`). It is not a member: it has no account, so it answers nothing and opens nothing.
+public struct ChartSeat: Decodable, Equatable, Sendable, Identifiable {
+    public let id: String
+    @Shown public private(set) var label: String
+    /// The unit it is placed in; `nil` for one placed in no unit, drawn at the top.
+    public let unit: String?
+
+    public init(id: String, label: String, unit: String? = nil) {
+        self.id = id
+        self.label = label
+        self.unit = unit
     }
 }
 
