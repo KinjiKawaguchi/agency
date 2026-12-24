@@ -178,7 +178,7 @@ impl AimReading {
         if change != after.value - before.value {
             return Err("`change` is not what the two numbers make".into());
         }
-        let ratio = (before.value != 0.0).then(|| change / before.value);
+        let ratio = (before.value != 0.0).then_some(change / before.value);
         if self.change_ratio != ratio {
             return Err(
                 "`changeRatio` is not the change over `before`, or is given for a `before` of 0"
