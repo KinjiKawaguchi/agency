@@ -5,7 +5,7 @@ mod common;
 
 use agency_core::claims::{self, ClaimState};
 use agency_core::{guests, seats, ErrorKind};
-use agency_proto::claim::ClaimProgress;
+use agency_proto::claim::{ClaimInput, ClaimProgress};
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
 use common::{alice, id, Running};
@@ -28,13 +28,7 @@ async fn with_a_waiting_claim() -> (Running, String) {
     seats::add_seat(&alice.node, &id("acme"), seat("carol", "Carol (finance)")).unwrap();
     let link = claims::seat_invite(&alice.node, &id("acme"), id("carol"), CAROL).unwrap();
     let code = link.link.split("code=").nth(1).unwrap().to_owned();
-    claims::redeem(
-        &alice.node,
-        &code,
-        CAROL,
-        &phone().public().encoded(),
-        "Firefox on Windows",
-    )
+    claims::redeem(&alice.node, &ClaimInput::signed(&code, &phone(), "Firefox on Windows"), CAROL)
     .await
     .unwrap();
     (alice, code)
@@ -265,13 +259,7 @@ async fn a_refused_claim_is_dropped_and_the_link_stays_spent() {
         ErrorKind::NotFound
     );
     assert!(!claims::is_claimant(&alice.node, CAROL).unwrap());
-    let again = claims::redeem(
-        &alice.node,
-        &code,
-        CAROL,
-        &phone().public().encoded(),
-        "Firefox",
-    )
+    let again = claims::redeem(&alice.node, &ClaimInput::signed(&code, &phone(), "Firefox"), CAROL)
     .await
     .unwrap_err();
     assert_eq!(
@@ -316,13 +304,7 @@ async fn each_seat_is_confirmed_with_its_own_pairing_code_and_no_other() {
     let link = claims::seat_invite(&alice.node, &id("acme"), id("dan"), "dan@example.com").unwrap();
     let dan_code = link.link.split("code=").nth(1).unwrap().to_owned();
     let tablet = AccountKey::from_seed([0x72; 32]);
-    claims::redeem(
-        &alice.node,
-        &dan_code,
-        "dan@example.com",
-        &tablet.public().encoded(),
-        "Safari",
-    )
+    claims::redeem(&alice.node, &ClaimInput::signed(&dan_code, &tablet, "Safari"), "dan@example.com")
     .await
     .unwrap();
     let before = version(&alice);

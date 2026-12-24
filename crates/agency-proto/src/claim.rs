@@ -1,12 +1,14 @@
 //! Where a claim link stands for the person who opened it (docs/protocol.md, "Claim link"): what the node answers
 //! to the browser that redeemed the link, so that it can show the pairing code and wait for the owner.
 use crate::ids::Id;
+use crate::keys::{AccountKey, PublicKey};
+use crate::signed::Kind;
 use crate::timestamp::Timestamp;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// What a browser sends to redeem a claim link: the code of the link, the device key it just made (as text, Ed25519
-/// or P-256), and what it calls itself. An unknown field is refused.
+/// or P-256), what it calls itself, and the key's signature over the code. An unknown field is refused.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
@@ -14,9 +16,34 @@ pub struct ClaimInput {
     pub code: String,
     pub public_key: String,
     pub label: String,
+    /// The signature of the device key over the link's code (`redeem_text`): the sender holds the key.
+    pub signature: String,
 }
 
-crate::debug_redacting!(ClaimInput { public_key, label } redacts [code]);
+crate::debug_redacting!(ClaimInput { public_key, label } redacts [code, signature]);
+
+impl ClaimInput {
+    /// The redeem of the link `code` names, by a browser that holds `key`.
+    pub fn signed(code: &str, key: &AccountKey, label: &str) -> Self {
+        Self {
+            code: code.to_owned(),
+            public_key: key.public().encoded(),
+            label: label.to_owned(),
+            signature: key.sign(&redeem_text(code)),
+        }
+    }
+}
+
+/// The text a device key signs to redeem the link whose code is `code`: the kind line `agency/v1/claim-redeem`, then
+/// the code as it is sent.
+pub fn redeem_text(code: &str) -> Vec<u8> {
+    Kind::ClaimRedeem.message(code)
+}
+
+/// Whether `signature` shows that the sender of a redeem of the link `code` names holds `key`.
+pub fn proves_key(key: &PublicKey, code: &str, signature: &str) -> bool {
+    key.verify(&redeem_text(code), signature)
+}
 
 /// Whether the owner has confirmed the claim yet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -153,6 +180,19 @@ pub struct ClaimConfirmed {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_redeem_is_proved_by_the_key_it_names_over_its_own_code() {
+        let (named, other) = (
+            AccountKey::from_seed([1; 32]),
+            AccountKey::from_seed([2; 32]),
+        );
+        let input = ClaimInput::signed("code", &named, "Phone");
+        assert!(proves_key(&named.public(), "code", &input.signature));
+        assert!(!proves_key(&other.public(), "code", &input.signature));
+        assert!(!proves_key(&named.public(), "another", &input.signature));
+        assert_eq!(redeem_text("code"), b"agency/v1/claim-redeem\ncode");
+    }
 
     #[test]
     fn a_claim_id_is_the_org_a_dot_and_the_seat_and_nothing_else_parses() {

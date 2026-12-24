@@ -211,6 +211,7 @@ fn vectors_match_testdata() {
             ("pluginUnread", plugin_unread()),
             ("pluginUncounted", plugin_uncounted()),
             ("pluginUncountedCauses", plugin_uncounted_causes()),
+            ("claimRedeem", claim_redeem(&device_key)),
         ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");

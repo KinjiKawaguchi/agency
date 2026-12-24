@@ -32,6 +32,7 @@
   "groups": {
     "completion": [
       "proofs::signatures::completion_requires_a_valid_signature",
+      "proofs::claim::a_redeem_proves_its_key_only_with_that_keys_signature_over_its_code",
       "proofs::messages::message_completion_binds_body_kind_and_key",
       "proofs::unit_root::a_units_key_changes_no_field_of_the_root",
       "proofs::expiry::an_envelope_is_taken_exactly_within_its_life",

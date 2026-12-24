@@ -4,6 +4,7 @@
 //! signed with a link left behind.
 mod common;
 
+use agency_proto::claim::ClaimInput;
 use agency_core::claims::{self, ClaimRecord};
 use agency_core::invites::{invite_for_seat, join, Joined};
 use agency_core::members::remove_member_to_seat;
@@ -50,7 +51,7 @@ fn stray_link(alice: &Running, code: &str, seat: &str) {
 
 async fn redeem(alice: &Running, code: &str, email: &str) -> agency_core::Result<agency_proto::claim::ClaimStatus> {
     let key = AccountKey::from_seed([0x81; 32]);
-    claims::redeem(&alice.node, code, email, &key.public().encoded(), "Firefox").await
+    claims::redeem(&alice.node, &ClaimInput::signed(code, &key, "Firefox"), email).await
 }
 
 fn carols_seat_is_in_the_org(alice: &Running) -> bool {

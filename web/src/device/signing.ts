@@ -10,6 +10,9 @@ const encoder = new TextEncoder()
 /** The bytes that are signed: a kind line, then the body's canonical JSON. */
 export const signedText = (kind: SignedKind, body: Json): Uint8Array<ArrayBuffer> => encoder.encode(`agency/v1/${kind}\n${canonicalJson(body)}`)
 
+/** The bytes a browser signs to redeem a claim link: the kind line, then the link's code. The one signed text whose body is not JSON. */
+export const claimRedeemText = (code: string): Uint8Array<ArrayBuffer> => encoder.encode(`agency/v1/claim-redeem\n${code}`)
+
 /** Something that signs bytes with an Ed25519 key and answers the signature in base64. */
 export interface Signer {
   sign: (message: Uint8Array<ArrayBuffer>) => Promise<string>

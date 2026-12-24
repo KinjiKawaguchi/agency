@@ -3,6 +3,7 @@
 mod common;
 
 use agency_core::{claim_presence, claims, orgs, pending_root, seats};
+use agency_proto::claim::ClaimInput;
 use agency_proto::clock::Duration;
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
@@ -146,11 +147,12 @@ async fn what_the_owner_allows_does_not_sign_a_claim_the_prompt_did_not_name() {
     );
     let invite = claims::seat_invite(&alice.node, &id("acme"), id("dave"), DAVE).unwrap();
     let link_code = invite.link.split("code=").nth(1).unwrap().to_owned();
-    let second = AccountKey::from_seed([0x72; 32]).public();
-    claims::redeem(&alice.node, &link_code, DAVE, &second.encoded(), "Laptop")
+    let second = AccountKey::from_seed([0x72; 32]);
+    let input = ClaimInput::signed(&link_code, &second, "Laptop");
+    claims::redeem(&alice.node, &input, DAVE)
         .await
         .unwrap();
-    let body = json!({ "pairingCode": second.pairing_code() });
+    let body = json!({ "pairingCode": second.public().pairing_code() });
     assert_eq!(
         owner(&alice, Method::POST, CONFIRM, Some(body)).await.0,
         202
@@ -206,8 +208,8 @@ async fn a_local_confirm_never_raises_the_prompt() {
     seats::add_seat(&alice.node, &id("acme"), seat).unwrap();
     let invite = claims::seat_invite(&alice.node, &id("acme"), id("dave"), DAVE).unwrap();
     let link_code = invite.link.split("code=").nth(1).unwrap().to_owned();
-    let key = phone().public().encoded();
-    claims::redeem(&alice.node, &link_code, DAVE, &key, "Phone")
+    let input = ClaimInput::signed(&link_code, &phone(), "Phone");
+    claims::redeem(&alice.node, &input, DAVE)
         .await
         .unwrap();
     alice.root_keys.ask_presence(true);
@@ -229,13 +231,14 @@ async fn the_pause_after_a_no_is_the_seats_so_a_new_claim_of_it_waits_too() {
     assert_eq!(confirm(&alice).await.0, 202);
     after_the_prompt(&alice).await;
     assert_eq!(alice.root_keys.prompts().len(), 1);
-    let second = AccountKey::from_seed([0x72; 32]).public();
+    let second = AccountKey::from_seed([0x72; 32]);
     let invite = claims::seat_invite(&alice.node, &id("acme"), id("dave"), DAVE).unwrap();
     let link_code = invite.link.split("code=").nth(1).unwrap();
-    claims::redeem(&alice.node, link_code, DAVE, &second.encoded(), "Phone")
+    let input = ClaimInput::signed(link_code, &second, "Phone");
+    claims::redeem(&alice.node, &input, DAVE)
         .await
         .unwrap();
-    let again = json!({ "pairingCode": second.pairing_code() });
+    let again = json!({ "pairingCode": second.public().pairing_code() });
     let (status, answer) = owner(&alice, Method::POST, CONFIRM, Some(again)).await;
     assert_eq!(status, 202, "{answer}");
     let claims = after_the_prompt(&alice).await;

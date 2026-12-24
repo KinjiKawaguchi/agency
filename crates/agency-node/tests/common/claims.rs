@@ -4,6 +4,7 @@ use super::access::{access_token, PUBLIC_HOST};
 use super::guests::with_guest;
 use super::{id, Running, TOKEN};
 use agency_core::{claims, seats};
+use agency_proto::claim::ClaimInput;
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
 use reqwest::Method;
@@ -59,10 +60,8 @@ pub async fn with_a_waiting_claim() -> Running {
     let code = invite.link.split("code=").nth(1).unwrap().to_owned();
     claims::redeem(
         &alice.node,
-        &code,
+        &ClaimInput::signed(&code, &phone(), "Firefox on Windows"),
         DAVE,
-        &phone().public().encoded(),
-        "Firefox on Windows",
     )
     .await
     .unwrap();

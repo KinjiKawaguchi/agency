@@ -8,7 +8,7 @@ mod common;
 use agency_core::claims;
 use agency_core::guests;
 use agency_core::seats;
-use agency_proto::claim::ClaimProgress;
+use agency_proto::claim::{ClaimInput, ClaimProgress};
 use agency_proto::clock::Duration;
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
@@ -46,7 +46,7 @@ fn records_with_the_address(alice: &Running) -> usize {
 }
 
 async fn redeem(alice: &Running, code: &str) {
-    claims::redeem(&alice.node, code, CAROL, &phone().public().encoded(), "Firefox")
+    claims::redeem(&alice.node, &ClaimInput::signed(code, &phone(), "Firefox"), CAROL)
         .await
         .unwrap();
 }
@@ -140,7 +140,7 @@ async fn each_person_is_told_of_their_own_seat_only() {
     redeem(&alice, &carol_code).await;
     // Dan's link is open and nothing of his is redeemed: nothing of Carol's is his.
     assert!(claims::state(&alice.node, DAN).is_err());
-    claims::redeem(&alice.node, &dan_code, DAN, &AccountKey::from_seed([0x72; 32]).public().encoded(), "Safari")
+    claims::redeem(&alice.node, &ClaimInput::signed(&dan_code, &AccountKey::from_seed([0x72; 32]), "Safari"), DAN)
         .await
         .unwrap();
     confirm(&alice).await;
