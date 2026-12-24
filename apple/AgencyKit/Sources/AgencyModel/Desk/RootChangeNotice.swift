@@ -38,11 +38,14 @@ public struct RootChangeNotice: Equatable, Sendable {
     public let items: [Item]
 
     /// `nil` when nothing waits, so that nothing is drawn. `names` are what the app has read of the orgs: a name is the id and no present value is said where they have none.
-    public init?(me: Me, names: HeldChangeNames = .none) {
+    /// `listsHeldApprovals` is whether the node lists the capability `heldApprovals`.
+    public init?(me: Me, names: HeldChangeNames = .none, listsHeldApprovals: Bool = false) {
+        // The node says it takes approvals in `/api/me` or by the capability. A member it hosts is offered none: `/api/about` is theirs to read too.
+        let offersApprovals = me.guest == nil && (me.takesApprovals || listsHeldApprovals)
         let items = me.rootChanges.compactMap { change in
             Self.words(of: change, names: names).map { Item(
                 id: change.id, what: $0, org: Self.label(of: change.org, in: me.orgs), orgID: change.org, receivedAt: Timestamp.date(from: change.receivedAt),
-                leastCustody: me.takesApprovals ? HeldApprovalRules.leastCustody(for: change) : nil
+                leastCustody: offersApprovals ? HeldApprovalRules.leastCustody(for: change) : nil
             ) }
         }
         guard !items.isEmpty else { return nil }

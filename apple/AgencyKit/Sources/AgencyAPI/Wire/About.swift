@@ -78,6 +78,8 @@ public struct About: Decodable, Equatable, Sendable {
         case deviceRename
         /// The node takes the owner's change of who may write to a team's agents (`POST /api/orgs/<org>/teams/<team>/talk-custody`).
         case talkCustodyChanges
+        /// The node signs a held change on the approval of an owner's device (`docs/protocol.md`, "An approval of a held change"), whether or not the owner turned approvals on.
+        case heldApprovals
     }
 }
 
