@@ -234,6 +234,9 @@ mod tests {
                 .composer_cannot_add_in("acme")
                 .contains("not added in acme")
         );
+        let japanese = Words::Japanese.composer_cannot_add_in("acme");
+        assert!(japanese.starts_with("このアプリは、acme に追加されていない"));
+        assert!(!japanese.contains("ブラウザ"));
         assert_eq!(Words::English.custody_hardware(), "hardware");
     }
 }

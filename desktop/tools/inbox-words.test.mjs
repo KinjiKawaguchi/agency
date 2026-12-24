@@ -95,6 +95,8 @@ test('the talk words say what the web says, with the browser named as the app', 
   assert.match(talk, /Self::English => "This app’s key is not kept where this team takes it\.",/)
   assert.match(talk, /Self::Japanese => "このアプリの鍵は、このチームが受け付ける場所にありません。",/)
   assert.match(talk, /Self::English => "the app that signs does not match its registration",/)
+  assert.match(talk, /Self::Japanese => format!\("このアプリは、\{org\} に追加されていないか/)
+  assert.doesNotMatch(talk, /このブラウザ/)
   assert.throws(() => generate(withEnglish('talkRefusal.lines.custody', 'This key is not kept here.')), /does not hold This browser’s key exactly once/)
   assert.throws(() => generate(withEnglish('talkRefusal.runtimeReasons.device', 'the device does not match')), /does not hold the browser or app that signs exactly once/)
 })
