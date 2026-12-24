@@ -89,7 +89,8 @@ SECTIONS = ("INVARIANTS", "PROPERTY")
 # The shards of a run in CI (`--shard`): each has a runner of its own. The two configurations of the rule model are 94 and 108 million
 # states, and took 11 minutes each on the four CPUs they shared with each other and with every other run; each has a shard of its own,
 # and every other configuration is in `others`, so that a model added to MODELS is checked without being named here (agency#2400).
-SEPARATE = {"rule-breakings": "RuleBreakings", "rule-breakings-node": "RuleBreakingsNode"}
+# AnswerOrder checks a liveness property: with 466 thousand states it took 13 minutes beside the other models, of the 20 a job has, so it has a shard too (agency#5530).
+SEPARATE = {"rule-breakings": "RuleBreakings", "rule-breakings-node": "RuleBreakingsNode", "answer-order": "AnswerOrder"}
 OTHERS = "others"
 SHARD_NAMES = (*SEPARATE, OTHERS)
 

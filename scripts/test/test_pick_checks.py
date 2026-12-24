@@ -162,10 +162,11 @@ EXAMPLES = {
 
 
 def proofs_areas_of(model):
-    """The areas that run the shards of check_tla.py the configurations of a model of spec/ are in: `proofs` for the shard `others`, `proofs-rules` for the two legs of the rule model."""
+    """The areas that run the shards of check_tla.py the configurations of a model of spec/ are in: `proofs-rules` for the two legs of the rule model, `proofs` for every other shard."""
     configs = [config for directory, _, config in CHECK_TLA.MODELS if directory.split('/')[0] == model]
     assert configs, f'{model} has no configuration in MODELS of check_tla.py'
-    return {'proofs-rules' if config in CHECK_TLA.SEPARATE.values() else 'proofs' for config in configs}
+    rule_legs = {CHECK_TLA.SEPARATE[shard] for shard in ('rule-breakings', 'rule-breakings-node')}
+    return {'proofs-rules' if config in rule_legs else 'proofs' for config in configs}
 
 
 def selected(*paths):

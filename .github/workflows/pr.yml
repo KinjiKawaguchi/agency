@@ -196,7 +196,7 @@ jobs:
     if: needs.changes.outputs.proofs == 'true'
     uses: ./.github/workflows/tla-model.yml
     with:
-      shards: '["others"]'
+      shards: '["answer-order", "others"]'
 
   area-proofs-tla-rules:
     needs: changes
