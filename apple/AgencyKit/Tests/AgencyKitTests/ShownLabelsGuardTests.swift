@@ -170,6 +170,10 @@ struct ShownLabelsGuardTests {
             "the custodies a held change lets write, each shown: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
         "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let changes: [String]?":
             "the lines of an agent's held change, each shown: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/HeldApprovalTerms.swift:HeldApprovalTerms.public let root: String":
+            "the org's root key, which the app signs back as it came (`HeldApproval.validate` refuses what is no key): never drawn",
+        "AgencyKit/Sources/AgencyAPI/Wire/HeldApprovalTerms.swift:HeldApprovalTerms.public let afterDigest: String":
+            "the digest of the newest version, which the app signs back as it came (`HeldApproval.validate` refuses what is no digest): never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:SettingSpec.public let choices: [String]":
             "the words a choice is one of, each shown as it decodes (`SettingSpec.init(from:)` reads them as `Shown`); the node refuses a hidden character in one, so what is sent back is what was read",
         "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:Beyond.public let items: [String]":
