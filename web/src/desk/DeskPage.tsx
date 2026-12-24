@@ -26,7 +26,7 @@ import { useRichRequests } from './inbox/explanation/useRichRequests'
 import { InboxItem } from './inbox/InboxItem'
 import { sentTextOf } from './inbox/places/placedComment'
 import { SignDetail } from './inbox/SignDetail'
-import { conditionsNaming, type Conditions } from './inbox/conditions'
+import { NO_CONDITIONS, type Conditions } from './inbox/conditions'
 import { useOrgChoice } from '../shared/orgChoice'
 import { signEntryOf, type SignEntry } from './inbox/entries'
 import { rootChangesOf } from '../rootchange/changes'
@@ -67,14 +67,12 @@ interface DeskPageProps {
   selected: string | undefined
   /** Opens a request (or a change that waits for a signature) by its key, or none: back to the list. */
   onSelect: (key: string | undefined, options?: StepOptions) => void
-  /** A team (`org/team`) an old address named: the page opens with that team's condition set, as if it had been chosen in the filters. */
-  team?: string | undefined
 }
 
 // Stryker disable next-line ArrayDeclaration: with the viewer unread the page draws only its failure or its skeleton, and no change to sign is looked up in it
 const NO_SIGNS: readonly SignEntry[] = []
 
-export function DeskPage({ selected: requested, onSelect, team: namedTeam }: DeskPageProps) {
+export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   const { t } = useI18n()
   const { me, teams, isLoading, error, failing, unreadTeams, listError } = useTeams()
   const sign = useSignDecision()
@@ -90,7 +88,7 @@ export function DeskPage({ selected: requested, onSelect, team: namedTeam }: Des
   const [confirming, setConfirming] = useState<{ key: string; asComment: boolean } | null>(null)
   // The orgs are chosen for the inbox and kept (`useOrgChoice`); the teams, the people, the words and the order are this page's, until it is left.
   const orgChoice = useOrgChoice(me, 'inbox')
-  const [held, setHeld] = useState<Conditions>(() => conditionsNaming(namedTeam))
+  const [held, setHeld] = useState<Conditions>(NO_CONDITIONS)
   const conditions = useMemo<Conditions>(() => ({ ...held, places: [...orgChoice.chosen, ...held.places] }), [held, orgChoice.chosen])
   const setConditions = useCallback(
     (next: Conditions) => {
