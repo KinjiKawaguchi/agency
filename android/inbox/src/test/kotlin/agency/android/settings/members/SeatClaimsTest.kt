@@ -10,6 +10,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import java.time.Instant
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -135,6 +137,45 @@ class SeatClaimsTest {
         assertEquals(3, reads)
         assertEquals(1, changed)
         compose.onNodeWithTag("claim-acme.audit").assertDoesNotExist()
+    }
+
+    /** Work that waits until the test runs it, in the order the test picks. */
+    private class ByHand : CoroutineDispatcher() {
+        val waiting = mutableListOf<Runnable>()
+        override fun dispatch(context: CoroutineContext, block: Runnable) { waiting += block }
+    }
+
+    @Test fun anOlderReadThatFinishesAfterANewerOneDoesNotReplaceIt() {
+        val asking = claim.copy(screenPrompt = ScreenPrompt.UP)
+        // In the order the reads are run: the first one, then the newer one, then the older one.
+        val answers = ArrayDeque(listOf(listOf(asking), listOf(asking.copy(pairingCode = "8d14-02c7-5ab9")), listOf(asking)))
+        val claims = object : SeatClaims {
+            override fun waiting(): ClaimsRead = ClaimsRead.Ready(answers.removeFirst())
+            override fun makeLink(org: String, seat: String, email: String): ClaimWrite<ClaimLink> = ClaimWrite.NotKnown
+            override fun confirm(claim: String, pairingCode: String): ClaimWrite<Confirmation> = ClaimWrite.NotKnown
+            override fun reject(claim: String): ClaimWrite<Unit> = ClaimWrite.NotKnown
+        }
+        val io = ByHand()
+        compose.setContent {
+            InboxTheme { MembersPane(listOf(acme), emptyMap(), words, now = { now }, claims = rememberSeatClaims(Unit, claims, {}, io)) }
+        }
+        fun run(index: Int) {
+            compose.runOnIdle { io.waiting.removeAt(index).run() }
+            compose.waitForIdle()
+        }
+        compose.waitForIdle()
+        run(0)
+        compose.mainClock.advanceTimeBy(PROMPT_POLL_MILLIS + 100)
+        compose.waitForIdle()
+        // The poll's read waits. An answer is sent, and the read it starts finishes first.
+        press("claim-reject-acme.audit")
+        compose.waitForIdle()
+        run(1)
+        run(1)
+        run(0)
+        assertTrue(answers.isEmpty())
+        compose.onNodeWithText("8d14-02c7-5ab9").assertExists()
+        compose.onNodeWithText("3f2a-9c01-77be").assertDoesNotExist()
     }
 
     @Test fun whileAnAnswerIsSentItIsNotSentTwiceAndAFailureIsSaid() {
