@@ -57,8 +57,8 @@ internal fun ClaimLinkForm(
         if (made == null) {
             OutlinedTextField(email, onEmail, Modifier.fillMaxWidth().testTag("claim-link-email"), enabled = !isSending, singleLine = true,
                 label = { Text(words.text("members.link.email")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-            came?.let {
-                Text(words.text(failureKey(it)), Modifier.testTag("claim-link-failure").semantics { liveRegion = LiveRegionMode.Polite },
+            came?.let(::failureKey)?.let {
+                Text(words.text(it), Modifier.testTag("claim-link-failure").semantics { liveRegion = LiveRegionMode.Polite },
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
             Button(onMake, Modifier.fillMaxWidth().testTag("claim-link-make"), enabled = !isSending && email.isNotBlank()) { Text(words.text("members.link.make")) }
@@ -70,12 +70,15 @@ internal fun ClaimLinkForm(
     }
 }
 
-/** The words of an answer that made no link: the node's refusal of the address by its code, and otherwise that it could not be made. */
-internal fun failureKey(came: ClaimWrite<*>): String = when ((came as? ClaimWrite.Refused)?.code) {
-    "claimEmailIsOwner" -> "members.link.emailIsOwner"
-    "claimEmailIsGuest" -> "members.link.emailIsGuest"
-    "invalid" -> "members.link.emailInvalid"
-    else -> "members.link.failed"
+/** The words of an answer that made no link: the node's refusal of the address by its code, and otherwise that it could not be made. None when no answer came: the node may have made it. */
+internal fun failureKey(came: ClaimWrite<*>): String? = when {
+    came is ClaimWrite.NotKnown -> null
+    else -> when ((came as? ClaimWrite.Refused)?.code) {
+        "claimEmailIsOwner" -> "members.link.emailIsOwner"
+        "claimEmailIsGuest" -> "members.link.emailIsGuest"
+        "invalid" -> "members.link.emailInvalid"
+        else -> "members.link.failed"
+    }
 }
 
 /** The link as a clip the system does not show in its copy preview. */

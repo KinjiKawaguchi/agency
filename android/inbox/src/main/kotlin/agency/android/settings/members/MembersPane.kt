@@ -89,7 +89,7 @@ private fun Seats(
 /** The changes that wait for the root key. A confirmation that a waiting claim's card already says is not said again. */
 @Composable
 private fun Held(shown: OrgPeople, waiting: List<WaitingClaim>, words: SettingsWords, at: Instant, heldNames: agency.android.client.held.HeldNames?) {
-    val listed = shown.held.filterNot { change -> waiting.any { change.isConfirmationOf(it.seat) } }
+    val listed = shown.held.filterNot { change -> waiting.any { change.isConfirmationOf(it) } }
     if (listed.isEmpty() && shown.held.isNotEmpty()) return
     Section(words.text("members.held")) { HeldList(listed, words, at, heldNames, shown.seats.associate { it.id to it.label }) }
 }

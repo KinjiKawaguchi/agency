@@ -11,6 +11,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -60,7 +61,7 @@ class SeatClaimsTest {
     }
 
     @Test fun aConfirmationTheRootKeyHasNotSignedIsSaidAndIsNotSentAgain() {
-        val held = HeldChange("h1", "take seat audit", now, HeldFields("claimSeat", "acme", "take seat audit", member = "audit"))
+        val held = HeldChange("h1", "take seat audit", now, HeldFields("claimSeat", "acme", "take seat audit", member = "audit", device = "d-3f2a9c0177be"))
         show(state(), acme.copy(held = listOf(held)))
         compose.onNodeWithTag("claim-held-acme.audit").assertExists()
         compose.onNodeWithTag("claim-confirm-acme.audit").assertDoesNotExist()
@@ -68,14 +69,14 @@ class SeatClaimsTest {
     }
 
     @Test fun aHeldConfirmationIsSaidOnItsClaimAndNotAgainInTheHeldList() {
-        val held = HeldChange("h1", "take seat audit", now, HeldFields("claimSeat", "acme", "take seat audit", member = "audit"))
+        val held = HeldChange("h1", "take seat audit", now, HeldFields("claimSeat", "acme", "take seat audit", member = "audit", device = "d-3f2a9c0177be"))
         show(state(), acme.copy(held = listOf(held)))
         compose.onNodeWithTag("held-h1").assertDoesNotExist()
         compose.onAllNodesWithText("Waiting for the root key").assertCountEquals(1)
     }
 
     @Test fun aHeldConfirmationWithNoWaitingClaimIsListedWithTheSeatsName() {
-        val held = HeldChange("h1", "take seat audit", now, HeldFields("claimSeat", "acme", "take seat audit", member = "audit", label = "Firefox"))
+        val held = HeldChange("h1", "take seat audit", now, HeldFields("claimSeat", "acme", "take seat audit", member = "audit", label = "Firefox", device = "d-3f2a9c0177be"))
         compose.setContent {
             InboxTheme {
                 MembersPane(listOf(acme.copy(held = listOf(held))), emptyMap(), SettingsWords.forLanguage("ja"), now = { now }, claims = state(ClaimsRead.Ready(emptyList())))
@@ -84,14 +85,22 @@ class SeatClaimsTest {
         compose.onNodeWithTag("held-h1").assertTextContains("まだ参加していない人 Audit を", substring = true)
     }
 
+    @Test fun aConfirmationHeldForAnEarlierPersonIsNotTheOneOfWhoWaitsNow() {
+        val held = HeldChange("h1", "take seat audit", now, HeldFields("claimSeat", "acme", "take seat audit", member = "audit", label = "Safari", device = "d-aaaaaaaaaaaa"))
+        show(state(), acme.copy(held = listOf(held)))
+        compose.onNodeWithTag("claim-confirm-acme.audit").assertExists()
+        compose.onNodeWithTag("claim-held-acme.audit").assertDoesNotExist()
+        compose.onNodeWithTag("held-h1").assertExists()
+    }
+
     @Test fun theNodesAnswerThatItHoldsTheConfirmationSaysSoBeforeTheListDoes() {
-        show(state(outcomes = mapOf("acme.audit" to ClaimOutcome.HELD)))
+        show(state(outcomes = mapOf(claim.answerKey to ClaimOutcome.HELD)))
         compose.onNodeWithTag("claim-held-acme.audit").assertExists()
         compose.onNodeWithTag("claim-confirm-acme.audit").assertDoesNotExist()
     }
 
     @Test fun whileAnAnswerIsSentItIsNotSentTwiceAndAFailureIsSaid() {
-        show(state(outcomes = mapOf("acme.audit" to ClaimOutcome.FAILED), sending = setOf("acme.audit")))
+        show(state(outcomes = mapOf(claim.answerKey to ClaimOutcome.FAILED), sending = setOf("acme.audit")))
         compose.onNodeWithTag("claim-confirm-acme.audit").assertIsNotEnabled()
         compose.onNodeWithTag("claim-reject-acme.audit").assertIsNotEnabled()
         compose.onNodeWithText("This could not be sent.").assertExists()
@@ -141,7 +150,7 @@ class SeatClaimsTest {
         assertEquals("members.link.emailIsGuest", failureKey(ClaimWrite.Refused(409, "claimEmailIsGuest")))
         assertEquals("members.link.emailInvalid", failureKey(ClaimWrite.Refused(400, "invalid")))
         assertEquals("members.link.failed", failureKey(ClaimWrite.Refused(404, "notFound")))
-        assertEquals("members.link.failed", failureKey(ClaimWrite.NotKnown))
+        assertNull(failureKey(ClaimWrite.NotKnown))
     }
 
     @Test fun anAnswerThatIsHeldIsKeptOnItsClaimAndThePeopleAreReadAgain() {
@@ -169,5 +178,58 @@ class SeatClaimsTest {
         compose.onNodeWithTag("claim-held-acme.audit").assertExists()
         assertEquals(1, changed)
         assertEquals(2, reads)
+    }
+
+    /** A node whose answers come out as `answer` says, counting how often the claims are read. */
+    private class Answering(private val claim: WaitingClaim, private val answer: ClaimWrite<Confirmation>) : SeatClaims {
+        var reads = 0
+        override fun waiting(): ClaimsRead { reads++; return ClaimsRead.Ready(listOf(claim)) }
+        override fun makeLink(org: String, seat: String, email: String): ClaimWrite<ClaimLink> = ClaimWrite.NotKnown
+        override fun confirm(claim: String, pairingCode: String): ClaimWrite<Confirmation> = answer
+        override fun reject(claim: String): ClaimWrite<Unit> = ClaimWrite.Done(Unit)
+    }
+
+    @Test fun anAnswerThatDidNotComeIsNotSaidAsAFailureAndTheNodeIsReadAgain() {
+        val claims = Answering(claim, ClaimWrite.NotKnown)
+        var changed = 0
+        var state: SeatClaimsState? = null
+        compose.setContent {
+            InboxTheme {
+                val read = rememberSeatClaims(Unit, claims, { changed++ }, Dispatchers.Unconfined)
+                state = read
+                MembersPane(listOf(acme), emptyMap(), words, now = { now }, claims = read)
+            }
+        }
+        compose.waitForIdle()
+        press("claim-confirm-acme.audit")
+        compose.waitForIdle()
+        compose.onNodeWithText("This could not be sent.").assertDoesNotExist()
+        compose.onNodeWithTag("claim-confirm-acme.audit").assertIsEnabled()
+        assertEquals(2, claims.reads)
+        assertEquals(1, changed)
+        compose.runOnIdle { runBlocking { state!!.makeLink("acme", "finance", "carol@example.com") } }
+        compose.waitForIdle()
+        assertEquals(3, claims.reads)
+        assertEquals(2, changed)
+    }
+
+    @Test fun theAnswerThatItIsHeldIsLetGoOnceThePeopleAreReadAgain() {
+        val claims = Answering(claim, ClaimWrite.Done(Confirmation.HELD))
+        var people by mutableStateOf(acme)
+        compose.setContent {
+            InboxTheme {
+                val state = rememberSeatClaims(Unit, claims, {}, Dispatchers.Unconfined, people)
+                MembersPane(listOf(people), emptyMap(), words, now = { now }, claims = state)
+            }
+        }
+        compose.waitForIdle()
+        press("claim-confirm-acme.audit")
+        compose.waitForIdle()
+        compose.onNodeWithTag("claim-held-acme.audit").assertExists()
+        // Read again, and the node lists no held change for this person: the confirmation was dropped.
+        people = acme.copy(agents = null, externals = listOf(other))
+        compose.waitForIdle()
+        compose.onNodeWithTag("claim-held-acme.audit").assertDoesNotExist()
+        compose.onNodeWithTag("claim-confirm-acme.audit").assertExists()
     }
 }

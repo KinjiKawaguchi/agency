@@ -10,7 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** How the owner's answer to a waiting claim came out, where the claim is still listed: it waits for the root key's signature, or it was not sent or taken. */
+/** How the owner's answer to a waiting claim came out, where the claim is still listed: it waits for the root key's signature, or it was not sent or taken. An answer that did not come is neither. */
 enum class ClaimOutcome { HELD, FAILED }
 
 /**
@@ -25,9 +25,10 @@ class SeatClaimsState(
 
 /**
  * The claims of one admission's node. [onChanged] is told after each answer the owner sends, whatever came of it, since the org's seats and held changes may no longer be what was read.
+ * [people] is what was last read of them: once it is read again, a held confirmation is what it lists, and an answer kept here says so no longer.
  */
 @Composable
-fun rememberSeatClaims(session: Any, claims: SeatClaims, onChanged: () -> Unit, io: CoroutineContext = Dispatchers.IO): SeatClaimsState {
+fun rememberSeatClaims(session: Any, claims: SeatClaims, onChanged: () -> Unit, io: CoroutineContext = Dispatchers.IO, people: Any? = null): SeatClaimsState {
     var attempt by remember(session) { mutableIntStateOf(0) }
     var waiting by remember(session) { mutableStateOf<ClaimsRead?>(null) }
     var sending by remember(session) { mutableStateOf(emptySet<String>()) }
@@ -36,16 +37,20 @@ fun rememberSeatClaims(session: Any, claims: SeatClaims, onChanged: () -> Unit, 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Read when the settings are shown and again when the app returns to them, as the people are: someone may have opened a link meanwhile.
     LaunchedEffect(session, attempt) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { waiting = withContext(io) { claims.waiting() } } }
+    LaunchedEffect(session, people) { outcomes = outcomes.filterValues { it != ClaimOutcome.HELD } }
+    fun readAgain() {
+        attempt++
+        onChanged()
+    }
     fun send(claim: WaitingClaim, call: () -> ClaimWrite<*>) {
         if (claim.id in sending) return
         sending = sending + claim.id
-        outcomes = outcomes - claim.id
+        outcomes = outcomes - claim.answerKey
         scope.launch {
             val outcome = outcomeOf(withContext(io) { call() })
-            outcomes = if (outcome == null) outcomes - claim.id else outcomes + (claim.id to outcome)
+            outcomes = if (outcome == null) outcomes - claim.answerKey else outcomes + (claim.answerKey to outcome)
             sending = sending - claim.id
-            attempt++
-            onChanged()
+            readAgain()
         }
     }
     return SeatClaimsState(
@@ -53,12 +58,13 @@ fun rememberSeatClaims(session: Any, claims: SeatClaims, onChanged: () -> Unit, 
         confirm = { claim -> send(claim) { claims.confirm(claim.id, claim.pairingCode) } },
         reject = { claim -> send(claim) { claims.reject(claim.id) } },
         retry = { waiting = null; attempt++ },
-        makeLink = { org, seat, email -> withContext(io) { claims.makeLink(org, seat, email) } },
+        // With no answer the node may have made the link: what it says now is read, and nothing is said of the answer.
+        makeLink = { org, seat, email -> withContext(io) { claims.makeLink(org, seat, email) }.also { if (it is ClaimWrite.NotKnown) readAgain() } },
     )
 }
 
-private fun outcomeOf(came: ClaimWrite<*>): ClaimOutcome? = when {
-    came !is ClaimWrite.Done -> ClaimOutcome.FAILED
-    came.value == Confirmation.HELD -> ClaimOutcome.HELD
-    else -> null
+private fun outcomeOf(came: ClaimWrite<*>): ClaimOutcome? = when (came) {
+    is ClaimWrite.Done -> ClaimOutcome.HELD.takeIf { came.value == Confirmation.HELD }
+    ClaimWrite.NotKnown -> null
+    else -> ClaimOutcome.FAILED
 }

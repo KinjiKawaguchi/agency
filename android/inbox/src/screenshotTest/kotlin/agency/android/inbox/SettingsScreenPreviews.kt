@@ -290,7 +290,7 @@ private val claimPeople = OrgPeople(
     listOf("finance" to "経理", "sales" to "営業", "audit" to "監査").map { (id, label) -> OrgParty(id, label, null, emptyList(), emptyList()) },
     emptyList(),
     listOf(agency.android.client.organization.members.HeldChange("h2", "take seat audit", shotNow,
-        agency.android.client.held.HeldFields("claimSeat", "acme", "take seat audit", member = "audit", label = "監査"))),
+        agency.android.client.held.HeldFields("claimSeat", "acme", "take seat audit", member = "audit", label = "監査", device = "d-8d1402c75ab9"))),
     canInvite = true,
 )
 

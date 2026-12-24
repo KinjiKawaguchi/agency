@@ -31,7 +31,7 @@ internal fun hostSeatClaims(state: HostState, members: MembersState?): SeatClaim
     val claims = state.claims ?: return null
     val home = state.organizations ?: return null
     val session by home.organizationSession.collectAsState()
-    return key(claims) { rememberSeatClaims(session, claims.seatClaims, onChanged = { members?.refresh?.invoke() }) }
+    return key(claims) { rememberSeatClaims(session, claims.seatClaims, onChanged = { members?.refresh?.invoke() }, people = members?.reading) }
 }
 
 /**
