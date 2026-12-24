@@ -53,6 +53,8 @@ struct SettingsWiringGuardTests {
         ("Shared/Shell/ShellScreen.swift", "orgPeople: session.orgPeople,", "the settings are given the session's store of the orgs' people, which reads the home node"),
         ("AgencyKit/Sources/AgencyUI/Settings/MembersSettingsPage.swift", "person.id == people.viewerId ? Ja.Settings.Members.rootKey : Ja.Settings.Members.role(person.role)", "the viewer's own line says that they hold the org's root key, as the mock's does"),
         ("Shared/Native/NativeSession.swift", "orgPeople = OrgPeopleStore(source: client)", "the people of the settings are read from the home node's own client"),
+        ("AgencyKit/Sources/AgencyUI/Settings/MembersSettingsPage.swift", "readings: store.readings, heldOrgs: store.heldOrgs,", "this node's line names the orgs the store offered"),
+        ("AgencyKit/Sources/AgencyUI/Settings/MembersSettingsPage.swift", "SettingsBlock { NodeLine(name: Ja.Settings.Members.thisNode, note: Ja.Settings.Members.heldOrgs(heldOrgs)) }", "this node and the orgs it holds are said once, outside the orgs' parts"),
         ("Shared/Native/SettingsEntry.swift", ".task { await readSpeed() }", "the node is asked for the speed once the settings open"),
         ("Shared/Native/SettingsEntry.swift", "await nodeSpeed.refresh(days: 1)", "the last day is read for the row without choosing it: the evaluation's period stays the owner's"),
         ("Shared/Native/SettingsEntry.swift", "deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }", "the count of devices is said only once the list is read"),
