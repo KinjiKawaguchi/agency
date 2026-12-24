@@ -18,7 +18,9 @@ use agency_proto::Id;
 use desktop_client::talk::Entry;
 use desktop_components::Prose;
 use desktop_decide::MessageTarget;
-use desktop_talk::{CustodyNote, Draft, MOST_CHARACTERS, Place, Sending, SentMessages};
+use desktop_talk::{
+    CustodyNote, Draft, Failure, MOST_CHARACTERS, Place, Sending, SentMessages, Unposted,
+};
 use desktop_words::{Words, integer};
 pub use drafts::Drafts;
 use gpui::{App, Context, Entity, EventEmitter, Subscription, Task, Window, div, prelude::*};
@@ -32,7 +34,7 @@ pub use signing::{PostMessage, TalkReady, TalkSigning};
 pub use voice::Speech;
 
 use crate::inbox::SignInGone;
-use crate::pair::AddThisApp;
+use crate::pair::{AddThisApp, SigningLost};
 
 /// From this many characters on, the box says how many it holds of the most a message may.
 const COUNT_FROM: usize = 3_600;
@@ -73,6 +75,9 @@ pub struct ComposerView {
     sent: SentMessages,
     /// When the message of the send under way was made, in the clock's milliseconds.
     started: i64,
+    /// The device whose key the send under way was given to, which may not be the one the box signs with by the time of the
+    /// answer; none before the first send.
+    signing_device: Option<Id>,
     /// The words of the send under way, as they were when it began: what leaves the field when the node takes it.
     sent_words: String,
     sources: Sources,
@@ -85,6 +90,7 @@ pub struct ComposerView {
 impl EventEmitter<Sent> for ComposerView {}
 impl EventEmitter<SignInGone> for ComposerView {}
 impl EventEmitter<AddThisApp> for ComposerView {}
+impl EventEmitter<SigningLost> for ComposerView {}
 
 /// What a box is made of: where it writes, how it signs and posts, and what the list said of the team's custody.
 pub struct Parts {
@@ -135,6 +141,7 @@ impl ComposerView {
             sending: Sending::new(),
             sent: SentMessages::new(),
             started: 0,
+            signing_device: None,
             sent_words: String::new(),
             sources: parts.sources,
             task: None,
@@ -144,13 +151,18 @@ impl ComposerView {
         }
     }
 
-    /// What the box signs and posts with from now on. The words in the field stay.
+    /// What the box signs and posts with from now on. The words in the field stay. With a key, a send that failed for good is
+    /// over: what stopped it is mended, and the next press is a new message. A message the node may have is still sent again
+    /// as it was signed.
     pub(in crate::talk) fn set_signing(
         &mut self,
         signing: TalkSigning,
         post: PostMessage,
         cx: &mut Context<Self>,
     ) {
+        if matches!(signing, TalkSigning::Ready(_)) && !self.sending.can_retry() {
+            self.sending = self.sending.write_again().0;
+        }
         self.signing = signing;
         self.post = post;
         cx.notify();
@@ -260,7 +272,7 @@ impl ComposerView {
     }
 
     /// What can be pressed now: nothing while the key or the node is asked; to send again or to write again after a
-    /// failure; to send otherwise, when there is a key to sign with and words that can be sent.
+    /// failure, and to open the page for this app where the org does not list it; to send otherwise, when there is a key to sign with and words that can be sent.
     fn buttons(&self, can_send: bool, cx: &mut Context<Self>) -> gpui::Div {
         let words = self.words;
         let row = div().flex().gap_2();
@@ -276,13 +288,7 @@ impl ComposerView {
                             .text_color(cx.theme().muted_foreground)
                             .child(Prose::new(words.pairing_entry_talk())),
                     )
-                    .child(
-                        Button::new("composer-add")
-                            .debug_selector(|| "composer-add".into())
-                            .primary()
-                            .label(words.pairing_ask())
-                            .on_click(cx.listener(|_, _, _, cx| cx.emit(AddThisApp))),
-                    );
+                    .child(self.add_button(cx));
             }
             return row.child(
                 div()
@@ -304,8 +310,11 @@ impl ComposerView {
                 )
                 .child(self.write_again_button(cx));
         }
-        if self.sending.failure().is_some() {
-            return row.child(self.write_again_button(cx));
+        if let Some(failure) = self.sending.failure() {
+            let offers_page = *failure == Failure::Unposted(Unposted::DeviceNotAccepted);
+            return row
+                .when(offers_page, |el| el.child(self.add_button(cx)))
+                .child(self.write_again_button(cx));
         }
         let is_busy = self.sending.is_signing() || self.sending.is_posting();
         let label = if self.sending.is_signing() {
@@ -321,6 +330,15 @@ impl ComposerView {
                 .disabled(!can_send || is_busy)
                 .on_click(cx.listener(|this, _, window, cx| this.press_send(window, cx))),
         )
+    }
+
+    /// Opens the page where this app asks to be added.
+    fn add_button(&self, cx: &mut Context<Self>) -> Button {
+        Button::new("composer-add")
+            .debug_selector(|| "composer-add".into())
+            .primary()
+            .label(self.words.pairing_ask())
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(AddThisApp)))
     }
 
     fn write_again_button(&self, cx: &mut Context<Self>) -> Button {

@@ -74,8 +74,15 @@ fn making_and_drawing_the_page_opens_no_key_reads_no_sign_in_and_writes_nothing(
     };
     let backend = starting_backend(store.clone(), book.clone(), node_of, Holds::default());
     let (_, visual) = cx.add_window_view(|window, cx| {
-        let page =
-            cx.new(|cx| PairView::new(backend, PairingSystem::Windows, Words::English, window, cx));
+        let page = cx.new(|cx| {
+            PairView::new(
+                only(backend),
+                PairingSystem::Windows,
+                Words::English,
+                window,
+                cx,
+            )
+        });
         Root::new(page, window, cx)
     });
     visual.run_until_parked();
@@ -129,8 +136,15 @@ fn a_key_the_store_lost_says_so_and_the_page_offers_a_new_key(cx: &mut TestAppCo
     let backend: Box<dyn Backend> = Box::new(starting(&keys, &state, &Holds::default()));
     let mut view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
-        let page =
-            cx.new(|cx| PairView::new(backend, PairingSystem::Windows, Words::English, window, cx));
+        let page = cx.new(|cx| {
+            PairView::new(
+                only(backend),
+                PairingSystem::Windows,
+                Words::English,
+                window,
+                cx,
+            )
+        });
         view = Some(page.clone());
         Root::new(page, window, cx)
     });
@@ -210,4 +224,72 @@ fn the_node_is_the_kept_sign_ins_and_none_when_it_is_not_kept() {
     );
     let unreadable: Arc<dyn TokenStore> = Arc::new(OneToken(None, true));
     assert!(node_of_sign_in(&origin, &unreadable, &alice)().is_none());
+}
+
+/// The app gave its key up to sign with, and the store lost it while the app ran: the page the person asks for again is a new
+/// one, whose press finds the key lost and offers a new key, with no restart. A page that is not done goes on as it is.
+#[gpui::test]
+fn a_page_whose_key_was_given_up_starts_again_and_finds_the_key_lost(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let keys = Keys::default();
+    let state = Arc::new(Mutex::new(NodeState::default()));
+    let made = Arc::new(AtomicUsize::new(0));
+    let new_backend: NewBackend = {
+        let (keys, state, made) = (keys.clone(), state.clone(), made.clone());
+        let holds = Holds::default();
+        Box::new(move || {
+            made.fetch_add(1, Ordering::SeqCst);
+            Box::new(starting(&keys, &state, &holds))
+        })
+    };
+    let mut view = None;
+    let (_, visual) = cx.add_window_view(|window, cx| {
+        let page = cx.new(|cx| {
+            PairView::new(
+                new_backend,
+                PairingSystem::Windows,
+                Words::English,
+                window,
+                cx,
+            )
+        });
+        view = Some(page.clone());
+        Root::new(page, window, cx)
+    });
+    let page = view.unwrap();
+    let press = |visual: &mut VisualTestContext, selector: &'static str| {
+        visual.run_until_parked();
+        let bounds = visual.debug_bounds(selector).expect(selector);
+        visual.simulate_click(bounds.center(), Modifiers::default());
+        visual.run_until_parked();
+    };
+    let start_again = |visual: &mut VisualTestContext| {
+        page.update(visual, |page, cx| page.start_again(cx));
+        visual.run_until_parked();
+    };
+    start_again(visual);
+    press(visual, "pair-ask");
+    start_again(visual);
+    assert_eq!(made.load(Ordering::SeqCst), 1, "a page that waits goes on");
+    page.update(visual, |page, cx| {
+        page.stepped(
+            Screen::Added {
+                device_id: "d-1".to_owned(),
+            },
+            cx,
+        );
+        assert!(page.take_signing().is_some());
+        assert!(!page.holds_key());
+    });
+    start_again(visual);
+    assert_eq!(made.load(Ordering::SeqCst), 2);
+    page.read_with(visual, |page, _| {
+        assert!(page.holds_key());
+        assert_eq!(page.state_line(), Words::English.pairing_not_added());
+    });
+    // `NumberedStore` opens no key again: the one the book names is lost.
+    press(visual, "pair-ask");
+    let said = page.read_with(visual, |page, _| page.state_line());
+    assert_eq!(said, Words::English.pairing_key_lost());
+    assert!(visual.debug_bounds("pair-new-key").is_some());
 }

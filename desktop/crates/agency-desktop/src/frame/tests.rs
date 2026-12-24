@@ -2,7 +2,7 @@ mod signing_tests;
 
 use super::FrameView;
 use crate::inbox::{InboxView, Read, SignInGone};
-use crate::pair::{AddThisApp, Backend, PairView};
+use crate::pair::{AddThisApp, Backend, NewBackend, PairView};
 use crate::talk::{ConversationOpener, ConversationRead, TalkRead, TalkView, no_conversation};
 use desktop_client::{
     Error,
@@ -126,16 +126,17 @@ fn open_with_page(
     opener: ConversationOpener,
     has_page: bool,
 ) -> Harness<'_> {
-    let backend = has_page.then(|| Box::new(Still) as Box<dyn Backend>);
-    open_with_backend(cx, result, opener, backend)
+    let new_backend =
+        has_page.then(|| Box::new(|| Box::new(Still) as Box<dyn Backend>) as NewBackend);
+    open_with_backend(cx, result, opener, new_backend)
 }
 
-/// The same, with the page that asks with `backend`, if there is one.
+/// The same, with the page that asks with what `new_backend` makes, if there is one.
 fn open_with_backend(
     cx: &mut TestAppContext,
     result: impl Fn() -> Result<Option<ConversationList>, Error> + Send + Sync + 'static,
     opener: ConversationOpener,
-    backend: Option<Box<dyn Backend>>,
+    new_backend: Option<NewBackend>,
 ) -> Harness<'_> {
     cx.update(gpui_component::init);
     let reads = Arc::new(AtomicUsize::new(0));
@@ -159,8 +160,16 @@ fn open_with_backend(
             counted.fetch_add(1, Ordering::SeqCst);
         })
         .detach();
-        let add = backend.map(|backend| {
-            cx.new(|cx| PairView::new(backend, PairingSystem::Windows, Words::English, window, cx))
+        let add = new_backend.map(|new_backend| {
+            cx.new(|cx| {
+                PairView::new(
+                    new_backend,
+                    PairingSystem::Windows,
+                    Words::English,
+                    window,
+                    cx,
+                )
+            })
         });
         inbox_view = Some(inbox.clone());
         let frame = cx.new(|cx| FrameView::new(inbox, talk.clone(), add, Words::English, cx));

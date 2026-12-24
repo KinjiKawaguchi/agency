@@ -52,7 +52,7 @@ pub fn post_kept(
         let _ = writeln!(std::io::stderr(), "agency-desktop: {NOT_KEPT}");
     }
     let result = post(document);
-    if matches!(result, Ok(()) | Err(SendFailure::Refused)) {
+    if result.map_or_else(SendFailure::is_final, |()| true) {
         let _ = store.forget(&document.body.id);
     }
     result

@@ -115,7 +115,7 @@ fn only_a_decision_the_node_has_reads_as_sent() {
         (Ok(DecisionAnswer::SignInGone), Err(SendFailure::SignInGone)),
         (
             Ok(DecisionAnswer::DeviceNotAccepted),
-            Err(SendFailure::Refused),
+            Err(SendFailure::DeviceNotAccepted),
         ),
         (Ok(DecisionAnswer::Refused), Err(SendFailure::Refused)),
         (Ok(DecisionAnswer::Busy), Err(SendFailure::Other)),
