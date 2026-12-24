@@ -1,7 +1,7 @@
 //! The backend of the page that has no key yet: the key of the pair is opened, or made, when the person first asks to be
 //! added, and not when the page opens, so that a person who only looks at the page leaves nothing in the platform's store
 //! or in the book. The start is `start_device_key`: it reads the book, opens the key the book keeps and makes one only when
-//! the book keeps none. The node is made at the start too, from the kept sign-in, and a sign-in that is gone makes no key.
+//! the book keeps none, and none of it on a machine with no qualification record that holds there. The node is made at the start too, from the kept sign-in, and a sign-in that is gone makes no key.
 //! When a start fails, nothing is asked of the node, the page says why, and the next press starts again.
 //!
 //! A key the book keeps that the platform no longer holds, or holds so that it may not sign, is never replaced by a start:
@@ -12,8 +12,8 @@ use super::{Backend, KeyAndNode, Posts, Signers};
 use agency_proto::PublicKey;
 use desktop_client::signin::KeptFor;
 use desktop_decide::{
-    BookStore, DeviceKey, DeviceNode, Hold, Holds, KeyScope, KeyStore, NotStarted, RawKey,
-    Unavailable, replace_device_key, start_device_key,
+    BookStore, DeviceKey, DeviceNode, Hold, Holds, KeyScope, KeyStore, NotStarted,
+    QualificationRecords, RawKey, Unavailable, replace_device_key, start_device_key,
 };
 use desktop_pairing::{Failure, Screen};
 use desktop_words::Words;
@@ -22,11 +22,15 @@ use desktop_words::Words;
 /// off the window's thread.
 pub type NodeOf<N> = Box<dyn FnMut() -> Option<N> + Send>;
 
-/// What the page needs to start its key: the platform's store, the book that names the keys, the node of the sign-in, and
+/// The machine's qualification record, read at each start.
+pub type Records = Box<dyn QualificationRecords + Send>;
+
+/// What the page needs to start its key: the platform's store, the book that names the keys, the machine's record, the node of the sign-in, and
 /// the pairs in use, which a start claims for as long as the backend it makes lives.
 struct Parts<S, B, N> {
     store: S,
     books: B,
+    records: Records,
     node_of: NodeOf<N>,
     holds: Holds,
     /// The last start found the key the book keeps gone or refused, and no start since has opened or made a key: the page
@@ -48,11 +52,12 @@ pub struct StartsOnAsk<S: KeyStore, B, N> {
 
 impl<S: KeyStore, B, N> StartsOnAsk<S, B, N> {
     #[must_use]
-    pub fn new(store: S, books: B, node_of: NodeOf<N>, holds: Holds) -> Self {
+    pub fn new(store: S, books: B, records: Records, node_of: NodeOf<N>, holds: Holds) -> Self {
         Self {
             state: State::Starting(Parts {
                 store,
                 books,
+                records,
                 node_of,
                 holds,
                 is_key_lost: false,
@@ -74,12 +79,22 @@ where
     /// `key` opens or makes the key of the pair.
     fn begin(
         parts: &mut Parts<S, B, N>,
-        key: impl FnOnce(&mut S, &mut B, &KeyScope) -> Result<DeviceKey<S::Key>, Failure>,
+        key: impl FnOnce(
+            &mut S,
+            &mut B,
+            &mut dyn QualificationRecords,
+            &KeyScope,
+        ) -> Result<DeviceKey<S::Key>, Failure>,
     ) -> Result<(DeviceKey<S::Key>, N, Hold), Failure> {
         let node = (parts.node_of)().ok_or(Failure::SignedOut)?;
         let scope = node.scope().clone();
         let hold = parts.holds.claim(&scope).ok_or(Failure::PairInUse)?;
-        let key = key(&mut parts.store, &mut parts.books, &scope)?;
+        let key = key(
+            &mut parts.store,
+            &mut parts.books,
+            parts.records.as_mut(),
+            &scope,
+        )?;
         Ok((key, node, hold))
     }
 
@@ -94,8 +109,8 @@ where
     /// The pair's key, opened from the book or made when the book keeps none. A key kept that is gone or refused is not
     /// replaced here: the page offers a new one.
     fn start(parts: &mut Parts<S, B, N>) -> Result<(DeviceKey<S::Key>, N, Hold), Failure> {
-        let started = Self::begin(parts, |store, books, scope| {
-            start_device_key(store, books, scope).map_err(Failure::KeysNotStarted)
+        let started = Self::begin(parts, |store, books, records, scope| {
+            start_device_key(store, books, records, scope).map_err(Failure::KeysNotStarted)
         });
         parts.is_key_lost = matches!(&started, Err(failure) if failure.offers_new_key());
         started
@@ -108,8 +123,8 @@ where
         if !parts.is_key_lost {
             return Err(Failure::NotAsked);
         }
-        Self::begin(parts, |store, books, scope| {
-            let why = match start_device_key(store, books, scope) {
+        Self::begin(parts, |store, books, records, scope| {
+            let why = match start_device_key(store, books, records, scope) {
                 Ok(key) => return Ok(key),
                 Err(why) => why,
             };
@@ -196,6 +211,7 @@ where
 /// The words of a key that was not started, as the page says them.
 pub fn keys_not_started_line(words: Words, why: NotStarted) -> &'static str {
     match why {
+        NotStarted::MachineNotQualified => words.pairing_machine_not_qualified(),
         NotStarted::BookUnread => words.pairing_keys_unread(),
         NotStarted::BookChanged => words.pairing_keys_changed(),
         NotStarted::BookNotWritten => words.pairing_keys_not_written(),

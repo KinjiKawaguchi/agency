@@ -5,8 +5,9 @@ use agency_proto::{EnvelopeId, EnvelopeKind, Id, PublicKey};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use desktop_decide::{
-    Decidable, Draft, ExplanationKey, HeldKey, KeyStore, Outcome, Provider, ProviderFacts,
-    ProviderKind, RawKey, SignRequest, Signer, StoreFailure,
+    Check, Decidable, Draft, ExplanationKey, Finding, HeldKey, KeyStore, Outcome, Provider,
+    ProviderFacts, ProviderKind, QualificationRecords, RawKey, Record, SignRequest, Signer,
+    StoreFailure, Verdict, Versions,
 };
 use p256::ecdsa::signature::hazmat::PrehashSigner;
 use p256::ecdsa::{Signature, SigningKey};
@@ -200,5 +201,45 @@ impl KeyStore for FakeStore {
     fn delete(&mut self, reference: &str) {
         self.calls.push(Call::Delete(reference.to_owned()));
         self.keys.remove(reference);
+    }
+}
+
+/// The test key that a qualified machine keeps.
+pub const MACHINE_KEY: u8 = 200;
+
+/// The record of a run whose every check passed and that left `MACHINE_KEY` on the machine.
+pub fn passed_record() -> Record {
+    Record {
+        versions: Versions {
+            os: "ExampleOS 1.0".into(),
+            provider: "Example provider 2.0".into(),
+        },
+        public_key: public(&signing_key(5)).encoded(),
+        machine_key: Some(public(&signing_key(MACHINE_KEY)).encoded()),
+        checks: Check::ALL
+            .map(|check| Finding {
+                check,
+                verdict: Verdict::Passed,
+            })
+            .to_vec(),
+    }
+}
+
+/// The machine's record in memory, and how often it was read.
+pub struct Records {
+    pub record: Option<Record>,
+    pub reads: usize,
+}
+
+impl Records {
+    pub fn of(record: Option<Record>) -> Self {
+        Self { record, reads: 0 }
+    }
+}
+
+impl QualificationRecords for Records {
+    fn load(&mut self) -> Option<Record> {
+        self.reads += 1;
+        self.record.clone()
     }
 }

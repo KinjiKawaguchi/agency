@@ -147,6 +147,14 @@ A send holds its signed message in memory too, so that sending again is the same
 that ends builds the page again and drops it: a message the node may have kept (the node did not answer) that is sent
 again after signing in is a new message under a new id, and may reach the agent twice.
 
+## Desktop qualification record
+
+The qualification run of the desktop app's key provider, which a person starts by hand on a Windows machine, leaves
+`qualification.json` in the app's directory (`%APPDATA%\Agency`) and one key in the platform's key store, which signs
+nothing. The file holds the version of Windows, the provider's name, two public keys and the result of each check: no
+private key, PIN, account or node. The app reads it to know whether it may sign on this machine, and sends it nowhere.
+A new run replaces both. Deleting the file stops the app from signing at its next start, until the run is made again.
+
 ## Desktop reply notifications
 
 While the desktop app is signed in, it reads the conversations that await an agent's reply and keeps, in memory, the

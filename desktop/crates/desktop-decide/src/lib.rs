@@ -16,6 +16,7 @@ mod holds;
 mod kept;
 mod keys;
 mod lifetime;
+mod machine;
 mod message;
 mod pairing;
 mod prepare;
@@ -41,6 +42,10 @@ pub use keys::{
 pub use lifetime::{
     BookFailure, BookStore, DeviceKey, HeldKey, KeyStore, NotForThisSignIn, NotReplaced,
     ProviderFacts, StoreFailure, Unavailable, make_device_key, open_device_key, replace_device_key,
+};
+pub use machine::{
+    QualificationRecords, is_machine_qualified, keep_machine_key, machine_reference,
+    retract_machine_key,
 };
 pub use message::{
     MessageTarget, PreparedMessage, complete_message, message_body, prepare_message,

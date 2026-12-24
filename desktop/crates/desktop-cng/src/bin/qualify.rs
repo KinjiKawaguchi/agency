@@ -1,12 +1,14 @@
 //! Runs the qualification of the platform key provider on this machine and writes the public record.
 //! Usage: `qualify [record.json]`. The run makes a key of its own and checks it step by step, with the person at the
-//! keyboard, then checks the app's key store under a name of its own. The exit status is 0 only when every check
-//! passed.
+//! keyboard, then checks the app's key store under a name of its own. When every check passed it leaves the machine's key
+//! in the store. The record goes to the file named, for the review, and to the app's directory, where the app reads it
+//! before it signs. The exit status is 0 only when every check passed.
 #[cfg(windows)]
 fn main() {
     use agency_proto::Id;
     use desktop_cng::{CngStore, Operator, Qualifying};
     use desktop_decide::KeyScope;
+    use desktop_keybook::{FileQualification, app_directory_of_this_machine};
     use std::io::{BufRead, Write};
 
     struct Terminal;
@@ -26,6 +28,12 @@ fn main() {
     let path = std::env::args()
         .nth(1)
         .unwrap_or_else(|| "qualification-record.json".into());
+    let Some(app_directory) = app_directory_of_this_machine() else {
+        eprintln!("APPDATA names no directory for the app's record");
+        std::process::exit(2);
+    };
+    // From here on the record of an earlier run no longer qualifies this machine.
+    desktop_decide::retract_machine_key(&mut CngStore);
     let mut key = match Qualifying::create("AgencyDesktopQualification", Terminal) {
         Ok(key) => key,
         Err(failure) => {
@@ -45,8 +53,13 @@ fn main() {
         Id::parse("qualification").expect("the name of the qualification account is an id"),
     );
     let record = record.with_checks(desktop_decide::run_store_checks(&mut CngStore, &scope));
+    let record = desktop_decide::keep_machine_key(&mut CngStore, &record);
     if let Err(failure) = desktop_decide::write_record(std::path::Path::new(&path), &record) {
         eprintln!("could not write {path}: {failure}");
+        std::process::exit(2);
+    }
+    if let Err(failure) = FileQualification::at(&app_directory).save(&record) {
+        eprintln!("could not write the record for the app: {failure}");
         std::process::exit(2);
     }
     println!(

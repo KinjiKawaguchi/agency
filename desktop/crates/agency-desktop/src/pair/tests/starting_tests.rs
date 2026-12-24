@@ -41,6 +41,7 @@ pub(super) fn starting(
     StartsOnAsk::new(
         NumberedStore(keys.clone()),
         MemoryBook(keys.book.clone()),
+        qualified(),
         node_of(state),
         holds.clone(),
     )
@@ -164,6 +165,7 @@ fn a_sign_in_that_is_gone_makes_no_key_and_asks_nothing() {
     let mut backend = StartsOnAsk::new(
         NumberedStore(keys.clone()),
         MemoryBook(keys.book.clone()),
+        qualified(),
         Box::new(|| None::<Node>),
         holds.clone(),
     );
@@ -299,14 +301,14 @@ fn a_press_for_a_new_key_that_makes_none_keeps_the_offer_and_can_be_pressed_agai
     assert_eq!(kept_public(&keys), numbered(2));
 }
 
-/// A store of numbered keys whose every open answers what the test says.
+/// A store of numbered keys whose every open but the machine's key's answers what the test says.
 struct OpenAnswers(NumberedStore, Arc<Mutex<StoreFailure>>);
 
 impl KeyStore for OpenAnswers {
     type Key = Counted;
 
-    fn open(&mut self, _: &str) -> Result<HeldKey<Counted>, StoreFailure> {
-        Err(*self.1.lock().unwrap())
+    fn open(&mut self, reference: &str) -> Result<HeldKey<Counted>, StoreFailure> {
+        machine_key_at(reference, &Arc::default()).ok_or(*self.1.lock().unwrap())
     }
 
     fn create(&mut self, reference: &str) -> Result<HeldKey<Counted>, StoreFailure> {
@@ -327,6 +329,7 @@ fn a_press_for_a_new_key_replaces_only_a_key_found_lost_again_and_not_one_that_f
     let mut backend = StartsOnAsk::new(
         OpenAnswers(NumberedStore(keys.clone()), answer.clone()),
         MemoryBook(keys.book.clone()),
+        qualified(),
         node_of(&state),
         Holds::default(),
     );
@@ -423,7 +426,9 @@ fn failing_book(kind: NotStarted) -> ScriptedBook {
             loads: VecDeque::from([empty(), Err(BookFailure::Failed)]),
             swap: Err(BookFailure::Failed),
         },
-        NotStarted::Key(_) => unreachable!("not a failure of the book"),
+        NotStarted::MachineNotQualified | NotStarted::Key(_) => {
+            unreachable!("not a failure of the book")
+        }
     }
 }
 
@@ -441,6 +446,7 @@ fn each_way_the_book_fails_a_start_is_the_failure_the_screen_carries() {
         let mut backend = StartsOnAsk::new(
             NumberedStore(keys.clone()),
             failing_book(why),
+            qualified(),
             node_of(&state),
             Holds::default(),
         );
@@ -456,6 +462,10 @@ fn each_way_the_book_fails_a_start_is_the_failure_the_screen_carries() {
 #[test]
 fn each_failure_of_the_start_has_its_own_sentence_in_both_languages() {
     for words in [Words::English, Words::Japanese] {
+        assert_eq!(
+            keys_not_started_line(words, NotStarted::MachineNotQualified),
+            words.pairing_machine_not_qualified()
+        );
         assert_eq!(
             keys_not_started_line(words, NotStarted::BookUnread),
             words.pairing_keys_unread()
@@ -494,6 +504,38 @@ fn each_failure_of_the_start_has_its_own_sentence_in_both_languages() {
     }
 }
 
+/// On a machine with no record that qualifies it, no press makes a key, asks the node or offers a new key, though the store
+/// would make one that qualifies and the book keeps one.
+#[test]
+fn a_machine_with_no_record_makes_no_key_asks_nothing_and_offers_none() {
+    let keys = Keys::default();
+    for is_a_key_kept in [false, true] {
+        if is_a_key_kept {
+            book_with_a_lost_key(&keys);
+        }
+        let made = keys.made.load(Ordering::SeqCst);
+        let state = Arc::new(Mutex::new(NodeState::default()));
+        let mut backend = StartsOnAsk::new(
+            NumberedStore(keys.clone()),
+            MemoryBook(keys.book.clone()),
+            Box::new(MachineRecord(None)),
+            node_of(&state),
+            Holds::default(),
+        );
+        let screen = backend.ask(&Screen::start("Desk app"), "Desk app");
+        let failure = failure_of(&screen);
+        assert_eq!(
+            failure,
+            Some(Failure::KeysNotStarted(NotStarted::MachineNotQualified))
+        );
+        assert!(!failure.is_some_and(Failure::offers_new_key));
+        assert!(!backend.replace_key());
+        assert!(Box::new(backend).into_signing().is_none());
+        assert_eq!(keys.made.load(Ordering::SeqCst), made);
+        assert!(state.lock().unwrap().asked.is_empty());
+    }
+}
+
 /// A page over a backend that starts its key: the line it shows under a failed start is the sentence of that failure.
 #[gpui::test]
 fn the_page_says_the_sentence_of_the_failure_of_the_start(cx: &mut TestAppContext) {
@@ -503,6 +545,7 @@ fn the_page_says_the_sentence_of_the_failure_of_the_start(cx: &mut TestAppContex
         let backend: Box<dyn Backend> = Box::new(StartsOnAsk::new(
             NumberedStore(Keys::default()),
             failing_book(why),
+            qualified(),
             node_of(&state),
             Holds::default(),
         ));

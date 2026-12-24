@@ -2,19 +2,19 @@
 //! app's own directory, and the node of the kept sign-in. Making the page opens and writes none of them: the store and the
 //! book are first touched by the person's first press that asks (`StartsOnAsk`), and the sign-in is read then too.
 //!
-//! The app signs only with a provider whose qualification on the machine is recorded (`docs/desktop-signing.md`). No machine
-//! is qualified yet, so the Windows store is part of a build only with the `windows-device-key` feature, which no release turns
-//! on. A build without it makes no page, and the decide box and the talk box say this app cannot sign.
+//! The app signs only on a machine whose qualification is recorded in the app's directory (`docs/desktop-signing.md`): the
+//! record is read at each start of the key. No machine is qualified yet, so the Windows store is part of a build only with
+//! the `windows-device-key` feature, which no release turns on. A build without it makes no page, and the decide box and the talk box say this app cannot sign.
 use super::{
     Backend, NewBackend, PairView, Posts,
-    starting::{NodeOf, StartsOnAsk},
+    starting::{NodeOf, Records, StartsOnAsk},
 };
 use desktop_client::{
     ClientIdentity, NodeOrigin, ReadClient,
     signin::{KeptFor, StoredTransport, TokenKey, TokenStore},
 };
 use desktop_decide::{DeviceNode, Holds, KeyStore, RawKey};
-use desktop_keybook::FileKeyBook;
+use desktop_keybook::{FileKeyBook, FileQualification};
 use desktop_pairing::HttpDeviceNode;
 use desktop_words::Words;
 use gpui::{AppContext, Context, Entity, Window};
@@ -44,11 +44,17 @@ pub fn node_of_sign_in(
     })
 }
 
+/// The machine's qualification record in `app_directory`, where the qualification run leaves it. Nothing is opened here.
+pub fn records_in(app_directory: &Path) -> Records {
+    Box::new(FileQualification::at(app_directory))
+}
+
 /// The backend of the page: the key of the pair is opened or made in `store`, named in the book in `book_folder`, at the first
 /// press that asks. Nothing is opened or written here.
 pub fn starting_backend<S, N>(
     store: S,
     book_folder: PathBuf,
+    records: Records,
     node_of: NodeOf<N>,
     holds: Holds,
 ) -> Box<dyn Backend>
@@ -60,6 +66,7 @@ where
     Box::new(StartsOnAsk::new(
         store,
         FileKeyBook::at(book_folder),
+        records,
         node_of,
         holds,
     ))
@@ -87,12 +94,14 @@ fn platform_backend(
     key: &TokenKey,
     holds: &Holds,
 ) -> Option<(NewBackend, desktop_words::PairingSystem)> {
-    let book = book_folder(&crate::preferences::app_directory_of_this_machine()?);
+    let directory = crate::preferences::app_directory_of_this_machine()?;
+    let book = book_folder(&directory);
     let (origin, store, key, holds) = (origin.clone(), store.clone(), key.clone(), holds.clone());
     let new_backend: NewBackend = Box::new(move || {
         starting_backend(
             desktop_cng::CngStore,
             book.clone(),
+            records_in(&directory),
             node_of_sign_in(&origin, &store, &key),
             holds.clone(),
         )
