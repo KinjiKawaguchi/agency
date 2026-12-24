@@ -218,7 +218,7 @@ under it; at 10 both need under 2 GB and under a minute.
 The proofs run as the jobs `area-proofs-kani / proto-kani (completion)`, `proto-kani (chains)`, `proto-kani (recovery-node)`, `proto-kani (recovery-node-refused)`, `proto-kani (approval)` and `proto-kani (desktop-decide)` of `pr.yml` when a change picks the `kani` area (what the
 proofs read: the protocol crate, the desktop's crate of decisions and the desktop workspace's manifests, the workspace's `Cargo.toml` and `Cargo.lock`, `.cargo/config.toml`, their groups, their workflow and the
 actions it uses, and a line with `#[kani::proof]` added or removed in any Rust file) or when the pull request is a merge train (`train/...`), and `pr-result` counts them: a proof that fails stops the pull request (agency#2013). The harnesses of a group run in one `cargo kani` on parallel
-threads (`-j 5`, one for each harness of the largest group): the set-up, the install of the verifier and the compile of the crate are paid once for the group, and the job
+threads (`-j 6`, one for each harness of the largest group): the set-up, the install of the verifier and the compile of the crate are paid once for the group, and the job
 lasts as long as its longest harness. `scripts/ci/kani-groups.json` names the crates with harnesses (each with the arguments `cargo kani` builds it with) and the harnesses of each group (each a job of the matrix of `proto-kani.yml`,
 `scripts/test/test_kani_groups.py`). Every job first runs
 `scripts/ci/kani_groups.py check`, which fails unless every `#[kani::proof]` the repository tracks is in a crate the file names, and each crate's groups name exactly the harnesses it writes, each once (agency#3701), so a new
@@ -244,9 +244,10 @@ the set-up, the install and the compile of the crate, whatever it proves (the la
 | `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` | 47 s | 12 s | 59 s |
 | `completion_requires_a_valid_signature` | 14 s | 5 s | 19 s |
 
-`a_units_key_changes_no_field_of_the_root` and the two expiry harnesses are not in that measurement. They are in
-`completion`, which then holds five: alone on one core the first took 103 to 115 s of solver, and each expiry
-harness under a second, so the job is still as long as `completion_requires_a_valid_signature`.
+`a_units_key_changes_no_field_of_the_root`, the two expiry harnesses and the redeem harness of a claim link are not in that
+measurement. They are in `completion`, which holds six: alone on one core the first took 103 to 115 s of solver, and each
+expiry harness under a second. On a hosted runner, all six side by side, the redeem harness took 223 s,
+`message_completion_binds_body_kind_and_key` 215 s, and the job 290 s.
 
 The build of the crate's dependencies under Kani (`target/kani`, one entry for each week) is kept in a cache that only a run of
 main saves (`.github/actions/cache-on-main`); a job restores it and compiles the crate itself, so that it builds only what the
