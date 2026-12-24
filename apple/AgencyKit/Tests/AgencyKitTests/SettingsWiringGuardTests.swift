@@ -33,6 +33,8 @@ struct SettingsWiringGuardTests {
         ("Shared/Native/SettingsEntry.swift", "SettingsGroups.offering(speed: nodeSpeed, people: orgPeople, history: orgHistory, plugins: pluginsSettings, recoveryKeys: recoveryKeys, account: account)", "the speed, members, history, plugins and recovery key rows are the owner's: left out when the node refuses them, and when there is none (the rule is the model's)"),
         ("Shared/Shell/ShellScreen.swift", "account: SettingsAccount(session.desk),", "the settings are given what the desk's read says of the account"),
         ("Shared/Native/SettingsEntry.swift", "noticeAuthorization: systemNotice.authorization, account: account", "the account's row says what that read says"),
+        ("Shared/Access/AccessSignInFlow.swift", "now: Date())) await didSignIn?()", "every sign-in that makes a token is told, the button's and the one the node asked for"),
+        ("Shared/Native/NativeSession.swift", "signIn.didSignIn = { [weak cache, weak desk] in await cache?.invalidate() desk?.signedIn() }", "a new sign-in may be another account: the cached account and the name read before are dropped"),
         ("Shared/Native/SettingsEntry.swift", "case .account: AccountSettingsPage(account: account)", "the account's row is the account's own screen"),
         ("Shared/Native/SettingsEntry.swift", ".task { await orgPeople?.refresh() }", "the node is asked for the people of the orgs whose root it holds once the settings open"),
         ("Shared/Native/SettingsEntry.swift", "people: SettingsPeople(orgPeople)", "the members row says the counts from what the node answered"),

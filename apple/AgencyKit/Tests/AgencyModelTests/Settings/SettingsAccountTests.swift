@@ -71,4 +71,16 @@ extension DeskStoreTests {
         await store.refresh()
         #expect(SettingsAccount(store) == .named(me.account.label))
     }
+
+    @Test("a new sign-in forgets the name, which may have been another account's: a read that then fails says so, and not the earlier name")
+    func accountAfterSignIn() async {
+        let store = makeStore()
+        await store.refresh()
+        #expect(SettingsAccount(store).name != nil)
+        store.signedIn()
+        #expect(SettingsAccount(store) == .unread)
+        source.set(me: .failure(NodeError.http(status: 500, message: nil)))
+        await store.refresh()
+        #expect(SettingsAccount(store) == .unreadable)
+    }
 }

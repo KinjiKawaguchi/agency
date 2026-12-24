@@ -134,6 +134,9 @@ public final class DeskStore {
         }
     }
 
+    /// A sign-in succeeded. It may be as another account of the node, so the name read before may not be this one's: the next read says it.
+    public func signedIn() { accountLabel = nil }
+
     /// Whether the last read that finished failed, wholly (the account, the sign-in) or in part (a team that could not be
     /// read, so the number is not the whole desk). Set when a read fails and cleared when one finishes without a
     /// failure; a read under way leaves it as it was, so a place that shows the number (the Mac's menu bar) does not
@@ -200,10 +203,11 @@ public final class DeskStore {
         defer { isReading = false }
         do {
             let me = try await source.me()
+            // Before anything else is awaited, so that a sign-in made meanwhile is not followed by the name read before it.
+            accountLabel = me.account.label
             recoveries = RecoveryNotice.all(in: me.orgs)
             rootChanges = RootChangeNotice(me: me, names: await heldChangeNames(for: me))
             standing = Standing(me: me)
-            accountLabel = me.account.label
             let keys = Set(me.orgs.flatMap { org in org.teams.map { "\(org.id)/\($0.id)" } })
             var snapshots: [(key: String, result: Result<TeamSnapshot, Error>)] = []
             // Each team is shown as soon as it answers, so one that is not ready does not hold back the others.
