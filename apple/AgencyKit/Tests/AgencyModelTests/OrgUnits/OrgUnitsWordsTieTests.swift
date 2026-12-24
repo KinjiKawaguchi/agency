@@ -24,6 +24,9 @@ struct OrgUnitsWordsTieTests {
             ("what", [], W.what),
             ("oldNode.title", [], W.oldNodeTitle),
             ("oldNode.text", [], W.oldNodeText),
+            ("notJoined", [], W.notJoined),
+            ("seatLabel", ["Frank"], W.seatLabel("Frank")),
+            ("seatsCount", ["3"], W.seatsCount(3)),
         ]
     }
 
