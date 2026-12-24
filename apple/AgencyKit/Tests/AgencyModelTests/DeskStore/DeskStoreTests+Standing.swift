@@ -92,6 +92,23 @@ extension DeskStoreTests {
         #expect(store.rootChanges == nil, "the node no longer says it waits: signed or dropped")
     }
 
+    @Test("a held change may be approved once the node lists heldApprovals, whether that is said before or after the account is read")
+    func heldApprovalsByCapability() async throws {
+        let json = #"{"account":{"fingerprint":"x","id":"alice","label":"A"},"funding":[],"orgs":[],"rootChanges":[{"id":"h","org":"acme","receivedAt":"t","kind":"addMember","member":"carol","label":"Carol"}]}"#
+        source.set(me: .success(try JSONDecoder().decode(Me.self, from: Data(json.utf8))))
+        let after = makeStore()
+        await after.refresh()
+        #expect(after.signatures.first?.leastCustody == nil, "nothing said it yet")
+        after.nodeSaid(About(capabilities: ["heldApprovals"]))
+        #expect(after.signatures.first?.leastCustody == .hardware)
+        after.nodeSaid(nil)
+        #expect(after.signatures.first?.leastCustody == nil)
+        let before = makeStore()
+        before.nodeSaid(About(capabilities: ["heldApprovals"]))
+        await before.refresh()
+        #expect(before.signatures.first?.leastCustody == .hardware)
+    }
+
     @Test("a read that is cancelled after the account answered keeps the newer list of recoveries")
     func recoveriesKeptWhenCancelledAfterTheAccount() async throws {
         func me(_ recovery: String) throws -> Me {

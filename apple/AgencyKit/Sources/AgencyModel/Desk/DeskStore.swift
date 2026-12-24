@@ -54,7 +54,13 @@ public final class DeskStore {
     /// said last stays when a later read fails.
     public private(set) var recoveries: [RecoveryNotice] = []
     /// What waits for the root key's owner to sign, once the node has said; `nil` when nothing waits or before it answered.
-    public private(set) var rootChanges: RootChangeNotice?
+    public var rootChanges: RootChangeNotice? {
+        held.flatMap { RootChangeNotice(me: $0.me, names: $0.names, listsHeldApprovals: listsHeldApprovals) }
+    }
+    /// The account and the names `rootChanges` is made of, as last read.
+    private var held: (me: Me, names: HeldChangeNames)?
+    /// Whether the home node lists the capability `heldApprovals`, which may be said before or after the account is read.
+    private var listsHeldApprovals = false
     /// What the node says the viewer is (a member it hosts, or anyone else), once it has said: it decides which screens are offered. A
     /// store made for the same node and account as one that had been told (after a key reset) starts from what that one knew, until the
     /// node says it again; otherwise it starts as `loading`.
@@ -85,8 +91,11 @@ public final class DeskStore {
     /// which says the same as plain text, otherwise (and until the node has said what it has).
     public private(set) var listsRichRequests = false
 
-    /// What the node said of itself (`nil` while it has not): sets whether the explanations it serves are drawn.
-    public func nodeSaid(_ about: About?) { listsRichRequests = about?.has(.richRequests) ?? false }
+    /// What the node said of itself (`nil` while it has not): sets whether the explanations it serves are drawn, and whether a held change may be approved from here.
+    public func nodeSaid(_ about: About?) {
+        listsRichRequests = about?.has(.richRequests) ?? false
+        listsHeldApprovals = about?.has(.heldApprovals) ?? false
+    }
 
     /// The explanation of a request as far as the node lists the capability for it: none from a node that does not.
     public func explanation(of item: DeskItem) -> Explanation? { listsRichRequests ? item.request.explanation : nil }
@@ -206,7 +215,7 @@ public final class DeskStore {
             // Before anything else is awaited, so that a sign-in made meanwhile is not followed by the name read before it.
             accountLabel = me.account.label
             recoveries = RecoveryNotice.all(in: me.orgs)
-            rootChanges = RootChangeNotice(me: me, names: await heldChangeNames(for: me))
+            held = (me: me, names: await heldChangeNames(for: me))
             standing = Standing(me: me)
             let keys = Set(me.orgs.flatMap { org in org.teams.map { "\(org.id)/\($0.id)" } })
             var snapshots: [(key: String, result: Result<TeamSnapshot, Error>)] = []

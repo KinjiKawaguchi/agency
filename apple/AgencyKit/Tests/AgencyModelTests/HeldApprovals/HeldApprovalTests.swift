@@ -149,13 +149,16 @@ struct HeldApprovalRulesTests {
         #expect(!HeldApprovalRules.canApprove(with: .hardware, needing: .unknown))
     }
 
-    @Test("a change says what it needs only when the root's node takes approvals")
+    @Test("a change says what it needs when the node says it takes approvals, in the account or by the capability, and never to a member it hosts")
     func offeredByTheNode() {
-        func item(_ extra: String) -> RootChangeNotice.Item? {
+        func item(_ extra: String, listed: Bool = false) -> RootChangeNotice.Item? {
             let text = #"{"account":{"id":"alice","label":"A","fingerprint":"f"},"funding":[],"orgs":[]\#(extra),"rootChanges":[{"id":"h","org":"acme","receivedAt":"t","kind":"addMember","member":"carol","label":"Carol"}]}"#
-            return RootChangeNotice(me: try! JSONDecoder().decode(Me.self, from: Data(text.utf8)))?.items.first
+            return RootChangeNotice(me: try! JSONDecoder().decode(Me.self, from: Data(text.utf8)), listsHeldApprovals: listed)?.items.first
         }
         #expect(item(#","rootApprovals":[]"#)?.leastCustody == .hardware && item("")?.leastCustody == nil)
+        #expect(item("", listed: true)?.leastCustody == .hardware)
+        let guest = #","guest":{"member":"erin","org":"acme"}"#
+        #expect(item(guest, listed: true)?.leastCustody == nil && item(guest + #","rootApprovals":[]"#)?.leastCustody == nil)
     }
 }
 
