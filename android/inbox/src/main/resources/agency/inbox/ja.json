@@ -97,6 +97,7 @@
   "decided.resend": "再送信",
   "decided.discard": "破棄",
   "decided.discardNote": "破棄すると、書いた内容つきでリクエストが一覧に戻ります。",
+  "decided.discardWordsNote": "破棄すると、書いた内容が戻ります。",
   "decided.retryingNow": "まだ送れていません。まもなく再送します。",
   "decided.refusedLead": "ノードが決定を受け付けませんでした。",
   "decided.expired": "署名から 7 日を過ぎています。破棄して、もう一度決めてください。",
