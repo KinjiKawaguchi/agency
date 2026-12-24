@@ -158,12 +158,16 @@ public struct DeskDraft: Codable, Equatable, Sendable {
 
     public var isEmpty: Bool { text.isEmpty && optionKey == nil && place == nil }
 
-    /// This draft, given back by the outbox, with what was written on the item since: its words go in front of the new ones, and the option and the place picked since
-    /// stay. New words are not put under the place of the ones given back.
+    /// This draft, given back by the outbox, with what was written on the item since: its words go in front of the new ones, and the option picked since stays. A place
+    /// is kept only where it is true of all the words: of two sets of words, the one both are about; else the one picked since, or this one's.
     func keeping(_ since: DeskDraft) -> DeskDraft {
         let hasNewWords = !since.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let both = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? since.text : "\(text)\n\n\(since.text)"
-        return DeskDraft(text: hasNewWords ? both : text, optionKey: since.optionKey ?? optionKey, place: since.place ?? (hasNewWords ? nil : place))
+        let hasKeptWords = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let picked = since.place ?? (hasNewWords ? nil : place)
+        let both = hasKeptWords ? "\(text)\n\n\(since.text)" : since.text
+        return DeskDraft(
+            text: hasNewWords ? both : text, optionKey: since.optionKey ?? optionKey,
+            place: hasNewWords && hasKeptWords && since.place != place ? nil : picked)
     }
 
     /// What is signed, shown back and counted for this draft: the words, with the line of their place first when they are about one.

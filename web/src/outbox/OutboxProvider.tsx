@@ -30,7 +30,7 @@ export interface Outbox {
   settle: (ids: readonly string[]) => void
   /** Sends a kept decision again, the same envelope, at once. */
   sendAgain: (id: string) => void
-  /** Gives up a decision that has not been taken: the request comes back on the pile, and the desk is told so that it can give the draft back. */
+  /** Gives up a decision that stopped: the request comes back on the pile, and the desk is told so that it can give the draft back. */
   discard: (id: string) => void
   onDiscard: (listener: (entry: OutboxEntry) => void) => () => void
 }
@@ -50,7 +50,7 @@ const failureOf = (error: unknown): Parameters<typeof classify>[0] => {
 
 /**
  * Keeps the decisions the owner made until the node has taken them, and sends them: one in flight at a time for each, three at once,
- * tried again after 5 seconds, 15 seconds, a minute, 5 minutes and every 5 minutes, or at once when the owner says so; stopped for a refusal
+ * tried again after 5 seconds, 15 seconds, a minute, 5 minutes and every 5 minutes, or at once when the owner says so; an answer waits for the one kept before it on the same request; stopped for a refusal
  * that will not change; paused while the sign-in is gone. They are kept in the browser (a reload resumes them) and never dropped before
  * the node says it took one: every 2xx is "taken". A request stays off the pile while its decision is kept here or queued at the node.
  */
@@ -192,9 +192,11 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
         wake()
       },
       discard: (id) => {
+        // Only one that stopped is given up: one under way may still reach the node, and letting it go would send the answer behind it beside it.
         const found = entriesRef.current.find((one) => one.id === id)
+        if (found?.phase !== 'failed') return
         update(id, () => undefined)
-        if (found !== undefined) listeners.current.forEach((listener) => listener(found))
+        listeners.current.forEach((listener) => listener(found))
       },
       onDiscard: (listener) => {
         listeners.current.add(listener)
