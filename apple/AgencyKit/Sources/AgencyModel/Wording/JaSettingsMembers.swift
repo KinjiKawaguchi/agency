@@ -31,5 +31,35 @@ extension Ja.Settings {
         public static func heldOrgs(_ names: [String]) -> String { names.joined(separator: names.count == 2 ? " と " : "、") }
 
         public static let unreadable = "読み込めません。"
+
+        public static let claimsHeading = "承認待ち"
+        public static let claimCode = "相手の画面の照合コード"
+        public static let claimConfirm = "承認する"
+        public static let claimReject = "断る"
+        public static let claimFailed = "送れませんでした。"
+        public static let claimsUnread = "承認待ちを読み込めませんでした。"
+        public static let claimsRetry = "もう一度試す"
+        public static let waitsForKey = "組織の鍵の署名待ち"
+        public static let askingOnMac = "Mac で確認してください"
+
+        public static let seatsHeading = "まだ参加していない人"
+        public static let noSeats = "まだ参加していない人はいません。"
+
+        public static let makeLink = "招待リンクを作成する"
+        public static let linkEmail = "メールアドレス"
+        public static let linkCopy = "コピー"
+        public static let linkClose = "閉じる"
+        public static let linkLocalOnly = "このリンクは、ノードのあるマシンでだけ開けます。"
+        public static let linkFailed = "作成できませんでした。"
+
+        /// The words of the node's refusal of an address, by its code; a code with no words of its own says that no link was made.
+        public static func linkRefused(code: String) -> String {
+            switch code {
+            case "claimEmailIsOwner": "そのアドレスは、ノードの管理者のアドレスです。"
+            case "claimEmailIsGuest": "そのアドレスは、すでにゲストとして登録されています。"
+            case "invalid": "メールアドレスの形ではありません。"
+            default: linkFailed
+            }
+        }
     }
 }

@@ -23,16 +23,28 @@ public struct OrgPeople: Equatable, Sendable, Identifiable {
     public let agentCount: Int?
     /// Which of the people is the viewer, as the chart places the account; `nil` when the chart says none.
     public let viewerId: String?
+    /// The seats no one has taken.
+    public let seats: [OpenSeat]
+    /// The changes that wait for the root key, as the node lists them.
+    public let held: [RootChangeRef]
+    /// Whether the node makes claim links for the open seats.
+    public let canInvite: Bool
 
     public var id: String { org }
 
-    public init(org: String, orgLabel: String, people: [OrgPerson], hostingAccounts: [OrgHostingAccount], agentCount: Int?, viewerId: String?) {
+    public init(
+        org: String, orgLabel: String, people: [OrgPerson], hostingAccounts: [OrgHostingAccount], agentCount: Int?, viewerId: String?,
+        seats: [OpenSeat] = [], held: [RootChangeRef] = [], canInvite: Bool = false
+    ) {
         self.org = org
         self.orgLabel = orgLabel
         self.people = people
         self.hostingAccounts = hostingAccounts
         self.agentCount = agentCount
         self.viewerId = viewerId
+        self.seats = seats
+        self.held = held
+        self.canInvite = canInvite
     }
 }
 
@@ -50,7 +62,11 @@ public final class OrgPeopleStore {
     public private(set) var readings: [OrgPeopleReading] = []
     /// The names of the offered orgs, in the order of `readings`: what this node holds, as the page says of it.
     public private(set) var heldOrgs: [String] = []
+    /// How many times each org's people were read whole: what was sent before the last of them is in it.
+    public private(set) var reads: [String: Int] = [:]
     @ObservationIgnored private var byOrg: [String: OrgPeopleReading] = [:]
+    /// The refresh that was started last, which alone is shown: an earlier one that answers after it holds older answers.
+    @ObservationIgnored private var newest = 0
     @ObservationIgnored private let source: any OrgPeopleSource
 
     public init(source: any OrgPeopleSource) {
@@ -68,19 +84,25 @@ public final class OrgPeopleStore {
 
     /// The orgs that are read, which are the ones this node holds the root of.
     func refresh(orgs candidates: [OrgRef]) async {
+        newest += 1
+        let mine = newest
         var offered: [OrgRef] = []
         var latest = byOrg
+        var whole: [String] = []
         for candidate in candidates where candidate.isRoot {
             switch await read(candidate) {
             case .cancelled: return
             case .notTheViewers: latest[candidate.id] = nil
             case .reading(let reading):
                 offered.append(candidate)
+                if reading.whole != nil { whole.append(candidate.id) }
                 // What is on screen for an org stays when a refresh fails.
                 if latest[candidate.id]?.whole != nil, reading.whole == nil { continue }
                 latest[candidate.id] = reading
             }
         }
+        guard mine == newest else { return }
+        for org in whole { reads[org, default: 0] += 1 }
         byOrg = latest
         readings = offered.compactMap { latest[$0.id] }
         heldOrgs = offered.map(\.label)
@@ -98,7 +120,8 @@ public final class OrgPeopleStore {
             let chart = await chartOf(candidate.id)
             let agents = chart.flatMap { $0.isInUnits ? $0.members.filter { $0.kind == .agent }.count : nil }
             return .reading(.complete(OrgPeople(
-                org: candidate.id, orgLabel: candidate.label, people: answer.members, hostingAccounts: answer.nodes, agentCount: agents, viewerId: chart?.viewer
+                org: candidate.id, orgLabel: candidate.label, people: answer.members, hostingAccounts: answer.nodes, agentCount: agents, viewerId: chart?.viewer,
+                seats: answer.seats, held: answer.held, canInvite: answer.canInvite
             )))
         } catch NodeError.http(403, _) {
             return .notTheViewers
