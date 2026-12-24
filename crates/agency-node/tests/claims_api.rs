@@ -616,3 +616,88 @@ async fn the_owners_list_of_claims_fails_while_a_link_cannot_be_read_and_is_no_s
     assert_eq!(status, 500, "{answer}");
     assert!(answer["error"].as_str().unwrap().contains("could not be read"), "{answer}");
 }
+
+fn add_daves_seat(alice: &Running) {
+    let seat = Seat::new(id("dave"), "Dave (finance)").with_relays(vec![id("alice")]);
+    seats::add_seat(&alice.node, &id("acme"), seat).unwrap();
+}
+
+const LINK_PATH: &str = "/api/orgs/acme/seats/dave/claim-link";
+
+fn link_count(running: &Running) -> usize {
+    running.node.store().claims().unwrap().len()
+}
+
+#[tokio::test]
+async fn a_link_made_over_the_client_api_claims_the_seat() {
+    let (alice, _) = with_guest().await;
+    add_daves_seat(&alice);
+    let body = json!({ "email": " Dave@Example.com " });
+    let (status, made) = owner(&alice, Method::POST, LINK_PATH, Some(body)).await;
+    assert_eq!(status, 200, "{made}");
+    assert_eq!(made["email"], DAVE);
+    assert_eq!(made["localOnly"], false);
+    let link = made["link"].as_str().unwrap();
+    let start = format!("https://{PUBLIC_HOST}/claim#code=");
+    let code = link.strip_prefix(&start).unwrap_or_else(|| panic!("{link}"));
+    let redeem = json!({
+        "code": code,
+        "publicKey": phone().public().encoded(),
+        "label": "Firefox on Windows",
+    });
+    let (status, claim) = call(&alice, Method::POST, "/api/claim", DAVE, Some(redeem), true).await;
+    assert_eq!(status, 200, "{claim}");
+    assert_eq!(claim["state"], "waiting");
+}
+
+#[tokio::test]
+async fn only_the_owner_with_the_write_token_makes_a_link() {
+    let (alice, _) = with_guest().await;
+    add_daves_seat(&alice);
+    for (who, email, with_token) in [
+        ("a guest", CAROL, true),
+        ("another sign-in", DAVE, true),
+        ("the owner without the write token", OWNER, false),
+    ] {
+        let body = Some(json!({ "email": DAVE }));
+        let (status, answer) = call(&alice, Method::POST, LINK_PATH, email, body, with_token).await;
+        assert_eq!(status, 403, "{who}: {answer}");
+    }
+    assert_eq!(link_count(&alice), 0, "no link was made");
+}
+
+#[tokio::test]
+async fn a_node_without_the_root_key_neither_offers_nor_makes_a_link() {
+    let (alice, _) = common::alice().await;
+    add_daves_seat(&alice);
+    let bob = common::joined_bob(&alice).await;
+    let members = "/api/orgs/acme/members";
+    let (status, people) = common::body(common::get(&alice, members).send().await.unwrap()).await;
+    assert_eq!((status.as_u16(), &people["canInvite"]), (200, &json!(true)), "{people}");
+    let (status, people) = common::body(common::get(&bob, members).send().await.unwrap()).await;
+    assert_eq!(status.as_u16(), 200, "{people}");
+    assert!(people.get("canInvite").is_none(), "{people}");
+    let request = common::post(&bob, LINK_PATH, &json!({ "email": DAVE })).header("x-agency-token", TOKEN);
+    let (status, answer) = common::body(request.send().await.unwrap()).await;
+    assert_eq!(status.as_u16(), 403, "{answer}");
+    assert_eq!(link_count(&bob), 0);
+}
+
+#[tokio::test]
+async fn a_refused_address_says_why_by_its_code() {
+    let (alice, _) = with_guest().await;
+    add_daves_seat(&alice);
+    for (email, status, code) in [
+        (OWNER, 409, "claimEmailIsOwner"),
+        (CAROL, 409, "claimEmailIsGuest"),
+        ("no-at-sign", 400, "invalid"),
+    ] {
+        let body = Some(json!({ "email": email }));
+        let (got, answer) = owner(&alice, Method::POST, LINK_PATH, body).await;
+        assert_eq!((got, answer["code"].as_str()), (status, Some(code)), "{answer}");
+    }
+    let no_seat = "/api/orgs/acme/seats/nobody/claim-link";
+    let (status, _) = owner(&alice, Method::POST, no_seat, Some(json!({ "email": DAVE }))).await;
+    assert_eq!(status, 404);
+    assert_eq!(link_count(&alice), 0);
+}

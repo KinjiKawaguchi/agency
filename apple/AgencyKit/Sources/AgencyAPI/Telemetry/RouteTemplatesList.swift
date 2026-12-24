@@ -51,6 +51,7 @@ extension RouteTemplates {
         "POST /api/orgs/{org}/kpis",
         "POST /api/orgs/{org}/outcomes/observations",
         "POST /api/orgs/{org}/root-changes/{id}/approve",
+        "POST /api/orgs/{org}/seats/{seat}/claim-link",
         "POST /api/orgs/{org}/teams/{team}/conversations/{target}/read",
         "POST /api/orgs/{org}/teams/{team}/envelopes",
         "POST /api/orgs/{org}/teams/{team}/messages",

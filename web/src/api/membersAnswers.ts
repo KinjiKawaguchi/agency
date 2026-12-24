@@ -1,5 +1,5 @@
-// The members answer comes from the node and is read once, here, before a screen sees it: every list is there (the node leaves out only `held`
-// and what a member has no use for), a role and a key kind are ones the screen knows how to say, and an id or a label that is not text refuses the
+// The members answer comes from the node and is read once, here, before a screen sees it: every list is there (the node leaves out only `held`,
+// `canInvite` and what a member has no use for), a role and a key kind are ones the screen knows how to say, and an id or a label that is not text refuses the
 // whole answer, so that a screen never draws a person it cannot name. The node never sends an address or a key; nothing here reads one.
 import { printable } from '../shared/printable'
 import type { KeyKind, MemberDevice, OrgMember, OrgMembers, OrgNodeAccount, OrgParty, RootChangeRef } from './clientApi'
@@ -97,6 +97,7 @@ function heldOf(raw: unknown): RootChangeRef {
 
 export function readMembers(raw: unknown): OrgMembers {
   const given = asObject(raw)
+  if (given.canInvite !== undefined && typeof given.canInvite !== 'boolean') throw new MalformedAnswer('claim link flag')
   return {
     org: text(given.org, 'org'),
     members: asList(given.members, 'members').map(memberOf),
@@ -104,5 +105,6 @@ export function readMembers(raw: unknown): OrgMembers {
     seats: asList(given.seats, 'seats').map(partyOf),
     externals: asList(given.externals, 'externals').map(partyOf),
     ...(given.held === undefined ? {} : { held: asList(given.held, 'held changes').map(heldOf) }),
+    ...(given.canInvite === undefined ? {} : { canInvite: given.canInvite }),
   }
 }

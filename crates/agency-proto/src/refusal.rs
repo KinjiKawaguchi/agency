@@ -73,6 +73,10 @@ pub enum RefusalCode {
     DeviceKeyRevoked,
     /// The team's current version places it on another node than this one, which held it before.
     TeamMovedAway,
+    /// A claim link was asked for the node owner's own address.
+    ClaimEmailIsOwner,
+    /// A claim link was asked for an address that is a guest already.
+    ClaimEmailIsGuest,
 }
 
 impl RefusalCode {
@@ -106,6 +110,8 @@ impl RefusalCode {
         Self::TargetMissing,
         Self::DeviceKeyRevoked,
         Self::TeamMovedAway,
+        Self::ClaimEmailIsOwner,
+        Self::ClaimEmailIsGuest,
     ];
 
     /// The HTTP status this code goes with: 400 for the codes of an input the node cannot take, 401 for those of a
@@ -137,7 +143,9 @@ impl RefusalCode {
             | Self::TargetsFull
             | Self::TargetMissing
             | Self::DeviceKeyRevoked
-            | Self::TeamMovedAway => 409,
+            | Self::TeamMovedAway
+            | Self::ClaimEmailIsOwner
+            | Self::ClaimEmailIsGuest => 409,
         }
     }
 
@@ -182,6 +190,8 @@ impl RefusalCode {
             Self::TargetMissing => "targetMissing",
             Self::DeviceKeyRevoked => "deviceKeyRevoked",
             Self::TeamMovedAway => "teamMovedAway",
+            Self::ClaimEmailIsOwner => "claimEmailIsOwner",
+            Self::ClaimEmailIsGuest => "claimEmailIsGuest",
         }
     }
 
