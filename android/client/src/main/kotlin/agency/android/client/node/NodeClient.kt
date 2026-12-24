@@ -5,6 +5,8 @@ import agency.android.client.inbox.explanation.PAGE_LIBRARY_LIMIT_BYTES
 import agency.android.client.inbox.explanation.PageLibraryClient
 import agency.android.client.held.HeldApprovalClient
 import agency.android.client.held.HeldApprovals
+import agency.android.client.organization.claims.SeatClaims
+import agency.android.client.organization.claims.SeatClaimsClient
 import agency.android.client.inbox.explanation.withoutPage
 import agency.android.client.metrics.METRICS_PERIODS
 import agency.android.client.metrics.MetricsRead
@@ -125,6 +127,9 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
 
     private val pluginsDenied = java.util.concurrent.atomic.AtomicBoolean(false)
     private fun deniedPlugins(): PluginListRead { pluginsDenied.set(true); return PluginListRead.Denied }
+
+    /** The owner's claim links and the claims that wait, bound to the admitted account; recreate it when admission changes. */
+    fun seatClaims(): SeatClaims = SeatClaimsClient(me(), { path -> transport.exchange(path, headers, null) }, writeChannel())
 
     /** Turns a plugin on or off, bound to the admitted account; recreate it when admission changes. */
     fun pluginSwitches(): PluginSwitches = PluginSwitchClient(me(), writeChannel())

@@ -33,7 +33,8 @@ internal fun readPeople(body: String, org: String): OrgPeople {
     requireNode(held.map { it.id }.distinct().size == held.size)
     val nodes = if (raw.present("nodes")) raw.list("nodes", MOST_MEMBERS).map(::hostingAccount) else emptyList()
     requireNode(nodes.map { it.id }.distinct().size == nodes.size)
-    return OrgPeople(org, members, seats, externals, held, nodes)
+    val canInvite = raw.present("canInvite") && raw.boolean("canInvite")
+    return OrgPeople(org, members, seats, externals, held, nodes, canInvite = canInvite)
 }
 
 private fun hostingAccount(element: JsonElement): MemberNode {

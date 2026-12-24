@@ -33,6 +33,10 @@ internal val WRITE_ROUTES: List<WriteRoute> = listOf(
     WriteRoute(HttpMethod.POST, ::isTalkCustodyPath),
     // A number of a KPI entered for a day (organization.outcomes).
     WriteRoute(HttpMethod.POST, ::isObservationPath),
+    // A seat's claim link made, and a waiting claim confirmed or refused by the owner (organization.claims).
+    WriteRoute(HttpMethod.POST, ::isClaimLinkPath),
+    WriteRoute(HttpMethod.POST, ::isClaimConfirmPath),
+    WriteRoute(HttpMethod.POST, ::isClaimRejectPath),
     // A signed decision (inbox) and a signed message of a talk (talk).
     WriteRoute(HttpMethod.POST, form("$TEAM_PATH/envelopes")),
     WriteRoute(HttpMethod.POST, form("$TEAM_PATH/messages")),

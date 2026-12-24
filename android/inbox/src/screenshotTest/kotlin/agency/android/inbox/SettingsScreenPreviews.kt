@@ -1,7 +1,11 @@
 package agency.android.inbox
 
+import agency.android.client.organization.claims.*
+import agency.android.client.organization.members.OrgParty
+import agency.android.client.organization.members.OrgPeople
 import agency.android.client.reading.Reading
 import agency.android.settings.*
+import agency.android.settings.members.*
 import agency.android.talk.TalkWords
 import agency.android.talk.voice.*
 import android.content.res.Configuration
@@ -274,3 +278,46 @@ fun SettingsConfirmRowOpenOff() = Frame {
 fun SettingsConfirmRowOpenOn() = Frame {
     SettingsDetail(confirmRow(true) { agency.android.settings.confirm.ConfirmPane(true, {}, words, Modifier.weight(1f)) }, words, {}, Modifier.widthIn(max = 460.dp))
 }
+
+private fun claim(seat: String, label: String, device: String, code: String) = WaitingClaim("acme.$seat", "acme", seat, label, device, code, shotNow)
+
+private fun claimsOf(vararg waiting: WaitingClaim, outcomes: Map<String, ClaimOutcome> = emptyMap()) = SeatClaimsState(
+    ClaimsRead.Ready(waiting.toList()), emptySet(), outcomes, confirm = {}, reject = {}, retry = {}, makeLink = { _, _, _ -> ClaimWrite.NotKnown },
+)
+
+private val claimPeople = OrgPeople(
+    "acme", emptyList(),
+    listOf("finance" to "経理", "sales" to "営業", "audit" to "監査").map { (id, label) -> OrgParty(id, label, null, emptyList(), emptyList()) },
+    emptyList(),
+    listOf(agency.android.client.organization.members.HeldChange("h2", "take seat audit", shotNow,
+        agency.android.client.held.HeldFields("claimSeat", "acme", "take seat audit", member = "audit", label = "監査", device = "d-8d1402c75ab9"))),
+    canInvite = true,
+)
+
+/** Someone who waits for approval, someone whose approval waits for the root key, and a seat that offers its claim link. */
+@PreviewTest @Preview(name = "phone-light", widthDp = 390, heightDp = 1000, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "phone-dark", widthDp = 390, heightDp = 1000, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_YES) @Composable
+fun SettingsMembersClaims() = Frame {
+    MembersPane(
+        listOf(claimPeople), mapOf("acme" to "Acme"), words, now = { shotNow },
+        claims = claimsOf(
+            claim("sales", "営業", "Windows の Firefox", "3f2a-9c01-77be"), claim("audit", "監査", "iPhone の Safari", "8d14-02c7-5ab9"),
+            outcomes = mapOf("acme.audit" to ClaimOutcome.HELD),
+        ),
+    )
+}
+
+@Composable
+private fun ClaimForm(email: String, came: ClaimWrite<ClaimLink>?) = Frame { ClaimLinkForm("経理", email, came, false, words, {}, {}, {}) }
+
+/** The sheet's form before a link is made. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsClaimLinkAsk() = ClaimForm("carol@example.com", null)
+
+/** The link to copy, once it is made. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsClaimLinkMade() = ClaimForm("", ClaimWrite.Done(ClaimLink("https://acme.example/claim#code=4hT9kQ2mZr8wVb1nXc6yPd", false)))
+
+/** An address the node refused. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsClaimLinkRefused() = ClaimForm("bob@example.com", ClaimWrite.Refused(409, "claimEmailIsGuest"))
