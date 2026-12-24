@@ -247,6 +247,28 @@ class HostDecisionsTest {
         }
     }
 
+    @Test fun answersHeldWhenTheirSignerIsReplacedGoAwayAndTheOrgStaysReady() = runTest {
+        val f = Fixture()
+        val host = f.host(backgroundScope, StandardTestDispatcher(testScheduler))
+        host.restore(); host.refresh(f.node.snapshot)
+        f.node.send = { throw NodeFailure(Failure.TRANSPORT) }
+        val item = checkNotNull(f.node.snapshot.requestItem(f.signing.item.key))
+        for (isComment in listOf(true, false)) {
+            val draft = ItemDraft(item.key, "yes", "Words")
+            host.session.change(host.session.state.open(item).edit(item, draft))
+            host.session.apply(host.session.state.request(item, checkNotNull(item.response(draft, commentOnly = isComment)), true))
+            runCurrent()
+        }
+        assertEquals(2, f.store.entries.size)
+        assertEquals(1, f.node.sent.size)
+        f.node.devices = f.node.devices.copy(orgs = listOf(OrgDevices("acme", listOf(Device("another-id", f.signing.publicKey, "Other")))))
+        host.refresh(f.node.snapshot); runCurrent()
+        assertTrue(host.session.state.recent.isEmpty())
+        assertEquals(setOf("acme"), host.readyOrgs)
+        assertEquals(emptyList<Exception>(), f.problems)
+        assertEquals(1, f.node.sent.size)
+    }
+
     @Test fun aChangedExplanationBeforeSigningAndDisconnectedPromptNeverSend() = runTest {
         val f = Fixture()
         val host = f.host(backgroundScope, StandardTestDispatcher(testScheduler))
