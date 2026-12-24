@@ -19,6 +19,8 @@ struct OpenWireEnumsGuardTests {
             "what the node's check of a version's signature said: a word the app cannot name is no answer about a signature, and an unnamed one must not be drawn as a valid one, so the whole answer is refused, as the web's is (`HistoryEntrySignerTests`)",
         "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:SettingValue":
             "the value of a setting, told by its JSON type (a text, a whole number, lines), not a word of a node's: one of another type fails the attachment that holds it (`PluginsWireTests`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/SeatClaims.swift:ClaimConfirmation":
+            "two answers of one route, told by their fields; an answer of neither shape is refused, never a case (`SeatClaimsWireTests`)",
         "AgencyKit/Sources/AgencyAPI/Wire/TalkCustodyAnswer.swift:TalkCustodyAnswer":
             "two answers of one route, told by their fields; an answer of neither shape is a failed write, never a case (`TalkCustodyWireTests`)",
         "AgencyKit/Sources/AgencyAPI/Wire/UnitBudgetChangeAnswer.swift:UnitBudgetChangeAnswer":
