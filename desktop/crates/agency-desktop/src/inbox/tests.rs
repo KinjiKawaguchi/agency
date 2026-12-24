@@ -48,7 +48,7 @@ pub(super) fn inbox(mine: Vec<&'static str>) -> Answer {
     }
 }
 
-struct Node(Answer);
+pub(super) struct Node(pub(super) Answer);
 
 impl ReadTransport for Node {
     fn get(&self, route: &ReadRoute, _: &ClientIdentity) -> Result<ReadResponse> {
@@ -143,11 +143,11 @@ impl ReadTransport for Node {
 }
 
 pub(super) struct Harness<'a> {
-    account: AccountKey,
+    pub(super) account: AccountKey,
     pub(super) view: Entity<InboxView>,
     pub(super) visual: &'a mut VisualTestContext,
-    answer: Arc<Mutex<Answer>>,
-    calls: Arc<AtomicUsize>,
+    pub(super) answer: Arc<Mutex<Answer>>,
+    pub(super) calls: Arc<AtomicUsize>,
 }
 
 impl Harness<'_> {
