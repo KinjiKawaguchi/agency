@@ -71,6 +71,7 @@ struct WireType: Sendable {
         WireType(DeviceChangeResult.self, fixtures: ["client/device-change-result", "client/device-change-result-queued"]),
         WireType(HeldApprovalTerms.self, fixtures: [WireType.heldApprovalTerms]),
         WireType(HeldApproved.self, fixtures: [#"{"org":"acme","version":3}"#]),
+        WireType(TalkCustodyAnswer.self, fixtures: [#"{"org":"acme","team":"dev","version":3}"#, #"{"pending":"h-1","message":"waits"}"#]),
         WireType(Session.self, fixtures: ["client/session"]),
         WireType(About.self, fixtures: ["about.sample"]),
         WireType(RegisteredPushToken.self, fixtures: ["client/push-token"]),

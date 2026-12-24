@@ -264,7 +264,7 @@ struct UnitsPage: View {
                 let teams = UnitSubtree.teamsUnder(unit.id, org: org, in: tree)
                 UnitStateTab(
                     participants: UnitParticipants.make(teams: teams) { store.teamRead(org: $0.org, team: $0.team) }, plugins: pluginsScope(org: org, unit: unit.id, tree: tree),
-                    talk: talk, onTryAgain: { Task { await store.refresh() } }
+                    custody: custodyScope(org: org, unit: unit), talk: talk, onTryAgain: { Task { await store.refresh() } }
                 )
             }
         case .tasks:
@@ -286,6 +286,12 @@ struct UnitsPage: View {
     /// The plugins of a unit, with the names of the org's units for where one is attached.
     private func pluginsScope(org: String, unit: String, tree: UnitTree) -> PluginsScope? {
         plugins.map { store in PluginsScope(store: store, org: org, unit: unit, label: { tree.units[$0]?.label ?? $0 }) }
+    }
+
+    /// Who may write to the unit's team: only for a unit that is a team, in an org whose root key this node holds. A team's id is its unit's.
+    private func custodyScope(org: String, unit: ChartUnit) -> TalkCustodyScope? {
+        guard let custody = unitPage.talkCustody, let team = unit.team, store.orgs.contains(where: { $0.id == org && $0.isRoot }) else { return nil }
+        return TalkCustodyScope(store: custody, org: org, team: unit.id, custody: team.talkCustody) { Task { await store.refresh() } }
     }
 
     /// A unit of the tree was chosen: nothing opened from a member's page stays open beside it.
