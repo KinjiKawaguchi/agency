@@ -160,6 +160,8 @@ struct MemoryRootKeysState {
     signed: usize,
     /// Stands for a keychain: signing asks for presence, and each prompt's words are kept.
     is_asking: bool,
+    is_prompting_on_screen: bool,
+    gate: Option<std::sync::mpsc::Receiver<()>>,
     prompts: Vec<String>,
     is_needing_recovery: bool,
     /// Stands for a locked keychain: it may hold the keys but says nothing for sure, and signs nothing.
@@ -223,6 +225,18 @@ impl MemoryRootKeys {
     /// The keys moved into an archive so far, with each archive's name.
     pub fn archived(&self) -> Vec<(String, agency_proto::PublicKey)> {
         self.state.lock().unwrap().archived.clone()
+    }
+
+    /// Whether it can ask on the screen, as a keychain does.
+    pub fn prompt_on_screen(&self, is_prompting: bool) {
+        self.state.lock().unwrap().is_prompting_on_screen = is_prompting;
+    }
+
+    /// Keeps the next prompt on the screen until something is sent to what this answers (ten seconds at most).
+    pub fn hold_next_prompt(&self) -> std::sync::mpsc::Sender<()> {
+        let (answer, gate) = std::sync::mpsc::channel();
+        self.state.lock().unwrap().gate = Some(gate);
+        answer
     }
 
     /// The words of each presence prompt so far.
@@ -300,6 +314,38 @@ impl agency_core::ports::RootKeys for MemoryRootKeys {
 
     fn needs_presence(&self) -> bool {
         self.state.lock().unwrap().is_asking
+    }
+
+    fn prompts_on_screen(&self) -> bool {
+        self.state.lock().unwrap().is_prompting_on_screen
+    }
+
+    fn ask(
+        &self,
+        org: &agency_proto::Id,
+        key: &agency_proto::PublicKey,
+        purpose: &str,
+    ) -> Result<agency_core::ports::AllowedSigner, String> {
+        let gate = {
+            let mut state = self.state.lock().unwrap();
+            state.prompts.push(purpose.to_owned());
+            state.gate.take()
+        };
+        if let Some(gate) = gate {
+            gate.recv_timeout(std::time::Duration::from_secs(10))
+                .map_err(|_| "nobody answered the prompt".to_owned())?;
+        }
+        let state = self.state.lock().unwrap();
+        if state.is_refusing {
+            return Err("the owner did not confirm".into());
+        }
+        let secret = state
+            .keys
+            .iter()
+            .find(|(one, kept)| one == org && &kept.public() == key)
+            .map(|(_, kept)| agency_proto::AccountKey::from_seed(kept.seed()))
+            .ok_or_else(|| format!("no root key of {org} here"))?;
+        Ok(Box::new(move |message: &[u8]| Ok(secret.sign(message))))
     }
 
     fn asks_for(&self, _org: &agency_proto::Id, key: &agency_proto::PublicKey) -> bool {
