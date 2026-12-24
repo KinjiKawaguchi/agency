@@ -20,6 +20,7 @@ struct UnitTreeGuardTests {
         ("UnitsPage.swift", "if let seats = UnitSeats.count(in: chart) { SeatCount(count: seats) }", "the count of seats is drawn only where the node says of some"),
         ("UnitTreeView.swift", "case .seat(let seat, let depth): UnitSeatRow(seat: seat, depth: depth)", "a seat's row is drawn, and is handed nothing to open"),
         ("UnitSeatViews.swift", "SeatCircle(diameter: 20) Text(seat.label)", "a seat's row is the dashed circle and the name"),
+        ("UnitSeatViews.swift", ".frame(minHeight: Theme.minTarget) .tooltip(Ja.OrgUnits.notJoined)", "the long press of a seat's row has a target of 44 points"),
         ("UnitSeatViews.swift", ".tooltip(Ja.OrgUnits.notJoined) .accessibilityElement(children: .ignore) .accessibilityLabel(Ja.OrgUnits.seatLabel(seat.label))", "what the circle means is the row's tooltip and what the screen reader says"),
         ("UnitSeatViews.swift", ".tooltip(Ja.OrgUnits.notJoined) .accessibilityElement(children: .ignore) .accessibilityLabel(Ja.OrgUnits.seatsCount(count))", "the count of seats says what it counts in the same two ways"),
         ("UnitsPage.swift", "if !now.insert(unit).inserted { now.remove(unit) }", "a unit that is folded is opened by the same tap"),

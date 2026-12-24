@@ -14,13 +14,14 @@ struct UnitSeatRow: View {
             SeatCircle(diameter: 20)
             Text(seat.label).font(.subheadline).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         }
+        // Before the tooltip, so that the long press has a target of the row's height and not only of the circle's.
+        .frame(minHeight: Theme.minTarget)
         .tooltip(Ja.OrgUnits.notJoined)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Ja.OrgUnits.seatLabel(seat.label))
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, CGFloat(depth) * UnitTreeView.indent + Theme.rowInset + UnitTreeView.foldWidth)
         .padding(.trailing, Theme.rowInset)
-        .frame(minHeight: Theme.minTarget)
     }
 }
 
