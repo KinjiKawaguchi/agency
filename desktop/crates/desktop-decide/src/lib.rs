@@ -13,6 +13,7 @@ mod deciding;
 mod forget;
 mod forget_run;
 mod holds;
+mod kept;
 mod keys;
 mod lifetime;
 mod message;
@@ -32,6 +33,7 @@ pub use forget_run::{
     AccountOrgs, NotForgotten, forget_unheld_pending_key, forget_unheld_retired_key,
 };
 pub use holds::{Hold, Holds};
+pub use kept::{KeptStore, NoKeptStore, NotWritten, post_kept};
 pub use keys::{
     AlreadyKept, KeyBook, KeyRecord, KeyScope, NotABook, NotAnAccountId, NotTheKeyKept, StoredKey,
     StoredPair, is_device_reference,
