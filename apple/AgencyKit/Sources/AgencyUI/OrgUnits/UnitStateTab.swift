@@ -9,6 +9,8 @@ struct UnitStateTab: View {
     let participants: UnitParticipants
     /// The owner's plugins of the unit, with the org and unit they are of and the name of a unit of the org; `nil` draws none.
     var plugins: PluginsScope?
+    /// The owner's say in who may write to the unit's team; `nil` for a unit that is no team or a viewer who holds no root key.
+    var custody: TalkCustodyScope?
     /// "Talk to" on an agent the node says may be written to; `nil` offers none.
     var talk: TalkEntry?
     let onTryAgain: () -> Void
@@ -17,6 +19,7 @@ struct UnitStateTab: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.spacing) {
                 if let plugins { UnitPluginPanels(store: plugins.store, org: plugins.org, unit: plugins.unit, label: plugins.label) }
+                if let custody { UnitTalkCustody(scope: custody) }
                 Text(Ja.UnitState.title).font(.headline)
                 UnitParticipantsView(participants: participants, talk: talk, onTryAgain: onTryAgain)
             }
@@ -25,6 +28,8 @@ struct UnitStateTab: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .polling { if let plugins { await plugins.store.refresh(org: plugins.org, unit: plugins.unit) } }
+        // What waits for the root key is read by org: another org's read starts again.
+        .polling(id: custody?.org) { if let custody { await custody.store.refresh(org: custody.org) } }
     }
 }
 

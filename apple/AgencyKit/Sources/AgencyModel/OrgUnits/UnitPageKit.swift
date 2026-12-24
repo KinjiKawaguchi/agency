@@ -17,10 +17,14 @@ public struct UnitPageKit {
     /// Which version of the org's definition each node holds, which the tree's foot draws; `nil` offers none.
     public let convergence: ConvergenceStore?
 
+    /// The owner's say in who may write to a team's agents, which the 状態 tab draws; `nil` offers none.
+    public let talkCustody: TalkCustodyStore?
+
     public init(
         tickets: TicketsStore, outcomes: OutcomesStore? = nil, budgets: UnitBudgetKit? = nil, plugins: UnitPluginsStore? = nil, activity: ActivityStreamStore? = nil,
-        convergence: ConvergenceStore? = nil
+        convergence: ConvergenceStore? = nil, talkCustody: TalkCustodyStore? = nil
     ) {
+        self.talkCustody = talkCustody
         self.activity = activity
         self.convergence = convergence
         self.tickets = tickets
