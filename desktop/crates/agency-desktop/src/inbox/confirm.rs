@@ -5,7 +5,7 @@ use super::{InboxView, SignInGone};
 use agency_proto::{Envelope, Signed};
 use desktop_components::Prose;
 use desktop_decide::{
-    Confirmation, NoDocument, Notice, Outcome, Prepared, Provider, SendFailure, Signer,
+    Confirmation, NoDocument, Notice, Outcome, Prepared, Provider, SendFailure, Signer, post_kept,
 };
 use desktop_inbox::{ItemKey, RequestDetail};
 use gpui::{Div, div, prelude::*};
@@ -216,9 +216,10 @@ impl InboxView {
         };
         let deliver = ready.deliver.clone();
         let key = key.clone();
-        let answer = cx
-            .background_executor()
-            .spawn(async move { deliver(&document) });
+        let store = self.kept_store.clone();
+        let answer = cx.background_executor().spawn(async move {
+            post_kept(store.as_ref(), &document, |document| deliver(document))
+        });
         cx.spawn(async move |this, cx| {
             let result = answer.await;
             this.update(cx, |this, cx| this.delivered(&key, result, cx))

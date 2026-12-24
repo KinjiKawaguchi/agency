@@ -144,11 +144,16 @@ fn a_read_that_finds_the_decision_queued_takes_the_box_away() {
 }
 
 #[test]
-fn a_kept_decision_stays_while_the_node_holds_one_for_its_request() {
+fn a_kept_decision_stays_while_the_node_holds_another_one_for_its_request() {
     let (decisions, key) = opened(&inbox_where(None));
     let kept = signed(&decisions, &key).unresolved();
-    let after = kept.after_read(inbox_where(Some(queued())).data().unwrap());
+    let other = "02020202020202020202020202020202";
+    let held = inbox_read(Ok(json!({"entries": [entry(other, None, queued())]})));
+    let after = kept.after_read(held.data().unwrap());
     assert!(matches!(stage(&after, &key), Some(Stage::Kept(_))));
+    // The node holds this very envelope: it arrived, and there is nothing to send again.
+    let after = kept.after_read(inbox_where(Some(queued())).data().unwrap());
+    assert_eq!(stage(&after, &key), None);
 }
 
 #[test]

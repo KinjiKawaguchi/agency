@@ -2,7 +2,7 @@
 //! The steps of a decision are `desktop_decide::Deciding`'s; this keeps the boxes, and tells each one what a read of
 //! the inbox found.
 use crate::{Detail, InboxData, ItemKey};
-use agency_proto::EnvelopeId;
+use agency_proto::{Envelope, EnvelopeId, Signed};
 use desktop_client::decision_log::LoggedState;
 use desktop_decide::{Decidable, Deciding, Draft, SendFailure, Stage};
 use std::collections::BTreeMap;
@@ -41,6 +41,19 @@ impl Decisions {
         }
     }
 
+    /// Each request a read lists that has no box gets back the decision kept for it from before: a kept one, sent
+    /// again only when the person says.
+    pub fn restored(&self, kept: &[Signed<Envelope>], data: &InboxData) -> Self {
+        kept.iter().fold(self.clone(), |decisions, document| {
+            match data.answered_by(&document.body) {
+                Some((key, decidable)) if decisions.get(&key).is_none() => {
+                    decisions.with(&key, Deciding::kept(decidable, document.clone()))
+                }
+                _ => decisions,
+            }
+        })
+    }
+
     /// The box of `key` sent a decision that the log held does not know, or no read of the log has succeeded: nothing
     /// says yet what became of it, so the box stays sent when the request is opened again. A comment decides nothing,
     /// so its box is offered again whatever the log holds.
@@ -53,13 +66,13 @@ impl Decisions {
             return false;
         };
         data.log()
-            .and_then(|log| log.state_of(&String::from(id.clone())))
+            .and_then(|log| log.state_of(id.as_str()))
             .is_none()
     }
 
     /// Every box is told what a read of the inbox found of its request. A box that is over (sent, or its request
     /// gone) is dropped once its request is no longer listed. A sent one whose own envelope the log says the team
-    /// refused is empty again: the request is still open.
+    /// refused is empty again: the request is still open. A kept one whose envelope the log knows has its answer.
     pub fn after_read(&self, data: &InboxData) -> Self {
         let boxes = self
             .boxes
@@ -69,18 +82,22 @@ impl Decisions {
                     Some(Detail::Request(detail)) => Some(detail),
                     _ => None,
                 };
-                let is_refused = |id: &EnvelopeId| {
-                    matches!(
-                        data.log()
-                            .and_then(|log| log.state_of(&String::from(id.clone()))),
-                        Some(LoggedState::Refused { .. })
-                    )
-                };
+                let logged = |id: &EnvelopeId| data.log().and_then(|log| log.state_of(id.as_str()));
+                let is_refused =
+                    |id: &EnvelopeId| matches!(logged(id), Some(LoggedState::Refused { .. }));
                 let now = detail.and_then(|detail| detail.decidable());
                 let is_listed = now.is_some();
                 let next = match (deciding.stage(), &now) {
                     (Stage::Sent { id, .. }, Some(now)) if is_refused(id) => {
                         Deciding::new(now.clone(), Draft::default())
+                    }
+                    (Stage::Kept(document), _) if logged(&document.body.id).is_some() => {
+                        let answer = if is_refused(&document.body.id) {
+                            Err(SendFailure::Refused)
+                        } else {
+                            Ok(())
+                        };
+                        deciding.clone().sending().0.sent(answer).read(now)
                     }
                     _ => deciding.clone().read(now),
                 };

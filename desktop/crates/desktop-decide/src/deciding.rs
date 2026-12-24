@@ -83,6 +83,20 @@ impl Deciding {
         }
     }
 
+    /// The box of a request whose decision was kept from before this run: signed, with no final answer known. What was
+    /// written is the envelope's, so a refusal gives it back.
+    pub fn kept(decidable: Decidable, signed: Signed<Envelope>) -> Self {
+        let payload = &signed.body.payload;
+        let draft = Draft {
+            choice: payload.choice.clone(),
+            text: payload.text.clone(),
+        };
+        Self {
+            stage: Stage::Kept(signed),
+            ..Self::new(decidable, draft)
+        }
+    }
+
     pub fn stage(&self) -> &Stage {
         &self.stage
     }
