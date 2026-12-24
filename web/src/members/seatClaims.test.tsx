@@ -76,6 +76,40 @@ describe('who waits for the owner, on the members screen', () => {
     expect(waiting.getByRole('button', { name: 'Refuse' })).toBeInTheDocument()
   })
 
+  const prompted = (screenPrompt: string) => ({ claims: [{ id: 'acme.dan', org: 'acme', seat: 'dan', seatLabel: 'Dan (finance)', deviceLabel: 'Firefox on Windows', pairingCode: '3f2a-9c01-77be', redeemedAt: '2026-11-20T09:00:00Z', screenPrompt }] })
+
+  it('says to look at the Mac while the node asks there, and offers no approval', async () => {
+    open({}, (_request, path) => (path === '/api/claims' ? json(prompted('up')) : undefined))
+    const waiting = await card()
+    expect(waiting.getByText('Check on the Mac')).toBeInTheDocument()
+    expect(waiting.queryByText('Waiting for the root key')).not.toBeInTheDocument()
+    expect(waiting.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+    expect(waiting.getByRole('button', { name: 'Refuse' })).toBeInTheDocument()
+  })
+
+  it('offers the approval of a held claim again where sending it raises the prompt', async () => {
+    const { sent } = open({}, (_request, path) => (path === '/api/claims' ? json(prompted('ready')) : undefined))
+    const waiting = await card()
+    expect(waiting.getByText('Waiting for the root key')).toBeInTheDocument()
+    await userEvent.click(waiting.getByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(sent).toEqual([{ path: '/api/claims/acme.dan/confirm', body: { pairingCode: '3f2a-9c01-77be' } }]))
+  })
+
+  it('reads the claims again while the prompt is up, and the people once the claim is gone', async () => {
+    let claimReads = 0
+    let peopleReads = 0
+    open({}, (_request, path) => {
+      if (path.endsWith('/members')) peopleReads += 1
+      if (path !== '/api/claims') return undefined
+      claimReads += 1
+      return json(claimReads < 2 ? prompted('up') : { claims: [] })
+    })
+    await card()
+    const before = peopleReads
+    await waitFor(() => expect(screen.queryByRole('listitem', { name: 'Dan (finance)' })).not.toBeInTheDocument(), { timeout: 4_000 })
+    await waitFor(() => expect(peopleReads).toBeGreaterThan(before))
+  }, 10_000)
+
   it('offers the approval again once the node, read again, holds it no longer', async () => {
     open({ claimsHeld: true }, (_request, path) => (path.endsWith('/members') ? json(membersOf('acme')) : undefined))
     await userEvent.click((await card()).getByRole('button', { name: 'Approve' }))

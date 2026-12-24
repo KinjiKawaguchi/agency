@@ -11,6 +11,7 @@ import { OrgFilter } from '../shared/OrgFilter'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { useOrgScope } from '../shared/useOrgScope'
 import { OrgMembersView } from './OrgMembersView'
+import { useReadPeopleWhenGone } from './useClaimAnswers'
 import type { MembersAccess } from './useMembersAccess'
 import './members.css'
 import '../i18n/areas/members'
@@ -51,6 +52,8 @@ function OrgMembersFor({ org }: { org: string }) {
   const members = useRead(membersQuery(api, org))
   const claims = useRead(waitingClaimsQuery(api))
   const queries = useQueryClient()
+  const waiting = completeOf(claims)?.claims.filter((claim) => claim.org === org)
+  useReadPeopleWhenGone(org, waiting)
   if (members.status === 'unreadable') return <p className="empty" role="alert">{failureText(t, errorOf(members.failures))}</p>
   if (members.status !== 'complete') return <Loading quiet><Skeleton kind="short" /></Loading>
   // A node with no list of claims (403, 404) has none to show and nothing to say.
@@ -66,7 +69,7 @@ function OrgMembersFor({ org }: { org: string }) {
         </p>
       ) : null}
       {/* A list that has not been read offers no new link, since a new link would end a claim someone may be waiting on. */}
-      <OrgMembersView members={members.value} claims={completeOf(claims)?.claims.filter((claim) => claim.org === org)} />
+      <OrgMembersView members={members.value} claims={waiting} />
       <p className="muted mb-source">{t.members.source(`/api/orgs/${encodeURIComponent(org)}/members`)}</p>
     </>
   )

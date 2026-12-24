@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { seatClaimsCalls, type WaitingClaim } from '../api/calls/seatClaims'
 import { isAnswerLost } from '../api/answerLost'
 import { useApi } from '../api/context'
@@ -15,6 +15,19 @@ export interface ClaimAnswers {
   outcomes: ReadonlyMap<string, ClaimOutcome>
   confirm: (claim: WaitingClaim) => void
   reject: (claim: WaitingClaim) => void
+}
+
+/** Reads an org's people again once a claim that was listed is gone: it may have made a member, at the node's own prompt or elsewhere. */
+export function useReadPeopleWhenGone(org: string, claims: readonly WaitingClaim[] | undefined): void {
+  const queries = useQueryClient()
+  const listed = useRef<readonly string[]>([])
+  useEffect(() => {
+    if (claims === undefined) return
+    const now = claims.map(answerKey)
+    const isGone = listed.current.some((key) => !now.includes(key))
+    listed.current = now
+    if (isGone) void queries.invalidateQueries({ queryKey: ['members', org] })
+  }, [claims, org, queries])
 }
 
 /** Sends the owner's answers to one org's waiting claims. After each, whatever came of it, the claims and the people are read again, since what was read may no longer be so. */
