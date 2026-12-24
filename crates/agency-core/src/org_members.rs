@@ -5,6 +5,7 @@ use crate::client::membership;
 use crate::error::{Error, ErrorKind, Result};
 use crate::guests::Guest;
 use crate::node::Node;
+use crate::orgs::is_root;
 use crate::pending_root;
 use agency_proto::org::{Device, Role};
 use agency_proto::org_members::{
@@ -118,5 +119,6 @@ pub fn org_members(node: &Node, org: &Id) -> Result<OrgMembers> {
         seats: seats(&doc.body),
         externals: externals(&doc.body),
         held,
+        can_invite: is_root(node, &doc).then_some(true),
     })
 }

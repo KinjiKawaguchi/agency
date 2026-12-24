@@ -229,6 +229,10 @@ mod tests {
                     "only the node's owner approves a change held for the root key"
                 ),
                 (
+                    "POST /api/orgs/{org}/seats/{seat}/claim-link".to_owned(),
+                    "only the node's owner makes a claim link"
+                ),
+                (
                     "POST /api/orgs/{org}/teams/{team}/agents/{name}/agent-messages".to_owned(),
                     tools
                 ),

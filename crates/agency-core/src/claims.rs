@@ -8,6 +8,7 @@ use agency_proto::claim::{ClaimProgress, ClaimStatus};
 use agency_proto::clock::{self, Duration, OffsetDateTime};
 use agency_proto::invite::{code_digest, code_from_bytes};
 use agency_proto::org::{label_ok_to_write, Device, SignedOrg};
+use agency_proto::refusal::RefusalCode;
 use agency_proto::root_change::{waiting_message, PendingRootAnswer, RootAnswer};
 use agency_proto::{Id, PublicKey, Timestamp};
 use serde::{Deserialize, Serialize};
@@ -118,16 +119,16 @@ pub fn seat_invite(node: &Node, org: &Id, seat: Id, email: &str) -> Result<SeatI
         .as_ref()
         .is_some_and(|access| access.owner_email.trim().eq_ignore_ascii_case(&email))
     {
-        return Err(Error::new(
-            ErrorKind::Conflict,
-            "that email is the node owner's",
-        ));
+        return Err(
+            Error::new(ErrorKind::Conflict, "that email is the node owner's")
+                .with_code(RefusalCode::ClaimEmailIsOwner),
+        );
     }
     if node.store().guest(&email)?.is_some() {
-        return Err(Error::new(
-            ErrorKind::Conflict,
-            "that email is already a guest",
-        ));
+        return Err(
+            Error::new(ErrorKind::Conflict, "that email is already a guest")
+                .with_code(RefusalCode::ClaimEmailIsGuest),
+        );
     }
     let code = code_from_bytes(node.random());
     let digest = code_digest(&code);
@@ -149,6 +150,18 @@ pub fn seat_invite(node: &Node, org: &Id, seat: Id, email: &str) -> Result<SeatI
         email,
         local_only,
     })
+}
+
+/// `seat_invite` for a caller that runs beside the other writers of claims, as the Client API does: under the write
+/// lock, so that two calls for one seat leave one open link.
+pub async fn seat_invite_from_client(
+    node: &Node,
+    org: &Id,
+    seat: Id,
+    email: &str,
+) -> Result<SeatInvite> {
+    let _guard = node.write_lock().lock().await;
+    seat_invite(node, org, seat, email)
 }
 
 fn unknown() -> Error {

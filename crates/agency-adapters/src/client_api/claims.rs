@@ -1,12 +1,14 @@
-//! The owner's side of a claim (docs/protocol.md, "Claim link"): the claims that wait for a person's browser to be
-//! confirmed, listed for the Devices screen to compare their pairing codes, and confirmed or refused. They call the
+//! The owner's side of a claim (docs/protocol.md, "Claim link"): a seat's link made, the claims that wait for a
+//! person's browser to be confirmed, listed for the Devices screen to compare their pairing codes, and confirmed or
+//! refused. They call the
 //! use cases the terminal's `agency claims` calls. The routes are not in the table of a guest or a claimant, so the
 //! guard answers either 403; a write has the write token and the owner's sign-in like any other.
-use super::{json_body, respond, ClientApi, Route, Shared};
+use super::{json_body, parse_id, respond, ClientApi, Route, Shared};
 use agency_core::claims::{self, ClientConfirmation};
 use agency_core::Error;
 use agency_proto::claim::{
-    claim_id, parse_claim_id, ClaimConfirmInput, ClaimConfirmed, ClaimList, WaitingClaim,
+    claim_id, parse_claim_id, ClaimConfirmInput, ClaimConfirmed, ClaimLink, ClaimLinkInput,
+    ClaimList, WaitingClaim,
 };
 use agency_proto::Timestamp;
 use axum::body::Bytes;
@@ -21,6 +23,9 @@ pub(super) const ROUTES: &[Route] = &[
     Route::get("/api/claims").reported(),
     Route::post("/api/claims/{id}/confirm").reported(),
     Route::post("/api/claims/{id}/reject").reported(),
+    Route::post("/api/orgs/{org}/seats/{seat}/claim-link")
+        .owner_only("only the node's owner makes a claim link")
+        .reported(),
 ];
 
 pub(super) fn routes() -> Router<Arc<ClientApi>> {
@@ -28,6 +33,27 @@ pub(super) fn routes() -> Router<Arc<ClientApi>> {
         .route(ROUTES[0].path, get(get_claims))
         .route(ROUTES[1].path, post(post_confirm))
         .route(ROUTES[2].path, post(post_reject))
+        .route(ROUTES[3].path, post(post_claim_link))
+}
+
+/// The link `agency seat-invite` would print, made by the same use case. The answer holds the link's code, and like
+/// every answer of the Client API it is not to be stored.
+async fn post_claim_link(
+    State(api): Shared,
+    Path((org, seat)): Path<(String, String)>,
+    bytes: Bytes,
+) -> Response {
+    let result = async {
+        let (org, seat) = (parse_id(&org)?, parse_id(&seat)?);
+        let input: ClaimLinkInput = json_body(&bytes, "claim link")?;
+        let made = claims::seat_invite_from_client(&api.node, &org, seat, &input.email).await?;
+        Ok(ClaimLink {
+            link: made.link,
+            email: made.email,
+            local_only: made.local_only,
+        })
+    };
+    respond(result.await)
 }
 
 /// The org and seat a path's claim id names; not found for a text that is none, as for a claim that is not there.
