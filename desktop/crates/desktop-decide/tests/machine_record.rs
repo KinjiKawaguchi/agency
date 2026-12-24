@@ -175,11 +175,13 @@ proptest! {
         made in prop::collection::vec(prop::option::weighted(0.97, verdict()), Check::ALL.len()),
         more in prop::collection::vec((prop::sample::select(Check::ALL.to_vec()), verdict()), 0..3),
     ) {
-        let is_each_passed = made.iter().all(|verdict| *verdict == Some(Verdict::Passed))
-            && more.iter().all(|(_, verdict)| *verdict == Verdict::Passed);
         let checks = Check::ALL.into_iter().zip(made);
         let checks = checks.filter_map(|(check, verdict)| Some((check, verdict?))).chain(more);
         let written = record(checks.collect());
+        let is_each_passed = Check::ALL.into_iter().all(|check| {
+            let mut answers = written.checks.iter().filter(|finding| finding.check == check).peekable();
+            answers.peek().is_some() && answers.all(|finding| finding.verdict == Verdict::Passed)
+        });
         prop_assert_eq!(&serde_json::from_str::<Record>(&written.to_json()).unwrap(), &written);
         let path = record_file("generated");
         prop_assert_eq!(answer_to(&path, &written).is_ok(), is_each_passed);

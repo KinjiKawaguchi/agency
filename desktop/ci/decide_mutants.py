@@ -177,7 +177,7 @@ cases = [
     ("custody-raised-some", "qualify.rs", [("Some(custody) => custody,", "Some(_) => Custody::Hardware,")],
      "an_approval_signs_the_custody_the_request_asked_for_and_never_a_higher_one"),
     ("run-verdict", "qualification.rs", [(".all(|finding| finding.verdict == Verdict::Passed)", ".any(|finding| finding.verdict == Verdict::Passed)")],
-     "a_software_provider_is_refused_and_nothing_is_signed"),
+     "a_record_with_a_check_that_did_not_pass_does_not_qualify_the_machine"),
     ("run-policy-skip", "qualification.rs", [("if is_policy_accepted {", "if true {")],
      "a_software_provider_is_refused_and_nothing_is_signed"),
     ("run-export", "qualification.rs", [("if key.refuses_private_export() {", "if true {")],

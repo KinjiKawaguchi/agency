@@ -154,7 +154,7 @@ fn a_high_s_signature_is_still_a_valid_signature() {
 fn a_software_provider_is_refused_and_nothing_is_signed() {
     let mut fake = Fake::with(|fake| fake.is_software = true);
     let record = run_qualification(&mut fake);
-    assert!(!record.is_qualified());
+    assert!(!is_every_check_passed(&record));
     assert_eq!(failed_checks(&mut fake), vec![Check::PolicyAccepted]);
     assert_eq!(fake.signatures, 0, "no signature is asked of a refused key");
     let not_run = record
