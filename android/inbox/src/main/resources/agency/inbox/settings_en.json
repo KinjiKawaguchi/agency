@@ -51,6 +51,7 @@
   "members.claims.reject": "Refuse",
   "members.claims.failed": "This could not be sent.",
   "members.claims.unread": "The people waiting for approval could not be read.",
+  "members.claims.onMac": "Check on the Mac",
   "members.link.make": "Create claim link",
   "members.link.email": "Email address",
   "members.link.copy": "Copy",

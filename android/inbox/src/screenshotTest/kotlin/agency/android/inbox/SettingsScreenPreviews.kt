@@ -307,6 +307,19 @@ fun SettingsMembersClaims() = Frame {
     )
 }
 
+/** Someone the node is asking about on its own screen, and someone it would ask about once the approval is sent again. */
+@PreviewTest @Preview(name = "phone-light", widthDp = 390, heightDp = 1000, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "phone-dark", widthDp = 390, heightDp = 1000, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_YES) @Composable
+fun SettingsMembersClaimsOnMac() = Frame {
+    MembersPane(
+        listOf(claimPeople), mapOf("acme" to "Acme"), words, now = { shotNow },
+        claims = claimsOf(
+            claim("sales", "営業", "Windows の Firefox", "3f2a-9c01-77be").copy(screenPrompt = ScreenPrompt.UP),
+            claim("audit", "監査", "iPhone の Safari", "8d14-02c7-5ab9").copy(screenPrompt = ScreenPrompt.READY),
+        ),
+    )
+}
+
 @Composable
 private fun ClaimForm(email: String, came: ClaimWrite<ClaimLink>?) = Frame { ClaimLinkForm("経理", email, came, false, words, {}, {}, {}) }
 

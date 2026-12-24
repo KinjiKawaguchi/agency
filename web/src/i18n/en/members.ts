@@ -34,6 +34,7 @@ export const members = {
     reject: 'Refuse',
     failed: 'This could not be sent.',
     unread: 'The people waiting for approval could not be read.',
+    onMac: 'Check on the Mac',
   },
   link: {
     make: 'Create claim link',

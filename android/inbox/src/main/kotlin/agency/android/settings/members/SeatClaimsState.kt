@@ -7,8 +7,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** How long between two reads of the claims while the node has its prompt up. */
+internal const val PROMPT_POLL_MILLIS = 2_000L
 
 /** How the owner's answer to a waiting claim came out, where the claim is still listed: it waits for the root key's signature, or it was not sent or taken. An answer that did not come is neither. */
 enum class ClaimOutcome { HELD, FAILED }
@@ -38,6 +42,20 @@ fun rememberSeatClaims(session: Any, claims: SeatClaims, onChanged: () -> Unit, 
     // Read when the settings are shown and again when the app returns to them, as the people are: someone may have opened a link meanwhile.
     LaunchedEffect(session, attempt) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { waiting = withContext(io) { claims.waiting() } } }
     LaunchedEffect(session, people) { outcomes = outcomes.filterValues { it != ClaimOutcome.HELD } }
+    // While the node has its prompt up, what is done there is read: a failed read leaves what is shown, and a claim that is gone may have made a member.
+    val isAsking = (waiting as? ClaimsRead.Ready)?.claims?.any { it.screenPrompt == ScreenPrompt.UP } == true
+    val changed by rememberUpdatedState(onChanged)
+    LaunchedEffect(session, isAsking) {
+        if (isAsking) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(PROMPT_POLL_MILLIS)
+                val read = withContext(io) { claims.waiting() } as? ClaimsRead.Ready ?: continue
+                val before = (waiting as? ClaimsRead.Ready)?.claims.orEmpty()
+                waiting = read
+                if (before.any { old -> read.claims.none { it.answerKey == old.answerKey } }) changed()
+            }
+        }
+    }
     fun readAgain() {
         attempt++
         onChanged()

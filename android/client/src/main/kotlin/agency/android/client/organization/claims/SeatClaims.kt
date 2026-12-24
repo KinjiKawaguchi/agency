@@ -6,8 +6,11 @@ import java.time.Instant
 /** A person who opened a seat's claim link and waits for the owner: what the owner compares with that person's screen. */
 data class WaitingClaim(
     val id: String, val org: String, val seat: String, val seatLabel: String, val deviceLabel: String, val pairingCode: String,
-    val redeemedAt: Instant,
+    val redeemedAt: Instant, val screenPrompt: ScreenPrompt? = null,
 )
+
+/** The node's own prompt for a claim's held confirmation: [UP] while it is on the node's screen, [READY] when a confirm would raise it. */
+enum class ScreenPrompt { UP, READY }
 
 /** A claim link just made. It holds the secret code, which the node answers this once; [isLocalOnly] says it opens on the node's machine only. */
 data class ClaimLink(val link: String, val isLocalOnly: Boolean) {

@@ -51,6 +51,7 @@
   "members.claims.reject": "断る",
   "members.claims.failed": "送れませんでした。",
   "members.claims.unread": "承認待ちを読み込めませんでした。",
+  "members.claims.onMac": "Mac で確認してください",
   "members.link.make": "招待リンクを作成する",
   "members.link.email": "メールアドレス",
   "members.link.copy": "コピー",

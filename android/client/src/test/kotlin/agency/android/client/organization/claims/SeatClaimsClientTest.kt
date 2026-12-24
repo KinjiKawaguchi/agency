@@ -46,6 +46,16 @@ class SeatClaimsClientTest {
         assertEquals(listOf("GET /api/claims"), f.calls)
     }
 
+    @Test fun theNodesPromptForAClaimIsReadAndAWordItDoesNotKnowIsNone() {
+        val f = Fixture()
+        for ((word, prompt) in listOf("up" to ScreenPrompt.UP, "ready" to ScreenPrompt.READY, "soon" to null)) {
+            f.answer = """{"claims":[${claim().dropLast(1)},"screenPrompt":"$word"}]}"""
+            assertEquals(word, prompt, (f.client.waiting() as ClaimsRead.Ready).claims.single().screenPrompt)
+        }
+        f.answer = """{"claims":[${claim().dropLast(1)},"screenPrompt":1}]}"""
+        assertEquals(ClaimsRead.Failed(Failure.INVALID_RESPONSE), f.client.waiting())
+    }
+
     @Test fun aClaimThatDoesNotReadWholeIsAFailureAndAViewerWhoIsNotTheOwnerHasNone() {
         val f = Fixture()
         for (body in listOf("""{"claims":[${claim(id = "acme.audit")}]}""", """{"claims":[${claim(code = "")}]}""", """{"claims":[${claim()},${claim()}]}""", "{}", "")) {
