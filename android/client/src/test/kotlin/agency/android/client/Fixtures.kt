@@ -18,10 +18,11 @@ internal fun fixtureClient(
     snapshot: String = fixture("team-snapshot-local"),
     decisions: String = fixture("decision-log"),
     asked: (String) -> Unit = {},
+    described: String = about,
 ): NodeClient = NodeClient(NodeTransport { path, _, _ ->
     asked(path)
     NodeResponse(200, when (path) {
-        "/api/about" -> about
+        "/api/about" -> described
         "/api/me" -> me
         "/api/orgs/acme/teams/app/view" -> snapshot
         "/api/decisions?limit=20" -> decisions
