@@ -90,6 +90,7 @@ EXAMPLES = {
     'the Rust code a model of spec/ stands for (MODEL_CODE)': ('crates/agency-adapters/src/plugin_runner/slots.rs', {'rust', 'mutation', 'proofs'}),
     'the Rust code of the rule model of spec/ (MODEL_CODE): its two legs run too': ('crates/agency-core/src/plugins/breakings/mod.rs', {'rust', 'mutation', 'proofs', 'proofs-rules'}),
     'the Swift code a model of spec/ stands for (MODEL_CODE)': ('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift', {'apple', 'apple-build', 'apple-mutants', 'proofs'}),
+    'the web code a model of spec/ stands for (MODEL_CODE)': ('web/src/outbox/entry.ts', {'web', 'mutation', 'proofs'}),
     'the desktop code a model of spec/ stands for (MODEL_CODE)': ('desktop/crates/desktop-decide/src/deciding.rs', {'desktop', 'desktop-mutants', 'proofs', 'kani'}),
     'the code the TLA+ models of the organization reads and of the admitted conversation calls stand for': ('android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt', {'android', 'proofs'}),
     'the refusals the web page, the Apple apps and the desktop app name word for word: a web test, an Apple test and a desktop test read the file': ('crates/agency-core/src/conversations/refusal.rs', {'rust', 'mutation', 'web', 'apple', 'desktop'}),
@@ -623,6 +624,7 @@ class GlobTest(unittest.TestCase):
 
         self.assertEqual(selected('crates/agency-adapters/src/plugin_runner/limits.rs'), {'rust', 'mutation', 'e2e'}, 'the rest of the runner does not run the models')
         self.assertEqual(selected('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift'), {'apple', 'apple-build', 'apple-mutants', 'proofs'})
+        self.assertEqual(selected('apple/AgencyKit/Sources/AgencyModel/Desk/Outbox/KeptOutbox.swift'), {'apple', 'apple-build', 'apple-mutants', 'proofs'})
         self.assertEqual(selected('desktop/crates/desktop-decide/src/deciding.rs'), {'desktop', 'desktop-words', 'desktop-mutants', 'proofs', 'kani'})
 
 

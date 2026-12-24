@@ -109,7 +109,9 @@ describe('a kept decision after a try', () => {
 })
 
 describe('which kept decisions are due', () => {
-  const entries = [entry({ id: 'a' }), entry({ id: 'b', phase: 'retrying', nextAt: '2026-11-27T01:00:05.000Z' }), entry({ id: 'c', phase: 'failed' }), entry({ id: 'd', phase: 'retrying', nextAt: '2026-11-27T01:00:00.000Z' })]
+  // Each answers a request of its own, so that none waits for another (answerOrder.test.tsx has those that do).
+  const of = (id: string, overrides: Partial<KeptDecision> = {}): KeptDecision => entry({ id, itemKey: `acme:app:${id}`, ...overrides })
+  const entries = [of('a'), of('b', { phase: 'retrying', nextAt: '2026-11-27T01:00:05.000Z' }), of('c', { phase: 'failed' }), of('d', { phase: 'retrying', nextAt: '2026-11-27T01:00:00.000Z' })]
 
   it('are those on their way and not in flight, and those whose time has come; never one that failed', () => {
     expect(dueEntries(entries, new Set(), NOW).map((one) => one.id)).toEqual(['a', 'd'])
@@ -118,7 +120,7 @@ describe('which kept decisions are due', () => {
   })
 
   it('takes a waiting entry with no time, or one that is not a time, as due at once, never left waiting for nothing', () => {
-    const odd = [entry({ id: 'x', phase: 'retrying' }), entry({ id: 'y', phase: 'retrying', nextAt: 'soon' })]
+    const odd = [of('x', { phase: 'retrying' }), of('y', { phase: 'retrying', nextAt: 'soon' })]
     expect(dueEntries(odd, new Set(), NOW).map((one) => one.id)).toEqual(['x', 'y'])
   })
 
