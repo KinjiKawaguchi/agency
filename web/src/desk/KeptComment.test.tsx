@@ -1,0 +1,59 @@
+/** What the browser keeps until the node takes it: a decision takes its request off the pile, a comment decides nothing and leaves it listed. */
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createApiClient } from '../api/client'
+import { loadOutbox } from '../outbox/storage'
+import { pile } from '../test/pile'
+import { renderApp } from '../test/render'
+import { createTestNode } from '../test/testDevice'
+
+/** The sample request that is open first: one with options, so that words alone on it are a comment. */
+const PROPOSAL = 'Add a second frontend agent'
+
+/** The app on a node that answers a decision sent to it as `answer` does, so that the browser goes on keeping it. */
+const renderKeeping = (answer: () => Promise<Response>) => {
+  const node = createTestNode()
+  const client = createApiClient(async (asked) => (asked.method === 'POST' && new URL(asked.url, 'http://mock.local').pathname.endsWith('/envelopes') ? answer() : node.handle(asked)))
+  renderApp({ path: '/desk', node, client, enrolled: true })
+}
+
+const renderUntaken = () => renderKeeping(() => new Promise<Response>(() => {}))
+
+const renderRefusing = () => renderKeeping(async () => new Response(JSON.stringify({ error: 'the node refused it' }), { status: 409, headers: { 'content-type': 'application/json' } }))
+
+describe('what the browser keeps of a request until the node has it', () => {
+  afterEach(() => window.localStorage.clear())
+
+  it('leaves the request listed when it is a comment', async () => {
+    const user = userEvent.setup()
+    renderUntaken()
+    await user.type(await screen.findByLabelText(/^Comment/), 'Can we start in December instead?')
+    await user.click(screen.getByRole('button', { name: 'Send a comment' }))
+    await waitFor(() => expect(loadOutbox()).toHaveLength(1))
+    expect(await pile.findByText(PROPOSAL)).toBeInTheDocument()
+  })
+
+  it('keeps what was written since when a refused comment is discarded, behind the words of the comment', async () => {
+    const user = userEvent.setup()
+    renderRefusing()
+    await user.type(await screen.findByLabelText(/^Comment/), 'The first comment.')
+    await user.click(screen.getByRole('button', { name: 'Send a comment' }))
+    await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('failed'))
+    await user.click(await pile.findByText(PROPOSAL))
+    await user.type(await screen.findByLabelText(/^Comment/), 'What I wrote since.')
+    const recent = screen.getByRole('region', { name: 'Recent decisions' })
+    expect(recent).toHaveTextContent('Discarding it gives back what you wrote.')
+    await user.click(within(recent).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
+    await waitFor(() => expect(loadOutbox()).toEqual([]))
+    expect(screen.getByLabelText<HTMLTextAreaElement>(/^Comment/).value).toBe('The first comment.\n\nWhat I wrote since.')
+  })
+
+  it('takes the request off the pile when it is a decision', async () => {
+    const user = userEvent.setup()
+    renderUntaken()
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
+    await waitFor(() => expect(loadOutbox()).toHaveLength(1))
+    await waitFor(() => expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument())
+  })
+})
