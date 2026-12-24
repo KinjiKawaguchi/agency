@@ -13,7 +13,7 @@ interface Props {
 
 /**
  * The people who wait for the owner: the seat, the browser's name, and the pairing code to compare with that person's screen. A confirmation that waits for the root key is said in place of
- * the button that sends it.
+ * the button that sends it. While the node asks on its own screen, that is said and no approval is offered; where an approval would raise that prompt, the button is offered again.
  */
 export function WaitingClaims({ claims, held, answers }: Props) {
   const { t } = useI18n()
@@ -22,7 +22,9 @@ export function WaitingClaims({ claims, held, answers }: Props) {
     <ul className="mb-list">
       {claims.map((claim) => {
         const outcome = answers.outcomes.get(answerKey(claim))
-        const isWaitingForRoot = outcome === 'held' || held.some((change) => isConfirmationOf(change, claim))
+        const isAsking = claim.screenPrompt === 'up'
+        const isAskable = claim.screenPrompt === 'ready'
+        const isWaitingForRoot = isAsking || isAskable || outcome === 'held' || held.some((change) => isConfirmationOf(change, claim))
         const isSending = answers.sending.has(claim.id)
         return (
           // A newer link's claim on the same seat is another card: the code the owner is comparing never changes in place under the button.
@@ -33,9 +35,9 @@ export function WaitingClaims({ claims, held, answers }: Props) {
             <p className="muted mb-facts">{claim.deviceLabel}</p>
             <p className="muted mb-facts">{text.claims.code}</p>
             <p className="mb-code">{claim.pairingCode}</p>
-            {isWaitingForRoot ? <p className="mb-facts">{text.held}</p> : null}
+            {isWaitingForRoot ? <p className="mb-facts">{isAsking ? text.claims.onMac : text.held}</p> : null}
             <p className="mb-actions">
-              {isWaitingForRoot ? null : (
+              {isWaitingForRoot && !isAskable ? null : (
                 <button type="button" className="btn primary" disabled={isSending} onClick={() => answers.confirm(claim)}>
                   {text.claims.confirm}
                 </button>
