@@ -90,7 +90,7 @@ async fn another_version_or_no_capabilities_is_refused_naming_what_is_spoken() {
 
 #[tokio::test]
 async fn the_skill_is_offered_only_to_a_request_whose_client_says_it_takes_the_extension() {
-    for method in ["skills/list", "skills/get", "resources/read"] {
+    for method in ["skills/list", "skills/get"] {
         let refused = answer(
             method,
             false,
@@ -107,6 +107,22 @@ async fn the_skill_is_offered_only_to_a_request_whose_client_says_it_takes_the_e
     assert_eq!(listed["result"]["resources"], json!([]));
     let listed = answer("resources/list", true, json!({})).await;
     assert_eq!(listed["result"]["resources"].as_array().unwrap().len(), 3);
+}
+
+#[tokio::test]
+async fn a_file_of_the_skill_is_read_by_a_request_that_does_not_name_the_extension() {
+    for file in skill::files() {
+        let uri = format!("skill://request-page/{}", file.path);
+        let read = answer("resources/read", false, json!({ "uri": uri })).await;
+        assert_eq!(read["result"]["contents"][0]["text"], file.text, "{read}");
+    }
+    let unknown = answer(
+        "resources/read",
+        false,
+        json!({ "uri": "skill://request-page/other.md" }),
+    )
+    .await;
+    assert_eq!(unknown["error"]["code"], -32602);
 }
 
 #[tokio::test]
