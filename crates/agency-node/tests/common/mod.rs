@@ -5,6 +5,7 @@ pub mod access;
 pub mod agent_keys;
 pub mod agent_unit;
 pub mod built_in_fake;
+pub mod claims;
 pub mod evaluation;
 pub mod guests;
 pub mod handoff;

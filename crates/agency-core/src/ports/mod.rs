@@ -24,7 +24,7 @@ pub use delivery_days_source::{
 };
 pub use development_source::{DevelopmentSource, NotRead, TeamNumbers, TeamReading, UnitUnknown};
 pub use diagnostics::{Appended, DiagnosticStore, NotAppended};
-pub use keys::{RootKeys, RootSigner, SequencerKeys, UnitMark};
+pub use keys::{AllowedSigner, RootKeys, RootSigner, SequencerKeys, UnitMark};
 pub use node_numbers_source::{
     ArrivalDay, LimitDay, NodeNumbersSource, ReleaseArrivals, WeeklyLimit,
 };

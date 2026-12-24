@@ -84,6 +84,22 @@ pub struct WaitingClaim {
     /// The pairing code of the key the browser sent, for the owner to compare with the person's screen.
     pub pairing_code: String,
     pub redeemed_at: Timestamp,
+    /// The node's own presence prompt for this claim's held confirmation. Absent while the claim is not held, and
+    /// when a confirm from this asker would raise no prompt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub screen_prompt: Option<ScreenPrompt>,
+}
+
+/// Where the node's presence prompt for a held confirmation stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ScreenPrompt {
+    /// It is on the node's screen now.
+    Up,
+    /// A confirm would put it on the screen.
+    Ready,
 }
 
 /// The claims that wait for the owner, the oldest first.

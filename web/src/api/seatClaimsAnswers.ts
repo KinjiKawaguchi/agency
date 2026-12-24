@@ -2,11 +2,12 @@
 // pairing code is compared by eye and sent back, so an answer that does not hold them as they should be is refused whole.
 import type { ClaimLink, ClaimList, Confirmation, WaitingClaim } from './calls/seatClaims'
 import { MalformedAnswer } from './malformedAnswer'
-import { flag, list, obj, reading, text, type Shape } from './shape'
+import { flag, list, maybe, obj, reading, text, word, type Shape } from './shape'
 
 const MOST_LINK = 2048
 
-const claimShape = obj<WaitingClaim>({ id: text, org: text, seat: text, seatLabel: text, deviceLabel: text, pairingCode: text, redeemedAt: text })
+const claimShape = obj<WaitingClaim>({ id: text, org: text, seat: text, seatLabel: text, deviceLabel: text, pairingCode: text, redeemedAt: text,
+  screenPrompt: maybe(word<NonNullable<WaitingClaim['screenPrompt']>>()) })
 const claimList = reading<ClaimList>(obj<ClaimList>({ claims: list<WaitingClaim>(claimShape) }), 'claims')
 const claimLink = reading<ClaimLink>(obj<ClaimLink>({ link: text, email: text, localOnly: flag }) as Shape<ClaimLink>, 'claim link')
 
