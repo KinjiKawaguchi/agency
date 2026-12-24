@@ -150,6 +150,13 @@ impl Words {
         }
     }
 
+    pub fn team_refused(self, reason: &str) -> String {
+        match self {
+            Self::English => format!("The team’s node refused the decision: {reason}"),
+            Self::Japanese => format!("チームのノードが決定を受け付けませんでした: {reason}"),
+        }
+    }
+
     pub fn posts(self, count: usize) -> String {
         match self {
             Self::English => if count == 1 { "1 post".to_owned() } else { format!("{count} posts") },

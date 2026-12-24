@@ -10,6 +10,8 @@ public protocol KeptItem: Equatable, Identifiable, Sendable where ID == String {
     var attempts: Int { get }
     /// Whether it takes the desk item off the pile while it is kept: a decision does, a comment on a request that stays open does not.
     var isDecision: Bool { get }
+    /// The request it is one of the answers to: a later one waits for it, so that the node gets them in the order they were written. `nil` for what keeps no such order.
+    var answeredID: String? { get }
     /// Whether it waits for the owner to act on a refusal that sending again will not change.
     var isFinallyRefused: Bool { get }
     /// Not before: after a failure that sending again may mend. `nil` is now.
@@ -34,6 +36,7 @@ public protocol KeptItem: Equatable, Identifiable, Sendable where ID == String {
 
 extension KeptItem {
     public var isDecision: Bool { true }
+    public var answeredID: String? { nil }
     public func isPastMaxAge(at now: Date) -> Bool { false }
     public mutating func stopForAge() {}
     public func isTriedOut(at now: Date) -> Bool { false }
@@ -112,13 +115,22 @@ open class KeptOutbox<Item: KeptItem> {
     /// has to act first (the sign-in ended, or the items stopped for good).
     public var retryAt: Date? {
         guard !needsSignIn else { return nil }
-        return entries.filter { !$0.isFinallyRefused }.map { $0.nextAttemptAt ?? now() }.min()
+        return unheld.filter { !$0.isFinallyRefused }.map { $0.nextAttemptAt ?? now() }.min()
     }
 
     /// When the next entry that waits for a retry is due, if any: the app wakes a flush then.
     public var nextDue: Date? {
-        entries.filter { !$0.isFinallyRefused }.compactMap(\.nextAttemptAt).min()
+        unheld.filter { !$0.isFinallyRefused }.compactMap(\.nextAttemptAt).min()
     }
+
+    /// Whether it waits for an answer kept before it on the same request (spec/answer-order). One refused for good holds nothing: it is not sent again as it is.
+    private func isHeld(_ entry: Item) -> Bool {
+        guard let request = entry.answeredID else { return false }
+        return entries.prefix { $0.id != entry.id }.contains { $0.answeredID == request && !$0.isFinallyRefused }
+    }
+
+    /// The entries that wait for nothing kept before them: the only ones that are sent, or that a later run is asked for.
+    private var unheld: [Item] { entries.filter { !isHeld($0) } }
 
     // MARK: Keeping
 
@@ -171,7 +183,7 @@ open class KeptOutbox<Item: KeptItem> {
         await flush()
     }
 
-    /// Sends every entry that is due. One flush at a time: a call while one goes on waits for it, and what was kept or became due
+    /// Sends every entry that is due and not held behind another. One flush at a time: a call while one goes on waits for it, and what was kept or became due
     /// meanwhile is sent in another pass before it returns. An ended sign-in stops it and the entries stay.
     public func flush() async {
         if isFlushing {
@@ -196,12 +208,12 @@ open class KeptOutbox<Item: KeptItem> {
         for continuation in joined { continuation.resume() }
     }
 
-    /// One try of every entry that is due; the items the node took.
+    /// One try of every entry that is due, in the order kept, so that one held behind an earlier one goes in the same pass once that one is done with; the items
+    /// the node took.
     private func pass() async -> Set<String> {
-        let due = entries.filter { $0.isDue(at: now()) }.map(\.id)
         var taken: Set<String> = []
-        for id in due {
-            guard !needsSignIn, let entry = entries.first(where: { $0.id == id }), entry.isDue(at: now()) else { continue }
+        for id in entries.map(\.id) {
+            guard !needsSignIn, let entry = entries.first(where: { $0.id == id }), entry.isDue(at: now()), !isHeld(entry) else { continue }
             if await send(entry) { taken.insert(entry.itemID) }
         }
         return taken

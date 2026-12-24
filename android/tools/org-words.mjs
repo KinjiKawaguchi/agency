@@ -151,6 +151,8 @@ for (const language of ['en', 'ja']) {
     ...Object.fromEntries(['count', 'percent', 'seconds', 'ratio'].map(key => [`plugins.rules.value.${key}`, plugins.rules.value[key]('{value}')])),
     'plugins.mark.title': plugins.mark.title, 'plugins.mark.label': plugins.mark.label,
     'plugins.kind': plugins.panel.kind, 'plugins.unread': plugins.panel.unread, 'plugins.from': plugins.from('{unit}'),
+    ...Object.fromEntries(['nothingToCount', 'countedElsewhere', 'noTeamOrRepository', 'sharedRepository']
+      .map(key => [`plugins.uncounted.${key}`, plugins.panel.uncounted[key]])),
     'plugins.rules.prefix': rulesPrefix, 'plugins.rules.separator': rulesSeparator, 'plugins.rules.suffix': rulesSuffix,
     ...Object.fromEntries(['seconds', 'minutes', 'hours', 'days'].flatMap(unit => Object.entries(counted(`plugins.every.${unit}`, count => plugins.panel.every[unit](count))))),
     'person.back': person.back('{unit}'), 'person.notFound.title': person.notFound.title, 'person.notFound.text': person.notFound.text,

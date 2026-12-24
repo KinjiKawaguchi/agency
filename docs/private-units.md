@@ -2,7 +2,7 @@
 
 **Not built yet.** This is the rule and the protocol design for a unit that is not shown to the whole org (agency#1479). [protocol.md](protocol.md) describes what a node does today, and each part below moves there in the pull request that builds it.
 
-Today every member of an org reads every unit and every team of it. The owner decided that a unit can be hidden with its name and its structure, not only the contents of its team.
+Today every member of an org reads every unit and every team of it. The owner decided that a unit can be hidden with its name and its structure, not only the contents of its team, and that whoever may not read a private unit is not told that it is there: they are answered as if it did not exist.
 
 ## The rule
 
@@ -21,12 +21,16 @@ A head gets nothing from being a head, since a head holds no authority: the head
 
 **How it is inherited.** Everything below a private unit is private with it. A unit below may be private in its own right, and a member reads it only when they are a reader of it **and** of every private unit above it. So a unit below can narrow and never widen, by how it is worked out and not by a check someone could forget.
 
-**What a member who is not a reader sees.** One line, "private unit" (非公開ユニット), at its place under its parent. One line stands for the whole subtree. It has no name, no count and no head, and it cannot be opened.
+**What a member who is not a reader sees.** Nothing. No screen draws a line, a count or a note for it, and every answer about it, or about anything in it, is the one for a unit that does not exist (404, never 403).
+
+The owner also decided that the definition a member's node keeps carries no trace of a private unit they may not read. So a private unit leaves no trace in a screen, in an answer of the API, or in a definition.
+
+The table says what a member is told.
 
 | Of a private unit | A reader | Another member |
 |---|---|---|
-| That a private unit is there, and under which public unit | yes | yes |
-| That something in it changed, and in which version | yes | yes |
+| That a private unit is there, and under which public unit | yes | no |
+| That something in it changed, and in which version | yes | no |
 | Name, id, head, units below, agents, seats, targets, budget, plan, settings | yes | no |
 | Which members sit in it | yes | no |
 | Whom it is shown to | yes | no |
@@ -35,6 +39,8 @@ A head gets nothing from being a head, since a head holds no authority: the head
 **A member stays a member in plain sight.** Every node checks a member's signatures against `people[]`, so a member's id, label, role and keys stay in the part every node holds. What is hidden is where they sit: for another member they are a person with no unit. A person whose membership itself is a secret needs an org of its own.
 
 ## The protocol
+
+**Waits for a redesign. Nothing is built from this chapter, the rollout or the work below until then.** It keeps a stub for each private unit in the one signed definition, which the rule above does not allow. The redesign, around a definition for each set of readers, has to say how versions chain, how many signatures a change takes, what a delegated key may sign, and how a node checks and hands on versions when the nodes around it hold other definitions than its own.
 
 ### What was considered
 
@@ -107,7 +113,7 @@ So the owner signs each change inside a private unit. Handing one to an agent ne
 
 - **Push.** The root's node sends a version, as today, to the nodes of the org's teams. To the node of a team in a part it sends that part beside the version.
 - **Pull.** `GET /fed/v1/orgs/<org>/parts/<ref>?digest=<digest>`, a signed read of the path with its query. **Only the root's node answers it**, since it alone holds every part. It answers with the part of any version it keeps, when the account is in `readers` or `heldBy` of that part **and** of the part the current version has for that `ref`. So a node one version behind is still answered, and one that lost its reading is not, whichever digest it asks for. Everything else (not a reader, no such `ref`, an unknown digest) is the same 404 as for an org the node does not have.
-- **Not yet read is not private.** A node knows from the digest that its copy is old. While the root's node cannot be reached, it says that the unit could not be read. It draws "private unit" only after a 404 from the root's node, and never drops a part it holds because a read failed.
+- **Not yet read.** A node that holds an earlier part of a `ref` knows from the digest that its copy is old. While the root's node cannot be reached, it says that the unit could not be read, and never drops a part it holds because a read failed. A node that holds no part of that `ref` says nothing, since saying anything would tell that the unit is there.
 - **A reader who leaves.** A node that takes a version with a new digest and is refused the new part deletes the parts of that `ref` it holds, and the replicas of the team's views with them.
 - **A private team's node** serves the team only while it holds the part of the current digest, and answers a member who is not in `readers` with the 404 of a team it does not run, on every route of the team: reads, envelopes and messages.
 
@@ -128,15 +134,16 @@ A reader's node holds what is hidden, so the node must also filter for those who
 - **A guest** (a hosted member) of the root's node: every answer that names a unit, a team or a place is worked out for the guest, with `readers`.
 - **An agent**: its directory and its tools show what a member sitting in the agent's unit would read, plus nothing for the node's account being a reader. An agent of a public team must not learn a private unit's name because it runs on the owner's node.
 - **Agent messages** pass between two teams only when each one's unit is shown to the other's; otherwise the team is unknown to the sender.
-- **Sums** (`holds`, `waiting`, budgets given below, progress, evaluation) count only what the reader may see, and the answer says that a private unit is left out. A sum that silently includes one gives it away by subtraction.
-- **History** says "changed a private unit" to one who is not a reader, and the change in words to one who is.
+- **Stubs** do not reach a client of one who is not a reader: an answer of the Client API carries none.
+- **Sums** (`holds`, `waiting`, budgets given below, progress, evaluation) count only what the reader may see, and say nothing of what is left out. A sum that includes a private unit gives it away by subtraction.
+- **History** leaves a change to a private unit out for one who is not a reader: a version that changed nothing else has no entry for them, though version numbers go on. A reader is told the change in words.
 - Push notices, the export, the decision record and the logs follow the same rule.
 
 ## Rollout
 
 1. A release reads `privateUnits` and parts, serves the route, filters its answers and lists the capability **`privateUnits`**, and writes none.
 2. The root's node signs the first stub only when every node of the org's teams lists the capability (the rule for signed data in [compatibility.md](compatibility.md)). A node that cannot read it stays at the version before. A member's home node that runs no team is not checked, and stays behind until it is updated.
-3. Clients draw the line for a `privateUnits` entry on the chart. An older app ignores the field and shows nothing there: it hides more, never less.
+3. Clients draw nothing for a private unit they may not read. An older app ignores the field and shows nothing there either.
 
 No stored definition is converted: an org with no private unit has the same bytes as before.
 
@@ -145,13 +152,15 @@ No stored definition is converted: an org with no private unit has the same byte
 - **The past.** A unit that was public is in the versions every node already keeps, with its name, and no protocol takes that back. The prompt says so before the root signs. Only a unit that is private from its first version was never shown, and one that must be hidden again under a new name is made new.
 - **What a reader's machine was sent.** A reader who leaves keeps whatever they copied. The deletion above is what an honest node does.
 - **The machine.** A process of the operating system user of a reader's node reads what the node holds, as for all data of a node.
-- **That it exists**, when it changes, and a member who sits nowhere. A node in `nodes[]` that runs no team anyone can see also suggests one.
+- **That it exists, from what a node holds**, under the protocol above: the signed definition carries a stub under the public parent, and its digest changes when the unit does. The redesign removes this.
+- **What can be guessed.** A member who sits nowhere, a node in `nodes[]` that runs no team anyone can see, and a version that shows no change also suggest a private unit.
 
 ## Property and proof
 
 | Property | Proof |
 |---|---|
 | Two definitions that differ only inside a part, or in a place it holds, give a member who is not a reader the same public body but for `part`, and the same answer on every route | A property test that generates pairs of definitions and every kind of reader |
+| A member who is not a reader gets on every route the answer they would get if the private units were not there, version numbers aside | A property test that answers each route for a definition with its private units and without them |
 | `readers` of a private unit is a subset of the `readers` of each private unit above it, and always has the root's person | A property test over generated trees |
 | A version signed by a delegated key that a node takes leaves `privateUnits` as it was | A Kani harness on the function that decides it, beside the one for "An agent-held delegation" |
 | A part is taken only when it hashes to the digest of a stub of a version the node took | Test vectors, and a mutation of the comparing line |
@@ -164,4 +173,4 @@ Each step ships on its own, in this order.
 2. **Node, holding and serving**: storing parts, push and pull, the 404 of a private team, versions from before, recovery and export, and `docs/data.md`.
 3. **Node, answering**: the filter for guests, agents, sums, history and notices.
 4. **Node, setting** (the first step that can write a stub, so it ships after 1 to 3): `agency unit-private --org <org> --unit <unit> [--shown-to <unit or member>]...` and `agency unit-public`, and the same change asked for by the owner's app and held for the root key.
-5. **Clients**: the line on the org screen in the web client, the Apple apps, the Android app and the desktop app, and the owner's control on the unit page.
+5. **Clients**: in the web client, the Apple apps and the Android app, the mark of a private unit on a reader's org screen and the owner's control on the unit page. The desktop app has no org screen.

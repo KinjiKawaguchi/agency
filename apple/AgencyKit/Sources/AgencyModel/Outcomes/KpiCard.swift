@@ -76,14 +76,29 @@ public struct KpiCard: Equatable, Identifiable, Sendable {
     public let unit: Kpi.Unit
     /// The KPI itself, which entering a number for it needs.
     public let kpi: Kpi
-    /// The plugin the KPI takes its numbers from cannot give them now.
-    public let isSourceUnread: Bool
+    /// Why the plugin the KPI takes its numbers from has none to give now; `nil` when it does.
+    public let sourceGap: SourceGap?
+
+    /// The reasons the node gives (`docs/protocol.md`, "Outcomes"): a failed read, or the word of `uncounted`.
+    public enum SourceGap: String, Equatable, Sendable {
+        case unread, nothingToCount, countedElsewhere, noTeamOrRepository, sharedRepository
+
+        /// A failed read comes first. A word this app does not know says nothing.
+        init?(series: KpiSeries) {
+            if series.unread == true {
+                self = .unread
+                return
+            }
+            guard let word = series.uncounted, let gap = SourceGap(rawValue: word), gap != .unread else { return nil }
+            self = gap
+        }
+    }
 
     /// - Parameter until: the period's last day, which a day in the same year is written without its year.
     public init(series: KpiSeries, until: String? = nil) {
         let kpi = series.kpi
         self.kpi = kpi
-        isSourceUnread = series.unread == true
+        sourceGap = SourceGap(series: series)
         id = kpi.id
         label = kpi.label
         unit = kpi.unit

@@ -23,6 +23,7 @@ fn development_http_reads_shared_fixtures_with_both_headers_on_every_request() {
             "/api/about" => ABOUT,
             "/api/me" => ME,
             support::TEAM_PATH => LOCAL,
+            "/api/decisions?limit=200" => r#"{"entries":[]}"#,
             _ => panic!("unexpected read"),
         };
         response(200, body.as_bytes())
@@ -34,7 +35,7 @@ fn development_http_reads_shared_fixtures_with_both_headers_on_every_request() {
         .unwrap();
     assert_eq!(inbox.requests().count(), 2);
     let requests = server.finish();
-    assert_eq!(requests.len(), 3);
+    assert_eq!(requests.len(), 4);
     assert!(requests[0].starts_with("GET /api/about HTTP/1.1\r\n"));
     for request in requests {
         let request = request.to_ascii_lowercase();

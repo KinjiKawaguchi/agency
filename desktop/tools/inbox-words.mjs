@@ -68,6 +68,8 @@ const templates = {
   comment_label: ['box.commentLabel', ['from', '&str']], decide_with: ['box.decideWith', ['option', '&str']],
   reply_with: ['box.replyWith', ['option', '&str']], over_limit: ['box.overLimit', ['most', '&str'], ['over', '&str']],
   confirm_chose: ['confirm.chose', ['choice', '&str']], confirm_note: ['confirm.note', ['text', '&str']],
+  // What is said of a decision the node's log holds as refused by the team.
+  team_refused: ['desk.paper.refused', ['reason', '&str']],
 }
 const counts = { posts: 'card.posts', new_replies: 'card.newReplies', blocked: 'detail.blocked', show_older: 'thread.showOlder' }
 // How long ago, in the browser's words: the web says these with Intl.RelativeTimeFormat
