@@ -3,6 +3,7 @@
 //! leaves the link unspent: the right person redeems it afterwards.
 mod common;
 
+use agency_proto::claim::ClaimInput;
 use agency_core::{claims, seats};
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
@@ -31,7 +32,7 @@ fn redeem(running: &Running, code: &str) -> RequestBuilder {
     reqwest::Client::new()
         .post(format!("{}/api/claim", running.url()))
         .header("x-agency-token", TOKEN)
-        .json(&json!({ "code": code, "publicKey": phone().public().encoded(), "label": "Firefox on Windows" }))
+        .json(&ClaimInput::signed(code, &phone(), "Firefox on Windows"))
 }
 
 /// `redeem` as it comes through the tunnel with `headers`.

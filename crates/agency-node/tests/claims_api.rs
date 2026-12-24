@@ -6,6 +6,7 @@ mod common;
 use common::claims::{call, owner, phone, version, with_a_waiting_claim, DAVE, OWNER};
 
 use agency_core::{claims, guests, pending_root, seats};
+use agency_proto::claim::ClaimInput;
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
 use common::access::PUBLIC_HOST;
@@ -423,13 +424,7 @@ async fn a_held_confirmation_waits_for_every_team_node_to_read_hosted_members() 
     seats::add_seat(&alice.node, &id("acme"), seat).unwrap();
     let invite = claims::seat_invite(&alice.node, &id("acme"), id("dave"), DAVE).unwrap();
     let code = invite.link.split("code=").nth(1).unwrap().to_owned();
-    claims::redeem(
-        &alice.node,
-        &code,
-        DAVE,
-        &phone().public().encoded(),
-        "Firefox",
-    )
+    claims::redeem(&alice.node, &ClaimInput::signed(&code, &phone(), "Firefox"), DAVE)
     .await
     .unwrap();
     alice.root_keys.ask_presence(true);
@@ -464,13 +459,7 @@ async fn two_claims_for_one_address_signed_in_one_run_make_one_member_with_it() 
     let invite = claims::seat_invite(&alice.node, &id("acme"), id("erin"), DAVE).unwrap();
     let code = invite.link.split("code=").nth(1).unwrap().to_owned();
     let tablet = AccountKey::from_seed([0x72; 32]);
-    claims::redeem(
-        &alice.node,
-        &code,
-        DAVE,
-        &tablet.public().encoded(),
-        "Tablet",
-    )
+    claims::redeem(&alice.node, &ClaimInput::signed(&code, &tablet, "Tablet"), DAVE)
     .await
     .unwrap();
     alice.root_keys.ask_presence(true);
@@ -578,11 +567,7 @@ async fn a_link_made_over_the_client_api_claims_the_seat() {
     let link = made["link"].as_str().unwrap();
     let start = format!("https://{PUBLIC_HOST}/claim#code=");
     let code = link.strip_prefix(&start).unwrap_or_else(|| panic!("{link}"));
-    let redeem = json!({
-        "code": code,
-        "publicKey": phone().public().encoded(),
-        "label": "Firefox on Windows",
-    });
+    let redeem = serde_json::to_value(ClaimInput::signed(code, &phone(), "Firefox on Windows")).unwrap();
     let (status, claim) = call(&alice, Method::POST, "/api/claim", DAVE, Some(redeem), true).await;
     assert_eq!(status, 200, "{claim}");
     assert_eq!(claim["state"], "waiting");

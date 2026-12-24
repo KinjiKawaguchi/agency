@@ -3,6 +3,7 @@
 //! replaces every older link of its seat by reading all of them.
 mod common;
 
+use agency_proto::claim::ClaimInput;
 use agency_core::claims;
 use agency_core::{guests, seats, ErrorKind};
 use agency_proto::digest::sha256_hex;
@@ -31,8 +32,8 @@ async fn with_a_link() -> (Running, String) {
 /// `with_a_link`, redeemed by carol's browser.
 async fn with_a_waiting_claim() -> (Running, String) {
     let (alice, code) = with_a_link().await;
-    let key = phone().public().encoded();
-    claims::redeem(&alice.node, &code, CAROL, &key, "Phone").await.unwrap();
+    let input = ClaimInput::signed(&code, &phone(), "Phone");
+    claims::redeem(&alice.node, &input, CAROL).await.unwrap();
     (alice, code)
 }
 
@@ -99,9 +100,9 @@ async fn a_redeem_of_a_link_that_cannot_be_read_is_no_unknown_link() {
     let digest = agency_proto::invite::code_digest(&code);
     let path = alice.data_dir().join("claims").join(format!("{digest}.json"));
     std::fs::write(&path, BROKEN).unwrap();
-    let key = phone().public().encoded();
+    let input = ClaimInput::signed(&code, &phone(), "Phone");
 
-    let error = claims::redeem(&alice.node, &code, CAROL, &key, "Phone")
+    let error = claims::redeem(&alice.node, &input, CAROL)
         .await
         .unwrap_err();
 
@@ -113,9 +114,9 @@ async fn a_redeem_of_a_link_that_cannot_be_read_is_no_unknown_link() {
 async fn a_redeem_refuses_while_a_link_cannot_be_read_so_that_no_key_is_taken_for_free() {
     let (alice, code) = with_a_link().await;
     break_claims(&alice);
-    let key = phone().public().encoded();
+    let input = ClaimInput::signed(&code, &phone(), "Phone");
 
-    let error = claims::redeem(&alice.node, &code, CAROL, &key, "Phone")
+    let error = claims::redeem(&alice.node, &input, CAROL)
         .await
         .unwrap_err();
 

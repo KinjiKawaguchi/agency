@@ -9,6 +9,7 @@ use agency_core::claims::{self, ClaimState, Redemption};
 use agency_core::config::{Account, NodeConfig};
 use agency_core::ports::{ConfigStore, WriteLock};
 use agency_core::{orgs, seats, ErrorKind, Node, Ports};
+use agency_proto::claim::ClaimInput;
 use agency_proto::seat::Seat;
 use agency_proto::{AccountKey, Id};
 use async_trait::async_trait;
@@ -129,27 +130,21 @@ async fn a_link_spent_while_a_redeem_waited_for_the_lock_is_not_spent_again() {
     );
 
     let queued = alice.clone();
-    let key = second.public().encoded();
-    let answer =
-        answered_after_a_change(
-            &alice,
-            {
-                let code = code.clone();
-                async move {
-                    claims::redeem(&queued.node, &code, "carol@example.com", &key, "Phone").await
-                }
-            },
-            |fixture| {
-                let mut record = fixture.node.store().load_claim(&digest).unwrap().unwrap();
-                record.state = ClaimState::Redeemed(Redemption {
-                    public_key: first.public(),
-                    label: "Laptop".into(),
-                    redeemed_at: fixture.node.now_text(),
-                });
-                fixture.node.store().save_claim(&digest, &record).unwrap();
-            },
-        )
-        .await;
+    let input = ClaimInput::signed(&code, &second, "Phone");
+    let answer = answered_after_a_change(
+        &alice,
+        async move { claims::redeem(&queued.node, &input, "carol@example.com").await },
+        |fixture| {
+            let mut record = fixture.node.store().load_claim(&digest).unwrap().unwrap();
+            record.state = ClaimState::Redeemed(Redemption {
+                public_key: first.public(),
+                label: "Laptop".into(),
+                redeemed_at: fixture.node.now_text(),
+            });
+            fixture.node.store().save_claim(&digest, &record).unwrap();
+        },
+    )
+    .await;
 
     assert_eq!(
         answer.unwrap_err().kind,

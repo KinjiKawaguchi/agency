@@ -250,6 +250,12 @@
       }
     }
   ],
+  "claimRedeem": {
+    "code": "AAECAwQFBgcICQoLDA0ODw",
+    "publicKey": "/RckOFqgx1tk+3jNYC+h2ZH96/drE8WO1wLqyDXp9hg=",
+    "signature": "/87jV0dCH0gHuFktFBWC2eSPpWL8UBmt6B3r76q7tdVlnz9iNhMVykjJ56cLsWouV8r6jlAbKT0pLEcW0ER5BQ==",
+    "text": "agency/v1/claim-redeem\nAAECAwQFBgcICQoLDA0ODw"
+  },
   "commentEnvelope": {
     "canonical": "{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"id\":\"ffeeddccbbaa99887766554433221100\",\"kind\":\"answer\",\"org\":\"acme\",\"payload\":{\"text\":\"来週にしてください 🙏\\n\\\"理由\\\"は別途\"},\"target\":\"r-20260101-000000-abcd\",\"team\":\"app\"}",
     "signature": "90igHPNmdu5a6clmp010a1D5Yq7mpfInwUQTkN1VL7RrIsq5OA1VOCLsu9y/DZe+yTD+IZNzXyLHxWaKEyOIBg==",

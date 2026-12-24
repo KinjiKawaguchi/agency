@@ -4,6 +4,8 @@
 #[cfg(kani)]
 mod agent_unit;
 #[cfg(kani)]
+mod claim;
+#[cfg(kani)]
 mod expiry;
 mod held_approval;
 mod message_body;
