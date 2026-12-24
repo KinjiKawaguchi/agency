@@ -182,6 +182,8 @@ A member writes to one agent of a team from a client, and the agent's reply come
   - `targetExists`: "The unit already has that target." (「このユニットには、その目標がすでにあります。」)
   - `targetsFull`: "The org already has as many targets as it may." (「この組織は、すでに持てる数の目標を持っています。」)
   - `targetMissing`: "The unit has no such target." (「このユニットには、その目標はありません。」)
+  - `claimEmailIsOwner`: "That address is the node owner’s." (「そのアドレスは、ノードの管理者のアドレスです。」)
+  - `claimEmailIsGuest`: "That address already belongs to a guest." (「そのアドレスは、すでにゲストとして登録されています。」)
   - `deviceKeyRevoked`: "This browser's key was removed from an org of your account, so it cannot be added again. Make a new key for this browser and ask with that." (「このブラウザの鍵は、アカウントのある組織から外されたため、もう一度追加することはできません。このブラウザで新しい鍵を作り、その鍵で追加を頼んでください。」)
   - `teamMovedAway`: "The team now runs on another node, so this node no longer takes decisions for it." (「このチームは今は別のノードで動いているため、このノードはもう、このチームへの決定を受け付けません。」)
 - **Outbox**. A node's queue of envelopes, device changes, and org versions that are not delivered yet; it retries with backoff. A client's decision is put in it before the node answers, also for a team on the node itself, and a background task applies or sends it: the node says `queued` and never waits for a runtime or a peer. No UI name of its own; the decision log shows a decision it holds as `queued` (保存済み・未配達). It is not the client's list of kept decisions (see **Kept decision**).

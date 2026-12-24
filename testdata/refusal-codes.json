@@ -111,6 +111,14 @@
     {
       "code": "teamMovedAway",
       "status": 409
+    },
+    {
+      "code": "claimEmailIsOwner",
+      "status": 409
+    },
+    {
+      "code": "claimEmailIsGuest",
+      "status": 409
     }
   ]
 }

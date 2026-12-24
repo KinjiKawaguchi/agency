@@ -1,5 +1,6 @@
 //! A claim link is spent once, whatever else is waiting for the node's write lock: a redeem checks the link
 //! before the lock, and again under it, because another redeem may have spent the link while it waited.
+//! A link asked from a client is made under the same lock.
 use agency_adapters::files::DataDir;
 use agency_adapters::funding::UsageFiles;
 use agency_adapters::memory::{CountingRandom, ManualClock, MemoryRuntime, NoNotifier};
@@ -169,4 +170,31 @@ async fn a_link_spent_while_a_redeem_waited_for_the_lock_is_not_spent_again() {
         AccountKey::from_seed([0x71; 32]).public(),
         "the first key is the one kept"
     );
+}
+
+/// Two calls for one seat must leave one open link, so a client's call makes it only under the lock.
+#[tokio::test]
+async fn a_link_asked_from_a_client_is_made_under_the_write_lock() {
+    let alice = Arc::new(node_of("alice"));
+    orgs::create(&alice.node, id("acme"), "Acme".into()).unwrap();
+    seats::add_seat(&alice.node, &id("acme"), carol_seat()).unwrap();
+    let queued = alice.clone();
+
+    let made = answered_after_a_change(
+        &alice,
+        async move {
+            let email = "carol@example.com";
+            claims::seat_invite_from_client(&queued.node, &id("acme"), id("carol"), email).await
+        },
+        |fixture| {
+            assert!(
+                fixture.node.store().claims().unwrap().is_empty(),
+                "no link while another writer holds the lock"
+            );
+        },
+    )
+    .await;
+
+    assert!(made.is_ok(), "{made:?}");
+    assert_eq!(alice.node.store().claims().unwrap().len(), 1);
 }
