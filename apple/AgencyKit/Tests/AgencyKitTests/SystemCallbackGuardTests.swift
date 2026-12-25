@@ -3,7 +3,7 @@ import Testing
 
 /// A callback of the system reaches the app on a thread of its own, and a closure of a main-actor type that is handed to the system as it is ends the app at its first call from
 /// another thread (agency#2227, a tap on a notification; the handlers of a background task and of its expiry were the same). So the app registers nothing with the system itself: every
-/// handler is made by `SystemCallback`, which belongs to no actor and moves the work to the main actor, and this reads the sources for a registration that is not. The app targets are not
+/// handler is made by `SystemCallback`, whose closures belong to no actor, and this reads the sources for a registration that is not. The app targets are not
 /// compiled on Linux, so the text is what is read, with the comments and the text of strings blanked as `NoTrapScanner` does.
 @Suite("Every callback of the system enters through SystemCallback")
 struct SystemCallbackGuardTests {
@@ -25,6 +25,10 @@ struct SystemCallbackGuardTests {
     static let rules = [
         Rule(kind: "background task handler", pattern: #"\.register\(forTaskWithIdentifier"#, needs: ["SystemCallback.toMain"]),
         Rule(kind: "expiry handler", pattern: #"\bexpirationHandler\s*="#, needs: ["SystemCallback.toMain"]),
+        Rule(
+            kind: "web authentication session", pattern: #"\bASWebAuthenticationSession(?:\.init)?\( ?url:"#,
+            needs: ["completionHandler: SystemCallback."]
+        ),
         Rule(kind: "observer", pattern: #"\baddObserver\(forName"#, needs: nil),
         Rule(kind: "assumed isolation", pattern: #"\bassumeIsolated\b"#, needs: nil),
         Rule(kind: "main queue", pattern: #"\bDispatchQueue\.main\b"#, needs: nil),
@@ -113,6 +117,10 @@ struct SystemCallbackGuardTests {
         #expect(kinds("BGTaskScheduler.shared.register(forTaskWithIdentifier: id, using: nil, launchHandler: SystemCallback.toMain { task in run(task) })").isEmpty)
         #expect(kinds("task.expirationHandler = { work.cancel() }") == ["expiry handler"])
         #expect(kinds("task.expirationHandler = SystemCallback.toMain { work.cancel() }").isEmpty)
+        #expect(kinds("ASWebAuthenticationSession(url: u, callback: c) { url, error in done(url) }") == ["web authentication session"])
+        #expect(kinds("ASWebAuthenticationSession.init(url: u, callbackURLScheme: s, completionHandler: { url, error in done(url) })") == ["web authentication session"])
+        #expect(kinds("ASWebAuthenticationSession(\n    url: u, callback: c\n) { url, error in done(url) }") == ["web authentication session"])
+        #expect(kinds("ASWebAuthenticationSession(url: u, callback: c, completionHandler: SystemCallback.anywhere { url, error in done(url) })").isEmpty)
         #expect(kinds("center.addObserver(forName: name, object: nil, queue: nil) { _ in act() }") == ["observer"])
         #expect(kinds("let w = MainActor.assumeIsolated { window }") == ["assumed isolation"])
         #expect(kinds("DispatchQueue.main.async { act() }") == ["main queue"])

@@ -97,13 +97,14 @@ final class AccessSignInFlow: NSObject {
         return try await withCheckedThrowingContinuation { continuation in
             // The completion handler and a `start()` that answers `false` can both report the same failure; the continuation takes the first.
             let once = ResumeOnce(continuation)
-            let session = ASWebAuthenticationSession(url: startURL, callback: callback) { url, error in
+            // The system calls the handler on a thread that is not the main one, so it must not be a closure of this main-actor type.
+            let session = ASWebAuthenticationSession(url: startURL, callback: callback, completionHandler: SystemCallback.anywhere { url, error in
                 if let url {
                     once.resume(returning: url)
                 } else {
                     once.resume(throwing: error ?? SignInExchangeError.notTheCallback)
                 }
-            }
+            })
             session.presentationContextProvider = self
             self.session = session
             if !session.start() {
