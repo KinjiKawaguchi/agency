@@ -24,7 +24,7 @@ fn ready(cx: &mut TestAppContext) -> (Harness<'_>, Rig) {
 }
 
 /// The note written and option 1 picked, then Ctrl+Enter: the confirmation is open.
-fn confirming<'a>(cx: &'a mut TestAppContext, note: &str) -> (Harness<'a>, Rig) {
+pub(super) fn confirming<'a>(cx: &'a mut TestAppContext, note: &str) -> (Harness<'a>, Rig) {
     let (mut app, rig) = ready(cx);
     press(&mut app, "1");
     if !note.is_empty() {
@@ -36,11 +36,11 @@ fn confirming<'a>(cx: &'a mut TestAppContext, note: &str) -> (Harness<'a>, Rig) 
     (app, rig)
 }
 
-fn asked(rig: &Rig) -> usize {
+pub(super) fn asked(rig: &Rig) -> usize {
     rig.key.lock().unwrap().asked
 }
 
-fn taken(rig: &Rig) -> usize {
+pub(super) fn taken(rig: &Rig) -> usize {
     rig.node.lock().unwrap().taken.len()
 }
 

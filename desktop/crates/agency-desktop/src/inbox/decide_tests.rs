@@ -23,7 +23,12 @@ use std::sync::{
 
 /// The device of a key made for the tests, deciding for alice.
 pub(super) fn signer() -> Signer {
-    let key = SigningKey::from_slice(&[9; 32]).unwrap();
+    signer_of(9)
+}
+
+/// The device of the key made of `byte`, deciding for alice.
+pub(super) fn signer_of(byte: u8) -> Signer {
+    let key = SigningKey::from_slice(&[byte; 32]).unwrap();
     let point = key.verifying_key().to_sec1_point(false);
     let public =
         PublicKey::try_from(format!("p256:{}", STANDARD.encode(point.as_bytes()))).unwrap();
@@ -89,12 +94,17 @@ pub(super) struct Rig {
     pub(super) node: Arc<Mutex<FakeNode>>,
 }
 
-pub(super) fn can_sign(app: &mut Harness<'_>) -> Rig {
-    let key = Arc::new(Mutex::new(FakeKey {
-        key: SigningKey::from_slice(&[9; 32]).unwrap(),
+/// The key made of `byte`, which signs for real: the one of `signer_of(byte)`.
+pub(super) fn key_of(byte: u8) -> Arc<Mutex<FakeKey>> {
+    Arc::new(Mutex::new(FakeKey {
+        key: SigningKey::from_slice(&[byte; 32]).unwrap(),
         answer: None,
         asked: 0,
-    }));
+    }))
+}
+
+pub(super) fn can_sign(app: &mut Harness<'_>) -> Rig {
+    let key = key_of(9);
     let node = Arc::new(Mutex::new(FakeNode {
         taken: Vec::new(),
         answer: Ok(()),

@@ -8,7 +8,7 @@ use crate::talk::{PostMessage, TalkReady, TalkSigning};
 use agency_proto::{Id, PublicKey, conversation_answers::SignedMessageInput};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use desktop_client::talk::MessageAnswer;
-use desktop_decide::{Outcome, Provider, SignRequest};
+use desktop_decide::{Listing, Outcome, Provider, SignRequest};
 use desktop_pairing::Failure;
 use p256::ecdsa::{Signature, SigningKey, signature::hazmat::PrehashSigner};
 use std::sync::{Mutex, atomic::AtomicBool};
@@ -170,6 +170,7 @@ fn open_answering(
 fn added() -> Screen {
     Screen::Added {
         device_id: "d-1".to_owned(),
+        listing: Listing::default(),
     }
 }
 

@@ -134,7 +134,9 @@ impl InboxView {
                 )
             })
             .children(self.notice_line(&detail.row.key, deciding, cx))
-            .child(self.where_it_signs(cx, |this, cx| this.buttons(detail, draft, is_held, cx)))
+            .child(self.where_it_signs(&detail.row.key, cx, |this, cx| {
+                this.buttons(detail, draft, is_held, cx)
+            }))
     }
 
     fn options(&self, detail: &RequestDetail<'_>, draft: &Draft, cx: &mut Context<Self>) -> Div {
@@ -350,7 +352,7 @@ impl InboxView {
                     .text_color(crate::colors::attention_text(cx.theme()))
                     .child(Prose::new(self.words.decision_not_known())),
             )
-            .child(self.where_it_signs(cx, |this, cx| {
+            .child(self.where_it_signs(&detail.row.key, cx, |this, cx| {
                 div().child(
                     Button::new("decide-send-again")
                         .debug_selector(|| "decide-send-again".into())
@@ -361,16 +363,17 @@ impl InboxView {
             }))
     }
 
-    /// `buttons` where this app's key can sign, and why there are none where it cannot.
+    /// `buttons` where this app's key can sign for the request `key`, and why there are none where it cannot.
     fn where_it_signs(
         &self,
+        key: &ItemKey,
         cx: &mut Context<Self>,
         buttons: impl FnOnce(&Self, &mut Context<Self>) -> Div,
     ) -> Div {
         match &self.signing {
             Signing::Unavailable => self.cannot_sign(cx),
-            Signing::NotAdded => self.not_added(cx),
-            Signing::Ready(_) => buttons(self, cx),
+            Signing::Ready(_) if self.ready_for(key).is_some() => buttons(self, cx),
+            Signing::NotAdded | Signing::Ready(_) => self.not_added(key, cx),
         }
     }
 
@@ -389,8 +392,7 @@ impl InboxView {
             return None;
         };
         let words = self.notice_words(*notice)?;
-        let offers_page =
-            *notice == Notice::DeviceNotAccepted && matches!(self.signing, Signing::Ready(_));
+        let offers_page = *notice == Notice::DeviceNotAccepted && self.ready_for(key).is_some();
         Some(
             div()
                 .flex()
@@ -403,14 +405,13 @@ impl InboxView {
                         .text_color(crate::colors::attention_text(cx.theme()))
                         .child(Prose::new(words)),
                 )
-                .when(offers_page, |el| {
-                    el.child(self.add_button(Id::parse(&key.org().org).ok(), cx))
-                }),
+                .when(offers_page, |el| el.child(self.add_button(key, cx))),
         )
     }
 
-    /// Opens the page where this app asks to be added, for the org that did not take its device when there is one.
-    fn add_button(&self, refused_by: Option<Id>, cx: &mut Context<Self>) -> Button {
+    /// Opens the page where this app asks to be added, for the org of the request `key`.
+    fn add_button(&self, key: &ItemKey, cx: &mut Context<Self>) -> Button {
+        let refused_by = Id::parse(&key.org().org).ok();
         Button::new("decide-add")
             .debug_selector(|| "decide-add".into())
             .primary()
@@ -422,8 +423,8 @@ impl InboxView {
             }))
     }
 
-    /// The key is there and the app is not added: what to do, with the button that opens the page for it.
-    fn not_added(&self, cx: &mut Context<Self>) -> Div {
+    /// The app is not added for the request `key`: what to do, with the button that opens the page for it.
+    fn not_added(&self, key: &ItemKey, cx: &mut Context<Self>) -> Div {
         div()
             .debug_selector(|| "decide-not-added".into())
             .flex()
@@ -435,7 +436,7 @@ impl InboxView {
             .bg(cx.theme().muted)
             .whitespace_normal()
             .child(Prose::new(self.words.pairing_entry_decide()))
-            .child(self.add_button(None, cx))
+            .child(self.add_button(key, cx))
     }
 
     fn cannot_sign(&self, cx: &Context<Self>) -> Div {
@@ -471,12 +472,12 @@ impl InboxView {
 
     /// Ctrl or Command with Enter: the primary button's send, when it could be pressed.
     pub(super) fn send_by_key(&mut self, _: &SendByKey, _: &mut Window, cx: &mut Context<Self>) {
-        let Signing::Ready(_) = self.signing else {
-            return;
-        };
         let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
             return;
         };
+        if self.ready_for(&key).is_none() {
+            return;
+        }
         let is_ready = self
             .decisions
             .get(&key)
@@ -536,11 +537,10 @@ impl InboxView {
 
     /// The person pressed a send button of the open request: the decision is prepared for the key that signs.
     pub(super) fn send(&mut self, kind: SendKind, cx: &mut Context<Self>) {
-        let Signing::Ready(ready) = self.signing.clone() else {
+        let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
             return;
         };
-        let signer = ready.signer;
-        let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
+        let Some(signer) = self.ready_for(&key).map(|ready| ready.signer.clone()) else {
             return;
         };
         let mut bytes = [0_u8; 16];

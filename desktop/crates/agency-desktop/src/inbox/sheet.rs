@@ -2,7 +2,6 @@
 //! page, as the web's `DecideBar` and `DecideSheet`. Under a sheet nothing of the page runs: the mouse reaches only the
 //! sheet, and the keys that move through requests do nothing.
 use super::InboxView;
-use super::confirm::Signing;
 use super::decide::BOX_INDEX;
 use desktop_components::Prose;
 use desktop_decide::{Deciding, Stage};
@@ -50,7 +49,7 @@ impl InboxView {
             return None;
         }
         let actions = detail.actions(deciding.draft());
-        let can_decide_here = matches!(self.signing, Signing::Ready(_)) && actions.is_primary_ready;
+        let can_decide_here = self.ready_for(&detail.row.key).is_some() && actions.is_primary_ready;
         let open = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
             this.open_sheet(window, cx);
         };

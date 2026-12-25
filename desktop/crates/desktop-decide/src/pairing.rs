@@ -12,6 +12,7 @@ use crate::lifetime::DeviceKey;
 use crate::provider::RawKey;
 use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Id, PublicKey};
+use std::collections::BTreeSet;
 
 /// Why the node gave no answer: it could not be reached, the sign-in is gone, the node refused, an org of the account has
 /// removed a device with this key (a removed device's key is never added again, so the app makes a new key), or anything
@@ -42,6 +43,12 @@ pub struct ListedOrg {
     pub labels: Vec<String>,
 }
 
+impl ListedOrg {
+    fn lists_device(&self, device: &Id) -> bool {
+        self.keys.iter().any(|key| key.device_id() == *device)
+    }
+}
+
 /// The account's devices as the node lists them, by org, and the command the node gave its owner to approve on its machine.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Listing {
@@ -50,6 +57,17 @@ pub struct Listing {
     /// The public keys of the requests to add a device that the node holds open for the account. None when the node's answer
     /// does not say, which is not "none is open".
     pub requests: Option<Vec<PublicKey>>,
+}
+
+impl Listing {
+    /// The orgs that list `device`.
+    pub fn orgs_with(&self, device: &Id) -> BTreeSet<Id> {
+        self.orgs
+            .iter()
+            .filter(|org| org.lists_device(device))
+            .map(|org| org.org.clone())
+            .collect()
+    }
 }
 
 /// An org where the request has still to be approved, and the labels of the devices of the account that can approve it
@@ -118,26 +136,35 @@ pub enum Awaited {
     /// The org `org`, which did not take the device `signing` that the app signs with. The app goes on signing as `signing` for
     /// the orgs that list it, so a key that takes its place has to be listed by those too before it does.
     RefusedBy { org: Id, signing: Id },
+    /// Every org that lists the device `signing`, whose key the new one replaces: the app signs as `signing` for those until
+    /// then, and no org in particular was asked for.
+    Replacing { signing: Id },
 }
 
 impl Awaited {
+    /// The device that the app signs with while it waits; none when it signs with no key.
+    pub fn signing(&self) -> Option<&Id> {
+        match self {
+            Self::AnyOrg => None,
+            Self::RefusedBy { signing, .. } | Self::Replacing { signing } => Some(signing),
+        }
+    }
+
     /// Whether `listing` lists `public` in each org it has to be listed in. An org that the listing does not have lists nothing.
     fn is_met(&self, listing: &Listing, public: &PublicKey) -> bool {
-        let Self::RefusedBy { org, signing } = self else {
-            return lists(listing, public);
-        };
-        let is_taken = listing
-            .orgs
-            .iter()
-            .any(|listed| listed.org == *org && listed.keys.contains(public));
-        let is_signing_in =
-            |listed: &&ListedOrg| listed.keys.iter().any(|key| key.device_id() == *signing);
-        is_taken
-            && listing
+        let is_taken = match self {
+            Self::AnyOrg | Self::Replacing { .. } => lists(listing, public),
+            Self::RefusedBy { org, .. } => listing
                 .orgs
                 .iter()
-                .filter(is_signing_in)
-                .all(|listed| listed.keys.contains(public))
+                .any(|listed| listed.org == *org && listed.keys.contains(public)),
+        };
+        let is_lost = |listed: &ListedOrg| {
+            self.signing()
+                .is_some_and(|signing| listed.lists_device(signing))
+                && !listed.keys.contains(public)
+        };
+        is_taken && !listing.orgs.iter().any(is_lost)
     }
 }
 
@@ -159,6 +186,8 @@ pub struct Pairing {
     stage: PairingStage,
     /// Where the request is approved, as the last read of the node's list said; none until a list has been read.
     approval: Option<Approval>,
+    /// The node's list as it was last read; none until one has been.
+    listing: Option<Listing>,
 }
 
 /// The request the app makes for `key`: its label, the public key read from the key itself and the custody only a
@@ -200,16 +229,17 @@ impl Pairing {
         }
         // The list is read at once for where to approve; a list that cannot be read leaves that unsaid, and "added" is
         // decided on a later read.
-        let approval = node
-            .devices()
-            .ok()
-            .map(|listing| Approval::of(&listing, key.public()));
+        let listing = node.devices().ok();
+        let approval = listing
+            .as_ref()
+            .map(|listing| Approval::of(listing, key.public()));
         Ok(Self {
             scope: key.scope().clone(),
             public: key.public().clone(),
             awaited: Awaited::AnyOrg,
             stage: PairingStage::Waiting,
             approval,
+            listing,
         })
     }
 
@@ -228,6 +258,22 @@ impl Pairing {
         self.approval.as_ref()
     }
 
+    /// The node's list as it was last read, once one has been.
+    pub fn listing(&self) -> Option<&Listing> {
+        self.listing.as_ref()
+    }
+
+    /// The device of the old key that the app signs with while this one waits, and the orgs that list it as the node was last
+    /// read: nothing is signed with it for any other. None when the app signs with no key or with this very one, and when no
+    /// list has been read.
+    pub fn old_key(&self) -> Option<(Id, BTreeSet<Id>)> {
+        let signing = self.awaited.signing()?;
+        if *signing == self.device_id() {
+            return None;
+        }
+        Some((signing.clone(), self.listing.as_ref()?.orgs_with(signing)))
+    }
+
     pub fn stage(&self) -> PairingStage {
         self.stage
     }
@@ -243,13 +289,15 @@ impl Pairing {
     }
 
     /// The pairing after reading `node`'s list: added when the awaited orgs list this key, waiting when they do not. A node
-    /// that is not this pairing's, or that gives no answer, leaves the pairing as it was.
+    /// that is not this pairing's, or that gives no answer, leaves the pairing as it was. The first list read for a request that
+    /// waits for any org adds nothing: it says first whether an old key is in use, whose orgs are awaited then (`open_old_key`).
     pub fn checked(&self, node: &mut impl DeviceNode) -> Result<Self, NotPaired> {
         if node.scope() != &self.scope {
             return Err(NotPaired::WrongNode);
         }
         let list = node.devices().map_err(NotPaired::Node)?;
-        let stage = if self.awaited.is_met(&list, &self.public) {
+        let is_first_of_any = self.awaited == Awaited::AnyOrg && self.listing.is_none();
+        let stage = if !is_first_of_any && self.awaited.is_met(&list, &self.public) {
             PairingStage::Added
         } else {
             PairingStage::Waiting
@@ -257,6 +305,7 @@ impl Pairing {
         Ok(Self {
             stage,
             approval: Some(Approval::of(&list, &self.public)),
+            listing: Some(list),
             ..self.clone()
         })
     }

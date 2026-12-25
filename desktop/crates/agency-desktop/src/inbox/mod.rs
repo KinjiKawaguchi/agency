@@ -23,6 +23,8 @@ mod item_tests;
 mod key_tests;
 mod linked_text;
 #[cfg(test)]
+mod orgs_tests;
+#[cfg(test)]
 mod restart_tests;
 mod rows;
 mod settings;
@@ -35,6 +37,7 @@ mod sheet_tests;
 mod tests;
 mod titles;
 
+use crate::pair::SignsFor;
 use crate::preferences::{self, Preferences};
 use confirm::Signing;
 use decide::KEY_CONTEXT;
@@ -94,6 +97,11 @@ pub struct InboxView {
     /// The box of each request the person has opened, kept while the inbox is read again.
     decisions: Decisions,
     signing: Signing,
+    /// The orgs that `signing` signs for.
+    signs_for: SignsFor,
+    /// The node's list that said the key of `signing` is added: a kept decision that another key signed goes again only to an
+    /// org that lists that key there. It lists nothing where no list was read.
+    listed: Listing,
     /// Where the signed envelopes with no final answer are kept between runs.
     kept_store: Arc<dyn KeptStore>,
     /// What is laid over the page, if anything.
@@ -160,6 +168,8 @@ impl InboxView {
             inbox: Inbox::new(account),
             decisions: Decisions::default(),
             signing: Signing::Unavailable,
+            signs_for: SignsFor::default(),
+            listed: Listing::default(),
             sheet: None,
             confirmation: Confirmation::Ask,
             preferences: Arc::new(preferences::InMemory::default()),
