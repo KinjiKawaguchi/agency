@@ -1,11 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useApi } from '../api/context'
 import type { DeviceList, DeviceRequest } from '../api/clientApi'
 import { DEVICES_KEY, DEVICES_LIVE_MS, devicesQuery, meQuery } from '../api/queries'
 import { writeFailureText } from '../api/writeFailure'
 import { useI18n } from '../i18n'
 import { useToast } from '../shared/Toasts'
+import { Field, FieldError, FieldLabel } from '../shared/ui/field'
+import { Input } from '../shared/ui/input'
+import { SaveButton } from '../shared/ui/save-button'
 import { approvalPlanOf, approveRequest } from './approve'
 import { claimOf, custodyOf, holdFor, isCustody, THIS_BROWSER_CUSTODY } from './custody'
 import { viaOf } from './via'
@@ -64,6 +67,7 @@ function AskToBeAdded({ deviceKey, onAsk, lead }: { deviceKey: DeviceKey; onAsk:
   const { t } = useI18n()
   const api = useApi()
   const queryClient = useQueryClient()
+  const id = useId()
   const [label, setLabel] = useState(t.devices.defaultLabel)
   const ask = useMutation({
     mutationFn: () => api.calls(deviceChangeCalls).requestDevice({ label: label.trim(), publicKey: deviceKey.publicKey, custody: THIS_BROWSER_CUSTODY }),
@@ -73,20 +77,28 @@ function AskToBeAdded({ deviceKey, onAsk, lead }: { deviceKey: DeviceKey; onAsk:
   return (
     <>
       <p className="device-lead">{lead}</p>
-      <label className="device-field">
-        <span>{t.devicesPage.labelField}</span>
-        <input type="text" value={label} maxLength={80} onChange={(event) => setLabel(event.target.value)} />
-      </label>
-      <p className="muted">{t.deviceCustody.thisBrowserSays}</p>
-      <button className="btn primary" type="button" disabled={ask.isPending || isRevoked || label.trim() === ''} onClick={() => {
-        // The click is what asks the browser to keep the key: some browsers show a prompt for it.
-        onAsk()
-        ask.mutate()
-      }}>
-        {ask.isPending ? t.devicesPage.asking : t.devicesPage.ask}
-      </button>
+      <div className="device-form">
+        <Field>
+          <FieldLabel htmlFor={id}>{t.devicesPage.labelField}</FieldLabel>
+          <Input id={id} value={label} maxLength={80} readOnly={ask.isPending} onChange={(event) => setLabel(event.target.value)} />
+        </Field>
+        <p className="muted">{t.deviceCustody.thisBrowserSays}</p>
+        {ask.error === null || isRevoked ? null : <FieldError>{writeFailureText(t, t.devicesPage.askFailed, ask.error)}</FieldError>}
+        <div>
+          <SaveButton
+            type="button"
+            status={isRevoked ? 'idle' : ask.status}
+            words={{ idle: t.devicesPage.ask, pending: t.devicesPage.asking, success: t.devicesPage.asked, error: t.devicesPage.askAgain }}
+            disabled={isRevoked || label.trim() === ''}
+            onClick={() => {
+              // The click is what asks the browser to keep the key: some browsers show a prompt for it.
+              onAsk()
+              ask.mutate()
+            }}
+          />
+        </div>
+      </div>
       {isRevoked ? <RevokedKey onNewKey={() => ask.reset()} /> : null}
-      {ask.error === null || isRevoked ? null : <p className="device-invalid" role="alert">{writeFailureText(t, t.devicesPage.askFailed, ask.error)}</p>}
     </>
   )
 }

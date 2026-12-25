@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
 import { useApi } from '../api/context'
 import type { Device, DeviceList } from '../api/clientApi'
@@ -9,11 +9,19 @@ import { completeOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
 import { answerOf } from '../rootchange/changes'
 import { useToast } from '../shared/Toasts'
+import { Button } from '../shared/ui/button'
+import { Field, FieldError, FieldLabel } from '../shared/ui/field'
+import { Input } from '../shared/ui/input'
+import { SaveButton } from '../shared/ui/save-button'
 import { signChange } from './changes'
 import type { DeviceKey } from './deviceKey'
 import { deviceWriteReason } from './deviceWriteFailure'
 import { labelOf, labelProblem, labelsApart, renameChangeFor, renamePlanOf, stillOldIn, type RenameOutcome } from './rename'
+import { useFailureHere } from './useFailureHere'
 import '../i18n/areas/devicesPage'
+
+/** No org took the new name: the field stays open with what was written, and says why. */
+class NowhereRenamed extends Error {}
 
 interface Props {
   device: Device
@@ -62,6 +70,8 @@ function Editor({ device, list, ownKey, onDone, onCancel }: Props & { onDone: (m
   const toast = useToast()
   const me = useRead(meQuery(api))
   const viewer = completeOf(me)
+  const id = useId()
+  const [failure, sayProblem] = useFailureHere()
   const [draft, setDraft] = useState(device.label)
   const label = labelOf(draft)
   const problem = labelProblem(label)
@@ -88,6 +98,7 @@ function Editor({ device, list, ownKey, onDone, onCancel }: Props & { onDone: (m
           failed.push({ org, message: deviceWriteReason(t, failure) })
         }
       }
+      if (renamed.length + held.length === 0 && failed.length > 0) throw new NowhereRenamed(failed.map((one) => words.failedIn(one.org, one.message)).join(' '))
       return { renamed, held, failed, notSigned: fresh.unsignedIn }
     },
     onSuccess: (outcome) => {
@@ -101,7 +112,8 @@ function Editor({ device, list, ownKey, onDone, onCancel }: Props & { onDone: (m
         ...(behind.length > 0 ? [words.stillOld(behind.join(', '))] : []),
       ])
     },
-    onError: (failure) => toast(words.failed(deviceWriteReason(t, failure)), 'error'),
+    onMutate: () => sayProblem(undefined),
+    onError: (failure) => sayProblem(failure instanceof NowhereRenamed ? failure.message : words.failed(deviceWriteReason(t, failure))),
     onSettled: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
   const save = (event: FormEvent): void => {
@@ -109,19 +121,36 @@ function Editor({ device, list, ownKey, onDone, onCancel }: Props & { onDone: (m
     if (problem === undefined && hasSomethingToSend && viewer !== undefined && !rename.isPending) rename.mutate()
   }
   return (
-    <form className="device-remove-panel" aria-label={words.formFor(device.label)} onSubmit={save}>
-      <label className="device-field">
-        <span>{words.field}</span>
-        <input className="input" value={draft} aria-invalid={problem !== undefined} onChange={(event) => setDraft(event.target.value)} disabled={rename.isPending} autoFocus />
-      </label>
-      {problem === undefined ? null : <p className="device-invalid" role="alert">{words.problems[problem]}</p>}
+    <form className="device-form" aria-label={words.formFor(device.label)} onSubmit={save}>
+      <Field data-invalid={problem !== undefined}>
+        <FieldLabel htmlFor={id}>{words.field}</FieldLabel>
+        <Input
+          id={id}
+          value={draft}
+          aria-invalid={problem !== undefined}
+          aria-describedby={problem === undefined ? undefined : `${id}-problem`}
+          readOnly={rename.isPending}
+          autoFocus
+          onChange={(event) => {
+            setDraft(event.target.value)
+            // What was wrong with the last try is not said of a name that has not been tried.
+            rename.reset()
+            sayProblem(undefined)
+          }}
+        />
+        {problem === undefined ? null : <FieldError id={`${id}-problem`}>{words.problems[problem]}</FieldError>}
+      </Field>
+      {failure === undefined ? null : <FieldError>{failure}</FieldError>}
       <div className="device-remove-actions">
-        <button className="btn primary" type="submit" disabled={rename.isPending || problem !== undefined || !hasSomethingToSend || viewer === undefined}>
-          {rename.isPending ? words.saving : words.save}
-        </button>
-        <button className="btn" type="button" disabled={rename.isPending} onClick={onCancel}>
+        <SaveButton
+          type="submit"
+          status={rename.status}
+          words={{ idle: words.save, pending: words.saving, success: words.saved, error: words.saveAgain }}
+          disabled={problem !== undefined || !hasSomethingToSend || viewer === undefined}
+        />
+        <Button type="button" variant="ghost" disabled={rename.isPending} onClick={() => { sayProblem(undefined); onCancel() }}>
           {words.cancel}
-        </button>
+        </Button>
       </div>
     </form>
   )

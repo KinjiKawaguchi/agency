@@ -26,6 +26,8 @@ export const devicesPage = {
   labelField: 'Name for this device',
   ask: 'Add this device',
   asking: 'Asking…',
+  asked: 'Asked',
+  askAgain: 'Ask again',
   askFailed: 'Could not ask the node.',
   revokedKey: {
     lead: 'This browser’s key was removed from an org of your account, so it cannot be added again. Make a new key for this browser and ask to add that one.',
@@ -122,6 +124,8 @@ export const devicesPage = {
     field: 'Name',
     save: 'Save',
     saving: 'Saving…',
+    saved: 'Saved',
+    saveAgain: 'Save again',
     cancel: 'Cancel',
     problems: { empty: 'Write a name.', long: 'Use at most 80 characters.' },
     renamed: (label: string) => `Renamed to ${label}.`,

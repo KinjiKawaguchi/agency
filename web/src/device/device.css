@@ -30,22 +30,13 @@
   overflow-wrap: anywhere;
 }
 
-.device-field {
+/* One column of fields and the buttons under them. */
+.device-form {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-weight: 600;
-}
-
-.device-field textarea {
+  gap: 16px;
   width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-panel);
-  background: var(--bg);
-  color: var(--ink);
-  font: 13px ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  resize: vertical;
+  max-width: 24rem;
 }
 
 .device-invalid {
@@ -62,17 +53,6 @@
 
 .device-card .btn {
   margin-top: 4px;
-}
-
-.device-field input {
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: var(--bg);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 400;
 }
 
 .device-requests,
@@ -177,14 +157,8 @@
   margin: 0 0 0 auto;
 }
 
-#home-nodes ~ form {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
-}
-
-#home-nodes ~ form .device-field {
-  margin-bottom: 10px;
+#home-nodes ~ .device-form {
+  margin-block: 16px;
 }
 
 /* A device that waits to be approved: its code large, and what to do next. */

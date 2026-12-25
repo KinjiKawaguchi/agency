@@ -40,7 +40,12 @@ describe('home nodes on the devices screen', () => {
     await user.type(card.getByLabelText('Address'), 'http://work.example.com')
     await user.click(card.getByRole('button', { name: 'Add this home node' }))
     expect(await card.findByRole('alert')).toHaveTextContent('Use https. Only a node on this machine may use http.')
+    expect(card.getByLabelText('Address')).toBeInvalid()
+    expect(card.getByLabelText('Address')).toHaveAccessibleDescription('Use https. Only a node on this machine may use http.')
     expect(card.getByText('You have listed no other home node.')).toBeInTheDocument()
+    await user.type(card.getByLabelText('Address'), '/')
+    expect(card.queryByRole('alert')).not.toBeInTheDocument()
+    expect(card.getByLabelText('Address')).toBeValid()
   })
 
   it('removes a node from the list', async () => {
