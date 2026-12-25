@@ -1,4 +1,5 @@
-import type { Waiting } from '../desk/useWaitingCount'
+/** How many of something wait, as a screen reads it from the node: `unknown` when a team or the node did not answer. */
+export type Waiting = { status: 'loading' } | { status: 'unknown' } | { status: 'known'; count: number }
 
 /**
  * What the count of a main entry is: still being asked, not readable (a team or the node did not answer, so no number is shown, not even a lower bound that would look

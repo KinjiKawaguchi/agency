@@ -1,4 +1,4 @@
-import { lazyPage } from '../../app/lazyPage'
+import { lazyPage } from '../../shared/lib/lazyPage'
 import { useHistoryAccess } from '../../history/useHistoryAccess'
 import { ReadFailed } from '../ReadFailed'
 import type { SettingsContext, SettingsRow } from '../row'

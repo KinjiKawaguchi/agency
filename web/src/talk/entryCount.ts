@@ -1,4 +1,4 @@
-import type { NavCount } from '../app/navCount'
+import type { NavCount } from '../shared/lib/navCount'
 import type { Reading } from '../reading/reading'
 import type { TalkAccess } from './useTalkAccess'
 
