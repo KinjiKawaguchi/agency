@@ -90,6 +90,18 @@ struct SystemCallbackTests {
         #expect(seen.all == ["task"])
     }
 
+    @Test("a handler that needs no actor runs there and then on the thread that called it, though main-actor code wrote it")
+    @MainActor
+    func anywhereRunsWhereItIsCalled() async {
+        let seen = Seen()
+        // Written in main-actor code, as the sign-in writes its own: a closure of the main actor would end the process at the call below.
+        let handler: @Sendable (String?, (any Error)?) -> Void = SystemCallback.anywhere { thing, _ in
+            seen.add("\(thing ?? "nothing") on main: \(Thread.isMainThread)")
+        }
+        await fromAnotherThread { handler("url", nil) }
+        #expect(seen.all == ["url on main: false"], "the work was done by the time the call returned")
+    }
+
     @Test("hop returns the task that ends with the work, so that what follows it can wait")
     func hopEnds() async {
         let seen = Seen()
