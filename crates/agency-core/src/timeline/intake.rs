@@ -9,8 +9,7 @@ use agency_proto::Id;
 
 /// The most batches of one agent a node takes in a minute.
 pub const BATCHES_A_MINUTE: usize = 60;
-/// The most agents of one team a node keeps a timeline of.
-pub const AGENTS: usize = 200;
+pub use agency_proto::timeline::AGENTS;
 
 /// Keeps what `batch` says of the agent `name` of the team.
 pub async fn send(

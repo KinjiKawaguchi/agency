@@ -6,7 +6,7 @@ use super::tree::{each, walk};
 use agency_proto::timeline::{TimelineOp, RUNS, STEPS};
 use std::collections::{BTreeMap, HashSet};
 
-pub(super) const SPANS: usize = 1000;
+pub(super) use agency_proto::timeline::SPANS;
 /// The most changes not yet folded, a list counting as many as it names.
 pub(super) const PENDING: usize = 2000;
 /// The most ids of steps that left a session remembers.
@@ -14,10 +14,9 @@ const GONE: usize = STEPS;
 /// The most ids an agent's sessions remember together.
 pub(super) const GONE_OF_AGENT: usize = 5 * STEPS;
 
-/// Removes what is more than a day old: a finished top step with all under it, a span, and an ended run. The
+/// Removes what ended before `cutoff`: a finished top step with all under it, a span, and an ended run. The
 /// finished steps under an unfinished one stay with it.
-pub(super) fn age(folded: &mut Folded, now: Millis) {
-    let cutoff = now - DAY;
+pub(super) fn age(folded: &mut Folded, cutoff: Millis) {
     let (old, kept): (Vec<Node>, Vec<Node>) = std::mem::take(&mut folded.steps)
         .into_iter()
         .partition(|step| is_over(step) && step.latest() < cutoff);
@@ -339,7 +338,7 @@ pub(super) fn compact(record: TimelineRecord, now: Millis) -> TimelineRecord {
     let mut record = fold_in(record, now);
     let mut seen: Vec<Seen> = sessions(&record);
     let had: Vec<Had> = seen.iter().map(|seen| Had::of(&seen.folded)).collect();
-    settle(&mut seen, now);
+    settle(&mut seen, now, now - DAY);
     let mut kept: Vec<(&str, Folded, bool)> = Vec::new();
     let mut unread = Vec::new();
     for (seen, had) in seen.iter().zip(&had) {

@@ -3,7 +3,9 @@
 mod fold;
 pub mod intake;
 mod limits;
+mod link;
 mod read;
+pub mod serve;
 mod state;
 mod tree;
 
@@ -39,7 +41,18 @@ impl TimelineRecord {
 
     /// The agent's timeline as a reader is given it at `now`.
     pub fn timeline(&self, name: &str, now: OffsetDateTime) -> AgentTimeline {
-        read::timeline(self, name, millis(now))
+        let now = millis(now);
+        read::timeline(self, name, now, now - state::DAY)
+    }
+
+    /// The same, with nothing that ended before `since`: what an answer holds when a whole day is too long for it.
+    pub fn timeline_since(
+        &self,
+        name: &str,
+        now: OffsetDateTime,
+        since: OffsetDateTime,
+    ) -> AgentTimeline {
+        read::timeline(self, name, millis(now), millis(since))
     }
 
     pub fn is_empty(&self) -> bool {

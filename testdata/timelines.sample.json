@@ -2,6 +2,7 @@
   "org": "acme",
   "team": "app",
   "generatedAt": "2026-11-24T11:45:00Z",
+  "since": "2026-11-23T11:45:00Z",
   "agents": [
     {
       "name": "builder",
@@ -72,7 +73,9 @@
       "runs": [
         { "id": "0a1b2c3d.r1", "text": "Run the receiver tests", "step": "0a1b2c3d.t2-1", "from": "2026-11-24T11:10:00Z", "to": "2026-11-24T11:13:00Z" },
         { "id": "0a1b2c3d.r2", "from": "2026-11-24T11:15:30Z", "to": "2026-11-24T11:40:00Z" }
-      ]
+      ],
+      "requests": [{ "id": "r-20261124-111400-a1b2", "step": "0a1b2c3d.t2-1" }],
+      "isUnreadable": false
     }
   ]
 }

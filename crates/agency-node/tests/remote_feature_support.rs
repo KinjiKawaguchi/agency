@@ -151,6 +151,32 @@ async fn activity_of_a_node_that_lacks_it_is_not_read_and_the_reason_names_its_r
 }
 
 #[tokio::test]
+async fn timelines_of_a_node_that_lacks_them_are_not_read() {
+    let (alice, hits) = alice_with_team_on(|alice| {
+        let about = about_of("0.2.0", Some(Capability::Timelines));
+        Some(read_ago(alice, about, Duration::hours(1)))
+    })
+    .await;
+    let path = "/api/orgs/acme/teams/ext/timelines";
+    let response = Client::new()
+        .get(format!("{}{path}", alice.url()))
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    let answer: Value = response.json().await.unwrap();
+    let reason = answer["error"].as_str().unwrap();
+    assert!(reason.contains("release 0.2.0"), "{reason}");
+    assert!(reason.contains("timelines"), "{reason}");
+    assert_eq!(
+        hits.load(Ordering::SeqCst),
+        0,
+        "no request reached the node"
+    );
+}
+
+#[tokio::test]
 async fn effort_of_a_node_that_lacks_it_is_not_read_and_the_reason_names_its_release() {
     let (alice, hits) = alice_with_team_on(|alice| {
         let about = about_of("0.2.0", Some(Capability::Effort));
