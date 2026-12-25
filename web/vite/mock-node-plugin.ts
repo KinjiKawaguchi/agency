@@ -139,12 +139,12 @@ const PAGE_HEADERS: Record<string, string> = {
 
 /**
  * The page that draws a request's mock (`/frame/mock.html`, docs/protocol.md, "Mocks") has a policy of its own, as it has on the real node: no network, no forms, no frames, inline styles
- * and data: images only, and a sandbox. It is the one page that is not under the page policy above, and the one that does not carry the token.
+ * and data: images and sounds only, and a sandbox. It is the one page that is not under the page policy above, and the one that does not carry the token.
  */
 const RELAY_HEADERS: Record<string, string> = {
   'content-type': 'text/html; charset=utf-8',
   'content-security-policy':
-    "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts",
+    "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; media-src data:; font-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
   'permissions-policy': 'accelerometer=(), camera=(), geolocation=(), gyroscope=(), microphone=(), payment=(), usb=()',
