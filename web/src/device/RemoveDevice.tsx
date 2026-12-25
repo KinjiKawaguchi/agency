@@ -1,5 +1,5 @@
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import type { ApiClient } from '../api/client'
 import { useApi } from '../api/context'
 import type { Device, DeviceList } from '../api/clientApi'
@@ -21,8 +21,11 @@ import { isRemovable, removalPlanOf, removeChangeFor, type RemovalPlan } from '.
 import { mayHaveBeenWritten, removalOutcomeOf, type RemovalStep } from './removalOutcome'
 import { isAnswerLost } from '../api/answerLost'
 import { useReplaceDeviceKey } from './useDeviceKey'
+import { useFailureHere } from './useFailureHere'
 import '../i18n/areas/devicesPage'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
+
+const ConfirmDialog = lazy(() => import('../shared/ui/confirm-dialog').then((module) => ({ default: module.ConfirmDialog })))
 
 const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
 
@@ -41,7 +44,8 @@ export function RemoveDevice({ device, list, ownKey }: Props) {
   const { t } = useI18n()
   const words = t.devicesPage.remove
   const plan = removalPlanOf(list, device.publicKey, ownKey.publicKey)
-  const [isAsking, setAsking] = useState(false)
+  // The confirmation stays in the tree once it was asked for, so that it can close as smoothly as it opened.
+  const [asked, setAsked] = useState<'never' | 'open' | 'closed'>('never')
   const [told, setTold] = useState<readonly string[]>([]) /* stand-in-ok(device): what this click was told by the node, kept in this row */
   const kept = keptBy(plan, useOutbox().entries)
   if (kept > 0) return <p className="muted device-remove-note">{words.keptFirst(kept)}</p>
@@ -53,12 +57,13 @@ export function RemoveDevice({ device, list, ownKey }: Props) {
   }
   return (
     <div className="device-remove">
-      {isAsking ? (
-        <Confirmation device={device} plan={plan} ownKey={ownKey} onDone={(messages) => { setAsking(false); setTold(messages) }} onCancel={() => setAsking(false)} />
-      ) : (
-        <button className="btn small" type="button" aria-label={words.buttonFor(device.label)} onClick={() => { setTold([]); setAsking(true) }}>
-          {words.button}
-        </button>
+      <button className="btn small" type="button" aria-label={words.buttonFor(device.label)} onClick={() => { setTold([]); setAsked('open') }}>
+        {words.button}
+      </button>
+      {asked === 'never' ? null : (
+        <Suspense fallback={null}>
+          <Confirmation device={device} plan={plan} ownKey={ownKey} isOpen={asked === 'open'} onDone={(messages) => { setAsked('closed'); setTold(messages) }} onCancel={() => setAsked('closed')} />
+        </Suspense>
       )}
       {told.map((message) => (
         <p key={message} className="device-lead" role="status">{message}</p>
@@ -129,7 +134,7 @@ async function stepOf<C>(org: string, sign: () => Promise<C>, submit: (change: C
   }
 }
 
-function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'device' | 'ownKey'> & { plan: RemovalPlan; onDone: (messages: readonly string[]) => void; onCancel: () => void }) {
+function Confirmation({ device, plan, ownKey, isOpen, onDone, onCancel }: Pick<Props, 'device' | 'ownKey'> & { plan: RemovalPlan; isOpen: boolean; onDone: (messages: readonly string[]) => void; onCancel: () => void }) {
   const { t } = useI18n()
   const words = t.devicesPage.remove
   const api = useApi()
@@ -138,6 +143,7 @@ function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'd
   const me = useRead(meQuery(api))
   const replaceKey = useReplaceDeviceKey()
   const isRemoved = useRef(false)
+  const [problem, sayProblem] = useFailureHere()
   // What the node holds for a team that has not taken it yet ("Saved, not delivered"): a decision signed by the device being removed is
   // refused when the node tries again. The log entry names the signing device, so the confirmation counts only those.
   const log = useRead(allDecisionsQuery(api))
@@ -148,6 +154,10 @@ function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'd
   const queued = completeOf(log)
   const pendingWords = `${words.pendingRoot[0]}agency root-sign${words.pendingRoot[1]}`
   const remove = useMutation({
+    onMutate: () => {
+      isRemoved.current = false
+      sayProblem(undefined)
+    },
     mutationFn: async () => {
       // Stryker disable next-line all: the button is disabled until the account is read, so a click cannot reach this; the guard types the value.
       if (viewer === undefined) throw new Error(t.devicesPage.accountUnknown)
@@ -186,25 +196,31 @@ function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'd
       else if (removedFrom.length > 0) toast(words.removedFrom(device.label, removedFrom.join(', ')))
       onDone([...new Set([...waiting, ...left])])
     },
-    onError: (failure) => toast(isRemoved.current ? words.newKeyFailed(messageOf(failure)) : deviceWriteFailure(t, words.failed, failure), 'error'),
+    onError: (failure) => {
+      if (!isRemoved.current) return sayProblem(deviceWriteFailure(t, words.failed, failure))
+      toast(words.newKeyFailed(messageOf(failure)), 'error')
+      onDone([])
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
   return (
-    <div className="device-remove-panel" role="group" aria-label={words.title(device.label)}>
-      <p><b>{words.title(device.label)}</b></p>
-      {pairingCode === undefined ? null : <p>{words.body(device.label, pairingCode)}</p>}
-      {plan.orgs.length > 1 ? <p>{words.fromOrgs(plan.orgs.map((one) => one.org).join(', '))}</p> : null}
-      {plan.isThisDevice ? <p className="device-invalid">{words.thisDevice}</p> : null}
-      {plan.unsignedIn.length > 0 ? <p className="muted">{words.stillIn(plan.unsignedIn.join(', '))}</p> : null}
-      {queued === undefined ? null : <QueuedDecisions count={queuedCount(queued.entries, plan.orgs)} isThisDevice={plan.isThisDevice} label={device.label} />}
-      <div className="device-remove-actions">
-        <button className="btn primary" type="button" disabled={remove.isPending || viewer === undefined || pairingCode === undefined} onClick={() => remove.mutate()}>
-          {remove.isPending ? words.removing : words.confirm}
-        </button>
-        <button className="btn" type="button" disabled={remove.isPending} onClick={onCancel}>
-          {words.cancel}
-        </button>
+    <ConfirmDialog
+      isOpen={isOpen}
+      onClose={() => { sayProblem(undefined); onCancel() }}
+      title={words.title(device.label)}
+      words={{ confirm: words.confirm, cancel: words.cancel, pending: words.removing }}
+      onConfirm={() => remove.mutate()}
+      isPending={remove.isPending}
+      problem={problem}
+      canConfirm={viewer !== undefined && pairingCode !== undefined}
+    >
+      <div className="device-remove-said">
+        {pairingCode === undefined ? null : <p>{words.body(device.label, pairingCode)}</p>}
+        {plan.orgs.length > 1 ? <p>{words.fromOrgs(plan.orgs.map((one) => one.org).join(', '))}</p> : null}
+        {plan.isThisDevice ? <p className="device-remove-warning">{words.thisDevice}</p> : null}
+        {plan.unsignedIn.length > 0 ? <p>{words.stillIn(plan.unsignedIn.join(', '))}</p> : null}
+        {queued === undefined ? null : <QueuedDecisions count={queuedCount(queued.entries, plan.orgs)} isThisDevice={plan.isThisDevice} label={device.label} />}
       </div>
-    </div>
+    </ConfirmDialog>
   )
 }
