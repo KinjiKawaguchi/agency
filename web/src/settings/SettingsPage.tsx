@@ -1,4 +1,4 @@
-import type { StepOptions } from '../app/steps'
+import type { StepOptions } from '../shared/lib/steps'
 import { useApi } from '../api/context'
 import { useThisDeviceId } from '../device/useThisDeviceId'
 import { useStanding } from '../guest/useStanding'

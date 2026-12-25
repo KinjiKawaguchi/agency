@@ -1,5 +1,5 @@
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect, useRouterState, type RouterHistory } from '@tanstack/react-router'
-import { stateOfStep, useSteps, type StepOptions } from './steps'
+import { stateOfStep, useSteps, type StepOptions } from '../shared/lib/steps'
 import { DeskPage } from '../desk/DeskPage'
 import { AddDeviceNotice } from '../device/AddDeviceNotice'
 import { isGuestPage, useStanding } from '../guest/useStanding'
@@ -11,7 +11,7 @@ import { SidebarProvider } from '../shared/ui/sidebar'
 import { MainNav } from './MainNav'
 import { NodeNoticeLine } from './NodeNoticeLine'
 import { ShellTop } from './ShellTop'
-import { lazyPage } from './lazyPage'
+import { lazyPage } from '../shared/lib/lazyPage'
 import { useMenuFold } from './useMenuFold'
 
 // The desk is what a person opens first, and what a hosted member has; the other pages, the devices included, are fetched when they are opened.

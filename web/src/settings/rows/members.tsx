@@ -1,5 +1,5 @@
 import { useApi } from '../../api/context'
-import { lazyPage } from '../../app/lazyPage'
+import { lazyPage } from '../../shared/lib/lazyPage'
 import { membersQuery } from '../../api/lazyQueries/members'
 import { useI18n } from '../../i18n'
 import { useMembersAccess } from '../../members/useMembersAccess'

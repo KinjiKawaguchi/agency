@@ -2,7 +2,7 @@
 import { focusManager, QueryObserver } from '@tanstack/react-query'
 import { ApiError, type ApiClient } from './client'
 import { POLL_MS, teamQuery } from './queries'
-import { createQueryClient } from '../app/queryClient'
+import { createQueryClient } from './queryClient'
 
 // A page, so that the poll's timer runs (the query library sets no timer where there is no window).
 

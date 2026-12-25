@@ -18,7 +18,7 @@ import { OutboxProvider } from '../outbox/OutboxProvider'
 import { createTelemetry } from '../telemetry/telemetry'
 import { TelemetryReporting } from '../telemetry/TelemetryReporting'
 import { ToastProvider } from '../shared/Toasts'
-import { createQueryClient } from './queryClient'
+import { createQueryClient } from '../api/queryClient'
 import { createAppRouter } from './router'
 import { IconSprite } from '../icons/IconSprite'
 

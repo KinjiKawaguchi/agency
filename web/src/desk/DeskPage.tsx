@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import type { StepOptions } from '../app/steps'
+import type { StepOptions } from '../shared/lib/steps'
 import { useMediaQuery } from '../shared/useMediaQuery'
 import { setConfirmBefore, shouldConfirm, useConfirmBefore } from './confirmBefore'
 import { ConfirmSheet } from './inbox/ConfirmSheet'

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { ApiError, createApiClient } from '../api/client'
 import { ApiProvider } from '../api/context'
 import { ticketsQuery } from '../api/lazyQueries/tickets'
-import { createQueryClient } from '../app/queryClient'
+import { createQueryClient } from '../api/queryClient'
 import { createMockNode } from '../mock/node'
 import { isNotTheOwner, useOwnerAccess } from './useOwnerAccess'
 

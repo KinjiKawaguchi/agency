@@ -4,7 +4,7 @@ import { act, render, waitFor } from '@testing-library/react'
 import { createApiClient } from '../api/client'
 import type { Envelope, Signed } from '../api/clientApi'
 import { ApiProvider } from '../api/context'
-import { createQueryClient } from '../app/queryClient'
+import { createQueryClient } from '../api/queryClient'
 import { dueEntries, nextDueAt, type KeptDecision } from './entry'
 import { OutboxProvider, useOutbox, type Outbox } from './OutboxProvider'
 

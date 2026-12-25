@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { I18nProvider } from '../i18n'
+import { I18nProvider } from '../../i18n'
 import { lazyPage } from './lazyPage'
 
 // The page remembers that the build tool said a file is gone for as long as the module lives (until the tab is reloaded), so this is its own file, with its own module: in the
