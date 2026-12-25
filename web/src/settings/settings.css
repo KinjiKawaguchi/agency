@@ -119,6 +119,9 @@
   .settings-detail {
     position: sticky;
     top: 16px;
+    /* What scrolls also cuts: room for the focus outline of what stands at the edge. */
+    margin-inline: -4px;
+    padding-inline: 4px;
     max-height: calc(100dvh - 16px - 16px);
     overflow-y: auto;
     overscroll-behavior: contain;

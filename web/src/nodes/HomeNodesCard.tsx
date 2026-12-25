@@ -1,5 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { useI18n } from '../i18n'
+import { Button } from '../shared/ui/button'
+import { Field, FieldDescription, FieldError, FieldLabel } from '../shared/ui/field'
+import { Input } from '../shared/ui/input'
 import { isNativeApp, parseNodeAddress, withNode, withoutNode, withSelfLabel, MAX_NODE_LABEL } from './homeNodes'
 import { useHomeNodes } from './useHomeNodes'
 import '../i18n/areas/devicesPage'
@@ -14,6 +17,7 @@ const REASONS = ['empty', 'not-an-address', 'needs-https', 'has-credentials'] as
 export function HomeNodesCard() {
   const { t } = useI18n()
   const { nodes, listed, change } = useHomeNodes()
+  const id = useId()
   const [label, setLabel] = useState('') /* stand-in-ok(device): a form the viewer fills in */
   const [address, setAddress] = useState('') /* stand-in-ok(device): a form the viewer fills in */
   const [problem, setProblem] = useState<(typeof REASONS)[number] | null>(null)
@@ -35,11 +39,11 @@ export function HomeNodesCard() {
     <section className="device-card" aria-labelledby="home-nodes">
       <h2 className="sub-head" id="home-nodes">{t.devices.homeNodeTitle}</h2>
       <p className="muted">{text.intro}</p>
-      <label className="device-field">
-        <span>{text.thisNode}</span>
-        <input type="text" value={nodes.self ?? '' /* stand-in-ok(device): the name the viewer gave this home node, kept on this device */} placeholder={window.location.host} maxLength={MAX_NODE_LABEL} onChange={(event) => change((current) => withSelfLabel(current, event.target.value))} />
-      </label>
-      <p className="muted">{text.thisHost(window.location.host)}</p>
+      <Field className="device-form">
+        <FieldLabel htmlFor={`${id}-self`}>{text.thisNode}</FieldLabel>
+        <Input id={`${id}-self`} aria-describedby={`${id}-host`} value={nodes.self ?? '' /* stand-in-ok(device): the name the viewer gave this home node, kept on this device */} placeholder={window.location.host} maxLength={MAX_NODE_LABEL} onChange={(event) => change((current) => withSelfLabel(current, event.target.value))} />
+        <FieldDescription id={`${id}-host`}>{text.thisHost(window.location.host)}</FieldDescription>
+      </Field>
       {listed.length === 0 ? (
         <p className="muted">{text.none}</p>
       ) : (
@@ -59,17 +63,33 @@ export function HomeNodesCard() {
           ))}
         </ul>
       )}
-      <form onSubmit={add} noValidate>
-        <label className="device-field">
-          <span>{text.name}</span>
-          <input type="text" value={label} maxLength={MAX_NODE_LABEL} onChange={(event) => setLabel(event.target.value)} />
-        </label>
-        <label className="device-field">
-          <span>{text.address}</span>
-          <input type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={address} placeholder="https://" onChange={(event) => setAddress(event.target.value)} />
-        </label>
-        <button className="btn primary" type="submit">{text.add}</button>
-        {problem === null ? null : <p className="device-invalid" role="alert">{text.problems[problem]}</p>}
+      <form className="device-form" onSubmit={add} noValidate>
+        <Field>
+          <FieldLabel htmlFor={`${id}-name`}>{text.name}</FieldLabel>
+          <Input id={`${id}-name`} value={label} maxLength={MAX_NODE_LABEL} onChange={(event) => setLabel(event.target.value)} />
+        </Field>
+        <Field data-invalid={problem !== null}>
+          <FieldLabel htmlFor={`${id}-address`}>{text.address}</FieldLabel>
+          <Input
+            id={`${id}-address`}
+            inputMode="url"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            value={address}
+            placeholder="https://"
+            aria-invalid={problem !== null}
+            aria-describedby={problem === null ? undefined : `${id}-problem`}
+            onChange={(event) => {
+              setAddress(event.target.value)
+              setProblem(null)
+            }}
+          />
+          {problem === null ? null : <FieldError id={`${id}-problem`}>{text.problems[problem]}</FieldError>}
+        </Field>
+        <div>
+          <Button type="submit">{text.add}</Button>
+        </div>
       </form>
     </section>
   )
