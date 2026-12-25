@@ -21,6 +21,7 @@ export const heldApproval = {
   notTaken: 'The root’s node did not take the approval.',
   busy: 'The root’s node is taking too many approvals now. Try again in a minute.',
   failed: 'The root’s node could not be asked. Nothing was approved.',
+  notKnown: 'It is not known whether the approval arrived. Read the held changes again.',
   cannotSign: 'This browser cannot sign the approval: its key could not be read, or it is not added to this organization.',
   retry: 'Try again',
   fields: {

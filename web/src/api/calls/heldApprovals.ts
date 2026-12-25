@@ -23,11 +23,18 @@ function readApproved(raw: unknown): HeldApproved {
   return { org: given.org, version: given.version }
 }
 
+/** The terms, refused where they are of another org or another change than was asked for: the page's heading and the sheet are of the one that is open. */
+function ofAsked(terms: HeldTerms, org: string, id: string): HeldTerms {
+  if (terms.org !== org || terms.change.id !== id) throw new MalformedAnswer('held change')
+  return terms
+}
+
 // The calls only the held change's detail makes: they are fetched with it (`api.calls(heldApprovalCalls)`), not with the script every page loads.
 export const heldApprovalCalls = ({ get, post }: Transport): HeldApprovalCalls => ({
   heldApprovalTerms: async (org, id) => {
     const raw = await get<unknown>(at('GET /api/orgs/{org}/root-changes/{id}/approval', { org, id }))
-    return checked((await import('../../rootchange/approval/terms')).readHeldTerms)(raw)
+    const { readHeldTerms } = await import('../../rootchange/approval/terms')
+    return checked((answer) => ofAsked(readHeldTerms(answer), org, id))(raw)
   },
   approveHeld: async (org, id, approval) => checked(readApproved)(await post<unknown>(at('POST /api/orgs/{org}/root-changes/{id}/approve', { org, id }), approval)),
 })

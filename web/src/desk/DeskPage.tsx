@@ -255,7 +255,7 @@ export function DeskPage({ selected: requested, onSelect, team: namedTeam }: Des
           {pile}
         </Sidebar>
         {selectedSign !== undefined ? (
-          <SignDetail me={me} entry={selectedSign} />
+          <SignDetail key={selectedSign.key} me={me} entry={selectedSign} />
         ) : decidedId !== undefined && !isListScreen ? (
           <DecidedDetail key={decidedId} me={me} id={decidedId} views={teams.map((team) => team.view)} onBack={isPhone ? () => onSelect(undefined) : undefined} />
         ) : current === undefined ? (

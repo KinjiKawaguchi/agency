@@ -19,7 +19,8 @@ export type ApprovalStep =
   | { step: 'sending'; terms: HeldTerms }
   | { step: 'needsHardware' }
   | { step: 'signed'; org: string; version: number }
-  | { step: 'failed'; error: unknown }
+  /** `isSent`: the approval had been sent, so where no refusal answered it, it may have arrived. */
+  | { step: 'failed'; error: unknown; isSent: boolean }
 
 /** This browser's device in the change's org, as the node lists it now, with the key that signs. */
 interface OwnDevice {
@@ -64,7 +65,7 @@ export function useHeldApproval(org: string, id: string): { state: ApprovalStep;
         if (device === undefined) throw new CannotApproveError()
         setState(canApproveWith(device.custody, terms.custody) ? { step: 'confirm', terms } : { step: 'needsHardware' })
       } catch (error) {
-        setState({ step: 'failed', error })
+        setState({ step: 'failed', error, isSent: false })
       }
     })()
   }, [api, id, org, ownDevice])
@@ -74,15 +75,17 @@ export function useHeldApproval(org: string, id: string): { state: ApprovalStep;
     const { terms } = state
     setState({ step: 'sending', terms })
     void (async () => {
+      let isSent = false
       try {
         const device = await ownDevice()
         if (device === undefined) throw new CannotApproveError()
         if (!canApproveWith(device.custody, terms.custody)) return setState({ step: 'needsHardware' })
         const approval = await signHeldApproval(device.key, await heldApprovalOf(terms, device.id, new Date(), newOnce()))
+        isSent = true
         const signed = await api.calls(heldApprovalCalls).approveHeld(terms.org, terms.change.id, approval)
         setState({ step: 'signed', org: signed.org, version: signed.version })
       } catch (error) {
-        setState({ step: 'failed', error })
+        setState({ step: 'failed', error, isSent })
       }
     })()
   }, [api, ownDevice, state])

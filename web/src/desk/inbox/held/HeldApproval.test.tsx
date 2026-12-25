@@ -96,3 +96,98 @@ describe('approving a held change from this browser', () => {
     expect(await screen.findByText('組織の鍵を持つノードが、変更を Acme のバージョン 3 として署名しました。')).toBeInTheDocument()
   })
 })
+
+const SECOND_TARGET = { ...CLEAR_TARGET, id: 'held-3', kpi: 'made-up-kpi', what: 'take the target for "made-up-kpi" off unit "app"' }
+
+type Answer = (request: Request) => Promise<Response>
+const pathOf = (request: Request): string => new URL(request.url, 'http://mock.local').pathname
+
+/** The desk of a root's node that holds these changes, with the first one opened; `between` stands between the page and the node. */
+async function openedBehind(changes: readonly object[], between: (request: Request, answer: Answer) => Promise<Response>) {
+  const node = createTestNode({ rootChanges: changes as never, rootApprovals: true, deviceCustody: 'browser' })
+  const client = createApiClient((request) => between(request, (one) => node.handle(one)))
+  renderApp({ node, client, path: '/desk', enrolled: true, locale: 'en' })
+  const user = userEvent.setup()
+  const cards = await screen.findAllByRole('button', { name: /agency root-sign/ })
+  expect(cards).toHaveLength(changes.length)
+  await user.click(cards.find((card) => card.textContent?.includes('made-up-kpi') !== true) as HTMLElement)
+  await screen.findByRole('button', { name: 'Approve here' })
+  const openSecond = async (): Promise<void> => {
+    await user.click(screen.getAllByRole('button', { name: /agency root-sign/ }).find((card) => card.textContent?.includes('made-up-kpi') === true) as HTMLElement)
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: /made-up-kpi/ })).toBeInTheDocument())
+  }
+  const signedByNode = async (): Promise<number> => ((await (await node.handle(new Request('http://mock.local/api/me'))).json()) as { rootApprovals: unknown[] }).rootApprovals.length
+  return { user, openSecond, signedByNode }
+}
+
+const approve = async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
+  await user.click(screen.getByRole('button', { name: 'Approve here' }))
+  await user.click(within(await screen.findByRole('dialog', { name: 'Approve this change' })).getByRole('button', { name: 'Approve' }))
+}
+
+describe('the approval of one held change', () => {
+  it('does not say of another change that it was signed', async () => {
+    const { user, openSecond } = await openedBehind([CLEAR_TARGET, SECOND_TARGET], (request, answer) => answer(request))
+    await approve(user)
+    await screen.findByText(/signed the change as version 3/)
+    await openSecond()
+    expect(screen.queryByText(/signed the change as version/)).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Approve here' })).toBeEnabled()
+  })
+
+  it('opens no sheet of one change over another', async () => {
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => { release = resolve })
+    let asked = 0
+    const { user, openSecond } = await openedBehind([CLEAR_TARGET, SECOND_TARGET], async (request, answer) => {
+      if (pathOf(request).endsWith('/held-1/approval')) { asked += 1; await held }
+      return answer(request)
+    })
+    await user.click(screen.getByRole('button', { name: 'Approve here' }))
+    await waitFor(() => expect(asked).toBe(1))
+    await openSecond()
+    release()
+    // Time for the terms to arrive and a sheet to open, if one were to.
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['the connection is lost', () => { throw new TypeError('Failed to fetch') }],
+    ['a proxy answers 502', () => new Response('{"error":"bad gateway"}', { status: 502, headers: { 'content-type': 'application/json' } })],
+    ['the answer cannot be read', () => new Response('{}', { headers: { 'content-type': 'application/json' } })],
+  ])('does not say that nothing was approved where the node signed and %s', async (_, lose) => {
+    const { user, signedByNode } = await openedBehind([CLEAR_TARGET], async (request, answer) => {
+      const given = await answer(request)
+      return pathOf(request).endsWith('/approve') ? lose() : given
+    })
+    await approve(user)
+    const alert = await screen.findByRole('alert', {}, { timeout: 6000 })
+    // The control: the node did sign.
+    expect(await signedByNode()).toBe(1)
+    expect(alert).toHaveTextContent('It is not known whether the approval arrived. Read the held changes again.')
+  })
+
+  it('says that nothing was approved where the change could not be read, as nothing was sent', async () => {
+    const { user } = await openedBehind([CLEAR_TARGET], async (request, answer) => {
+      if (pathOf(request).endsWith('/approval')) throw new TypeError('Failed to fetch')
+      return answer(request)
+    })
+    await user.click(screen.getByRole('button', { name: 'Approve here' }))
+    expect(await screen.findByRole('alert', {}, { timeout: 6000 })).toHaveTextContent('The root’s node could not be asked. Nothing was approved.')
+  })
+
+  it.each([
+    ['another org', (terms: { change: object }) => ({ ...terms, org: 'other', change: { ...terms.change, org: 'other' } })],
+    ['another change', (terms: { change: object }) => ({ ...terms, change: { ...terms.change, id: 'held-9' } })],
+  ])('opens no sheet for an answer about %s than it asked for', async (_, swap) => {
+    const { user } = await openedBehind([CLEAR_TARGET], async (request, answer) => {
+      const given = await answer(request)
+      if (!pathOf(request).endsWith('/approval')) return given
+      return new Response(JSON.stringify(swap((await given.json()) as { change: object })), { headers: { 'content-type': 'application/json' } })
+    })
+    await user.click(screen.getByRole('button', { name: 'Approve here' }))
+    expect(await screen.findByRole('button', { name: 'Try again' }, { timeout: 6000 })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})

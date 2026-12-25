@@ -31,7 +31,7 @@ export function HeldApprovalBox({ me, change, orgLabel }: { me: Me; change: Held
       <p>{text.offer}</p>
       {state.step === 'failed' ? (
         <p className="held-approval-failed" role="alert">
-          {approvalFailureWords(state.error, text)}
+          {approvalFailureWords(state.error, state.isSent, text)}
         </p>
       ) : null}
       <div>
