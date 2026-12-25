@@ -20,6 +20,8 @@ export interface NodeOptions extends AskedOfFeatures {
   recovery?: boolean
   /** Two changes wait for the root key's signature, as the node tells its owner. */
   rootChanges?: boolean
+  /** The root's node takes approvals from the owner's devices, and holds a target taken off a unit and a device added. */
+  rootApprovals?: boolean
   /** The root key's node holds a device change for its owner to sign: the approval answers `pending`. */
   pendingRoot?: boolean
   /** A request is addressed to a seat the viewer answers for: the desk says whom it is for. */
@@ -44,6 +46,7 @@ export async function resetNode(request: APIRequestContext, options: NodeOptions
   if (options.homeNodes === true) query.set('homeNodes', '1')
   if (options.recovery === true) query.set('recovery', '1')
   if (options.rootChanges === true) query.set('rootChanges', '1')
+  if (options.rootApprovals === true) query.set('rootApprovals', '1')
   if (options.pendingRoot === true) query.set('pendingRoot', '1')
   if (options.relayedFor === true) query.set('relayedFor', '1')
   if (options.guest !== undefined) query.set('guest', options.guest)

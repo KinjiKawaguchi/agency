@@ -1,12 +1,19 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
+import type { Me } from '../../api/clientApi'
 import { useI18n } from '../../i18n'
 import { describeChange } from '../../rootchange/describe'
 import { useHeldNames } from '../../rootchange/useHeldNames'
 import { placeLabelOf } from './entries'
 import type { SignEntry } from './entries'
 
-/** A change that waits for the root key's signature, opened: it cannot be signed in a browser, so what is shown is the command that signs it on the root key's node. */
-export function SignDetail({ entry }: { entry: SignEntry }) {
+// Approving from this browser is fetched only toward a root's node that takes approvals, so that the script every page loads does not carry it.
+const HeldApprovalBox = lazy(() => import('./held/HeldApprovalBox').then((module) => ({ default: module.HeldApprovalBox })))
+
+/**
+ * A change that waits for the root key's signature, opened: the command that signs it on the root key's node, and, where that node takes approvals from the owner's devices,
+ * the approval of it from this browser for a change a browser may approve.
+ */
+export function SignDetail({ me, entry }: { me: Me; entry: SignEntry }) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox
   const names = useHeldNames([entry.change])
@@ -34,6 +41,11 @@ export function SignDetail({ entry }: { entry: SignEntry }) {
         </div>
         {isCopied ? <p className="hint">{text.detail.copied}</p> : null}
       </div>
+      {Array.isArray(me.rootApprovals) ? (
+        <Suspense fallback={null}>
+          <HeldApprovalBox me={me} change={entry.change} orgLabel={entry.orgLabel} />
+        </Suspense>
+      ) : null}
     </article>
   )
 }
