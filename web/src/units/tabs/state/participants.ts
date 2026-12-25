@@ -1,5 +1,6 @@
 import type { SnapshotSource } from '../../../api/clientApi'
-import type { OrgStates, TeamState } from '../../../api/queries'
+import type { TeamState } from '../../../api/queries'
+import type { OrgStates } from '../../../teams/useTeams'
 import type { Team } from '../../../api/teams'
 import type { PersonStatus, WorkItem } from '../../../api/teamview'
 import { presenceOf, type Presence } from '../../../people/state'

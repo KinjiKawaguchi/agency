@@ -1,4 +1,4 @@
-import type { ClaimFailure } from '../src/claim/provisional'
+import type { ClaimFailure } from '../src/api/claimShapes'
 import { readFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve } from 'node:path'

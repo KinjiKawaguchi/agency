@@ -1,8 +1,8 @@
 import fc from 'fast-check'
-import { canonicalJson, type Json } from '../../device/canonical'
-import { VECTOR_TERMS } from '../../test/heldTerms'
-import { heldChangeText } from './heldApproval'
-import { readHeldTerms } from './terms'
+import { canonicalJson, type Json } from '../device/canonical'
+import { VECTOR_TERMS } from '../test/heldTerms'
+import { heldChangeText } from '../rootchange/approval/heldApproval'
+import { readHeldTerms } from './heldTerms'
 
 // The property: the change the sheet draws is the change the browser digests, field for field. The reader takes a change only when it reads every field the node sent,
 // keeps each as it came (an empty list of lines left out, as the protocol writes the change), and refuses everything else: a field it does not know, a null, a value of

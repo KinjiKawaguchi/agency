@@ -1,4 +1,4 @@
-import type { OrgStates } from '../../api/queries'
+import type { OrgStates } from '../../teams/useTeams'
 import type { Team } from '../../api/teams'
 import { readAgents, type AgentReading } from '../useAgentStates'
 import { readPersons } from '../usePersonStates'

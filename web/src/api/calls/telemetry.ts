@@ -1,6 +1,6 @@
 import type { TelemetryReport } from '../../../../bindings/TelemetryReport'
 import { at } from '../routes'
-import type { Sample } from '../../telemetry/samples'
+import type { Sample } from '../samples'
 import type { Transport } from './transport'
 
 export type { TelemetryAnswer } from '../../../../bindings/TelemetryAnswer'

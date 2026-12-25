@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { IconButton } from '../../icons/IconButton'
 import type { Me } from '../../api/clientApi'
-import type { UnreadTeam } from '../../api/queries'
+import type { UnreadTeam } from '../../teams/useTeams'
 import { failureText } from '../../api/failure'
 import { useI18n } from '../../i18n'
 import { rootChangesOf } from '../../rootchange/changes'

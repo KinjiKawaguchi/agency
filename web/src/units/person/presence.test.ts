@@ -1,4 +1,5 @@
-import type { OrgStates, TeamState } from '../../api/queries'
+import type { TeamState } from '../../api/queries'
+import type { OrgStates } from '../../teams/useTeams'
 import type { Team } from '../../api/teams'
 import { sampleTeamView, type PersonStatus, type TeamRequest } from '../../api/teamview'
 import { awaitedBy, headStateOf, membershipsOf, urgentPresence } from './presence'
