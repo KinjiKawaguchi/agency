@@ -5,8 +5,10 @@
 use super::{json_body, parse_id, respond, ClientApi, Route, Shared};
 use agency_core::agent_tools::{self, By};
 use agency_core::error::Error;
+use agency_core::timeline::intake;
 use agency_proto::agent_tools::{AgentClose, AgentMoveTicket, AgentReply, AgentTalkReply, Ask};
 use agency_proto::runtime::Decided;
+use agency_proto::timeline::{TimelineBatch, BATCH_BYTES};
 use agency_proto::Id;
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path, Query};
@@ -23,6 +25,7 @@ const DIRECTORY: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/directory";
 const CLOSE: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/close";
 const MOVE_TICKET: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/move-ticket";
 const AGENT_MESSAGE_ROUTE: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/agent-messages";
+const TIMELINE: &str = "/api/orgs/{org}/teams/{team}/agents/{name}/timeline";
 const ORG_AGENT_MESSAGES: &str = "/api/orgs/{org}/agent-messages";
 
 /// A request's document is up to 40,000 characters, its explanation's two mocks 60,000 each and its page 200,000, which
@@ -51,6 +54,9 @@ pub(super) const ROUTES: &[Route] = &[
         .for_local_agents(),
     Route::get(AGENT_MESSAGE_ROUTE).owner_only(OWNER_ONLY),
     Route::get(ORG_AGENT_MESSAGES).owner_only(ORG_OWNER_ONLY),
+    Route::post(TIMELINE)
+        .owner_only(OWNER_ONLY)
+        .for_local_agents(),
 ];
 
 pub(super) fn routes() -> Router<Arc<ClientApi>> {
@@ -70,6 +76,24 @@ pub(super) fn routes() -> Router<Arc<ClientApi>> {
             post(post_agent_message).get(get_agent_messages),
         )
         .route(ORG_AGENT_MESSAGES, get(get_org_agent_messages))
+        .route(
+            TIMELINE,
+            post(post_timeline).layer(DefaultBodyLimit::max(BATCH_BYTES)),
+        )
+}
+
+async fn post_timeline(
+    api: Shared,
+    Path((org, team, name)): Path<(String, String, String)>,
+    bytes: Bytes,
+) -> Response {
+    let result = async {
+        let (org, team) = team_of(&org, &team)?;
+        let batch: TimelineBatch = json_body(&bytes, "batch")?;
+        intake::send(&api.node, &org, &team, &name, &By::OwnersMachine, batch).await?;
+        Ok(Decided {})
+    };
+    respond(result.await)
 }
 
 async fn post_close(

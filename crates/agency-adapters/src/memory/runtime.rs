@@ -108,6 +108,8 @@ pub struct MemoryRuntimeState {
     pub agent_calls: Vec<(String, String)>,
     /// The teams whose view it never answers, as a harness that hangs: by team id.
     pub views_stalled: Vec<agency_proto::Id>,
+    /// Whether every view fails, as with a harness that cannot be run.
+    pub views_fail: bool,
     /// A gate `message` waits at for the team named, before it takes the message, as a harness that is slow for one
     /// team does; the other teams' messages pass.
     pub message_gate: Option<(agency_proto::Id, AgentMessageGate)>,
@@ -316,6 +318,12 @@ impl MemoryRuntime {
 
     fn team_view(&self, team: &HostedTeam, with_team_turn: bool) -> Result<TeamView, RuntimeError> {
         let state = self.0.lock().map_err(|_| poisoned())?;
+        if state.views_fail {
+            return Err(RuntimeError {
+                status: 503,
+                message: "no view".into(),
+            });
+        }
         let at = Timestamp::parse("2026-01-01T00:00:00Z").map_err(|error| RuntimeError {
             status: 503,
             message: error.to_string(),

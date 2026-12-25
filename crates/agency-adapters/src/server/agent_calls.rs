@@ -6,10 +6,12 @@
 use super::{parse_id, respond, Shared};
 use agency_core::agent_keys::{admit, Call, CallAuth};
 use agency_core::agent_tools::{self, By, ToSend};
+use agency_core::timeline::intake;
 use agency_core::{Error, Node};
 use agency_proto::agent_call::{AUDIENCE_HEADER, DATE_HEADER, KEY_HEADER, SIGNATURE_HEADER};
 use agency_proto::agent_tools::{AgentClose, AgentMoveTicket, AgentReply, AgentTalkReply, Ask};
 use agency_proto::runtime::Decided;
+use agency_proto::timeline::TimelineBatch;
 use agency_proto::Id;
 use axum::body::Bytes;
 use axum::extract::{ConnectInfo, OriginalUri, Path, Request, State};
@@ -32,6 +34,7 @@ pub const TALK_REPLY: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/talk-repl
 pub const DIRECTORY: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/directory";
 pub const ORG_VERSION: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/org-version";
 pub const AGENT_MESSAGES_ROUTE: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/agent-messages";
+pub const TIMELINE: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/timeline";
 
 /// The most a call's body holds: a request's document is up to 40,000 characters. A larger body is refused before it
 /// is hashed.
@@ -50,6 +53,7 @@ enum Tool {
     OrgVersion,
     WriteAgentMessage,
     AgentMessages,
+    Timeline,
 }
 
 pub(super) fn routes() -> Router<Arc<super::Fed>> {
@@ -66,6 +70,11 @@ pub(super) fn routes() -> Router<Arc<super::Fed>> {
             AGENT_MESSAGES_ROUTE,
             post(write_agent_message).get(agent_messages),
         )
+        .route(TIMELINE, post(timeline))
+}
+
+async fn timeline(fed: Shared, path: AgentPath, request: Request) -> Response {
+    call(fed, path, request, Tool::Timeline).await
 }
 
 type AgentPath = Path<(String, String, String)>;
@@ -190,6 +199,11 @@ async fn run(
         }
         Tool::AgentMessages => {
             json(agent_tools::agent_message_log(node, org, team, name, by).await)
+        }
+        Tool::Timeline => {
+            let batch: TimelineBatch = body_of(body)?;
+            intake::send(node, org, team, name, by, batch).await?;
+            json(Ok(Decided {}))
         }
     }
 }

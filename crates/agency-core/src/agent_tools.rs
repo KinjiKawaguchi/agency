@@ -52,14 +52,15 @@ impl By {
     }
 }
 
-/// The team `team` of `org` as this node runs it, and its view, when `name` is one of the view's participants.
-async fn agent_of(
+/// The team `team` of `org` as this node runs it, when `name` can be the name of an agent of it for this caller.
+/// The team's runtime is not asked whether it has one.
+pub(crate) fn team_of_agent(
     node: &Node,
     org: &Id,
     team: &Id,
     name: &str,
     by: &By,
-) -> Result<(HostedTeam, TeamView)> {
+) -> Result<HostedTeam> {
     check_name("the agent's name", name).map_err(Error::bad_request)?;
     if RESERVED_NAMES.contains(&name) {
         return Err(Error::new(
@@ -70,7 +71,6 @@ async fn agent_of(
     let hosted = node
         .hosted(org, team)
         .ok_or_else(|| Error::not_found(format!("this node runs no team {org}/{team}")))?;
-    let no_agent = || Error::not_found(format!("team {org}/{team} has no agent {name}"));
     // A member's runtime name is a person's, whatever the runtime says of it: a key never acts as one. What the team's
     // `people` map a name to says which it is, as the org's definition has it (`may_act_as`).
     if by.agent_key().is_some() && hosted.people.contains_key(name) {
@@ -80,9 +80,25 @@ async fn agent_of(
             &hosted,
             name,
         ) {
-            return Err(no_agent());
+            return Err(no_agent(org, team, name));
         }
     }
+    Ok(hosted)
+}
+
+fn no_agent(org: &Id, team: &Id, name: &str) -> Error {
+    Error::not_found(format!("team {org}/{team} has no agent {name}"))
+}
+
+/// The team `team` of `org` as this node runs it, and its view, when `name` is one of the view's participants.
+pub(crate) async fn agent_of(
+    node: &Node,
+    org: &Id,
+    team: &Id,
+    name: &str,
+    by: &By,
+) -> Result<(HostedTeam, TeamView)> {
+    let hosted = team_of_agent(node, org, team, name, by)?;
     // Both turns: an agent reads and replies to its requests after they were answered, which no other reader sees.
     let view = node
         .runtime()
@@ -110,7 +126,7 @@ async fn agent_of(
         .iter()
         .any(|person| person.id == name && person.kind == PersonKind::Agent);
     if by.agent_key().is_some() && !is_agent {
-        return Err(no_agent());
+        return Err(no_agent(org, team, name));
     }
     Ok((hosted, view))
 }

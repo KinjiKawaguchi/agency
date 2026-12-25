@@ -13,6 +13,9 @@ pub(super) const MINUTE: Millis = 60_000;
 pub(super) const DAY: Millis = 24 * 60 * MINUTE;
 /// How long after a session was last heard of the node remembers which of its steps left.
 pub(super) const REMEMBERED: Millis = 7 * DAY;
+/// How long after its latest batch an agent's whole record is kept: one that left without ending its session would
+/// keep its unfinished steps for ever.
+pub(super) const UNHEARD: Millis = 30 * DAY;
 /// How far ahead of the node's clock an `at` may be.
 pub(super) const AHEAD: Millis = 5 * MINUTE;
 /// A step being done that nothing changed for this long is unchanged.
@@ -38,6 +41,8 @@ pub(super) fn stamp(at: Millis) -> Timestamp {
 #[serde(rename_all = "camelCase")]
 pub struct TimelineRecord {
     pub(super) sessions: BTreeMap<String, Session>,
+    /// When the latest batch of the agent came.
+    pub(super) heard: Millis,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
