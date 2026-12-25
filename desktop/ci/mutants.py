@@ -201,7 +201,7 @@ for name, file, deciding, replacement, test in [
     ("confirm-focus", "inbox/sheet.rs", "            window.focus(&self.focus);\n        }\n        self.sheet = settled;", "        }\n        self.sheet = settled;", "enter_confirms_and_a_press_outside_cancels"),
     ("confirm-enter", "inbox/mod.rs", "if keystroke.key == \"enter\" && !modifiers.modified() {", "if false {", "enter_confirms_and_a_press_outside_cancels"),
     ("confirm-open", "inbox/sheet.rs", "Some(Stage::Confirming(_)) => Some(Sheet::Confirm),", "Some(Stage::Confirming(_)) => None,", "the_decision_is_said_back_before_the_key_is_asked"),
-    ("confirm-failed-box", "inbox/decide.rs", ".children(self.notice_line(deciding, cx))", "", "a_decision_the_node_refused_is_back_in_the_box_with_why"),
+    ("confirm-failed-box", "inbox/decide.rs", ".children(self.notice_line(&detail.row.key, deciding, cx))", "", "a_decision_the_node_refused_is_back_in_the_box_with_why"),
     ("confirm-note-shown", "inbox/confirm.rs", ".when(!payload.text.is_empty(), |el| {", ".when(false, |el| {", "the_decision_is_said_back_before_the_key_is_asked"),
     ("confirm-note-empty", "inbox/confirm.rs", ".when(!payload.text.is_empty(), |el| {", ".when(true, |el| {", "words_that_were_not_written_are_not_said_back"),
     ("sheet-settle", "inbox/sheet.rs", "Some(Stage::Reviewing { .. }) if holds_decide => Some(Sheet::Decide),", "Some(_) if holds_decide => Some(Sheet::Decide),", "a_rewritten_explanation_closes_the_sheet"),
