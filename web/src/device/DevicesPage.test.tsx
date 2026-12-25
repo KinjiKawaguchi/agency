@@ -95,7 +95,7 @@ describe('devices screen', () => {
     expect(node.addDeviceFromTerminal((await browserKey(keyStore)).pairingCode)).toBe(true)
     await refreshQueries()
     expect(await screen.findByText(/This device is added\./)).toBeInTheDocument()
-    const list = within(screen.getByRole('list', { name: '' }))
+    const list = within(within(screen.getByRole('main')).getByRole('list', { name: '' }))
     expect(list.getByText('Browser')).toBeInTheDocument()
     expect(list.getByText('this device')).toBeInTheDocument()
   })

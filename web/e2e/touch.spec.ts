@@ -33,8 +33,8 @@ for (const width of WIDTHS) {
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
       // The menus show all their entries, in a wide font as well (a Linux runner has one wider than a phone's): none has to be scrolled to.
-      await page.locator('.mainnav, .subnav, .mainnav a, .subnav a').evaluateAll((all) => all.forEach((one) => (one as HTMLElement).style.setProperty('font-family', "Verdana, 'DejaVu Sans', sans-serif", 'important')))
-      const menus = await page.locator('.mainnav, .subnav').evaluateAll((all) => all.map((one) => one.scrollWidth <= one.clientWidth))
+      await page.locator('[data-slot="sidebar-menu"], [data-slot="sidebar-menu"] a').evaluateAll((all) => all.forEach((one) => (one as HTMLElement).style.setProperty('font-family', "Verdana, 'DejaVu Sans', sans-serif", 'important')))
+      const menus = await page.locator('[data-slot="sidebar-menu"]').evaluateAll((all) => all.map((one) => one.scrollWidth <= one.clientWidth))
       expect(menus.length).toBeGreaterThan(0)
       expect(menus.every(Boolean)).toBe(true)
     })
@@ -91,8 +91,8 @@ for (const route of ROUTES) {
     // word, and a percentage are short values we format ourselves, so they are left as they are.
     // The menu is our own words, never an id or a path; every entry is held in sight by menu-ja.spec.ts.
     await page.evaluate(() => {
-      for (const element of Array.from(document.querySelectorAll('main *, .rail *'))) {
-        if (element.children.length === 0 && (element.textContent ?? '').trim() !== '' && element.closest('select, option, button, table, .mainnav, .stamp-time, .decided-tag, .fund-pct, .fund-left') === null) {
+      for (const element of Array.from(document.querySelectorAll('main *, [data-slot="sidebar"] *'))) {
+        if (element.children.length === 0 && (element.textContent ?? '').trim() !== '' && element.closest('select, option, button, table, [data-slot="sidebar-menu"], .stamp-time, .decided-tag, .fund-pct, .fund-left') === null) {
           element.textContent = `${element.textContent} ${'x'.repeat(70)}`
         }
       }

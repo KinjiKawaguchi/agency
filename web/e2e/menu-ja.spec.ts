@@ -7,7 +7,7 @@ const DIRECTORY = 'e2e-screenshots'
 
 /** Every entry of the menu lies inside the screen, whole: a menu that scrolls sideways leaves some out of sight. */
 async function expectEveryEntryInSight(page: Page, width: number): Promise<void> {
-  const links = page.locator('.mainnav a')
+  const links = page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link')
   expect(await links.count()).toBeGreaterThanOrEqual(4)
   for (const link of await links.all()) {
     const box = (await link.boundingBox())!

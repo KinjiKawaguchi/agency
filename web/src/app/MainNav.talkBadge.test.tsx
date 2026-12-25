@@ -10,9 +10,11 @@ const isList = (request: Request): boolean => request.method === 'GET' && new UR
 const complete = { ...listSample, unavailable: [] }
 const menu = async (): Promise<HTMLElement> => screen.findByRole('navigation', { name: 'Main menu' })
 const talkEntry = (main: HTMLElement): HTMLElement => within(main).getByRole('link', { name: /^Talk/ })
-const badgeOf = (link: HTMLElement): Element | null => link.querySelector('.nav-slot > .nav-count')
+/** The entry with its count, which lies over the link and not in it. */
+const talkCell = (main: HTMLElement): HTMLElement => talkEntry(main).parentElement!
+const badgeOf = (link: HTMLElement): Element | null => link.parentElement!.querySelector('.nav-count')
 // The talk entry has its own reads (the viewer, what the node lists, the list), which the other entries' counts do not wait for.
-const talkCountSettled = (main: HTMLElement) => waitFor(() => expect(talkEntry(main).querySelector('.skeleton-count')).toBeNull())
+const talkCountSettled = (main: HTMLElement) => waitFor(() => expect(talkCell(main).querySelector('.skeleton-count')).toBeNull())
 const nodeWith = (options: object) => createTestNode({ conversations: true, conversationUnread: true, conversationAnswers: { list: complete }, ...options })
 
 describe('the badge on the talk entry', () => {
@@ -47,12 +49,12 @@ describe('the badge on the talk entry', () => {
     const { client, release } = heldNode(node, ['/api/conversations'])
     renderApp({ path: '/desk', node, client, enrolled: true })
     const main = await menu()
-    await waitFor(() => expect(talkEntry(main).querySelector('.nav-count.skeleton-count')).not.toBeNull())
+    await waitFor(() => expect(talkCell(main).querySelector('.nav-count.skeleton-count')).not.toBeNull())
     expect(talkEntry(main)).not.toHaveAttribute('aria-label')
-    expect(talkEntry(main).textContent).not.toMatch(/\d/)
+    expect(talkCell(main).textContent).not.toMatch(/\d/)
     await act(() => release())
     await within(main).findByRole('link', { name: 'Talk, 5 new replies' })
-    expect(talkEntry(main).querySelector('.skeleton-count')).toBeNull()
+    expect(talkCell(main).querySelector('.skeleton-count')).toBeNull()
   })
 
   it('shows the warning mark and no number when a team could not be read, with the agreed sentence in the name', async () => {
@@ -73,7 +75,7 @@ describe('the badge on the talk entry', () => {
     renderApp({ path: '/desk', node: createTestNode({ conversations: true, conversationAnswers: { list: complete } }), enrolled: true })
     const main = await menu()
     await talkCountSettled(main)
-    expect(talkEntry(main).querySelector('.nav-count')).toBeNull()
+    expect(talkCell(main).querySelector('.nav-count')).toBeNull()
     expect(talkEntry(main)).not.toHaveAttribute('aria-label')
   })
 
@@ -81,7 +83,7 @@ describe('the badge on the talk entry', () => {
     renderApp({ path: '/desk', enrolled: true })
     const main = await menu()
     await talkCountSettled(main)
-    expect(talkEntry(main).querySelector('.nav-count')).toBeNull()
+    expect(talkCell(main).querySelector('.nav-count')).toBeNull()
   })
 
   it('counts a reply that comes after, and counts none of a message the owner wrote', async () => {
