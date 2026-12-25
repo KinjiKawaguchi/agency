@@ -417,6 +417,20 @@ As read on those screens on 2026-12-25, so that a later change is seen against i
 
 `scripts/test/test_apple_testflight_workflow.py` holds that the workflow runs on no pull request, names the environment, writes the key outside the checkout, reads each secret only in the step that needs it and prints none.
 
+### Reading a crash of a build
+
+A TestFlight crash report that a tester sends arrives with the names of its functions. A report that the app sends its node (`agency diagnostics`) gives each frame of the app as a binary and an offset, and is read with the symbols of its build.
+
+The workflow keeps them for each build it uploads, as the artifact `dsym-ios-<build>` or `dsym-macos-<build>` of its run, for 90 days, which is as long as TestFlight runs the build. It holds the DWARF file of the app and of each extension, in a folder named by the build number, and no `Info.plist`. Anyone signed in to GitHub can download it: the build writes `/build` where its paths would name the runner's home folder, and before anything is kept a step looks for that folder and for every value of the six secrets; if it finds one, it keeps nothing and the step fails (the build is uploaded all the same).
+
+With the artifact downloaded (`gh run download <run> -n dsym-ios-<build> -D symbols`), one command names the frames of one binary; give it every offset of that binary at once:
+
+```sh
+atos -arch arm64 -o symbols/<build>/Agency -offset $(printf '0x%x ' 5858132 5856100)
+```
+
+The `printf` matters: `agency diagnostics` prints offsets in decimal, and `atos` reads every number as hexadecimal. `dwarfdump --uuid symbols/<build>/Agency` says which image the symbols are of; it is the frame's UUID in `agency diagnostics --json`. A build that was uploaded by hand has symbols only if it was run with `AGENCY_SYMBOLS_DIR=<absolute folder>`.
+
 ### Tests for the scripts
 
 ```sh
