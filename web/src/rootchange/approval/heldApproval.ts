@@ -5,7 +5,7 @@ import { toHex } from '../../device/bytes'
 import { canonicalJson, type Json } from '../../device/canonical'
 import { signDocument, type Signer } from '../../device/signing'
 import { timestampOf } from '../../device/time'
-import type { HeldTerms } from './terms'
+import type { HeldTerms } from '../../api/heldTerms'
 
 /** How long an approval is good for: the root's node refuses one that lives longer than 10 minutes (`MOST_APPROVAL_SECONDS`). */
 export const APPROVAL_LIFE_MS = 10 * 60_000

@@ -1,6 +1,6 @@
 // Provisional: the shapes of the claim link as designed on agency#196 and #201, until AgencyCore's types are generated into
 // `bindings/`. Nothing else in the app writes these shapes down: when the generated types land, this file is replaced by
-// imports of them, and the rest of `src/claim/` does not change.
+// imports of them, and `src/claim/` does not change.
 
 /** What this browser sends to take a seat: the code of the link, the public key it just made, and that key's signature over the code. */
 export interface ClaimInput {

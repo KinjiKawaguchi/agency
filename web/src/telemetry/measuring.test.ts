@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { ApiError, createApiClient } from '../api/client'
 import { SignInExpiredError } from '../api/session'
-import type { Sample } from './samples'
+import type { Sample } from '../api/samples'
 import { outcomesCalls } from '../api/calls/outcomes'
 import { activityCalls } from '../api/calls/activity'
 

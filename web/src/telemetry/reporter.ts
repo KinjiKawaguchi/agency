@@ -2,7 +2,8 @@
 // (400, 413) is not sent again; a node that has no such route or does not take this viewer's reports (404, 405, 403) is not asked again
 // by this page; anything else (a busy node, no answer, a sign-in that ended) is tried again after a pause, with the samples kept.
 import { ApiError, STALE_TOKEN } from '../api/client'
-import type { Sample, SampleQueue } from './samples'
+import type { Sample } from '../api/samples'
+import type { SampleQueue } from './samples'
 
 /** How long a report waits for the next, while the page is shown. */
 export const REPORT_EVERY_MS = 60_000

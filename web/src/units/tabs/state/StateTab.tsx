@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo } from 'react'
 import { useI18n } from '../../../i18n'
 import { useActivityStream } from '../../../activity/useActivityStream'
-import { useTeamStates } from '../../../api/queries'
+import { useTeamStates } from '../../../teams/useTeams'
 import { teamsUnder } from '../../subtree'
 import { treeOf } from '../../unitModel'
 import type { TabProps } from '..'

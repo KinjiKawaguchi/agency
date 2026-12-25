@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useTeamStates } from '../../api/queries'
+import { useTeamStates } from '../../teams/useTeams'
 import { useI18n } from '../../i18n'
 import { Loading, Skeleton } from '../../shared/Skeleton'
 import { waitingInOrgOf } from './waiting'

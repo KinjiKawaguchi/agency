@@ -1,4 +1,4 @@
-import { useTeams } from '../api/queries'
+import { useTeams } from '../teams/useTeams'
 import { countWaitingOnOwner } from './items'
 
 /** How many requests wait for the viewer across every team: still being read, not known (a team could not be read), or the node's answer. */

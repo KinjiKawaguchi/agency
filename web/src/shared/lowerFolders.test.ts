@@ -1,0 +1,56 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
+
+// The folders every screen is built on import nothing from the folders of the screens, so that a screen can be moved or changed without them. They may import each other.
+const LOWER = ['api', 'i18n', 'icons', 'shared', 'theme'] as const
+
+const SRC = resolve(import.meta.dirname, '..')
+/** The place an import names, in every form: `import … from`, `export … from`, `import '…'`, `import('…')`, and `@import '…'` in a stylesheet. */
+const PLACE = /\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g
+
+/** The imports of a source that lead from a lower folder to a folder that is not one. `file` is its path from `src/`. */
+function reachesUp(source: string, file: string): string[] {
+  return [...source.matchAll(PLACE)].flatMap((found) => {
+    const place = relative(SRC, resolve(SRC, dirname(file), found[1] as string))
+    const isOutside = place.startsWith('..')
+    return isOutside || (LOWER as readonly string[]).includes(place.split(/[\\/]/)[0] as string) ? [] : [`${file} imports ${place}`]
+  })
+}
+
+const sourcesOf = (folder: string): string[] =>
+  readdirSync(join(SRC, folder), { recursive: true, encoding: 'utf8' })
+    .filter((name) => /\.(ts|tsx|css)$/.test(name) && !/\.test\.tsx?$/.test(name))
+    .map((name) => join(folder, name))
+
+describe('the folders the screens are built on', () => {
+  it.each(LOWER)('%s imports nothing from the folders above it', (folder) => {
+    const files = sourcesOf(folder)
+    expect(files.length).toBeGreaterThan(0)
+    expect(files.flatMap((file) => reachesUp(readFileSync(join(SRC, file), 'utf8'), file))).toEqual([])
+  })
+})
+
+describe('what counts as reaching up', () => {
+  it.each([
+    "import { useOutbox } from '../outbox/OutboxProvider'",
+    "import type { Sample } from '../telemetry/samples'",
+    "import {\n  one,\n  two,\n} from '../desk/items'",
+    "export { one } from '../desk/items'",
+    "import '../desk/desk.css'",
+    "const page = await import('../desk/DeskPage')",
+    '@import "../desk/desk.css";',
+    "import { App } from '../App'",
+  ])('%s', (source) => {
+    expect(reachesUp(source, 'api/queries.ts')).toHaveLength(1)
+  })
+
+  it('is judged from the folder the file is in', () => {
+    expect(reachesUp("import { a } from '../desk/items'", 'api/calls/claim.ts')).toEqual([])
+    expect(reachesUp("import { a } from '../../desk/items'", 'api/calls/claim.ts')).toEqual(['api/calls/claim.ts imports desk/items'])
+  })
+
+  it('is not an import of a lower folder, of the generated types, or of a package', () => {
+    const source = "import { a } from './client'\nimport { b } from '../shared/printable'\nimport type { Me } from '../../bindings/Me'\nimport { useQuery } from '@tanstack/react-query'"
+    expect(reachesUp(source, 'api/queries.ts')).toEqual([])
+  })
+})

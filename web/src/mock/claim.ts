@@ -1,4 +1,4 @@
-import type { ClaimFailure, ClaimInput, ClaimState } from '../claim/provisional'
+import type { ClaimFailure, ClaimInput, ClaimState } from '../api/claimShapes'
 import { pairingCodeOf } from '../device/fingerprint'
 
 /** A claim link the mock node has made: the code of one seat, and how a redeem of it ends. */
