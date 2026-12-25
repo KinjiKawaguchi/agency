@@ -7,7 +7,7 @@ import { claimRedeemText } from '../device/signing'
 import { useSettledDeviceKey, type DeviceKeyState } from '../device/useDeviceKey'
 import { useI18n } from '../i18n'
 import { forgetClaimCode, takeClaimCode } from './claimCode'
-import type { ClaimFailure, ClaimState } from './provisional'
+import type { ClaimFailure, ClaimState } from '../api/claimShapes'
 import { claimCalls } from '../api/calls/claim'
 
 /** How often the page asks whether the owner has confirmed, while it waits (and the tab is in front). */

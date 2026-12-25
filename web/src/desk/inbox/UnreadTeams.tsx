@@ -1,4 +1,4 @@
-import type { UnreadTeam } from '../../api/queries'
+import type { UnreadTeam } from '../../teams/useTeams'
 import { TeamFailed } from '../../shared/TeamFailed'
 
 /**

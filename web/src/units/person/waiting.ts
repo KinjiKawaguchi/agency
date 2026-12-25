@@ -1,4 +1,4 @@
-import type { OrgStates } from '../../api/queries'
+import type { OrgStates } from '../../teams/useTeams'
 import { waitingPerTeam } from '../../desk/items'
 
 /**

@@ -1,10 +1,7 @@
-import { queryOptions, skipToken, useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query'
+import { queryOptions } from '@tanstack/react-query'
 import { ApiError, type ApiClient } from './client'
-import { useApi } from './context'
-import type { Me, OrgRef, TeamRef } from './clientApi'
 import { isRetryable, RETRY_DELAYS_MS, withRetry } from './retry'
-import { named, toTeam, withoutDecided, type Team } from './teams'
-import { useOutbox } from '../outbox/OutboxProvider'
+import { toTeam, type Team } from './teams'
 
 export const POLL_MS = 30_000
 
@@ -41,7 +38,7 @@ export const TEAM_FAILING_KEY = ['team-failing'] as const
  * The try, counting from 0, whose failure is the first that is said: the fourth read, made after the waits of 1, 2 and 4 seconds, so a read is said to be failing about 7 seconds
  * after it began (before that a node that is starting up would flash a failure and then the list), and well before the half minute of all the tries.
  */
-const FAILING_FROM = 3
+export const FAILING_FROM = 3
 
 /**
  * One read of a team's view. A retryable failure (the node answers 503 while the view is not ready) is
@@ -116,124 +113,6 @@ export const conversationQuery = (api: ApiClient, org: string, team: string, tal
 
 /** What every read of the owner's tickets is keyed under, so that a decision that changes one makes them all read again. */
 export const TICKETS_KEY = ['tickets'] as const
-
-/** A team whose read ended in a failure: which team, and why and when it gave up. */
-export interface UnreadTeam {
-  org: string
-  team: string
-  label: string
-  failure: { error: Error; at: number }
-}
-
-export interface Teams {
-  me: Me | undefined
-  teams: readonly Team[]
-  isLoading: boolean
-  /** The first failure of any read, the viewer's or a team's. */
-  error: Error | null
-  /** The teams that could not be read, each said in its own place while the others are shown. */
-  unreadTeams: readonly UnreadTeam[]
-  /** What keeps every request from being shown: the viewer's read failed, or no team was read. */
-  listError: Error | null
-  /** A read that has failed more than once and is still being tried again: the last error, or none. */
-  failing: Error | null
-}
-
-/** The error a team's read says it is failing with, from what the reads of the teams put under `TEAM_FAILING_KEY`. */
-const failingOf = (results: ReadonlyArray<{ data: unknown }>): Error | null => {
-  for (const { data } of results) {
-    const error = (data as { error?: Error | null } | undefined)?.error
-    if (error != null) return error
-  }
-  return null
-}
-
-/** The viewer and every team they can reach, loaded together. A team that could not be read is left out and named in `error`. */
-export function useTeams(): Teams {
-  const api = useApi()
-  const { hiddenKeys } = useOutbox()
-  const me = useQuery(meQuery(api))
-  const refs = (me.data?.orgs ?? [] /* stand-in-ok(routing): the list of team reads to make once the viewer is read; the loading flag of the hook says they are not there yet */).flatMap((org) => org.teams.map((team) => ({ org: org.id, team: team.id, label: team.label })))
-  const results = useQueries({ queries: refs.map(({ org, team }) => teamQuery(api, org, team)) })
-  const failed = results.find((result) => result.data?.status === 'failed')?.data
-  const failing = useQueries({ queries: refs.map(({ org, team }) => ({ queryKey: [...TEAM_FAILING_KEY, org, team], queryFn: skipToken, staleTime: Infinity })) })
-  const isLoading = me.isPending || results.some((result) => result.isPending)
-  const error = me.error ?? results.find((result) => result.error !== null)?.error ?? (failed?.status === 'failed' ? failed.error : null)
-  const isAnyTeamRead = results.some((result) => result.data?.status === 'ready')
-  return {
-    me: me.data,
-    // The viewer's read, or a team's, that has failed more than once and is still being tried again: said while the tries go on, so that waiting is not the only thing shown for half a minute.
-    failing: (me.failureCount > FAILING_FROM ? me.failureReason : null) ?? failingOf(failing),
-    // What the owner decided and the node has not finished with is not waiting on anyone: it is off the pile, and off every count.
-    teams: results.flatMap((result, index) => {
-      const ref = refs[index]
-      return ref !== undefined && result.data?.status === 'ready' ? [named(withoutDecided(result.data.team, hiddenKeys), ref.label)] : []
-    }),
-    isLoading,
-    error,
-    unreadTeams: results.flatMap((result, index) => {
-      const ref = refs[index]
-      // A team's read never throws but for a cancel: what failed is its answer.
-      return ref !== undefined && result.data?.status === 'failed' ? [{ ...ref, failure: { error: result.data.error, at: result.data.at } }] : []
-    }),
-    listError: me.error ?? (isAnyTeamRead ? null : error),
-  }
-}
-
-export interface OrgStates {
-  org: OrgRef
-  teams: ReadonlyArray<{ ref: TeamRef; state: TeamState }>
-}
-
-export interface TeamStates {
-  me: Me | undefined
-  orgs: readonly OrgStates[]
-  /** The viewer's own account could not be read; nothing else can be shown. */
-  error: Error | null
-}
-
-const refsOf = (me: Me | undefined): Array<{ org: string; team: string }> => (me?.orgs ?? [] /* stand-in-ok(routing): the list of team reads to make once the viewer is read; what is shown comes with its own loading state */).flatMap((org) => org.teams.map((team) => ({ org: org.id, team: team.id })))
-
-function statesOf(me: Me | undefined, results: ReadonlyArray<{ data: TeamResult | undefined; error: Error | null }>, decided: ReadonlySet<string>): readonly OrgStates[] {
-  const refs = refsOf(me)
-  const stateOf = (org: string, team: string, label: string): TeamState => {
-    const result = results[refs.findIndex((ref) => ref.org === org && ref.team === team)]
-    // What the owner decided and the node has not finished with is not waiting on anyone: every reading of the teams leaves it out.
-    if (result?.data?.status === 'ready') return { ...result.data, team: named(withoutDecided(result.data.team, decided), label) }
-    if (result?.data !== undefined) return result.data
-    return result?.error ? { status: 'failed', error: result.error, at: Date.now() } : { status: 'loading' }
-  }
-  return (me?.orgs ?? [] /* stand-in-ok(routing): no orgs are listed before the viewer is read; the callers show the viewer's own loading state, not these */).map((org) => ({ org, teams: org.teams.map((ref) => ({ ref, state: stateOf(org.id, ref.id, ref.label) })) }))
-}
-
-/**
- * Every team of every org, each with its own outcome, so that a team that cannot be read is shown as that
- * in its place. It reads the same queries as `useTeams`, so the two share what the page has already loaded.
- * `inBackground` keeps this reading's timer running while the tab is hidden (a hidden tab otherwise does not poll).
- */
-export function useTeamStates({ inBackground = false }: { inBackground?: boolean } = {}): TeamStates {
-  const api = useApi()
-  const me = useQuery(meQuery(api))
-  const { hiddenKeys } = useOutbox()
-  const results = useQueries({ queries: refsOf(me.data).map(({ org, team }) => ({ ...teamQuery(api, org, team), refetchIntervalInBackground: inBackground })) })
-  return { me: me.data, orgs: statesOf(me.data, results, hiddenKeys), error: me.error }
-}
-
-/**
- * The same, for a region under a Suspense boundary: it suspends only until the viewer has been read. Each team is
- * then `loading` (it is read, and tried again while the node says it is not ready: its place shows a skeleton),
- * `failed` (it kept failing: its place says so), or `ready`, so that one team that is slow never holds the
- * others back. Only the viewer's own account failing throws, to the region's error boundary.
- */
-export function useSuspenseTeamStates(): { me: Me; orgs: readonly OrgStates[]; teams: readonly Team[]; loading: ReadonlySet<string> } {
-  const api = useApi()
-  const { data: me } = useSuspenseQuery(meQuery(api))
-  const { hiddenKeys } = useOutbox()
-  const results = useQueries({ queries: refsOf(me).map(({ org, team }) => teamQuery(api, org, team)) })
-  const orgs = statesOf(me, results, hiddenKeys)
-  const loading = new Set(orgs.flatMap(({ org, teams }) => teams.flatMap(({ ref, state }) => (state.status === 'loading' ? [`${org.id}/${ref.id}`] : []))))
-  return { me, orgs, teams: orgs.flatMap(({ teams }) => teams.flatMap(({ state }) => (state.status === 'ready' ? [state.team] : []))), loading }
-}
 
 export const DESTINATIONS_KEY = ['destinations'] as const
 

@@ -2,7 +2,7 @@
 // (through `vite/mock-node-plugin.ts`) and the component tests (through an injected `fetch`).
 import { metricsAnswer, type MetricsVariant } from './metrics'
 import type { KeptSample } from './telemetry'
-import type { ClaimState } from '../claim/provisional'
+import type { ClaimState } from '../api/claimShapes'
 import { createMockClaim, type MockClaimOptions } from './claim'
 import type { About, PushToken, DecisionAnswer, DecisionEntry, Device, Envelope, Signed, DecisionLog, DecisionResult, Me, Message, MessageResult, OrgRef, PushSubscription, Session, StartedRecovery, TeamSnapshot, SnapshotSource, ReasonCode } from '../api/clientApi.ts'
 import type { HeldChange } from '../rootchange/changes'

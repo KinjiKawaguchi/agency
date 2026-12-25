@@ -1,4 +1,4 @@
-import { useTeams } from '../api/queries'
+import { useTeams } from '../teams/useTeams'
 import { teamKey, type Team } from '../api/teams'
 import type { PersonState } from '../api/teamview'
 

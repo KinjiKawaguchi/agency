@@ -1,7 +1,7 @@
-import type { Custody } from '../../../../bindings/Custody'
-import type { HeldApprovalTerms } from '../../../../bindings/HeldApprovalTerms'
-import type { RootChangeKind, RootChangeRef } from '../../api/clientApi'
-import { MalformedAnswer } from '../../api/malformedAnswer'
+import type { Custody } from '../../../bindings/Custody'
+import type { HeldApprovalTerms } from '../../../bindings/HeldApprovalTerms'
+import type { RootChangeKind, RootChangeRef } from './clientApi'
+import { MalformedAnswer } from './malformedAnswer'
 
 /**
  * What `GET /api/orgs/<org>/root-changes/<id>/approval` answered, read strictly: the sheet is drawn from `change` and the digest the

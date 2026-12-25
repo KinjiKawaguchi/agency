@@ -1,7 +1,8 @@
 import { ApiError } from '../api/client'
 import { SignInExpiredError } from '../api/session'
 import { createReporter, PAUSE_MS } from './reporter'
-import { createSampleQueue, type Sample } from './samples'
+import type { Sample } from '../api/samples'
+import { createSampleQueue } from './samples'
 
 const sample = (ms: number): Sample => ({ route: 'GET /api/me', status: '2xx', ms })
 

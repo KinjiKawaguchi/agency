@@ -4,7 +4,7 @@ import type { Signed } from '../../../../bindings/Signed'
 import { MalformedAnswer } from '../malformedAnswer'
 import { at } from '../routes'
 import { checked, type Transport } from './transport'
-import type { HeldTerms } from '../../rootchange/approval/terms'
+import type { HeldTerms } from '../heldTerms'
 
 export interface HeldApprovalCalls {
   /**
@@ -33,7 +33,7 @@ function ofAsked(terms: HeldTerms, org: string, id: string): HeldTerms {
 export const heldApprovalCalls = ({ get, post }: Transport): HeldApprovalCalls => ({
   heldApprovalTerms: async (org, id) => {
     const raw = await get<unknown>(at('GET /api/orgs/{org}/root-changes/{id}/approval', { org, id }))
-    const { readHeldTerms } = await import('../../rootchange/approval/terms')
+    const { readHeldTerms } = await import('../heldTerms')
     return checked((answer) => ofAsked(readHeldTerms(answer), org, id))(raw)
   },
   approveHeld: async (org, id, approval) => checked(readApproved)(await post<unknown>(at('POST /api/orgs/{org}/root-changes/{id}/approve', { org, id }), approval)),

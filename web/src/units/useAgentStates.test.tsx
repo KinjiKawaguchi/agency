@@ -6,7 +6,7 @@ const teamOf = (team: string, runtimeName: string) => ({
   agentParties: new Map([[runtimeName, 'dev-lead']]),
 })
 
-vi.mock('../api/queries', () => ({ useTeams: () => ({ teams: [teamOf('app', 'lead'), teamOf('web', 'chief')], isLoading: false }) }))
+vi.mock('../teams/useTeams', () => ({ useTeams: () => ({ teams: [teamOf('app', 'lead'), teamOf('web', 'chief')], isLoading: false }) }))
 
 describe('what the teams say of an agent', () => {
   it('keeps the name of every team that gives one, by team, since a name is only the agent’s in its own team', () => {

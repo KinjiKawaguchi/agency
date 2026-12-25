@@ -1,5 +1,5 @@
 // Approving a change that waits for the root key's signature, from this browser (docs/glossary.md, "Approve a held change"). Loaded with the change's detail (areas/heldApproval.ts).
-import type { ReadChange, ReadKind } from '../../rootchange/approval/terms'
+import type { ReadChange, ReadKind } from '../../api/heldTerms'
 
 /** The fields of a held change the sheet lists, as the approval names them: every one but the change's handle, its org, the node's words and when it came. */
 export type ShownField = Exclude<keyof ReadChange, 'id' | 'org' | 'what' | 'receivedAt'>
