@@ -432,6 +432,10 @@ public actor NodeClient {
         return code == signInAgainCode
     }
 
+    private static func refusalCode(_ response: HTTPResponse) -> String? {
+        (try? JSONDecoder().decode(ErrorBody.self, from: response.body))?.code
+    }
+
     private static func refusalText(_ response: HTTPResponse) -> String? {
         (try? JSONDecoder().decode(ErrorBody.self, from: response.body).error).flatMap { $0 }.map(NodeLabel.shownText)
     }
@@ -466,22 +470,23 @@ public actor NodeClient {
         try decode(try await send(HTTPRequest(method: "GET", path: path)))
     }
 
-    func write<Answer: Decodable>(_ method: String, _ path: String, body: Data?) async throws -> Answer {
-        try decode(try await writeResponse(method, path, body: body))
+    /// - Parameter codedStatuses: the statuses whose refusal is thrown as `CodedRefusal` when the node gives it a code, for a write whose words are chosen by that code.
+    func write<Answer: Decodable>(_ method: String, _ path: String, body: Data?, codedStatuses: Set<Int> = []) async throws -> Answer {
+        try decode(try await writeResponse(method, path, body: body, codedStatuses: codedStatuses))
     }
 
     /// A write with the write token, made again once with a fresh one when the node says the token is stale.
-    func writeResponse(_ method: String, _ path: String, body: Data?) async throws -> HTTPResponse {
+    func writeResponse(_ method: String, _ path: String, body: Data?, codedStatuses: Set<Int> = []) async throws -> HTTPResponse {
         if writeToken == nil { try await refreshSession() }
         do {
-            return try await send(HTTPRequest(method: method, path: path, body: body))
+            return try await send(HTTPRequest(method: method, path: path, body: body), codedStatuses: codedStatuses)
         } catch NodeError.http(let status, let message) where status == 403 && message == Self.staleWriteTokenMessage {
             try await refreshSession()
-            return try await send(HTTPRequest(method: method, path: path, body: body))
+            return try await send(HTTPRequest(method: method, path: path, body: body), codedStatuses: codedStatuses)
         }
     }
 
-    private func send(_ original: HTTPRequest, hasSignedInAgain: Bool = false) async throws -> HTTPResponse {
+    private func send(_ original: HTTPRequest, codedStatuses: Set<Int> = [], hasSignedInAgain: Bool = false) async throws -> HTTPResponse {
         guard let token = await accessToken() else { throw NodeError.notSignedIn }
         var request = original
         request.headers[Self.accessHeader] = token
@@ -505,10 +510,11 @@ public actor NodeClient {
                 throw NodeError.sessionExpired
             }
             // A token made since this request left is not the one refused: it goes again with that, with no sign-in of its own.
-            if let current = await accessToken(), current != token { return try await send(original, hasSignedInAgain: true) }
+            if let current = await accessToken(), current != token { return try await send(original, codedStatuses: codedStatuses, hasSignedInAgain: true) }
             guard await signInAgain.renew() else { throw NodeError.sessionExpired }
-            return try await send(original, hasSignedInAgain: true)
+            return try await send(original, codedStatuses: codedStatuses, hasSignedInAgain: true)
         default:
+            if codedStatuses.contains(response.status), let code = Self.refusalCode(response) { throw CodedRefusal(status: response.status, code: code) }
             throw Self.failure(response, isWrite: request.method != "GET")
         }
     }

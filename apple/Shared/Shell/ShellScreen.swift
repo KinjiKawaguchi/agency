@@ -37,6 +37,7 @@ struct ShellScreen: View {
                 nodeSpeed: session.nodeSpeed,
                 account: SettingsAccount(session.desk),
                 orgPeople: session.orgPeople,
+                seatClaims: session.seatClaims,
                 recoveryKeys: session.recoveryKeys,
                 orgHistory: session.orgHistory,
                 pluginsSettings: session.pluginsSettings,
