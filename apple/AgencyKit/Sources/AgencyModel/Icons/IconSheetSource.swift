@@ -2,7 +2,7 @@
 enum IconSheetSource {
     static let svg = ##"""
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Icon set, 36 symbols. 24 x 24 grid, line 1.5, round ends, one soft fill (13%) on the main shape.
+<!-- Icon set, 46 symbols. 24 x 24 grid, line 1.5, round ends, one soft fill (13%) on the main shape.
      Use: <svg width="20" height="20"><use href="icons.svg#i-search"/></svg>; colour comes from currentColor. -->
 <svg xmlns="http://www.w3.org/2000/svg">
   <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -152,6 +152,46 @@ enum IconSheetSource {
   <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <title>上へ</title><desc>Up: the opposite of i-open; opens the talk window again from its pill</desc>
     <path d="M6 14.5l6-6 6 6"/>
+  </symbol>
+  <symbol id="i-display" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>表示</title><desc>Display: how the screens look, light or dark</desc>
+    <circle cx="12" cy="12" r="8"/><path fill="currentColor" fill-opacity="0.13" d="M12 4a8 8 0 0 1 0 16z"/>
+  </symbol>
+  <symbol id="i-devices" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>ブラウザとアプリ</title><desc>Browsers and apps: what signs for a person, a computer's and a phone's</desc>
+    <path d="M12.5 14.5H6.3a1.8 1.8 0 0 1-1.8-1.8V6.8A1.8 1.8 0 0 1 6.3 5h9.4a1.8 1.8 0 0 1 1.8 1.8V7"/><path d="M2.5 18h10"/><rect fill="currentColor" fill-opacity="0.13" x="15" y="9.5" width="6.5" height="10.5" rx="1.6"/>
+  </symbol>
+  <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>ホームノード</title><desc>Home node: the node a person's clients talk to</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M5 10.5V18a1.8 1.8 0 0 0 1.8 1.8h10.4A1.8 1.8 0 0 0 19 18v-7.5"/><path d="M3 12l9-8 9 8M10 19.8v-5h4v5"/>
+  </symbol>
+  <symbol id="i-people" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>メンバー</title><desc>Members: the people of an org</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="9" cy="8.5" r="3.3"/><path d="M2.8 19.5c0-3.3 2.8-5.4 6.2-5.4s6.2 2.1 6.2 5.4M15.5 5.5a3.3 3.3 0 0 1 0 6M17.8 14.6c2 .7 3.4 2.5 3.4 4.9"/>
+  </symbol>
+  <symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>変更履歴</title><desc>Change history: the versions of an org's definition, back in time</desc>
+    <path d="M4.5 8.5A8.5 8.5 0 1 1 3.5 12M4 4.5v4h4"/><path d="M12 7.5V12l3 2"/>
+  </symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>リカバリーキー</title><desc>Recovery key: a key kept under a shield</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M12 3.5l7 2.5v5.5c0 4.3-2.9 7.3-7 9-4.1-1.7-7-4.7-7-9V6z"/><circle cx="12" cy="10.5" r="1.6"/><path d="M12 12.1v3.4"/>
+  </symbol>
+  <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>説明</title><desc>About this: shows what the thing beside it is</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="12" cy="12" r="8.5"/><path d="M12 11.2v4.8M12 8v.01"/>
+  </symbol>
+  <symbol id="i-leave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>サインアウト</title><desc>Sign out: the way out of the app</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M13 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h6"/><path d="M10.5 12H20M16.5 8.5L20 12l-3.5 3.5"/>
+  </symbol>
+  <symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>開発者</title><desc>Developer: a terminal, for what developers turn on</desc>
+    <rect fill="currentColor" fill-opacity="0.13" x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5l3 2.5-3 2.5M12.5 15H17"/>
+  </symbol>
+  <symbol id="i-latency" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>レイテンシ</title><desc>Latency: a pulse between angle brackets, for the times that were measured</desc>
+    <path d="M6.5 5.5L2 12l4.5 6.5M17.5 5.5L22 12l-4.5 6.5"/><path d="M7.5 12.5h2l1.7-5 2.3 9 1.5-4h1.5"/>
   </symbol>
 </svg>
 """##
