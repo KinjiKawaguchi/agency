@@ -29,13 +29,17 @@ function sources(dir: string): string[] {
   })
 }
 
+/** An import names a file by the way to it, or from `src/` as `@/…`. */
+const TO_WORDS = String.raw`(?:[./]+|@)/i18n/`
+const importsArea = (text: string, area: string): boolean => new RegExp(`import '${TO_WORDS}areas/${area}'`).test(text)
+const takesWhole = (text: string): boolean => new RegExp(String.raw`import\s+\{[^}]*\b(en|ja)\b[^}]*\}\s+from\s+'${TO_WORDS}(en|ja)'`).test(text)
 const reads = (text: string, area: string): boolean => new RegExp(`\\b(?:t|text|words|messages)\\.${area}\\b`).test(text)
 
 describe('the words that load with the code that reads them', () => {
   it('are imported by every file that reads them', () => {
     const missing = sources(SRC).flatMap((file) => {
       const text = readFileSync(file, 'utf8')
-      return lazyAreas().filter((area) => reads(text, area) && !new RegExp(`import '[./]+/i18n/areas/${area}'`).test(text)).map((area) => `${relative(SRC, file)} reads ${area}`)
+      return lazyAreas().filter((area) => reads(text, area) && !importsArea(text, area)).map((area) => `${relative(SRC, file)} reads ${area}`)
     })
     expect(missing).toEqual([])
   })
@@ -64,7 +68,16 @@ describe('the words that load with the code that reads them', () => {
   })
 
   it('are not taken from the whole catalog by the code of a page, which would load every area', () => {
-    const wholes = sources(SRC).filter((file) => /import\s+\{[^}]*\b(en|ja)\b[^}]*\}\s+from\s+'[./]+\/i18n\/(en|ja)'/.test(readFileSync(file, 'utf8')))
+    const wholes = sources(SRC).filter((file) => takesWhole(readFileSync(file, 'utf8')))
     expect(wholes.map((file) => relative(SRC, file))).toEqual([])
+  })
+
+  it.each(["'../i18n/en'", "'../../i18n/ja'", "'@/i18n/ja'"])('are seen to be taken whole from %s', (place) => {
+    expect(takesWhole(`import { ${place.includes('ja') ? 'ja' : 'en'} } from ${place}`)).toBe(true)
+  })
+
+  it('are not taken whole by an import of a type or of what gives the words of the language', () => {
+    expect(takesWhole("import type { Messages } from '@/i18n/en'")).toBe(false)
+    expect(takesWhole("import { useI18n } from '@/i18n'")).toBe(false)
   })
 })
