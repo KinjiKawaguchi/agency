@@ -43,7 +43,12 @@ fn abouts(alice: &Running) -> PathBuf {
 async fn alice_with_abouts_broken() -> (Running, String, Arc<AtomicUsize>) {
     let (alice, _) = alice().await;
     let (url, hits) = node_without_the_routes().await;
-    orgs::add_team(&alice.node, &id("acme"), TeamPlace::new(id("ext"), "ext", url.clone())).unwrap();
+    orgs::add_team(
+        &alice.node,
+        &id("acme"),
+        TeamPlace::new(id("ext"), "ext", url.clone()),
+    )
+    .unwrap();
     std::fs::create_dir_all(abouts(&alice).parent().unwrap()).unwrap();
     std::fs::write(abouts(&alice), BROKEN).unwrap();
     (alice, url, hits)
@@ -52,7 +57,10 @@ async fn alice_with_abouts_broken() -> (Running, String, Arc<AtomicUsize>) {
 fn names_the_file(message: &str, name: &str) {
     assert!(message.contains(name), "names {name}: {message}");
     assert!(message.contains("could not be read"), "{message}");
-    assert!(!message.contains("not an about") && !message.contains("127.0.0.1"), "nothing it holds: {message}");
+    assert!(
+        !message.contains("not an about") && !message.contains("127.0.0.1"),
+        "nothing it holds: {message}"
+    );
 }
 
 fn is_kept(alice: &Running) -> bool {
@@ -74,11 +82,24 @@ async fn a_read_of_another_node_is_not_signed_while_what_was_kept_of_it_cannot_b
 async fn the_reads_of_the_other_nodes_fail_and_write_nothing_over() {
     let (alice, url, _) = alice_with_abouts_broken().await;
 
-    let error = refresh(&alice.node, &alice.node.store().load_org(&id("acme")).unwrap().unwrap().body).await.unwrap_err();
+    let error = refresh(
+        &alice.node,
+        &alice
+            .node
+            .store()
+            .load_org(&id("acme"))
+            .unwrap()
+            .unwrap()
+            .body,
+    )
+    .await
+    .unwrap_err();
     names_the_file(&error.message, "about/acme.json");
     assert!(is_kept(&alice), "the pass did not write over it");
 
-    let error = read_origin(&alice.node, &id("acme"), &url).await.unwrap_err();
+    let error = read_origin(&alice.node, &id("acme"), &url)
+        .await
+        .unwrap_err();
     names_the_file(&error.message, "about/acme.json");
     assert!(is_kept(&alice), "a read of one node did not write over it");
 
@@ -116,9 +137,18 @@ fn clients_seen(alice: &Running) -> PathBuf {
 async fn the_apps_seen_are_not_written_over_while_they_cannot_be_read() {
     let (alice, _) = alice().await;
     std::fs::write(clients_seen(&alice), BROKEN).unwrap();
-    let status = get(&alice, "/api/me").header("x-agency-client", "ios/9.9.9 (1)").send().await.unwrap().status();
+    let status = get(&alice, "/api/me")
+        .header("x-agency-client", "ios/9.9.9 (1)")
+        .send()
+        .await
+        .unwrap()
+        .status();
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(std::fs::read_to_string(clients_seen(&alice)).unwrap(), BROKEN, "not written over");
+    assert_eq!(
+        std::fs::read_to_string(clients_seen(&alice)).unwrap(),
+        BROKEN,
+        "not written over"
+    );
     let error = seen(&alice.node).unwrap_err();
     names_the_file(&error.message, "clients-seen.json");
 }
@@ -128,10 +158,19 @@ async fn the_apps_seen_are_not_written_over_while_they_cannot_be_read() {
 async fn status_says_what_cannot_be_read() {
     let (alice, _, _) = alice_with_abouts_broken().await;
     std::fs::write(clients_seen(&alice), BROKEN).unwrap();
-    let output = common::agency_in(&alice.data_dir()).arg("status").output().unwrap();
+    let output = common::agency_in(&alice.data_dir())
+        .arg("status")
+        .output()
+        .unwrap();
     let said = String::from_utf8_lossy(&output.stdout);
-    assert!(said.contains("Peers: about/acme.json of this node could not be read"), "{said}");
-    assert!(said.contains("Apps seen: clients-seen.json of this node could not be read"), "{said}");
+    assert!(
+        said.contains("Peers: about/acme.json of this node could not be read"),
+        "{said}"
+    );
+    assert!(
+        said.contains("Apps seen: clients-seen.json of this node could not be read"),
+        "{said}"
+    );
 }
 
 /// `agency status` says that what the team runtimes said cannot be read, instead of "not read yet" for every team.
@@ -139,10 +178,15 @@ async fn status_says_what_cannot_be_read() {
 async fn status_says_the_runtime_releases_cannot_be_read() {
     let (alice, _) = alice().await;
     std::fs::write(alice.data_dir().join("runtime-releases.json"), BROKEN).unwrap();
-    let output = common::agency_in(&alice.data_dir()).arg("status").output().unwrap();
+    let output = common::agency_in(&alice.data_dir())
+        .arg("status")
+        .output()
+        .unwrap();
     let said = String::from_utf8_lossy(&output.stdout);
     assert!(
-        said.contains("runtime release not known: runtime-releases.json of this node could not be read"),
+        said.contains(
+            "runtime release not known: runtime-releases.json of this node could not be read"
+        ),
         "{said}"
     );
 }

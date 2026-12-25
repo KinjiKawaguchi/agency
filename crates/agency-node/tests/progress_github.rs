@@ -528,7 +528,10 @@ async fn the_nodes_are_not_measured_while_what_was_kept_of_them_cannot_be_read()
     assert!(github["nodes"].as_array().unwrap().is_empty(), "{github}");
     let unavailable = github["unavailable"].as_array().unwrap();
     assert!(
-        unavailable.iter().any(|one| one["reason"].as_str().unwrap_or_default().contains("about/acme.json")),
+        unavailable.iter().any(|one| one["reason"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("about/acme.json")),
         "{github}"
     );
 }

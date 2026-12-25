@@ -490,7 +490,9 @@ async fn bob_answers(alice: &mut Running, bob: &Running) -> Answers {
     let replica = read(bob, "/api/orgs/acme/teams/app/view").await;
     let me = read(bob, "/api/me").await;
     let key = AccountKey::from_seed([11; 32]);
-    let added = agency_core::devices::add_device(&bob.node, "Laptop", &key.public(), None).await.unwrap();
+    let added = agency_core::devices::add_device(&bob.node, "Laptop", &key.public(), None)
+        .await
+        .unwrap();
     assert_eq!(added.len(), 1, "{added:?}");
     alice.stop().await;
     let input = json!({ "envelope": sign_answer_as(bob, &key, "r-1", common::answer("b"), EnvelopeId::from_bytes([2; 16])) });
@@ -524,7 +526,8 @@ async fn answered() -> Answers {
     let team = alice
         .node
         .store()
-        .load_org(&id("acme")).unwrap()
+        .load_org(&id("acme"))
+        .unwrap()
         .unwrap()
         .body
         .teams()

@@ -331,10 +331,19 @@ async fn numbers_that_cannot_be_read_are_a_failure_of_the_pass_and_nothing_is_en
     let pass = write_finished_days(&alice.node).await;
     assert_eq!(pass.failures.len(), 4, "one for each connector: {pass:?}");
     for (index, failure) in pass.failures.iter().enumerate() {
-        assert!(failure.contains(&format!("outcomes.connectors[{index}]")), "{failure}");
-        assert!(failure.contains("acme.jsonl of this node could not be read"), "{failure}");
+        assert!(
+            failure.contains(&format!("outcomes.connectors[{index}]")),
+            "{failure}"
+        );
+        assert!(
+            failure.contains("acme.jsonl of this node could not be read"),
+            "{failure}"
+        );
         assert!(!failure.contains("not a number"), "{failure}");
-        assert!(failure.contains("no numbers entered this time"), "{failure}");
+        assert!(
+            failure.contains("no numbers entered this time"),
+            "{failure}"
+        );
     }
     assert!(
         alice.delivery.0.lock().unwrap().asked.is_empty(),
@@ -622,12 +631,18 @@ async fn a_read_is_not_dated_by_a_clock_that_moved_on_while_it_was_answered() {
 #[tokio::test]
 async fn no_number_is_entered_while_the_definition_cannot_be_read() {
     let (alice, _) = alice_with_connectors().await;
-    std::fs::write(alice.data_dir().join("orgs/acme.json"), "{ not a definition").unwrap();
+    std::fs::write(
+        alice.data_dir().join("orgs/acme.json"),
+        "{ not a definition",
+    )
+    .unwrap();
     let pass = write_finished_days(&alice.node).await;
     assert_eq!(pass.written, 0, "{pass:?}");
     assert!(pass.refused.is_empty(), "{pass:?}");
     assert!(
-        pass.failures.iter().any(|one| one.contains("orgs/acme.json of this node could not be read")),
+        pass.failures
+            .iter()
+            .any(|one| one.contains("orgs/acme.json of this node could not be read")),
         "{pass:?}"
     );
     assert!(check_units(&alice.node).is_ok(), "the start is not stopped");

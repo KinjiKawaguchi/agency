@@ -53,18 +53,37 @@ fn grant_refused(alice: &Running, seed: u8, name: &str) -> String {
 }
 
 #[tokio::test]
-async fn a_key_acts_as_the_agent_the_people_map_names_and_never_as_a_member_or_an_id_the_org_lacks() {
+async fn a_key_acts_as_the_agent_the_people_map_names_and_never_as_a_member_or_an_id_the_org_lacks()
+{
     let (alice, _) = team().await;
     for (seed, name) in [(2, "reviewer"), (3, "ghost")] {
         let said = grant_refused(&alice, seed, name);
-        assert!(said.contains("a key never acts as a member"), "{name}: {said}");
+        assert!(
+            said.contains("a key never acts as a member"),
+            "{name}: {said}"
+        );
     }
     grant_in(&alice, "app", 1, "planner");
     grant_in(&alice, "app", 4, "solo");
     let (status, said) = call(&alice, 1, "GET", PLANNER, &Value::Null).await;
-    assert_eq!(status, StatusCode::OK, "an agent of the org the owner writes to: {said}");
-    let (status, _) = call(&alice, 4, "GET", "/fed/v1/teams/acme/app/agents/solo/requests", &Value::Null).await;
-    assert_eq!(status, StatusCode::OK, "a name the map does not name, as before");
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "an agent of the org the owner writes to: {said}"
+    );
+    let (status, _) = call(
+        &alice,
+        4,
+        "GET",
+        "/fed/v1/teams/acme/app/agents/solo/requests",
+        &Value::Null,
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "a name the map does not name, as before"
+    );
 }
 
 #[tokio::test]
@@ -86,11 +105,17 @@ async fn a_key_for_a_name_that_becomes_a_member_or_loses_its_id_calls_no_more() 
     alice
         .node
         .update_config(|config| {
-            config.teams[0].people.insert("planner".into(), id("planner-gone"));
+            config.teams[0]
+                .people
+                .insert("planner".into(), id("planner-gone"));
         })
         .unwrap();
     let (status, _) = call(&alice, 1, "GET", PLANNER, &Value::Null).await;
-    assert_eq!(status, StatusCode::NOT_FOUND, "now mapped to an id the org lacks");
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "now mapped to an id the org lacks"
+    );
 }
 
 #[tokio::test]
@@ -99,20 +124,41 @@ async fn a_key_calls_only_as_the_name_of_its_grant_among_the_agents_the_people_m
     alice
         .node
         .update_config(|config| {
-            config.teams[0].people.insert("solo".into(), id("planner-agent"));
+            config.teams[0]
+                .people
+                .insert("solo".into(), id("planner-agent"));
         })
         .unwrap();
     grant_in(&alice, "app", 1, "planner");
     alice.clock.advance(Duration::seconds(1));
-    let (status, _) = call(&alice, 1, "GET", "/fed/v1/teams/acme/app/agents/solo/requests", &Value::Null).await;
-    assert_eq!(status, StatusCode::NOT_FOUND, "another name of the same agent is another name");
+    let (status, _) = call(
+        &alice,
+        1,
+        "GET",
+        "/fed/v1/teams/acme/app/agents/solo/requests",
+        &Value::Null,
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "another name of the same agent is another name"
+    );
 }
 
 #[tokio::test]
-async fn the_owners_machine_calls_as_any_name_the_people_map_names_since_only_a_key_is_held_to_agents() {
+async fn the_owners_machine_calls_as_any_name_the_people_map_names_since_only_a_key_is_held_to_agents(
+) {
     let (alice, _) = team().await;
     for name in ["reviewer", "ghost", "planner", "solo"] {
-        let read = agent_tools::inbox(&alice.node, &id("acme"), &id("app"), name, &By::OwnersMachine).await;
+        let read = agent_tools::inbox(
+            &alice.node,
+            &id("acme"),
+            &id("app"),
+            name,
+            &By::OwnersMachine,
+        )
+        .await;
         assert!(read.is_ok(), "{name}: {read:?}");
     }
 }

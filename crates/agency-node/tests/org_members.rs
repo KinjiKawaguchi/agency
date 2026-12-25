@@ -177,7 +177,9 @@ async fn a_guests_address_appears_nowhere() {
         assert!(!text.contains(part), "{part} is in {text}");
     }
     assert_eq!(
-        guests::admit(&alice.node, CAROL).unwrap().map(|guest| guest.member),
+        guests::admit(&alice.node, CAROL)
+            .unwrap()
+            .map(|guest| guest.member),
         Some(id("carol")),
         "the record is there; the answer only says it is"
     );

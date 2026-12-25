@@ -106,7 +106,13 @@ async fn a_task_that_became_done_counts_for_the_project_of_its_last_move_in_the_
         .as_array()
         .unwrap()
         .iter()
-        .map(|one| (one["project"].as_str().unwrap(), one["doneIn24Hours"].as_u64().unwrap(), &one["doneCounts"]))
+        .map(|one| {
+            (
+                one["project"].as_str().unwrap(),
+                one["doneIn24Hours"].as_u64().unwrap(),
+                &one["doneCounts"],
+            )
+        })
         .collect();
     // Both moves are of one task (`app#20`): only its last, the one for `app#4`, counts as done, in the window of that
     // move (the last hour); `app#3` still moved.

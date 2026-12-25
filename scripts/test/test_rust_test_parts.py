@@ -136,7 +136,7 @@ class TheWorkflow(unittest.TestCase):
 
     def test_formatting_and_clippy_run_in_a_job_of_their_own(self) -> None:
         runs = [step.get('run') for step in yaml.safe_load(WORKFLOW.read_text())['jobs']['lint']['steps']]
-        self.assertIn('cargo fmt --all -- --check', runs)
+        self.assertIn('scripts/check-format.sh', runs)
         self.assertIn('cargo clippy --workspace --all-targets --locked -- -D warnings', runs)
 
 

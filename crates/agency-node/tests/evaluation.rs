@@ -67,11 +67,20 @@ async fn cost_answer(usage: Option<serde_json::Value>) -> serde_json::Value {
 #[tokio::test]
 async fn a_team_whose_runtime_reports_no_usage_has_no_cost_not_a_cost_of_zero() {
     let team = cost_answer(None).await;
-    assert_eq!(team["summary"]["merged"]["feat"], 1, "something merged: the cost is the only thing missing");
-    assert!(team["summary"].get("costPerMergedPrUsd").is_none(), "{team}");
+    assert_eq!(
+        team["summary"]["merged"]["feat"], 1,
+        "something merged: the cost is the only thing missing"
+    );
+    assert!(
+        team["summary"].get("costPerMergedPrUsd").is_none(),
+        "{team}"
+    );
     let days = team["byDay"].as_array().unwrap();
     assert!(!days.is_empty());
-    assert!(days.iter().all(|day| day.get("costUsd").is_none()), "{team}");
+    assert!(
+        days.iter().all(|day| day.get("costUsd").is_none()),
+        "{team}"
+    );
     assert!(team.get("usageKnown").is_none(), "{team}");
 }
 

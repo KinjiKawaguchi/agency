@@ -69,7 +69,9 @@ fn signed_change(change: DeviceChange, key: &AccountKey) -> Value {
 /// The label the root's copy of the org gives a device of a member.
 fn root_label(alice: &Running, account: &str, device: &AccountKey) -> Option<String> {
     let doc = alice.node.store().load_org(&id("acme")).unwrap()?;
-    let (_, listed) = doc.body.device(&id(account), &device.public().device_id())?;
+    let (_, listed) = doc
+        .body
+        .device(&id(account), &device.public().device_id())?;
     Some(listed.label.clone())
 }
 
@@ -79,7 +81,9 @@ async fn bob_with_two_devices() -> (Running, Running, AccountKey, AccountKey) {
     let bob = joined_bob(&alice).await;
     common::for_bob(&alice, &memory, "r-1");
     let (laptop, phone) = (AccountKey::generate(), AccountKey::generate());
-    add_device(&bob.node, "Laptop", &laptop.public(), None).await.unwrap();
+    add_device(&bob.node, "Laptop", &laptop.public(), None)
+        .await
+        .unwrap();
     let (status, _) = send(
         &bob,
         "/api/devices/changes",
@@ -110,16 +114,28 @@ async fn a_device_is_renamed_through_the_roots_node_and_only_its_label_changes()
         Some("Kitchen tablet")
     );
     let after = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
-    assert_eq!(after.body.version, before.body.version + 1, "one new version");
+    assert_eq!(
+        after.body.version,
+        before.body.version + 1,
+        "one new version"
+    );
     let mut expected = before.body.clone();
     let renamed = expected
         .people
         .iter_mut()
         .find(|person| person.account == id("bob"))
-        .and_then(|person| person.devices.iter_mut().find(|d| d.public_key == phone.public()))
+        .and_then(|person| {
+            person
+                .devices
+                .iter_mut()
+                .find(|d| d.public_key == phone.public())
+        })
         .unwrap();
     renamed.label = "Kitchen tablet".into();
-    assert_eq!(after.body.people, expected.people, "no other field of any member changed");
+    assert_eq!(
+        after.body.people, expected.people,
+        "no other field of any member changed"
+    );
     assert_eq!(after.body.revoked, before.body.revoked);
     let listed = devices(&bob).await;
     let labels: Vec<&str> = listed["orgs"][0]["devices"]
@@ -128,14 +144,31 @@ async fn a_device_is_renamed_through_the_roots_node_and_only_its_label_changes()
         .iter()
         .map(|device| device["label"].as_str().unwrap())
         .collect();
-    assert_eq!(labels, ["Laptop", "Kitchen tablet"], "the home node lists the new label");
+    assert_eq!(
+        labels,
+        ["Laptop", "Kitchen tablet"],
+        "the home node lists the new label"
+    );
 }
 
 #[tokio::test]
 async fn a_rename_the_rules_refuse_changes_nothing() {
     let (alice, bob, laptop, phone) = bob_with_two_devices().await;
-    let version = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
-    for label in ["", &"x".repeat(81), "tab\there", "zero\u{200b}width", "Browser"] {
+    let version = alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body
+        .version;
+    for label in [
+        "",
+        &"x".repeat(81),
+        "tab\there",
+        "zero\u{200b}width",
+        "Browser",
+    ] {
         let (status, _) = send(
             &bob,
             "/api/devices/changes",
@@ -158,21 +191,43 @@ async fn a_rename_the_rules_refuse_changes_nothing() {
         &signed_change(rename("bob", &phone, "Mine"), &stranger),
     )
     .await;
-    assert!(status.is_client_error(), "a key nobody lists signs nothing: {status}");
+    assert!(
+        status.is_client_error(),
+        "a key nobody lists signs nothing: {status}"
+    );
     assert_eq!(
-        alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version,
+        alice
+            .node
+            .store()
+            .load_org(&id("acme"))
+            .unwrap()
+            .unwrap()
+            .body
+            .version,
         version,
         "no version was written"
     );
-    assert_eq!(root_label(&alice, "bob", &phone).as_deref(), Some("Browser"));
+    assert_eq!(
+        root_label(&alice, "bob", &phone).as_deref(),
+        Some("Browser")
+    );
 }
 
 #[tokio::test]
 async fn a_member_cannot_rename_a_device_of_another_member() {
     let (alice, bob, laptop, _) = bob_with_two_devices().await;
     let alice_cli = AccountKey::generate();
-    add_device(&alice.node, "CLI", &alice_cli.public(), None).await.unwrap();
-    let version = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
+    add_device(&alice.node, "CLI", &alice_cli.public(), None)
+        .await
+        .unwrap();
+    let version = alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body
+        .version;
     // bob's laptop names alice's device, in a change for bob and in one for alice
     for account in ["bob", "alice"] {
         let (status, _) = send(
@@ -184,14 +239,25 @@ async fn a_member_cannot_rename_a_device_of_another_member() {
         assert!(status.is_client_error(), "{account}: {status}");
     }
     assert_eq!(
-        alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version,
+        alice
+            .node
+            .store()
+            .load_org(&id("acme"))
+            .unwrap()
+            .unwrap()
+            .body
+            .version,
         version
     );
-    assert_eq!(root_label(&alice, "alice", &alice_cli).as_deref(), Some("CLI"));
+    assert_eq!(
+        root_label(&alice, "alice", &alice_cli).as_deref(),
+        Some("CLI")
+    );
 }
 
 #[tokio::test]
-async fn a_rename_of_a_phone_by_a_browser_waits_for_the_root_and_a_browser_renames_itself_at_once() {
+async fn a_rename_of_a_phone_by_a_browser_waits_for_the_root_and_a_browser_renames_itself_at_once()
+{
     let (alice, _) = alice().await;
     let (phone, browser) = (AccountKey::generate(), AccountKey::generate());
     agency_core::devices::add_device_kept(
@@ -201,7 +267,8 @@ async fn a_rename_of_a_phone_by_a_browser_waits_for_the_root_and_a_browser_renam
         Some(Custody::Hardware),
         None,
     )
-    .await.unwrap();
+    .await
+    .unwrap();
     let held: Vec<String> = agency_core::pending_root::waiting(&alice.node)
         .unwrap()
         .into_iter()
@@ -232,7 +299,10 @@ async fn a_rename_of_a_phone_by_a_browser_waits_for_the_root_and_a_browser_renam
         (StatusCode::OK, Some("applied")),
         "{result}"
     );
-    assert_eq!(root_label(&alice, "alice", &browser).as_deref(), Some("Desk browser"));
+    assert_eq!(
+        root_label(&alice, "alice", &browser).as_deref(),
+        Some("Desk browser")
+    );
 
     // the browser renames the phone: held for the root
     let (status, result) = send(
@@ -246,19 +316,33 @@ async fn a_rename_of_a_phone_by_a_browser_waits_for_the_root_and_a_browser_renam
         (StatusCode::OK, Some("pending")),
         "{result}"
     );
-    assert_eq!(root_label(&alice, "alice", &phone).as_deref(), Some("iPhone"), "not yet");
+    assert_eq!(
+        root_label(&alice, "alice", &phone).as_deref(),
+        Some("iPhone"),
+        "not yet"
+    );
     let held = agency_core::pending_root::waiting(&alice.node).unwrap();
     assert_eq!(held.len(), 1);
-    assert!(held[0].what().contains("rename device") && held[0].what().contains("Mine"), "{}", held[0].what());
+    assert!(
+        held[0].what().contains("rename device") && held[0].what().contains("Mine"),
+        "{}",
+        held[0].what()
+    );
     let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert!(
-        held[0].named(&current.body).contains(&phone.public().pairing_code()),
+        held[0]
+            .named(&current.body)
+            .contains(&phone.public().pairing_code()),
         "the prompt names the key it renames by its pairing code: {}",
         held[0].named(&current.body)
     );
     let on_the_desk = held[0].as_ref_for_desk();
     assert_eq!(
-        (on_the_desk.kind, on_the_desk.label.as_deref(), on_the_desk.device.as_ref()),
+        (
+            on_the_desk.kind,
+            on_the_desk.label.as_deref(),
+            on_the_desk.device.as_ref()
+        ),
         (
             agency_proto::root_change::RootChangeKind::RenameDevice,
             Some("Mine"),

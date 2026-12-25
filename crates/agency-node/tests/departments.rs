@@ -16,7 +16,13 @@ fn department(raw: &str, label: &str, parent: Option<&str>, head: Option<&str>) 
 }
 
 fn body(running: &Running) -> agency_proto::OrgDefinition {
-    running.node.store().load_org(&id("acme")).unwrap().unwrap().body
+    running
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body
 }
 
 #[tokio::test]

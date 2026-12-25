@@ -105,8 +105,18 @@ async fn a_new_version_keeps_the_owners_and_a_guests_registrations_of_devices_ea
     let (alice, laptop) = with_guest().await;
     let owners_device = common::device(&alice).await.public().device_id();
     let guests_device = laptop.public().device_id();
-    assert_eq!(register(&alice, OWNER, OWNER_TOKEN, owners_device.as_str()).await.0, 200);
-    assert_eq!(register(&alice, CAROL, GUEST_TOKEN, guests_device.as_str()).await.0, 200);
+    assert_eq!(
+        register(&alice, OWNER, OWNER_TOKEN, owners_device.as_str())
+            .await
+            .0,
+        200
+    );
+    assert_eq!(
+        register(&alice, CAROL, GUEST_TOKEN, guests_device.as_str())
+            .await
+            .0,
+        200
+    );
 
     orgs::amend(&alice.node, &id("acme"), |body| {
         body.label = "Acme, Inc.".into();
@@ -115,7 +125,11 @@ async fn a_new_version_keeps_the_owners_and_a_guests_registrations_of_devices_ea
     .unwrap();
     let mut kept = kept_tokens(&alice);
     kept.sort();
-    assert_eq!(kept, [OWNER_TOKEN, GUEST_TOKEN], "each still has its device");
+    assert_eq!(
+        kept,
+        [OWNER_TOKEN, GUEST_TOKEN],
+        "each still has its device"
+    );
 }
 
 const P256DH: &str =
@@ -126,7 +140,14 @@ async fn subscribe(running: &Running, endpoint: &str, device: &str) -> (u16, Val
     let input = json!({
         "endpoint": endpoint, "p256dh": P256DH, "auth": AUTH, "label": "Firefox", "device": device,
     });
-    call(running, Method::POST, "/api/push/subscriptions", CAROL, Some(input)).await
+    call(
+        running,
+        Method::POST,
+        "/api/push/subscriptions",
+        CAROL,
+        Some(input),
+    )
+    .await
 }
 
 fn replace_devices_of_carol(running: &Running, phone: &AccountKey) -> agency_core::Result<()> {
@@ -157,8 +178,18 @@ async fn a_send_to_a_guest_goes_only_to_registrations_of_devices_its_member_has(
     let new = "https://fcm.googleapis.com/fcm/send/new-phone-APA91bHun4MxP5egoKMwt";
     // The owner's registration naming a device is read first by the drop, which needs every org file.
     let owners_device = common::device(&alice).await.public().device_id();
-    assert_eq!(register(&alice, OWNER, OWNER_TOKEN, owners_device.as_str()).await.0, 200);
-    assert_eq!(register(&alice, CAROL, GUEST_TOKEN, laptop_id.as_str()).await.0, 200);
+    assert_eq!(
+        register(&alice, OWNER, OWNER_TOKEN, owners_device.as_str())
+            .await
+            .0,
+        200
+    );
+    assert_eq!(
+        register(&alice, CAROL, GUEST_TOKEN, laptop_id.as_str())
+            .await
+            .0,
+        200
+    );
     assert_eq!(subscribe(&alice, old, laptop_id.as_str()).await.0, 200);
 
     // The laptop goes while another org's file cannot be read: the version is taken, and the answer says so.
@@ -173,7 +204,12 @@ async fn a_send_to_a_guest_goes_only_to_registrations_of_devices_its_member_has(
     std::fs::remove_file(orgs_dir.join("other.json")).unwrap();
 
     let phone_id = phone.public().device_id();
-    assert_eq!(register(&alice, CAROL, PHONE_TOKEN, phone_id.as_str()).await.0, 200);
+    assert_eq!(
+        register(&alice, CAROL, PHONE_TOKEN, phone_id.as_str())
+            .await
+            .0,
+        200
+    );
     assert_eq!(subscribe(&alice, new, phone_id.as_str()).await.0, 200);
     let recovery = Notice {
         kind: NoticeKind::Recovery {
@@ -197,11 +233,16 @@ async fn a_send_to_a_guest_goes_only_to_registrations_of_devices_its_member_has(
     let phone_browser = alice
         .node
         .store()
-        .web_subscriptions().unwrap()
+        .web_subscriptions()
+        .unwrap()
         .into_iter()
         .find(|one| one.device.as_ref() == Some(&phone_id))
         .unwrap()
         .id;
     let browsers: Vec<&str> = sent.sent_web.iter().map(|(id, _)| id.as_str()).collect();
-    assert_eq!(browsers, [phone_browser.as_str()], "only the phone's browser");
+    assert_eq!(
+        browsers,
+        [phone_browser.as_str()],
+        "only the phone's browser"
+    );
 }

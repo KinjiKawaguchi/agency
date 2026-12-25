@@ -36,7 +36,8 @@ async fn started(alice: &Running) -> AccountKey {
     recovery::add(&alice.node, &id("acme"), words.public()).unwrap();
     let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let mut body = OrgDefinition::successor_of(&current, alice.node.now_text());
-    body.root.pending = Some(PendingRoot::new().with_public_key(Some(AccountKey::from_seed([0x32; 32]).public())));
+    body.root.pending =
+        Some(PendingRoot::new().with_public_key(Some(AccountKey::from_seed([0x32; 32]).public())));
     let start = Signed::sign(Kind::Org, body, id("alice"), &words).unwrap();
     orgs::receive(&alice.node, start).await.unwrap();
     words
@@ -170,7 +171,8 @@ async fn new_words_replace_the_old_ones_after_the_wait() {
     let root = alice
         .node
         .store()
-        .load_org(&org).unwrap()
+        .load_org(&org)
+        .unwrap()
         .unwrap()
         .body
         .root

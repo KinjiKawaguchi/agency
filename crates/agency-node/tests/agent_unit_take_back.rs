@@ -64,7 +64,10 @@ async fn a_take_back_returns_the_reach_to_a_version_and_suspends_the_key_in_the_
     assert_eq!(doc.body.version, before + 3);
     assert_eq!(doc.unit, None, "the root key signed it");
     assert_eq!(agent_ids(&alice), ["scout"]);
-    assert_eq!(alice.node.store().suspended_unit_keys(&acme()).unwrap(), [id("dev")]);
+    assert_eq!(
+        alice.node.store().suspended_unit_keys(&acme()).unwrap(),
+        [id("dev")]
+    );
 }
 
 #[tokio::test]
@@ -103,7 +106,10 @@ async fn a_take_back_that_removes_a_member_whose_key_a_proof_names_is_refused_un
     for error in [at_the_plan, at_the_signing] {
         assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
         assert!(error.to_string().contains(why), "{error}");
-        assert!(error.to_string().contains("agency unit-key-suspend"), "{error}");
+        assert!(
+            error.to_string().contains("agency unit-key-suspend"),
+            "{error}"
+        );
     }
     assert_eq!(current(&alice).body.version, version, "nothing was signed");
     assert!(alice
@@ -160,7 +166,10 @@ async fn a_reach_that_is_as_it_was_signs_no_version_and_the_key_is_suspended_all
     let nothing = take_back(&alice.node, &acme(), &id("dev"), plan).unwrap();
     assert!(nothing.doc.is_none());
     assert_eq!(current(&alice).body.version, newest);
-    assert_eq!(alice.node.store().suspended_unit_keys(&acme()).unwrap(), [id("dev")]);
+    assert_eq!(
+        alice.node.store().suspended_unit_keys(&acme()).unwrap(),
+        [id("dev")]
+    );
 }
 
 fn plan_of_nothing(alice: &Running, version: u64) -> agency_core::unit_take_back::TakeBackPlan {
@@ -208,6 +217,10 @@ async fn a_take_back_does_nothing_while_the_suspended_keys_cannot_be_read() {
     let error = take_back(&alice.node, &acme(), &id("dev"), p).unwrap_err();
 
     assert!(error.message.contains("could not be read"), "{error:?}");
-    assert_eq!(current(&alice).body.version, newest, "no version was signed");
+    assert_eq!(
+        current(&alice).body.version,
+        newest,
+        "no version was signed"
+    );
     assert_eq!(std::fs::read_to_string(path).unwrap(), "{ not a record");
 }

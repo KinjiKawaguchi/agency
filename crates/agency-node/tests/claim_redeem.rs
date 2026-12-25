@@ -5,7 +5,7 @@ mod common;
 
 use agency_core::claims::{self, ClaimState};
 use agency_core::{orgs, seats, ErrorKind};
-use agency_proto::claim::{ClaimInput, ClaimProgress, ClaimStatus, redeem_text};
+use agency_proto::claim::{redeem_text, ClaimInput, ClaimProgress, ClaimStatus};
 use agency_proto::clock::Duration;
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
@@ -37,7 +37,11 @@ async fn redeem(
     email: &str,
     key: &AccountKey,
 ) -> agency_core::Result<ClaimStatus> {
-    claims::redeem(&alice.node, &ClaimInput::signed(code, key, "Firefox on Windows"), email)
+    claims::redeem(
+        &alice.node,
+        &ClaimInput::signed(code, key, "Firefox on Windows"),
+        email,
+    )
     .await
 }
 
@@ -46,7 +50,8 @@ fn record_of(alice: &Running, code: &str) -> claims::ClaimRecord {
     alice
         .node
         .store()
-        .load_claim(&digest).unwrap()
+        .load_claim(&digest)
+        .unwrap()
         .expect("the link's record")
 }
 
@@ -82,7 +87,8 @@ async fn a_redeem_keeps_the_key_spends_the_code_and_says_where_it_stands() {
     let seats_left = alice
         .node
         .store()
-        .load_org(&id("acme")).unwrap()
+        .load_org(&id("acme"))
+        .unwrap()
         .unwrap()
         .body
         .seats
@@ -195,15 +201,23 @@ async fn a_key_the_browser_does_not_show_it_holds_is_refused_and_the_link_is_not
     let unproved = [
         (String::new(), "no signature"),
         (other.sign(&redeem_text(&code)), "another key's signature"),
-        (named.sign(&redeem_text("another code")), "a signature over another code"),
-        (named.sign(code.as_bytes()), "a signature of the code under no kind"),
+        (
+            named.sign(&redeem_text("another code")),
+            "a signature over another code",
+        ),
+        (
+            named.sign(code.as_bytes()),
+            "a signature of the code under no kind",
+        ),
     ];
     for (signature, what) in unproved {
         let input = ClaimInput {
             signature,
             ..ClaimInput::signed(&code, &named, "Phone")
         };
-        let error = claims::redeem(&alice.node, &input, CAROL).await.unwrap_err();
+        let error = claims::redeem(&alice.node, &input, CAROL)
+            .await
+            .unwrap_err();
         assert_eq!(error.kind, ErrorKind::BadRequest, "{what}: {error:?}");
         assert_eq!(record_of(&alice, &code).state, ClaimState::Open, "{what}");
     }
@@ -224,16 +238,26 @@ async fn a_link_ends_with_its_seat_and_does_not_reach_a_seat_added_later_under_t
     alice.node.store().save_claim(&digest, &record).unwrap();
 
     seats::remove_seat(&alice.node, &id("acme"), &id("carol")).unwrap();
-    assert!(alice.node.store().load_claim(&digest).unwrap().is_none(), "the link the index did not name");
-    assert!(alice.node.store().claims().unwrap().is_empty(), "no link of the removed seat is left");
+    assert!(
+        alice.node.store().load_claim(&digest).unwrap().is_none(),
+        "the link the index did not name"
+    );
+    assert!(
+        alice.node.store().claims().unwrap().is_empty(),
+        "no link of the removed seat is left"
+    );
 
     seats::add_seat(&alice.node, &id("acme"), seat("carol", "Carol (again)")).unwrap();
     for earlier in [&code, &other_code] {
-        let refused = redeem(&alice, earlier, CAROL, &key(0x72)).await.unwrap_err();
+        let refused = redeem(&alice, earlier, CAROL, &key(0x72))
+            .await
+            .unwrap_err();
         assert_eq!(refused.kind, ErrorKind::NotFound, "{refused:?}");
     }
     let email = "erin@example.com";
-    let refused = redeem(&alice, &other_code, email, &key(0x73)).await.unwrap_err();
+    let refused = redeem(&alice, &other_code, email, &key(0x73))
+        .await
+        .unwrap_err();
     assert_eq!(refused.kind, ErrorKind::NotFound, "{refused:?}");
 }
 
@@ -251,7 +275,12 @@ async fn removing_a_seat_leaves_the_links_of_the_other_seats() {
     seats::remove_seat(&alice.node, &id("acme"), &id("carol")).unwrap();
     assert_eq!(record_of(&alice, &dan_code).state, ClaimState::Open);
     assert_eq!(record_of(&alice, &beta_code).state, ClaimState::Open);
-    assert!(alice.node.store().load_claim(&agency_proto::invite::code_digest(&code)).unwrap().is_none());
+    assert!(alice
+        .node
+        .store()
+        .load_claim(&agency_proto::invite::code_digest(&code))
+        .unwrap()
+        .is_none());
 }
 
 #[tokio::test]

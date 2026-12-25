@@ -35,7 +35,10 @@ fn signed_as(alice: &Running, key: &AccountKey, account: &str, target: &str, byt
 
 /// The guest signed in as `email` decides, and the node applies it. Returns the decision's id.
 async fn guest_decides(alice: &Running, email: &str, envelope: Value) -> String {
-    let id = envelope["envelope"]["body"]["id"].as_str().unwrap().to_owned();
+    let id = envelope["envelope"]["body"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     let (status, answer) = call(alice, Method::POST, ENVELOPES, email, Some(envelope)).await;
     assert_eq!(status, 202, "{answer}");
     agency_core::outbox::deliver_due(&alice.node).await.unwrap();
@@ -71,12 +74,17 @@ fn add_dave(alice: &Running, memory: &Runtime) -> AccountKey {
         Timestamp::parse(&node.now_text()).unwrap(),
     );
     orgs::amend(node, &id("acme"), |body| {
-        body.people.push(Person::hosted(id("dave"), "Dave", vec![device]));
+        body.people
+            .push(Person::hosted(id("dave"), "Dave", vec![device]));
         Ok(())
     })
     .unwrap();
     node.update_config(|config| {
-        for team in config.teams.iter_mut().filter(|team| team.team == id("app")) {
+        for team in config
+            .teams
+            .iter_mut()
+            .filter(|team| team.team == id("app"))
+        {
             team.people.insert("ops".to_owned(), id("dave"));
         }
     })
@@ -86,13 +94,25 @@ fn add_dave(alice: &Running, memory: &Runtime) -> AccountKey {
 }
 
 async fn read_as(alice: &Running, email: &str, decision: &str) -> (u16, Value) {
-    call(alice, Method::GET, &format!("/api/decisions/{decision}"), email, None).await
+    call(
+        alice,
+        Method::GET,
+        &format!("/api/decisions/{decision}"),
+        email,
+        None,
+    )
+    .await
 }
 
 #[tokio::test]
 async fn a_guest_reads_its_own_decision_with_the_request_it_answered() {
     let (alice, laptop, _) = with_guest_and_runtime().await;
-    let mine = guest_decides(&alice, CAROL, signed_as(&alice, &laptop, "carol", "r-2", 0x82)).await;
+    let mine = guest_decides(
+        &alice,
+        CAROL,
+        signed_as(&alice, &laptop, "carol", "r-2", 0x82),
+    )
+    .await;
 
     let (status, entry) = read_as(&alice, CAROL, &mine).await;
 
@@ -105,7 +125,13 @@ async fn a_guest_reads_its_own_decision_with_the_request_it_answered() {
             entry["target"].as_str(),
             entry["choice"].as_str(),
         ),
-        (Some(mine.as_str()), Some("acme"), Some("app"), Some("r-2"), Some("ok")),
+        (
+            Some(mine.as_str()),
+            Some("acme"),
+            Some("app"),
+            Some("r-2"),
+            Some("ok")
+        ),
         "{entry}"
     );
     assert_eq!(entry["state"], json!({ "kind": "applied" }), "{entry}");
@@ -124,34 +150,60 @@ async fn a_guest_asking_for_the_owners_decision_is_answered_as_for_an_unknown_id
     let (alice, _, _) = with_guest_and_runtime().await;
     let owners = owner_decides(&alice).await;
     let (status, entry) = read_as(&alice, OWNER, &owners).await;
-    assert_eq!((status, &entry["target"]), (200, &json!("r-1")), "the owner reads it: {entry}");
+    assert_eq!(
+        (status, &entry["target"]),
+        (200, &json!("r-1")),
+        "the owner reads it: {entry}"
+    );
 
     let (status, answer) = read_as(&alice, CAROL, &owners).await;
     let unknown = call(&alice, Method::GET, UNKNOWN, CAROL, None).await;
 
     assert_eq!(status, 404, "{answer}");
-    assert_eq!((status, answer), unknown, "nothing tells the owner's decision from no decision");
+    assert_eq!(
+        (status, answer),
+        unknown,
+        "nothing tells the owner's decision from no decision"
+    );
 }
 
 #[tokio::test]
 async fn a_guest_asking_for_another_guests_decision_is_answered_as_for_an_unknown_id() {
     let (alice, _, memory) = with_guest_and_runtime().await;
     let daves_key = add_dave(&alice, &memory);
-    let daves = guest_decides(&alice, DAVE, signed_as(&alice, &daves_key, "dave", "r-3", 0x92)).await;
+    let daves = guest_decides(
+        &alice,
+        DAVE,
+        signed_as(&alice, &daves_key, "dave", "r-3", 0x92),
+    )
+    .await;
     let (status, entry) = read_as(&alice, DAVE, &daves).await;
-    assert_eq!((status, &entry["target"]), (200, &json!("r-3")), "dave reads it: {entry}");
+    assert_eq!(
+        (status, &entry["target"]),
+        (200, &json!("r-3")),
+        "dave reads it: {entry}"
+    );
 
     let (status, answer) = read_as(&alice, CAROL, &daves).await;
     let unknown = call(&alice, Method::GET, UNKNOWN, CAROL, None).await;
 
     assert_eq!(status, 404, "{answer}");
-    assert_eq!((status, answer), unknown, "nothing tells dave's decision from no decision");
+    assert_eq!(
+        (status, answer),
+        unknown,
+        "nothing tells dave's decision from no decision"
+    );
 }
 
 #[tokio::test]
 async fn a_guest_whose_member_left_the_org_no_longer_reads_its_own_decision() {
     let (alice, laptop, _) = with_guest_and_runtime().await;
-    let mine = guest_decides(&alice, CAROL, signed_as(&alice, &laptop, "carol", "r-2", 0x82)).await;
+    let mine = guest_decides(
+        &alice,
+        CAROL,
+        signed_as(&alice, &laptop, "carol", "r-2", 0x82),
+    )
+    .await;
     assert_eq!(read_as(&alice, CAROL, &mine).await.0, 200);
     orgs::amend(&alice.node, &id("acme"), |body| {
         body.people.retain(|person| person.id != id("carol"));
@@ -177,9 +229,15 @@ async fn a_guest_whose_member_left_the_org_no_longer_reads_its_own_decision() {
 }
 
 #[tokio::test]
-async fn a_guest_asking_for_a_decision_of_the_same_member_id_in_another_org_is_answered_as_for_an_unknown_id() {
+async fn a_guest_asking_for_a_decision_of_the_same_member_id_in_another_org_is_answered_as_for_an_unknown_id(
+) {
     let (alice, laptop, _) = with_guest_and_runtime().await;
-    let mine = guest_decides(&alice, CAROL, signed_as(&alice, &laptop, "carol", "r-2", 0x82)).await;
+    let mine = guest_decides(
+        &alice,
+        CAROL,
+        signed_as(&alice, &laptop, "carol", "r-2", 0x82),
+    )
+    .await;
     // A member called `carol` of another org on the node: member ids are an org's own, so the same id is not the same person.
     let store = alice.node.store();
     let mut other = store
@@ -197,13 +255,22 @@ async fn a_guest_asking_for_a_decision_of_the_same_member_id_in_another_org_is_a
     let unknown = call(&alice, Method::GET, UNKNOWN, CAROL, None).await;
 
     assert_eq!(status, 404, "{answer}");
-    assert_eq!((status, answer), unknown, "nothing tells beta's decision from no decision");
+    assert_eq!(
+        (status, answer),
+        unknown,
+        "nothing tells beta's decision from no decision"
+    );
 }
 
 #[tokio::test]
 async fn a_guest_asking_for_a_decision_kept_before_guests_is_answered_as_for_an_unknown_id() {
     let (alice, laptop, _) = with_guest_and_runtime().await;
-    let mine = guest_decides(&alice, CAROL, signed_as(&alice, &laptop, "carol", "r-2", 0x82)).await;
+    let mine = guest_decides(
+        &alice,
+        CAROL,
+        signed_as(&alice, &laptop, "carol", "r-2", 0x82),
+    )
+    .await;
     // A record kept before guests has no `by`: it is the node's own account's.
     let store = alice.node.store();
     let mut earlier = store
@@ -216,11 +283,19 @@ async fn a_guest_asking_for_a_decision_kept_before_guests_is_answered_as_for_an_
     earlier.by = None;
     store.append_decision(&earlier).unwrap();
     let earliers = earlier.id.as_str().to_owned();
-    assert_eq!(read_as(&alice, OWNER, &earliers).await.0, 200, "the owner reads it");
+    assert_eq!(
+        read_as(&alice, OWNER, &earliers).await.0,
+        200,
+        "the owner reads it"
+    );
 
     let (status, answer) = read_as(&alice, CAROL, &earliers).await;
     let unknown = call(&alice, Method::GET, UNKNOWN, CAROL, None).await;
 
     assert_eq!(status, 404, "{answer}");
-    assert_eq!((status, answer), unknown, "nothing tells the owner's earlier decision from no decision");
+    assert_eq!(
+        (status, answer),
+        unknown,
+        "nothing tells the owner's earlier decision from no decision"
+    );
 }

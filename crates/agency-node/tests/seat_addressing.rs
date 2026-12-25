@@ -402,7 +402,12 @@ async fn a_member_on_another_node_who_took_a_seat_has_its_requests_as_her_own() 
     seats::merge_seat(&alice.node, &acme, &id("carol"), &id("cara")).unwrap();
     refresh(&bob.node).await.unwrap();
     refresh(&cara.node).await.unwrap();
-    let replica = cara.node.store().load_replica(&acme, &app).unwrap().unwrap();
+    let replica = cara
+        .node
+        .store()
+        .load_replica(&acme, &app)
+        .unwrap()
+        .unwrap();
     let said: Vec<(&str, &str)> = replica
         .answers_for
         .iter()
