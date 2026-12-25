@@ -1,13 +1,13 @@
 {
   "org": "acme",
   "team": "app",
-  "generatedAt": "2026-11-24T11:30:00Z",
+  "generatedAt": "2026-11-24T11:45:00Z",
   "agents": [
     {
       "name": "builder",
       "steps": [
         {
-          "id": "0a1b2c3d-1",
+          "id": "0a1b2c3d.t1",
           "title": "Read the receiver",
           "ref": "app#12",
           "state": "done",
@@ -19,31 +19,48 @@
           "steps": []
         },
         {
-          "id": "0a1b2c3d-2",
+          "id": "0a1b2c3d.t2",
           "title": "Skip repeated events",
-          "state": "waiting",
-          "line": "Waits for a permission",
+          "state": "paused",
           "isWithheld": false,
-          "changedAt": "2026-11-24T11:20:00Z",
+          "changedAt": "2026-11-24T11:40:00Z",
           "isUnchanged": false,
           "spans": [
-            { "state": "doing", "from": "2026-11-24T11:09:00Z", "to": "2026-11-24T11:20:00Z" },
-            { "state": "waiting", "from": "2026-11-24T11:20:00Z" }
+            { "state": "doing", "from": "2026-11-24T11:09:00Z", "to": "2026-11-24T11:11:00Z" },
+            { "state": "waiting", "from": "2026-11-24T11:11:00Z", "to": "2026-11-24T11:12:00Z" },
+            { "state": "doing", "from": "2026-11-24T11:12:00Z", "to": "2026-11-24T11:14:00Z" },
+            { "state": "blocked", "from": "2026-11-24T11:14:00Z", "to": "2026-11-24T11:40:00Z" }
           ],
-          "steps": []
+          "steps": [
+            {
+              "id": "0a1b2c3d.t2-1",
+              "title": "Record received ids",
+              "state": "paused",
+              "isWithheld": false,
+              "changedAt": "2026-11-24T11:40:00Z",
+              "isUnchanged": false,
+              "spans": [
+                { "state": "doing", "from": "2026-11-24T11:09:00Z", "to": "2026-11-24T11:11:00Z" },
+                { "state": "waiting", "from": "2026-11-24T11:11:00Z", "to": "2026-11-24T11:12:00Z" },
+                { "state": "doing", "from": "2026-11-24T11:12:00Z", "to": "2026-11-24T11:14:00Z" },
+                { "state": "blocked", "from": "2026-11-24T11:14:00Z", "to": "2026-11-24T11:40:00Z" }
+              ],
+              "steps": []
+            }
+          ]
         },
         {
-          "id": "0a1b2c3d-3",
+          "id": "0a1b2c3d.t3",
           "title": "Write the resend test",
           "state": "dropped",
           "isWithheld": false,
           "changedAt": "2026-11-24T11:15:00Z",
           "isUnchanged": false,
-          "spans": [{ "state": "doing", "from": "2026-11-24T11:14:00Z", "to": "2026-11-24T11:15:00Z" }],
+          "spans": [{ "state": "doing", "from": "2026-11-24T11:14:30Z", "to": "2026-11-24T11:15:00Z" }],
           "steps": []
         },
         {
-          "id": "0a1b2c3d-4",
+          "id": "0a1b2c3d.t4",
           "state": "todo",
           "isWithheld": true,
           "changedAt": "2026-11-24T11:00:07Z",
@@ -53,8 +70,8 @@
         }
       ],
       "runs": [
-        { "id": "r1", "text": "Run the receiver tests", "step": "0a1b2c3d-2", "from": "2026-11-24T11:10:00Z", "to": "2026-11-24T11:13:00Z" },
-        { "id": "r2", "from": "2026-11-24T11:22:00Z" }
+        { "id": "0a1b2c3d.r1", "text": "Run the receiver tests", "step": "0a1b2c3d.t2-1", "from": "2026-11-24T11:10:00Z", "to": "2026-11-24T11:13:00Z" },
+        { "id": "0a1b2c3d.r2", "from": "2026-11-24T11:15:30Z", "to": "2026-11-24T11:40:00Z" }
       ]
     }
   ]

@@ -78,6 +78,20 @@ fn a_change_that_cannot_be_read_loses_no_other() {
 }
 
 #[test]
+fn a_state_this_release_does_not_know_loses_no_step() {
+    let plan = change(json!({"op": "plan", "steps": [
+        {"id": "t1", "title": "Read", "state": "done"},
+        {"id": "t2", "title": "Write", "state": "skipped"},
+        {"id": "t3", "title": "Test", "state": 3},
+    ]}));
+    let TimelineOp::Plan { steps } = plan.op else {
+        panic!("not a plan");
+    };
+    let states: Vec<Option<StepState>> = steps.iter().map(|step| step.state).collect();
+    assert_eq!(states, [Some(StepState::Done), None, None]);
+}
+
+#[test]
 fn a_change_of_an_unknown_kind_parses_and_is_ignored() {
     let unknown = change(json!({"op": "teleport", "id": "t1"}));
     assert_eq!(unknown.op, TimelineOp::Unknown);
