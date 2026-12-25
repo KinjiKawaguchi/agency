@@ -42,7 +42,7 @@ describe('the lines a pull request changes in the client', () => {
 
   it('mutates the client’s sources, and not its tests, helpers, declarations, words or other files', () => {
     expect(isMutated('src/talk/voice/settings.ts')).toBe(true)
-    expect(isMutated('src/settings/rows/voice.tsx')).toBe(true)
+    expect(isMutated('src/pages/settings/ui/rows/voice.tsx')).toBe(true)
     // Each rule names a place or an ending: a path that only contains one is a source.
     for (const file of ['src/talk/src/test/a.ts', 'src/talk/src/i18n/a.ts', 'src/a.test.ts.ts', 'src/a.d.ts.ts', 'src/a.tsx.ts']) {
       expect(isMutated(file), file).toBe(true)
