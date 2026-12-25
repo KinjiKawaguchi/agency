@@ -40,14 +40,14 @@ pub(super) fn sessions(record: &TimelineRecord) -> Vec<Seen> {
         .collect()
 }
 
-/// What a read at `now` leaves of the sessions: the ended ones stopped where they were left, and nothing that is
-/// too old or over the counts.
-pub(super) fn settle(seen: &mut [Seen], now: Millis) {
+/// What a read at `now` leaves of the sessions: the ended ones stopped where they were left, and nothing that
+/// ended before `since` or is over the counts.
+pub(super) fn settle(seen: &mut [Seen], now: Millis, since: Millis) {
     for session in seen.iter_mut() {
         if let Some(ended) = session.ended {
             close(&mut session.folded, ended, now);
         }
-        age(&mut session.folded, now);
+        age(&mut session.folded, since);
     }
     let mut in_order: Vec<(&mut Folded, bool)> = seen
         .iter_mut()
@@ -84,9 +84,14 @@ fn finished_only(steps: Vec<Node>, left: &mut Vec<String>) -> Vec<Node> {
         .collect()
 }
 
-pub(super) fn timeline(record: &TimelineRecord, name: &str, now: Millis) -> AgentTimeline {
+pub(super) fn timeline(
+    record: &TimelineRecord,
+    name: &str,
+    now: Millis,
+    since: Millis,
+) -> AgentTimeline {
     let mut seen = sessions(record);
-    settle(&mut seen, now);
+    settle(&mut seen, now, since);
     let mut steps = Vec::new();
     let mut runs = Vec::new();
     for session in &seen {
@@ -114,6 +119,7 @@ pub(super) fn timeline(record: &TimelineRecord, name: &str, now: Millis) -> Agen
         name: name.into(),
         steps,
         runs,
+        is_unreadable: false,
     }
 }
 

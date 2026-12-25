@@ -1,7 +1,8 @@
 use super::limits::{PENDING, SPANS};
 use super::*;
 use agency_proto::clock::{self, Duration};
-use agency_proto::timeline::{Step, StepState, RUNS, STEPS};
+use agency_proto::timeline::{Step, StepState, Timelines, RUNS, STEPS};
+use agency_proto::{Id, Timestamp};
 use proptest::prelude::*;
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -41,8 +42,22 @@ fn session(ops: &[Value]) -> TimelineRecord {
         })
 }
 
+/// What a read gives, which every test here also holds to the check a reader on another node makes of it.
 fn read(record: &TimelineRecord, n: i64) -> AgentTimeline {
-    record.timeline("builder", minute(n))
+    let timeline = record.timeline("builder", minute(n));
+    let answer = Timelines {
+        org: Id::parse("acme").unwrap(),
+        team: Id::parse("app").unwrap(),
+        generated_at: Timestamp::parse(&clock::format(minute(n))).unwrap(),
+        since: Timestamp::parse(&clock::format(minute(n - DAY_OF_MINUTES))).unwrap(),
+        agents: vec![timeline.clone()],
+    };
+    assert_eq!(
+        answer.check(&answer.org, &answer.team),
+        Ok(()),
+        "{timeline:?}"
+    );
+    timeline
 }
 
 fn after(ops: &[Value]) -> AgentTimeline {
