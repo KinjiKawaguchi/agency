@@ -75,6 +75,7 @@ pub mod team_settings;
 pub mod team_talk;
 pub mod telemetry;
 pub mod tickets;
+pub mod timeline;
 pub mod timestamp;
 pub mod unit_budgets;
 pub mod unit_keys;

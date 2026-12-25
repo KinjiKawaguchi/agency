@@ -147,6 +147,16 @@ A member writes to one agent of a team from a client, and the agent's reply come
 - **Kept message** (送信中のメッセージ, the name of the list). A message signed on a client that the home node has not taken yet, kept on the device and sent again with the same id, as a kept decision is. It has the same states and words as a kept decision (`sending`, `retrying`, `failed`; **Send again**, **Discard**), and the tray lists it as "Sending messages" (「送信中のメッセージ」). Once the node has taken it, the conversation says where it is: `queued` (the node holds it and the agent's session does not have it yet), `delivered` (the agent's session has it), `expired` (it did not reach the session within an hour of being written, and is never delivered after), or `refused`. *Delivered* is the node's leg to the agent's session, never the client's leg to its node.
 - **Agent message** (エージェント間のメッセージ). What one agent writes to an agent of another team of the same org, on this node or another, which Agency carries: the sender's team's node keeps it, and the addressee's team's node takes it only from the node the org definition places the sender's team on, and hands it to its team's runtime. The one Japanese name also stands for the activity feed's event `message` (a wire name that stays), which is one participant writing to another inside a team and which the harness carries, not Agency. It is not a **message**: no member wrote it and no device signed it, so it is a colleague's words and never the owner's. It asks and never instructs, decides nothing, answers no request, and grants nothing; the agent that takes it answers with an agent message of its own, never with a **reply**, and it is in no **conversation**. Its states are a message's (`queued`, `delivered`, `expired`, `refused`). One that looks as if it holds a secret is held back, as a held reply is, before it is one: it has no id and no state, and goes nowhere.
 
+## An agent's timeline
+
+What an agent plans, does now, and did in the last day (`docs/protocol.md`, "Timeline").
+
+- **Timeline** (タイムライン). The steps of one agent with their states and times, as the team's node keeps them.
+- **Work plan**. The steps an agent means to take, in order. Not shown as a term: a screen shows the steps themselves. It is not the team's *plan* (方針).
+- **Step** (手順). One piece of the work an agent plans and does, possibly made of other steps. It is not a *task* (タスク), which is an item of the team's board.
+- **Step state** (`StepState`). `todo` (未着手), `doing` (進行中), `blocked` (ブロック中), `done` (完了), or `dropped` (やめた *(proposed)*), begun and then given up; and, of a step being done, `waiting` (待ち *(proposed)*), for a permission or an answer, or `paused` (一時停止 *(proposed)*), left without being finished.
+- **Background run** (背景の実行 *(proposed)*). Something an agent started and lets run while it does other work, such as a test run. It is shown by the agent's own words for it and its times, never by its command or output.
+
 ## How data moves
 
 - **Replica** (写し). A copy of a team's view, or of an org definition, that a node keeps of what another node writes. It is never edited, and says when it was read.
