@@ -6,6 +6,9 @@ import { join } from 'node:path'
 // clean the author's HTML in a document that is never drawn, and put it in a nested frame that has an empty sandbox, set before the HTML is given; and the words must stand in place of a
 // frame that has moved by itself.
 const SOURCE = readFileSync(join(process.cwd(), 'public/frame/mock.js'), 'utf8')
+/** The protocol's sample of two tones, one `audio/mp4` on the `audio` and one `audio/ogg` on a `source` in it. */
+const TONES = (JSON.parse(readFileSync(join(process.cwd(), '../testdata/request-mock-audio.sample.json'), 'utf8')) as { explanation: { parts: Array<{ type: string; html: string }> } }).explanation.parts.filter((part) => part.type === 'mock')
+const SOUND = 'data:audio/mp4;base64,AAAA'
 
 interface Run {
   frame: () => HTMLIFrameElement | null
@@ -114,7 +117,7 @@ describe('the relay page of the mock frame', () => {
       const head = drawn(html).head
       const [first, second] = Array.from(head.children)
       expect(first?.getAttribute('http-equiv')).toBe('Content-Security-Policy')
-      expect(first?.getAttribute('content')).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'")
+      expect(first?.getAttribute('content')).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data:; media-src data:; font-src data:; form-action 'none'; base-uri 'none'")
       expect(second?.getAttribute('http-equiv')).toBe('x-dns-prefetch-control')
       expect(second?.getAttribute('content')).toBe('off')
     }
@@ -219,6 +222,70 @@ describe('the relay page of the mock frame', () => {
     const doc = drawn('<img id="p" src="data:text/html;base64,PHNjcmlwdD4="><img id="q" src="  javascript:alert(1)">')
     expect(doc.getElementById('p')?.hasAttribute('src')).toBe(false)
     expect(doc.getElementById('q')?.hasAttribute('src')).toBe(false)
+  })
+
+  it('keeps both tones of the protocol’s sample, each with its source as it was written', () => {
+    expect(TONES).toHaveLength(2)
+    for (const { html } of TONES) {
+      const source = (doc: Document) => doc.querySelector('audio[src], audio > source[src]')?.getAttribute('src')
+      const written = source(new DOMParser().parseFromString(html, 'text/html'))
+      expect(written).toMatch(/^data:audio\/(mp4|ogg);/)
+      expect(source(drawn(html))).toBe(written)
+      expect(drawn(html).querySelector('audio')?.hasAttribute('controls')).toBe(true)
+    }
+  })
+
+  it('keeps the source of a sound only when it is a data: URI of the two types, whatever the case and the white space around it', () => {
+    for (const kept of [SOUND, 'data:audio/ogg;base64,AAAA', 'DATA:Audio/MP4;base64,AAAA', ' \n\tdata:audio/ogg,AAAA ', 'data:audio/mp4;codecs=mp4a.40.2;base64,AAAA']) {
+      const doc = drawn(`<audio id="a" controls src="${kept}"></audio><audio controls><source id="s" src="${kept}"></audio>`)
+      expect(doc.getElementById('a')?.getAttribute('src'), kept).toBe(kept)
+      expect(doc.getElementById('s')?.getAttribute('src'), kept).toBe(kept)
+    }
+    const others = ['http://evil.test/a.mp4', '//evil.test/a.mp4', 'a.mp4', 'blob:x', 'data:audio/wav;base64,AAAA', 'data:audio/mp4a;base64,AAAA', 'data:video/mp4;base64,AAAA', 'data:text/html,audio/mp4;', 'data:image/png;base64,AAAA', 'data:;base64,AAAA', 'data:audio/mp4', 'x data:audio/mp4;base64,AAAA', '\u00a0data:audio/mp4;base64,AAAA']
+    for (const taken of others) {
+      const doc = drawn(`<audio id="a" controls src="${taken}"></audio><audio controls><source id="s" src="${taken}"></audio>`)
+      expect(doc.getElementById('a')?.hasAttribute('src'), taken).toBe(false)
+      expect(doc.getElementById('s')?.hasAttribute('src'), taken).toBe(false)
+    }
+  })
+
+  it('keeps a source of a sound of up to 40,000 characters, the whole attribute counted, and no longer one', () => {
+    const long = (characters: number) => SOUND.padEnd(characters, 'A')
+    expect(drawn(`<audio controls src="${long(40_000)}"></audio>`).querySelector('audio')?.getAttribute('src')).toHaveLength(40_000)
+    expect(drawn(`<audio controls src="${long(40_001)}"></audio>`).querySelector('audio')?.hasAttribute('src')).toBe(false)
+    expect(drawn(`<audio controls src=" ${long(40_000)}"></audio>`).querySelector('audio')?.hasAttribute('src')).toBe(false)
+    expect(drawn(`<audio controls><source src="${long(40_001)}"></audio>`).querySelector('source')?.hasAttribute('src')).toBe(false)
+  })
+
+  it('takes out a sound with no controls and every autoplay, so that a sound starts only on a press', () => {
+    const doc = drawn(`<audio id="hidden" src="${SOUND}"></audio><audio id="shown" controls autoplay src="${SOUND}"></audio><p id="p" autoplay>x</p>`)
+    expect(doc.getElementById('hidden')).toBeNull()
+    expect(doc.getElementById('shown')).not.toBeNull()
+    expect(doc.querySelectorAll('[autoplay]')).toHaveLength(0)
+  })
+
+  it('reads nothing of a sound before the press, and offers no download and no other device, whatever the page asked for', () => {
+    for (const asked of ['', 'preload="auto" controlslist="" ', 'PRELOAD="metadata" controlsList="nofullscreen" ']) {
+      const sound = drawn(`<audio controls ${asked}src="${SOUND}"></audio>`).querySelector('audio')
+      expect(sound?.getAttribute('preload'), asked).toBe('none')
+      expect(sound?.getAttribute('controlslist'), asked).toBe('nodownload noremoteplayback')
+      expect(sound?.hasAttribute('disableremoteplayback'), asked).toBe(true)
+    }
+  })
+
+  it('takes out a video, a track, and a source or an audio that is not a player’s own, and leaves a picture its data: image', () => {
+    const doc = drawn(`<video controls src="data:video/mp4;base64,AAAA"><source src="${SOUND}"></video><audio id="a" controls src="${SOUND}"><track src="data:text/vtt,x"><p><source src="${SOUND}"></p></audio>
+      <picture><source srcset="http://evil.test/p.png" src="${SOUND}"><img id="i" src="data:image/png;base64,AAAA"></picture><svg><audio controls="" src="${SOUND}"></audio></svg><img id="j" src="${SOUND}">`)
+    for (const tag of ['video', 'track', 'source']) expect(doc.querySelectorAll(tag), tag).toHaveLength(0)
+    expect(Array.from(doc.querySelectorAll('audio')).map((sound) => sound.id)).toEqual(['a'])
+    expect(doc.getElementById('i')?.getAttribute('src')).toBe('data:image/png;base64,AAAA')
+    expect(doc.getElementById('j')?.hasAttribute('src')).toBe(false)
+  })
+
+  it('takes out every template: its content is in no list of the page’s elements, so nothing above would be kept in it', () => {
+    const doc = drawn('<div id="host"><template><p>one</p></template><p id="p">x</p></div><svg><template></template></svg>')
+    expect(doc.querySelectorAll('template')).toHaveLength(0)
+    expect(doc.getElementById('p')).not.toBeNull()
   })
 
   it('puts the words in its place when the nested frame loads a second time, and draws them as plain text', () => {

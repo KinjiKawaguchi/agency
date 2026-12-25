@@ -1,5 +1,5 @@
 // The relay of the frame that draws a request's mock (docs/protocol.md, "Mocks"). The node serves this page with its own policy (no network, no
-// forms, no frames, inline styles and data: images only) and the app puts it in an iframe whose sandbox is `allow-scripts` and nothing else, so
+// forms, no frames, inline styles, and data: images and sounds only) and the app puts it in an iframe whose sandbox is `allow-scripts` and nothing else, so
 // that it has an opaque origin: it can reach nothing of the app, and nothing of the author's reaches this script. It does one thing, once:
 // takes the mock from the app as one string, cleans it in a document of its own that never draws (DOMParser), and puts it in a nested iframe that
 // has an empty sandbox (no script, no same origin, no form, no popup, no top navigation). The author's HTML is never put into this page.
@@ -7,17 +7,50 @@
 ;(function () {
   'use strict'
 
-  // What the nested document may do: draw with its own styles and data: images, and nothing else. Meta can carry no frame-ancestors or sandbox: the sandbox is the iframe's.
-  var POLICY = ["default-src 'none'", "style-src 'unsafe-inline'", 'img-src data:', 'font-src data:', "form-action 'none'", "base-uri 'none'"].join('; ')
+  // What the nested document may do: draw with its own styles and data: images, play a data: sound, and nothing else. Meta can carry no frame-ancestors or sandbox: the sandbox is the iframe's.
+  var POLICY = ["default-src 'none'", "style-src 'unsafe-inline'", 'img-src data:', 'media-src data:', 'font-src data:', "form-action 'none'", "base-uri 'none'"].join('; ')
   // Elements that fetch, navigate, submit or embed, and the ones that do any of it for the page: a link or a refresh would move the nested frame by itself. SVG animation (`set`, `animate`)
-  // runs without a script and can give a link its address after the page is drawn, so it goes too.
-  var REMOVED = 'script,link,base,iframe,frame,frameset,object,embed,applet,form,meta[http-equiv],audio,video,source,track,portal,animate,animateMotion,animateTransform,set,discard'
-  // Attributes that name an address, and `on...` handlers; `src` stays only on a data: image.
+  // runs without a script and can give a link its address after the page is drawn, so it goes too. A template's content is in no list of the page's elements, so nothing here would clean it.
+  var REMOVED = 'script,link,base,iframe,frame,frameset,object,embed,applet,form,meta[http-equiv],video,track,portal,template,animate,animateMotion,animateTransform,set,discard'
+  // Attributes that name an address, and `on...` handlers; `src` stays only as a data: image, or as the sound of a player (`isSound`).
   var ADDRESSES = ['href', 'xlink:href', 'action', 'formaction', 'ping', 'srcset', 'poster', 'background', 'data', 'manifest', 'cite', 'longdesc', 'usemap', 'codebase']
+  // What a page may play (docs/protocol.md, "Sound"): a `data:` source of these types, of at most this many characters with the white space around it. The same in every client.
+  var SOUND = /^[\t\n\f\r ]*data:audio\/(mp4|ogg)[;,]/i
+  var MOST_SOUND = 40000
+  var HTML = 'http://www.w3.org/1999/xhtml'
   var isDone = false
 
   function each(list, step) {
     Array.prototype.slice.call(list).forEach(step)
+  }
+
+  function isSound(value) {
+    return SOUND.test(value) && Array.from(value).length <= MOST_SOUND
+  }
+
+  function isPlayer(element) {
+    return element !== null && element.localName === 'audio' && element.namespaceURI === HTML && element.hasAttribute('controls')
+  }
+
+  /**
+   * Leaves only the players a reader starts: an `audio` with its controls shown, and the `source` elements directly in one. Each reads nothing of its sound before the press (`preload`), and its own
+   * menu offers no download and no other device to play on, whatever the page asked for.
+   */
+  function keepPlayersOnly(doc) {
+    each(doc.querySelectorAll('audio'), function (element) {
+      if (!isPlayer(element)) return element.remove()
+      element.setAttribute('preload', 'none')
+      element.setAttribute('controlslist', 'nodownload noremoteplayback')
+      element.setAttribute('disableremoteplayback', '')
+    })
+    each(doc.querySelectorAll('source'), function (element) {
+      if (!isPlayer(element.parentElement)) element.remove()
+    })
+  }
+
+  /** Whether an element keeps its `src`: a player and its sources a sound, any other element an image. */
+  function keepsSource(element, value) {
+    return isPlayer(element) || element.localName === 'source' ? isSound(value) : /^data:image\//i.test(value.trim())
   }
 
   /** The author's HTML in a document that is not drawn, with the elements and attributes above taken out, and the policy and the DNS prefetch switch put first in its head. */
@@ -26,11 +59,12 @@
     each(doc.querySelectorAll(REMOVED), function (element) {
       element.remove()
     })
+    keepPlayersOnly(doc)
     each(doc.querySelectorAll('*'), function (element) {
       each(element.attributes, function (attribute) {
         var name = attribute.name.toLowerCase()
-        var isImage = name === 'src' && /^data:image\//i.test(attribute.value.trim())
-        if (name.indexOf('on') === 0 || ADDRESSES.indexOf(name) >= 0 || (name === 'src' && !isImage)) element.removeAttribute(attribute.name)
+        var isTaken = name.indexOf('on') === 0 || name === 'autoplay' || ADDRESSES.indexOf(name) >= 0
+        if (isTaken || (name === 'src' && !keepsSource(element, attribute.value))) element.removeAttribute(attribute.name)
       })
     })
     var policy = doc.createElement('meta')
