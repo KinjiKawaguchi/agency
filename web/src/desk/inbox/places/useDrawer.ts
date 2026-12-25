@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react'
-import { SIDEBARS } from '../../../shared/sidebar/sidebars'
-import { useSidebar, type SidebarControl } from '../../../shared/sidebar/useSidebar'
+import { SIDEBARS, useSidebar, type SidebarControl } from '../../../shared/sidebar'
 import { useMediaQuery } from '../../../shared/useMediaQuery'
 import type { DrawerTab } from './PageDrawer'
 
