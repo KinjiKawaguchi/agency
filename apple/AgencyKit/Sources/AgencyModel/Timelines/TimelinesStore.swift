@@ -42,7 +42,7 @@ public final class TimelinesStore {
 
     /// The team's read, or `nil` when the node does not list `timelines`: there is nothing of them to offer.
     public func reading(of team: Team) -> TimelinesReading? {
-        absent.contains(team) ? nil : readings[team] ?? .loading
+        absent.contains(team) ? nil : (readings[team] ?? .loading)
     }
 
     /// Reads the team's timelines. A read already running for the team is not repeated. A failure stays shown until a read answers.

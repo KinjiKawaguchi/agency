@@ -3,18 +3,47 @@
 import Foundation
 import Testing
 
+/// Holds a read until it is opened.
+private actor Gate {
+    private var isOpen = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        if isOpen { return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        for continuation in waiting { continuation.resume() }
+        waiting = []
+    }
+}
+
 private final class Source: TimelinesSource, @unchecked Sendable {
     private let lock = NSLock()
     private var _capabilities = ["timelines"]
     private var _answers: [Result<Timelines, Error>] = []
+    private var _gate: Gate?
+    private var _asked = 0
 
+    /// How many times the timelines were asked for.
+    var asked: Int { lock.withLock { _asked } }
     func set(capabilities: [String]) { lock.withLock { _capabilities = capabilities } }
     /// What the next reads answer, in order; the last one stands for every read after it.
     func queue(_ answers: Result<Timelines, Error>...) { lock.withLock { _answers = answers } }
+    /// The next read waits for `gate`. Only that one: a read that should not have been made is counted and answered, not stuck.
+    func holdNext(_ gate: Gate) { lock.withLock { _gate = gate } }
 
     func about() async throws -> About { lock.withLock { About(capabilities: _capabilities) } }
     func timelines(org: String, team: String) async throws -> Timelines {
-        try lock.withLock { try (_answers.count > 1 ? _answers.removeFirst() : _answers[0]).get() }
+        let gate = lock.withLock { () -> Gate? in
+            _asked += 1
+            defer { _gate = nil }
+            return _gate
+        }
+        await gate?.wait()
+        return try lock.withLock { try (_answers.count > 1 ? _answers.removeFirst() : _answers[0]).get() }
     }
 }
 
@@ -28,6 +57,56 @@ struct TimelinesStoreTests {
     private func answer(team: String = "app", agents: [String] = ["builder"]) -> Timelines {
         let time = Instant(Date(timeIntervalSince1970: 1_795_521_600))
         return Timelines(org: "acme", team: team, generatedAt: time, since: time, agents: agents.map { AgentTimeline(name: $0) })
+    }
+
+    /// Lets a read started in a task reach the node.
+    private func untilAsked(_ count: Int) async throws {
+        var waited = 0
+        while source.asked < count && waited < 300 {
+            try await Task.sleep(for: .milliseconds(10))
+            waited += 1
+        }
+        try #require(source.asked == count)
+    }
+
+    @Test("reading again on the person's word shows a failure with nothing read as not read yet, and keeps what was read")
+    func reloadWhileAsking() async throws {
+        source.queue(.failure(down), .success(answer()))
+        let store = TimelinesStore(source: source)
+        await store.refresh(app)
+
+        let first = Gate()
+        source.holdNext(first)
+        let again = Task { await store.reload(app) }
+        try await untilAsked(2)
+        #expect(store.reading(of: app) == .loading)
+        await first.open()
+        await again.value
+
+        let second = Gate()
+        source.holdNext(second)
+        let onceMore = Task { await store.reload(app) }
+        try await untilAsked(3)
+        #expect(store.reading(of: app) == .complete(answer()))
+        await second.open()
+        await onceMore.value
+    }
+
+    @Test("a team is read once at a time")
+    func oneAtATime() async throws {
+        source.queue(.success(answer()))
+        let store = TimelinesStore(source: source)
+        let gate = Gate()
+        source.holdNext(gate)
+        let first = Task { await store.refresh(app) }
+        try await untilAsked(1)
+        await store.refresh(app)
+        await store.reload(app)
+        #expect(source.asked == 1)
+        await gate.open()
+        await first.value
+        await store.refresh(app)
+        #expect(source.asked == 2)
     }
 
     @Test("a team is loading until the node has answered for it")

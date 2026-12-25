@@ -56,6 +56,16 @@ struct TimelinesWireTests {
         #expect(got.agents.last?.steps.count == 1)
     }
 
+    @Test("a span has the end the node gave, and none while it goes on")
+    func spanEnds() throws {
+        let spans = #""spans":[{"state":"doing","from":"2026-11-24T10:00:00Z","to":"2026-11-24T11:00:00Z"},{"state":"waiting","from":"2026-11-24T11:00:00Z"}]"#
+        let got = try read(answer(agents: agent(steps: "[\(stepJSON(replacing: #""spans":[]"#, with: spans))]")))
+        let found = try #require(got.agents.first?.steps.first?.spans)
+        #expect(found.map(\.state) == [.doing, .waiting])
+        #expect(found.first?.to == found.last?.from && found.first?.to != found.first?.from)
+        #expect(found.last?.to == nil)
+    }
+
     @Test("nothing of an agent the node calls unreadable is kept")
     func calledUnreadable() throws {
         let got = try read(answer(agents: agent(steps: "[{\(Self.step)}]", isUnreadable: true)))
