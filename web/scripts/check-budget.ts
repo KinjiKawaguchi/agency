@@ -13,7 +13,7 @@ import { readBudgetFiles } from './budgetFiles.ts'
 import { weigh } from './weigh.ts'
 
 /** Where each limit lives, for a person whose pull request is over one or kept the old web/budget.json. */
-const WHERE = 'Where the limits are: web/budget/chunks/<chunk name>.json (the name is the file name without its hash, as the table above prints it; a chunk with no file takes web/budget/loadDefaultGzip.json), and web/budget/initialJsGzip.json, initialCssGzip.json, totalJsGzip.json, firstDeskColdMs.json and firstDeskWarmMs.json. Each holds one whole number. What one pull request may add is web/budget/growthInitialJsGzip.json and growthLoadGzip.json (not to be raised in a feature pull request).'
+const WHERE = 'Where the limits are: web/budget/chunks/<chunk name>.json (the name is the file name without its hash, as the table above prints it; a chunk with no file takes web/budget/loadDefaultGzip.json), and web/budget/initialJsGzip.json, initialCssGzip.json, totalJsGzip.json, firstDeskColdMs.json and firstDeskWarmMs.json. Each holds one whole number. What one pull request may add is web/budget/growthInitialJsGzip.json and growthLoadGzip.json, or growth/<chunk name>.json for a chunk with an allowance of its own (not to be raised in a feature pull request).'
 
 const option = (name: string, fallback: string): string => (process.argv.includes(name) ? (process.argv[process.argv.indexOf(name) + 1] ?? fallback) : fallback)
 const dist = option('--dist', join(import.meta.dirname, '..', 'dist'))

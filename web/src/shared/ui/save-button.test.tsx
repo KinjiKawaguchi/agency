@@ -52,6 +52,14 @@ describe('SaveButton', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the classes it is given when it failed', () => {
+    const button = (status: 'idle' | 'error') => <SaveButton status={status} words={words} className="w-full" />
+    const { rerender } = render(button('idle'))
+    expect(screen.getByRole('button')).toHaveClass('w-full')
+    rerender(button('error'))
+    expect(screen.getByRole('button')).toHaveClass('w-full', 'text-destructive-text')
+  })
+
   it('goes from a failure to a quick success without saying anything between', () => {
     const { rerender } = render(show('error'))
     rerender(show('pending'))

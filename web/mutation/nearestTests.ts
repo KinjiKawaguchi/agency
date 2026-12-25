@@ -8,7 +8,7 @@
 /** The client's sources by path from the client's folder (`src/talk/a.ts`), with their text. */
 export type Sources = Readonly<Record<string, string>>
 
-const SPECIFIER = /(?:from|import)\s*\(?\s*['"](\.{1,2}(?:\/[^'"]*)?)['"]/g
+const SPECIFIER = /(?:from|import)\s*\(?\s*['"](\.{1,2}(?:\/[^'"]*)?|@\/[^'"]+)['"]/g
 const SUFFIXES = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
 
 export const isTestFile = (file: string): boolean => /\.test\.tsx?$/.test(file)
@@ -22,13 +22,13 @@ function normalized(path: string): string {
   return parts.join('/')
 }
 
-/** The file a relative import names, when it is one of the sources. */
+/** The file an import names, relative or from `src/` as `@/…`, when it is one of the sources. */
 function resolved(from: string, specifier: string, known: ReadonlySet<string>): string | undefined {
-  const base = normalized(`${from.slice(0, from.lastIndexOf('/') + 1)}${specifier}`)
+  const base = normalized(specifier.startsWith('@/') ? `src/${specifier.slice(2)}` : `${from.slice(0, from.lastIndexOf('/') + 1)}${specifier}`)
   return SUFFIXES.map((suffix) => `${base}${suffix}`).find((candidate) => known.has(candidate))
 }
 
-/** For each file, the files that import it (relative imports only: the client has no alias). */
+/** For each file, the files that import it (a package's are left out). */
 export function importersOf(sources: Sources): ReadonlyMap<string, readonly string[]> {
   const known = new Set(Object.keys(sources))
   const pairs = Object.entries(sources).flatMap(([file, text]) =>
