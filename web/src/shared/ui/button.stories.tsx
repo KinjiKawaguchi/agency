@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Icon } from '../../icons/Icon'
 import { Button } from './button'
 
-const meta = { title: '部品/Button', component: Button, args: { children: '保存' } } satisfies Meta<typeof Button>
+const meta = { title: 'Parts/Button', component: Button, args: { children: '保存' } } satisfies Meta<typeof Button>
 
 export default meta
 type Story = StoryObj<typeof meta>
@@ -15,10 +15,10 @@ export const Destructive: Story = { name: 'destructive', args: { variant: 'destr
 export const Link: Story = { name: 'link', args: { variant: 'link', children: '詳しく見る' } }
 export const Small: Story = { name: 'sm', args: { variant: 'outline', size: 'sm' } }
 export const Large: Story = { name: 'lg', args: { variant: 'outline', size: 'lg' } }
-export const DefaultDisabled: Story = { name: 'default、押せない', args: { disabled: true } }
-export const DestructiveDisabled: Story = { name: 'destructive、押せない', args: { variant: 'destructive', children: '外す', disabled: true } }
+export const DefaultDisabled: Story = { name: 'default, disabled', args: { disabled: true } }
+export const DestructiveDisabled: Story = { name: 'destructive, disabled', args: { variant: 'destructive', children: '外す', disabled: true } }
 export const WithIcon: Story = {
-  name: 'アイコン付き',
+  name: 'with icon',
   args: {
     variant: 'outline',
     children: (
