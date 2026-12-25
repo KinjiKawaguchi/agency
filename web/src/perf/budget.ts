@@ -35,7 +35,7 @@ export interface Budget {
   growth: Growth
 }
 
-/** The text of each file of `web/budget/`, by its path under that folder: `initialJsGzip.json`, `chunks/Markdown.json`. */
+/** The text of each file of `web/budget/`, by its path under that folder: `initialJsGzip.json`, `chunks/Markdown.json`, `growth/Markdown.json`. */
 export type BudgetFiles = Readonly<Record<string, string>>
 
 /**
@@ -74,14 +74,17 @@ function limitOf(path: string, text: string): number {
 export function budgetFromFiles(files: BudgetFiles): Budget {
   const scalars = new Map<string, number>()
   const chunks: [string, number][] = []
+  const growths: [string, number][] = []
   for (const [path, text] of Object.entries(files)) {
     const chunk = /^chunks\/([A-Za-z0-9_-]+)\.json$/.exec(path)
+    const growth = /^growth\/([A-Za-z0-9_-]+)\.json$/.exec(path)
     const scalar = /^([A-Za-z]+)\.json$/.exec(path)
     if (chunk !== null) chunks.push([chunk[1] as string, limitOf(path, text)])
+    else if (growth !== null) growths.push([growth[1] as string, limitOf(path, text)])
     else if (scalar !== null && (SCALAR_LIMITS as readonly string[]).includes(scalar[1] as string)) scalars.set(scalar[1] as string, limitOf(path, text))
     else if (scalar !== null && (LOAD_TEST_LIMITS as readonly string[]).includes(scalar[1] as string)) limitOf(path, text)
     else if (scalar !== null && (BASE_ONLY_LIMITS as readonly string[]).includes(scalar[1] as string)) continue
-    else throw new Error(`web/budget/${path} is not a limit: a limit is web/budget/<name>.json for ${SCALAR_LIMITS.join(', ')}, or web/budget/chunks/<chunk name>.json; and ${LOAD_TEST_LIMITS.join(', ')} for the load test.`)
+    else throw new Error(`web/budget/${path} is not a limit: a limit is web/budget/<name>.json for ${SCALAR_LIMITS.join(', ')}, or web/budget/chunks/<chunk name>.json, or web/budget/growth/<chunk name>.json; and ${LOAD_TEST_LIMITS.join(', ')} for the load test.`)
   }
   const limit = (name: (typeof SCALAR_LIMITS)[number]): number => {
     const found = scalars.get(name)
@@ -94,7 +97,7 @@ export function budgetFromFiles(files: BudgetFiles): Budget {
     loadGzip: Object.fromEntries(chunks),
     loadDefaultGzip: limit('loadDefaultGzip'),
     totalJsGzip: limit('totalJsGzip'),
-    growth: { initialJsGzip: limit('growthInitialJsGzip'), loadGzip: limit('growthLoadGzip') },
+    growth: { initialJsGzip: limit('growthInitialJsGzip'), loadGzip: limit('growthLoadGzip'), loadGzipOf: Object.fromEntries(growths) },
   }
 }
 
@@ -181,9 +184,10 @@ export function overBudget(assets: readonly Asset[], budget: Budget): string[] {
 /** The limits for a chunk that the build does not have, one sentence for each: a chunk that was renamed or taken out leaves its file behind. */
 export function unusedLimits(assets: readonly Asset[], budget: Budget): string[] {
   const built = new Set(assets.filter((one) => one.kind === 'js' && !one.isInitial).map((one) => chunkName(one.file)))
-  return Object.keys(budget.loadGzip)
-    .filter((name) => !built.has(name))
-    .map((name) => `The budget has a limit for the chunk ${name}, and the build has no such chunk: take web/budget/chunks/${name}.json out, or name the chunk it is now.`)
+  const files = [...Object.keys(budget.loadGzip).map((name) => ['chunks', name] as const), ...Object.keys(budget.growth.loadGzipOf).map((name) => ['growth', name] as const)]
+  return files
+    .filter(([, name]) => !built.has(name))
+    .map(([folder, name]) => `The budget has a limit for the chunk ${name}, and the build has no such chunk: take web/budget/${folder}/${name}.json out, or name the chunk it is now.`)
 }
 
 /** Everything that keeps the build from meeting its budget: what is over a limit, then the limits that name no chunk. */
