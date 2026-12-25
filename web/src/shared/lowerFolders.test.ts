@@ -5,13 +5,14 @@ import { dirname, join, relative, resolve } from 'node:path'
 const LOWER = ['api', 'i18n', 'icons', 'shared', 'theme'] as const
 
 const SRC = resolve(import.meta.dirname, '..')
-/** The place an import names, in every form: `import … from`, `export … from`, `import '…'`, `import('…')`, and `@import '…'` in a stylesheet. */
-const PLACE = /\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g
+/** The place an import names, in every form: `import … from`, `export … from`, `import '…'`, `import('…')`, and `@import '…'` in a stylesheet; relative, or from `src/` as `@/…`. */
+const PLACE = /\b(?:from|import)\s*\(?\s*['"]((?:\.{1,2}|@)\/[^'"]+)['"]/g
 
 /** The imports of a source that lead from a lower folder to a folder that is not one. `file` is its path from `src/`. */
 function reachesUp(source: string, file: string): string[] {
   return [...source.matchAll(PLACE)].flatMap((found) => {
-    const place = relative(SRC, resolve(SRC, dirname(file), found[1] as string))
+    const named = found[1] as string
+    const place = relative(SRC, named.startsWith('@/') ? resolve(SRC, named.slice(2)) : resolve(SRC, dirname(file), named))
     const isOutside = place.startsWith('..')
     return isOutside || (LOWER as readonly string[]).includes(place.split(/[\\/]/)[0] as string) ? [] : [`${file} imports ${place}`]
   })
@@ -40,6 +41,8 @@ describe('what counts as reaching up', () => {
     "const page = await import('../desk/DeskPage')",
     '@import "../desk/desk.css";',
     "import { App } from '../App'",
+    'import { one } from "@/desk/items"',
+    "const page = await import('@/desk/DeskPage')",
   ])('%s', (source) => {
     expect(reachesUp(source, 'api/queries.ts')).toHaveLength(1)
   })
@@ -50,7 +53,7 @@ describe('what counts as reaching up', () => {
   })
 
   it('is not an import of a lower folder, of the generated types, or of a package', () => {
-    const source = "import { a } from './client'\nimport { b } from '../shared/printable'\nimport type { Me } from '../../bindings/Me'\nimport { useQuery } from '@tanstack/react-query'"
+    const source = "import { a } from './client'\nimport { b } from '../shared/printable'\nimport type { Me } from '../../bindings/Me'\nimport { useQuery } from '@tanstack/react-query'\nimport { Button } from '@/shared/ui/button'"
     expect(reachesUp(source, 'api/queries.ts')).toEqual([])
   })
 })

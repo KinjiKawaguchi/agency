@@ -36,6 +36,8 @@
   /* The same red as words on the page, light enough to read in the dark theme. */
   --destructive-text: light-dark(#ba1a3c, #ff8098);
   --input: var(--border-strong);
+  /* What slides over a muted ground. */
+  --thumb: light-dark(#ffffff, #464b57);
   --ring: var(--ink);
 }
 
@@ -57,6 +59,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-thumb: var(--thumb);
   /* The app's two corners: fully round for what is pressed or typed on one line, and the panel's for what holds more. */
   --radius-sm: var(--radius-control);
   --radius-md: var(--radius-control);

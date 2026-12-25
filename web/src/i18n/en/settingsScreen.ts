@@ -55,6 +55,11 @@ export const settingsScreen = {
     toReplace: 'To replace it, run this on the root key’s node:',
     words: 'The 24 recovery words appear only on the screen where the command runs. They are never shown here.',
   },
+  /** Seen only by who opened the settings with `?trials=on`. */
+  trial: {
+    choice: 'Look of the choices (trial)',
+    choiceLooks: { thumb: 'White thumb', line: 'Underline', ink: 'Black thumb', ground: 'Gray ground', joined: 'Joined frame', apart: 'Separate pills' },
+  },
   voice: {
     unavailable: 'This browser cannot turn speech into text.',
     use: 'Voice input',

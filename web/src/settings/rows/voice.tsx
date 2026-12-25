@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useI18n } from '../../i18n'
 import { isOnDevice, recognitionIn, VOICE_LANGUAGES, type RecognitionClass, type VoiceLanguage } from '../../talk/voice/recognizer'
 import { useVoiceSettings } from '../../talk/voice/settings'
+import { Choice } from '../../shared/ui/choice'
 import { alwaysOffered, type SettingsRow } from '../row'
 import '../../i18n/areas/settingsScreen'
 
@@ -59,13 +60,7 @@ function Detail() {
         <>
           <div className="settings-line">
             <span>{text.language}</span>
-            <span className="settings-seg" role="group" aria-label={text.language}>
-              {VOICE_LANGUAGES.map((one) => (
-                <button key={one} type="button" aria-pressed={language === one} onClick={() => choices.setLanguage(one)}>
-                  {text.languages[one]}
-                </button>
-              ))}
-            </span>
+            <Choice label={text.language} options={VOICE_LANGUAGES.map((value) => ({ value, word: text.languages[value] }))} value={language} onChange={choices.setLanguage} />
           </div>
           {where === 'checking' ? <p className="muted">{text.checking}</p> : null}
           {where === 'device' ? <p className="muted">{text.onDevice}</p> : null}

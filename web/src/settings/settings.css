@@ -109,29 +109,6 @@
   border-top: none;
 }
 
-.settings-seg {
-  display: inline-flex;
-  align-self: stretch;
-  border-bottom: 1px solid var(--border);
-}
-
-.settings-seg button {
-  min-height: 40px;
-  padding: 0 14px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  background: none;
-  color: var(--ink-2);
-  font: inherit;
-}
-
-.settings-seg button[aria-pressed='true'] {
-  border-bottom-color: var(--ink);
-  color: var(--ink);
-  font-weight: 700;
-}
-
 @media (min-width: 720px) {
   .settings {
     grid-template-columns: 340px minmax(0, 1fr);

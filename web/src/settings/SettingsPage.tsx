@@ -13,6 +13,7 @@ import '../device/device.css'
 import '../i18n/areas/deviceCustody'
 import '../i18n/areas/devicesPage'
 import '../i18n/areas/settingsScreen'
+import '../shared/ui/theme.css'
 import './settings.css'
 
 interface SettingsPageProps {

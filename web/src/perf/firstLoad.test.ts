@@ -17,16 +17,17 @@ const ALLOWED = [
 const SRC = join(process.cwd(), 'src')
 
 function resolve(from: string, spec: string): string | undefined {
-  const base = normalize(join(dirname(from), spec))
+  const base = spec.startsWith('@/') ? join(SRC, spec.slice(2)) : normalize(join(dirname(from), spec))
   return ['.ts', '.tsx', '/index.ts', '/index.tsx', ''].map((end) => base + end).find((one) => existsSync(one) && statSync(one).isFile())
 }
 
-/** The static imports of a source file (not type imports, not `import()`), as the files they name. */
-function importsOf(file: string): string[] {
-  const text = readFileSync(file, 'utf8')
-  const specs = [...text.matchAll(/(?:^|\n)\s*(?:import|export)\s+(?!type\b)[^'"\n]*?\sfrom\s+'(\.[^']*)'/g), ...text.matchAll(/(?:^|\n)\s*import\s+'(\.[^']*)'/g)].map((found) => found[1] ?? '')
-  return specs.flatMap((spec) => resolve(file, spec) ?? [])
+/** What the static imports of a source name (not type imports, not `import()`, not a package): a relative path, or one from `src/` as `@/…`. */
+function specsOf(text: string): string[] {
+  return [...text.matchAll(/(?:^|\n)\s*(?:import|export)\s+(?!type\b)[^'"\n]*?\sfrom\s+['"]((?:\.|@\/)[^'"]*)['"]/g), ...text.matchAll(/(?:^|\n)\s*import\s+['"]((?:\.|@\/)[^'"]*)['"]/g)].map((found) => found[1] ?? '')
 }
+
+/** The files that the static imports of a file name. */
+const importsOf = (file: string): string[] => specsOf(readFileSync(file, 'utf8')).flatMap((spec) => resolve(file, spec) ?? [])
 
 function firstLoad(entry: string): Set<string> {
   const seen = new Set<string>()
@@ -38,6 +39,14 @@ function firstLoad(entry: string): Set<string> {
   }
   return seen
 }
+
+describe('the static imports of a source', () => {
+  it('are the relative ones and the ones from `src/`, in either quotes', () => {
+    const text = `import { a } from './a'\nimport { Button } from "@/shared/ui/button"\nimport "@/shared/ui/theme.css"\nexport { b } from '../b'\nimport type { C } from './c'\nimport { cn } from "cn"\nconst d = import('./d')`
+    expect(specsOf(text)).toEqual(['./a', '@/shared/ui/button', '../b', '@/shared/ui/theme.css'])
+    expect(resolve(join(SRC, 'main.tsx'), '@/shared/ui/button')).toBe(join(SRC, 'shared/ui/button.tsx'))
+  })
+})
 
 describe('what the script every page loads holds', () => {
   const loaded = [...firstLoad(join(SRC, 'main.tsx'))].map((file) => relative(SRC, file))
