@@ -91,7 +91,7 @@ impl ConversationView {
         self._composer_events = vec![
             cx.subscribe(&composer, |this, _, _: &Sent, cx| this.start_reading(cx)),
             cx.subscribe(&composer, |_, _, _: &SignInGone, cx| cx.emit(SignInGone)),
-            cx.subscribe(&composer, |_, _, _: &AddThisApp, cx| cx.emit(AddThisApp)),
+            cx.subscribe(&composer, |_, _, add: &AddThisApp, cx| cx.emit(add.clone())),
         ];
         self.composer = Some(composer);
         self

@@ -7,8 +7,8 @@
 //! node's list leaves the screen as it was.
 use agency_proto::org::label_ok_to_write;
 use desktop_decide::{
-    Approval, DeviceKey, DeviceNode, NodeFailure, NotPaired, NotStarted, Pairing, PairingStage,
-    RawKey, Unavailable,
+    Approval, Awaited, DeviceKey, DeviceNode, NodeFailure, NotPaired, NotStarted, Pairing,
+    PairingStage, RawKey, Unavailable,
 };
 
 /// Why the name cannot be asked under: a person is told what to change, and nothing is asked.
@@ -173,8 +173,33 @@ impl Screen {
         }
     }
 
-    /// The screen after reading the node's list: added when it lists this key, waiting when it does not, and as it was when
-    /// the list cannot be read.
+    /// The screen once a request it made is answered with `answer`. One that waits already asked again for the same key: a try
+    /// that did not go leaves the request the node has, so it goes on waiting, unless the key can never be added.
+    #[must_use]
+    pub fn after_asking(self, answer: Self) -> Self {
+        match (&self, &answer) {
+            (Self::Waiting { .. }, Self::NotAdded { failure, .. })
+                if !failure.is_some_and(Failure::offers_new_key) =>
+            {
+                self
+            }
+            _ => answer,
+        }
+    }
+
+    /// The screen whose request is waited for in the orgs of `awaited`. One that waits for no request is as it was.
+    #[must_use]
+    pub fn awaiting(self, awaited: &Awaited) -> Self {
+        match self {
+            Self::Waiting { pairing } => Self::Waiting {
+                pairing: Box::new(pairing.awaiting(awaited.clone())),
+            },
+            Self::NotAdded { .. } | Self::Added { .. } => self,
+        }
+    }
+
+    /// The screen after reading the node's list: added when the awaited orgs list this key, waiting when they do not, and as it
+    /// was when the list cannot be read.
     pub fn read(&self, node: &mut impl DeviceNode) -> Self {
         let Self::Waiting { pairing } = self else {
             return self.clone();

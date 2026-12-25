@@ -55,9 +55,17 @@ impl InboxView {
         cx.notify();
     }
 
+    /// The device whose key the box signs with, when it signs.
+    pub(crate) fn signing_device(&self) -> Option<&Id> {
+        match &self.signing {
+            Signing::Ready(ready) => Some(&ready.signer.device),
+            Signing::NotAdded | Signing::Unavailable => None,
+        }
+    }
+
     /// Whether the box signs with the key of `device`.
     pub(crate) fn signs_with(&self, device: &Id) -> bool {
-        matches!(&self.signing, Signing::Ready(ready) if ready.signer.device == *device)
+        self.signing_device() == Some(device)
     }
 
     /// The confirmation card: what is about to be signed and sent, said back before the key signs it.

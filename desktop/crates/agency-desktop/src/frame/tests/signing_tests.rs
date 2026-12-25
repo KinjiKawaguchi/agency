@@ -60,7 +60,7 @@ fn agent_of_second() -> Agent {
 }
 
 /// The key that the page gives up the `turn`th time it is asked for one: each time another.
-fn key_of(turn: usize) -> (SigningKey, PublicKey) {
+pub(super) fn key_of(turn: usize) -> (SigningKey, PublicKey) {
     let key = SigningKey::from_slice(&[u8::try_from(turn).unwrap(); 32]).unwrap();
     let point = key.verifying_key().to_sec1_point(false);
     let public =
@@ -187,7 +187,7 @@ impl Harness<'_> {
     }
 
     /// The device whose key the decide box signs with.
-    fn device(&mut self) -> Option<Id> {
+    pub(super) fn device(&mut self) -> Option<Id> {
         match self.inbox_signing() {
             Signing::Ready(ready) => Some(ready.signer.device),
             _ => None,

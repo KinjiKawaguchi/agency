@@ -1,13 +1,14 @@
 //! P10 of #2138: pairing binds the request, the code and "added" to one key and one pair of home node and account. The
 //! request carries the public key of the qualified key, the code is the key's own, and the app is added only when the
-//! node's device list holds that exact public key: not a label, and not an answer to the request.
+//! node's device list holds that exact public key: not a label, and not an answer to the request. An app that one org refused
+//! is added only when that org lists the key, and a new key only when no org is left that lists the old key alone.
 mod support;
 
 use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Custody, Id, PublicKey};
 use desktop_decide::{
-    ApprovalOrg, AskedFor, DeviceKey, DeviceNode, KeyBook, KeyRecord, KeyScope, ListedOrg, Listing,
-    NodeFailure, NotPaired, Pairing, PairingStage, device_request, make_device_key,
+    ApprovalOrg, AskedFor, Awaited, DeviceKey, DeviceNode, KeyBook, KeyRecord, KeyScope, ListedOrg,
+    Listing, NodeFailure, NotPaired, Pairing, PairingStage, device_request, make_device_key,
     open_device_key,
 };
 use proptest::prelude::*;
@@ -312,7 +313,83 @@ fn a_key_that_the_list_no_longer_holds_is_not_added() {
     );
 }
 
+/// The test key that the app signs with while it asks again.
+const IN_USE: u8 = 3;
+
+/// The stage of a request for the key `own`, after acme refused the app that signs with `IN_USE`, once the node lists `orgs`.
+fn stage_after_acme_refused(own: u8, orgs: &[(&str, Vec<u8>)]) -> PairingStage {
+    let mut node = FakeNode::new(here());
+    let pairing = waiting(&mut node, own).awaiting(Awaited::RefusedBy {
+        org: id("acme"),
+        signing: public(&signing_key(IN_USE)).device_id(),
+    });
+    for (org, bytes) in orgs {
+        node = node.listing(org, bytes);
+    }
+    pairing.checked(&mut node).unwrap().stage()
+}
+
+#[test]
+fn an_app_that_one_org_refused_is_added_only_once_that_org_lists_the_key() {
+    use PairingStage::{Added, Waiting};
+    for (orgs, stage) in [
+        (vec![("acme", vec![]), ("lab", vec![IN_USE])], Waiting),
+        (vec![("acme", vec![9]), ("lab", vec![IN_USE])], Waiting),
+        (vec![("lab", vec![IN_USE])], Waiting),
+        (vec![], Waiting),
+        (vec![("acme", vec![IN_USE]), ("lab", vec![IN_USE])], Added),
+        (vec![("acme", vec![9, IN_USE]), ("lab", vec![])], Added),
+    ] {
+        assert_eq!(stage_after_acme_refused(IN_USE, &orgs), stage, "{orgs:?}");
+    }
+}
+
+#[test]
+fn a_new_key_is_added_only_once_every_org_that_lists_the_old_one_lists_it_too() {
+    use PairingStage::{Added, Waiting};
+    for (orgs, stage) in [
+        (vec![("acme", vec![7]), ("lab", vec![IN_USE])], Waiting),
+        (vec![("acme", vec![]), ("lab", vec![IN_USE, 7])], Waiting),
+        (vec![("acme", vec![7]), ("lab", vec![IN_USE, 7])], Added),
+        (
+            vec![
+                ("acme", vec![7]),
+                ("lab", vec![IN_USE, 7]),
+                ("club", vec![9]),
+            ],
+            Added,
+        ),
+    ] {
+        assert_eq!(stage_after_acme_refused(7, &orgs), stage, "{orgs:?}");
+    }
+}
+
 proptest! {
+    /// Handed over, the key signs for the org that refused the app and for every org the key in use signed for.
+    #[test]
+    fn an_app_asked_for_again_is_added_exactly_when_nothing_is_lost_by_its_key(
+        own in prop::sample::select(vec![IN_USE, 7]),
+        keys in prop::array::uniform3(prop::option::of(
+            prop::sample::subsequence(vec![IN_USE, 7, 9], 0..=3),
+        )),
+    ) {
+        let orgs: Vec<(&str, Vec<u8>)> = ["acme", "lab", "club"]
+            .into_iter()
+            .zip(keys)
+            .filter_map(|(org, keys)| keys.map(|keys| (org, keys)))
+            .collect();
+        let signs_for = |byte: u8| -> Vec<&str> {
+            orgs.iter()
+                .filter(|(_, keys)| keys.contains(&byte))
+                .map(|(org, _)| *org)
+                .collect()
+        };
+        let (before, after) = (signs_for(IN_USE), signs_for(own));
+        let expected = after.contains(&"acme") && before.iter().all(|org| after.contains(org));
+        let is_added = stage_after_acme_refused(own, &orgs) == PairingStage::Added;
+        prop_assert_eq!(is_added, expected);
+    }
+
     #[test]
     fn added_exactly_when_the_list_holds_the_key(
         own in 1u8..=100,
