@@ -66,10 +66,13 @@ const IS_RETRY = /\bon(?:Retry|TryAgain)=|\.(?:tryAgain|readAgain|retry)\b/
 const asksAgainToRetry = (line: string): boolean => ASKS_AGAIN.test(line) && IS_RETRY.test(line)
 
 describe('the screens that read with useRead', () => {
-  const readers = sources(SOURCE).filter((file) => /from '[./]*\/?reading\/useRead'|from '\.\/useRead'/.test(readFileSync(file, 'utf8')) && !file.startsWith(join(SOURCE, 'reading')))
+  const readers = sources(SOURCE).filter((file) => /from '(?:[./]*\/?|@\/)reading\/useRead'|from '\.\/useRead'/.test(readFileSync(file, 'utf8')) && !file.startsWith(join(SOURCE, 'reading')))
 
   it('are found: the rule below is not empty', () => {
-    expect(readers.map((file) => relative(SOURCE, file))).toContain(join('units', 'tabs', 'tasks', 'AimProperty.tsx'))
+    const found = readers.map((file) => relative(SOURCE, file))
+    expect(found).toContain(join('units', 'tabs', 'tasks', 'AimProperty.tsx'))
+    // A page names what is outside its folder from `src/`, as `@/…`.
+    expect(found).toContain(join('pages', 'settings', 'ui', 'rows', 'node.tsx'))
   })
 
   it('ask again only with readAgain', () => {

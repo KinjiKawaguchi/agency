@@ -289,7 +289,7 @@ function WithDeviceKey({ deviceKey }: { deviceKey: DeviceKey }) {
   const api = useApi()
   // While this screen is open the list is read every few seconds (not in a hidden tab), so a device that asks to be added, or that was approved, shows up by itself.
   const devices = useRead(devicesQuery(api, DEVICES_LIVE_MS))
-  // Until the node has given the list, the card of the devices is drawn with a bar for each: the heading is a fixed word. A failed read is the row's (settings/rows/browsers.tsx).
+  // Until the node has given the list, the card of the devices is drawn with a bar for each: the heading is a fixed word. A failed read is the row's (pages/settings/ui/rows/browsers.tsx).
   if (devices.status !== 'complete') {
     return (
       <section className="device-card">
