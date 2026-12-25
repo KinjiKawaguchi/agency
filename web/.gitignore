@@ -1,5 +1,6 @@
 node_modules
 dist/
+catalogue/
 e2e-results/
 e2e-results-*/
 e2e-report/
