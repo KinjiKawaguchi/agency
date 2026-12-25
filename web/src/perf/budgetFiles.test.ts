@@ -16,15 +16,15 @@ const SCALARS: BudgetFiles = {
 }
 
 describe('the budget read from its files', () => {
-  it('is one limit to a file: the scalars by their name, and a chunk by its name under chunks/', () => {
-    const budget = budgetFromFiles({ ...SCALARS, 'chunks/Markdown.json': '50000\n', 'chunks/Settings-Page_2.json': '28500\n' })
+  it('is one limit to a file: the scalars by their name, a chunk by its name under chunks/, and what one pull request may add to it under growth/', () => {
+    const budget = budgetFromFiles({ ...SCALARS, 'chunks/Markdown.json': '50000\n', 'chunks/Settings-Page_2.json': '28500\n', 'growth/Settings-Page_2.json': '9000\n' })
     expect(budget).toEqual({
       initialJsGzip: 100_000,
       initialCssGzip: 10_000,
       loadGzip: { Markdown: 50_000, 'Settings-Page_2': 28_500 },
       loadDefaultGzip: 20_000,
       totalJsGzip: 160_000,
-      growth: { initialJsGzip: 2000, loadGzip: 5000 },
+      growth: { initialJsGzip: 2000, loadGzip: 5000, loadGzipOf: { 'Settings-Page_2': 9000 } },
     })
   })
 
@@ -54,7 +54,7 @@ describe('the budget read from its files', () => {
     expect(() => budgetFromFiles({ ...SCALARS, 'totalJsGzip.json': text })).toThrow('web/budget/totalJsGzip.json: a limit is one whole number of bytes above zero')
   })
 
-  it.each(['notes.json', 'initialJsGzip.txt', 'chunks/A.txt', 'chunks/A/B.json', 'chunks/.json', 'chunks/a b.json', 'chunks/A.json.bak', 'a/chunks/A.json', 'initialJsGzip.json.bak', 'a/initialJsGzip.json', 'other/A.json', 'loadGzip.json', 'firstDeskMs.json'])(
+  it.each(['notes.json', 'initialJsGzip.txt', 'chunks/A.txt', 'chunks/A/B.json', 'chunks/.json', 'chunks/a b.json', 'chunks/A.json.bak', 'a/chunks/A.json', 'initialJsGzip.json.bak', 'a/initialJsGzip.json', 'other/A.json', 'growth/A/B.json', 'growth/.json', 'a/growth/A.json', 'loadGzip.json', 'firstDeskMs.json'])(
     'refuses a file that is no limit, so that a misspelt one is not silently ignored: %s',
     (path) => {
       expect(() => budgetFromFiles({ ...SCALARS, [path]: '1\n' })).toThrow(`web/budget/${path} is not a limit`)
@@ -97,6 +97,12 @@ describe('a limit for a chunk that the build does not have', () => {
     expect(unusedLimits([asset('GoneNot-12345678.js'), asset('Markdown-12345678.js')], budget)).toHaveLength(1)
   })
 
+  it('is named for the allowance of a chunk too, with the folder it is in', () => {
+    const allowance = budgetFromFiles({ ...SCALARS, 'growth/Gone.json': '9000\n' })
+    expect(unusedLimits([asset('Markdown-12345678.js')], allowance)).toEqual(['The budget has a limit for the chunk Gone, and the build has no such chunk: take web/budget/growth/Gone.json out, or name the chunk it is now.'])
+    expect(unusedLimits([asset('Gone-12345678.js')], allowance)).toEqual([])
+  })
+
   it('is every such limit, in the order of the files', () => {
     const many = budgetFromFiles({ ...SCALARS, 'chunks/B.json': '1\n', 'chunks/A.json': '1\n' })
     expect(unusedLimits([], many)).toHaveLength(2)
@@ -135,9 +141,9 @@ describe('the files of web/budget', () => {
     for (const [path, text] of Object.entries(files)) expect(text, path).toMatch(/^\d+\n$/)
   })
 
-  it('are in one folder, chunks/, besides the ones that are scalar limits, and are read with the path under budget/', () => {
+  it('are in two folders, chunks/ and growth/, besides the ones that are scalar limits, and are read with the path under budget/', () => {
     const folders = readdirSync(dir, { withFileTypes: true }).filter((one) => one.isDirectory()).map((one) => one.name)
-    expect(folders).toEqual(['chunks'])
+    expect(folders.filter((one) => one !== 'growth')).toEqual(['chunks'])
     expect(Object.keys(readBudgetFiles(dir)).every((path) => !path.startsWith('/') && !path.includes('..'))).toBe(true)
   })
 })
