@@ -35,6 +35,7 @@ describe('filtering the agents of the talk list', () => {
   it('reads a full-width letter or space as the half-width one, and finds Japanese names', () => {
     expect(names(filterAgents(agents, { query: 'ＬＥＡＤ　ＡＰＰ', teams: new Set() }))).toEqual(['Lead'])
     expect(names(filterAgents(agents, { query: 'リード', teams: new Set() }))).toEqual(['リード'])
+    expect(names(filterAgents(agents, { query: 'りーど', teams: new Set() }))).toEqual(['リード'])
     expect(names(filterAgents(agents, { query: 'ウェブ', teams: new Set() }))).toEqual(['リード'])
   })
 
