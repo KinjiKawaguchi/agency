@@ -15,6 +15,8 @@ const SCALES = {
   height: { small: '32px', normal: '36px', large: '44px' },
   layer: { header: '5', menu: '20', window: '25', sheet: '30', toast: '50' },
   shadow: { float: '0 8px 28px rgb(0 0 0 / 0.26)' },
+  time: { touch: '150ms', change: '250ms', appear: '350ms', tell: '500ms' },
+  ease: { move: 'cubic-bezier(0.3, 0, 0.1, 1)' },
 }
 const NAMES = Object.keys(SCALES).join('|')
 
