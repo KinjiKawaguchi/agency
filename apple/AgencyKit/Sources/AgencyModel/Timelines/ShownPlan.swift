@@ -66,7 +66,7 @@ public struct ShownPlan: Equatable, Sendable {
     /// The plan of `agent` as the answer of `generatedAt` has it.
     public init(_ agent: AgentTimeline, generatedAt: Instant) {
         let ids = Set(Self.ids(of: agent.steps))
-        func isOfAStep(_ run: BackgroundRun) -> Bool { run.step.map(ids.contains) ?? false }
+        func isOfAStep(_ run: BackgroundRun) -> Bool { run.step.map { ids.contains($0) } ?? false }
         let builder = Builder(
             now: generatedAt.date,
             runs: Dictionary(grouping: agent.runs.filter(isOfAStep), by: { $0.step }),
