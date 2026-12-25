@@ -109,12 +109,44 @@ pub enum NotPaired {
     AnswerForAnotherKey,
 }
 
+/// The orgs whose lists say that the app is added.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Awaited {
+    /// Any org of the account: the app signs with no key, so the first org that lists its key is one it can sign for.
+    #[default]
+    AnyOrg,
+    /// The org `org`, which did not take the device `signing` that the app signs with. The app goes on signing as `signing` for
+    /// the orgs that list it, so a key that takes its place has to be listed by those too before it does.
+    RefusedBy { org: Id, signing: Id },
+}
+
+impl Awaited {
+    /// Whether `listing` lists `public` in each org it has to be listed in. An org that the listing does not have lists nothing.
+    fn is_met(&self, listing: &Listing, public: &PublicKey) -> bool {
+        let Self::RefusedBy { org, signing } = self else {
+            return lists(listing, public);
+        };
+        let is_taken = listing
+            .orgs
+            .iter()
+            .any(|listed| listed.org == *org && listed.keys.contains(public));
+        let is_signing_in =
+            |listed: &&ListedOrg| listed.keys.iter().any(|key| key.device_id() == *signing);
+        is_taken
+            && listing
+                .orgs
+                .iter()
+                .filter(is_signing_in)
+                .all(|listed| listed.keys.contains(public))
+    }
+}
+
 /// Where a pairing stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PairingStage {
-    /// Asked, and no device of the account is this key yet.
+    /// Asked, and the node does not list this key yet in the orgs that are awaited.
     Waiting,
-    /// The node lists this key as a device of the account.
+    /// The node lists this key as a device of the account in the orgs that are awaited.
     Added,
 }
 
@@ -123,6 +155,7 @@ pub enum PairingStage {
 pub struct Pairing {
     scope: KeyScope,
     public: PublicKey,
+    awaited: Awaited,
     stage: PairingStage,
     /// Where the request is approved, as the last read of the node's list said; none until a list has been read.
     approval: Option<Approval>,
@@ -149,7 +182,8 @@ fn lists(listing: &Listing, public: &PublicKey) -> bool {
 
 impl Pairing {
     /// Asks `node` to add `key`, which is for the pair of home node and account the key itself names: a node of another
-    /// pair is not asked. The request is waiting only when the node's answer is for this key.
+    /// pair is not asked. The request is waiting only when the node's answer is for this key, and it waits for any org until
+    /// `awaiting` says which.
     pub fn ask<K: RawKey>(
         node: &mut impl DeviceNode,
         key: &DeviceKey<K>,
@@ -173,6 +207,7 @@ impl Pairing {
         Ok(Self {
             scope: key.scope().clone(),
             public: key.public().clone(),
+            awaited: Awaited::AnyOrg,
             stage: PairingStage::Waiting,
             approval,
         })
@@ -201,14 +236,20 @@ impl Pairing {
         &self.scope
     }
 
-    /// The pairing after reading `node`'s list: added when the list holds this key, waiting when it does not. A node
+    /// The pairing that is added once the orgs of `awaited` list the key, from its next read on.
+    #[must_use]
+    pub fn awaiting(self, awaited: Awaited) -> Self {
+        Self { awaited, ..self }
+    }
+
+    /// The pairing after reading `node`'s list: added when the awaited orgs list this key, waiting when they do not. A node
     /// that is not this pairing's, or that gives no answer, leaves the pairing as it was.
     pub fn checked(&self, node: &mut impl DeviceNode) -> Result<Self, NotPaired> {
         if node.scope() != &self.scope {
             return Err(NotPaired::WrongNode);
         }
         let list = node.devices().map_err(NotPaired::Node)?;
-        let stage = if lists(&list, &self.public) {
+        let stage = if self.awaited.is_met(&list, &self.public) {
             PairingStage::Added
         } else {
             PairingStage::Waiting

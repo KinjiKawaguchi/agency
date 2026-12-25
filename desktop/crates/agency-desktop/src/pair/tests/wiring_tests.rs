@@ -6,7 +6,9 @@ use super::starting_tests::starting;
 use super::*;
 use desktop_client::Token;
 use desktop_client::signin::{StoreError, TokenStore};
-use desktop_decide::{Check, Finding, Holds, Record, Verdict, Versions, keep_machine_record};
+use desktop_decide::{
+    Awaited, Check, Finding, Holds, Record, Verdict, Versions, keep_machine_record,
+};
 use std::path::{Path, PathBuf};
 
 /// A store that counts every call: building and drawing the page must make none.
@@ -305,7 +307,7 @@ fn a_page_whose_key_was_given_up_starts_again_and_finds_the_key_lost(cx: &mut Te
         visual.run_until_parked();
     };
     let start_again = |visual: &mut VisualTestContext| {
-        page.update(visual, |page, cx| page.start_again(cx));
+        page.update(visual, |page, cx| page.start_again(Awaited::AnyOrg, cx));
         visual.run_until_parked();
     };
     start_again(visual);

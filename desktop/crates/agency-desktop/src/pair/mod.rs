@@ -15,7 +15,7 @@ use agency_proto::{Id, PublicKey};
 use desktop_client::signin::KeptFor;
 use desktop_components::Prose;
 use desktop_decide::{
-    BookStore, DeviceKey, DeviceNode, Hold, KeyStore, RawKey, replace_device_key,
+    Awaited, BookStore, DeviceKey, DeviceNode, Hold, KeyStore, RawKey, replace_device_key,
 };
 use desktop_pairing::{Failure, NameProblem, Screen, name_problem};
 use desktop_words::{PairingSystem, Words};
@@ -35,6 +35,8 @@ pub(crate) mod starting;
 mod tests;
 pub(crate) mod wiring;
 
+#[cfg(test)]
+pub(crate) use signers::NodePosts;
 pub use signers::{Posts, Signers};
 
 /// How long the page waits before it reads the node's list again while a request waits to be approved.
@@ -163,7 +165,12 @@ where
 }
 
 /// The person pressed the button of a notice that says the app is not added: the page where it asks to be added is wanted.
-pub struct AddThisApp;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AddThisApp {
+    /// The org that did not take the device the app signs with, which is the one the page is wanted for; none where the app
+    /// signs with no key.
+    pub refused_by: Option<Id>,
+}
 
 /// The key of `device` signs nothing more: the key store no longer gives it. The boxes that signed with it offer the page
 /// that adds the app. An org that does not take the device is not this: the key still signs for the others.
@@ -175,7 +182,7 @@ pub struct SigningLost {
 /// The person went back to where they came from.
 pub struct Back;
 
-/// The node lists the app's key: it is added.
+/// The node lists the app's key in the orgs the page waited for: it is added.
 pub struct Added;
 
 /// The sign-in is gone and the person asked to sign in again.
@@ -184,6 +191,8 @@ pub struct SignInAgain;
 pub struct PairView {
     words: Words,
     screen: Screen,
+    /// The orgs a request of this page waits for, as the page was last wanted.
+    awaited: Awaited,
     input: Entity<InputState>,
     new_backend: NewBackend,
     /// The key and the node: the page's steps lock it, and `take_signing` takes it out. `start_again` puts a new one in.
@@ -225,6 +234,7 @@ impl PairView {
         Self {
             words,
             screen: Screen::start(first),
+            awaited: Awaited::default(),
             input,
             new_backend,
             backend,
@@ -249,17 +259,27 @@ impl PairView {
         backend.into_signing()
     }
 
-    /// The person wants the page. One that has said the app is added has no key to ask with, so it starts again as a new
-    /// page does, with a backend of its own: the next press opens the kept key, or finds it lost or removed and offers a
-    /// new one. A page that asks or waits goes on as it is.
-    pub fn start_again(&mut self, cx: &mut Context<Self>) {
-        let Screen::Added { .. } = self.screen else {
-            return;
-        };
-        let name = self.name(cx);
-        self.backend = Arc::new(Mutex::new(Some((self.new_backend)())));
-        self.screen = Screen::start(&name);
-        cx.notify();
+    /// The person wants the page, to be added in the orgs of `awaited`. One that has said the app is added has no key to ask
+    /// with, so it starts again as a new page does, with a backend of its own: the next press opens the kept key, or finds it
+    /// lost or removed and offers a new one. A page that waits asks again with the same key, so that a key an org has removed
+    /// since is found, and waits for `awaited` from now on; a read under way is dropped, since it would answer for the orgs
+    /// awaited before. A page that asks, for the first time or again, goes on as it is, and what it asked for waits for
+    /// `awaited`: two asks at a time could leave the page with the answer of one and its backend with that of the other.
+    pub fn start_again(&mut self, awaited: Awaited, cx: &mut Context<Self>) {
+        self.awaited = awaited;
+        match self.screen {
+            Screen::Added { .. } => {
+                let name = self.name(cx);
+                self.backend = Arc::new(Mutex::new(Some((self.new_backend)())));
+                self.screen = Screen::start(&name);
+                cx.notify();
+            }
+            Screen::Waiting { .. } if !self.is_working => {
+                let name = self.name(cx);
+                self.ask(Screen::start(&name), name, cx);
+            }
+            Screen::Waiting { .. } | Screen::NotAdded { .. } => {}
+        }
     }
 
     /// Whether the page still holds a key.
@@ -299,8 +319,13 @@ impl PairView {
         if self.is_working || self.is_making_key || name_problem(&name).is_some() {
             return;
         }
+        self.ask(self.screen.clone(), name, cx);
+    }
+
+    /// Asks from `screen` under `name`, off the window's thread, and goes on from what came of it.
+    fn ask(&mut self, screen: Screen, name: String, cx: &mut Context<Self>) {
         self.is_working = true;
-        let (backend, screen) = (self.backend.clone(), self.screen.clone());
+        let backend = self.backend.clone();
         let next = cx.background_executor().spawn(async move {
             match backend.lock().as_deref_mut() {
                 Ok(Some(backend)) => backend.ask(&screen, &name),
@@ -309,8 +334,12 @@ impl PairView {
             }
         });
         self.task = Some(cx.spawn(async move |this, cx| {
-            let screen = next.await;
-            this.update(cx, |this, cx| this.stepped(screen, cx)).ok();
+            let answer = next.await;
+            this.update(cx, |this, cx| {
+                let screen = this.screen.clone().after_asking(answer);
+                this.stepped(screen, cx);
+            })
+            .ok();
         }));
         cx.notify();
     }
@@ -320,7 +349,7 @@ impl PairView {
         self.is_working = false;
         self.is_approval_open = self.is_approval_open && matches!(screen, Screen::Waiting { .. });
         let was_added = matches!(self.screen, Screen::Added { .. });
-        self.screen = screen;
+        self.screen = screen.awaiting(&self.awaited);
         match self.screen {
             Screen::Waiting { .. } => self.wait_and_read(cx),
             Screen::Added { .. } if !was_added => {

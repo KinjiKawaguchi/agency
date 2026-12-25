@@ -937,17 +937,22 @@ fn a_message_refused_for_the_app_offers_the_page_in_its_box_and_tells_no_loss(
 ) {
     let (mut box_, told) = told_of_the_key(cx, None, Ok(MessageAnswer::DeviceNotAccepted));
     assert!(told.is_empty());
-    let pages = Arc::new(AtomicUsize::new(0));
-    let (counted, view) = (pages.clone(), box_.view.clone());
+    let pages = Arc::new(Mutex::new(Vec::new()));
+    let (kept, view) = (pages.clone(), box_.view.clone());
     box_.visual.update(|_, cx| {
-        cx.subscribe(&view, move |_, _: &AddThisApp, _| {
-            counted.fetch_add(1, Ordering::SeqCst);
+        cx.subscribe(&view, move |_, add: &AddThisApp, _| {
+            kept.lock().unwrap().push(add.refused_by.clone());
         })
         .detach();
     });
     assert!(box_.is_drawn("composer-failure") && box_.is_drawn("composer-write-again"));
     box_.click("composer-add");
-    assert_eq!(pages.load(Ordering::SeqCst), 1);
+    let refused_by = Some(Id::parse("acme").unwrap());
+    assert_eq!(
+        *pages.lock().unwrap(),
+        [refused_by],
+        "the page is wanted for that org"
+    );
     assert_eq!(box_.field(), "hello");
     mend(&mut box_);
     assert_eq!(box_.sending().failure(), None, "what stopped it is mended");
