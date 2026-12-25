@@ -1,6 +1,9 @@
-use super::super::{AgentTimeline, BackgroundRun, Step, StepSpan, Timelines};
-use super::{AGENTS, DEPTH, LINE, REF, RUNS, SPANS_OF_AGENT, SPANS_OF_STEP, STEPS, TITLE};
+use super::super::{AgentTimeline, BackgroundRun, Step, StepRequest, StepSpan, Timelines};
+use super::{
+    AGENTS, DEPTH, LINE, REF, REQUESTS, RUNS, SPANS_OF_AGENT, SPANS_OF_STEP, STEPS, TITLE,
+};
 use crate::ids::Id;
+use crate::timestamp::Timestamp;
 
 const SAMPLE: &str = include_str!("../../../../../testdata/timelines.sample.json");
 
@@ -34,7 +37,15 @@ fn steps(count: usize) -> AgentTimeline {
         name: "builder".into(),
         steps: (0..count).map(step).collect(),
         runs: Vec::new(),
+        requests: Vec::new(),
         is_unreadable: false,
+    }
+}
+
+fn request(id: &str, step: &str) -> StepRequest {
+    StepRequest {
+        id: id.into(),
+        step: step.into(),
     }
 }
 
@@ -66,6 +77,20 @@ fn the_sample_is_taken_for_its_own_org_and_team_only() {
         answer.team = Id::parse(team).unwrap();
         assert!(refused(&answer), "{org}/{team}");
     }
+}
+
+/// The sample is made at 2026-11-24T11:45:00Z.
+#[test]
+fn an_answer_reaches_back_no_more_than_a_day_and_not_past_itself() {
+    let from = |since: &str| {
+        let mut answer = sample();
+        answer.since = Timestamp::parse(since).unwrap();
+        answer
+    };
+    assert!(!refused(&from("2026-11-23T11:45:00Z")));
+    assert!(!refused(&from("2026-11-24T11:45:00Z")));
+    assert!(refused(&from("2026-11-23T11:44:59Z")));
+    assert!(refused(&from("2026-11-24T11:45:01Z")));
 }
 
 #[test]
@@ -103,6 +128,34 @@ fn an_agent_that_cannot_be_read_is_given_with_nothing() {
     let mut running = steps(0);
     running.runs = vec![run(1)];
     assert!(refused(&unreadable(running)));
+    let mut asking = steps(0);
+    asking.requests = vec![request("r-1", "s1.t1")];
+    assert!(refused(&unreadable(asking)));
+}
+
+#[test]
+fn a_request_is_named_once_by_a_line_and_of_a_step_that_is_given() {
+    let asked = |requests: Vec<StepRequest>| {
+        with(|agent| {
+            *agent = steps(1);
+            agent.requests = requests;
+        })
+    };
+    let many = |count| {
+        asked(
+            (0..count)
+                .map(|n| request(&format!("r-{n}"), "s1.t0"))
+                .collect(),
+        )
+    };
+    assert!(!refused(&many(REQUESTS)));
+    assert!(refused(&many(REQUESTS + 1)));
+    assert!(refused(&asked(vec![
+        request("r-1", "s1.t0"),
+        request("r-1", "s1.t0")
+    ])));
+    assert!(refused(&asked(vec![request("two\nlines", "s1.t0")])));
+    assert!(refused(&asked(vec![request("r-1", "s1.gone")])));
 }
 
 #[test]

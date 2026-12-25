@@ -1,6 +1,7 @@
 //! Giving a reader the timelines of a team's agents (docs/protocol.md, "Timeline", "Who reads it"): of a team on
 //! this node from what the node keeps, of a team elsewhere from that team's node. A reader is given only the names
 //! that are agents in the team's view at the time of the read, and that the team's `people` do not map to a member.
+use super::link::step_requests;
 use super::state::{millis, stamp};
 use super::TimelineRecord;
 use crate::agent_keys::may_act_as;
@@ -17,7 +18,7 @@ use agency_proto::about::Capability;
 use agency_proto::clock::{Duration, OffsetDateTime};
 use agency_proto::org::TeamPlace;
 use agency_proto::timeline::{AgentTimeline, Timelines};
-use agency_proto::view::{PersonKind, TeamView};
+use agency_proto::view::{PersonKind, Request, TeamView};
 use agency_proto::{Id, OrgDefinition, Role};
 use std::collections::BTreeSet;
 
@@ -119,6 +120,7 @@ fn records_of<'a>(
 fn agent_since(
     name: &str,
     record: Option<&TimelineRecord>,
+    requests: &[Request],
     now: OffsetDateTime,
     since: OffsetDateTime,
 ) -> Option<AgentTimeline> {
@@ -127,10 +129,12 @@ fn agent_since(
             name: name.into(),
             steps: Vec::new(),
             runs: Vec::new(),
+            requests: Vec::new(),
             is_unreadable: true,
         });
     };
-    let timeline = record.timeline_since(name, now, since);
+    let mut timeline = record.timeline_since(name, now, since);
+    timeline.requests = step_requests(name, &timeline.steps, requests);
     let has_something = !timeline.steps.is_empty() || !timeline.runs.is_empty();
     has_something.then_some(timeline)
 }
@@ -139,6 +143,7 @@ fn agent_since(
 fn fitted(
     hosted: &HostedTeam,
     records: &[(&str, Option<TimelineRecord>)],
+    requests: &[Request],
     now: OffsetDateTime,
 ) -> Result<Timelines> {
     for reach in REACHES {
@@ -150,7 +155,9 @@ fn fitted(
             since: stamp(millis(since)),
             agents: records
                 .iter()
-                .filter_map(|(name, record)| agent_since(name, record.as_ref(), now, since))
+                .filter_map(|(name, record)| {
+                    agent_since(name, record.as_ref(), requests, now, since)
+                })
                 .collect(),
         };
         if answer.fits() {
@@ -180,7 +187,7 @@ async fn kept_timelines(node: &Node, hosted: &HostedTeam) -> Result<Timelines> {
     let definition = node.store().load_org(org)?;
     let definition = definition.as_ref().map(|signed| &signed.body);
     let records = records_of(node, &hosted, agents_of(&view, definition, &hosted));
-    fitted(&hosted, &records, node.now())
+    fitted(&hosted, &records, &view.requests, node.now())
 }
 
 /// The timelines from the node a team runs on, read live. A node that cannot be reached, or whose answer is not
