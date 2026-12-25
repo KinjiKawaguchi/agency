@@ -40,15 +40,9 @@ impl DataDir {
     }
 }
 
-/// The reason a file cannot be read is left out of the error: a parser's words can quote what the file holds, which
-/// no answer and no log line may hold.
+/// The error names the file with its folder: a digest alone does not say what it is of.
 fn kept(path: &Path) -> Result<Option<Kept<TimelineRecord>>> {
-    read_one_strict(path).map_err(|_| {
-        let name = path
-            .file_name()
-            .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-        Error::internal(format!("{FOLDER}/{name} of this node could not be read"))
-    })
+    read_one_strict(path).map_err(|error| Error::internal(format!("{FOLDER}/{}", error.message)))
 }
 
 /// What is in a folder; nothing when there is no folder.
