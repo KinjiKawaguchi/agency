@@ -1603,6 +1603,50 @@ message       { from, to, summary }
 - An answerer reads none of it (403). The Client API route is in "Client API"; it reads a team on another node live from that node over the federation route (`/fed/v1/teams/<org>/<team>/activity`), and checks the answer as above before it passes it on.
 - The shared sample is `testdata/activity.sample.json`.
 
+## Timeline
+
+What each agent of a team plans, does now, and did in the last day. A harness's hooks send *changes* as the agent works, and the team's node folds them into the state a reader is given; a reader never sees the changes. No route carries them yet (agency#5614).
+
+```
+TimelineBatch  { session, changes: TimelineChange[] }
+TimelineChange { seq: integer, at: Timestamp, isWithheld?: boolean, op, ...the fields of its op }
+NewStep        { id, title?, ref?, state?: StepState }
+begin          {}
+end            {}
+plan           { steps: NewStep[] }
+add            { step: NewStep, after?: id }
+split          { id, steps: NewStep[] }
+start          { id, now? }
+done           { id, result? }
+drop           { id }
+block          { id, reason? }
+wait           { reason? }
+pause          {}
+resume         {}
+run            { id, text? }
+ran            { id }
+running        { runs: id[] }
+
+Timelines      { org: Id, team: Id, generatedAt: Timestamp, agents: AgentTimeline[] }
+AgentTimeline  { name, steps: Step[], runs: BackgroundRun[] }
+Step           { id, title?, ref?, state: StepState, line?, isWithheld: boolean, changedAt: Timestamp, isUnchanged: boolean, spans: StepSpan[], steps: Step[] }
+StepState      "todo" | "doing" | "waiting" | "blocked" | "paused" | "done" | "dropped"
+StepSpan       { state: StepState, from: Timestamp, to?: Timestamp }
+BackgroundRun  { id, text?, step?, from: Timestamp, to?: Timestamp }
+```
+
+- **Who reads it.** A timeline is read as the activity feed is, with membership as a member (an answerer gets 403). An agent's name in a write is a claim, as in its other writes ("Agents' tools"), so nothing is decided from a timeline.
+- **What it carries.** A step's title, its line, and a run's words are short words about the work: the agent's own, or the title of a work item. No command, no file content, no prompt, and no path outside the project is carried. A harness reads no more than these words, looks at each whole text before it cuts it to length, and leaves out one that holds a secret, a command line, or a path outside the project, saying so with `isWithheld`. The node looks for a secret in each text it receives as well, the `ref` included. Both looks are tripwires and not a gate: what keeps a secret out is that so little is read.
+- **Ids and texts.** `session`, and the `id` of a step or a run in a change, are 1 to 64 characters of `a-z`, `0-9`, and `-`. A `title` is 1 to 120 characters; `now`, `result`, `reason`, and a run's `text` are 1 to 200; a `ref` (the item reference of the work item or pull request the step is for) is 1 to 100. Each is one line with no hidden character (those a label may not be written with), and not white space only. A batch holds at most 100 changes and is at most 256 KiB, which the largest `plan` fits; a `plan` or a `split` names at most 200 steps, each once, and a `split` never its own step.
+- **What is left out.** The node takes each change on its own. One that cannot be read, that has a malformed id, that names a step twice or as made of itself, or that names more than it may, is left out whole, and the rest of the batch is taken. A text that breaks a rule, or looks as if it holds a secret, is left out alone: the change is taken without it and marked `isWithheld`, so that a start or an end is not lost for its words. A change of an `op` the node does not know is ignored, so that a newer harness keeps working with an older node.
+- **Order.** The node keeps the changes and folds them in `seq` order, so that whatever order they arrive in gives the same state, as long as each arrives before a later one is folded in. `seq` follows the order in which the agent acted: a hook takes it before it returns, not when its change is sent. It never goes back within a session: a harness takes the larger of one more than the last and the current time in milliseconds. Of two changes of a session with one `seq`, the first received is kept, so that a change sent again counts once; one whose `seq` is more than 24 hours ahead of the node's clock in milliseconds is left out, so that one wrong number cannot shut out the rest of its session, and a harness whose clock is off still counts. The node folds into a kept state only changes older than 24 hours, or past the count below, from the lowest `seq` up, and discards one that arrives with a `seq` no higher than the last folded in. A change about a step that nothing has named yet is kept and applies once the step is named; a step is shown from then.
+- **Sessions.** An agent's current session is the one with the latest change (`at`) of those that show work, which is every change but `end`, `ran`, `running`, and `pause`, so that one that comes late from a session that is over does not bring it back; of two with the same `at`, the session whose id sorts last. A session ends at its `end`, or at the first change of the session that takes its place; a later change of it that shows work takes it up again, as when it is resumed. The unfinished steps of an ended session stand as `paused` when begun and `todo` when not, its runs end with it, and those steps leave 24 hours after it ended. The `id` of a step or a run in a change is its session's own; the `id` a reader gets is the node's, unique within its agent.
+- **The plan.** `plan` names the steps in their order: a step still to do that it leaves out leaves the timeline, and one begun or finished stays. `add` puts one step after `after`, or at the end. `split` gives a step the steps it is made of, at most 4 deep. A step stands where it was first put: an `add` or a `split` that names a step the timeline has does not move it, so no step comes under itself. The `state` of a named step says where it stands as of that change (`waiting` and `paused` count as `doing`, since they are the agent's), so that a harness that sends its whole list again puts right a start or an end that was lost. `drop` gives a step up with the steps under it: one never begun leaves at once, and one begun stays as `dropped` for 24 hours, with its times. A plan shows no dropped step; whether an account of the day shows it is the screen's choice. A harness whose agent keeps no task list adds a step for the work item the agent takes on the board, titled as the item is, with its `ref`, and starts it.
+- **States.** A step is `todo` until `start`, `done` after `done`, and `blocked` after `block` until a `start` or `done`. `wait`, `pause`, and `resume` are the agent's, not one step's: a step being done is `waiting` after a `wait` and `paused` after a `pause`, until a `resume` or a `start`. A step made of others takes its state from those not dropped: `done` when all are, else the first of `doing`, `waiting`, `blocked`, and `paused` that any of them has, else `doing` when one has begun, else `todo`. A run goes on until its `ran`, or until a `running` of a higher `seq` does not name it.
+- **Times.** `spans` are the times over which a step was `doing`, `waiting`, `blocked`, or `paused`, oldest first; the one that goes on has no `to`. `changedAt` is when anything about the step last changed. A step made of others has their times as well as its own: its `spans` begin with the first under it, and its `changedAt` is the latest of them. The node sets `isUnchanged` on a step that is `doing` and has not changed for 30 minutes, at each read, so that every screen calls the same steps unchanged. An `at` more than 5 minutes ahead of the node's clock, or more than 24 hours behind it, counts as the node's clock.
+- **How much is kept.** An unfinished step of a session that has not ended, whatever its age; a finished or dropped step, a span, and an ended run for 24 hours. An agent's timeline holds at most 200 steps, 200 runs, 1000 spans, and 2000 changes not yet folded in. Past that, what belongs to an ended session goes first, the oldest first, and then the oldest by `seq`: a finished or dropped step, a span, or an ended run leaves, and a change is folded in. A new step or run is not taken only when the current session's unfinished ones fill the count. The node takes at most 60 batches a minute for one agent (429 past that).
+- The shared samples are `testdata/timeline-batch.sample.json` and `testdata/timelines.sample.json`.
+
 ## Tickets
 
 What a team's board holds, for the owner's screen of all the work and its order: the epics the team answers for, each with every child, open and closed, and the team's tickets that belong to no epic, with what the board says of each. It is the optional op `tickets` of agency-runtime/1; the team's runtime reads the board (on GitHub: the issues, their sub-issues, and the board's fields Status, Team, Priority, Assigned to and Points) with its own login, so no GitHub token reaches a node's client.

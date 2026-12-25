@@ -1,0 +1,22 @@
+{
+  "session": "0a1b2c3d",
+  "changes": [
+    { "seq": 1, "at": "2026-11-24T10:59:00Z", "op": "begin" },
+    { "seq": 2, "at": "2026-11-24T11:00:00Z", "op": "plan", "steps": [{ "id": "t1", "title": "Read the receiver", "ref": "app#12", "state": "todo" }, { "id": "t2", "title": "Skip repeated events" }] },
+    { "seq": 3, "at": "2026-11-24T11:00:05Z", "op": "add", "step": { "id": "t3", "title": "Write the resend test" }, "after": "t2" },
+    { "seq": 4, "at": "2026-11-24T11:00:07Z", "isWithheld": true, "op": "add", "step": { "id": "t4" } },
+    { "seq": 5, "at": "2026-11-24T11:00:10Z", "op": "split", "id": "t2", "steps": [{ "id": "t2-1", "title": "Record received ids" }] },
+    { "seq": 6, "at": "2026-11-24T11:01:00Z", "op": "start", "id": "t1", "now": "Reading the handler" },
+    { "seq": 7, "at": "2026-11-24T11:08:00Z", "op": "done", "id": "t1", "result": "Ids were not kept" },
+    { "seq": 8, "at": "2026-11-24T11:09:00Z", "op": "start", "id": "t2-1" },
+    { "seq": 9, "at": "2026-11-24T11:10:00Z", "op": "run", "id": "r1", "text": "Run the receiver tests" },
+    { "seq": 10, "at": "2026-11-24T11:11:00Z", "op": "wait", "reason": "Waits for a permission" },
+    { "seq": 11, "at": "2026-11-24T11:12:00Z", "op": "resume" },
+    { "seq": 12, "at": "2026-11-24T11:13:00Z", "op": "ran", "id": "r1" },
+    { "seq": 13, "at": "2026-11-24T11:13:30Z", "op": "running", "runs": [] },
+    { "seq": 14, "at": "2026-11-24T11:14:00Z", "op": "block", "id": "t2-1", "reason": "The staging database is read-only" },
+    { "seq": 15, "at": "2026-11-24T11:15:00Z", "op": "drop", "id": "t3" },
+    { "seq": 16, "at": "2026-11-24T11:16:00Z", "op": "pause" },
+    { "seq": 17, "at": "2026-11-24T11:40:00Z", "op": "end" }
+  ]
+}
