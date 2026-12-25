@@ -2,6 +2,7 @@ use super::limits::{PENDING, SPANS};
 use super::*;
 use agency_proto::clock::{self, Duration};
 use agency_proto::timeline::{Step, StepState, Timelines, RUNS, STEPS};
+use agency_proto::view::Request;
 use agency_proto::{Id, Timestamp};
 use proptest::prelude::*;
 use serde_json::{json, Value};
@@ -114,7 +115,16 @@ fn the_shared_batch_folds_into_the_shared_timeline() {
     let batch: TimelineBatch = serde_json::from_str(BATCH).unwrap();
     let at = clock::parse("2026-11-24T11:45:00Z").unwrap();
     let record = TimelineRecord::default().receive(&batch, at, |_| false);
-    let folded = serde_json::to_value(record.timeline("builder", at)).unwrap();
+    let mut timeline = record.timeline("builder", at);
+    // The sample's request, raised while the step's part waited on something.
+    let asked: Request = serde_json::from_value(json!({
+        "id": "r-20261124-111400-a1b2", "kind": "question", "title": "Which one?", "context": "",
+        "from": "builder", "createdAt": "2026-11-24T11:14:00Z", "blocks": [], "options": [],
+        "answerWith": {"kind": "answer", "target": "r-20261124-111400-a1b2"},
+    }))
+    .unwrap();
+    timeline.requests = link::step_requests("builder", &timeline.steps, &[asked]);
+    let folded = serde_json::to_value(timeline).unwrap();
     let shared: Value = serde_json::from_str(TIMELINES).unwrap();
     assert_eq!(folded, shared["agents"][0], "{folded:#}");
 }

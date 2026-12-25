@@ -1,11 +1,13 @@
 //! Checking what a node answers to a read of a team's timelines: another node's answer is shown only when it is
 //! what a node that keeps timelines by the rules could give (docs/protocol.md, "Timeline", "Who reads it").
 use super::{
-    check_id, is_line, AgentTimeline, BackgroundRun, Step, Timelines, AGENTS, ANSWER_BYTES, DEPTH,
-    LINE, REF, RUNS, SPANS, STEPS, TITLE,
+    check_id, is_line, AgentTimeline, BackgroundRun, Step, StepRequest, Timelines, AGENTS,
+    ANSWER_BYTES, DEPTH, LINE, REF, REQUESTS, RUNS, SPANS, STEPS, TITLE,
 };
+use crate::clock::{self, Duration};
 use crate::ids::Id;
 use crate::org::has_hidden;
+use crate::timestamp::Timestamp;
 use std::collections::HashSet;
 
 /// The most times one step of an answer has: a step made of others has the times of its parts put into one row,
@@ -20,10 +22,22 @@ impl Timelines {
         serde_json::to_vec(self).is_ok_and(|json| json.len() <= ANSWER_BYTES)
     }
 
+    /// Whether `since` is not after `generated_at`, nor more than a day before it.
+    fn reaches_back_within_a_day(&self) -> bool {
+        let time = |at: &Timestamp| clock::parse(at.as_str());
+        let (Some(since), Some(made)) = (time(&self.since), time(&self.generated_at)) else {
+            return false;
+        };
+        since <= made && made - since <= Duration::days(1)
+    }
+
     /// The answer is for `org`'s team `team`, names each agent once, and stays within what a timeline holds.
     pub fn check(&self, org: &Id, team: &Id) -> Result<(), String> {
         if self.org != *org || self.team != *team {
             return Err("answered for another team".into());
+        }
+        if !self.reaches_back_within_a_day() {
+            return Err("answered from a time that is not within a day before it".into());
         }
         if self.agents.len() > AGENTS {
             return Err(format!("answered with more than {AGENTS} agents"));
@@ -56,7 +70,8 @@ impl AgentTimeline {
         }
         let mut counted = Counted::default();
         check_steps(&self.steps, 1, &mut counted)?;
-        check_runs(&self.runs, &counted.ids)
+        check_runs(&self.runs, &counted.ids)?;
+        check_requests(&self.requests, &counted.ids)
     }
 }
 
@@ -100,6 +115,22 @@ fn check_steps<'a>(
         check_text(step.reference.as_ref(), REF)?;
         check_text(step.line.as_ref(), LINE)?;
         check_steps(&step.steps, deep + 1, counted)?;
+    }
+    Ok(())
+}
+
+fn check_requests(requests: &[StepRequest], steps: &HashSet<&str>) -> Result<(), String> {
+    if requests.len() > REQUESTS {
+        return Err(format!("more than {REQUESTS} requests"));
+    }
+    let mut ids = HashSet::new();
+    for request in requests {
+        if !is_line(&request.id, LINE) || !ids.insert(&request.id) {
+            return Err("a malformed request id, or one request twice".into());
+        }
+        if !steps.contains(request.step.as_str()) {
+            return Err("a request of a step that is not given".into());
+        }
     }
     Ok(())
 }
