@@ -3,6 +3,7 @@
 mod fold;
 pub mod intake;
 mod limits;
+mod link;
 mod read;
 pub mod serve;
 mod state;

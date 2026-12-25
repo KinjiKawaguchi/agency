@@ -16,7 +16,7 @@ use agency_core::timeline::TimelineRecord;
 use agency_proto::clock;
 use agency_proto::org::TeamPlace;
 use agency_proto::org_units::Agent;
-use agency_proto::timeline::{AgentTimeline, TimelineBatch, Timelines};
+use agency_proto::timeline::{AgentTimeline, StepRequest, TimelineBatch, Timelines};
 use agency_proto::view::{PersonKind, PersonStatus};
 use agency_proto::{Id, Role};
 use common::talk::{agent, Memory};
@@ -377,6 +377,45 @@ async fn a_record_that_cannot_be_read_is_said_so_and_the_others_are_given() {
 }
 
 // Beside the condition: who may read at all, and what a reader's node takes from another one.
+
+/// A request `from` raised now, open for the team's owner.
+fn asks(running: &Running, memory: &Memory, request: &str, from: &str) {
+    let request = serde_json::from_value(json!({
+        "id": request, "kind": "question", "title": "Which one?", "context": "", "from": from,
+        "createdAt": clock::format(running.node.now()), "blocks": [], "options": [],
+        "answerWith": {"kind": "answer", "target": request},
+    }))
+    .unwrap();
+    memory.lock().unwrap().asked.push(request);
+}
+
+#[tokio::test]
+async fn an_open_request_is_named_with_the_step_the_agent_was_at() {
+    let (alice, memory) = alice().await;
+    let bob = joined_bob(&alice).await;
+    sees(&memory, vec![agent("backend"), agent("frontend")]);
+    let now = alice.node.now();
+    let step = json!({"id": "t1", "title": "Read the code", "state": "doing"});
+    let change = json!({"seq": 1, "at": clock::format(now), "op": "add", "step": step});
+    let batch = json!({"session": "s1", "changes": [change]});
+    let batch: TimelineBatch = serde_json::from_value(batch).unwrap();
+    let record = TimelineRecord::default().receive(&batch, now, |_| false);
+    DataDir::new(alice.data_dir())
+        .save_timeline(&id("acme"), &id("app"), "backend", &record)
+        .unwrap();
+    asks(&alice, &memory, "r-1", "backend");
+    asks(&alice, &memory, "r-2", "frontend");
+    let expected = [StepRequest {
+        id: "r-1".into(),
+        step: "s1.t1".into(),
+    }];
+    for (status, text) in [read_team(&alice, "app").await, read_team(&bob, "app").await] {
+        assert_eq!(status, StatusCode::OK, "{text}");
+        let timelines: Timelines = serde_json::from_str(&text).unwrap();
+        assert_eq!(timelines.agents.len(), 1, "{text}");
+        assert_eq!(timelines.agents[0].requests, expected, "{text}");
+    }
+}
 
 #[tokio::test]
 async fn an_answerer_is_given_none_of_a_team_its_own_node_runs() {

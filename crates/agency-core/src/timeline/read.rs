@@ -119,6 +119,7 @@ pub(super) fn timeline(
         name: name.into(),
         steps,
         runs,
+        requests: Vec::new(),
         is_unreadable: false,
     }
 }

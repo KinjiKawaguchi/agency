@@ -20,6 +20,8 @@ pub const LINE: usize = 200;
 pub const STEPS: usize = 200;
 /// The most background runs one agent's timeline holds, and one `running` names.
 pub const RUNS: usize = 200;
+/// The most requests one agent's timeline names.
+pub const REQUESTS: usize = 200;
 /// The most changes one batch holds.
 pub const CHANGES: usize = 100;
 /// The most times a timeline keeps of one agent's steps.
@@ -228,6 +230,17 @@ pub struct BackgroundRun {
     pub to: Option<Timestamp>,
 }
 
+/// A request the agent raised while a step of its was under way, so that a screen can go from the one to the other.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct StepRequest {
+    /// The request's id, as the team's view gives it.
+    pub id: String,
+    /// The step that was under way when the request was raised.
+    pub step: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -237,6 +250,9 @@ pub struct AgentTimeline {
     /// The unfinished steps of its plan, and the steps it finished or gave up in the last day.
     pub steps: Vec<Step>,
     pub runs: Vec<BackgroundRun>,
+    /// The open requests of the agent that a step here was under way for.
+    #[serde(default)]
+    pub requests: Vec<StepRequest>,
     /// What the node keeps of the agent cannot be read, so that none of it is given: not an agent with no plan.
     pub is_unreadable: bool,
 }
@@ -265,7 +281,7 @@ fn check_id(what: &str, id: &str) -> Result<(), String> {
 }
 
 /// Whether `text` is one printable line of 1 to `limit` characters, not white space only.
-fn is_line(text: &str, limit: usize) -> bool {
+pub fn is_line(text: &str, limit: usize) -> bool {
     !text.trim().is_empty() && text.chars().count() <= limit && !has_hidden(text)
 }
 
