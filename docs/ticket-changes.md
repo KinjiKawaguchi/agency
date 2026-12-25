@@ -13,9 +13,11 @@ Two new envelope kinds, one for each field, signed and carried as `prioritize` i
 | `setStatus` | the ticket's `statusWith` | `backlog`, `next`, `inProgress`, `release` or `done` |
 | `assign` | the ticket's `assignWith` | a name from the team's `assignees`, or left out for no one |
 
-`payload.text` is empty in both. A name is 1 to 200 characters with no character `is_hidden_char` names; the runtime refuses one it did not list.
+`payload.text` is empty in both. A name is 1 to 200 characters with no character `is_hidden_char` names; the runtime refuses one it did not list. `assignees` holds at most 100 names, and `Tickets::check` refuses more, or a name that breaks this rule.
 
-Both also carry `payload.seen`, the task as the signer saw it: `{ "status": <WorkStatus>, "assignee"?: <name> }`. A decision is applied only while the board still says that. This is what keeps taking a task from its holder from happening unseen: an app that shows "Next, alice" cannot, by a decision that arrives an hour later, take a task that alice has started meanwhile. A decision that asks for what the board already says is applied as it is (a retry after a lost answer), and a retry of a decision that stopped between its two writes finishes it (see below); otherwise a board that differs from `seen` refuses it, and the owner looks again and decides again.
+Both also carry `payload.seen`, the task as the signer saw it: `{ "status": <WorkStatus>, "assignee"?: <name> }`. A decision is applied only while the board still says that. This is what keeps taking a task from its holder from happening unseen: an app that shows "Next, alice" cannot, by a decision that arrives an hour later, take a task that alice has started meanwhile. A decision that asks for what the board already says is applied as it is, and a retry of a decision that stopped between its two writes finishes it (see below); otherwise a board that differs from `seen` refuses it, and the owner looks again and decides again.
+
+A runtime keeps the `id` of each `setStatus` and `assign` it completed for 7 days and 5 minutes, as with `createTicket`: the same `id` again answers `{}` and writes nothing, so that a decision that was applied and whose answer was lost does not show as refused after the board has moved on.
 
 The team's node also keeps the order rule of `prioritize`, for each team, `target` and kind: a decision whose `at` is not later than the last applied one is refused. `seen` alone would let an old decision through after the task went from one state to another and back.
 
@@ -32,7 +34,7 @@ A task of another team that the agent's page shows (a parent, say) is changed by
 ## The protocol
 
 - `tickets`: a ticket has `statusWith` and `assignWith` under the rule of `prioritizeWith`: the runtime gives each only while it lists the op and can write that field for that ticket, and a client never derives it. The answer has `assignees`, the names the board can take and the team may give work to. A ticket session's agent is not one of them: a task goes to a ticket session by having no assignee and being ready, as today.
-- `about`: the capabilities `setStatus` and `assign`, used as `prioritize` is, so that no client signs for a node that cannot take the kind.
+- `about`: the capabilities `setStatus` and `assign`, used as `prioritize` is, so that no client signs for a node that cannot take the kind. For a team on another node that does not list one, the home node leaves out that `statusWith` or `assignWith` and names the team in `statusUnavailable` or `assignUnavailable`, as `prioritizeUnavailable` does for priority.
 - `agency-runtime/1`: two optional ops. A new name, not a change of `moveTicket`, so that a runtime without the hand-over rule below is never asked.
 
 | op | input | result |
@@ -50,17 +52,19 @@ The harness reads the board at that moment (its copy may be minutes old), compar
 
 - A task in no one's hands cannot be In Progress (`setStatus` to `inProgress` with no assignee is refused).
 - `inProgress` also passes the guard that `scrum board take` passes (the In Progress limit, a blocked task).
-- Assigning an In Progress task to another agent, or to no one, sets it to Next first. In Progress says that the assignee is working on it, which the new one has not begun; the new one takes it as any task in Next. The status is written first, so that a stop between the two writes leaves the old holder with a task in Next. A retry knows that it had begun by the notice it holds under the decision's `id` (below), and writes the assignee though the board no longer says `seen`.
+- Assigning an In Progress task to another agent, or to no one, sets it to Next first. In Progress says that the assignee is working on it, which the new one has not begun; the new one takes it as any task in Next. The status is written first, so that a stop between the two writes leaves the old holder with a task in Next. A retry knows that it had begun by the notice it holds under the decision's `id` (below), and writes the assignee only while the board says what the first write left: Next, with the old holder still its assignee. If the board says anything else than that or what the decision asks, the retry is refused like any other decision that differs from `seen`, so that no one who got the task in between loses it unseen.
 
 ## Taking a task from its holder
 
-A task is **taken** from an agent when a change that is not its own gives the task to someone else or to no one, or moves it out of In Progress. It is the same rule whether the change is the owner's decision or a `moveTicket` of a delegated agent. A change made on the board itself is not covered: the harness does not learn who made it.
+A task is **taken** from an agent when a change that is not its own gives the task to someone else or to no one, or moves it out of In Progress. It is the same rule whether the change is the owner's decision or a `moveTicket` of a delegated agent. A change made on the board itself is not covered: the harness does not learn who made it. Where the board shows one assignee for all of a team's ticket sessions, the old holder is the ticket session on record for the task.
 
-**What the harness does**, in the order that survives a stop at any point (the decision's `id` names the notice, so a retry completes what is missing and tells no one twice):
+**What the harness does**, in the order that survives a stop at any point (the decision's `id` names the notice, so a retry completes what is missing and tells no one twice; a `moveTicket` has no `id`, so the harness names its notice anew for each call):
 
-1. Writes the notice, held back. A refusal drops it.
+1. Writes the notice, held back. A refusal before the board is written drops it. A refusal after that releases it to the old holder and the lead, with what the board says now.
 2. Writes the board.
 3. Releases the notice to the old holder, the new holder and the team's lead.
+
+A change that stops halfway and is not tried again still tells: a refresh looks at each notice held for 10 minutes, drops it while the board still says `seen` (nothing was changed), and otherwise releases it to the old holder and the lead, with what the board says now. A retry that comes later still finishes the change, under the rule above, and tells the new holder.
 
 **How the agent learns it.** The notice goes to the harness's mailbox, which a member's session reads at its start, at each prompt and after each tool call, and which the member's watch reads while the member is idle. It says the task, its status and assignee now, that the owner decided it (or which agent moved it), and no words of the task or of the decision. A notice of this kind does not expire: a member whose session is off reads it when it next starts. The mailbox today serves the team's members and needs its `mergeNotice` section; these notices need none, and reach a ticket session by its name as well.
 
@@ -94,12 +98,12 @@ The agent's page offers a change for each task that the org's tickets answer has
 ## Proof and tests
 
 - `agency-proto`: the shape of each kind, with a property test over `choice` and `seen`, and vectors for one envelope of each kind.
-- Node: each decision over the client API changes the board of the memory runtime; one from a member who is not the owner is refused; a copy, an older `at`, and a board that differs from `seen` are refused. Each check is verified by removing its line.
-- Harness: the old holder, the new holder and the lead are told when an In Progress task is given to another; a stop between each two steps, then a retry, ends with one notice each; a worktree with unpushed work survives the end of its ticket session.
+- Node: each decision over the client API changes the board of the memory runtime; a completed `id` sent again writes nothing; one from a member who is not the owner is refused; a copy, an older `at`, and a board that differs from `seen` are refused. Each check is verified by removing its line.
+- Harness: the old holder, the new holder and the lead are told when an In Progress task is given to another; a stop between each two steps, then a retry, ends with one notice each; a retry after the task went to a third agent is refused and leaves it there; a change that stops after its first write and is never retried still tells the old holder and the lead; a worktree with unpushed work survives the end of its ticket session.
 
 ## Order of work
 
-1. `agency`: the kinds, the fields of `tickets`, the node, the protocol and the memory runtime.
+1. `agency`: the kinds, the fields of `tickets`, the node, the protocol, `docs/data.md` (the node keeps the order rule in a file) and the memory runtime.
 2. `scrum-harness`: the two ops and the notice.
 3. `scrum-harness`: the end of a ticket session that lost its task.
 4. Web, iOS and Mac, and Android, after the mock.
