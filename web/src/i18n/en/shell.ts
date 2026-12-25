@@ -80,6 +80,8 @@ export const app = {
 
 export const nav = {
   label: 'Main menu',
+  fold: 'Fold the menu',
+  unfold: 'Open the menu',
   desk: 'Inbox',
   org: 'Units',
   organization: 'Organization',

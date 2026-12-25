@@ -1,0 +1,278 @@
+import * as React from "react"
+
+/**
+ * Every page draws the sidebar before anything else, so this part brings no library with it: Base UI's useRender and cn would be a tenth of the first script.
+ * Classes are joined as they are. Two that set the same thing do not replace each other here, so give it only classes for what it leaves open.
+ */
+const cn = (...classes: (string | undefined)[]) => classes.filter(Boolean).join(" ")
+
+type SidebarContextProps = {
+  state: "expanded" | "collapsed"
+  toggleSidebar: () => void
+}
+
+const SidebarContext = React.createContext<SidebarContextProps | null>(null)
+
+function useSidebar() {
+  const context = React.useContext(SidebarContext)
+  if (!context) {
+    throw new Error("useSidebar must be used within a SidebarProvider.")
+  }
+
+  return context
+}
+
+/** Holds whether the sidebar is open to its words or folded to its icons. The caller keeps it. */
+function SidebarProvider({
+  open,
+  onOpenChange,
+  className,
+  ...props
+}: React.ComponentProps<"div"> & {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const contextValue = React.useMemo<SidebarContextProps>(
+    () => ({
+      state: open ? "expanded" : "collapsed",
+      toggleSidebar: () => onOpenChange(!open),
+    }),
+    [open, onOpenChange]
+  )
+
+  return (
+    <SidebarContext.Provider value={contextValue}>
+      <div
+        data-slot="sidebar-wrapper"
+        className={cn("min-h-dvh w-full md:flex", className)}
+        {...props}
+      />
+    </SidebarContext.Provider>
+  )
+}
+
+/** A rail at the side; on a phone, a bar at the foot of the screen, which is never folded. An icon stands at the same place whether the rail is open or folded. */
+function Sidebar({ className, ...props }: React.ComponentProps<"div">) {
+  const { state } = useSidebar()
+
+  return (
+    <div
+      data-slot="sidebar"
+      data-state={state}
+      data-collapsible={state === "collapsed" ? "icon" : ""}
+      className={cn(
+        "group z-(--layer-menu) flex bg-(--bg) text-foreground max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:border-t max-md:h-(--tabbar-h) max-md:border-border max-md:pr-[env(safe-area-inset-right,0px)] max-md:pl-[env(safe-area-inset-left,0px)]",
+        "md:sticky md:top-0 md:h-dvh md:w-[calc(240px+env(safe-area-inset-left,0px))] md:shrink-0 md:flex-col md:border-r md:border-border md:py-2 md:transition-[width] md:duration-(--time-change) md:ease-(--ease-move) md:pl-[env(safe-area-inset-left,0px)] md:data-[collapsible=icon]:w-[calc(56px+env(safe-area-inset-left,0px))] motion-reduce:transition-none",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+/** What stands above the entries, in one row: the button that folds the sidebar, and a word that goes when it is folded. A phone's bar has none. */
+function SidebarHeader({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sidebar-header"
+      className={cn("flex items-center px-2 max-md:hidden", className)}
+      {...props}
+    />
+  )
+}
+
+function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sidebar-content"
+      className={cn(
+        "flex min-h-0 flex-1 flex-col gap-2 md:overflow-x-clip md:overflow-y-auto md:px-2 md:pt-1",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function SidebarFooter({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sidebar-footer"
+      className={cn("flex flex-col gap-0.5 px-2 max-md:hidden", className)}
+      {...props}
+    />
+  )
+}
+
+interface Place {
+  top: number
+  height: number
+  /** How far the entry's ends are from the menu's, so that the mark keeps to them while the menu folds. */
+  left: number
+  right: number
+  /** Another entry was opened, so the mark slides there; when the entry itself moves, the mark stays on it instead. */
+  slides: boolean
+}
+
+/** Where the open entry stands in the menu. It is read again whenever the menu changes its size. */
+function useMark() {
+  const menu = React.useRef<HTMLUListElement>(null)
+  const marked = React.useRef<HTMLElement>(undefined)
+  const [place, setPlace] = React.useState<Place>()
+  const read = React.useCallback(() => {
+    const open = menu.current?.querySelector<HTMLElement>("[data-slot=sidebar-menu-button][data-active]")
+    if (!menu.current || !open) {
+      marked.current = undefined
+      return setPlace(undefined)
+    }
+    const from = menu.current.getBoundingClientRect()
+    const at = open.getBoundingClientRect()
+    const next = {
+      top: at.top - from.top,
+      height: at.height,
+      left: at.left - from.left,
+      right: from.right - at.right,
+      slides: marked.current !== undefined && marked.current !== open,
+    }
+    marked.current = open
+    setPlace((now) => (now?.top === next.top && now.height === next.height && now.left === next.left && now.right === next.right ? now : next))
+  }, [])
+  React.useLayoutEffect(read)
+  React.useEffect(() => {
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(read)
+    if (menu.current) observer?.observe(menu.current)
+    return () => observer?.disconnect()
+  }, [read])
+  return { menu, place }
+}
+
+/** The entries. A mark slides to the one that is open. */
+function SidebarMenu({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"ul">) {
+  const { menu, place } = useMark()
+
+  return (
+    <ul
+      ref={menu}
+      data-slot="sidebar-menu"
+      className={cn(
+        "relative isolate flex w-full min-w-0 list-none md:flex-col md:gap-0.5",
+        className
+      )}
+      {...props}
+    >
+      {place !== undefined && (
+        <li
+          aria-hidden="true"
+          data-slot="sidebar-menu-mark"
+          data-slides={place.slides || undefined}
+          style={{ top: place.top, left: place.left, right: place.right, "--mark-height": `${place.height}px` } as React.CSSProperties}
+          className="absolute -z-10 transition-[top,left,right] duration-(--time-change) ease-(--ease-move) not-data-slides:transition-none motion-reduce:transition-none max-md:h-0.5 max-md:bg-foreground md:h-(--mark-height) md:rounded-md md:bg-(--accent-soft)"
+        />
+      )}
+      {children}
+    </ul>
+  )
+}
+
+function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
+  return (
+    <li
+      data-slot="sidebar-menu-item"
+      className={cn("relative min-w-0 max-md:flex-1", className)}
+      {...props}
+    />
+  )
+}
+
+const entry = cn(
+  "flex h-8 items-center gap-[11px] overflow-hidden rounded-md px-[11px] text-left text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground md:hover:bg-muted/60 data-active:text-foreground md:data-active:hover:bg-transparent [&_svg]:shrink-0",
+  "md:pointer-coarse:h-11 md:[&_svg]:size-4.5 max-md:h-14 max-md:flex-col max-md:justify-center max-md:gap-0.5 max-md:rounded-none max-md:px-0.5 max-md:text-[11px]"
+)
+
+/** An entry. It is low for a pointer, and as high as a finger needs on a touch screen. Give `render` a link for an entry that goes to a page. */
+function SidebarMenuButton({
+  render = <button type="button" />,
+  isActive = false,
+  className,
+  ...props
+}: React.ComponentProps<"button"> & {
+  render?: React.ReactElement<Record<string, unknown>>
+  isActive?: boolean
+}) {
+  return React.cloneElement(render, {
+    "data-slot": "sidebar-menu-button",
+    "data-active": isActive ? "" : undefined,
+    ...props,
+    className: cn(entry, "w-full", className),
+  })
+}
+
+/** Folds the sidebar and opens it again. It is as wide as the folded sidebar's icons, so that it stands under the pointer in both. Give it an icon and a name. */
+function SidebarTrigger({
+  className,
+  ...props
+}: Omit<React.ComponentProps<"button">, "onClick">) {
+  const { state, toggleSidebar } = useSidebar()
+
+  return (
+    <button
+      type="button"
+      data-slot="sidebar-trigger"
+      aria-expanded={state === "expanded"}
+      onClick={toggleSidebar}
+      className={cn(entry, "w-10 shrink-0", className)}
+      {...props}
+    />
+  )
+}
+
+/** The word of an entry: it fades when the sidebar is folded, and stays the entry's name for a screen reader. */
+function SidebarMenuWord({ className, ...props }: React.ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="sidebar-menu-word"
+      className={cn(
+        "min-w-0 truncate transition-opacity duration-(--time-change) md:group-data-[collapsible=icon]:opacity-0",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+/** A count at the end of an entry. It rides on the entry's edge, so that it ends up at the icon's corner when the sidebar is folded. */
+function SidebarMenuBadge({
+  className,
+  ...props
+}: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sidebar-menu-badge"
+      className={cn(
+        "pointer-events-none absolute flex h-4.5 min-w-4.5 items-center justify-center rounded-md bg-(--seal) px-1.25 text-[11px] font-semibold text-(--on-seal) tabular-nums select-none",
+        "max-md:top-1 max-md:left-[calc(50%+4px)] md:top-[7px] md:right-2 md:pointer-coarse:top-[13px] md:transition-[top,right] md:duration-(--time-change) md:ease-(--ease-move) md:group-data-[collapsible=icon]:-top-0.5 md:group-data-[collapsible=icon]:-right-1 motion-reduce:transition-none",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+export {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuWord,
+  SidebarProvider,
+  SidebarTrigger,
+  useSidebar,
+}

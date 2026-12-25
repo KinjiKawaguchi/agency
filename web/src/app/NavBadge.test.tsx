@@ -16,11 +16,11 @@ describe('the badge of an entry', () => {
     expect(text(render(<NavBadge count={{ status: 'known', count: 0 }} />).container)).toBeNull()
   })
 
-  it('is a mark with no number when the count cannot be read, and keeps its room in every state', () => {
+  it('is a mark with no number when the count cannot be read, and lies over the entry in every state, so that it takes no room', () => {
     const { container } = render(<NavBadge count={{ status: 'unreadable' }} />)
     expect(container.querySelector('.nav-unreadable')?.textContent).toBe('')
-    for (const count of [{ status: 'loading' }, { status: 'unreadable' }, { status: 'known', count: 0 }, { status: 'known', count: 120 }] as const) {
-      expect(render(<NavBadge count={count} />).container.querySelector('.nav-slot')).not.toBeNull()
+    for (const count of [{ status: 'loading' }, { status: 'unreadable' }, { status: 'known', count: 120 }] as const) {
+      expect(render(<NavBadge count={count} />).container.querySelector('.nav-count')).toHaveClass('absolute')
     }
   })
 

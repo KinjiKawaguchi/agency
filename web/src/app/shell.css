@@ -1,37 +1,18 @@
 /*
- * The frame: a rail of the four entries at the side from 720 px wide, a bar of them at the foot of the screen below it. Width only; a phone held wide gets the rail.
- * --tabbar-h is the height the bar takes (0 beside the rail), for what sticks to or sits over the bottom edge of the screen.
+ * The frame: the menu at the side from 720 px wide, a bar of its entries at the foot of the screen below it (the menu's own looks are in shared/ui/sidebar.tsx). Width only; a phone
+ * held wide gets the menu at the side. --tabbar-h is the height the bar takes (0 beside the menu), for what sticks to or sits over the bottom edge of the screen.
  */
 :root {
   --tabbar-h: 0px;
 }
 
-.shell {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  min-height: 100dvh;
-}
-
 .shell-body {
+  flex: 1;
   min-width: 0;
   padding-right: env(safe-area-inset-right, 0px);
 }
 
-/* The rail takes the width of the longest word of the language and the room of a count, and stays in sight while the pane scrolls. */
-.rail {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  height: 100dvh;
-  padding: 16px 8px 16px max(8px, env(safe-area-inset-left, 0px));
-  border-right: 1px solid var(--border);
-  background: var(--bg);
-}
-
-/* The seal of the claim page's heading. The frame draws no mark: the entries come first in the rail and in the bar. */
+/* The seal of the claim page's heading. The frame draws no mark, only the name. */
 .brand-seal {
   position: relative;
   width: 16px;
@@ -49,74 +30,23 @@
   background: var(--seal);
 }
 
-.mainnav {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+/* The face stands on the icons' line, and is a little wider than they are. */
+[data-slot='sidebar-footer'] .face {
+  width: 24px;
+  height: 24px;
+  margin-inline: -3px;
 }
 
-.mainnav a {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 0 8px 0 12px;
-  border-radius: var(--radius-control);
-  color: var(--ink-2);
-  font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
+/* The icon's column stands at the left, where the menu is. */
+[data-slot='sidebar-header'] .icon {
+  scale: -1 1;
 }
 
-.mainnav a:hover {
-  color: var(--ink);
-}
-
-.mainnav a[aria-current='page'] {
-  background: var(--accent-soft);
-  color: var(--ink);
-  font-weight: 650;
-}
-
-.mainnav a:focus-visible,
-.rail .me-face:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-
-.mainnav .icon {
-  flex: none;
-}
-
-.mainnav-word {
-  flex: 1;
-}
-
-/* The room of a count, kept whether or not there is one: "99+" fits, so a count coming or going moves no entry. */
-.nav-slot {
-  display: inline-flex;
-  flex: none;
-  justify-content: flex-end;
-  width: 34px;
-}
-
-.nav-count {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: var(--radius-control);
-  background: var(--seal);
-  color: var(--on-seal);
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+.nav-name {
+  font-weight: 700;
 }
 
 .nav-count.skeleton-count {
-  min-width: 20px;
   color: transparent;
   background: linear-gradient(90deg, var(--hover) 25%, var(--border) 50%, var(--hover) 75%);
   background-size: 200% 100%;
@@ -132,15 +62,6 @@
 
 .nav-unreadable::before {
   content: '!';
-}
-
-.rail .me-face {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  margin-top: auto;
-  padding: 4px 12px;
-  border-radius: var(--radius-control);
 }
 
 .shell-top {
@@ -163,61 +84,13 @@
   color: var(--ink-3);
 }
 
-/* The bar at the foot of the screen: icon above word, the count on the icon's corner. */
 @media (max-width: 719px) {
   :root {
     --tabbar-h: calc(56px + env(safe-area-inset-bottom, 0px));
   }
 
-  .shell {
-    display: block;
-  }
-
   .shell-body {
     padding-bottom: var(--tabbar-h);
-  }
-
-  .rail {
-    position: fixed;
-    inset: auto 0 0;
-    height: var(--tabbar-h);
-    padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
-    border-top: 1px solid var(--border);
-    border-right: 0;
-  }
-
-  .mainnav {
-    flex: 1;
-    flex-direction: row;
-    gap: 0;
-  }
-
-  .mainnav a {
-    flex: 1 1 0;
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-    min-width: 0;
-    min-height: 56px;
-    padding: 0 2px;
-    border-radius: 0;
-    font-size: 11px;
-  }
-
-  .mainnav a[aria-current='page'] {
-    background: none;
-    box-shadow: inset 0 2px 0 var(--ink);
-  }
-
-  .mainnav-word {
-    flex: none;
-  }
-
-  .nav-slot {
-    position: absolute;
-    top: 4px;
-    left: calc(50% + 6px);
-    width: auto;
   }
 
   .shell-top {
@@ -280,53 +153,4 @@
   line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* Beside the inbox the rail is its icons alone (the owner's mock v3): each entry's word is its name for a screen reader and its title, and a count is a mark at its corner. */
-@media (min-width: 720px) {
-  .shell:has(.desk) .rail {
-    align-items: center;
-    width: 56px;
-    padding-inline: 8px;
-  }
-
-  .shell:has(.desk) .mainnav {
-    gap: 6px;
-  }
-
-  .shell:has(.desk) .mainnav a {
-    justify-content: center;
-    width: 40px;
-    min-height: 40px;
-    padding: 0;
-    border-radius: 50%;
-  }
-
-  .shell:has(.desk) .mainnav-word {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-
-  .shell:has(.desk) .nav-slot {
-    position: absolute;
-    top: -4px;
-    right: -8px;
-    width: auto;
-  }
-
-  .shell:has(.desk) .nav-count {
-    min-width: 18px;
-    height: 18px;
-    padding: 0 5px;
-    font-size: 11px;
-  }
-
-  .shell:has(.desk) .rail .me-face {
-    align-self: center;
-    padding: 4px;
-  }
 }
