@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { cn } from 'cn'
 import { Icon } from '../../icons/Icon'
 import { Button } from './button'
 import { Spinner } from './spinner'
@@ -65,7 +66,7 @@ const FAILED = 'border-destructive-text text-destructive-text hover:text-destruc
  * A button that sends something and says how it goes: a spinner while it is sent, a tick when it is done, a red outline when it failed. (Filled with red it would be the button that removes
  * something.) It cannot be pressed twice while it is sent, and it keeps the focus. All its words lie on one another, so it is as wide as the longest and what stands beside it does not move.
  */
-export function SaveButton({ status, words, disabled, ...rest }: SaveButtonProps) {
+export function SaveButton({ status, words, disabled, className, ...rest }: SaveButtonProps) {
   const face = useFace(status)
   const faces = usePictureSlide(face)
   const word = (of: Status, picture?: ReactNode) => {
@@ -77,10 +78,9 @@ export function SaveButton({ status, words, disabled, ...rest }: SaveButtonProps
       </span>
     )
   }
-  const look = face === 'error' ? ({ variant: 'outline', className: FAILED } as const) : {}
   return (
     <>
-      <Button {...rest} {...look} disabled={disabled || status === 'pending'} focusableWhenDisabled={status === 'pending'} aria-busy={status === 'pending'}>
+      <Button {...rest} variant={face === 'error' ? 'outline' : 'default'} className={cn(face === 'error' && FAILED, className)} disabled={disabled || status === 'pending'} focusableWhenDisabled={status === 'pending'} aria-busy={status === 'pending'}>
         <span ref={faces} className="relative inline-grid">
           {word('idle')}
           {word('pending', <Spinner />)}

@@ -55,6 +55,10 @@ export const settingsScreen: Messages['settingsScreen'] = {
     toReplace: '取り替えるには、組織の鍵のノードで、次を実行します。',
     words: '24 語のリカバリーフレーズは、コマンドを実行した画面にだけ出ます。ここには出しません。',
   },
+  trial: {
+    choice: '1つを選ぶ形（試し）',
+    choiceLooks: { thumb: '白いつまみ', line: '下線', ink: '黒いつまみ', ground: '灰色の地だけ', joined: 'つながった枠', apart: '離れた丸' },
+  },
   voice: {
     unavailable: 'このブラウザは、話した言葉を文字にできません。',
     use: '声で入力',

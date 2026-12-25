@@ -85,6 +85,7 @@ npx shadcn@latest add <part>
 
 - **Where a look is changed**: first in `src/shared/ui/theme.css`, which gives shadcn's names the app's colors and corners, and in the part's own file only for what a variable cannot say. The icons are the app's (`src/icons/`), not lucide's.
 - **Motion**: a state flows into the next one, with the times of `src/theme/tokens.css`. Nothing moves when a screen opens, nobody waits for a motion to end, and nothing travels under "reduce motion".
+- **A look on trial**: when several looks of a part are worth trying, all of them are built, in `src/shared/lib/trials.ts`, and everybody sees the first. Opening the settings with `?trials=on` adds a switch there, kept in that browser, and `?trials=off` takes it away again. When one is chosen, the others and their entry are deleted.
 - **The catalogue**: `npm run catalogue` opens Storybook, with a story for each look and state of a part (`*.stories.tsx` beside it). It is for development alone: nothing of it is in the client that is built.
 
 ## Layout
