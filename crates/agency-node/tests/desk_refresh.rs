@@ -71,7 +71,12 @@ async fn the_first_pass_only_records_what_waits() {
     register(&alice, json!({})).await;
     let pass = notify_waiting(&alice.node).await.unwrap();
     assert_eq!((pass.sent, woken(&alice)), (0, 0));
-    let state = alice.node.store().desk_refresh().unwrap().expect("it is recorded");
+    let state = alice
+        .node
+        .store()
+        .desk_refresh()
+        .unwrap()
+        .expect("it is recorded");
     assert_eq!(state.waiting, vec!["acme/app/r-1".to_owned()]);
 }
 

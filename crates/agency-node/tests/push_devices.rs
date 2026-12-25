@@ -110,7 +110,9 @@ fn device_id(key: &AccountKey) -> String {
 /// An account with two devices: the first added by the terminal, the second by the first.
 async fn with_two_devices(running: &Running, account: &str) -> (AccountKey, AccountKey) {
     let (phone, laptop) = (AccountKey::generate(), AccountKey::generate());
-    add_device(&running.node, "Phone", &phone.public(), None).await.unwrap();
+    add_device(&running.node, "Phone", &phone.public(), None)
+        .await
+        .unwrap();
     change(running, account, add_op(&laptop, "Laptop"), &phone).await;
     (phone, laptop)
 }
@@ -326,7 +328,9 @@ async fn a_removal_the_roots_node_returns_drops_the_registrations_here_too() {
     common::for_bob(&alice, &memory, "r-1");
     with_web_push(&bob);
     let (laptop, phone) = (AccountKey::generate(), AccountKey::generate());
-    add_device(&bob.node, "Laptop", &laptop.public(), None).await.unwrap();
+    add_device(&bob.node, "Laptop", &laptop.public(), None)
+        .await
+        .unwrap();
     change(&bob, "bob", add_op(&phone, "Phone"), &laptop).await;
     register_token(&bob, TOKEN_HEX, Some(&device_id(&phone))).await;
     register_browser(&bob, ENDPOINT, Some(&device_id(&phone))).await;
@@ -353,7 +357,10 @@ async fn subscribe_for_devices(running: &Running, endpoint: &str, device: &str) 
         "endpoint": endpoint, "p256dh": P256DH, "auth": AUTH, "label": "Firefox",
         "device": device, "events": ["device"],
     });
-    assert_eq!(send(running, "/api/push/subscriptions", &input).await.0, 200);
+    assert_eq!(
+        send(running, "/api/push/subscriptions", &input).await.0,
+        200
+    );
 }
 
 fn sent_to(running: &Running) -> Vec<String> {
@@ -403,7 +410,10 @@ async fn stale_registrations() -> StaleRegistrations {
     )
     .unwrap();
     let (status, answer) = send(&alice, "/api/devices/changes", &json!(signed)).await;
-    assert_eq!(status, 200, "a version that was taken is not answered as failed: {answer}");
+    assert_eq!(
+        status, 200,
+        "a version that was taken is not answered as failed: {answer}"
+    );
     let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let devices = current.body.member(&id("alice")).unwrap().devices.clone();
     assert!(
@@ -429,7 +439,10 @@ async fn stale_registrations() -> StaleRegistrations {
 
 fn stored(running: &Running) -> (usize, usize) {
     let store = running.node.store();
-    (store.push_tokens().unwrap().len(), store.web_subscriptions().unwrap().len())
+    (
+        store.push_tokens().unwrap().len(),
+        store.web_subscriptions().unwrap().len(),
+    )
 }
 
 fn sent_to_browsers(running: &Running) -> Vec<String> {
@@ -456,9 +469,21 @@ async fn a_pass_sends_only_to_devices_the_orgs_list_now_also_after_a_read_of_the
     assert_eq!(send(alice, "/api/devices/requests", &asked).await.0, 200);
     notify_waiting(&alice.node).await.unwrap();
 
-    assert_eq!(sent_to(alice), [stale.laptop_token], "only the laptop's token");
-    assert_eq!(sent_to_browsers(alice), [stale.laptop_browser], "only its browser");
-    assert_eq!(stored(alice), (1, 1), "the pass dropped the phone's registrations");
+    assert_eq!(
+        sent_to(alice),
+        [stale.laptop_token],
+        "only the laptop's token"
+    );
+    assert_eq!(
+        sent_to_browsers(alice),
+        [stale.laptop_browser],
+        "only its browser"
+    );
+    assert_eq!(
+        stored(alice),
+        (1, 1),
+        "the pass dropped the phone's registrations"
+    );
 }
 
 #[tokio::test]
@@ -470,8 +495,16 @@ async fn sending_a_notice_goes_only_to_registrations_of_devices_the_orgs_list() 
         .unwrap();
 
     assert!(delivery.is_done);
-    assert_eq!(sent_to(alice), [stale.laptop_token], "only the laptop's token");
-    assert_eq!(sent_to_browsers(alice), [stale.laptop_browser], "only its browser");
+    assert_eq!(
+        sent_to(alice),
+        [stale.laptop_token],
+        "only the laptop's token"
+    );
+    assert_eq!(
+        sent_to_browsers(alice),
+        [stale.laptop_browser],
+        "only its browser"
+    );
 }
 
 #[tokio::test]
@@ -499,7 +532,15 @@ async fn a_retry_goes_only_to_registrations_of_devices_the_orgs_list() {
         .await
         .unwrap();
 
-    assert_eq!(sent_to(alice), [stale.laptop_token], "only the laptop's token");
-    assert_eq!(sent_to_browsers(alice), [stale.laptop_browser], "only its browser");
+    assert_eq!(
+        sent_to(alice),
+        [stale.laptop_token],
+        "only the laptop's token"
+    );
+    assert_eq!(
+        sent_to_browsers(alice),
+        [stale.laptop_browser],
+        "only its browser"
+    );
     assert_eq!(pass.sent, 2);
 }

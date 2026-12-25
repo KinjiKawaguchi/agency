@@ -3,9 +3,9 @@
 //! write token, and each client address gets a few tries a minute. Alice's node is behind Access.
 mod common;
 
-use agency_proto::claim::ClaimInput;
 use agency_core::claims;
 use agency_core::seats;
+use agency_proto::claim::ClaimInput;
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
 use common::access::{access_token, behind_access_with_runtime, PUBLIC_HOST};

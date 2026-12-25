@@ -275,7 +275,10 @@ fn is_inside(caller: &str) -> bool {
     };
     NETWORKS.iter().any(|network| {
         let (address, prefix) = network.split_once('/').unwrap();
-        let (network, prefix) = (bits(address.parse().unwrap()), prefix.parse::<usize>().unwrap());
+        let (network, prefix) = (
+            bits(address.parse().unwrap()),
+            prefix.parse::<usize>().unwrap(),
+        );
         let caller = bits(caller);
         caller.len() == network.len() && caller[..prefix] == network[..prefix]
     })
@@ -289,7 +292,8 @@ fn callers() -> impl Strategy<Value = Option<String>> {
         std::net::Ipv4Addr::from(address).to_string()
     });
     let v6 = (any::<u64>(), 0u32..128).prop_map(|(low, flip)| {
-        let base = u128::from("2001:db8:40::".parse::<std::net::Ipv6Addr>().unwrap()) | u128::from(low);
+        let base =
+            u128::from("2001:db8:40::".parse::<std::net::Ipv6Addr>().unwrap()) | u128::from(low);
         std::net::Ipv6Addr::from(base ^ (1 << flip)).to_string()
     });
     let mapped = any::<u8>().prop_map(|last| format!("::ffff:203.0.113.{last}"));
@@ -332,7 +336,11 @@ async fn a_call_is_admitted_exactly_when_its_caller_is_in_a_network_its_grant_na
             };
             let expected = caller.as_deref().is_some_and(is_inside);
             prop_assert_eq!(call(3), expected, "from {:?}", caller);
-            prop_assert!(call(1), "a grant that names no address admits a call from {:?}", caller);
+            prop_assert!(
+                call(1),
+                "a grant that names no address admits a call from {:?}",
+                caller
+            );
             Ok(())
         })
         .unwrap();

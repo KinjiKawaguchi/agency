@@ -86,7 +86,11 @@ async fn only_an_agent_the_teams_runtime_offers_writes() {
     }
     assert!(app.lock().unwrap().agent_messages.is_empty());
     assert!(
-        bob.node.store().agent_messages_sent(&id("acme")).unwrap().is_empty(),
+        bob.node
+            .store()
+            .agent_messages_sent(&id("acme"))
+            .unwrap()
+            .is_empty(),
         "nothing kept"
     );
 }
@@ -117,7 +121,11 @@ async fn no_agent_writes_as_or_to_a_name_the_runtime_keeps() {
     assert!(is_error && said.starts_with("Refused (400)"), "{said}");
     assert!(app.lock().unwrap().agent_messages.is_empty());
     assert!(
-        bob.node.store().agent_messages_sent(&id("acme")).unwrap().is_empty(),
+        bob.node
+            .store()
+            .agent_messages_sent(&id("acme"))
+            .unwrap()
+            .is_empty(),
         "nothing kept"
     );
 }

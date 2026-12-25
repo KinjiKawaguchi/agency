@@ -78,7 +78,11 @@ async fn the_team_node_keeps_a_reply_to_its_owners_message_and_drops_one_to_no_m
         .await
         .unwrap();
     assert_eq!((read.kept, read.dropped), (2, 1));
-    let kept = alice.node.store().conversation(&id("acme"), &id("app")).unwrap();
+    let kept = alice
+        .node
+        .store()
+        .conversation(&id("acme"), &id("app"))
+        .unwrap();
     assert!(
         matches!(&kept[0].entry, RecordEntry::Message { id, state: MessageState::Delivered, .. } if id == &message)
     );
@@ -221,7 +225,11 @@ async fn a_member_who_owns_no_team_here_reads_an_empty_feed_and_a_read_for_anoth
     );
 
     // Entries of bob's kept here (he owned the team before): still none, since he owns no team here now.
-    let kept = alice.node.store().conversation(&id("acme"), &id("app")).unwrap();
+    let kept = alice
+        .node
+        .store()
+        .conversation(&id("acme"), &id("app"))
+        .unwrap();
     let his: Vec<_> = kept
         .iter()
         .map(|one| agency_core::conversations::ConversationRecord {
@@ -254,7 +262,6 @@ async fn a_member_who_owns_no_team_here_reads_an_empty_feed_and_a_read_for_anoth
     );
 }
 
-
 #[tokio::test]
 async fn a_feed_of_a_conversation_that_cannot_be_read_is_not_an_empty_feed() {
     let (alice, bob, _memory, _phone) = remote().await;
@@ -267,4 +274,3 @@ async fn a_feed_of_a_conversation_that_cannot_be_read_is_not_an_empty_feed() {
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{text}");
     assert_eq!(std::fs::read_to_string(path).unwrap(), "{ not json");
 }
-

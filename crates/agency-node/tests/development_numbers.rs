@@ -105,7 +105,11 @@ async fn many_reads_in_a_cache_window_make_one_call_and_the_evaluation_after_the
     agency_core::evaluation::org_evaluation(&alice.node, &id("acme"), None)
         .await
         .unwrap();
-    assert_eq!(asked(&alice), 1, "the evaluation is served from what was read");
+    assert_eq!(
+        asked(&alice),
+        1,
+        "the evaluation is served from what was read"
+    );
 }
 
 /// L2: a call cancelled while the service is being read leaves the fetch going and the cache written: the next read
@@ -172,6 +176,10 @@ async fn the_node_lists_the_plugin_as_its_own_with_its_rules_when_the_owner_name
     assert_eq!(listed.id, id("agency-development-numbers"));
     assert_eq!(listed.provider, Provider::Node);
     assert_eq!(listed.keys.as_ref().unwrap().len(), 0);
-    let rules: Vec<_> = listed.rules.iter().map(|rule| rule.id.to_string()).collect();
+    let rules: Vec<_> = listed
+        .rules
+        .iter()
+        .map(|rule| rule.id.to_string())
+        .collect();
     assert_eq!(rules, ["merges-at-least", "ship-time-at-most"]);
 }

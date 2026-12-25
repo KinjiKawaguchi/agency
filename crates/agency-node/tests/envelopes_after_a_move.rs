@@ -17,7 +17,9 @@ const ELSEWHERE: &str = "http://127.0.0.1:9";
 async fn with_phone() -> (Running, AccountKey) {
     let (alice, _) = alice().await;
     let phone = AccountKey::generate();
-    add_device(&alice.node, "Phone", &phone.public(), None).await.unwrap();
+    add_device(&alice.node, "Phone", &phone.public(), None)
+        .await
+        .unwrap();
     (alice, phone)
 }
 
@@ -87,7 +89,9 @@ async fn a_version_that_only_spells_the_place_another_way_is_no_move() {
         .update_config(|config| config.url = "https://agency.example.com".into())
         .unwrap();
     let phone = AccountKey::generate();
-    add_device(&alice.node, "Phone", &phone.public(), None).await.unwrap();
+    add_device(&alice.node, "Phone", &phone.public(), None)
+        .await
+        .unwrap();
     alice.clock.advance(Duration::minutes(1));
     move_team(
         &alice.node,
@@ -198,7 +202,14 @@ async fn a_version_older_than_any_envelope_can_be_stops_the_walk_back() {
         Ok(())
     })
     .unwrap();
-    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
+    let current = alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body
+        .version;
     // Kept, and cannot be read: the version before the one the walk stops at.
     let unreadable = alice
         .data_dir()

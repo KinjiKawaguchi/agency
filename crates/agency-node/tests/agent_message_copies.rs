@@ -125,7 +125,11 @@ async fn a_message_between_two_teams_of_one_node_is_one_entry_taken() {
     add_ops(&alice);
     let message = taken(&alice, written("ops", "planner", "Deploy at noon?")).await;
 
-    let kept = alice.node.store().agent_message_copies(&id("acme")).unwrap();
+    let kept = alice
+        .node
+        .store()
+        .agent_message_copies(&id("acme"))
+        .unwrap();
     assert_eq!(kept.len(), 1);
     assert_eq!(kept[0].message.id, message);
     assert!(kept[0].taken_at.is_some());

@@ -3,9 +3,7 @@
 //! compared with what is on disk, field by field, so that a reader that returns something else of the same size
 //! fails. What a snapshot cannot hold (a retry, a runtime release that says its version) is written by hand as
 //! the release's types write it.
-use super::{
-    damaged, file_name, id, json_files, parse_file, rewrite, sorted_entries, stem,
-};
+use super::{damaged, file_name, id, json_files, parse_file, rewrite, sorted_entries, stem};
 use agency_adapters::files::DataDir;
 use agency_core::ports::{AboutStore, AuditStore, OwnOriginStore, PushStore};
 use agency_core::push_retries::Destination;

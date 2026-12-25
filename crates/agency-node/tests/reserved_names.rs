@@ -29,7 +29,14 @@ fn external(raw: &str) -> External {
 }
 
 fn version(running: &Running) -> u64 {
-    running.node.store().load_org(&acme()).unwrap().unwrap().body.version
+    running
+        .node
+        .store()
+        .load_org(&acme())
+        .unwrap()
+        .unwrap()
+        .body
+        .version
 }
 
 #[tokio::test]

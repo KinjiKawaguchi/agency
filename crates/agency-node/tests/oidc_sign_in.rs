@@ -228,14 +228,26 @@ async fn a_token_that_fails_any_check_is_refused() {
             }),
             403,
         ),
-        ("a subject that is not text", owner(|c| c["sub"] = json!(1)), 403),
-        ("a wrong audience", owner(|c| c["aud"] = json!("other")), 401),
+        (
+            "a subject that is not text",
+            owner(|c| c["sub"] = json!(1)),
+            403,
+        ),
+        (
+            "a wrong audience",
+            owner(|c| c["aud"] = json!("other")),
+            401,
+        ),
         (
             "a wrong issuer",
             owner(|c| c["iss"] = json!("https://login.example.com/other")),
             401,
         ),
-        ("an expired token", owner(|c| c["exp"] = json!(T0 - 61)), 401),
+        (
+            "an expired token",
+            owner(|c| c["exp"] = json!(T0 - 61)),
+            401,
+        ),
         (
             "a token not valid yet",
             owner(|c| c["nbf"] = json!(T0 + 61)),

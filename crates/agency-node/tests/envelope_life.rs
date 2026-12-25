@@ -15,7 +15,9 @@ use common::{alice, id, signed_answer, Running};
 async fn with_phone() -> (Running, AccountKey) {
     let (alice, _) = alice().await;
     let phone = AccountKey::generate();
-    add_device(&alice.node, "Phone", &phone.public(), None).await.unwrap();
+    add_device(&alice.node, "Phone", &phone.public(), None)
+        .await
+        .unwrap();
     (alice, phone)
 }
 
@@ -23,13 +25,19 @@ async fn with_phone() -> (Running, AccountKey) {
 async fn an_envelope_a_second_past_its_seven_days_is_refused_as_expired() {
     let (alice, phone) = with_phone().await;
     let signed = signed_answer(&alice, &phone, "r-1", "a");
-    alice.clock.advance(Duration::days(7) + Duration::seconds(1));
+    alice
+        .clock
+        .advance(Duration::days(7) + Duration::seconds(1));
 
     let refused = accept_envelope(&alice.node, &id("acme"), &id("app"), signed)
         .await
         .unwrap_err();
     assert_eq!(refused.kind, ErrorKind::BadRequest, "{refused:?}");
-    assert_eq!(refused.code, Some(RefusalCode::EnvelopeExpired), "{refused:?}");
+    assert_eq!(
+        refused.code,
+        Some(RefusalCode::EnvelopeExpired),
+        "{refused:?}"
+    );
 }
 
 #[tokio::test]

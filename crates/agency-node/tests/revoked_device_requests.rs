@@ -43,13 +43,19 @@ fn is_pending(node: &Node, key: &PublicKey) -> bool {
 #[tokio::test]
 async fn a_revoked_key_is_refused_with_its_code_and_no_request_is_kept() {
     let (alice, _) = alice().await;
-    let (removed, fresh) = (AccountKey::generate().public(), AccountKey::generate().public());
+    let (removed, fresh) = (
+        AccountKey::generate().public(),
+        AccountKey::generate().public(),
+    );
     revoke(&alice.node, std::slice::from_ref(&removed));
 
     let error = ask(&alice.node, &Caller::Owner, &removed).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
     assert_eq!(error.code, Some(RefusalCode::DeviceKeyRevoked));
-    assert!(!is_pending(&alice.node, &removed), "no pairing code is shown for it");
+    assert!(
+        !is_pending(&alice.node, &removed),
+        "no pairing code is shown for it"
+    );
 
     ask(&alice.node, &Caller::Owner, &fresh).unwrap();
     assert!(is_pending(&alice.node, &fresh), "a new key asks as before");
@@ -71,17 +77,24 @@ async fn the_client_api_answers_409_with_the_code_for_a_revoked_key() {
     let removed = AccountKey::generate();
     revoke(&alice.node, &[removed.public()]);
     let (status, refusal) = body(
-        post(&alice, "/api/devices/requests", &json!({ "label": "Laptop", "publicKey": removed.public().encoded() }))
-            .header("x-agency-token", TOKEN)
-            .send()
-            .await
-            .unwrap(),
+        post(
+            &alice,
+            "/api/devices/requests",
+            &json!({ "label": "Laptop", "publicKey": removed.public().encoded() }),
+        )
+        .header("x-agency-token", TOKEN)
+        .send()
+        .await
+        .unwrap(),
     )
     .await;
     assert_eq!(status, 409, "{refusal}");
     assert_eq!(refusal["code"], "deviceKeyRevoked");
     let words = refusal["error"].as_str().unwrap();
-    assert!(words.contains("removed from acme") && words.contains("make a new key"), "{refusal}");
+    assert!(
+        words.contains("removed from acme") && words.contains("make a new key"),
+        "{refusal}"
+    );
 }
 
 proptest! {

@@ -3,13 +3,13 @@
 mod common;
 
 use agency_core::config::{PluginConfig, PluginKeyConfig};
-use agency_core::plugins::{switch, attach, unit_plugins};
+use agency_core::plugins::{attach, switch, unit_plugins};
 use agency_proto::explanation::Part;
 use agency_proto::plugin::{Language, PluginAttachInput};
-use common::built_in_fake::Fake;
-use common::plugins::in_units;
 use common::access::behind_access_with_built_ins;
+use common::built_in_fake::Fake;
 use common::id;
+use common::plugins::in_units;
 use common::plugins::owner;
 use reqwest::Method;
 use std::sync::Arc;
@@ -38,9 +38,15 @@ async fn the_panel_of_a_built_in_plugin_has_the_nodes_words_and_what_it_read() {
         on_broken: None,
         every_seconds: Some(300),
     };
-    attach(&alice.node, &id("acme"), &id("app"), &id("agency-fake"), input)
-        .await
-        .unwrap();
+    attach(
+        &alice.node,
+        &id("acme"),
+        &id("app"),
+        &id("agency-fake"),
+        input,
+    )
+    .await
+    .unwrap();
     assert_eq!(alice.read_plugins().await, 1);
 
     let panel_in = |language| {
@@ -94,9 +100,15 @@ async fn the_unit_read_takes_the_language_from_lang_and_gives_english_for_any_ot
         on_broken: None,
         every_seconds: Some(300),
     };
-    attach(&alice.node, &id("acme"), &id("app"), &id("agency-fake"), input)
-        .await
-        .unwrap();
+    attach(
+        &alice.node,
+        &id("acme"),
+        &id("app"),
+        &id("agency-fake"),
+        input,
+    )
+    .await
+    .unwrap();
     assert_eq!(alice.read_plugins().await, 1);
     let path = "/api/orgs/acme/units/app/plugins";
     for (query, expected) in [

@@ -25,7 +25,12 @@ fn current(running: &Running) -> SignedOrg {
 /// (`put_org_in_units`), signed with alice's account key: bob's node is given it as it is, and takes the others.
 async fn take_from(alice: &Running, bob: &Running) {
     let mut version = current(bob).body.version;
-    while let Some(doc) = alice.node.store().load_org_version(&acme(), version + 1).unwrap() {
+    while let Some(doc) = alice
+        .node
+        .store()
+        .load_org_version(&acme(), version + 1)
+        .unwrap()
+    {
         if doc.body.is_in_units() && !current(bob).body.is_in_units() {
             bob.replace_kept_version(&doc);
         } else {
@@ -283,7 +288,11 @@ async fn root_holds_its_own_unit() -> Running {
         agents: 4,
     };
     unit_delegations::set_delegation(&alice.node, &acme(), delegation).unwrap();
-    assert_eq!(alice.node.config().root_node(&acme()), None, "no entry for a root's node");
+    assert_eq!(
+        alice.node.config().root_node(&acme()),
+        None,
+        "no entry for a root's node"
+    );
     alice
 }
 
@@ -312,7 +321,11 @@ async fn a_node_that_holds_the_root_judges_the_change_as_the_roots_route_does() 
     let refused = unit_changes::apply(&alice.node, &acme(), &id("dev"), &outside)
         .await
         .unwrap_err();
-    assert_eq!(refused.kind, ErrorKind::BadRequest, "outside the unit: {refused}");
+    assert_eq!(
+        refused.kind,
+        ErrorKind::BadRequest,
+        "outside the unit: {refused}"
+    );
     unit_delegations::suspend(&alice.node, &acme(), &id("dev"), true).unwrap();
     let refused = unit_changes::apply(&alice.node, &acme(), &id("dev"), &add("web"))
         .await
@@ -327,7 +340,12 @@ async fn a_node_that_holds_the_root_judges_the_change_as_the_roots_route_does() 
 async fn a_node_that_does_not_hold_the_root_and_has_no_entry_for_it_is_refused_as_before() {
     let (_, bob, _) = delegated().await;
     bob.node
-        .update_config(|config| config.trusted.iter_mut().for_each(|one| one.root_node = None))
+        .update_config(|config| {
+            config
+                .trusted
+                .iter_mut()
+                .for_each(|one| one.root_node = None)
+        })
         .unwrap();
     assert_eq!(bob.node.config().root_node(&acme()), None);
     let before = current(&bob);
@@ -336,9 +354,10 @@ async fn a_node_that_does_not_hold_the_root_and_has_no_entry_for_it_is_refused_a
         .unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Unavailable, "{refused}");
     assert!(
-        refused.to_string().contains("this node does not know where the root of org acme runs"),
+        refused
+            .to_string()
+            .contains("this node does not know where the root of org acme runs"),
         "{refused}"
     );
     assert_eq!(current(&bob), before);
 }
-

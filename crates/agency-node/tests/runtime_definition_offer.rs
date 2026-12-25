@@ -67,7 +67,10 @@ async fn every_read_of_the_view_offers_the_runtime_the_orgs_definition_the_node_
         offered: Mutex::new(vec![]),
     });
     let alice = alice_on(node("alice", spy.clone()).await, &memory);
-    assert!(spy.offered.lock().unwrap().is_empty(), "nothing before a read");
+    assert!(
+        spy.offered.lock().unwrap().is_empty(),
+        "nothing before a read"
+    );
     for read in 1..=2 {
         let (status, _) = body(
             get(&alice, "/api/orgs/acme/teams/app/view")
@@ -80,8 +83,17 @@ async fn every_read_of_the_view_offers_the_runtime_the_orgs_definition_the_node_
         assert_eq!(status, reqwest::StatusCode::OK);
         let offered = spy.offered.lock().unwrap();
         assert_eq!(offered.len(), read, "one offer for each read");
-        let held = alice.node.store().load_org(&agency_proto::Id::parse("acme").unwrap()).unwrap().unwrap();
-        assert_eq!(*offered[read - 1], held, "the definition the node holds now");
+        let held = alice
+            .node
+            .store()
+            .load_org(&agency_proto::Id::parse("acme").unwrap())
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            *offered[read - 1],
+            held,
+            "the definition the node holds now"
+        );
         assert_eq!(offered[read - 1].body.org.as_str(), "acme");
     }
 }

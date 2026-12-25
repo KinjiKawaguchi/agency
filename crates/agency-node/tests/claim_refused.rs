@@ -5,8 +5,8 @@
 //! A request that holds no sign-in learns nothing of it.
 mod common;
 
-use agency_proto::claim::ClaimInput;
 use agency_core::{claims, seats};
+use agency_proto::claim::ClaimInput;
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
 use common::access::{access_token, behind_access_with_runtime, PUBLIC_HOST};

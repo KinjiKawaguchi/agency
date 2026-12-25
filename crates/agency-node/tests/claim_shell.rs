@@ -46,19 +46,28 @@ async fn the_landing_page_answers_without_a_sign_in_and_without_the_token() {
     let running = behind_access(None).await;
     let (status, headers, body) = answer(through_tunnel(&running, "/claim")).await;
     assert_eq!(status, StatusCode::OK, "no sign-in, no redirect");
-    assert_eq!(value(&headers, "content-type"), Some("text/html; charset=utf-8"));
+    assert_eq!(
+        value(&headers, "content-type"),
+        Some("text/html; charset=utf-8")
+    );
     assert_eq!(value(&headers, "cache-control"), Some("no-store"));
     assert_eq!(value(&headers, "referrer-policy"), Some("no-referrer"));
     assert_eq!(value(&headers, "x-content-type-options"), Some("nosniff"));
     let policy = value(&headers, "content-security-policy").unwrap();
-    assert!(policy.starts_with("default-src 'none'; script-src 'sha256-"), "{policy}");
+    assert!(
+        policy.starts_with("default-src 'none'; script-src 'sha256-"),
+        "{policy}"
+    );
     assert!(policy.contains("connect-src 'none'"), "{policy}");
     assert!(policy.contains("frame-ancestors 'none'"), "{policy}");
     assert!(value(&headers, "set-cookie").is_none(), "it sets no cookie");
     assert!(!body.contains(TOKEN), "the write token stays out of it");
     assert!(!body.contains("agency-token"));
     assert!(body.contains("<script>") && body.contains("AgencyClaimLanding"));
-    assert!(!body.contains("/landing/"), "it loads no path the gateway would hold back");
+    assert!(
+        !body.contains("/landing/"),
+        "it loads no path the gateway would hold back"
+    );
     assert!(body.contains("href=\"/claim/continue\""));
 
     let head = through_tunnel(&running, "/claim").build().unwrap();
@@ -78,17 +87,32 @@ async fn the_landing_page_is_the_same_for_everyone_so_it_holds_nothing_of_the_no
     let stranger = answer(through_tunnel(&running, "/claim")).await;
     for (who, builder) in [
         ("the owner", signed_in(&running, "/claim", OWNER)),
-        ("someone else signed in", signed_in(&running, "/claim", "mallory@example.com")),
+        (
+            "someone else signed in",
+            signed_in(&running, "/claim", "mallory@example.com"),
+        ),
         ("a direct local request", request(&running, "/claim")),
-        ("with a query", through_tunnel(&running, "/claim?org=acme&code=x")),
-        ("with the token's header", through_tunnel(&running, "/claim").header("x-agency-token", TOKEN)),
+        (
+            "with a query",
+            through_tunnel(&running, "/claim?org=acme&code=x"),
+        ),
+        (
+            "with the token's header",
+            through_tunnel(&running, "/claim").header("x-agency-token", TOKEN),
+        ),
     ] {
         let seen = answer(builder).await;
-        assert_eq!(seen, stranger, "{who}: no header, cookie or body says who asked or what the node holds");
+        assert_eq!(
+            seen, stranger,
+            "{who}: no header, cookie or body says who asked or what the node holds"
+        );
     }
     let (_, headers, body) = stranger;
     for (_, header_value) in &headers {
-        assert!(!header_value.contains(OWNER) && !header_value.contains("acme"), "{header_value}");
+        assert!(
+            !header_value.contains(OWNER) && !header_value.contains("acme"),
+            "{header_value}"
+        );
     }
     for node_data in [OWNER, "acme", "r-1", TOKEN] {
         assert!(!body.contains(node_data), "{node_data}");
@@ -124,7 +148,10 @@ async fn every_other_path_and_method_is_as_before() {
 
     let (status_of_page, _, page) = answer(signed_in(&running, "/claim/continue", OWNER)).await;
     assert_eq!(status_of_page, StatusCode::OK);
-    assert!(page.contains(TOKEN), "the page behind the sign-in still carries the token");
+    assert!(
+        page.contains(TOKEN),
+        "the page behind the sign-in still carries the token"
+    );
 
     for method in ["POST", "PUT", "DELETE", "PATCH"] {
         let response = Client::new()
@@ -137,7 +164,11 @@ async fn every_other_path_and_method_is_as_before() {
             .send()
             .await
             .unwrap();
-        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED, "{method}: only reads the page");
+        assert_eq!(
+            response.status(),
+            StatusCode::METHOD_NOT_ALLOWED,
+            "{method}: only reads the page"
+        );
         let body = response.text().await.unwrap();
         assert!(!body.contains(TOKEN), "{method}");
     }
@@ -154,7 +185,15 @@ fn over_generated_paths_only_exactly_the_claim_path_is_outside_the_sign_in() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let running = runtime.block_on(behind_access(None));
     let paths = (
-        prop::sample::select(vec!["/claim", "/Claim", "/clai", "/claim/", "/", "/landing/", "/api/"]),
+        prop::sample::select(vec![
+            "/claim",
+            "/Claim",
+            "/clai",
+            "/claim/",
+            "/",
+            "/landing/",
+            "/api/",
+        ]),
         "[a-zA-Z0-9/._;~!$&'()*+,=:@-]{0,12}",
     )
         .prop_map(|(prefix, rest)| format!("{prefix}{rest}"));

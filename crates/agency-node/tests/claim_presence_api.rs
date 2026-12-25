@@ -116,7 +116,10 @@ async fn the_node_goes_on_writing_while_its_prompt_is_up() {
     assert_eq!(alice.root_keys.prompts().len(), 1, "one at a time");
     gate.send(()).unwrap();
     assert!(after_the_prompt(&alice).await.is_empty());
-    assert!(is_a_member(&alice), "signed on top of the version made meanwhile");
+    assert!(
+        is_a_member(&alice),
+        "signed on top of the version made meanwhile"
+    );
 }
 
 #[tokio::test]
@@ -149,9 +152,7 @@ async fn what_the_owner_allows_does_not_sign_a_claim_the_prompt_did_not_name() {
     let link_code = invite.link.split("code=").nth(1).unwrap().to_owned();
     let second = AccountKey::from_seed([0x72; 32]);
     let input = ClaimInput::signed(&link_code, &second, "Laptop");
-    claims::redeem(&alice.node, &input, DAVE)
-        .await
-        .unwrap();
+    claims::redeem(&alice.node, &input, DAVE).await.unwrap();
     let body = json!({ "pairingCode": second.public().pairing_code() });
     assert_eq!(
         owner(&alice, Method::POST, CONFIRM, Some(body)).await.0,
@@ -209,9 +210,7 @@ async fn a_local_confirm_never_raises_the_prompt() {
     let invite = claims::seat_invite(&alice.node, &id("acme"), id("dave"), DAVE).unwrap();
     let link_code = invite.link.split("code=").nth(1).unwrap().to_owned();
     let input = ClaimInput::signed(&link_code, &phone(), "Phone");
-    claims::redeem(&alice.node, &input, DAVE)
-        .await
-        .unwrap();
+    claims::redeem(&alice.node, &input, DAVE).await.unwrap();
     alice.root_keys.ask_presence(true);
     alice.root_keys.prompt_on_screen(true);
     let request = post(&alice, CONFIRM, &code()).header("x-agency-token", TOKEN);
@@ -235,9 +234,7 @@ async fn the_pause_after_a_no_is_the_seats_so_a_new_claim_of_it_waits_too() {
     let invite = claims::seat_invite(&alice.node, &id("acme"), id("dave"), DAVE).unwrap();
     let link_code = invite.link.split("code=").nth(1).unwrap();
     let input = ClaimInput::signed(link_code, &second, "Phone");
-    claims::redeem(&alice.node, &input, DAVE)
-        .await
-        .unwrap();
+    claims::redeem(&alice.node, &input, DAVE).await.unwrap();
     let again = json!({ "pairingCode": second.public().pairing_code() });
     let (status, answer) = owner(&alice, Method::POST, CONFIRM, Some(again)).await;
     assert_eq!(status, 202, "{answer}");

@@ -21,7 +21,8 @@ fn taken_records(alice: &Running) -> Vec<TakenRecord> {
     alice
         .node
         .store()
-        .agent_messages_taken(&id("acme"), &id("app")).unwrap()
+        .agent_messages_taken(&id("acme"), &id("app"))
+        .unwrap()
 }
 
 #[tokio::test]
@@ -29,7 +30,8 @@ async fn a_taken_id_the_store_could_not_write_leaves_one_record_that_the_next_no
     let (alice, app, bob, _) = two_teams().await;
     // The file of taken ids cannot be written: it is put in place through a temporary file of this name, and a directory
     // stands there. The file itself is not there, so it reads as holding no ids.
-    let taken_ids = agency_adapters::files::temp_path(&alice.data_dir().join("messages-taken.json"));
+    let taken_ids =
+        agency_adapters::files::temp_path(&alice.data_dir().join("messages-taken.json"));
     std::fs::create_dir(&taken_ids).unwrap();
 
     let sent = send(&bob.node, &id("acme"), review()).await.unwrap();

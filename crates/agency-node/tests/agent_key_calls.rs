@@ -314,7 +314,13 @@ async fn each_failed_check_is_answered_as_an_unauthenticated_request() {
 #[tokio::test]
 async fn a_grant_that_names_addresses_takes_calls_from_them_only() {
     let (alice, _) = team().await;
-    grant_from(&alice, "app", 1, "backend", &["203.0.113.0/24", "2001:db8::/48"]);
+    grant_from(
+        &alice,
+        "app",
+        1,
+        "backend",
+        &["203.0.113.0/24", "2001:db8::/48"],
+    );
     grant(&alice, 2, "frontend");
     let directory = |name: &str| format!("/fed/v1/teams/acme/app/agents/{name}/directory");
     let from = |seed: u8, name: &'static str, caller: Option<&'static str>| {
@@ -322,7 +328,10 @@ async fn a_grant_that_names_addresses_takes_calls_from_them_only() {
         let signed = sign(&alice, &key(seed), "GET", &target, b"");
         let alice = &alice;
         async move {
-            let tunnel: Vec<(&str, &str)> = caller.map(|ip| ("cf-connecting-ip", ip)).into_iter().collect();
+            let tunnel: Vec<(&str, &str)> = caller
+                .map(|ip| ("cf-connecting-ip", ip))
+                .into_iter()
+                .collect();
             send_with(alice, "GET", &target, b"", &signed, &tunnel).await
         }
     };
@@ -331,11 +340,23 @@ async fn a_grant_that_names_addresses_takes_calls_from_them_only() {
         let (status, said) = from(1, "backend", Some(inside)).await;
         assert_eq!(status, StatusCode::OK, "{inside}: {said}");
     }
-    assert_eq!(grants(&alice)[0].last_caller.as_deref(), Some("2001:db8:0:1::9"));
-    for outside in [Some("198.51.100.7"), Some("203.0.114.7"), Some("2001:db9::1"), None] {
+    assert_eq!(
+        grants(&alice)[0].last_caller.as_deref(),
+        Some("2001:db8:0:1::9")
+    );
+    for outside in [
+        Some("198.51.100.7"),
+        Some("203.0.114.7"),
+        Some("2001:db9::1"),
+        None,
+    ] {
         let (status, said) = from(1, "backend", outside).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{outside:?}: {said}");
-        assert_eq!(said, json!({ "error": "not found" }), "answered as an unauthenticated request");
+        assert_eq!(
+            said,
+            json!({ "error": "not found" }),
+            "answered as an unauthenticated request"
+        );
     }
     assert_eq!(
         grants(&alice)[0].last_caller.as_deref(),

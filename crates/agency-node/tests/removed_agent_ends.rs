@@ -262,14 +262,24 @@ async fn a_queued_message_stays_queued_while_the_definition_cannot_be_read() {
         .store()
         .save_agent_messages_sent(&id("acme"), &records)
         .unwrap();
-    std::fs::write(alice.data_dir().join("orgs/acme.json"), "{ not a definition").unwrap();
+    std::fs::write(
+        alice.data_dir().join("orgs/acme.json"),
+        "{ not a definition",
+    )
+    .unwrap();
     let error = retell_due(&alice.node).await.unwrap_err();
     assert!(
-        error.message.contains("orgs/acme.json of this node could not be read"),
+        error
+            .message
+            .contains("orgs/acme.json of this node could not be read"),
         "{}",
         error.message
     );
     for number in [1, 2] {
-        assert_eq!(state_of(&alice, number), (SentState::Queued, None), "{number}");
+        assert_eq!(
+            state_of(&alice, number),
+            (SentState::Queued, None),
+            "{number}"
+        );
     }
 }

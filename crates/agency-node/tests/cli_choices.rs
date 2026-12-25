@@ -255,7 +255,11 @@ fn device_reset_takes_no_answer_from_a_pipe_and_signs_when_told_yes() {
     let root = TempDir::new().unwrap();
     let dir = root.path().join("alice");
     assert!(init(&dir, "alice", &[]).status.success());
-    let org = agency(&dir, &["org-create", "--org", "acme", "--label", "Acme"], None);
+    let org = agency(
+        &dir,
+        &["org-create", "--org", "acme", "--label", "Acme"],
+        None,
+    );
     assert!(org.status.success(), "{}", text(&org.stderr));
     let cli = agency(&dir, &["device-add", "--cli"], None);
     assert!(cli.status.success(), "{}", text(&cli.stderr));
@@ -267,12 +271,24 @@ fn device_reset_takes_no_answer_from_a_pipe_and_signs_when_told_yes() {
         "it says why: {}",
         text(&piped.stdout)
     );
-    assert!(text(&piped.stdout).contains("Nothing was removed."), "{}", text(&piped.stdout));
-    assert!(text(&piped.stdout).contains("CLI"), "it lists the device: {}", text(&piped.stdout));
+    assert!(
+        text(&piped.stdout).contains("Nothing was removed."),
+        "{}",
+        text(&piped.stdout)
+    );
+    assert!(
+        text(&piped.stdout).contains("CLI"),
+        "it lists the device: {}",
+        text(&piped.stdout)
+    );
 
     let told = agency(&dir, &[&reset[..], &["--yes"]].concat(), None);
     assert!(told.status.success(), "{}", text(&told.stderr));
-    assert!(text(&told.stdout).contains("Removed the devices of alice"), "{}", text(&told.stdout));
+    assert!(
+        text(&told.stdout).contains("Removed the devices of alice"),
+        "{}",
+        text(&told.stdout)
+    );
     let again = agency(&dir, &[&reset[..], &["--yes"]].concat(), None);
     assert!(!again.status.success(), "there is nothing left to remove");
     assert!(
@@ -301,7 +317,8 @@ fn root_sign_takes_no_answer_from_a_pipe_and_lists_the_key_it_would_sign() {
         open()
             .node
             .store()
-            .load_org(&id("acme")).unwrap()
+            .load_org(&id("acme"))
+            .unwrap()
             .unwrap()
             .body
             .version

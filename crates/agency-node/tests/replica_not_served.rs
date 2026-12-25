@@ -2,6 +2,7 @@
 //! offered as the reader's to answer, since the team's node refuses every answer for it. Serving it again offers them again.
 mod common;
 
+use agency_adapters::memory::MemoryRuntimeState;
 use agency_core::push::notify_waiting;
 use agency_core::views::{refresh, refresh_now};
 use agency_proto::view::{PersonKind, PersonRole, PersonState, PersonStatus, WaitingOn};
@@ -9,7 +10,6 @@ use agency_proto::AccountKey;
 use common::{
     alice, body, device, for_bob, get, joined_bob, post, signed_answer, Running, ENVELOPES, TOKEN,
 };
-use agency_adapters::memory::MemoryRuntimeState;
 use reqwest::{Client, StatusCode};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
@@ -99,11 +99,16 @@ async fn a_served_team_offers_the_request_addressed_to_the_reader() {
 }
 
 #[tokio::test]
-async fn a_replica_that_turned_not_served_lists_nothing_answerable_and_keeps_its_view_and_says_why() {
+async fn a_replica_that_turned_not_served_lists_nothing_answerable_and_keeps_its_view_and_says_why()
+{
     let reading = bob_reading_his_request().await;
     reading.stop_serving().await;
     let snapshot = reading.snapshot().await;
-    assert_eq!(snapshot["mine"], json!([]), "the team's node refuses every answer: {snapshot}");
+    assert_eq!(
+        snapshot["mine"],
+        json!([]),
+        "the team's node refuses every answer: {snapshot}"
+    );
     assert_eq!(
         snapshot["waitingOnViewer"],
         json!([]),
@@ -115,7 +120,10 @@ async fn a_replica_that_turned_not_served_lists_nothing_answerable_and_keeps_its
         "the last view is still the copy's"
     );
     assert_eq!(snapshot["source"]["errorCode"], "notServed");
-    assert_eq!(snapshot["viewer"], "reviewer", "the name the team's node gave stays");
+    assert_eq!(
+        snapshot["viewer"], "reviewer",
+        "the name the team's node gave stays"
+    );
 }
 
 #[tokio::test]
@@ -158,7 +166,9 @@ async fn an_answer_the_team_node_refuses_is_kept_as_refused_and_a_resend_is_a_fa
 
     let (status, kept) = body(send().send().await.unwrap()).await;
     assert_eq!(status, StatusCode::ACCEPTED, "kept at once: {kept}");
-    agency_core::outbox::deliver_due(&reading.bob.node).await.unwrap();
+    agency_core::outbox::deliver_due(&reading.bob.node)
+        .await
+        .unwrap();
 
     let (_, log) = body(get(&reading.bob, "/api/decisions").send().await.unwrap()).await;
     assert_eq!(log["entries"][0]["state"]["kind"], "refused", "{log}");
@@ -169,7 +179,11 @@ async fn an_answer_the_team_node_refuses_is_kept_as_refused_and_a_resend_is_a_fa
         "{log}"
     );
     let (status, again) = body(send().send().await.unwrap()).await;
-    assert_eq!(status, StatusCode::CONFLICT, "the same envelope is told it was refused: {again}");
+    assert_eq!(
+        status,
+        StatusCode::CONFLICT,
+        "the same envelope is told it was refused: {again}"
+    );
 }
 
 async fn register_an_iphone(running: &Running) {

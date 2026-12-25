@@ -142,6 +142,12 @@ async fn a_copy_the_node_cannot_read_is_a_copy_and_the_trust_stays() {
     }
     std::fs::create_dir_all(bob.data_dir().join("orgs")).unwrap();
     std::fs::write(bob.data_dir().join("orgs/acme.json"), "{ not an org").unwrap();
-    assert!(finish_joins(&bob.node).await.is_err(), "the copy is not read");
-    assert!(is_trusted(&bob), "what the node trusts is not dropped on a copy it cannot read");
+    assert!(
+        finish_joins(&bob.node).await.is_err(),
+        "the copy is not read"
+    );
+    assert!(
+        is_trusted(&bob),
+        "what the node trusts is not dropped on a copy it cannot read"
+    );
 }

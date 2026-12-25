@@ -26,10 +26,15 @@ async fn a_team_config_json_names_is_served_only_once_the_definition_places_it_h
         alice.node.hosted(&id("acme"), &id("app")).is_none(),
         "config.json names it, and the definition places it elsewhere: not served here (agency#4219)"
     );
-    alice.clock.advance(agency_proto::clock::Duration::minutes(1));
+    alice
+        .clock
+        .advance(agency_proto::clock::Duration::minutes(1));
     move_team(&alice.node, &id("acme"), &id("app"), alice.url()).unwrap();
     assert!(misplaced_teams(&alice.node).unwrap().is_empty());
-    assert!(alice.node.hosted(&id("acme"), &id("app")).is_some(), "served from that version on, with no restart");
+    assert!(
+        alice.node.hosted(&id("acme"), &id("app")).is_some(),
+        "served from that version on, with no restart"
+    );
     let snapshot = body(
         get(&alice, "/api/orgs/acme/teams/app/view")
             .send()
@@ -44,7 +49,8 @@ async fn a_team_config_json_names_is_served_only_once_the_definition_places_it_h
         alice
             .node
             .store()
-            .load_replica(&id("acme"), &id("app")).unwrap()
+            .load_replica(&id("acme"), &id("app"))
+            .unwrap()
             .is_none(),
         "no replica of a team that runs here"
     );

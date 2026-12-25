@@ -147,12 +147,15 @@ fn hold(alice: &Running, handle: &str, change: Signed<DeviceChange>) {
 async fn a_held_device_change_signed_with_the_high_s_is_dropped_at_the_roots_signature() {
     let (alice, _) = alice().await;
     let (key, phone) = phone_key();
-    add_device(&alice.node, "iPhone", &phone, None).await.unwrap();
+    add_device(&alice.node, "iPhone", &phone, None)
+        .await
+        .unwrap();
     let devices = |alice: &Running| {
         alice
             .node
             .store()
-            .load_org(&id("acme")).unwrap()
+            .load_org(&id("acme"))
+            .unwrap()
             .unwrap()
             .body
             .member(&id("alice"))

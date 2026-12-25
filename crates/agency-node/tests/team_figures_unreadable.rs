@@ -21,11 +21,27 @@ const OBSERVATIONS: &str = "/api/orgs/acme/outcomes/observations";
 const SPOILED: &str = r#"{"kpi":"activation","value":"1"#;
 
 fn kpi(name: &str, shown: bool) -> Kpi {
-    Kpi { id: id(name), label: name.into(), kind: KpiKind::Product, unit: KpiUnit::Percent, good_when: GoodWhen::Higher, shown_to_teams: shown }
+    Kpi {
+        id: id(name),
+        label: name.into(),
+        kind: KpiKind::Product,
+        unit: KpiUnit::Percent,
+        good_when: GoodWhen::Higher,
+        shown_to_teams: shown,
+    }
 }
 
 fn plan() -> TeamPlan {
-    TeamPlan::new(Allocation { new_feature: 40, improvement: 20, maintenance: 20, debt: 15, incident: 5 }, 500)
+    TeamPlan::new(
+        Allocation {
+            new_feature: 40,
+            improvement: 20,
+            maintenance: 20,
+            debt: 15,
+            incident: 5,
+        },
+        500,
+    )
 }
 
 struct Spy {
@@ -41,28 +57,58 @@ impl PartialRuntime for Spy {
     async fn view(&self, team: &HostedTeam) -> Result<agency_proto::TeamView, RuntimeError> {
         self.inner.view(team).await
     }
-    async fn talk_setup(&self, team: &HostedTeam) -> Result<agency_core::talk_check::TalkSetup, RuntimeError> {
+    async fn talk_setup(
+        &self,
+        team: &HostedTeam,
+    ) -> Result<agency_core::talk_check::TalkSetup, RuntimeError> {
         self.inner.talk_setup(team).await
     }
-    async fn decide(&self, team: &HostedTeam, decision: agency_proto::RuntimeDecision) -> Result<(), RuntimeError> {
+    async fn decide(
+        &self,
+        team: &HostedTeam,
+        decision: agency_proto::RuntimeDecision,
+    ) -> Result<(), RuntimeError> {
         self.inner.decide(team, decision).await
     }
-    async fn token_usage(&self, team: &HostedTeam, days: u32) -> Result<agency_proto::TokenUsage, RuntimeError> {
+    async fn token_usage(
+        &self,
+        team: &HostedTeam,
+        days: u32,
+    ) -> Result<agency_proto::TokenUsage, RuntimeError> {
         self.inner.token_usage(team, days).await
     }
-    async fn activity(&self, team: &HostedTeam, since: &agency_proto::Timestamp, limit: u32) -> Result<agency_proto::activity::Activity, RuntimeError> {
+    async fn activity(
+        &self,
+        team: &HostedTeam,
+        since: &agency_proto::Timestamp,
+        limit: u32,
+    ) -> Result<agency_proto::activity::Activity, RuntimeError> {
         self.inner.activity(team, since, limit).await
     }
 }
 
 async fn enter(running: &Running, kpi: &str, value: f64) {
     let input = json!({ "kpi": kpi, "date": "2026-11-20", "value": value });
-    let (status, saved) = body(post(running, OBSERVATIONS, &input).header("x-agency-token", TOKEN).send().await.unwrap()).await;
+    let (status, saved) = body(
+        post(running, OBSERVATIONS, &input)
+            .header("x-agency-token", TOKEN)
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
     assert_eq!(status, reqwest::StatusCode::OK, "{saved}");
 }
 
 async fn read_view(running: &Running) {
-    let _ = body(get(running, "/api/orgs/acme/teams/app/view").header("x-agency-token", TOKEN).send().await.unwrap()).await;
+    let _ = body(
+        get(running, "/api/orgs/acme/teams/app/view")
+            .header("x-agency-token", TOKEN)
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
 }
 
 fn spoil_the_numbers(running: &Running) {
@@ -72,12 +118,23 @@ fn spoil_the_numbers(running: &Running) {
 }
 
 fn last_offer(spy: &Spy) -> Value {
-    serde_json::to_value(spy.offered.lock().unwrap().last().cloned().unwrap_or_default()).unwrap()
+    serde_json::to_value(
+        spy.offered
+            .lock()
+            .unwrap()
+            .last()
+            .cloned()
+            .unwrap_or_default(),
+    )
+    .unwrap()
 }
 
 async fn setup() -> (Arc<Spy>, Running) {
     let (inner, memory) = memory_runtime();
-    let spy = Arc::new(Spy { inner, offered: Mutex::new(vec![]) });
+    let spy = Arc::new(Spy {
+        inner,
+        offered: Mutex::new(vec![]),
+    });
     let alice = alice_on(node("alice", spy.clone()).await, &memory);
     plan_team(&alice.node, &id("acme"), &id("app"), Some(plan())).unwrap();
     for one in [kpi("activation", true), kpi("revenue", true)] {
@@ -95,8 +152,21 @@ async fn setup() -> (Arc<Spy>, Running) {
 #[tokio::test]
 async fn a_mark_taken_off_while_the_numbers_cannot_be_read_leaves_no_number() {
     let (spy, alice) = setup().await;
-    assert_eq!(last_offer(&spy)[1]["value"], "1350000", "the number was handed while it was marked");
-    kpis::change(&alice.node, &id("acme"), &id("revenue"), Change { shown_to_teams: Some(false), ..Change::default() }).unwrap();
+    assert_eq!(
+        last_offer(&spy)[1]["value"],
+        "1350000",
+        "the number was handed while it was marked"
+    );
+    kpis::change(
+        &alice.node,
+        &id("acme"),
+        &id("revenue"),
+        Change {
+            shown_to_teams: Some(false),
+            ..Change::default()
+        },
+    )
+    .unwrap();
     spoil_the_numbers(&alice);
     read_view(&alice).await;
     assert_eq!(
@@ -109,7 +179,14 @@ async fn a_mark_taken_off_while_the_numbers_cannot_be_read_leaves_no_number() {
 #[tokio::test]
 async fn an_aim_taken_out_while_the_numbers_cannot_be_read_leaves_the_kpi_out() {
     let (spy, alice) = setup().await;
-    kpis::unaim(&alice.node, &id("acme"), &id("app"), "app#2", &id("revenue")).unwrap();
+    kpis::unaim(
+        &alice.node,
+        &id("acme"),
+        &id("app"),
+        "app#2",
+        &id("revenue"),
+    )
+    .unwrap();
     spoil_the_numbers(&alice);
     read_view(&alice).await;
     assert_eq!(last_offer(&spy), json!([{ "kpi": "activation" }]));
