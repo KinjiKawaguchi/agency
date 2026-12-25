@@ -29,7 +29,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       await page.goto(`/talk?theme=${theme}`)
       await expect(page.getByRole('list', { name: 'Agents' })).toBeVisible()
-      await expect(page.getByText('2 new replies')).toBeAttached()
+      await expect(page.getByRole('list', { name: 'Agents' }).getByText('2 new replies')).toBeAttached()
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/talk-search-rows-${theme}-${viewport.name}.png`, animations: 'disabled' })
 

@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useApi } from '../api/context'
 import { meQuery } from '../api/queries'
 import { useWaiting } from '../desk/useWaitingCount'
@@ -15,9 +15,13 @@ import { NavBadge } from './NavBadge'
 import { entryName, type NavCount } from './navCount'
 import type { Group } from './navGroups'
 import { useEntryCounts } from './useEntryCounts'
+import { useEntryRows, type EntryRow } from './useEntryRows'
 import { useMainMenu } from './useMainMenu'
 import '../shared/ui/frame.css'
 import './shell.css'
+
+/** Loaded once something waits, with the looks of the rows, so that the first load does not carry them. The menu works without them: when they cannot be fetched, the entries and their counts stand alone. */
+const EntryRows = lazy(() => import('./EntryRows').catch(() => ({ default: () => null })))
 
 /** The width below which the entries are a bar at the foot of the screen; from it they are a menu at the side. Width only, no device check. */
 export const PHONE = '(max-width: 719px)'
@@ -27,6 +31,12 @@ function countOf(group: Group, counts: ReturnType<typeof useEntryCounts>): NavCo
   if (group.key === 'desk') return counts.inbox
   if (group.key === 'talk') return counts.talk
   return group.key === 'settings' ? counts.approvals : undefined
+}
+
+/** What waits under an entry, if it is one that has rows. */
+function rowsOf(group: Group, rows: ReturnType<typeof useEntryRows>): readonly EntryRow[] {
+  if (group.key === 'desk') return rows.inbox
+  return group.key === 'talk' ? rows.talk : []
 }
 
 function saysOf(group: Group, t: Messages): { known: (count: number) => string; unreadable: string; join?: string } {
@@ -70,7 +80,7 @@ function Fold() {
 
 /**
  * The four entries of the main menu: at the side from 720 px wide, where the person folds it to its icons, and a bar at the foot of the screen below it. An entry has its icon and its
- * word and, for the three that have one, a badge that lies over the entry, so that a count coming or going moves nothing.
+ * word and, for the three that have one, a badge that lies over the entry, so that a count coming or going moves nothing. At the side, what waits in the inbox and in talk stands under its entry.
  */
 export function MainNav() {
   const { t } = useI18n()
@@ -78,8 +88,10 @@ export function MainNav() {
   useTheme()
   const waiting = useWaiting()
   const counts = useEntryCounts()
+  const rows = useEntryRows()
   const { groups, current, pagesOf } = useMainMenu()
   const isPhone = useMediaQuery(PHONE)
+  const isOpen = useSidebar().state === 'expanded'
 
   useEffect(() => {
     document.title = waiting.status === 'known' && waiting.count > 0 ? `(${waiting.count}) ${t.app.name}` : t.app.name
@@ -97,10 +109,12 @@ export function MainNav() {
             {groups.map((group) => {
               const count = countOf(group, counts)
               const isCurrent = group === current
+              const waitingRows = isPhone ? [] : rowsOf(group, rows)
               return (
                 <SidebarMenuItem key={group.key}>
                   <SidebarMenuButton
-                    render={<Link to={pagesOf(group)[0]?.to /* shown-ok(route): a path */ ?? '/desk'} aria-current={isCurrent ? 'page' : undefined} />}
+                    // The open page is named once: by its row where that is shown, and otherwise by its entry.
+                    render={<Link to={pagesOf(group)[0]?.to /* shown-ok(route): a path */ ?? '/desk'} activeOptions={{ exact: true }} aria-current={!isCurrent ? undefined : isOpen && waitingRows.some((row) => row.isOpen) ? 'true' : 'page'} />}
                     isActive={isCurrent}
                     aria-label={nameOf(group, count, t)}
                     title={group.label(t)}
@@ -109,6 +123,11 @@ export function MainNav() {
                     <SidebarMenuWord>{group.label(t)}</SidebarMenuWord>
                   </SidebarMenuButton>
                   {count === undefined ? null : <NavBadge count={count} />}
+                  {waitingRows.length === 0 ? null : (
+                    <Suspense fallback={null}>
+                      <EntryRows label={nameOf(group, count, t) ?? group.label(t)} rows={waitingRows} />
+                    </Suspense>
+                  )}
                 </SidebarMenuItem>
               )
             })}
