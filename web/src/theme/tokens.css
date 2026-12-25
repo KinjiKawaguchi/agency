@@ -62,8 +62,61 @@
   --radius-control: 999px;
   /* What holds more than a line: panels, cards, tiles, framed notices, sheets, tooltips, blocks of code, and fields of several lines. */
   --radius-panel: 20px;
+}
+
+/*
+ * The scales: one set of steps for each kind of size. A size in a stylesheet is one of these steps, and a value between two steps takes the nearer one, or the smaller where both are as near. They are the app's
+ * layout, so an agent's page has no copy of them.
+ *
+ * Breakpoints have no token, because a custom property does not work in a media query. There are two: 720px, where the list and the page stand side by side, and 1400px, where
+ * a third column fits. A query for the narrow side ends at 719px or 1399px. What moves inside a part follows the part's own width, with a container query.
+ */
+:root {
   --page-width: 1280px;
   --gutter: 24px;
+
+  /* Space, named by its pixels: 2 and 4 inside a control, 8 and 12 between things that belong together, 16 between groups, 24 around a panel, 32 and 48 between sections. */
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+
+  /* Text: a time or a count; a quieter explanation; what is read and what is pressed; the title of a section; the heading of a screen; a figure that stands alone. Four things keep a size of their own: the approval code in large, the initials in a face, code inside a sentence, and a field on a touch screen, which stays at 16px or more (base.css). */
+  --text-note: 12px;
+  --text-support: 13px;
+  --text-body: 14px;
+  --text-title: 16px;
+  --text-heading: 20px;
+  --text-figure: 28px;
+
+  /* Line height: a heading, a row of a list, running text. */
+  --leading-heading: 1.4;
+  --leading-row: 1.5;
+  --leading-body: 1.7;
+
+  /* Weight: running text, a name or a button, a heading. */
+  --weight-normal: 400;
+  --weight-strong: 600;
+  --weight-heading: 700;
+
+  /* The height of a button and a one-line field: in a row of a list, anywhere else, and on a phone or in a form. */
+  --height-small: 32px;
+  --height-normal: 36px;
+  --height-large: 44px;
+
+  /* Layers, from the page up: a heading that stays, a menu, the talk window, a sheet, a toast. Inside a part that makes a stacking context of its own, small numbers are its own affair. */
+  --layer-header: 5;
+  --layer-menu: 20;
+  --layer-window: 25;
+  --layer-sheet: 30;
+  --layer-toast: 50;
+
+  /* The one shadow, for what floats over the page. What lies in the page is told apart by a hairline and space. */
+  --shadow-float: 0 8px 28px rgb(0 0 0 / 0.26);
 }
 
 :root[data-theme='light'] {
