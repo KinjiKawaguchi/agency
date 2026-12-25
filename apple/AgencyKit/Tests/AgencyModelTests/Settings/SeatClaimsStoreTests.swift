@@ -29,15 +29,24 @@ private final class ScriptedClaims: SeatClaimsSource, @unchecked Sendable {
     private var _link: Result<ClaimLink, Error> = .success(ClaimLink(link: "https://work.example.com/claim#c", localOnly: false))
     private var _asked: [String] = []
     private var _gate: Gate?
+    private var _listGate: Gate?
     var asked: [String] { lock.withLock { _asked } }
     func set(list: Result<[WaitingClaim], Error>) { lock.withLock { _list = list } }
     func set(confirmed: Result<ClaimConfirmation, Error>) { lock.withLock { _confirmed = confirmed } }
     func set(rejected: Error) { lock.withLock { _rejected = rejected } }
     func set(link: Result<ClaimLink, Error>) { lock.withLock { _link = link } }
     func hold(with gate: Gate) { lock.withLock { _gate = gate } }
+    /// Holds the next read of the list, which answers what was set when it was asked.
+    func holdList(with gate: Gate) { lock.withLock { _listGate = gate } }
 
     func claims() async throws -> ClaimList {
-        try lock.withLock { _asked.append("list"); return ClaimList(claims: try _list.get()) }
+        let (answer, gate) = lock.withLock {
+            _asked.append("list")
+            defer { _listGate = nil }
+            return (_list, _listGate)
+        }
+        await gate?.wait()
+        return ClaimList(claims: try answer.get())
     }
     func makeClaimLink(org: String, seat: String, email: String) async throws -> ClaimLink {
         try lock.withLock { _asked.append("link \(org) \(seat) \(email)"); return try _link.get() }
@@ -209,6 +218,21 @@ struct SeatClaimsStoreTests {
         source.set(list: .success([]))
         await store.refresh()
         #expect(members.reads == 1)
+    }
+
+    @Test("an older read that finishes after a newer one does not replace it")
+    func olderRead() async {
+        let (store, _) = store()
+        let gate = Gate()
+        source.set(list: .success([claim()]))
+        source.holdList(with: gate)
+        let older = Task { await store.refresh() }
+        while source.asked.isEmpty { await Task.yield() }
+        source.set(list: .success([claim(code: "8765-4321")]))
+        await store.refresh()
+        await gate.open()
+        await older.value
+        #expect(store.waiting == [claim(code: "8765-4321")])
     }
 
     @Test("the claims are read again while the node has its prompt up, and no longer once it has not")
