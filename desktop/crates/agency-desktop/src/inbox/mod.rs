@@ -44,7 +44,7 @@ use decide::KEY_CONTEXT;
 use desktop_client::{
     ClientIdentity, DevelopmentTransport, ReadClient, Result, inbox::InboxSnapshot,
 };
-use desktop_decide::{Confirmation, KeptStore, NoKeptStore};
+use desktop_decide::{Confirmation, KeptStore, Listing, NoKeptStore};
 use desktop_inbox::{
     AccountKey, Decisions, Detail, Inbox, ItemKey, List, SignInScreen, Step, unsettled,
 };
