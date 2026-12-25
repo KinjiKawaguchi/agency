@@ -112,7 +112,8 @@ struct ShownPlanRowTests {
     func runsAndRequests() throws {
         let runs = [BackgroundRun(id: "r1", text: "tests", step: "b", from: at(110)), BackgroundRun(id: "r2", step: "b", from: at(60), to: at(63))]
         let shown = plan([step("a", .doing, steps: [step("b", .doing)])], runs: runs, requests: [StepRequest(id: "r-9", step: "b")])
-        let inner = try #require(stepsOf(stepsOf(shown.rows).first?.steps ?? []).first)
+        let outer = try #require(stepsOf(shown.rows).first)
+        let inner = try #require(stepsOf(outer.steps).first)
         #expect(inner.runs == [ShownRun(id: "r1", text: "tests", isRunning: true, duration: minutes(10)), ShownRun(id: "r2", text: nil, isRunning: false, duration: minutes(3))])
         #expect(inner.requests == ["r-9"])
         #expect(shown.runs == [])

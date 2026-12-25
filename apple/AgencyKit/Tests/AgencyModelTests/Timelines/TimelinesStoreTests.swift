@@ -34,10 +34,10 @@ struct TimelinesStoreTests {
     func states() async {
         source.queue(.success(answer()))
         let store = TimelinesStore(source: source)
-        #expect(store.body(of: app) == .loading)
+        #expect(store.reading(of: app) == .loading)
         await store.refresh(app)
-        #expect(store.body(of: app) == .answer(answer(), refreshFailure: nil))
-        #expect(store.body(of: TimelinesStore.Team(org: "acme", team: "web")) == .loading, "another team is not read")
+        #expect(store.reading(of: app) == .complete(answer()))
+        #expect(store.reading(of: TimelinesStore.Team(org: "acme", team: "web")) == .loading, "another team is not read")
     }
 
     @Test("a node that does not list the capability has none, and one that lists it later is read")
@@ -46,23 +46,23 @@ struct TimelinesStoreTests {
         source.queue(.success(answer()))
         let store = TimelinesStore(source: source)
         await store.refresh(app)
-        #expect(store.body(of: app) == .absent)
+        #expect(store.reading(of: app) == nil)
         source.set(capabilities: ["timelines"])
         await store.refresh(app)
-        #expect(store.body(of: app) == .answer(answer(), refreshFailure: nil))
+        #expect(store.reading(of: app) == .complete(answer()))
     }
 
     @Test("a first read that fails says so until a read answers", arguments: [403, 404, 503])
-    func failed(status: Int) async {
+    func refusedOrDown(status: Int) async {
         source.queue(.failure(NodeError.http(status: status, message: "no")), .success(answer()))
         let store = TimelinesStore(source: source)
         await store.refresh(app)
-        guard case .failed = store.body(of: app) else {
-            Issue.record("not failed: \(store.body(of: app))")
+        guard case .some(.unreadable) = store.reading(of: app) else {
+            Issue.record("not unreadable: \(String(describing: store.reading(of: app)))")
             return
         }
         await store.reload(app)
-        #expect(store.body(of: app) == .answer(answer(), refreshFailure: nil))
+        #expect(store.reading(of: app) == .complete(answer()))
     }
 
     @Test("a read that fails after an answer keeps it, and says that reading again failed")
@@ -71,13 +71,13 @@ struct TimelinesStoreTests {
         let store = TimelinesStore(source: source)
         await store.refresh(app)
         await store.refresh(app)
-        guard case .answer(let held, let why) = store.body(of: app) else {
-            Issue.record("not an answer: \(store.body(of: app))")
+        guard case .some(.complete(let held, let why)) = store.reading(of: app) else {
+            Issue.record("not an answer: \(String(describing: store.reading(of: app)))")
             return
         }
         #expect(held == answer() && why != nil)
         await store.refresh(app)
-        #expect(store.body(of: app) == .answer(answer(agents: ["builder", "reviewer"]), refreshFailure: nil))
+        #expect(store.reading(of: app) == .complete(answer(agents: ["builder", "reviewer"])))
     }
 
     @Test("an answer about another team is not this team's")
@@ -85,7 +85,7 @@ struct TimelinesStoreTests {
         source.queue(.success(answer(team: "web")))
         let store = TimelinesStore(source: source)
         await store.refresh(app)
-        #expect(store.body(of: app) == .failed(Ja.AgentTimelines.failed))
+        #expect(store.reading(of: app) == .unreadable(failures: [ReadFailure(why: Ja.AgentTimelines.failed)]))
     }
 
     @Test("a read that was cancelled says nothing")
@@ -94,6 +94,6 @@ struct TimelinesStoreTests {
         let store = TimelinesStore(source: source)
         await store.refresh(app)
         await store.refresh(app)
-        #expect(store.body(of: app) == .answer(answer(), refreshFailure: nil))
+        #expect(store.reading(of: app) == .complete(answer()))
     }
 }
