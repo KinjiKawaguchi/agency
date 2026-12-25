@@ -18,6 +18,13 @@ describe('who may be offered to approve a held change from this browser', () => 
     expect(leastCustodyFor({ kind: 'setTalkCustody' })).toBe('hardware')
   })
 
+  it('asks the hardware for a weekly budget, which the node refuses a browser unless it is made lower', () => {
+    expect(leastCustodyFor({ kind: 'setUnitBudget' })).toBe('hardware')
+    expect(leastCustodyFor({ kind: 'clearUnitBudget' })).toBe('hardware')
+    expect(approvalOfferOf(ON, { kind: 'setUnitBudget' }, 'browser')).toBe('needsHardware')
+    expect(approvalOfferOf(ON, { kind: 'clearUnitBudget' }, 'browser')).toBe('needsHardware')
+  })
+
   it('offers no kind no device approves, nor one this page does not know', () => {
     expect(leastCustodyFor({ kind: 'unitChange' })).toBeUndefined()
     expect(leastCustodyFor({ kind: 'addKpi' })).toBeUndefined()
