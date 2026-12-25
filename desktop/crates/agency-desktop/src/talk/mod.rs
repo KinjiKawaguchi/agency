@@ -167,8 +167,8 @@ impl TalkView {
             this.refresh(cx);
         });
         let gone = cx.subscribe(&view, |_, _, _: &SignInGone, cx| cx.emit(SignInGone));
-        let add = cx.subscribe(&view, |_, _, _: &crate::pair::AddThisApp, cx| {
-            cx.emit(crate::pair::AddThisApp)
+        let add = cx.subscribe(&view, |_, _, add: &crate::pair::AddThisApp, cx| {
+            cx.emit(add.clone())
         });
         self.open = Some((place, view, [back, gone, add]));
         cx.notify();

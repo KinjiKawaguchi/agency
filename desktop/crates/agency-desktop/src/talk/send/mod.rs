@@ -288,7 +288,7 @@ impl ComposerView {
                             .text_color(cx.theme().muted_foreground)
                             .child(Prose::new(words.pairing_entry_talk())),
                     )
-                    .child(self.add_button(cx));
+                    .child(self.add_button(None, cx));
             }
             return row.child(
                 div()
@@ -313,7 +313,10 @@ impl ComposerView {
         if let Some(failure) = self.sending.failure() {
             let offers_page = *failure == Failure::Unposted(Unposted::DeviceNotAccepted);
             return row
-                .when(offers_page, |el| el.child(self.add_button(cx)))
+                .when(offers_page, |el| {
+                    let refused_by = self.target.as_ref().map(|target| target.org.clone());
+                    el.child(self.add_button(refused_by, cx))
+                })
                 .child(self.write_again_button(cx));
         }
         let is_busy = self.sending.is_signing() || self.sending.is_posting();
@@ -332,13 +335,17 @@ impl ComposerView {
         )
     }
 
-    /// Opens the page where this app asks to be added.
-    fn add_button(&self, cx: &mut Context<Self>) -> Button {
+    /// Opens the page where this app asks to be added, for the org that did not take its device when there is one.
+    fn add_button(&self, refused_by: Option<Id>, cx: &mut Context<Self>) -> Button {
         Button::new("composer-add")
             .debug_selector(|| "composer-add".into())
             .primary()
             .label(self.words.pairing_ask())
-            .on_click(cx.listener(|_, _, _, cx| cx.emit(AddThisApp)))
+            .on_click(cx.listener(move |_, _, _, cx| {
+                cx.emit(AddThisApp {
+                    refused_by: refused_by.clone(),
+                });
+            }))
     }
 
     fn write_again_button(&self, cx: &mut Context<Self>) -> Button {

@@ -1,3 +1,4 @@
+mod awaited_tests;
 mod signing_tests;
 
 use super::FrameView;
@@ -396,12 +397,16 @@ impl Harness<'_> {
     }
 
     fn ask_for_the_page_from_the_inbox(&mut self) {
-        self.inbox.update(self.visual, |_, cx| cx.emit(AddThisApp));
+        self.inbox.update(self.visual, |_, cx| {
+            cx.emit(AddThisApp { refused_by: None })
+        });
         self.visual.run_until_parked();
     }
 
     fn ask_for_the_page_from_talk(&mut self) {
-        self.talk.update(self.visual, |_, cx| cx.emit(AddThisApp));
+        self.talk.update(self.visual, |_, cx| {
+            cx.emit(AddThisApp { refused_by: None })
+        });
         self.visual.run_until_parked();
     }
 }

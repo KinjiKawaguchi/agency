@@ -5,7 +5,7 @@
 use super::InboxView;
 use super::confirm::Signing;
 use crate::pair::AddThisApp;
-use agency_proto::{Envelope, EnvelopeId, Signed};
+use agency_proto::{Envelope, EnvelopeId, Id, Signed};
 use desktop_client::decision_log::LoggedState;
 use desktop_components::Prose;
 use desktop_decide::{Deciding, Draft, Notice, SendKind, Stage};
@@ -133,7 +133,7 @@ impl InboxView {
                         )),
                 )
             })
-            .children(self.notice_line(deciding, cx))
+            .children(self.notice_line(&detail.row.key, deciding, cx))
             .child(self.where_it_signs(cx, |this, cx| this.buttons(detail, draft, is_held, cx)))
     }
 
@@ -376,7 +376,12 @@ impl InboxView {
 
     /// Why the last send made nothing, when it is to be said. Where the request's org does not list this app, the button that
     /// opens the page for it stands under the reason; a box with no key has that button in the place of its own.
-    fn notice_line(&self, deciding: &Deciding, cx: &mut Context<Self>) -> Option<Div> {
+    fn notice_line(
+        &self,
+        key: &ItemKey,
+        deciding: &Deciding,
+        cx: &mut Context<Self>,
+    ) -> Option<Div> {
         let Stage::Reviewing {
             notice: Some(notice),
         } = deciding.stage()
@@ -398,17 +403,23 @@ impl InboxView {
                         .text_color(crate::colors::attention_text(cx.theme()))
                         .child(Prose::new(words)),
                 )
-                .when(offers_page, |el| el.child(self.add_button(cx))),
+                .when(offers_page, |el| {
+                    el.child(self.add_button(Id::parse(&key.org().org).ok(), cx))
+                }),
         )
     }
 
-    /// Opens the page where this app asks to be added.
-    fn add_button(&self, cx: &mut Context<Self>) -> Button {
+    /// Opens the page where this app asks to be added, for the org that did not take its device when there is one.
+    fn add_button(&self, refused_by: Option<Id>, cx: &mut Context<Self>) -> Button {
         Button::new("decide-add")
             .debug_selector(|| "decide-add".into())
             .primary()
             .label(self.words.pairing_ask())
-            .on_click(cx.listener(|_, _, _, cx| cx.emit(AddThisApp)))
+            .on_click(cx.listener(move |_, _, _, cx| {
+                cx.emit(AddThisApp {
+                    refused_by: refused_by.clone(),
+                });
+            }))
     }
 
     /// The key is there and the app is not added: what to do, with the button that opens the page for it.
@@ -424,7 +435,7 @@ impl InboxView {
             .bg(cx.theme().muted)
             .whitespace_normal()
             .child(Prose::new(self.words.pairing_entry_decide()))
-            .child(self.add_button(cx))
+            .child(self.add_button(None, cx))
     }
 
     fn cannot_sign(&self, cx: &Context<Self>) -> Div {

@@ -7,6 +7,7 @@ use super::decide_tests::{
 };
 use super::tests::{Harness, start};
 use crate::pair::{AddThisApp, SigningLost};
+use agency_proto::Id;
 use desktop_decide::{Deciding, NoDocument, NotPrepared, Notice, Outcome, SendFailure, Stage};
 use desktop_words::Words;
 use gpui::TestAppContext;
@@ -321,12 +322,12 @@ fn a_decision_refused_for_the_app_offers_the_page_in_its_box_and_leaves_the_key_
 ) {
     let (mut app, rig) = confirming(cx, "because");
     let told = losses(&mut app);
-    let pages = Arc::new(AtomicUsize::new(0));
-    let counted = pages.clone();
+    let pages = Arc::new(Mutex::new(Vec::new()));
+    let kept = pages.clone();
     let view = app.view.clone();
     app.visual.update(|_, cx| {
-        cx.subscribe(&view, move |_, _: &AddThisApp, _| {
-            counted.fetch_add(1, Ordering::SeqCst);
+        cx.subscribe(&view, move |_, add: &AddThisApp, _| {
+            kept.lock().unwrap().push(add.refused_by.clone());
         })
         .detach();
     });
@@ -341,7 +342,12 @@ fn a_decision_refused_for_the_app_offers_the_page_in_its_box_and_leaves_the_key_
     assert!(app.shows("decide-notice") && app.shows("decide-primary"));
     assert_eq!(draft(&mut app).text, "because");
     app.click("decide-add");
-    assert_eq!(pages.load(Ordering::SeqCst), 1);
+    let refused_by = Some(Id::parse("acme").unwrap());
+    assert_eq!(
+        *pages.lock().unwrap(),
+        [refused_by],
+        "the page is wanted for that org"
+    );
     set_signing(&mut app, ready);
     assert_eq!(stage(&mut app), Stage::Reviewing { notice: None });
     assert_eq!(draft(&mut app).text, "because");
