@@ -1,6 +1,7 @@
 //! An agent's timeline (docs/protocol.md, "Timeline"): the changes a node takes, how it folds them, and what it
 //! gives a reader. Time comes from the caller.
 mod fold;
+pub mod intake;
 mod limits;
 mod read;
 mod state;
@@ -8,7 +9,7 @@ mod tree;
 
 use agency_proto::clock::OffsetDateTime;
 use agency_proto::timeline::{AgentTimeline, TimelineBatch, TimelineChange, TimelineOp};
-use state::{millis, Held, Millis, AHEAD, DAY};
+use state::{millis, Held, Millis, AHEAD, DAY, UNHEARD};
 
 pub use state::TimelineRecord;
 
@@ -22,6 +23,7 @@ impl TimelineRecord {
         looks_secret: impl Fn(&str) -> bool,
     ) -> Self {
         let now = millis(now);
+        self.heard = now;
         for change in batch.read().flatten() {
             if let Ok(change) = change.taken(&looks_secret) {
                 self.hold(&batch.session, change, now);
@@ -42,6 +44,24 @@ impl TimelineRecord {
 
     pub fn is_empty(&self) -> bool {
         self.sessions.is_empty()
+    }
+
+    /// Whether nothing is left to keep: no change, step or run, no id of a step that left that is still
+    /// remembered, and nothing heard of for a day.
+    pub fn holds_nothing(&self, now: OffsetDateTime) -> bool {
+        let now = millis(now);
+        self.sessions.values().all(|session| {
+            session.pending.is_empty()
+                && session.kept.steps.is_empty()
+                && session.kept.runs.is_empty()
+                && !session.remembers(now)
+                && session.shown_last.is_none_or(|at| at < now - DAY)
+        })
+    }
+
+    /// Whether no batch has come for so long that the record goes, whatever it holds.
+    pub fn is_abandoned(&self, now: OffsetDateTime) -> bool {
+        millis(now) - self.heard >= UNHEARD
     }
 
     fn hold(&mut self, session: &str, change: TimelineChange, now: Millis) {

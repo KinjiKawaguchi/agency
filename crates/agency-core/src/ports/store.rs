@@ -8,6 +8,7 @@ use crate::invites::InviteRecord;
 use crate::outbox::Parcel;
 use crate::peer_about::PeerAbout;
 use crate::releases::ReleaseBook;
+use crate::timeline::TimelineRecord;
 use crate::views::Replica;
 use crate::web_push::WebSubscription;
 use agency_proto::applied_decisions::AppliedDecision;
@@ -469,6 +470,46 @@ pub trait PluginStore {
     fn save_kpi_sources(&self, sources: &crate::plugins::KpiSources) -> Result<()>;
 }
 
+/// The timelines of the agents of the teams this node runs (`timeline`), one record for each agent.
+pub trait TimelineStore {
+    /// None when nothing is kept of the agent, and an error when something is kept that cannot be read, which is
+    /// never written over.
+    fn timeline(&self, org: &Id, team: &Id, agent: &str) -> Result<Option<TimelineRecord>>;
+    fn save_timeline(
+        &self,
+        org: &Id,
+        team: &Id,
+        agent: &str,
+        record: &TimelineRecord,
+    ) -> Result<()>;
+    /// Takes it away; none kept is no error.
+    fn remove_timeline(&self, org: &Id, team: &Id, agent: &str) -> Result<()>;
+    /// The agents of a team something is kept of. A file that cannot be read is told of and stops nothing.
+    fn timeline_agents(&self, org: &Id, team: &Id) -> Result<TimelineAgents>;
+    /// How many agents of a team something is kept of, those of files that cannot be read among them.
+    fn timeline_count(&self, org: &Id, team: &Id) -> Result<usize>;
+    /// The teams something is kept of. An org's folder that cannot be listed is told of and stops nothing.
+    fn timeline_teams(&self) -> Result<TimelineTeams>;
+}
+
+/// The teams timelines are kept of.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TimelineTeams {
+    /// The teams that can be listed, each with its org.
+    pub teams: Vec<(Id, Id)>,
+    /// Why each of the other orgs' folders cannot be listed.
+    pub unreadable: Vec<String>,
+}
+
+/// What is kept of the agents of one team.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TimelineAgents {
+    /// The agents whose files can be read, by name.
+    pub names: Vec<String>,
+    /// Why each of the other files cannot be read.
+    pub unreadable: Vec<String>,
+}
+
 pub trait Store:
     ConfigStore
     + OrgStore
@@ -493,6 +534,7 @@ pub trait Store:
     + GuestStore
     + AuditStore
     + PluginStore
+    + TimelineStore
     + Send
     + Sync
 {
@@ -522,6 +564,7 @@ impl<
             + GuestStore
             + AuditStore
             + PluginStore
+            + TimelineStore
             + Send
             + Sync,
     > Store for T

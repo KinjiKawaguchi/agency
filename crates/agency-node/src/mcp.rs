@@ -18,6 +18,7 @@ mod page_template;
 mod request_page;
 mod send;
 mod skill;
+mod timeline;
 mod tools;
 pub mod unit_figures;
 
@@ -27,6 +28,7 @@ pub use node_calls::{
     may_have_been_taken, was_not_sent, Answer, LoopbackNode, NodeCalls, REVIEW_TIMEOUT,
 };
 pub use send::{checked_text, send_message, Outcome};
+pub use timeline::send_timeline;
 
 use crate::page_check::PageCheck;
 use agency_proto::Id;
