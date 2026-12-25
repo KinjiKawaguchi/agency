@@ -25,7 +25,8 @@ async fn invite_join_replica_and_signed_decision() {
     assert!(alice
         .node
         .store()
-        .load_org(&id("acme")).unwrap()
+        .load_org(&id("acme"))
+        .unwrap()
         .unwrap()
         .body
         .member(&id("bob"))
@@ -35,7 +36,8 @@ async fn invite_join_replica_and_signed_decision() {
     let replica: Replica = bob
         .node
         .store()
-        .load_replica(&id("acme"), &id("app")).unwrap()
+        .load_replica(&id("acme"), &id("app"))
+        .unwrap()
         .unwrap();
     assert_eq!(replica.error, None);
     assert_eq!(replica.view.unwrap().requests[0].id, "r-1");
@@ -90,7 +92,8 @@ async fn decisions_wait_while_the_team_node_sleeps_and_arrive_after() {
     let replica: Replica = bob
         .node
         .store()
-        .load_replica(&id("acme"), &id("app")).unwrap()
+        .load_replica(&id("acme"), &id("app"))
+        .unwrap()
         .unwrap_or_default();
     assert!(
         replica.error.is_some(),
@@ -144,7 +147,8 @@ async fn refuses_strangers_tampering_reused_invites_and_fake_nodes() {
     assert!(carol
         .node
         .store()
-        .load_replica(&id("acme"), &id("app")).unwrap()
+        .load_replica(&id("acme"), &id("app"))
+        .unwrap()
         .is_none());
     let mut request = http.get(format!("{}/fed/v1/teams/acme/app/view", alice.url()));
     let auth = sign_read(
@@ -214,7 +218,14 @@ async fn refuses_strangers_tampering_reused_invites_and_fake_nodes() {
         .unwrap();
     assert_eq!(response.status(), 404);
     assert_eq!(
-        alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.label,
+        alice
+            .node
+            .store()
+            .load_org(&id("acme"))
+            .unwrap()
+            .unwrap()
+            .body
+            .label,
         "Acme"
     );
 }

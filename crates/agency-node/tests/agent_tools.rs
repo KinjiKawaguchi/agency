@@ -276,7 +276,12 @@ async fn a_request_with_a_page_at_its_bounds_reaches_the_runtime_with_its_fallba
     // The page at its bound in characters of three bytes each: far beyond the Client API's 64 KiB.
     let html = "頁".repeat(agency_proto::page::limits::HTML);
     let fallback = "A chart of the spread at 10% and at 25%.";
-    let (status, said) = ask(&alice, "backend", with_page(json!({ "html": html, "fallback": fallback }))).await;
+    let (status, said) = ask(
+        &alice,
+        "backend",
+        with_page(json!({ "html": html, "fallback": fallback })),
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "{said}");
     let kept = memory.lock().unwrap().asked.clone();
     let page = kept[0].explanation.as_ref().unwrap().page.as_ref().unwrap();
@@ -1013,7 +1018,10 @@ async fn an_inbox_and_a_reply_stop_at_a_conversation_that_cannot_be_read() {
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{said}");
     let reply = json!({ "inReplyTo": EnvelopeId::from_bytes([1; 16]).as_str(), "text": "Yes." });
     let (status, said) = send(&alice, "backend", "talk-reply", reply).await;
-    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "no such message would be a lie: {said}");
+    assert_eq!(
+        status,
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "no such message would be a lie: {said}"
+    );
     assert_eq!(std::fs::read_to_string(path).unwrap(), "{ not json");
 }
-

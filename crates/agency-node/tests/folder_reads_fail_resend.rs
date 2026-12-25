@@ -57,7 +57,13 @@ fn carols_decision(alice: &Running, laptop: &AccountKey) -> Signed<Envelope> {
         account: id("carol"),
         at: alice.node.now_text(),
     };
-    Signed::sign(agency_proto::Kind::Envelope, body, laptop.public().device_id(), laptop).unwrap()
+    Signed::sign(
+        agency_proto::Kind::Envelope,
+        body,
+        laptop.public().device_id(),
+        laptop,
+    )
+    .unwrap()
 }
 
 async fn decide(alice: &Running, envelope: &Signed<Envelope>) -> (u16, serde_json::Value) {
@@ -93,7 +99,16 @@ async fn a_hosted_member_is_not_removed_when_the_guests_cannot_be_read() {
         .node
         .update_config(|config| config.teams.iter_mut().for_each(|team| team.people.clear()))
         .unwrap();
-    let version = || alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
+    let version = || {
+        alice
+            .node
+            .store()
+            .load_org(&id("acme"))
+            .unwrap()
+            .unwrap()
+            .body
+            .version
+    };
     let before = version();
     break_folder(&alice, "guests");
     let error = remove_member(&alice.node, &id("acme"), &id("carol")).unwrap_err();

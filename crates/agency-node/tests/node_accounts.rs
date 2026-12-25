@@ -241,7 +241,9 @@ async fn the_owner_of_a_team_here_is_not_made_a_node_account_and_one_elsewhere_i
         .member(&id("bob"))
         .is_some_and(|bob| !bob.is_node()));
     assert!(
-        orgs::teams_owned_by_node_accounts(&alice.node).unwrap().is_empty(),
+        orgs::teams_owned_by_node_accounts(&alice.node)
+            .unwrap()
+            .is_empty(),
         "a person owning a team is no warning"
     );
 

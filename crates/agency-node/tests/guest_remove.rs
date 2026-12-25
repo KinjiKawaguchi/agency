@@ -94,11 +94,19 @@ async fn ending_a_guests_access_drops_what_the_node_kept_and_keeps_the_decision_
     assert_eq!(doc.body.version, before + 1, "one version");
     assert!(doc.body.member(&id("carol")).is_none());
     assert!(doc.body.revoked.contains(&laptop.public()));
-    assert!(guests::admit(&alice.node, CAROL).unwrap().is_none(), "no sign-in");
+    assert!(
+        guests::admit(&alice.node, CAROL).unwrap().is_none(),
+        "no sign-in"
+    );
     assert!(alice.node.store().guest(CAROL).unwrap().is_none());
     assert!(alice.node.store().push_tokens().unwrap().is_empty());
     assert!(
-        alice.node.store().guest_notified(&carol_ref()).unwrap().is_none(),
+        alice
+            .node
+            .store()
+            .guest_notified(&carol_ref())
+            .unwrap()
+            .is_none(),
         "the list of requests told of is gone too"
     );
     assert_eq!(

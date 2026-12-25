@@ -84,7 +84,8 @@ fn replica(alice: &Running) -> Replica {
     alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("far")).unwrap()
+        .load_replica(&id("acme"), &id("far"))
+        .unwrap()
         .unwrap()
 }
 

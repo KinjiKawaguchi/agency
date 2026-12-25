@@ -19,17 +19,31 @@ use std::sync::{Arc, Mutex};
 
 const ELSEWHERE: &str = "http://127.0.0.1:9";
 
-async fn with_phone() -> (Running, Arc<Mutex<agency_adapters::memory::MemoryRuntimeState>>, AccountKey) {
+async fn with_phone() -> (
+    Running,
+    Arc<Mutex<agency_adapters::memory::MemoryRuntimeState>>,
+    AccountKey,
+) {
     let (alice, memory) = alice().await;
     let phone = AccountKey::generate();
-    add_device(&alice.node, "Phone", &phone.public(), None).await.unwrap();
+    add_device(&alice.node, "Phone", &phone.public(), None)
+        .await
+        .unwrap();
     (alice, memory, phone)
 }
 
-async fn lagging_behind(place: &str) -> (Running, Arc<Mutex<agency_adapters::memory::MemoryRuntimeState>>, AccountKey) {
+async fn lagging_behind(
+    place: &str,
+) -> (
+    Running,
+    Arc<Mutex<agency_adapters::memory::MemoryRuntimeState>>,
+    AccountKey,
+) {
     let (alice, memory) = common::alice_placed_elsewhere(place).await;
     let phone = AccountKey::generate();
-    add_device(&alice.node, "Phone", &phone.public(), None).await.unwrap();
+    add_device(&alice.node, "Phone", &phone.public(), None)
+        .await
+        .unwrap();
     (alice, memory, phone)
 }
 
@@ -48,7 +62,10 @@ async fn an_envelope_made_after_the_team_moved_away_is_refused_and_applies_nothi
     assert_eq!(refused.kind, ErrorKind::Conflict, "{refused:?}");
     assert_eq!(refused.code, Some(RefusalCode::TeamMovedAway));
     assert!(refused.message.contains(ELSEWHERE), "{refused:?}");
-    assert!(memory.lock().unwrap().applied.is_empty(), "nothing was applied");
+    assert!(
+        memory.lock().unwrap().applied.is_empty(),
+        "nothing was applied"
+    );
     assert!(!alice.node.store().is_applied(&envelope_id).unwrap());
 }
 
@@ -69,7 +86,10 @@ async fn the_refusal_is_a_409_naming_the_origin_on_the_nodes_route() {
     .unwrap();
     let (status, said) = common::body(response).await;
     assert_eq!(status, 409, "{said}");
-    assert!(said["error"].as_str().unwrap().contains(ELSEWHERE), "{said}");
+    assert!(
+        said["error"].as_str().unwrap().contains(ELSEWHERE),
+        "{said}"
+    );
 }
 
 #[tokio::test]
@@ -140,10 +160,21 @@ async fn a_move_away_from_the_first_origin_is_refused_after_many_renames() {
     let refused = accept_envelope(&alice.node, &id("acme"), &id("app"), envelope)
         .await
         .unwrap_err();
-    assert_eq!(refused.code, Some(RefusalCode::TeamMovedAway), "{refused:?}");
-    assert!(memory.lock().unwrap().applied.is_empty(), "nothing was applied");
     assert_eq!(
-        alice.node.team_moved_to(&id("acme"), &id("app")).unwrap().as_deref(),
+        refused.code,
+        Some(RefusalCode::TeamMovedAway),
+        "{refused:?}"
+    );
+    assert!(
+        memory.lock().unwrap().applied.is_empty(),
+        "nothing was applied"
+    );
+    assert_eq!(
+        alice
+            .node
+            .team_moved_to(&id("acme"), &id("app"))
+            .unwrap()
+            .as_deref(),
         Some(ELSEWHERE)
     );
 }

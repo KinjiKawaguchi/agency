@@ -270,7 +270,11 @@ async fn a_node_that_was_not_read_is_asked_and_what_it_says_is_checked_and_made_
         let alice = alice_with_ext(&url, None).await;
         let (_, answer) = org_tickets(&alice).await;
         assert_eq!(reason_of(&answer, "ext"), NODE_WRONG, "{what}");
-        assert_eq!(code_of(&answer, "ext").as_deref(), Some("badAnswer"), "{what}");
+        assert_eq!(
+            code_of(&answer, "ext").as_deref(),
+            Some("badAnswer"),
+            "{what}"
+        );
     }
 }
 

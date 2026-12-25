@@ -35,8 +35,13 @@ async fn with_file_device() -> (Running, Memory, AccountKey) {
 /// Adds a device of alice's that states `custody`, signed by her account key, and signs what the root holds for it.
 async fn add_kept(alice: &Running, key: &AccountKey, custody: Custody) {
     let now = agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap();
-    let device = agency_proto::Device::new(key.public().device_id(), "Phone".into(), key.public(), now.clone())
-        .with_custody(custody);
+    let device = agency_proto::Device::new(
+        key.public().device_id(),
+        "Phone".into(),
+        key.public(),
+        now.clone(),
+    )
+    .with_custody(custody);
     let change = agency_proto::DeviceChange {
         org: id("acme"),
         account: id("alice"),
@@ -45,7 +50,13 @@ async fn add_kept(alice: &Running, key: &AccountKey, custody: Custody) {
         },
         at: now,
     };
-    let signed = Signed::sign(agency_proto::Kind::Device, change, id("alice"), alice.node.key()).unwrap();
+    let signed = Signed::sign(
+        agency_proto::Kind::Device,
+        change,
+        id("alice"),
+        alice.node.key(),
+    )
+    .unwrap();
     agency_core::devices::submit_device_change(&alice.node, signed)
         .await
         .unwrap();
@@ -62,7 +73,10 @@ async fn add_kept(alice: &Running, key: &AccountKey, custody: Custody) {
     alice.root_keys.ask_presence(false);
 }
 
-async fn sent(alice: &Running, signed: Signed<agency_proto::Envelope>) -> agency_core::Result<Accepted> {
+async fn sent(
+    alice: &Running,
+    signed: Signed<agency_proto::Envelope>,
+) -> agency_core::Result<Accepted> {
     accept_envelope(&alice.node, &id("acme"), &id("app"), signed).await
 }
 
@@ -99,7 +113,12 @@ async fn an_answer_in_words_from_a_hardware_key_is_taken() {
     let (alice, memory) = alice().await;
     let phone = AccountKey::generate();
     add_kept(&alice, &phone, Custody::Hardware).await;
-    let signed = sign_answer(&alice, &phone, "r-1", words("Yes, and ship it on Friday", None));
+    let signed = sign_answer(
+        &alice,
+        &phone,
+        "r-1",
+        words("Yes, and ship it on Friday", None),
+    );
     assert_eq!(sent(&alice, signed).await.unwrap(), Accepted::Applied);
     let applied = memory.lock().unwrap().applied.clone();
     assert_eq!(applied[0].payload.text, "Yes, and ship it on Friday");
@@ -108,14 +127,22 @@ async fn an_answer_in_words_from_a_hardware_key_is_taken() {
 /// Who may answer in words is the definition's (agency#2824, agency#4219): a node's own `talk` that lets browsers
 /// write is not read, so a browser stays refused while the definition sets nothing.
 #[tokio::test]
-async fn a_browser_answers_in_words_only_where_the_definition_takes_browsers_never_by_a_local_setting() {
+async fn a_browser_answers_in_words_only_where_the_definition_takes_browsers_never_by_a_local_setting(
+) {
     let (alice, memory) = alice().await;
     let browser = AccountKey::generate();
     add_kept(&alice, &browser, Custody::Browser).await;
-    let refused = sent(&alice, sign_answer(&alice, &browser, "r-1", words("Not yet", None)))
-        .await
-        .unwrap_err();
-    assert_eq!(refused.message, refusal::CUSTODY, "hardware only by default");
+    let refused = sent(
+        &alice,
+        sign_answer(&alice, &browser, "r-1", words("Not yet", None)),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(
+        refused.message,
+        refusal::CUSTODY,
+        "hardware only by default"
+    );
     alice
         .node
         .update_config(|config| {
@@ -123,10 +150,17 @@ async fn a_browser_answers_in_words_only_where_the_definition_takes_browsers_nev
             config.teams[0] = team.with_talk_custody(vec![Custody::Hardware, Custody::Browser]);
         })
         .unwrap();
-    let refused = sent(&alice, sign_answer(&alice, &browser, "r-1", words("Not yet", None)))
-        .await
-        .unwrap_err();
-    assert_eq!(refused.message, refusal::CUSTODY, "config.json does not widen it");
+    let refused = sent(
+        &alice,
+        sign_answer(&alice, &browser, "r-1", words("Not yet", None)),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(
+        refused.message,
+        refusal::CUSTODY,
+        "config.json does not widen it"
+    );
     assert!(memory.lock().unwrap().applied.is_empty());
 }
 
@@ -142,13 +176,21 @@ async fn a_local_talk_setting_wrong_or_empty_is_not_read() {
             config.teams[0] = team.with_talk_custody(vec![]);
         })
         .unwrap();
-    let taken = sent(&alice, sign_answer(&alice, &phone, "r-1", words("Yes", None))).await;
+    let taken = sent(
+        &alice,
+        sign_answer(&alice, &phone, "r-1", words("Yes", None)),
+    )
+    .await;
     assert_eq!(taken.unwrap(), Accepted::Applied);
     assert_eq!(memory.lock().unwrap().applied.len(), 1);
 }
 
 /// A judgement of the pending decision `app#7` that alice's device `key` signs.
-fn sign_judgement(alice: &Running, key: &AccountKey, payload: Payload) -> Signed<agency_proto::Envelope> {
+fn sign_judgement(
+    alice: &Running,
+    key: &AccountKey,
+    payload: Payload,
+) -> Signed<agency_proto::Envelope> {
     let envelope = agency_proto::Envelope {
         id: agency_proto::EnvelopeId::from_bytes([0x7d; 16]),
         kind: EnvelopeKind::Judge,
@@ -159,22 +201,41 @@ fn sign_judgement(alice: &Running, key: &AccountKey, payload: Payload) -> Signed
         account: alice.node.account(),
         at: alice.node.now_text(),
     };
-    Signed::sign(agency_proto::Kind::Envelope, envelope, key.public().device_id(), key).unwrap()
+    Signed::sign(
+        agency_proto::Kind::Envelope,
+        envelope,
+        key.public().device_id(),
+        key,
+    )
+    .unwrap()
 }
 
 fn wait_for_judgement(memory: &Memory) {
-    memory.lock().unwrap().pending.push(("app#7".into(), "Merge it?".into()));
+    memory
+        .lock()
+        .unwrap()
+        .pending
+        .push(("app#7".into(), "Merge it?".into()));
 }
 
 #[tokio::test]
 async fn a_judgement_in_words_from_a_file_key_is_refused_with_a_messages_words() {
-    for payload in [words("Approve it, and do this next", None), words("Approve it", Some("a")), words(" ", Some("a"))] {
+    for payload in [
+        words("Approve it, and do this next", None),
+        words("Approve it", Some("a")),
+        words(" ", Some("a")),
+    ] {
         let (alice, memory, cli) = with_file_device().await;
         wait_for_judgement(&memory);
-        let refused = sent(&alice, sign_judgement(&alice, &cli, payload.clone())).await.unwrap_err();
+        let refused = sent(&alice, sign_judgement(&alice, &cli, payload.clone()))
+            .await
+            .unwrap_err();
         assert_eq!(refused.kind, ErrorKind::Forbidden, "{payload:?}");
         assert_eq!(refused.message, refusal::CUSTODY, "{payload:?}");
-        assert!(memory.lock().unwrap().applied.is_empty(), "the runtime is not handed it: {payload:?}");
+        assert!(
+            memory.lock().unwrap().applied.is_empty(),
+            "the runtime is not handed it: {payload:?}"
+        );
     }
 }
 
@@ -197,7 +258,10 @@ async fn a_judgement_in_words_from_a_hardware_key_is_taken() {
     add_kept(&alice, &phone, Custody::Hardware).await;
     let signed = sign_judgement(&alice, &phone, words("Approve it, and do this next", None));
     assert_eq!(sent(&alice, signed).await.unwrap(), Accepted::Applied);
-    assert_eq!(memory.lock().unwrap().applied[0].payload.text, "Approve it, and do this next");
+    assert_eq!(
+        memory.lock().unwrap().applied[0].payload.text,
+        "Approve it, and do this next"
+    );
 }
 
 /// A request `r-9` with options, raised at 08:00, as an agent's `ask` puts one in the team's view.

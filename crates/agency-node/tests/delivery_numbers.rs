@@ -61,8 +61,12 @@ fn set_up(alice: Running) -> Running {
         .update_config(|config| {
             let app = config.teams.remove(0);
             let lib = HostedTeam::new(id("acme"), id("lib"), id("alice"), app.runtime.clone());
-            config.teams.push(app.with_delivery(vec!["acme/app".into()]));
-            config.teams.push(lib.with_delivery(vec!["acme/lib".into()]));
+            config
+                .teams
+                .push(app.with_delivery(vec!["acme/app".into()]));
+            config
+                .teams
+                .push(lib.with_delivery(vec!["acme/lib".into()]));
         })
         .unwrap();
     let here = json!({ "node": alice.url() });
@@ -86,7 +90,11 @@ fn set_up(alice: Running) -> Running {
 /// The repositories of every read the delivery source was asked for.
 fn asked(alice: &Running) -> Vec<Vec<String>> {
     let state = alice.delivery.0.lock().unwrap();
-    state.asked.iter().map(|(site, _)| site.repos.clone()).collect()
+    state
+        .asked
+        .iter()
+        .map(|(site, _)| site.repos.clone())
+        .collect()
 }
 
 async fn days(alice: &Running, kept: &KeptFacts, unit: &str) -> DeliveryDays {
@@ -114,7 +122,10 @@ async fn the_open_issues_are_those_of_the_units_own_repositories_now() {
     counts(&alice, 5, 2);
     let read = team(&alice, &KeptFacts::default(), "app").await;
     assert_eq!(read.today.as_str(), "2026-11-24");
-    assert_eq!(read.issues, Issues::Counted(OpenIssues { open: 5, older: 2 }));
+    assert_eq!(
+        read.issues,
+        Issues::Counted(OpenIssues { open: 5, older: 2 })
+    );
     let state = alice.delivery.0.lock().unwrap();
     let asked: Vec<_> = state
         .issues_asked
@@ -134,7 +145,10 @@ async fn many_reads_in_a_cache_window_count_the_issues_once() {
     let kept = KeptFacts::default();
     for _ in 0..3 {
         let read = team(&alice, &kept, "app").await;
-        assert_eq!(read.issues, Issues::Counted(OpenIssues { open: 5, older: 2 }));
+        assert_eq!(
+            read.issues,
+            Issues::Counted(OpenIssues { open: 5, older: 2 })
+        );
     }
     assert_eq!(alice.delivery.0.lock().unwrap().issues_asked.len(), 1);
 }
@@ -198,8 +212,14 @@ async fn the_waits_are_those_of_the_units_own_record_and_never_of_a_team_below_i
     };
     let date = Date::parse("2026-11-23").unwrap();
     assert_eq!(of("app"), [DayWait { date, wait }]);
-    assert!(of("product").is_empty(), "a unit without a team has none of those below");
-    assert!(of("web").is_empty(), "a team that runs elsewhere keeps its record there");
+    assert!(
+        of("product").is_empty(),
+        "a unit without a team has none of those below"
+    );
+    assert!(
+        of("web").is_empty(),
+        "a team that runs elsewhere keeps its record there"
+    );
 }
 
 #[tokio::test]
@@ -224,7 +244,11 @@ async fn a_unit_reads_its_own_team_and_never_one_below_it() {
     assert_eq!(found[0].date.as_str(), "2026-10-25");
     assert_eq!(found[29].date.as_str(), "2026-11-23");
     assert_eq!(found[29].new_features_merged, 1);
-    assert_eq!(asked(&alice), [["acme/app"]], "lib is below app and not read");
+    assert_eq!(
+        asked(&alice),
+        [["acme/app"]],
+        "lib is below app and not read"
+    );
 }
 
 #[tokio::test]
@@ -233,7 +257,10 @@ async fn a_unit_with_no_team_here_reads_nothing_whatever_is_below_it() {
     let kept = KeptFacts::default();
     assert_eq!(days(&alice, &kept, "product").await, DeliveryDays::NoTeam);
     assert_eq!(days(&alice, &kept, "ops").await, DeliveryDays::NoTeam);
-    assert_eq!(days(&alice, &kept, "web").await, DeliveryDays::OnAnotherNode);
+    assert_eq!(
+        days(&alice, &kept, "web").await,
+        DeliveryDays::OnAnotherNode
+    );
     assert!(days_of(&alice.node, &kept, &id("acme"), &id("nowhere"))
         .await
         .is_err());
@@ -349,7 +376,8 @@ async fn a_kpi_linked_to_an_output_takes_the_finished_days_of_the_units_team() {
     let attached = "/api/orgs/acme/units/app/plugins/agency-delivery";
     let every = json!({ "everySeconds": 300 });
     call(&alice, Method::PUT, attached, Some(every)).await;
-    let link = json!({ "unit": "app", "plugin": "agency-delivery", "output": "new-features-merged" });
+    let link =
+        json!({ "unit": "app", "plugin": "agency-delivery", "output": "new-features-merged" });
     let source = "/api/orgs/acme/kpis/features/source";
     call(&alice, Method::PUT, source, Some(link)).await;
     assert_eq!(alice.read_plugins().await, 1);

@@ -61,6 +61,7 @@ ALSO_RULES = (
     # The scripts the protocol crate's mutants run (mutation-client-protocol.yml): a rule above gave each its own areas.
     (('scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants_unjudged.py', 'scripts/ci/mutants_open.py', 'scripts/ci/rust-items/**'), ('mutation-client-protocol',),
      "a script the protocol crate's mutants run: they run (a survivor stops the merge)"),
+    (('scripts/ci/rust-items/**',), ('rust',), 'a Rust program of the checks: the format check of the Rust files reads it'),
     # The crates of the desktop with Kani harnesses (kani-groups.json, which test_kani_groups.py holds to this rule) and the desktop's dependencies.
     (('desktop/crates/desktop-decide/**', 'desktop/Cargo.toml', 'desktop/Cargo.lock'), ('kani',),
      'a desktop crate with Kani harnesses, or its dependencies: its proofs run'),
@@ -190,6 +191,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
 
     # Scripts.
     (('scripts/check-bindings.sh',), ('rust', 'repo'), 'compares the generated bindings with the Rust types'),
+    (('scripts/check-format.sh',), ('rust', 'repo'), 'the format check of the Rust files'),
     (('scripts/ci/nextest-retry.sh', 'scripts/ci/nextest_flaky.py', 'scripts/ci/rust_test_parts.py', '.config/nextest.toml'), ('rust', 'repo'),
      'the test runner of Rust on Linux (nextest), its settings and the parts it runs in'),
     (('scripts/ci/cargo-test-retry.sh', 'scripts/ci/flaky-summary.sh'), ('rust', 'web', 'repo', 'macos'), 'the test runners of Rust (on Linux and on macOS) and web'),

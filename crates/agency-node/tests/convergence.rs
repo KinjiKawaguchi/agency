@@ -4,12 +4,12 @@
 mod common;
 
 use agency_core::about::of_node;
+use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::convergence::{CAP_REACHED, KEPT_FOR, MAX_READS, NOT_KNOWN, NO_ANSWER};
-use agency_core::peer_about::PeerAbout;
+use agency_core::orgs;
 use agency_core::outbox::deliver_due;
 use agency_core::peer_about::refresh;
-use agency_core::orgs;
-use agency_core::config::{HostedTeam, RuntimeCommand};
+use agency_core::peer_about::PeerAbout;
 use agency_proto::clock::Duration;
 use agency_proto::org::TeamPlace;
 use agency_proto::runtime::Describe;
@@ -71,7 +71,13 @@ async fn bob_running_web(alice: &Running) -> Running {
     deliver_due(&alice.node).await.unwrap();
     let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert_eq!(
-        bob.node.store().load_org(&id("acme")).unwrap().unwrap().body.version,
+        bob.node
+            .store()
+            .load_org(&id("acme"))
+            .unwrap()
+            .unwrap()
+            .body
+            .version,
         doc.body.version,
         "bob's node took the version that placed web on it"
     );
@@ -91,7 +97,14 @@ async fn the_home_node_says_its_version_when_it_took_it_and_each_teams_state() {
     )
     .unwrap();
     let answer = convergence(&alice).await;
-    let version = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
+    let version = alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body
+        .version;
     assert_eq!(answer["org"], "acme");
     assert_eq!(answer["newest"], json!({ "version": version, "since": T0 }));
     let home = &answer["nodes"][0];
@@ -136,7 +149,10 @@ async fn the_time_a_version_was_taken_is_the_first_time_it_was_kept() {
     let store = alice.node.store();
     let org = id("acme");
     assert_eq!(
-        store.version_taken(&org, doc.body.version).unwrap().as_deref(),
+        store
+            .version_taken(&org, doc.body.version)
+            .unwrap()
+            .as_deref(),
         Some(T0)
     );
     assert_eq!(
@@ -146,7 +162,8 @@ async fn the_time_a_version_was_taken_is_the_first_time_it_was_kept() {
 }
 
 #[tokio::test]
-async fn a_node_that_holds_an_older_version_for_more_than_ten_minutes_is_late_until_it_takes_the_newest() {
+async fn a_node_that_holds_an_older_version_for_more_than_ten_minutes_is_late_until_it_takes_the_newest(
+) {
     let (alice, memory) = alice().await;
     memory.lock().unwrap().node_writes.description = Some(Ok(described()));
     let mut bob = bob_running_web(&alice).await;
@@ -165,7 +182,14 @@ async fn a_node_that_holds_an_older_version_for_more_than_ten_minutes_is_late_un
     agency_core::teams::set_label(&alice.node, &id("acme"), &id("app"), "App 2".into()).unwrap();
     deliver_due(&alice.node).await.unwrap();
     bob.start().await;
-    let newest = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
+    let newest = alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body
+        .version;
 
     let advance = |by: Duration| {
         // Both clocks move, so that bob's node takes alice's signed reads as made now.
@@ -177,7 +201,10 @@ async fn a_node_that_holds_an_older_version_for_more_than_ten_minutes_is_late_un
     assert_eq!(answer["newest"]["version"], newest);
     let bob_entry = entry(&answer, &bob.url());
     assert_eq!(bob_entry["version"], newest - 1, "{answer}");
-    assert_eq!(bob_entry["isLate"], false, "ten minutes is not more than ten");
+    assert_eq!(
+        bob_entry["isLate"], false,
+        "ten minutes is not more than ten"
+    );
 
     advance(Duration::seconds(1));
     let answer = convergence(&alice).await;
@@ -253,7 +280,12 @@ async fn a_refresh_reads_at_most_the_cap_of_nodes_and_the_one_past_it_is_not_ask
     for at in 0..=MAX_READS {
         let origin = counting_node(reads.clone()).await;
         let team = format!("t{at}");
-        orgs::add_team(&alice.node, &id("acme"), TeamPlace::new(id(&team), &team, origin.clone())).unwrap();
+        orgs::add_team(
+            &alice.node,
+            &id("acme"),
+            TeamPlace::new(id(&team), &team, origin.clone()),
+        )
+        .unwrap();
         let now = alice.node.now_text();
         let about = PeerAbout {
             about: Some(of_node(&origin)),
@@ -263,7 +295,11 @@ async fn a_refresh_reads_at_most_the_cap_of_nodes_and_the_one_past_it_is_not_ask
         };
         kept.insert(origin, about);
     }
-    alice.node.store().save_peer_abouts(&id("acme"), &kept).unwrap();
+    alice
+        .node
+        .store()
+        .save_peer_abouts(&id("acme"), &kept)
+        .unwrap();
 
     let answer = convergence(&alice).await;
     assert_eq!(reads.load(Ordering::SeqCst), MAX_READS, "{answer}");
@@ -281,7 +317,12 @@ async fn an_answer_is_given_again_until_it_is_kept_for_its_time_and_then_read_an
     let (alice, _memory) = alice().await;
     let reads = Arc::new(AtomicUsize::new(0));
     let origin = counting_node(reads.clone()).await;
-    orgs::add_team(&alice.node, &id("acme"), TeamPlace::new(id("t"), "t", origin.clone())).unwrap();
+    orgs::add_team(
+        &alice.node,
+        &id("acme"),
+        TeamPlace::new(id("t"), "t", origin.clone()),
+    )
+    .unwrap();
     let now = alice.node.now_text();
     let mut kept = alice.node.store().peer_abouts(&id("acme")).unwrap();
     kept.insert(
@@ -293,14 +334,30 @@ async fn an_answer_is_given_again_until_it_is_kept_for_its_time_and_then_read_an
             ..PeerAbout::default()
         },
     );
-    alice.node.store().save_peer_abouts(&id("acme"), &kept).unwrap();
+    alice
+        .node
+        .store()
+        .save_peer_abouts(&id("acme"), &kept)
+        .unwrap();
 
     convergence(&alice).await;
-    assert_eq!(reads.load(Ordering::SeqCst), 1, "the first answer reads the node");
+    assert_eq!(
+        reads.load(Ordering::SeqCst),
+        1,
+        "the first answer reads the node"
+    );
     alice.clock.advance(KEPT_FOR - Duration::seconds(1));
     convergence(&alice).await;
-    assert_eq!(reads.load(Ordering::SeqCst), 1, "a second before its time is up, the kept answer is given again");
+    assert_eq!(
+        reads.load(Ordering::SeqCst),
+        1,
+        "a second before its time is up, the kept answer is given again"
+    );
     alice.clock.advance(Duration::seconds(1));
     convergence(&alice).await;
-    assert_eq!(reads.load(Ordering::SeqCst), 2, "once it has been kept for its time, the node is read again");
+    assert_eq!(
+        reads.load(Ordering::SeqCst),
+        2,
+        "once it has been kept for its time, the node is read again"
+    );
 }

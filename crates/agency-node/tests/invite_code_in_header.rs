@@ -39,8 +39,13 @@ async fn the_header_carries_the_code_and_the_query_does_while_its_day_has_not_pa
     let code = code_of(&invite(&alice.node, &acme(), None, Role::Member).unwrap());
     assert_eq!(read(&alice, Some(&code), None).await, StatusCode::OK);
     assert_eq!(read(&alice, None, Some(&code)).await, StatusCode::OK);
-    assert!(read(&alice, None, None).await.is_client_error(), "no code, no signature");
-    assert!(read(&alice, Some("another-code"), None).await.is_client_error());
+    assert!(
+        read(&alice, None, None).await.is_client_error(),
+        "no code, no signature"
+    );
+    assert!(read(&alice, Some("another-code"), None)
+        .await
+        .is_client_error());
 }
 
 #[tokio::test]
@@ -48,8 +53,14 @@ async fn the_header_is_the_code_when_both_are_given() {
     let (alice, _) = alice().await;
     let code = code_of(&invite(&alice.node, &acme(), None, Role::Member).unwrap());
     let refused = read(&alice, Some("another-code"), Some(&code)).await;
-    assert!(refused.is_client_error(), "the query does not make up for a wrong header: {refused}");
-    assert_eq!(read(&alice, Some(&code), Some("another-code")).await, StatusCode::OK);
+    assert!(
+        refused.is_client_error(),
+        "the query does not make up for a wrong header: {refused}"
+    );
+    assert_eq!(
+        read(&alice, Some(&code), Some("another-code")).await,
+        StatusCode::OK
+    );
 }
 
 #[tokio::test]
@@ -59,7 +70,11 @@ async fn after_its_day_the_query_is_not_read_and_the_header_is() {
     let before = until - alice.node.now() - Duration::seconds(1);
     alice.clock.advance(before);
     let code = code_of(&invite(&alice.node, &acme(), None, Role::Member).unwrap());
-    assert_eq!(read(&alice, None, Some(&code)).await, StatusCode::OK, "the last second");
+    assert_eq!(
+        read(&alice, None, Some(&code)).await,
+        StatusCode::OK,
+        "the last second"
+    );
     alice.clock.advance(Duration::seconds(1));
     let refused = read(&alice, None, Some(&code)).await;
     assert!(refused.is_client_error(), "on the day: {refused}");
@@ -79,7 +94,10 @@ async fn a_join_that_fails_says_nothing_of_the_url_or_the_code() {
         ..Invite::parse(&link).unwrap()
     }
     .to_link();
-    let said = join(&bob.node, &elsewhere, |_| true).await.unwrap_err().to_string();
+    let said = join(&bob.node, &elsewhere, |_| true)
+        .await
+        .unwrap_err()
+        .to_string();
     assert!(said.contains("did not return the org definition"), "{said}");
     for secret in [code_of(&link), "/fed/v1".into(), "code=".into()] {
         assert!(!said.contains(&secret), "{secret:?} is in {said:?}");

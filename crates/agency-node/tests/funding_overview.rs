@@ -261,7 +261,13 @@ async fn the_home_nodes_own_source_and_a_peers_source_of_one_account_are_the_sam
     bob.node
         .update_config(|config| config.federation.funding_readers.push(reader))
         .unwrap();
-    let definition = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body;
+    let definition = alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body;
     refresh(&alice.node, &definition).await.unwrap();
 
     let answer = overview(&alice).await;
@@ -395,12 +401,22 @@ async fn a_node_is_not_asked_while_what_was_kept_of_it_cannot_be_read() {
     let reads = Arc::new(AtomicUsize::new(0));
     let origin = fake_node(&[], reads.clone()).await;
     place_on(&home, "acme", "far", &origin, true);
-    std::fs::write(home.data_dir().join("about").join("acme.json"), "{ not an about").unwrap();
+    std::fs::write(
+        home.data_dir().join("about").join("acme.json"),
+        "{ not an about",
+    )
+    .unwrap();
 
     let answer = overview(&home).await;
     let shown = states(&answer);
     assert_eq!(shown[&origin]["state"], "unreachable", "{answer}");
-    assert!(shown[&origin]["reason"].as_str().unwrap().contains("about/acme.json"), "{answer}");
+    assert!(
+        shown[&origin]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("about/acme.json"),
+        "{answer}"
+    );
     assert_eq!(shown[&origin]["code"], "notAsked");
     assert_eq!(reads.load(Ordering::SeqCst), 0, "the node was not read");
 }

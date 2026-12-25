@@ -49,7 +49,14 @@ async fn a_link_to_another_org_with_the_same_id_changes_nothing() {
 #[tokio::test]
 async fn a_node_that_only_trusts_an_id_joins_only_that_org() {
     let (alice, _) = alice().await;
-    let root = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.root;
+    let root = alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body
+        .root;
     let fingerprint = root.public_key.fingerprint();
 
     let host = node("carol", memory_runtime().0).await;

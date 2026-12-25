@@ -76,13 +76,19 @@ async fn budgets_and_targets_within_the_ceiling_are_marked_by_the_roots_node() {
     let (said, is_error) = figures(&server, stated).await;
     assert!(!is_error, "{said}");
     let marked = current(&alice);
-    assert!(said.contains(&format!("version {}", marked.body.version)), "{said}");
+    assert!(
+        said.contains(&format!("version {}", marked.body.version)),
+        "{said}"
+    );
     assert_eq!(marked.unit, Some(id("dev")));
     assert_eq!(marked.note.as_deref(), Some("alice asked"));
     let web = marked.body.units().find(|one| one.id == id("web")).unwrap();
     assert_eq!(web.weekly_budget_usd, Some(300));
     let target = &marked.body.targets_of(&id("web"))[0];
-    assert_eq!((target.value.as_str(), target.by.as_str()), ("41.5", "2027-03-31"));
+    assert_eq!(
+        (target.value.as_str(), target.by.as_str()),
+        ("41.5", "2027-03-31")
+    );
     assert_eq!(current(&bob), marked, "kept on the agent's node");
 
     let taken = json!({
@@ -92,7 +98,11 @@ async fn budgets_and_targets_within_the_ceiling_are_marked_by_the_roots_node() {
     let (said, is_error) = figures(&server, taken).await;
     assert!(!is_error, "{said}");
     let cleared = current(&alice);
-    let web = cleared.body.units().find(|one| one.id == id("web")).unwrap();
+    let web = cleared
+        .body
+        .units()
+        .find(|one| one.id == id("web"))
+        .unwrap();
     assert_eq!(web.weekly_budget_usd, None);
     assert!(cleared.body.targets_of(&id("web")).is_empty());
 }
@@ -101,9 +111,16 @@ async fn budgets_and_targets_within_the_ceiling_are_marked_by_the_roots_node() {
 async fn a_raise_past_the_ceiling_is_refused_and_nothing_is_signed() {
     let (alice, _bob, server) = with_web(500).await;
     let before = current(&alice);
-    let (said, is_error) = figures(&server, json!({ "budgets": [{ "unit": "web", "weeklyBudgetUsd": 600 }] })).await;
+    let (said, is_error) = figures(
+        &server,
+        json!({ "budgets": [{ "unit": "web", "weeklyBudgetUsd": 600 }] }),
+    )
+    .await;
     assert!(is_error, "{said}");
-    assert!(said.starts_with("Refused") && said.contains("ceiling"), "{said}");
+    assert!(
+        said.starts_with("Refused") && said.contains("ceiling"),
+        "{said}"
+    );
     assert_eq!(current(&alice), before);
 }
 

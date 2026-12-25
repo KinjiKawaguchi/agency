@@ -50,15 +50,18 @@ async fn send_device_change(alice: &Running, op: agency_proto::DeviceOp, by: Opt
 /// Adds a device of alice's that keeps its key as `custody`, and signs what is held with presence.
 async fn add_device(alice: &Running, key: &AccountKey, custody: Custody, by: Option<&AccountKey>) {
     let now = Timestamp::parse(&alice.node.now_text()).unwrap();
-    let device = agency_proto::Device::new(key.public().device_id(), "Device".into(), key.public(), now)
-        .with_custody(custody);
+    let device =
+        agency_proto::Device::new(key.public().device_id(), "Device".into(), key.public(), now)
+            .with_custody(custody);
     let op = agency_proto::DeviceOp::Add {
         device: Box::new(device),
     };
     send_device_change(alice, op, by).await;
     alice.root_keys.ask_presence(true);
     let ids: Vec<String> = waiting(alice).into_iter().map(|one| one.id).collect();
-    pending_root::sign_held(&alice.node, &id("acme"), &ids).await.unwrap();
+    pending_root::sign_held(&alice.node, &id("acme"), &ids)
+        .await
+        .unwrap();
     alice.root_keys.ask_presence(false);
 }
 
@@ -66,7 +69,11 @@ async fn add_device(alice: &Running, key: &AccountKey, custody: Custody, by: Opt
 /// and a laptop (a file key) of hers listed, approvals turned on, and a root key that asks for no presence.
 async fn ready() -> (Running, AccountKey, AccountKey, AccountKey) {
     let (alice, _, _) = with_guest_and_runtime().await;
-    let (phone, browser, laptop) = (AccountKey::generate(), AccountKey::generate(), AccountKey::generate());
+    let (phone, browser, laptop) = (
+        AccountKey::generate(),
+        AccountKey::generate(),
+        AccountKey::generate(),
+    );
     add_device(&alice, &phone, Custody::Hardware, None).await;
     add_device(&alice, &browser, Custody::Browser, Some(&phone)).await;
     add_device(&alice, &laptop, Custody::File, Some(&phone)).await;
@@ -101,7 +108,14 @@ fn written_by(alice: &Running) -> Option<Vec<Custody>> {
 }
 
 fn version(alice: &Running) -> u64 {
-    alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version
+    alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body
+        .version
 }
 
 /// The approval a device makes of what it was shown: the digest is the device's own, of the fields of `terms.change`.
@@ -118,7 +132,10 @@ fn approval_of(terms: &HeldApprovalTerms, key: &AccountKey, alice: &Running) -> 
         after_digest: terms.after_digest.clone(),
         once: once(),
         at: Timestamp::parse(&agency_proto::clock::format(now)).unwrap(),
-        ends: Timestamp::parse(&agency_proto::clock::format(now + agency_proto::clock::Duration::minutes(5))).unwrap(),
+        ends: Timestamp::parse(&agency_proto::clock::format(
+            now + agency_proto::clock::Duration::minutes(5),
+        ))
+        .unwrap(),
     }
 }
 
@@ -171,7 +188,14 @@ async fn the_phone_approves_letting_browsers_write_and_the_node_signs_it() {
     assert_eq!(used.len(), 1, "{used:?}");
     assert_eq!(used[0].device, phone.public().device_id());
     assert_eq!(used[0].version, signed_in);
-    assert!(alice.root_keys.prompts().iter().all(|one| !one.contains("browsers")), "no presence prompt");
+    assert!(
+        alice
+            .root_keys
+            .prompts()
+            .iter()
+            .all(|one| !one.contains("browsers")),
+        "no presence prompt"
+    );
 }
 
 /// Once the node signs a held change on an approval, the owner's devices are told so once: which device approved it, the
@@ -200,13 +224,23 @@ async fn the_owner_is_told_once_that_a_device_approved_a_held_change_and_what_it
         .filter(|kind| matches!(kind, NoticeKind::RootApproved { .. }))
         .collect();
     assert_eq!(told.len(), 1, "once: {told:?}");
-    let NoticeKind::RootApproved { org, device, version, what, .. } = &told[0] else {
+    let NoticeKind::RootApproved {
+        org,
+        device,
+        version,
+        what,
+        ..
+    } = &told[0]
+    else {
         unreachable!()
     };
     assert_eq!(org, &id("acme"));
     assert_eq!(device, &phone.public().device_id());
     assert_eq!(*version, signed_in);
-    assert!(what.is_some(), "the change is named where titles are not hidden: {told:?}");
+    assert!(
+        what.is_some(),
+        "the change is named where titles are not hidden: {told:?}"
+    );
 }
 
 /// The node's table decides, by the change it holds: a browser never approves what lets browsers write.
@@ -259,7 +293,11 @@ async fn removing_a_device_needs_an_approver_of_at_least_its_custody() {
     send_device_change(&alice, remove(&phone), Some(&laptop)).await;
     let phone_removal = waiting(&alice)[0].id.clone();
     let error = approve(&alice, &phone_removal, &browser).await.unwrap_err();
-    assert_eq!(error.kind, ErrorKind::Forbidden, "a browser removes no phone: {error:?}");
+    assert_eq!(
+        error.kind,
+        ErrorKind::Forbidden,
+        "a browser removes no phone: {error:?}"
+    );
     pending_root::refuse(&alice.node, &phone_removal).unwrap();
     send_device_change(&alice, remove(&other_browser), Some(&laptop)).await;
     let browser_removal = waiting(&alice)[0].id.clone();
@@ -279,14 +317,22 @@ async fn an_approver_that_an_earlier_change_removed_approves_nothing_after_it() 
         device: phone.public().device_id(),
     };
     send_device_change(&alice, removal, Some(&laptop)).await;
-    let removal = waiting(&alice).into_iter().find(|one| one.id != handle).unwrap().id;
+    let removal = waiting(&alice)
+        .into_iter()
+        .find(|one| one.id != handle)
+        .unwrap()
+        .id;
     approve(&alice, &removal, &phone).await.unwrap();
     let error = held_approvals::approve(&alice.node, &id("acme"), &handle, &early)
         .await
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::Unauthorized, "{error:?}");
     let error = approve(&alice, &handle, &phone).await.unwrap_err();
-    assert_eq!(error.kind, ErrorKind::Unauthorized, "a fresh one too: {error:?}");
+    assert_eq!(
+        error.kind,
+        ErrorKind::Unauthorized,
+        "a fresh one too: {error:?}"
+    );
     assert_eq!(written_by(&alice), None);
 }
 
@@ -328,7 +374,11 @@ async fn an_approval_signs_one_version_at_most() {
         ..spent
     };
     alice.node.store().put_pending_root(&stopped).unwrap();
-    assert_eq!(waiting(&alice).len(), 1, "a mark of a version never published leaves it waiting");
+    assert_eq!(
+        waiting(&alice).len(),
+        1,
+        "a mark of a version never published leaves it waiting"
+    );
     let error = held_approvals::approve(&alice.node, &id("acme"), &handle, &approval)
         .await
         .unwrap_err();
@@ -340,7 +390,10 @@ async fn an_approval_signs_one_version_at_most() {
         .unwrap();
     assert_eq!(version(&alice), before + 1);
     let again = held_approvals::approve(&alice.node, &id("acme"), &handle, &fresh).await;
-    assert!(again.is_err(), "the change is signed, and the approval spent");
+    assert!(
+        again.is_err(),
+        "the change is signed, and the approval spent"
+    );
     assert_eq!(version(&alice), before + 1, "never a second version");
 }
 
@@ -378,7 +431,11 @@ async fn approvals_sign_nothing_unless_turned_on_and_the_root_key_asks_nothing()
     held_approvals::set(&alice.node, &id("acme"), true).unwrap();
     alice.root_keys.ask_presence(true);
     let error = approve(&alice, &handle, &phone).await.unwrap_err();
-    assert_eq!(error.kind, ErrorKind::Conflict, "a key that asks: {error:?}");
+    assert_eq!(
+        error.kind,
+        ErrorKind::Conflict,
+        "a key that asks: {error:?}"
+    );
     assert_eq!(written_by(&alice), None);
 }
 
@@ -412,11 +469,15 @@ async fn a_kind_off_the_table_is_never_signed_on_an_approval() {
         after_digest: doc.digest(),
         once: once(),
         at: Timestamp::parse(&agency_proto::clock::format(now)).unwrap(),
-        ends: Timestamp::parse(&agency_proto::clock::format(now + agency_proto::clock::Duration::minutes(5))).unwrap(),
+        ends: Timestamp::parse(&agency_proto::clock::format(
+            now + agency_proto::clock::Duration::minutes(5),
+        ))
+        .unwrap(),
     };
-    let error = held_approvals::approve(&alice.node, &id("acme"), &handle, &signed(approval, &phone))
-        .await
-        .unwrap_err();
+    let error =
+        held_approvals::approve(&alice.node, &id("acme"), &handle, &signed(approval, &phone))
+            .await
+            .unwrap_err();
     assert_eq!(error.kind, ErrorKind::Forbidden, "{error:?}");
 }
 
@@ -445,10 +506,20 @@ async fn the_owner_approves_over_the_routes_and_every_device_sees_it() {
     let (alice, phone, _, _) = ready().await;
     let (status, about) = call(&alice, "/api/about", None).await;
     assert_eq!(status, 200, "{about}");
-    assert!(about["capabilities"].as_array().unwrap().contains(&json!("heldApprovals")), "{about}");
+    assert!(
+        about["capabilities"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("heldApprovals")),
+        "{about}"
+    );
     let (status, me) = call(&alice, "/api/me", None).await;
     assert_eq!(status, 200, "{me}");
-    assert_eq!(me["rootApprovals"], json!([]), "present though empty, for a client to know: {me}");
+    assert_eq!(
+        me["rootApprovals"],
+        json!([]),
+        "present though empty, for a client to know: {me}"
+    );
     let handle = hold_browsers(&alice);
     let path = format!("/api/orgs/acme/root-changes/{handle}");
     let (status, terms) = call(&alice, &format!("{path}/approval"), None).await;
@@ -456,21 +527,38 @@ async fn the_owner_approves_over_the_routes_and_every_device_sees_it() {
     assert_eq!(terms["custody"], "hardware", "{terms}");
     let terms: HeldApprovalTerms = serde_json::from_value(terms).unwrap();
     let approval = signed(approval_of(&terms, &phone, &alice), &phone);
-    let (status, answer) = call(&alice, &format!("{path}/approve"), Some(serde_json::to_value(&approval).unwrap())).await;
+    let (status, answer) = call(
+        &alice,
+        &format!("{path}/approve"),
+        Some(serde_json::to_value(&approval).unwrap()),
+    )
+    .await;
     assert_eq!(status, 200, "{answer}");
     assert_eq!(answer["version"], version(&alice));
     let (status, me) = call(&alice, "/api/me", None).await;
     assert_eq!(status, 200, "{me}");
-    assert_eq!(me["rootApprovals"][0]["device"], json!(phone.public().device_id()), "{me}");
+    assert_eq!(
+        me["rootApprovals"][0]["device"],
+        json!(phone.public().device_id()),
+        "{me}"
+    );
     assert_eq!(me["rootApprovals"][0]["kind"], "setTalkCustody", "{me}");
-    let (status, again) = call(&alice, &format!("{path}/approve"), Some(serde_json::to_value(&approval).unwrap())).await;
+    let (status, again) = call(
+        &alice,
+        &format!("{path}/approve"),
+        Some(serde_json::to_value(&approval).unwrap()),
+    )
+    .await;
     assert_eq!(status, 404, "the change no longer waits: {again}");
 }
 
 /// Puts `change` in the place of the held change `handle`, as if the owner's app had asked for it: a change that a root key
 /// asking for nothing signs at once is never held otherwise.
 fn hold_instead(alice: &Running, handle: &str, change: agency_core::owner_changes::OwnerChange) {
-    let held = waiting(alice).into_iter().find(|one| one.id == handle).unwrap();
+    let held = waiting(alice)
+        .into_iter()
+        .find(|one| one.id == handle)
+        .unwrap();
     let replaced = PendingRootChange {
         change: pending_root::RootChange::Owner(change),
         ..held
@@ -533,7 +621,10 @@ async fn approvals_are_only_for_the_node_that_holds_the_root_key() {
     held_approvals::set(&alice.node, &id("acme"), false).unwrap();
     let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     use agency_core::ports::RootKeys;
-    alice.root_keys.forget(&id("acme"), &doc.body.root.public_key).unwrap();
+    alice
+        .root_keys
+        .forget(&id("acme"), &doc.body.root.public_key)
+        .unwrap();
     let error = held_approvals::set(&alice.node, &id("acme"), true).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Forbidden, "{error:?}");
     assert!(!held_approvals::is_on(&alice.node, &id("acme")));
@@ -574,10 +665,24 @@ async fn a_held_change_is_approved_only_under_its_own_org() {
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::NotFound, "{error:?}");
 
-    assert_eq!((version(&alice), beta_version(&alice)), (acme_before, beta_before), "nothing is signed");
-    assert!(waiting(&alice).iter().any(|one| one.id == handle), "acme's change still waits");
+    assert_eq!(
+        (version(&alice), beta_version(&alice)),
+        (acme_before, beta_before),
+        "nothing is signed"
+    );
+    assert!(
+        waiting(&alice).iter().any(|one| one.id == handle),
+        "acme's change still waits"
+    );
 }
 
 fn beta_version(alice: &Running) -> u64 {
-    alice.node.store().load_org(&id("beta")).unwrap().unwrap().body.version
+    alice
+        .node
+        .store()
+        .load_org(&id("beta"))
+        .unwrap()
+        .unwrap()
+        .body
+        .version
 }

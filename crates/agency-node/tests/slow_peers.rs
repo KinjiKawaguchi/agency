@@ -172,7 +172,14 @@ async fn a_version_that_waits_for_its_next_attempt_holds_back_the_later_ones() {
     let (alice, _) = alice().await;
     let mut bob = joined_bob(&alice).await;
     bob_hosts_a_team(&alice, &bob).await;
-    let before = bob.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
+    let before = bob
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body
+        .version;
 
     bob.stop().await;
     for round in 0..2 {

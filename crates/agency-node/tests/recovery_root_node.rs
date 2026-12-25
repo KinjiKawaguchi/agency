@@ -44,8 +44,17 @@ async fn carol_that_sends_to_the_old_node() -> Running {
         Root::new(id("alice"), seed(0x21).public()).with_recovery(seed(0x22).public()),
         carol.node.now_text(),
     )
-    .with_people(vec![Person::new(id("alice"), "Alice", id("alice"), seed(0x24).public())]);
-    carol.node.store().save_org(&sign(body, &seed(0x21))).unwrap();
+    .with_people(vec![Person::new(
+        id("alice"),
+        "Alice",
+        id("alice"),
+        seed(0x24).public(),
+    )]);
+    carol
+        .node
+        .store()
+        .save_org(&sign(body, &seed(0x21)))
+        .unwrap();
     carol
         .node
         .update_config(|config| {
@@ -132,7 +141,9 @@ impl Case {
             Event::Start(named) if self.waiting.is_none() => self.start(named).await,
             Event::StartHere if self.waiting.is_none() => self.start_here().await,
             Event::Wait => {
-                self.carol.clock.advance(Duration::seconds(RECOVERY_WAIT_SECONDS));
+                self.carol
+                    .clock
+                    .advance(Duration::seconds(RECOVERY_WAIT_SECONDS));
                 if let Some(waiting) = &mut self.waiting {
                     waiting.has_waited = true;
                 }
@@ -164,7 +175,12 @@ impl Case {
         let new_root = self.fresh_key();
         let start = start_of(&held(&self.carol), &new_root, named.as_deref());
         prop_assert!(orgs::receive(&self.carol.node, start.clone()).await.is_ok());
-        self.waiting = Some(Waiting { new_root, named, start, has_waited: false });
+        self.waiting = Some(Waiting {
+            new_root,
+            named,
+            start,
+            has_waited: false,
+        });
         Ok(())
     }
 
@@ -190,7 +206,9 @@ impl Case {
     async fn forged_finish(&mut self) -> Result<(), TestCaseError> {
         let waiting = self.waiting.as_mut().unwrap();
         waiting.has_waited = true;
-        self.carol.clock.advance(Duration::seconds(RECOVERY_WAIT_SECONDS));
+        self.carol
+            .clock
+            .advance(Duration::seconds(RECOVERY_WAIT_SECONDS));
         let forged = finish_of(&waiting.start, &waiting.new_root, &seed(0x7f));
         prop_assert!(orgs::receive(&self.carol.node, forged).await.is_err());
         Ok(())
@@ -200,7 +218,9 @@ impl Case {
         let tip = held(&self.carol);
         let mut body = OrgDefinition::successor_of(&tip, tip.body.at.clone());
         body.root.pending = None;
-        prop_assert!(orgs::receive(&self.carol.node, sign(body, &self.root)).await.is_ok());
+        prop_assert!(orgs::receive(&self.carol.node, sign(body, &self.root))
+            .await
+            .is_ok());
         self.waiting = None;
         Ok(())
     }
@@ -211,7 +231,9 @@ impl Case {
         let mut body = OrgDefinition::successor_of(&tip, tip.body.at.clone());
         body.root.public_key = next_root.public();
         body.root.pending = None;
-        prop_assert!(orgs::receive(&self.carol.node, sign(body, &self.root)).await.is_ok());
+        prop_assert!(orgs::receive(&self.carol.node, sign(body, &self.root))
+            .await
+            .is_ok());
         self.root = next_root;
         self.waiting = None;
         Ok(())
@@ -272,7 +294,9 @@ async fn bob_after_a_recovery_to(new_node: &str) -> (Running, Running) {
     let words = seed(0x31);
     agency_core::recovery::add(&alice.node, &id("acme"), words.public()).unwrap();
     let with_recovery = held(&alice);
-    orgs::receive(&bob.node, with_recovery.clone()).await.unwrap();
+    orgs::receive(&bob.node, with_recovery.clone())
+        .await
+        .unwrap();
     let new_root = seed(0x32);
     let mut body = OrgDefinition::successor_of(&with_recovery, bob.node.now_text());
     body.root.pending = Some(
@@ -283,7 +307,9 @@ async fn bob_after_a_recovery_to(new_node: &str) -> (Running, Running) {
     let start = sign(body, &words);
     orgs::receive(&bob.node, start.clone()).await.unwrap();
     bob.clock.advance(Duration::seconds(RECOVERY_WAIT_SECONDS));
-    orgs::receive(&bob.node, finish_of(&start, &new_root, &words)).await.unwrap();
+    orgs::receive(&bob.node, finish_of(&start, &new_root, &words))
+        .await
+        .unwrap();
     (alice, bob)
 }
 
@@ -293,7 +319,9 @@ async fn after_a_recovery_a_members_next_device_change_goes_to_the_new_roots_nod
     let (alice, bob) = bob_after_a_recovery_to(new_node).await;
     assert_eq!(bob.node.config().root_node(&id("acme")), Some(new_node));
     let laptop = AccountKey::generate();
-    let added = add_device(&bob.node, "Laptop", &laptop.public(), None).await.unwrap();
+    let added = add_device(&bob.node, "Laptop", &laptop.public(), None)
+        .await
+        .unwrap();
     assert!(matches!(
         &added[..],
         [(_, Added::Done(result))] if result.outcome == agency_proto::client::DeviceChangeOutcome::Queued
@@ -306,7 +334,11 @@ async fn after_a_recovery_a_members_next_device_change_goes_to_the_new_roots_nod
         .into_iter()
         .map(|parcel| parcel.to)
         .collect();
-    assert_eq!(destinations, [new_node], "the change waits for the new root's node, not alice's");
+    assert_eq!(
+        destinations,
+        [new_node],
+        "the change waits for the new root's node, not alice's"
+    );
     assert!(!destinations.contains(&alice.url()));
 }
 
@@ -349,7 +381,9 @@ async fn alice_with_bob_as_a_peer() -> (Running, Running) {
 /// What alice has kept of bob: his `about`, read lately, without the capabilities named.
 fn keep_bob_without(alice: &Running, bob: &Running, names: &[&str]) {
     let mut about = agency_proto::about::About::of_release("0.3.0");
-    about.capabilities.retain(|one| !names.contains(&one.as_str()));
+    about
+        .capabilities
+        .retain(|one| !names.contains(&one.as_str()));
     let read_at = agency_proto::clock::format(alice.node.now() - Duration::minutes(5));
     let entry = agency_core::peer_about::PeerAbout {
         about: Some(about),
@@ -358,15 +392,24 @@ fn keep_bob_without(alice: &Running, bob: &Running, names: &[&str]) {
         ..agency_core::peer_about::PeerAbout::default()
     };
     let kept = std::collections::BTreeMap::from([(bob.url(), entry)]);
-    alice.node.store().save_peer_abouts(&id("acme"), &kept).unwrap();
+    alice
+        .node
+        .store()
+        .save_peer_abouts(&id("acme"), &kept)
+        .unwrap();
 }
 
 fn pending_node(running: &Running) -> Option<String> {
-    held(running).body.root.pending.and_then(|pending| pending.node)
+    held(running)
+        .body
+        .root
+        .pending
+        .and_then(|pending| pending.node)
 }
 
 #[tokio::test]
-async fn a_start_names_this_node_where_every_node_lists_it_and_says_what_to_do_where_one_does_not() {
+async fn a_start_names_this_node_where_every_node_lists_it_and_says_what_to_do_where_one_does_not()
+{
     use agency_core::recovery::{self, Recovering};
     let (alice, bob) = alice_with_bob_as_a_peer().await;
     let words = seed(0x31);
@@ -378,14 +421,23 @@ async fn a_start_names_this_node_where_every_node_lists_it_and_says_what_to_do_w
         .unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Conflict, "{refused:?}");
     for part in ["recoveryNode", "--without-node", bob.url().as_str()] {
-        assert!(refused.message.contains(part), "{part}: {}", refused.message);
+        assert!(
+            refused.message.contains(part),
+            "{part}: {}",
+            refused.message
+        );
     }
     assert_eq!(held(&alice).body.version, before, "nothing was written");
     assert_eq!(held(&alice).body.root.pending, None);
 
-    let without = recovery::start(&alice.node, &id("acme"), &words, Recovering::RootKeyWithoutNode)
-        .await
-        .unwrap();
+    let without = recovery::start(
+        &alice.node,
+        &id("acme"),
+        &words,
+        Recovering::RootKeyWithoutNode,
+    )
+    .await
+    .unwrap();
     assert_eq!(without.body.root.pending.as_ref().unwrap().node, None);
     recovery::cancel(&alice.node, &id("acme")).unwrap();
 
@@ -393,5 +445,9 @@ async fn a_start_names_this_node_where_every_node_lists_it_and_says_what_to_do_w
     recovery::start(&alice.node, &id("acme"), &words, Recovering::RootKey)
         .await
         .unwrap();
-    assert_eq!(pending_node(&alice), Some(alice.url()), "the node the new root key was made on");
+    assert_eq!(
+        pending_node(&alice),
+        Some(alice.url()),
+        "the node the new root key was made on"
+    );
 }

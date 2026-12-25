@@ -14,7 +14,11 @@ fuzz_target!(|bytes: &[u8]| {
     };
     let html = html.to_owned();
     let lines = html.split('\n').count();
-    let longest = html.split('\n').map(|line| line.chars().count()).max().unwrap_or(0);
+    let longest = html
+        .split('\n')
+        .map(|line| line.chars().count())
+        .max()
+        .unwrap_or(0);
     let found = std::thread::Builder::new()
         .stack_size(STACK)
         .spawn(move || check(&html))

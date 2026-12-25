@@ -15,7 +15,6 @@ use common::{id, Running, TOKEN};
 use reqwest::Method;
 use serde_json::{json, Value};
 
-
 #[tokio::test]
 async fn the_owner_lists_what_a_claim_compares_and_never_the_address() {
     let alice = with_a_waiting_claim().await;
@@ -231,7 +230,13 @@ async fn with_a_root_key_that_asks_for_presence_a_confirmation_is_held_and_named
     assert_eq!(status, 202, "{answer}");
     let handle = answer["pending"].as_str().unwrap().to_owned();
     assert_eq!(held(&alice), std::slice::from_ref(&handle));
-    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body;
+    let current = alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body;
     let waiting = agency_core::pending_root::waiting(&alice.node).unwrap();
     assert!(
         waiting[0].named(&current).ends_with(&format!(
@@ -424,7 +429,11 @@ async fn a_held_confirmation_waits_for_every_team_node_to_read_hosted_members() 
     seats::add_seat(&alice.node, &id("acme"), seat).unwrap();
     let invite = claims::seat_invite(&alice.node, &id("acme"), id("dave"), DAVE).unwrap();
     let code = invite.link.split("code=").nth(1).unwrap().to_owned();
-    claims::redeem(&alice.node, &ClaimInput::signed(&code, &phone(), "Firefox"), DAVE)
+    claims::redeem(
+        &alice.node,
+        &ClaimInput::signed(&code, &phone(), "Firefox"),
+        DAVE,
+    )
     .await
     .unwrap();
     alice.root_keys.ask_presence(true);
@@ -459,7 +468,11 @@ async fn two_claims_for_one_address_signed_in_one_run_make_one_member_with_it() 
     let invite = claims::seat_invite(&alice.node, &id("acme"), id("erin"), DAVE).unwrap();
     let code = invite.link.split("code=").nth(1).unwrap().to_owned();
     let tablet = AccountKey::from_seed([0x72; 32]);
-    claims::redeem(&alice.node, &ClaimInput::signed(&code, &tablet, "Tablet"), DAVE)
+    claims::redeem(
+        &alice.node,
+        &ClaimInput::signed(&code, &tablet, "Tablet"),
+        DAVE,
+    )
     .await
     .unwrap();
     alice.root_keys.ask_presence(true);
@@ -499,11 +512,15 @@ async fn two_claims_for_one_address_signed_in_one_run_make_one_member_with_it() 
 }
 
 #[tokio::test]
-async fn a_sign_in_whose_guest_record_cannot_be_read_is_told_to_try_again_and_the_owner_is_not_held() {
+async fn a_sign_in_whose_guest_record_cannot_be_read_is_told_to_try_again_and_the_owner_is_not_held(
+) {
     let (alice, _) = with_guest().await;
     let (status, about) = call(&alice, Method::GET, "/api/about", CAROL, None, false).await;
     assert_eq!(status, 200, "{about}");
-    let name = format!("{}.json", agency_proto::digest::sha256_hex(CAROL.as_bytes()));
+    let name = format!(
+        "{}.json",
+        agency_proto::digest::sha256_hex(CAROL.as_bytes())
+    );
     let path = alice.data_dir().join("guests").join(name);
     std::fs::write(&path, "{ not a record").unwrap();
 
@@ -528,20 +545,36 @@ async fn a_sign_in_that_may_be_a_claimants_is_told_to_try_again_while_a_link_can
         assert_eq!(status, 503, "{email}: {answer}");
     }
     let (status, answer) = call(&alice, Method::GET, "/api/about", CAROL, None, false).await;
-    assert_eq!(status, 200, "a guest is admitted by its own record: {answer}");
+    assert_eq!(
+        status, 200,
+        "a guest is admitted by its own record: {answer}"
+    );
 }
 
 #[tokio::test]
 async fn the_owners_list_of_claims_fails_while_a_link_cannot_be_read_and_is_no_shorter_list() {
     let alice = with_a_waiting_claim().await;
     let (status, list) = owner(&alice, Method::GET, "/api/claims", None).await;
-    assert_eq!((status, list["claims"].as_array().map(Vec::len)), (200, Some(1)));
-    std::fs::write(alice.data_dir().join("claims").join("broken.json"), "{ not a record").unwrap();
+    assert_eq!(
+        (status, list["claims"].as_array().map(Vec::len)),
+        (200, Some(1))
+    );
+    std::fs::write(
+        alice.data_dir().join("claims").join("broken.json"),
+        "{ not a record",
+    )
+    .unwrap();
 
     let (status, answer) = owner(&alice, Method::GET, "/api/claims", None).await;
 
     assert_eq!(status, 500, "{answer}");
-    assert!(answer["error"].as_str().unwrap().contains("could not be read"), "{answer}");
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .contains("could not be read"),
+        "{answer}"
+    );
 }
 
 fn add_daves_seat(alice: &Running) {
@@ -566,8 +599,11 @@ async fn a_link_made_over_the_client_api_claims_the_seat() {
     assert_eq!(made["localOnly"], false);
     let link = made["link"].as_str().unwrap();
     let start = format!("https://{PUBLIC_HOST}/claim#code=");
-    let code = link.strip_prefix(&start).unwrap_or_else(|| panic!("{link}"));
-    let redeem = serde_json::to_value(ClaimInput::signed(code, &phone(), "Firefox on Windows")).unwrap();
+    let code = link
+        .strip_prefix(&start)
+        .unwrap_or_else(|| panic!("{link}"));
+    let redeem =
+        serde_json::to_value(ClaimInput::signed(code, &phone(), "Firefox on Windows")).unwrap();
     let (status, claim) = call(&alice, Method::POST, "/api/claim", DAVE, Some(redeem), true).await;
     assert_eq!(status, 200, "{claim}");
     assert_eq!(claim["state"], "waiting");
@@ -596,11 +632,16 @@ async fn a_node_without_the_root_key_neither_offers_nor_makes_a_link() {
     let bob = common::joined_bob(&alice).await;
     let members = "/api/orgs/acme/members";
     let (status, people) = common::body(common::get(&alice, members).send().await.unwrap()).await;
-    assert_eq!((status.as_u16(), &people["canInvite"]), (200, &json!(true)), "{people}");
+    assert_eq!(
+        (status.as_u16(), &people["canInvite"]),
+        (200, &json!(true)),
+        "{people}"
+    );
     let (status, people) = common::body(common::get(&bob, members).send().await.unwrap()).await;
     assert_eq!(status.as_u16(), 200, "{people}");
     assert!(people.get("canInvite").is_none(), "{people}");
-    let request = common::post(&bob, LINK_PATH, &json!({ "email": DAVE })).header("x-agency-token", TOKEN);
+    let request =
+        common::post(&bob, LINK_PATH, &json!({ "email": DAVE })).header("x-agency-token", TOKEN);
     let (status, answer) = common::body(request.send().await.unwrap()).await;
     assert_eq!(status.as_u16(), 403, "{answer}");
     assert_eq!(link_count(&bob), 0);
@@ -617,10 +658,20 @@ async fn a_refused_address_says_why_by_its_code() {
     ] {
         let body = Some(json!({ "email": email }));
         let (got, answer) = owner(&alice, Method::POST, LINK_PATH, body).await;
-        assert_eq!((got, answer["code"].as_str()), (status, Some(code)), "{answer}");
+        assert_eq!(
+            (got, answer["code"].as_str()),
+            (status, Some(code)),
+            "{answer}"
+        );
     }
     let no_seat = "/api/orgs/acme/seats/nobody/claim-link";
-    let (status, _) = owner(&alice, Method::POST, no_seat, Some(json!({ "email": DAVE }))).await;
+    let (status, _) = owner(
+        &alice,
+        Method::POST,
+        no_seat,
+        Some(json!({ "email": DAVE })),
+    )
+    .await;
     assert_eq!(status, 404);
     assert_eq!(link_count(&alice), 0);
 }

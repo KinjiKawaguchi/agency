@@ -87,8 +87,14 @@ impl PartialRuntime for Scripted {
                 }
                 self.inner.decide(team, decision).await
             }
-            Outcome::Refuses(status) => Err(RuntimeError { status, message: "no".into() }),
-            Outcome::IsDown => Err(RuntimeError { status: 503, message: "down".into() }),
+            Outcome::Refuses(status) => Err(RuntimeError {
+                status,
+                message: "no".into(),
+            }),
+            Outcome::IsDown => Err(RuntimeError {
+                status: 503,
+                message: "down".into(),
+            }),
             Outcome::Hangs => std::future::pending().await,
         }
     }
@@ -128,8 +134,11 @@ fn copies() -> impl Strategy<Value = Vec<Copy>> {
         Just(Outcome::IsDown),
         Just(Outcome::Hangs),
     ];
-    let copy = (outcome, proptest::bool::weighted(0.25))
-        .prop_map(|(outcome, is_record_blocked)| Copy { outcome, is_record_blocked });
+    let copy =
+        (outcome, proptest::bool::weighted(0.25)).prop_map(|(outcome, is_record_blocked)| Copy {
+            outcome,
+            is_record_blocked,
+        });
     proptest::collection::vec(copy, 1..7)
 }
 
@@ -149,7 +158,10 @@ fn signed_answer(alice: &Running, key: &AccountKey) -> Signed<Envelope> {
         org: id("acme"),
         team: id("app"),
         target: "r-1".into(),
-        payload: Payload { text: "go".into(), choice: None },
+        payload: Payload {
+            text: "go".into(),
+            choice: None,
+        },
         account: alice.node.account(),
         at: alice.node.now_text(),
     };
@@ -159,7 +171,13 @@ fn signed_answer(alice: &Running, key: &AccountKey) -> Signed<Envelope> {
 /// What the node holds of applied ids, which names the envelope's id while it is recorded.
 fn is_recorded(alice: &Running, signed: &Signed<Envelope>) -> bool {
     let held = std::fs::read_to_string(alice.data_dir().join("applied.json")).unwrap_or_default();
-    held.contains(&serde_json::to_value(signed.body.id.clone()).unwrap().as_str().unwrap().to_owned())
+    held.contains(
+        &serde_json::to_value(signed.body.id.clone())
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .to_owned(),
+    )
 }
 
 /// The model of the id: recorded or not, how many times the runtime took the decision, and whether it did (so that no
@@ -199,10 +217,29 @@ async fn run(steps: Vec<Copy>) -> Result<(), TestCaseError> {
         }
         let at = format!("step {index} {step:?}");
         check_step(&mut model, step, &answer, &at)?;
-        prop_assert_eq!(runtime.decides.load(Ordering::SeqCst), model.asked, "{}: asked", at);
-        prop_assert_eq!(runtime.takes.load(Ordering::SeqCst), model.taken, "{}: taken", at);
-        prop_assert!(model.taken <= 1, "{}: the runtime took it more than once", at);
-        prop_assert_eq!(is_recorded(&alice, &signed), model.is_recorded, "{}: recorded", at);
+        prop_assert_eq!(
+            runtime.decides.load(Ordering::SeqCst),
+            model.asked,
+            "{}: asked",
+            at
+        );
+        prop_assert_eq!(
+            runtime.takes.load(Ordering::SeqCst),
+            model.taken,
+            "{}: taken",
+            at
+        );
+        prop_assert!(
+            model.taken <= 1,
+            "{}: the runtime took it more than once",
+            at
+        );
+        prop_assert_eq!(
+            is_recorded(&alice, &signed),
+            model.is_recorded,
+            "{}: recorded",
+            at
+        );
     }
     Ok(())
 }
@@ -216,13 +253,23 @@ fn check_step(
     at: &str,
 ) -> Result<(), TestCaseError> {
     if model.is_recorded {
-        prop_assert!(matches!(answer, Ok(Ok(Accepted::Duplicate))), "{}: a duplicate: {:?}", at, answer);
+        prop_assert!(
+            matches!(answer, Ok(Ok(Accepted::Duplicate))),
+            "{}: a duplicate: {:?}",
+            at,
+            answer
+        );
         return Ok(());
     }
     if model.has_taken {
         // The runtime took it, and the id was let go when it answered an error: no request waits for it any more.
         let refused = matches!(answer, Ok(Err(error)) if error.kind == ErrorKind::Forbidden);
-        prop_assert!(refused, "{}: refused by the waiting check: {:?}", at, answer);
+        prop_assert!(
+            refused,
+            "{}: refused by the waiting check: {:?}",
+            at,
+            answer
+        );
         return Ok(());
     }
     if step.is_record_blocked {
@@ -233,27 +280,47 @@ fn check_step(
     model.asked += 1;
     match step.outcome {
         Outcome::Takes => {
-            prop_assert!(matches!(answer, Ok(Ok(Accepted::Applied))), "{}: {:?}", at, answer);
+            prop_assert!(
+                matches!(answer, Ok(Ok(Accepted::Applied))),
+                "{}: {:?}",
+                at,
+                answer
+            );
             model.is_recorded = true;
             model.has_taken = true;
             model.taken += 1;
         }
         Outcome::LandsLate => {
-            let is_unavailable = matches!(answer, Ok(Err(error)) if error.kind == ErrorKind::Unavailable);
+            let is_unavailable =
+                matches!(answer, Ok(Err(error)) if error.kind == ErrorKind::Unavailable);
             prop_assert!(is_unavailable, "{}: {:?}", at, answer);
             model.has_taken = true;
             model.taken += 1;
         }
         Outcome::Refuses(status) => {
-            let kind = if status == 400 { ErrorKind::BadRequest } else { ErrorKind::NotFound };
-            prop_assert!(matches!(answer, Ok(Err(error)) if error.kind == kind), "{}: {:?}", at, answer);
+            let kind = if status == 400 {
+                ErrorKind::BadRequest
+            } else {
+                ErrorKind::NotFound
+            };
+            prop_assert!(
+                matches!(answer, Ok(Err(error)) if error.kind == kind),
+                "{}: {:?}",
+                at,
+                answer
+            );
         }
         Outcome::IsDown => {
             let is_down = matches!(answer, Ok(Err(error)) if error.kind == ErrorKind::Unavailable);
             prop_assert!(is_down, "{}: {:?}", at, answer);
         }
         Outcome::Hangs => {
-            prop_assert!(answer.is_err(), "{}: the node was stopped: {:?}", at, answer);
+            prop_assert!(
+                answer.is_err(),
+                "{}: the node was stopped: {:?}",
+                at,
+                answer
+            );
             model.is_recorded = true;
         }
     }

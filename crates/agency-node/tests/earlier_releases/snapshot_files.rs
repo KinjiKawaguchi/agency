@@ -122,11 +122,7 @@ pub(super) fn damaged(node: &str, damage: impl FnOnce(&Path)) -> Result<usize, S
 }
 
 /// The snapshot of a release, copied, so that a test can break one thing in it.
-fn damaged_in(
-    release: &str,
-    node: &str,
-    damage: impl FnOnce(&Path),
-) -> Result<usize, String> {
+fn damaged_in(release: &str, node: &str, damage: impl FnOnce(&Path)) -> Result<usize, String> {
     let snapshot = snapshots()
         .into_iter()
         .find(|(tag, name, _)| tag == release && name == node)

@@ -17,7 +17,8 @@ const TOKEN_A: &str = "ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34e
 const TOKEN_B: &str = "cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34";
 
 async fn register(running: &Running, token: &str, events: Value) {
-    let input = json!({ "token": token, "environment": "sandbox", "label": "iPhone", "events": events });
+    let input =
+        json!({ "token": token, "environment": "sandbox", "label": "iPhone", "events": events });
     let (status, answer) = owner(running, Method::POST, "/api/push/tokens", Some(input)).await;
     assert_eq!(status, 200, "{answer}");
 }
@@ -57,11 +58,19 @@ async fn told_of_rules() -> (Running, tempfile::TempDir) {
 }
 
 #[tokio::test]
-async fn a_broken_rule_is_told_once_to_the_tokens_that_name_rule_naming_the_unit_and_not_the_rule() {
+async fn a_broken_rule_is_told_once_to_the_tokens_that_name_rule_naming_the_unit_and_not_the_rule()
+{
     let (alice, _dir) = told_of_rules().await;
     alice.read_plugins().await;
-    assert_eq!(notify_step(&alice)["step"], "claimed", "claimed by the read");
-    assert!(rules_sent(&alice).is_empty(), "told by the push check, not the read");
+    assert_eq!(
+        notify_step(&alice)["step"],
+        "claimed",
+        "claimed by the read"
+    );
+    assert!(
+        rules_sent(&alice).is_empty(),
+        "told by the push check, not the read"
+    );
     notify_waiting(&alice.node).await.unwrap();
     let sent = rules_sent(&alice);
     assert_eq!(sent.len(), 1, "{sent:?}");
@@ -100,7 +109,8 @@ async fn an_attachment_that_names_only_mark_tells_nothing() {
 }
 
 #[tokio::test]
-async fn an_attachment_that_names_request_is_refused_when_the_teams_runtime_does_not_list_ask_and_close() {
+async fn an_attachment_that_names_request_is_refused_when_the_teams_runtime_does_not_list_ask_and_close(
+) {
     let (alice, _dir) = with_plugin(deps).await;
     let body = json!({ "settings": { "repos": ["acme/app"] }, "onBroken": ["mark", "request"] });
     let (status, answer) = owner(&alice, Method::PUT, ATTACHED, Some(body)).await;
@@ -119,10 +129,17 @@ async fn a_rule_notice_that_failed_is_tried_again_while_the_rule_stays_broken() 
     alice.read_plugins().await;
     alice.notifier.0.lock().unwrap().failing = true;
     let failed = notify_waiting(&alice.node).await.unwrap();
-    assert_eq!((failed.sent, failed.failures.len()), (0, 1), "the token that names rule fails");
+    assert_eq!(
+        (failed.sent, failed.failures.len()),
+        (0, 1),
+        "the token that names rule fails"
+    );
     alice.notifier.0.lock().unwrap().failing = false;
     let retried = notify_waiting(&alice.node).await.unwrap();
-    assert_eq!(retried.sent, 1, "the failed notice is tried again on the next pass");
+    assert_eq!(
+        retried.sent, 1,
+        "the failed notice is tried again on the next pass"
+    );
 }
 
 /// The collapse id goes to the push service beside a payload that names the org, the unit and the plugin: it must not
@@ -143,9 +160,13 @@ fn the_collapse_id_does_not_give_the_rule_away() {
     let collapse = notice.collapse_id();
     let guesses = ["outdated", "license", "critical", "secrets", "stale"];
     let found = guesses.iter().find(|guess| {
-        agency_proto::digest::sha256_hex(format!("rule/acme/app/deps/{guess}").as_bytes())[..32] == collapse
+        agency_proto::digest::sha256_hex(format!("rule/acme/app/deps/{guess}").as_bytes())[..32]
+            == collapse
     });
-    assert_eq!(found, None, "the rule is read back from the collapse id and the payload's org, unit and plugin");
+    assert_eq!(
+        found, None,
+        "the rule is read back from the collapse id and the payload's org, unit and plugin"
+    );
 }
 
 /// A failed destination's retry ends with its breaking: once the rule is kept again, the notice is not sent again.
@@ -182,8 +203,12 @@ async fn only_a_claimed_notice_is_news() {
     record["open"][0]["notify"] = json!({ "step": "done" });
     std::fs::write(&path, record.to_string()).unwrap();
     let notified = alice.data_dir().join("notified.json");
-    let keys: Vec<String> = serde_json::from_str(&std::fs::read_to_string(&notified).unwrap()).unwrap();
-    let others: Vec<String> = keys.into_iter().filter(|key| !key.starts_with("rule/")).collect();
+    let keys: Vec<String> =
+        serde_json::from_str(&std::fs::read_to_string(&notified).unwrap()).unwrap();
+    let others: Vec<String> = keys
+        .into_iter()
+        .filter(|key| !key.starts_with("rule/"))
+        .collect();
     std::fs::write(&notified, serde_json::to_string(&others).unwrap()).unwrap();
     notify_waiting(&alice.node).await.unwrap();
     assert!(rules_sent(&alice).is_empty(), "a notice that was told");
@@ -199,7 +224,10 @@ async fn only_a_claimed_notice_is_news() {
 async fn a_rule_notice_carries_the_units_label_unless_titles_are_hidden() {
     for is_hidden in [false, true] {
         let (alice, _dir) = told_of_rules().await;
-        alice.node.update_config(|config| config.hide_titles = is_hidden).unwrap();
+        alice
+            .node
+            .update_config(|config| config.hide_titles = is_hidden)
+            .unwrap();
         alice.read_plugins().await;
         notify_waiting(&alice.node).await.unwrap();
         let sent = rules_sent(&alice);

@@ -37,7 +37,14 @@ fn device_of(running: &Running, key: &AccountKey) -> Device {
 }
 
 fn version(running: &Running) -> u64 {
-    running.node.store().load_org(&acme()).unwrap().unwrap().body.version
+    running
+        .node
+        .store()
+        .load_org(&acme())
+        .unwrap()
+        .unwrap()
+        .body
+        .version
 }
 
 /// Alice's org with team `app` on her node, addressing the seat `carol` as `finance`, with request r-2 for it
@@ -122,7 +129,9 @@ async fn a_seat_becomes_a_hosted_member_with_its_id_one_device_and_no_account_ke
         carol.formerly.is_empty(),
         "its id is its own, not a former one"
     );
-    let guest = guests::admit(&alice.node, "Carol@Example.com").unwrap().expect("the sign-in is kept");
+    let guest = guests::admit(&alice.node, "Carol@Example.com")
+        .unwrap()
+        .expect("the sign-in is kept");
     assert_eq!((guest.org, guest.member), (acme(), id("carol")));
 }
 

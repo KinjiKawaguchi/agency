@@ -3,8 +3,8 @@
 //! leaves the link unspent: the right person redeems it afterwards.
 mod common;
 
-use agency_proto::claim::ClaimInput;
 use agency_core::{claims, seats};
+use agency_proto::claim::ClaimInput;
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
 use common::access::{access_token, access_token_with_header, behind_access, PUBLIC_HOST};

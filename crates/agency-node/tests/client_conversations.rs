@@ -92,7 +92,11 @@ async fn a_conversation_here_shows_the_message_and_the_reply_and_says_when_it_wa
     assert_eq!(conversation["isAwaitingReply"], false);
     assert!(conversation["readAt"].is_string());
     // Another member's entry kept in the same team's file (as if bob had owned it before) is not alice's to read.
-    let kept = alice.node.store().conversation(&id("acme"), &id("app")).unwrap();
+    let kept = alice
+        .node
+        .store()
+        .conversation(&id("acme"), &id("app"))
+        .unwrap();
     let theirs = ConversationRecord {
         member: id("bob"),
         seq: 0,
@@ -193,7 +197,8 @@ async fn a_team_elsewhere_is_shown_with_the_words_its_owner_signed_whatever_its_
     let lied: Vec<ConversationRecord> = bob
         .node
         .store()
-        .conversation(&id("acme"), &id("web")).unwrap()
+        .conversation(&id("acme"), &id("web"))
+        .unwrap()
         .into_iter()
         .map(|record| match record.entry.clone() {
             RecordEntry::Message {
@@ -456,14 +461,23 @@ async fn each_state_of_a_message_is_read_as_it_is_kept_and_only_a_refused_one_ha
 async fn a_held_reply_that_comes_with_words_keeps_none_of_them() {
     let (alice, memory, phone) = ready().await;
     let signed = written(&alice, &phone, "app", "What is the key?");
-    assert_eq!(send(&alice, MESSAGES, &signed).await.0, StatusCode::ACCEPTED);
+    assert_eq!(
+        send(&alice, MESSAGES, &signed).await.0,
+        StatusCode::ACCEPTED
+    );
     deliver_due(&alice.node).await.unwrap();
     let secret = "AKIAIOSFODNN7EXAMPLQ";
     let mut with_words = held(&alice, 1, &signed.body.id);
     with_words.text = Some(secret.into());
     memory.lock().unwrap().conversation = vec![delivered(&alice, &signed.body.id), with_words];
-    read_runtime(&alice.node, &id("acme"), &id("app"), 0).await.unwrap();
-    let kept = alice.node.store().conversation(&id("acme"), &id("app")).unwrap();
+    read_runtime(&alice.node, &id("acme"), &id("app"), 0)
+        .await
+        .unwrap();
+    let kept = alice
+        .node
+        .store()
+        .conversation(&id("acme"), &id("app"))
+        .unwrap();
     assert!(!format!("{kept:?}").contains(secret), "{kept:?}");
     let (_, conversation) = read(&alice, "/api/orgs/acme/teams/app/conversations/lead").await;
     assert!(!conversation.to_string().contains(secret), "{conversation}");

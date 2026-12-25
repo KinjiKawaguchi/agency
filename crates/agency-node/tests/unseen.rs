@@ -373,7 +373,12 @@ async fn a_definition_not_signed_by_the_root_looks_like_one_for_an_org_that_is_n
         let path = format!("/fed/v1/orgs/{org}/definition");
         assert_refused(&answer(post(running, &path, &body)).await, case);
     }
-    assert!(alice.node.store().load_org(&id("planted")).unwrap().is_none());
+    assert!(alice
+        .node
+        .store()
+        .load_org(&id("planted"))
+        .unwrap()
+        .is_none());
     let resent = answer(post(&bob, "/fed/v1/orgs/acme/definition", &current)).await;
     assert_ne!(
         resent.0,

@@ -63,38 +63,80 @@ async fn the_panel_draws_its_table_and_the_rules_name_the_repository_that_breaks
     let repos = vec!["acme/app".to_owned(), "acme/web".to_owned()];
     let entry = PluginConfig::built_in(id("agency-maintenance"))
         .with_keys(vec![PluginKeyConfig::new("GitHub token", "GITHUB_TOKEN")])
-        .with_settings(BTreeMap::from([("repos".to_owned(), SettingValue::Lines(repos))]));
-    alice.node.update_config(|config| *config = config.clone().with_plugins(vec![entry])).unwrap();
+        .with_settings(BTreeMap::from([(
+            "repos".to_owned(),
+            SettingValue::Lines(repos),
+        )]));
+    alice
+        .node
+        .update_config(|config| *config = config.clone().with_plugins(vec![entry]))
+        .unwrap();
     alice.describe_plugins().await.unwrap();
-    switch(&alice.node, &id("agency-maintenance"), true, &|_| true).await.unwrap();
-    let input = PluginAttachInput { settings: None, limits: None, on_broken: None, every_seconds: Some(300) };
-    attach(&alice.node, &id("acme"), &id("app"), &id("agency-maintenance"), input).await.unwrap();
+    switch(&alice.node, &id("agency-maintenance"), true, &|_| true)
+        .await
+        .unwrap();
+    let input = PluginAttachInput {
+        settings: None,
+        limits: None,
+        on_broken: None,
+        every_seconds: Some(300),
+    };
+    attach(
+        &alice.node,
+        &id("acme"),
+        &id("app"),
+        &id("agency-maintenance"),
+        input,
+    )
+    .await
+    .unwrap();
     assert_eq!(alice.read_plugins().await, 1);
 
     let panels = unit_plugins(&alice.node, &id("acme"), &id("app"), Language::English)
         .unwrap()
         .panels;
     assert_eq!(panels[0].label, "Maintenance state");
-    let Some(Part::Table { rows, .. }) = panels[0].parts.as_ref().and_then(|parts| parts.first()) else {
+    let Some(Part::Table { rows, .. }) = panels[0].parts.as_ref().and_then(|parts| parts.first())
+    else {
         panic!("no table: {:?}", panels[0].parts);
     };
     assert_eq!(rows[0][0], "acme/app");
     assert_eq!(rows[1], ["acme/web", "0", "0", "0", "0", "0"]);
-    let rule = |name: &str| panels[0].rules.iter().find(|rule| rule.rule.as_str() == name).unwrap();
+    let rule = |name: &str| {
+        panels[0]
+            .rules
+            .iter()
+            .find(|rule| rule.rule.as_str() == name)
+            .unwrap()
+    };
     assert_eq!(rule("no-urgent-alerts").state, RuleState::Broken);
     assert_eq!(rule("no-old-update").state, RuleState::Broken);
     let beyond = rule("no-urgent-alerts").beyond.as_ref().unwrap();
-    assert_eq!(beyond.items.iter().map(String::as_str).collect::<Vec<_>>(), ["acme/app"]);
+    assert_eq!(
+        beyond.items.iter().map(String::as_str).collect::<Vec<_>>(),
+        ["acme/app"]
+    );
     let ja = unit_plugins(&alice.node, &id("acme"), &id("app"), Language::Japanese)
         .unwrap()
         .panels;
-    let Some(Part::Table { title, rows: ja_rows, .. }) = ja[0].parts.as_ref().and_then(|parts| parts.first()) else {
+    let Some(Part::Table {
+        title,
+        rows: ja_rows,
+        ..
+    }) = ja[0].parts.as_ref().and_then(|parts| parts.first())
+    else {
         panic!("no table in Japanese");
     };
     assert_eq!(title.as_deref(), Some("保守の状態"));
     assert_eq!(ja_rows[1], ["acme/web", "0", "0", "0", "0", "0"]);
-    assert_eq!(ja[0].rules.len(), panels[0].rules.len(), "the rules are the same");
+    assert_eq!(
+        ja[0].rules.len(),
+        panels[0].rules.len(),
+        "the rules are the same"
+    );
     let headers = seen.lock().unwrap();
     assert_eq!(headers.len(), 4, "two lists of each repository");
-    assert!(headers.iter().all(|one| one.as_deref() == Some(&format!("Bearer {TOKEN}")[..])));
+    assert!(headers
+        .iter()
+        .all(|one| one.as_deref() == Some(&format!("Bearer {TOKEN}")[..])));
 }

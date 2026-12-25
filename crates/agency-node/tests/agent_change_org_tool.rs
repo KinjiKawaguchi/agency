@@ -50,10 +50,18 @@ async fn a_change_inside_the_reach_is_marked_by_the_roots_node_and_written_as_th
     let (said, is_error) = change(&server(&bob, agent_key()), hire("worker")).await;
     assert!(!is_error, "{said}");
     let marked = current(&alice);
-    assert!(said.contains(&format!("version {}", marked.body.version)), "{said}");
+    assert!(
+        said.contains(&format!("version {}", marked.body.version)),
+        "{said}"
+    );
     assert_eq!(marked.unit, Some(id("dev")));
     assert_eq!(marked.note.as_deref(), Some("staffing"));
-    let worker = marked.body.agents().iter().find(|one| one.id == id("worker")).unwrap();
+    let worker = marked
+        .body
+        .agents()
+        .iter()
+        .find(|one| one.id == id("worker"))
+        .unwrap();
     assert_eq!(worker.added_by(), Some(&id("scout")));
     assert_eq!(current(&bob), marked, "kept on the agent's node");
 }
@@ -90,9 +98,13 @@ async fn a_key_the_unit_is_not_delegated_with_holds_nothing() {
     let (_alice, bob) = delegated(5, 0).await;
     let other = AccountKey::from_seed([0x73; 32]);
     let scout = acting_as("scout");
-    let refused = HeldUnit::new(on(&bob), &scout, id("dev"), other).err().unwrap();
+    let refused = HeldUnit::new(on(&bob), &scout, id("dev"), other)
+        .err()
+        .unwrap();
     assert!(refused.contains("another key"), "{refused}");
-    let refused = HeldUnit::new(on(&bob), &scout, id("top"), agent_key()).err().unwrap();
+    let refused = HeldUnit::new(on(&bob), &scout, id("top"), agent_key())
+        .err()
+        .unwrap();
     assert!(refused.contains("delegated to no agent"), "{refused}");
 }
 
@@ -121,7 +133,12 @@ async fn the_tool_is_listed_only_for_a_server_that_holds_a_unit() {
             .map(|tool| tool["name"].as_str().unwrap().to_owned())
             .collect()
     };
-    let holding = names(server(&bob, agent_key()).handle(list.clone()).await.unwrap());
+    let holding = names(
+        server(&bob, agent_key())
+            .handle(list.clone())
+            .await
+            .unwrap(),
+    );
     assert!(holding.contains(&"change_org".to_owned()), "{holding:?}");
     let agent = Agent {
         org: acme(),
@@ -169,7 +186,11 @@ async fn the_agent_a_server_acts_as_is_the_one_the_teams_people_map_its_name_to(
     let (alice, _bob) = delegated(5, 0).await;
     dev_runs_on(&alice, &[("scout", "worker"), ("lead", "scout")]);
     let mapped = alice.node.hosted(&acme(), &id("dev")).unwrap().people;
-    assert_eq!(mapped.get("scout"), Some(&id("worker")), "the node reads the mapping");
+    assert_eq!(
+        mapped.get("scout"),
+        Some(&id("worker")),
+        "the node reads the mapping"
+    );
     let refused = HeldUnit::new(on(&alice), &acting_as("scout"), id("dev"), agent_key())
         .err()
         .unwrap();
