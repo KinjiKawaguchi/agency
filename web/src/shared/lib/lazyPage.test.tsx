@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { Component, type ReactElement, type ReactNode } from 'react'
-import { I18nProvider } from '../i18n'
+import { I18nProvider } from '../../i18n'
 import { lazyPage } from './lazyPage'
 
 function Greeting({ name }: { name: string }) {

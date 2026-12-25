@@ -1,4 +1,4 @@
-import { lazyPage } from '../../app/lazyPage'
+import { lazyPage } from '../../shared/lib/lazyPage'
 import { useI18n } from '../../i18n'
 import { Skeleton } from '../../shared/Skeleton'
 import { PLUGINS_KEY, usePlugins } from '../plugins/usePlugins'

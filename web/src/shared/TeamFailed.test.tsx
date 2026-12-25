@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { I18nProvider } from '../i18n'
 import { ApiError } from '../api/client'
-import { createQueryClient } from '../app/queryClient'
+import { createQueryClient } from '../api/queryClient'
 import { TEAM_KEY } from '../api/queries'
 import { TeamFailed } from './TeamFailed'
 

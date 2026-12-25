@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
-import { isRetryable, RETRY_DELAYS_MS, retryDelayFor } from '../api/retry'
+import { isRetryable, RETRY_DELAYS_MS, retryDelayFor } from './retry'
 
 /**
  * The client every screen reads through (the account, the devices, the decision log, and the team views alike: whichever it is, a read
