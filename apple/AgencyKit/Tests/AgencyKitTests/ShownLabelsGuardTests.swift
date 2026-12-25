@@ -224,6 +224,12 @@ struct ShownLabelsGuardTests {
             "the references of the other epics: its reader shows each with `NodeLabel.shown` (`AimReading.init(from:)`)",
     ]
 
+    /// The ids of a timeline's steps: `step` alone is too wide a name to trust on every type.
+    private static let stepIds: [String: String] = [
+        "AgencyKit/Sources/AgencyAPI/Wire/Timelines.swift:BackgroundRun.public let step: String?": "the id of the step a run was started under, matched within the plan and never drawn",
+        "AgencyKit/Sources/AgencyAPI/Wire/Timelines.swift:StepRequest.public let step: String": "the id of the step a request was raised at, matched within the plan and never drawn",
+    ]
+
     private static let identifiers: [String: String] = [
         "id": "an id", "org": "an org id", "team": "a team id", "unit": "a unit id", "parent": "a unit or department id", "head": "a member id",
         "heads": "member ids", "party": "a participant name that is matched, never drawn", "node": "a node id", "nodeId": "a node id", "department": "a department id",
@@ -244,7 +250,7 @@ struct ShownLabelsGuardTests {
     @Test("every text or list of texts on the wire is shown, or is an identifier, or is named with why not")
     func everyStringIsShownOrAnIdentifier() throws {
         let found = try Self.strings()
-        let unnamed = found.filter { !$0.value.shown && Self.identifiers[$0.value.name] == nil && Self.allowed[$0.key] == nil && Self.namedStrings[$0.key] == nil }.keys.sorted()
+        let unnamed = found.filter { !$0.value.shown && Self.identifiers[$0.value.name] == nil && Self.allowed[$0.key] == nil && Self.namedStrings[$0.key] == nil && Self.stepIds[$0.key] == nil }.keys.sorted()
         #expect(unnamed.isEmpty, Comment(rawValue: "a string of the wire that is not shown, not an identifier and not named: \(unnamed)"))
         #expect(found.values.filter(\.shown).count >= 40, "the scan sees the shown fields: \(found.values.filter(\.shown).count)")
     }
