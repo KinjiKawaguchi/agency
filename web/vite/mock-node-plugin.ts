@@ -60,6 +60,10 @@ export function nodeOptions(query: URLSearchParams | undefined): Parameters<type
     ...(query?.get('rootChanges') === '1'
       ? { rootChanges: [{ id: 'c1', org: 'acme', what: 'add member carol (Carol)', kind: 'addMember', member: 'carol', label: 'Carol', receivedAt: new Date(Date.now() - 2 * 3_600_000).toISOString() }, { id: 'c2', org: 'acme', what: 'add device iPhone for bob', kind: 'addDevice', member: 'bob', label: 'iPhone', receivedAt: new Date(Date.now() - 5 * 60_000).toISOString() }] }
       : {}),
+    // A root's node that takes approvals of its held changes from the owner's devices, holding a target taken off a unit and a device added: a browser approves the first only.
+    ...(query?.get('rootApprovals') === '1'
+      ? { rootApprovals: true, rootChanges: [{ id: 'h1', org: 'acme', what: 'take the target for "activation" off unit "app"', kind: 'clearTarget', member: 'alice', unit: 'app', kpi: 'activation', receivedAt: new Date(Date.now() - 20 * 60_000).toISOString() }, { id: 'h2', org: 'acme', what: 'add device iPhone for alice', kind: 'addDevice', member: 'alice', label: 'iPhone', device: 'd-a652124afda7', key: 'p256:BCCcMXtjeTXdPaHFT2NJXfsx+X0pPfCFcQMgWVyarLg/3eTGn8F6DHTCDMaSZi8EmJK6N6S6R9LHDNipmYY5H5s=', keyCustody: 'hardware', receivedAt: new Date(Date.now() - 5 * 60_000).toISOString() }] }
+      : {}),
     // The other home nodes the node's configuration names, as it tells its owner.
     ...(query?.get('homeNodes') === '1' ? { homeNodes: [{ label: 'Work', url: 'https://work.example.com' }, { label: 'Lab (on this machine)', url: 'http://127.0.0.1:4500' }] } : {}),
     // A second device the account has, to remove: the device key of testdata/vectors.json (its pairing code is dbc2-9825-1c51).

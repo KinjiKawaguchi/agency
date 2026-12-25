@@ -85,7 +85,7 @@ export function RequestCard({ entry, isSelected, isManyOrgs, query, unread, onSe
   )
 }
 
-/** A change that waits for the root key's signature: it is told with the command that signs it, as it cannot be signed in a browser. */
+/** A change that waits for the root key's signature: it is told with the command that signs it; its detail offers to approve it from this browser where the root's node takes approvals. */
 export function SignCard({ entry, query, isManyOrgs, isSelected, onSelect }: { entry: SignEntry; query: string; isManyOrgs: boolean; isSelected: boolean; onSelect: () => void }) {
   const { t, fmt } = useI18n()
   const description = describeChange(entry.change, t.desk.rootChanges, useHeldNames([entry.change]))
