@@ -5,11 +5,13 @@
 //! The request is made for one key and one pair of home node and account (`Pairing`), and the screen counts the app
 //! added only when the node lists that key. Nothing is asked for a name the node would refuse, and a failure to read the
 //! node's list leaves the screen as it was.
+use agency_proto::Id;
 use agency_proto::org::label_ok_to_write;
 use desktop_decide::{
-    Approval, Awaited, DeviceKey, DeviceNode, NodeFailure, NotPaired, NotStarted, Pairing,
+    Approval, Awaited, DeviceKey, DeviceNode, Listing, NodeFailure, NotPaired, NotStarted, Pairing,
     PairingStage, RawKey, Unavailable,
 };
+use std::collections::BTreeSet;
 
 /// Why the name cannot be asked under: a person is told what to change, and nothing is asked.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -85,8 +87,8 @@ pub enum Screen {
     },
     /// Asked, and no device of the account is this key yet: the code the person compares on the approving device.
     Waiting { pairing: Box<Pairing> },
-    /// The node lists this key as a device of the account.
-    Added { device_id: String },
+    /// The node lists this key as a device of the account, in `listing`, the list that said so.
+    Added { device_id: String, listing: Listing },
 }
 
 fn failure_of(not_paired: NotPaired) -> Failure {
@@ -116,6 +118,22 @@ impl Screen {
     pub fn approval(&self) -> Option<&Approval> {
         match self {
             Self::Waiting { pairing } => pairing.approval(),
+            Self::NotAdded { .. } | Self::Added { .. } => None,
+        }
+    }
+
+    /// The node's list as it was last read, while a request waits.
+    pub fn listing(&self) -> Option<&Listing> {
+        match self {
+            Self::Waiting { pairing } => pairing.listing(),
+            Self::NotAdded { .. } | Self::Added { .. } => None,
+        }
+    }
+
+    /// The device of the old key that the app signs with while the request waits, and the orgs that list it (`Pairing::old_key`).
+    pub fn old_key(&self) -> Option<(Id, BTreeSet<Id>)> {
+        match self {
+            Self::Waiting { pairing } => pairing.old_key(),
             Self::NotAdded { .. } | Self::Added { .. } => None,
         }
     }
@@ -207,6 +225,7 @@ impl Screen {
         match pairing.checked(node) {
             Ok(checked) if checked.stage() == PairingStage::Added => Self::Added {
                 device_id: checked.device_id().to_string(),
+                listing: checked.listing().cloned().unwrap_or_default(),
             },
             Ok(checked) => Self::Waiting {
                 pairing: Box::new(checked),

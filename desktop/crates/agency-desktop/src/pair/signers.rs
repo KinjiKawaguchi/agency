@@ -2,13 +2,14 @@
 //! that the key's pair came from.
 use crate::inbox::confirm::{Deliver, Ready, Signing};
 use crate::talk::{PostMessage, PostOpener, TalkReady, TalkSigning};
-use agency_proto::{Envelope, Signed};
+use agency_proto::{Envelope, Id, Signed};
 use desktop_client::{
     Error, ReadTransport, WriteTransport, decisions::DecisionAnswer, signin::KeptFor,
 };
 use desktop_decide::{DeviceKey, RawKey, SendFailure};
 use desktop_pairing::HttpDeviceNode;
 use desktop_talk::Place;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 /// The signing state of both boxes and the post of a message. They are made together, from one key and one node, so the
@@ -17,6 +18,25 @@ pub struct Signers {
     pub decisions: Signing,
     pub messages: TalkSigning,
     pub post: PostOpener,
+}
+
+/// The orgs that the boxes sign for with the key they have.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum SignsFor {
+    /// Every org of the account: whether one takes the device is its answer.
+    #[default]
+    EveryOrg,
+    /// These alone: the key is an old one that a new one replaces, and only these list it.
+    Only(BTreeSet<Id>),
+}
+
+impl SignsFor {
+    pub fn includes(&self, org: &str) -> bool {
+        match self {
+            Self::EveryOrg => true,
+            Self::Only(orgs) => orgs.iter().any(|one| one.as_str() == org),
+        }
+    }
 }
 
 /// The posts of one client: a message to the place of a conversation, and a decision to the team it names.
@@ -32,6 +52,11 @@ pub trait Posts {
 }
 
 impl Signers {
+    /// The device whose key signs.
+    pub(super) fn device(&self) -> Option<&Id> {
+        self.decisions.device()
+    }
+
     /// `key` signing for the pair `node`'s client says (`KeptFor`), or nothing for a key of another pair.
     pub(super) fn of<K, N>(key: DeviceKey<K>, node: N) -> Option<Self>
     where

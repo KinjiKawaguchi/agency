@@ -157,7 +157,7 @@ impl KeyRecord {
 pub struct KeyBook {
     records: BTreeMap<KeyScope, KeyRecord>,
     /// The keys that a new one replaced for a pair, oldest first: kept until the node's evidence says nobody holds them
-    /// (`forget_retired_key`), never signed with.
+    /// (`forget_retired_key`). One is signed with only for the orgs that list it, while the new one waits (`open_old_key`).
     retired: BTreeMap<KeyScope, Vec<KeyRecord>>,
     /// The highest generation a key of the pair was named with. It only grows: a retired key that is forgotten does not
     /// lower it, so the name of a later key never falls on the name of one that was.

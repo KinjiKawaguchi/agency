@@ -2,12 +2,12 @@
 //! node that takes it. The steps are the state machine's (`desktop-decide`); this draws them and runs the two that wait,
 //! the key's answer and the node's, off the window's thread.
 use super::{InboxView, SignInGone};
-use crate::pair::SigningLost;
-use agency_proto::{Envelope, Id, Signed};
+use crate::pair::{SigningLost, SignsFor};
+use agency_proto::{Envelope, EnvelopeId, Id, Signed};
 use desktop_components::Prose;
 use desktop_decide::{
-    Confirmation, Deciding, NoDocument, Notice, Outcome, Prepared, Provider, SendFailure, Signer,
-    post_kept,
+    Confirmation, Deciding, Listing, NoDocument, Notice, Outcome, Prepared, Provider, SendFailure,
+    Signer, Stage, post_kept,
 };
 use desktop_inbox::{ItemKey, RequestDetail};
 use gpui::{Div, div, prelude::*};
@@ -38,29 +38,92 @@ pub struct Ready {
     pub deliver: Deliver,
 }
 
+impl Signing {
+    /// The device whose key signs, when one does.
+    pub(crate) fn device(&self) -> Option<&Id> {
+        match self {
+            Self::Ready(ready) => Some(&ready.signer.device),
+            Self::NotAdded | Self::Unavailable => None,
+        }
+    }
+}
+
+/// The box whose key signs nothing for it any more: an open confirmation is closed, and an answer of the key is not waited for.
+fn stopped(deciding: Deciding) -> Deciding {
+    deciding.cancel().answered(Outcome::Cancelled)
+}
+
+/// The envelope that the key is asked to sign for the box, while its answer is awaited.
+fn asked_for(deciding: &Deciding) -> Option<&EnvelopeId> {
+    match deciding.stage() {
+        Stage::AwaitingPresence { prepared, .. } => Some(&prepared.envelope().id),
+        _ => None,
+    }
+}
+
 impl InboxView {
     #[cfg(test)]
     pub(crate) fn signing(&self) -> &Signing {
         &self.signing
     }
 
+    /// The orgs the box signs for with the key it has.
+    #[cfg(test)]
+    pub(crate) fn signs_for(&self) -> &SignsFor {
+        &self.signs_for
+    }
+
     /// What the box signs with from now on. What was written stays in its box. With a key, no box says any more why its last
-    /// send made nothing; without one, a confirmation that is open is closed, since nothing can sign what it shows.
+    /// send made nothing; without one, a confirmation that is open is closed, since nothing can sign what it shows. The key of
+    /// another device closes it too, and what the key before was asked to sign is not waited for: nothing is posted with it.
     pub(crate) fn set_signing(&mut self, signing: Signing, cx: &mut Context<Self>) {
+        let is_same_key = self.signing.device() == signing.device();
         self.decisions = match signing {
-            Signing::Ready(_) => self.decisions.each(Deciding::without_notice),
+            Signing::Ready(_) if is_same_key => self.decisions.each(Deciding::without_notice),
+            Signing::Ready(_) => self
+                .decisions
+                .each(|deciding| stopped(deciding).without_notice()),
             Signing::NotAdded | Signing::Unavailable => self.decisions.each(Deciding::cancel),
         };
         self.signing = signing;
+        self.signs_for = SignsFor::EveryOrg;
+        self.listed = Listing::default();
         cx.notify();
+    }
+
+    /// The node's list that said the key is added: a decision that an earlier key signed, and whose answer never came, may
+    /// be sent again to the orgs that list that key there.
+    pub(crate) fn resend_where_listed(&mut self, listing: Listing) {
+        self.listed = listing;
+    }
+
+    /// The orgs where a kept decision that the key of `device` signed may be sent again.
+    #[cfg(test)]
+    pub(crate) fn listed_with(&self, device: &Id) -> std::collections::BTreeSet<Id> {
+        self.listed.orgs_with(device)
+    }
+
+    /// The orgs the box signs for with the key it has: a request of any other shows the app as not added, a confirmation open
+    /// there is closed, and a signature the key was asked for there is not waited for, so nothing is posted with it.
+    pub(crate) fn sign_only_for(&mut self, signs_for: SignsFor, cx: &mut Context<Self>) {
+        self.decisions = self
+            .decisions
+            .each_where(|key| !signs_for.includes(&key.org().org), stopped);
+        self.signs_for = signs_for;
+        cx.notify();
+    }
+
+    /// What signs a decision of the request `key`: the key the box has, when it signs for the request's org.
+    pub(super) fn ready_for(&self, key: &ItemKey) -> Option<&Ready> {
+        match &self.signing {
+            Signing::Ready(ready) if self.signs_for.includes(&key.org().org) => Some(ready),
+            Signing::Ready(_) | Signing::NotAdded | Signing::Unavailable => None,
+        }
     }
 
     /// The device whose key the box signs with, when it signs.
     pub(crate) fn signing_device(&self) -> Option<&Id> {
-        match &self.signing {
-            Signing::Ready(ready) => Some(&ready.signer.device),
-            Signing::NotAdded | Signing::Unavailable => None,
-        }
+        self.signing.device()
     }
 
     /// Whether the box signs with the key of `device`.
@@ -166,10 +229,10 @@ impl InboxView {
 
     /// The person confirmed: the key is asked once, and the answer comes back to the box.
     pub(super) fn confirm_send(&mut self, cx: &mut Context<Self>) {
-        let Signing::Ready(ready) = self.signing.clone() else {
+        let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
             return;
         };
-        let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
+        let Some(ready) = self.ready_for(&key).cloned() else {
             return;
         };
         if self.is_skip_next_checked {
@@ -183,7 +246,8 @@ impl InboxView {
             deciding
         });
         cx.notify();
-        let Some(request) = request else {
+        let asked = self.decisions.get(&key).and_then(asked_for).cloned();
+        let (Some(request), Some(asked)) = (request, asked) else {
             return;
         };
         let provider = ready.provider.clone();
@@ -195,19 +259,32 @@ impl InboxView {
         });
         cx.spawn(async move |this, cx| {
             let outcome = answer.await;
-            this.update(cx, |this, cx| this.signed(&key, outcome, &ready, cx))
-                .ok();
+            this.update(cx, |this, cx| {
+                this.signed(&key, &asked, outcome, &ready, cx)
+            })
+            .ok();
         })
         .detach();
     }
 
-    /// The key of `ready` answered. A signature is sent on through its own client, whatever the box signs with by now; any
-    /// other answer is back in the box with what was written, and a key that is gone is told to the app.
-    fn signed(&mut self, key: &ItemKey, outcome: Outcome, ready: &Ready, cx: &mut Context<Self>) {
+    /// The key of `ready` answered for the envelope `asked`. A signature is sent on through its own client, whatever the box signs
+    /// with by now; any other answer is back in the box with what was written, and a key that is gone is told to the app. An
+    /// answer that the box no longer waits for changes nothing there: neither a later send nor a decision that is kept.
+    pub(super) fn signed(
+        &mut self,
+        key: &ItemKey,
+        asked: &EnvelopeId,
+        outcome: Outcome,
+        ready: &Ready,
+        cx: &mut Context<Self>,
+    ) {
         if outcome == Outcome::KeyInvalidated {
             cx.emit(SigningLost {
                 device: ready.signer.device.clone(),
             });
+        }
+        if self.decisions.get(key).and_then(asked_for) != Some(asked) {
+            return;
         }
         self.decisions = self
             .decisions
@@ -216,15 +293,28 @@ impl InboxView {
         self.post_signed(key, ready, cx);
     }
 
-    /// The person asks for the open request's kept decision to be sent again: the same document, and the key is not
-    /// asked.
-    pub(super) fn send_again(&mut self, cx: &mut Context<Self>) {
-        let Signing::Ready(ready) = self.signing.clone() else {
-            return;
+    /// Whether the kept decision of the request `key` may be sent again while `ready` signs: the key that signed it is the one
+    /// of `ready`, or one that the request's org listed when the key of `ready` was added.
+    fn may_send_again(&self, key: &ItemKey, ready: &Ready) -> bool {
+        let Some(Stage::Kept(document)) = self.decisions.get(key).map(Deciding::stage) else {
+            return false;
         };
+        document.signer == ready.signer.device
+            || SignsFor::Only(self.listed.orgs_with(&document.signer)).includes(&key.org().org)
+    }
+
+    /// The person asks for the open request's kept decision to be sent again: the same document, and the key is not
+    /// asked. An org that no longer lists the key that signed it gets nothing, and the decision stays kept.
+    pub(super) fn send_again(&mut self, cx: &mut Context<Self>) {
         let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
             return;
         };
+        let Some(ready) = self.ready_for(&key).cloned() else {
+            return;
+        };
+        if !self.may_send_again(&key, &ready) {
+            return;
+        }
         self.post_signed(&key, &ready, cx);
     }
 
