@@ -28,7 +28,7 @@ private func stepsOf(_ rows: [ShownRow]) -> [ShownStep] {
 }
 
 @Suite("The times of a step, worked out against the time of the answer")
-struct ShownPlanTimeTests {
+struct ShownPlanTests {
     @Test("a step being done is counted from when it began to the answer")
     func doing() throws {
         let one = try #require(stepsOf(plan([step("a", .doing, spans: [StepSpan(state: .doing, from: at(80))])]).rows).first)
@@ -47,6 +47,12 @@ struct ShownPlanTimeTests {
         let spans = [StepSpan(state: .waiting, from: at(0), to: at(10)), StepSpan(state: .waiting, from: at(90))]
         let one = try #require(stepsOf(plan([step("a", .waiting, spans: spans, changedAt: 110)]).rows).first)
         #expect(one.kind == .waiting && one.held == minutes(30))
+    }
+
+    @Test("a waiting step with no wait still going has waited since its last change")
+    func waitingNoLonger() {
+        let spans = [StepSpan(state: .waiting, from: at(0), to: at(10))]
+        #expect(stepsOf(plan([step("a", .waiting, spans: spans, changedAt: 110)]).rows).first?.held == minutes(10))
     }
 
     @Test("a step being done that the node finds unchanged is said so, without its line")
