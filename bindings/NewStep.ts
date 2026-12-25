@@ -11,6 +11,6 @@ export type NewStep = { id: string, title?: string,
 ref?: string, 
 /**
  * Where the step stands, when it is named again as a harness sends its whole list, so that a start or
- * an end that was lost is put right.
+ * an end that was lost is put right. A state this release does not know is read as none.
  */
 state?: StepState, };
