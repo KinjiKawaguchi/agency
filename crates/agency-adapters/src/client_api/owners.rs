@@ -151,6 +151,10 @@ mod tests {
                     "only the node's owner may read which version each node holds"
                 ),
                 (
+                    "GET /api/orgs/{org}/draft".to_owned(),
+                    "only the node's owner approves a draft of the org"
+                ),
+                (
                     "GET /api/orgs/{org}/history".to_owned(),
                     "only the node's owner may read the org's history"
                 ),
@@ -215,6 +219,14 @@ mod tests {
                 (
                     "POST /api/diagnostics".to_owned(),
                     "only the node's owner may send diagnostics"
+                ),
+                (
+                    "POST /api/orgs/{org}/draft".to_owned(),
+                    "only the node's owner approves a draft of the org"
+                ),
+                (
+                    "POST /api/orgs/{org}/draft/approve".to_owned(),
+                    "only the node's owner approves a draft of the org"
                 ),
                 (
                     "POST /api/orgs/{org}/kpis".to_owned(),
