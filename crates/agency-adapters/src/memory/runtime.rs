@@ -110,6 +110,8 @@ pub struct MemoryRuntimeState {
     pub views_stalled: Vec<agency_proto::Id>,
     /// Whether every view fails, as with a harness that cannot be run.
     pub views_fail: bool,
+    /// A gate the next `view` waits at before it answers, as a slow harness does; that view takes it.
+    pub view_gate: Option<AgentMessageGate>,
     /// A gate `message` waits at for the team named, before it takes the message, as a harness that is slow for one
     /// team does; the other teams' messages pass.
     pub message_gate: Option<(agency_proto::Id, AgentMessageGate)>,
@@ -388,6 +390,11 @@ impl TeamRuntime for MemoryRuntime {
 
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.stall_if_asked(team).await;
+        let gate = self.0.lock().map_err(|_| poisoned())?.view_gate.take();
+        if let Some(gate) = gate {
+            gate.entered.notify_one();
+            gate.release.notified().await;
+        }
         self.team_view(team, false)
     }
 

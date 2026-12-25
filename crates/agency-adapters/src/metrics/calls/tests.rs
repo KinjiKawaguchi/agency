@@ -4,6 +4,7 @@ use agency_core::config::RuntimeCommand;
 use agency_core::funding_overview::PeerFunding;
 use agency_core::ports::{DefinitionAccess, PartialRuntime};
 use agency_proto::runtime::RuntimeError;
+use agency_proto::timeline::Timelines;
 use agency_proto::{EnvelopeKind, Id, RuntimeDecision};
 use std::sync::Mutex;
 
@@ -74,6 +75,9 @@ impl Peers for FakePeers {
         self.fail().await
     }
     async fn get_usage(&self, _: &str, _: &str, _: &ReadAuth) -> Result<TokenUsage, PeerError> {
+        self.fail().await
+    }
+    async fn get_timelines(&self, _: &str, _: &str, _: &ReadAuth) -> Result<Timelines, PeerError> {
         self.fail().await
     }
     async fn get_activity(&self, _: &str, _: &str, _: &ReadAuth) -> Result<Activity, PeerError> {

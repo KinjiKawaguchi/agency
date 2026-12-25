@@ -2,11 +2,8 @@
 use super::limits::is_over;
 use super::state::{Folded, Held, Millis, Mood, Name, Node, Run};
 use super::tree::{depth, drop_step, each, find, insert_after, walk};
-use agency_proto::timeline::{NewStep, StepState, TimelineOp};
+use agency_proto::timeline::{NewStep, StepState, TimelineOp, DEPTH};
 use std::collections::HashMap;
-
-/// The most a step stands deep, a top step being 1 deep.
-const DEPTH: usize = 4;
 
 /// A change about an id that nothing has named yet waits, and applies as soon as the id is named. One still
 /// waiting at the end is not kept.
