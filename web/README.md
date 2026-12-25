@@ -66,6 +66,15 @@ All user-visible text is in `src/i18n/en/`, one module per area of the app; `src
 
 Colors are tokens in `src/theme/tokens.css`, each a `light-dark()` pair. The theme comes from `?theme=light|dark`, then the stored choice, then the system.
 
+Sizes are tokens in the same file, one scale each for space, text, line height, weight, control height and layers, with the rule for each step beside it. `src/theme/scales.test.ts` holds the steps, and the two breakpoints. A control shows its states the same way everywhere:
+
+- **Hover**: the background becomes `--hover`.
+- **Focus from the keyboard**: a 2 px outline in `--ink`, 2 px away.
+- **Selected**: `--accent-soft` behind it, or a line in `--ink` under it.
+- **Disabled**: half as strong, with the reason written near it.
+- **Error**: the field's line and the words under it in `--hold`.
+- **Loading**: a bar in place of the value only; the words that do not change stay. Sending does not make anyone wait: only a failure is shown, with a way to send again and a way to discard what was not sent.
+
 ## Layout
 
 Files are grouped by feature: `api/`, `desk/`, `people/`, `markdown/`, `i18n/`, `theme/`, `mock/`, `app/`.
