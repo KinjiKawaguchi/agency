@@ -156,6 +156,8 @@ struct ShownLabelsGuardTests {
             "a request's page as the author wrote it: held only when the node would take it (a hidden character other than a newline, a tab and a carriage return refuses it), never drawn as text, and drawn only in the frame of its own",
         "AgencyKit/Sources/AgencyAPI/Wire/OrgConvergence.swift:ConvergenceNode.public let origin: String":
             "another node's address as the home node records it: its reader shows it with `NodeLabel.shown` (`ConvergenceText.printable`) and it names the row, never opened",
+        "AgencyKit/Sources/AgencyAPI/Wire/SeatClaims.swift:ClaimLink.public let link: String":
+            "a claim link, copied as it is: one with a hidden character is refused where it is decoded (`ClaimLink.init(from:)`), never cleaned into another address",
         "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:HeldNewKpi.public let currency: String?":
             "a currency's code, drawn where it is not US dollars: its reader shows it with `NodeLabel.shown` (`HeldNewKpi.init(from:)`)",
         "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:HeldNewKpi.public let goodWhen: String?":
@@ -234,7 +236,7 @@ struct ShownLabelsGuardTests {
         "date": "a calendar day", "until": "a calendar day", "weekStart": "a calendar day", "since": "a calendar day", "shippedOn": "a calendar day", "readableFrom": "a calendar day",
         "generatedAt": "a time as the node wrote it, shown as a time", "receivedAt": "a time", "takesEffectAt": "a time",
         "publicKey": "a key", "newRootKey": "a key", "fingerprint": "a fingerprint", "signature": "a signature", "signer": "a signer's key", "token": "a push token", "writeToken": "a token the app sends",
-        "deviceId": "an id", "pairingCode": "a code the app reads out", "url": "an address the app opens or checks (`HomeNodeURL`)", "dataDir": "a path the node writes; shown only through a check of its characters",
+        "deviceId": "an id", "seat": "the member id of a seat, sent back and never drawn (the label beside it is shown)", "pairingCode": "a code the app reads out", "url": "an address the app opens or checks (`HomeNodeURL`)", "dataDir": "a path the node writes; shown only through a check of its characters",
         "command": "shown only after `PairingStore.command(in:)` refuses a control character",
         "inReplyTo": "the ids of the owner's messages a reply answers, matched and never drawn", "viewer": "a participant name that is matched, never drawn", "reader": "an account id that is matched, never drawn", "mine": "ids of requests", "waitingOnViewer": "participant names that are matched", "ruleRequests": "ids of the requests the node filed for a broken rule, matched against the requests and never drawn",
     ]

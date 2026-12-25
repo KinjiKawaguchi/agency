@@ -17,6 +17,7 @@ struct SettingsEntry: View {
     /// What the home node says of the signed-in account, from the desk's read of it.
     let account: SettingsAccount
     let orgPeople: OrgPeopleStore?
+    let seatClaims: SeatClaimsStore?
     let recoveryKeys: OrgRecoveryKeysStore?
     let orgHistory: OrgHistoryStore?
     let pluginsSettings: PluginsSettingsStore?
@@ -90,7 +91,7 @@ struct SettingsEntry: View {
         case .recoveryKey: RecoveryKeySettingsPage(store: recoveryKeys)
         case .node: nodeScreen
         case .speed: SpeedSettingsPage(store: nodeSpeed)
-        case .members: MembersSettingsPage(store: orgPeople, onOpenOrganization: onOpenOrganization)
+        case .members: MembersSettingsPage(store: orgPeople, claims: seatClaims, onOpenOrganization: onOpenOrganization)
         case .history: HistorySettingsPage(store: orgHistory)
         case .plugins: PluginsSettingsPage(store: pluginsSettings)
         case .notice: NoticeSettingsPage(notifications: notifications, widgets: widgets, nodeSendsPushKinds: nodeSendsPushKinds, pushKinds: pushKinds, system: systemNotice)

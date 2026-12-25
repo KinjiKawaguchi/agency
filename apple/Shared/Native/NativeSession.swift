@@ -47,6 +47,7 @@ final class NativeSession {
     /// How fast the home node answers, for the settings' row of the node's speed.
     let nodeSpeed: NodeSpeedStore
     let orgPeople: OrgPeopleStore
+    let seatClaims: SeatClaimsStore
     let recoveryKeys: OrgRecoveryKeysStore
     let orgHistory: OrgHistoryStore
     let pluginsSettings: PluginsSettingsStore
@@ -171,6 +172,7 @@ final class NativeSession {
         nodeSubscriptions = NodeSubscriptionsStore(source: client)
         nodeSpeed = NodeSpeedStore(source: client)
         orgPeople = OrgPeopleStore(source: client)
+        seatClaims = SeatClaimsStore(source: client, people: orgPeople)
         recoveryKeys = OrgRecoveryKeysStore(source: client)
         orgHistory = OrgHistoryStore(source: client)
         pluginsSettings = PluginsSettingsStore(source: client)
