@@ -64,8 +64,8 @@ describe('the agents one can talk to', () => {
 
   it('says it in Japanese with the words of the states', async () => {
     renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
-    expect(await screen.findByRole('link', { name: 'Leadとの会話を開く' })).toHaveAccessibleDescription('作業中')
-    expect(screen.getByRole('link', { name: 'SWE 1との会話を開く' })).toHaveAccessibleDescription('起動していません')
+    expect(await screen.findByRole('link', { name: 'Leadとのチャットを開く' })).toHaveAccessibleDescription('作業中')
+    expect(screen.getByRole('link', { name: 'SWE 1とのチャットを開く' })).toHaveAccessibleDescription('起動していません')
   })
 
   it('names the teams the node could not read, so that an agent missing from the list is not taken for one that does not exist', async () => {
@@ -250,7 +250,7 @@ describe('the head of the list of agents', () => {
   it('says it in Japanese: 名前とチーム, the counts in the owner’s words', async () => {
     const user = await openList('ja')
     expect(screen.getByText('3 体')).toBeInTheDocument()
-    expect(screen.getByText('返信を待っている会話 1 件')).toBeInTheDocument()
+    expect(screen.getByText('返信を待っているチャット 1 件')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '検索' }))
     expect(screen.getByRole('searchbox', { name: '検索' })).toHaveAttribute('placeholder', '名前とチーム')
     await user.type(screen.getByRole('searchbox'), 'zzz')
@@ -425,7 +425,7 @@ describe('the list beside the open conversation', () => {
     unmount()
     renderApp({ path: '/talk/acme/app/lead', node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
     await screen.findByRole('heading', { level: 1, name: 'Lead' })
-    expect(document.querySelector('.talk-back')).toHaveTextContent('‹ 会話')
+    expect(document.querySelector('.talk-back')).toHaveTextContent('‹ チャット')
   })
 
   it('says it in Japanese: the teams that could not be read, in the family’s one word', async () => {
@@ -435,7 +435,7 @@ describe('the list beside the open conversation', () => {
 
   it('says it in Japanese: choose a conversation', async () => {
     renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
-    expect(await screen.findByText('会話を選んでください')).toBeInTheDocument()
+    expect(await screen.findByText('チャットを選んでください')).toBeInTheDocument()
   })
 })
 

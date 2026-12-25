@@ -20,7 +20,7 @@ impl Words {
     pub const fn nav_talk(self) -> &'static str {
         match self {
             Self::English => "Talk",
-            Self::Japanese => "会話",
+            Self::Japanese => "チャット",
         }
     }
 
@@ -62,7 +62,7 @@ impl Words {
     pub const fn talk_unavailable(self) -> &'static str {
         match self {
             Self::English => "This node does not offer conversations with agents.",
-            Self::Japanese => "このノードはエージェントとの会話に対応していません。",
+            Self::Japanese => "このノードはエージェントとのチャットに対応していません。",
         }
     }
 
@@ -146,14 +146,14 @@ impl Words {
     pub const fn talk_back(self) -> &'static str {
         match self {
             Self::English => "Talk",
-            Self::Japanese => "会話",
+            Self::Japanese => "チャット",
         }
     }
 
     pub const fn talk_choose(self) -> &'static str {
         match self {
             Self::English => "Choose a conversation",
-            Self::Japanese => "会話を選んでください",
+            Self::Japanese => "チャットを選んでください",
         }
     }
 
@@ -167,7 +167,7 @@ impl Words {
     pub const fn talk_reading(self) -> &'static str {
         match self {
             Self::English => "Reading the conversation…",
-            Self::Japanese => "会話を読み取っています…",
+            Self::Japanese => "チャットを読み取っています…",
         }
     }
 
@@ -230,14 +230,14 @@ impl Words {
     pub const fn talk_not_found(self) -> &'static str {
         match self {
             Self::English => "There is no conversation with this agent. Its team may not offer it any more.",
-            Self::Japanese => "このエージェントとの会話はありません。チームがもう受け付けていない可能性があります。",
+            Self::Japanese => "このエージェントとのチャットはありません。チームがもう受け付けていない可能性があります。",
         }
     }
 
     pub const fn talk_read_failed(self) -> &'static str {
         match self {
             Self::English => "The conversation could not be read just now. What is shown is what was read last.",
-            Self::Japanese => "会話を今は読み取れませんでした。表示しているのは最後に読み取れた内容です。",
+            Self::Japanese => "チャットを今は読み取れませんでした。表示しているのは最後に読み取れた内容です。",
         }
     }
 
@@ -405,14 +405,14 @@ impl Words {
     pub fn talk_open(self, label: &str) -> String {
         match self {
             Self::English => format!("Open the conversation with {label}"),
-            Self::Japanese => format!("{label}との会話を開く"),
+            Self::Japanese => format!("{label}とのチャットを開く"),
         }
     }
 
     pub fn talk_conversation_with(self, label: &str) -> String {
         match self {
             Self::English => format!("Conversation with {label}"),
-            Self::Japanese => format!("{label}との会話"),
+            Self::Japanese => format!("{label}とのチャット"),
         }
     }
 
@@ -573,7 +573,7 @@ impl Words {
     pub fn talk_waiting(self, count: usize) -> String {
         match self {
             Self::English => { let shown = crate::integer(count); if count == 1 { format!("{shown} conversation is waiting for a reply") } else { format!("{shown} conversations are waiting for a reply") } },
-            Self::Japanese => { let shown = crate::integer(count); format!("返信を待っている会話 {shown} 件") },
+            Self::Japanese => { let shown = crate::integer(count); format!("返信を待っているチャット {shown} 件") },
         }
     }
 

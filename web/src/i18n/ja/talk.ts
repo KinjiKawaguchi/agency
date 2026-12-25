@@ -1,15 +1,15 @@
-// 会話の画面のことば。用語は docs/glossary.md の「Conversations with agents」に従う。
+// チャットの画面のことば。用語は docs/glossary.md の「Conversations with agents」に従う。
 import type { Messages } from '../en'
 
 export const talk: Messages['talk'] = {
   title: '話しかけられるエージェント',
   lead: 'あなたのチームのエージェントにメッセージを送ります。返信はここに届きます。',
-  unavailable: 'このノードはエージェントとの会話に対応していません。',
+  unavailable: 'このノードはエージェントとのチャットに対応していません。',
   empty: 'メッセージを受け取るエージェントはまだありません。メッセージを受け付けるようにするのは、チームのノードの管理者で、そのノードの設定ファイルで行います。',
   teamsMissing: '次のチームを読めませんでした。そのエージェントは一覧にありません:',
   missing: (org: string, team: string) => `${org} / ${team}`,
   list: 'エージェント',
-  open: (label: string) => `${label}との会話を開く`,
+  open: (label: string) => `${label}とのチャットを開く`,
   talkTo: '話しかける',
   talkToNamed: (label: string) => `${label}に話しかける`,
   awaitingReply: '返信待ち',
@@ -23,7 +23,7 @@ export const talk: Messages['talk'] = {
     orgs: '組織',
     teams: 'チーム',
     agents: (_count: number, shown: string) => `${shown} 体`,
-    waiting: (_count: number, shown: string) => `返信を待っている会話 ${shown} 件`,
+    waiting: (_count: number, shown: string) => `返信を待っているチャット ${shown} 件`,
     noMatch: 'あてはまるエージェントはいません。',
     query: (words: string) => `「${words}」`,
     removeQuery: (words: string) => `検索「${words}」を外す`,
@@ -33,12 +33,12 @@ export const talk: Messages['talk'] = {
   last: (kind: 'message' | 'reply' | 'held' | 'unknown', when: string) => (kind === 'message' ? `${when}に送信` : kind === 'unknown' ? when : `${when}に返信`),
   noConversation: 'まだ何も書かれていません',
   states: { working: '作業中', idle: '待機中', away: '起動していません' },
-  back: '会話',
-  choose: '会話を選んでください',
+  back: 'チャット',
+  choose: 'チャットを選んでください',
   readAgain: 'もう一度読み込む',
-  conversationWith: (label: string) => `${label}との会話`,
+  conversationWith: (label: string) => `${label}とのチャット`,
   team: (label: string) => `チーム ${label}`,
-  reading: '会話を読み取っています…',
+  reading: 'チャットを読み取っています…',
   nothingWritten: 'まだ何も書かれていません。',
   awayTitle: (label: string) => `${label}は起動していません。`,
   away: '送ったメッセージは、起動するまで待ちます。1 時間たつと期限切れになり、あとから届くことはありません。',
@@ -93,6 +93,6 @@ export const talk: Messages['talk'] = {
     retrying: (retry: string | null) => `まだ送れていません。${retry === null ? 'まもなく再送します。' : `次の再送は ${retry} です。`}`,
     failed: '送れませんでした。',
   },
-  notFound: 'このエージェントとの会話はありません。チームがもう受け付けていない可能性があります。',
-  readFailed: '会話を今は読み取れませんでした。表示しているのは最後に読み取れた内容です。',
+  notFound: 'このエージェントとのチャットはありません。チームがもう受け付けていない可能性があります。',
+  readFailed: 'チャットを今は読み取れませんでした。表示しているのは最後に読み取れた内容です。',
 }

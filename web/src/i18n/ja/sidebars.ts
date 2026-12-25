@@ -10,6 +10,6 @@ export const sidebars: Messages['sidebars'] = {
     inbox: '一覧',
     units: '単位の木',
     drawer: 'スレッドとコメント',
-    talk: '会話',
+    talk: 'チャット',
   },
 }

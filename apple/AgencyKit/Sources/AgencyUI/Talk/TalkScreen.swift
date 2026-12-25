@@ -2,7 +2,7 @@
 import AgencyModel
 import SwiftUI
 
-/// The talk entry (会話): the agents the owner may talk to, newest conversation first, and a conversation. On a phone the conversation is pushed over the list; from `Theme.splitFrom`
+/// The talk entry (チャット): the agents the owner may talk to, newest conversation first, and a conversation. On a phone the conversation is pushed over the list; from `Theme.splitFrom`
 /// the list stands at the left and the conversation beside it, the open one marked in the list, and a pane that says to choose one while none is open. A tapped reply names the
 /// conversation to open (`openConversation`, the router's): the screen takes it once, and says it is gone only when the list of agents has been read and does not hold it.
 public struct TalkScreen: View {
@@ -45,7 +45,7 @@ public struct TalkScreen: View {
     private var pushed: some View {
         NavigationStack(path: $conversations) {
             list(open: nil) { conversations.append($0) }
-                // The back button of a pushed conversation reads the menu's own name for the entry, as the web's 「‹ 会話」 does.
+                // The back button of a pushed conversation reads the menu's own name for the entry, as the web's 「‹ チャット」 does.
                 .navigationTitle(Ja.Talk.menu)
                 .navigationDestination(for: TalkTarget.self) { conversation(of: $0, onSeeAgents: { conversations = [] }) }
                 #if os(iOS)
