@@ -247,7 +247,7 @@ What the org's work achieves, as numbers about the business or the product, not 
 
 What a node measures of itself, kept on the node and read only by its owner (`/api/metrics`, "Metrics" in `docs/protocol.md`).
 
-- **Response time** (応答時間). How long a node takes to answer a request, or how long a call it makes takes to be answered. The screens say response time, not *latency*.
+- **Response time** (応答時間). How long a node takes to answer a request, or how long a call it makes takes to be answered. The screens say response time of a number; the page that gathers these numbers for a developer, and its icon, are called **Latency** (レイテンシ).
 - **Route group** (ルートの区分). The area of the Client API a route belongs to (`desk`, `teams`, `usage`, `evaluation`, ...), as the node says it in `group`; a call the node makes has the group of its first word (`runtime`, `peer`, `push`, `github`). The screens give each its own name.
 - **In-node read** (ノード内の読み取り). A read the node answers from its own state, without asking the team's runtime, a peer, or GitHub (`isInNodeRead`). Only these have a response-time budget.
 - **Budget** (応答時間の上限), in this section only: the response time an in-node read must keep, 100 ms at the 95th percentile in the reference environment (`budget.inNodeReadP95Ms`). Not the cost budget of a team's plan (`weeklyBudgetUsd`): a screen that shows both says which.
