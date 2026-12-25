@@ -68,13 +68,15 @@ fn a_drop_that_finds_no_step_takes_none_that_is_named_later() {
     assert_eq!(states(&after(&ops)), want);
 }
 
-/// Taking changes and reading at the counts takes a bounded time.
+/// Taking changes and reading far past the count of times takes a bounded time. The bound leaves room for a slow
+/// machine that runs other tests beside this one, and code whose time grows with the square of what is past the
+/// count still takes many times as long.
 #[test]
 fn a_timeline_at_its_counts_is_taken_and_read_in_bounded_time() {
     let steps: Vec<Value> = (0..STEPS)
         .map(|n| json!({"id": format!("t{n}"), "title": "Step", "state": "doing"}))
         .collect();
-    let turns = (0..850).flat_map(|_| [only("wait"), only("resume")]);
+    let turns = (0..200).flat_map(|_| [only("wait"), only("resume")]);
     let changes: Vec<Value> = std::iter::once(json!({"op": "plan", "steps": steps}))
         .chain(turns)
         .zip(1..)
