@@ -385,6 +385,24 @@ UPLOAD_RECORD=$(cat "$ROOT/apple/uploads.log")
 check "it records the upload" contains "$UPLOAD_RECORD" "build 202611251830"$'\t'"platform ios"$'\t'"version 0.1.0"$'\t'"commit unknown"$'\t'"unknown"
 check "the record is one line" [ "$(printf '%s\n' "$UPLOAD_RECORD" | wc -l | tr -d ' ')" -eq 1 ]
 
+echo "testflight.sh: the debug symbols of a build"
+ROOT=$(new_repository tf-symbols)
+SYMBOLS="$ROOT/../symbols"
+run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830 AGENCY_SYMBOLS_DIR="$SYMBOLS"
+check "it succeeds" [ "$STATUS" -eq 0 ]
+check "it keeps each binary's symbols under the build number, and nothing else of the bundles" [ "$(cd "$SYMBOLS" && find . -type f | LC_ALL=C sort | tr '\n' ' ')" = "./202611251830/Agency ./202611251830/AgencyWidgets " ]
+check "the archive is deleted all the same" [ ! -e "$ROOT/apple/build" ]
+check "the build maps the home folder out of the paths Swift writes" contains "$(cat "$ROOT/../fake/log")" "-file-prefix-map $WORK/home=/build"
+check "and out of the paths the C compiler writes" contains "$(cat "$ROOT/../fake/log")" "-ffile-prefix-map=$WORK/home=/build"
+ROOT=$(new_repository tf-symbols-failed-export)
+run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" AGENCY_SYMBOLS_DIR="$ROOT/../symbols" FAKE_FAIL=export
+check "a build that was not uploaded keeps no symbols" [ ! -e "$ROOT/../symbols" ]
+ROOT=$(new_repository tf-symbols-none)
+run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" AGENCY_SYMBOLS_DIR="$ROOT/../symbols" FAKE_ARCHIVE=nosymbols
+check "an archive without symbols fails the run that was to keep them" [ "$STATUS" -ne 0 ]
+check "it says the build is uploaded and its symbols are not kept" contains "$OUTPUT" "its debug symbols could not be kept"
+check "the upload is recorded all the same" [ -s "$ROOT/apple/uploads.log" ]
+
 echo "testflight.sh: without the committed pins"
 ROOT=$(new_repository tf-no-pins)
 rm "$ROOT/apple/AgencyKit/Package.resolved"

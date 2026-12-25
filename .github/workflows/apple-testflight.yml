@@ -119,6 +119,7 @@ jobs:
         env:
           ASC_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          AGENCY_SYMBOLS_DIR: ${{ runner.temp }}/symbols/ios
         run: |
           export ASC_KEY_PATH="$RUNNER_TEMP/asc/AuthKey.p8"
           apple/scripts/testflight.sh --platform ios
@@ -127,6 +128,7 @@ jobs:
         env:
           ASC_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          AGENCY_SYMBOLS_DIR: ${{ runner.temp }}/symbols/macos
         run: |
           export ASC_KEY_PATH="$RUNNER_TEMP/asc/AuthKey.p8"
           apple/scripts/testflight.sh --platform macos
@@ -143,3 +145,59 @@ jobs:
       - name: Delete the signing key and the signing values
         if: always()
         run: rm -rf "$RUNNER_TEMP/asc" apple/Local.xcconfig
+      # The DWARF files of each uploaded build, so that a crash of it can be read (docs/apple.md, "Reading a crash of a build"), kept as long as TestFlight keeps the
+      # build. Anyone signed in to GitHub can download an artifact of this repository: these are the symbols of public code, with no key and no Info.plist. They are
+      # kept after the key is deleted.
+      # Nothing is kept unless it holds none of the values the job was given and no path under the runner's home folder: the outputs that the next steps upload by are
+      # written only after all of them were looked for. Every line of the key is looked for, but not its PEM markers, each without the spaces around it, which a build setting drops. Only the name of a value that is found is said.
+      - name: Check the symbols for secrets and name their builds
+        id: symbols
+        if: ${{ !cancelled() }}
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_BUNDLE_ID: ${{ secrets.APPLE_BUNDLE_ID }}
+          APPLE_ASSOCIATED_HOST: ${{ secrets.APPLE_ASSOCIATED_HOST }}
+        run: |
+          set -euo pipefail
+          [ -d "$RUNNER_TEMP/symbols" ] || exit 0
+          for name in ASC_API_KEY_P8 ASC_API_KEY_ID ASC_API_ISSUER_ID APPLE_TEAM_ID APPLE_BUNDLE_ID APPLE_ASSOCIATED_HOST; do
+            values=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' <<< "${!name}" | grep -v -e '^-----' -e '^$' || true)
+            if [ -z "$values" ]; then
+              echo "::error::$name is empty, so the symbols cannot be checked for it: they are not kept"
+              exit 1
+            fi
+            status=0
+            grep -r -a -q -F -e "$values" "$RUNNER_TEMP/symbols" || status=$?
+            if [ "$status" -ne 1 ]; then
+              echo "::error::the symbols hold the value of $name, or could not be read: they are not kept"
+              exit 1
+            fi
+          done
+          status=0
+          grep -r -a -q -F -e "$HOME/" "$RUNNER_TEMP/symbols" || status=$?
+          if [ "$status" -ne 1 ]; then
+            echo "::error::the symbols still name the runner's home folder, or could not be read: they are not kept"
+            exit 1
+          fi
+          for platform in ios macos; do
+            echo "$platform=$(ls "$RUNNER_TEMP/symbols/$platform" 2>/dev/null || true)" >> "$GITHUB_OUTPUT"
+          done
+      - name: Keep the iPhone app's symbols
+        if: ${{ !cancelled() && steps.symbols.outputs.ios != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dsym-ios-${{ steps.symbols.outputs.ios }}
+          path: ${{ runner.temp }}/symbols/ios
+          retention-days: 90
+          if-no-files-found: error
+      - name: Keep the Mac app's symbols
+        if: ${{ !cancelled() && steps.symbols.outputs.macos != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dsym-macos-${{ steps.symbols.outputs.macos }}
+          path: ${{ runner.temp }}/symbols/macos
+          retention-days: 90
+          if-no-files-found: error
