@@ -4,7 +4,7 @@
 use crate::ids::Id;
 use crate::org::has_hidden;
 use crate::timestamp::Timestamp;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::HashSet;
 use ts_rs::TS;
 
@@ -68,9 +68,18 @@ pub struct NewStep {
     #[ts(rename = "ref")]
     pub reference: Option<String>,
     /// Where the step stands, when it is named again as a harness sends its whole list, so that a start or
-    /// an end that was lost is put right.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// an end that was lost is put right. A state this release does not know is read as none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "known_state"
+    )]
     pub state: Option<StepState>,
+}
+
+fn known_state<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<StepState>, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(StepState::deserialize(value).ok())
 }
 
 /// What a change does.
