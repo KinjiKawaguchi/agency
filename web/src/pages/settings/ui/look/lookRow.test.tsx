@@ -6,7 +6,7 @@ import { createTestNode } from '@/test/testDevice'
 
 const show = () => renderApp({ path: '/settings?item=look', node: createTestNode({}), enrolled: true })
 
-describe('colors and language', () => {
+describe('the display, in the settings', () => {
   beforeEach(() => window.localStorage.clear())
 
   it('changes the theme and the language, one of each', async () => {
