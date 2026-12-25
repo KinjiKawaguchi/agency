@@ -1,0 +1,62 @@
+import { useMemo, useState, type ReactNode } from 'react'
+import type { OrgChart } from '../api/clientApi'
+import { useI18n } from '../i18n'
+import { Face } from '../people/Face'
+import type { UnitTree } from './unitModel'
+import { MOST_HITS, searchTree, type UnitHit } from './unitSearch'
+import './treeSearch.css'
+import '../i18n/areas/orgUnits'
+
+interface Props {
+  chart: OrgChart
+  tree: UnitTree
+  /** Opens a match; the words are gone and the tree is back once it is drawn. */
+  onOpen: (hit: UnitHit) => void
+  /** The tree, hidden and not taken away while words are typed, so that it comes back folded and scrolled as it was. */
+  children: ReactNode
+}
+
+function Hit({ hit, onOpen }: { hit: UnitHit; onOpen: () => void }) {
+  const { t } = useI18n()
+  return (
+    <li>
+      <button type="button" className="unit-hit" onClick={onOpen}>
+        {hit.kind === 'member' ? <Face label={hit.label} kind={hit.member.kind === 'agent' ? 'agent' : 'human'} size="sm" /> : null}
+        <span className="unit-hit-words">
+          <span className="unit-hit-name">{hit.label}</span>
+          {hit.path.length === 0 ? null : <span className="unit-hit-path">{hit.path.join(t.orgUnits.search.between)}</span>}
+        </span>
+      </button>
+    </li>
+  )
+}
+
+/** The search over an org's tree: a field, and while words are in it the units and members it finds, in place of the tree. */
+export function TreeSearch({ chart, tree, onOpen, children }: Props) {
+  const { t } = useI18n()
+  const text = t.orgUnits.search
+  const [query, setQuery] = useState('') // stand-in-ok(device): what the viewer has typed so far
+  const isSearching = query.trim() !== ''
+  const hits = useMemo(() => searchTree(chart, tree, query), [chart, tree, query])
+  const open = (hit: UnitHit): void => {
+    setQuery('')
+    onOpen(hit)
+  }
+  return (
+    <>
+      <input type="search" className="unit-search" value={query} placeholder={text.field} aria-label={text.field} autoComplete="off" onChange={(event) => setQuery(event.target.value)} />
+      <p className="unit-found" role="status">
+        {!isSearching ? null : hits.length === 0 ? text.none : text.found(hits.length)}
+      </p>
+      {hits.length === 0 ? null : (
+        <ul className="unit-hits" aria-label={text.results}>
+          {hits.slice(0, MOST_HITS).map((hit) => (
+            <Hit key={hit.kind === 'unit' ? `unit/${hit.id}` : `member/${hit.member.id}`} hit={hit} onOpen={() => open(hit)} />
+          ))}
+        </ul>
+      )}
+      {hits.length > MOST_HITS ? <p className="unit-found">{text.more(hits.length - MOST_HITS)}</p> : null}
+      <div hidden={isSearching}>{children}</div>
+    </>
+  )
+}
