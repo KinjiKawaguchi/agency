@@ -27,7 +27,7 @@ for (const theme of ['light', 'dark'] as const) {
       await enrolBrowser(page, request)
       await page.goto(`/settings?item=browsers&theme=${theme}`)
       await page.getByRole('button', { name: 'Remove Work laptop' }).click()
-      const panel = page.getByRole('group', { name: 'Remove Work laptop?' })
+      const panel = page.getByRole('alertdialog', { name: 'Remove Work laptop?' })
       await expect(panel.getByText('Work laptop (pairing code dbc2-9825-1c51) can never sign again.')).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/remove-device-${theme}-${viewport.name}.png`, animations: 'disabled' })

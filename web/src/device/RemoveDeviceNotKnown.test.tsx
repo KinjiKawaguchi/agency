@@ -95,7 +95,7 @@ describe('a removal whose answer or list read did not come back', () => {
     const node = withLaptop()
     await removeLaptop(node, clientFor(node, ['refuse']))
     // Nothing was taken: the failure is said as the removal's own, not as a line under a removal that went on.
-    expect(await screen.findByText('Could not remove the device. The node did not accept it: “The root refused it.”')).toHaveClass('toast', 'error')
+    expect(await screen.findByText('Could not remove the device. The node did not accept it: “The root refused it.”')).toHaveAttribute('role', 'alert')
     expect(screen.queryByText(NOT_KNOWN)).not.toBeInTheDocument()
   })
 
