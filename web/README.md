@@ -72,7 +72,7 @@ Sizes are tokens in the same file, one scale each for space, text, line height, 
 - **Focus from the keyboard**: a 2 px outline in `--ink`, 2 px away.
 - **Selected**: `--accent-soft` behind it, or a line in `--ink` under it.
 - **Disabled**: half as strong, with the reason written near it.
-- **Error**: the field's line and the words under it in `--hold`.
+- **Error**: the field's line and the words under it in red (`--destructive-text`). What is wrong with what was written goes as soon as the field is changed.
 - **Loading**: a bar in place of the value only; the words that do not change stay. Sending does not make anyone wait: only a failure is shown, with a way to send again and a way to discard what was not sent.
 
 ## Common parts (`src/shared/ui/`)

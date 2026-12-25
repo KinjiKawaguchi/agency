@@ -184,6 +184,8 @@ describe('renaming one of the account’s devices', () => {
     renderApp({ path: '/devices', node: withLaptop(), enrolled: true })
     await nameField(user, 'Work laptop', '')
     expect(await screen.findByText('Write a name.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveAccessibleDescription('Write a name.')
+    expect(screen.getByLabelText('Name')).toBeInvalid()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     await user.click(screen.getByLabelText('Name'))
     await user.paste('a'.repeat(81))
@@ -227,6 +229,53 @@ describe('renaming one of the account’s devices', () => {
     isGone = true
     await user.click(button)
     expect(await screen.findByText('Could not rename the device: This device is no longer listed.')).toBeInTheDocument()
+  })
+
+  it('says under the field why it could not be saved, offers to save again, and says no more of it once the name is changed', async () => {
+    const user = userEvent.setup()
+    const node = withLaptop()
+    let isFailing = false
+    const client = createApiClient(async (request) => {
+      if (isFailing && request.method === 'POST' && new URL(request.url, 'http://mock.local').pathname === '/api/devices/changes') {
+        isFailing = false
+        return new Response(JSON.stringify({ error: 'busy' }), { status: 503, headers: JSON_HEADERS })
+      }
+      return node.handle(request)
+    })
+    renderApp({ path: '/devices', node, client, enrolled: true })
+    await nameField(user, 'Work laptop', 'Kitchen tablet')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled())
+    isFailing = true
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Could not rename it in acme: The node could not answer just now. Try again in a moment.')).toHaveAttribute('role', 'alert')
+    expect(screen.getByLabelText('Name')).toHaveValue('Kitchen tablet')
+    expect(await screen.findByRole('button', { name: 'Save again' })).toBeEnabled()
+    await user.type(screen.getByLabelText('Name'), ' 2')
+    expect(screen.queryByText(/^Could not rename it/)).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('button', { name: 'Rename Kitchen tablet 2' })).toBeInTheDocument()
+  })
+
+  it('still says why the node refused the name when the list read again no longer has the device', async () => {
+    const user = userEvent.setup()
+    const node = withLaptop()
+    let isGone = false
+    const client = createApiClient(async (request) => {
+      const path = new URL(request.url, 'http://mock.local').pathname
+      if (path === '/api/devices/changes') {
+        isGone = true
+        return new Response(JSON.stringify({ error: 'busy' }), { status: 503, headers: JSON_HEADERS })
+      }
+      const reply = await node.handle(request)
+      if (!isGone || path !== '/api/devices' || request.method !== 'GET') return reply
+      const list = (await reply.json()) as { orgs: Array<{ devices: Array<{ id: string }> }> }
+      return new Response(JSON.stringify({ ...list, orgs: list.orgs.map((org) => ({ ...org, devices: org.devices.filter((one) => one.id !== OTHER_ID) })) }), { headers: JSON_HEADERS })
+    })
+    renderApp({ path: '/devices', node, client, enrolled: true })
+    await nameField(user, 'Work laptop', 'Kitchen tablet')
+    await save(user)
+    await waitFor(() => expect(screen.queryByLabelText('Name')).not.toBeInTheDocument())
+    expect(screen.getByText('Could not rename it in acme: The node could not answer just now. Try again in a moment.')).toBeInTheDocument()
   })
 
   it('has nothing to save while the name is the one every org gives already', async () => {

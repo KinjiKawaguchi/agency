@@ -26,6 +26,8 @@ export const devicesPage: Messages['devicesPage'] = {
   labelField: 'このブラウザの名前',
   ask: 'このブラウザを追加',
   asking: 'リクエストしています…',
+  asked: 'リクエストしました',
+  askAgain: 'もう一度リクエスト',
   askFailed: 'ノードにリクエストできませんでした。',
   revokedKey: {
     lead: 'このブラウザの鍵は、アカウントのある組織から外されたため、もう一度追加することはできません。このブラウザで新しい鍵を作り、その鍵の追加をリクエストしてください。',
@@ -122,6 +124,8 @@ export const devicesPage: Messages['devicesPage'] = {
     field: '名前',
     save: '保存',
     saving: '保存しています…',
+    saved: '保存しました',
+    saveAgain: 'もう一度保存',
     cancel: 'キャンセル',
     problems: { empty: '名前を入力してください。', long: '80 文字以内にしてください。' },
     renamed: (label) => `名前を${label}に変えました。`,
