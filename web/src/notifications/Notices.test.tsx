@@ -26,7 +26,7 @@ describe('what is new, said in the page', () => {
     expect(await screen.findByText('Phone asks to be added as a device.')).toBeInTheDocument()
     expect(screen.getAllByText('Phone asks to be added as a device.')).toHaveLength(1)
     const entry = screen.getByRole('link', { name: 'Settings, 1 waiting to be approved' })
-    expect(within(entry).getByText('1')).toBeInTheDocument()
+    expect(within(entry.parentElement as HTMLElement).getByText('1')).toBeInTheDocument()
   })
 
   it('says nothing about a device on the devices screen, whose list shows it by itself', async () => {

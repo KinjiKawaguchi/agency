@@ -35,7 +35,7 @@ const shownCode = (element: HTMLElement): string => Array.from(element.querySele
 /** What no step of the page draws: the frame of a card, the bar and menu of the app, and the old seal beside the name. */
 function expectFlat(): void {
   expect(document.querySelector('main.claim')).not.toBeNull()
-  expect(document.querySelector('.device-card, .page, .brand-seal, .shell-body, .rail')).toBeNull()
+  expect(document.querySelector('.device-card, .page, .brand-seal, .shell-body, [data-slot="sidebar"]')).toBeNull()
   expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   expect(screen.getAllByRole('heading')).toHaveLength(1)
 }

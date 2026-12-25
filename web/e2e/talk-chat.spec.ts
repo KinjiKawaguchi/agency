@@ -34,7 +34,7 @@ const boxes = (page: Page) =>
     // On a wide screen the conversation's own pane scrolls; on a phone, the page.
     const detail = document.querySelector('.talk-detail') as HTMLElement
     const scroller = getComputedStyle(detail).overflowY === 'auto' ? detail : (document.scrollingElement as HTMLElement)
-    return { dock: rect('.talk-dock'), lastItem: rect('.talk-thread > li', 'last'), thread: rect('.talk-thread'), head: rect('.talk-head'), viewport: window.innerHeight, foot: ((rail) => (rail !== null && getComputedStyle(rail).position === 'fixed' ? rail.getBoundingClientRect().top : window.innerHeight))(document.querySelector('.rail')), scrolled: scroller.scrollTop, max: scroller.scrollHeight - scroller.clientHeight }
+    return { dock: rect('.talk-dock'), lastItem: rect('.talk-thread > li', 'last'), thread: rect('.talk-thread'), head: rect('.talk-head'), viewport: window.innerHeight, foot: ((rail) => (rail !== null && getComputedStyle(rail).position === 'fixed' ? rail.getBoundingClientRect().top : window.innerHeight))(document.querySelector('[data-slot="sidebar"]')), scrolled: scroller.scrollTop, max: scroller.scrollHeight - scroller.clientHeight }
   })
 
 for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 700 }]) {

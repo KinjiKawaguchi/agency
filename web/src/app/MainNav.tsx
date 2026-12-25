@@ -7,6 +7,7 @@ import { useI18n } from '../i18n'
 import { Icon } from '../icons/Icon'
 import { Face } from '../people/Face'
 import { useRead } from '../reading/useRead'
+import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuWord, SidebarTrigger, useSidebar } from '../shared/ui/sidebar'
 import { useMediaQuery } from '../shared/useMediaQuery'
 import { useTheme } from '../theme/useTheme'
 import type { Messages } from '../i18n/en'
@@ -15,9 +16,10 @@ import { entryName, type NavCount } from './navCount'
 import type { Group } from './navGroups'
 import { useEntryCounts } from './useEntryCounts'
 import { useMainMenu } from './useMainMenu'
+import '../shared/ui/frame.css'
 import './shell.css'
 
-/** The width below which the entries are a bar at the foot of the screen; from it they are a rail at the side. Width only, no device check. */
+/** The width below which the entries are a bar at the foot of the screen; from it they are a menu at the side. Width only, no device check. */
 export const PHONE = '(max-width: 719px)'
 
 /** The count an entry carries, if it has one: the inbox's requests, talk's new replies and the settings' approvals. */
@@ -37,21 +39,38 @@ function nameOf(group: Group, count: NavCount | undefined, t: Messages): string 
   return count === undefined ? undefined : entryName(group.label(t), count, saysOf(group, t))
 }
 
-/** The viewer's face at the foot of the rail: it opens the account's row of the settings. */
-export function AccountFace() {
+/** The viewer, at the foot of the menu: it opens the account's row of the settings. */
+function AccountEntry() {
   const api = useApi()
   const me = useRead(meQuery(api))
-  // Only an answer has a face to show: while the read is made, or when it failed, the foot of the rail is empty.
+  // Only an answer has a face to show: while the read is made, or when it failed, the foot of the menu is empty.
   return me.status !== 'complete' ? null : (
-    <Link className="me-face" to="/settings" search={{ item: 'account' }} aria-label={me.value.account.label} title={me.value.account.label}>
-      <Face label={me.value.account.label} kind="human" size="sm" />
-    </Link>
+    <SidebarFooter>
+      <SidebarMenuButton render={<Link to="/settings" search={{ item: 'account' }} />} aria-label={me.value.account.label} title={me.value.account.label}>
+        <Face label={me.value.account.label} kind="human" size="sm" />
+        <SidebarMenuWord>{me.value.account.label}</SidebarMenuWord>
+      </SidebarMenuButton>
+    </SidebarFooter>
+  )
+}
+
+const MENU = 'main-menu'
+
+/** Folds the menu to its icons, and opens it to its words. */
+function Fold() {
+  const { t } = useI18n()
+  const { state } = useSidebar()
+  const word = state === 'expanded' ? t.nav.fold : t.nav.unfold
+  return (
+    <SidebarTrigger aria-controls={MENU} aria-label={word} title={word}>
+      <Icon name="dock" />
+    </SidebarTrigger>
   )
 }
 
 /**
- * The four entries of the main menu: a rail at the side from 720 px wide, a bar at the foot of the screen below it. An entry has its icon and its word and, for the three that
- * have one, a badge in a room that is kept whether or not there is a count, so that a count coming or going moves nothing.
+ * The four entries of the main menu: at the side from 720 px wide, where the person folds it to its icons, and a bar at the foot of the screen below it. An entry has its icon and its
+ * word and, for the three that have one, a badge that lies over the entry, so that a count coming or going moves nothing.
  */
 export function MainNav() {
   const { t } = useI18n()
@@ -67,26 +86,36 @@ export function MainNav() {
   }, [waiting, t.app.name])
 
   return (
-    <div className="rail">
-      <nav className="mainnav" aria-label={t.nav.label}>
-        {groups.map((group) => {
-          const count = countOf(group, counts)
-          return (
-            <Link
-              key={group.key}
-              to={pagesOf(group)[0]?.to /* shown-ok(route): a path */ ?? '/desk'}
-              aria-current={group === current ? 'page' : undefined}
-              aria-label={nameOf(group, count, t)}
-              title={group.label(t)}
-            >
-              <Icon name={group.icon} />
-              <span className="mainnav-word">{group.label(t)}</span>
-              {count === undefined ? null : <NavBadge count={count} />}
-            </Link>
-          )
-        })}
-      </nav>
-      {isPhone ? null : <AccountFace />}
-    </div>
+    <Sidebar id={MENU}>
+      <SidebarHeader>
+        <Fold />
+        <SidebarMenuWord className="nav-name">{t.app.name}</SidebarMenuWord>
+      </SidebarHeader>
+      <SidebarContent>
+        <nav aria-label={t.nav.label}>
+          <SidebarMenu>
+            {groups.map((group) => {
+              const count = countOf(group, counts)
+              const isCurrent = group === current
+              return (
+                <SidebarMenuItem key={group.key}>
+                  <SidebarMenuButton
+                    render={<Link to={pagesOf(group)[0]?.to /* shown-ok(route): a path */ ?? '/desk'} aria-current={isCurrent ? 'page' : undefined} />}
+                    isActive={isCurrent}
+                    aria-label={nameOf(group, count, t)}
+                    title={group.label(t)}
+                  >
+                    <Icon name={group.icon} />
+                    <SidebarMenuWord>{group.label(t)}</SidebarMenuWord>
+                  </SidebarMenuButton>
+                  {count === undefined ? null : <NavBadge count={count} />}
+                </SidebarMenuItem>
+              )
+            })}
+          </SidebarMenu>
+        </nav>
+      </SidebarContent>
+      {isPhone ? null : <AccountEntry />}
+    </Sidebar>
   )
 }

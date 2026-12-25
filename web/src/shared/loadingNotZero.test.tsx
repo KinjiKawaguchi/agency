@@ -9,7 +9,7 @@ import { createTestNode } from '../test/testDevice'
 
 const TEAM_VIEW = /\/teams\/app\/view$/
 
-const waiting = (main: HTMLElement): string => within(main).getByRole('link', { name: /Inbox/ }).textContent ?? ''
+const waiting = (main: HTMLElement): string => within(main).getByRole('link', { name: /Inbox/ }).parentElement?.textContent ?? ''
 
 async function held(path: string, holds: ReadonlyArray<string | RegExp>, options: Parameters<typeof createTestNode>[0] = {}) {
   const node = createTestNode(options)

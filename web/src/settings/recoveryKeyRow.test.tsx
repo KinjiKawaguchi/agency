@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '../api/client'
 import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
@@ -116,7 +116,7 @@ describe('the open recovery key row', () => {
   it('says where the recovery words appear, once, and never draws a list of words', async () => {
     await open({ acme: { isSet: true, madeAt: MADE_AT } })
     expect(await screen.findAllByText('The 24 recovery words appear only on the screen where the command runs. They are never shown here.')).toHaveLength(1)
-    expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+    expect(within(screen.getByRole('main')).queryAllByRole('listitem')).toHaveLength(0)
   })
 
   it('says it all in Japanese', async () => {

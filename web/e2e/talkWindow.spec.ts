@@ -209,7 +209,7 @@ test('on a phone is a head above the bars when minimized, and opens as a sheet f
   await page.mouse.click(rowBox.x + 12, beside.y + beside.height / 2)
   await expect(page.locator('details:has(> summary:has-text("Read the document"))')).toHaveAttribute('open', '')
   await page.locator('.tw-sheet.is-minimized .tw-who').click()
-  const rail = await boxOf(page, '.rail')
+  const rail = await boxOf(page, '[data-slot="sidebar"]')
   // The sheet rises into place: it is measured once it is there.
   await expect.poll(async () => (await boxOf(page, '.tw-sheet')).y + (await boxOf(page, '.tw-sheet')).height).toBeCloseTo(rail.y, 0)
   expect((await boxOf(page, '.tw-sheet')).height).toBeCloseTo(PHONE.height * 0.76, 0)

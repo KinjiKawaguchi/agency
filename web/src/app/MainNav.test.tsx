@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { deviceKeyOf, generateKeyPair } from '../device/deviceKey'
 import { flakyNode } from '../test/flakyNode'
@@ -28,13 +29,17 @@ describe('the menus', () => {
     expect(labels(main).map((text) => text?.replace(/\d+$/, ''))).toEqual(['Inbox', 'Talk', 'Organization', 'Settings'])
   })
 
-  it('draws no Agency mark in the frame, wide or narrow: the entries come first in the rail and the bar', async () => {
+  it('says the name above the entries', async () => {
+    renderApp({ path: '/desk' })
+    await screen.findByRole('navigation', { name: 'Main menu' })
+    expect(document.querySelector('[data-slot=sidebar-header]')).toHaveTextContent('Agency')
+  })
+
+  it('draws no Agency mark in the frame, wide or narrow', async () => {
     for (const matching of [[], ['(max-width: 719px)']]) {
       stubMatchMedia(matching)
       const { container, unmount } = renderApp({ path: '/desk' })
-      const main = await screen.findByRole('navigation', { name: 'Main menu' })
-      const frame = main.parentElement as HTMLElement
-      expect(frame.firstElementChild).toBe(main)
+      await screen.findByRole('navigation', { name: 'Main menu' })
       expect(screen.queryByRole('link', { name: 'Agency' })).not.toBeInTheDocument()
       expect(container.querySelector('.brand-seal')).toBeNull()
       unmount()
@@ -64,14 +69,13 @@ describe('the menus', () => {
 })
 
 const entry = (menu: HTMLElement, name: RegExp | string): HTMLElement => within(menu).getByRole('link', { name })
-const badgeOf = (link: HTMLElement): Element | null => link.querySelector('.nav-slot > .nav-count')
+const badgeOf = (link: HTMLElement): Element | null => link.parentElement!.querySelector('.nav-count')
 
 describe('the counts on the entries', () => {
-  it('has the icon and the word of each entry, and the room of a count only on the three that carry one', async () => {
+  it('has the icon and the word of each entry', async () => {
     renderApp({ path: '/desk' })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
     for (const link of within(main).getAllByRole('link')) expect(link.querySelector('svg.icon')).not.toBeNull()
-    expect(within(main).getAllByRole('link').map((link) => link.querySelector('.nav-slot') !== null)).toEqual([true, true, false, true])
   })
 
   it('shows a placeholder, never a 0 or a word, while the teams are read, and puts the real number in the name once they answer', async () => {
@@ -81,6 +85,7 @@ describe('the counts on the entries', () => {
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
     await waitFor(() => expect(main.querySelector('.nav-count.skeleton-count')).not.toBeNull())
     expect(entry(main, 'Inbox')).not.toHaveAttribute('aria-label')
+    expect(badgeOf(entry(main, 'Organization'))).toBeNull()
     expect(main.querySelector('.skeleton-count')?.getAttribute('aria-hidden')).toBe('true')
     await act(() => release())
     const link = await waitFor(() => {
@@ -89,6 +94,7 @@ describe('the counts on the entries', () => {
       return found
     })
     expect(link.getAttribute('aria-label')).toMatch(/^Inbox, \d+ waiting for your answer$/)
+    expect(badgeOf(entry(main, 'Organization'))).toBeNull()
   })
 
   it('shows a warning mark and no number, and says why in the name, once a team has failed to answer', async () => {
@@ -119,10 +125,10 @@ describe('the counts on the entries', () => {
     const { client, release } = heldNode(node, ['/api/devices'])
     renderApp({ path: '/org', node, client, enrolled: true })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
-    await waitFor(() => expect(entry(main, 'Settings').querySelector('.nav-count.skeleton-count')).not.toBeNull())
+    await waitFor(() => expect(badgeOf(entry(main, 'Settings'))?.classList.contains('skeleton-count')).toBe(true))
     expect(badgeOf(entry(main, 'Settings'))?.classList.contains('nav-unreadable')).toBe(false)
     await act(() => release())
-    await waitFor(() => expect(entry(main, 'Settings').querySelector('.skeleton-count')).toBeNull())
+    await waitFor(() => expect(badgeOf(entry(main, 'Settings'))).toBeNull())
   })
 
   it('does not count the request of this browser itself among those waiting to be approved', async () => {
@@ -155,37 +161,81 @@ describe('the counts on the entries', () => {
   })
 })
 
-describe('the account face', () => {
-  const PHONE = '(max-width: 719px)'
+describe('folding the menu', () => {
+  const menuState = () => document.querySelector('[data-slot=sidebar]')?.getAttribute('data-state')
+  afterEach(() => {
+    vi.restoreAllMocks()
+    window.localStorage.clear()
+  })
 
-  it('is at the foot of the rail from 720 px wide, outside the menu', async () => {
+  it('folds to its icons and opens to its words by the button above the entries, which keep their names', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/desk' })
+    const fold = await screen.findByRole('button', { name: 'Fold the menu' })
+    expect(fold).toHaveAttribute('aria-expanded', 'true')
+    expect(menuState()).toBe('expanded')
+    await user.click(fold)
+    expect(menuState()).toBe('collapsed')
+    expect(within(screen.getByRole('navigation', { name: 'Main menu' })).getByRole('link', { name: 'Organization' })).toHaveAttribute('title', 'Organization')
+    const open = screen.getByRole('button', { name: 'Open the menu' })
+    expect(open).toHaveAttribute('aria-expanded', 'false')
+    await user.click(open)
+    expect(menuState()).toBe('expanded')
+  })
+
+  it('stays as the person left it on the next visit, on any page', async () => {
+    const user = userEvent.setup()
+    const first = renderApp({ path: '/settings' })
+    await user.click(await screen.findByRole('button', { name: 'Fold the menu' }))
+    first.unmount()
+    const second = renderApp({ path: '/desk' })
+    await user.click(await screen.findByRole('button', { name: 'Open the menu' }))
+    second.unmount()
+    renderApp({ path: '/settings' })
+    await screen.findByRole('button', { name: 'Fold the menu' })
+    expect(menuState()).toBe('expanded')
+  })
+
+  it('still folds where the browser keeps nothing', async () => {
+    // Only what the menu keeps: the render keeps something of its own.
+    const { getItem, setItem } = Storage.prototype
+    const refused = (key: string) => {
+      if (key === 'agency.menu') throw new DOMException('refused', 'SecurityError')
+    }
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key) {
+      refused(key)
+      return getItem.call(this, key)
+    })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      refused(key)
+      setItem.call(this, key, value)
+    })
+    renderApp({ path: '/settings' })
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Fold the menu' }))
+    expect(menuState()).toBe('collapsed')
+  })
+})
+
+describe('the account entry', () => {
+  const PHONE = '(max-width: 719px)'
+  const foot = () => document.querySelector('[data-slot=sidebar-footer]')
+
+  it('is at the foot of the menu from 720 px wide, with the name beside the face, and opens the account’s row of the settings', async () => {
     renderApp({ path: '/settings' })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
-    const face = await waitFor(() => {
-      const found = document.querySelector('.rail > .me-face')
-      if (found === null) throw new Error('no face in the rail yet')
-      return found
-    })
-    expect(main.contains(face)).toBe(false)
-    expect(document.querySelector('.shell-top .me-face')).toBeNull()
+    const link = await waitFor(() => within(foot() as HTMLElement).getByRole('link'))
+    expect(main.contains(link)).toBe(false)
+    expect(link.querySelector('.face')).not.toBeNull()
+    expect(link.querySelector('[data-slot=sidebar-menu-word]')?.textContent).toBe(link.getAttribute('aria-label'))
+    expect(link).toHaveAttribute('href', '/settings?item=account')
   })
 
-  it('opens the account’s row of the settings from the rail', async () => {
-    renderApp({ path: '/settings' })
-    const face = await waitFor(() => {
-      const found = document.querySelector('.rail > .me-face')
-      if (found === null) throw new Error('no face in the rail yet')
-      return found
-    })
-    expect(face).toHaveAttribute('href', '/settings?item=account')
-  })
-
-  it('is not drawn where the viewer could not be read: the foot of the rail is empty, not a face of nobody', async () => {
+  it('is not drawn where the viewer could not be read: the foot of the menu is empty, not a face of nobody', async () => {
     const { client } = flakyNode([{ match: '/api/me', exact: true }])
     renderApp({ path: '/settings', client, enrolled: true })
     await screen.findByRole('navigation', { name: 'Main menu' })
     await waitFor(() => expect(currentQueryClient().isFetching()).toBe(0), { timeout: 8000 })
-    expect(document.querySelector('.me-face')).toBeNull()
+    expect(foot()).toBeNull()
   })
 
   it('is nowhere in the shell on a phone: it is the first row of the settings', async () => {
@@ -193,7 +243,7 @@ describe('the account face', () => {
     renderApp({ path: '/settings' })
     await screen.findByRole('navigation', { name: 'Main menu' })
     await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
-    expect(document.querySelector('.me-face')).toBeNull()
+    expect(foot()).toBeNull()
   })
 
   it('leaves no empty strip at the top of a phone’s pane when the page has nothing to put there', async () => {

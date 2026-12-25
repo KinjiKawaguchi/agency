@@ -74,6 +74,8 @@ export const app: Messages['app'] = {
 
 export const nav: Messages['nav'] = {
   label: 'メインメニュー',
+  fold: 'メニューをたたむ',
+  unfold: 'メニューを開く',
   desk: 'インボックス',
   org: '単位',
   organization: '組織',

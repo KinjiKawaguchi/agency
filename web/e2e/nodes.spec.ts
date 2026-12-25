@@ -31,7 +31,7 @@ for (const width of [375, 430]) {
     await expect(page.getByRole('region', { name: 'Home nodes' }).getByRole('link', { name: 'Work' })).toBeVisible()
     expect(await pageScrollsSideways(page)).toBe(false)
     expect(await stickingOut(page)).toEqual([])
-    const menus = await page.locator('.mainnav').evaluateAll((all) => all.map((one) => one.scrollWidth <= one.clientWidth))
+    const menus = await page.locator('[data-slot="sidebar-menu"]').evaluateAll((all) => all.map((one) => one.scrollWidth <= one.clientWidth))
     expect(menus.every(Boolean)).toBe(true)
   })
 }

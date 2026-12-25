@@ -7,10 +7,12 @@ import { Notices } from '../notifications/Notices'
 import { SignInExpiredBanner } from '../shared/SignInExpired'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { TalkWindowProvider } from '../talkwindow/TalkWindowProvider'
+import { SidebarProvider } from '../shared/ui/sidebar'
 import { MainNav } from './MainNav'
 import { NodeNoticeLine } from './NodeNoticeLine'
 import { ShellTop } from './ShellTop'
 import { lazyPage } from './lazyPage'
+import { useMenuFold } from './useMenuFold'
 
 // The desk is what a person opens first, and what a hosted member has; the other pages, the devices included, are fetched when they are opened.
 const SettingsPage = lazyPage(() => import('../settings/SettingsPage').then((page) => ({ default: page.SettingsPage })))
@@ -33,6 +35,7 @@ function Shell() {
 
 function AppShell({ path }: { path: string }) {
   const standing = useStanding()
+  const [isMenuOpen, openMenu] = useMenuFold()
   // The page on screen can still be the one left while the location is already the new one, so it is asked for itself.
   const shown = useRouterState({ select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname })
   // A page of the owner's would be refused to a guest, so it is not opened: they have the desk and their devices.
@@ -41,7 +44,7 @@ function AppShell({ path }: { path: string }) {
   const isWaiting = (standing.status === 'loading' || standing.status === 'guest') && !isGuestPage(shown)
   return (
     <TalkWindowProvider>
-      <div className="shell">
+      <SidebarProvider open={isMenuOpen} onOpenChange={openMenu}>
         <MainNav />
         <div className="shell-body">
           <NodeNoticeLine />
@@ -60,7 +63,7 @@ function AppShell({ path }: { path: string }) {
             )}
           </main>
         </div>
-      </div>
+      </SidebarProvider>
     </TalkWindowProvider>
   )
 }
