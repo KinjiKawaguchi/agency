@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Locator, type Page, type Request } from '@playwright/test'
 import { queryOfFeatures, type AskedOfFeatures } from '../src/mock/features/index'
 import { keepsScreenshots } from '../src/test/screenshotSwitch'
 
@@ -75,7 +75,23 @@ export function trackErrors(page: Page): () => string[] {
     // A refused request is logged by the browser; the tests that expect one check the screen instead.
     if (message.type() === 'error' && !message.text().includes('Failed to load resource')) errors.push(message.text())
   })
-  return () => errors
+  // A built file of the app that never came leaves the page without its styles or a part of it, and what the test then sees says nothing of the cause.
+  const missing = new Map<string, string>()
+  const builtFile = (request: Request): string | undefined => {
+    const { pathname } = new URL(request.url())
+    return pathname.startsWith('/assets/') ? pathname : undefined
+  }
+  page.on('requestfailed', (request) => {
+    const file = builtFile(request)
+    const reason = request.failure()?.errorText
+    // The browser itself ends what a page that is left was still loading.
+    if (file !== undefined && reason !== 'net::ERR_ABORTED') missing.set(file, `${file} did not arrive: ${reason}`)
+  })
+  page.on('requestfinished', (request) => {
+    const file = builtFile(request)
+    if (file !== undefined) missing.delete(file)
+  })
+  return () => [...errors, ...missing.values()]
 }
 
 /** True when the page itself scrolls sideways. A chart may scroll inside its own frame, but the page may not. */
