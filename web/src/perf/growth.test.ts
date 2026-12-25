@@ -4,7 +4,7 @@ import { budgetFromFiles, type Asset } from './budget'
 import { grewTooMuch, weightOf, type Growth } from './growth'
 
 const asset = (file: string, gzip: number, isInitial = false, imports: string[] = []): Asset => ({ file, kind: 'js', isInitial, imports, raw: gzip * 3, gzip })
-const growth: Growth = { initialJsGzip: 2_000, loadGzip: 5_000 }
+const growth: Growth = { initialJsGzip: 2_000, loadGzip: 5_000, loadGzipOf: {} }
 const base = weightOf([asset('index-AbCdEfGh.js', 100_000, true), asset('Tasks-12345678.js', 10_000)], growth)
 const head = (initial: number, tasks: number, more: Asset[] = []) => weightOf([asset('index-AbCdEfGh.js', initial, true), asset('Tasks-12345678.js', tasks), ...more], growth)
 
@@ -41,15 +41,23 @@ describe('what one pull request adds', () => {
     expect(grewTooMuch(base, head(100_000, 10_000, [asset('NewScreen-12345678.js', 18_000)]))).toEqual([])
   })
 
+  it('is held to the allowance of its own that the base gives a chunk, and no other chunk is', () => {
+    const own = weightOf([asset('Tasks-12345678.js', 10_000), asset('Goals-12345678.js', 10_000)], { ...growth, loadGzipOf: { Tasks: 24_000 } })
+    const grown = (tasks: number, goals: number) => weightOf([asset('Tasks-12345678.js', tasks), asset('Goals-12345678.js', goals)], growth)
+    expect(grewTooMuch(own, grown(34_000, 15_000))).toEqual([])
+    expect(grewTooMuch(own, grown(34_001, 10_000))).toEqual([expect.stringMatching(/chunk Tasks grew by 24\.0 kB .*one pull request may add 24\.0 kB/)])
+    expect(grewTooMuch(own, grown(10_000, 15_001))).toEqual([expect.stringMatching(/chunk Goals .*one pull request may add 5\.0 kB/)])
+  })
+
   it('does not take the name of a chunk for a property of an object', () => {
     const heavy = weightOf([asset('index-AbCdEfGh.js', 1, true), asset('constructor-12345678.js', 9_000)], growth)
     expect(grewTooMuch(base, heavy)).toEqual([])
   })
 
   it('takes the allowance from the base, so a pull request cannot raise its own', () => {
-    const generous = { ...head(110_000, 10_000), growth: { initialJsGzip: 50_000, loadGzip: 50_000 } }
+    const generous = { ...head(110_000, 10_000), growth: { initialJsGzip: 50_000, loadGzip: 50_000, loadGzipOf: {} } }
     expect(grewTooMuch(base, generous)).toHaveLength(1)
-    const generousChunk = { ...head(100_000, 16_000), growth: { initialJsGzip: 50_000, loadGzip: 50_000 } }
+    const generousChunk = { ...head(100_000, 16_000), growth: { initialJsGzip: 50_000, loadGzip: 50_000, loadGzipOf: { Tasks: 50_000 } } }
     expect(grewTooMuch(base, generousChunk)).toHaveLength(1)
   })
 
@@ -62,8 +70,8 @@ describe('what one pull request adds', () => {
 })
 
 describe('the allowance of the budget', () => {
-  it('is what the files of web/budget/ say: 2 kB of the first script and 8 kB of a chunk', () => {
+  it('is what the files of web/budget/ say: 2 kB of the first script and 5 kB of a chunk, but for the settings, which the first common part comes to', () => {
     const files = readBudgetFiles(join(process.cwd(), 'budget'))
-    expect(budgetFromFiles(files).growth).toEqual({ initialJsGzip: 2_000, loadGzip: 8_000 })
+    expect(budgetFromFiles(files).growth).toEqual({ initialJsGzip: 2_000, loadGzip: 5_000, loadGzipOf: { SettingsPage: 24_000 } })
   })
 })
