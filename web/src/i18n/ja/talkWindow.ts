@@ -1,8 +1,8 @@
-// 会話の窓(どのページでも残る会話)のことば。会話そのもののことばは talk の領域にあり、ここは窓の操作と名前だけ。
+// チャットの窓(どのページでも残るチャット)のことば。チャットそのもののことばは talk の領域にあり、ここは窓の操作と名前だけ。
 import type { Messages } from '../en'
 
 export const talkWindow: Messages['talkWindow'] = {
-  name: '会話',
+  name: 'チャット',
   close: '閉じる',
-  choose: '会話を選ぶ',
+  choose: 'チャットを選ぶ',
 }

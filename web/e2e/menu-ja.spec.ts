@@ -24,7 +24,7 @@ for (const [theme, width, height] of [['light', 1280, 800], ['dark', 1280, 800],
     await page.goto(`/org?lang=ja&theme=${theme}`)
     const main = page.getByRole('navigation', { name: 'メインメニュー' })
     await expect(main).toBeVisible()
-    for (const name of ['インボックス', '会話', '組織', '設定']) await expect(main.getByRole('link', { name })).toBeVisible()
+    for (const name of ['インボックス', 'チャット', '組織', '設定']) await expect(main.getByRole('link', { name })).toBeVisible()
     await expect(page.getByRole('navigation', { name: /のページ$/ })).toHaveCount(0)
     await expectEveryEntryInSight(page, width)
     expect(await pageScrollsSideways(page)).toBe(false)

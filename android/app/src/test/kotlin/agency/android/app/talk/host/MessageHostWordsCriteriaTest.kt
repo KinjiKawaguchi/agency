@@ -12,7 +12,7 @@ class MessageHostWordsCriteriaTest {
             TalkWords.forLanguage("en").text("host.unreadable"))
     }
     @Test fun unknownPostNeverClaimsDeliveryOrPromisesAutomaticResend() {
-        assertEquals("このメッセージは、ホームノードに届いている場合があります。自動では送り直しません。送り直す前に、会話を読み直してください。",
+        assertEquals("このメッセージは、ホームノードに届いている場合があります。自動では送り直しません。送り直す前に、チャットを読み直してください。",
             TalkWords.forLanguage("ja").text("host.unexpected"))
         assertEquals("The message may have reached the home node. It is not sent again by itself. Read the conversation before sending again.",
             TalkWords.forLanguage("en").text("host.unexpected"))

@@ -79,7 +79,7 @@ export const nav: Messages['nav'] = {
   organization: '組織',
   settings: '設定',
   tickets: 'タスク',
-  talk: '会話',
+  talk: 'チャット',
 }
 
 export const settings: Messages['settings'] = {

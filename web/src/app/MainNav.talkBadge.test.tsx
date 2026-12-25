@@ -23,9 +23,9 @@ describe('the badge on the talk entry', () => {
     expect(badgeOf(link)?.getAttribute('aria-hidden')).toBe('true')
   })
 
-  it('reads in Japanese as 「会話、新しい返信 5 件」', async () => {
+  it('reads in Japanese as 「チャット、新しい返信 5 件」', async () => {
     renderApp({ path: '/desk', node: nodeWith({ unreadCounts: { lead: 3, 'swe-1': 2 } }), enrolled: true, locale: 'ja' })
-    await within(await screen.findByRole('navigation', { name: 'メインメニュー' })).findByRole('link', { name: '会話、新しい返信 5 件' })
+    await within(await screen.findByRole('navigation', { name: 'メインメニュー' })).findByRole('link', { name: 'チャット、新しい返信 5 件' })
   })
 
   it('shows 99+ above 99 and keeps the real number in the name', async () => {
@@ -63,10 +63,10 @@ describe('the badge on the talk entry', () => {
     expect(badgeOf(link)?.textContent).toBe('')
   })
 
-  it('says 「会話、新しい返信の数は、まだ読めません。」 in Japanese', async () => {
+  it('says 「チャット、新しい返信の数は、まだ読めません。」 in Japanese', async () => {
     const node = nodeWith({ conversationAnswers: { list: listSample } })
     renderApp({ path: '/desk', node, enrolled: true, locale: 'ja' })
-    await within(await screen.findByRole('navigation', { name: 'メインメニュー' })).findByRole('link', { name: '会話、新しい返信の数は、まだ読めません。' })
+    await within(await screen.findByRole('navigation', { name: 'メインメニュー' })).findByRole('link', { name: 'チャット、新しい返信の数は、まだ読めません。' })
   })
 
   it('shows no badge at all on a node that keeps no read marks, although the list is there', async () => {

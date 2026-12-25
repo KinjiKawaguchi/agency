@@ -329,7 +329,7 @@ describe('writing to an agent', () => {
     it('says it in Japanese with one word, 書き直す', async () => {
       const user = userEvent.setup()
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
-      const row = (await within(await screen.findByRole('list', { name: 'Leadとの会話' })).findByText('Stop the release.')).closest('li') as HTMLElement
+      const row = (await within(await screen.findByRole('list', { name: 'Leadとのチャット' })).findByText('Stop the release.')).closest('li') as HTMLElement
       await user.click(within(row).getByRole('button', { name: '書き直す' }))
       expect(await screen.findByRole('textbox', { name: 'Leadへのメッセージ' })).toHaveValue('Stop the release.')
     })
@@ -411,7 +411,7 @@ describe('writing to an agent', () => {
       await user.type(await screen.findByRole('textbox', { name: 'Leadへのメッセージ' }), 'お願いします')
       await waitFor(() => expect(screen.getByRole('button', { name: /^送る/ })).toBeEnabled())
       await user.click(screen.getByRole('button', { name: /^送る/ }))
-      const row = (await within(screen.getByRole('list', { name: 'Leadとの会話' })).findByText('お願いします')).closest('li') as HTMLElement
+      const row = (await within(screen.getByRole('list', { name: 'Leadとのチャット' })).findByText('お願いします')).closest('li') as HTMLElement
       await waitFor(() => expect(within(row).getByRole('button', { name: '再送信' })).toBeInTheDocument())
       expect(within(row).getByRole('button', { name: '破棄' })).toBeInTheDocument()
       expect(row).toHaveTextContent('送れませんでした')
@@ -472,7 +472,7 @@ describe('writing to an agent', () => {
       keep(hours(2))
       const { node, client } = down()
       renderApp({ path: PATH, node, client, enrolled: true, locale: 'ja' })
-      const row = (await within(await screen.findByRole('list', { name: 'Leadとの会話' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
+      const row = (await within(await screen.findByRole('list', { name: 'Leadとのチャット' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
       await waitFor(() => expect(row).toHaveTextContent('送れませんでした。ホームノードに届きません。'))
     })
 

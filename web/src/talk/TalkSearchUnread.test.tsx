@@ -328,7 +328,7 @@ describe('the count of replies not read', () => {
   it('names the count in Japanese with the inbox’s words', async () => {
     const { node, client } = withNode({ conversationUnread: true, unreadCounts: { lead: 3 } })
     renderApp({ path: '/talk', node, client, enrolled: true, locale: 'ja' })
-    const row = (await screen.findByRole('link', { name: 'Leadとの会話を開く' })).closest('li') as HTMLElement
+    const row = (await screen.findByRole('link', { name: 'Leadとのチャットを開く' })).closest('li') as HTMLElement
     expect(row.querySelector('.talk-unread')).toHaveTextContent(ja.desk.inbox.card.newReplies(3))
   })
 

@@ -3,7 +3,7 @@ import type { Reading } from '../reading/reading'
 import type { TalkAccess } from './useTalkAccess'
 
 /**
- * The count the 会話 entry carries: the new replies of every conversation, as the node counts them (`unread`), added up. The client never counts a reply itself, so a
+ * The count the チャット entry carries: the new replies of every conversation, as the node counts them (`unread`), added up. The client never counts a reply itself, so a
  * message the owner wrote, a reply read on another device and a held reply are what the node's number says.
  *
  * - still asked (the access, or whether the node keeps read marks): `loading`;
