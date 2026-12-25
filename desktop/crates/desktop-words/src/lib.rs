@@ -44,7 +44,10 @@ mod tests {
         assert_eq!(Words::English.talk_last_reply("today"), "It replied today");
         assert_eq!(Words::English.talk_agents(1), "1 agent");
         assert_eq!(Words::English.talk_agents(1234), "1,234 agents");
-        assert_eq!(Words::Japanese.talk_waiting(2), "返信を待っている会話 2 件");
+        assert_eq!(
+            Words::Japanese.talk_waiting(2),
+            "返信を待っているチャット 2 件"
+        );
         assert_eq!(
             Words::English.refusal_custody(),
             "This app’s key is not kept where this team takes it."

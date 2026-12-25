@@ -58,7 +58,7 @@ describe('the menus', () => {
   it('reads in Japanese', async () => {
     renderApp({ path: '/org', locale: 'ja' })
     const main = await screen.findByRole('navigation', { name: 'メインメニュー' })
-    expect(labels(main).map((text) => text?.replace(/\d+$/, ''))).toEqual(['インボックス', '会話', '組織', '設定'])
+    expect(labels(main).map((text) => text?.replace(/\d+$/, ''))).toEqual(['インボックス', 'チャット', '組織', '設定'])
     expect(screen.queryByRole('navigation', { name: /のページ$/ })).not.toBeInTheDocument()
   })
 })

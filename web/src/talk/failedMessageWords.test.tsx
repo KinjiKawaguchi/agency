@@ -23,7 +23,7 @@ async function stoppedWith(status: number, locale: 'en' | 'ja', text: string): P
   const sendName = locale === 'ja' ? /^送る/ : /^Send \(/
   await waitFor(() => expect(screen.getByRole('button', { name: sendName })).toBeEnabled())
   await user.click(screen.getByRole('button', { name: sendName }))
-  const list = await screen.findByRole('list', { name: locale === 'ja' ? 'Leadとの会話' : 'Conversation with Lead' })
+  const list = await screen.findByRole('list', { name: locale === 'ja' ? 'Leadとのチャット' : 'Conversation with Lead' })
   return (await within(list).findByText(text)).closest('li') as HTMLElement
 }
 
