@@ -35,6 +35,7 @@ private final class ScriptedClaims: SeatClaimsSource, @unchecked Sendable {
     func set(confirmed: Result<ClaimConfirmation, Error>) { lock.withLock { _confirmed = confirmed } }
     func set(rejected: Error) { lock.withLock { _rejected = rejected } }
     func set(link: Result<ClaimLink, Error>) { lock.withLock { _link = link } }
+    /// Holds the next confirm alone, so that a second one that should not be sent is seen rather than waited for.
     func hold(with gate: Gate) { lock.withLock { _gate = gate } }
     /// Holds the next read of the list, which answers what was set when it was asked.
     func holdList(with gate: Gate) { lock.withLock { _listGate = gate } }
@@ -52,7 +53,11 @@ private final class ScriptedClaims: SeatClaimsSource, @unchecked Sendable {
         try lock.withLock { _asked.append("link \(org) \(seat) \(email)"); return try _link.get() }
     }
     func confirmClaim(_ id: String, pairingCode: String) async throws -> ClaimConfirmation {
-        let gate = lock.withLock { _asked.append("confirm \(id) \(pairingCode)"); return _gate }
+        let gate = lock.withLock {
+            _asked.append("confirm \(id) \(pairingCode)")
+            defer { _gate = nil }
+            return _gate
+        }
         await gate?.wait()
         return try lock.withLock { try _confirmed.get() }
     }
