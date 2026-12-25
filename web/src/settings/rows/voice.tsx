@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n'
 import { isOnDevice, recognitionIn, VOICE_LANGUAGES, type RecognitionClass, type VoiceLanguage } from '../../talk/voice/recognizer'
 import { useVoiceSettings } from '../../talk/voice/settings'
 import { Choice } from '../../shared/ui/choice'
+import { SwitchRow } from '../../shared/ui/switch-row'
 import { alwaysOffered, type SettingsRow } from '../row'
 import '../../i18n/areas/settingsScreen'
 
@@ -50,12 +51,7 @@ function Detail() {
   const hasAgreed = settings.agreedToSend.includes(language)
   return (
     <section className="device-card">
-      <label className="inbox-skip">
-        <input type="checkbox" role="switch" checked={!settings.isOff} onChange={(event) => choices.setOff(!event.target.checked)} />
-        <span>
-          <strong>{text.use}</strong>
-        </span>
-      </label>
+      <SwitchRow label={text.use} checked={!settings.isOff} onChange={(isOn) => choices.setOff(!isOn)} />
       {settings.isOff ? null : (
         <>
           <div className="settings-line">
