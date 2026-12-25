@@ -29,6 +29,13 @@ const reachesTheApp = (source: string, file: string): string[] =>
     .filter((place) => folderOf(place) === 'app')
     .map((place) => `${file} imports ${place}`)
 
+/** The imports of a source that lead past the `index.ts` of a page it is not part of. Steiger says so of a file in a layer; a folder that is not one yet is judged here. */
+const goesPastAnIndex = (source: string, file: string): string[] =>
+  placesIn(source, file)
+    .filter((place) => /^pages[\\/][^\\/]+[\\/](?!index(?:\.ts)?$)/.test(place) && pageOf(place) !== pageOf(file))
+    .map((place) => `${file} imports ${place}`)
+const pageOf = (path: string): string => path.split(/[\\/]/).slice(0, 2).join('/')
+
 const sourcesOf = (folder: string): string[] =>
   readdirSync(join(SRC, folder), { recursive: true, encoding: 'utf8' })
     .filter((name) => /\.(ts|tsx|css)$/.test(name) && !/\.test\.tsx?$/.test(name))
@@ -56,6 +63,31 @@ describe('the folder that puts the screens together', () => {
     expect(reachesTheApp("import { App } from '../app/App'", 'desk/DeskPage.tsx')).toEqual(['desk/DeskPage.tsx imports app/App'])
     expect(reachesTheApp("const page = await import('@/app/router')", 'desk/DeskPage.tsx')).toHaveLength(1)
     expect(reachesTheApp("import { a } from '../apple/items'", 'desk/DeskPage.tsx')).toEqual([])
+  })
+})
+
+describe('a page', () => {
+  const folders = readdirSync(SRC, { withFileTypes: true }).filter((entry) => entry.isDirectory())
+
+  it('is entered only by its index', () => {
+    const files = folders.flatMap((folder) => sourcesOf(folder.name))
+    expect(files.length).toBeGreaterThan(300)
+    expect(files.flatMap((file) => goesPastAnIndex(readFileSync(join(SRC, file), 'utf8'), file))).toEqual([])
+  })
+
+  it.each([
+    "import { rows } from '../pages/settings/ui/rows'",
+    "import type { Row } from '@/pages/settings/model/row'",
+    "const page = await import('@/pages/settings/ui/SettingsPage')",
+    '@import "../pages/settings/ui/settings.css";',
+  ])('is not entered by %s', (source) => {
+    expect(goesPastAnIndex(source, 'desk/DeskPage.tsx')).toHaveLength(1)
+  })
+
+  it('is entered by its folder or by its index, and may name its own files', () => {
+    expect(goesPastAnIndex("import { SettingsPage } from '@/pages/settings'\nimport { SettingsPage as Same } from '../pages/settings/index'", 'desk/DeskPage.tsx')).toEqual([])
+    expect(goesPastAnIndex("import type { Row } from '../model/row'", 'pages/settings/ui/RowList.tsx')).toEqual([])
+    expect(goesPastAnIndex("import type { Row } from '../../settings/model/row'", 'pages/talk/ui/Talk.tsx')).toHaveLength(1)
   })
 })
 

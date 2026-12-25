@@ -90,7 +90,9 @@ npx shadcn@latest add <part>
 
 ## Layout
 
-Files are grouped by feature: `desk/`, `talk/`, `units/`, `settings/` and the others. Under them are the folders every screen is built on: `api/`, `i18n/`, `icons/`, `shared/` and `theme/`. Those may import each other and nothing above them, which `src/shared/lowerFolders.test.ts` checks.
+Files move to the layers of [Feature-Sliced Design](https://feature-sliced.design), one screen at a time, each when it is rebuilt (agency#5601): `app/`, `pages/`, `widgets/`, `features/`, `entities/` and `shared/`. A layer imports only from the layers below it, and a folder in a layer is entered only by its `index.ts`. `npm run folders` checks this with [Steiger](https://github.com/feature-sliced/steiger), on CI too. The settings screen (`pages/settings/`) is the first that has moved.
+
+The other screens are still grouped by feature: `desk/`, `talk/`, `units/` and the others. Under them are the folders every screen is built on: `api/`, `i18n/`, `icons/`, `shared/` and `theme/`. Those may import each other and nothing above them. Steiger does not judge a folder that is not a layer, so `src/shared/lowerFolders.test.ts` checks this, and that such a folder too enters a page only by its index.
 
 ## Weight (`budget/`, `src/perf/budget.ts`, `src/perf/growth.ts`)
 
