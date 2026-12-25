@@ -23,6 +23,8 @@ struct OpenWireEnumsGuardTests {
             "two answers of one route, told by their fields; an answer of neither shape is refused, never a case (`SeatClaimsWireTests`)",
         "AgencyKit/Sources/AgencyAPI/Wire/TalkCustodyAnswer.swift:TalkCustodyAnswer":
             "two answers of one route, told by their fields; an answer of neither shape is a failed write, never a case (`TalkCustodyWireTests`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Timelines.swift:StepState":
+            "a state the app cannot name cannot be drawn: the agent's plan is given as unreadable, as the web does, and the other agents are read (`TimelinesWireTests`)",
         "AgencyKit/Sources/AgencyAPI/Wire/UnitBudgetChangeAnswer.swift:UnitBudgetChangeAnswer":
             "two answers of one route, told by their fields; an answer of neither shape is a failed write, never a case (`UnitBudgetChangeWireTests`)",
         "AgencyKit/Sources/AgencyKit/Push/PushRegistration.swift:PushEnvironment":

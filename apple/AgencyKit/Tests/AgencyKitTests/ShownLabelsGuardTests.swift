@@ -222,6 +222,10 @@ struct ShownLabelsGuardTests {
             "the epic's item reference as the team's plan names it: compared whole with the tickets' (`rawRef`) to find a project's aims, and never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Outcomes.swift:AimReading.public let overlapping: [String]":
             "the references of the other epics: its reader shows each with `NodeLabel.shown` (`AimReading.init(from:)`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Timelines.swift:BackgroundRun.public let step: String?":
+            "the id of the step a run was started under, matched within the plan and never drawn",
+        "AgencyKit/Sources/AgencyAPI/Wire/Timelines.swift:StepRequest.public let step: String":
+            "the id of the step a request was raised at, matched within the plan and never drawn",
     ]
 
     private static let identifiers: [String: String] = [
