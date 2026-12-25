@@ -8,6 +8,7 @@ use agency_proto::evaluation::Evaluation;
 use agency_proto::org::{SignedOrg, Versions};
 use agency_proto::root_change::RootAnswer;
 use agency_proto::tickets::Tickets;
+use agency_proto::timeline::Timelines;
 use agency_proto::view::FederatedView;
 use agency_proto::{DeviceChange, Envelope, JoinRequest, Signed, TokenUsage};
 use async_trait::async_trait;
@@ -83,6 +84,13 @@ pub trait Peers: Send + Sync {
         path: &str,
         auth: &ReadAuth,
     ) -> Result<TokenUsage, PeerError>;
+    /// The timelines of a team's agents, from the node it runs on (`routes::timelines`).
+    async fn get_timelines(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<Timelines, PeerError>;
     /// The events of a team's activity after a time, from the node it runs on (`routes::activity`).
     async fn get_activity(
         &self,

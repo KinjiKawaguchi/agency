@@ -6,4 +6,10 @@ import type { Timestamp } from "./Timestamp.js";
 /**
  * The timelines of a team's agents.
  */
-export type Timelines = { org: Id, team: Id, generatedAt: Timestamp, agents: Array<AgentTimeline>, };
+export type Timelines = { org: Id, team: Id, generatedAt: Timestamp, 
+/**
+ * From when the answer holds what ended: finished steps, ended runs and past times. A day before
+ * `generated_at`, or later when a day of them is longer than an answer holds, so that a screen does not show
+ * what was left out as a time with nothing in it.
+ */
+since: Timestamp, agents: Array<AgentTimeline>, };

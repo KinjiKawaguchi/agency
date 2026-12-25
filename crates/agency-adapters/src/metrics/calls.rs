@@ -26,6 +26,7 @@ use agency_proto::prioritize::PriorityChoice;
 use agency_proto::root_change::RootAnswer;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::tickets::Tickets;
+use agency_proto::timeline::Timelines;
 use agency_proto::{
     DeviceChange, Envelope, Id, JoinRequest, RuntimeDecision, Signed, TeamView, Timestamp,
     TokenUsage,
@@ -158,6 +159,16 @@ impl<P: Peers> Peers for TimedPeers<P> {
             self.inner.get_usage(node, path, auth),
         )
         .await
+    }
+
+    async fn get_timelines(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<Timelines, PeerError> {
+        let read = self.inner.get_timelines(node, path, auth);
+        self.call("peer get_timelines", node, read).await
     }
 
     async fn get_activity(

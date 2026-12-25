@@ -10,4 +10,8 @@ name: string,
 /**
  * The unfinished steps of its plan, and the steps it finished or gave up in the last day.
  */
-steps: Array<Step>, runs: Array<BackgroundRun>, };
+steps: Array<Step>, runs: Array<BackgroundRun>, 
+/**
+ * What the node keeps of the agent cannot be read, so that none of it is given: not an agent with no plan.
+ */
+isUnreadable: boolean, };
