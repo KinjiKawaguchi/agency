@@ -392,12 +392,8 @@ fn tokens_in(css: &str) -> Vec<(String, String)> {
 #[test]
 fn the_guides_colour_tokens_are_the_apps_own() {
     let guide = tokens_in(include_str!("../../../../docs/request-page-guide.md"));
-    let app: Vec<(String, String)> =
-        tokens_in(include_str!("../../../../web/src/theme/tokens.css"))
-            .into_iter()
-            // The app's layout, which a page in a frame does not have.
-            .filter(|(name, _)| name != "page-width" && name != "gutter")
-            .collect();
+    // `tokens_in` reads the first block. The app's layout, which a page in a frame does not have, is in the block after it.
+    let app = tokens_in(include_str!("../../../../web/src/theme/tokens.css"));
     assert!(app.len() > 30, "{app:?}");
     assert_eq!(guide, app);
 }
