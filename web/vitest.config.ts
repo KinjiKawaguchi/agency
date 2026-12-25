@@ -9,6 +9,7 @@ const seedOfRun = (runId: string | undefined): number => (runId !== undefined &&
 
 export default defineConfig({
   plugins: [react()],
+  resolve: { tsconfigPaths: true },
   // The icons are one file shared with the iPhone and Android apps (design/icons), outside this folder.
   server: { fs: { allow: ['.', '../design/icons'] } },
   test: {

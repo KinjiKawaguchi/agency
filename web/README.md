@@ -66,7 +66,7 @@ All user-visible text is in `src/i18n/en/`, one module per area of the app; `src
 
 Colors are tokens in `src/theme/tokens.css`, each a `light-dark()` pair. The theme comes from `?theme=light|dark`, then the stored choice, then the system.
 
-Sizes are tokens in the same file, one scale each for space, text, line height, weight, control height and layers, with the rule for each step beside it. `src/theme/scales.test.ts` holds the steps, and the two breakpoints. A control shows its states the same way everywhere:
+Sizes are tokens in the same file, one scale each for space, text, line height, weight, control height, layers and motion, with the rule for each step beside it. `src/theme/scales.test.ts` holds the steps, and the two breakpoints. A control shows its states the same way everywhere:
 
 - **Hover**: the background becomes `--hover`.
 - **Focus from the keyboard**: a 2 px outline in `--ink`, 2 px away.
@@ -74,6 +74,18 @@ Sizes are tokens in the same file, one scale each for space, text, line height, 
 - **Disabled**: half as strong, with the reason written near it.
 - **Error**: the field's line and the words under it in `--hold`.
 - **Loading**: a bar in place of the value only; the words that do not change stay. Sending does not make anyone wait: only a failure is shown, with a way to send again and a way to discard what was not sent.
+
+## Common parts (`src/shared/ui/`)
+
+The parts every screen shares come from [shadcn/ui](https://ui.shadcn.com), on Base UI and Tailwind. One is added with shadcn's own command and then changed, never written by hand in its style:
+
+```
+npx shadcn@latest add <part>
+```
+
+- **Where a look is changed**: first in `src/shared/ui/theme.css`, which gives shadcn's names the app's colors and corners, and in the part's own file only for what a variable cannot say. The icons are the app's (`src/icons/`), not lucide's.
+- **Motion**: a state flows into the next one, with the times of `src/theme/tokens.css`. Nothing moves when a screen opens, nobody waits for a motion to end, and nothing travels under "reduce motion".
+- **The catalogue**: `npm run catalogue` opens Storybook, with a story for each look and state of a part (`*.stories.tsx` beside it). It is for development alone: nothing of it is in the client that is built.
 
 ## Layout
 
