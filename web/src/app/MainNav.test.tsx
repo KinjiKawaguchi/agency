@@ -9,6 +9,7 @@ import { createMockNode } from '../mock/node'
 import { createTestNode, TEST_DEVICE, TEST_DEVICE_ID } from '../test/testDevice'
 import { act } from '@testing-library/react'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
+import { NARROW } from './useMenuFold'
 
 /** A browser whose window is as wide as the queries asked for say. */
 function stubMatchMedia(matching: readonly string[]): void {
@@ -192,6 +193,19 @@ describe('folding the menu', () => {
     await user.click(await screen.findByRole('button', { name: 'Open the menu' }))
     second.unmount()
     renderApp({ path: '/settings' })
+    await screen.findByRole('button', { name: 'Fold the menu' })
+    expect(menuState()).toBe('expanded')
+  })
+
+  it('starts folded in a narrow window, and stays open there once the person opens it', async () => {
+    stubMatchMedia([NARROW])
+    const first = renderApp({ path: '/desk' })
+    const open = await screen.findByRole('button', { name: 'Open the menu' })
+    expect(menuState()).toBe('collapsed')
+    await userEvent.setup().click(open)
+    expect(menuState()).toBe('expanded')
+    first.unmount()
+    renderApp({ path: '/desk' })
     await screen.findByRole('button', { name: 'Fold the menu' })
     expect(menuState()).toBe('expanded')
   })
