@@ -7,12 +7,12 @@ const MADE_AT = '2026-12-03T12:00:00Z'
 const rowName = /^Recovery key/
 
 describe('the recovery key row of the settings', () => {
-  it('is in the security group, after the confirmation row, and says the key is made', async () => {
+  it('is in the security group, after the browsers and apps, and says the key is made', async () => {
     renderApp({ path: '/settings', node: createTestNode({ recoveryKeys: { acme: { isSet: true, madeAt: MADE_AT } } }), enrolled: true })
     const row = await screen.findByRole('button', { name: rowName })
     expect(row).toHaveTextContent('Made')
     const names = screen.getAllByRole('button').map((button) => button.textContent ?? '')
-    expect(names.findIndex((name) => name.startsWith('Recovery key'))).toBe(names.findIndex((name) => name.startsWith('Confirm before deciding')) + 1)
+    expect(names.findIndex((name) => name.startsWith('Recovery key'))).toBe(names.findIndex((name) => name.startsWith('Browsers and apps that sign')) + 1)
   })
 
   it('says the key is not made yet, and that the node did not say when it left it out', async () => {

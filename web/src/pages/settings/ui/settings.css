@@ -94,21 +94,6 @@
   font-weight: 600;
 }
 
-.settings-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 0;
-  border-top: 1px solid var(--border);
-}
-
-.settings-line:first-child {
-  padding-top: 0;
-  border-top: none;
-}
-
 @media (min-width: 720px) {
   .settings {
     grid-template-columns: 340px minmax(0, 1fr);
@@ -171,8 +156,6 @@
   text-align: right;
 }
 
-.settings-consent { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.settings-consent p { margin: 0; }
 
 /* The account's row stands alone at the top of the list, with no heading: space and a hairline set it apart from the first group. It is a normal row, 44 px at least, with the face on the left. */
 .settings-account { margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }

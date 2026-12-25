@@ -162,7 +162,7 @@ export const inbox = {
     unreadable: (reason: string) => `This decision could not be loaded: ${reason}`,
     missing: 'This decision is not in the log any more: the node keeps the last 500.',
   },
-  /** The row of the settings that says whether a confirmation comes before deciding (kept on the Devices screen until the settings screen is built). */
+  /** The setting that says whether a confirmation comes before deciding, as the Android app says it (`android/tools/settings-words.mjs`). The web's own words are in `settingsLook.confirm`. */
   settings: {
     title: 'Confirm before deciding',
     on: 'Ask',

@@ -1,0 +1,28 @@
+import { setConfirmBefore, useConfirmBefore } from '@/desk/confirmBefore'
+import { useI18n } from '@/i18n'
+import { Info } from '@/shared/ui/info'
+import { SwitchRow } from '@/shared/ui/switch-row'
+import { Section } from '../parts/Section'
+import { ConfirmPicture } from './ConfirmPicture'
+import '@/i18n/areas/settingsLook'
+
+/** Whether a confirmation comes before a decision is signed: the same value as the confirmation's own "do not ask again". */
+export function InboxSection() {
+  const { t } = useI18n()
+  const text = t.settingsLook
+  const isOn = useConfirmBefore()
+  return (
+    <Section title={text.inbox}>
+      <SwitchRow
+        label={text.confirm.label}
+        info={
+          <Info label={text.confirm.about} isWide>
+            <ConfirmPicture />
+          </Info>
+        }
+        checked={isOn}
+        onChange={setConfirmBefore}
+      />
+    </Section>
+  )
+}

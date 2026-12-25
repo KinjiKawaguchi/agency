@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { acceptedEnvelopes, decisionsTaken, enrolBrowser, resetNode, trackErrors } from './helpers'
+import { withStandInRecognition } from './standInRecognition'
 
 const PROPOSAL = 'Add a second frontend agent'
 const PENDING = 'Drop support for the old export format?'
@@ -127,8 +128,9 @@ test('asks before it signs: a confirmation says what is sent, can be cancelled, 
   await decisionsTaken(page, request)
   expect(await page.evaluate(() => window.localStorage.getItem('agency.inbox.confirmBefore'))).toBe('off')
   // The settings hold the same value, and turn it back on.
-  await page.goto('/settings?item=confirm')
-  const toggle = page.getByRole('switch', { name: /Ask for a confirmation before deciding/ })
+  await withStandInRecognition(page)
+  await page.goto('/settings?item=look')
+  const toggle = page.getByRole('switch', { name: 'Confirm before sending' })
   await expect(toggle).not.toBeChecked()
   await toggle.check()
   expect(await page.evaluate(() => window.localStorage.getItem('agency.inbox.confirmBefore'))).toBeNull()

@@ -1,7 +1,7 @@
 import { useI18n } from '@/i18n'
 import { Skeleton } from '@/shared/Skeleton'
-import { GROUPS } from './rows'
-import type { SettingsContext, SettingsRow } from '../model/row'
+import { GROUPS, HEADED } from './rows'
+import type { GroupId, SettingsContext, SettingsRow } from '../model/row'
 import '@/i18n/areas/settingsScreen'
 
 interface RowListProps {
@@ -14,7 +14,14 @@ interface RowListProps {
   onSelect: (row: string) => void
 }
 
-/** The four groups and their rows: a row says its name and, at its end, what it holds. */
+function Heading({ group }: { group: GroupId }) {
+  const { t } = useI18n()
+  const headed = HEADED.find((one) => one === group)
+  if (headed === undefined) return null
+  return <h2 className="settings-group-title">{t.settingsScreen.groups[headed]}</h2>
+}
+
+/** The groups and their rows: a row says its name and, at its end, what it holds. */
 export function RowList({ rows, context, open, isLoading, onSelect }: RowListProps) {
   const { t } = useI18n()
   const text = t.settingsScreen
@@ -24,7 +31,7 @@ export function RowList({ rows, context, open, isLoading, onSelect }: RowListPro
         <span className="sr-only">{text.loading}</span>
         {GROUPS.map((group) => (
           <div className="settings-group" key={group}>
-            {group === 'account' ? null : <h2 className="settings-group-title">{text.groups[group]}</h2>}
+            <Heading group={group} />
             <Skeleton kind="box" />
           </div>
         ))}
@@ -38,7 +45,7 @@ export function RowList({ rows, context, open, isLoading, onSelect }: RowListPro
         if (inGroup.length === 0) return null
         return (
           <div className="settings-group" key={group}>
-            {group === 'account' ? null : <h2 className="settings-group-title">{text.groups[group]}</h2>}
+            <Heading group={group} />
             <div className={group === 'account' ? 'settings-account' : 'settings-rows'}>
               {inGroup.map((row) => (
                 <button key={row.id} type="button" className="settings-row" aria-current={open === row.id ? 'true' : undefined} onClick={() => onSelect(row.id)}>

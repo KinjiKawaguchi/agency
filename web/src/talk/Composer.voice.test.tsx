@@ -292,7 +292,7 @@ describe('speaking a message into the composer', () => {
       await field()
       await user.click(await speakButton())
       await waitFor(() => expect(history.location.pathname).toBe('/settings'))
-      expect(history.location.search).toContain('item=voice')
+      expect(history.location.search).toContain('item=look')
       expect(FakeRecognition.all).toHaveLength(0)
     })
 
@@ -327,7 +327,7 @@ describe('speaking a message into the composer', () => {
       expect(screen.queryByRole('button', { name: 'Voice input' })).not.toBeInTheDocument()
       await user.click(mic)
       await waitFor(() => expect(history.location.pathname).toBe('/settings'))
-      expect(history.location.search).toContain('item=voice')
+      expect(history.location.search).toContain('item=look')
       expect(FakeRecognition.all).toHaveLength(0)
     })
 
