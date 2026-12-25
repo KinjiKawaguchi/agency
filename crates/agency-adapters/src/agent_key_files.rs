@@ -2,12 +2,11 @@
 //! each grant's team, participant, times and last caller; and the requests agents filed with a key (`agent-asks.json`).
 //! `agent-keys.lock` beside them is what a writer of either holds.
 use crate::files::{io_error, write_json, DataDir};
+use crate::strict_read::read_one_strict;
 use agency_core::agent_keys::{AgentAsk, AgentKeyGrant};
 use agency_core::error::Result;
 use agency_core::ports::AgentKeyStore;
-use serde::de::DeserializeOwned;
 use std::fs;
-use std::path::Path;
 
 /// The grants.
 const AGENT_KEYS: &str = "agent-keys.json";
@@ -19,7 +18,7 @@ const AGENT_KEYS_LOCK: &str = "agent-keys.lock";
 
 impl AgentKeyStore for DataDir {
     fn agent_keys(&self) -> Result<Vec<AgentKeyGrant>> {
-        read_list(&self.root().join(AGENT_KEYS))
+        Ok(read_one_strict(&self.root().join(AGENT_KEYS))?.unwrap_or_default())
     }
 
     fn save_agent_keys(&self, grants: &[AgentKeyGrant]) -> Result<()> {
@@ -33,19 +32,10 @@ impl AgentKeyStore for DataDir {
     }
 
     fn agent_asks(&self) -> Result<Vec<AgentAsk>> {
-        read_list(&self.root().join(AGENT_ASKS))
+        Ok(read_one_strict(&self.root().join(AGENT_ASKS))?.unwrap_or_default())
     }
 
     fn save_agent_asks(&self, asks: &[AgentAsk]) -> Result<()> {
         write_json(&self.root().join(AGENT_ASKS), asks)
-    }
-}
-
-/// A list kept as JSON: empty when the file is not there, an error when it does not parse.
-fn read_list<T: DeserializeOwned>(path: &Path) -> Result<Vec<T>> {
-    match fs::read_to_string(path) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
-        Err(error) => Err(io_error(path, error)),
-        Ok(text) => serde_json::from_str(&text).map_err(|error| io_error(path, error)),
     }
 }

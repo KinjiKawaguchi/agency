@@ -76,14 +76,9 @@ impl DataDir {
         team: &Id,
         id: &EnvelopeId,
     ) -> std::result::Result<Option<TakenRecord>, String> {
-        let path = self.taken_records_path(org, team);
-        let text = match std::fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(format!("cannot read {}: {error}", path.display())),
-        };
-        let records: Vec<TakenRecord> = serde_json::from_str(&text)
-            .map_err(|error| format!("{} is malformed: {error}", path.display()))?;
+        let records = self
+            .agent_messages_taken(org, team)
+            .map_err(|error| error.message)?;
         Ok(records.into_iter().find(|record| &record.id == id))
     }
 }
