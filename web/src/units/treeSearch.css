@@ -1,0 +1,36 @@
+/* The search over the org's tree. The matches are rows with a hairline between them, as the tree's. */
+.unit-search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 8px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+.unit-found { margin: 0 0 8px; color: var(--ink-2); font-size: 14px; }
+/* Empty, the status stays in the page, so that a screen reader follows it from the first letter. */
+.unit-found:empty { margin: 0; }
+.unit-hits { margin: 0 0 8px; padding: 0; list-style: none; }
+.unit-hits li { border-top: 1px solid var(--border); }
+.unit-hit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.unit-hit:hover { background: var(--hover); }
+.unit-hit-words { min-width: 0; display: flex; flex-direction: column; }
+.unit-hit-name, .unit-hit-path { overflow-wrap: anywhere; }
+.unit-hit-path { color: var(--ink-2); font-size: 12px; }

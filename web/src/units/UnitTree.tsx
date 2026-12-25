@@ -7,6 +7,8 @@ import { Face } from '../people/Face'
 import { TalkToOrgAgent } from '../talk/TalkTo'
 import { SeatCircle } from './SeatCircle'
 import type { AgentStates } from './useAgentStates'
+import { TreeSearch } from './TreeSearch'
+import { unitsAbove, type UnitHit } from './unitSearch'
 import { INDENT, PAGE, firstVisible, rowsOf, shiftOf, stackOf, treeOf, type UnitTree as Tree } from './unitModel'
 import './units.css'
 import '../i18n/areas/orgUnits'
@@ -18,6 +20,9 @@ const SAYS_LEVEL_FROM = 4
 
 /** A "show more" row stands in its parent, and a person and a seat are under their unit, so the way of each includes that unit; a unit's own row stacks only what is above it. */
 const isOnItsUnitsWay = (row: HTMLElement): boolean => row.dataset.more !== undefined || row.dataset.person !== undefined || row.dataset.seat !== undefined
+
+/** Whether a row is under `unit`; a row under no unit names '' there. */
+const isUnder = (row: HTMLElement, unit: string | undefined): boolean => (unit === undefined ? row.dataset.unit === '' : row.dataset.unit === unit)
 
 /**
  * What an agent is doing, as a dot: working is filled green, idle is a ring, not running is grey. A state the team did not give, or does not know, has no dot
@@ -67,7 +72,7 @@ export function UnitTree({ org, chart, selected, onSelect, onOpenPerson, openedP
   const text = t.orgUnits
   const tree = useMemo(() => treeOf(chart), [chart])
   const ids = useMemo(() => chart.units.map((unit) => unit.id), [chart])
-  const { folded, toggle } = useFolding(org, ids)
+  const { folded, toggle, unfold } = useFolding(org, ids)
   const [limits, setLimits] = useState<Readonly<Record<string, number>>>({})
   const rows = useMemo(() => rowsOf(tree, folded, limits), [tree, folded, limits])
   const scroller = useRef<HTMLDivElement>(null)
@@ -121,13 +126,39 @@ export function UnitTree({ org, chart, selected, onSelect, onOpenPerson, openedP
 
   const { hidden, shown, hiddenUpTo } = stackOf(reading === undefined ? [] : tree.pathOf(reading.unit).slice(0, reading.isParent ? undefined : -1))
   // The target lands just below the stack it will have, which is of its own ancestors, not the one being shown now.
-  const scrollTo = (id: string): void => {
-    const view = scroller.current
-    const target = canvas.current?.querySelector<HTMLElement>(`[data-unit="${CSS.escape(id)}"]`)
-    if (view === null || target === null || target === undefined) return
-    view.scrollTop += target.getBoundingClientRect().top - view.getBoundingClientRect().top - stackHeight(tree, id, false)
+  const scrollToRow = useCallback(
+    (target: HTMLElement | null | undefined): void => {
+      const view = scroller.current
+      if (view === null || target === null || target === undefined) return
+      // stand-in-ok(routing): a row that names no unit stacks nothing; this reads the DOM of the tree, not a value of the node.
+      view.scrollTop += target.getBoundingClientRect().top - view.getBoundingClientRect().top - stackHeight(tree, target.dataset.unit ?? '', isOnItsUnitsWay(target))
+    },
+    [tree],
+  )
+  const scrollTo = (id: string): void => scrollToRow(canvas.current?.querySelector<HTMLElement>(`[data-unit="${CSS.escape(id)}"]`))
+
+  // A match that was opened is a row of the tree: the units above it are open and show all their children, and once it is drawn it is scrolled to and has the focus the match had.
+  const [found, setFound] = useState<UnitHit | undefined>(undefined)
+  // The last match that was shown: a chart that is read again must not take the focus back to it.
+  const shownHit = useRef<UnitHit | undefined>(undefined)
+  const openHit = (hit: UnitHit): void => {
+    const above = unitsAbove(tree, hit)
+    unfold(above)
+    setLimits((now) => ({ ...now, ...Object.fromEntries(above.map((id) => [id, Math.max(PAGE, tree.childrenOf(id).length)])) }))
+    setFound(hit)
+    if (hit.kind === 'unit') onSelect(hit.id)
+    else onOpenPerson(hit.member.id, hit.unit)
   }
+  useEffect(() => {
+    if (found === undefined || found === shownHit.current || canvas.current === null) return
+    shownHit.current = found
+    // A unit's own row is the first that names it; a head of several units has a row in each, and theirs is the one in the unit they sit in.
+    const target = Array.from(canvas.current.querySelectorAll<HTMLElement>('[data-row]')).find((row) => (found.kind === 'unit' ? row.dataset.unit === found.id : row.dataset.person === found.member.id && isUnder(row, found.unit)))
+    scrollToRow(target)
+    target?.querySelector<HTMLElement>('.unit-node, .unit-person-name')?.focus({ preventScroll: true })
+  }, [found, scrollToRow])
   return (
+    <TreeSearch chart={chart} tree={tree} onOpen={openHit}>
     <div className="unit-tree pane-scroll" ref={scroller} style={{ '--ind': `${INDENT}px` } as CSSProperties}>
       <div className="unit-stack-slot">
       <div className="unit-stack" ref={stackBox} role="group" aria-label={text.above}>
@@ -212,5 +243,6 @@ export function UnitTree({ org, chart, selected, onSelect, onOpenPerson, openedP
         })}
       </div>
     </div>
+    </TreeSearch>
   )
 }

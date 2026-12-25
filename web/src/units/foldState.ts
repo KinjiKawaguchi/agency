@@ -16,6 +16,8 @@ function remembered(org: string, known: ReadonlySet<string>): ReadonlySet<string
 export interface Folding {
   folded: ReadonlySet<string>
   toggle: (unit: string) => void
+  /** Opens these units, and leaves the others as they are. */
+  unfold: (units: readonly string[]) => void
   foldAll: () => void
   unfoldAll: () => void
 }
@@ -38,7 +40,13 @@ export function useFolding(org: string, foldable: readonly string[]): Folding {
     (unit: string) => setChanged({ org, folded: folded.has(unit) ? new Set([...folded].filter((id) => id !== unit)) : new Set([...folded, unit]) }),
     [org, folded],
   )
+  const unfold = useCallback(
+    (units: readonly string[]) => {
+      if (units.some((id) => folded.has(id))) setChanged({ org, folded: new Set([...folded].filter((id) => !units.includes(id))) })
+    },
+    [org, folded],
+  )
   const foldAll = useCallback(() => setChanged({ org, folded: new Set(foldable) }), [org, foldable])
   const unfoldAll = useCallback(() => setChanged({ org, folded: new Set() }), [org])
-  return { folded, toggle, foldAll, unfoldAll }
+  return { folded, toggle, unfold, foldAll, unfoldAll }
 }
