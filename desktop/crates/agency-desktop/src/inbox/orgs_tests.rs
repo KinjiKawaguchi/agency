@@ -168,8 +168,7 @@ fn a_confirmation_is_closed_by_another_key_and_not_by_the_same_one(cx: &mut Test
         view.set_signing(same, cx);
     });
     assert!(matches!(stage(&mut app), Stage::Confirming(_)));
-    app.view
-        .update(&mut *app.visual, |view, cx| sign_with_another_key(view, cx));
+    app.view.update(&mut *app.visual, sign_with_another_key);
     app.visual.run_until_parked();
     assert_eq!(stage(&mut app), Stage::Reviewing { notice: None });
     assert_eq!((asked(&rig), taken(&rig)), (0, 0));
@@ -184,8 +183,7 @@ fn a_kept_decision_of_an_earlier_key_goes_again_only_to_an_org_that_lists_that_k
     rig.node.lock().unwrap().answer = Err(SendFailure::Unreachable);
     app.click("confirm-send");
     assert!(matches!(stage(&mut app), Stage::Kept(_)));
-    app.view
-        .update(&mut *app.visual, |view, cx| sign_with_another_key(view, cx));
+    app.view.update(&mut *app.visual, sign_with_another_key);
     for listing in [None, Some(listed_in("lab"))] {
         if let Some(listing) = listing {
             app.view.update(&mut *app.visual, |view, _| {
@@ -203,8 +201,7 @@ fn a_kept_decision_of_an_earlier_key_goes_again_only_to_an_org_that_lists_that_k
     app.click("decide-send-again");
     assert_eq!((asked(&rig), taken(&rig)), (1, 2));
     // The list is the one of the key that took over then, and says nothing once the next one did.
-    app.view
-        .update(&mut *app.visual, |view, cx| sign_with_another_key(view, cx));
+    app.view.update(&mut *app.visual, sign_with_another_key);
     app.click("decide-send-again");
     assert_eq!(taken(&rig), 2);
 }
@@ -228,8 +225,7 @@ fn about_to_ask(app: &mut Harness<'_>) -> (EnvelopeId, Ready) {
 fn a_late_answer_of_an_earlier_key_sends_no_kept_decision_again(cx: &mut TestAppContext) {
     let (mut app, rig) = confirming(cx, "because");
     let (asked_first, first) = about_to_ask(&mut app);
-    app.view
-        .update(&mut *app.visual, |view, cx| sign_with_another_key(view, cx));
+    app.view.update(&mut *app.visual, sign_with_another_key);
     rig.node.lock().unwrap().answer = Err(SendFailure::Unreachable);
     app.click("decide-primary");
     app.click("confirm-send");
