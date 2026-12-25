@@ -50,6 +50,9 @@ const AUDIT_PRUNE_EVERY: Duration = Duration::from_secs(24 * 3600);
 /// How often the refused parcels that have been kept long enough are deleted, after the pass at the start.
 const REFUSED_PRUNE_EVERY: Duration = Duration::from_secs(24 * 3600);
 
+/// How often the agents' timelines are compacted and the old ones removed, after the pass at the start.
+const TIMELINE_SWEEP_EVERY: Duration = Duration::from_secs(3600);
+
 /// Starts the schedules; each runs until the process ends. The outbox also runs as soon as a parcel is queued:
 /// the node rings its bell (`OutboxWake`), so a decision a client sent goes out at once, and `schedule.outbox` is only
 /// how long it waits at most to look for parcels whose retry is due. Each pass of the outbox is a task of its own and
@@ -66,6 +69,12 @@ pub fn start(node: Arc<Node>, logger: Logger, schedule: Schedule) {
         node.clone(),
         logger.clone(),
         prune_refused,
+    );
+    every(
+        TIMELINE_SWEEP_EVERY,
+        node.clone(),
+        logger.clone(),
+        sweep_timelines,
     );
     every(
         schedule.agent_messages,
@@ -100,6 +109,12 @@ where
             tokio::time::sleep(pause).await;
         }
     });
+}
+
+async fn sweep_timelines(node: Arc<Node>, logger: Logger) {
+    if let Err(error) = agency_core::timeline::intake::sweep(&node).await {
+        logger.warn("timeline", &format!("sweeping timelines failed: {error}"));
+    }
 }
 
 async fn replicas(node: Arc<Node>, logger: Logger) {

@@ -60,6 +60,9 @@ pub struct Node {
     /// When the owner's devices asked to sign a held change of each org on an approval, in the last minute
     /// (`held_approvals`): counted in memory only, since a restart losing them costs at most another minute's approvals.
     approvals_asked: Mutex<HashMap<Id, Vec<OffsetDateTime>>>,
+    /// When each agent's batches of timeline changes were taken, in the last minute (`timeline::intake`): counted in
+    /// memory only, since a restart losing them costs at most another minute's batches.
+    timeline_batches: Mutex<HashMap<(Id, Id, String), Vec<OffsetDateTime>>>,
     /// The presence prompts for claims on this node's screen (see `claim_presence`); in memory only.
     screen_prompts: std::sync::Arc<Mutex<crate::claim_presence::Prompts>>,
     /// When a catch-up of an org to a version, started by a posted version, last failed (see `orgs::receive_posted`):
@@ -149,6 +152,7 @@ impl Node {
             answers: Mutex::default(),
             unit_requests: Mutex::default(),
             approvals_asked: Mutex::default(),
+            timeline_batches: Mutex::default(),
             screen_prompts: Default::default(),
             failed_catch_ups: Mutex::default(),
             is_serving: AtomicBool::new(false),
@@ -538,6 +542,33 @@ impl Node {
             return false;
         }
         asked.push(now);
+        true
+    }
+
+    /// Counts a batch of an agent's timeline changes: false when `limit` came in the last minute already.
+    pub(crate) fn take_timeline_batch(
+        &self,
+        org: &Id,
+        team: &Id,
+        agent: &str,
+        limit: usize,
+    ) -> bool {
+        let now = self.now();
+        let mut all = self
+            .timeline_batches
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        all.retain(|_, taken| {
+            taken.retain(|at| (now - *at).whole_seconds() < 60);
+            !taken.is_empty()
+        });
+        let taken = all
+            .entry((org.clone(), team.clone(), agent.to_owned()))
+            .or_default();
+        if taken.len() >= limit {
+            return false;
+        }
+        taken.push(now);
         true
     }
 
