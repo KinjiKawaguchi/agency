@@ -124,11 +124,11 @@ describe('the account row of the settings', () => {
 })
 
 describe('the settings screen', () => {
-  it('lists the rows in four groups, and opens the first one beside the list on a wide screen', async () => {
+  it('lists the rows in groups, with a heading over each group of more than one, and opens the first one beside the list on a wide screen', async () => {
     renderApp({ path: '/settings', enrolled: true })
     await screen.findByRole('heading', { level: 1, name: 'Settings' })
     const list = within(await screen.findByRole('region', { name: 'Settings' }))
-    expect(list.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Security', 'Connections', 'Notifications', 'Input', 'Display'])
+    expect(list.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Security', 'Connections'])
     expect(await screen.findByRole('button', { name: /^Browsers and apps that sign/ })).toHaveAttribute('aria-current', 'true')
     expect(screen.queryByRole('button', { name: /^Settings/ })).not.toBeInTheDocument()
   })
@@ -137,18 +137,18 @@ describe('the settings screen', () => {
     stubMatchMedia([PHONE])
     const user = userEvent.setup()
     renderApp({ path: '/settings', enrolled: true })
-    const first = await screen.findByRole('button', { name: /^Confirm before deciding/ })
+    const first = await screen.findByRole('button', { name: /^Display and input/ })
     expect(screen.queryByRole('article')).not.toBeInTheDocument()
     await user.click(first)
-    expect(await screen.findByRole('heading', { level: 2, name: 'Confirm before deciding' })).toBeInTheDocument()
-    expect(screen.getByRole('switch')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Display and input' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Theme' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Settings/ }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Security' })).toBeInTheDocument()
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Theme' })).not.toBeInTheDocument()
   })
 
   it('keeps the viewer’s icon the current page while a row is open', async () => {
-    renderApp({ path: '/settings?item=confirm', enrolled: true })
+    renderApp({ path: '/settings?item=look', enrolled: true })
     expect(await screen.findByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
   })
 
@@ -160,15 +160,6 @@ describe('the settings screen', () => {
     expect(history.location.search).toContain('item=node')
   })
 
-  it('says the confirmation’s value in its row, and the row changes when the switch does', async () => {
-    const user = userEvent.setup()
-    renderApp({ path: '/settings?item=confirm', enrolled: true, confirmBefore: true })
-    const row = await screen.findByRole('button', { name: /^Confirm before deciding/ })
-    expect(row).not.toHaveTextContent('Do not ask')
-    await user.click(await screen.findByRole('switch'))
-    expect(row).toHaveTextContent('Do not ask')
-  })
-
   it('has no row of the owner’s for a member the node hosts, and does not open one by its address', async () => {
     renderApp({ path: '/settings?item=node', node: createTestNode({ guest: { member: 'carol', label: 'Carol' } }), enrolled: true })
     await screen.findByRole('button', { name: /^Browsers and apps that sign/ })
@@ -176,7 +167,7 @@ describe('the settings screen', () => {
     expect(screen.queryByRole('region', { name: 'Home nodes' })).not.toBeInTheDocument()
   })
 
-  it('opens the colors and language row, and changes the language', async () => {
+  it('opens the page of display and input, and changes the language', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/settings?item=look', enrolled: true })
     const language = within(await screen.findByRole('group', { name: 'Language' }))
@@ -189,7 +180,7 @@ describe('the settings screen', () => {
     renderApp({ path: '/settings?item=look', enrolled: true })
     await user.click(within(await screen.findByRole('group', { name: 'Theme' })).getByRole('button', { name: 'Dark' }))
     expect(document.documentElement.dataset.theme).toBe('dark')
-    expect(screen.getByRole('button', { name: /^Colors and language/ })).toHaveTextContent('Dark · English')
+    expect(screen.getByRole('button', { name: /^Display and input/ })).toHaveTextContent('Dark · English')
   })
 
   it('leads the old address of the devices to the row of the browsers and apps', async () => {
@@ -273,9 +264,9 @@ describe('the back gesture of a phone', () => {
     const user = userEvent.setup()
     const { history } = renderApp({ path: '/settings', enrolled: true })
     const before = history.length
-    await user.click(await screen.findByRole('button', { name: /^Confirm before deciding/ }))
+    await user.click(await screen.findByRole('button', { name: /^Display and input/ }))
     expect(history.length).toBe(before + 1)
-    expect(await screen.findByRole('switch')).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: 'Theme' })).toBeInTheDocument()
     act(() => history.back())
     expect(await screen.findByRole('heading', { level: 2, name: 'Security' })).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: /^Home node/ }))
@@ -288,7 +279,7 @@ describe('the back gesture of a phone', () => {
   it('closes a row that was opened by its address, which has nothing to go back to, in place', async () => {
     stubMatchMedia([PHONE])
     const user = userEvent.setup()
-    const { history } = renderApp({ path: '/settings?item=confirm', enrolled: true })
+    const { history } = renderApp({ path: '/settings?item=look', enrolled: true })
     const index = indexOf(history)
     await user.click(await screen.findByRole('button', { name: /Settings/ }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Security' })).toBeInTheDocument()

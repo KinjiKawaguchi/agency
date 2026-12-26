@@ -69,7 +69,7 @@ describe('locale', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('インボックス')
     expect(document.documentElement.lang).toBe('ja')
     await user.click(screen.getByRole('link', { name: /^設定/ }))
-    await user.click(await screen.findByRole('button', { name: /^配色と言語/ }))
+    await user.click(await screen.findByRole('button', { name: /^表示と入力/ }))
     await user.click(within(await screen.findByRole('group', { name: '言語' })).getByRole('button', { name: 'English' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')

@@ -8,12 +8,12 @@ import { createTestNode } from '@/test/testDevice'
 const groupTitles = (): string[] => screen.getAllByRole('heading', { level: 2 }).filter((heading) => heading.className === 'settings-group-title').map((heading) => heading.textContent ?? '')
 
 describe('the organization section of the settings', () => {
-  it('stands after the connections and before the notifications, with the members and the change history', async () => {
+  it('stands after the connections, with the members and the change history', async () => {
     renderApp({ path: '/settings', node: createTestNode({ members: true, history: 3 }), enrolled: true })
     // Each row waits for a read of its own, so both are waited for.
     await screen.findByRole('button', { name: /^Members/ })
     await screen.findByRole('button', { name: /^History/ })
-    expect(groupTitles()).toEqual(['Security', 'Connections', 'Organization', 'Notifications', 'Input', 'Display'])
+    expect(groupTitles()).toEqual(['Security', 'Connections', 'Organization'])
     const list = within(screen.getByRole('heading', { level: 2, name: 'Organization' }).parentElement as HTMLElement)
     const rows = list.getAllByRole('button')
     expect(rows).toHaveLength(2)
@@ -25,7 +25,7 @@ describe('the organization section of the settings', () => {
     renderApp({ path: '/settings', node: createTestNode({ members: true, history: 3 }), enrolled: true, locale: 'ja' })
     await screen.findByRole('button', { name: /^組織のメンバー/ })
     expect(await screen.findByRole('button', { name: /^組織の変更履歴/ })).toBeInTheDocument()
-    expect(groupTitles()).toEqual(['セキュリティ', 'つながり', '組織', '通知', '入力', '表示'])
+    expect(groupTitles()).toEqual(['セキュリティ', 'つながり', '組織'])
   })
 
   it('says how many people the org has in the row of the members, and never a number it has not been given', async () => {
@@ -37,7 +37,7 @@ describe('the organization section of the settings', () => {
   it('has no organization section for a node that offers neither, or for a member the node hosts', async () => {
     renderApp({ path: '/settings', node: createTestNode(), enrolled: true })
     await screen.findByRole('button', { name: /^Browsers and apps/ })
-    expect(groupTitles()).toEqual(['Security', 'Connections', 'Notifications', 'Input', 'Display'])
+    expect(groupTitles()).toEqual(['Security', 'Connections'])
   })
 })
 

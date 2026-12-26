@@ -1,0 +1,42 @@
+/* The picture behind the ⓘ of the confirmation: the same press with the setting on and off. One turn takes 6 s. At rest (reduced motion) each side stands where the two differ: the confirmation on one, sent on the other. */
+.cp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; user-select: none; }
+.cp-side { display: block; min-width: 0; container-type: inline-size; }
+.cp-name { display: block; padding: 2px 0 6px; font-size: 13px; font-weight: 700; text-align: center; }
+.cp-screen { position: relative; display: block; height: 204px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); font-size: 12px; line-height: 1.4; }
+.cp small { overflow: hidden; color: var(--ink-2); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.cp strong { overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.cp b { width: max-content; padding: 5px 14px; border-radius: 999px; background: var(--ink); color: var(--bg); font-weight: 600; }
+.cp-head { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-bottom: 1px solid var(--border); font-weight: 700; }
+.cp-head .icon { width: 15px; height: 15px; }
+.cp-ask { position: absolute; inset: 30px 0 0; display: flex; flex-direction: column; padding: 10px; animation: cp-leave 6s infinite; }
+.cp-ask > span { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px; border-top: 1px solid var(--border); }
+.cp-ask > small { margin-bottom: 8px; }
+.cp-ask > span[data-chosen] { background: var(--hover); font-weight: 700; }
+.cp-ask > span > i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 10px; font-style: normal; font-weight: 700; }
+.cp-ask b { margin-top: 10px; animation: cp-press 6s infinite; }
+.cp-veil { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 6px; background: color-mix(in srgb, #000 40%, transparent); animation: cp-veil 6s infinite; }
+.cp-dialog { box-sizing: border-box; display: flex; flex-direction: column; width: 100%; min-width: 0; max-width: 172px; gap: 2px; padding: 12px 10px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg); box-shadow: var(--shadow-float); animation: cp-dialog 6s infinite; }
+.cp-dialog strong { margin-bottom: 4px; }
+.cp-dialog > span { white-space: nowrap; }
+.cp-dialog b { margin-top: 10px; animation: cp-press-late 6s infinite; }
+.cp-sent { position: absolute; inset: 30px 0 0; display: grid; place-content: center; justify-items: center; gap: 8px; font-size: 13px; font-weight: 600; opacity: 0; animation: cp-sent-late 6s infinite; }
+.cp-sent i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--ok); color: var(--bg); }
+.cp-sent .icon { width: 20px; height: 20px; }
+.cp-side:not([data-on]) .cp-ask { opacity: 0; }
+.cp-side:not([data-on]) .cp-sent { opacity: 1; animation-name: cp-sent; }
+.cp-side[data-on] .cp-ask { animation-name: cp-stay; }
+.cp-pointer { position: absolute; top: 0; left: 0; width: 22px; height: 22px; opacity: 0; fill: var(--ink); stroke: var(--bg); stroke-width: 1.5; animation: cp-point 6s infinite var(--ease-move); }
+.cp-side[data-on] .cp-pointer { animation-name: cp-point-twice; }
+@keyframes cp-press { 0%, 17%, 23%, 100% { scale: 1; } 20% { scale: 0.88; } }
+@keyframes cp-press-late { 0%, 57%, 63%, 100% { scale: 1; } 60% { scale: 0.88; } }
+@keyframes cp-leave { 0%, 23% { opacity: 1; } 27%, 96% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes cp-stay { 0%, 61% { opacity: 1; } 65%, 96% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes cp-veil { 0%, 23% { opacity: 0; } 28%, 62% { opacity: 1; } 66%, 100% { opacity: 0; } }
+@keyframes cp-dialog { 0%, 23% { transform: translateY(14px) scale(0.94); } 29%, 100% { transform: none; } }
+@keyframes cp-sent { 0%, 25% { opacity: 0; scale: 0.8; } 30%, 95% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1; } }
+@keyframes cp-sent-late { 0%, 64% { opacity: 0; scale: 0.8; } 69%, 95% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1; } }
+@keyframes cp-point { 0% { opacity: 0; transform: translate(90px, 200px); } 4% { opacity: 1; } 15%, 24% { opacity: 1; transform: translate(42px, 166px); } 30%, 100% { opacity: 0; transform: translate(42px, 166px); } }
+@keyframes cp-point-twice { 0% { opacity: 0; transform: translate(90px, 200px); } 4% { opacity: 1; } 15%, 40% { opacity: 1; transform: translate(42px, 166px); } 54%, 63% { opacity: 1; transform: translate(74px, 134px); } 68%, 100% { opacity: 0; transform: translate(74px, 134px); } }
+.cp-except { display: block; margin-top: 10px; color: var(--ink-2); }
+@container (max-width: 160px) { .cp-dialog { padding-inline: 7px; font-size: 11px; } }
+@media (prefers-reduced-motion: reduce) { .cp * { animation: none; } }
