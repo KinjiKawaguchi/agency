@@ -3,6 +3,7 @@ use crate::clock;
 use crate::ids::{EnvelopeId, Id};
 use crate::org::is_hidden_char;
 use crate::prioritize::PriorityChoice;
+use crate::ticket_change::{is_assignee, parse_status, Seen};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -35,6 +36,15 @@ pub enum EnvelopeKind {
     /// (`AnswerWith`), and it goes to the team's runtime through the `createTicket` op, never through `decide`.
     #[serde(rename = "createTicket")]
     CreateTicket,
+    /// Sets a task's status (`target` is the ticket's `statusWith`, `payload.choice` a `WorkStatus`,
+    /// `payload.seen` the task as the signer saw it). It answers no request, and goes to the team's runtime
+    /// through the `setStatus` op, never through `decide`.
+    #[serde(rename = "setStatus")]
+    SetStatus,
+    /// Sets who holds a task (`target` is the ticket's `assignWith`, `payload.choice` one of the team's
+    /// `assignees`, or left out for no one, `payload.seen` as for `setStatus`). It answers no request, and goes
+    /// to the team's runtime through the `assign` op, never through `decide`.
+    Assign,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -44,6 +54,9 @@ pub struct Payload {
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub choice: Option<String>,
+    /// The task as the signer saw it: on a `setStatus` or an `assign`, and on no other kind.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seen: Option<Seen>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -58,6 +71,19 @@ pub struct Envelope {
     pub payload: Payload,
     pub account: Id,
     pub at: String,
+}
+
+impl EnvelopeKind {
+    /// Whether a decision of this kind answers a request, and so goes to the runtime through `decide`. Every
+    /// other kind has an op of its own.
+    pub fn answers_a_request(self) -> bool {
+        matches!(self, Self::Answer | Self::Judge)
+    }
+
+    /// Whether a decision of this kind changes a task's status or assignee.
+    pub fn changes_task(self) -> bool {
+        matches!(self, Self::SetStatus | Self::Assign)
+    }
 }
 
 /// An envelope's target, a request id or an item reference: 1 to 120 bytes of ASCII letters, digits, and
@@ -80,6 +106,11 @@ impl Envelope {
             EnvelopeKind::Prioritize => self.validate_priority()?,
             EnvelopeKind::CreateTicket => self.validate_create_ticket()?,
             EnvelopeKind::Answer | EnvelopeKind::Judge => self.validate_answer()?,
+            EnvelopeKind::SetStatus => self.validate_status_change()?,
+            EnvelopeKind::Assign => self.validate_assignee_change()?,
+        }
+        if self.payload.seen.is_some() && !self.kind.changes_task() {
+            return Err("malformed payload".into());
         }
         clock::parse(&self.at)
             .map(|_| ())
@@ -132,6 +163,35 @@ impl Envelope {
             }
         }
         Ok(())
+    }
+
+    /// The payload of a `setStatus`: one `WorkStatus` as the choice, the task as seen, and no text.
+    fn validate_status_change(&self) -> Result<(), String> {
+        let is_status = self
+            .payload
+            .choice
+            .as_deref()
+            .is_some_and(|choice| parse_status(choice).is_some());
+        if !is_status || !self.payload.text.is_empty() {
+            return Err("malformed status".into());
+        }
+        self.validate_seen()
+    }
+
+    /// The payload of an `assign`: a name as the choice, or none for no one, the task as seen, and no text.
+    fn validate_assignee_change(&self) -> Result<(), String> {
+        let choice = self.payload.choice.as_deref();
+        if !choice.is_none_or(is_assignee) || !self.payload.text.is_empty() {
+            return Err("malformed assignee".into());
+        }
+        self.validate_seen()
+    }
+
+    fn validate_seen(&self) -> Result<(), String> {
+        match &self.payload.seen {
+            Some(seen) if seen.assignee.as_deref().is_none_or(is_assignee) => Ok(()),
+            _ => Err("malformed task as seen".into()),
+        }
     }
 
     /// The priority a `createTicket` gives its ticket, or `None` when it gives none (or when this is another kind).

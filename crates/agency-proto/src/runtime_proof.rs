@@ -1,7 +1,7 @@
 //! The node's proof on a call of an op that changes a team's work (agency#5114; docs/protocol.md, "The node's proof on
 //! a call that changes work"). A runtime cannot tell the node from another process of the same account, so with the
-//! harness asking for it (`nodeProof` in `describe`'s `features`) each call of `prioritize`, `moveTicket` and
-//! `createTicket` carries `proof: { at, id, sig }`: the node key's signature of the mark `agency-runtime-op/v1`, the
+//! harness asking for it (`nodeProof` in `describe`'s `features`) each call of `prioritize`, `moveTicket`,
+//! `createTicket`, `setStatus` and `assign` carries `proof: { at, id, sig }`: the node key's signature of the mark `agency-runtime-op/v1`, the
 //! time, a once-only id and the SHA-256 of the canonical JSON of the whole body without its `proof`, one on each line.
 //! The hash makes the signature name every member of the body, one the runtime does not read included.
 use crate::agent_tools::MOVE_TICKET_OP;
@@ -10,6 +10,7 @@ use crate::clock::{self, OffsetDateTime, UtcOffset};
 use crate::create_ticket::CREATE_TICKET_OP;
 use crate::digest::sha256_hex;
 use crate::prioritize::PRIORITIZE_OP;
+use crate::ticket_change::{ASSIGN_OP, SET_STATUS_OP};
 use crate::{AccountKey, PublicKey};
 use serde_json::{json, Map, Value};
 
@@ -24,7 +25,13 @@ pub const PROOF_MARK: &str = "agency-runtime-op/v1";
 pub const PROOF_MEMBER: &str = "proof";
 
 /// The ops whose call carries a proof: the ones that change a team's work.
-pub const PROVED_OPS: [&str; 3] = [PRIORITIZE_OP, MOVE_TICKET_OP, CREATE_TICKET_OP];
+pub const PROVED_OPS: [&str; 5] = [
+    PRIORITIZE_OP,
+    MOVE_TICKET_OP,
+    CREATE_TICKET_OP,
+    SET_STATUS_OP,
+    ASSIGN_OP,
+];
 
 /// Whether a call of `op` carries a proof when the runtime asks for it.
 pub fn is_proved_op(op: &str) -> bool {
@@ -491,8 +498,14 @@ mod tests {
     }
 
     #[test]
-    fn the_ops_that_change_work_are_the_three_and_no_other() {
-        for op in ["prioritize", "moveTicket", "createTicket"] {
+    fn the_ops_that_change_work_are_the_five_and_no_other() {
+        for op in [
+            "prioritize",
+            "moveTicket",
+            "createTicket",
+            "setStatus",
+            "assign",
+        ] {
             assert!(is_proved_op(op), "{op}");
         }
         for op in [

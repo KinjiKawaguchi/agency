@@ -157,6 +157,7 @@ fn answer_in(
         payload: Payload {
             text: text.into(),
             choice: None,
+            seen: None,
         },
         account: alice.node.account(),
         at: alice.node.now_text(),
@@ -596,6 +597,7 @@ async fn status_names_each_record_a_decision_or_a_message_is_kept_through_that_c
         ("applied.json", "record of applied decisions"),
         ("messages-taken.json", "record of taken messages"),
         ("prioritized.json", "record of priorities"),
+        ("task-changes.json", "record of task changes"),
     ] {
         std::fs::write(alice.data_dir().join(file), "{ not a record").unwrap();
         let lines = agency_node::store_files::unreadable_lines(&alice.node);

@@ -162,6 +162,12 @@ pub enum RuntimeCall {
     /// Answered with `TicketCreated`: makes one ticket on the board (`NewTicket`), at most one for the envelope's `id`.
     /// A ticket is never made through `Decide`.
     CreateTicket(crate::create_ticket::NewTicket),
+    /// Answered with `Decided`: sets a task's status (`StatusChange`) while the board says what the signer saw.
+    /// A status an owner decides never goes through `Decide`.
+    SetStatus(crate::ticket_change::StatusChange),
+    /// Answered with `Decided`: sets who holds a task (`AssigneeChange`) while the board says what the signer saw.
+    /// An assignee an owner decides never goes through `Decide`.
+    Assign(crate::ticket_change::AssigneeChange),
     /// Answered with `Decided`: the runtime has stored the message and will put it into the agent's session before
     /// it expires, or report that it did not (`conversation`). It never means "read".
     Message(Box<crate::conversation::RuntimeMessage>),

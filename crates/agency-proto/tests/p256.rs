@@ -175,6 +175,7 @@ fn a_p256_device_signs_a_decision() {
         payload: Payload {
             text: "了解".into(),
             choice: None,
+            seen: None,
         },
         account: id("bob"),
         at: AT.into(),

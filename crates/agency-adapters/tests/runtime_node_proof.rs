@@ -1,5 +1,5 @@
-//! The node's proof on a call that changes a team's work (agency#5114): `prioritize`, `moveTicket` and `createTicket`
-//! carry `proof: { at, id, sig }` when the runtime lists `nodeProof` in `describe`'s `features` and the node has a key
+//! The node's proof on a call that changes a team's work (agency#5114): `prioritize`, `moveTicket`, `createTicket`,
+//! `setStatus` and `assign` carry `proof: { at, id, sig }` when the runtime lists `nodeProof` in `describe`'s `features` and the node has a key
 //! to make it with, and no other call, and no other runtime's call, carries one.
 mod common;
 
@@ -11,6 +11,7 @@ use agency_proto::figures::KpiFigure;
 use agency_proto::org::{Root, SignedOrg};
 use agency_proto::prioritize::PriorityChoice;
 use agency_proto::runtime_proof::{is_proof_id, is_proof_time, is_proved_by};
+use agency_proto::ticket_change::{AssigneeChange, Seen, StatusChange, TaskChange};
 use agency_proto::view::WorkStatus;
 use agency_proto::{AccountKey, EnvelopeId, Kind, OrgDefinition, PublicKey, Signed};
 use common::*;
@@ -40,7 +41,7 @@ fn runtime_listing(features: &str) -> Fake {
     fake.answer(
         "describe",
         &format!(
-            r#"{{"result":{{"runtimes":["agency-runtime/1"],"ops":["describe","view","decide","tickets","prioritize","moveTicket","createTicket"],"label":"App","features":{features}}}}}"#
+            r#"{{"result":{{"runtimes":["agency-runtime/1"],"ops":["describe","view","decide","tickets","prioritize","moveTicket","createTicket","setStatus","assign"],"label":"App","features":{features}}}}}"#
         ),
         0,
     );
@@ -49,7 +50,38 @@ fn runtime_listing(features: &str) -> Fake {
     fake.answer("prioritize", r#"{"result":{}}"#, 0);
     fake.answer("moveTicket", r#"{"result":{}}"#, 0);
     fake.answer("createTicket", r#"{"result":{"ref":"app#31"}}"#, 0);
+    fake.answer("setStatus", r#"{"result":{}}"#, 0);
+    fake.answer("assign", r#"{"result":{}}"#, 0);
     fake
+}
+
+async fn change_tasks(runtime: &CommandRuntime, fake: &Fake) {
+    let seen = Seen {
+        status: WorkStatus::Next,
+        assignee: None,
+    };
+    let status = TaskChange::Status(StatusChange {
+        id: EnvelopeId::from_bytes([8; 16]),
+        target: "app#12".into(),
+        status: WorkStatus::Done,
+        seen: seen.clone(),
+        by: id("alice"),
+        by_participant: None,
+    });
+    let assignee = TaskChange::Assignee(AssigneeChange {
+        id: EnvelopeId::from_bytes([9; 16]),
+        target: "app#12".into(),
+        assignee: None,
+        seen,
+        by: id("alice"),
+        by_participant: None,
+    });
+    for change in [status, assignee] {
+        runtime
+            .change_task(&fake.team("app"), change)
+            .await
+            .unwrap();
+    }
 }
 
 fn new_ticket() -> NewTicket {
@@ -103,7 +135,14 @@ async fn each_op_that_changes_work_carries_the_proof_a_runtime_asks_for() {
     prioritize(&runtime, &fake).await;
     move_ticket(&runtime, &fake).await;
     create_ticket(&runtime, &fake).await;
-    for op in ["prioritize", "moveTicket", "createTicket"] {
+    change_tasks(&runtime, &fake).await;
+    for op in [
+        "prioritize",
+        "moveTicket",
+        "createTicket",
+        "setStatus",
+        "assign",
+    ] {
         let call = only_input(&fake, op);
         assert!(is_proved_by(&call, &public()), "{op}: {call}");
         assert_eq!(call["op"], op);
@@ -160,7 +199,14 @@ async fn a_runtime_that_does_not_list_nodeproof_is_sent_no_proof() {
         prioritize(&runtime, &fake).await;
         move_ticket(&runtime, &fake).await;
         create_ticket(&runtime, &fake).await;
-        for op in ["prioritize", "moveTicket", "createTicket"] {
+        change_tasks(&runtime, &fake).await;
+        for op in [
+            "prioritize",
+            "moveTicket",
+            "createTicket",
+            "setStatus",
+            "assign",
+        ] {
             assert!(
                 only_input(&fake, op).get("proof").is_none(),
                 "{features} {op}"

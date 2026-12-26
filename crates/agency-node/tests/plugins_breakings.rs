@@ -296,6 +296,7 @@ fn decided(n: u8, org: &str, team: &str, target: &str) -> agency_core::decisions
         payload: agency_proto::Payload {
             text: "done".into(),
             choice: None,
+            seen: None,
         },
         at: "2026-11-24T12:00:00Z".into(),
         is_local: false,

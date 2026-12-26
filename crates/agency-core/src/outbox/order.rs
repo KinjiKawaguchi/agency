@@ -55,6 +55,7 @@ mod tests {
             payload: Payload {
                 text: "go".into(),
                 choice: None,
+                seen: None,
             },
             account: id("alice"),
             at: "2026-11-23T12:00:00Z".into(),

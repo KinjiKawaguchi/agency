@@ -217,6 +217,26 @@ pub trait AppliedLog {
         at: &str,
         now: &str,
     ) -> Result<()>;
+    /// The `at` of the last decision of `op` (`setStatus` or `assign`) applied to `target` of a team, if its
+    /// record is still kept. A record that is there and cannot be read is an error, as for `last_prioritized`.
+    fn last_task_change(
+        &self,
+        org: &Id,
+        team: &Id,
+        op: &str,
+        target: &str,
+    ) -> Result<Option<String>>;
+    /// Records that a decision of `op` made at `at` was applied to `target` of a team, at `now`, dropping old
+    /// records as `record_prioritized` does.
+    fn record_task_change(
+        &self,
+        org: &Id,
+        team: &Id,
+        op: &str,
+        target: &str,
+        at: &str,
+        now: &str,
+    ) -> Result<()>;
 }
 
 pub trait OutboxStore {
