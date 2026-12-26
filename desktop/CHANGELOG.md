@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.5.0](https://github.com/KinjiKawaguchi/agency/compare/desktop-v0.4.0...desktop-v0.5.0) (2026-12-26)
+
+
+### Features
+
+* call a conversation チャット in Japanese ([#5647](https://github.com/KinjiKawaguchi/agency/issues/5647)) ([947b762](https://github.com/KinjiKawaguchi/agency/commit/947b7627085a2f02af7bc960fec5dc04ec10a61c))
+* change a task's status and assignee by the owner's decision ([#5692](https://github.com/KinjiKawaguchi/agency/issues/5692)) ([8ae5776](https://github.com/KinjiKawaguchi/agency/commit/8ae577666327cae8a0abd11f614e2725049ef87f))
+* **desktop:** keep an unanswered signed envelope across a restart ([#5509](https://github.com/KinjiKawaguchi/agency/issues/5509)) ([366eb58](https://github.com/KinjiKawaguchi/agency/commit/366eb585ee23b291b195348efca63c6209cba160))
+* **desktop:** open the pairing page, behind windows-device-key ([#4861](https://github.com/KinjiKawaguchi/agency/issues/4861)) ([69ba092](https://github.com/KinjiKawaguchi/agency/commit/69ba092ec384640175bd9d2e25ed8841805b18c3))
+* **desktop:** read the decision log for queued and refused decisions ([#5491](https://github.com/KinjiKawaguchi/agency/issues/5491)) ([d500c4f](https://github.com/KinjiKawaguchi/agency/commit/d500c4fe19b86a8f7f25a8ba92a1d5c2d3bf4a5e))
+* **desktop:** sign in both boxes with the app's key once added ([#5410](https://github.com/KinjiKawaguchi/agency/issues/5410)) ([fbba09e](https://github.com/KinjiKawaguchi/agency/commit/fbba09ec185b1edc454f249db98f3e231c4d030f))
+* **desktop:** sign only on a machine whose qualification is recorded ([#5587](https://github.com/KinjiKawaguchi/agency/issues/5587)) ([c89af43](https://github.com/KinjiKawaguchi/agency/commit/c89af43d29b9d81622a19c2cbc2e38246abc2155))
+* **desktop:** speak a message into the composer ([#5229](https://github.com/KinjiKawaguchi/agency/issues/5229)) ([8bd678d](https://github.com/KinjiKawaguchi/agency/commit/8bd678d77877f7dd3cb49a6a7ee612b1a44d245c))
+* **inbox:** show questions and decisions as one kind ([#4675](https://github.com/KinjiKawaguchi/agency/issues/4675)) ([8921bfd](https://github.com/KinjiKawaguchi/agency/commit/8921bfd1497df08660aec088b4eec58bf682fd11))
+
+
+### Bug fixes
+
+* **desktop:** draw warning text in a colour readable on both themes ([#4932](https://github.com/KinjiKawaguchi/agency/issues/4932)) ([d2e71b7](https://github.com/KinjiKawaguchi/agency/commit/d2e71b77f9d20281252f909a5d9df79ac494be4a))
+* **desktop:** offer to add the app again when its key is lost ([#5576](https://github.com/KinjiKawaguchi/agency/issues/5576)) ([20cd2b3](https://github.com/KinjiKawaguchi/agency/commit/20cd2b31cebfcba0e56bc9693b3afd01fea563e8))
+* **desktop:** say what a request's page shows ([#5409](https://github.com/KinjiKawaguchi/agency/issues/5409)) ([7c35f3e](https://github.com/KinjiKawaguchi/agency/commit/7c35f3e51fe23b0a5d6c2d61cca8dd13ddae8c4d))
+* **desktop:** sign with the old key while a new one waits ([#5683](https://github.com/KinjiKawaguchi/agency/issues/5683)) ([c416502](https://github.com/KinjiKawaguchi/agency/commit/c41650285375ee97841b414c861d077d0ba3fdb6))
+* **desktop:** wait for the org that refused the device ([#5673](https://github.com/KinjiKawaguchi/agency/issues/5673)) ([7f04123](https://github.com/KinjiKawaguchi/agency/commit/7f04123a15a50a5d0235a2288fb29997646bf19e))
+* **lint:** pass clippy 1.101 in both workspaces ([#5572](https://github.com/KinjiKawaguchi/agency/issues/5572)) ([5e2b129](https://github.com/KinjiKawaguchi/agency/commit/5e2b129597cede318469bec88aa02e010f6be202))
+
 ## [0.4.0](https://github.com/KinjiKawaguchi/agency/compare/desktop-v0.3.1...desktop-v0.4.0) (2026-12-18)
 
 
