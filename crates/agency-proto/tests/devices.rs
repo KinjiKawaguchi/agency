@@ -358,6 +358,7 @@ fn decision(signer: &str, key: &AccountKey) -> Signed<Envelope> {
         payload: Payload {
             text: String::new(),
             choice: Some("a".into()),
+            seen: None,
         },
         account: id("bob"),
         at: AT.into(),

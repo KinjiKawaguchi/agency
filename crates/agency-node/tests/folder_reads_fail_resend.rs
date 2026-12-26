@@ -53,6 +53,7 @@ fn carols_decision(alice: &Running, laptop: &AccountKey) -> Signed<Envelope> {
         payload: Payload {
             text: "ok".into(),
             choice: None,
+            seen: None,
         },
         account: id("carol"),
         at: alice.node.now_text(),

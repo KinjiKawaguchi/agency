@@ -78,6 +78,7 @@ pub fn envelope(at: &str) -> Envelope {
         payload: Payload {
             text: String::new(),
             choice: Some("ア".into()),
+            seen: None,
         },
         account: id("alice"),
         at: at.into(),
@@ -93,6 +94,7 @@ pub fn prioritize_envelope() -> Envelope {
     body.payload = Payload {
         text: String::new(),
         choice: Some("high".into()),
+        seen: None,
     };
     body
 }
@@ -106,7 +108,35 @@ pub fn create_ticket_envelope() -> Envelope {
     body.payload = Payload {
         text: "Fix the sign-in link".into(),
         choice: Some("high".into()),
+        seen: None,
     };
+    body
+}
+
+/// The owner's decision to put a task that `dev` has in progress back to Next (docs/protocol.md, "Changing a
+/// task's status and assignee").
+pub fn set_status_envelope() -> Envelope {
+    let mut body = envelope(AT);
+    body.id = EnvelopeId::try_from("2b3c4d5e6f708192a3b4c5d6e7f80112".to_owned()).unwrap();
+    body.kind = EnvelopeKind::SetStatus;
+    body.target = "app#12".into();
+    body.payload = Payload {
+        text: String::new(),
+        choice: Some("next".into()),
+        seen: Some(agency_proto::ticket_change::Seen {
+            status: agency_proto::view::WorkStatus::InProgress,
+            assignee: Some("dev".into()),
+        }),
+    };
+    body
+}
+
+/// The owner's decision to give the same task to `qa`.
+pub fn assign_envelope() -> Envelope {
+    let mut body = set_status_envelope();
+    body.id = EnvelopeId::try_from("3c4d5e6f708192a3b4c5d6e7f8011223".to_owned()).unwrap();
+    body.kind = EnvelopeKind::Assign;
+    body.payload.choice = Some("qa".into());
     body
 }
 
@@ -141,6 +171,7 @@ pub fn comment_envelope() -> Envelope {
     body.payload = Payload {
         text: "来週にしてください 🙏\n\"理由\"は別途".into(),
         choice: None,
+        seen: None,
     };
     body
 }

@@ -844,6 +844,7 @@ async fn answered(memory: &Memory, request: &str, text: &str, choice: Option<&st
         payload: agency_proto::Payload {
             text: text.into(),
             choice: choice.map(str::to_owned),
+            seen: None,
         },
     };
     agency_adapters::memory::MemoryRuntime(memory.clone())

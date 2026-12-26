@@ -1,6 +1,6 @@
 # Changing a task's status and assignee from the app
 
-Design for agency#5607. Nothing here is built yet: `docs/protocol.md` says what the node does, and it changes with the code.
+Design for agency#5607. The node takes the two decisions and hands them to the team's runtime, as `docs/protocol.md` says. The harness's two ops and the app's screens are not built yet.
 
 The owner of a team changes a task's status and assignee from the app (the agent's page of agency#3931), as they set its priority today: a signed decision that the team's node checks and the team's runtime applies to the board. This page says the decisions, who may make them, how the board is changed, and what happens when a task is taken from the agent that holds it.
 
@@ -17,7 +17,7 @@ Two new envelope kinds, one for each field, signed and carried as `prioritize` i
 
 Both also carry `payload.seen`, the task as the signer saw it: `{ "status": <WorkStatus>, "assignee"?: <name> }`. A decision is applied only while the board still says that. This is what keeps taking a task from its holder from happening unseen: an app that shows "Next, alice" cannot, by a decision that arrives an hour later, take a task that alice has started meanwhile. A decision that asks for what the board already says is applied as it is, and a retry of a decision that stopped between its two writes finishes it (see below); otherwise a board that differs from `seen` refuses it, and the owner looks again and decides again.
 
-A runtime keeps the `id` of each `setStatus` and `assign` it completed for 7 days and 5 minutes, as with `createTicket`: the same `id` again answers `{}` and writes nothing, so that a decision that was applied and whose answer was lost does not show as refused after the board has moved on.
+A runtime keeps the `id` of each `setStatus` and `assign` it completed for 7 days and 5 minutes, as with `createTicket`: the same `id` again answers `{}` and writes nothing, so that a decision that was applied and whose answer was lost does not show as refused after the board has moved on. One case still does: when a newer decision of the same kind was applied before the first is sent again, the node refuses the first as it refuses any older decision, and the board is right.
 
 The team's node also keeps the order rule of `prioritize`, for each team, `target` and kind: a decision whose `at` is not later than the last applied one is refused. `seen` alone would let an old decision through after the task went from one state to another and back.
 

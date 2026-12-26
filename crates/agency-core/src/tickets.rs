@@ -46,6 +46,8 @@ pub async fn org_tickets(node: &Node, org: &Id) -> Result<OrgTickets> {
     let mut unavailable = Vec::new();
     let mut prioritize_unavailable = Vec::new();
     let mut create_unavailable = Vec::new();
+    let mut status_unavailable = Vec::new();
+    let mut assign_unavailable = Vec::new();
     for (place, answer) in places.iter().zip(answers) {
         match answer {
             Ok(tickets) => {
@@ -56,10 +58,24 @@ pub async fn org_tickets(node: &Node, org: &Id) -> Result<OrgTickets> {
                     }
                     None => tickets,
                 };
-                teams.push(match create_refusal(node, org, place) {
+                let tickets = match create_refusal(node, org, place) {
                     Some(refusal) => {
                         create_unavailable.push(refusal.of_team(place.id.clone()));
                         tickets.without_create_targets()
+                    }
+                    None => tickets,
+                };
+                let tickets = match status_refusal(node, org, place) {
+                    Some(refusal) => {
+                        status_unavailable.push(refusal.of_team(place.id.clone()));
+                        tickets.without_status_targets()
+                    }
+                    None => tickets,
+                };
+                teams.push(match assign_refusal(node, org, place) {
+                    Some(refusal) => {
+                        assign_unavailable.push(refusal.of_team(place.id.clone()));
+                        tickets.without_assign_targets()
                     }
                     None => tickets,
                 });
@@ -74,6 +90,8 @@ pub async fn org_tickets(node: &Node, org: &Id) -> Result<OrgTickets> {
         unavailable,
         prioritize_unavailable,
         create_unavailable,
+        status_unavailable,
+        assign_unavailable,
     })
 }
 
@@ -99,6 +117,28 @@ fn create_refusal(node: &Node, org: &Id, place: &TeamPlace) -> Option<Unreached>
         place,
         Capability::CreateTicket,
         "a ticket being created",
+    )
+}
+
+/// The same for `statusWith` and the capability `setStatus`.
+fn status_refusal(node: &Node, org: &Id, place: &TeamPlace) -> Option<Unreached> {
+    lacking_refusal(
+        node,
+        org,
+        place,
+        Capability::SetStatus,
+        "a task's status being set",
+    )
+}
+
+/// The same for `assignWith` and the capability `assign`.
+fn assign_refusal(node: &Node, org: &Id, place: &TeamPlace) -> Option<Unreached> {
+    lacking_refusal(
+        node,
+        org,
+        place,
+        Capability::Assign,
+        "a task being given to someone",
     )
 }
 
