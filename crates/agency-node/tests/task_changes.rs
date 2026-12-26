@@ -102,18 +102,55 @@ async fn the_owners_status_and_assignee_change_the_board_and_a_task_in_progress_
     board(&memory);
     let key = device(&alice).await;
     let held = seen(WorkStatus::InProgress, Some("dev"));
-    let give = decision(&alice, &key, 1, EnvelopeKind::Assign, "app#12", Some("qa"), held, T_EARLY);
+    let give = decision(
+        &alice,
+        &key,
+        1,
+        EnvelopeKind::Assign,
+        "app#12",
+        Some("qa"),
+        held,
+        T_EARLY,
+    );
     assert_eq!(accept(&alice, give).await.unwrap(), Accepted::Applied);
-    assert_eq!(on_board(&memory, "app#12"), (WorkStatus::Next, Some("qa".into())));
+    assert_eq!(
+        on_board(&memory, "app#12"),
+        (WorkStatus::Next, Some("qa".into()))
+    );
 
     let next = seen(WorkStatus::Next, Some("qa"));
-    let finish = decision(&alice, &key, 2, EnvelopeKind::SetStatus, "app#12", Some("done"), next, T_LATE);
+    let finish = decision(
+        &alice,
+        &key,
+        2,
+        EnvelopeKind::SetStatus,
+        "app#12",
+        Some("done"),
+        next,
+        T_LATE,
+    );
     assert_eq!(accept(&alice, finish).await.unwrap(), Accepted::Applied);
-    assert_eq!(on_board(&memory, "app#12"), (WorkStatus::Done, Some("qa".into())));
+    assert_eq!(
+        on_board(&memory, "app#12"),
+        (WorkStatus::Done, Some("qa".into()))
+    );
 
     let done_with = seen(WorkStatus::Done, Some("qa"));
-    let drop = decision(&alice, &key, 3, EnvelopeKind::Assign, "app#12", None, done_with, T_NOW);
-    assert_eq!(accept(&alice, drop).await.unwrap_err().kind, ErrorKind::BadRequest, "older than the last assign");
+    let drop = decision(
+        &alice,
+        &key,
+        3,
+        EnvelopeKind::Assign,
+        "app#12",
+        None,
+        done_with,
+        T_NOW,
+    );
+    assert_eq!(
+        accept(&alice, drop).await.unwrap_err().kind,
+        ErrorKind::BadRequest,
+        "older than the last assign"
+    );
     assert!(
         memory.lock().unwrap().applied.is_empty(),
         "neither goes through `decide`"
@@ -129,16 +166,38 @@ async fn nobody_but_the_teams_owner_changes_a_task_not_even_the_root() {
     let alice_key = device(&alice).await;
     let held = seen(WorkStatus::InProgress, Some("dev"));
 
-    let by_member = decision(&bob, &bob_key, 4, EnvelopeKind::SetStatus, "app#12", Some("done"), held.clone(), T_NOW);
+    let by_member = decision(
+        &bob,
+        &bob_key,
+        4,
+        EnvelopeKind::SetStatus,
+        "app#12",
+        Some("done"),
+        held.clone(),
+        T_NOW,
+    );
     let refused = accept(&alice, by_member).await.unwrap_err();
-    assert_eq!(refused.kind, ErrorKind::Forbidden, "a member who is no owner");
+    assert_eq!(
+        refused.kind,
+        ErrorKind::Forbidden,
+        "a member who is no owner"
+    );
     let member_words = refused.message.clone();
 
     alice
         .node
         .update_config(|config| config.teams[0].owner = id("bob"))
         .unwrap();
-    let by_root = decision(&alice, &alice_key, 5, EnvelopeKind::Assign, "app#12", None, held, T_NOW);
+    let by_root = decision(
+        &alice,
+        &alice_key,
+        5,
+        EnvelopeKind::Assign,
+        "app#12",
+        None,
+        held,
+        T_NOW,
+    );
     let refused = accept(&alice, by_root).await.unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Forbidden, "the root is no owner");
     assert_eq!(refused.message, member_words, "the same words for everyone");
@@ -152,16 +211,47 @@ async fn a_decision_older_than_the_last_of_its_kind_is_refused_and_each_kind_has
     board(&memory);
     let key = device(&alice).await;
     let waits = seen(WorkStatus::Next, None);
-    let newer = decision(&alice, &key, 6, EnvelopeKind::SetStatus, "app#13", Some("backlog"), waits, T_LATE);
+    let newer = decision(
+        &alice,
+        &key,
+        6,
+        EnvelopeKind::SetStatus,
+        "app#13",
+        Some("backlog"),
+        waits,
+        T_LATE,
+    );
     assert_eq!(accept(&alice, newer).await.unwrap(), Accepted::Applied);
 
     let backlog = seen(WorkStatus::Backlog, None);
     for (byte, at) in [(7, T_EARLY), (8, T_LATE)] {
-        let older = decision(&alice, &key, byte, EnvelopeKind::SetStatus, "app#13", Some("next"), backlog.clone(), at);
+        let older = decision(
+            &alice,
+            &key,
+            byte,
+            EnvelopeKind::SetStatus,
+            "app#13",
+            Some("next"),
+            backlog.clone(),
+            at,
+        );
         let refused = accept(&alice, older).await.unwrap_err();
-        assert_eq!(refused.code, Some(RefusalCode::NewerDecisionApplied), "{at}");
+        assert_eq!(
+            refused.code,
+            Some(RefusalCode::NewerDecisionApplied),
+            "{at}"
+        );
     }
-    let other_kind = decision(&alice, &key, 9, EnvelopeKind::Assign, "app#13", Some("qa"), backlog, T_EARLY);
+    let other_kind = decision(
+        &alice,
+        &key,
+        9,
+        EnvelopeKind::Assign,
+        "app#13",
+        Some("qa"),
+        backlog,
+        T_EARLY,
+    );
     assert_eq!(accept(&alice, other_kind).await.unwrap(), Accepted::Applied);
     assert_eq!(done(&memory), 2);
 }
@@ -172,13 +262,35 @@ async fn a_board_that_differs_from_what_was_seen_refuses_and_leaves_no_record() 
     board(&memory);
     let key = device(&alice).await;
     let stale = seen(WorkStatus::Next, Some("dev"));
-    let unseen = decision(&alice, &key, 10, EnvelopeKind::Assign, "app#12", Some("qa"), stale, T_LATE);
+    let unseen = decision(
+        &alice,
+        &key,
+        10,
+        EnvelopeKind::Assign,
+        "app#12",
+        Some("qa"),
+        stale,
+        T_LATE,
+    );
     let refused = accept(&alice, unseen).await.unwrap_err();
     assert_eq!(refused.kind, ErrorKind::BadRequest);
-    assert_eq!(on_board(&memory, "app#12"), (WorkStatus::InProgress, Some("dev".into())), "not taken unseen");
+    assert_eq!(
+        on_board(&memory, "app#12"),
+        (WorkStatus::InProgress, Some("dev".into())),
+        "not taken unseen"
+    );
 
     let held = seen(WorkStatus::InProgress, Some("dev"));
-    let earlier = decision(&alice, &key, 11, EnvelopeKind::Assign, "app#12", Some("qa"), held, T_EARLY);
+    let earlier = decision(
+        &alice,
+        &key,
+        11,
+        EnvelopeKind::Assign,
+        "app#12",
+        Some("qa"),
+        held,
+        T_EARLY,
+    );
     assert_eq!(
         accept(&alice, earlier).await.unwrap(),
         Accepted::Applied,
@@ -192,8 +304,20 @@ async fn a_copy_is_applied_once() {
     board(&memory);
     let key = device(&alice).await;
     let held = seen(WorkStatus::InProgress, Some("dev"));
-    let signed = decision(&alice, &key, 12, EnvelopeKind::SetStatus, "app#12", Some("release"), held, T_EARLY);
-    assert_eq!(accept(&alice, signed.clone()).await.unwrap(), Accepted::Applied);
+    let signed = decision(
+        &alice,
+        &key,
+        12,
+        EnvelopeKind::SetStatus,
+        "app#12",
+        Some("release"),
+        held,
+        T_EARLY,
+    );
+    assert_eq!(
+        accept(&alice, signed.clone()).await.unwrap(),
+        Accepted::Applied
+    );
     assert_eq!(accept(&alice, signed).await.unwrap(), Accepted::Duplicate);
     assert_eq!(done(&memory), 1);
 }
@@ -204,18 +328,44 @@ async fn a_record_of_task_changes_that_cannot_be_read_applies_nothing_and_is_not
     board(&memory);
     let key = device(&alice).await;
     let held = seen(WorkStatus::InProgress, Some("dev"));
-    let first = decision(&alice, &key, 13, EnvelopeKind::SetStatus, "app#12", Some("next"), held, T_LATE);
+    let first = decision(
+        &alice,
+        &key,
+        13,
+        EnvelopeKind::SetStatus,
+        "app#12",
+        Some("next"),
+        held,
+        T_LATE,
+    );
     assert_eq!(accept(&alice, first).await.unwrap(), Accepted::Applied);
     let path = alice.data_dir().join("task-changes.json");
     let broken = "{ not a record of tasks";
     std::fs::write(&path, broken).unwrap();
 
     let next = seen(WorkStatus::Next, Some("dev"));
-    let older = decision(&alice, &key, 14, EnvelopeKind::SetStatus, "app#12", Some("done"), next, T_EARLY);
+    let older = decision(
+        &alice,
+        &key,
+        14,
+        EnvelopeKind::SetStatus,
+        "app#12",
+        Some("done"),
+        next,
+        T_EARLY,
+    );
     let refused = accept(&alice, older).await.unwrap_err();
 
-    assert_eq!(refused.kind, ErrorKind::Unavailable, "not applied as if it were the latest");
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
+    assert_eq!(
+        refused.kind,
+        ErrorKind::Unavailable,
+        "not applied as if it were the latest"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        broken,
+        "the file is as it was"
+    );
     assert_eq!(done(&memory), 1, "the runtime was not asked again");
 }
 
@@ -229,21 +379,46 @@ async fn the_board_keeps_its_own_rules_and_the_runtime_is_told_who_decided() {
         (15, EnvelopeKind::SetStatus, "inProgress"),
         (16, EnvelopeKind::Assign, "nobody"),
     ] {
-        let against = decision(&alice, &key, byte, kind, "app#13", Some(choice), waits.clone(), T_EARLY);
+        let against = decision(
+            &alice,
+            &key,
+            byte,
+            kind,
+            "app#13",
+            Some(choice),
+            waits.clone(),
+            T_EARLY,
+        );
         let refused = accept(&alice, against).await.unwrap_err();
         assert_eq!(refused.kind, ErrorKind::BadRequest, "{choice}");
     }
     assert_eq!(on_board(&memory, "app#13"), (WorkStatus::Next, None));
 
     let other = seen(WorkStatus::Backlog, None);
-    let already = decision(&alice, &key, 17, EnvelopeKind::SetStatus, "app#13", Some("next"), other, T_EARLY);
-    assert_eq!(accept(&alice, already).await.unwrap(), Accepted::Applied, "already so");
+    let already = decision(
+        &alice,
+        &key,
+        17,
+        EnvelopeKind::SetStatus,
+        "app#13",
+        Some("next"),
+        other,
+        T_EARLY,
+    );
+    assert_eq!(
+        accept(&alice, already).await.unwrap(),
+        Accepted::Applied,
+        "already so"
+    );
     let state = memory.lock().unwrap();
     let TaskChange::Status(told) = &state.changed[0] else {
         panic!("a status change")
     };
     assert_eq!(told.by, id("alice"));
-    assert!(told.by_participant.is_some(), "the runtime's name for who decided");
+    assert!(
+        told.by_participant.is_some(),
+        "the runtime's name for who decided"
+    );
 }
 
 #[tokio::test]
@@ -252,7 +427,16 @@ async fn a_change_whose_answer_was_lost_writes_nothing_when_it_is_sent_again() {
     board(&memory);
     let key = device(&alice).await;
     let held = seen(WorkStatus::InProgress, Some("dev"));
-    let give = decision(&alice, &key, 18, EnvelopeKind::Assign, "app#12", Some("qa"), held, T_EARLY);
+    let give = decision(
+        &alice,
+        &key,
+        18,
+        EnvelopeKind::Assign,
+        "app#12",
+        Some("qa"),
+        held,
+        T_EARLY,
+    );
     memory.lock().unwrap().change_answers_lost = 1;
     let lost = accept(&alice, give.clone()).await.unwrap_err();
     assert_eq!(lost.kind, ErrorKind::Unavailable);
@@ -260,6 +444,9 @@ async fn a_change_whose_answer_was_lost_writes_nothing_when_it_is_sent_again() {
     // The board has moved on to exactly what the signer saw: only the id says that the change was made.
     board(&memory);
     assert_eq!(accept(&alice, give).await.unwrap(), Accepted::Applied);
-    assert_eq!(on_board(&memory, "app#12"), (WorkStatus::InProgress, Some("dev".into())));
+    assert_eq!(
+        on_board(&memory, "app#12"),
+        (WorkStatus::InProgress, Some("dev".into()))
+    );
     assert_eq!(done(&memory), 1);
 }

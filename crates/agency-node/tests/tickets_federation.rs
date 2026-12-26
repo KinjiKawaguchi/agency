@@ -522,8 +522,18 @@ fn with_change_targets(tickets: &mut serde_json::Value) {
 #[tokio::test]
 async fn a_team_whose_node_cannot_change_a_task_is_given_no_target_for_it_and_is_named() {
     for (capability, target, other, named) in [
-        (Capability::SetStatus, "statusWith", "assignWith", "statusUnavailable"),
-        (Capability::Assign, "assignWith", "statusWith", "assignUnavailable"),
+        (
+            Capability::SetStatus,
+            "statusWith",
+            "assignWith",
+            "statusUnavailable",
+        ),
+        (
+            Capability::Assign,
+            "assignWith",
+            "statusWith",
+            "assignUnavailable",
+        ),
     ] {
         let (url, _) = stub_node(StatusCode::OK, ext_sample(with_change_targets)).await;
         let about = about_without("0.2.0", capability);
