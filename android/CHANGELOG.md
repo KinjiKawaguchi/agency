@@ -1,5 +1,65 @@
 # Changelog
 
+## [0.9.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.8.0...android-v0.9.0) (2026-12-26)
+
+
+### Features
+
+* **android:** add an always-connected mode for sooner notices ([#5296](https://github.com/KinjiKawaguchi/agency/issues/5296)) ([346ab0c](https://github.com/KinjiKawaguchi/agency/commit/346ab0cfa9d295bba3175c253c03af2449f08ac4))
+* **android:** connect to the kept home when a notice is tapped ([#5279](https://github.com/KinjiKawaguchi/agency/issues/5279)) ([2f3d220](https://github.com/KinjiKawaguchi/agency/commit/2f3d22060bc629a13d98c0332026f8b3fc334af3))
+* **android:** count the agents and list the nodes in members ([#5359](https://github.com/KinjiKawaguchi/agency/issues/5359)) ([2c69442](https://github.com/KinjiKawaguchi/agency/commit/2c69442e919006c8a77344a4e8511626df9a8312))
+* **android:** keep reading while locked in the always-connected mode ([#5372](https://github.com/KinjiKawaguchi/agency/issues/5372)) ([9e9e6df](https://github.com/KinjiKawaguchi/agency/commit/9e9e6dfdb0e1eb33710822216fb12053b632c665))
+* **android:** list the units below on the targets tab ([#5356](https://github.com/KinjiKawaguchi/agency/issues/5356)) ([bcc7e79](https://github.com/KinjiKawaguchi/agency/commit/bcc7e79db84c647d62ec5084e816766dea53f41e))
+* **android:** make claim links and approve claims in settings ([#5567](https://github.com/KinjiKawaguchi/agency/issues/5567)) ([241b367](https://github.com/KinjiKawaguchi/agency/commit/241b36725f877a40d36935278eeafc3af191e4d3))
+* **android:** notify of replies, requests and devices while closed ([#5268](https://github.com/KinjiKawaguchi/agency/issues/5268)) ([18d17b4](https://github.com/KinjiKawaguchi/agency/commit/18d17b45cc488a99e6efb2a8f2493ed3b9cfb380))
+* **android:** open the inbox from the requests waiting on a page ([#5352](https://github.com/KinjiKawaguchi/agency/issues/5352)) ([ec56f3e](https://github.com/KinjiKawaguchi/agency/commit/ec56f3e689a0b511bcba10de0b230634dae6fbaf))
+* **android:** open the talk with an agent from its page ([#5351](https://github.com/KinjiKawaguchi/agency/issues/5351)) ([3f7fad2](https://github.com/KinjiKawaguchi/agency/commit/3f7fad2b6b5090cf96059c671e8612718ac4a82f))
+* **android:** open what a notice is of when it is tapped ([#5275](https://github.com/KinjiKawaguchi/agency/issues/5275)) ([5292656](https://github.com/KinjiKawaguchi/agency/commit/5292656d004c660791f49f8bb73c8ce1b108dd9a))
+* **android:** say when the node asks about a claim on its Mac ([#5584](https://github.com/KinjiKawaguchi/agency/issues/5584)) ([899ca6b](https://github.com/KinjiKawaguchi/agency/commit/899ca6b90aa282609df62ae1bfa512da4385c321))
+* **android:** set a plugin's rule limits and what a broken rule does ([#5362](https://github.com/KinjiKawaguchi/agency/issues/5362)) ([4bd29ce](https://github.com/KinjiKawaguchi/agency/commit/4bd29ceec8f091b6112446733296a74969af21ab))
+* **android:** show the results by the unit's targets ([#5398](https://github.com/KinjiKawaguchi/agency/issues/5398)) ([8279293](https://github.com/KinjiKawaguchi/agency/commit/8279293ff39ea44525c3ada96b1db6db6d4671a8))
+* **android:** tell of a change that waits for the owner's signature ([#5304](https://github.com/KinjiKawaguchi/agency/issues/5304)) ([50c157d](https://github.com/KinjiKawaguchi/agency/commit/50c157d891fcdf68daa012d6225de3148e8ffcf0))
+* **android:** tell when a team's node is silent for 24 hours ([#5306](https://github.com/KinjiKawaguchi/agency/issues/5306)) ([a1b5a87](https://github.com/KinjiKawaguchi/agency/commit/a1b5a8786ef97f8af7730090e30c2b90ba92d296))
+* **android:** the owner adds an org's first KPI from the goal tab ([#5371](https://github.com/KinjiKawaguchi/agency/issues/5371)) ([a4f63e9](https://github.com/KinjiKawaguchi/agency/commit/a4f63e9efcc2568200f6f92125056a23189c8c18))
+* **android:** the owner sets who may write to a team's agents ([#5305](https://github.com/KinjiKawaguchi/agency/issues/5305)) ([bbfd486](https://github.com/KinjiKawaguchi/agency/commit/bbfd486174662b91b6bb37e030b1c5fa9f0e7d1b))
+* **android:** the settings list beside the open page when wide ([#5353](https://github.com/KinjiKawaguchi/agency/issues/5353)) ([e57f7c2](https://github.com/KinjiKawaguchi/agency/commit/e57f7c2c0ca3341a05982aa6b6b1c1f5b68cb9fd))
+* **android:** turn each kind of notice on or off in the settings ([#5288](https://github.com/KinjiKawaguchi/agency/issues/5288)) ([699e2b0](https://github.com/KinjiKawaguchi/agency/commit/699e2b0bcd3e1fa6921b0faefb1a5b5ece000ca3))
+* **apps:** say on a KPI that its plugin cannot be read ([#5477](https://github.com/KinjiKawaguchi/agency/issues/5477)) ([3eb26be](https://github.com/KinjiKawaguchi/agency/commit/3eb26be85279219f2723af5997ab2cb47a146e6f))
+* **apps:** say on a KPI why its plugin has no number ([#5503](https://github.com/KinjiKawaguchi/agency/issues/5503)) ([b954b89](https://github.com/KinjiKawaguchi/agency/commit/b954b895d447fb5e50e05156d5ae7a237e7cdb74))
+* **apps:** say why a notified request is not in the inbox ([#5441](https://github.com/KinjiKawaguchi/agency/issues/5441)) ([e24cf34](https://github.com/KinjiKawaguchi/agency/commit/e24cf34eb97e2d1006e063ca339de07592d9f421))
+* call a conversation チャット in Japanese ([#5647](https://github.com/KinjiKawaguchi/agency/issues/5647)) ([947b762](https://github.com/KinjiKawaguchi/agency/commit/947b7627085a2f02af7bc960fec5dc04ec10a61c))
+* **inbox:** describe a held org KPI addition in Japanese ([#5374](https://github.com/KinjiKawaguchi/agency/issues/5374)) ([c9aca9c](https://github.com/KinjiKawaguchi/agency/commit/c9aca9c9d534413ca09c21bdb56975d4f38a0f90))
+* **inbox:** show questions and decisions as one kind ([#4675](https://github.com/KinjiKawaguchi/agency/issues/4675)) ([8921bfd](https://github.com/KinjiKawaguchi/agency/commit/8921bfd1497df08660aec088b4eec58bf682fd11))
+* **proto:** list held approvals as a capability ([#5547](https://github.com/KinjiKawaguchi/agency/issues/5547)) ([545245b](https://github.com/KinjiKawaguchi/agency/commit/545245b39c84a2fde561e74876d0f9b224bdaf48))
+* **web,android:** show the seats no one has joined in each unit ([#5539](https://github.com/KinjiKawaguchi/agency/issues/5539)) ([26a7526](https://github.com/KinjiKawaguchi/agency/commit/26a7526e2a34b86b7538cfb2c7fe49700077ec81))
+* **web:** make claim links and approve claims on the members screen ([#5575](https://github.com/KinjiKawaguchi/agency/issues/5575)) ([43987c8](https://github.com/KinjiKawaguchi/agency/commit/43987c88748b997cf35fd488caca3d12a625df5a))
+* **web:** the owner approves a held change from a browser ([#5252](https://github.com/KinjiKawaguchi/agency/issues/5252)) ([5746045](https://github.com/KinjiKawaguchi/agency/commit/5746045c2be69246f9d658d95422fbc923eb8f5c))
+
+
+### Bug fixes
+
+* **android:** connect to the kept home when the app is opened ([#5350](https://github.com/KinjiKawaguchi/agency/issues/5350)) ([024635a](https://github.com/KinjiKawaguchi/agency/commit/024635a65e31ebc58d4c5e8a0b743fcde9716a42))
+* **android:** keep an older read of the claims off a newer one ([#5598](https://github.com/KinjiKawaguchi/agency/issues/5598)) ([7b259ff](https://github.com/KinjiKawaguchi/agency/commit/7b259ff673d34a0eff2b74d935db8b7aaba5f281))
+* **android:** keep the app open on a device when it shows the inbox ([#5311](https://github.com/KinjiKawaguchi/agency/issues/5311)) ([4a4db75](https://github.com/KinjiKawaguchi/agency/commit/4a4db75fc45fc626d36c30a25bb8871aa9087216)), closes [#5310](https://github.com/KinjiKawaguchi/agency/issues/5310)
+* **android:** keep the UDP sink off the numbers of the TCP sinks in the page measurement ([#5126](https://github.com/KinjiKawaguchi/agency/issues/5126)) ([8b1e267](https://github.com/KinjiKawaguchi/agency/commit/8b1e26723f0156c6e5fbbd325fdf12c13ca30fb4))
+* **android:** list the requests the other apps list while a send waits ([#5518](https://github.com/KinjiKawaguchi/agency/issues/5518)) ([728bd86](https://github.com/KinjiKawaguchi/agency/commit/728bd86965d725604d4bd66f23676b5806fa5947))
+* **android:** open a request on a device without closing the app ([#5322](https://github.com/KinjiKawaguchi/agency/issues/5322)) ([6fe33b5](https://github.com/KinjiKawaguchi/agency/commit/6fe33b530cd7f4aa72c50a77be0347376b34a878)), closes [#5318](https://github.com/KinjiKawaguchi/agency/issues/5318)
+* **android:** open the tapped request in the screen that signs ([#5325](https://github.com/KinjiKawaguchi/agency/issues/5325)) ([74af8af](https://github.com/KinjiKawaguchi/agency/commit/74af8afcf31ad300708bfab6fbfe72d226563221)), closes [#5324](https://github.com/KinjiKawaguchi/agency/issues/5324)
+* **android:** read the test count without a pipe into head ([#5158](https://github.com/KinjiKawaguchi/agency/issues/5158)) ([b498457](https://github.com/KinjiKawaguchi/agency/commit/b4984575b997a62691bae18bb7f2e4d0906a0345))
+* **android:** send the answers to one request in the order written ([#5534](https://github.com/KinjiKawaguchi/agency/issues/5534)) ([25a2c0e](https://github.com/KinjiKawaguchi/agency/commit/25a2c0e69264b1e8ffcc08003837e13e25e833fe))
+* **android:** the target sheet and number entry take a duration ([#5150](https://github.com/KinjiKawaguchi/agency/issues/5150)) ([ccb6b1a](https://github.com/KinjiKawaguchi/agency/commit/ccb6b1a5d8ab5404a0326efa4cdb17b4c7a50a60))
+* **ci:** say when the mock WebView check reaches no name sink ([#5380](https://github.com/KinjiKawaguchi/agency/issues/5380)) ([64f45eb](https://github.com/KinjiKawaguchi/agency/commit/64f45eb2f1dafe3745a2727fbf25a2a9dcda6fa4))
+* **ci:** tap the PIN on the emulator instead of typing it ([#5364](https://github.com/KinjiKawaguchi/agency/issues/5364)) ([ccfa8f1](https://github.com/KinjiKawaguchi/agency/commit/ccfa8f17a2b31da77d0fb45125e989dd08446005)), closes [#5363](https://github.com/KinjiKawaguchi/agency/issues/5363)
+* **clients:** keep the good-or-bad word of a KPI change line whole ([#5436](https://github.com/KinjiKawaguchi/agency/issues/5436)) ([b285d77](https://github.com/KinjiKawaguchi/agency/commit/b285d773e1a3d0f7a0a460a9f749446fed29c14d))
+* **clients:** say 組織の鍵 for the root key in history and members ([#4940](https://github.com/KinjiKawaguchi/agency/issues/4940)) ([b0d68ba](https://github.com/KinjiKawaguchi/agency/commit/b0d68ba98461a2874d9a62f9d489d08f33fbd708))
+* **clients:** write the KPI change line as one Japanese sentence ([#5432](https://github.com/KinjiKawaguchi/agency/issues/5432)) ([f46ead8](https://github.com/KinjiKawaguchi/agency/commit/f46ead8d0d47c91f616cf06985331d9e1ca1b9b3))
+* **outcomes:** stop promising a projection in the empty results words ([#5489](https://github.com/KinjiKawaguchi/agency/issues/5489)) ([f0f8f2f](https://github.com/KinjiKawaguchi/agency/commit/f0f8f2fa075e59114a4fd1578d090b23b5dbed81))
+
+
+### Performance
+
+* **android:** stop asking for a page's libraries once the total is past 8 MiB ([#4942](https://github.com/KinjiKawaguchi/agency/issues/4942)) ([14a7522](https://github.com/KinjiKawaguchi/agency/commit/14a75227194679fa85db8b5ffa8f0bf2913a1f39))
+
 ## [0.8.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.7.0...android-v0.8.0) (2026-12-18)
 
 
