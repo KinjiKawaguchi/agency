@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 // Browser behavior that no node test can show: what Chromium, Firefox and WebKit (Safari's engine) do with a page the
-// node serves. The desktop app targets Windows and Linux, so Chromium and Firefox matter first. The tests start their own servers from fixtures the node's tests write (`testdata/`), so no node runs.
+// node serves. The desktop app targets Windows and Linux, so Chromium and Firefox matter first. The tests start their own servers from fixtures the node's tests write (`testdata/`), or answer the page's requests themselves, so no node runs.
 // AGENCY_CHROMIUM_PATH points at a headless Chromium on a machine that has one.
 const executablePath = process.env.AGENCY_CHROMIUM_PATH
 
