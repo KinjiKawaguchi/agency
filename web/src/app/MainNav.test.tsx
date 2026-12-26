@@ -21,7 +21,9 @@ function stubMatchMedia(matching: readonly string[]): void {
 
 afterEach(() => Reflect.deleteProperty(window, 'matchMedia'))
 
-const labels = (menu: HTMLElement): (string | null)[] => within(menu).getAllByRole('link').map((link) => link.textContent)
+/** The entries themselves, without the rows of what waits under them. */
+const entriesOf = (menu: HTMLElement): HTMLElement[] => within(menu).getAllByRole('link').filter((link) => link.closest('[data-slot=sidebar-menu-sub]') === null)
+const labels = (menu: HTMLElement): (string | null)[] => entriesOf(menu).map((link) => link.textContent)
 
 describe('the menus', () => {
   it('has four entries, in this order: the inbox, talk, the organization and settings', async () => {
@@ -76,7 +78,7 @@ describe('the counts on the entries', () => {
   it('has the icon and the word of each entry', async () => {
     renderApp({ path: '/desk' })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
-    for (const link of within(main).getAllByRole('link')) expect(link.querySelector('svg.icon')).not.toBeNull()
+    for (const link of entriesOf(main)) expect(link.querySelector('svg.icon')).not.toBeNull()
   })
 
   it('shows a placeholder, never a 0 or a word, while the teams are read, and puts the real number in the name once they answer', async () => {

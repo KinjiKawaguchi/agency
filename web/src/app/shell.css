@@ -46,6 +46,17 @@
   font-weight: 700;
 }
 
+.nav-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav-row-count {
+  font-variant-numeric: tabular-nums;
+}
+
 .nav-count.skeleton-count {
   color: transparent;
   background: linear-gradient(90deg, var(--hover) 25%, var(--border) 50%, var(--hover) 75%);
