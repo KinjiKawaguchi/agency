@@ -1,5 +1,92 @@
 # Changelog
 
+## [0.27.0](https://github.com/KinjiKawaguchi/agency/compare/v0.26.1...v0.27.0) (2026-12-26)
+
+
+### Features
+
+* **android:** make claim links and approve claims in settings ([#5567](https://github.com/KinjiKawaguchi/agency/issues/5567)) ([241b367](https://github.com/KinjiKawaguchi/agency/commit/241b36725f877a40d36935278eeafc3af191e4d3))
+* **android:** say when the node asks about a claim on its Mac ([#5584](https://github.com/KinjiKawaguchi/agency/issues/5584)) ([899ca6b](https://github.com/KinjiKawaguchi/agency/commit/899ca6b90aa282609df62ae1bfa512da4385c321))
+* **android:** tell when a team's node is silent for 24 hours ([#5306](https://github.com/KinjiKawaguchi/agency/issues/5306)) ([a1b5a87](https://github.com/KinjiKawaguchi/agency/commit/a1b5a8786ef97f8af7730090e30c2b90ba92d296))
+* **android:** the owner adds an org's first KPI from the goal tab ([#5371](https://github.com/KinjiKawaguchi/agency/issues/5371)) ([a4f63e9](https://github.com/KinjiKawaguchi/agency/commit/a4f63e9efcc2568200f6f92125056a23189c8c18))
+* call a conversation チャット in Japanese ([#5647](https://github.com/KinjiKawaguchi/agency/issues/5647)) ([947b762](https://github.com/KinjiKawaguchi/agency/commit/947b7627085a2f02af7bc960fec5dc04ec10a61c))
+* change a task's status and assignee by the owner's decision ([#5692](https://github.com/KinjiKawaguchi/agency/issues/5692)) ([8ae5776](https://github.com/KinjiKawaguchi/agency/commit/8ae577666327cae8a0abd11f614e2725049ef87f))
+* **core:** fold an agent's timeline from the changes it is sent ([#5648](https://github.com/KinjiKawaguchi/agency/issues/5648)) ([c10e9ae](https://github.com/KinjiKawaguchi/agency/commit/c10e9ae0e1828c8b6487691bf3b3ab0edfa85ff3))
+* **inbox:** describe a held org KPI addition in Japanese ([#5374](https://github.com/KinjiKawaguchi/agency/issues/5374)) ([c9aca9c](https://github.com/KinjiKawaguchi/agency/commit/c9aca9c9d534413ca09c21bdb56975d4f38a0f90))
+* **node:** ask on the node's screen when an app confirms a claim ([#5569](https://github.com/KinjiKawaguchi/agency/issues/5569)) ([2920446](https://github.com/KinjiKawaguchi/agency/commit/2920446323bf6efe8bac2415a6ec23404e95bb9a))
+* **node:** give a team's timelines to its members ([#5665](https://github.com/KinjiKawaguchi/agency/issues/5665)) ([f9c146c](https://github.com/KinjiKawaguchi/agency/commit/f9c146c946b68f8d51a24820944dc7c9f4310719))
+* **node:** give how long a release took to reach the owner's nodes ([#5457](https://github.com/KinjiKawaguchi/agency/issues/5457)) ([6401756](https://github.com/KinjiKawaguchi/agency/commit/64017562c00f739d4a2ba3f5f72ab78c595d27f3))
+* **node:** give how long decisions waited as a plugin output ([#5444](https://github.com/KinjiKawaguchi/agency/issues/5444)) ([e5033bb](https://github.com/KinjiKawaguchi/agency/commit/e5033bb7ea51a06e6c5f0ab75926c58f26473b71)), closes [#5079](https://github.com/KinjiKawaguchi/agency/issues/5079)
+* **node:** give open issues and the weekly limit as plugin outputs ([#5440](https://github.com/KinjiKawaguchi/agency/issues/5440)) ([0a4bf9a](https://github.com/KinjiKawaguchi/agency/commit/0a4bf9ae1d0ced9f90c8ba1fff24a658da01e6c6))
+* **node:** give the node's delivery numbers as a plugin's outputs ([#5435](https://github.com/KinjiKawaguchi/agency/issues/5435)) ([8c44c89](https://github.com/KinjiKawaguchi/agency/commit/8c44c89e47e27dfb5b34b603bcedab41ebee3078))
+* **node:** let a KPI take its numbers from a plugin ([#5427](https://github.com/KinjiKawaguchi/agency/issues/5427)) ([b81e652](https://github.com/KinjiKawaguchi/agency/commit/b81e65288e6bc1d6533f0a22b692142c5b9d77d4))
+* **node:** let the owner add an org KPI from a client ([#5369](https://github.com/KinjiKawaguchi/agency/issues/5369)) ([b3debbc](https://github.com/KinjiKawaguchi/agency/commit/b3debbc90bbab09d9a55ecbcfc0194a882f23ada))
+* **node:** make a seat's claim link from the owner's app ([#5561](https://github.com/KinjiKawaguchi/agency/issues/5561)) ([7054ec7](https://github.com/KinjiKawaguchi/agency/commit/7054ec72510a86cce874504aed81602d7c7d6732))
+* **node:** name the step an agent raised each request at ([#5667](https://github.com/KinjiKawaguchi/agency/issues/5667)) ([bf2fe63](https://github.com/KinjiKawaguchi/agency/commit/bf2fe637456a6c1ddd6a7cea9d4b9f013431eff3))
+* **node:** place seats in units from the CLI and a file of changes ([#5385](https://github.com/KinjiKawaguchi/agency/issues/5385)) ([26bf0c1](https://github.com/KinjiKawaguchi/agency/commit/26bf0c19a15784d34b10f637ab743d1887bcf7ad))
+* **node:** take an agent's timeline changes and keep them ([#5657](https://github.com/KinjiKawaguchi/agency/issues/5657)) ([92a3109](https://github.com/KinjiKawaguchi/agency/commit/92a3109b8f0b4861499955adfd4a2b179bb12e92))
+* **org:** name a node's proof key and mode in the signed definition ([#5387](https://github.com/KinjiKawaguchi/agency/issues/5387)) ([4e0134e](https://github.com/KinjiKawaguchi/agency/commit/4e0134e0c8defdfea384c1385203bd7e415f8e54))
+* **outcomes:** name the cause when a plugin has nothing to count ([#5493](https://github.com/KinjiKawaguchi/agency/issues/5493)) ([db531ea](https://github.com/KinjiKawaguchi/agency/commit/db531ea4719d4e7bd973831e6d17ad9149ca2f6f))
+* **outcomes:** say on a KPI why its plugin has no number ([#5484](https://github.com/KinjiKawaguchi/agency/issues/5484)) ([7d2ad65](https://github.com/KinjiKawaguchi/agency/commit/7d2ad65ad0acd09446ebb55dbb4c7ec0e0338745))
+* **proto:** a plugin declares outputs and answers numbers by day ([#5394](https://github.com/KinjiKawaguchi/agency/issues/5394)) ([fbeca31](https://github.com/KinjiKawaguchi/agency/commit/fbeca310796c846e4ca1c4651bbfe32d0409cba1))
+* **proto:** define an agent's timeline on the wire ([#5633](https://github.com/KinjiKawaguchi/agency/issues/5633)) ([8595664](https://github.com/KinjiKawaguchi/agency/commit/8595664192d03c191f0f688518dbeeb2e920380e))
+* **proto:** list held approvals as a capability ([#5547](https://github.com/KinjiKawaguchi/agency/issues/5547)) ([545245b](https://github.com/KinjiKawaguchi/agency/commit/545245b39c84a2fde561e74876d0f9b224bdaf48))
+* **proto:** say where a seat is placed in the client API answers ([#5448](https://github.com/KinjiKawaguchi/agency/issues/5448)) ([967a93b](https://github.com/KinjiKawaguchi/agency/commit/967a93bfd80664538e17a88f50803bf8e9d0c6d8))
+* say on a KPI that its plugin cannot be read ([#5473](https://github.com/KinjiKawaguchi/agency/issues/5473)) ([ed76683](https://github.com/KinjiKawaguchi/agency/commit/ed76683b84a2948dab381894366e79f57321243d))
+* **web,android:** show the seats no one has joined in each unit ([#5539](https://github.com/KinjiKawaguchi/agency/issues/5539)) ([26a7526](https://github.com/KinjiKawaguchi/agency/commit/26a7526e2a34b86b7538cfb2c7fe49700077ec81))
+* **web:** add ten icons for the settings and account screens ([#5676](https://github.com/KinjiKawaguchi/agency/issues/5676)) ([2034d62](https://github.com/KinjiKawaguchi/agency/commit/2034d620deb2df717bc403ab301affb03fecdbd9))
+* **web:** add the common button and its catalogue ([#5634](https://github.com/KinjiKawaguchi/agency/issues/5634)) ([b439a8b](https://github.com/KinjiKawaguchi/agency/commit/b439a8bee434f0556ac9013a556efb214d270a22))
+* **web:** add the common choice and use it in the settings ([#5639](https://github.com/KinjiKawaguchi/agency/issues/5639)) ([701739d](https://github.com/KinjiKawaguchi/agency/commit/701739de1be7c234cd8e9dd864827a650671771e))
+* **web:** add the common switch and use it in the settings ([#5641](https://github.com/KinjiKawaguchi/agency/issues/5641)) ([5fffa5a](https://github.com/KinjiKawaguchi/agency/commit/5fffa5a83824188e62a330a961ac5b4a49f4c105))
+* **web:** ask before a removal in a dialog ([#5642](https://github.com/KinjiKawaguchi/agency/issues/5642)) ([b78ec1e](https://github.com/KinjiKawaguchi/agency/commit/b78ec1ef36db8775e095b8b62b2877680fd7c728))
+* **web:** find a unit or a member in the org tree ([#5626](https://github.com/KinjiKawaguchi/agency/issues/5626)) ([af4d0b9](https://github.com/KinjiKawaguchi/agency/commit/af4d0b93054c9713f08ba6e53ac5204951bb0eb8))
+* **web:** fold the main menu, as a common sidebar part ([#5651](https://github.com/KinjiKawaguchi/agency/issues/5651)) ([77022dd](https://github.com/KinjiKawaguchi/agency/commit/77022dd9582ef462b0082404f69774c183d58dfe)), closes [#5604](https://github.com/KinjiKawaguchi/agency/issues/5604)
+* **web:** make claim links and approve claims on the members screen ([#5575](https://github.com/KinjiKawaguchi/agency/issues/5575)) ([43987c8](https://github.com/KinjiKawaguchi/agency/commit/43987c88748b997cf35fd488caca3d12a625df5a))
+* **web:** one scale each for spacing, text, controls and layers ([#5623](https://github.com/KinjiKawaguchi/agency/issues/5623)) ([8f18151](https://github.com/KinjiKawaguchi/agency/commit/8f181513743503f93dc05cadb1f7bc0badd64e69))
+* **web:** play the sounds a mock offers on its page ([#5619](https://github.com/KinjiKawaguchi/agency/issues/5619)) ([113429a](https://github.com/KinjiKawaguchi/agency/commit/113429a5a185ea8f9488d33125565fff220e4c43))
+* **web:** put display, input and confirmation on one settings page ([#5688](https://github.com/KinjiKawaguchi/agency/issues/5688)) ([cdeb6dd](https://github.com/KinjiKawaguchi/agency/commit/cdeb6dd54dc3f745790431deec782eb44aa1e617))
+* **web:** say when the node asks about a claim on its Mac ([#5593](https://github.com/KinjiKawaguchi/agency/issues/5593)) ([a5846e3](https://github.com/KinjiKawaguchi/agency/commit/a5846e32c2ae11f7fb2732e0487f41228523c6eb))
+* **web:** start the menu folded in a narrow window ([#5671](https://github.com/KinjiKawaguchi/agency/issues/5671)) ([c417e9e](https://github.com/KinjiKawaguchi/agency/commit/c417e9e8b6b0151757210704f5a91aa0cce64bed))
+* **web:** the owner approves a held change from a browser ([#5252](https://github.com/KinjiKawaguchi/agency/issues/5252)) ([5746045](https://github.com/KinjiKawaguchi/agency/commit/5746045c2be69246f9d658d95422fbc923eb8f5c))
+* **web:** use common fields and the save button in the settings ([#5643](https://github.com/KinjiKawaguchi/agency/issues/5643)) ([1c15b44](https://github.com/KinjiKawaguchi/agency/commit/1c15b4441d81ae682b5fe591b8aef40f6310459f))
+
+
+### Bug fixes
+
+* **adapters:** keep a file's contents out of the strict reads' errors ([#5660](https://github.com/KinjiKawaguchi/agency/issues/5660)) ([5febf0d](https://github.com/KinjiKawaguchi/agency/commit/5febf0d1e3b0465df680ee8fd23ad0b49bdf5dff))
+* **adapters:** keep file contents out of every file read's error ([#5662](https://github.com/KinjiKawaguchi/agency/issues/5662)) ([8cfa87d](https://github.com/KinjiKawaguchi/agency/commit/8cfa87d5c5f2ed1664b0c18a46a701f87dcf8c51))
+* **apps:** send the answers to one request in the order written ([#5519](https://github.com/KinjiKawaguchi/agency/issues/5519)) ([6a8cd41](https://github.com/KinjiKawaguchi/agency/commit/6a8cd41c98a9d3d4cb7dd0d80d9f097f28c5d2ba))
+* **apps:** treat a queued decision and comment alike on iPhone and web ([#5504](https://github.com/KinjiKawaguchi/agency/issues/5504)) ([970538f](https://github.com/KinjiKawaguchi/agency/commit/970538f8ffe13e64b410d5ac985031247aa8f210))
+* **claims:** prove a claim's device key at redeem ([#5582](https://github.com/KinjiKawaguchi/agency/issues/5582)) ([5062673](https://github.com/KinjiKawaguchi/agency/commit/5062673dfe07a4fa21d69f792e45fd18ad9357a4))
+* **clients:** keep the good-or-bad word of a KPI change line whole ([#5436](https://github.com/KinjiKawaguchi/agency/issues/5436)) ([b285d77](https://github.com/KinjiKawaguchi/agency/commit/b285d773e1a3d0f7a0a460a9f749446fed29c14d))
+* **clients:** write the KPI change line as one Japanese sentence ([#5432](https://github.com/KinjiKawaguchi/agency/issues/5432)) ([f46ead8](https://github.com/KinjiKawaguchi/agency/commit/f46ead8d0d47c91f616cf06985331d9e1ca1b9b3))
+* **core:** a partial runtime takes no needs from below by default ([#5381](https://github.com/KinjiKawaguchi/agency/issues/5381)) ([b0f6bb9](https://github.com/KinjiKawaguchi/agency/commit/b0f6bb988c2c8a04a4194d563f90bee672d75700))
+* **lint:** pass clippy 1.101 in both workspaces ([#5572](https://github.com/KinjiKawaguchi/agency/issues/5572)) ([5e2b129](https://github.com/KinjiKawaguchi/agency/commit/5e2b129597cede318469bec88aa02e010f6be202))
+* **mcp:** let Claude Code load the request-page skill it is offered ([#5595](https://github.com/KinjiKawaguchi/agency/issues/5595)) ([1cc6e55](https://github.com/KinjiKawaguchi/agency/commit/1cc6e5517d228bbb0fc3809a5c64ea732dc2ad56))
+* **node:** deliver the answers to one request in the order kept ([#5522](https://github.com/KinjiKawaguchi/agency/issues/5522)) ([17a4294](https://github.com/KinjiKawaguchi/agency/commit/17a42940c6d7a1fdf1fa207c0a3a2eb2b9127cec))
+* **node:** prove every team view to a runtime that asks for a proof ([#5384](https://github.com/KinjiKawaguchi/agency/issues/5384)) ([d2ded07](https://github.com/KinjiKawaguchi/agency/commit/d2ded07dee99effa48eddb5d6eea88be4472dd27))
+* **outcomes:** count time asleep when judging kept delivery facts ([#5447](https://github.com/KinjiKawaguchi/agency/issues/5447)) ([f94406d](https://github.com/KinjiKawaguchi/agency/commit/f94406de6ef46b038642752c0d650caa839781e2)), closes [#5437](https://github.com/KinjiKawaguchi/agency/issues/5437)
+* **outcomes:** never date a kept delivery read after it began ([#5459](https://github.com/KinjiKawaguchi/agency/issues/5459)) ([e5977b5](https://github.com/KinjiKawaguchi/agency/commit/e5977b5b349b81b87f71020fb1c37ff24079bff4)), closes [#5458](https://github.com/KinjiKawaguchi/agency/issues/5458)
+* **outcomes:** stop promising a projection in the empty results words ([#5489](https://github.com/KinjiKawaguchi/agency/issues/5489)) ([f0f8f2f](https://github.com/KinjiKawaguchi/agency/commit/f0f8f2fa075e59114a4fd1578d090b23b5dbed81))
+* **runtime:** share the tickets-elsewhere limit among the teams ([#5383](https://github.com/KinjiKawaguchi/agency/issues/5383)) ([2899e08](https://github.com/KinjiKawaguchi/agency/commit/2899e088e6df988db2f03a35e0fa2cd9256fed3f))
+* **web:** ask again for a stylesheet that did not arrive ([#5690](https://github.com/KinjiKawaguchi/agency/issues/5690)) ([d676a47](https://github.com/KinjiKawaguchi/agency/commit/d676a47d86ad7e7600b7cc866df48b268530346d))
+* **web:** match a queued decision to its request by what it answers ([#5492](https://github.com/KinjiKawaguchi/agency/issues/5492)) ([145dcc6](https://github.com/KinjiKawaguchi/agency/commit/145dcc673cc5b2c58fee18c27c309e66ce64bbff)), closes [#5488](https://github.com/KinjiKawaguchi/agency/issues/5488)
+
+
+### Refactoring
+
+* **proto:** move the org chart tests out of a file over 800 lines ([#5456](https://github.com/KinjiKawaguchi/agency/issues/5456)) ([ceef7bd](https://github.com/KinjiKawaguchi/agency/commit/ceef7bd462073846f2390ae02ff02e5764721578))
+* **web:** keep api and shared from importing the screens ([#5630](https://github.com/KinjiKawaguchi/agency/issues/5630)) ([ab832d0](https://github.com/KinjiKawaguchi/agency/commit/ab832d005d5464d6edeecebc69c1c27d3400c21e))
+* **web:** keep every screen from importing the app folder ([#5679](https://github.com/KinjiKawaguchi/agency/issues/5679)) ([2cf7996](https://github.com/KinjiKawaguchi/agency/commit/2cf7996519c53f3ca50db8b78bd1ab574381760e))
+* **web:** move the settings screen to its page folder ([#5682](https://github.com/KinjiKawaguchi/agency/issues/5682)) ([f77516f](https://github.com/KinjiKawaguchi/agency/commit/f77516fab9864a5e0c071ead6c940db77d43d08e))
+* **web:** remove the redirects of old addresses ([#5407](https://github.com/KinjiKawaguchi/agency/issues/5407)) ([54d060b](https://github.com/KinjiKawaguchi/agency/commit/54d060b14e373fd951abcbc3e9f7f3e7cae519e3))
+
+
+### Documentation
+
+* **proto:** design units shown to part of the org only ([#5399](https://github.com/KinjiKawaguchi/agency/issues/5399)) ([ba386c1](https://github.com/KinjiKawaguchi/agency/commit/ba386c1e10021aa2ae341b6b330ae59842bdb193))
+* say in CLAUDE.md how pull requests are merged ([#5558](https://github.com/KinjiKawaguchi/agency/issues/5558)) ([f00d574](https://github.com/KinjiKawaguchi/agency/commit/f00d574df010f467ad80b5b3ea3e234b55450585))
+
 ## [0.26.1](https://github.com/KinjiKawaguchi/agency/compare/v0.26.0...v0.26.1) (2026-12-22)
 
 
