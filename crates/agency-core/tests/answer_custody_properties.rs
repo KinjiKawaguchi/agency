@@ -51,7 +51,11 @@ fn envelope(kind: EnvelopeKind, text: String, choice: Option<String>) -> Envelop
         org: id("acme"),
         team: id("app"),
         target: "r-1".into(),
-        payload: Payload { text, choice },
+        payload: Payload {
+            text,
+            choice,
+            seen: None,
+        },
         account: id("alice"),
         at: "2026-12-01T12:00:00Z".into(),
     }

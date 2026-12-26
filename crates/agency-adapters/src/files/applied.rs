@@ -22,6 +22,16 @@ impl DataDir {
         self.0.join("prioritized.json")
     }
 
+    fn task_changes_path(&self) -> PathBuf {
+        self.0.join("task-changes.json")
+    }
+
+    /// The `at` of the last `setStatus` and `assign` applied to each task, under `<org>/<team>/<op>/<target>`
+    /// (none of the four holds a `/`).
+    fn task_changes(&self) -> Result<BTreeMap<String, String>> {
+        Ok(read_one_strict(&self.task_changes_path())?.unwrap_or_default())
+    }
+
     /// The `at` of the last priority decision applied to each ticket, under `<org>/<team>/<target>` (none of
     /// the three holds a `/`).
     fn prioritized(&self) -> Result<BTreeMap<String, String>> {
@@ -75,5 +85,36 @@ impl AppliedLog for DataDir {
         }
         prioritized.insert(format!("{org}/{team}/{target}"), at.to_owned());
         write_json(&self.prioritized_path(), &prioritized)
+    }
+
+    fn last_task_change(
+        &self,
+        org: &Id,
+        team: &Id,
+        op: &str,
+        target: &str,
+    ) -> Result<Option<String>> {
+        Ok(self
+            .task_changes()?
+            .remove(&format!("{org}/{team}/{op}/{target}")))
+    }
+
+    fn record_task_change(
+        &self,
+        org: &Id,
+        team: &Id,
+        op: &str,
+        target: &str,
+        at: &str,
+        now: &str,
+    ) -> Result<()> {
+        let mut changes = self.task_changes()?;
+        // Kept as the priorities' records are: only while an envelope older than one could still be accepted.
+        if let Some(now) = agency_proto::clock::parse(now) {
+            changes
+                .retain(|_, recorded| agency_proto::envelope::is_still_replayable(recorded, now));
+        }
+        changes.insert(format!("{org}/{team}/{op}/{target}"), at.to_owned());
+        write_json(&self.task_changes_path(), &changes)
     }
 }

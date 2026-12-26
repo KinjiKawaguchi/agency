@@ -31,6 +31,7 @@ fn prioritize(
         payload: Payload {
             text: String::new(),
             choice: Some(choice.into()),
+            seen: None,
         },
         account: running.node.account(),
         at: at.into(),

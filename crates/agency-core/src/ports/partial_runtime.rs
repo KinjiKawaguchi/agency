@@ -11,6 +11,7 @@ use agency_proto::prioritize::PriorityChoice;
 use agency_proto::runtime::{Describe, RuntimeError, WriteId};
 use agency_proto::runtime_members::RuntimeMembers;
 use agency_proto::team_settings::{ApplySettings, SettingsApplied, APPLY_SETTINGS_OP};
+use agency_proto::ticket_change::TaskChange;
 use agency_proto::tickets::Tickets;
 use agency_proto::view::WorkStatus;
 use agency_proto::{Id, RuntimeDecision, TeamView, Timestamp, TokenUsage};
@@ -124,6 +125,14 @@ pub trait PartialRuntime: Send + Sync {
             status: 404,
             message: "the team runtime does not take new tickets".into(),
         })
+    }
+
+    async fn change_task(
+        &self,
+        _team: &HostedTeam,
+        change: TaskChange,
+    ) -> Result<(), RuntimeError> {
+        Err(crate::ports::not_offered(change.op()))
     }
 
     async fn move_ticket(
@@ -346,6 +355,10 @@ impl<T: PartialRuntime> TeamRuntime for T {
         ticket: NewTicket,
     ) -> Result<TicketCreated, RuntimeError> {
         PartialRuntime::create_ticket(self, team, ticket).await
+    }
+
+    async fn change_task(&self, team: &HostedTeam, change: TaskChange) -> Result<(), RuntimeError> {
+        PartialRuntime::change_task(self, team, change).await
     }
 
     async fn message(

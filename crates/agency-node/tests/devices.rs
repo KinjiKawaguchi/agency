@@ -55,6 +55,7 @@ fn envelope(account: &str, target: &str) -> Envelope {
         payload: Payload {
             text: String::new(),
             choice: Some("a".into()),
+            seen: None,
         },
         account: id(account),
         at: T0.into(),
@@ -225,6 +226,7 @@ async fn the_cli_device_decides_only_once_added() {
             Payload {
                 text: String::new(),
                 choice: Some("go".into()),
+                seen: None,
             },
         )
     };

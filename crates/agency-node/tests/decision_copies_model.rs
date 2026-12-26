@@ -161,6 +161,7 @@ fn signed_answer(alice: &Running, key: &AccountKey) -> Signed<Envelope> {
         payload: Payload {
             text: "go".into(),
             choice: None,
+            seen: None,
         },
         account: alice.node.account(),
         at: alice.node.now_text(),

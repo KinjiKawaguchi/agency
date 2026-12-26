@@ -377,15 +377,16 @@ pub(crate) async fn accept_envelope_for(
     if crate::strict_records::is_applied(node, &envelope.id)? {
         return Ok((Accepted::Duplicate, Answered::default()));
     }
-    if matches!(
-        envelope.kind,
-        EnvelopeKind::Prioritize | EnvelopeKind::CreateTicket
-    ) {
+    if !envelope.kind.answers_a_request() {
         recorded_first(node, &envelope.id, async {
-            if envelope.kind == EnvelopeKind::Prioritize {
-                crate::priorities::apply(node, &hosted, envelope, &person.id).await
-            } else {
-                crate::ticket_creation::apply(node, &hosted, envelope, &person.id).await
+            match envelope.kind {
+                EnvelopeKind::Prioritize => {
+                    crate::priorities::apply(node, &hosted, envelope, &person.id).await
+                }
+                EnvelopeKind::CreateTicket => {
+                    crate::ticket_creation::apply(node, &hosted, envelope, &person.id).await
+                }
+                _ => crate::task_changes::apply(node, &hosted, envelope, &person.id).await,
             }
         })
         .await?;

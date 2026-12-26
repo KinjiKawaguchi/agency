@@ -18,6 +18,7 @@ fn words(text: &str, choice: Option<&str>) -> Payload {
     Payload {
         text: text.into(),
         choice: choice.map(str::to_owned),
+        seen: None,
     }
 }
 

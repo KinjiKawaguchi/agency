@@ -203,6 +203,7 @@ fn envelope() -> Signed<Envelope> {
         payload: agency_proto::Payload {
             text: String::new(),
             choice: Some("a".into()),
+            seen: None,
         },
         account: Id::parse("alice").unwrap(),
         at: "2026-11-24T11:30:00Z".into(),
