@@ -27,7 +27,7 @@ fn reviewed(written: &Draft, send: SendKind) -> Envelope {
             choice: (send == SendKind::Decide)
                 .then(|| written.choice.clone())
                 .flatten(),
-                seen: None,
+            seen: None,
         },
         account: id("alice"),
         at: AT.to_owned(),
