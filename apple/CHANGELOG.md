@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.12.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.11.1...apple-v0.12.0) (2026-12-26)
+
+
+### Features
+
+* **apple:** describe a held org KPI addition in Japanese ([#5375](https://github.com/KinjiKawaguchi/agency/issues/5375)) ([3bbeb0f](https://github.com/KinjiKawaguchi/agency/commit/3bbeb0f2bb145c596f2539d444e3ba1aa4ff8b89))
+* **apple:** end a debug build on purpose to follow a crash report ([#5246](https://github.com/KinjiKawaguchi/agency/issues/5246)) ([0c4ded7](https://github.com/KinjiKawaguchi/agency/commit/0c4ded7afcde3d88e7908f05eaf0c3f130406d58))
+* **apple:** make invite links and confirm claims on members screen ([#5583](https://github.com/KinjiKawaguchi/agency/issues/5583)) ([af30b68](https://github.com/KinjiKawaguchi/agency/commit/af30b6805d966e0a93ad62b6a30e65ae0c7defb5))
+* **apple:** offer an approval when the node lists heldApprovals ([#5556](https://github.com/KinjiKawaguchi/agency/issues/5556)) ([d9399e3](https://github.com/KinjiKawaguchi/agency/commit/d9399e3bdf2e82b1115eacd27a5f16d8eb442379))
+* **apple:** say in the settings which account the app is signed in as ([#5512](https://github.com/KinjiKawaguchi/agency/issues/5512)) ([0d72e53](https://github.com/KinjiKawaguchi/agency/commit/0d72e5314f505a40827a8fa1c8196ed24f34002e))
+* **apple:** say on the members screen which orgs this node holds ([#5553](https://github.com/KinjiKawaguchi/agency/issues/5553)) ([201cd91](https://github.com/KinjiKawaguchi/agency/commit/201cd91524cadbcae2e935ff4d675006184377c3))
+* **apple:** set the limit of each rule on a plugin's settings sheet ([#5266](https://github.com/KinjiKawaguchi/agency/issues/5266)) ([b91388b](https://github.com/KinjiKawaguchi/agency/commit/b91388b748d7ce605bd59f1c34d313968e29a667))
+* **apple:** show the seats no one has taken in the unit tree ([#5536](https://github.com/KinjiKawaguchi/agency/issues/5536)) ([b4a53f5](https://github.com/KinjiKawaguchi/agency/commit/b4a53f5d03dd9c8ea57608bdc5689696cd15c476))
+* **apple:** take the comment on a page's place by voice too ([#5216](https://github.com/KinjiKawaguchi/agency/issues/5216)) ([1c9b9cf](https://github.com/KinjiKawaguchi/agency/commit/1c9b9cf4ea7f286856a2d4e350ca96aed36b1bd9)), closes [#4662](https://github.com/KinjiKawaguchi/agency/issues/4662)
+* **apple:** the inbox tells a request the node filed for a broken rule from the others ([#5264](https://github.com/KinjiKawaguchi/agency/issues/5264)) ([cd5cf38](https://github.com/KinjiKawaguchi/agency/commit/cd5cf38b9e2a5d4a75f16ba8a3e0b39fe2e09e2f))
+* **apple:** the owner approves a held change from the app ([#5400](https://github.com/KinjiKawaguchi/agency/issues/5400)) ([5d8c77d](https://github.com/KinjiKawaguchi/agency/commit/5d8c77d78fa5b0dd1d86eaa7a2d0975a85dec994))
+* **apple:** the owner sets who may write to a team's agents ([#5543](https://github.com/KinjiKawaguchi/agency/issues/5543)) ([69cd9e1](https://github.com/KinjiKawaguchi/agency/commit/69cd9e13a3c4aa6656f1d4704401c3c606cf2830))
+* **apple:** the settings sheet sets the plugin's own settings ([#5276](https://github.com/KinjiKawaguchi/agency/issues/5276)) ([5915508](https://github.com/KinjiKawaguchi/agency/commit/5915508dec1a9922f12d87a3593d4621bfbcecc0))
+* **apple:** the settings sheet sets what a broken rule does ([#5314](https://github.com/KinjiKawaguchi/agency/issues/5314)) ([3dcc91b](https://github.com/KinjiKawaguchi/agency/commit/3dcc91b452fd81b9278cf8f95aad451464b7d4af))
+* **apps:** say on a KPI that its plugin cannot be read ([#5477](https://github.com/KinjiKawaguchi/agency/issues/5477)) ([3eb26be](https://github.com/KinjiKawaguchi/agency/commit/3eb26be85279219f2723af5997ab2cb47a146e6f))
+* **apps:** say on a KPI why its plugin has no number ([#5503](https://github.com/KinjiKawaguchi/agency/issues/5503)) ([b954b89](https://github.com/KinjiKawaguchi/agency/commit/b954b895d447fb5e50e05156d5ae7a237e7cdb74))
+* **apps:** say why a notified request is not in the inbox ([#5441](https://github.com/KinjiKawaguchi/agency/issues/5441)) ([e24cf34](https://github.com/KinjiKawaguchi/agency/commit/e24cf34eb97e2d1006e063ca339de07592d9f421))
+* call a conversation チャット in Japanese ([#5647](https://github.com/KinjiKawaguchi/agency/issues/5647)) ([947b762](https://github.com/KinjiKawaguchi/agency/commit/947b7627085a2f02af7bc960fec5dc04ec10a61c))
+* **node:** give a team's timelines to its members ([#5665](https://github.com/KinjiKawaguchi/agency/issues/5665)) ([f9c146c](https://github.com/KinjiKawaguchi/agency/commit/f9c146c946b68f8d51a24820944dc7c9f4310719))
+* **node:** let the owner add an org KPI from a client ([#5369](https://github.com/KinjiKawaguchi/agency/issues/5369)) ([b3debbc](https://github.com/KinjiKawaguchi/agency/commit/b3debbc90bbab09d9a55ecbcfc0194a882f23ada))
+* **node:** make a seat's claim link from the owner's app ([#5561](https://github.com/KinjiKawaguchi/agency/issues/5561)) ([7054ec7](https://github.com/KinjiKawaguchi/agency/commit/7054ec72510a86cce874504aed81602d7c7d6732))
+* **web:** add ten icons for the settings and account screens ([#5676](https://github.com/KinjiKawaguchi/agency/issues/5676)) ([2034d62](https://github.com/KinjiKawaguchi/agency/commit/2034d620deb2df717bc403ab301affb03fecdbd9))
+
+
+### Bug fixes
+
+* **apple:** a bar with a negative value no longer ends the app ([#5248](https://github.com/KinjiKawaguchi/agency/issues/5248)) ([3a7dea5](https://github.com/KinjiKawaguchi/agency/commit/3a7dea57edc1c22fbb6c425f3547abc8628a76c5))
+* **apple:** a plugin panel that is stale or unreadable says what the web says ([#5321](https://github.com/KinjiKawaguchi/agency/issues/5321)) ([64c4cc9](https://github.com/KinjiKawaguchi/agency/commit/64c4cc91efe36ef6d4e3c87d2f06e0c70f590395))
+* **apple:** keep the sign-in handler off the main actor ([#5616](https://github.com/KinjiKawaguchi/agency/issues/5616)) ([4f62bac](https://github.com/KinjiKawaguchi/agency/commit/4f62bac3e267d4639b29704a26f2229941dbb78f))
+* **apps:** send the answers to one request in the order written ([#5519](https://github.com/KinjiKawaguchi/agency/issues/5519)) ([6a8cd41](https://github.com/KinjiKawaguchi/agency/commit/6a8cd41c98a9d3d4cb7dd0d80d9f097f28c5d2ba))
+* **apps:** treat a queued decision and comment alike on iPhone and web ([#5504](https://github.com/KinjiKawaguchi/agency/issues/5504)) ([970538f](https://github.com/KinjiKawaguchi/agency/commit/970538f8ffe13e64b410d5ac985031247aa8f210))
+* **clients:** keep the good-or-bad word of a KPI change line whole ([#5436](https://github.com/KinjiKawaguchi/agency/issues/5436)) ([b285d77](https://github.com/KinjiKawaguchi/agency/commit/b285d773e1a3d0f7a0a460a9f749446fed29c14d))
+* **clients:** write the KPI change line as one Japanese sentence ([#5432](https://github.com/KinjiKawaguchi/agency/issues/5432)) ([f46ead8](https://github.com/KinjiKawaguchi/agency/commit/f46ead8d0d47c91f616cf06985331d9e1ca1b9b3))
+* **outcomes:** stop promising a projection in the empty results words ([#5489](https://github.com/KinjiKawaguchi/agency/issues/5489)) ([f0f8f2f](https://github.com/KinjiKawaguchi/agency/commit/f0f8f2fa075e59114a4fd1578d090b23b5dbed81))
+
+
+### Refactoring
+
+* **apple:** remove the desk's one-team inbox ([#5240](https://github.com/KinjiKawaguchi/agency/issues/5240)) ([da87184](https://github.com/KinjiKawaguchi/agency/commit/da87184c05c35205369956353131d9d6dd66364c))
+
 ## [0.11.1](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.11.0...apple-v0.11.1) (2026-12-21)
 
 
