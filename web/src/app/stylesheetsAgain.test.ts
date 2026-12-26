@@ -94,6 +94,20 @@ describe('stylesheetsAgain', () => {
     expect(stylesheetsAgain()).toBeInstanceOf(Promise)
   })
 
+  it('lets the app be drawn after three seconds when a request is never answered, and leaves it in the page', async () => {
+    stylesheet('index', UNREADABLE)
+    const done = vi.fn()
+    void stylesheetsAgain()?.then(done)
+    await vi.advanceTimersByTimeAsync(0)
+    const asked = at(0)
+    await vi.advanceTimersByTimeAsync(2999)
+    expect(done).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(done).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(links()).toEqual([asked])
+  })
+
   it('waits for all of those that failed', async () => {
     stylesheet('one', null)
     stylesheet('two', UNREADABLE)

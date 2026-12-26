@@ -38,3 +38,34 @@ test('draws the app all the same when the stylesheet never arrives, and a test t
   expect(asked()).toBe(4)
   expect(errors()).toEqual([expect.stringMatching(/^\/assets\/index-[^/]+\.css did not arrive: net::ERR_INTERNET_DISCONNECTED$/)])
 })
+
+test('draws the app when the second request is never answered, and applies the styles when it is', async ({ page, request }) => {
+  await resetNode(request)
+  let answer = (): void => undefined
+  const isAnswered = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  let asked = 0
+  await page.route(STYLESHEET, async (route) => {
+    asked += 1
+    if (asked === 1) return route.abort('internetdisconnected')
+    await isAnswered
+    return route.continue()
+  })
+  // The page's own load ends only with the stylesheet, so it is not waited for.
+  await page.goto('/settings', { waitUntil: 'commit' })
+  await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible()
+  expect(await boxSizing(page)).toBe('content-box')
+  answer()
+  await expect.poll(() => boxSizing(page)).toBe('border-box')
+  expect(asked).toBe(2)
+})
+
+test('names a built file that the node answered with an error', async ({ page, request }) => {
+  await resetNode(request)
+  const errors = trackErrors(page)
+  await page.route(STYLESHEET, (route) => route.fulfill({ status: 404, body: 'not here' }))
+  await page.goto('/settings')
+  await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible()
+  expect(errors()).toEqual([expect.stringMatching(/^\/assets\/index-[^/]+\.css did not arrive: 404$/)])
+})

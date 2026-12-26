@@ -87,9 +87,11 @@ export function trackErrors(page: Page): () => string[] {
     // The browser itself ends what a page that is left was still loading.
     if (file !== undefined && reason !== 'net::ERR_ABORTED') missing.set(file, `${file} did not arrive: ${reason}`)
   })
-  page.on('requestfinished', (request) => {
-    const file = builtFile(request)
-    if (file !== undefined) missing.delete(file)
+  page.on('response', (response) => {
+    const file = builtFile(response.request())
+    if (file === undefined) return
+    if (response.status() >= 400) missing.set(file, `${file} did not arrive: ${response.status()}`)
+    else missing.delete(file)
   })
   return () => [...errors, ...missing.values()]
 }
