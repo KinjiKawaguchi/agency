@@ -1,10 +1,11 @@
 import { cloneElement, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { Popover } from '@/shared/ui/popover'
 import { useSidebar } from '@/shared/ui/sidebar'
 import { useMediaQuery } from '@/shared/useMediaQuery'
-import type { MenuPage } from '@/widgets/page-rows'
+import { RowMark, type MenuPage, type RowMarkOf } from '@/widgets/page-rows'
 import '@/i18n/areas/orgPages'
 import '@/shared/ui/theme.css'
 import './orgPages.css'
@@ -16,7 +17,7 @@ const PAGES = 'org-pages-list'
 const close = (event: MouseEvent<HTMLElement>) => event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
 
 /** The pages, each a link. */
-const Pages = ({ pages }: { pages: readonly MenuPage[] }) => (
+const Pages = ({ pages, marks }: { pages: readonly MenuPage[]; marks: readonly RowMarkOf[] }) => (
   <ul>
     {pages.map((page) => (
       <li key={page.id}>
@@ -26,6 +27,7 @@ const Pages = ({ pages }: { pages: readonly MenuPage[] }) => (
           <>
             <Icon name={page.icon} />
             {page.title}
+            <RowMark row={page.id} marks={marks} />
           </>,
         )}
       </li>
@@ -37,7 +39,7 @@ const Pages = ({ pages }: { pages: readonly MenuPage[] }) => (
  * The name of the open page as a button that opens the other pages, and what it opens: for a phone and for a folded menu, where the main menu does not show them. Nothing where it does, or
  * where there is no other page. The two are given apart, so that the list is not inside the heading the name is in.
  */
-export function usePageSwitch(pages: readonly MenuPage[]): { name: ReactNode; list: ReactNode } {
+export function usePageSwitch(pages: readonly MenuPage[], marks: readonly RowMarkOf[]): { name: ReactNode; list: ReactNode } {
   const { t } = useI18n()
   const isPhone = useMediaQuery(PHONE)
   const isInMenu = useSidebar().state === 'expanded' && !isPhone
@@ -54,17 +56,17 @@ export function usePageSwitch(pages: readonly MenuPage[]): { name: ReactNode; li
   }
   return {
     name: (
-      <button ref={button} type="button" className="org-page-name" aria-haspopup="dialog" aria-expanded={isOpen} popoverTarget={PAGES}>
+      <PlainButton ref={button} look="heading" className="org-page-name" aria-haspopup="dialog" aria-expanded={isOpen} popoverTarget={PAGES}>
         <span className="org-page-word">
           <Icon name={open.icon} />
           {open.title}
         </span>
         <Icon name="open" />
-      </button>
+      </PlainButton>
     ),
     list: (
       <Popover id={PAGES} className="org-pages-list" aria-label={t.orgPages.pages} style={place} onBeforeToggle={stand} onToggle={(event) => setOpen(event.newState === 'open')}>
-        <Pages pages={pages} />
+        <Pages pages={pages} marks={marks} />
       </Popover>
     ),
   }

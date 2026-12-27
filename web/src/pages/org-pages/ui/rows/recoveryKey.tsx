@@ -1,9 +1,10 @@
+import { useI18n } from '@/i18n'
 import type { OrgKey } from '@/recovery/recoveryKeys'
 import { useRecoveryKeys } from '@/recovery/useRecoveryKeys'
 import { RecoveryKeyPane } from '@/recovery/RecoveryKeyPane'
 import type { Reading } from '@/reading/reading'
 import { Skeleton } from '@/shared/Skeleton'
-import type { Offer, PageRow, RowContext } from '@/widgets/page-rows'
+import type { Offer, PageRow, RowContext, RowMarkOf } from '@/widgets/page-rows'
 import '@/i18n/areas/settingsScreen'
 
 /**
@@ -19,6 +20,13 @@ function useOffer(context: RowContext): Offer {
   if (!context.isMember) return 'no'
   if (keys === undefined) return 'loading'
   return keys.length === 0 ? 'no' : 'yes'
+}
+
+/** That the key of one org at least is missing, which is the worst there is to say of several. A key the node did not speak of has no mark: it is not known to be missing, nor to be there. */
+export function useMissingKey(): RowMarkOf | undefined {
+  const { t } = useI18n()
+  const isMissing = keysOf(useRecoveryKeys())?.some((key) => key.state === 'notMade') === true
+  return isMissing ? { id: recoveryKeyRow.id, label: t.settingsScreen.values.keyNotMade } : undefined
 }
 
 function Detail() {

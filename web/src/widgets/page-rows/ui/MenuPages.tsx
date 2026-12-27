@@ -2,7 +2,7 @@ import { useEffect, type ReactElement, type ReactNode } from 'react'
 import { Icon } from '@/icons/Icon'
 import type { IconName } from '@/icons/names'
 import { SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from '@/shared/ui/sidebar-sub'
-import { WaitingCount, type RowCount } from './WaitingCount'
+import { RowMark, type RowMarkOf } from './RowMark'
 import '@/shared/ui/theme.css'
 import './pageRows.css'
 
@@ -26,7 +26,7 @@ export interface MenuPagesProps {
 }
 
 /** The pages of an entry, under it in the main menu. A page whose offer is read later grows into its place. */
-export function MenuPages({ label, onNamed, pages, waiting }: MenuPagesProps & { pages: readonly MenuPage[]; waiting?: RowCount | undefined }): ReactNode {
+export function MenuPages({ label, onNamed, pages, marks }: MenuPagesProps & { pages: readonly MenuPage[]; marks: readonly RowMarkOf[] }): ReactNode {
   const isNamed = pages.some((page) => page.isOpen)
   useEffect(() => {
     onNamed(isNamed)
@@ -48,7 +48,7 @@ export function MenuPages({ label, onNamed, pages, waiting }: MenuPagesProps & {
                 <span className="sr-only">{page.title}</span>
               </>
             )}
-            <WaitingCount row={page.id} waiting={waiting} />
+            <RowMark row={page.id} marks={marks} />
           </SidebarMenuSubButton>
         </SidebarMenuSubItem>
       ))}

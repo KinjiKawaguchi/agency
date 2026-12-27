@@ -1,5 +1,5 @@
 /* The pages of an entry of the main menu: their rows in the menu and in a list, and the one that is open. */
-.page-row-count { flex: none; display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: auto; padding: 0 5px; border-radius: var(--radius-control); background: var(--seal); color: var(--on-seal); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.page-row-mark { flex: none; display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: auto; padding: 0 var(--space-4); border-radius: var(--radius-control); background: var(--seal); color: var(--on-seal); font-size: var(--text-note); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
 
 /* In the menu. */
 [data-slot='sidebar-menu-sub-button'] > .icon { flex: none; width: 16px; height: 16px; }
@@ -7,12 +7,13 @@
 
 /* In a list. */
 .page-rows-list { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 2px; }
-.page-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 4px 12px; border: 0; border-radius: var(--radius-control); background: none; color: var(--ink); font: inherit; font-size: var(--text-support); text-align: left; }
-.page-row:hover:not([aria-current]) { background: color-mix(in oklch, var(--hover) 60%, transparent); }
 .page-row > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
 .page-row-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .page-row-open { display: none; color: var(--ink-3); }
 .page-rows-mark { position: absolute; right: 0; left: 0; z-index: -1; border-radius: var(--radius-control); background: var(--accent-soft); transition: top var(--time-change) var(--ease-move), height var(--time-change) var(--ease-move); }
+
+/* Under what could not be read. */
+.page-read-again { margin-top: var(--space-4); }
 
 /* The open page. */
 .open-page { display: flex; flex-direction: column; gap: 14px; min-width: 0; animation: page-comes var(--time-change) var(--ease-move); }
@@ -22,14 +23,8 @@
 /* It rises, on a phone too: coming from the side, the parts that reach beside the page would make the window scroll sideways. */
 @keyframes page-comes { from { opacity: 0; transform: translateY(6px); } }
 
-@media (pointer: coarse) {
-  .page-row { min-height: 44px; }
-}
-
 /* On a phone the list is a screen of its own, and so is the page opened from it. */
 @media (max-width: 719px) {
-  .page-row { min-height: 48px; padding: 0; font-size: 15px; }
-  .page-row:hover:not([aria-current]) { background: none; }
   .page-row-open { display: inline; }
   .page-rows-mark { display: none; }
 }

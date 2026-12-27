@@ -63,7 +63,47 @@ describe('the recovery key page of the organization', () => {
     isFailing = true
     await refreshQueries(['me'])
     expect(screen.getByText('Acme has no recovery key yet.')).toBeInTheDocument()
-    expect(link()).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Recovery key Not made yet' })).toBeInTheDocument()
+  })
+})
+
+describe('the mark on the row of the recovery key', () => {
+  type Keys = NonNullable<Parameters<typeof createTestNode>[0]>['recoveryKeys']
+  const open = (recoveryKeys: Keys, options: { moreOrgs?: boolean; locale?: 'ja' } = {}) =>
+    renderApp({ path: '/org', node: createTestNode({ recoveryKeys, ...(options.moreOrgs ? { moreOrgs: true } : {}) }), enrolled: true, ...options })
+  afterEach(() => window.localStorage.clear())
+
+  it('says at a glance that the key is missing, and in words for a screen reader', async () => {
+    open({ acme: { isSet: false } })
+    const row = await screen.findByRole('link', { name: 'Recovery key Not made yet' })
+    expect(row.querySelector('.page-row-mark')).toHaveTextContent('!')
+  })
+
+  it('says it where one org of several has none, whatever the node said of the others', async () => {
+    open({ acme: 'absent', lab: { isSet: false } }, { moreOrgs: true })
+    expect(await screen.findByRole('link', { name: 'Recovery key Not made yet' })).toBeInTheDocument()
+  })
+
+  it('says it in Japanese', async () => {
+    open({ acme: { isSet: false } }, { locale: 'ja' })
+    expect(await screen.findByRole('link', { name: 'リカバリーキー まだありません' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['the key is there', { acme: { isSet: true } }],
+    ['the node did not say', { acme: 'absent' }],
+  ] as const)('is not there where %s', async (_when, keys) => {
+    open(keys)
+    const row = await screen.findByRole('link', { name: 'Recovery key' })
+    expect(row.querySelector('.page-row-mark')).toBeNull()
+  })
+
+  it('stands in the list that opens from the name of the page too', async () => {
+    window.localStorage.setItem('agency.menu', 'folded')
+    open({ acme: { isSet: false } })
+    const button = await screen.findByRole('button', { name: 'Org chart' })
+    const list = document.getElementById(button.getAttribute('popovertarget') ?? '') as HTMLElement
+    expect(within(list).getByRole('link', { name: 'Recovery key Not made yet', hidden: true })).toBeInTheDocument()
   })
 })
 

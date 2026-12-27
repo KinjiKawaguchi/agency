@@ -16,7 +16,7 @@ export function SettingsMenu({ approvals, ...menu }: MenuPagesProps & { approval
   return (
     <MenuPages
       {...menu}
-      waiting={approvals === undefined ? undefined : { id: SIGNERS_ID, ...approvals }}
+      marks={approvals === undefined ? [] : [{ id: SIGNERS_ID, ...approvals }]}
       pages={rows.map((row) => ({
         id: row.id,
         icon: row.icon,

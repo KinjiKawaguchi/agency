@@ -2,10 +2,12 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { Skeleton } from '@/shared/Skeleton'
+import { PlainButton } from '@/shared/ui/plain-button'
 import type { PageRow, RowContext } from '../model/row'
-import { WaitingCount, type RowCount } from './WaitingCount'
+import { RowMark, type RowMarkOf } from './RowMark'
 import './pageRows.css'
 import '@/i18n/areas/settingsScreen'
+import '@/shared/ui/theme.css'
 
 interface RowListProps<Context extends RowContext> {
   rows: ReadonlyArray<PageRow<Context>>
@@ -13,7 +15,7 @@ interface RowListProps<Context extends RowContext> {
   open: string | undefined
   /** Until it is known who the viewer is, a bar stands where the rows will be. */
   isLoading: boolean
-  waiting: RowCount | undefined
+  marks: readonly RowMarkOf[]
   onSelect: (row: string) => void
 }
 
@@ -43,7 +45,7 @@ function useMark() {
 }
 
 /** The pages of an entry, one row each, with a mark behind the open one. */
-export function RowList<Context extends RowContext>({ rows, open, isLoading, waiting, onSelect }: RowListProps<Context>): ReactNode {
+export function RowList<Context extends RowContext>({ rows, open, isLoading, marks, onSelect }: RowListProps<Context>): ReactNode {
   const { t } = useI18n()
   const { list, place } = useMark()
   if (isLoading) {
@@ -58,14 +60,14 @@ export function RowList<Context extends RowContext>({ rows, open, isLoading, wai
     <div className="page-rows-list" ref={list}>
       {place === undefined ? null : <span className="page-rows-mark" aria-hidden="true" style={place} />}
       {rows.map((row) => (
-        <button key={row.id} type="button" className="page-row" aria-current={open === row.id ? 'true' : undefined} onClick={() => onSelect(row.id)}>
+        <PlainButton key={row.id} look="row" className="page-row" aria-current={open === row.id ? 'true' : undefined} onClick={() => onSelect(row.id)}>
           <Icon name={row.icon} />
           <span className="page-row-title">{row.title(t)}</span>
-          <WaitingCount row={row.id} waiting={waiting} />
+          <RowMark row={row.id} marks={marks} />
           <span className="page-row-open" aria-hidden="true">
             ›
           </span>
-        </button>
+        </PlainButton>
       ))}
     </div>
   )

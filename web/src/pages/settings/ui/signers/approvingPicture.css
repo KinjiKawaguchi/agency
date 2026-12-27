@@ -1,22 +1,22 @@
 /* One turn of 8 s. Standing still it shows the moment that counts: the same code marked on both screens, and the button to press. */
 .ap-box { display: block; width: 100%; max-width: 520px; container-type: inline-size; }
-.ap { display: grid; grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr); align-items: center; box-sizing: border-box; width: 100%; padding: 16px; border-radius: 12px; background: var(--hover); font-size: 11px; line-height: 1.4; user-select: none; }
+.ap { display: grid; grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr); align-items: center; box-sizing: border-box; width: 100%; padding: 16px; border-radius: 12px; background: var(--hover); font-size: 11px; line-height: var(--leading-heading); user-select: none; }
 .ap-side { display: grid; justify-items: center; gap: 8px; min-width: 0; margin: 0; }
-.ap-name { max-width: 100%; overflow: hidden; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.ap-name { max-width: 100%; overflow: hidden; font-size: var(--text-note); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .ap-frame { box-sizing: border-box; display: flex; flex-direction: column; width: 100%; height: 212px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); box-shadow: var(--shadow-float); }
 /* A phone or a tablet: its own dark edge around the screen. */
-.ap-side[data-shape='phone'] > .ap-frame { border: 5px solid light-dark(#17191e, #50555f); border-radius: 18px; }
+.ap-side[data-shape='phone'] > .ap-frame { border: 5px solid light-dark(var(--ink), var(--idle)); border-radius: 18px; }
 .ap-side[data-shape='phone'] .ap-screen { padding-top: 12px; }
 .ap-side[data-shape='phone'] > .ap-frame { max-width: 156px; }
 .ap-bar { flex: none; display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-bottom: 1px solid var(--border); }
 .ap-bar i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); }
 .ap-bar em { min-width: 0; flex: 1; margin-left: 4px; padding: 1px 8px; overflow: hidden; border-radius: 999px; background: var(--hover); color: var(--ink-2); font-size: 10px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
 .ap-screen { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px; }
-.ap-head { display: flex; align-items: flex-start; gap: 5px; font-size: 12px; font-weight: 700; line-height: 1.25; text-wrap: balance; }
+.ap-head { display: flex; align-items: flex-start; gap: 5px; font-size: var(--text-note); font-weight: 700; line-height: 1.25; text-wrap: balance; }
 .ap-head .icon { flex: none; width: 14px; height: 14px; }
 .ap-card { box-sizing: border-box; display: grid; align-content: start; justify-items: start; gap: 6px; width: 100%; padding: 9px; border: 1px solid var(--border-strong); border-radius: 10px; }
 .ap-card strong { font-weight: 700; }
-.ap-code { margin: 0 -4px; padding: 1px 4px; border-radius: 5px; background: var(--ok-soft); box-shadow: 0 0 0 1.5px var(--ok); font: 700 12.5px/1.5 ui-monospace, 'SF Mono', Menlo, monospace; white-space: nowrap; animation: ap-mark 8s infinite; }
+.ap-code { margin: 0 -4px; padding: 1px 4px; border-radius: 5px; background: var(--ok-soft); box-shadow: 0 0 0 1.5px var(--ok); font: 700 12.5px/1.5 var(--mono); white-space: nowrap; animation: ap-mark 8s infinite; }
 .ap-turns > span { grid-area: 1 / 1; }
 .ap-card.ap-turns > span { display: grid; align-content: center; justify-items: start; gap: 6px; }
 .ap-card.ap-turns > [data-turn='after'] { display: flex; align-items: center; color: var(--ok); white-space: nowrap; }
@@ -32,7 +32,7 @@
 .ap-rows { display: grid; color: var(--ink-2); }
 .ap-rows > span { padding: 4px 0; overflow: hidden; border-top: 1px solid var(--border); text-overflow: ellipsis; white-space: nowrap; }
 .ap-between { position: relative; align-self: stretch; display: grid; place-items: center; padding-bottom: 24px; }
-.ap-between small { position: absolute; top: 0; color: var(--ink-2); font-size: 12px; font-weight: 600; }
+.ap-between small { position: absolute; top: 0; color: var(--ink-2); font-size: var(--text-note); font-weight: 600; }
 .ap-between i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ok); color: var(--bg); font-size: 15px; font-style: normal; font-weight: 700; line-height: 1; animation: ap-same 8s infinite; }
 .ap-pointer { position: absolute; top: 0; left: 0; width: 22px; height: 22px; opacity: 0; fill: var(--ink); stroke: var(--bg); stroke-width: 1.5; animation: ap-point 8s infinite var(--ease-move); }
 @keyframes ap-mark { 0%, 10% { background: transparent; box-shadow: 0 0 0 1.5px transparent; } 15%, 94% { background: var(--ok-soft); box-shadow: 0 0 0 1.5px var(--ok); } 100% { background: transparent; box-shadow: 0 0 0 1.5px transparent; } }
@@ -51,7 +51,7 @@
   .ap b { padding-inline: 7px; }
   .ap-card.ap-turns > [data-turn='after'] { gap: 3px; }
   .ap-card.ap-turns > [data-turn='after'] .icon { width: 14px; height: 14px; }
-  .ap-between i { width: 20px; height: 20px; font-size: 13px; }
+  .ap-between i { width: 20px; height: 20px; font-size: var(--text-support); }
 }
 @container (max-width: 310px) {
   /* Too narrow for the word between the screens: it stands over them, and they are as much lower. */
