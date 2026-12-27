@@ -1,24 +1,28 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useId, useState, type FormEvent } from 'react'
-import { deviceChangeCalls } from '../api/calls/deviceChanges'
-import { useApi } from '../api/context'
-import type { Device, DeviceList } from '../api/clientApi'
-import { aboutQuery, DEVICES_KEY, devicesQuery, meQuery } from '../api/queries'
-import { useI18n } from '../i18n'
-import { completeOf } from '../reading/reading'
-import { useRead } from '../reading/useRead'
-import { answerOf } from '../rootchange/changes'
-import { useToast } from '../shared/Toasts'
-import { Button } from '../shared/ui/button'
-import { Field, FieldError, FieldLabel } from '../shared/ui/field'
-import { Input } from '../shared/ui/input'
-import { SaveButton } from '../shared/ui/save-button'
-import { signChange } from './changes'
-import type { DeviceKey } from './deviceKey'
-import { deviceWriteReason } from './deviceWriteFailure'
-import { labelOf, labelProblem, labelsApart, renameChangeFor, renamePlanOf, stillOldIn, type RenameOutcome } from './rename'
-import { useFailureHere } from './useFailureHere'
-import '../i18n/areas/devicesPage'
+import { useId, useRef, useState, type FormEvent } from 'react'
+import { deviceChangeCalls } from '@/api/calls/deviceChanges'
+import { useApi } from '@/api/context'
+import type { Device, DeviceList } from '@/api/clientApi'
+import { aboutQuery, DEVICES_KEY, devicesQuery, meQuery } from '@/api/queries'
+import { useI18n } from '@/i18n'
+import { completeOf } from '@/reading/reading'
+import { useRead } from '@/reading/useRead'
+import { answerOf } from '@/rootchange/changes'
+import { useToast } from '@/shared/Toasts'
+import { Button } from '@/shared/ui/button'
+import { Field, FieldError, FieldLabel } from '@/shared/ui/field'
+import { Input } from '@/shared/ui/input'
+import { SaveButton } from '@/shared/ui/save-button'
+import { signChange } from '@/device/changes'
+import type { DeviceKey } from '@/device/deviceKey'
+import { deviceWriteReason } from '@/device/deviceWriteFailure'
+import { labelOf, labelProblem, labelsApart, renameChangeFor, renamePlanOf, stillOldIn, type RenameOutcome } from '@/device/rename'
+import { useFailureHere } from '@/device/useFailureHere'
+import { Icon } from '@/icons/Icon'
+import { Fold } from '../parts/Section'
+import { Note, withoutRepeats, type NoteWords } from './Note'
+import '@/i18n/areas/devicesPage'
+import '@/i18n/areas/settingsSigners'
 
 /** No org took the new name: the field stays open with what was written, and says why. */
 class NowhereRenamed extends Error {}
@@ -39,30 +43,42 @@ export function RenameDevice({ device, list, ownKey }: Props) {
   const words = t.devicesPage.rename
   const about = completeOf(useRead(aboutQuery(useApi())))
   const [isEditing, setEditing] = useState(false)
-  const [told, setTold] = useState<readonly string[]>([]) /* stand-in-ok(device): what this save was told by the node, kept in this row */
+  const [told, setTold] = useState<readonly NoteWords[]>([]) /* stand-in-ok(device): what this save was told by the node, kept in this row */
+  const pencil = useRef<HTMLButtonElement>(null)
   if (about === undefined || !about.capabilities.includes('deviceRename')) return null
   // With no label asked for, every org that lists the device still gives "the old one": the plan says where this browser can sign at all.
   const plan = renamePlanOf(list, device.publicKey, ownKey.publicKey, '')
   const apart = labelsApart(plan)
   const canSign = plan.signedIn.length > 0
-  const notes = [...new Set([...told, ...(canSign ? [] : [words.notAddedIn(plan.unsignedIn.join(', '))]), ...(apart.length > 0 ? [words.apart(apart)] : [])])]
+  const notes = withoutRepeats([...told, ...(canSign ? [] : [{ what: words.notAddedIn(plan.unsignedIn.join(', ')) }]), ...(apart.length > 0 ? [{ what: words.apart(apart) }] : [])])
+  // It opens the field and never closes it: a press while the change is being signed would take away what the save says.
+  const open = (): void => {
+    if (isEditing) return
+    setTold([])
+    setEditing(true)
+  }
+  const close = (): void => {
+    setEditing(false)
+    pencil.current?.focus()
+  }
   return (
-    <div className="device-remove">
-      {isEditing ? (
-        <Editor device={device} list={list} ownKey={ownKey} onDone={(messages) => { setEditing(false); setTold(messages) }} onCancel={() => setEditing(false)} />
-      ) : canSign ? (
-        <button className="btn small" type="button" aria-label={words.buttonFor(device.label)} onClick={() => { setTold([]); setEditing(true) }}>
-          {words.button}
-        </button>
+    <>
+      {canSign ? (
+        <Button ref={pencil} className="signers-rename" type="button" variant="ghost" size="icon" aria-label={words.buttonFor(device.label)} aria-expanded={isEditing} aria-disabled={isEditing} onClick={open}>
+          <Icon name="edit" />
+        </Button>
       ) : null}
-      {notes.map((message) => (
-        <p key={message} className="muted device-remove-note">{message}</p>
+      <div className="signers-editor">
+        <Fold isOpen={isEditing}>{isEditing ? <Editor device={device} list={list} ownKey={ownKey} onDone={(said) => { close(); setTold(said) }} onCancel={close} /> : null}</Fold>
+      </div>
+      {notes.map((note) => (
+        <Note key={`${note.what}${note.more}`} note={note} />
       ))}
-    </div>
+    </>
   )
 }
 
-function Editor({ device, list, ownKey, onDone, onCancel }: Props & { onDone: (messages: readonly string[]) => void; onCancel: () => void }) {
+function Editor({ device, list, ownKey, onDone, onCancel }: Props & { onDone: (notes: readonly NoteWords[]) => void; onCancel: () => void }) {
   const { t } = useI18n()
   const words = t.devicesPage.rename
   const api = useApi()
@@ -106,10 +122,10 @@ function Editor({ device, list, ownKey, onDone, onCancel }: Props & { onDone: (m
       if (behind.length === 0) toast(words.renamed(label))
       else if (outcome.renamed.length > 0) toast(words.renamedIn(label, outcome.renamed.join(', ')))
       onDone([
-        ...(outcome.notSigned.length > 0 ? [words.notAddedIn(outcome.notSigned.join(', '))] : []),
-        ...(outcome.held.length > 0 ? [pendingWords] : []),
-        ...outcome.failed.map((one) => words.failedIn(one.org, one.message)),
-        ...(behind.length > 0 ? [words.stillOld(behind.join(', '))] : []),
+        ...(outcome.notSigned.length > 0 ? [{ what: words.notAddedIn(outcome.notSigned.join(', ')) }] : []),
+        ...(outcome.held.length > 0 ? [{ what: t.settingsSigners.renameWaits, more: pendingWords }] : []),
+        ...outcome.failed.map((one) => ({ what: words.failedIn(one.org, one.message), isTrouble: true })),
+        ...(behind.length > 0 ? [{ what: words.stillOld(behind.join(', ')) }] : []),
       ])
     },
     onMutate: () => sayProblem(undefined),
@@ -121,7 +137,7 @@ function Editor({ device, list, ownKey, onDone, onCancel }: Props & { onDone: (m
     if (problem === undefined && hasSomethingToSend && viewer !== undefined && !rename.isPending) rename.mutate()
   }
   return (
-    <form className="device-form" aria-label={words.formFor(device.label)} onSubmit={save}>
+    <form className="signers-form" aria-label={words.formFor(device.label)} onSubmit={save}>
       <Field data-invalid={problem !== undefined}>
         <FieldLabel htmlFor={id}>{words.field}</FieldLabel>
         <Input
@@ -141,7 +157,7 @@ function Editor({ device, list, ownKey, onDone, onCancel }: Props & { onDone: (m
         {problem === undefined ? null : <FieldError id={`${id}-problem`}>{words.problems[problem]}</FieldError>}
       </Field>
       {failure === undefined ? null : <FieldError>{failure}</FieldError>}
-      <div className="device-remove-actions">
+      <div className="signers-buttons">
         <SaveButton
           type="submit"
           status={rename.status}

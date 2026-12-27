@@ -1,6 +1,6 @@
-import { useI18n } from '../i18n'
-import type { QueuedCount } from './queuedCount'
-import '../i18n/areas/devicesPage'
+import { useI18n } from '@/i18n'
+import type { QueuedCount } from '@/device/queuedCount'
+import '@/i18n/areas/devicesPage'
 
 interface Props {
   count: QueuedCount

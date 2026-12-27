@@ -1,10 +1,10 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createApiClient } from '../api/client'
-import { renderApp } from '../test/render'
-import { createTestNode, TEST_DEVICE_ID } from '../test/testDevice'
-import { deviceKeyOf, generateKeyPair } from './deviceKey'
-import { deviceIdOf } from './fingerprint'
+import { createApiClient } from '@/api/client'
+import { renderApp } from '@/test/render'
+import { createTestNode, TEST_DEVICE_ID } from '@/test/testDevice'
+import { deviceKeyOf, generateKeyPair } from '@/device/deviceKey'
+import { deviceIdOf } from '@/device/fingerprint'
 
 const other = await deviceKeyOf(await generateKeyPair())
 const tablet = await deviceKeyOf(await generateKeyPair())

@@ -8,7 +8,7 @@ const WIDTHS = [375, 430] as const
 const ROUTES = [
   { path: '/desk', ready: '.inbox-card' },
   { path: '/org', ready: '.unit-tree [data-unit]' },
-  { path: '/devices', ready: '.pairing-code' },
+  { path: '/devices', ready: '.signers-card' },
 ] as const
 
 test.use({ hasTouch: true })

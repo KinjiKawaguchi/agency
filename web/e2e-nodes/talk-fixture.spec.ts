@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { askToBeAdded, askWithoutStatingCustody, startTalkingNode, type TestNode } from './harness'
+import { askToBeAdded, askWithoutStatingCustody, expectThisDeviceAdded, startTalkingNode, type TestNode } from './harness'
 
 // What the conversation runs stand on (#833): a real node whose team has an agent that takes messages, with the stand-in runtime answering
 // `message` and `conversation`, and a team left at the node's default, which takes messages from a phone's key alone. The run of a message and its
@@ -29,7 +29,7 @@ test('a device that states no custody is added at a terminal', async ({ page }) 
   const code = await askToBeAdded(page)
   expect(await node.approveDevice()).toContain(code)
   await page.reload()
-  await expect(page.getByText(/This device is added\./)).toBeVisible()
+  await expectThisDeviceAdded(page)
 })
 
 test('the org’s root key is kept in the node’s own configuration directory, which goes with the run', () => {

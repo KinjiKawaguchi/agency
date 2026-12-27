@@ -15,6 +15,4 @@ export const deviceCustody: Messages['deviceCustody'] = {
   },
   codeIsTheCheck: '確かめられるのはコードだけです。目の前にあり、画面にこのコードが出ているブラウザやアプリだけを承認してください。',
   holdsHere: (mine, theirs) => `ここで承認すると、組織の鍵のノードが署名するまで待ちます。このブラウザの鍵は「${mine}」として扱われ、「${theirs}」より下の順位です。`,
-  keptIn: (where) => `鍵の保管場所: 「${where}」`,
-  keptInUnstated: (where) => `鍵の保管場所: 「${where}」として扱う`,
 }

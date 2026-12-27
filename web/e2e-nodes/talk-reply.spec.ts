@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { askToBeAdded, startTalkingNode, type TestNode } from './harness'
+import { askToBeAdded, expectCustodyStated, expectThisDeviceAdded, startTalkingNode, type TestNode } from './harness'
 
 // An agent's reply against a real node (#2777): a browser that states its key is kept in `browser` is added by the root key, the team takes its
 // message, the agent answers, and the node counts the reply and takes its read mark for the account, so that every client of it sees the same.
@@ -54,7 +54,7 @@ async function expectCount(page: Page, expected: number): Promise<void> {
 
 test('a browser that states its custody is added once the root key’s passphrase is typed, and a wrong passphrase leaves it waiting', async () => {
   await page.goto(`${node.url}/devices`)
-  await expect(page.getByText(/This browser says its key is kept in “browser”/)).toBeVisible()
+  await expectCustodyStated(page)
   const code = await askToBeAdded(page)
   const approved = await node.approveDevice()
   expect(approved).toContain(code)
@@ -72,7 +72,7 @@ test('a browser that states its custody is added once the root key’s passphras
   expect(isAdded(), 'the device is added').toBe(true)
 
   await page.reload()
-  await expect(page.getByText(/This device is added\./)).toBeVisible()
+  await expectThisDeviceAdded(page)
 })
 
 test('the agent’s reply is counted in every client of the account, and reading it in one takes the count away in the other', async ({ browser }) => {

@@ -1,12 +1,12 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createApiClient } from '../api/client'
-import type { Custody } from '../api/clientApi'
-import { createMockNode } from '../mock/node'
-import { memoryKeyStore, refreshQueries, renderApp } from '../test/render'
-import { TEST_DEVICE, TEST_DEVICE_ID, testKeyStore } from '../test/testDevice'
-import { deviceKeyOf, generateKeyPair, type DeviceKey } from './deviceKey'
-import { deviceChangeCalls } from '../api/calls/deviceChanges'
+import { createApiClient } from '@/api/client'
+import type { Custody } from '@/api/clientApi'
+import { createMockNode } from '@/mock/node'
+import { memoryKeyStore, refreshQueries, renderApp } from '@/test/render'
+import { TEST_DEVICE, TEST_DEVICE_ID, testKeyStore } from '@/test/testDevice'
+import { deviceKeyOf, generateKeyPair, type DeviceKey } from '@/device/deviceKey'
+import { deviceChangeCalls } from '@/api/calls/deviceChanges'
 
 const handleOf = (node: ReturnType<typeof createMockNode>) => createApiClient((request) => node.handle(request))
 
@@ -100,7 +100,8 @@ describe('the approver sees how a request reached the node', () => {
     await otherDeviceAsks(node, 'Phone', 'hardware')
     renderApp({ path: '/devices', node, client: clientWithVia(node, via), keyStore: testKeyStore() })
     const card = await requestCard('Phone')
-    expect(card.getByText(sentence)).toBeInTheDocument()
+    // In view, not behind the ⓘ: it is weighed before the approval.
+    expect(card.getByText(sentence).closest('[data-slot=info-content]')).toBeNull()
     expect(card.getByText(/This device says its key is kept in “hardware”/)).toBeInTheDocument()
   })
 
@@ -123,7 +124,7 @@ describe('approving a request signs the custody it claimed, and no more', () => 
     expect(await screen.findByText('Tablet is added.')).toBeInTheDocument()
     expect((await handleOf(node).devices()).orgs[0]?.devices.find((one) => one.label === 'Tablet')?.custody).toBe('browser')
     await refreshQueries()
-    expect(screen.getAllByText('key kept in “browser”')).toHaveLength(2)
+    expect(screen.getAllByText('browser', { selector: 'dd' })).toHaveLength(2)
   })
 
   it('adds a request that says nothing without a custody', async () => {
@@ -186,12 +187,12 @@ describe('the list of devices says where each key is kept', () => {
   it('says it for a custody it knows, and for a device that states none as the node counts it', async () => {
     const node = nodeWithBrowser()
     renderApp({ path: '/devices', node, keyStore: testKeyStore() })
-    expect(await screen.findByText('key counts as kept in “file”')).toBeInTheDocument()
+    expect(await screen.findByText('counts as “file”')).toBeInTheDocument()
   })
 
   it('names a custody it has no word for as the node wrote it, with each hidden or reordering character as `?`', async () => {
     const node = nodeWithBrowser('browser')
     renderApp({ path: '/devices', node, client: clientWithCustody(node, `en${String.fromCharCode(0x202e)}clave`), keyStore: testKeyStore() })
-    expect(await screen.findByText('key kept in “en?clave”')).toBeInTheDocument()
+    expect(await screen.findByText('en?clave')).toBeInTheDocument()
   })
 })
