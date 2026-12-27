@@ -178,6 +178,10 @@ fn vectors_match_testdata() {
             ),
             ("viewTagWithParents", view_tag_with_parents_vector()),
             (
+                "viewTagWithParentState",
+                view_tag_with_parent_state_vector(),
+            ),
+            (
                 "agentUnitLimitsOptional",
                 agent_unit_limits_optional_vectors(&key, &org),
             ),
