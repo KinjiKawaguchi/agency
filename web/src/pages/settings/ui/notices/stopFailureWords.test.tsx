@@ -1,10 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createApiClient } from '../api/client'
-import { renderApp } from '../test/render'
-import { createTestNode } from '../test/testDevice'
+import { createApiClient } from '@/api/client'
+import { renderApp } from '@/test/render'
+import { createTestNode } from '@/test/testDevice'
 
-// What the card of where notices are sent says when the node did not stop them: its sentence, then what happened in the app's words by the status, and the node's
+// What the list of the devices that get notifications says when the node did not stop them: its sentence, then what happened in the app's words by the status, and the node's
 // own reason only where it refused for one (400, 409). A probe sentence of the node is on no screen otherwise: not in the text, an aria-label or a title.
 
 const PROBE = 'Only the owner of this team sets it.'
@@ -21,14 +21,10 @@ async function stop(answer: () => Response | Promise<Response>, locale: 'en' | '
   const client = createApiClient(async (request) => (isStop(request) ? answer() : node.handle(request)))
   renderApp({ path: '/settings?item=notices', node, client, enrolled: true, locale })
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: locale === 'ja' ? 'Old iPadへの通知を止める' : 'Stop notices to Old iPad' }))
-  const panel = within(await screen.findByRole('group', { name: locale === 'ja' ? 'Old iPadへの通知を止めますか?' : 'Stop notices to Old iPad?' }))
-  const button = panel.getByRole('button', { name: locale === 'ja' ? '通知を止める' : 'Stop notices' })
-  await waitFor(() => expect(button).toBeEnabled())
-  await user.click(button)
+  await user.click(await screen.findByRole('button', { name: locale === 'ja' ? 'Old iPadへの通知を止める' : 'Stop notifications to Old iPad' }))
 }
 
-describe('what the card says when notices could not be stopped', () => {
+describe('what is said when notifications could not be stopped', () => {
   it.each([
     ['no answer', () => Promise.reject(new TypeError(PROBE)), 'The node cannot be reached. Try again in a moment.'],
     ['403', () => json({ error: PROBE }, 403), 'The node does not allow this.'],
@@ -42,13 +38,13 @@ describe('what the card says when notices could not be stopped', () => {
     ['503', () => json({ error: PROBE }, 503), 'The node could not answer just now. Try again in a moment.'],
   ] as const)('says what the node answered in the app’s words (%s), and nothing of its own', async (_status, answer, words) => {
     await stop(answer)
-    expect(await screen.findByText(`Could not stop the notices. ${words}`)).toBeInTheDocument()
+    expect(await screen.findByText(`Could not stop the notifications. ${words}`)).toBeInTheDocument()
     expect(everythingSaid()).not.toContain(PROBE)
   })
 
   it.each([400, 409])('says the node’s reason, quoted, when it refused with a %s', async (status) => {
     await stop(() => json({ error: PROBE }, status))
-    expect(await screen.findByText(`Could not stop the notices. The node did not accept it: “${PROBE}”`)).toBeInTheDocument()
+    expect(await screen.findByText(`Could not stop the notifications. The node did not accept it: “${PROBE}”`)).toBeInTheDocument()
   })
 
   it('says it in Japanese, and the node’s English only as the quoted reason of a refusal', async () => {

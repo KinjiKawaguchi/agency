@@ -31,6 +31,7 @@ function Detail() {
 
 export const browsersRow: SettingsRow = {
   id: 'browsers',
+  icon: 'devices',
   group: 'security',
   title: (t) => t.settingsScreen.rows.browsers,
   about: (t) => t.settingsScreen.about.browsers,

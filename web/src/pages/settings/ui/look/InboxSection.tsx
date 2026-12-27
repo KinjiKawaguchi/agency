@@ -12,7 +12,7 @@ export function InboxSection() {
   const text = t.settingsLook
   const isOn = useConfirmBefore()
   return (
-    <Section title={text.inbox}>
+    <Section title={text.inbox} icon="inbox">
       <SwitchRow
         label={text.confirm.label}
         info={

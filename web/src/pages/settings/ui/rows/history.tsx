@@ -18,6 +18,7 @@ function Detail({ context }: { context: SettingsContext }) {
 
 export const historyRow: SettingsRow = {
   id: 'history',
+  icon: 'history',
   group: 'org',
   title: (t) => t.settingsScreen.rows.history,
   about: (t) => t.settingsScreen.about.history,

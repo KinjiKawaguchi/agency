@@ -7,7 +7,7 @@ import { createTestNode, TEST_DEVICE_ID } from '../test/testDevice'
 import { createMockNode } from '../mock/node'
 import { settledDeviceKey } from '../device/useDeviceKey'
 
-const TURN_ON = 'Turn on for a closed app'
+const theSwitch = () => screen.findByRole('switch', { name: 'Get notifications in this browser' })
 
 describe('a push subscription names the device of this browser', () => {
   let fake: FakeNotifications
@@ -21,9 +21,8 @@ describe('a push subscription names the device of this browser', () => {
     const node = createTestNode({ webPush: true, pushDevice: true })
     const user = userEvent.setup()
     renderApp({ path: '/settings?item=notices', node, enrolled: true, webPushBrowser: push.browser })
-    await user.click(await screen.findByRole('button', { name: TURN_ON }))
-    await screen.findByRole('button', { name: 'Turn off for a closed app' })
-    expect(node.pushSubscriptions()).toHaveLength(1)
+    await user.click(await theSwitch())
+    await waitFor(() => expect(node.pushSubscriptions()).toHaveLength(1))
     expect(node.pushSubscriptions()[0]).toMatchObject({ device: TEST_DEVICE_ID })
   })
 
@@ -32,9 +31,8 @@ describe('a push subscription names the device of this browser', () => {
     const node = createTestNode({ webPush: true })
     const user = userEvent.setup()
     renderApp({ path: '/settings?item=notices', node, enrolled: true, webPushBrowser: push.browser })
-    await user.click(await screen.findByRole('button', { name: TURN_ON }))
-    await screen.findByRole('button', { name: 'Turn off for a closed app' })
-    expect(node.pushSubscriptions()).toHaveLength(1)
+    await user.click(await theSwitch())
+    await waitFor(() => expect(node.pushSubscriptions()).toHaveLength(1))
     expect(node.pushSubscriptions()[0]).not.toHaveProperty('device')
   })
 
@@ -44,8 +42,8 @@ describe('a push subscription names the device of this browser', () => {
     const keyStore = memoryKeyStore()
     const user = userEvent.setup()
     renderApp({ path: '/settings?item=notices', node, keyStore, webPushBrowser: push.browser })
-    await user.click(await screen.findByRole('button', { name: TURN_ON }))
-    await screen.findByRole('button', { name: 'Turn off for a closed app' })
+    await user.click(await theSwitch())
+    await waitFor(() => expect(node.pushSubscriptions()).toHaveLength(1))
     expect(node.pushSubscriptions()[0]).not.toHaveProperty('device')
     const held = await settledDeviceKey(keyStore)
     if (held.status !== 'ready') throw new Error('no key')

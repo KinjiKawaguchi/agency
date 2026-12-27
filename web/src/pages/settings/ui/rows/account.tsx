@@ -57,6 +57,7 @@ function Detail() {
 
 export const accountRow: SettingsRow = {
   id: 'account',
+  icon: 'person',
   group: 'account',
   title: (t) => t.settingsScreen.rows.account,
   useOffer: alwaysOffered,

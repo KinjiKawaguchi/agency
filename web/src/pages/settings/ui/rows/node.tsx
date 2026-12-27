@@ -69,6 +69,7 @@ function Detail() {
 
 export const nodeRow: SettingsRow = {
   id: 'node',
+  icon: 'home',
   group: 'connections',
   title: (t) => t.settingsScreen.rows.node,
   about: (t) => t.settingsScreen.about.node,

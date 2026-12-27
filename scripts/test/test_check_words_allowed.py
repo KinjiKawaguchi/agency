@@ -1,6 +1,7 @@
-"""`scripts/check-words.sh` allows one phrase with a word the glossary refuses: デバイスに同期, the theme that follows the machine.
+"""`scripts/check-words.sh` allows two phrases with a word the glossary refuses: デバイスに同期, the theme that follows the machine, and 通知が有効なデバイス,
+the heading over the browsers and apps that get notifications.
 
-The owner chose the phrase on 2026-12-25 (docs/glossary.md, "Do not use"). The word alone, for what signs, is still refused. Each case runs a copy
+The owner chose both on 2026-12-25 (docs/glossary.md, "Do not use"). The word alone, for what signs, is still refused. Each case runs a copy
 of the script over one file of a tree of its own.
 """
 
@@ -27,13 +28,15 @@ def run_over(line: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(['bash', 'scripts/check-words.sh'], cwd=root, capture_output=True, text=True, check=False)
 
 
-class TheThemeThatFollowsTheMachine(unittest.TestCase):
-    def test_its_name_is_allowed(self) -> None:
-        done = run_over("auto: 'デバイスに同期',")
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+class ThePhrasesTheOwnerChose(unittest.TestCase):
+    def test_each_is_allowed(self) -> None:
+        for phrase in ('デバイスに同期', '通知が有効なデバイス'):
+            with self.subTest(phrase):
+                done = run_over(f"a: '{phrase}',")
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
     def test_the_word_is_refused_in_any_other_text(self) -> None:
-        for text in ('このデバイスを登録', 'デバイスと同期', '端末に同期', 'デバイスに同期（このデバイス）'):
+        for text in ('このデバイスを登録', 'デバイスと同期', '端末に同期', 'デバイスに同期（このデバイス）', '有効なデバイス'):
             with self.subTest(text):
                 done = run_over(f"a: '{text}',")
                 self.assertEqual(done.returncode, 1, done.stdout + done.stderr)

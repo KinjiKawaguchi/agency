@@ -40,6 +40,7 @@ function Detail({ context }: { context: SettingsContext }) {
 
 export const membersRow: SettingsRow = {
   id: 'members',
+  icon: 'people',
   group: 'org',
   title: (t) => t.settingsScreen.rows.members,
   about: (t) => t.settingsScreen.about.members,
