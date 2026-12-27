@@ -1,9 +1,8 @@
 /* The name of the open page of the organization, which opens the other pages where the main menu does not show them. */
 .org-page > .open-page { max-width: 800px; }
 .org-head { margin: -8px 0 12px; }
-.org-page-name { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -8px -10px; padding: 0 10px; border: 0; border-radius: var(--radius-control); background: none; color: var(--ink); font: inherit; font-size: var(--text-heading); font-weight: 700; text-align: left; }
+.org-page-name { margin: -8px; }
 .org-head > .org-page-name { margin-block: 0; }
-.org-page-name:hover, .org-page-name[aria-expanded='true'] { background: var(--hover); }
 .org-page-word { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .org-page-word > .icon { flex: none; width: 24px; height: 24px; }
 .org-page-name > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); transition: transform var(--time-change) var(--ease-move); }

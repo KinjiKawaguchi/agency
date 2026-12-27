@@ -74,15 +74,15 @@ describe('the browsers waiting to be approved', () => {
   it('are counted on their page’s row in the menu, as on the entry', async () => {
     renderApp({ path: '/settings', node: await waiting(), enrolled: true })
     const row = await screen.findByRole('link', { name: 'Browsers and apps that sign 1 waiting to be approved' })
-    expect(row.querySelector('.page-row-count')).toHaveTextContent('1')
-    expect(document.querySelectorAll('.page-row-count')).toHaveLength(1)
+    expect(row.querySelector('.page-row-mark')).toHaveTextContent('1')
+    expect(document.querySelectorAll('.page-row-mark')).toHaveLength(1)
   })
 
   it('are counted on its row in the list', async () => {
     foldMenu()
     renderApp({ path: '/settings', node: await waiting(), enrolled: true })
     const row = await screen.findByRole('button', { name: /^Browsers and apps that sign 1 waiting to be approved/ })
-    expect(row.querySelector('.page-row-count')).toHaveTextContent('1')
+    expect(row.querySelector('.page-row-mark')).toHaveTextContent('1')
   })
 
   it('are no number at all where none waits', async () => {
@@ -90,7 +90,7 @@ describe('the browsers waiting to be approved', () => {
     renderApp({ path: '/settings', enrolled: true })
     await screen.findByRole('button', { name: /^Browsers and apps that sign/ })
     await waitFor(() => expect(currentQueryClient().isFetching()).toBe(0))
-    expect(document.querySelector('.page-row-count')).toBeNull()
+    expect(document.querySelector('.page-row-mark')).toBeNull()
   })
 })
 
