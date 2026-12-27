@@ -5,8 +5,8 @@ import { defineConfig } from 'steiger'
 export default defineConfig([
   ...fsd.configs.recommended,
   {
-    // Each has a second user in a folder that is not a layer yet, which Steiger does not count: the talk writes drafts, and a unit's plugin draws an explanation. A line goes when that screen has moved.
-    files: ['./src/features/draft/**', './src/entities/explanation/**'],
+    // Each has a user in a folder that is not a layer yet, which Steiger does not count: the units offer "Talk to", and a unit's plugin draws an explanation. A line goes when that screen has moved.
+    files: ['./src/features/talk-to/**', './src/entities/explanation/**'],
     rules: { 'fsd/insignificant-slice': 'off' },
   },
 ])

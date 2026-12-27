@@ -18,9 +18,9 @@ export async function warmUnitPages(tabs?: readonly string[]): Promise<void> {
   await Promise.all([import('../units/UnitsPage'), import('../units/person/HeldTasks'), ...tabLoadersOf(TAB_VIEWS, tabs).map((load) => load())])
 }
 
-/** The talk page and a conversation. */
+/** What the talk page and a conversation draw. The page's index gives its pages lazily, so it is their parts that are imported here. */
 export async function warmTalkPages(): Promise<void> {
-  await Promise.all([import('../talk/TalkPage'), import('../talk/ConversationPage')])
+  await Promise.all([import('@/features/conversation-list'), import('@/features/conversation')])
 }
 
 /** The inbox. A file that draws the app at `/desk`, where it opens when no path is given, warms it. */

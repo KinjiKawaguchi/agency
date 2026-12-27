@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 import { lastAtOf, openItems } from '../entities/request'
 import { compareNewestFirst } from '../i18n/instant'
 import { useCapability } from '../reading/useCapability'
-import { useTalkAccess } from '../talk/useTalkAccess'
+import { useTalkAccess } from '@/entities/conversation'
 import { useTeams } from '../teams/useTeams'
 
 /** One thing that waits under an entry of the main menu, and the link that opens it. */

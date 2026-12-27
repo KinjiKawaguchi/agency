@@ -6,8 +6,7 @@ import { useDeviceKey } from '../device/useDeviceKey'
 import type { Reading } from '../reading/reading'
 import { useCapability } from '../reading/useCapability'
 import { useRead } from '../reading/useRead'
-import { talkEntryCount } from '../talk/entryCount'
-import { useTalkAccess } from '../talk/useTalkAccess'
+import { talkEntryCount, useTalkAccess } from '@/entities/conversation'
 import { countOfWaiting, type NavCount } from '../shared/lib/navCount'
 
 export interface EntryCounts {
