@@ -1,6 +1,6 @@
-import type { HistoryEntry } from '../api/clientApi'
-import { useI18n } from '../i18n'
-import '../i18n/areas/history'
+import type { HistoryEntry } from '@/api/clientApi'
+import { useI18n } from '@/i18n'
+import '@/i18n/areas/history'
 
 /** Whose key signed it, by what the node gave: an agent's key, a unit's key (a person's), or the root's or recovery key when it names neither. */
 const signerOf = (entry: HistoryEntry): 'agent' | 'unit' | 'root' => (entry.agent !== undefined ? 'agent' : entry.unit !== undefined ? 'unit' : 'root')

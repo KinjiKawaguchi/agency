@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import type { OrgParty } from '../api/clientApi'
-import { useI18n } from '../i18n'
-import '../i18n/areas/members'
+import type { OrgParty } from '@/api/clientApi'
+import { useI18n } from '@/i18n'
+import '@/i18n/areas/members'
 
 interface Props {
   parties: readonly OrgParty[]
