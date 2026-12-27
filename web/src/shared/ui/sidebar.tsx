@@ -1,10 +1,5 @@
 import * as React from "react"
-
-/**
- * Every page draws the sidebar before anything else, so this part brings no library with it: Base UI's useRender and cn would be a tenth of the first script.
- * Classes are joined as they are. Two that set the same thing do not replace each other here, so give it only classes for what it leaves open.
- */
-const cn = (...classes: (string | undefined)[]) => classes.filter(Boolean).join(" ")
+import { cn } from "./plain-cn"
 
 type SidebarContextProps = {
   state: "expanded" | "collapsed"
@@ -114,13 +109,14 @@ interface Place {
   slides: boolean
 }
 
-/** Where the open entry stands in the menu. It is read again whenever the menu changes its size. */
-function useMark() {
+/** Where the open row stands in the menu: the innermost one that is shown, so an entry when the sidebar is folded. It is read again whenever the menu changes its size. */
+function useMark(state: string) {
   const menu = React.useRef<HTMLUListElement>(null)
   const marked = React.useRef<HTMLElement>(undefined)
   const [place, setPlace] = React.useState<Place>()
   const read = React.useCallback(() => {
-    const open = menu.current?.querySelector<HTMLElement>("[data-slot=sidebar-menu-button][data-active]")
+    const inner = state === "collapsed" ? null : menu.current?.querySelector<HTMLElement>("[data-slot=sidebar-menu-sub-button][data-active]")
+    const open = inner ?? menu.current?.querySelector<HTMLElement>("[data-slot=sidebar-menu-button][data-active]")
     if (!menu.current || !open) {
       marked.current = undefined
       return setPlace(undefined)
@@ -136,7 +132,7 @@ function useMark() {
     }
     marked.current = open
     setPlace((now) => (now?.top === next.top && now.height === next.height && now.left === next.left && now.right === next.right ? now : next))
-  }, [])
+  }, [state])
   React.useLayoutEffect(read)
   React.useEffect(() => {
     const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(read)
@@ -152,7 +148,8 @@ function SidebarMenu({
   children,
   ...props
 }: React.ComponentProps<"ul">) {
-  const { menu, place } = useMark()
+  const { state } = useSidebar()
+  const { menu, place } = useMark(state)
 
   return (
     <ul
@@ -170,7 +167,7 @@ function SidebarMenu({
           data-slot="sidebar-menu-mark"
           data-slides={place.slides || undefined}
           style={{ top: place.top, left: place.left, right: place.right, "--mark-height": `${place.height}px` } as React.CSSProperties}
-          className="absolute -z-10 transition-[top,left,right] duration-(--time-change) ease-(--ease-move) not-data-slides:transition-none motion-reduce:transition-none max-md:h-0.5 max-md:bg-foreground md:h-(--mark-height) md:rounded-md md:bg-(--accent-soft)"
+          className="absolute -z-10 transition-[top,left,right,height] duration-(--time-change) ease-(--ease-move) not-data-slides:transition-none motion-reduce:transition-none max-md:h-0.5 max-md:bg-foreground md:h-(--mark-height) md:rounded-md md:bg-(--accent-soft)"
         />
       )}
       {children}
