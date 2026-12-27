@@ -221,6 +221,7 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
             agent_parties: join.parties_with_absent(),
             person_parties: join.without_clashing(crate::views::unshared_persons(person_parties)),
             rule_requests: rule_request_ids(node, org, &place.id),
+            held: BTreeMap::new(),
             view: crate::views::with_absent(view, join.absent),
             viewer,
             source: SnapshotSource::Local,
@@ -284,6 +285,7 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
         person_parties: join.without_clashing(crate::views::unshared_persons(person_parties)),
         // Never from the team's node: a replica has no place for it, so a node's rule requests never cross nodes.
         rule_requests: Vec::new(),
+        held: BTreeMap::new(),
         mine,
         view: crate::views::with_absent(view, join.absent),
         viewer,
@@ -382,14 +384,17 @@ pub fn submit_signed_decision(
         return Err(Error::bad_request("choiceLabel needs a choice"));
     }
     let account = caller.account(node);
-    result_of(keep_signed(
+    let (kind, target) = (input.envelope.body.kind, input.envelope.body.target.clone());
+    let result = result_of(keep_signed(
         node,
         &account,
         org,
         team,
         input.envelope,
         note,
-    )?)
+    )?)?;
+    crate::holds::answered(node, caller, org, team, kind, &target);
+    Ok(result)
 }
 
 /// A refusal by the team's node or runtime is a conflict: the client should re-read the team, because the

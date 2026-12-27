@@ -270,10 +270,14 @@ async fn waiting_in(
     };
     let label = team_label(definition, team);
     let requests = view.requests.iter();
-    Ok(requests
+    let waiting = requests
         .filter(|request| mine.contains(&request.id))
         .map(|request| waiting(org, team, &label, request, is_hidden))
-        .collect())
+        .collect();
+    let listed = &view.requests;
+    Ok(crate::holds::on_push(
+        node, &person.id, org, team, listed, waiting,
+    ))
 }
 
 /// Requests that are `person`'s to decide in a team on this node, by the same rule as `TeamSnapshot.mine`.
@@ -294,11 +298,14 @@ pub(crate) async fn waiting_in_hosted(
     };
     let mine = mine(&view, &reader);
     let label = team_label(definition, &hosted.team);
-    view.requests
+    let (org, team) = (&definition.org, &hosted.team);
+    let waiting = view
+        .requests
         .iter()
         .filter(|request| mine.contains(&request.id))
-        .map(|request| waiting(&definition.org, &hosted.team, &label, request, is_hidden))
-        .collect()
+        .map(|request| waiting(org, team, &label, request, is_hidden))
+        .collect();
+    crate::holds::on_push(node, person, org, team, &view.requests, waiting)
 }
 
 async fn waiting_for_owner(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {

@@ -7,6 +7,7 @@ use agency_core::activity::team_activity;
 use agency_core::client::{org_definition, submit_signed_decision, team_snapshot};
 use agency_core::effort::org_effort;
 use agency_core::evaluation::org_evaluation;
+use agency_core::holds;
 use agency_core::timeline::serve::team_timelines;
 use agency_core::usage::team_usage;
 use agency_core::{Error, ErrorKind};
@@ -67,10 +68,16 @@ async fn get_team(
     State(api): Shared,
     Extension(admitted): Extension<Admitted>,
     Path((org, team)): Path<(String, String)>,
+    Query(query): Query<HashMap<String, String>>,
 ) -> Response {
+    let is_apart = match query.get("holds").map(String::as_str) {
+        None => false,
+        Some("apart") => true,
+        Some(_) => return refuse(StatusCode::BAD_REQUEST, "holds must be apart"),
+    };
     let result = async {
         let (org, team) = (parse_id(&org)?, parse_id(&team)?);
-        match &admitted {
+        let snapshot = match &admitted {
             Admitted::Guest(guest) => {
                 agency_core::guest_reads::team_snapshot(&api.node, guest, &org, &team).await
             }
@@ -79,6 +86,10 @@ async fn get_team(
                 agency_core::ErrorKind::Forbidden,
                 "a claimant may not do this",
             )),
+        }?;
+        match is_apart {
+            true => holds::apart(&api.node, &caller_of(&admitted), &org, &team, snapshot),
+            false => Ok(snapshot),
         }
     };
     respond(result.await)

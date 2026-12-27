@@ -166,8 +166,9 @@ fn remove(
         Some(answered_by) => seats_for(node, &current.body, person, answered_by)?,
         None => Replacement::default(),
     };
-    // Read before the version is signed: a node that cannot read its guests or its push registrations removes nothing,
-    // instead of a member whose sign-in records or registrations stay behind.
+    // Read before the version is signed: a node that cannot read its holds, its guests or its push registrations removes
+    // nothing, instead of a member whose holds, sign-in records or registrations stay behind.
+    node.store().request_holds()?;
     let kept = Hosted {
         guests: node.store().guests()?,
         tokens: node.store().push_tokens()?,
@@ -273,8 +274,8 @@ struct Hosted {
     browsers: Vec<crate::web_push::WebSubscription>,
 }
 
-/// Drops the sign-in records, the list of requests told of and the push registrations this node kept for `member` of
-/// `org` as a guest, from what was read of them before the removal (`kept`). The records admit no one once the member
+/// Drops the holds of `member` of `org`, and the sign-in records, the list of requests told of and the push
+/// registrations this node kept for them as a guest, from what was read of those before the removal (`kept`). The records admit no one once the member
 /// is gone (`guests::admit`); dropping them keeps nothing of the person that is of no use.
 fn forget_hosted(node: &Node, org: &Id, member: &Id, kept: Hosted) -> Result<()> {
     for guest in &kept.guests {
@@ -287,6 +288,7 @@ fn forget_hosted(node: &Node, org: &Id, member: &Id, kept: Hosted) -> Result<()>
         org: org.clone(),
     };
     node.store().remove_guest_notified(&whose)?;
+    crate::holds::forget_member(node, org, member)?;
     let tokens: Vec<String> = kept
         .tokens
         .into_iter()

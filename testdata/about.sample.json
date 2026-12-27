@@ -70,6 +70,7 @@
     "pushDevice",
     "readAudience",
     "recoveryNode",
+    "requestHolds",
     "requestPages",
     "richRequests",
     "ruleActions",

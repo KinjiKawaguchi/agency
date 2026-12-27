@@ -82,6 +82,7 @@ pub fn forget(node: &Node, org: &Id) -> Result<Forgotten> {
     }
     let name = archive_name(node, org);
     confirm(node, &current, &name)?;
+    crate::holds::forget_org(node, org)?;
     let archive = node.store().archive_org(org, &name)?;
     node.update_config(|config| config.untrust(org))?;
     Ok(Forgotten {
