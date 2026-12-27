@@ -5,6 +5,9 @@ import { renderApp } from '@/test/render'
 import { watchForRelayListener } from '@/test/pageRelay'
 import { createTestNode } from '@/test/testDevice'
 import { FROM_RELAY, FROM_RELAY_ABOUT } from '@/entities/explanation'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 // A place picked in the page itself, where the page runs its scripts (the engine is taken as measured, and the relay's thread as apart): the header asks the relay for a pick, a place the relay names
 // is what the words are about, and the pick ends when the owner stops it or closes the box.

@@ -7,6 +7,9 @@ import { pile } from '../test/pile'
 import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { OUTBOX_STORAGE_KEY, loadOutbox } from './storage'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const PROPOSAL = 'Add a second frontend agent'
 const QUESTION = 'Which database should the app use in production?'

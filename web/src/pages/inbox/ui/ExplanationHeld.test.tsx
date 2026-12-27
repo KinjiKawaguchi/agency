@@ -2,6 +2,9 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { refreshQueries, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 // "A replaced explanation is shown before the owner signs" (protocol.md, "Rich requests"): the runtime may replace the explanation while a request is open, and the signature does
 // not cover what the owner read. While it is not the one the owner was shown, nothing sends; picking and typing stay; the first send after it is read is confirmed whatever the

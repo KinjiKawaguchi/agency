@@ -1,6 +1,9 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '../test/render'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const arrival = vi.hoisted(() => ({ fails: true }))
 vi.mock('./AccountMenu', () => ({

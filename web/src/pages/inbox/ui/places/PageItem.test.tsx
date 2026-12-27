@@ -6,6 +6,9 @@ import { watchForRelayListener } from '@/test/pageRelay'
 import { createTestNode } from '@/test/testDevice'
 import { FROM_RELAY, FROM_RELAY_ABOUT } from '@/entities/explanation'
 import { FakeRecognition, installRecognition } from '@/test/fakeRecognition'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 // An open request with a page (the owner's mock v3 of 12/15): the page fills the main pane under one header bar, whose two buttons open the drawer of the thread and the comments on the page's places, and
 // the menu to decide. A comment may be about a place, which its signed text names in its first line; what the page recommends is told as the page's and decides nothing. The relay is stood in for by

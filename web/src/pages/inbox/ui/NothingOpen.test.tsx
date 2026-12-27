@@ -2,6 +2,9 @@ import { screen } from '@testing-library/react'
 import { createApiClient } from '@/api/client'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 // "Open a request from the list." points at the list, so it is only there beside a list that has answered with a request. Beside an empty list, a list still being read or
 // a list that could not be read, the pane stays blank: the list says why. (The words are the web's catalog, which the desktop reads.)

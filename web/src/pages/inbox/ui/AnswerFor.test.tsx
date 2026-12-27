@@ -6,6 +6,9 @@ import { createTestNode } from '@/test/testDevice'
 import { teamOf, withRequestFor } from '@/test/views'
 import { toTeam } from '@/api/teams'
 import { openItems } from '@/entities/request'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const REQUEST = 'r-20261124-120000-e5f6'
 const TITLE = 'Should the nightly export include archived projects?'

@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { withRequestFor } from '@/test/views'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const PROPOSAL = 'Add a second frontend agent'
 const QUESTION = 'Which database should the app use in production?'

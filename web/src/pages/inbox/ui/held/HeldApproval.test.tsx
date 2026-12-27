@@ -4,6 +4,9 @@ import type { Custody } from '@/api/clientApi'
 import { createApiClient } from '@/api/client'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const AGO = new Date(Date.now() - 5 * 60_000).toISOString()
 /** A target taken off a unit: a change a browser may approve (the node's table, `rank_needed`). */

@@ -1,7 +1,9 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
-import { warmTalkPages } from '@/test/warmPages'
+import { warmInbox, warmTalkPages } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 beforeAll(warmTalkPages)
 

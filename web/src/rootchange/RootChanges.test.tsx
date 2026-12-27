@@ -10,6 +10,9 @@ import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { answerOf, rootChangesOf } from './changes'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const AGO = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
 const WAITING = [

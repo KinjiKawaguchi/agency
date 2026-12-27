@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { withRequestFor } from '@/test/views'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const REQUEST = 'r-20261124-120000-e5f6'
 const GIVEN_TITLE = 'Export \u202Earchived\u202C projects?'

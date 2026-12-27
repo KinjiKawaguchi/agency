@@ -4,6 +4,9 @@ import { createApiClient } from '@/api/client'
 import { settledDeviceKey } from '@/device/useDeviceKey'
 import { createMockNode } from '@/mock/node'
 import { memoryKeyStore, renderApp } from '@/test/render'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const box = (): HTMLElement => document.querySelector('.doc-cannot-sign') as HTMLElement
 const toBrowsers = '/settings?item=browsers#add-to-orgs'

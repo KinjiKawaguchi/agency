@@ -5,6 +5,9 @@ import { createMockNode } from '../mock/node'
 import { memoryKeyStore, renderApp } from '../test/render'
 import { settledDeviceKey } from './useDeviceKey'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const PROPOSAL = 'r-20261124-113000-c3d4'
 

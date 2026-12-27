@@ -7,6 +7,9 @@ import type { MockNode } from '@/mock/node'
 import { heldNode } from '@/test/heldNode'
 import { currentQueryClient, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 /** The node's sample parses as the generated type says: the stand-in answers as the protocol is written. */
 const SAMPLE: PluginList = sample.list as PluginList

@@ -1,5 +1,10 @@
 import { useI18n } from '@/i18n'
 import { IconButton } from '@/icons/IconButton'
+import { SIDEBARS, useSidebar } from '@/shared/sidebar'
+import { useMediaQuery } from '@/shared/useMediaQuery'
+
+/** Below this width the inbox is a list, and a request opened from it is a screen of its own. */
+export const PHONE = '(max-width: 719px)'
 
 const Bar = ({ width, height = 14 }: { width: string; height?: number }) => <span className="skeleton" style={{ width, height }} aria-hidden="true" />
 
@@ -18,27 +23,82 @@ function CardShape({ lines, sub }: { lines: readonly string[]; sub: string }) {
   )
 }
 
+/** A group of the list: its heading and its rows, which stand one under another with no space between. */
+function GroupShape({ label, cards }: { label: string; cards: ReadonlyArray<{ lines: readonly string[]; sub: string }> }) {
+  return (
+    <section>
+      <div className="inbox-group-shape">
+        <Bar width={label} />
+      </div>
+      <div>
+        {cards.map((card) => (
+          <CardShape key={card.sub} lines={card.lines} sub={card.sub} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** The list as this browser left it: folded to its column of numbers, or as wide as it was. A phone has the list as a screen of its own, which does not fold. */
+function useListShape() {
+  const list = useSidebar(SIDEBARS.inbox)
+  const isPhone = useMediaQuery(PHONE)
+  return { isPhone, isFolded: list.isHidden && !isPhone, width: list.width }
+}
+
 /**
- * What stands where the inbox will be while the teams are read: the words the page knows stay, and each value the node has not given is a bar. The shape
- * is the real one (the heading with its button to search, the groups of cards), and no count is drawn that was not given.
+ * What stands where the inbox's list will be while the teams are read: the words the page knows stay, and each value the node has not given is a bar. The shape
+ * is the real one (the heading with its buttons, a group's heading, the rows), so that nothing moves when the list takes its place, and no count is drawn that was
+ * not given. It also stands while the page itself is fetched, so it is in the first script. It is silent where the open request's shape beside it says that the
+ * requests are read.
  */
-export function InboxSkeleton() {
+export function InboxSkeleton({ isSilent = false }: { isSilent?: boolean }) {
   const { t } = useI18n()
   const text = t.desk.inbox
+  const { isPhone, isFolded } = useListShape()
   return (
-    <div role="status" aria-busy="true">
-      <span className="sr-only">{text.loading}</span>
-      <div className="inbox">
-        <header className="inbox-head">
-          <h1>{text.title}</h1>
-          <IconButton icon="search" label={text.sidebar.narrow} disabled />
-        </header>
-        <Bar width="30%" />
-        <CardShape lines={['88%', '52%']} sub="58%" />
-        <CardShape lines={['70%']} sub="46%" />
-        <Bar width="22%" />
-        <CardShape lines={['94%', '66%']} sub="52%" />
-      </div>
+    <div role={isSilent ? undefined : 'status'} aria-busy="true">
+      {isSilent ? null : <span className="sr-only">{text.loading}</span>}
+      {isFolded ? (
+        <div className="inbox is-folded">
+          <header className="inbox-head">
+            <h1 className="sr-only">{text.title}</h1>
+            <IconButton icon="open" label={text.sidebar.show} disabled />
+          </header>
+        </div>
+      ) : (
+        <div className="inbox">
+          <header className="inbox-head">
+            <h1>{text.title}</h1>
+            <IconButton icon="search" label={text.sidebar.narrow} disabled />
+            {isPhone ? null : <IconButton icon="dock" label={text.sidebar.hide} disabled />}
+          </header>
+          {/* The list's place for what narrows it holds nothing until it is opened, and takes the space around it all the same. */}
+          <div className="inbox-top" />
+          <GroupShape label="30%" cards={[{ lines: ['88%', '52%'], sub: '58%' }, { lines: ['70%'], sub: '46%' }]} />
+          <GroupShape label="22%" cards={[{ lines: ['94%', '66%'], sub: '52%' }]} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * The inbox's whole page before the viewer is known, or while its files come: the list as wide as it was left and the open request beside it, or on a phone the one
+ * of them that the address opens.
+ */
+export function InboxPageSkeleton({ selected }: { selected: string | undefined }) {
+  const { isPhone, isFolded, width } = useListShape()
+  const hasList = !isPhone || selected === undefined
+  const hasItem = !isPhone || selected !== undefined
+  return (
+    <div className="desk" data-screen={isPhone ? (hasList ? 'list' : 'detail') : undefined} data-list={isFolded ? 'hidden' : undefined}>
+      {hasList ? (
+        <div className="desk-pile" style={isPhone || isFolded ? undefined : { width }}>
+          <InboxSkeleton isSilent={hasItem} />
+        </div>
+      ) : null}
+      {hasItem ? <InboxItemSkeleton /> : null}
     </div>
   )
 }

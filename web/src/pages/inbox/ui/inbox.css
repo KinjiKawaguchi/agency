@@ -419,6 +419,20 @@ button.inbox-card:hover {
   pointer-events: none;
 }
 
+/* Where a group's heading will be, as tall as it is, before the group is known. */
+.inbox-group-shape {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  margin: 4px 2px 0;
+}
+
+@media (min-width: 720px) {
+  .inbox .inbox-group-shape {
+    margin-inline: 12px;
+  }
+}
+
 .inbox-nothing {
   display: flex;
   flex-direction: column;
