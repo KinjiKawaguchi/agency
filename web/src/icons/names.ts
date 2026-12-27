@@ -5,6 +5,7 @@ export const ICON_NAMES = [
   'search', 'filter', 'sort', 'add', 'close', 'back', 'open', 'more', 'send', 'mic', 'chat', 'inbox', 'org', 'settings',
   'edit', 'remove', 'refresh', 'copy', 'link', 'bell', 'check', 'lock', 'person', 'agent', 'clock', 'plug', 'key', 'key-revoked',
   'dock', 'float', 'minimize', 'up',
+  'display', 'devices', 'home', 'people', 'history', 'shield', 'info', 'leave', 'code', 'latency',
 ] as const
 export type IconName = (typeof ICON_NAMES)[number]
 

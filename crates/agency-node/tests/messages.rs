@@ -115,9 +115,15 @@ fn by_phone(alice: &Running, phone: &AccountKey, to: &str) -> Signed<Message> {
 }
 
 async fn send(alice: &Running, signed: Signed<Message>) -> Result<Accepted, ErrorKind> {
-    accept_message(&alice.node, &id("acme"), &id("app"), signed, agency_core::unseen::Asker::Federation)
-        .await
-        .map_err(|error| error.kind)
+    accept_message(
+        &alice.node,
+        &id("acme"),
+        &id("app"),
+        signed,
+        agency_core::unseen::Asker::Federation,
+    )
+    .await
+    .map_err(|error| error.kind)
 }
 
 #[tokio::test]
@@ -137,7 +143,11 @@ async fn the_owners_message_is_handed_to_the_runtime_and_kept_as_queued() {
         (handed[0].by.as_str(), handed[0].by_participant.as_str()),
         ("alice", "owner")
     );
-    let kept = alice.node.store().conversation(&id("acme"), &id("app")).unwrap();
+    let kept = alice
+        .node
+        .store()
+        .conversation(&id("acme"), &id("app"))
+        .unwrap();
     assert!(matches!(&kept[..], [record] if record.participant == "lead"
         && matches!(record.entry, RecordEntry::Message { state: MessageState::Queued, .. })));
 }
@@ -170,7 +180,9 @@ async fn another_members_device_cannot_sign_with_the_owners_account() {
     let (alice, memory, _) = ready().await;
     let bob = joined_bob(&alice).await;
     let bobs = AccountKey::generate();
-    add_device(&bob.node, "Bob's phone", &bobs.public(), None).await.unwrap();
+    add_device(&bob.node, "Bob's phone", &bobs.public(), None)
+        .await
+        .unwrap();
     let forged = written(
         &alice,
         &bobs,
@@ -287,15 +299,25 @@ async fn a_runtimes_refusal_is_final_and_kept_as_refused() {
         message: "\u{1b}[2J gone".into(),
     });
     let signed = by_phone(&alice, &phone, "lead");
-    let error = accept_message(&alice.node, &id("acme"), &id("app"), signed.clone(), agency_core::unseen::Asker::Federation)
-        .await
-        .unwrap_err();
+    let error = accept_message(
+        &alice.node,
+        &id("acme"),
+        &id("app"),
+        signed.clone(),
+        agency_core::unseen::Asker::Federation,
+    )
+    .await
+    .unwrap_err();
     assert_eq!(error.kind, ErrorKind::NotFound);
     assert_eq!(
         error.message, "no agent of this team takes messages at that target",
         "never the runtime's words"
     );
-    let kept = alice.node.store().conversation(&id("acme"), &id("app")).unwrap();
+    let kept = alice
+        .node
+        .store()
+        .conversation(&id("acme"), &id("app"))
+        .unwrap();
     assert!(matches!(&kept[..], [record] if matches!(&record.entry,
         RecordEntry::Message { state: MessageState::Refused, reason: Some(reason), .. } if !reason.contains('\u{1b}'))));
     assert_eq!(
@@ -315,12 +337,28 @@ async fn a_record_of_taken_messages_that_cannot_be_read_takes_no_copy_and_is_not
     let broken = "{ not a record of ids";
     std::fs::write(&path, broken).unwrap();
 
-    assert_eq!(send(&alice, signed.clone()).await, Err(ErrorKind::Unavailable), "a copy");
+    assert_eq!(
+        send(&alice, signed.clone()).await,
+        Err(ErrorKind::Unavailable),
+        "a copy"
+    );
     let other = by_phone(&alice, &phone, "lead");
-    assert_eq!(send(&alice, other.clone()).await, Err(ErrorKind::Unavailable), "a new one");
+    assert_eq!(
+        send(&alice, other.clone()).await,
+        Err(ErrorKind::Unavailable),
+        "a new one"
+    );
 
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
-    assert_eq!(memory.lock().unwrap().messages.len(), 1, "nothing was handed again");
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        broken,
+        "the file is as it was"
+    );
+    assert_eq!(
+        memory.lock().unwrap().messages.len(),
+        1,
+        "nothing was handed again"
+    );
     std::fs::write(&path, good).unwrap();
     assert_eq!(send(&alice, signed).await, Ok(Accepted::Duplicate));
     assert_eq!(send(&alice, other).await, Ok(Accepted::Applied));
@@ -339,10 +377,21 @@ async fn a_conversation_that_cannot_be_read_takes_no_message_and_is_not_written_
     std::fs::write(&path, broken).unwrap();
 
     let next = by_phone(&alice, &phone, "lead");
-    assert_eq!(send(&alice, next.clone()).await, Err(ErrorKind::Unavailable));
+    assert_eq!(
+        send(&alice, next.clone()).await,
+        Err(ErrorKind::Unavailable)
+    );
 
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
-    assert_eq!(memory.lock().unwrap().messages.len(), 1, "nothing was handed over");
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        broken,
+        "the file is as it was"
+    );
+    assert_eq!(
+        memory.lock().unwrap().messages.len(),
+        1,
+        "nothing was handed over"
+    );
     assert!(
         !alice.node.store().is_message_taken(&next.body.id).unwrap(),
         "the id is not taken for a message that was not kept"
@@ -363,11 +412,16 @@ async fn a_runtime_that_cannot_act_now_frees_the_slot_for_the_next_try() {
         send(&alice, signed.clone()).await,
         Err(ErrorKind::Unavailable)
     );
-    assert!(!alice.node.store().is_message_taken(&signed.body.id).unwrap());
+    assert!(!alice
+        .node
+        .store()
+        .is_message_taken(&signed.body.id)
+        .unwrap());
     assert!(alice
         .node
         .store()
-        .conversation(&id("acme"), &id("app")).unwrap()
+        .conversation(&id("acme"), &id("app"))
+        .unwrap()
         .is_empty());
     memory.lock().unwrap().refuses_message = None;
     assert_eq!(
@@ -385,9 +439,15 @@ async fn messages_sent_at_once_still_stop_at_the_hourly_limit() {
     for _ in 0..80 {
         let (signed, node) = (by_phone(&alice, &phone, "lead"), alice.node.clone());
         tasks.push(tokio::spawn(async move {
-            accept_message(&node, &id("acme"), &id("app"), signed, agency_core::unseen::Asker::Federation)
-                .await
-                .map_err(|error| error.kind)
+            accept_message(
+                &node,
+                &id("acme"),
+                &id("app"),
+                signed,
+                agency_core::unseen::Asker::Federation,
+            )
+            .await
+            .map_err(|error| error.kind)
         }));
     }
     for task in tasks {
@@ -409,9 +469,15 @@ async fn two_copies_sent_at_once_are_handed_over_once() {
         .map(|_| {
             let (signed, node) = (signed.clone(), alice.node.clone());
             tokio::spawn(async move {
-                accept_message(&node, &id("acme"), &id("app"), signed, agency_core::unseen::Asker::Federation)
-                    .await
-                    .map_err(|error| error.kind)
+                accept_message(
+                    &node,
+                    &id("acme"),
+                    &id("app"),
+                    signed,
+                    agency_core::unseen::Asker::Federation,
+                )
+                .await
+                .map_err(|error| error.kind)
             })
         })
         .collect();
@@ -425,9 +491,15 @@ async fn two_copies_sent_at_once_are_handed_over_once() {
 async fn a_message_for_another_team_than_where_it_was_sent_is_refused() {
     let (alice, _, phone) = ready().await;
     let signed = by_phone(&alice, &phone, "lead");
-    let error = accept_message(&alice.node, &id("acme"), &id("web"), signed, agency_core::unseen::Asker::Federation)
-        .await
-        .unwrap_err();
+    let error = accept_message(
+        &alice.node,
+        &id("acme"),
+        &id("web"),
+        signed,
+        agency_core::unseen::Asker::Federation,
+    )
+    .await
+    .unwrap_err();
     assert_eq!(error.kind, ErrorKind::BadRequest);
 }
 
@@ -463,7 +535,7 @@ async fn the_writer_is_never_told_the_runtimes_own_words() {
         &id("acme"),
         &id("app"),
         by_phone(&alice, &phone, "lead"),
-    agency_core::unseen::Asker::Federation,
+        agency_core::unseen::Asker::Federation,
     )
     .await
     .unwrap_err();
@@ -474,7 +546,7 @@ async fn the_writer_is_never_told_the_runtimes_own_words() {
         &id("acme"),
         &id("app"),
         by_phone(&alice, &phone, "lead"),
-    agency_core::unseen::Asker::Federation,
+        agency_core::unseen::Asker::Federation,
     )
     .await
     .unwrap_err();
@@ -493,9 +565,15 @@ async fn a_message_for_a_team_this_node_does_not_run_is_refused_like_an_unknown_
     let mut signed = by_phone(&alice, &phone, "lead");
     signed.body.team = id("web");
     let signed = Signed::sign(Kind::Message, signed.body, signed.signer, &phone).unwrap();
-    let error = accept_message(&alice.node, &id("acme"), &id("web"), signed, agency_core::unseen::Asker::Federation)
-        .await
-        .unwrap_err();
+    let error = accept_message(
+        &alice.node,
+        &id("acme"),
+        &id("web"),
+        signed,
+        agency_core::unseen::Asker::Federation,
+    )
+    .await
+    .unwrap_err();
     assert_eq!(error.kind, ErrorKind::NotFound);
     assert!(memory.lock().unwrap().messages.is_empty());
 }
@@ -577,20 +655,37 @@ async fn a_wrong_talk_setting_of_the_node_is_not_read_and_messages_stay_on() {
                 config.teams[0] = team.with_talk_custody(custody.clone());
             })
             .unwrap();
-        let definition = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body;
+        let definition = alice
+            .node
+            .store()
+            .load_org(&id("acme"))
+            .unwrap()
+            .unwrap()
+            .body;
         let hosted = alice.node.hosted(&id("acme"), &id("app")).unwrap();
-        assert!(hosted.talk_problem(None).unwrap().contains(wanted), "it is wrong");
-        assert_eq!(hosted.talk_problem(Some(&definition)), None, "and it is not read");
+        assert!(
+            hosted.talk_problem(None).unwrap().contains(wanted),
+            "it is wrong"
+        );
+        assert_eq!(
+            hosted.talk_problem(Some(&definition)),
+            None,
+            "and it is not read"
+        );
         let accepted = accept_message(
             &alice.node,
             &id("acme"),
             &id("app"),
             by_phone(&alice, &phone, "lead"),
-        agency_core::unseen::Asker::Federation,
+            agency_core::unseen::Asker::Federation,
         )
         .await
         .unwrap();
-        assert_eq!(accepted, Accepted::Applied, "the default lets the hardware write");
+        assert_eq!(
+            accepted,
+            Accepted::Applied,
+            "the default lets the hardware write"
+        );
         assert_eq!(memory.lock().unwrap().messages.len(), 1);
         let view = common::get(&alice, "/api/orgs/acme/teams/app/view")
             .send()
@@ -619,21 +714,45 @@ fn a_team_that_says_nothing_of_talk_takes_hardware_keys_only() {
 #[tokio::test]
 async fn a_team_that_moved_away_takes_no_message_for_its_agents() {
     let (alice, memory, phone) = ready().await;
-    alice.clock.advance(agency_proto::clock::Duration::minutes(1));
-    agency_core::orgs::move_team(&alice.node, &id("acme"), &id("app"), "http://127.0.0.1:9".into())
-        .unwrap();
+    alice
+        .clock
+        .advance(agency_proto::clock::Duration::minutes(1));
+    agency_core::orgs::move_team(
+        &alice.node,
+        &id("acme"),
+        &id("app"),
+        "http://127.0.0.1:9".into(),
+    )
+    .unwrap();
     let signed = by_phone(&alice, &phone, "lead");
-    let refused = accept_message(&alice.node, &id("acme"), &id("app"), signed, agency_core::unseen::Asker::Federation)
-        .await
-        .unwrap_err();
+    let refused = accept_message(
+        &alice.node,
+        &id("acme"),
+        &id("app"),
+        signed,
+        agency_core::unseen::Asker::Federation,
+    )
+    .await
+    .unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Conflict, "{refused:?}");
     assert_eq!(
         refused.code,
         Some(agency_proto::refusal::RefusalCode::TeamMovedAway)
     );
-    assert!(refused.message.contains("http://127.0.0.1:9"), "{refused:?}");
-    assert!(memory.lock().unwrap().messages.is_empty(), "nothing reached the runtime");
-    assert!(alice.node.store().conversation(&id("acme"), &id("app")).unwrap().is_empty());
+    assert!(
+        refused.message.contains("http://127.0.0.1:9"),
+        "{refused:?}"
+    );
+    assert!(
+        memory.lock().unwrap().messages.is_empty(),
+        "nothing reached the runtime"
+    );
+    assert!(alice
+        .node
+        .store()
+        .conversation(&id("acme"), &id("app"))
+        .unwrap()
+        .is_empty());
 }
 
 /// The team's node refuses a text over 4,000 characters before its id is taken or its runtime sees a word.
@@ -643,9 +762,20 @@ async fn the_team_node_refuses_a_text_over_the_limit_before_its_id_is_taken() {
     let mut body = by_phone(&alice, &phone, "lead").body;
     body.text = "a".repeat(4001);
     let signed = Signed::sign(Kind::Message, body, phone.public().device_id(), &phone).unwrap();
-    assert_eq!(send(&alice, signed.clone()).await, Err(ErrorKind::BadRequest));
-    assert!(!alice.node.store().is_message_taken(&signed.body.id).unwrap());
+    assert_eq!(
+        send(&alice, signed.clone()).await,
+        Err(ErrorKind::BadRequest)
+    );
+    assert!(!alice
+        .node
+        .store()
+        .is_message_taken(&signed.body.id)
+        .unwrap());
     assert!(memory.lock().unwrap().messages.is_empty());
-    let kept = alice.node.store().conversation(&id("acme"), &id("app")).unwrap();
+    let kept = alice
+        .node
+        .store()
+        .conversation(&id("acme"), &id("app"))
+        .unwrap();
     assert!(kept.is_empty(), "{kept:?}");
 }

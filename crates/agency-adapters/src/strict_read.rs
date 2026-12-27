@@ -6,6 +6,12 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
+/// The value that `text` is, or why there is none. The parser's own words are left out: they can quote what a file
+/// holds, and an error reaches answers and log lines. So is the line it gives, which it can take from those words.
+fn parsed<T: DeserializeOwned>(text: &str) -> std::result::Result<T, String> {
+    serde_json::from_str(text).map_err(|_| "it does not parse".to_owned())
+}
+
 /// Every `.json` file in `dir` whose name without the extension `is_wanted`, in name order: a folder holds files of
 /// other kinds beside the ones read, and those are not read at all, while a wanted file that cannot be read is an error. A
 /// folder that does not exist holds nothing. The error names the file or the folder by its own name and says what went
@@ -52,8 +58,7 @@ pub fn read_named_strict<T: DeserializeOwned>(
                 .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
             let text =
                 fs::read_to_string(path).map_err(|error| unreadable(&name, error.to_string()))?;
-            let value = serde_json::from_str(&text)
-                .map_err(|error| unreadable(&name, error.to_string()))?;
+            let value = parsed(&text).map_err(|why| unreadable(&name, why))?;
             let stem = path
                 .file_stem()
                 .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
@@ -85,9 +90,7 @@ pub fn read_one_strict<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
     match fs::read_to_string(path) {
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
         Err(error) => Err(unreadable(error.to_string())),
-        Ok(text) => serde_json::from_str(&text)
-            .map(Some)
-            .map_err(|error| unreadable(error.to_string())),
+        Ok(text) => parsed(&text).map(Some).map_err(unreadable),
     }
 }
 
@@ -172,6 +175,58 @@ mod tests {
             let error = read_lines_strict::<u32>(&path).unwrap_err().to_string();
             proptest::prop_assert!(error.contains(&format!("line {}", before.len() + 1)), "{error}");
             proptest::prop_assert!(!error.contains(&spoiled), "{error}");
+        }
+    }
+
+    /// What is said of `a.json` holding `text`, read as a `T`: on its own, and as a file of its folder.
+    fn said_of<T: DeserializeOwned + std::fmt::Debug>(text: &[u8]) -> [String; 2] {
+        let root = folder();
+        let path = root.path().join("a.json");
+        fs::write(&path, text).unwrap();
+        [
+            read_one_strict::<T>(&path).unwrap_err().message,
+            read_all_strict::<T>(root.path(), |_| true)
+                .unwrap_err()
+                .message
+                .replace(root.path().file_name().unwrap().to_str().unwrap(), "FOLDER"),
+        ]
+    }
+
+    proptest::proptest! {
+        /// Whatever a file holds, and wherever the parser meets it, the error is the same text: it names the file and says
+        /// that it does not parse.
+        #[test]
+        fn the_error_of_a_file_that_does_not_parse_is_the_same_whatever_the_file_holds(
+            word in "[a-z]{8,20}",
+            number in 0u32..10_000,
+        ) {
+            let value = format!("\"{word}\"");
+            let member = format!("{{\"{word}\": 1}}");
+            // The type refuses this one in words that end with it, and the parser reads a place out of such words.
+            let not_an_id = format!("\"{word} at line {number} column 1\"");
+            for said in [
+                said_of::<u32>(word.as_bytes()),
+                said_of::<u32>(value.as_bytes()),
+                said_of::<std::result::Result<u32, u32>>(value.as_bytes()),
+                said_of::<std::result::Result<u32, u32>>(member.as_bytes()),
+                said_of::<std::time::Duration>(member.as_bytes()),
+                said_of::<agency_proto::Id>(not_an_id.as_bytes()),
+            ] {
+                proptest::prop_assert_eq!(said, [
+                    "a.json of this node could not be read: it does not parse",
+                    "the FOLDER of this node could not be read: a.json: it does not parse",
+                ]);
+            }
+        }
+
+        /// The same for a file that is no text: nothing of what stands in front of the byte that is none is said.
+        #[test]
+        fn the_error_of_a_file_that_is_no_text_holds_nothing_of_it(word in "[a-z]{8,20}") {
+            for said in said_of::<u32>(&[word.as_bytes(), &[0xff]].concat()) {
+                proptest::prop_assert!(said.contains("a.json"), "{said}");
+                proptest::prop_assert!(said.contains("could not be read"), "{said}");
+                proptest::prop_assert!(!said.contains(&word), "{said}");
+            }
         }
     }
 

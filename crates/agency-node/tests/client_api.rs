@@ -199,7 +199,8 @@ async fn a_team_its_node_runs_no_more_answers_404_and_one_not_read_yet_503() {
     let replica = bob
         .node
         .store()
-        .load_replica(&id("acme"), &id("app")).unwrap()
+        .load_replica(&id("acme"), &id("app"))
+        .unwrap()
         .unwrap();
     assert!(replica.is_not_found, "{replica:?}");
     let (status, answer) = body(view().send().await.unwrap()).await;
@@ -699,12 +700,36 @@ async fn a_remote_teams_snapshot_lists_no_rule_requests_from_either_node() {
         }]
     });
     for running in [&alice, &bob] {
-        std::fs::write(running.data_dir().join("rule-breakings.json"), filed.to_string()).unwrap();
+        std::fs::write(
+            running.data_dir().join("rule-breakings.json"),
+            filed.to_string(),
+        )
+        .unwrap();
     }
-    let (_, own) = body(get(&alice, "/api/orgs/acme/teams/app/view").send().await.unwrap()).await;
-    assert_eq!(own["ruleRequests"], json!(["r-9"]), "the record is read on the team's node");
+    let (_, own) = body(
+        get(&alice, "/api/orgs/acme/teams/app/view")
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(
+        own["ruleRequests"],
+        json!(["r-9"]),
+        "the record is read on the team's node"
+    );
     refresh(&bob.node).await.unwrap();
-    let (status, snapshot) = body(get(&bob, "/api/orgs/acme/teams/app/view").send().await.unwrap()).await;
-    assert_eq!((status, snapshot["source"]["kind"].as_str()), (StatusCode::OK, Some("replica")), "{snapshot}");
+    let (status, snapshot) = body(
+        get(&bob, "/api/orgs/acme/teams/app/view")
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(
+        (status, snapshot["source"]["kind"].as_str()),
+        (StatusCode::OK, Some("replica")),
+        "{snapshot}"
+    );
     assert_eq!(snapshot.get("ruleRequests"), None, "{snapshot}");
 }

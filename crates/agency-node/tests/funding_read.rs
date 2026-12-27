@@ -322,7 +322,10 @@ async fn in_the_home_org_the_signed_readers_narrow_the_local_list_and_another_or
 
     // The home org names bob with his key: both lists have him.
     let bobs = bob.node.key().public().fingerprint();
-    sign_readers(&alice, vec![NodeFundingReader::new(id("bob"), bobs.clone())]);
+    sign_readers(
+        &alice,
+        vec![NodeFundingReader::new(id("bob"), bobs.clone())],
+    );
     assert_eq!(
         read(&alice, bob.node.key(), &id("bob"), "acme").await.0,
         StatusCode::OK
@@ -387,10 +390,21 @@ async fn a_home_org_the_node_keeps_no_definition_of_is_said_once_at_start() {
     use agency_core::own_node::warning_at_start;
     let (alice, _) = alice().await;
     let config = |home: &str| alice.node.config().with_home_org(Some(id(home)));
-    assert_eq!(warning_at_start(&alice.node.config(), alice.node.store()), None, "no homeOrg");
-    assert_eq!(warning_at_start(&config("acme"), alice.node.store()), None, "a kept home org");
+    assert_eq!(
+        warning_at_start(&alice.node.config(), alice.node.store()),
+        None,
+        "no homeOrg"
+    );
+    assert_eq!(
+        warning_at_start(&config("acme"), alice.node.store()),
+        None,
+        "a kept home org"
+    );
     let said = warning_at_start(&config("gone"), alice.node.store()).unwrap();
-    assert!(said.contains("homeOrg is gone") && said.contains("local funding readers"), "{said}");
+    assert!(
+        said.contains("homeOrg is gone") && said.contains("local funding readers"),
+        "{said}"
+    );
     let mut no_origin = config("acme");
     no_origin.url = "not an origin".into();
     let said = warning_at_start(&no_origin, alice.node.store()).unwrap();

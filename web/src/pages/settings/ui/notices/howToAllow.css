@@ -1,0 +1,21 @@
+/* Where the browser's own permission is changed. Standing still it shows the end: the panel open and the notices on. */
+.allow { display: block; width: 280px; max-width: 100%; }
+.allow-steps { display: block; margin: 10px 0 2px; padding-left: 1.5em; list-style: decimal; line-height: 1.7; }
+.allow-steps > span { display: list-item; }
+.allow-picture { position: relative; display: block; height: 136px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); font-size: 12px; user-select: none; }
+.allow-bar { box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 30px; margin: 8px; padding: 0 4px; border-radius: 999px; background: var(--hover); }
+.allow-bar > span, .allow-panel strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.allow-bar i { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); animation: allow-press 6s infinite; }
+.allow-bar .icon { width: 14px; height: 14px; }
+.allow-panel { position: absolute; top: 44px; left: 10px; box-sizing: border-box; display: grid; gap: 8px; width: 190px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg); box-shadow: var(--shadow-float); transform-origin: 12px 0; animation: allow-open 6s infinite; }
+.allow-panel > span { display: flex; align-items: center; gap: 8px; height: 26px; }
+.allow-panel .icon { width: 16px; height: 16px; }
+.allow-panel em { position: relative; width: 32px; height: 18px; margin-left: auto; border-radius: 999px; background: var(--ink); animation: allow-track 6s infinite; }
+.allow-panel em::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--bg); transform: translateX(14px); animation: allow-knob 6s infinite var(--ease-move); }
+.allow-pointer { position: absolute; top: 0; left: 0; width: 22px; height: 22px; opacity: 0; fill: var(--ink); stroke: var(--bg); stroke-width: 1.5; animation: allow-point 6s infinite var(--ease-move); }
+@keyframes allow-press { 0%, 17%, 23%, 100% { scale: 1; } 20% { scale: 0.82; } }
+@keyframes allow-open { 0%, 21% { opacity: 0; transform: scale(0.9); } 27%, 95% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes allow-track { 0%, 52% { background: var(--idle); } 56%, 100% { background: var(--ink); } }
+@keyframes allow-knob { 0%, 52% { transform: none; } 58%, 100% { transform: translateX(14px); } }
+@keyframes allow-point { 0% { opacity: 0; transform: translate(120px, 110px); } 5% { opacity: 1; } 16%, 28% { opacity: 1; transform: translate(20px, 20px); } 44%, 62% { opacity: 1; transform: translate(172px, 88px); } 70%, 100% { opacity: 0; transform: translate(172px, 88px); } }
+@media (prefers-reduced-motion: reduce) { .allow-bar i, .allow-panel, .allow-panel em, .allow-panel em::after, .allow-pointer { animation: none; } }

@@ -45,7 +45,10 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md). Who is trusted for wh
 cargo build --release
 cargo test
 cargo clippy --all-targets
+scripts/check-format.sh
 ```
+
+`scripts/check-format.sh` is the format check that CI runs; `scripts/check-format.sh --fix` formats the files. Run it beside `cargo fmt`, which does not reach a Rust file that only a macro declares, such as the test files of agency-node.
 
 ## Usage
 

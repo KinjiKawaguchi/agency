@@ -1,4 +1,4 @@
-import { deliveryOf, browserLabel, isMadeWith, isWebPushOffered, keyBytes, subscriptionInput, type BrowserSupport, type NodeTakes } from './webPush'
+import { deliveryOf, browserLabel, isMadeWith, isWebPushOffered, keyBytes, pushCompany, subscriptionInput, type BrowserSupport, type NodeTakes } from './webPush'
 
 const CHROME_MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
 const support = (overrides: Partial<BrowserSupport> = {}): BrowserSupport => ({ userAgent: CHROME_MAC, touchPoints: 0, isSecureContext: true, hasServiceWorker: true, hasPushManager: true, hasNotification: true, ...overrides })
@@ -34,6 +34,22 @@ describe('the node’s key', () => {
     expect(isMadeWith(Uint8Array.from([4, 1, 2]).buffer, key)).toBe(false)
     expect(isMadeWith(null, key)).toBe(false)
     expect(isMadeWith(undefined, key)).toBe(false)
+  })
+})
+
+describe('the company whose push service carries the notices', () => {
+  it.each([
+    ['https://fcm.googleapis.com/fcm/send/abc', 'Google'],
+    ['https://jmt17.google.com/fcm/send/abc', 'Google'],
+    ['https://updates.push.services.mozilla.com/wpush/v2/abc', 'Mozilla'],
+    ['https://wns2-par02p.notify.windows.com/w/?token=abc', 'Microsoft'],
+    ['https://web.push.apple.com/abc', 'Apple'],
+  ])('knows the service at %s', (endpoint, company) => {
+    expect(pushCompany(endpoint)).toBe(company)
+  })
+
+  it('names none for an address of another service, for one that only looks like a known one, and for what is no address', () => {
+    for (const endpoint of ['https://push.example/abc', 'https://fcm.googleapis.com.push.example/abc', 'https://notgoogle.com/abc', 'abc']) expect(pushCompany(endpoint), endpoint).toBeUndefined()
   })
 })
 

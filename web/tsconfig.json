@@ -18,5 +18,5 @@
     "paths": { "@/*": ["./src/*"] },
     "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"]
   },
-  "include": ["src", ".storybook", "mutation", "vite", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", ".storybook", "mutation", "vite", "vite.config.ts", "vitest.config.ts", "steiger.config.ts"]
 }

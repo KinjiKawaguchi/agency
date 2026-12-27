@@ -488,12 +488,10 @@ fn a_waiting_request_is_read_again_and_the_page_is_added_only_when_the_node_list
     page.node.lock().unwrap().lists_the_key = true;
     page.wait(6);
     let expected = public_key().device_id().to_string();
-    assert_eq!(
-        page.screen(),
-        Screen::Added {
-            device_id: expected
-        }
-    );
+    let Screen::Added { device_id, .. } = page.screen() else {
+        panic!("the node lists the key");
+    };
+    assert_eq!(device_id, expected);
     assert_eq!(page.added.load(Ordering::SeqCst), 1);
     assert!(page.is_drawn("pair-id"));
     let reads = page.node.lock().unwrap().reads;

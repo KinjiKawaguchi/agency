@@ -43,8 +43,18 @@ async fn ready() -> Running {
 fn name_owner(alice: &Running, team: &str, owner: &str) {
     alice.clock.advance(Duration::minutes(1));
     // The agent lead is app's: another team names no participant.
-    let named = if team == "app" { BTreeMap::from([(id("lead"), id("lead"))]) } else { BTreeMap::new() };
-    team_parties::set(&alice.node, &id("acme"), &id(team), Some((id(owner), named))).unwrap();
+    let named = if team == "app" {
+        BTreeMap::from([(id("lead"), id("lead"))])
+    } else {
+        BTreeMap::new()
+    };
+    team_parties::set(
+        &alice.node,
+        &id("acme"),
+        &id(team),
+        Some((id(owner), named)),
+    )
+    .unwrap();
 }
 
 fn place_ios(alice: &Running, node: &str) {
@@ -55,7 +65,11 @@ fn place_ios(alice: &Running, node: &str) {
 
 fn served(alice: &Running) -> Vec<String> {
     let served = alice.node.served_teams();
-    served.teams.iter().map(|team| team.team.to_string()).collect()
+    served
+        .teams
+        .iter()
+        .map(|team| team.team.to_string())
+        .collect()
 }
 
 #[tokio::test]
@@ -66,7 +80,11 @@ async fn a_team_placed_here_with_no_entry_is_served_with_the_default_runtime_fro
     place_ios(&alice, &alice.url());
     let waiting = alice.node.served_teams().unserved;
     assert_eq!(waiting.len(), 1);
-    assert_eq!(waiting[0].why, Why::NoOwner, "the definition names no owner for it yet");
+    assert_eq!(
+        waiting[0].why,
+        Why::NoOwner,
+        "the definition names no owner for it yet"
+    );
     name_owner(&alice, "ios", "carol");
     let ios = alice.node.hosted(&id("acme"), &id("ios")).unwrap();
     assert_eq!(ios.owner, id("carol"));
@@ -78,8 +96,15 @@ async fn a_team_placed_here_with_no_entry_is_served_with_the_default_runtime_fro
         "the pass after the version says so once"
     );
     assert!(alice.node.apply_served_teams().is_empty());
-    let view = get(&alice, "/api/orgs/acme/teams/ios/view").send().await.unwrap();
-    assert_eq!(view.status(), 200, "served over the Client API with no restart");
+    let view = get(&alice, "/api/orgs/acme/teams/ios/view")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(
+        view.status(),
+        200,
+        "served over the Client API with no restart"
+    );
 }
 
 /// What `Node::hosted_teams` lists: app, which `config.json` has an entry for and the definition places here too, once,
@@ -110,7 +135,10 @@ async fn a_team_with_no_runtime_to_run_it_is_not_served_and_status_says_why() {
     assert_eq!(served(&alice), ["app"], "app has an entry of its own");
     let unserved = alice.node.served_teams().unserved;
     assert_eq!(unserved[0].why, Why::NoRuntime);
-    let output = common::agency_in(&alice.data_dir()).arg("status").output().unwrap();
+    let output = common::agency_in(&alice.data_dir())
+        .arg("status")
+        .output()
+        .unwrap();
     let status = String::from_utf8_lossy(&output.stdout);
     assert!(status.contains(&unserved[0].line()), "{status}");
 }
@@ -129,7 +157,11 @@ async fn moving_a_team_away_stops_serving_it_keeps_what_it_stored_and_moving_it_
         ["team acme/app is no longer served on this node"]
     );
     assert_eq!(
-        alice.node.team_moved_to(&id("acme"), &id("app")).unwrap().as_deref(),
+        alice
+            .node
+            .team_moved_to(&id("acme"), &id("app"))
+            .unwrap()
+            .as_deref(),
         Some(ELSEWHERE),
         "its decisions are refused with where it went"
     );
@@ -137,7 +169,10 @@ async fn moving_a_team_away_stops_serving_it_keeps_what_it_stored_and_moving_it_
     alice.clock.advance(Duration::minutes(1));
     orgs::move_team(&alice.node, &id("acme"), &id("app"), alice.url()).unwrap();
     assert!(alice.node.hosted(&id("acme"), &id("app")).is_some());
-    assert_eq!(alice.node.apply_served_teams(), ["team acme/app is served on this node"]);
+    assert_eq!(
+        alice.node.apply_served_teams(),
+        ["team acme/app is served on this node"]
+    );
 }
 
 #[tokio::test]
@@ -157,7 +192,10 @@ async fn a_new_owner_applies_at_the_next_read_and_config_json_changes_none_of_it
     let alice = ready().await;
     let _ = alice.node.apply_served_teams();
     name_owner(&alice, "app", "alice");
-    assert_eq!(alice.node.hosted(&id("acme"), &id("app")).unwrap().owner, id("alice"));
+    assert_eq!(
+        alice.node.hosted(&id("acme"), &id("app")).unwrap().owner,
+        id("alice")
+    );
     assert_eq!(
         alice.node.apply_served_teams(),
         ["team acme/app is served with the settings of the org's definition it holds now"]
@@ -166,7 +204,10 @@ async fn a_new_owner_applies_at_the_next_read_and_config_json_changes_none_of_it
         .node
         .update_config(|config| config.teams[0].owner = id("bob"))
         .unwrap();
-    assert_eq!(alice.node.hosted(&id("acme"), &id("app")).unwrap().owner, id("alice"));
+    assert_eq!(
+        alice.node.hosted(&id("acme"), &id("app")).unwrap().owner,
+        id("alice")
+    );
 }
 
 /// What the node keeps of the teams it runs (docs/data.md): their decision record, conversations and applied ids.
@@ -201,7 +242,8 @@ fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
 fn name_runtime(alice: &Running, name: &str) {
     alice.clock.advance(Duration::minutes(1));
     let origin = agency_proto::client::home_node_origin(&alice.node.config().url).unwrap();
-    let entry = agency_proto::org_nodes::OrgNode::new(origin, "Alice's").with_runtime(Some(name.to_owned()));
+    let entry = agency_proto::org_nodes::OrgNode::new(origin, "Alice's")
+        .with_runtime(Some(name.to_owned()));
     orgs::amend(&alice.node, &id("acme"), |body| {
         *body = body.clone().with_nodes(vec![entry]);
         Ok(())
@@ -229,12 +271,22 @@ async fn a_team_placed_here_with_no_entry_runs_with_the_runtime_its_home_org_nam
         .unwrap();
     name_runtime(&alice, "scrum-harness");
     let ios = alice.node.hosted(&id("acme"), &id("ios")).unwrap();
-    assert_eq!(ios.runtime.command, ["/srv/scrum", "acme/ios"], "the named runtime, not the default");
+    assert_eq!(
+        ios.runtime.command,
+        ["/srv/scrum", "acme/ios"],
+        "the named runtime, not the default"
+    );
 
     name_runtime(&alice, "codex-runner");
-    assert!(alice.node.hosted(&id("acme"), &id("ios")).is_none(), "no command for the name: not run with another");
+    assert!(
+        alice.node.hosted(&id("acme"), &id("ios")).is_none(),
+        "no command for the name: not run with another"
+    );
     let unserved = alice.node.served_teams().unserved;
-    assert_eq!(unserved[0].why, Why::NamedRuntimeMissing("codex-runner".into()));
+    assert_eq!(
+        unserved[0].why,
+        Why::NamedRuntimeMissing("codex-runner".into())
+    );
     assert_eq!(served(&alice), ["app"], "app keeps its own entry's command");
 }
 
@@ -269,9 +321,17 @@ async fn a_home_org_that_cannot_be_read_runs_no_team_with_the_default_runtime() 
         .update_config(|config| config.home_org = Some(id("base")))
         .unwrap();
     let ios = alice.node.hosted(&id("acme"), &id("ios")).unwrap();
-    assert_eq!(ios.runtime.command, ["/srv/scrum", "acme/ios"], "the control: the home org's runtime");
+    assert_eq!(
+        ios.runtime.command,
+        ["/srv/scrum", "acme/ios"],
+        "the control: the home org's runtime"
+    );
 
-    std::fs::write(alice.data_dir().join("orgs").join("base.json"), b"{ not a definition").unwrap();
+    std::fs::write(
+        alice.data_dir().join("orgs").join("base.json"),
+        b"{ not a definition",
+    )
+    .unwrap();
     assert!(
         alice.node.hosted(&id("acme"), &id("ios")).is_none(),
         "not served while what the home org names is not known"
@@ -281,7 +341,8 @@ async fn a_home_org_that_cannot_be_read_runs_no_team_with_the_default_runtime() 
     assert_eq!(ios.why, Why::HomeNotRead);
     let runs = alice.node.served_teams().teams;
     assert!(
-        runs.iter().all(|team| team.runtime.command != ["/srv/harness", "runtime"]),
+        runs.iter()
+            .all(|team| team.runtime.command != ["/srv/harness", "runtime"]),
         "no team runs with the default command in its place: {runs:?}"
     );
     assert_eq!(served(&alice), ["app"], "app keeps its own entry's command");

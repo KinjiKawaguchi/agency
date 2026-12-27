@@ -8,7 +8,7 @@ use crate::talk::{PostMessage, TalkReady, TalkSigning};
 use agency_proto::{Id, PublicKey, conversation_answers::SignedMessageInput};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use desktop_client::talk::MessageAnswer;
-use desktop_decide::{Outcome, Provider, SignRequest};
+use desktop_decide::{Listing, Outcome, Provider, SignRequest};
 use desktop_pairing::Failure;
 use p256::ecdsa::{Signature, SigningKey, signature::hazmat::PrehashSigner};
 use std::sync::{Mutex, atomic::AtomicBool};
@@ -60,7 +60,7 @@ fn agent_of_second() -> Agent {
 }
 
 /// The key that the page gives up the `turn`th time it is asked for one: each time another.
-fn key_of(turn: usize) -> (SigningKey, PublicKey) {
+pub(super) fn key_of(turn: usize) -> (SigningKey, PublicKey) {
     let key = SigningKey::from_slice(&[u8::try_from(turn).unwrap(); 32]).unwrap();
     let point = key.verifying_key().to_sec1_point(false);
     let public =
@@ -170,6 +170,7 @@ fn open_answering(
 fn added() -> Screen {
     Screen::Added {
         device_id: "d-1".to_owned(),
+        listing: Listing::default(),
     }
 }
 
@@ -187,7 +188,7 @@ impl Harness<'_> {
     }
 
     /// The device whose key the decide box signs with.
-    fn device(&mut self) -> Option<Id> {
+    pub(super) fn device(&mut self) -> Option<Id> {
         match self.inbox_signing() {
             Signing::Ready(ready) => Some(ready.signer.device),
             _ => None,

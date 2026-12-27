@@ -39,7 +39,8 @@ async fn kept(alice: &Running) -> agency_core::views::Replica {
     alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web")).unwrap()
+        .load_replica(&id("acme"), &id("web"))
+        .unwrap()
         .unwrap()
 }
 
@@ -56,7 +57,10 @@ async fn the_owners_home_node_learns_that_the_team_takes_hardware_keys_only_by_d
 /// or a wrong one, says the default.
 #[tokio::test]
 async fn a_teams_own_talk_setting_is_not_what_it_says_it_takes() {
-    for own in [vec![Custody::Hardware, Custody::Browser], vec![Custody::File]] {
+    for own in [
+        vec![Custody::Hardware, Custody::Browser],
+        vec![Custody::File],
+    ] {
         let (alice, _bob) = web_on_bob(Some(own.clone())).await;
         let replica = kept(&alice).await;
         assert!(replica.may_message, "{own:?}");

@@ -19,15 +19,24 @@ fn write_aged(path: &std::path::Path, age: Duration, now: SystemTime) {
 }
 
 #[tokio::test]
-async fn the_node_deletes_the_refused_parcels_past_30_days_by_its_own_clock_and_keeps_everything_else() {
+async fn the_node_deletes_the_refused_parcels_past_30_days_by_its_own_clock_and_keeps_everything_else(
+) {
     let (alice, _) = alice().await;
     let now = SystemTime::from(alice.node.now());
     let day = Duration::from_secs(24 * 3600);
     let limit = day * REFUSED_KEEP_DAYS;
     assert_eq!(REFUSED_KEEP_DAYS, 30);
     let root = alice.data_dir();
-    write_aged(&root.join("refused/inside.json"), limit - Duration::from_secs(1), now);
-    write_aged(&root.join("refused/past.json"), limit + Duration::from_secs(1), now);
+    write_aged(
+        &root.join("refused/inside.json"),
+        limit - Duration::from_secs(1),
+        now,
+    );
+    write_aged(
+        &root.join("refused/past.json"),
+        limit + Duration::from_secs(1),
+        now,
+    );
     write_aged(&root.join("outbox/waiting.json"), limit * 10, now);
     assert!(clock::parse(&alice.node.now_text()).is_some());
 
@@ -35,7 +44,10 @@ async fn the_node_deletes_the_refused_parcels_past_30_days_by_its_own_clock_and_
 
     assert!(root.join("refused/inside.json").exists());
     assert!(!root.join("refused/past.json").exists());
-    assert!(root.join("outbox/waiting.json").exists(), "the outbox is not pruned");
+    assert!(
+        root.join("outbox/waiting.json").exists(),
+        "the outbox is not pruned"
+    );
 }
 
 #[tokio::test]

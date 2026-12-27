@@ -4,7 +4,9 @@ mod common;
 
 use agency_core::devices::change_log::{held_line, refused_line, EVENT};
 use agency_core::devices::submit_device_change;
-use agency_proto::{AccountKey, Custody, Device, DeviceChange, DeviceOp, Id, Kind, Signed, Timestamp};
+use agency_proto::{
+    AccountKey, Custody, Device, DeviceChange, DeviceOp, Id, Kind, Signed, Timestamp,
+};
 use common::{alice, device, id, Running};
 use proptest::prelude::*;
 use serde_json::{json, Value};
@@ -25,7 +27,12 @@ fn now(running: &Running) -> Timestamp {
 }
 
 fn add(running: &Running, key: &AccountKey, custody: Option<Custody>) -> DeviceOp {
-    let device = Device::new(key.public().device_id(), "Laptop".into(), key.public(), now(running));
+    let device = Device::new(
+        key.public().device_id(),
+        "Laptop".into(),
+        key.public(),
+        now(running),
+    );
     DeviceOp::Add {
         device: Box::new(custody.map_or(device.clone(), |custody| device.with_custody(custody))),
     }
@@ -52,7 +59,10 @@ fn expected_refusal(change: &Signed<DeviceChange>, reason: &str) -> String {
         DeviceOp::Remove { device } => ("a removal", device.to_string()),
         DeviceOp::Rename { device, .. } => ("a rename", device.to_string()),
     };
-    let named = format!("{op} of device {device} for alice in acme, signed by {}", change.signer);
+    let named = format!(
+        "{op} of device {device} for alice in acme, signed by {}",
+        change.signer
+    );
     refused_line(&named, reason)
 }
 
@@ -60,11 +70,17 @@ fn expected_refusal(change: &Signed<DeviceChange>, reason: &str) -> String {
 /// warn line for it, in the words the client got.
 async fn refused_for(alice: &Running, change: Signed<DeviceChange>, cause: &str) {
     let before = lines(alice, "warn").len();
-    let error = submit_device_change(&alice.node, change.clone()).await.unwrap_err();
+    let error = submit_device_change(&alice.node, change.clone())
+        .await
+        .unwrap_err();
     assert!(error.message.contains(cause), "{cause}: {error:?}");
     let written = lines(alice, "warn");
     assert_eq!(written.len(), before + 1, "{cause}: one line: {written:?}");
-    assert_eq!(written[before], expected_refusal(&change, &error.message), "{cause}");
+    assert_eq!(
+        written[before],
+        expected_refusal(&change, &error.message),
+        "{cause}"
+    );
 }
 
 #[tokio::test]
@@ -72,29 +88,91 @@ async fn each_refusal_of_check_device_change_writes_one_line_with_its_reason() {
     let (alice, _) = alice().await;
     let (stranger, laptop) = (AccountKey::generate(), AccountKey::generate());
     let first = change(&alice, add(&alice, &laptop, None));
-    refused_for(&alice, signed(first, stranger.public().device_id(), &stranger), "adds their first device with their account key").await;
+    refused_for(
+        &alice,
+        signed(first, stranger.public().device_id(), &stranger),
+        "adds their first device with their account key",
+    )
+    .await;
 
     let phone = device(&alice).await;
     let by_phone = |change: DeviceChange| signed(change, phone.public().device_id(), &phone);
-    let by_stranger = signed(change(&alice, add(&alice, &laptop, None)), stranger.public().device_id(), &stranger);
-    refused_for(&alice, by_stranger, "not signed by one of the person's devices").await;
-    let forged = signed(change(&alice, add(&alice, &laptop, None)), phone.public().device_id(), &stranger);
-    refused_for(&alice, forged, "the signature of the device change does not match").await;
+    let by_stranger = signed(
+        change(&alice, add(&alice, &laptop, None)),
+        stranger.public().device_id(),
+        &stranger,
+    );
+    refused_for(
+        &alice,
+        by_stranger,
+        "not signed by one of the person's devices",
+    )
+    .await;
+    let forged = signed(
+        change(&alice, add(&alice, &laptop, None)),
+        phone.public().device_id(),
+        &stranger,
+    );
+    refused_for(
+        &alice,
+        forged,
+        "the signature of the device change does not match",
+    )
+    .await;
     let mut stale = change(&alice, add(&alice, &laptop, None));
     stale.at = Timestamp::parse("2020-01-01T00:00:00Z").unwrap();
     refused_for(&alice, by_phone(stale), "too old or too far ahead").await;
-    let misnamed = Device::new(id("not-its-code"), "Laptop".into(), laptop.public(), now(&alice));
-    let misnamed = DeviceOp::Add { device: Box::new(misnamed) };
-    refused_for(&alice, by_phone(change(&alice, misnamed)), "not its key's pairing code").await;
-    let unknown = DeviceOp::Remove { device: id("no-such-device") };
-    refused_for(&alice, by_phone(change(&alice, unknown)), "no device no-such-device").await;
+    let misnamed = Device::new(
+        id("not-its-code"),
+        "Laptop".into(),
+        laptop.public(),
+        now(&alice),
+    );
+    let misnamed = DeviceOp::Add {
+        device: Box::new(misnamed),
+    };
+    refused_for(
+        &alice,
+        by_phone(change(&alice, misnamed)),
+        "not its key's pairing code",
+    )
+    .await;
+    let unknown = DeviceOp::Remove {
+        device: id("no-such-device"),
+    };
+    refused_for(
+        &alice,
+        by_phone(change(&alice, unknown)),
+        "no device no-such-device",
+    )
+    .await;
     // A rename's line names the device by its id alone, never the label it was given.
-    let unknown = DeviceOp::Rename { device: id("no-such-device"), label: "Work laptop".into() };
+    let unknown = DeviceOp::Rename {
+        device: id("no-such-device"),
+        label: "Work laptop".into(),
+    };
     refused_for(&alice, by_phone(change(&alice, unknown)), "no-such-device").await;
-    assert!(lines(&alice, "warn").iter().all(|line| !line.contains("Work laptop")), "no label in a line");
-    refused_for(&alice, by_phone(change(&alice, add(&alice, &phone, None))), "key").await;
-    let unnamed = Device::new(laptop.public().device_id(), String::new(), laptop.public(), now(&alice));
-    let unnamed = DeviceOp::Add { device: Box::new(unnamed) };
+    assert!(
+        lines(&alice, "warn")
+            .iter()
+            .all(|line| !line.contains("Work laptop")),
+        "no label in a line"
+    );
+    refused_for(
+        &alice,
+        by_phone(change(&alice, add(&alice, &phone, None))),
+        "key",
+    )
+    .await;
+    let unnamed = Device::new(
+        laptop.public().device_id(),
+        String::new(),
+        laptop.public(),
+        now(&alice),
+    );
+    let unnamed = DeviceOp::Add {
+        device: Box::new(unnamed),
+    };
     refused_for(&alice, by_phone(change(&alice, unnamed)), "label").await;
 }
 
@@ -147,9 +225,21 @@ async fn a_peers_signed_change_refused_on_the_root_writes_its_line() {
 async fn a_refused_approval_of_a_first_device_writes_its_line() {
     let (alice, _) = alice().await;
     let phone = device(&alice).await;
-    let approval = signed(change(&alice, add(&alice, &AccountKey::generate(), Some(Custody::Browser))), phone.public().device_id(), &phone);
-    let error = agency_core::devices::approve_first_device(&alice.node, approval.clone()).await.unwrap_err();
-    assert_eq!(lines(&alice, "warn"), [expected_refusal(&approval, &error.message)]);
+    let approval = signed(
+        change(
+            &alice,
+            add(&alice, &AccountKey::generate(), Some(Custody::Browser)),
+        ),
+        phone.public().device_id(),
+        &phone,
+    );
+    let error = agency_core::devices::approve_first_device(&alice.node, approval.clone())
+        .await
+        .unwrap_err();
+    assert_eq!(
+        lines(&alice, "warn"),
+        [expected_refusal(&approval, &error.message)]
+    );
 }
 
 #[tokio::test]
@@ -160,22 +250,45 @@ async fn a_change_held_for_the_owners_presence_writes_why_and_an_applied_one_wri
 
     let file = by_phone(change(&alice, add(&alice, &AccountKey::generate(), None)));
     submit_device_change(&alice.node, file).await.unwrap();
-    assert!(lines(&alice, "info").is_empty() && lines(&alice, "warn").is_empty(), "an applied change writes no line");
+    assert!(
+        lines(&alice, "info").is_empty() && lines(&alice, "warn").is_empty(),
+        "an applied change writes no line"
+    );
 
-    let hardware = by_phone(change(&alice, add(&alice, &AccountKey::generate(), Some(Custody::Hardware))));
+    let hardware = by_phone(change(
+        &alice,
+        add(&alice, &AccountKey::generate(), Some(Custody::Hardware)),
+    ));
     let named = |change: &Signed<DeviceChange>| {
-        let DeviceOp::Add { device } = &change.body.op else { unreachable!() };
-        format!("an add of device {} for alice in acme, signed by {}", device.id, change.signer)
+        let DeviceOp::Add { device } = &change.body.op else {
+            unreachable!()
+        };
+        format!(
+            "an add of device {} for alice in acme, signed by {}",
+            device.id, change.signer
+        )
     };
     let held = named(&hardware);
     submit_device_change(&alice.node, hardware).await.unwrap();
-    assert_eq!(lines(&alice, "info"), [held_line(&held, "it adds a key kept better than the key that signed it")]);
+    assert_eq!(
+        lines(&alice, "info"),
+        [held_line(
+            &held,
+            "it adds a key kept better than the key that signed it"
+        )]
+    );
 
     alice.root_keys.ask_presence(true);
     let asked = by_phone(change(&alice, add(&alice, &AccountKey::generate(), None)));
     let asked_named = named(&asked);
     submit_device_change(&alice.node, asked).await.unwrap();
-    assert_eq!(lines(&alice, "info").last().unwrap(), &held_line(&asked_named, "the org's root key asks for the owner's presence"));
+    assert_eq!(
+        lines(&alice, "info").last().unwrap(),
+        &held_line(
+            &asked_named,
+            "the org's root key asks for the owner's presence"
+        )
+    );
     assert!(lines(&alice, "warn").is_empty());
 }
 

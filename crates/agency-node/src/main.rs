@@ -47,6 +47,7 @@ mod talk_custody_cli;
 mod target_cli;
 mod team_cli;
 mod team_parties_cli;
+mod timeline_cli;
 mod unit_agent_key_cli;
 mod unit_cli;
 mod unit_holder_cli;
@@ -179,6 +180,11 @@ enum Command {
     /// Prints the node's own measurements (how long routes and calls take) as a table, from the files in the data directory; reads no key and needs no running node
     Metrics(metrics_cli::MetricsArgs),
     Progress(progress_cli::Progress),
+    /// An agent's timeline: what a harness's hooks send of an agent of a team a node runs
+    Timeline {
+        #[command(subcommand)]
+        command: timeline_cli::TimelineCommand,
+    },
     PlanSuggest(plan_suggest_cli::PlanSuggest),
     Export(agency_node::export::ExportArgs),
     /// Runs the node: serves the federation routes, the Client API, and the web client, and keeps replicas and the outbox moving
@@ -248,6 +254,9 @@ async fn run(cli: Cli) -> Result<()> {
     if let Command::Progress(args) = cli.command {
         return progress_cli::run(&data, args).await;
     }
+    if let Command::Timeline { command } = cli.command {
+        return timeline_cli::run(&data, command).await;
+    }
     if let Command::PlanSuggest(args) = cli.command {
         return plan_suggest_cli::run(&data, args).await;
     }
@@ -280,6 +289,7 @@ async fn run(cli: Cli) -> Result<()> {
         | Command::Metrics(_)
         | Command::Diagnostics(_)
         | Command::Progress(_)
+        | Command::Timeline { .. }
         | Command::PlanSuggest(_)
         | Command::Mcp(_) => {
             unreachable!()

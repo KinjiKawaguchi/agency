@@ -58,7 +58,8 @@ async fn five_teams_are_signed_in_one_version_with_one_presence_prompt() {
     let before = alice
         .node
         .store()
-        .load_org(&id("acme")).unwrap()
+        .load_org(&id("acme"))
+        .unwrap()
         .unwrap()
         .body
         .version;
@@ -94,7 +95,8 @@ async fn the_plans_are_set_together_or_not_at_all() {
     let before = alice
         .node
         .store()
-        .load_org(&id("acme")).unwrap()
+        .load_org(&id("acme"))
+        .unwrap()
         .unwrap()
         .body
         .version;
@@ -147,7 +149,8 @@ async fn the_plans_are_set_together_or_not_at_all() {
         alice
             .node
             .store()
-            .load_org(&id("acme")).unwrap()
+            .load_org(&id("acme"))
+            .unwrap()
             .unwrap()
             .body
             .version,
@@ -236,7 +239,14 @@ async fn a_batch_keeps_the_aims_of_a_team_and_the_same_batch_again_is_a_conflict
     );
     assert_eq!(app.aims, aims, "and the aim of the team is kept");
 
-    let before = alice.node.store().load_org(&org).unwrap().unwrap().body.version;
+    let before = alice
+        .node
+        .store()
+        .load_org(&org)
+        .unwrap()
+        .unwrap()
+        .body
+        .version;
     let again = plan_teams(&alice.node, &org, batch()).unwrap_err();
     assert_eq!(
         again.kind,
@@ -244,7 +254,14 @@ async fn a_batch_keeps_the_aims_of_a_team_and_the_same_batch_again_is_a_conflict
         "the same plans are no change, aims or not"
     );
     assert_eq!(
-        alice.node.store().load_org(&org).unwrap().unwrap().body.version,
+        alice
+            .node
+            .store()
+            .load_org(&org)
+            .unwrap()
+            .unwrap()
+            .body
+            .version,
         before,
         "and sign no version"
     );

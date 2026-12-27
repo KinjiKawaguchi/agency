@@ -40,6 +40,7 @@ pub async fn decide(node: &Node, data: &DataDir, args: Decide) -> Result<()> {
         Payload {
             text: args.text,
             choice: args.choice,
+            seen: None,
         },
     )
     .await

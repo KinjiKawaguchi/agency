@@ -130,6 +130,8 @@ for (const language of ['en', 'ja']) {
     'composer.count': talk.composer.count('{used}', '{most}'),
     'composer.tooLong': talk.composer.tooLong('{most}'),
     'composer.loading': app.loading,
+    // Said to a screen reader while the agent list is read again at the person's request.
+    loading: app.loading,
     ...Object.fromEntries(['conversationWith', 'awayTitle', 'waitingFor', 'team'].map(key => [key, talk[key]('{label}')])),
     earlier: talk.earlier('{count}'), toFirst: talk.toFirst,
     // The icon beside an agent of the organization screens that opens its conversation, named for that agent.

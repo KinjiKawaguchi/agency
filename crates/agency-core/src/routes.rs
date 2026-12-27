@@ -105,6 +105,11 @@ pub fn activity(org: &Id, team: &Id, since: &Timestamp, limit: u32) -> String {
     format!("/fed/v1/teams/{org}/{team}/activity?since={since}&limit={limit}")
 }
 
+/// The timelines of a team's agents: no query, so the signature covers the whole path.
+pub fn timelines(org: &Id, team: &Id) -> String {
+    format!("/fed/v1/teams/{org}/{team}/timelines")
+}
+
 /// A team's tickets: no query, so the signature covers the whole path.
 pub fn tickets(org: &Id, team: &Id) -> String {
     format!("/fed/v1/teams/{org}/{team}/tickets")

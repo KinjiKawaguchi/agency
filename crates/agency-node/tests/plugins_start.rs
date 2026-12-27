@@ -87,7 +87,10 @@ async fn a_maintenance_entry_whose_host_is_off_the_internet_stops_the_node() {
         "{error}"
     );
     assert_eq!(open_with(vec![entry("https://ghe.example.com")]), Ok(()));
-    assert_eq!(open_with(vec![entry("https://ghe.example.com/api/v3")]), Ok(()));
+    assert_eq!(
+        open_with(vec![entry("https://ghe.example.com/api/v3")]),
+        Ok(())
+    );
     for other_path in [
         "https://ghe.example.com/api/v4",
         "https://ghe.example.com/api/v3?x=1",
@@ -98,7 +101,10 @@ async fn a_maintenance_entry_whose_host_is_off_the_internet_stops_the_node() {
             error.starts_with("plugins[0].settings.api-origin is not an https origin"),
             "{error}"
         );
-        assert!(!error.contains("ghe.example") && !error.contains("user@"), "{error}");
+        assert!(
+            !error.contains("ghe.example") && !error.contains("user@"),
+            "{error}"
+        );
     }
 }
 

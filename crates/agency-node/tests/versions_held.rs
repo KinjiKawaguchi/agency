@@ -251,7 +251,8 @@ async fn a_join_asked_again_after_it_was_taken_is_answered_with_the_version_that
 }
 
 #[tokio::test]
-async fn a_member_who_asks_with_an_invite_it_did_not_use_is_refused_and_not_answered_with_its_version() {
+async fn a_member_who_asks_with_an_invite_it_did_not_use_is_refused_and_not_answered_with_its_version(
+) {
     let (alice, _) = alice().await;
     let bob = node("bob", memory_runtime().0).await;
     let signed = |link: &str| {
@@ -266,7 +267,9 @@ async fn a_member_who_asks_with_an_invite_it_did_not_use_is_refused_and_not_answ
         Signed::sign(Kind::Join, request, id("bob"), bob.node.key()).unwrap()
     };
     let used = invite(&alice.node, &acme(), None, Role::Member).unwrap();
-    accept_join(&alice.node, &acme(), signed(&used)).await.unwrap();
+    accept_join(&alice.node, &acme(), signed(&used))
+        .await
+        .unwrap();
 
     let unused = invite(&alice.node, &acme(), None, Role::Member).unwrap();
     let answer = accept_join(&alice.node, &acme(), signed(&unused)).await;

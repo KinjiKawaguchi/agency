@@ -43,10 +43,27 @@ impl Decisions {
 
     /// The same step of every box.
     pub fn each(&self, step: impl Fn(Deciding) -> Deciding) -> Self {
+        self.each_where(|_| true, step)
+    }
+
+    /// The same step of each box whose request is one that `is_meant`; the others are as they were.
+    pub fn each_where(
+        &self,
+        is_meant: impl Fn(&ItemKey) -> bool,
+        step: impl Fn(Deciding) -> Deciding,
+    ) -> Self {
         let boxes = self
             .boxes
             .iter()
-            .map(|(key, deciding)| (key.clone(), step(deciding.clone())))
+            .map(|(key, deciding)| {
+                let deciding = deciding.clone();
+                let next = if is_meant(key) {
+                    step(deciding)
+                } else {
+                    deciding
+                };
+                (key.clone(), next)
+            })
             .collect();
         Self { boxes }
     }

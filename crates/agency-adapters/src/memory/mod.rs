@@ -6,6 +6,7 @@ mod keys;
 mod node_writes;
 mod notifier;
 mod runtime;
+mod task_changes;
 
 pub use clock::{CountingRandom, ManualClock};
 pub use delivery::{MemoryDelivery, MemoryDeliveryState};

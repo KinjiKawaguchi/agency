@@ -9,9 +9,7 @@ use agency_core::push_team_nodes::team_node_notices;
 use agency_proto::clock::{self, Duration};
 use agency_proto::org::TeamPlace;
 use common::guests::{call, with_guest, CAROL};
-use common::team_nodes::{
-    add_team, answering, failing, hostile_view, keep_view_of, FAR, FARTHER,
-};
+use common::team_nodes::{add_team, answering, failing, hostile_view, keep_view_of, FAR, FARTHER};
 use common::{alice, body, get, id, memory_runtime, node, Running};
 use reqwest::Method;
 use serde_json::{json, Value};
@@ -38,7 +36,11 @@ async fn ready() -> Running {
 #[tokio::test]
 async fn a_node_is_in_the_list_from_24_hours_of_silence_and_not_a_minute_before() {
     let alice = ready().await;
-    assert_eq!(notices(&alice).await, json!([]), "there though empty, for a client to know");
+    assert_eq!(
+        notices(&alice).await,
+        json!([]),
+        "there though empty, for a client to know"
+    );
     let since = clock::format(alice.node.now());
     failing(&alice, "ext", Duration::seconds(0));
     alice
@@ -68,7 +70,11 @@ async fn one_silence_keeps_its_name_until_it_ends_and_after() {
     let gone = notices(&alice).await[0].clone();
     assert_eq!((&gone["team"], &gone["teams"]), (&json!("api"), &json!(2)));
     notify_waiting(&alice.node).await.unwrap();
-    assert_eq!(notices(&alice).await, json!([gone]), "told or not, it is the same");
+    assert_eq!(
+        notices(&alice).await,
+        json!([gone]),
+        "told or not, it is the same"
+    );
 
     // The node answers for one team only: the silence goes on, under the same name.
     answering(&alice, "ext");
@@ -79,7 +85,10 @@ async fn one_silence_keeps_its_name_until_it_ends_and_after() {
     assert_eq!(back["state"], "back");
     assert_eq!(back["teams"], 2);
     for one in [&on, &back] {
-        assert_eq!((&one["node"], &one["since"]), (&gone["node"], &gone["since"]));
+        assert_eq!(
+            (&one["node"], &one["since"]),
+            (&gone["node"], &gone["since"])
+        );
     }
 
     // The end stays in the list also once it was pushed, and while a single read fails: a client reads now and then.
@@ -194,7 +203,9 @@ async fn nothing_is_told_of_another_persons_org() {
         .save_replica(&id("other"), &id("far"), &replica)
         .unwrap();
     let kept = alice.node.store().read_orgs().unwrap();
-    assert!(kept.iter().any(|doc| doc.body.teams().any(|team| team.id == id("far"))));
+    assert!(kept
+        .iter()
+        .any(|doc| doc.body.teams().any(|team| team.id == id("far"))));
     let told = team_node_notices(&alice.node).unwrap();
     let orgs: Vec<&str> = told.iter().map(|one| one.org.as_str()).collect();
     assert_eq!(orgs, ["acme"]);
@@ -205,6 +216,9 @@ async fn a_list_that_cannot_be_read_is_left_out_and_the_rest_of_the_answer_stays
     let alice = ready().await;
     std::fs::write(alice.data_dir().join("notified.json"), "[ not a list").unwrap();
     let answer = me(&alice).await;
-    assert!(answer.get("teamNodeNotices").is_none(), "never an empty list: {answer}");
+    assert!(
+        answer.get("teamNodeNotices").is_none(),
+        "never an empty list: {answer}"
+    );
     assert_eq!(answer["account"]["id"], "alice");
 }

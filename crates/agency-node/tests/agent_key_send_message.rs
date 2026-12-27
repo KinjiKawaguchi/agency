@@ -42,28 +42,45 @@ impl NodeCalls for OnNodeClock<'_> {
     }
 
     async fn post(&self, path: &str, body: Value) -> Result<Answer, String> {
-        let rest = path.strip_prefix("/api/orgs/").ok_or("not an agent route")?;
+        let rest = path
+            .strip_prefix("/api/orgs/")
+            .ok_or("not an agent route")?;
         let target = format!("/fed/v1/teams/{}", rest.replacen("/teams/", "/", 1));
         let bytes = serde_json::to_vec(&body).unwrap();
         let signed = sign(self.node, &self.key, "POST", &target, &bytes);
         let (status, body) = signed_call(self.node, "POST", &target, &bytes, &signed).await;
-        Ok(Answer { status: status.as_u16(), body })
+        Ok(Answer {
+            status: status.as_u16(),
+            body,
+        })
     }
 }
 
 fn web_reviewer() -> Agent {
-    Agent { org: id("acme"), team: id("web"), name: "reviewer".into() }
+    Agent {
+        org: id("acme"),
+        team: id("web"),
+        name: "reviewer".into(),
+    }
 }
 
 #[tokio::test]
 async fn a_message_is_taken_and_the_tool_s_sentence_is_what_is_said() {
     let (_alice, bob, app, _) = reviewer(1).await;
-    let node = OnNodeClock { node: &bob, key: key(1) };
+    let node = OnNodeClock {
+        node: &bob,
+        key: key(1),
+    };
     let text = checked_text("Please look at the finding.\n").unwrap();
     let outcome = send_message(web_reviewer(), node, "app", "author", None, &text).await;
-    let Outcome::Said(said) = outcome else { panic!("{outcome:?}") };
+    let Outcome::Said(said) = outcome else {
+        panic!("{outcome:?}")
+    };
     assert!(said.contains("was taken by the node of team app"), "{said}");
-    assert!(said.contains("author will read it in their session"), "{said}");
+    assert!(
+        said.contains("author will read it in their session"),
+        "{said}"
+    );
     assert_eq!(app.lock().unwrap().agent_messages.len(), 1);
     assert!(!said.contains(&key(1).encoded()));
 }
@@ -71,19 +88,46 @@ async fn a_message_is_taken_and_the_tool_s_sentence_is_what_is_said() {
 #[tokio::test]
 async fn an_answer_to_a_message_names_the_one_it_answers() {
     let (_alice, bob, app, _) = reviewer(1).await;
-    let first = send_message(web_reviewer(), OnNodeClock { node: &bob, key: key(1) }, "app", "author", None, "Question?").await;
+    let first = send_message(
+        web_reviewer(),
+        OnNodeClock {
+            node: &bob,
+            key: key(1),
+        },
+        "app",
+        "author",
+        None,
+        "Question?",
+    )
+    .await;
     assert!(matches!(first, Outcome::Said(_)), "{first:?}");
-    let reply = send_message(web_reviewer(), OnNodeClock { node: &bob, key: key(1) }, "app", "author", Some(&"a".repeat(32)), "Answer.").await;
+    let reply = send_message(
+        web_reviewer(),
+        OnNodeClock {
+            node: &bob,
+            key: key(1),
+        },
+        "app",
+        "author",
+        Some(&"a".repeat(32)),
+        "Answer.",
+    )
+    .await;
     assert!(matches!(reply, Outcome::Said(_)), "{reply:?}");
     let kept = app.lock().unwrap().agent_messages.clone();
     assert_eq!(kept.len(), 2);
-    assert!(kept.iter().any(|runtime| runtime.message.in_reply_to.is_some()));
+    assert!(kept
+        .iter()
+        .any(|runtime| runtime.message.in_reply_to.is_some()));
 }
 
 #[tokio::test]
 async fn a_node_that_refuses_the_key_is_a_refusal_not_an_unreached_node() {
     let (_alice, bob, app, _) = reviewer(1).await;
-    let node = OnNodeClock { node: &bob, key: key(9) };
+    let node = OnNodeClock {
+        node: &bob,
+        key: key(9),
+    };
     let outcome = send_message(web_reviewer(), node, "app", "author", None, "Hello.").await;
     assert!(matches!(outcome, Outcome::Refused(_)), "{outcome:?}");
     assert!(app.lock().unwrap().agent_messages.is_empty());
@@ -104,8 +148,18 @@ impl NodeCalls for Failing {
 
 #[tokio::test]
 async fn a_call_that_may_have_been_taken_is_not_one_that_never_left() {
-    let send = |why| send_message(web_reviewer(), Failing(why), "app", "author", None, "Hello.");
-    let never_left = "cannot reach the node at http://127.0.0.1:1: is it running? (connection refused)";
+    let send = |why| {
+        send_message(
+            web_reviewer(),
+            Failing(why),
+            "app",
+            "author",
+            None,
+            "Hello.",
+        )
+    };
+    let never_left =
+        "cannot reach the node at http://127.0.0.1:1: is it running? (connection refused)";
     assert!(matches!(send(never_left).await, Outcome::Unreached(_)));
     for may_be_there in [
         "the node at http://127.0.0.1:1 took the call but did not answer within 45 seconds; it is running",
@@ -129,14 +183,31 @@ fn a_text_that_is_empty_too_long_or_looks_secret_is_refused_and_not_repeated() {
 }
 
 /// `agency agent-key send-message ...` with the sender web/reviewer on bob's data directory: its exit code, what it printed and what it said.
-async fn command(bob: &Running, key_file: &Path, node: &str, more: &[&str]) -> (i32, String, String) {
+async fn command(
+    bob: &Running,
+    key_file: &Path,
+    node: &str,
+    more: &[&str],
+) -> (i32, String, String) {
     let mut command = agency_in(&bob.data_dir());
     command
-        .args(["agent-key", "send-message", "--org", "acme", "--team", "web", "--as", "reviewer", "--key"])
+        .args([
+            "agent-key",
+            "send-message",
+            "--org",
+            "acme",
+            "--team",
+            "web",
+            "--as",
+            "reviewer",
+            "--key",
+        ])
         .arg(key_file)
         .args(["--node", node, "--to-team", "app", "--to", "author"])
         .args(more);
-    let output = tokio::task::spawn_blocking(move || command.output().unwrap()).await.unwrap();
+    let output = tokio::task::spawn_blocking(move || command.output().unwrap())
+        .await
+        .unwrap();
     (
         output.status.code().unwrap_or(-1),
         String::from_utf8(output.stdout).unwrap(),
@@ -161,7 +232,8 @@ async fn the_command_exits_1_for_a_text_that_cannot_be_sent_before_any_call() {
     let (_alice, bob, app, file) = reviewer(1).await;
     // The node named is not running: the text is refused before any call, so the code is 1 and not 2.
     for text in [SECRET.to_owned(), "word ".repeat(801), String::new()] {
-        let (code, said, wrong) = command(&bob, &file, "http://127.0.0.1:1", &["--text", &text]).await;
+        let (code, said, wrong) =
+            command(&bob, &file, "http://127.0.0.1:1", &["--text", &text]).await;
         assert_eq!(code, 1, "{said} {wrong}");
         assert!(!wrong.contains("ghp_"), "{wrong}");
     }
@@ -182,7 +254,8 @@ async fn the_command_does_not_use_a_key_file_others_can_read() {
 #[tokio::test]
 async fn the_command_exits_2_when_the_node_is_not_reached() {
     let (_alice, bob, _app, file) = reviewer(1).await;
-    let (code, said, wrong) = command(&bob, &file, "http://127.0.0.1:1", &["--text", "Hello."]).await;
+    let (code, said, wrong) =
+        command(&bob, &file, "http://127.0.0.1:1", &["--text", "Hello."]).await;
     assert_eq!(code, 2, "{said} {wrong}");
     assert!(wrong.contains("cannot reach the node"), "{wrong}");
 }

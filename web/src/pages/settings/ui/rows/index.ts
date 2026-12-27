@@ -1,0 +1,19 @@
+import type { GroupId, SettingsRow } from '../../model/row'
+import { lookRow } from '../look/lookRow'
+import { noticesRow } from '../notices/noticesRow'
+import { accountRow } from './account'
+import { browsersRow } from './browsers'
+import { historyRow } from './history'
+import { membersRow } from './members'
+import { nodeRow } from './node'
+import { pluginsRow } from './plugins'
+import { recoveryKeyRow } from './recoveryKey'
+import { speedRow } from './speed'
+
+/** The rows of the settings in the order the groups list them. A row is added here, and nowhere else of the screen. */
+export const ROWS: readonly SettingsRow[] = [accountRow, browsersRow, recoveryKeyRow, nodeRow, speedRow, membersRow, historyRow, pluginsRow, noticesRow, lookRow]
+
+export const GROUPS: readonly GroupId[] = ['account', 'security', 'connections', 'org', 'notices', 'look']
+
+/** The groups that have a heading. Over a single row it would only say the row's name again. */
+export const HEADED = ['security', 'connections', 'org'] as const satisfies readonly GroupId[]

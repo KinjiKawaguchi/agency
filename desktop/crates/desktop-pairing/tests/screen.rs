@@ -6,12 +6,13 @@ use agency_proto::{Id, PublicKey};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use desktop_decide::{
-    AskedFor, DeviceKey, DeviceNode, HeldKey, KeyBook, KeyScope, KeyStore, ListedOrg, Listing,
-    NodeFailure, Outcome, ProviderFacts, ProviderKind, RawKey, SignRequest, StoreFailure,
+    AskedFor, Awaited, DeviceKey, DeviceNode, HeldKey, KeyBook, KeyScope, KeyStore, ListedOrg,
+    Listing, NodeFailure, Outcome, ProviderFacts, ProviderKind, RawKey, SignRequest, StoreFailure,
     make_device_key,
 };
 use desktop_pairing::{Failure, MOST_NAME_CHARACTERS, NameProblem, Screen, name_problem};
 use p256::ecdsa::SigningKey;
+use std::collections::BTreeSet;
 
 fn scope() -> KeyScope {
     KeyScope::new("https://node.example", Id::parse("alice").unwrap())
@@ -21,6 +22,14 @@ fn public_of(byte: u8) -> PublicKey {
     let key = SigningKey::from_slice(&[byte; 32]).unwrap();
     let point = key.verifying_key().to_sec1_point(false);
     PublicKey::try_from(format!("p256:{}", STANDARD.encode(point.as_bytes()))).unwrap()
+}
+
+/// The orgs awaited when `org` did not take the device of key 1.
+fn refused_by(org: &str) -> Awaited {
+    Awaited::RefusedBy {
+        org: Id::parse(org).unwrap(),
+        signing: public_of(1).device_id(),
+    }
 }
 
 struct Raw;
@@ -218,12 +227,50 @@ fn the_app_is_added_only_when_the_node_lists_its_own_key() {
     assert!(matches!(still, Screen::Waiting { .. }));
     assert_eq!(still.code(), waiting.code());
     node.listed = Ok(vec![public_of(2), public_of(1)]);
-    assert_eq!(
-        waiting.read(&mut node),
-        Screen::Added {
-            device_id: public_of(1).device_id().to_string(),
-        }
-    );
+    let Screen::Added { device_id, listing } = waiting.read(&mut node) else {
+        panic!("the node lists the key");
+    };
+    assert_eq!(device_id, public_of(1).device_id().to_string());
+    assert_eq!(listing.orgs[0].keys, [public_of(2), public_of(1)]);
+}
+
+#[test]
+fn a_waiting_screen_is_added_by_the_org_it_waits_for_and_no_other_screen_waits_for_one() {
+    let mut node = Node::new();
+    let waiting = Screen::start(NAME).ask(&mut node, &key(1), "Desk app");
+    // The node lists the key in acme.
+    node.listed = Ok(vec![public_of(1)]);
+    let elsewhere = waiting.clone().awaiting(&refused_by("lab"));
+    assert!(matches!(elsewhere.read(&mut node), Screen::Waiting { .. }));
+    let added = waiting.awaiting(&refused_by("acme")).read(&mut node);
+    assert!(matches!(added, Screen::Added { .. }));
+    for screen in [Screen::start(NAME), added] {
+        assert_eq!(screen.clone().awaiting(&refused_by("lab")), screen);
+    }
+}
+
+#[test]
+fn only_a_waiting_screen_has_a_list_and_an_old_key() {
+    let mut node = Node::new();
+    node.listed = Ok(vec![public_of(2)]);
+    let signing = public_of(2).device_id();
+    let replacing = Awaited::Replacing {
+        signing: signing.clone(),
+    };
+    let start = Screen::start(NAME);
+    let waiting = start
+        .ask(&mut node, &key(1), "Desk app")
+        .awaiting(&replacing);
+    let listed = waiting.listing().expect("the list read with the request");
+    assert_eq!(listed.orgs[0].keys, [public_of(2)]);
+    let acme = BTreeSet::from([Id::parse("acme").unwrap()]);
+    assert_eq!(waiting.old_key(), Some((signing, acme)));
+    node.listed = Ok(vec![public_of(2), public_of(1)]);
+    let added = waiting.read(&mut node);
+    assert!(matches!(added, Screen::Added { .. }));
+    for screen in [start, added] {
+        assert!(screen.listing().is_none() && screen.old_key().is_none());
+    }
 }
 
 #[test]
@@ -238,6 +285,29 @@ fn a_list_that_cannot_be_read_leaves_the_screen_as_it_was() {
         node.listed = Err(failure);
         assert_eq!(waiting.read(&mut node), waiting, "{failure:?}");
     }
+}
+
+#[test]
+fn a_request_asked_again_goes_on_waiting_unless_its_key_can_never_be_added() {
+    let mut node = Node::new();
+    let waiting = Screen::start(NAME).ask(&mut node, &key(1), NAME);
+    for failure in every_failure() {
+        let answer = Screen::not_asked(NAME, failure);
+        let expected = if failure.offers_new_key() {
+            &answer
+        } else {
+            &waiting
+        };
+        assert_eq!(
+            waiting.clone().after_asking(answer.clone()),
+            *expected,
+            "{failure:?}"
+        );
+        assert_eq!(Screen::start(NAME).after_asking(answer.clone()), answer);
+    }
+    assert_eq!(waiting.clone().after_asking(Screen::start(NAME)), waiting);
+    let elsewhere = waiting.clone().awaiting(&refused_by("lab"));
+    assert_eq!(waiting.after_asking(elsewhere.clone()), elsewhere);
 }
 
 #[test]

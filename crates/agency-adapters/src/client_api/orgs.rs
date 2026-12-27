@@ -7,6 +7,7 @@ use agency_core::activity::team_activity;
 use agency_core::client::{org_definition, submit_signed_decision, team_snapshot};
 use agency_core::effort::org_effort;
 use agency_core::evaluation::org_evaluation;
+use agency_core::timeline::serve::team_timelines;
 use agency_core::usage::team_usage;
 use agency_core::{Error, ErrorKind};
 use agency_proto::client::{DecisionOutcome, SignedDecisionInput};
@@ -35,6 +36,7 @@ pub(super) const ROUTES: &[Route] = &[
         .for_guests()
         .reported(),
     Route::post("/api/orgs/{org}/teams/{team}/messages").reported(),
+    Route::get("/api/orgs/{org}/teams/{team}/timelines").reported(),
 ];
 
 pub(super) fn routes() -> Router<Arc<ClientApi>> {
@@ -49,6 +51,12 @@ pub(super) fn routes() -> Router<Arc<ClientApi>> {
         .route(ROUTES[7].path, get(get_activity))
         .route(ROUTES[8].path, post(post_envelope))
         .route(ROUTES[9].path, post(post_message))
+        .route(ROUTES[10].path, get(get_timelines))
+}
+
+async fn get_timelines(State(api): Shared, Path((org, team)): Path<(String, String)>) -> Response {
+    let result = async { team_timelines(&api.node, &parse_id(&org)?, &parse_id(&team)?).await };
+    respond(result.await)
 }
 
 async fn get_org(State(api): Shared, Path(org): Path<String>) -> Response {

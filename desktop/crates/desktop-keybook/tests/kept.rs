@@ -28,6 +28,7 @@ fn document(byte: u8, at: &str) -> Signed<Envelope> {
         payload: Payload {
             text: "Go ahead.".to_owned(),
             choice: Some("ship".to_owned()),
+            seen: None,
         },
         account: Id::parse("alice").unwrap(),
         at: at.to_owned(),

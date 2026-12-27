@@ -1,9 +1,8 @@
+import type { Waiting } from '../shared/lib/navCount'
 import { useTeams } from '../teams/useTeams'
 import { countWaitingOnOwner } from './items'
 
 /** How many requests wait for the viewer across every team: still being read, not known (a team could not be read), or the node's answer. */
-export type Waiting = { status: 'loading' } | { status: 'unknown' } | { status: 'known'; count: number }
-
 export function useWaiting(): Waiting {
   const { me, teams, isLoading, error } = useTeams()
   if (me === undefined || isLoading) return error === null ? { status: 'loading' } : { status: 'unknown' }

@@ -4,7 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import type { OrgChart } from '../../../api/clientApi'
 import { createApiClient } from '../../../api/client'
 import { ApiProvider } from '../../../api/context'
-import { createQueryClient } from '../../../app/queryClient'
+import { createQueryClient } from '../../../api/queryClient'
 import { createMockNode } from '../../../mock/node'
 import { useTasksAccess } from './useTasksAccess'
 

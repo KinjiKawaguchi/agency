@@ -120,13 +120,18 @@ where
 
     /// The backend of a key that was opened or made: the store and the book go into it, for the key the node may remove later.
     fn become_started(&mut self, (key, node, hold): (DeviceKey<S::Key>, N, Hold)) {
-        let State::Starting(Parts { store, books, .. }) =
-            std::mem::replace(&mut self.state, State::Moving)
+        let State::Starting(Parts {
+            store,
+            books,
+            node_of,
+            ..
+        }) = std::mem::replace(&mut self.state, State::Moving)
         else {
             unreachable!("only a backend that is starting starts a key");
         };
         let started = KeyAndNode::new(key, node)
             .holding(hold)
+            .signing_through(node_of)
             .replacing(store, books);
         self.state = State::Started(Box::new(started));
     }
@@ -182,6 +187,13 @@ where
                 Err(_) => false,
             },
             State::Moving => false,
+        }
+    }
+
+    fn old_signing(&mut self, screen: &Screen) -> Option<Signers> {
+        match &mut self.state {
+            State::Started(started) => started.old_signing(screen),
+            State::Starting(_) | State::Moving => None,
         }
     }
 

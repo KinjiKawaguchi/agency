@@ -257,6 +257,10 @@ mod tests {
                     tools
                 ),
                 (
+                    "POST /api/orgs/{org}/teams/{team}/agents/{name}/timeline".to_owned(),
+                    tools
+                ),
+                (
                     "POST /api/orgs/{org}/teams/{team}/aims".to_owned(),
                     "only the node's owner changes the aim of a project"
                 ),
@@ -315,6 +319,7 @@ mod tests {
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/move-ticket",
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/reply",
                 "POST /api/orgs/{org}/teams/{team}/agents/{name}/talk-reply",
+                "POST /api/orgs/{org}/teams/{team}/agents/{name}/timeline",
             ]
         );
         let ask = "/api/orgs/acme/teams/app/agents/backend/ask";

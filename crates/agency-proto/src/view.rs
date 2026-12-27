@@ -590,10 +590,7 @@ impl Request {
     }
 
     fn check_limits(&self) -> Result<(), String> {
-        if matches!(
-            self.answer_with.kind,
-            EnvelopeKind::Prioritize | EnvelopeKind::CreateTicket
-        ) {
+        if !self.answer_with.kind.answers_a_request() {
             return Err("a request is answered with an answer or a judge".into());
         }
         let optional = [&self.to, &self.issue, &self.via].into_iter().flatten();
@@ -647,6 +644,9 @@ impl WorkItem {
         for parent in &self.parents {
             within("a parent's ref", &parent.reference, limits::NAME)?;
             within("a parent's title", &parent.title, limits::TITLE)?;
+            if let Some(assignee) = &parent.assignee {
+                within("a parent's assignee", assignee, limits::NAME)?;
+            }
         }
         match &self.eta {
             Some(eta) => within("an estimate's basis", &eta.basis, limits::LINE),

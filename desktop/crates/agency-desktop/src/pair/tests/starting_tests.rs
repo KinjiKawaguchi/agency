@@ -2,7 +2,7 @@
 //! asks nothing and says why, and a key that was started is the one the page asks with.
 use super::super::starting::{NodeOf, StartsOnAsk, keys_not_started_line};
 use super::*;
-use desktop_decide::{Holds, NotStarted, Refusal, Unavailable};
+use desktop_decide::{Awaited, Holds, NotStarted, Refusal, Unavailable};
 use std::collections::VecDeque;
 
 /// A book that answers what the test scripted, one answer for each read, and one answer for the write.
@@ -561,4 +561,44 @@ fn a_press_while_the_first_one_waits_makes_no_second_key_and_asks_once(cx: &mut 
         view.read_with(visual, |page, _| page.screen().clone()),
         Screen::Waiting { .. }
     ));
+}
+
+/// A page that waits is wanted again while it asks again: the ask has reached the node and the page has not heard of it.
+#[gpui::test]
+fn a_page_that_asks_again_is_not_asked_a_third_time_until_it_has_its_answer(
+    cx: &mut TestAppContext,
+) {
+    cx.update(gpui_component::init);
+    let (keys, state) = (Keys::default(), Arc::new(Mutex::new(NodeState::default())));
+    let backend: Box<dyn Backend> = Box::new(starting(&keys, &state, &Holds::default()));
+    let mut view = None;
+    let (_, visual) = cx.add_window_view(|window, cx| {
+        let page = cx.new(|cx| {
+            PairView::new(
+                only(backend),
+                PairingSystem::Windows,
+                Words::English,
+                window,
+                cx,
+            )
+        });
+        view = Some(page.clone());
+        Root::new(page, window, cx)
+    });
+    visual.run_until_parked();
+    let view = view.unwrap();
+    let asked = || state.lock().unwrap().asked.len();
+    view.update(visual, |page, cx| page.press_ask(cx));
+    visual.run_until_parked();
+    assert_eq!(asked(), 1);
+    view.update(visual, |page, cx| page.start_again(Awaited::AnyOrg, cx));
+    while asked() < 2 {
+        assert!(visual.executor().tick(), "the page asks again");
+    }
+    view.update(visual, |page, cx| page.start_again(Awaited::AnyOrg, cx));
+    visual.run_until_parked();
+    assert_eq!(asked(), 2);
+    view.update(visual, |page, cx| page.start_again(Awaited::AnyOrg, cx));
+    visual.run_until_parked();
+    assert_eq!(asked(), 3, "once it has its answer it may ask again");
 }

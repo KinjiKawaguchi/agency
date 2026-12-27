@@ -10,13 +10,18 @@
 //! the frame hands it to both boxes; without the page they keep saying that this app cannot sign. When either box finds
 //! that the key signs nothing more (the store lost it), both are "not added" again. An org that does not take the device
 //! leaves the key in use for the others, and only the box that was refused offers the page. The page starts again when the
-//! person asks for it.
+//! person asks for it, and waits for the org that refused the device: until that org lists the app's key the boxes sign on with
+//! the key they have. Where that key is an old one, which a new one is to replace, they sign with it only for the orgs that list
+//! it; after the app was closed and opened again, the page finds the old key and hands it to the boxes the same way.
 use crate::{
     inbox::{InboxView, SignInGone, WIDE_VIEWPORT, confirm::Signing},
-    pair::{AddThisApp, Added, Back, PairView, SignInAgain, SigningLost},
+    pair::{
+        AddThisApp, Added, Back, OldKeyInUse, PairView, SignInAgain, Signers, SigningLost, SignsFor,
+    },
     talk::{TalkSigning, TalkView},
 };
 use agency_proto::Id;
+use desktop_decide::Awaited;
 use desktop_talk::{Page, pages};
 use desktop_words::Words;
 use gpui::{App, Div, Entity, EventEmitter, Subscription, Window, div, prelude::*, px};
@@ -57,14 +62,21 @@ impl FrameView {
     ) -> Self {
         let mut subscriptions = vec![
             cx.observe(&talk, |_, _, cx| cx.notify()),
-            cx.subscribe(&inbox, |this, _, _: &AddThisApp, cx| this.open_add(cx)),
-            cx.subscribe(&talk, |this, _, _: &AddThisApp, cx| this.open_add(cx)),
+            cx.subscribe(&inbox, |this, _, add: &AddThisApp, cx| {
+                this.open_add(add, cx);
+            }),
+            cx.subscribe(&talk, |this, _, add: &AddThisApp, cx| {
+                this.open_add(add, cx);
+            }),
         ];
         if let Some(add) = &add {
             subscriptions.push(cx.subscribe(add, |this, _, _: &Back, cx| this.close_add(cx)));
             subscriptions.push(cx.subscribe(add, |this, add, _: &Added, cx| {
                 this.sign_with_the_key_of(&add, cx);
                 this.close_add(cx);
+            }));
+            subscriptions.push(cx.subscribe(add, |this, add, old: &OldKeyInUse, cx| {
+                this.sign_with_the_old_key(&add, old, cx);
             }));
             subscriptions.push(cx.subscribe(add, |_, _, _: &SignInAgain, cx| cx.emit(SignInGone)));
             subscriptions.push(cx.subscribe(&inbox, |this, _, lost: &SigningLost, cx| {
@@ -92,10 +104,16 @@ impl FrameView {
         self.is_adding && self.add.is_some()
     }
 
-    /// A notice asked for the page where the app asks to be added: it is shown when the app has one.
-    fn open_add(&mut self, cx: &mut Context<Self>) {
+    /// A notice asked for the page where the app asks to be added: it is shown when the app has one. Asked for by a box whose
+    /// org did not take the device both boxes sign with, the page waits for that org.
+    fn open_add(&mut self, asked: &AddThisApp, cx: &mut Context<Self>) {
         if let Some(add) = &self.add {
-            add.update(cx, |add, cx| add.start_again(cx));
+            let signing = self.inbox.read(cx).signing_device().cloned();
+            let awaited = match (asked.refused_by.clone(), signing) {
+                (Some(org), Some(signing)) => Awaited::RefusedBy { org, signing },
+                (None, _) | (_, None) => Awaited::AnyOrg,
+            };
+            add.update(cx, |add, cx| add.start_again(awaited, cx));
             self.is_adding = true;
             cx.notify();
         }
@@ -110,11 +128,44 @@ impl FrameView {
     }
 
     /// The node lists the app's key: the page gives it up, and both boxes sign with it from now on. A page that gives none
-    /// leaves the boxes as they are.
+    /// leaves the boxes as they are. What an earlier key signed goes again only to the orgs that list that key in the list that
+    /// said the new one is added.
     fn sign_with_the_key_of(&self, add: &Entity<PairView>, cx: &mut Context<Self>) {
         let Some(signers) = add.update(cx, |add, _| add.take_signing()) else {
             return;
         };
+        self.sign_with(signers, cx);
+        if let Some(listing) = add.read(cx).added_listing().cloned() {
+            self.talk
+                .update(cx, |talk, cx| talk.resend_where_listed(&listing, cx));
+            self.inbox
+                .update(cx, |inbox, _| inbox.resend_where_listed(listing));
+        }
+    }
+
+    /// The page's new key waits, and the old one is still listed: boxes that sign with no key sign with the old one, and they sign
+    /// with it only for the orgs that list it.
+    fn sign_with_the_old_key(
+        &self,
+        add: &Entity<PairView>,
+        old: &OldKeyInUse,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(signers) = add.update(cx, |add, _| add.take_old_signing()) {
+            self.sign_with(signers, cx);
+        }
+        if self.inbox.read(cx).signs_with(&old.device) {
+            let signs_for = SignsFor::Only(old.orgs.clone());
+            self.inbox.update(cx, |inbox, cx| {
+                inbox.sign_only_for(signs_for.clone(), cx);
+            });
+            self.talk
+                .update(cx, |talk, cx| talk.sign_only_for(signs_for, cx));
+        }
+    }
+
+    /// Both boxes sign with the key of `signers` from now on.
+    fn sign_with(&self, signers: Signers, cx: &mut Context<Self>) {
         self.inbox
             .update(cx, |inbox, cx| inbox.set_signing(signers.decisions, cx));
         self.talk.update(cx, |talk, cx| {

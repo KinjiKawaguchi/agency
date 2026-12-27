@@ -29,13 +29,8 @@ fn open(plugins: Vec<PluginConfig>) -> anyhow::Result<(agency_node::Opened, temp
         id: id("alice"),
         label: "ALICE".into(),
     };
-    let config = NodeConfig::new(
-        "http://127.0.0.1:1",
-        "127.0.0.1:1",
-        account,
-        "scrum",
-    )
-    .with_plugins(plugins);
+    let config = NodeConfig::new("http://127.0.0.1:1", "127.0.0.1:1", account, "scrum")
+        .with_plugins(plugins);
     data.save_config(&config).unwrap();
     let opened = agency_node::open(
         data,
@@ -52,7 +47,8 @@ fn open(plugins: Vec<PluginConfig>) -> anyhow::Result<(agency_node::Opened, temp
 }
 
 fn fake_entry() -> PluginConfig {
-    PluginConfig::built_in(id("agency-fake")).with_keys(vec![PluginKeyConfig::new("Token", KEY_ENV)])
+    PluginConfig::built_in(id("agency-fake"))
+        .with_keys(vec![PluginKeyConfig::new("Token", KEY_ENV)])
 }
 
 fn refusal(plugins: Vec<PluginConfig>) -> String {
@@ -74,7 +70,10 @@ async fn the_node_lists_a_built_in_plugin_as_its_own_with_its_own_words_and_desc
     assert_eq!(listed.label, "The node's fake");
     assert_eq!(listed.reads, "Nothing, in the node's own words");
     assert_eq!(listed.version.as_deref(), Some("7.0.0"));
-    assert!(!listed.is_on, "a built-in plugin is off until the owner switches it on");
+    assert!(
+        !listed.is_on,
+        "a built-in plugin is off until the owner switches it on"
+    );
     assert_eq!(listed.keys.as_ref().unwrap().len(), 1);
 }
 
@@ -89,11 +88,13 @@ async fn a_built_in_plugin_with_no_entry_is_not_listed_and_a_command_is_listed_a
 
 #[tokio::test]
 async fn the_node_does_not_start_on_an_entry_it_cannot_take() {
-    let command = |name: &str| {
-        PluginConfig::command(id(name), "Mine", "Alerts", vec!["/bin/true".into()])
-    };
+    let command =
+        |name: &str| PluginConfig::command(id(name), "Mine", "Alerts", vec!["/bin/true".into()]);
     let cases = [
-        (vec![command("agency-fake")], "plugins[0].id agency-fake begins agency-"),
+        (
+            vec![command("agency-fake")],
+            "plugins[0].id agency-fake begins agency-",
+        ),
         (
             vec![PluginConfig::built_in(id("agency-nothing"))],
             "names no plugin built into this node",

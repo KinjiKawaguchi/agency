@@ -18,6 +18,7 @@ mod keys;
 mod lifetime;
 mod machine;
 mod message;
+mod old_key;
 mod pairing;
 mod prepare;
 mod provider;
@@ -50,9 +51,10 @@ pub use machine::{
 pub use message::{
     MessageTarget, PreparedMessage, complete_message, message_body, prepare_message,
 };
+pub use old_key::open_old_key;
 pub use pairing::{
-    Approval, ApprovalOrg, AskedFor, DeviceNode, ListedOrg, Listing, NodeFailure, NotPaired,
-    Pairing, PairingStage, device_request,
+    Approval, ApprovalOrg, AskedFor, Awaited, DeviceNode, ListedOrg, Listing, NodeFailure,
+    NotPaired, Pairing, PairingStage, device_request,
 };
 pub use prepare::{NotPrepared, Prepared, prepare};
 pub use provider::{Outcome, Provider, RawKey, SignRequest};

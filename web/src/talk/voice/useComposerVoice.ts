@@ -24,7 +24,7 @@ export function useComposerVoice(onWords: (words: string, language: VoiceLanguag
   const choices = useVoiceSettings(locale)
   const { language, settings } = choices
   const navigate = useNavigate()
-  const openSettings = (): void => void navigate({ to: '/settings', search: { item: 'voice' } })
+  const openSettings = (): void => void navigate({ to: '/settings', search: { item: 'look' } })
   const voice = useVoice({ recognition, language, hasAgreed: settings.agreedToSend.includes(language), onNeedsAgreement: openSettings, onWords: (words) => onWords(words, language) })
   const press = (): void => {
     if (settings.isOff) openSettings()

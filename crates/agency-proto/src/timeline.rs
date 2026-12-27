@@ -20,10 +20,23 @@ pub const LINE: usize = 200;
 pub const STEPS: usize = 200;
 /// The most background runs one agent's timeline holds, and one `running` names.
 pub const RUNS: usize = 200;
+/// The most requests one agent's timeline names.
+pub const REQUESTS: usize = 200;
 /// The most changes one batch holds.
 pub const CHANGES: usize = 100;
+/// The most times a timeline keeps of one agent's steps.
+pub const SPANS: usize = 1000;
+/// How deep steps stand, a top step being 1 deep.
+pub const DEPTH: usize = 4;
+/// The most agents of one team a node keeps a timeline of.
+pub const AGENTS: usize = 200;
+/// The longest answer to a read of a team's timelines, in bytes of its JSON: under the most a node reads of another
+/// node's answer, so that the answer a team's node gives is one the reader's node takes.
+pub const ANSWER_BYTES: usize = 1536 * 1024;
 /// The id of a session, a step, or a run: 1 to this many characters of `a-z`, `0-9`, and `-`.
 const ID_LENGTH: usize = 64;
+
+mod answer;
 
 /// What a harness sends for one agent: the changes of one session of it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -217,6 +230,17 @@ pub struct BackgroundRun {
     pub to: Option<Timestamp>,
 }
 
+/// A request the agent raised while a step of its was under way, so that a screen can go from the one to the other.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct StepRequest {
+    /// The request's id, as the team's view gives it.
+    pub id: String,
+    /// The step that was under way when the request was raised.
+    pub step: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -226,6 +250,11 @@ pub struct AgentTimeline {
     /// The unfinished steps of its plan, and the steps it finished or gave up in the last day.
     pub steps: Vec<Step>,
     pub runs: Vec<BackgroundRun>,
+    /// The open requests of the agent that a step here was under way for.
+    #[serde(default)]
+    pub requests: Vec<StepRequest>,
+    /// What the node keeps of the agent cannot be read, so that none of it is given: not an agent with no plan.
+    pub is_unreadable: bool,
 }
 
 /// The timelines of a team's agents.
@@ -236,6 +265,10 @@ pub struct Timelines {
     pub org: Id,
     pub team: Id,
     pub generated_at: Timestamp,
+    /// From when the answer holds what ended: finished steps, ended runs and past times. A day before
+    /// `generated_at`, or later when a day of them is longer than an answer holds, so that a screen does not show
+    /// what was left out as a time with nothing in it.
+    pub since: Timestamp,
     pub agents: Vec<AgentTimeline>,
 }
 
@@ -248,7 +281,7 @@ fn check_id(what: &str, id: &str) -> Result<(), String> {
 }
 
 /// Whether `text` is one printable line of 1 to `limit` characters, not white space only.
-fn is_line(text: &str, limit: usize) -> bool {
+pub fn is_line(text: &str, limit: usize) -> bool {
     !text.trim().is_empty() && text.chars().count() <= limit && !has_hidden(text)
 }
 

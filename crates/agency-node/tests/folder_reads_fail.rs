@@ -11,7 +11,13 @@ async fn alice_node() -> Running {
     alice().await.0
 }
 
-const FOLDERS: [&str; 5] = ["pending-root", "waiting-joins", "outbox", "refused", "guests"];
+const FOLDERS: [&str; 5] = [
+    "pending-root",
+    "waiting-joins",
+    "outbox",
+    "refused",
+    "guests",
+];
 
 /// A file that does not parse, put in `folder` of the data directory.
 fn break_folder(running: &Running, folder: &str) {
@@ -23,11 +29,15 @@ fn break_folder(running: &Running, folder: &str) {
 fn says_it_could_not_be_read(words: &str, folder: &str) {
     assert!(words.contains("could not be read"), "{folder}: {words}");
     assert!(words.contains(folder), "{folder} is named: {words}");
-    assert!(!words.contains("not a record"), "{folder}: what a file holds is not in it: {words}");
+    assert!(
+        !words.contains("not a record"),
+        "{folder}: what a file holds is not in it: {words}"
+    );
 }
 
 #[tokio::test]
-async fn each_read_of_a_folder_fails_naming_it_when_a_file_does_not_parse_and_is_empty_when_there_is_none() {
+async fn each_read_of_a_folder_fails_naming_it_when_a_file_does_not_parse_and_is_empty_when_there_is_none(
+) {
     let (alice, _) = alice().await;
     let store = alice.node.store();
     for folder in FOLDERS {
@@ -57,11 +67,15 @@ async fn each_read_of_a_folder_fails_naming_it_when_a_file_does_not_parse_and_is
 async fn a_timed_pass_and_a_use_case_fail_and_do_not_go_on_with_a_shorter_list() {
     let (alice, _) = alice().await;
     break_folder(&alice, "outbox");
-    let error = agency_core::outbox::deliver_due(&alice.node).await.unwrap_err();
+    let error = agency_core::outbox::deliver_due(&alice.node)
+        .await
+        .unwrap_err();
     says_it_could_not_be_read(&error.message, "outbox");
     let error = agency_core::client::decision_log(&alice.node, None).unwrap_err();
     says_it_could_not_be_read(&error.message, "outbox");
-    let error = agency_core::push::notify_waiting(&alice.node).await.unwrap_err();
+    let error = agency_core::push::notify_waiting(&alice.node)
+        .await
+        .unwrap_err();
     says_it_could_not_be_read(&error.message, "outbox");
 
     let held = alice_node().await;
@@ -71,7 +85,9 @@ async fn a_timed_pass_and_a_use_case_fail_and_do_not_go_on_with_a_shorter_list()
 
     let waiting = alice_node().await;
     break_folder(&waiting, "waiting-joins");
-    let error = agency_core::invites::finish_joins(&waiting.node).await.unwrap_err();
+    let error = agency_core::invites::finish_joins(&waiting.node)
+        .await
+        .unwrap_err();
     says_it_could_not_be_read(&error.message, "waiting-joins");
 }
 
@@ -87,7 +103,10 @@ async fn a_route_fails_and_does_not_answer_a_shorter_list() {
         assert_eq!(status, StatusCode::OK, "{path}: {answer}");
         break_folder(&alice, folder);
         let (status, answer) = body(get(&alice, path).send().await.unwrap()).await;
-        assert!(status.is_server_error(), "{folder} {path}: {status} {answer}");
+        assert!(
+            status.is_server_error(),
+            "{folder} {path}: {status} {answer}"
+        );
         says_it_could_not_be_read(answer["error"].as_str().unwrap_or_default(), folder);
     }
 }
@@ -96,7 +115,10 @@ async fn a_route_fails_and_does_not_answer_a_shorter_list() {
 async fn status_says_the_outbox_could_not_be_read_and_still_runs() {
     let (alice, _) = alice().await;
     break_folder(&alice, "outbox");
-    let output = common::agency_in(&alice.data_dir()).arg("status").output().unwrap();
+    let output = common::agency_in(&alice.data_dir())
+        .arg("status")
+        .output()
+        .unwrap();
     assert!(output.status.success(), "{output:?}");
     let status = String::from_utf8_lossy(&output.stdout).into_owned();
     assert!(status.contains("The outbox could not be read"), "{status}");
@@ -135,5 +157,8 @@ async fn a_held_change_is_not_numbered_taken_back_or_answered_from_a_shorter_lis
         "the root's node did not hold it, and said why: {added:?}"
     );
     std::fs::remove_file(alice.data_dir().join("pending-root/broken.json")).unwrap();
-    assert!(alice.node.store().pending_roots().unwrap().is_empty(), "nothing was held");
+    assert!(
+        alice.node.store().pending_roots().unwrap().is_empty(),
+        "nothing was held"
+    );
 }

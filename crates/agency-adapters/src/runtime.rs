@@ -20,7 +20,6 @@ use agency_proto::conversation::{
     ConversationFeed, HandedDefinition, RuntimeMessage, MAX_FEED_LIMIT,
 };
 use agency_proto::create_ticket::{NewTicket, TicketCreated, CREATE_TICKET_OP};
-use agency_proto::envelope::EnvelopeKind;
 use agency_proto::figures::KpiFigure;
 use agency_proto::metrics::SeriesKind;
 use agency_proto::org::SignedOrg;
@@ -33,6 +32,7 @@ use agency_proto::runtime::{
 use agency_proto::runtime_members::RuntimeMembers;
 use agency_proto::talk_settings::TALK_SETTINGS_OP;
 use agency_proto::team_settings::{ApplySettings, SettingsApplied, APPLY_SETTINGS_OP};
+use agency_proto::ticket_change::{TaskChange, SET_STATUS_OP};
 use agency_proto::tickets::Tickets;
 use agency_proto::view::{LeftOut, Request, WorkStatus};
 use agency_proto::{
@@ -881,14 +881,11 @@ impl TeamRuntime for CommandRuntime {
         team: &HostedTeam,
         decision: RuntimeDecision,
     ) -> Result<(), RuntimeError> {
-        if matches!(
-            decision.kind,
-            EnvelopeKind::Prioritize | EnvelopeKind::CreateTicket
-        ) {
-            // A priority and a new ticket have ops of their own; a harness reads `decide` only for answers and judgments.
+        if !decision.kind.answers_a_request() {
+            // Every other kind has an op of its own; a harness reads `decide` only for answers and judgments.
             return Err(RuntimeError {
                 status: 400,
-                message: "a priority or a new ticket is not a decision of `decide`".into(),
+                message: "only an answer or a judgement is a decision of `decide`".into(),
             });
         }
         let started = Instant::now();
@@ -1054,6 +1051,43 @@ impl TeamRuntime for CommandRuntime {
             .invalidate_and_refresh(team, tickets_run(&self.inner, team));
         self.inner
             .record_call("runtime prioritize", started, &result);
+        result
+    }
+
+    /// Called only if the runtime listed the change's op in `describe`; otherwise 404 without running the command.
+    /// The team's kept tickets and view are dropped and read again, whatever the answer, so that the tickets
+    /// answer and the work answer both show the change.
+    async fn change_task(&self, team: &HostedTeam, change: TaskChange) -> Result<(), RuntimeError> {
+        let started = Instant::now();
+        let op = change.op();
+        let result = async {
+            let described = self.inner.described(team, listing(op)).await?;
+            if !described.supports(op) {
+                return Err(agency_core::ports::not_offered(op));
+            }
+            let sent = call_changing_work::<Decided>(
+                &team.runtime,
+                &request(team, RuntimeCall::from(change)),
+                self.inner.prover_for(&described),
+            )
+            .await
+            .map(|_| ());
+            self.inner.observe(team, &sent);
+            sent
+        }
+        .await;
+        self.inner
+            .tickets
+            .invalidate_and_refresh(team, tickets_run(&self.inner, team));
+        self.inner
+            .views
+            .invalidate_and_refresh(team, view_run(&self.inner, team));
+        let call = if op == SET_STATUS_OP {
+            "runtime setStatus"
+        } else {
+            "runtime assign"
+        };
+        self.inner.record_call(call, started, &result);
         result
     }
 

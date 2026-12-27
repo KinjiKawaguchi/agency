@@ -1,16 +1,18 @@
 //! P10 of #2138: pairing binds the request, the code and "added" to one key and one pair of home node and account. The
 //! request carries the public key of the qualified key, the code is the key's own, and the app is added only when the
-//! node's device list holds that exact public key: not a label, and not an answer to the request.
+//! node's device list holds that exact public key: not a label, and not an answer to the request. An app that one org refused
+//! is added only when that org lists the key, and a new key only when no org is left that lists the old key alone.
 mod support;
 
 use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Custody, Id, PublicKey};
 use desktop_decide::{
-    ApprovalOrg, AskedFor, DeviceKey, DeviceNode, KeyBook, KeyRecord, KeyScope, ListedOrg, Listing,
-    NodeFailure, NotPaired, Pairing, PairingStage, device_request, make_device_key,
+    ApprovalOrg, AskedFor, Awaited, DeviceKey, DeviceNode, KeyBook, KeyRecord, KeyScope, ListedOrg,
+    Listing, NodeFailure, NotPaired, Pairing, PairingStage, device_request, make_device_key,
     open_device_key,
 };
 use proptest::prelude::*;
+use std::collections::BTreeSet;
 use support::{FakeStore, GOOD_FACTS, id, public, signing_key};
 
 fn scope(node: &str) -> KeyScope {
@@ -312,7 +314,201 @@ fn a_key_that_the_list_no_longer_holds_is_not_added() {
     );
 }
 
+/// The test key that the app signs with while it asks again.
+const IN_USE: u8 = 3;
+
+/// The stage of a request for the key `own`, after acme refused the app that signs with `IN_USE`, once the node lists `orgs`.
+fn stage_after_acme_refused(own: u8, orgs: &[(&str, Vec<u8>)]) -> PairingStage {
+    let mut node = FakeNode::new(here());
+    let pairing = waiting(&mut node, own).awaiting(Awaited::RefusedBy {
+        org: id("acme"),
+        signing: public(&signing_key(IN_USE)).device_id(),
+    });
+    for (org, bytes) in orgs {
+        node = node.listing(org, bytes);
+    }
+    pairing.checked(&mut node).unwrap().stage()
+}
+
+#[test]
+fn an_app_that_one_org_refused_is_added_only_once_that_org_lists_the_key() {
+    use PairingStage::{Added, Waiting};
+    for (orgs, stage) in [
+        (vec![("acme", vec![]), ("lab", vec![IN_USE])], Waiting),
+        (vec![("acme", vec![9]), ("lab", vec![IN_USE])], Waiting),
+        (vec![("lab", vec![IN_USE])], Waiting),
+        (vec![], Waiting),
+        (vec![("acme", vec![IN_USE]), ("lab", vec![IN_USE])], Added),
+        (vec![("acme", vec![9, IN_USE]), ("lab", vec![])], Added),
+    ] {
+        assert_eq!(stage_after_acme_refused(IN_USE, &orgs), stage, "{orgs:?}");
+    }
+}
+
+#[test]
+fn a_new_key_is_added_only_once_every_org_that_lists_the_old_one_lists_it_too() {
+    use PairingStage::{Added, Waiting};
+    for (orgs, stage) in [
+        (vec![("acme", vec![7]), ("lab", vec![IN_USE])], Waiting),
+        (vec![("acme", vec![]), ("lab", vec![IN_USE, 7])], Waiting),
+        (vec![("acme", vec![7]), ("lab", vec![IN_USE, 7])], Added),
+        (
+            vec![
+                ("acme", vec![7]),
+                ("lab", vec![IN_USE, 7]),
+                ("club", vec![9]),
+            ],
+            Added,
+        ),
+    ] {
+        assert_eq!(stage_after_acme_refused(7, &orgs), stage, "{orgs:?}");
+    }
+}
+
+/// A request with the key 7, asked while no org lists it, once the node lists `orgs`, for an app that signs with the old key
+/// `IN_USE`.
+fn replacing_after(orgs: &[(&str, Vec<u8>)]) -> Pairing {
+    let mut node = FakeNode::new(here());
+    let signing = public(&signing_key(IN_USE)).device_id();
+    let pairing = waiting(&mut node, 7).awaiting(Awaited::Replacing { signing });
+    for (org, keys) in orgs {
+        node = node.listing(org, keys);
+    }
+    pairing.checked(&mut node).unwrap()
+}
+
+#[test]
+fn a_new_key_replaces_the_one_that_signs_once_an_org_lists_it_and_none_lists_the_old_one_alone() {
+    use PairingStage::{Added, Waiting};
+    for (orgs, stage) in [
+        (vec![("acme", vec![7]), ("lab", vec![IN_USE])], Waiting),
+        (vec![("acme", vec![]), ("lab", vec![IN_USE])], Waiting),
+        (vec![("acme", vec![]), ("lab", vec![])], Waiting),
+        (vec![], Waiting),
+        (vec![("acme", vec![]), ("lab", vec![IN_USE, 7])], Added),
+        (vec![("acme", vec![7]), ("lab", vec![IN_USE, 7])], Added),
+        (vec![("acme", vec![7]), ("lab", vec![9])], Added),
+    ] {
+        assert_eq!(replacing_after(&orgs).stage(), stage, "{orgs:?}");
+    }
+}
+
+#[test]
+fn a_pairing_names_the_old_key_that_signs_and_the_orgs_that_list_it() {
+    let mut node = FakeNode::new(here())
+        .listing("acme", &[7])
+        .listing("lab", &[IN_USE])
+        .listing("club", &[9, IN_USE, 7]);
+    let old = public(&signing_key(IN_USE)).device_id();
+    let pairing = waiting(&mut node, 7);
+    assert_eq!(pairing.old_key(), None, "the app signs with no key");
+    let replacing = pairing.clone().awaiting(Awaited::Replacing {
+        signing: old.clone(),
+    });
+    let orgs = BTreeSet::from([id("club"), id("lab")]);
+    assert_eq!(replacing.old_key(), Some((old.clone(), orgs)));
+    let refused = pairing.clone().awaiting(Awaited::RefusedBy {
+        org: id("acme"),
+        signing: old,
+    });
+    assert_eq!(refused.old_key(), replacing.old_key());
+    let itself = pairing.clone().awaiting(Awaited::RefusedBy {
+        org: id("acme"),
+        signing: pairing.device_id(),
+    });
+    assert_eq!(itself.old_key(), None, "it asks with the key it signs with");
+}
+
+/// Which orgs list the old key is what the last read said: an org that removed it is none of them after the next read.
+#[test]
+fn the_orgs_of_the_old_key_are_those_of_the_last_read() {
+    let signing = public(&signing_key(IN_USE)).device_id();
+    let mut node = FakeNode::new(here()).listing("lab", &[IN_USE]);
+    node.list_failure = Some(NodeFailure::Unreachable);
+    let pairing = waiting(&mut node, 7).awaiting(Awaited::Replacing {
+        signing: signing.clone(),
+    });
+    assert_eq!(pairing.old_key(), None, "no list was read");
+    node.list_failure = None;
+    let read = pairing.checked(&mut node).unwrap();
+    assert_eq!(
+        read.old_key(),
+        Some((signing.clone(), BTreeSet::from([id("lab")])))
+    );
+    node.orgs.clear();
+    let read = read
+        .checked(&mut node.listing("lab", &[]))
+        .expect("the list is read");
+    assert_eq!(read.old_key(), Some((signing, BTreeSet::new())));
+}
+
+/// The first list says whether an old key is in use, so it adds nothing by itself for an app that signs with no key.
+#[test]
+fn a_first_list_read_after_the_request_adds_the_app_only_with_the_next_one() {
+    let mut node = FakeNode::new(here()).listing("acme", &[7]);
+    node.list_failure = Some(NodeFailure::Unreachable);
+    let pairing = waiting(&mut node, 7);
+    node.list_failure = None;
+    let first = pairing.checked(&mut node).unwrap();
+    assert_eq!(first.stage(), PairingStage::Waiting);
+    assert!(first.listing().is_some());
+    let second = first.checked(&mut node).unwrap();
+    assert_eq!(second.stage(), PairingStage::Added);
+}
+
 proptest! {
+    /// Handed over, the key signs for the org that refused the app and for every org the key in use signed for.
+    #[test]
+    fn an_app_asked_for_again_is_added_exactly_when_nothing_is_lost_by_its_key(
+        own in prop::sample::select(vec![IN_USE, 7]),
+        keys in prop::array::uniform3(prop::option::of(
+            prop::sample::subsequence(vec![IN_USE, 7, 9], 0..=3),
+        )),
+    ) {
+        let orgs: Vec<(&str, Vec<u8>)> = ["acme", "lab", "club"]
+            .into_iter()
+            .zip(keys)
+            .filter_map(|(org, keys)| keys.map(|keys| (org, keys)))
+            .collect();
+        let signs_for = |byte: u8| -> Vec<&str> {
+            orgs.iter()
+                .filter(|(_, keys)| keys.contains(&byte))
+                .map(|(org, _)| *org)
+                .collect()
+        };
+        let (before, after) = (signs_for(IN_USE), signs_for(own));
+        let expected = after.contains(&"acme") && before.iter().all(|org| after.contains(org));
+        let is_added = stage_after_acme_refused(own, &orgs) == PairingStage::Added;
+        prop_assert_eq!(is_added, expected);
+    }
+
+    /// While the new key waits, the old one signs for exactly the orgs that list it; the new one takes its place exactly when an
+    /// org lists it and none of those is lost.
+    #[test]
+    fn an_old_key_signs_for_the_orgs_that_list_it_until_the_new_one_loses_none_of_them(
+        keys in prop::array::uniform3(prop::option::of(
+            prop::sample::subsequence(vec![IN_USE, 7, 9], 0..=3),
+        )),
+    ) {
+        let orgs: Vec<(&str, Vec<u8>)> = ["acme", "lab", "club"]
+            .into_iter()
+            .zip(keys)
+            .filter_map(|(org, keys)| keys.map(|keys| (org, keys)))
+            .collect();
+        let listing_key = |byte: u8| -> BTreeSet<Id> {
+            orgs.iter()
+                .filter(|(_, keys)| keys.contains(&byte))
+                .map(|(org, _)| id(org))
+                .collect()
+        };
+        let (before, after) = (listing_key(IN_USE), listing_key(7));
+        let read = replacing_after(&orgs);
+        let expected = !after.is_empty() && before.is_subset(&after);
+        prop_assert_eq!(read.stage() == PairingStage::Added, expected);
+        let signing = public(&signing_key(IN_USE)).device_id();
+        prop_assert_eq!(read.old_key(), Some((signing, before)));
+    }
+
     #[test]
     fn added_exactly_when_the_list_holds_the_key(
         own in 1u8..=100,

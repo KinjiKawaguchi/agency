@@ -8,8 +8,8 @@ use agency_core::reorganize::Reorganization;
 use agency_core::unit_changes::Sent;
 use agency_core::unit_delegations::suspend_delegations_of_key;
 use agency_core::ErrorKind;
-use agency_proto::AccountKey;
 use agency_proto::clock::Duration;
+use agency_proto::AccountKey;
 use common::agent_unit::{
     acme, agent_key, current, delegated_on_two_nodes as delegated, delegated_with_rates,
 };
@@ -106,7 +106,11 @@ async fn the_hourly_limit_counts_the_versions_of_the_last_hour_to_the_second() {
     apply(&bob, &agent_key(), &hire("w1")).await.unwrap();
     advance([&alice, &bob], Duration::hours(1));
     let error = apply(&bob, &agent_key(), &hire("w2")).await.unwrap_err();
-    assert_eq!(error.kind, ErrorKind::TooMany, "a version an hour old still counts");
+    assert_eq!(
+        error.kind,
+        ErrorKind::TooMany,
+        "a version an hour old still counts"
+    );
     advance([&alice, &bob], Duration::seconds(1));
     let marked = apply(&bob, &agent_key(), &hire("w2")).await;
     assert!(matches!(marked, Ok(Sent::Marked(_))), "{marked:?}");
@@ -120,10 +124,18 @@ async fn the_daily_limit_counts_each_version_of_the_last_day_to_the_second() {
     apply(&bob, &agent_key(), &hire("w2")).await.unwrap();
     advance([&alice, &bob], Duration::hours(1));
     let error = apply(&bob, &agent_key(), &hire("w3")).await.unwrap_err();
-    assert_eq!(error.kind, ErrorKind::TooMany, "two versions within the day, three hours apart at most");
+    assert_eq!(
+        error.kind,
+        ErrorKind::TooMany,
+        "two versions within the day, three hours apart at most"
+    );
     advance([&alice, &bob], Duration::hours(21));
     let error = apply(&bob, &agent_key(), &hire("w3")).await.unwrap_err();
-    assert_eq!(error.kind, ErrorKind::TooMany, "the first version is a day old and still counts");
+    assert_eq!(
+        error.kind,
+        ErrorKind::TooMany,
+        "the first version is a day old and still counts"
+    );
     advance([&alice, &bob], Duration::seconds(1));
     let marked = apply(&bob, &agent_key(), &hire("w3")).await;
     assert!(matches!(marked, Ok(Sent::Marked(_))), "{marked:?}");
@@ -169,18 +181,29 @@ async fn a_revoke_on_another_node_than_the_roots_suspends_nothing_and_says_so() 
     let held = suspend_delegations_of_key(&bob.node, &agent_key().public()).unwrap();
     assert_eq!(held.len(), 1);
     assert!(!held[0].is_suspended, "the delegation goes on");
-    assert!(bob.node.store().suspended_unit_keys(&acme()).unwrap().is_empty());
+    assert!(bob
+        .node
+        .store()
+        .suspended_unit_keys(&acme())
+        .unwrap()
+        .is_empty());
     assert!(apply(&bob, &agent_key(), &hire("worker")).await.is_ok());
-    assert!(alice.node.store().suspended_unit_keys(&acme()).unwrap().is_empty());
+    assert!(alice
+        .node
+        .store()
+        .suspended_unit_keys(&acme())
+        .unwrap()
+        .is_empty());
 }
 
 #[tokio::test]
 async fn a_listed_agent_the_key_removes_leaves_the_list_in_the_same_version() {
     let (alice, bob) = delegated(5, 5).await;
     agency_core::reorganize::reorganize(&alice.node, &acme(), &hire("extra")).unwrap();
-    let mut listed = agency_proto::agent_unit_keys::delegation_of(&current(&alice).body, &id("dev"))
-        .unwrap()
-        .clone();
+    let mut listed =
+        agency_proto::agent_unit_keys::delegation_of(&current(&alice).body, &id("dev"))
+            .unwrap()
+            .clone();
     listed.agents.push(id("extra"));
     agency_core::unit_delegations::set_agent_delegation(&alice.node, &acme(), listed).unwrap();
     common::agent_unit::take_from(&alice, &bob).await;
@@ -188,7 +211,11 @@ async fn a_listed_agent_the_key_removes_leaves_the_list_in_the_same_version() {
         panic!("held");
     };
     let kept = agency_proto::agent_unit_keys::delegation_of(&fired.body, &id("dev")).unwrap();
-    assert_eq!(kept.agents, vec![id("scout")], "no new delegation from the root first");
+    assert_eq!(
+        kept.agents,
+        vec![id("scout")],
+        "no new delegation from the root first"
+    );
     assert_eq!(current(&alice), *fired);
 }
 

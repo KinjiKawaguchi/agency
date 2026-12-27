@@ -18,8 +18,8 @@ describe('the catalog as far as it is loaded', () => {
   })
 
   it('takes an area said twice, as when two pages import the same module', () => {
-    const words = catalogOf('en').install
-    registerWords('install', { en: words, ja: catalogOf('ja').install })
-    expect(catalogOf('en').install).toBe(words)
+    const words = catalogOf('en').icons
+    registerWords('icons', { en: words, ja: catalogOf('ja').icons })
+    expect(catalogOf('en').icons).toBe(words)
   })
 })

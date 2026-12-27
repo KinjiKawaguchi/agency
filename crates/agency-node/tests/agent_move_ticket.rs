@@ -19,7 +19,9 @@ async fn team() -> (Running, Memory) {
 }
 
 /// As `team`, with the reach `reaching` gives the delegation of `dev`.
-async fn team_reaching(reaching: impl FnOnce(AgentDelegation) -> AgentDelegation) -> (Running, Memory) {
+async fn team_reaching(
+    reaching: impl FnOnce(AgentDelegation) -> AgentDelegation,
+) -> (Running, Memory) {
     let (alice, memory) = alice().await;
     let units = json!([
         { "id": "top", "label": "Acme" },
@@ -71,7 +73,11 @@ fn moved(memory: &Memory) -> Vec<(String, String, String)> {
         .iter()
         .map(|(target, status, from)| {
             let status = serde_json::to_value(status).unwrap();
-            (target.clone(), status.as_str().unwrap().to_owned(), from.clone())
+            (
+                target.clone(),
+                status.as_str().unwrap().to_owned(),
+                from.clone(),
+            )
         })
         .collect()
 }
@@ -79,8 +85,12 @@ fn moved(memory: &Memory) -> Vec<(String, String, String)> {
 #[tokio::test]
 async fn the_agent_delegated_a_unit_above_the_team_moves_a_ticket_through_its_move_target() {
     let (alice, memory) = team().await;
-    let (status, said) =
-        move_ticket(&alice, "lead", json!({ "ticket": "app#12", "status": "inProgress" })).await;
+    let (status, said) = move_ticket(
+        &alice,
+        "lead",
+        json!({ "ticket": "app#12", "status": "inProgress" }),
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "{said}");
     assert_eq!(
         moved(&memory),
@@ -91,24 +101,46 @@ async fn the_agent_delegated_a_unit_above_the_team_moves_a_ticket_through_its_mo
 #[tokio::test]
 async fn an_agent_the_root_delegated_nothing_to_moves_nothing() {
     let (alice, memory) = team().await;
-    let (status, said) =
-        move_ticket(&alice, "helper", json!({ "ticket": "app#12", "status": "done" })).await;
+    let (status, said) = move_ticket(
+        &alice,
+        "helper",
+        json!({ "ticket": "app#12", "status": "done" }),
+    )
+    .await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{said}");
-    assert!(said["error"].as_str().unwrap().contains("delegated neither"), "{said}");
+    assert!(
+        said["error"]
+            .as_str()
+            .unwrap()
+            .contains("delegated neither"),
+        "{said}"
+    );
     assert!(moved(&memory).is_empty());
 }
 
 #[tokio::test]
 async fn a_ticket_the_runtime_cannot_move_or_does_not_have_is_refused_before_it_is_asked() {
     let (alice, memory) = team().await;
-    let (status, said) =
-        move_ticket(&alice, "lead", json!({ "ticket": "app#13", "status": "done" })).await;
+    let (status, said) = move_ticket(
+        &alice,
+        "lead",
+        json!({ "ticket": "app#13", "status": "done" }),
+    )
+    .await;
     assert_eq!(status, StatusCode::CONFLICT, "{said}");
-    let (status, said) =
-        move_ticket(&alice, "lead", json!({ "ticket": "app#99", "status": "done" })).await;
+    let (status, said) = move_ticket(
+        &alice,
+        "lead",
+        json!({ "ticket": "app#99", "status": "done" }),
+    )
+    .await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{said}");
-    let (status, said) =
-        move_ticket(&alice, "lead", json!({ "ticket": "app#12", "status": "closed" })).await;
+    let (status, said) = move_ticket(
+        &alice,
+        "lead",
+        json!({ "ticket": "app#12", "status": "closed" }),
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{said}");
     assert!(moved(&memory).is_empty());
 }
@@ -117,8 +149,12 @@ async fn a_ticket_the_runtime_cannot_move_or_does_not_have_is_refused_before_it_
 async fn a_runtime_without_tickets_moves_none() {
     let (alice, memory) = team().await;
     memory.lock().unwrap().tickets = None;
-    let (status, said) =
-        move_ticket(&alice, "lead", json!({ "ticket": "app#12", "status": "done" })).await;
+    let (status, said) = move_ticket(
+        &alice,
+        "lead",
+        json!({ "ticket": "app#12", "status": "done" }),
+    )
+    .await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{said}");
     assert!(moved(&memory).is_empty());
 }
@@ -127,16 +163,24 @@ async fn a_runtime_without_tickets_moves_none() {
 async fn a_delegation_whose_named_reach_leaves_the_team_out_moves_none_of_its_tickets() {
     let (alice, memory) =
         team_reaching(|delegation| delegation.with_reach(vec![], vec![id("lead")], vec![])).await;
-    let (status, said) =
-        move_ticket(&alice, "lead", json!({ "ticket": "app#12", "status": "done" })).await;
+    let (status, said) = move_ticket(
+        &alice,
+        "lead",
+        json!({ "ticket": "app#12", "status": "done" }),
+    )
+    .await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{said}");
     assert!(moved(&memory).is_empty());
     let (alice, memory) = team_reaching(|delegation| {
         delegation.with_reach(vec![id("app")], vec![id("lead")], vec![])
     })
     .await;
-    let (status, said) =
-        move_ticket(&alice, "lead", json!({ "ticket": "app#12", "status": "done" })).await;
+    let (status, said) = move_ticket(
+        &alice,
+        "lead",
+        json!({ "ticket": "app#12", "status": "done" }),
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "{said}");
     assert_eq!(moved(&memory).len(), 1);
 }

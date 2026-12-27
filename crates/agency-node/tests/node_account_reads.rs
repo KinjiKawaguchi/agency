@@ -56,7 +56,8 @@ async fn read(alice: &Running, reader: &Running, account: &str, path: &str) -> (
 /// The `/fed/v1/teams/<org>/<team>/<name>` reads a node account is refused, and the ones it is not: every GET route
 /// of that shape in the router is in one of the two, so a route added later (a conversation, say) is decided here
 /// when it is added, and cannot use `verify_read_once` unseen.
-const REFUSED_TO_A_NODE_ACCOUNT: [&str; 7] = [
+const REFUSED_TO_A_NODE_ACCOUNT: [&str; 8] = [
+    "timelines",
     "view",
     "activity",
     "evaluation",
@@ -89,6 +90,7 @@ fn team_reads() -> Vec<(&'static str, String)> {
         ("evaluation", routes::evaluation(&org, &team, 7)),
         ("effort", routes::effort(&org, &team, 7)),
         ("tickets", routes::tickets(&org, &team)),
+        ("timelines", routes::timelines(&org, &team)),
         (
             "conversations",
             routes::conversations(&org, &team, None, 500),
@@ -249,14 +251,23 @@ async fn a_node_that_is_an_account_only_hosting_teams_does_not_read_the_teams_on
 
     agency_core::views::refresh_now(&carol.node).await.unwrap();
     assert!(
-        carol.node.store().load_replica(&org, &team).unwrap().is_some(),
+        carol
+            .node
+            .store()
+            .load_replica(&org, &team)
+            .unwrap()
+            .is_some(),
         "a person's node reads the team on another node"
     );
 
     // The node account's reads would be refused, so its node does not make them, and keeps no failing replica.
     let _ = agency_core::views::refresh_now(&bob.node).await;
     assert!(
-        bob.node.store().load_replica(&org, &team).unwrap().is_none(),
+        bob.node
+            .store()
+            .load_replica(&org, &team)
+            .unwrap()
+            .is_none(),
         "an account that only hosts teams reads no team's view"
     );
     assert_eq!(

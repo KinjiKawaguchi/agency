@@ -1,6 +1,8 @@
 //! The box where the person writes to an agent: what a press does, once and in order, and what is said of each way a
 //! send can end. The key is a fake that signs for real and keeps what it was asked; the node is a fake that answers what
 //! the test says and keeps what it was sent.
+mod takeover_tests;
+
 use super::lines::{custody_line, draft_line, failure_line};
 use super::{ComposerView, Drafts, Parts, PostMessage, Sent, Sources, TalkReady, TalkSigning};
 use crate::inbox::SignInGone;
@@ -456,6 +458,49 @@ fn a_key_that_is_not_added_says_to_add_this_app_keeps_the_words_and_the_button_a
     assert_eq!(asked.load(Ordering::SeqCst), 1);
     assert_eq!(box_.asked(), 0, "nothing is signed");
     assert!(box_.posted().is_empty());
+}
+
+/// The app stops signing for the org while the key is asked for a message there, or after one had no answer: nothing more is
+/// posted, neither the message the key signs after all nor the same one again, and the words are sent once the app signs again.
+#[gpui::test]
+fn a_box_that_no_longer_signs_for_its_org_posts_nothing_that_was_signed(cx: &mut TestAppContext) {
+    let mut box_ = rig(cx, vec![Err(Error::Transport), QUEUED], true, None);
+    let (ready, post) = box_.view.read_with(box_.visual, |view, _| {
+        (view.signing.clone(), view.post.clone())
+    });
+    box_.write("hello");
+    box_.view.update_in(box_.visual, |view, window, cx| {
+        view.press_send(window, cx);
+        assert!(view.sending.is_signing());
+        view.stop_asking();
+        view.set_signing(TalkSigning::NotAdded, post.clone(), cx);
+    });
+    box_.visual.run_until_parked();
+    assert!(box_.posted().is_empty());
+    assert_eq!(box_.field(), "hello");
+    let sign_again = |box_: &mut Rig<'_>| {
+        box_.view.update(box_.visual, |view, cx| {
+            view.set_signing(ready.clone(), post.clone(), cx);
+        });
+    };
+    sign_again(&mut box_);
+    box_.click("composer-send");
+    assert_eq!(box_.posted().len(), 1);
+    assert!(box_.sending().can_retry(), "the node did not answer");
+    box_.view.update_in(box_.visual, |view, window, cx| {
+        view.stop_asking();
+        view.set_signing(TalkSigning::NotAdded, post.clone(), cx);
+        view.press_send_again(window, cx);
+    });
+    box_.visual.run_until_parked();
+    assert_eq!(box_.posted().len(), 1);
+    assert!(box_.sending().can_retry(), "the signed message is kept");
+    sign_again(&mut box_);
+    box_.click("composer-send-again");
+    let posted = box_.posted();
+    assert_eq!(posted.len(), 2);
+    assert_eq!(posted[0], posted[1]);
+    assert_eq!(box_.field(), "");
 }
 
 #[gpui::test]
@@ -937,17 +982,22 @@ fn a_message_refused_for_the_app_offers_the_page_in_its_box_and_tells_no_loss(
 ) {
     let (mut box_, told) = told_of_the_key(cx, None, Ok(MessageAnswer::DeviceNotAccepted));
     assert!(told.is_empty());
-    let pages = Arc::new(AtomicUsize::new(0));
-    let (counted, view) = (pages.clone(), box_.view.clone());
+    let pages = Arc::new(Mutex::new(Vec::new()));
+    let (kept, view) = (pages.clone(), box_.view.clone());
     box_.visual.update(|_, cx| {
-        cx.subscribe(&view, move |_, _: &AddThisApp, _| {
-            counted.fetch_add(1, Ordering::SeqCst);
+        cx.subscribe(&view, move |_, add: &AddThisApp, _| {
+            kept.lock().unwrap().push(add.refused_by.clone());
         })
         .detach();
     });
     assert!(box_.is_drawn("composer-failure") && box_.is_drawn("composer-write-again"));
     box_.click("composer-add");
-    assert_eq!(pages.load(Ordering::SeqCst), 1);
+    let refused_by = Some(Id::parse("acme").unwrap());
+    assert_eq!(
+        *pages.lock().unwrap(),
+        [refused_by],
+        "the page is wanted for that org"
+    );
     assert_eq!(box_.field(), "hello");
     mend(&mut box_);
     assert_eq!(box_.sending().failure(), None, "what stopped it is mended");

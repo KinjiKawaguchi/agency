@@ -180,7 +180,8 @@ async fn the_root_node_cancels_by_signing_anything() {
         .await
         .unwrap();
     let mut body = OrgDefinition::successor_of(&with_recovery, alice.node.now_text());
-    body.root.pending = Some(PendingRoot::new().with_public_key(Some(AccountKey::from_seed([0x26; 32]).public())));
+    body.root.pending =
+        Some(PendingRoot::new().with_public_key(Some(AccountKey::from_seed([0x26; 32]).public())));
     let started = sign(body, &recovery);
     orgs::receive(&alice.node, started).await.unwrap();
     assert!(current(&alice).body.root.pending.is_some());

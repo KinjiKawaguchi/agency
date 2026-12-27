@@ -30,9 +30,12 @@ fn agency(home: &Path, args: &[&str]) -> Output {
 
 /// A key file of the seed in `testdata/verdict.vectors.json`, in a directory only its account reads.
 fn reader_key(home: &Path) -> (PathBuf, String) {
-    let vectors: Value = serde_json::from_str(&std::fs::read_to_string(vectors_path()).unwrap()).unwrap();
+    let vectors: Value =
+        serde_json::from_str(&std::fs::read_to_string(vectors_path()).unwrap()).unwrap();
     let seed: Vec<u8> = (0..32)
-        .map(|i| u8::from_str_radix(&vectors["seed"].as_str().unwrap()[2 * i..2 * i + 2], 16).unwrap())
+        .map(|i| {
+            u8::from_str_radix(&vectors["seed"].as_str().unwrap()[2 * i..2 * i + 2], 16).unwrap()
+        })
         .collect();
     let encoded = {
         use base64::Engine as _;
@@ -48,21 +51,56 @@ fn reader_key(home: &Path) -> (PathBuf, String) {
 }
 
 fn vectors_path() -> String {
-    format!("{}/../../testdata/verdict.vectors.json", env!("CARGO_MANIFEST_DIR"))
+    format!(
+        "{}/../../testdata/verdict.vectors.json",
+        env!("CARGO_MANIFEST_DIR")
+    )
 }
 
 fn sign(home: &Path, key: &Path, head: &str, verdict: &str) -> Output {
     let key = key.to_str().unwrap();
     agency(
         home,
-        &["agent-key", "sign-verdict", "--org", "acme", "--as", "AgencyRed", "--key", key, "--repo", "acme/app", "--pr", "123", "--head", head, "--verdict", verdict],
+        &[
+            "agent-key",
+            "sign-verdict",
+            "--org",
+            "acme",
+            "--as",
+            "AgencyRed",
+            "--key",
+            key,
+            "--repo",
+            "acme/app",
+            "--pr",
+            "123",
+            "--head",
+            head,
+            "--verdict",
+            verdict,
+        ],
     )
 }
 
 fn verify(home: &Path, public: &str, pr: &str, head: &str, line: &str) -> Output {
     agency(
         home,
-        &["agent-key", "verify-verdict", "--public-key", public, "--org", "acme", "--repo", "acme/app", "--pr", pr, "--head", head, "--line", line],
+        &[
+            "agent-key",
+            "verify-verdict",
+            "--public-key",
+            public,
+            "--org",
+            "acme",
+            "--repo",
+            "acme/app",
+            "--pr",
+            pr,
+            "--head",
+            head,
+            "--line",
+            line,
+        ],
     )
 }
 
@@ -73,13 +111,19 @@ fn a_line_a_reader_signs_is_taken_for_its_head_and_for_no_other() {
     let signed = sign(home.path(), &key, HEAD, "PASS");
     assert_eq!(signed.code, 0, "{}", signed.wrong);
     let line = signed.said.trim_end();
-    assert!(line.starts_with(&format!("PASS (AgencyRed) at {HEAD} sig:")), "{line}");
+    assert!(
+        line.starts_with(&format!("PASS (AgencyRed) at {HEAD} sig:")),
+        "{line}"
+    );
     assert_eq!(verify(home.path(), &public, "123", HEAD, line).code, 0);
     let other_head = "f".repeat(40);
     for (pr, head) in [("124", HEAD), ("123", other_head.as_str())] {
         let refused = verify(home.path(), &public, pr, head, line);
         assert_eq!(refused.code, 1, "{}", refused.wrong);
-        assert!(!refused.wrong.contains(line), "the reason does not repeat the line");
+        assert!(
+            !refused.wrong.contains(line),
+            "the reason does not repeat the line"
+        );
     }
 }
 
@@ -103,7 +147,12 @@ fn the_key_is_in_no_output_and_a_key_file_others_can_read_is_not_used() {
 fn nothing_but_a_pass_for_a_whole_head_is_signed() {
     let home = tempfile::tempdir().unwrap();
     let (key, _) = reader_key(home.path());
-    for (head, verdict) in [("short", "PASS"), (&HEAD.to_uppercase(), "PASS"), (HEAD, "FAIL"), (HEAD, "pass")] {
+    for (head, verdict) in [
+        ("short", "PASS"),
+        (&HEAD.to_uppercase(), "PASS"),
+        (HEAD, "FAIL"),
+        (HEAD, "pass"),
+    ] {
         let said = sign(home.path(), &key, head, verdict);
         assert_ne!(said.code, 0, "{head} {verdict}");
         assert!(said.said.is_empty(), "{head} {verdict}");
@@ -113,17 +162,34 @@ fn nothing_but_a_pass_for_a_whole_head_is_signed() {
 #[test]
 fn every_vector_is_taken_or_refused_as_the_protocol_says() {
     let home = tempfile::tempdir().unwrap();
-    let vectors: Value = serde_json::from_str(&std::fs::read_to_string(vectors_path()).unwrap()).unwrap();
+    let vectors: Value =
+        serde_json::from_str(&std::fs::read_to_string(vectors_path()).unwrap()).unwrap();
     let cases = vectors["cases"].as_array().unwrap();
     assert!(cases.len() >= 15);
     for case in cases {
         let text = |field: &str| case[field].as_str().unwrap();
         let args = [
-            "agent-key", "verify-verdict", "--public-key", text("publicKey"), "--org", text("org"), "--repo", text("repo"),
-            "--pr", &case["pr"].to_string(), "--head", text("head"), "--line", text("line"),
+            "agent-key",
+            "verify-verdict",
+            "--public-key",
+            text("publicKey"),
+            "--org",
+            text("org"),
+            "--repo",
+            text("repo"),
+            "--pr",
+            &case["pr"].to_string(),
+            "--head",
+            text("head"),
+            "--line",
+            text("line"),
         ];
         let said = agency(home.path(), &args);
-        let expected = if case["valid"].as_bool().unwrap() { 0 } else { 1 };
+        let expected = if case["valid"].as_bool().unwrap() {
+            0
+        } else {
+            1
+        };
         assert_eq!(said.code, expected, "{}: {}", case["name"], said.wrong);
     }
 }

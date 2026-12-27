@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n'
 import { SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from '../shared/ui/sidebar-sub'
-import { shownCount } from './navCount'
+import { shownCount } from '../shared/lib/navCount'
 import type { EntryRow } from './useEntryRows'
 import '../shared/ui/theme.css'
 

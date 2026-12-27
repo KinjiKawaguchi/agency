@@ -146,7 +146,8 @@ async fn a_rotation_is_signed_by_the_old_root_and_the_next_version_by_the_new_on
     let old = alice
         .node
         .store()
-        .load_org(&id("acme")).unwrap()
+        .load_org(&id("acme"))
+        .unwrap()
         .unwrap()
         .body
         .root

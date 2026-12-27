@@ -11,6 +11,8 @@ use agency_core::ErrorKind;
 use agency_proto::about::{About, Capability};
 use agency_proto::clock::{self, Duration};
 use agency_proto::org::TeamPlace;
+use agency_proto::ticket_change::Seen;
+use agency_proto::view::WorkStatus;
 use agency_proto::{Envelope, EnvelopeId, EnvelopeKind, Kind, Payload, Signed};
 use common::{alice, device, id, Running};
 use std::collections::BTreeMap;
@@ -56,6 +58,8 @@ fn decision(
     let (target, text, choice) = match kind {
         EnvelopeKind::Prioritize => ("app#12", "", Some("high")),
         EnvelopeKind::CreateTicket => ("app#10", "A new ticket", None),
+        EnvelopeKind::SetStatus => ("app#12", "", Some("done")),
+        EnvelopeKind::Assign => ("app#12", "", Some("dev")),
         _ => ("r-1", "", Some("a")),
     };
     let body = Envelope {
@@ -67,6 +71,10 @@ fn decision(
         payload: Payload {
             text: text.into(),
             choice: choice.map(str::to_owned),
+            seen: kind.changes_task().then_some(Seen {
+                status: WorkStatus::Next,
+                assignee: None,
+            }),
         },
         account: running.node.account(),
         at: running.node.now_text(),
@@ -203,5 +211,37 @@ async fn a_node_that_lists_createticket_or_was_not_read_lately_is_sent_the_new_t
             .await
             .unwrap();
         assert!(matches!(kept, Kept::Queued(_)), "{what}");
+    }
+}
+
+#[tokio::test]
+async fn a_node_read_lately_without_setstatus_or_assign_is_not_sent_that_change() {
+    for (capability, kind, other, words) in [
+        (
+            Capability::SetStatus,
+            EnvelopeKind::SetStatus,
+            EnvelopeKind::Assign,
+            "a task's status being set",
+        ),
+        (
+            Capability::Assign,
+            EnvelopeKind::Assign,
+            EnvelopeKind::SetStatus,
+            "a task being given to someone",
+        ),
+    ] {
+        let (alice, _) = alice().await;
+        let kept = Some((about_without("0.2.0", capability), Duration::hours(1)));
+        let alice = alice_with_ext(alice, EXT, kept);
+        let key = device(&alice).await;
+
+        let refused = keep(&alice, &key, kind, 6).await.unwrap_err();
+        assert_eq!(refused.kind, ErrorKind::BadRequest);
+        assert!(refused.message.contains(words), "{}", refused.message);
+        let sent = keep(&alice, &key, other, 7).await.unwrap();
+        assert!(
+            matches!(sent, Kept::Queued(_)),
+            "the other change is still sent"
+        );
     }
 }

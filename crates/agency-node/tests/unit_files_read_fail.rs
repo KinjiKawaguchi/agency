@@ -22,7 +22,10 @@ fn says_it_could_not_be_read(words: &str, file: &str) {
     let name = file.rsplit('/').next().unwrap();
     assert!(words.contains("could not be read"), "{file}: {words}");
     assert!(words.contains(name), "{file} is named: {words}");
-    assert!(!words.contains("not a record"), "{file}: what it holds is not in it: {words}");
+    assert!(
+        !words.contains("not a record"),
+        "{file}: what it holds is not in it: {words}"
+    );
 }
 
 fn kept(running: &Running, file: &str) -> String {
@@ -40,9 +43,15 @@ async fn each_file_is_none_when_it_is_not_there_and_an_error_naming_it_when_it_c
     for file in [SUSPENDED, MARKS, RECOVERY_NOTE] {
         break_file(&alice, file);
     }
-    says_it_could_not_be_read(&store.suspended_unit_keys(&acme()).unwrap_err().message, SUSPENDED);
+    says_it_could_not_be_read(
+        &store.suspended_unit_keys(&acme()).unwrap_err().message,
+        SUSPENDED,
+    );
     says_it_could_not_be_read(&store.unit_marks(&acme()).unwrap_err().message, MARKS);
-    says_it_could_not_be_read(&store.recovery_started(&acme(), 7).unwrap_err().message, RECOVERY_NOTE);
+    says_it_could_not_be_read(
+        &store.recovery_started(&acme(), 7).unwrap_err().message,
+        RECOVERY_NOTE,
+    );
 }
 
 #[tokio::test]
@@ -51,14 +60,18 @@ async fn a_change_that_reads_a_file_before_it_writes_does_not_write_over_one_it_
     let store = alice.node.store();
     break_file(&alice, SUSPENDED);
     let before = kept(&alice, SUSPENDED);
-    let error = store.set_unit_key_suspended(&acme(), &common::id("dev"), true).unwrap_err();
+    let error = store
+        .set_unit_key_suspended(&acme(), &common::id("dev"), true)
+        .unwrap_err();
     says_it_could_not_be_read(&error.message, SUSPENDED);
     assert_eq!(kept(&alice, SUSPENDED), before, "left as it was");
 
     break_file(&alice, MARKS);
     let before = kept(&alice, MARKS);
     let mark = UnitMark::new(2, common::id("dev"), alice.node.now_text());
-    let error = store.add_unit_mark(&acme(), &mark, "2000-01-01T00:00:00Z").unwrap_err();
+    let error = store
+        .add_unit_mark(&acme(), &mark, "2000-01-01T00:00:00Z")
+        .unwrap_err();
     says_it_could_not_be_read(&error.message, MARKS);
     assert_eq!(kept(&alice, MARKS), before, "left as it was");
 }
@@ -84,7 +97,18 @@ async fn status_names_the_files_about_unit_keys_that_cannot_be_read() {
     let lines = agency_node::store_files::unreadable_lines(&alice.node);
 
     assert_eq!(lines.len(), 2, "{lines:?}");
-    assert!(lines[0].contains("suspended unit keys") && lines[0].contains(SUSPENDED), "{lines:?}");
-    assert!(lines[1].contains("unit marks of acme") && lines[1].contains("unit-marks.json"), "{lines:?}");
-    assert!(lines.iter().all(|line| line.contains("never writes over it")), "{lines:?}");
+    assert!(
+        lines[0].contains("suspended unit keys") && lines[0].contains(SUSPENDED),
+        "{lines:?}"
+    );
+    assert!(
+        lines[1].contains("unit marks of acme") && lines[1].contains("unit-marks.json"),
+        "{lines:?}"
+    );
+    assert!(
+        lines
+            .iter()
+            .all(|line| line.contains("never writes over it")),
+        "{lines:?}"
+    );
 }

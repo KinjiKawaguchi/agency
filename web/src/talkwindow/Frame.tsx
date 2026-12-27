@@ -1,7 +1,6 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { useI18n } from '../i18n'
-import { SidebarEdge } from '../shared/sidebar/SidebarEdge'
-import type { SidebarControl } from '../shared/sidebar/useSidebar'
+import { SidebarEdge, type SidebarControl } from '../shared/sidebar'
 import { Content, type FrameProps } from './Content'
 import { ResizeHandles } from './ResizeHandles'
 import { useDragging, type Letting } from './useDragging'

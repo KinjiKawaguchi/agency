@@ -66,22 +66,11 @@ fn write_private(top: &Path, path: &Path, text: &str) -> Result<()> {
     fs::rename(&tmp, path).map_err(|error| io_error(path, error))
 }
 
-/// A file that is not there is `None`; one that is there and cannot be read or parsed is an error.
-fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<Option<T>> {
-    match fs::read_to_string(path) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(io_error(path, error)),
-        Ok(text) => serde_json::from_str(&text)
-            .map(Some)
-            .map_err(|error| io_error(path, error)),
-    }
-}
-
 impl PluginStore for DataDir {
     /// A file that is not there is none on and none attached; one that is there and cannot be read or parsed is an
     /// error, so that nothing writes over it.
     fn plugin_state(&self) -> Result<PluginState> {
-        Ok(read_json(&self.plugin_state_path())?.unwrap_or_default())
+        Ok(read_one_strict(&self.plugin_state_path())?.unwrap_or_default())
     }
 
     fn save_plugin_state(&self, state: &PluginState) -> Result<()> {
@@ -92,7 +81,7 @@ impl PluginStore for DataDir {
     }
 
     fn plugin_answer(&self, attachment: &AttachmentOf) -> Result<Option<KeptAnswer>> {
-        read_json(&self.plugin_answer_path(attachment))
+        read_one_strict(&self.plugin_answer_path(attachment))
     }
 
     fn save_plugin_answer(&self, attachment: &AttachmentOf, kept: &KeptAnswer) -> Result<()> {
@@ -126,7 +115,7 @@ impl PluginStore for DataDir {
     }
 
     fn kpi_sources(&self) -> Result<KpiSources> {
-        Ok(read_json(&self.root().join(KPI_SOURCES))?.unwrap_or_default())
+        Ok(read_one_strict(&self.root().join(KPI_SOURCES))?.unwrap_or_default())
     }
 
     fn save_kpi_sources(&self, sources: &KpiSources) -> Result<()> {

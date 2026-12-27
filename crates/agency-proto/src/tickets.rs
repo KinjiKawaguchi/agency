@@ -7,6 +7,7 @@ use crate::evaluation::is_repository;
 use crate::evaluation::TeamUnavailable;
 use crate::ids::Id;
 use crate::org::{has_hidden, printable};
+use crate::ticket_change::is_assignee;
 use crate::timestamp::Timestamp;
 use crate::view::{limits, WorkStatus};
 use serde::{Deserialize, Serialize};
@@ -20,6 +21,8 @@ pub const MAX_EPICS: usize = limits::EPICS;
 pub const MAX_TICKETS: usize = limits::WORK;
 /// How many open pull requests one ticket may list.
 pub const MAX_PULL_REQUESTS: usize = 50;
+/// The most names a team's `assignees` can hold.
+pub const MAX_ASSIGNEES: usize = 100;
 
 /// What a team's runtime says of its tickets.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -38,6 +41,10 @@ pub struct Tickets {
     pub epics: Vec<Epic>,
     /// The team's tickets that belong to no epic.
     pub without_epic: Vec<Ticket>,
+    /// The names the board takes and the team may give work to: the choices of an `assign`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub assignees: Vec<String>,
 }
 
 /// `GET /api/orgs/<org>/tickets`: the tickets of every team of the org that could answer, in the
@@ -63,6 +70,15 @@ pub struct OrgTickets {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<TeamUnavailable>>", optional)]
     pub create_unavailable: Vec<TeamUnavailable>,
+    /// The teams of `teams` whose tickets carry no `statusWith`, because the team's node was read lately and does
+    /// not list the capability `setStatus`, each with the reason.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<TeamUnavailable>>", optional)]
+    pub status_unavailable: Vec<TeamUnavailable>,
+    /// The same for `assignWith` and the capability `assign`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<TeamUnavailable>>", optional)]
+    pub assign_unavailable: Vec<TeamUnavailable>,
 }
 
 /// An epic: a ticket of its own, and its children, open and closed.
@@ -115,6 +131,13 @@ pub struct Ticket {
     /// rule. Given only when the runtime can move the ticket; the node moves one only then and never derives it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub move_with: Option<String>,
+    /// The target a `setStatus` decision names, under an envelope target's rule. Given only when the runtime can
+    /// write the status of the ticket; a client offers the change only then and never derives it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status_with: Option<String>,
+    /// The target an `assign` decision names, under the same rule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assign_with: Option<String>,
     /// Its open pull requests.
     pub pull_requests: Vec<OpenPullRequest>,
 }
@@ -160,6 +183,12 @@ impl Tickets {
             .chain(self.epics.iter().map(|epic| &epic.create_with));
         if places.flatten().any(|target| !is_target(target)) {
             return Err("named a place for a new ticket that is malformed".into());
+        }
+        if self.assignees.len() > MAX_ASSIGNEES {
+            return Err(format!("reported more than {MAX_ASSIGNEES} assignees"));
+        }
+        if !self.assignees.iter().all(|name| is_assignee(name)) {
+            return Err("named an assignee that is malformed".into());
         }
         let all = self.all();
         if all.len() > MAX_TICKETS {
@@ -215,6 +244,38 @@ impl Tickets {
                 })
                 .collect(),
             without_epic: self.without_epic.into_iter().map(clear).collect(),
+            ..self
+        }
+    }
+
+    /// The answer without any `status_with`: no ticket of it can have its status set.
+    pub fn without_status_targets(self) -> Self {
+        self.each_ticket(|ticket| Ticket {
+            status_with: None,
+            ..ticket
+        })
+    }
+
+    /// The answer without any `assign_with`: no ticket of it can be given to anyone.
+    pub fn without_assign_targets(self) -> Self {
+        self.each_ticket(|ticket| Ticket {
+            assign_with: None,
+            ..ticket
+        })
+    }
+
+    fn each_ticket(self, change: impl Fn(Ticket) -> Ticket) -> Self {
+        Self {
+            epics: self
+                .epics
+                .into_iter()
+                .map(|epic| Epic {
+                    ticket: change(epic.ticket),
+                    children: epic.children.into_iter().map(&change).collect(),
+                    ..epic
+                })
+                .collect(),
+            without_epic: self.without_epic.into_iter().map(&change).collect(),
             ..self
         }
     }
@@ -296,6 +357,16 @@ impl Ticket {
             .is_some_and(|target| !is_target(target))
         {
             return Err(format!("{reference} names a move target that is malformed"));
+        }
+        let changes = [&self.status_with, &self.assign_with];
+        if changes
+            .into_iter()
+            .flatten()
+            .any(|target| !is_target(target))
+        {
+            return Err(format!(
+                "{reference} names a change target that is malformed"
+            ));
         }
         self.check_pull_requests()
     }

@@ -9,6 +9,7 @@ use agency_proto::prioritize::PriorityChoice;
 use agency_proto::runtime::{Describe, RuntimeError, WriteId};
 use agency_proto::runtime_members::RuntimeMembers;
 use agency_proto::team_settings::{ApplySettings, SettingsApplied};
+use agency_proto::ticket_change::TaskChange;
 use agency_proto::tickets::Tickets;
 use agency_proto::view::WorkStatus;
 use agency_proto::{Id, RuntimeDecision, TeamView, Timestamp, TokenUsage};
@@ -139,6 +140,12 @@ pub trait TeamRuntime: Send + Sync {
         team: &HostedTeam,
         ticket: NewTicket,
     ) -> Result<TicketCreated, RuntimeError>;
+
+    /// Sets a task's status or who holds it, as `change.by` (the team's owner), while the board says what
+    /// `change.seen` says; a runtime writes nothing for an id it completed already. A runtime that does not take
+    /// the change (it does not list `setStatus` or `assign`) answers 404, as a `PartialRuntime` that does not
+    /// implement it does.
+    async fn change_task(&self, team: &HostedTeam, change: TaskChange) -> Result<(), RuntimeError>;
 
     /// Hands a message the node has checked to the team's runtime, which stores it and puts it into the agent's
     /// session before it expires (`{}` never means it was read). A runtime that takes no messages (it does not list

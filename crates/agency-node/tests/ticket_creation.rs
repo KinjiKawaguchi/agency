@@ -34,6 +34,7 @@ fn create(
         payload: Payload {
             text: title.into(),
             choice: choice.map(str::to_owned),
+            seen: None,
         },
         account: running.node.account(),
         at: T_NOW.into(),
