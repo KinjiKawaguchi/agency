@@ -2,6 +2,7 @@
 //! signed it, and what it changed. `agency audit --json` prints one `HistoryEntry` per line and
 //! `GET /api/orgs/<org>/history` answers them as `OrgHistory`; both are worked out by the same function of the
 //! node, so the two never disagree.
+use crate::org::printable;
 use crate::Id;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -19,6 +20,121 @@ pub enum SignatureCheck {
     /// Not checked: the version just before it is not kept here, so which keys could sign it is not known (the missing
     /// versions may have moved the root).
     NotChecked,
+}
+
+/// What a change did to what it is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ChangeKind {
+    Added,
+    Changed,
+    Removed,
+}
+
+/// What a change is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ChangeSubject {
+    /// The org itself: its name, its head, its shape, and a change no other subject names.
+    Org,
+    /// The root: its key, the account that holds it, and a recovery of it.
+    Root,
+    RecoveryKey,
+    SequencerKey,
+    /// The key a unit is delegated to.
+    UnitKey,
+    /// Keys the version revokes.
+    RevokedKeys,
+    Member,
+    /// One of a member's browsers and apps.
+    Device,
+    Department,
+    Team,
+    /// The weekly budget a unit carries of its own.
+    WeeklyBudget,
+    Kpi,
+    Seat,
+    ExternalParty,
+    Agent,
+    Node,
+}
+
+/// One change of a version as fields: the change that the sentence of `changes` at the same place words.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct HistoryChange {
+    pub kind: ChangeKind,
+    pub about: ChangeSubject,
+    /// The id of what it is about, where it has one: a member, a device, a unit (also for a unit's key and weekly
+    /// budget), a KPI, a seat, an external party, an agent, or a node's origin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// Its name, made printable; of a removed one, the name the version before gave it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The member a device is of; for the root and a unit's key, the member who holds it after the change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub member: Option<Id>,
+}
+
+impl HistoryChange {
+    pub fn new(kind: ChangeKind, about: ChangeSubject) -> Self {
+        Self {
+            kind,
+            about,
+            id: None,
+            name: None,
+            member: None,
+        }
+    }
+
+    pub fn with_id(mut self, id: impl std::fmt::Display) -> Self {
+        self.id = Some(printable(&id.to_string()));
+        self
+    }
+
+    pub fn with_name(mut self, name: &str) -> Self {
+        self.name = Some(printable(name));
+        self
+    }
+
+    pub fn with_member(mut self, member: Id) -> Self {
+        self.member = Some(member);
+        self
+    }
+}
+
+/// Which kind of key signed a version.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum SignerKey {
+    Root,
+    Recovery,
+    /// A person's key that a unit is delegated to.
+    Unit,
+    /// An agent's key that a unit is delegated to.
+    Agent,
+}
+
+/// Who signed a version, as fields: what `signedBy` words.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct HistorySigner {
+    pub key: SignerKey,
+    /// The member who holds the key: of a root key, the member of the root's account; of a unit's key, the member of
+    /// the account the unit is delegated to. Absent for a recovery key and an agent's key, and when the org has no
+    /// member of that account.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub member: Option<Id>,
+    /// The name of that member, or of the agent (whose id is the entry's `agent`), as the version that says which keys
+    /// may sign this one named it, made printable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 /// One version of the org as the history shows it.
@@ -40,6 +156,9 @@ pub struct HistoryEntry {
     /// of unit <unit>, marked by the root's node`, followed by `, asked as "<note>"` when the agent wrote a note.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signed_by: Option<String>,
+    /// What `signed_by` words, as fields; given when `signed_by` is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signer: Option<HistorySigner>,
     /// Whether its `prev` is the digest of the version just before it (a version with another `prev` is a fork of the
     /// org's history); absent when that version is not kept here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -62,6 +181,9 @@ pub struct HistoryEntry {
     pub note: Option<String>,
     /// What it changed, in words, from the version it is compared with.
     pub changes: Vec<String>,
+    /// Each of `changes` as fields, in the same order; given for a version this node keeps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_details: Option<Vec<HistoryChange>>,
     /// Whether this node keeps the version. One it does not keep is listed, so that a gap is never silent.
     pub is_kept: bool,
 }
@@ -132,6 +254,35 @@ mod tests {
         assert_eq!(
             serde_json::from_value::<HistoryEntry>(written).unwrap(),
             agents
+        );
+    }
+
+    #[test]
+    fn a_change_and_a_signer_are_written_in_camel_case_and_leave_out_what_they_have_not() {
+        let change = HistoryChange::new(ChangeKind::Removed, ChangeSubject::Device)
+            .with_id("laptop")
+            .with_name("Lap\ntop")
+            .with_member(Id::parse("bob").unwrap());
+        assert_eq!(
+            serde_json::to_value(&change).unwrap(),
+            serde_json::json!({
+                "kind": "removed", "about": "device", "id": "laptop",
+                "name": printable("Lap\ntop"), "member": "bob"
+            })
+        );
+        let bare = HistoryChange::new(ChangeKind::Added, ChangeSubject::RecoveryKey);
+        assert_eq!(
+            serde_json::to_value(&bare).unwrap(),
+            serde_json::json!({ "kind": "added", "about": "recoveryKey" })
+        );
+        let signer = HistorySigner {
+            key: SignerKey::Recovery,
+            member: None,
+            name: None,
+        };
+        assert_eq!(
+            serde_json::to_value(&signer).unwrap(),
+            serde_json::json!({ "key": "recovery" })
         );
     }
 

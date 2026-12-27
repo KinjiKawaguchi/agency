@@ -5,6 +5,9 @@ mod common;
 use agency_core::audit::{org_history, SignatureCheck};
 use agency_core::{orgs, seats};
 use agency_proto::clock::Duration;
+use agency_proto::history::{
+    ChangeKind, ChangeSubject, HistoryChange, HistorySigner, SignerKey,
+};
 use agency_proto::org::{Root, SignedOrg};
 use agency_proto::seat::Seat;
 use agency_proto::{AccountKey, Kind, OrgDefinition, Person, Signed};
@@ -42,10 +45,27 @@ async fn every_version_is_listed_with_its_signer_and_every_change() {
         "one entry for each version"
     );
     let root = format!("root key {}", current.body.root.public_key.fingerprint());
+    let holder = current.body.people.iter().find(|one| one.id == id("alice"));
+    let signer = HistorySigner {
+        key: SignerKey::Root,
+        member: Some(id("alice")),
+        name: holder.map(|one| one.label.clone()),
+    };
     for entry in &history {
         assert!(entry.is_kept);
         assert_eq!(entry.signed_by.as_deref(), Some(root.as_str()), "{entry:?}");
+        assert_eq!(entry.signer.as_ref(), Some(&signer), "{entry:?}");
+        let details = entry.change_details.as_ref().unwrap();
+        assert_eq!(details.len(), entry.changes.len(), "{entry:?}");
     }
+    assert_eq!(
+        history[0].change_details,
+        Some(vec![HistoryChange::new(
+            ChangeKind::Added,
+            ChangeSubject::Org
+        )
+        .with_name("Acme")])
+    );
     let all: Vec<String> = changes_of(&alice)
         .into_iter()
         .map(|(_, words)| words)
@@ -95,6 +115,8 @@ async fn since_keeps_the_later_versions_and_a_gap_is_listed() {
         "the root may have moved in the missing version: {history:?}"
     );
     assert_eq!(history[2].signed_by, None);
+    assert_eq!(history[2].signer, None);
+    assert_eq!(history[1].change_details, None, "a version not kept");
     assert_eq!(history[2].compared_with, Some(1));
     assert_eq!(history[2].follows, None);
     assert!(
@@ -232,6 +254,14 @@ async fn a_version_the_recovery_key_signed_says_so() {
             keys.recovery.public().fingerprint()
         ))
     );
+    assert_eq!(
+        history[1].signer,
+        Some(HistorySigner {
+            key: SignerKey::Recovery,
+            member: None,
+            name: None,
+        })
+    );
 }
 
 #[tokio::test]
@@ -253,6 +283,7 @@ async fn a_version_changed_after_it_was_signed_has_no_signer() {
         "{history:?}"
     );
     assert_eq!(history[1].signed_by, None);
+    assert_eq!(history[1].signer, None);
 }
 
 #[tokio::test]

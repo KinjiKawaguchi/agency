@@ -285,6 +285,10 @@ async fn a_members_node_takes_the_marked_version_and_the_history_names_the_key()
             .as_str()
         )
     );
+    let signer = last.signer.as_ref().unwrap();
+    assert_eq!(signer.key, agency_proto::history::SignerKey::Unit);
+    assert_eq!(signer.member, Some(id("bob")));
+    assert!(signer.name.is_some(), "{signer:?}");
 }
 
 /// The definition an invite's read answers, read on a thread of its own and waited for at most five seconds: a node
