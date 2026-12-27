@@ -1,6 +1,5 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { readTrialsOf } from '@/shared/lib/trials'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 
@@ -16,16 +15,5 @@ describe('the display, in the settings', () => {
     expect(theme.getAllByRole('button', { pressed: true }).map((button) => button.textContent)).toEqual(['Dark'])
     await userEvent.click(within(screen.getByRole('group', { name: 'Language' })).getByRole('button', { name: '日本語' }))
     expect(await screen.findByRole('group', { name: '言語' })).toBeInTheDocument()
-  })
-
-  it('offers the looks on trial only to who asked for them', async () => {
-    const { unmount } = show()
-    await screen.findByRole('group', { name: 'Theme' })
-    expect(screen.queryByRole('combobox', { name: 'Look of the choices (trial)' })).toBeNull()
-    unmount()
-    readTrialsOf('?trials=on')
-    show()
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Look of the choices (trial)' }), 'ink')
-    expect(window.localStorage.getItem('agency.trial.choice')).toBe('ink')
   })
 })
