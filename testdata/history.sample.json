@@ -5,8 +5,10 @@
       "at": "2026-11-24T12:00:00Z",
       "signature": "valid",
       "signedBy": "root key 3f9c-a1b2-77d0-e4c5",
+      "signer": { "key": "root", "member": "alice", "name": "Alice" },
       "follows": true,
       "changes": ["create the org Acme"],
+      "changeDetails": [{ "kind": "added", "about": "org", "name": "Acme" }],
       "isKept": true
     },
     {
@@ -20,6 +22,10 @@
       "signature": "notChecked",
       "comparedWith": 1,
       "changes": ["add member bob (Bob)", "add device Laptop for bob"],
+      "changeDetails": [
+        { "kind": "added", "about": "member", "id": "bob", "name": "Bob" },
+        { "kind": "added", "about": "device", "id": "laptop", "name": "Laptop", "member": "bob" }
+      ],
       "isKept": true
     }
   ],

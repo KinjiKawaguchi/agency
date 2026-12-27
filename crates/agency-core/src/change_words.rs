@@ -3,10 +3,14 @@
 //! version makes is named, or at least counted by kind: a prompt that leaves a change out teaches the owner
 //! that it signs only what it says. A member taking a seat (or anything else into its `formerly`, which
 //! moves to it what was addressed there) is always named, whatever else the version does.
-use agency_proto::org::{printable, Person, Role, Root};
+use agency_proto::history::{ChangeKind, ChangeSubject, HistoryChange};
+use agency_proto::org::{printable, Person, Role};
 use agency_proto::{Id, OrgDefinition};
 
+#[cfg(test)]
+mod fields_tests;
 mod nodes;
+mod root;
 mod settings;
 
 /// The most changes named one by one; the rest are counted by kind. Claims, removals and any change to a team are
@@ -27,19 +31,36 @@ fn is_always_named(change: &Change) -> bool {
         || (change.kind != "seat" && change.words.starts_with("remove "))
 }
 
-/// One change: its kind ("member", "device", "team", ...) and its words.
+/// One change: its kind ("member", "device", "team", ...), its words, and the same as the history's fields.
 struct Change {
     kind: &'static str,
     words: String,
+    fields: HistoryChange,
 }
 
-fn change(kind: &'static str, words: String) -> Change {
-    Change { kind, words }
+fn change(kind: &'static str, fields: HistoryChange, words: String) -> Change {
+    Change {
+        kind,
+        words,
+        fields,
+    }
+}
+
+fn added(about: ChangeSubject) -> HistoryChange {
+    HistoryChange::new(ChangeKind::Added, about)
+}
+
+fn changed(about: ChangeSubject) -> HistoryChange {
+    HistoryChange::new(ChangeKind::Changed, about)
+}
+
+fn removed(about: ChangeSubject) -> HistoryChange {
+    HistoryChange::new(ChangeKind::Removed, about)
 }
 
 /// The entries of one list in the definition, compared whole by id: added, removed, or changed in any field.
 fn compare<T: PartialEq>(
-    kind: &'static str,
+    (kind, about): (&'static str, ChangeSubject),
     before: &[T],
     after: &[T],
     id_of: impl Fn(&T) -> &Id,
@@ -51,16 +72,22 @@ fn compare<T: PartialEq>(
         match before.iter().find(|one| id_of(one) == id) {
             None => changes.push(change(
                 kind,
+                added(about).with_id(id).with_name(label_of(entry)),
                 format!("add {kind} {id} ({})", printable(label_of(entry))),
             )),
-            Some(old) if old != entry => changes.push(change(kind, format!("change {kind} {id}"))),
+            Some(old) if old != entry => changes.push(change(
+                kind,
+                changed(about).with_id(id).with_name(label_of(entry)),
+                format!("change {kind} {id}"),
+            )),
             Some(_) => {}
         }
     }
     for entry in before {
         let id = id_of(entry);
         if !after.iter().any(|one| id_of(one) == id) {
-            changes.push(change(kind, format!("remove {kind} {id}")));
+            let fields = removed(about).with_id(id).with_name(label_of(entry));
+            changes.push(change(kind, fields, format!("remove {kind} {id}")));
         }
     }
 }
@@ -68,6 +95,7 @@ fn compare<T: PartialEq>(
 /// Members, with words of their own for what matters most: a new key, a new role, and devices.
 fn member_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
     for person in &after.people {
+        let of = |fields: HistoryChange| fields.with_id(&person.id).with_name(&person.label);
         let Some(old) = before.people.iter().find(|one| one.id == person.id) else {
             let role = if person.is_node() {
                 " as an account that only hosts teams"
@@ -79,6 +107,7 @@ fn member_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut V
             let label = printable(&person.label);
             changes.push(change(
                 "member",
+                of(added(ChangeSubject::Member)),
                 format!("add member {} ({label}){role}", person.id),
             ));
             claim_changes(before, &[], person, changes);
@@ -87,6 +116,7 @@ fn member_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut V
         if old.public_key != person.public_key || old.account != person.account {
             changes.push(change(
                 "member",
+                of(changed(ChangeSubject::Member)),
                 format!("replace the key of member {}", person.id),
             ));
         }
@@ -96,7 +126,8 @@ fn member_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut V
             } else {
                 "a member"
             };
-            changes.push(change("member", format!("make {} {role}", person.id)));
+            let words = format!("make {} {role}", person.id);
+            changes.push(change("member", of(changed(ChangeSubject::Member)), words));
         }
         let named_before = changes.len();
         if old.is_node() != person.is_node() {
@@ -105,10 +136,12 @@ fn member_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut V
             } else {
                 "a person"
             };
-            changes.push(change("member", format!("make {} {what}", person.id)));
+            let words = format!("make {} {what}", person.id);
+            changes.push(change("member", of(changed(ChangeSubject::Member)), words));
         }
         if (&old.label, before.unit_of(old)) != (&person.label, after.unit_of(person)) {
-            changes.push(change("member", format!("change member {}", person.id)));
+            let words = format!("change member {}", person.id);
+            changes.push(change("member", of(changed(ChangeSubject::Member)), words));
         }
         // Any other signed field of a member (one added later, too) is still said.
         let without_devices = |one: &Person| {
@@ -122,14 +155,22 @@ fn member_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut V
             || old.account != person.account
             || old.role != person.role;
         if !is_named && without_devices(old) != without_devices(person) {
-            changes.push(change("member", format!("change member {}", person.id)));
+            let words = format!("change member {}", person.id);
+            changes.push(change("member", of(changed(ChangeSubject::Member)), words));
         }
         device_changes(old, person, changes);
         claim_changes(before, &old.formerly, person, changes);
     }
     for old in &before.people {
         if !after.people.iter().any(|one| one.id == old.id) {
-            changes.push(change("member", format!("remove member {}", old.id)));
+            let fields = removed(ChangeSubject::Member)
+                .with_id(&old.id)
+                .with_name(&old.label);
+            changes.push(change(
+                "member",
+                fields,
+                format!("remove member {}", old.id),
+            ));
         }
     }
 }
@@ -138,34 +179,48 @@ fn member_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut V
 /// longer reaches, that member. A seat of the version before is named with its label; any other id is
 /// said to be no seat, since that is not what a claim is for.
 fn claim_changes(before: &OrgDefinition, old: &[Id], person: &Person, changes: &mut Vec<Change>) {
+    let of = || {
+        changed(ChangeSubject::Member)
+            .with_id(&person.id)
+            .with_name(&person.label)
+    };
     for id in person.formerly.iter().filter(|id| !old.contains(id)) {
         let what = match before.seats.iter().find(|seat| &seat.id == id) {
             Some(seat) => format!("seat {id} ({})", printable(&seat.label)),
             None => format!("{id}, which is no seat"),
         };
-        changes.push(change(CLAIM, format!("{} takes {what}", person.id)));
+        changes.push(change(CLAIM, of(), format!("{} takes {what}", person.id)));
     }
     for id in old.iter().filter(|id| !person.formerly.contains(id)) {
-        changes.push(change(CLAIM, format!("{} gives up {id}", person.id)));
+        changes.push(change(CLAIM, of(), format!("{} gives up {id}", person.id)));
     }
 }
 
 fn device_changes(old: &Person, person: &Person, changes: &mut Vec<Change>) {
     for device in &person.devices {
+        let of = |fields: HistoryChange| {
+            fields
+                .with_id(&device.id)
+                .with_name(&device.label)
+                .with_member(person.id.clone())
+        };
         match old.devices.iter().find(|one| one.id == device.id) {
             None => {
                 let label = printable(&device.label);
                 changes.push(change(
                     "device",
+                    of(added(ChangeSubject::Device)),
                     format!("add device {label} for {}", person.id),
                 ));
             }
             Some(was) if was.public_key != device.public_key => changes.push(change(
                 "device",
+                of(changed(ChangeSubject::Device)),
                 format!("replace the key of device {} of {}", device.id, person.id),
             )),
             Some(was) if was != device => changes.push(change(
                 "device",
+                of(changed(ChangeSubject::Device)),
                 format!("change device {} of {}", device.id, person.id),
             )),
             Some(_) => {}
@@ -174,63 +229,11 @@ fn device_changes(old: &Person, person: &Person, changes: &mut Vec<Change>) {
     for device in &old.devices {
         if !person.devices.iter().any(|one| one.id == device.id) {
             let words = format!("remove device {} of {}", device.id, person.id);
-            changes.push(change("device", words));
-        }
-    }
-}
-
-fn root_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
-    let (old, new) = (&before.root, &after.root);
-    if old.public_key != new.public_key {
-        changes.push(change("root", "move the root to a new key".into()));
-    }
-    if old.recovery != new.recovery {
-        let words = if old.recovery.is_none() {
-            "add a recovery key"
-        } else {
-            "replace the recovery key"
-        };
-        changes.push(change("root", words.into()));
-    }
-    if new.pending.is_some() && old.pending != new.pending {
-        changes.push(change("root", "start a recovery".into()));
-    }
-    if old.pending.is_some() && new.pending.is_none() && old.public_key == new.public_key {
-        changes.push(change("root", "cancel the waiting recovery".into()));
-    }
-    if old.account != new.account {
-        changes.push(change("root", format!("make {} the root", new.account)));
-    }
-    unit_key_changes(old, new, changes);
-}
-
-/// The org's sequencer key and its delegations (agency#684), which only the root sets.
-fn unit_key_changes(old: &Root, new: &Root, changes: &mut Vec<Change>) {
-    let sequencer = match (&old.sequencer, &new.sequencer) {
-        (None, Some(_)) => Some("set the sequencer key"),
-        (Some(_), None) => Some("remove the sequencer key"),
-        (Some(before), Some(after)) if before != after => Some("replace the sequencer key"),
-        _ => None,
-    };
-    if let Some(words) = sequencer {
-        changes.push(change("root", words.into()));
-    }
-    for one in &new.delegations {
-        if old.delegations.contains(one) {
-            continue;
-        }
-        let words = format!(
-            "set the key of unit {} for {} (units {}, agents {})",
-            one.unit, one.account, one.units, one.agents
-        );
-        changes.push(change("root", words));
-    }
-    for one in &old.delegations {
-        if new.delegations.iter().all(|kept| kept.unit != one.unit) {
-            changes.push(change(
-                "root",
-                format!("remove the key of unit {}", one.unit),
-            ));
+            let fields = removed(ChangeSubject::Device)
+                .with_id(&device.id)
+                .with_name(&device.label)
+                .with_member(person.id.clone());
+            changes.push(change("device", fields, words));
         }
     }
 }
@@ -244,7 +247,8 @@ fn all_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Change> {
             lifted.version = before.version;
             lifted.prev = before.prev.clone();
             lifted.at = before.at.clone();
-            let mut changes = vec![change("org", "move the org to units".to_owned())];
+            let fields = changed(ChangeSubject::Org).with_name(&after.label);
+            let mut changes = vec![change("org", fields, "move the org to units".to_owned())];
             changes.extend(same_shape_changes(&lifted, after));
             return changes;
         }
@@ -256,12 +260,13 @@ fn same_shape_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Chan
     let mut changes = vec![];
     if before.label != after.label {
         let words = format!("rename the org to {}", printable(&after.label));
-        changes.push(change("org", words));
+        let fields = changed(ChangeSubject::Org).with_name(&after.label);
+        changes.push(change("org", fields, words));
     }
-    root_changes(before, after, &mut changes);
+    root::root_changes(before, after, &mut changes);
     member_changes(before, after, &mut changes);
     compare(
-        "department",
+        ("department", ChangeSubject::Department),
         &before.groups().collect::<Vec<_>>(),
         &after.groups().collect::<Vec<_>>(),
         |one| &one.id,
@@ -269,7 +274,7 @@ fn same_shape_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Chan
         &mut changes,
     );
     compare(
-        "team",
+        ("team", ChangeSubject::Team),
         &before.teams().collect::<Vec<_>>(),
         &after.teams().collect::<Vec<_>>(),
         |one| &one.id,
@@ -278,7 +283,7 @@ fn same_shape_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Chan
     );
     team_node_changes(before, after, &mut changes);
     compare(
-        "KPI",
+        ("KPI", ChangeSubject::Kpi),
         &before.kpis,
         &after.kpis,
         |one| &one.id,
@@ -286,7 +291,7 @@ fn same_shape_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Chan
         &mut changes,
     );
     compare(
-        "seat",
+        ("seat", ChangeSubject::Seat),
         &before.seats,
         &after.seats,
         |one| &one.id,
@@ -294,7 +299,7 @@ fn same_shape_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Chan
         &mut changes,
     );
     compare(
-        "external party",
+        ("external party", ChangeSubject::ExternalParty),
         &before.externals,
         &after.externals,
         |one| &one.id,
@@ -302,7 +307,7 @@ fn same_shape_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Chan
         &mut changes,
     );
     compare(
-        "agent",
+        ("agent", ChangeSubject::Agent),
         before.agents(),
         after.agents(),
         |one| &one.id,
@@ -319,7 +324,9 @@ fn same_shape_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Chan
         .filter(|key| !before.revoked.contains(key))
         .count();
     if revoked > 0 {
-        changes.push(change("revoked key", format!("revoke {revoked} key(s)")));
+        let fields = removed(ChangeSubject::RevokedKeys);
+        let words = format!("revoke {revoked} key(s)");
+        changes.push(change("revoked key", fields, words));
     }
     changes
 }
@@ -330,13 +337,20 @@ fn team_node_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mu
     let was: Vec<_> = before.teams().collect();
     for team in after.teams() {
         let id = &team.id;
+        let of = || {
+            changed(ChangeSubject::Team)
+                .with_id(id)
+                .with_name(&team.label)
+        };
         match was.iter().find(|old| old.id == team.id) {
             Some(old) if old.node != team.node => changes.push(change(
                 "team",
+                of(),
                 format!("move team {id} to the node {}", team.node),
             )),
             None => changes.push(change(
                 "team",
+                of(),
                 format!("place team {id} on the node {}", team.node),
             )),
             Some(_) => {}
@@ -356,13 +370,21 @@ fn budget_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut V
     for unit in after.units() {
         let (old, new) = (own(before, &unit.id), unit.weekly_budget_usd);
         let id = &unit.id;
+        let of = |fields: HistoryChange| fields.with_id(id).with_name(&unit.label);
+        let was_set = old.is_some();
         match (old, new) {
             (old, Some(usd)) if old != Some(usd) => changes.push(change(
                 "weekly budget",
+                of(if was_set {
+                    changed(ChangeSubject::WeeklyBudget)
+                } else {
+                    added(ChangeSubject::WeeklyBudget)
+                }),
                 format!("set a weekly budget of {usd} USD for unit {id}"),
             )),
             (Some(_), None) => changes.push(change(
                 "weekly budget",
+                of(removed(ChangeSubject::WeeklyBudget)),
                 format!("clear the weekly budget of unit {id}"),
             )),
             _ => {}
@@ -383,13 +405,17 @@ fn head_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec
             .any(|old| old.id == unit.id && old.team.is_some() && old.head != unit.head);
         if has_another_head {
             let words = format!("make {} the head of team {}", named(&unit.head), unit.id);
-            changes.push(change("team", words));
+            let fields = changed(ChangeSubject::Team)
+                .with_id(&unit.id)
+                .with_name(&unit.label);
+            changes.push(change("team", fields, words));
         }
     }
     if before.head() != after.head() {
         let head = after.head().cloned();
         changes.push(change(
             "org",
+            changed(ChangeSubject::Org).with_name(&after.label),
             format!("make {} the org's head", named(&head)),
         ));
     }
@@ -398,9 +424,20 @@ fn head_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec
 /// Every change from `before` to `after` in words, one each, none left out: what an audit of the org lists
 /// (`audit`). A change these words do not know yet is said as such, never left unsaid.
 pub fn every_change(before: &OrgDefinition, after: &OrgDefinition) -> Vec<String> {
-    let changes: Vec<String> = all_changes(before, after)
+    every_change_with_fields(before, after)
         .into_iter()
-        .map(|one| one.words)
+        .map(|(words, _)| words)
+        .collect()
+}
+
+/// `every_change`, each with the same change as the history's fields.
+pub fn every_change_with_fields(
+    before: &OrgDefinition,
+    after: &OrgDefinition,
+) -> Vec<(String, HistoryChange)> {
+    let changes: Vec<(String, HistoryChange)> = all_changes(before, after)
+        .into_iter()
+        .map(|one| (one.words, one.fields))
         .collect();
     if !changes.is_empty() {
         return changes;
@@ -412,7 +449,11 @@ pub fn every_change(before: &OrgDefinition, after: &OrgDefinition) -> Vec<String
     if &same_place == before {
         return vec![];
     }
-    vec!["change something these words do not name".to_owned()]
+    let fields = changed(ChangeSubject::Org).with_name(&after.label);
+    vec![(
+        "change something these words do not name".to_owned(),
+        fields,
+    )]
 }
 
 /// The changes from `before` to `after`, for org `after.org`: up to `MOST_NAMED` named one by one, and the
@@ -698,6 +739,18 @@ mod tests {
                 "make lead the org's head"
             ],
             "{said:?}"
+        );
+        let named = |about| HistoryChange::new(agency_proto::history::ChangeKind::Changed, about);
+        let fields: Vec<_> = every_change_with_fields(&before, &after)
+            .into_iter()
+            .map(|(_, fields)| fields)
+            .collect();
+        assert_eq!(
+            fields[1..],
+            [
+                named(ChangeSubject::Team).with_id("app").with_name("App"),
+                named(ChangeSubject::Org).with_name("Acme"),
+            ]
         );
     }
 
