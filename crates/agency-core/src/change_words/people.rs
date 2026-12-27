@@ -1,7 +1,7 @@
 //! Members, in words: a new member, a new key or role, devices, and the ids a member takes (`formerly`).
 use super::{added, change, changed, removed, Change, CLAIM};
 use agency_proto::history::{ChangeSubject, HistoryChange};
-use agency_proto::org::{printable, Person, Role};
+use agency_proto::org::{printable, Device, Person, Role};
 use agency_proto::{Id, OrgDefinition};
 
 /// Members, with words of their own for what matters most: a new key, a new role, and devices.
@@ -26,6 +26,7 @@ pub(super) fn member_changes(
                 of(added(ChangeSubject::Member)),
                 format!("add member {} ({label}){role}", person.id),
             ));
+            device_changes(&[], person, changes);
             claim_changes(before, &[], person, changes);
             continue;
         };
@@ -45,8 +46,8 @@ pub(super) fn member_changes(
             let words = format!("make {} {role}", person.id);
             changes.push(change("member", of(changed(ChangeSubject::Member)), words));
         }
-        let named_before = changes.len();
-        if old.is_node() != person.is_node() {
+        let is_node_changed = old.is_node() != person.is_node();
+        if is_node_changed {
             let what = if person.is_node() {
                 "an account that only hosts teams"
             } else {
@@ -55,26 +56,13 @@ pub(super) fn member_changes(
             let words = format!("make {} {what}", person.id);
             changes.push(change("member", of(changed(ChangeSubject::Member)), words));
         }
-        if (&old.label, before.unit_of(old)) != (&person.label, after.unit_of(person)) {
+        if old.label != person.label
+            || rest_of(old, is_node_changed) != rest_of(person, is_node_changed)
+        {
             let words = format!("change member {}", person.id);
             changes.push(change("member", of(changed(ChangeSubject::Member)), words));
         }
-        // Any other signed field of a member (one added later, too) is still said.
-        let without_devices = |one: &Person| {
-            let mut kept = one.clone();
-            kept.devices.clear();
-            kept.formerly.clear();
-            kept
-        };
-        let is_named = changes.len() > named_before
-            || old.public_key != person.public_key
-            || old.account != person.account
-            || old.role != person.role;
-        if !is_named && without_devices(old) != without_devices(person) {
-            let words = format!("change member {}", person.id);
-            changes.push(change("member", of(changed(ChangeSubject::Member)), words));
-        }
-        device_changes(old, person, changes);
+        device_changes(&old.devices, person, changes);
         claim_changes(before, &old.formerly, person, changes);
     }
     for old in &before.people {
@@ -89,6 +77,28 @@ pub(super) fn member_changes(
             ));
         }
     }
+}
+
+/// The signed fields of a member that no words above say, one added later too: what is left when the ones with words
+/// of their own are taken out.
+fn rest_of(person: &Person, is_node_changed: bool) -> serde_json::Value {
+    let mut rest = serde_json::to_value(person).expect("a member is JSON");
+    if let Some(fields) = rest.as_object_mut() {
+        for said in [
+            "publicKey",
+            "account",
+            "role",
+            "label",
+            "devices",
+            "formerly",
+        ] {
+            fields.remove(said);
+        }
+        if is_node_changed {
+            fields.remove("kind");
+        }
+    }
+    rest
 }
 
 /// Each id a member takes into its `formerly` or gives up: what was addressed to it then reaches, or no
@@ -112,7 +122,9 @@ fn claim_changes(before: &OrgDefinition, old: &[Id], person: &Person, changes: &
     }
 }
 
-fn device_changes(old: &Person, person: &Person, changes: &mut Vec<Change>) {
+/// The devices of a member against those of the version before, none for a member who is added: a device signs
+/// decisions, so each is named.
+fn device_changes(before: &[Device], person: &Person, changes: &mut Vec<Change>) {
     for device in &person.devices {
         let of = |fields: HistoryChange| {
             fields
@@ -120,7 +132,7 @@ fn device_changes(old: &Person, person: &Person, changes: &mut Vec<Change>) {
                 .with_name(&device.label)
                 .with_member(person.id.clone())
         };
-        match old.devices.iter().find(|one| one.id == device.id) {
+        match before.iter().find(|one| one.id == device.id) {
             None => {
                 let label = printable(&device.label);
                 changes.push(change(
@@ -129,20 +141,25 @@ fn device_changes(old: &Person, person: &Person, changes: &mut Vec<Change>) {
                     format!("add device {label} for {}", person.id),
                 ));
             }
-            Some(was) if was.public_key != device.public_key => changes.push(change(
-                "device",
-                of(changed(ChangeSubject::Device)),
-                format!("replace the key of device {} of {}", device.id, person.id),
-            )),
-            Some(was) if was != device => changes.push(change(
-                "device",
-                of(changed(ChangeSubject::Device)),
-                format!("change device {} of {}", device.id, person.id),
-            )),
-            Some(_) => {}
+            Some(was) => {
+                let mut said = Vec::new();
+                if was.public_key != device.public_key {
+                    said.push("replace the key of device");
+                }
+                // Beside a new key, whatever else of the device differs is said too.
+                let mut kept = was.clone();
+                kept.public_key = device.public_key.clone();
+                if &kept != device {
+                    said.push("change device");
+                }
+                for what in said {
+                    let words = format!("{what} {} of {}", device.id, person.id);
+                    changes.push(change("device", of(changed(ChangeSubject::Device)), words));
+                }
+            }
         }
     }
-    for device in &old.devices {
+    for device in before {
         if !person.devices.iter().any(|one| one.id == device.id) {
             let words = format!("remove device {} of {}", device.id, person.id);
             let fields = removed(ChangeSubject::Device)

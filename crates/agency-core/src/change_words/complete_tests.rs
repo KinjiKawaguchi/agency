@@ -32,7 +32,7 @@ pub(super) fn key(seed: u8) -> Value {
     json!(AccountKey::from_seed([seed; 32]).public())
 }
 
-fn delegation() -> Value {
+pub(super) fn delegation() -> Value {
     json!({ "unit": "dev", "agent": "scout", "publicKey": key(6), "units": [], "agents": [], "externals": [],
         "weeklyBudgetCeilingUsd": 0 })
 }
@@ -94,20 +94,83 @@ fn unsaid(base: &Value, at: &str, field: &str, [old, new]: &[Value; 2]) -> Vec<S
     found
 }
 
-fn check<T: DeserializeOwned>(at: &str, not_alone: &[&str], cases: Cases) {
+/// Fields that one general sentence says together, as "change member bob": of two in a group, one does not show
+/// beside the other. A field in no group shows beside each other field.
+pub(super) type Together = &'static [&'static [&'static str]];
+
+/// The fields of the object at `at` that another change of the same object hides: changed beside each other field,
+/// what is said is what is said of the other field alone.
+fn hidden_beside(
+    base: &Value,
+    at: &str,
+    together: Together,
+    cases: &[(String, [Value; 2])],
+) -> Vec<String> {
+    let mut found = vec![];
+    for (field, [old, new]) in cases {
+        let is_apart = |other: &str| {
+            !together
+                .iter()
+                .any(|group| group.contains(&field.as_str()) && group.contains(&other))
+        };
+        for (other, [was, is]) in cases
+            .iter()
+            .filter(|(other, _)| other != field && is_apart(other))
+        {
+            let mut before = base.clone();
+            set(&mut before, at, field, old);
+            set(&mut before, at, other, was);
+            let mut beside = before.clone();
+            set(&mut beside, at, other, is);
+            let mut both = beside.clone();
+            set(&mut both, at, field, new);
+            let before = read(&before);
+            if every_change(&before, &read(&beside)) == every_change(&before, &read(&both)) {
+                found.push(format!("{at}/{field} is hidden beside {other}"));
+            }
+        }
+    }
+    found
+}
+
+/// Each field of `T` but `not_alone`, with the two values `cases` gives it.
+pub(super) fn cases_of<T: DeserializeOwned>(
+    at: &str,
+    not_alone: &[&str],
+    cases: Cases,
+) -> Vec<(String, [Value; 2])> {
     let fields = fields_of::<T>();
     assert!(fields.len() >= not_alone.len(), "{fields:?}");
-    let base = definition();
-    let found: Vec<String> = fields
-        .iter()
+    fields
+        .into_iter()
         .filter(|field| !not_alone.contains(&field.as_str()))
-        .flat_map(|field| {
-            let values = cases(field)
+        .map(|field| {
+            let values = cases(&field)
                 .unwrap_or_else(|| panic!("{at}/{field} has no case here: add one, and its words"));
-            unsaid(&base, at, field, &values)
+            (field, values)
         })
+        .collect()
+}
+
+/// Every field of the object at `at` in `base` is said: alone, and beside a change of any field not said with it.
+pub(super) fn check_on<T: DeserializeOwned>(
+    base: &Value,
+    at: &str,
+    not_alone: &[&str],
+    together: Together,
+    cases: Cases,
+) {
+    let cases = cases_of::<T>(at, not_alone, cases);
+    let mut found: Vec<String> = cases
+        .iter()
+        .flat_map(|(field, values)| unsaid(base, at, field, values))
         .collect();
+    found.extend(hidden_beside(base, at, together, &cases));
     assert!(found.is_empty(), "left unsaid:\n{}", found.join("\n"));
+}
+
+fn check<T: DeserializeOwned>(at: &str, not_alone: &[&str], cases: Cases) {
+    check_on::<T>(&definition(), at, not_alone, &[], cases);
 }
 
 #[test]
@@ -182,7 +245,9 @@ fn every_field_of_the_definition_is_said() {
 
 #[test]
 fn every_field_of_a_unit_is_said() {
-    check::<OrgUnit>("/units/0", &["id"], |field| {
+    // A unit that stops being a team is removed and added as a department, which says the whole of it anew.
+    let together: Together = &[&["label", "parent", "head", "plan", "team"]];
+    check_on::<OrgUnit>(&definition(), "/units/0", &["id"], together, |field| {
         Some(match field {
             "label" => [json!("Dev"), json!("Development")],
             "parent" => [Value::Null, json!("ops")],
@@ -298,7 +363,7 @@ fn a_key_for_an_agent_is_said_with_its_code_and_reach() {
     assert_eq!(
         every_change(&before, &after),
         [format!(
-            "set a key of unit dev for agent scout (pairing code {code}, reaching nothing below the unit, weekly budgets up to 0 USD)"
+            "set a key of unit dev for agent scout (pairing code {code}, reaching nothing below the unit, no external parties, weekly budgets up to 0 USD, with no end, no limits on versions or removals)"
         )]
     );
     let gone = every_change(&after, &before);

@@ -228,4 +228,13 @@ mod tests {
         );
         assert!(said.trim_end_matches('\u{2026}').chars().all(|c| c == 'あ'));
     }
+
+    #[test]
+    fn a_change_too_long_for_a_push_is_cut_at_the_last_character_that_fits() {
+        let cut = |one: String| what(std::slice::from_ref(&one), &[]);
+        let kept = |count: usize| "あ".repeat(count) + "\u{2026}";
+        assert_eq!(cut("あ".repeat(MOST_OCTETS)), kept(249));
+        let offset = "a".to_owned() + &"あ".repeat(MOST_OCTETS);
+        assert_eq!(cut(offset), "a".to_owned() + &kept(248));
+    }
 }

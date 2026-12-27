@@ -2,6 +2,7 @@
 //! root sets: the sequencer key and the keys units are delegated to (agency#684).
 use super::{added, change, changed, removed, Change};
 use agency_proto::history::{ChangeSubject, HistoryChange};
+use agency_proto::unit_keys::Delegation;
 use agency_proto::{Id, OrgDefinition};
 
 pub(super) fn root_changes(
@@ -82,11 +83,7 @@ fn unit_key_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut
             changed(ChangeSubject::UnitKey)
         };
         let fields = of_holder(of_unit(fields, after, &one.unit), after, &one.account);
-        let words = format!(
-            "set the key of unit {} for {} (units {}, agents {})",
-            one.unit, one.account, one.units, one.agents
-        );
-        changes.push(change("root", fields, words));
+        changes.push(change("root", fields, key_words(one)));
     }
     for one in &old.delegations {
         if new.delegations.iter().all(|kept| kept.unit != one.unit) {
@@ -95,6 +92,30 @@ fn unit_key_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut
             changes.push(change("root", fields, words));
         }
     }
+}
+
+/// A count of things, in words: `1 version`, `3 versions`.
+pub(super) fn counted(count: u32, what: &str) -> String {
+    let plural = if count == 1 { "" } else { "s" };
+    format!("{count} {what}{plural}")
+}
+
+/// A person's key of a unit: which key, and how much its versions may hold. The delegation is taken apart whole, so a
+/// term added to it does not compile here until it has words.
+fn key_words(one: &Delegation) -> String {
+    let Delegation {
+        unit,
+        account,
+        public_key,
+        units,
+        agents,
+    } = one;
+    format!(
+        "set the key of unit {unit} for {account} (pairing code {}, at most {} below it, at most {} in it)",
+        public_key.pairing_code(),
+        counted(*units, "unit"),
+        counted(*agents, "agent")
+    )
 }
 
 /// `fields` with the unit `id` of `definition`, and its name where the definition lists it.

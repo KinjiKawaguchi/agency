@@ -3,6 +3,7 @@
 //! Bounds: the changes listed here, each at a place of its own, on one small org.
 use super::complete_tests::{definition, key, read, set};
 use super::{describe, every_change_with_fields, lead_rank, UNNAMED_WORDS};
+use agency_proto::history::HistoryChange;
 use proptest::prelude::*;
 use proptest::sample::subsequence;
 use serde_json::{json, Value};
@@ -34,7 +35,37 @@ fn changes() -> Vec<(&'static str, &'static str, Value)> {
         ("/root", "recovery", key(5)),
         ("/root", "sequencer", key(8)),
         ("/root/agentDelegations/0", "units", json!(["qa"])),
+        ("/root/agentDelegations/0", "wholeSubtree", json!(true)),
+        ("/root/agentDelegations/0", "externals", json!(["vendor"])),
+        (
+            "/root/agentDelegations/0",
+            "until",
+            json!("2027-01-01T00:00:00Z"),
+        ),
+        ("/root/agentDelegations/0", "perHour", json!(3)),
+        ("/people/0", "role", json!("answerer")),
+        ("/people/0", "askAbout", json!(["billing"])),
     ]
+}
+
+/// The words of `said` that say what `alone` says. The changes of one key stand in one sentence, term by term, with the
+/// kinds of its reach listed together.
+fn saying<'a>(alone: &str, said: &'a [(String, HistoryChange)]) -> Option<&'a str> {
+    let is_same_key = |words: &str| {
+        let Some((of_key, terms)) = alone.split_once(": ") else {
+            return false;
+        };
+        of_key.starts_with("change the key of")
+            && words.split_once(": ").is_some_and(|(key, all)| {
+                key == of_key
+                    && terms
+                        .split(", ")
+                        .all(|term| all.contains(term.trim_start_matches("reaching ")))
+            })
+    };
+    said.iter()
+        .map(|(words, _)| words.as_str())
+        .find(|words| *words == alone || is_same_key(words))
 }
 
 proptest! {
@@ -58,9 +89,10 @@ proptest! {
             prop_assert!(!alone.is_empty(), "{}/{} changes nothing", at, field);
             for (words, fields) in alone {
                 prop_assert!(words != UNNAMED_WORDS, "{}/{} has no words", at, field);
-                prop_assert!(said.iter().any(|(one, _)| one == &words), "{words} is lost: {said:?}");
+                let kept = saying(&words, &said);
+                prop_assert!(kept.is_some(), "{words} is lost: {said:?}");
                 if lead_rank(&fields).is_some() {
-                    prop_assert!(prompt.contains(&words), "{words} is not named: {prompt}");
+                    prop_assert!(prompt.contains(kept.unwrap_or_default()), "{words} is not named: {prompt}");
                 }
             }
         }

@@ -19,6 +19,8 @@ mod property_tests;
 mod rank;
 mod root;
 mod settings;
+#[cfg(test)]
+mod terms_tests;
 mod units;
 mod unnamed;
 
