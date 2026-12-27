@@ -4,6 +4,9 @@ import { createApiClient } from '../api/client'
 import { createTestNode } from '../test/testDevice'
 import { loadOutbox } from '../outbox/storage'
 import { renderApp } from '../test/render'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const AWAY = { hostname: () => 'agency.example.test', isOnline: () => true }
 

@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { sampleTeamView, type Explanation, type TeamView } from '@/api/teamview'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const PROPOSAL = 'Add a second frontend agent'
 const withExplanation = (explanation: Explanation): TeamView => ({ ...sampleTeamView, requests: sampleTeamView.requests.map((request) => (request.title === PROPOSAL ? { ...request, explanation } : request)) })

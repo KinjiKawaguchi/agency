@@ -5,9 +5,13 @@ import { dirname, join, normalize, relative } from 'node:path'
 // screen that loads when it is asked for, and an `import type` is gone when the code is built). A file of a screen's folder that gets into that
 // script by an import of the frame, or of another screen, weighs on every page: one feature's hook that imports another's pulled 1.9 kB
 // into it once. The folders of the screens that load on demand may put into the first load only the files below, which are small, need nothing
-// of their screen, and are read by the frame (the menu's entries, a face, a period); a new one is a decision, said here.
-const SCREEN_FOLDERS = ['people', 'costs', 'outcomes', 'members', 'history', 'metrics']
+// of their screen, and are read by the frame (the menu's entries, a face, a period, the inbox's skeleton, which stands while the inbox is
+// fetched, and its styles); a new one is a decision, said here.
+const SCREEN_FOLDERS = ['people', 'costs', 'outcomes', 'members', 'history', 'metrics', 'pages/inbox']
 const ALLOWED = [
+  'pages/inbox/index.ts',
+  'pages/inbox/ui/InboxSkeleton.tsx',
+  'pages/inbox/ui/styles.ts',
   'people/Face.tsx',
   'people/identity.ts',
   'people/state.ts',
@@ -25,6 +29,13 @@ function resolve(from: string, spec: string): string | undefined {
 function specsOf(text: string): string[] {
   return [...text.matchAll(/(?:^|\n)\s*(?:import|export)\s+(?!type\b)[^'"\n]*?\sfrom\s+['"]((?:\.|@\/)[^'"]*)['"]/g), ...text.matchAll(/(?:^|\n)\s*import\s+['"]((?:\.|@\/)[^'"]*)['"]/g)].map((found) => found[1] ?? '')
 }
+
+/** The packages that a source names in its static imports, by the name of the package alone (`@base-ui/react/input` is `@base-ui/react`). */
+const packagesOf = (text: string): string[] =>
+  [...text.matchAll(/(?:^|\n)\s*(?:import|export)\s+(?!type\b)(?:[^'"]*?\sfrom\s+)?['"]((?:@[\w-]+\/)?[\w][\w.-]*)(?:\/[^'"]*)?['"]/g)].map((found) => found[1] ?? '')
+
+/** Whether a file is in the folder of a screen that loads on demand. */
+const isOfScreen = (file: string): boolean => SCREEN_FOLDERS.some((folder) => file.startsWith(`${folder}/`))
 
 /** The files that the static imports of a file name. */
 const importsOf = (file: string): string[] => specsOf(readFileSync(file, 'utf8')).flatMap((spec) => resolve(file, spec) ?? [])
@@ -48,16 +59,30 @@ describe('the static imports of a source', () => {
   })
 })
 
+describe('the packages of a source', () => {
+  it('are named by the package, in a plain import of one line or of several, and not in a type import, an `import()` or a path of `src/`', () => {
+    const text = `import { Input } from '@base-ui/react/input'\nimport { cn } from "cn"\nimport {\n  cva,\n} from 'class-variance-authority'\nimport type { A } from 'a'\nimport { b } from '@/b'\nimport { c } from './c'\nconst d = import('d')`
+    expect(packagesOf(text)).toEqual(['@base-ui/react', 'cn', 'class-variance-authority'])
+  })
+})
+
 describe('what the script every page loads holds', () => {
   const loaded = [...firstLoad(join(SRC, 'main.tsx'))].map((file) => relative(SRC, file))
 
   it('holds, of the folders of the screens that load on demand, only the files that the frame reads', () => {
-    const held = loaded.filter((file) => SCREEN_FOLDERS.includes(file.split('/')[0] ?? '') && /\.tsx?$/.test(file)).sort()
+    const held = loaded.filter((file) => isOfScreen(file) && /\.tsx?$/.test(file)).sort()
     expect(held).toEqual(ALLOWED)
   })
 
   it('does not hold a screen’s page, which is loaded when its screen is asked for', () => {
-    expect(loaded.filter((file) => /Page\.tsx$/.test(file) && SCREEN_FOLDERS.includes(file.split('/')[0] ?? ''))).toEqual([])
+    expect(loaded.filter((file) => /Page\.tsx$/.test(file) && isOfScreen(file))).toEqual([])
+  })
+
+  it('holds none of the packages that the common parts are built on: they come with the first screen that draws one', () => {
+    const packages = new Set(loaded.filter((file) => /\.tsx?$/.test(file)).flatMap((file) => packagesOf(readFileSync(join(SRC, file), 'utf8'))))
+    expect([...packages].filter((name) => name.startsWith('@base-ui/') || ['cn', 'class-variance-authority'].includes(name))).toEqual([])
+    // The walk does read packages: one that the frame is built on is there.
+    expect([...packages]).toContain('react')
   })
 
   it('leaves the unit budget calls and rendering in the lazy tab', () => {

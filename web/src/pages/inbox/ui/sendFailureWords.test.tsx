@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const PROBE = 'the node’s own sentence, not ours'
 const isDevices = (request: Request) => new URL(request.url, 'http://mock.local').pathname === '/api/devices'

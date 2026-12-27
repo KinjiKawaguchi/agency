@@ -20,6 +20,15 @@ describe('the service worker', () => {
     expect(calls).toBe(1)
   })
 
+  it('keeps a screen that was fetched after the first script, its script and its styles, and gives them when the network is gone', async () => {
+    let isUp = true
+    const worker = startWorker((request) => (isUp ? Promise.resolve(basic(`the file ${new URL(request.url).pathname}`)) : Promise.reject(new TypeError('Failed to fetch'))))
+    const files = [asked('/assets/index-abc.js', 'script'), asked('/assets/DeskPage-abc.js', 'script'), asked('/assets/DeskPage-abc.css', 'style')]
+    for (const file of files) await worker.fetchEvent(file)
+    isUp = false
+    for (const file of files) expect(await (await worker.fetchEvent(file))?.text()).toBe(`the file ${new URL(file.url).pathname}`)
+  })
+
   it('never touches the API, the federation, a write, a page of the app, or another origin', async () => {
     const worker = startWorker(() => Promise.resolve(new Response('x')))
     for (const path of ['/api/me', '/api/orgs/acme/teams/app/view', '/fed/v1/teams/acme/app', '/people', '/manifest.webmanifest', '/sw.js']) {

@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, type ComponentProps, type ComponentType, type ReactElement, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useSyncExternalStore, type ComponentProps, type ComponentType, type ReactElement, type ReactNode } from 'react'
 import { useI18n } from '../../i18n'
 import { Loading, Skeleton } from '../Skeleton'
 
@@ -11,7 +11,7 @@ class PageLoadError extends Error {
 
 /**
  * Set when the build tool says a file it was to fetch is gone (`vite:preloadError`): after the node has updated itself, a tab that is
- * still open asks for the files of the version it was served, and the node answers a name it no longer has with the page.
+ * still open asks for the files of the version it was served, and the node answers a name it no longer has with 404. A file that did not come for another reason is said the same way.
  */
 let isOutOfDate = false
 if (typeof window !== 'undefined') window.addEventListener('vite:preloadError', () => (isOutOfDate = true))
@@ -71,22 +71,71 @@ class LoadFailure extends Component<BoundaryProps, { error: unknown; failures: n
   }
 }
 
+/** The shape of a page nothing is known of: a title and a block. */
+function PageSkeleton() {
+  return (
+    <Loading>
+      <Skeleton kind="title" />
+      <Skeleton />
+    </Loading>
+  )
+}
+
+/** Whether a page's files are here, and who is told once they are. */
+function arrivalOfPage() {
+  const waiting = new Set<() => void>()
+  let isHere = false
+  return {
+    has: (): boolean => isHere,
+    tell: (): void => {
+      isHere = true
+      for (const one of waiting) one()
+    },
+    subscribe: (one: () => void): (() => void) => {
+      waiting.add(one)
+      return () => void waiting.delete(one)
+    },
+  }
+}
+
+/**
+ * A load that is asked for once: whoever asks while the files come, or after, gets the one load. The build tool waits for a page's styles only in the call that
+ * asks for them first, so a second call of `import()` could draw the page before they are there. A load that failed is forgotten, so that the next asks again.
+ */
+export function loadOnce<Loaded>(load: () => Promise<Loaded>): () => Promise<Loaded> {
+  let asked: Promise<Loaded> | undefined
+  return () => {
+    asked ??= load().catch((reason: unknown) => {
+      asked = undefined
+      throw reason
+    })
+    return asked
+  }
+}
+
 /**
  * A page that is fetched when it is first opened, not with every page: the script of a page nobody has opened is not downloaded,
- * parsed, or run. While it comes, it is a skeleton in its place, as any region that is waiting on something. It takes the
- * props of the page it stands for. A page that cannot be fetched says so, with "Try again", which fetches it through a new lazy
+ * parsed, or run. While it comes, `Waiting` stands in its place (a skeleton, as any region that is waiting on something). Both take the
+ * props of the page. A page that cannot be fetched says so, with "Try again", which fetches it through a new lazy
  * component, since `React.lazy` keeps the failure it had; a second failure, or the build tool's word that a file is gone, says a new
  * version may have been installed, and offers to reload.
+ *
+ * It is drawn again by itself when the page has come (`arrival`): React alone holds what replaces a skeleton back until the skeleton has stood for 300 ms.
  */
-export function lazyPage<Page extends ComponentType<any>>(load: () => Promise<{ default: Page }>): (props: ComponentProps<Page>) => ReactElement {
+export function lazyPage<Page extends ComponentType<any>>(load: () => Promise<{ default: Page }>, Waiting: ComponentType<any> = PageSkeleton): (props: ComponentProps<Page>) => ReactElement {
+  const arrival = arrivalOfPage()
   const fetchPage = () =>
-    lazy(() =>
-      load().catch((reason: unknown) => {
+    lazy(() => {
+      const page = load().catch((reason: unknown) => {
         throw new PageLoadError(reason)
-      }),
-    )
+      })
+      // Told after `lazy` has taken the page: `lazy` listens to this promise as soon as it is returned, and what listens later is called later.
+      queueMicrotask(() => void page.then(arrival.tell, () => undefined))
+      return page
+    })
   let Lazy = fetchPage()
   return function LazyPage(props) {
+    useSyncExternalStore(arrival.subscribe, arrival.has)
     return (
       <LoadFailure
         onRetry={() => {
@@ -94,14 +143,7 @@ export function lazyPage<Page extends ComponentType<any>>(load: () => Promise<{ 
         }}
       >
         {() => (
-          <Suspense
-            fallback={
-              <Loading>
-                <Skeleton kind="title" />
-                <Skeleton />
-              </Loading>
-            }
-          >
+          <Suspense fallback={<Waiting {...props} />}>
             <Lazy {...(props as ComponentProps<Page>)} />
           </Suspense>
         )}

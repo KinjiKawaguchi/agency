@@ -2,6 +2,9 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '@/api/client'
 import { refreshQueries, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const MADE_AT = '2026-12-03T12:00:00Z'
 const link = () => screen.queryByRole('link', { name: 'Recovery key' })

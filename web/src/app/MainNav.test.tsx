@@ -10,6 +10,9 @@ import { createTestNode, TEST_DEVICE, TEST_DEVICE_ID } from '../test/testDevice'
 import { act } from '@testing-library/react'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
 import { NARROW } from './useMenuFold'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 /** A browser whose window is as wide as the queries asked for say. */
 function stubMatchMedia(matching: readonly string[]): void {

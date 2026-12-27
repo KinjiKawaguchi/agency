@@ -2,6 +2,9 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { heldNode } from '../test/heldNode'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 // While the node has not answered, a screen shows that it is loading, never a value that looks like an answer
 // (a 0, an empty list, "nothing to decide"): nobody could tell loading from really 0. Each test holds one read, looks

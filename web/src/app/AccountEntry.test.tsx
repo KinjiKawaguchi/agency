@@ -4,6 +4,9 @@ import { createApiClient } from '../api/client'
 import { phoneWidth } from '../test/phoneWidth'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const person = () => screen.findByRole('button', { name: 'Alice' })
 const open = async (): Promise<HTMLElement> => {

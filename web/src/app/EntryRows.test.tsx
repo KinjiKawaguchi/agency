@@ -9,6 +9,9 @@ import { PHONE } from './MainNav'
 import EntryRows from './EntryRows'
 import type { EntryRow } from './useEntryRows'
 import { SidebarProvider } from '../shared/ui/sidebar'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const complete = { ...listSample, unavailable: [] }
 const talkNode = (options: object) => createTestNode({ conversations: true, conversationUnread: true, conversationAnswers: { list: complete }, ...options })

@@ -7,6 +7,9 @@ import { createTestNode } from '../test/testDevice'
 import { ENVELOPE_MAX_AGE_SECONDS } from './expiry'
 import type { KeptDecision } from './entry'
 import { loadOutbox, OUTBOX_STORAGE_KEY } from './storage'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 // The states of a decision that is kept until the node has it, as the owner reads them in the recent decisions of the inbox. Their names are the ones the
 // iPhone and Android suites use: retrying, refused (home node), expired, sign-in paused (one row, several rows). "Refused later (team)" is the log's own row (RecentDecisions.test.tsx),

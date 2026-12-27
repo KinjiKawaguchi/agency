@@ -3,6 +3,9 @@ import { createApiClient } from '@/api/client'
 import type { Me } from '@/api/clientApi'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 /** A node that names its teams in the definition (`GET /api/me`) as the org does, while the teams' own runtimes call themselves by their ids. */
 function namedBy(labels: Record<string, string>) {

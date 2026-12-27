@@ -12,6 +12,9 @@ import { createTestNode } from '@/test/testDevice'
 import { deviceKeyOf, generateKeyPair, type DeviceKey } from '@/device/deviceKey'
 import { settledDeviceKey } from '@/device/useDeviceKey'
 import { deviceChangeCalls } from '@/api/calls/deviceChanges'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const CODE = /^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/
 

@@ -4,6 +4,9 @@ import { createApiClient } from '../api/client'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { FIRST, parseState, serializeState, type WindowState } from './windowState'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const KEY = 'agency.talk.window.alice'
 const LEAD = { org: 'acme', team: 'app', talkWith: 'lead' }

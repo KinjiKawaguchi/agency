@@ -1,6 +1,9 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 // A draft is kept in the tab's session storage so that a reload keeps what was written. When the write fails the draft is in memory only and a reload would lose it, so the
 // field says so, quietly, while it holds text: nothing is said while storage works or the field is empty, and sending is never held back by it.

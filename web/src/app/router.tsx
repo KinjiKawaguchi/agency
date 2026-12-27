@@ -22,7 +22,7 @@ import { ShellTop } from './ShellTop'
 import { lazyPage } from '../shared/lib/lazyPage'
 import { useMenuFold } from './useMenuFold'
 
-// The desk is what a person opens first, and what a hosted member has; the other pages, the devices included, are fetched when they are opened.
+// Every page is fetched apart from the first script: the inbox ahead of its opening (inboxAhead.ts), as it is what a person opens first, and the others when they are opened.
 const OrgPage = lazyPage(() => import('../units/UnitsPage').then((page) => ({ default: page.UnitsPage })))
 const TalkPage = lazyPage(() => import('../talk/TalkPage').then((page) => ({ default: page.TalkPage })))
 const ConversationPage = lazyPage(() => import('../talk/ConversationPage').then((page) => ({ default: page.ConversationPage })))

@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { FakeRecognition, installRecognition } from '@/test/fakeRecognition'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 // The inbox's words speak as talk's composer does (agency#4662): the same microphone and words, where the browser recognizes speech, and what is heard goes
 // into the field for the owner to read and send, never sent by itself.

@@ -5,6 +5,9 @@ import { createApiClient } from '../api/client'
 import { refreshQueries, renderApp } from '../test/render'
 import { createMockNode } from '../mock/node'
 import { createTestNode } from '../test/testDevice'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const talkTab = () => screen.queryByRole('link', { name: 'Talk' })
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })

@@ -5,6 +5,9 @@ import { OUTBOX_STORAGE_KEY } from '../outbox/storage'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { FIRST, serializeState, type WindowState } from '../talkwindow/windowState'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const WORDS = 'Please look at the build'
 const WINDOW_KEY = 'agency.talk.window.alice'
