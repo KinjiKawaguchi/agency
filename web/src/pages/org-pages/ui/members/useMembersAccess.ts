@@ -1,5 +1,5 @@
-import { membersQuery } from '../api/lazyQueries/members'
-import { useOwnerAccess, type OwnerAccess } from '../reading/useOwnerAccess'
+import { membersQuery } from '@/api/lazyQueries/members'
+import { useOwnerAccess, type OwnerAccess } from '@/reading/useOwnerAccess'
 
 /**
  * Whether this viewer is the owner whose org's people these are, and the node says so: the node lists the `members` capability when it serves them, and the owner's read of the

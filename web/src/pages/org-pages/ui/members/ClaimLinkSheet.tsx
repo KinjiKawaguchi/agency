@@ -1,12 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
-import { isAnswerLost } from '../api/answerLost'
-import { seatClaimsCalls } from '../api/calls/seatClaims'
-import { useApi } from '../api/context'
+import { isAnswerLost } from '@/api/answerLost'
+import { seatClaimsCalls } from '@/api/calls/seatClaims'
+import { useApi } from '@/api/context'
 import { DecideSheet } from '@/shared/sheet'
-import { useI18n } from '../i18n'
-import { linkFailureText } from './claimRules'
-import '../i18n/areas/members'
+import { useI18n } from '@/i18n'
+import { linkFailureText } from '../approvals/claimRules'
+import '@/i18n/areas/members'
 
 interface Props {
   org: string

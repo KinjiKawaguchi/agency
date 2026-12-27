@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createApiClient } from '../api/client'
-import { HISTORY_MOST_PAGES, HISTORY_PAGE } from '../api/lazyQueries/history'
-import { phoneWidth } from '../test/phoneWidth'
-import { renderApp } from '../test/render'
-import { createTestNode } from '../test/testDevice'
+import { createApiClient } from '@/api/client'
+import { HISTORY_MOST_PAGES, HISTORY_PAGE } from '@/api/lazyQueries/history'
+import { phoneWidth } from '@/test/phoneWidth'
+import { renderApp } from '@/test/render'
+import { createTestNode } from '@/test/testDevice'
 
 /** The page's row under the organization in the main menu. */
 const historyRow = () => screen.queryByRole('link', { name: 'History' })

@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { seatClaimsCalls, type WaitingClaim } from '../api/calls/seatClaims'
-import { isAnswerLost } from '../api/answerLost'
-import { useApi } from '../api/context'
+import { seatClaimsCalls, type WaitingClaim } from '@/api/calls/seatClaims'
+import { isAnswerLost } from '@/api/answerLost'
+import { useApi } from '@/api/context'
 import { answerKey } from './claimRules'
 
 /** How the owner's answer to a waiting claim came out, where the claim is still listed: it waits for the root key's signature, or it was not taken. An answer that did not come is neither. */

@@ -1,5 +1,5 @@
-import { useOwnerAccess, type OwnerAccess } from '../reading/useOwnerAccess'
-import { historyCalls } from '../api/calls/history'
+import { useOwnerAccess, type OwnerAccess } from '@/reading/useOwnerAccess'
+import { historyCalls } from '@/api/calls/history'
 
 /**
  * Whether this viewer is the owner whose org's history this is, and the node says it has one: the node lists the `history` capability when it serves it, and the owner's read is

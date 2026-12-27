@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createApiClient } from '../api/client'
-import { membersOf } from '../mock/features/members'
-import { renderApp } from '../test/render'
-import { createTestNode } from '../test/testDevice'
+import { createApiClient } from '@/api/client'
+import { membersOf } from '@/mock/features/members'
+import { renderApp } from '@/test/render'
+import { createTestNode } from '@/test/testDevice'
 
 type Options = Parameters<typeof createTestNode>[0]
 /** What a test makes of one request, or nothing to leave it to the mock node. */
