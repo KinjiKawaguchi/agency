@@ -82,7 +82,7 @@ struct KeyProtectionWordingTests {
         #expect(Ja.Key.confirmSend(protection) == "送るときに Touch ID か Mac のパスワードで確認します。")
         #expect(Ja.Key.confirmAdd(protection) == "登録するときに Touch ID か Mac のパスワードで確認します。")
         #expect(Ja.Key.resetExplain(protection) == "鍵を使えなくなったときに使います。作り直すと、この Mac をもう一度登録する必要があります。")
-        #expect(!Ja.Key.resetExplain(protection).contains("登録"), "with the password as an alternative, a change of fingerprints does not break the key")
+        #expect(!Ja.Key.resetExplain(protection).contains("の登録を変えた"), "with the password as an alternative, a change of fingerprints does not break the key")
         #expect(Ja.Key.noKey(protection).hasPrefix("この Mac では"))
         #expect(Ja.Key.symbol(protection) == "touchid")
     }
