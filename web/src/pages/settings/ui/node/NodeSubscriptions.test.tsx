@@ -4,7 +4,7 @@ import { createApiClient } from '@/api/client'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { TabProviders } from '@/units/tabs/tasks/TabProviders'
-import { NodeSubscriptions } from './rows/NodeSubscriptions'
+import { NodeSubscriptions } from './NodeSubscriptions'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const isMe = (request: Request): boolean => new URL(request.url, 'http://mock.local').pathname === '/api/me'

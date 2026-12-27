@@ -192,13 +192,12 @@ describe('the settings screen', () => {
 })
 
 describe('the rows of the connections', () => {
-  it('says what the node gave of itself: its address, its version and that it answers, and lists the other home nodes under them', async () => {
+  it('says what the node gave of itself, its address and its version, in the list of the home nodes', async () => {
     renderApp({ path: '/settings?item=node', enrolled: true })
     const detail = within(await screen.findByRole('article'))
-    expect(await detail.findByText('0.4.0')).toBeInTheDocument()
+    expect(await detail.findByText('v0.4.0')).toBeInTheDocument()
     expect(detail.getByText(window.location.host)).toBeInTheDocument()
-    expect(detail.getByText('Connected')).toBeInTheDocument()
-    expect(detail.getByRole('region', { name: 'Home nodes' })).toBeInTheDocument()
+    expect(detail.getByRole('list', { name: 'Home nodes' })).toBeInTheDocument()
   })
 
   it('says the node’s median in its row, as the bound the node gave, and opens the speeds', async () => {

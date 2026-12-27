@@ -150,9 +150,9 @@ describe('before the node has said who the viewer is', () => {
     const { client, release } = heldNode(node, ['/api/me'])
     renderApp({ node, client, path: '/settings?item=node', enrolled: true })
     await screen.findByRole('heading', { level: 1, name: 'Settings' })
-    expect(screen.queryByRole('region', { name: 'Home nodes' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Home nodes' })).not.toBeInTheDocument()
     release()
-    expect(await screen.findByRole('region', { name: 'Home nodes' })).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'Home nodes' })).toBeInTheDocument()
   })
 
   it('gives everyone else their pages as before, once it has', async () => {

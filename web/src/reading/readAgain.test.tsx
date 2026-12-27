@@ -72,7 +72,7 @@ describe('the screens that read with useRead', () => {
     const found = readers.map((file) => relative(SOURCE, file))
     expect(found).toContain(join('units', 'tabs', 'tasks', 'AimProperty.tsx'))
     // A page names what is outside its folder from `src/`, as `@/…`.
-    expect(found).toContain(join('pages', 'settings', 'ui', 'rows', 'node.tsx'))
+    expect(found).toContain(join('pages', 'settings', 'ui', 'node', 'nodeRow.tsx'))
   })
 
   it('ask again only with readAgain', () => {
