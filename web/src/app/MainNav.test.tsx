@@ -236,14 +236,13 @@ describe('the account entry', () => {
   const PHONE = '(max-width: 719px)'
   const foot = () => document.querySelector('[data-slot=sidebar-footer]')
 
-  it('is at the foot of the menu from 720 px wide, with the name beside the face, and opens the account’s row of the settings', async () => {
+  it('is at the foot of the menu from 720 px wide, with the name beside the face', async () => {
     renderApp({ path: '/settings' })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
-    const link = await waitFor(() => within(foot() as HTMLElement).getByRole('link'))
-    expect(main.contains(link)).toBe(false)
-    expect(link.querySelector('.face')).not.toBeNull()
-    expect(link.querySelector('[data-slot=sidebar-menu-word]')?.textContent).toBe(link.getAttribute('aria-label'))
-    expect(link).toHaveAttribute('href', '/settings?item=account')
+    const entry = await waitFor(() => within(foot() as HTMLElement).getByRole('button'))
+    expect(main.contains(entry)).toBe(false)
+    expect(entry.querySelector('.face')).not.toBeNull()
+    expect(entry.querySelector('[data-slot=sidebar-menu-word]')?.textContent).toBe(entry.getAttribute('aria-label'))
   })
 
   it('is not drawn where the viewer could not be read: the foot of the menu is empty, not a face of nobody', async () => {

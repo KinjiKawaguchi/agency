@@ -1,16 +1,13 @@
 import { Link } from '@tanstack/react-router'
 import { lazy, Suspense, useEffect } from 'react'
-import { useApi } from '../api/context'
-import { meQuery } from '../api/queries'
 import { useWaiting } from '@/entities/request'
 import { useI18n } from '../i18n'
 import { Icon } from '../icons/Icon'
-import { Face } from '../people/Face'
-import { useRead } from '../reading/useRead'
-import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuWord, SidebarTrigger, useSidebar } from '../shared/ui/sidebar'
+import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuWord, SidebarTrigger, useSidebar } from '../shared/ui/sidebar'
 import { useMediaQuery } from '../shared/useMediaQuery'
 import { useTheme } from '../theme/useTheme'
 import type { Messages } from '../i18n/en'
+import { AccountEntry } from './AccountEntry'
 import { NavBadge } from './NavBadge'
 import { entryName, type NavCount } from '../shared/lib/navCount'
 import type { Group } from './navGroups'
@@ -47,21 +44,6 @@ function saysOf(group: Group, t: Messages): { known: (count: number) => string; 
 
 function nameOf(group: Group, count: NavCount | undefined, t: Messages): string | undefined {
   return count === undefined ? undefined : entryName(group.label(t), count, saysOf(group, t))
-}
-
-/** The viewer, at the foot of the menu: it opens the account's row of the settings. */
-function AccountEntry() {
-  const api = useApi()
-  const me = useRead(meQuery(api))
-  // Only an answer has a face to show: while the read is made, or when it failed, the foot of the menu is empty.
-  return me.status !== 'complete' ? null : (
-    <SidebarFooter>
-      <SidebarMenuButton render={<Link to="/settings" search={{ item: 'account' }} />} aria-label={me.value.account.label} title={me.value.account.label}>
-        <Face label={me.value.account.label} kind="human" size="sm" />
-        <SidebarMenuWord>{me.value.account.label}</SidebarMenuWord>
-      </SidebarMenuButton>
-    </SidebarFooter>
-  )
 }
 
 const MENU = 'main-menu'
