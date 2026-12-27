@@ -33,10 +33,10 @@ class RecoveryKeyPaneTest {
     }
 
     @Test fun eachStateIsASentenceWithTheDayWhenTheNodeSaidIt() {
-        assertEquals("Acme の復旧の鍵があります。", recoveryKeySentence(key("acme", RecoveryKeyState.MADE), ja, Locale.JAPAN, utc))
-        assertEquals("Acme の復旧の鍵があります。2026年12月3日 に作りました。", recoveryKeySentence(key("acme", RecoveryKeyState.MADE, "2026-12-03T12:00:00Z"), ja, Locale.JAPAN, utc))
-        assertEquals("Acme の復旧の鍵はまだありません。", recoveryKeySentence(key("acme", RecoveryKeyState.NOT_MADE), ja, Locale.JAPAN, utc))
-        assertEquals("このノードは、Acme の復旧の鍵があるかどうかを答えませんでした。", recoveryKeySentence(key("acme", RecoveryKeyState.NOT_KNOWN), ja, Locale.JAPAN, utc))
+        assertEquals("Acme のリカバリーキーがあります。", recoveryKeySentence(key("acme", RecoveryKeyState.MADE), ja, Locale.JAPAN, utc))
+        assertEquals("Acme のリカバリーキーがあります。2026年12月3日 に作りました。", recoveryKeySentence(key("acme", RecoveryKeyState.MADE, "2026-12-03T12:00:00Z"), ja, Locale.JAPAN, utc))
+        assertEquals("Acme のリカバリーキーはまだありません。", recoveryKeySentence(key("acme", RecoveryKeyState.NOT_MADE), ja, Locale.JAPAN, utc))
+        assertEquals("このノードは、Acme のリカバリーキーがあるかどうかを答えませんでした。", recoveryKeySentence(key("acme", RecoveryKeyState.NOT_KNOWN), ja, Locale.JAPAN, utc))
         assertEquals("Dec 3, 2026", dayWithYear(java.time.Instant.parse("2026-12-03T12:00:00Z"), Locale.US, utc))
         assertEquals("2026年12月3日", dayWithYear(java.time.Instant.parse("2026-12-03T12:00:00Z"), Locale.JAPAN, utc))
         assertEquals("a day the node's time zone puts earlier is the viewer's", "2026年12月4日", dayWithYear(java.time.Instant.parse("2026-12-03T23:30:00Z"), Locale.JAPAN, ZoneId.of("Asia/Tokyo")))

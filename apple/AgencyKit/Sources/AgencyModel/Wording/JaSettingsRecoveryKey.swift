@@ -13,10 +13,10 @@ extension Ja.Settings {
             }
         }
 
-        public static func made(_ org: String) -> String { "\(org) の復旧の鍵があります。" }
-        public static func madeOn(_ org: String, _ day: String) -> String { "\(org) の復旧の鍵があります。\(day) に作りました。" }
-        public static func notMade(_ org: String) -> String { "\(org) の復旧の鍵はまだありません。" }
-        public static func notKnown(_ org: String) -> String { "このノードは、\(org) の復旧の鍵があるかどうかを答えませんでした。" }
+        public static func made(_ org: String) -> String { "\(org) のリカバリーキーがあります。" }
+        public static func madeOn(_ org: String, _ day: String) -> String { "\(org) のリカバリーキーがあります。\(day) に作りました。" }
+        public static func notMade(_ org: String) -> String { "\(org) のリカバリーキーはまだありません。" }
+        public static func notKnown(_ org: String) -> String { "このノードは、\(org) のリカバリーキーがあるかどうかを答えませんでした。" }
         public static let toMake = "作るには、組織の鍵のノードで、次を実行します。"
         public static let toReplace = "取り替えるには、組織の鍵のノードで、次を実行します。"
         public static let words = "24 語のリカバリーフレーズは、コマンドを実行した画面にだけ出ます。ここには出しません。"

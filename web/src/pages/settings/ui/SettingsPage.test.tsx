@@ -1,13 +1,16 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { currentQueryClient, renderApp } from '@/test/render'
+import { deviceChangeCalls } from '@/api/calls/deviceChanges'
 import { createApiClient } from '@/api/client'
+import { deviceKeyOf, generateKeyPair } from '@/device/deviceKey'
 import { createMockNode } from '@/mock/node'
 import { heldNode } from '@/test/heldNode'
 import { createTestNode } from '@/test/testDevice'
 
 const PHONE = '(max-width: 719px)'
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+/** The way back over an open page, where it is a screen of its own. */
+const back = () => screen.getByRole('button', { name: 'Settings' })
 
 /** A browser whose window is as wide as the queries asked for say. */
 function stubMatchMedia(matching: readonly string[]): void {
@@ -22,115 +25,88 @@ afterEach(() => {
   window.localStorage.clear()
 })
 
-describe('the account row of the settings', () => {
-  const accountRow = () => screen.findByRole('button', { name: /^Account/ })
+/** The list of the pages stands in the page where the main menu is folded. */
+const foldMenu = () => window.localStorage.setItem('agency.menu', 'folded')
+const PAGES = ['Display and input', 'Notifications', 'Browsers and apps that sign', 'Home node', 'Developer']
 
-  it('stands alone at the top of the list with no heading, before the first group, named with the account’s name as the node gave it', async () => {
+describe('the pages of the settings in the main menu', () => {
+  it('stand under the entry in their order, with the first one open and no list beside it', async () => {
     renderApp({ path: '/settings', enrolled: true })
-    const row = await accountRow()
-    expect(row).toHaveAccessibleName('Account, Alice')
-    expect(row.closest('.settings-account')).not.toBeNull()
-    const list = within(await screen.findByRole('region', { name: 'Settings' }))
-    expect(list.queryByRole('heading', { level: 2, name: 'Account' })).not.toBeInTheDocument()
-    const groups = [...document.querySelectorAll('.settings-list > .settings-group')]
-    expect(groups[0]).toContainElement(row)
-    expect(groups[1]).toHaveTextContent('Security')
+    await screen.findByRole('heading', { level: 1, name: 'Settings' })
+    const rows = within(await screen.findByRole('list', { name: 'Settings' })).getAllByRole('link')
+    expect(rows).toHaveLength(PAGES.length)
+    rows.forEach((row, index) => expect(row).toHaveAccessibleName(PAGES[index]))
+    expect(rows[0]).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('heading', { level: 2, name: 'Display and input' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Display and input/ })).not.toBeInTheDocument()
   })
 
-  it('has the face as a decoration on its left, and the open mark at its end', async () => {
-    renderApp({ path: '/settings', enrolled: true })
-    const row = await accountRow()
-    const face = row.querySelector('.settings-account-face') as HTMLElement
-    expect(face).toHaveAttribute('aria-hidden', 'true')
-    expect(face.querySelector('.face')).not.toBeNull()
-    expect(row.firstElementChild).toBe(face)
-    expect(row.lastElementChild?.textContent).toContain('›')
+  it('name the open page once: the entry above says only that it is in the settings', async () => {
+    renderApp({ path: '/settings?item=node', enrolled: true })
+    expect(await screen.findByRole('link', { name: 'Home node' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'true')
   })
 
-  it('says it in Japanese as 「アカウント、名前」', async () => {
-    renderApp({ path: '/settings', enrolled: true, locale: 'ja' })
-    expect(await screen.findByRole('button', { name: /^アカウント/ })).toHaveAccessibleName('アカウント、Alice')
-  })
-
-  it('opens its own pane with the account’s name and one word button to sign out, and no other words', async () => {
+  it('keep the open page in the address, so that a link opens the same page', async () => {
     const user = userEvent.setup()
+    const { history } = renderApp({ path: '/settings', enrolled: true })
+    await user.click(await screen.findByRole('link', { name: 'Home node' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Home node' })).toBeInTheDocument()
+    expect(history.location.search).toContain('item=node')
+  })
+
+  it('leave out the owner’s for a member the node hosts, whom the address does not open it for', async () => {
+    renderApp({ path: '/settings?item=node', node: createTestNode({ guest: { member: 'carol', label: 'Carol' } }), enrolled: true })
+    expect(await screen.findByRole('link', { name: 'Display and input' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByRole('link', { name: 'Home node' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Home nodes' })).not.toBeInTheDocument()
+  })
+})
+
+describe('the browsers waiting to be approved', () => {
+  const waiting = async () => {
+    const node = createTestNode()
+    const key = await deviceKeyOf(await generateKeyPair())
+    await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Laptop', publicKey: key.publicKey })
+    return node
+  }
+
+  it('are counted on their page’s row in the menu, as on the entry', async () => {
+    renderApp({ path: '/settings', node: await waiting(), enrolled: true })
+    const row = await screen.findByRole('link', { name: 'Browsers and apps that sign 1 waiting to be approved' })
+    expect(row.querySelector('.page-row-count')).toHaveTextContent('1')
+    expect(document.querySelectorAll('.page-row-count')).toHaveLength(1)
+  })
+
+  it('are counted on its row in the list', async () => {
+    foldMenu()
+    renderApp({ path: '/settings', node: await waiting(), enrolled: true })
+    const row = await screen.findByRole('button', { name: /^Browsers and apps that sign 1 waiting to be approved/ })
+    expect(row.querySelector('.page-row-count')).toHaveTextContent('1')
+  })
+
+  it('are no number at all where none waits', async () => {
+    foldMenu()
     renderApp({ path: '/settings', enrolled: true })
-    await user.click(await accountRow())
-    const pane = within(await screen.findByRole('article'))
-    expect(pane.getByRole('heading', { level: 2, name: 'Account' })).toBeInTheDocument()
-    expect(pane.getByText('Alice')).toBeInTheDocument()
-    // A node that does not list `signOut` cannot say: Access's path, as before.
-    const signOut = await pane.findByRole('link', { name: 'Sign out' })
-    expect(signOut).toHaveAttribute('href', '/cdn-cgi/access/logout')
-    expect(pane.queryByRole('paragraph', { name: /./ })).not.toBeInTheDocument()
-    expect(screen.getByRole('article').querySelector('header p')).toBeNull()
-  })
-
-  it('opens at its address, and leaves the first group’s row open beside the list otherwise', async () => {
-    const first = renderApp({ path: '/settings?item=account', enrolled: true })
-    expect(await screen.findByRole('heading', { level: 2, name: 'Account' })).toBeInTheDocument()
-    expect(await accountRow()).toHaveAttribute('aria-current', 'true')
-    first.unmount()
-    renderApp({ path: '/settings', enrolled: true })
-    expect(await screen.findByRole('button', { name: /^Browsers and apps that sign/ })).toHaveAttribute('aria-current', 'true')
-  })
-
-  it('shows no name, and no substitute word, when the account cannot be read', async () => {
-    const node = createTestNode({})
-    const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/me' ? json({ error: 'The node is unavailable.' }, 400) : node.handle(request)))
-    renderApp({ path: '/settings?item=account', node, client, enrolled: true })
-    const row = await accountRow()
-    await waitFor(() => expect(row).toHaveAccessibleName('Account'))
-    expect(row.querySelector('.settings-value')?.textContent).toBe('›')
-    expect(document.querySelector('.settings-account-name')).toBeNull()
-    expect(await screen.findByRole('link', { name: 'Sign out' })).toBeInTheDocument()
-  })
-
-  describe('the sign-out the node names', () => {
-    const open = async (options: Parameters<typeof createTestNode>[0]) => {
-      renderApp({ path: '/settings?item=account', node: createTestNode(options), enrolled: true })
-      await accountRow()
-    }
-
-    it.each([
-      ['a path of the host', '/cdn-cgi/access/logout'],
-      ['an address of a gateway', 'https://login.example.com/logout?next=%2F'],
-    ])('draws the link where the node says it is: %s', async (_name, place) => {
-      await open({ signOut: place })
-      expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', place)
-    })
-
-    it('draws no link when the node lists the capability and has none, and the pane keeps the name', async () => {
-      const node = createTestNode({ signOut: false })
-      const seen: string[] = []
-      const client = createApiClient(async (request) => {
-        seen.push(new URL(request.url, 'http://mock.local').pathname)
-        return node.handle(request)
-      })
-      renderApp({ path: '/settings?item=account', node, client, enrolled: true })
-      expect(await within(await screen.findByRole('article')).findByText('Alice')).toBeInTheDocument()
-      await waitFor(() => expect(seen).toContain('/api/about'))
-      await act(async () => {})
-      expect(screen.queryByText('Sign out')).not.toBeInTheDocument()
-    })
-
-    it('keeps the path of Access when the node refuses to tell the page', async () => {
-      const node = createTestNode({ signOut: 'https://login.example.com/logout' })
-      const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/about' ? json({ error: 'Not for this person.' }, 403) : node.handle(request)))
-      renderApp({ path: '/settings?item=account', node, client, enrolled: true })
-      expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/cdn-cgi/access/logout')
-    })
+    await screen.findByRole('button', { name: /^Browsers and apps that sign/ })
+    await waitFor(() => expect(currentQueryClient().isFetching()).toBe(0))
+    expect(document.querySelector('.page-row-count')).toBeNull()
   })
 })
 
 describe('the settings screen', () => {
-  it('lists the rows in groups, with a heading over each group of more than one, and opens the first one beside the list on a wide screen', async () => {
+  it('lists the pages beside the open one with the menu folded, with no value and no group', async () => {
+    foldMenu()
     renderApp({ path: '/settings', enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Settings' })
     const list = within(await screen.findByRole('region', { name: 'Settings' }))
-    expect(list.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Security', 'Connections'])
-    expect(await screen.findByRole('button', { name: /^Browsers and apps that sign/ })).toHaveAttribute('aria-current', 'true')
-    expect(screen.queryByRole('button', { name: /^Settings/ })).not.toBeInTheDocument()
+    const rows = await waitFor(() => {
+      const found = list.getAllByRole('button')
+      expect(found).toHaveLength(PAGES.length)
+      return found
+    })
+    expect(rows.map((row) => row.textContent)).toEqual(PAGES.map((name) => `${name}›`))
+    expect(rows[0]).toHaveAttribute('aria-current', 'true')
+    expect(list.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
   })
 
   it('shows the list alone on a phone, opens a row as a screen of its own, and goes back to the list', async () => {
@@ -142,29 +118,16 @@ describe('the settings screen', () => {
     await user.click(first)
     expect(await screen.findByRole('heading', { level: 2, name: 'Display and input' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Theme' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Settings/ }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Security' })).toBeInTheDocument()
+    await user.click(back())
+    await waitFor(() => expect(screen.queryByRole('article')).not.toBeInTheDocument())
     expect(screen.queryByRole('group', { name: 'Theme' })).not.toBeInTheDocument()
   })
 
-  it('keeps the viewer’s icon the current page while a row is open', async () => {
-    renderApp({ path: '/settings?item=look', enrolled: true })
-    expect(await screen.findByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
-  })
-
-  it('keeps the open row in the address, so that a link opens the same row', async () => {
-    const user = userEvent.setup()
-    const { history } = renderApp({ path: '/settings', enrolled: true })
-    await user.click(await screen.findByRole('button', { name: /^Home node/ }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Home node' })).toBeInTheDocument()
-    expect(history.location.search).toContain('item=node')
-  })
-
-  it('has no row of the owner’s for a member the node hosts, and does not open one by its address', async () => {
-    renderApp({ path: '/settings?item=node', node: createTestNode({ guest: { member: 'carol', label: 'Carol' } }), enrolled: true })
-    await screen.findByRole('button', { name: /^Browsers and apps that sign/ })
-    expect(screen.queryByRole('button', { name: /^Home node/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Home nodes' })).not.toBeInTheDocument()
+  it('opens the list on a phone at the address the account had', async () => {
+    stubMatchMedia([PHONE])
+    renderApp({ path: '/settings?item=account', enrolled: true })
+    expect(await screen.findByRole('button', { name: /^Display and input/ })).toBeInTheDocument()
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
   })
 
   it('opens the page of display and input, and changes the language', async () => {
@@ -175,15 +138,14 @@ describe('the settings screen', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '設定' })).toBeInTheDocument()
   })
 
-  it('changes the color from the row, and says it in the list', async () => {
+  it('changes the color from its page', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/settings?item=look', enrolled: true })
     await user.click(within(await screen.findByRole('group', { name: 'Theme' })).getByRole('button', { name: 'Dark' }))
     expect(document.documentElement.dataset.theme).toBe('dark')
-    expect(screen.getByRole('button', { name: /^Display and input/ })).toHaveTextContent('Dark · English')
   })
 
-  it('leads the old address of the devices to the row of the browsers and apps', async () => {
+  it('leads the old address of the devices to the page of the browsers and apps', async () => {
     const { history } = renderApp({ path: '/devices', enrolled: true })
     await screen.findByRole('heading', { level: 2, name: 'Browsers and apps that sign' })
     expect(history.location.pathname).toBe('/settings')
@@ -191,7 +153,7 @@ describe('the settings screen', () => {
   })
 })
 
-describe('the rows of the connections', () => {
+describe('the pages of the node and of the developer', () => {
   it('says what the node gave of itself, its address and its version, in the list of the home nodes', async () => {
     renderApp({ path: '/settings?item=node', enrolled: true })
     const detail = within(await screen.findByRole('article'))
@@ -229,10 +191,10 @@ describe('the back gesture of a phone', () => {
     expect(history.length).toBe(before + 1)
     expect(await screen.findByRole('group', { name: 'Theme' })).toBeInTheDocument()
     act(() => history.back())
-    expect(await screen.findByRole('heading', { level: 2, name: 'Security' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('article')).not.toBeInTheDocument())
     await user.click(await screen.findByRole('button', { name: /^Home node/ }))
     await user.click(await screen.findByRole('button', { name: /Settings/ }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Security' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('article')).not.toBeInTheDocument())
     expect(history.location.search).toBe('')
     expect(indexOf(history)).toBe(before - 1)
   })
@@ -243,11 +205,12 @@ describe('the back gesture of a phone', () => {
     const { history } = renderApp({ path: '/settings?item=look', enrolled: true })
     const index = indexOf(history)
     await user.click(await screen.findByRole('button', { name: /Settings/ }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Security' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('article')).not.toBeInTheDocument())
     expect(indexOf(history)).toBe(index)
   })
 
   it('opens a row beside the list on a wide screen in place, so that back leaves the settings', async () => {
+    foldMenu()
     const user = userEvent.setup()
     const { history } = renderApp({ path: '/settings', enrolled: true })
     const before = history.length
@@ -256,22 +219,20 @@ describe('the back gesture of a phone', () => {
   })
 })
 
-describe('a row whose reading is not there yet, or failed', () => {
+describe('a page whose reading is not there yet, or failed', () => {
   it('draws a bar for the list and keeps the words around it, then the list when the node answers', async () => {
     const node = createMockNode()
     const { client, release } = heldNode(node, ['/api/devices'])
     renderApp({ path: '/settings?item=browsers', node, client, enrolled: true })
-    const row = await screen.findByRole('button', { name: /^Browsers and apps that sign/ })
-    const article = within(await screen.findByRole('article'))
-    expect(await article.findByRole('heading', { level: 3, name: 'Added devices' })).toBeInTheDocument()
-    expect(row.querySelector('.skeleton')).not.toBeNull()
+    const article = await screen.findByRole('article')
+    expect(await within(article).findByRole('heading', { level: 3, name: 'Added devices' })).toBeInTheDocument()
+    expect(article.querySelector('.skeleton')).not.toBeNull()
     expect(screen.queryByText('Could not be read.')).not.toBeInTheDocument()
     release()
-    await waitFor(() => expect(row.querySelector('.skeleton')).toBeNull())
-    expect(row).toHaveTextContent(/sign\d+›$/)
+    await waitFor(() => expect(article.querySelector('.skeleton')).toBeNull())
   })
 
-  it('says it could not be read, with the reason and a way to read it again, in the row and in the open row', async () => {
+  it('says it could not be read, with the reason and a way to read it again', async () => {
     const user = userEvent.setup()
     const node = createMockNode()
     let isFailing = true
@@ -283,8 +244,6 @@ describe('a row whose reading is not there yet, or failed', () => {
     renderApp({ path: '/settings?item=browsers', node, client, enrolled: true })
     const alert = await screen.findByRole('alert', {}, { timeout: 4000 })
     expect(alert).toHaveTextContent('Could not be read.')
-    // The row's value is its own read of the same list, so it follows the block rather than coming with it.
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Browsers and apps that sign/ })).toHaveTextContent('Could not be read'), { timeout: 4000 })
     // The alert found first can be gone from the page by now (the page draws it again as its reads end), and a click on a button that is no longer on the page does nothing:
     // wait until no read is left, and click the alert that is there.
     await waitFor(() => expect(currentQueryClient().isFetching()).toBe(0))

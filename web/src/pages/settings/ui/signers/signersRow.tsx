@@ -2,24 +2,12 @@ import { useApi } from '@/api/context'
 import { devicesQuery } from '@/api/queries'
 import { errorOf } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
-import { ReadFailed } from '../ReadFailed'
-import { Skeleton } from '@/shared/Skeleton'
-import { alwaysOffered, type SettingsRow } from '../../model/row'
-import { useReadAgain } from '../rows/ownerOffer'
+import { alwaysOffered, ReadFailed, useReadAgain } from '@/widgets/page-rows'
+import type { SettingsRow } from '../../model/row'
 import { SignersSection } from './SignersSection'
-import { useI18n } from '@/i18n'
 import '@/i18n/areas/devicesPage'
 import '@/i18n/areas/settingsScreen'
-
-/** The browsers and apps that sign: how many the account has, from the node's list. */
-function Value() {
-  const { t } = useI18n()
-  const devices = useRead(devicesQuery(useApi()))
-  if (devices.status === 'unreadable') return <>{t.settingsScreen.values.unreadable}</>
-  if (devices.status !== 'complete') return <Skeleton kind="short" />
-  const ids = new Set(devices.value.orgs.flatMap((org) => org.devices.map((device) => device.id)))
-  return <>{t.settingsScreen.values.count(ids.size)}</>
-}
+import '@/i18n/areas/settingsSigners'
 
 /** The list is read by the part that draws it too (the same query, so once); a failure of it is the row's own, with a way to read it again. */
 function Detail() {
@@ -29,13 +17,15 @@ function Detail() {
   return <SignersSection />
 }
 
+/** The page the approvals wait on. */
+export const SIGNERS_ID = 'browsers'
+
 export const signersRow: SettingsRow = {
-  id: 'browsers',
+  id: SIGNERS_ID,
   icon: 'devices',
-  group: 'security',
   title: (t) => t.settingsScreen.rows.browsers,
+  short: (t) => t.settingsSigners.short,
   about: (t) => t.settingsScreen.about.browsers,
   useOffer: alwaysOffered,
-  Value,
   Detail,
 }

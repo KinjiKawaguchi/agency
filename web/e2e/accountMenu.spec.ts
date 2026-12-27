@@ -43,3 +43,21 @@ for (const { name, state } of [
     await expect(menu).toBeHidden()
   })
 }
+
+test("the person's face at the head of the settings opens the same menu under it on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/settings')
+  const face = page.getByRole('button', { name: 'Alice', exact: true })
+  const menu = page.getByRole('dialog', { name: 'Alice' })
+  await face.click()
+  await expect(menu.getByRole('link', { name: 'Sign out' })).toBeVisible()
+  await expect
+    .poll(async () => {
+      const [list, over] = [await menu.boundingBox(), await face.boundingBox()]
+      return list !== null && over !== null && list.y >= over.y + over.height && list.x >= 0 && list.x + list.width <= 390
+    })
+    .toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect(face).toBeFocused()
+})

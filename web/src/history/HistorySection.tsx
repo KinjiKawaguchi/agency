@@ -14,7 +14,7 @@ import './history.css'
 import '../i18n/areas/history'
 
 interface SectionProps {
-  /** What the owner's read of the org's history has shown so far: the settings row reads it, for the list and for this. */
+  /** What the owner's read of the org's history has shown so far: the page reads it, for its row in the menu and for this. */
   access: HistoryAccess
   /** The org the address names: shown alone until an org is chosen in the filter. Every org the owner can read is shown when absent or unknown, or the orgs chosen on this screen. */
   org: string | undefined

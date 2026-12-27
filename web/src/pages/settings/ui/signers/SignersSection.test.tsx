@@ -61,12 +61,13 @@ describe('devices screen', () => {
     expect((await screen.findByLabelText('Pairing code of this device')).textContent).toBe(code)
   })
 
-  it('is reached from the viewer’s own icon, which is the current page there', async () => {
+  it('is reached from the settings’ entry, and is the current page there', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk' })
     await user.click(await screen.findByRole('link', { name: 'Settings' }))
+    await user.click(await screen.findByRole('link', { name: 'Browsers and apps that sign' }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Browsers and apps that sign' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Browsers and apps that sign' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('asks the node to add this device with its public key and a name, then waits showing the same code', async () => {
@@ -264,7 +265,7 @@ describe('devices screen', () => {
     renderApp({ path: '/devices', node: createTestNode(), enrolled: false })
     await user.click(await screen.findByRole('button', { name: 'Add this device' }))
     const steps = within(await screen.findByText('Waiting for you to approve this device').then((heading) => heading.closest('.signers-card') as HTMLElement))
-    expect(steps.getByText(/Approve it from one of your devices: Browser\. Open Agency there, go to Devices/)).toBeInTheDocument()
+    expect(steps.getByText(/Approve it from one of your devices: Browser\. Open Agency there, go to “Browsers and apps that sign” in Settings/)).toBeInTheDocument()
     expect(steps.getByText(/The terminal cannot add a second device unless the command line is already one of your devices/)).toBeInTheDocument()
     expect(steps.queryByText('/usr/local/bin/agency --dir /var/agency device-add')).not.toBeInTheDocument()
   })

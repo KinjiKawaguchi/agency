@@ -5,9 +5,10 @@ import { phoneWidth } from '../test/phoneWidth'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 
-/** The row of the organization section in the list of the settings. */
-const membersRow = () => screen.queryByRole('button', { name: /^Members/ })
-const otherRow = () => screen.findByRole('button', { name: /^Browsers and apps/ })
+/** The page's row under the organization in the main menu. */
+const membersRow = () => screen.queryByRole('link', { name: 'Members' })
+/** The chart is there for everyone, and is what opens for who does not have the page. */
+const otherRow = () => waitFor(() => expect(screen.getByRole('link', { name: 'Org chart' })).toHaveAttribute('aria-current', 'page'))
 /** The section of the open row that the heading names: the open row's own heading is not in a section. */
 const section = async (name: string) =>
   within(
@@ -24,10 +25,10 @@ const answering = (answer: unknown, options: Parameters<typeof createTestNode>[0
 }
 const refused = (status: number) => (): Promise<Response> => Promise.resolve(new Response(JSON.stringify({ error: 'no' }), { status, headers: { 'content-type': 'application/json' } }))
 
-describe('the owner’s members, in the settings', () => {
+describe('the owner’s members, on a page of the organization', () => {
   it('draws the whole list the node gives: members with their devices, open seats, external parties, and what waits for the root key', async () => {
-    renderApp({ path: '/settings?item=members', node: createTestNode({ members: true }), enrolled: true })
-    expect(await screen.findByRole('button', { name: /^Members/ })).toBeInTheDocument()
+    renderApp({ path: '/org?page=members', node: createTestNode({ members: true }), enrolled: true })
+    expect(await screen.findByRole('link', { name: 'Members' })).toBeInTheDocument()
     const members = await section('People')
     expect(members.getByText('ALICE')).toBeInTheDocument()
     // Alice's three devices, with the kind of key each holds (a browser's key is Ed25519, an app's P-256).
@@ -44,36 +45,36 @@ describe('the owner’s members, in the settings', () => {
   })
 
   it('says a hosted member is hosted by this node, with whether a sign-in is set, and never an address', async () => {
-    const { container } = renderApp({ path: '/settings?item=members', node: createTestNode({ members: true }), enrolled: true })
+    const { container } = renderApp({ path: '/org?page=members', node: createTestNode({ members: true }), enrolled: true })
     const members = await section('People')
     expect(members.getByText('Hosted by this node · A sign-in is set', { exact: false })).toBeInTheDocument()
     expect(container.textContent).not.toMatch(/@/)
   })
 
-  it('is a row of the organization section of the settings for the owner, and no longer an entry of the menu', async () => {
-    renderApp({ path: '/settings?item=members', node: createTestNode({ members: true }), enrolled: true })
+  it('is a page under the organization in the menu for the owner, and the one that is open', async () => {
+    renderApp({ path: '/org?page=members', node: createTestNode({ members: true }), enrolled: true })
     await section('People')
-    expect(membersRow()).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Members' })).not.toBeInTheDocument()
+    expect(membersRow()).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('heading', { level: 2, name: 'Members' })).toBeInTheDocument()
   })
 
-  it('does not ask a node that does not list the capability, says it does not report members, and has no row in the settings', async () => {
+  it('does not ask a node that does not list the capability, says it does not report members, and has no row in the menu', async () => {
     const node = createTestNode()
     const asked: string[] = []
     const client = createApiClient((request) => {
       asked.push(new URL(request.url, 'http://mock.local').pathname)
       return node.handle(request)
     })
-    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
     await otherRow()
     expect(asked.some((path) => path.endsWith('/members'))).toBe(false)
     expect(membersRow()).not.toBeInTheDocument()
   })
 
-  it('shows nothing, says nothing and has no row in the settings for anyone the node answers 403 (not the owner)', async () => {
+  it('shows nothing, says nothing and has no row in the menu for anyone the node answers 403 (not the owner)', async () => {
     const node = createTestNode({ members: true })
     const client = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname.endsWith('/members') ? refused(403)() : node.handle(request)))
-    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
     await otherRow()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(membersRow()).not.toBeInTheDocument()
@@ -82,7 +83,7 @@ describe('the owner’s members, in the settings', () => {
   it('is not taken from the owner by a failure: the row stays and says so in place', async () => {
     const node = createTestNode({ members: true })
     const client = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname.endsWith('/members') ? refused(500)() : node.handle(request)))
-    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(membersRow()).toBeInTheDocument()
   })
@@ -92,7 +93,7 @@ describe('the owner’s members, in the settings', () => {
     let isDown = true
     const client = createApiClient((request) => (isDown && new URL(request.url, 'http://mock.local').pathname.endsWith('/members') ? refused(500)() : node.handle(request)))
     const user = userEvent.setup()
-    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
     await screen.findByRole('alert')
     isDown = false
     await user.click(screen.getByRole('button', { name: 'Read again' }))
@@ -106,7 +107,7 @@ describe('the owner’s members, in the settings', () => {
       if (!new URL(request.url, 'http://mock.local').pathname.endsWith('/members')) return node.handle(request)
       return new Response(JSON.stringify({ org: 'acme', members: [], seats: [], externals: [] }), { headers: { 'content-type': 'application/json' } })
     })
-    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
     expect(await screen.findByText('This org has no members.')).toBeInTheDocument()
     expect(screen.getByText('No seat is open.')).toBeInTheDocument()
     expect(screen.getByText('The org has no external party.')).toBeInTheDocument()
@@ -119,14 +120,14 @@ describe('the owner’s members, in the settings', () => {
       if (!new URL(request.url, 'http://mock.local').pathname.endsWith('/members')) return node.handle(request)
       return new Response(JSON.stringify({ org: 'acme', members: [{ id: 'x', label: 'X', role: 'boss', isHosted: false, devices: [] }], seats: [], externals: [] }), { headers: { 'content-type': 'application/json' } })
     })
-    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.queryByText('X')).not.toBeInTheDocument()
   })
 
   it('says a hosted member whose sign-in is not set yet, apart from one whose is', async () => {
     const { node, client } = answering({ org: 'acme', members: [{ id: 'carol', label: 'Carol', role: 'member', isHosted: true, hasSignIn: false, devices: [] }], seats: [], externals: [] })
-    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
     expect(await screen.findByText('Hosted by this node · No sign-in is set yet')).toBeInTheDocument()
     expect(screen.queryByText(/A sign-in is set/)).not.toBeInTheDocument()
   })
@@ -138,7 +139,7 @@ describe('the owner’s members, in the settings', () => {
       seats: [{ id: 'dan', label: 'Dan (finance)', askAbout: ['invoices'], answeredBy: ['bob'] }, { id: 'eve', label: 'Eve (legal)', askAbout: [], answeredBy: [] }],
       externals: [],
     })
-    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
     const seats = await section('Open seats')
     expect(seats.getByText('Answered by BOB')).toBeInTheDocument()
     expect(seats.getByText('The team’s owner answers.')).toBeInTheDocument()
@@ -148,7 +149,7 @@ describe('the owner’s members, in the settings', () => {
   it('says of a seat placed in a unit the unit’s name alone, no place where the chart lacks the unit, and the department of a seat in none', async () => {
     const seat = (id: string, unit?: string) => ({ id, label: id, department: 'ops', ...(unit === undefined ? {} : { unit }), askAbout: [], answeredBy: [] })
     const { node, client } = answering({ org: 'acme', members: [], seats: [seat('dan', 'dev'), seat('eve', 'gone'), seat('fay')], externals: [] }, { chart: 'sample' })
-    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
     const seats = await section('Open seats')
     const placeOf = (label: string) => within(seats.getByText(label).closest('li') as HTMLElement)
     expect(await placeOf('dan').findByText('Development')).toBeInTheDocument()
@@ -166,7 +167,7 @@ describe('the owner’s members, in the settings', () => {
       if (pathname.endsWith('/chart')) return new Promise<Response>(() => undefined)
       return pathname.endsWith('/members') ? new Response(JSON.stringify(answer), { headers: { 'content-type': 'application/json' } }) : node.handle(request)
     })
-    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
     const row = (await (await section('Open seats')).findByText('dan')).closest('li') as HTMLElement
     expect(row.querySelector('[aria-busy="true"]')).not.toBeNull()
     expect(within(row).queryByText('Department ops')).toBeNull()
@@ -180,7 +181,7 @@ describe('the owner’s members, in the settings', () => {
       if (pathname.endsWith('/chart')) return refused(500)()
       return pathname.endsWith('/members') ? new Response(JSON.stringify(answer), { headers: { 'content-type': 'application/json' } }) : node.handle(request)
     })
-    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
     const seats = await section('Open seats')
     expect(await seats.findByRole('alert')).toHaveTextContent('the units')
     expect(seats.queryByText('Department ops')).toBeNull()
@@ -189,14 +190,14 @@ describe('the owner’s members, in the settings', () => {
 
   it('draws what to ask about without a character that reorders the line', async () => {
     const { node, client } = answering({ org: 'acme', members: [], seats: [{ id: 'dan', label: 'Dan', askAbout: [`in${String.fromCodePoint(0x202e)}voices`], answeredBy: [] }], externals: [] })
-    const { container } = renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    const { container } = renderApp({ path: '/org?page=members', node, client, enrolled: true })
     expect(await screen.findByText('Ask about: in?voices')).toBeInTheDocument()
     expect(container.textContent).not.toContain(String.fromCodePoint(0x202e))
   })
 
   it('refuses an answer with a key kind it cannot say, in place', async () => {
     const { node, client } = answering({ org: 'acme', members: [{ id: 'x', label: 'X', role: 'member', isHosted: false, devices: [{ id: 'd-1', label: 'Old', keyKind: 'rsa', addedAt: '2026-11-24T12:00:00Z' }] }], seats: [], externals: [] })
-    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.queryByText('X')).not.toBeInTheDocument()
   })
@@ -204,7 +205,7 @@ describe('the owner’s members, in the settings', () => {
   it('says a failure to read what the node says of itself in place, and does not call it a node without members', async () => {
     const node = createTestNode({ members: true })
     const client = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname === '/api/about' ? refused(500)() : node.handle(request)))
-    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.queryByText('This node does not report members yet.')).not.toBeInTheDocument()
   })
@@ -220,8 +221,8 @@ describe('the owner’s members, in the settings', () => {
     // the node says of itself to rename a device, as a guest may (docs/protocol.md).
     const restore = phoneWidth()
     try {
-      renderApp({ path: '/settings?item=members', node, client, enrolled: true })
-      await otherRow()
+      renderApp({ path: '/settings', node, client, enrolled: true })
+      await screen.findByRole('button', { name: /^Browsers and apps/ })
       expect(membersRow()).not.toBeInTheDocument()
       expect(asked.some((path) => path.endsWith('/members'))).toBe(false)
       expect(asked).not.toContain('/api/about')
@@ -237,17 +238,18 @@ describe('the owner’s members, in the settings', () => {
       asked.push(new URL(request.url, 'http://mock.local').pathname)
       return node.handle(request)
     })
-    renderApp({ path: '/settings?item=members', node, client, enrolled: true })
-    // The devices beside the list have read what the node says of itself, to rename one: that answer is now in the cache
-    // the rows' access reads.
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
+    // The address leads a hosted member to their decisions; the devices they open next read what the node says of itself, to rename one: that answer is then in the cache the rows' access reads.
+    await userEvent.click(await screen.findByRole('link', { name: 'Settings' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Browsers and apps that sign' }))
     expect((await screen.findAllByRole('button', { name: /^Rename / })).length).toBeGreaterThan(0)
     expect(membersRow()).not.toBeInTheDocument()
     expect(asked.some((path) => path.endsWith('/members'))).toBe(false)
   })
 
   it('says it in Japanese', async () => {
-    renderApp({ path: '/settings?item=members', node: createTestNode({ members: true }), enrolled: true, locale: 'ja' })
-    expect(await screen.findByRole('button', { name: /^組織のメンバー/ })).toBeInTheDocument()
+    renderApp({ path: '/org?page=members', node: createTestNode({ members: true }), enrolled: true, locale: 'ja' })
+    expect(await screen.findByRole('link', { name: 'メンバー' })).toBeInTheDocument()
     expect(await screen.findByText('組織の鍵の署名待ち')).toBeInTheDocument()
     expect(screen.getByText('このノードが預かっています', { exact: false })).toBeInTheDocument()
   })

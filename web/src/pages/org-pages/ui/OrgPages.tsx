@@ -1,0 +1,59 @@
+import { useRouterState } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
+import { useI18n } from '@/i18n'
+import { Loading, Skeleton } from '@/shared/Skeleton'
+import { MenuPages, OpenPage, type MenuPagesProps } from '@/widgets/page-rows'
+import { useOrgPages } from './useOrgPages'
+import { usePageSwitch } from './usePageSwitch'
+import '@/i18n/areas/core'
+
+interface OrgPagesProps {
+  /** The page the address names. */
+  page: string
+  /** The org the address names, if any: where a page that shows one org begins. */
+  org: string | undefined
+  /** The chart, for a viewer who does not have the page. */
+  children: ReactNode
+}
+
+/** One page of the organization: its people, the history of its definition, its plugins or its recovery key. */
+export function OrgPages({ page, org, children }: OrgPagesProps) {
+  const { t } = useI18n()
+  const { pages, open, context } = useOrgPages(page, org)
+  const { name, list } = usePageSwitch(pages)
+  if (open === 'chart') return children
+  return (
+    <section className="org-page" aria-label={t.nav.organization}>
+      <h1 className="sr-only">{t.nav.organization}</h1>
+      {open === 'loading' ? (
+        <Loading>
+          <Skeleton kind="title" />
+          <Skeleton />
+        </Loading>
+      ) : (
+        <>
+          <OpenPage key={open.id} row={open} context={context} heading={name} />
+          {list}
+        </>
+      )}
+    </section>
+  )
+}
+
+/** The way from the chart to the other pages, where the main menu does not show them. */
+export function OrgHead() {
+  const { name, list } = usePageSwitch(useOrgPages(undefined).pages)
+  if (name === null) return null
+  return (
+    <div className="org-head">
+      {name}
+      {list}
+    </div>
+  )
+}
+
+/** The pages of the organization, under their entry in the main menu. */
+export function OrgMenu(menu: MenuPagesProps) {
+  const selected = useRouterState({ select: (state) => (state.location.search as { page?: unknown }).page })
+  return <MenuPages {...menu} pages={useOrgPages(selected).pages} />
+}

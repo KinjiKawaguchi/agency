@@ -19,7 +19,7 @@ extension Ja {
             case .account: "アカウント"
             case .devices: "署名に使うブラウザとアプリ"
             case .confirm: Ja.InboxItem.confirmRow
-            case .recoveryKey: "復旧の鍵"
+            case .recoveryKey: "リカバリーキー"
             case .node: "ホームノード"
             case .speed: "ノードの応答速度"
             case .members: "組織のメンバー"

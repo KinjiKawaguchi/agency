@@ -9,7 +9,7 @@ public protocol NodeFundingSource: Sendable {
 
 extension NodeClient: NodeFundingSource {}
 
-/// The subscriptions the home node runs on, for the home node's page of the settings (`web` `NodeSubscriptions`): each source the node gives, with its windows.
+/// The subscriptions the home node runs on, for the home node's page of the settings: each source the node gives, with its windows.
 ///
 /// Nothing is said of the count until the node has answered: `loading` is not "none". A refresh that fails leaves the sources that were read, with its reason.
 @MainActor

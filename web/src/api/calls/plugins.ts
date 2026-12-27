@@ -11,7 +11,7 @@ export interface PluginsCalls {
   switchPlugin: (plugin: string, isOn: boolean) => Promise<ShownPlugin>
 }
 
-// The readers are fetched with the settings row that opens them, not with the script every page loads.
+// The readers are fetched with the page that opens them, not with the script every page loads.
 export const pluginsCalls = ({ get, post }: Transport): PluginsCalls => ({
   plugins: async () => {
     const raw = await get<unknown>(at('GET /api/plugins'))

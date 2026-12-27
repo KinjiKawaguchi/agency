@@ -43,7 +43,6 @@
  "rootchanges.spec.ts": 4,
  "screens.spec.ts": 1.9,
  "screenshots.spec.ts": 13,
- "settings-subscriptions.spec.ts": 7,
  "signin.spec.ts": 25,
  "talk-chat.spec.ts": 3,
  "talk-from-cards.spec.ts": 9,

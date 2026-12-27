@@ -18,7 +18,7 @@ struct SettingsRowsTests {
     func complete() {
         let placed = SettingsGroups.standard.flatMap(\.rows)
         #expect(Set(placed) == Set(SettingsRow.allCases) && placed.count == SettingsRow.allCases.count)
-        #expect(SettingsRow.allCases.map(Ja.Settings.title(of:)) == ["アカウント", "署名に使うブラウザとアプリ", "決める前の確認", "復旧の鍵", "ホームノード", "ノードの応答速度", "組織のメンバー", "組織の変更履歴", "プラグイン", "通知とウィジェット", "声で入力"])
+        #expect(SettingsRow.allCases.map(Ja.Settings.title(of:)) == ["アカウント", "署名に使うブラウザとアプリ", "決める前の確認", "リカバリーキー", "ホームノード", "ノードの応答速度", "組織のメンバー", "組織の変更履歴", "プラグイン", "通知とウィジェット", "声で入力"])
     }
 
     @Test("a row says at its right end only what the app knows")

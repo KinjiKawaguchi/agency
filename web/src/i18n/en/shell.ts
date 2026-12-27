@@ -90,6 +90,8 @@ export const nav = {
   organization: 'Organization',
   settings: 'Settings',
   latency: 'Latency',
+  /** The person's own menu, where their name could not be read. */
+  account: 'Account',
   tickets: 'Tasks',
   talk: 'Talk',
 } as const
