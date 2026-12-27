@@ -1,5 +1,5 @@
 import type { OrgStates } from '../../teams/useTeams'
-import { waitingPerTeam } from '../../desk/items'
+import { waitingPerTeam } from '@/entities/request'
 
 /**
  * What the owner's page can say of the requests that wait for them in one org: still being read (a team of this org has not answered), or known, with the count of each

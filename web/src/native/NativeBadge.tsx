@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useWaitingCount } from '../desk/useWaitingCount'
+import { useWaitingCount } from '@/entities/request'
 import { useSignInExpired } from '../shared/SignInExpired'
 import { setNativeBadge } from './badge'
 

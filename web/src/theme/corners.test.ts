@@ -33,10 +33,10 @@ describe('corners', () => {
 
   it.each([
     ['theme/base.css', '.btn', 'control'],
-    ['desk/inbox/inbox.css', '.inbox-achip', 'control'],
-    ['desk/inbox/inbox.css', '.inbox-search input', 'control'],
+    ['pages/inbox/ui/inbox.css', '.inbox-achip', 'control'],
+    ['pages/inbox/ui/inbox.css', '.inbox-search input', 'control'],
     ['talk/talk.css', '.talk-field', 'panel'],
-    ['desk/inbox/item.css', '.inbox-note', 'panel'],
+    ['pages/inbox/ui/item.css', '.inbox-note', 'panel'],
     ['device/device.css', '.device-card', 'panel'],
     ['recovery/recovery.css', '.recovery-notice', 'panel'],
   ] as const)('%s %s has the %s corner', (file, selector, token) => {
@@ -44,7 +44,7 @@ describe('corners', () => {
   })
 
   it('rounds the top of the sheet that rises on a phone, and all of it where it floats', () => {
-    const sheet = source('desk/inbox/sheet.css')
+    const sheet = source('shared/sheet/sheet.css')
     expect(sheet).toContain('border-radius: var(--radius-panel) var(--radius-panel) 0 0;')
     expect(sheet).toMatch(/\.inbox-sheet\s*\{[^}]*border-radius: var\(--radius-panel\);/)
   })
