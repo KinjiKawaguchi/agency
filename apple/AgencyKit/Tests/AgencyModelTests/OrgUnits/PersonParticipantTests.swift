@@ -4,7 +4,7 @@ import Foundation
 import Testing
 
 /// The one rule the tree of units and the page of a member read a person's state by: the participant the node names, and for the viewer the one their team addresses by a name of its own
-/// (`readPersons` and its tests in `web/src/units/usePersonStates.test.ts`).
+/// (`readPersons` and its tests in `web/src/pages/org-chart/model/usePersonStates.test.ts`).
 @Suite("Which participant is a person")
 struct PersonParticipantTests {
     private func snapshot(people: [(String, String)], parties: [(String, String)] = [], viewer: String? = "owner", team: String = "app") -> TeamSnapshot {

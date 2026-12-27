@@ -1,7 +1,7 @@
 import AgencyAPI
 import Foundation
 
-/// What a project aims at (`web/src/units/tabs/tasks/projectAim.ts`): each KPI the team's plan names for it, with the target the team's own unit has for that KPI. The aims are in the org's
+/// What a project aims at (`web/src/pages/org-chart/ui/tabs/tasks/projectAim.ts`): each KPI the team's plan names for it, with the target the team's own unit has for that KPI. The aims are in the org's
 /// definition and the targets are the chart's.
 public enum ProjectAims {
     /// One aim of a project, said.

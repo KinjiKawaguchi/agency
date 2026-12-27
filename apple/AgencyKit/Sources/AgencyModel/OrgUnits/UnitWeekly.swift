@@ -1,7 +1,7 @@
 import AgencyAPI
 import Foundation
 
-/// What the weekly region of a unit's 予算 tab says of one unit (`web/src/units/tabs/budget/UnitWeekly.tsx`): what was spent this week against the unit's budget, as the node worked it out. The
+/// What the weekly region of a unit's 予算 tab says of one unit (`web/src/pages/org-chart/ui/tabs/budget/UnitWeekly.tsx`): what was spent this week against the unit's budget, as the node worked it out. The
 /// state and the excess are the node's (`UnitBudget.state`, `isExceeded` is of the split below and not of the spend); the app compares nothing but what it draws, the 100% mark and the amounts
 /// that are shown.
 public struct UnitWeekly: Equatable, Sendable {

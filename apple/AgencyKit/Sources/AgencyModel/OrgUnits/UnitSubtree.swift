@@ -1,7 +1,7 @@
 import AgencyAPI
 import Foundation
 
-/// The part of the chart under a unit, as the unit's page tells it: the unit and every unit below it, and the agents that sit in any of them (`web/src/units/subtree.ts`).
+/// The part of the chart under a unit, as the unit's page tells it: the unit and every unit below it, and the agents that sit in any of them (`web/src/pages/org-chart/model/subtree.ts`).
 public enum UnitSubtree {
     /// The ids of a unit and of every unit under it, the unit first and each unit before its children. A unit the chart does not have gives none; a loop in the chart is walked once.
     public static func unitsUnder(_ unit: String, in tree: UnitTree) -> [String] {
@@ -17,7 +17,7 @@ public enum UnitSubtree {
         return found
     }
 
-    /// The teams of a unit and of every unit under it, the unit's own first: the ones whose state the unit's page tells. A unit that no harness runs is not a team (`web/src/units/subtree.ts`).
+    /// The teams of a unit and of every unit under it, the unit's own first: the ones whose state the unit's page tells. A unit that no harness runs is not a team (`web/src/pages/org-chart/model/subtree.ts`).
     public static func teamsUnder(_ unit: String, org: String, in tree: UnitTree) -> [UnitTeam] {
         unitsUnder(unit, in: tree).compactMap { id in
             guard let found = tree.units[id], found.team != nil else { return nil }

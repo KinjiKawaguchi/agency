@@ -2,7 +2,7 @@ import AgencyAPI
 import AgencyProtocol
 import Foundation
 
-/// What the 予算 tab says of the subscriptions the unit's teams run on (`web/src/units/tabs/budget/Subscriptions.tsx`, `budgetModel.ts`, `SubscriptionCard.tsx`): the nodes the unit's teams run
+/// What the 予算 tab says of the subscriptions the unit's teams run on (`web/src/pages/org-chart/ui/tabs/budget/Subscriptions.tsx`, `budgetModel.ts`, `SubscriptionCard.tsx`): the nodes the unit's teams run
 /// on, each with what the home node could read of its funding. The node says what each node is and which cards report the same subscription; the app compares nothing by hand.
 public struct SubscriptionNode: Equatable, Sendable, Identifiable {
     /// The line beside the node's name.

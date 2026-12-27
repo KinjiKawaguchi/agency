@@ -4,7 +4,7 @@ import AgencyModel
 import SwiftUI
 
 /// The projects of a unit's tasks: as bars of how far each moved where the node counts progress (`projectProgress`, for the owner), and as the list of projects as it is where it does
-/// not, with no empty strip where the bars would be (`web/src/units/tabs/tasks/progress/ProjectsProgress.tsx`).
+/// not, with no empty strip where the bars would be (`web/src/pages/org-chart/ui/tabs/tasks/progress/ProjectsProgress.tsx`).
 struct ProjectProgressSection: View {
     let projects: [UnitProject]
     let teamName: ((String) -> String)?

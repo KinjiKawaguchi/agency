@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The tasks of a unit by state, side by side, the highest priority first (`web/src/units/tabs/tasks/TaskBoard.tsx`): a column for each state from what is being worked on to what
+/// The tasks of a unit by state, side by side, the highest priority first (`web/src/pages/org-chart/ui/tabs/tasks/TaskBoard.tsx`): a column for each state from what is being worked on to what
 /// waits, its head (the state and how many) stuck above it, at most `UnitTaskList.boardMost` items in a column and the rest counted. Flat: a line between the columns and between the
 /// items, never a box. The columns keep their width and the board scrolls sideways when they do not fit; each column scrolls on its own and its head stays.
 struct UnitTaskBoard: View {

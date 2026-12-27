@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// Under an org's tree: which version of the org's definition each of its nodes holds against the newest, as the web draws it (`web/src/units/convergence/OrgConvergence.tsx`). Nothing is
+/// Under an org's tree: which version of the org's definition each of its nodes holds against the newest, as the web draws it (`web/src/pages/org-chart/ui/convergence/OrgConvergence.tsx`). Nothing is
 /// drawn for an org the node does not show it for (not the owner, no capability, a refusal). Until the node answers the lines are bars, never a version.
 struct ConvergenceSection: View {
     let store: ConvergenceStore

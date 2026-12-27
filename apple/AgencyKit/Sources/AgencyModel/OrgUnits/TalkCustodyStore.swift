@@ -14,7 +14,7 @@ public protocol TalkCustodySource: Sendable {
 
 extension NodeClient: TalkCustodySource {}
 
-/// The owner's say in who may write to a team's agents (`web/src/units/tabs/state/talk/OwnerTalkCustody.tsx`): who sees it, what waits for the owner's signature, and what the node
+/// The owner's say in who may write to a team's agents (`web/src/pages/org-chart/ui/tabs/state/talk/OwnerTalkCustody.tsx`): who sees it, what waits for the owner's signature, and what the node
 /// answered to the last change. Only the owner on the node that holds the org's root key sees it, on a node that lists `talkCustodyChanges`. The setting shown is the org chart's; what
 /// was asked for is never shown as made.
 @MainActor

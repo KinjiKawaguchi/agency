@@ -1,7 +1,7 @@
 import AgencyAPI
 import Foundation
 
-/// One project of the unit with how far it moved, as the bars of the tasks tab draw it (`web/src/units/tabs/tasks/progress/progressModel.ts`). Nothing here counts progress: the node did.
+/// One project of the unit with how far it moved, as the bars of the tasks tab draw it (`web/src/pages/org-chart/ui/tabs/tasks/progress/progressModel.ts`). Nothing here counts progress: the node did.
 public struct ProjectProgressRow: Equatable, Sendable, Identifiable {
     public let key: String
     public let team: String

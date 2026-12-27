@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the node answers to the owner's change of who may write to a team's agents (`docs/protocol.md`, "Who may write, from the owner's client"): `202` while the root's key has
-/// not signed it (`held`), and `200` when it signed at once (`changed`). It is read as the web reads it (`web/src/units/tabs/state/talk/talkCustodyChanges.ts`): an answer of neither
+/// not signed it (`held`), and `200` when it signed at once (`changed`). It is read as the web reads it (`web/src/pages/org-chart/ui/tabs/state/talk/talkCustodyChanges.ts`): an answer of neither
 /// shape is a failed write, never a change taken for made.
 public enum TalkCustodyAnswer: Decodable, Equatable, Sendable {
     case held(pending: String)

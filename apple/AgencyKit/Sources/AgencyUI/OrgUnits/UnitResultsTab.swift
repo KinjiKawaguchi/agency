@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The 成果 tab of a unit's page: the org's KPI numbers over the last 90 days (`web/src/units/tabs/results`, `UnitResults`). The node has no numbers of a unit's own, so the tab says
+/// The 成果 tab of a unit's page: the org's KPI numbers over the last 90 days (`web/src/pages/org-chart/ui/tabs/results`, `UnitResults`). The node has no numbers of a unit's own, so the tab says
 /// that they are the org's. A number is entered on the outcomes page, not here. The numbers are business data: they are kept in memory only, and a plain cover goes over them whenever
 /// the iPhone app is not in front, as on the outcomes page.
 struct UnitResultsTab: View {
