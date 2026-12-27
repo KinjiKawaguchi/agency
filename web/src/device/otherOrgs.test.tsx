@@ -39,8 +39,8 @@ describe('a browser that is a device of one org of the account', () => {
 
   it('is told in Japanese which org lacks it', async () => {
     renderApp({ path: '/devices', node: nodeWith([browser(['acme']), phone(['lab'])]), keyStore: testKeyStore(), locale: 'ja' })
-    expect(await screen.findByText('まだ追加されていない組織')).toBeInTheDocument()
-    expect(screen.getByText(/このブラウザは、Lab にはまだ追加されていません。/)).toBeInTheDocument()
+    expect(await screen.findByText('まだ登録されていない組織')).toBeInTheDocument()
+    expect(screen.getByText(/このブラウザは、Lab にはまだ登録されていません。/)).toBeInTheDocument()
   })
 })
 

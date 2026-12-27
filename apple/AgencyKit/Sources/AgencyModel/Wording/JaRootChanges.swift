@@ -13,8 +13,8 @@ extension Ja {
         public static func itemWithoutTime(_ what: String, org: String) -> String { "\(what)（\(org)）" }
 
         public static func addMember(label: String, member: String) -> String { "組織のメンバー \(label)（\(member)）の追加" }
-        public static func addDevice(label: String, member: String) -> String { "\(member) のブラウザやアプリ「\(label)」の追加" }
-        public static func removeDevice(device: String, member: String) -> String { "\(member) のブラウザやアプリ \(device) の取り外し" }
+        public static func addDevice(label: String, member: String) -> String { "\(member) のブラウザやアプリ「\(label)」の登録" }
+        public static func removeDevice(device: String, member: String) -> String { "\(member) のブラウザやアプリ \(device) の登録解除" }
         public static func renameDevice(device: String, label: String, member: String) -> String { "\(member) のブラウザやアプリ \(device) の名前を「\(label)」に変える" }
 
         // The kinds beyond the four above, from the owner's table (the answer to agency#3829): the same words as the web's. A name is said as the org's definition gives it, or its id.

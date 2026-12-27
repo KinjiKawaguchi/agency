@@ -68,11 +68,11 @@ public enum Ja {
     }
 
     public enum Device {
-        public static let heading = "このアプリを追加してください"
-        public static let why = "決めたり、コメントしたりするには、このアプリの鍵をあなたの組織に追加する必要があります。読むだけなら、今のままでも使えます。"
-        public static let add = "このアプリを追加する"
+        public static let heading = "このアプリを登録してください"
+        public static let why = "決めたり、コメントしたりするには、このアプリの鍵をあなたの組織に登録する必要があります。読むだけなら、今のままでも使えます。"
+        public static let add = "このアプリを登録する"
         public static let adding = "申し込み中…"
-        public static let ready = "このアプリは追加されています。"
+        public static let ready = "このアプリは登録されています。"
         public static let label = "iPhone"
         public static let ipadLabel = "iPad"
         /// What this device is called in the list of devices.
@@ -81,8 +81,8 @@ public enum Ja {
         public static let reset = "このアプリの鍵を作り直す"
         public static let resetConfirm = "作り直す"
 
-        public static func notAdded(org: String) -> String { "このアプリは \(org) に追加されていません。先にこのアプリを追加してください。" }
-        public static func failed(_ reason: String) -> String { "このアプリの追加の状態を調べられませんでした: \(reason)" }
+        public static func notAdded(org: String) -> String { "このアプリは \(org) に登録されていません。先にこのアプリを登録してください。" }
+        public static func failed(_ reason: String) -> String { "このアプリの登録の状態を調べられませんでした: \(reason)" }
     }
 
     public enum Recent {

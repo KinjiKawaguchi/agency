@@ -40,7 +40,7 @@ class DevicesRemovalPaneTest {
         compose.onNodeWithTag("device-mark-d-pc").assertDoesNotExist()
         compose.onNodeWithTag("device-remove-d-pc").assertExists()
         compose.onNodeWithTag("device-remove-d-ph").assertExists()
-        compose.onNodeWithText("12/02に追加").assertExists()
+        compose.onNodeWithText("12/02に登録").assertExists()
     }
 
     @Test fun pressingRemoveAsksForThatDeviceAndNoOtherButtonIsPressableWhileOneIsBeingRemoved() {
@@ -51,19 +51,19 @@ class DevicesRemovalPaneTest {
 
     @Test fun whileOneIsBeingRemovedItsRowSaysSoAndTheOtherButtonsAreOff() {
         show(RemovalUiState(removing = "KEY-pc"))
-        compose.onNodeWithTag("device-removing-d-pc").assertTextEquals("外しています…")
+        compose.onNodeWithTag("device-removing-d-pc").assertTextEquals("解除しています…")
         compose.onNodeWithTag("device-remove-d-ph").assertIsNotEnabled()
         compose.onNodeWithTag("device-remove-d-pc").assertDoesNotExist()
     }
 
     @Test fun theConfirmationComesFromBelowWithTheDevicesNameAndWhatItCostsAndItsButtonsAct() {
         show(RemovalUiState(confirming = RemovalConfirm(pc, removalPlanOf(list, "KEY-pc", own), "7F3A-91C2-5E0D", QueuedCount(2, 1, 0, false))))
-        compose.onNodeWithTag("removal-title").assertTextEquals("会社のパソコンを外しますか?")
+        compose.onNodeWithTag("removal-title").assertTextEquals("会社のパソコンの登録を解除しますか?")
         compose.onNodeWithTag("removal-body").assertTextEquals("会社のパソコン(照合コード 7F3A-91C2-5E0D)は、二度と署名できなくなります。")
-        compose.onNodeWithTag("removal-orgs").assertTextEquals("Acme, Studio から外されます。")
+        compose.onNodeWithTag("removal-orgs").assertTextEquals("Acme, Studio での登録が解除されます。")
         compose.onNodeWithTag("removal-counts").assertExists()
         compose.onNodeWithTag("removal-auth").assertTextEquals("この端末の認証（指紋か顔）が、組織ごとに 1 回あります。Acme と Studio で、2 回です。")
-        compose.onNodeWithTag("removal-confirm").assertTextEquals("会社のパソコンを外す").performClick()
+        compose.onNodeWithTag("removal-confirm").assertTextEquals("会社のパソコンの登録を解除").performClick()
         assertEquals(1, confirmed)
         compose.onNodeWithTag("removal-cancel").assertTextEquals("キャンセル").performClick()
         assertEquals(1, cancelled)
@@ -75,15 +75,15 @@ class DevicesRemovalPaneTest {
     }
 
     @Test fun theLinesUnderARowAndTheNoticeAtTheFootAreDrawn() {
-        show(RemovalUiState(notes = mapOf("KEY-pc" to listOf("Studio の分は、署名を待っています。もう一度「外す」を押すと、続けます。")), notice = RemovalNotice("会社のパソコンをAcmeから外しました。そこでは二度と署名できません。")))
-        compose.onNodeWithTag("device-told-d-pc").assertTextEquals("Studio の分は、署名を待っています。もう一度「外す」を押すと、続けます。")
-        compose.onNodeWithTag("removal-notice").assertTextEquals("会社のパソコンをAcmeから外しました。そこでは二度と署名できません。")
+        show(RemovalUiState(notes = mapOf("KEY-pc" to listOf("Studio の分は、署名を待っています。もう一度「登録を解除」を押すと、続けます。")), notice = RemovalNotice("会社のパソコンのAcmeでの登録を解除しました。そこでは二度と署名できません。")))
+        compose.onNodeWithTag("device-told-d-pc").assertTextEquals("Studio の分は、署名を待っています。もう一度「登録を解除」を押すと、続けます。")
+        compose.onNodeWithTag("removal-notice").assertTextEquals("会社のパソコンのAcmeでの登録を解除しました。そこでは二度と署名できません。")
     }
 
     @Test fun theRequestsToAddAreToldAndTheButtonOpensTheInbox() {
         show()
-        compose.onNodeWithTag("requests-title").assertTextEquals("追加の申し出")
-        compose.onNodeWithText("新しいブラウザやアプリを追加したいという申し出は、インボックスに届きます。").assertExists()
+        compose.onNodeWithTag("requests-title").assertTextEquals("登録の申し出")
+        compose.onNodeWithText("新しいブラウザやアプリを登録したいという申し出は、インボックスに届きます。").assertExists()
         compose.onNodeWithTag("requests-open").assertTextEquals("インボックスで確かめる").performClick()
         assertEquals(1, opened)
     }

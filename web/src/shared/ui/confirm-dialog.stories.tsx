@@ -8,10 +8,10 @@ const Asked = ({ isPending = false, problem }: { isPending?: boolean; problem?: 
   return (
     <div className="min-h-80">
       <Button variant="outline" onClick={() => setOpen(true)}>
-        外す
+        登録を解除
       </Button>
-      <ConfirmDialog isOpen={isOpen} onClose={() => setOpen(false)} title="「aliceのスマホ」を外しますか" words={{ confirm: '外す', cancel: 'やめる', pending: '外しています' }} onConfirm={() => setOpen(false)} isPending={isPending} problem={problem}>
-        このスマホでは、もう署名できなくなります。元に戻すには、追加からやり直します。
+      <ConfirmDialog isOpen={isOpen} onClose={() => setOpen(false)} title="「aliceのスマホ」の登録を解除しますか" words={{ confirm: '登録を解除', cancel: 'やめる', pending: '解除しています' }} onConfirm={() => setOpen(false)} isPending={isPending} problem={problem}>
+        このスマホでは、もう署名できなくなります。元に戻すには、登録からやり直します。
       </ConfirmDialog>
     </div>
   )
@@ -24,4 +24,4 @@ type Story = StoryObj<typeof meta>
 
 export const Open: Story = { name: 'open' }
 export const Pending: Story = { name: 'while it is carried out', args: { isPending: true } }
-export const Failed: Story = { name: 'when it failed', args: { problem: 'ノードにつながらなかったため、外せませんでした。' } }
+export const Failed: Story = { name: 'when it failed', args: { problem: 'ノードにつながらなかったため、登録を解除できませんでした。' } }

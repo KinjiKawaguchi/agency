@@ -20,7 +20,7 @@ struct RootChangeNoticeTests {
     @Test("the answer of #381 as the node writes it (the shared fixture) is worded from its kinds, in the order the node gave")
     func theNodesAnswer() throws {
         let notice = try #require(RootChangeNotice(me: Fixture.decode(Me.self, "me-root-changes")))
-        #expect(notice.items.map(\.what) == ["組織のメンバー Carol（carol）の追加", "bob のブラウザやアプリ「iPhone」の追加", "bob のブラウザやアプリ d-dbc298251c51 の取り外し"])
+        #expect(notice.items.map(\.what) == ["組織のメンバー Carol（carol）の追加", "bob のブラウザやアプリ「iPhone」の登録", "bob のブラウザやアプリ d-dbc298251c51 の登録解除"])
         #expect(notice.items.map(\.org) == ["Acme", "Acme", "Acme"])
         #expect(Fixture.decode(Me.self, "me-root-changes").rootChanges.compactMap(\.device) == ["d-a652124afda7", "d-dbc298251c51"])
     }
@@ -58,7 +58,7 @@ struct RootChangeNoticeTests {
             change(#","what":"rename device d-1 of bob to Work phone","kind":"renameDevice","member":"bob","label":"Work phone","device":"d-1""#, id: "d"),
         ])))
         #expect(notice.items.map(\.what) == [
-            "組織のメンバー Carol（carol）の追加", "bob のブラウザやアプリ「iPhone」の追加", "bob のブラウザやアプリ d-1 の取り外し",
+            "組織のメンバー Carol（carol）の追加", "bob のブラウザやアプリ「iPhone」の登録", "bob のブラウザやアプリ d-1 の登録解除",
             "bob のブラウザやアプリ d-1 の名前を「Work phone」に変える",
         ])
     }

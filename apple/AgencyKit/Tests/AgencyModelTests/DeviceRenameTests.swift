@@ -200,7 +200,7 @@ struct DeviceRenameOutcomeTests {
         ])
         #expect(told.notice == "acmeで、名前をWork phoneに変えました。")
         #expect(told.notes == [
-            "このアプリはfarに追加されていないため、そこでは新しい名前に署名できません。",
+            "このアプリはfarに登録されていないため、そこでは新しい名前に署名できません。",
             "新しい名前を送りました。組織の鍵のノードが署名すると有効になります。そのノードで agency root-sign を実行してください。",
             "labでは名前を変えられませんでした: ノードが受け付けませんでした: 「no」",
             "beta、lab、farでは、まだ元の名前のままです。",
@@ -359,7 +359,7 @@ struct DeviceRenameStoreTests {
         await store.refresh()
         let laptop = try #require(store.rows.first { $0.publicKey == Keys.laptop.publicKey.string })
         #expect(store.renamePlan(for: laptop)?.canSign == false)
-        #expect(store.renameLines(for: laptop) == ["このアプリはbetaに追加されていないため、そこでは新しい名前に署名できません。"])
+        #expect(store.renameLines(for: laptop) == ["このアプリはbetaに登録されていないため、そこでは新しい名前に署名できません。"])
     }
 }
 

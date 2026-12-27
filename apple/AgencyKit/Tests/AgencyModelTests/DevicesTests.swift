@@ -233,11 +233,11 @@ struct DeviceChangeSenderTests {
 
     @Test("the approver is told what the device says of its key as its word, which Agency cannot check, and when it said nothing")
     func claimWords() throws {
-        #expect(try requestStating(custody: "hardware").custodyClaim == "追加を求めているブラウザやアプリは、鍵を「ハードウェア」に保管していると言っています。Agency にはこれを確かめられません。")
-        #expect(try requestStating(custody: "browser").custodyClaim == "追加を求めているブラウザやアプリは、鍵を「ブラウザ」に保管していると言っています。Agency にはこれを確かめられません。")
-        #expect(try requestStating(custody: "file").custodyClaim == "追加を求めているブラウザやアプリは、鍵を「ファイル」に保管していると言っています。Agency にはこれを確かめられません。")
-        #expect(try requestStating(custody: nil).custodyClaim == "追加を求めているブラウザやアプリは、鍵の保管場所を知らせていません。ファイルの鍵として扱います。")
-        #expect(try requestStating(custody: "tpm").custodyClaim == "追加を求めているブラウザやアプリは、このアプリが知らない鍵の保管場所を知らせました。このアプリでは承認できません。")
+        #expect(try requestStating(custody: "hardware").custodyClaim == "登録を求めているブラウザやアプリは、鍵を「ハードウェア」に保管していると言っています。Agency にはこれを確かめられません。")
+        #expect(try requestStating(custody: "browser").custodyClaim == "登録を求めているブラウザやアプリは、鍵を「ブラウザ」に保管していると言っています。Agency にはこれを確かめられません。")
+        #expect(try requestStating(custody: "file").custodyClaim == "登録を求めているブラウザやアプリは、鍵を「ファイル」に保管していると言っています。Agency にはこれを確かめられません。")
+        #expect(try requestStating(custody: nil).custodyClaim == "登録を求めているブラウザやアプリは、鍵の保管場所を知らせていません。ファイルの鍵として扱います。")
+        #expect(try requestStating(custody: "tpm").custodyClaim == "登録を求めているブラウザやアプリは、このアプリが知らない鍵の保管場所を知らせました。このアプリでは承認できません。")
         #expect([Custody.hardware, .browser, .file].map(Ja.Devices.custodyName) == ["ハードウェア", "ブラウザ", "ファイル"])
     }
 
@@ -272,7 +272,7 @@ struct DeviceChangeSenderTests {
         let poster = FakePoster(devices: devices(#"{"org":"acme","devices":[\#(device("d-a652124afda7", own, label: "iPhone"))]}"#))
         await #expect(throws: DeviceChangeSenderError.unknownCustody) { _ = try await sender(poster).add(try requestStating(custody: "tpm")) }
         #expect(poster.submitted.isEmpty && signer.reasons.isEmpty, "nothing was signed or sent")
-        #expect(Ja.Devices.unknownCustody == "追加を求めたブラウザやアプリが知らせた鍵の保管場所を、このアプリは知りません。アプリを更新してから、もう一度承認してください。")
+        #expect(Ja.Devices.unknownCustody == "登録を求めたブラウザやアプリが知らせた鍵の保管場所を、このアプリは知りません。アプリを更新してから、もう一度承認してください。")
         #expect(DeviceChangeSenderError.unknownCustody.errorDescription == Ja.Devices.unknownCustody)
     }
 
@@ -287,7 +287,7 @@ struct DeviceChangeSenderTests {
         _ = try await sender(poster).add(request)
         guard case .add(let added) = try #require(poster.submitted.first).change.operation else { Issue.record("should be an add"); return }
         #expect(added.label == raw, "the signature covers the bytes the node wrote")
-        #expect(signer.reasons == ["ブラウザやアプリを追加する: iPhone? of Erin"], "what the person reads is the shown label")
+        #expect(signer.reasons == ["ブラウザやアプリを登録する: iPhone? of Erin"], "what the person reads is the shown label")
     }
 
     @Test("an add is signed by this device as its id in the org, and the signature verifies over the device text")
@@ -302,7 +302,7 @@ struct DeviceChangeSenderTests {
         #expect(added.id == newKey.deviceId && added.label == "iPhone" && added.publicKey == newKey.publicKey)
         let text = try signedText(kind: .device, body: sent.change.json)
         #expect(signer.publicKey.verifies(try #require(Data(base64Encoded: sent.signature)), over: text))
-        #expect(signer.reasons == ["ブラウザやアプリを追加する: iPhone"])
+        #expect(signer.reasons == ["ブラウザやアプリを登録する: iPhone"])
         #expect(poster.calls.first == "session")
     }
 

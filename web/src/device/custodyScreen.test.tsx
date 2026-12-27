@@ -58,7 +58,7 @@ describe('the approver sees what a request claims', () => {
     const node = nodeWithBrowser('browser')
     await otherDeviceAsks(node, 'Phone', 'hardware')
     renderApp({ path: '/devices', node, keyStore: testKeyStore(), locale: 'ja' })
-    expect(await screen.findByText('追加を求めているブラウザやアプリは、鍵を「ハードウェア」に保管していると言っています。Agency にはこれを確かめられません。')).toBeInTheDocument()
+    expect(await screen.findByText('登録を求めているブラウザやアプリは、鍵を「ハードウェア」に保管していると言っています。Agency にはこれを確かめられません。')).toBeInTheDocument()
     expect(screen.getByText(/確かめられるのはコードだけです/)).toBeInTheDocument()
   })
 

@@ -37,8 +37,8 @@ class InboxListTest {
     @Test fun signatureTitlesUseWebWordsAndKeepUnknownKindsReadable() {
         val japanese = snapshot.entries(InboxWords.forLanguage("ja")).filter { it.change != null }
         assertEquals("組織のメンバー Carol（carol）の追加", japanese[0].title)
-        assertEquals("bob のブラウザやアプリ「iPhone」の追加", japanese[1].title)
-        assertEquals("bob のブラウザやアプリ d-dbc298251c51 の取り外し", japanese[2].title)
+        assertEquals("bob のブラウザやアプリ「iPhone」の登録", japanese[1].title)
+        assertEquals("bob のブラウザやアプリ d-dbc298251c51 の登録解除", japanese[2].title)
         val rename = snapshot.me.rootChanges.first().copy(kind = "renameDevice", member = "bob", device = "d-dbc298251c51",
             label = "Kitchen tablet", what = "rename device d-dbc298251c51 of bob to Kitchen tablet")
         val renamed = snapshot.copy(me = snapshot.me.copy(rootChanges = listOf(rename)))

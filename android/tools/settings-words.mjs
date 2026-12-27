@@ -28,14 +28,14 @@ for (const language of ['en', 'ja']) {
     'devices.remove.joinTwo': ' と ',
     'devices.remove.joinMany': '、',
     'devices.remove.authCount': 'この端末の認証（指紋か顔）が、組織ごとに 1 回あります。{orgs} で、{count} 回です。',
-    'devices.remove.waitingFor': '{orgs} の分は、署名を待っています。もう一度「外す」を押すと、続けます。',
-    'devices.remove.authTitle': 'ブラウザやアプリを外します',
+    'devices.remove.waitingFor': '{orgs} の分は、署名を待っています。もう一度「登録を解除」を押すと、続けます。',
+    'devices.remove.authTitle': 'ブラウザやアプリの登録を解除します',
     'devices.remove.authSubtitle': '{org}({position} / {total})',
-    'devices.remove.authDescription': '{label}(照合コード {code})を外します。二度と署名できません。',
+    'devices.remove.authDescription': '{label}(照合コード {code})の登録を解除します。二度と署名できません。',
     // The account row's way out: the words of the question it opens (「ホームノードを変更しますか？」), since the app has no sign-out to end and a word that promised one would mislead.
     'account.changeHome': 'ホームノードを変更',
-    'devices.requests.title': '追加の申し出',
-    'devices.requests.lead': '新しいブラウザやアプリを追加したいという申し出は、インボックスに届きます。',
+    'devices.requests.title': '登録の申し出',
+    'devices.requests.lead': '新しいブラウザやアプリを登録したいという申し出は、インボックスに届きます。',
     'devices.requests.open': 'インボックスで確かめる',
     // The inbox's pairing card says this while a request waits (pairing_waiting); the web's sentence adds that the screen switches by itself, which the settings do not do.
     'devices.lacking.waiting': 'このアプリの承認を待っています',
@@ -44,7 +44,7 @@ for (const language of ['en', 'ja']) {
     'about.appNotices': 'アプリを閉じているときも通知します。',
     'appNotices.request': 'リクエストがあなたを待っているとき',
     'appNotices.reply': 'エージェントが返信したとき',
-    'appNotices.device': 'ブラウザやアプリが追加を待っているとき',
+    'appNotices.device': 'ブラウザやアプリが登録を待っているとき',
     'appNotices.heldChange': '署名の申し出があったとき',
     // As the owner's mock of the settings draws the kind (settings-v9, agency#5300).
     'appNotices.teamNode': 'チームのノードが 24 時間応答しないとき、また応答したとき',
