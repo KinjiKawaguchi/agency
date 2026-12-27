@@ -1,6 +1,6 @@
 .settings-section { min-width: 0; }
 .settings-section + .settings-section { margin-top: 18px; }
-.settings-section > h3 { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 4px; font-size: var(--text-body); font-weight: 700; line-height: 1.5; }
+.settings-section > h3 { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 4px; font-size: var(--text-body); font-weight: 700; line-height: var(--leading-row); }
 
 .settings-section > h3 > .icon { flex: none; width: 18px; height: 18px; margin-top: 1.5px; color: var(--ink-2); }
 

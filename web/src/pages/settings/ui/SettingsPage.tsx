@@ -8,6 +8,7 @@ import { Icon } from '@/icons/Icon'
 import { useWebPush } from '@/pwa/useWebPush'
 import { useWebPushBrowser } from '@/pwa/WebPushBrowserContext'
 import { Loading, Skeleton } from '@/shared/Skeleton'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { useSidebar } from '@/shared/ui/sidebar'
 import { useMediaQuery } from '@/shared/useMediaQuery'
 import { OpenPage, RowList, useOffers } from '@/widgets/page-rows'
@@ -70,7 +71,7 @@ export function SettingsPage({ org, selected, approvals, account, onSelect }: Se
             rows={rows}
             open={open?.id}
             isLoading={standing.status === 'loading'}
-            waiting={approvals === undefined ? undefined : { id: SIGNERS_ID, ...approvals }}
+            marks={approvals === undefined ? [] : [{ id: SIGNERS_ID, ...approvals }]}
             onSelect={(row) => onSelect(row, { isStep: isPhone })}
           />
         )}
@@ -89,10 +90,10 @@ export function SettingsPage({ org, selected, approvals, account, onSelect }: Se
           context={context}
           back={
             isPhone ? (
-              <button type="button" className="settings-back" onClick={() => onSelect(undefined)}>
+              <PlainButton look="back" className="settings-back" onClick={() => onSelect(undefined)}>
                 <Icon name="back" />
                 {text.back}
-              </button>
+              </PlainButton>
             ) : null
           }
         />

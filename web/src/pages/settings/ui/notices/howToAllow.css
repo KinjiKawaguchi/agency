@@ -1,8 +1,8 @@
 /* Where the browser's own permission is changed. Standing still it shows the end: the panel open and the notices on. */
 .allow { display: block; width: 280px; max-width: 100%; }
-.allow-steps { display: block; margin: 10px 0 2px; padding-left: 1.5em; list-style: decimal; line-height: 1.7; }
+.allow-steps { display: block; margin: 10px 0 2px; padding-left: 1.5em; list-style: decimal; line-height: var(--leading-body); }
 .allow-steps > span { display: list-item; }
-.allow-picture { position: relative; display: block; height: 136px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); font-size: 12px; user-select: none; }
+.allow-picture { position: relative; display: block; height: 136px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); font-size: var(--text-note); user-select: none; }
 .allow-bar { box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 30px; margin: 8px; padding: 0 4px; border-radius: 999px; background: var(--hover); }
 .allow-bar > span, .allow-panel strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .allow-bar i { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); animation: allow-press 6s infinite; }

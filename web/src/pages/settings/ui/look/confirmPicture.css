@@ -1,8 +1,8 @@
 /* The picture behind the ⓘ of the confirmation: the same press with the setting on and off. One turn takes 6 s. At rest (reduced motion) each side stands where the two differ: the confirmation on one, sent on the other. */
 .cp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; user-select: none; }
 .cp-side { display: block; min-width: 0; container-type: inline-size; }
-.cp-name { display: block; padding: 2px 0 6px; font-size: 13px; font-weight: 700; text-align: center; }
-.cp-screen { position: relative; display: block; height: 204px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); font-size: 12px; line-height: 1.4; }
+.cp-name { display: block; padding: 2px 0 6px; font-size: var(--text-support); font-weight: 700; text-align: center; }
+.cp-screen { position: relative; display: block; height: 204px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); font-size: var(--text-note); line-height: var(--leading-heading); }
 .cp small { overflow: hidden; color: var(--ink-2); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .cp strong { overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .cp b { width: max-content; padding: 5px 14px; border-radius: 999px; background: var(--ink); color: var(--bg); font-weight: 600; }
@@ -14,12 +14,12 @@
 .cp-ask > span[data-chosen] { background: var(--hover); font-weight: 700; }
 .cp-ask > span > i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 10px; font-style: normal; font-weight: 700; }
 .cp-ask b { margin-top: 10px; animation: cp-press 6s infinite; }
-.cp-veil { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 6px; background: color-mix(in srgb, #000 40%, transparent); animation: cp-veil 6s infinite; }
+.cp-veil { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 6px; background: color-mix(in srgb, light-dark(var(--ink), var(--bg)) 40%, transparent); animation: cp-veil 6s infinite; }
 .cp-dialog { box-sizing: border-box; display: flex; flex-direction: column; width: 100%; min-width: 0; max-width: 172px; gap: 2px; padding: 12px 10px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg); box-shadow: var(--shadow-float); animation: cp-dialog 6s infinite; }
 .cp-dialog strong { margin-bottom: 4px; }
 .cp-dialog > span { white-space: nowrap; }
 .cp-dialog b { margin-top: 10px; animation: cp-press-late 6s infinite; }
-.cp-sent { position: absolute; inset: 30px 0 0; display: grid; place-content: center; justify-items: center; gap: 8px; font-size: 13px; font-weight: 600; opacity: 0; animation: cp-sent-late 6s infinite; }
+.cp-sent { position: absolute; inset: 30px 0 0; display: grid; place-content: center; justify-items: center; gap: 8px; font-size: var(--text-support); font-weight: 600; opacity: 0; animation: cp-sent-late 6s infinite; }
 .cp-sent i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--ok); color: var(--bg); }
 .cp-sent .icon { width: 20px; height: 20px; }
 .cp-side:not([data-on]) .cp-ask { opacity: 0; }

@@ -19,8 +19,8 @@ interface OrgPagesProps {
 /** One page of the organization: its people, the history of its definition, its plugins or its recovery key. */
 export function OrgPages({ page, org, children }: OrgPagesProps) {
   const { t } = useI18n()
-  const { pages, open, context } = useOrgPages(page, org)
-  const { name, list } = usePageSwitch(pages)
+  const { pages, marks, open, context } = useOrgPages(page, org)
+  const { name, list } = usePageSwitch(pages, marks)
   if (open === 'chart') return children
   return (
     <section className="org-page" aria-label={t.nav.organization}>
@@ -42,7 +42,8 @@ export function OrgPages({ page, org, children }: OrgPagesProps) {
 
 /** The way from the chart to the other pages, where the main menu does not show them. */
 export function OrgHead() {
-  const { name, list } = usePageSwitch(useOrgPages(undefined).pages)
+  const { pages, marks } = useOrgPages(undefined)
+  const { name, list } = usePageSwitch(pages, marks)
   if (name === null) return null
   return (
     <div className="org-head">
@@ -55,5 +56,6 @@ export function OrgHead() {
 /** The pages of the organization, under their entry in the main menu. */
 export function OrgMenu(menu: MenuPagesProps) {
   const selected = useRouterState({ select: (state) => (state.location.search as { page?: unknown }).page })
-  return <MenuPages {...menu} pages={useOrgPages(selected).pages} />
+  const { pages, marks } = useOrgPages(selected)
+  return <MenuPages {...menu} pages={pages} marks={marks} />
 }
