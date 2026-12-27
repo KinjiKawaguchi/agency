@@ -26,7 +26,7 @@ const orgFilter = () => within(screen.getByRole('group', { name: 'Organization' 
 
 describe.each([
   { row: 'members', options: { members: true }, mark: 'Open seats' },
-  { row: 'history', options: { history: 2 }, mark: 'Version 2' },
+  { row: 'history', options: { history: 2 }, mark: '#1' },
 ])('the $row page of an account that belongs to more than one org', ({ row, options, mark }) => {
   it('shows every org the owner can read by default, each under its name', async () => {
     const { node, client } = everyOrgReadable(options)
@@ -55,9 +55,9 @@ describe.each([
 })
 
 describe('the members and the history pages', () => {
-  const marks = { members: 'Open seats', history: 'Version 2' }
+  const marks = { members: 'Open seats', history: '#1' }
   it.each([
-    { chosenOn: 'members', then: 'history', mark: 'Version 2' },
+    { chosenOn: 'members', then: 'history', mark: '#1' },
     { chosenOn: 'history', then: 'members', mark: 'Open seats' },
   ] as const)('keep a choice each: an org chosen on the $chosenOn page does not narrow the $then page, and it keeps its own', async ({ chosenOn, then, mark }) => {
     const user = userEvent.setup()

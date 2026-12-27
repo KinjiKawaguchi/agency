@@ -1,0 +1,9 @@
+/* The search over a list, and the filters under it. */
+.find { display: grid; gap: var(--space-8); min-width: 0; }
+.find-box { position: relative; }
+.find-box > .icon { position: absolute; top: 50%; left: 12px; z-index: 1; width: 18px; height: 18px; color: var(--ink-3); transform: translateY(-50%); pointer-events: none; }
+.find-box > input { padding-left: 38px; }
+
+/* One line at every width: what does not fit is reached by a swipe. */
+.find [data-slot='toggle-group'].find-filters { width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.find-filters button[aria-pressed='true'] { border-color: var(--ink); background: var(--ink); color: var(--bg); }
