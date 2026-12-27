@@ -1,6 +1,8 @@
 .settings-section { min-width: 0; }
 .settings-section + .settings-section { margin-top: 18px; }
-.settings-section > h3 { margin: 0 0 4px; font-size: var(--text-body); font-weight: 700; line-height: 1.5; }
+.settings-section > h3 { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 4px; font-size: var(--text-body); font-weight: 700; line-height: 1.5; }
+
+.settings-section > h3 > .icon { flex: none; width: 18px; height: 18px; margin-top: 1.5px; color: var(--ink-2); }
 
 .settings-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--time-change) var(--ease-move), opacity var(--time-change); }
 .settings-fold[data-open] { grid-template-rows: 1fr; opacity: 1; }
@@ -11,6 +13,9 @@
 .settings-nested > [data-slot='item']::before { content: ''; position: absolute; top: 0; left: -20px; width: 14px; height: 50%; border: solid var(--border-strong); border-width: 0 0 1px 1px; border-bottom-left-radius: 8px; }
 .settings-nested > [data-slot='item']:not(:last-child)::after { content: ''; position: absolute; top: calc(50% - 8px); bottom: 0; left: -20px; border-left: 1px solid var(--border-strong); }
 
+/* What mends a line that hangs from a setting stands under that line's words. */
+.settings-mend { padding: 2px 0 8px 28px; }
+
 /* The narrowest phones: a choice goes under its words where both do not fit. */
 @media (max-width: 719px) {
   .settings-section [data-slot='item']:has([data-slot='toggle-group']) { flex-wrap: wrap; }
@@ -20,3 +25,5 @@
 @media (prefers-reduced-motion: reduce) {
   .settings-fold { transition: none; }
 }
+
+.settings-rows { margin: 0; padding: 0; list-style: none; }

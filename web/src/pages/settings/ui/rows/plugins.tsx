@@ -30,6 +30,7 @@ function Detail() {
 
 export const pluginsRow: SettingsRow = {
   id: 'plugins',
+  icon: 'plug',
   group: 'org',
   title: (t) => t.settingsScreen.rows.plugins,
   about: (t) => t.settingsScreen.about.plugins,

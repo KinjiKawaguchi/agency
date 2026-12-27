@@ -25,28 +25,38 @@ test('serves the notice module the worker imports, as a script, and the worker s
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
 })
 
-test('draws no switch for a closed app when the node has no Web Push', async ({ page, request }) => {
-  await page.addInitScript(askable)
-  await resetNode(request)
-  await page.goto('/settings?item=notices')
-  await expect(page.getByRole('button', { name: 'Turn on notifications' })).toBeVisible()
-  await expect(page.getByText('When the app is closed')).toHaveCount(0)
-})
-
 for (const [theme, width, height] of [['light', 1100, 900], ['dark', 390, 844]] as const) {
-  test(`draws the switch for a closed app next to the one for a hidden page, in ${theme} at ${width}px`, async ({ page, request }) => {
+  test(`offers one switch for this browser, off until it is pressed, in ${theme} at ${width}px`, async ({ page, request }) => {
     await page.addInitScript(askable)
     mkdirSync(DIRECTORY, { recursive: true })
     await resetNode(request, { webPush: true })
     await page.setViewportSize({ width, height })
     await page.goto(`/settings?item=notices&theme=${theme}`)
-    await expect(page.getByRole('heading', { name: 'When the app is closed' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Turn on for a closed app' })).toBeVisible()
-    await page.getByRole('heading', { name: 'Notifications in this browser' }).scrollIntoViewIfNeeded()
-    await screenshot(page, { path: `${DIRECTORY}/web-push-card-${theme}-${width}.png`, fullPage: true, animations: 'disabled' })
+    await expect(page.getByRole('switch')).toHaveCount(1)
+    await expect(page.getByRole('switch', { name: 'Get notifications in this browser' })).not.toBeChecked()
+    await screenshot(page, { path: `${DIRECTORY}/web-push-off-${theme}-${width}.png`, fullPage: true, animations: 'disabled' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 }
+
+test('says how to allow notifications in a browser that blocks them, and cannot be turned on there', async ({ page, request }) => {
+  // The headless browser has refused them before anyone is asked, which is the case itself.
+  await resetNode(request, { webPush: true })
+  // The headless browser does not call itself Chrome; told to, the page shows the picture of where to press.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'userAgentData', { value: { brands: [{ brand: 'Google Chrome', version: '143' }], mobile: false } }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/settings?item=notices')
+  await expect(page.getByRole('switch', { name: 'Get notifications in this browser' })).toBeDisabled()
+  const how = page.getByRole('button', { name: 'The browser blocks notifications. Details' })
+  await how.click()
+  const box = page.getByRole('dialog', { name: 'The browser blocks notifications. Details' })
+  await expect(box).toContainText('Turn on “Notifications”')
+  await expect(box).toBeInViewport({ ratio: 1 })
+  mkdirSync(DIRECTORY, { recursive: true })
+  await screenshot(page, { path: `${DIRECTORY}/web-push-blocked-390.png`, animations: 'disabled' })
+  await page.keyboard.press('Escape')
+  await expect(box).toBeHidden()
+})
 
 // A real push service is not reachable from the test browser, so the browser is made to hold a subscription, which the
 // page tells the node (as it does on every open): the node's mock answers with what it has come to know of it.
@@ -69,10 +79,10 @@ for (const [theme, width, height] of [['light', 1100, 900], ['dark', 390, 844]] 
     await page.addInitScript(holdsASubscription, 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8')
     await page.setViewportSize({ width, height })
     await page.goto(`/settings?item=notices&theme=${theme}`)
-    await expect(page.getByText(/did not take the last notice/)).toBeVisible()
-    await expect(page.getByText(/push\.example answered 503/)).toBeVisible()
-    await expect(page.getByText(/The last notice it took was at/)).toBeVisible()
-    await page.getByRole('heading', { name: 'When the app is closed' }).scrollIntoViewIfNeeded()
+    await expect(page.getByText('The last notification did not arrive.')).toBeVisible()
+    await page.getByRole('button', { name: 'The last notification did not arrive. Details' }).click()
+    await expect(page.getByText(/^The browser’s maker did not take the one of/)).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('switch', { name: 'Get them while Agency is closed too' })).toBeChecked()
     await screenshot(page, { path: `${DIRECTORY}/web-push-failing-${theme}-${width}.png`, fullPage: true, animations: 'disabled' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })

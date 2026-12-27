@@ -24,12 +24,15 @@ function placeOf(mark: DOMRect, width: number, height: number, page: { width: nu
 function Info({
   label,
   isWide = false,
+  isTrouble = false,
   children,
 }: {
   /** What the mark is called: "About the confirmation". */
   label: string
   /** Room for a picture, where a few lines of words would not need it. */
   isWide?: boolean
+  /** It stands at the end of a line that says what went wrong, and has that line's colour. */
+  isTrouble?: boolean
   children: React.ReactNode
 }) {
   const id = React.useId()
@@ -83,7 +86,12 @@ function Info({
         }}
         onPointerEnter={enter}
         onPointerLeave={leave}
-        className="relative z-1 -mx-1 -my-0.5 grid size-6 place-items-center rounded-full text-(--ink-3) transition-colors after:absolute after:-inset-2.5 hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground [&_svg]:size-4.25"
+        className={cn(
+          "relative z-1 -mx-1 -my-0.5 grid size-6 place-items-center rounded-full transition-colors after:absolute after:-inset-2.5 hover:bg-muted aria-expanded:bg-muted [&_svg]:size-4.25",
+          isTrouble
+            ? "text-(--destructive-text)"
+            : "text-(--ink-3) hover:text-foreground aria-expanded:text-foreground"
+        )}
       >
         <Icon name="info" />
       </button>

@@ -40,6 +40,7 @@ function Value() {
 
 export const speedRow: SettingsRow = {
   id: 'speed',
+  icon: 'latency',
   group: 'connections',
   title: (t) => t.settingsScreen.rows.speed,
   about: (t) => t.settingsScreen.about.speed,

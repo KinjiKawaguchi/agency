@@ -1,12 +1,12 @@
 import type { GroupId, SettingsRow } from '../../model/row'
 import { lookRow } from '../look/lookRow'
+import { noticesRow } from '../notices/noticesRow'
 import { accountRow } from './account'
 import { browsersRow } from './browsers'
 import { historyRow } from './history'
 import { membersRow } from './members'
 import { nodeRow } from './node'
 import { pluginsRow } from './plugins'
-import { noticesRow } from './notices'
 import { recoveryKeyRow } from './recoveryKey'
 import { speedRow } from './speed'
 

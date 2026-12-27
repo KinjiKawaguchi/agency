@@ -1,6 +1,5 @@
-import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { resetNode, screenshot } from './helpers'
+import { resetNode } from './helpers'
 
 // The installed-app pieces, in a real browser against the built client under the node's security headers: the
 // manifest and the worker are served as what they are, the worker takes control, and it keeps built files and nothing else.
@@ -92,22 +91,3 @@ test('forgets the built files it kept when it is told the viewer signed out', as
   await expect.poll(() => page.evaluate(async () => (await caches.keys()).includes('agency-assets-1'))).toBe(false)
   expect(request).toBeDefined()
 })
-
-for (const theme of ['light', 'dark'] as const) {
-  test(`offers to install the app on the settings screen when the browser does, in ${theme}`, async ({ page }) => {
-    mkdirSync('e2e-screenshots', { recursive: true })
-    await page.setViewportSize({ width: 1100, height: 760 })
-    await page.goto(`/settings?item=notices&theme=${theme}`)
-    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Install Agency' })).toHaveCount(0)
-    // What a Chromium browser fires when the app can be installed.
-    await page.evaluate(() => {
-      const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: () => Promise.resolve(), userChoice: Promise.resolve({ outcome: 'dismissed' }) })
-      window.dispatchEvent(event)
-    })
-    await expect(page.getByRole('button', { name: 'Install Agency' })).toBeVisible()
-    await screenshot(page, { path: `e2e-screenshots/install-card-${theme}.png`, fullPage: true, animations: 'disabled' })
-    await page.getByRole('button', { name: 'Install Agency' }).click()
-    await expect(page.getByRole('button', { name: 'Install Agency' })).toHaveCount(0)
-  })
-}

@@ -3,6 +3,7 @@ import { useApi } from '@/api/context'
 import { useThisDeviceId } from '@/device/useThisDeviceId'
 import { useStanding } from '@/guest/useStanding'
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
 import { useWebPush } from '@/pwa/useWebPush'
 import { useWebPushBrowser } from '@/pwa/WebPushBrowserContext'
 import { useMediaQuery } from '@/shared/useMediaQuery'
@@ -60,7 +61,10 @@ export function SettingsPage({ org, selected, onSelect }: SettingsPageProps) {
             </button>
           ) : null}
           <header>
-            <h2 id="settings-detail-title">{open.title(t)}</h2>
+            <h2 id="settings-detail-title">
+              <Icon name={open.icon} />
+              {open.title(t)}
+            </h2>
             {open.about === undefined ? null : <p className="muted">{open.about(t)}</p>}
           </header>
           <open.Detail context={context} />

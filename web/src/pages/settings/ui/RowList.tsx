@@ -1,4 +1,5 @@
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
 import { Skeleton } from '@/shared/Skeleton'
 import { GROUPS, HEADED } from './rows'
 import type { GroupId, SettingsContext, SettingsRow } from '../model/row'
@@ -49,7 +50,7 @@ export function RowList({ rows, context, open, isLoading, onSelect }: RowListPro
             <div className={group === 'account' ? 'settings-account' : 'settings-rows'}>
               {inGroup.map((row) => (
                 <button key={row.id} type="button" className="settings-row" aria-current={open === row.id ? 'true' : undefined} onClick={() => onSelect(row.id)}>
-                  {row.Lead === undefined ? null : <row.Lead />}
+                  {row.Lead === undefined ? <Icon name={row.icon} /> : <row.Lead />}
                   <span className="settings-row-title">{row.title(t)}</span>
                   <span className="settings-value">
                     <row.Value context={context} />
