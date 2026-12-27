@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { Info } from '@/shared/ui/info'
 import type { PageRow, RowContext } from '../model/row'
+import '@/i18n/areas/settingsScreen'
+import '@/shared/ui/theme.css'
 import './pageRows.css'
 
 const TITLE = 'open-page-title'
@@ -15,7 +18,7 @@ interface OpenPageProps<Context extends RowContext> {
   heading?: ReactNode
 }
 
-/** The page that is open: its heading, the one line it says of itself, and what it holds. */
+/** The page that is open: its heading, what it says of itself behind the mark beside it, and what it holds. */
 export function OpenPage<Context extends RowContext>({ row, context, back, heading }: OpenPageProps<Context>): ReactNode {
   const { t } = useI18n()
   return (
@@ -30,7 +33,7 @@ export function OpenPage<Context extends RowContext>({ row, context, back, headi
             </>
           )}
         </h2>
-        {row.about === undefined ? null : <p className="muted">{row.about(t)}</p>}
+        {row.about === undefined ? null : <Info label={t.settingsScreen.aboutPage(row.title(t))}>{row.about(t)}</Info>}
       </header>
       <row.Detail context={context} />
     </article>

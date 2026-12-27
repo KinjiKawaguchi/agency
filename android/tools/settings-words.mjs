@@ -2,6 +2,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
+import { ownWords } from './settings-own.mjs'
 // Web catalogs use extensionless TypeScript imports; resolve them without changing the web's module boundary.
 registerHooks({ resolve(specifier, context, next) {
   if (specifier.startsWith('.') && !/\.[a-z]+$/i.test(specifier) && context.parentURL?.includes('/web/src/i18n/')) {
@@ -144,18 +145,8 @@ for (const language of ['en', 'ja']) {
     ...Object.fromEntries(Object.entries(members.claims).map(([key, text]) => [`members.claims.${key}`, text])),
     ...Object.fromEntries(Object.entries(members.link).map(([key, text]) => [`members.link.${key}`, text])),
     'rows.history': words.rows.history,
-    'about.history': words.about.history,
-    'history.version': history.version('{number}'),
-    'history.signed': history.signed('{when}'),
     'history.signedBy': history.signedBy('{key}'),
-    'history.signatures.valid': history.signatures.valid,
-    'history.signatures.invalid': history.signatures.invalid,
-    'history.signatures.notChecked': history.signatures.notChecked,
-    'history.notKept': history.notKept,
-    'history.fork': history.fork,
-    'history.comparedWith': history.comparedWith('{number}'),
     'history.noChanges': history.noChanges,
-    'history.empty': history.empty,
     'about.notices': words.about.notices,
     'rows.plugins': words.rows.plugins,
     'about.plugins': words.about.plugins,
@@ -219,6 +210,7 @@ for (const language of ['en', 'ja']) {
     'devices.remove.queuedOther.exact': remove.queuedOther('{count}', false, '{label}'),
     'devices.remove.queuedOther.atLeast': remove.queuedOther('{count}', true, '{label}'),
     ...native,
+    ...ownWords[language],
     // The recovery key row: the owner's words, the same as the web's.
     'rows.recoveryKey': words.rows.recoveryKey,
     'about.recoveryKey': words.about.recoveryKey,

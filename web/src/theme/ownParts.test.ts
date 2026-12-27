@@ -6,7 +6,6 @@ const FOLDERS = ['pages/settings', 'pages/org-pages', 'widgets/page-rows']
 // These still have a control or a text size of their own. One that is built of the parts leaves the list, and none is added.
 const NOT_BUILT_YET = [
   'pages/org-pages/ui/approvals/WaitingClaims.tsx',
-  'pages/org-pages/ui/history/history.css',
   'pages/org-pages/ui/members/ClaimLinkSheet.tsx',
   'pages/org-pages/ui/members/MembersSection.tsx',
   'pages/org-pages/ui/members/OrgMembersView.tsx',

@@ -22,7 +22,7 @@ export interface PageRow<Context extends RowContext = RowContext> {
   title: (t: Messages) => string
   /** The menu's word for a title longer than its row. */
   short?: (t: Messages) => string
-  /** The one line under the heading of the open page; a page that has nothing to say beyond its heading has none. */
+  /** What the mark beside the heading of the open page says; a page that has nothing to say beyond its heading has none. */
   about?: (t: Messages) => string
   /** A hook: whether the viewer has the page. It needs no more than every row may need, so that the menu can ask it too. */
   useOffer: (context: RowContext) => Offer

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { HISTORY_MOST_PAGES, HISTORY_PAGE } from '@/api/lazyQueries/history'
@@ -10,7 +10,7 @@ import { createTestNode } from '@/test/testDevice'
 const historyRow = () => screen.queryByRole('link', { name: 'History' })
 /** The chart is there for everyone, and is what opens for who does not have the page. */
 const otherRow = () => waitFor(() => expect(screen.getByRole('link', { name: 'Org chart' })).toHaveAttribute('aria-current', 'page'))
-const versionsShown = () => screen.queryAllByText(/^Version \d+$/).map((one) => one.textContent)
+const versionsShown = () => screen.queryAllByText(/^#\d+$/).map((one) => one.textContent)
 const refused = (status: number) => (): Promise<Response> => Promise.resolve(new Response(JSON.stringify({ error: 'no' }), { status, headers: { 'content-type': 'application/json' } }))
 const isHistory = (request: Request): boolean => new URL(request.url, 'http://mock.local').pathname.endsWith('/history')
 /** A read of the screen's pages, not the page's one-entry test of whether the viewer is the owner. */
@@ -20,17 +20,20 @@ describe('the owner’s history, on a page of the organization', () => {
   it('draws what the node says of each version, newest first: the sample’s kept version, the gap, and the version compared across it', async () => {
     renderApp({ path: '/org?page=history', node: createTestNode({ history: 3 }), enrolled: true })
     expect(await screen.findByRole('link', { name: 'History' })).toBeInTheDocument()
-    await screen.findByText('Version 3')
-    expect(versionsShown()).toEqual(['Version 3', 'Version 2', 'Version 1'])
+    await screen.findByText('#3')
+    // The node does not keep number 2: a line in its place says so, and there is no entry for it.
+    expect(versionsShown()).toEqual(['#3', '#1'])
+    expect([...document.querySelectorAll('.hs-list > li')].map((line) => line.className)).toEqual(['hs-entry', 'hs-gap', 'hs-entry'])
     expect(screen.getByText('create the org Acme')).toBeInTheDocument()
-    // Versions 1 and 3 say when they were signed; version 2, which the node does not keep, says nothing of it.
-    expect(screen.getAllByText(/^signed /)).toHaveLength(2)
+    // The two that are kept say when they were signed.
+    expect([...document.querySelectorAll('.hs-list time')].map((time) => time.getAttribute('datetime'))).toEqual(['2026-11-26T09:30:00Z', '2026-11-24T12:00:00Z'])
+    expect([...document.querySelectorAll('[data-signer]')].map((one) => one.textContent)).toEqual(['Alice'])
     expect(screen.getByText('by root key 3f9c-a1b2-77d0-e4c5')).toBeInTheDocument()
-    // The node does not keep version 2: it is in its place, said so.
-    expect(screen.getByText('This node does not keep this version.')).toBeInTheDocument()
-    // Version 3 is counted from version 1, and its signature was not checked.
-    expect(screen.getByText('Its changes are counted from version 1, since the versions between are not kept here.')).toBeInTheDocument()
-    expect(screen.getByText(/^The signature was not checked/)).toBeInTheDocument()
+    expect(screen.getByText('No record of #2')).toBeInTheDocument()
+    // The third is counted from the first, and its signature was not checked, so who made it is not known.
+    expect(screen.getByText('Everything changed since #1')).toBeInTheDocument()
+    expect(screen.getByText('The signature was not checked')).toBeInTheDocument()
+    expect(screen.getAllByText('Who made the change is unknown')).toHaveLength(1)
     expect(screen.getByText('add member bob (Bob)')).toBeInTheDocument()
   })
 
@@ -49,10 +52,10 @@ describe('the owner’s history, on a page of the organization', () => {
       )
     })
     renderApp({ path: '/org?page=history', node, client, enrolled: true })
-    await screen.findByText('Version 2')
-    expect(screen.getByText('The signature is valid')).toBeInTheDocument()
-    expect(screen.getByText(/^The signature is not valid/)).toBeInTheDocument()
-    expect(screen.getByText('It does not follow the version before it: the history forks here.')).toBeInTheDocument()
+    await screen.findByText('#2')
+    expect(screen.getAllByText('The node checked the signature, and it is valid.')).toHaveLength(1)
+    expect(screen.getByText('The signature is not valid')).toBeInTheDocument()
+    expect(screen.getByText('It does not follow the change before it')).toBeInTheDocument()
   })
 
   it('never draws a version an agent’s or a unit’s key signed like one the root signed: the node’s naming line for the signer, and the kind it is', async () => {
@@ -72,7 +75,7 @@ describe('the owner’s history, on a page of the organization', () => {
       })
     })
     renderApp({ path: '/org?page=history', node, client, enrolled: true })
-    await screen.findByText('Version 4')
+    await screen.findByText('#4')
     const signers = [...document.querySelectorAll('[data-signer]')]
     expect(signers.map((one) => [one.getAttribute('data-signer'), one.textContent?.trim()])).toEqual([
       ['root', 'by recovery key 9a9a-1111'],
@@ -80,6 +83,51 @@ describe('the owner’s history, on a page of the organization', () => {
       ['agent', `by ${agentBy}`],
       ['root', 'by root key 3f9c-a1b2-77d0-e4c5'],
     ])
+  })
+
+  /** A node whose history is these entries, whatever the sample says. */
+  const answering = (entries: readonly object[]) => {
+    const node = createTestNode({ history: 3 })
+    return { node, client: createApiClient(async (request) => (isHistory(request) ? Response.json({ entries }) : node.handle(request))) }
+  }
+
+  it.each(['invalid', 'notChecked'])('names no one where the signature is %s, even if the node gave a signer', async (signature) => {
+    renderApp({ path: '/org?page=history', ...answering([{ version: 1, at: '2026-11-24T12:00:00Z', signature, signedBy: 'root key a', changes: ['add member bob (Bob)'], isKept: true }]), enrolled: true })
+    expect(await screen.findByText('Who made the change is unknown')).toBeInTheDocument()
+    expect(screen.queryByText(/root key a/)).not.toBeInTheDocument()
+  })
+
+  it('finds a change by its words, its signer or its number, and says so when nothing fits', async () => {
+    const kept = { at: '2026-11-24T12:00:00Z', signature: 'valid', follows: true, isKept: true }
+    renderApp({
+      path: '/org?page=history',
+      ...answering([
+        { version: 1, ...kept, signedBy: 'root key aaaa', changes: ['create the org Acme'] },
+        { version: 2, changes: [], isKept: false },
+        { version: 3, ...kept, signedBy: 'recovery key bbbb', changes: ['add member bob (Bob)'] },
+      ]),
+      enrolled: true,
+    })
+    const box = await screen.findByRole('searchbox', { name: 'Search: Changes, signer or number' })
+    await screen.findByText('#3')
+    for (const [words, found] of [['BOB', ['#3']], ['aaaa', ['#1']], ['#3', ['#3']], ['nobody', []]] as const) {
+      await userEvent.clear(box)
+      await userEvent.type(box, words)
+      expect(versionsShown()).toEqual(found)
+      expect(screen.queryByText('No record of #2')).not.toBeInTheDocument()
+    }
+    expect(screen.getByText('Nothing found.')).toBeInTheDocument()
+    await userEvent.clear(box)
+    expect(screen.getByText('No record of #2')).toBeInTheDocument()
+  })
+
+  it('shows the first changes of a long entry, and the rest on a press', async () => {
+    const changes = Array.from({ length: 7 }, (_none, index) => `add worker w${index + 1}`)
+    renderApp({ path: '/org?page=history', ...answering([{ version: 1, changes, isKept: true }]), enrolled: true })
+    await screen.findByText('add worker w4')
+    expect(screen.queryByText('add worker w5')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '3 more' }))
+    expect(screen.getByText('add worker w7')).toBeInTheDocument()
   })
 
   it('reads a long history page after page, each after the last version read, before drawing it, and draws it newest first', async () => {
@@ -90,8 +138,11 @@ describe('the owner’s history, on a page of the organization', () => {
       return node.handle(request)
     })
     renderApp({ path: '/org?page=history', node, client, enrolled: true })
-    await screen.findByText(`Version ${HISTORY_PAGE + 30}`)
-    expect(versionsShown()).toEqual(Array.from({ length: HISTORY_PAGE + 30 }, (_none, index) => `Version ${HISTORY_PAGE + 30 - index}`))
+    await screen.findByText(`#${HISTORY_PAGE + 30}`)
+    // Every number has its line, in its place: the node does not keep #2, and the line there says so.
+    const lineOf = (version: number) => (version === 2 ? 'No record of #2' : `#${version}`)
+    const linesShown = [...document.querySelectorAll('.hs-list > li')].map((line) => (line.className === 'hs-gap' ? /^No record of #\d+/.exec(line.textContent)?.[0] : line.querySelector('.hs-when > span')?.textContent))
+    expect(linesShown).toEqual(Array.from({ length: HISTORY_PAGE + 30 }, (_none, index) => lineOf(HISTORY_PAGE + 30 - index)))
     expect(asked).toEqual([`?limit=${HISTORY_PAGE}`, `?after=${HISTORY_PAGE}&limit=${HISTORY_PAGE}`])
   })
 
@@ -113,9 +164,9 @@ describe('the owner’s history, on a page of the organization', () => {
       return Response.json(pageAsked(Number(new URL(request.url, 'http://mock.local').searchParams.get('after') ?? 0)))
     })
     renderApp({ path: '/org?page=history', node, client, enrolled: true })
-    await screen.findByText(`Version ${HISTORY_MOST_PAGES}`)
+    await screen.findByText(`#${HISTORY_MOST_PAGES}`)
     expect(asked).toBe(HISTORY_MOST_PAGES)
-    expect(versionsShown()[0]).toBe(`Version ${HISTORY_MOST_PAGES}`)
+    expect(versionsShown()[0]).toBe(`#${HISTORY_MOST_PAGES}`)
 
   })
 
@@ -128,9 +179,9 @@ describe('the owner’s history, on a page of the organization', () => {
       return Response.json({ entries: [{ version: 1, changes: [], isKept: true }], more: true })
     })
     renderApp({ path: '/org?page=history', node, client, enrolled: true })
-    await screen.findByText('Version 1')
+    await screen.findByText('#1')
     expect(asked).toBe(2)
-    expect(versionsShown()).toEqual(['Version 1'])
+    expect(versionsShown()).toEqual(['#1'])
   })
 
   it('says the list could not be read, in place, when the owner’s test passed and the first page did not', async () => {
@@ -162,7 +213,7 @@ describe('the owner’s history, on a page of the organization', () => {
 
   it('is a page under the organization in the menu for the owner, and the one that is open', async () => {
     renderApp({ path: '/org?page=history', node: createTestNode({ history: 3 }), enrolled: true })
-    await screen.findByText('Version 3')
+    await screen.findByText('#3')
     expect(historyRow()).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { level: 2, name: 'History' })).toBeInTheDocument()
   })
@@ -209,7 +260,7 @@ describe('the owner’s history, on a page of the organization', () => {
     const node = createTestNode({ history: 3 })
     const client = createApiClient(async (request) => (isHistory(request) ? new Response(JSON.stringify({ entries: [] }), { headers: { 'content-type': 'application/json' } }) : node.handle(request)))
     renderApp({ path: '/org?page=history', node, client, enrolled: true })
-    expect(await screen.findByText('The node keeps no version of this org.')).toBeInTheDocument()
+    expect(await screen.findByText('The node keeps no change of this org.')).toBeInTheDocument()
   })
 
   it('draws a change without a character that reorders the line', async () => {
@@ -260,9 +311,10 @@ describe('the owner’s history, on a page of the organization', () => {
   it('says it in Japanese', async () => {
     renderApp({ path: '/org?page=history', node: createTestNode({ history: 3 }), enrolled: true, locale: 'ja' })
     expect(await screen.findByRole('link', { name: '組織の変更履歴' })).toBeInTheDocument()
-    expect(await screen.findByText('版 3')).toBeInTheDocument()
+    expect(await screen.findByText('#3')).toBeInTheDocument()
     expect(screen.getByText(/新しい順に見ます/)).toBeInTheDocument()
-    expect(screen.getByText('このノードは、この版を保管していません。')).toBeInTheDocument()
-    expect(within(document.body).getByText(/^署名は確かめていません/)).toBeInTheDocument()
+    expect(screen.getByText('#2 の記録がありません')).toBeInTheDocument()
+    expect(screen.getByText('署名を確かめていません')).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('版')
   })
 })
