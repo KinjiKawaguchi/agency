@@ -30,3 +30,6 @@ export function Fold({ isOpen, children }: { isOpen: boolean; children: ReactNod
 
 /** The lines a setting has of its own: they hang from it, on the lines the menu draws for its entries. */
 export const Nested = ({ children }: { children: ReactNode }) => <div className="settings-nested">{children}</div>
+
+/** One of the nested lines that has more under it than its own words: the line it hangs from meets its first line. */
+export const Branch = ({ children }: { children: ReactNode }) => <div className="settings-branch">{children}</div>

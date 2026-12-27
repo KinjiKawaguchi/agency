@@ -211,7 +211,7 @@ describe('the rows of the connections', () => {
     // The row's heading and its line say what the section is: the section does not say its name again, and keeps only what a time means.
     expect(screen.queryByRole('heading', { name: 'Response time of this node' })).not.toBeInTheDocument()
     expect(screen.getByText('The speeds the node measured, and the speeds this screen measured.')).toBeInTheDocument()
-    expect(screen.getByText(/the upper bound of the bucket the requests fell in/)).toBeInTheDocument()
+    expect(await screen.findByText(/the upper bound of the bucket the requests fell in/)).toBeInTheDocument()
     expect(screen.queryByText(/How long this node took to answer/)).not.toBeInTheDocument()
   })
 
