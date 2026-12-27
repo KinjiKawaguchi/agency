@@ -28,8 +28,8 @@ describe('why the box to write to an agent cannot send', () => {
 
   it('says the same in Japanese', async () => {
     renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: false, locale: 'ja' })
-    await waitFor(() => expect(note()).toHaveTextContent(/^このブラウザは、.+ に追加されていないか、.+ から外されています。.+ に追加すると、エージェントにメッセージを送れます。書いた内容は残してあります。/))
-    expect(inNote().getByRole('link', { name: 'このブラウザを追加' })).toHaveAttribute('href', toTheBrowsers)
+    await waitFor(() => expect(note()).toHaveTextContent(/^このブラウザは、.+ に登録されていないか、.+ で登録を解除されています。.+ に登録すると、エージェントにメッセージを送れます。書いた内容は残してあります。/))
+    expect(inNote().getByRole('link', { name: 'このブラウザを登録' })).toHaveAttribute('href', toTheBrowsers)
   })
 
   it('says a browser that asked waits for approval, and links to how it gets approved, not to asking again', async () => {
@@ -42,13 +42,13 @@ describe('why the box to write to an agent cannot send', () => {
 
   it('says the same in Japanese', async () => {
     renderApp({ path: PATH, node: await askedNode(), keyStore: testKeyStore(), locale: 'ja' })
-    await waitFor(() => expect(note()).toHaveTextContent(/^このブラウザの .+ への追加は、承認を待っています。.+ に入っている、署名に使う別のブラウザかアプリで承認すると、エージェントにメッセージを送れます。書いた内容は残してあります。/))
+    await waitFor(() => expect(note()).toHaveTextContent(/^このブラウザの .+ への登録は、承認を待っています。.+ に入っている、署名に使う別のブラウザかアプリで承認すると、エージェントにメッセージを送れます。書いた内容は残してあります。/))
     expect(inNote().getByRole('link', { name: '承認のしかた' })).toHaveAttribute('href', toTheBrowsers)
   })
 
   it.each([
     ['en', /^The node did not answer which devices are added, so it is not known whether this device can write to an agent\. Reload the page to ask again\. What you wrote is kept\.$/],
-    ['ja', /^このブラウザが追加されているか、ノードから読めませんでした。送れるかどうか分からないので、ページを開き直してください。書いた内容は残してあります。$/],
+    ['ja', /^このブラウザが登録されているか、ノードから読めませんでした。送れるかどうか分からないので、ページを開き直してください。書いた内容は残してあります。$/],
   ] as const)('says that it is not known whether the browser is added when the node did not answer the list of devices (%s)', async (locale, words) => {
     const node = createTestNode({ conversations: true })
     const client = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname === '/api/devices' && request.method === 'GET' ? Promise.resolve(new Response('{}', { status: 503 })) : node.handle(request)))

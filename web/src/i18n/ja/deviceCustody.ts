@@ -3,9 +3,9 @@ import type { Messages } from '../en'
 export const deviceCustody: Messages['deviceCustody'] = {
   where: { hardware: 'ハードウェア', browser: 'ブラウザ', file: 'ファイル' },
   thisBrowserSays: 'このブラウザは、鍵を「ブラウザ」（外へコピーできない鍵）に保管していると伝えます。承認するブラウザやアプリには、それが表示されます。',
-  claims: (where) => `追加を求めているブラウザやアプリは、鍵を「${where}」に保管していると言っています。Agency にはこれを確かめられません。`,
-  claimsNothing: '追加を求めているブラウザやアプリは、鍵の保管場所を知らせていません。ファイルの鍵として扱います。',
-  claimsUnknown: '追加を求めているブラウザやアプリは、この画面が知らない鍵の保管場所を知らせました。この画面では承認できません。',
+  claims: (where) => `登録を求めているブラウザやアプリは、鍵を「${where}」に保管していると言っています。Agency にはこれを確かめられません。`,
+  claimsNothing: '登録を求めているブラウザやアプリは、鍵の保管場所を知らせていません。ファイルの鍵として扱います。',
+  claimsUnknown: '登録を求めているブラウザやアプリは、この画面が知らない鍵の保管場所を知らせました。この画面では承認できません。',
   via: {
     access: (email) => (email === undefined ? 'このリクエストは、Access のサインインで届きました。' : `このリクエストは、Access のサインイン（${email}）で届きました。`),
     oidc: (subject) => (subject === undefined ? 'このリクエストは、OIDC のサインインで届きました。' : `このリクエストは、OIDC のサインイン（${subject}）で届きました。`),

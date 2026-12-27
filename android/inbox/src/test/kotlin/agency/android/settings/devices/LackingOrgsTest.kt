@@ -47,10 +47,10 @@ class LackingOrgsTest {
 
     @Test fun beforeAskingTheOrgsAreNamedAndTheButtonHandsOverTheFirstOfThem() {
         show(DeviceList(listOf(OrgDevices("acme", listOf(device("d-own", own))), OrgDevices("studio", emptyList()), OrgDevices("lab", emptyList())), emptyList()))
-        compose.onNodeWithText("まだ追加されていない組織").assertExists()
-        compose.onNodeWithText("この端末は、Studio と Lab にはまだ追加されていません。そこで決めたり、メッセージを送ったりするには、そこにも追加してください。").assertExists()
+        compose.onNodeWithText("まだ登録されていない組織").assertExists()
+        compose.onNodeWithText("この端末は、Studio と Lab にはまだ登録されていません。そこで決めたり、メッセージを送ったりするには、そこにも登録してください。").assertExists()
         compose.onNodeWithTag("lacking-code").assertDoesNotExist()
-        compose.onNodeWithTag("lacking-add").assertTextEquals("この端末を追加").performClick()
+        compose.onNodeWithTag("lacking-add").assertTextEquals("この端末を登録").performClick()
         assertEquals(listOf("studio"), opened)
     }
 

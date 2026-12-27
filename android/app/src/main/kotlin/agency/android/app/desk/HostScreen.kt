@@ -193,7 +193,7 @@ internal fun ReadsOnReturn(read: () -> Unit) {
     }
 }
 
-/** What 「この端末を追加」 in the settings does (agency#2478): the inbox's pairing card is on that org, and the inbox is what is shown. */
+/** What 「この端末を登録」 in the settings does (agency#2478): the inbox's pairing card is on that org, and the inbox is what is shown. */
 internal fun addThisAppTo(model: HostModel, select: (AppEntry) -> Unit): (String) -> Unit = { org ->
     model.selectOrg(org)
     select(AppEntry.INBOX)

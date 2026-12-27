@@ -56,8 +56,8 @@ describe('what a held addition of a KPI says (agency#5370)', () => {
 describe('what a held change says in Japanese, from its kind and fields (agency#3829)', () => {
   it('keeps the four sentences the page has always had', () => {
     expect(describeChange(change({ kind: 'addMember', member: 'carol', label: 'Carol' }), JA)).toBe('組織のメンバー Carol（carol）の追加')
-    expect(describeChange(change({ kind: 'addDevice', member: 'bob', label: 'iPhone' }), JA)).toBe('bob のブラウザやアプリ「iPhone」の追加')
-    expect(describeChange(change({ kind: 'removeDevice', member: 'bob', device: 'd1' }), JA)).toBe('bob のブラウザやアプリ d1 の取り外し')
+    expect(describeChange(change({ kind: 'addDevice', member: 'bob', label: 'iPhone' }), JA)).toBe('bob のブラウザやアプリ「iPhone」の登録')
+    expect(describeChange(change({ kind: 'removeDevice', member: 'bob', device: 'd1' }), JA)).toBe('bob のブラウザやアプリ d1 の登録解除')
     expect(describeChange(change({ kind: 'renameDevice', member: 'bob', device: 'd1', label: 'Work' }), JA)).toBe('bob のブラウザやアプリ d1 の名前を「Work」に変える')
   })
 

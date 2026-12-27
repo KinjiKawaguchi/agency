@@ -10,8 +10,8 @@ data class RemovalConfirm(val device: DeviceRow, val plan: RemovalPlan, val pair
 data class RemovalNotice(val text: String, val isError: Boolean = false)
 
 /**
- * What the list shows of a removal: the confirmation that is up, the device whose confirmation is being prepared and the one that is being removed (its row says 「外しています…」 and no other
- * 「外す」 can be pressed), the lines kept under a row, and the notice at the foot.
+ * What the list shows of a removal: the confirmation that is up, the device whose confirmation is being prepared and the one that is being removed (its row says 「解除しています…」 and no other
+ * 「登録を解除」 can be pressed), the lines kept under a row, and the notice at the foot.
  */
 data class RemovalUiState(
     val confirming: RemovalConfirm? = null,

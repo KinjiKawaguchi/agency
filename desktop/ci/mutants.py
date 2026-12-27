@@ -46,8 +46,8 @@ run_case(("literal-value", "templates.rs",
           'format!("「{words}」")', 'format!("「{}」", words.replace("{what}", ""))',
           "values_are_inserted_once_as_plain_text"), "desktop-words")
 run_case(("root-value-order", "templates.rs",
-          'format!("{member} のブラウザやアプリ「{label}」の追加")',
-          'format!("{label} のブラウザやアプリ「{member}」の追加")',
+          'format!("{member} のブラウザやアプリ「{label}」の登録")',
+          'format!("{label} のブラウザやアプリ「{member}」の登録")',
           "root_changes_put_each_value_where_each_language_puts_it"), "desktop-words")
 for name, file, deciding, replacement, test in [
     ("composer-wait-singular", "composer.rs", "Self::English if seconds == 1 =>", "Self::English if seconds == 7 =>",

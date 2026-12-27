@@ -7,8 +7,8 @@ export const rootChanges: Messages['desk']['rootChanges'] = {
   item: (what, org, when) => `${what}（${org}、${when}にリクエスト）`,
   unknownChange: 'この画面では説明できない変更',
   addMember: (label, member) => `組織のメンバー ${label}（${member}）の追加`,
-  addDevice: (label, member) => `${member} のブラウザやアプリ「${label}」の追加`,
-  removeDevice: (device, member) => `${member} のブラウザやアプリ ${device} の取り外し`,
+  addDevice: (label, member) => `${member} のブラウザやアプリ「${label}」の登録`,
+  removeDevice: (device, member) => `${member} のブラウザやアプリ ${device} の登録解除`,
   renameDevice: (device, label, member) => `${member} のブラウザやアプリ ${device} の名前を「${label}」に変える`,
   command: ['まとめて署名するには、組織の鍵のノードで ', ' を実行してください。'],
   // The kinds beyond the four above, from the owner's table (the answer to agency#3829): a name is said as the org's definition gives it, or its id.

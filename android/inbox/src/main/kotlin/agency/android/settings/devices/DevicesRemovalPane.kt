@@ -36,7 +36,7 @@ internal fun addedDay(addedAt: String?, locale: Locale, zone: ZoneId = ZoneId.sy
 }
 
 /**
- * The browsers and apps that can sign for the account, with the way to remove one: each by its name, this app's own marked 「この端末」, when it was added, and 「外す」 on every other that this app
+ * The browsers and apps that can sign for the account, with the way to remove one: each by its name, this app's own marked 「この端末」, when it was added, and 「登録を解除」 on every other that this app
  * can remove (the owner's answer to t945: this app is removed from another device). Pressing it brings up the confirmation from below, which names the device and says what the removal costs; the
  * removal itself is the host's. Under a row are the lines it leaves; at the foot, what it came to. Below the list, where requests to add a device arrive.
  */

@@ -284,7 +284,7 @@ struct HeldApprovalLineTests {
     func lines() {
         let held = heldTerms(change: #""kind":"addDevice","label":"Pho\u202ene","device":"d-1","key":"p256:AAAA","keyCustody":"hardware""#)
         #expect(HeldApprovalLine.all(of: held, org: "Acme") == [
-            .init(name: "組織", value: "Acme（acme）"), .init(name: "変更", value: "ブラウザやアプリの追加"), .init(name: "メンバー", value: "alice"), .init(name: "名前", value: "Pho?ne"),
+            .init(name: "組織", value: "Acme（acme）"), .init(name: "変更", value: "ブラウザやアプリの登録"), .init(name: "メンバー", value: "alice"), .init(name: "名前", value: "Pho?ne"),
             .init(name: "ブラウザやアプリ", value: "d-1"), .init(name: "鍵", value: "p256:AAAA"), .init(name: "鍵の保管場所", value: "ハードウェア"),
         ])
         let talk = heldTerms(change: #""kind":"setTalkCustody","team":"app","custody":["hardware","browser"]"#)

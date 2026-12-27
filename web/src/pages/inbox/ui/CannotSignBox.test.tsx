@@ -29,13 +29,13 @@ describe('why the box to decide cannot send', () => {
 
   it('says the same in Japanese', async () => {
     renderApp({ ...(await askedBrowser()), locale: 'ja' })
-    await waitFor(() => expect(box()).toHaveTextContent(/^このブラウザの .+ への追加は、承認を待っています。.+ に入っている、署名に使う別のブラウザかアプリで承認すると、決めたりコメントしたりできます。書いた内容は残してあります。/))
+    await waitFor(() => expect(box()).toHaveTextContent(/^このブラウザの .+ への登録は、承認を待っています。.+ に入っている、署名に使う別のブラウザかアプリで承認すると、決めたりコメントしたりできます。書いた内容は残してあります。/))
     expect(within(box()).getByRole('link', { name: '承認のしかた' })).toHaveAttribute('href', toBrowsers)
   })
 
   it('says in Japanese that a browser that is not in the org may have been removed from it', async () => {
     renderApp({ node: createMockNode(), enrolled: false, locale: 'ja' })
-    await waitFor(() => expect(box()).toHaveTextContent(/^このブラウザは、.+ に追加されていないか、.+ から外されています。.+ に追加すると、決めたりコメントしたりできます。書いた内容は残してあります。/))
-    expect(within(box()).getByRole('link', { name: 'このブラウザを追加' })).toHaveAttribute('href', toBrowsers)
+    await waitFor(() => expect(box()).toHaveTextContent(/^このブラウザは、.+ に登録されていないか、.+ で登録を解除されています。.+ に登録すると、決めたりコメントしたりできます。書いた内容は残してあります。/))
+    expect(within(box()).getByRole('link', { name: 'このブラウザを登録' })).toHaveAttribute('href', toBrowsers)
   })
 })

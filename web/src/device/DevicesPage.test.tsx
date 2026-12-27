@@ -49,7 +49,7 @@ describe('devices screen', () => {
 
   it('says in Japanese, too, that decisions and comments need a device, and how to add this one', async () => {
     renderApp({ path: '/devices', enrolled: false, locale: 'ja' })
-    expect(await screen.findByText(/このブラウザはまだ追加されていません。決めたり、コメントしたりするには、追加する必要があります。/)).toBeInTheDocument()
+    expect(await screen.findByText(/このブラウザはまだ登録されていません。決めたり、コメントしたりするには、登録する必要があります。/)).toBeInTheDocument()
   })
 
   it('shows the same code on a second visit, because the key is kept', async () => {
@@ -312,7 +312,7 @@ describe('devices screen', () => {
   it('reads in Japanese', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/devices', node: createMockNode(), enrolled: false, locale: 'ja' })
-    await user.click(await screen.findByRole('button', { name: 'このブラウザを追加' }))
+    await user.click(await screen.findByRole('button', { name: 'このブラウザを登録' }))
     expect(await screen.findByText('承認のしかた')).toBeInTheDocument()
     expect(screen.getByText('/usr/local/bin/agency --dir /var/agency device-add')).toBeInTheDocument()
   })

@@ -40,7 +40,7 @@
       request: 'あなたを待っているリクエストがあります',
       requestTitle: 'あなた宛てのリクエスト',
       requestBody: (label, title) => quoted(label, title, '\u300c', '\u300d'),
-      device: (label) => (label === undefined ? 'ブラウザやアプリが追加を待っています' : 'ブラウザやアプリ\u300c' + label + '\u300d\u304c追加を待っています'),
+      device: (label) => (label === undefined ? 'ブラウザやアプリが登録を待っています' : 'ブラウザやアプリ\u300c' + label + '\u300d\u304c登録を待っています'),
       decision: (title) => (title === undefined ? '決定が断られました' : '\u300c' + title + '\u300d\u306e決定は断られました'),
       reply: (label) => (label === undefined ? 'エージェントが返信しました' : 'エージェント\u300c' + label + '\u300dが返信しました'),
       recovery: (org, at) =>

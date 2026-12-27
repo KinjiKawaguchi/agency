@@ -171,7 +171,7 @@ fun SettingsDevicesRowOpen() = Frame {
     SettingsDetail(devicesRow { agency.android.settings.devices.DevicesPane(list, Modifier.weight(1f)) }, words, {}, Modifier.widthIn(max = 460.dp))
 }
 
-/** The devices with their removal: this app's own row marked 「この端末」 and without a button, the others with 外す and the day they were added where the node gives one, and at the foot the notice of a removal that went through in one org. */
+/** The devices with their removal: this app's own row marked 「この端末」 and without a button, the others with 登録を解除 and the day they were added where the node gives one, and at the foot the notice of a removal that went through in one org. */
 @PreviewTest @SettingsScreenPreviews @Composable
 fun SettingsDevicesRemovalOpen() = Frame {
     val device = { org: String, name: String, key: String, at: String? -> agency.android.client.pairing.Device("$org-${key.lowercase()}", key, name, at) }

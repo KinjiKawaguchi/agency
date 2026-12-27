@@ -276,7 +276,7 @@ struct FirstDeviceApprovalTests {
         let words = [403, 404, 409, 400].map { Ja.Devices.FirstDevice.refused(status: $0, org: "beta") }
         #expect(Set(words).count == 4 && words.allSatisfy { $0.contains("beta") })
         #expect(Ja.Devices.FirstDevice.refused(status: 409, org: "beta").contains("すでに"))
-        #expect(Ja.Devices.Plan.firsts(["beta", "gamma"]) == "beta、gamma には、まだブラウザもアプリも追加されていません。承認すると、このアプリの鍵で、最初のブラウザやアプリとして追加されます。")
+        #expect(Ja.Devices.Plan.firsts(["beta", "gamma"]) == "beta、gamma には、まだブラウザもアプリも登録されていません。承認すると、このアプリの鍵で、最初のブラウザやアプリとして登録されます。")
     }
 }
 
