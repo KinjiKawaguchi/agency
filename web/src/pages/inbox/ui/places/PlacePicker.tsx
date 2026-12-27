@@ -1,7 +1,8 @@
 import '@/i18n/areas/pagePlaces'
 import { useI18n } from '@/i18n'
 import { printable } from '@/shared/printable'
-import type { Place, PageLinks } from '@/entities/explanation'
+import type { Place } from '@/entities/explanation'
+import type { PageLinks } from './usePageLinks'
 
 interface PlacePickerProps {
   links: PageLinks

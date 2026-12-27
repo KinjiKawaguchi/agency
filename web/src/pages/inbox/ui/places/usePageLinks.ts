@@ -1,16 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { PageCommand, PagePhase } from '../ui/page/usePageSession'
-import type { PageNews, Place, PlaceBox } from './places'
+import type { PageBinding, PageCommand, PageNews, PagePhase, Place, PlaceBox } from '@/entities/explanation'
 
 // What the open request's header knows of its page and asks of it. The page's frame tells it (through `binding`) the places the relay listed, the option the page recommends, a place the owner
 // picked in the page, and whether the page runs its scripts; the header asks the frame to start or stop a pick and to show a place. Nothing here goes into the page but those commands.
-
-/** What the page's frame is given to tell the header and to take its commands. */
-export interface PageBinding {
-  onNews: (news: PageNews) => void
-  onPhase: (phase: PagePhase) => void
-  control: { current: ((command: PageCommand) => void) | null }
-}
 
 export interface PageLinks {
   /** The places of the page, as the relay listed them; none until it has. */
