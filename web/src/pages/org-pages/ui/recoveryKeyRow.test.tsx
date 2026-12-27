@@ -48,7 +48,9 @@ describe('the recovery key page of the organization', () => {
     const node = createTestNode()
     const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/me' ? new Response('{}', { status: 503 }) : node.handle(request)))
     renderApp({ path: '/org?page=recoveryKey', node, client, enrolled: true })
-    expect(await screen.findByRole('link', { name: 'Org chart' })).toHaveAttribute('aria-current', 'page')
+    // The chart reads the account too: once that read has failed, the chart says so in its own place and the rest of the screen stays.
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Org chart' })).toHaveAttribute('aria-current', 'page')
     expect(link()).toBeNull()
   })
 
