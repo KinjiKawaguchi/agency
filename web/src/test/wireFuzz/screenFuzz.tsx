@@ -70,6 +70,18 @@ async function settle(paths: ReadonlySet<string>, wanted?: string): Promise<void
   }
 }
 
+/** How long a page's code may take on a busy machine; with the two waits around it, less than a test has. */
+const CODE_MS = 12_000
+
+/** Waits until the code the page loads on demand is there; one whose code never comes is told as that, and not as a page that does not ask. */
+async function codeOf(address: string): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${address} did not load its code in ${CODE_MS} ms`)), CODE_MS)
+  })
+  await Promise.race([vi.dynamicImportSettled(), late]).finally(() => clearTimeout(timer))
+}
+
 /** The app at the address, against a node that answers the surface's path with the bytes. */
 async function render(surface: Surface, address: string, body: Body, status: number, isAsked = false): Promise<{ container: HTMLElement; paths: Set<string> }> {
   const node = createTestNode(FULL_NODE)
@@ -82,6 +94,11 @@ async function render(surface: Surface, address: string, body: Body, status: num
   })
   const { container } = renderApp({ path: address, node, client, ...(isFirstPage(address) ? { enrolled: false, keyStore: memoryKeyStore() } : { enrolled: true }) })
   await settle(paths, isAsked ? surface.path : undefined)
+  // On a busy machine the page's code alone can take the three seconds, and what comes late with it is no page that does not ask: the wait starts again once the code is there.
+  if (isAsked && !paths.has(surface.path)) {
+    await codeOf(address)
+    await settle(paths, surface.path)
+  }
   return { container, paths }
 }
 
