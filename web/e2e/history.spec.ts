@@ -26,7 +26,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       await page.goto(`/org?page=history&theme=${theme}`)
       await expect(page.getByRole('article').getByRole('heading', { level: 2, name: 'History' }).first()).toBeVisible()
-      await expect(page.getByText('This node does not keep this version.')).toBeVisible()
+      await expect(page.getByText('No record of #2')).toBeVisible()
       await expect(page.getByText('add member bob (Bob)')).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
@@ -38,10 +38,12 @@ for (const theme of ['light', 'dark'] as const) {
 test('reads a long history whole, page after page, and lists it newest first', async ({ page, request }) => {
   await resetNode(request, { history: 230 })
   await page.goto('/org?page=history')
-  const versions = page.getByText(/^Version \d+$/)
-  await expect(versions.first()).toHaveText('Version 230')
-  await expect(versions).toHaveCount(230)
-  await expect(versions.last()).toHaveText('Version 1')
+  const versions = page.getByText(/^#\d+$/)
+  await expect(versions.first()).toHaveText('#230')
+  // The one the node does not keep has a line of its own in place of a number.
+  await expect(versions).toHaveCount(229)
+  await expect(page.getByText('No record of #2')).toHaveCount(1)
+  await expect(versions.last()).toHaveText('#1')
 })
 
 test('has no row in the menu, and opens the chart, on a node that does not report the history', async ({ page, request }) => {

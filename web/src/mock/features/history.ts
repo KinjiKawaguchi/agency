@@ -25,7 +25,7 @@ export function historyOf(length: number): readonly HistoryEntry[] {
     const shown = known[index]
     if (shown !== undefined) return shown
     const day = String(((index + 3) % 28) + 1).padStart(2, '0')
-    return { version, at: `2026-11-${day}T09:30:00Z`, signature: 'valid', signedBy: 'root key 3f9c-a1b2-77d0-e4c5', follows: true, changes: [`add member m${version} (Member ${version})`], isKept: true }
+    return { version, at: `2026-11-${day}T09:30:00Z`, signature: 'valid', signedBy: 'root key 3f9c-a1b2-77d0-e4c5', signer: { key: 'root', member: 'alice', name: 'Alice' }, follows: true, changes: [`add member m${version} (Member ${version})`], changeDetails: [{ kind: 'added', about: 'member', id: `m${version}`, name: `Member ${version}` }], isKept: true }
   })
 }
 
