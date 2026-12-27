@@ -1,5 +1,6 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { heldNode } from '@/test/heldNode'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 
@@ -27,6 +28,30 @@ describe('the page for developers, in the settings', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Black thumb' }))
     expect(picked()).toHaveAccessibleName('Black thumb')
     expect(window.localStorage.getItem('agency.trial.choice')).toBe('ink')
+  })
+
+  it('puts the latency in the menu, and takes it out again', async () => {
+    renderApp({ path: '/settings?item=developer', node: createTestNode({ metrics: 'usual' }), enrolled: true })
+    await userEvent.click(await theSwitch())
+    const latency = await screen.findByRole('switch', { name: 'Show the latency' })
+    expect(latency).not.toBeChecked()
+    await userEvent.click(latency)
+    expect(screen.getByRole('link', { name: 'Latency' })).toHaveAttribute('href', '/latency')
+    await userEvent.click(latency)
+    expect(screen.queryByRole('link', { name: 'Latency' })).not.toBeInTheDocument()
+  })
+
+  it('does not offer the latency until the node has said that the viewer may read it, nor to who may not', async () => {
+    const node = createTestNode({})
+    const { client, release } = heldNode(node, ['/api/metrics'])
+    renderApp({ path: '/settings?item=developer', node, client, enrolled: true })
+    await userEvent.click(await theSwitch())
+    await waitFor(() => expect(looks()).not.toBeNull())
+    expect(screen.queryByRole('switch', { name: 'Show the latency' })).not.toBeInTheDocument()
+    release()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByRole('switch', { name: 'Show the latency' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('shows each look as it looks, whichever is in use', async () => {

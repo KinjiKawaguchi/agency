@@ -4,6 +4,7 @@ import { DeskPage } from '@/pages/inbox'
 import { AddDeviceNotice } from '../device/AddDeviceNotice'
 import { isGuestPage, useStanding } from '../guest/useStanding'
 import { Notices } from '../notifications/Notices'
+import { LatencyPage } from '../pages/latency'
 import { SettingsPage } from '../pages/settings'
 import { SignInExpiredBanner } from '../shared/SignInExpired'
 import { Loading, Skeleton } from '../shared/Skeleton'
@@ -137,6 +138,8 @@ const settingsRoute = createRoute({
     const { item, org } = settingsRoute.useSearch()
     const navigate = settingsRoute.useNavigate()
     const steps = useSteps()
+    // The node's speeds were a row of the settings: a link to it opens their page.
+    if (item === 'speed') return <Navigate to="/latency" replace />
     const select = (row: string | undefined, options?: StepOptions): void => {
       if (row === undefined && steps.isStep) return steps.back()
       void navigate({ search: row === undefined ? {} : { item: row }, replace: options?.isStep !== true, ...stateOfStep(options) })
@@ -144,6 +147,8 @@ const settingsRoute = createRoute({
     return <SettingsPage org={org} selected={item} onSelect={select} />
   },
 })
+const latencyRoute = createRoute({ getParentRoute: () => rootRoute, path: '/latency', component: LatencyPage })
+
 /** The screen of the devices is the settings row of the browsers and apps that sign: the app's own notices open this address, which leads there. */
 const devicesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/devices', component: () => <Navigate to="/settings" search={{ item: 'browsers' }} replace /> })
 
@@ -152,7 +157,7 @@ const devicesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/devi
 const claimRoute = createRoute({ getParentRoute: () => rootRoute, path: '/claim', component: ClaimPage })
 const claimContinueRoute = createRoute({ getParentRoute: () => rootRoute, path: '/claim/continue', component: ClaimPage })
 
-const routeTree = rootRoute.addChildren([indexRoute, claimRoute, claimContinueRoute, deskRoute, settingsRoute, orgRoute, talkRoute.addChildren([talkIndexRoute, conversationRoute]), devicesRoute])
+const routeTree = rootRoute.addChildren([indexRoute, claimRoute, claimContinueRoute, deskRoute, settingsRoute, orgRoute, talkRoute.addChildren([talkIndexRoute, conversationRoute]), devicesRoute, latencyRoute])
 
 export function createAppRouter(history?: RouterHistory) {
   return createRouter({ routeTree, ...(history === undefined ? {} : { history }) })

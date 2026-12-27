@@ -1,61 +1,99 @@
 import { mkdirSync } from 'node:fs'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { resetNode, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
+const READS = 'Answers of the home node'
+const SIZES = [['light', 1280, 900], ['dark', 390, 844]] as const
 
-test('draws nothing of the node’s response time for anyone but the owner', async ({ page, request }) => {
+const hasNoSidewaysScroll = (page: Page): Promise<boolean> => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+
+/** Words as wide as in the widest font a machine may draw them with: the fonts of the machines that run this differ by a few percent. A button does not take the spacing of its page. */
+const inWideFont = (page: Page): Promise<unknown> => page.locator('.latency, .latency-row').evaluateAll((all: HTMLElement[]) => all.forEach((one) => (one.style.letterSpacing = '0.08em')))
+
+/** The words and numbers of a line that lie over one another, by their text. */
+const overlaps = (page: Page): Promise<string[]> =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.latency-row')].flatMap((row) => {
+      const boxes = [...row.querySelectorAll('.latency-name > span:first-child, .latency-bar, .latency-main, .latency-more')].flatMap((one) => {
+        const range = document.createRange()
+        range.selectNodeContents(one)
+        const { left, right, top, bottom, width } = one.matches('.latency-bar') ? one.getBoundingClientRect() : range.getBoundingClientRect()
+        return width === 0 ? [] : [{ left, right, top, bottom, text: one.textContent }]
+      })
+      return boxes.flatMap((a, at) => boxes.slice(at + 1).filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).map((b) => `${a.text} / ${b.text}`))
+    }),
+  )
+
+test('leads who may not read the times to the settings', async ({ page, request }) => {
   await resetNode(request, { evaluation: true })
-  await page.goto('/settings?item=speed')
+  await page.goto('/latency')
+  await expect(page).toHaveURL(/\/settings/)
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
-  await expect(page.getByText('Response time of this node')).toHaveCount(0)
+  await expect(page.getByText('Latency')).toHaveCount(0)
 })
 
-for (const [variant, theme, width, height] of [['usual', 'light', 1280, 900], ['slow', 'dark', 390, 844]] as const) {
-  test(`draws the node’s response time against the budget (${variant}), in ${theme} at ${width}px, with no sideways scroll`, async ({ page, request }) => {
-    mkdirSync(DIRECTORY, { recursive: true })
-    await resetNode(request, { evaluation: true, metrics: variant })
-    await page.setViewportSize({ width, height })
-    await page.goto(`/settings?item=speed&theme=${theme}`)
-    const heading = page.getByRole('region', { name: 'Response time of this node' })
-    await expect(heading).toBeVisible()
-    await expect(page.getByText(variant === 'usual' ? /Within the budget/ : /Over the budget/)).toBeVisible()
-    await expect(page.getByRole('rowheader', { name: 'Teams', exact: true })).toBeVisible()
-    await screenshot(page.locator('section.mt-section'), { path: `${DIRECTORY}/metrics-${variant}-${theme}-${width}.png`, animations: 'disabled' })
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+test('is in the menu once a developer asked for it', async ({ page, request }) => {
+  await resetNode(request, { metrics: 'usual' })
+  await page.goto('/settings?item=developer')
+  await page.getByRole('switch', { name: 'Turn on developer features' }).click()
+  await page.getByRole('switch', { name: 'Show the latency' }).click()
+  await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Latency' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Latency' })).toBeVisible()
+})
+
+for (const variant of ['usual', 'slow', 'clients'] as const) {
+  for (const [theme, width, height] of SIZES) {
+    test(`draws the times against their limits (${variant}), in ${theme} at ${width}px, with no sideways scroll`, async ({ page, request }) => {
+      mkdirSync(DIRECTORY, { recursive: true })
+      await resetNode(request, { metrics: variant })
+      await page.setViewportSize({ width, height })
+      await page.goto(`/latency?theme=${theme}`)
+      await expect(page.getByRole('region', { name: READS })).toBeVisible()
+      await expect(page.locator('.latency-top').getByRole('status')).toHaveText(variant === 'usual' ? 'All within the limits' : /1 over the limit/)
+      await screenshot(page.locator('.latency'), { path: `${DIRECTORY}/latency-${variant}-${theme}-${width}.png`, animations: 'disabled' })
+      expect(await hasNoSidewaysScroll(page)).toBe(true)
+    })
+  }
+}
+
+for (const locale of ['en', 'ja']) {
+  test(`keeps each word and number of a line clear of the others at every width, in ${locale}`, async ({ page, request }) => {
+    await resetNode(request, { metrics: 'clients' })
+    await page.addInitScript((kept) => localStorage.setItem('agency.locale', kept), locale)
+    await page.goto('/latency')
+    await expect(page.locator('.latency-row')).not.toHaveCount(0)
+    await inWideFont(page)
+    for (const width of [320, 390, 760, 1100, 1140, 1280]) {
+      await page.setViewportSize({ width, height: 900 })
+      expect(await overlaps(page), `at ${width}px`).toEqual([])
+      expect(await hasNoSidewaysScroll(page), `at ${width}px`).toBe(true)
+    }
   })
 }
 
-for (const [theme, width, height] of [['light', 1280, 900], ['dark', 375, 812]] as const) {
-  test(`draws the hours of the response time, with the budget line and gaps, in ${theme} at ${width}px, with no sideways scroll`, async ({ page, request }) => {
+for (const [theme, width, height] of [...SIZES, ['light', 320, 700] as const]) {
+  test(`opens a group to its hours, which a pointer reads, in ${theme} at ${width}px, with no sideways scroll`, async ({ page, request }) => {
     mkdirSync(DIRECTORY, { recursive: true })
-    await resetNode(request, { evaluation: true, metrics: 'usual' })
+    await resetNode(request, { metrics: 'slow' })
     await page.setViewportSize({ width, height })
-    await page.goto(`/settings?item=speed&theme=${theme}`)
-    const heading = page.getByRole('heading', { level: 3, name: 'Hour by hour' })
-    await expect(heading).toBeVisible()
-    await expect(page.locator('.mt-budget').first()).toContainText('Budget 100 ms')
-    await expect(page.getByRole('figure').first()).toBeVisible()
-    await screenshot(page.locator('.mt-trends').first(), { path: `${DIRECTORY}/metrics-hours-${theme}-${width}.png`, animations: 'disabled' })
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  })
-}
-
-
-for (const [theme, width, height] of [['light', 1280, 900], ['dark', 1280, 900], ['light', 390, 844], ['dark', 390, 844]] as const) {
-  test(`draws what the web client and the iPhone app waited for, apart from the node’s own times, in ${theme} at ${width}px, with no sideways scroll`, async ({ page, request }) => {
-    mkdirSync(DIRECTORY, { recursive: true })
-    await resetNode(request, { evaluation: true, metrics: 'clients' })
-    await page.setViewportSize({ width, height })
-    await page.goto(`/settings?item=speed&theme=${theme}`)
-    await expect(page.getByRole('heading', { level: 3, name: 'What the web client waited for' })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 3, name: 'What the iPhone app waited for' })).toBeVisible()
-    // The node's own read of `GET /api/me` is tagged; what a client waited for the same route is not.
-    const web = page.locator('.mt-card', { has: page.getByRole('heading', { name: 'What the web client waited for' }) })
-    await expect(web.getByText('In-node read')).toHaveCount(0)
-    const ios = page.locator('.mt-card', { has: page.getByRole('heading', { name: 'What the iPhone app waited for' }) })
-    await screenshot(web, { path: `${DIRECTORY}/metrics-clients-web-${theme}-${width}.png`, animations: 'disabled' })
-    await screenshot(ios, { path: `${DIRECTORY}/metrics-clients-ios-${theme}-${width}.png`, animations: 'disabled' })
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await page.goto(`/latency?theme=${theme}`)
+    const reads = page.getByRole('region', { name: READS })
+    await reads.getByRole('button', { name: /^Teams/ }).click()
+    const hours = reads.getByRole('slider', { name: '95% of each hour of Teams' })
+    await expect(hours).toBeVisible()
+    await inWideFont(page)
+    const note = hours.locator('.latency-note')
+    // At both ends the note stays inside the plot, beyond which the fold cuts it, with the longest time as well.
+    for (const x of [2, (await hours.boundingBox())!.width - 2]) {
+      await hours.hover({ position: { x, y: 20 } })
+      await expect(note).toBeVisible()
+      await note.evaluate((one) => (one.querySelector('b')!.textContent = 'over 30,000 ms'))
+      const [box, plot] = [(await note.boundingBox())!, (await hours.boundingBox())!]
+      expect(box.x).toBeGreaterThanOrEqual(plot.x - 0.5)
+      expect(box.x + box.width).toBeLessThanOrEqual(plot.x + plot.width + 0.5)
+      expect(await hasNoSidewaysScroll(page)).toBe(true)
+    }
+    await screenshot(reads, { path: `${DIRECTORY}/latency-hours-${theme}-${width}.png`, animations: 'disabled' })
   })
 }

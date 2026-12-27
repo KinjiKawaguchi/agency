@@ -13,6 +13,12 @@ describe('an address that names no screen', () => {
   })
 })
 
+it('leads the row the node’s speeds had in the settings to their page', async () => {
+  const { history } = renderApp({ path: '/settings?item=speed', node: createTestNode({ metrics: 'usual' }), enrolled: true })
+  expect(await screen.findByRole('heading', { level: 1, name: 'Latency' })).toBeInTheDocument()
+  expect(history.location.pathname).toBe('/latency')
+})
+
 describe('a search parameter that a screen does not have', () => {
   it('opens no unit on the organization screen, which is read from the path alone', async () => {
     const { history } = renderApp({ path: '/org?org=acme&unit=dev&team=app', node: node(), enrolled: true })
