@@ -1,6 +1,6 @@
 import { useApi } from '../api/context'
 import { POLL_MS, devicesQuery } from '../api/queries'
-import { useWaiting } from '../desk/useWaitingCount'
+import { useWaiting } from '@/entities/request'
 import { enrollmentOf } from '../device/enrollment'
 import { useDeviceKey } from '../device/useDeviceKey'
 import type { Reading } from '../reading/reading'

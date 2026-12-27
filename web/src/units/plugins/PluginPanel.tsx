@@ -1,8 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import type { ChartUnit } from '../../api/clientApi'
 import type { Panel } from '../../api/calls/unitPlugins'
-import { modelOf } from '../../desk/inbox/explanation/model'
-import { ExplanationView } from '../../desk/inbox/explanation/ExplanationView'
+import { modelOf, ExplanationView } from '@/entities/explanation'
 import { useI18n } from '../../i18n'
 import { WithoutLinks } from '../../links/LinkedText'
 import { Loading, Skeleton } from '../../shared/Skeleton'
@@ -11,7 +10,6 @@ import { everyOf, isReference, partsOf, standingOf } from './panelRules'
 import { draftOf } from './settingsDraft'
 import type { Explanation } from '../../api/teamview'
 import './plugins.css'
-import '../../desk/inbox/explanation/explanation.css'
 import '../../i18n/areas/unitPlugins'
 
 const PluginSettingsSheet = lazy(() => import('./PluginSettingsSheet').then((module) => ({ default: module.PluginSettingsSheet })))
