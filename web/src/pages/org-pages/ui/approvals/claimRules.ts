@@ -1,9 +1,9 @@
 // What the members screen decides about a waiting claim, apart from drawing it.
-import type { WaitingClaim } from '../api/calls/seatClaims'
-import type { RootChangeRef } from '../api/clientApi'
-import { ApiError } from '../api/errors'
-import type { Messages } from '../i18n/en'
-import '../i18n/areas/members'
+import type { WaitingClaim } from '@/api/calls/seatClaims'
+import type { RootChangeRef } from '@/api/clientApi'
+import { ApiError } from '@/api/errors'
+import type { Messages } from '@/i18n/en'
+import '@/i18n/areas/members'
 
 /**
  * Whether a held change is the confirmation of `claim`: of its seat, and of the key its person sent, since a confirmation held for an earlier person stays when that claim goes.

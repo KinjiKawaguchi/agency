@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react'
-import type { OrgParty } from '../api/clientApi'
-import { useApi } from '../api/context'
-import { failureText } from '../api/failure'
-import { orgChartQuery } from '../api/lazyQueries/chart'
-import { useI18n } from '../i18n'
-import { completeOf, errorOf } from '../reading/reading'
-import { useRead } from '../reading/useRead'
-import { Skeleton } from '../shared/Skeleton'
+import type { OrgParty } from '@/api/clientApi'
+import { useApi } from '@/api/context'
+import { failureText } from '@/api/failure'
+import { orgChartQuery } from '@/api/lazyQueries/chart'
+import { useI18n } from '@/i18n'
+import { completeOf, errorOf } from '@/reading/reading'
+import { useRead } from '@/reading/useRead'
+import { Skeleton } from '@/shared/Skeleton'
 import { PartyList } from './PartyList'
-import '../i18n/areas/orgUnits'
+import '@/i18n/areas/orgUnits'
 
 interface Props {
   org: string

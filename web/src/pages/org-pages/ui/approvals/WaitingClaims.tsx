@@ -1,9 +1,9 @@
-import type { WaitingClaim } from '../api/calls/seatClaims'
-import type { RootChangeRef } from '../api/clientApi'
-import { useI18n } from '../i18n'
+import type { WaitingClaim } from '@/api/calls/seatClaims'
+import type { RootChangeRef } from '@/api/clientApi'
+import { useI18n } from '@/i18n'
 import { answerKey, isConfirmationOf } from './claimRules'
 import type { ClaimAnswers } from './useClaimAnswers'
-import '../i18n/areas/members'
+import '@/i18n/areas/members'
 
 interface Props {
   claims: readonly WaitingClaim[]
