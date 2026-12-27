@@ -11,7 +11,7 @@ import { I18nProvider } from '@/i18n'
 import { memoryKeyStore } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import type { SettingsContext } from '../../model/row'
-import { browsersRow } from './browsers'
+import { signersRow } from '../signers/signersRow'
 import { membersRow } from './members'
 import { nodeRow } from '../node/nodeRow'
 import { speedRow } from './speed'
@@ -52,8 +52,8 @@ async function answerOf(node: Node, path: string) {
 
 describe('the browsers row', () => {
   const isDevices = (request: Request) => pathOf(request) === '/api/devices'
-  const Value = browsersRow.Value
-  const Detail = browsersRow.Detail
+  const Value = signersRow.Value
+  const Detail = signersRow.Detail
 
   it('counts each device the node lists once, across the orgs', async () => {
     const node = createTestNode()

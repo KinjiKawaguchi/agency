@@ -117,7 +117,7 @@ export async function enrolBrowser(page: Page, request: APIRequestContext, origi
   const code = (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
   expect((await request.post(`/__mock/device-add?code=${code}`)).status()).toBe(204)
   await page.reload()
-  await expect(page.getByText(/This device is added\./)).toBeVisible()
+  await expect(page.getByText('this device', { exact: true })).toBeVisible()
   return code
 }
 
@@ -203,4 +203,13 @@ export async function screenshot(target: Page, options: Parameters<Page['screens
 export async function screenshot(target: Locator, options: Parameters<Locator['screenshot']>[0]): Promise<void>
 export async function screenshot(target: Page | Locator, options: Parameters<Page['screenshot']>[0]): Promise<void> {
   if (keepsScreenshots(process.env)) await target.screenshot(options)
+}
+
+/** Opens the ⓘ named `label`, checks that `said` can then be read, and closes it again. */
+export async function behindInfo(page: Page, label: string, said: Locator): Promise<void> {
+  await expect(said).toBeHidden()
+  await page.getByRole('button', { name: label, exact: true }).click()
+  await expect(said).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(said).toBeHidden()
 }
