@@ -16,10 +16,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun TalkAgentRow(agent: TalkableAgent, canReadMarks: Boolean, words: TalkWords, onOpen: () -> Unit) {
+internal fun TalkAgentRow(agent: TalkableAgent, canReadMarks: Boolean, words: TalkWords, modifier: Modifier = Modifier, onOpen: () -> Unit) {
     val label = shownLabel(agent.label)
     Column {
-        Row(Modifier.fillMaxWidth().clickable(onClickLabel = words.text("open", "label" to label), onClick = onOpen)
+        Row(modifier.fillMaxWidth().clickable(onClickLabel = words.text("open", "label" to label), onClick = onOpen)
             .padding(vertical = 12.dp, horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AgentMark(agent.state, words)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

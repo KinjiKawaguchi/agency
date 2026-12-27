@@ -60,6 +60,10 @@ internal typealias EnrollmentRead = Reading<PairingStatus, Nothing>
 internal data class HostState(
     val address: String? = null, val busy: Boolean = false, val problem: HostProblem? = null,
     val read: InboxReading = Reading.Loading, val org: String? = null,
+    /** Why the last read of the inbox failed, until a later one succeeds. What was read before it stays in [read]. */
+    val readProblem: HostProblem? = null,
+    /** A read the person asked for is under way: the list shows that it is read. */
+    val isReadAsked: Boolean = false,
     /** Null when no pairing applies: not signed in, a guest, or no org. */
     val enrollment: EnrollmentRead? = null,
     val list: InboxListState = InboxListState(), val selected: String? = null,

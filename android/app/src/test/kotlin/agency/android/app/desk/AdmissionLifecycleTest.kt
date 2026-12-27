@@ -53,7 +53,8 @@ class AdmissionLifecycleTest {
         assertEquals(2, openings)
         assertEquals(origin, model.state.value.address)
         assertEquals(entry.key, model.state.value.selected)
-        assertTrue(model.state.value.read is Reading.Unreadable)
+        assertNotNull((model.state.value.read as Reading.Complete).refreshFailed)
+        assertNotNull(model.state.value.readProblem)
         assertTrue(forgotten.isEmpty())
         assertNull(model.departure.state.value)
     }
@@ -63,8 +64,33 @@ class AdmissionLifecycleTest {
         node.onInbox = { throw NodeFailure(Failure.TRANSPORT) }
         model.refresh(); advanceUntilIdle()
         assertEquals(1, openings)
-        assertTrue(model.state.value.read is Reading.Unreadable)
+        // What was read stays, and says that it could not be read again.
+        assertNotNull((model.state.value.read as Reading.Complete).refreshFailed)
+        assertEquals(HostProblem.CONNECTION, model.state.value.readProblem)
+        assertNull(model.state.value.problem)
         assertTrue(forgotten.isEmpty())
+    }
+
+    @Test fun aReadThatSucceedsAgainTakesTheFailureAway() = runTest(dispatcher) {
+        model.connect(origin); advanceUntilIdle()
+        node.onInbox = { throw NodeFailure(Failure.TRANSPORT) }
+        model.readAgain(); advanceUntilIdle()
+        assertEquals(HostProblem.CONNECTION, model.state.value.readProblem)
+        assertFalse(model.state.value.isReadAsked)
+        node.onInbox = null
+        model.readAgain(); advanceUntilIdle()
+        assertNull(model.state.value.readProblem)
+        assertNull((model.state.value.read as Reading.Complete).refreshFailed)
+    }
+
+    @Test fun askingAgainWhileAReadIsUnderWayReadsOnce() = runTest(dispatcher) {
+        model.connect(origin); advanceUntilIdle()
+        val before = node.reads
+        model.readOnReturn(); model.readOnReturn(); model.readAgain(); model.readAgain()
+        assertTrue(model.state.value.isReadAsked)
+        advanceUntilIdle()
+        assertEquals(before + 1, node.reads)
+        assertFalse(model.state.value.isReadAsked)
     }
 
     @Test fun disconnectWaitsForPendingAdmissionBeforeDeletingItsCredential() = runTest(dispatcher) {

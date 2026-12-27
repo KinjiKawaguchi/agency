@@ -39,7 +39,8 @@ internal fun HostTalkScreen(state: HostTalkState, model: HostModel, interactive:
                 visible = { model.talk.state.value.let { now -> now.visible && now.client === client &&
                     now.selected == conversation.key } && model.state.value.messages === it &&
                     model.departure.state.value == null }, onNavigation = model.talk::onNavigation)
-        } }, reads = model.talk.io)
+        } }, reads = model.talk.io, returns = state.returns, onListPulled = model::refresh,
+        unreachable = stringResource(R.string.problem_connection))
     else Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (state.session == Reading.Loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.problem?.let {

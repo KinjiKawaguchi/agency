@@ -14,12 +14,14 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun TalkListHead(state: TalkListState, words: TalkWords, onQuery: (String) -> Unit, onFilters: () -> Unit) {
+internal fun TalkListHead(state: TalkListState, words: TalkWords, onQuery: (String) -> Unit, onFilters: () -> Unit,
+    titleModifier: Modifier = Modifier,
+) {
     var searchOpen by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(words.text("list"), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Text(words.text("list"), titleModifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             if (state.access == TalkAccess.AVAILABLE) {
                 if (state.canSearch) TalkIconButton(R.drawable.talk_search, words.text("icon.search"),
                     enabled = state.base.rows != null) { searchOpen = true }
