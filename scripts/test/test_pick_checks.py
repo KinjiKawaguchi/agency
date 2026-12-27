@@ -282,9 +282,9 @@ class RulesTest(unittest.TestCase):
         self.assertIn('mutation-kotlin', selected('android/tools/gradle_retry.py'))
 
     def test_a_clients_funding_code_runs_the_check_that_no_client_holds_the_funding_cut(self):
-        for path in ('web/src/funding/projection.ts', 'web/src/units/tabs/budget/Subscriptions.tsx', 'apple/AgencyKit/Sources/AgencyModel/Funding/WindowForecast.swift',
+        for path in ('web/src/funding/projection.ts', 'web/src/pages/org-chart/ui/tabs/budget/Subscriptions.tsx', 'apple/AgencyKit/Sources/AgencyModel/Funding/WindowForecast.swift',
                      'android/inbox/src/main/kotlin/agency/android/organization/budget/FundingModel.kt', 'desktop/crates/app/src/usagewindow.rs',
-                     'web/src/units/Forecast.tsx'):
+                     'web/src/pages/org-chart/ui/Forecast.tsx'):
             with self.subTest(path):
                 self.assertIn('repo', selected(path))
         self.assertEqual(selected('web/src/funding/forecast.ts'), {'web', 'e2e', 'mutation', 'repo'})

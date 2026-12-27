@@ -2,7 +2,7 @@
 // several on a busy one, inside whatever wait the test is making. A test file that draws such a page imports it in a `beforeAll` instead, where the time belongs to the hook and no
 // wait of a test counts it.
 
-const TAB_VIEWS = import.meta.glob('../units/tabs/*/*Tab.tsx')
+const TAB_VIEWS = import.meta.glob('../pages/org-chart/ui/tabs/*/*Tab.tsx')
 
 /**
  * The loaders of the tab views a file draws, by the name of the tab's directory (`tasks`); every loader when it names none. Each tab view brings its own tree of files, and a file that
@@ -15,7 +15,7 @@ export function tabLoadersOf<Loader>(views: Readonly<Record<string, Loader>>, ta
 /** The unit page and what it draws on demand: the held tasks of a person, and the views of the tabs the file draws (all of them when it names none).
  * Called in a function, `beforeAll(() => warmUnitPages())`: given as it is, vitest hands the hook its suite as `tabs`, and reads the parameter as a fixture. */
 export async function warmUnitPages(tabs?: readonly string[]): Promise<void> {
-  await Promise.all([import('../units/UnitsPage'), import('../units/person/HeldTasks'), ...tabLoadersOf(TAB_VIEWS, tabs).map((load) => load())])
+  await Promise.all([import('../pages/org-chart/ui/UnitsPage'), import('../pages/org-chart/ui/person/HeldTasks'), ...tabLoadersOf(TAB_VIEWS, tabs).map((load) => load())])
 }
 
 /** What the talk page and a conversation draw. The page's index gives its pages lazily, so it is their parts that are imported here. */

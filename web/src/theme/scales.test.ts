@@ -53,14 +53,14 @@ describe('scales', () => {
     expect(odd).toEqual([
       'claim/claim.css: max 480px',
       'pages/inbox/ui/item.css: max 720px',
+      'pages/org-chart/ui/plugins/pluginSheet.css: max 520px',
+      'pages/org-chart/ui/plugins/plugins.css: max 620px',
+      'pages/org-chart/ui/tabs/budget/budget.css: max 520px',
+      'pages/org-chart/ui/tabs/budget/budget.css: max 520px',
+      'pages/org-chart/ui/tabs/budget/budgetSheet.css: max 520px',
+      'pages/org-chart/ui/tabs/goal/targetSheet.css: max 520px',
+      'pages/org-chart/ui/tabs/state/state.css: min 1000px',
       'theme/tokens.css: max 720px',
-      'units/plugins/pluginSheet.css: max 520px',
-      'units/plugins/plugins.css: max 620px',
-      'units/tabs/budget/budget.css: max 520px',
-      'units/tabs/budget/budget.css: max 520px',
-      'units/tabs/budget/budgetSheet.css: max 520px',
-      'units/tabs/goal/targetSheet.css: max 520px',
-      'units/tabs/state/state.css: min 1000px',
     ])
   })
 })

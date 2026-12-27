@@ -156,7 +156,7 @@ describe('the pages of the router', () => {
   it('are fetched when opened: the owner’s pages are not in the script every page loads', async () => {
     const { readFileSync } = await import('node:fs')
     const sourceOf = (file: string): string => readFileSync(`${process.cwd()}/src/${file}`, 'utf8')
-    for (const [page, file] of [['OrgPage', 'app/router.tsx'], ['TalkPage', 'pages/talk/index.ts'], ['ConversationPage', 'pages/talk/index.ts']] as const) {
+    for (const [page, file] of [['UnitsPage', 'pages/org-chart/index.ts'], ['TalkPage', 'pages/talk/index.ts'], ['ConversationPage', 'pages/talk/index.ts']] as const) {
       const source = sourceOf(file)
       expect(source, page).toMatch(new RegExp(`const ${page} = lazyPage\\(\\(\\) => import\\('`))
       expect(source, `${page} is not imported as itself`).not.toMatch(new RegExp(`^import \\{[^}]*\\b${page}\\b[^}]*\\} from`, 'm'))
