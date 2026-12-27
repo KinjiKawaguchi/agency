@@ -45,5 +45,5 @@
     <string name="held_approval_retry">もう一度</string>
     <string name="held_approval_refused">組織の鍵を持つノードが断りました: %1$s</string>
     <string name="held_approval_refused_plain">組織の鍵を持つノードが断りました</string>
-    <string name="held_approval_not_known">承認が届いたかどうか分かりません。保留中の変更を読み直してください。</string>
+    <string name="held_approval_not_known">承認が届いたかどうか分かりません。署名待ちの変更を読み直してください。</string>
 </resources>
