@@ -67,7 +67,8 @@ describe('the folder that puts the screens together', () => {
 })
 
 describe('a page', () => {
-  const folders = readdirSync(SRC, { withFileTypes: true }).filter((entry) => entry.isDirectory())
+  // `test` takes a page's parts by their path for the tests of the screens: what it warms, fixtures and the readers it fuzzes, which an index that the first script imports does not give.
+  const folders = readdirSync(SRC, { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name !== 'test')
 
   it('is entered only by its index', () => {
     const files = folders.flatMap((folder) => sourcesOf(folder.name))
