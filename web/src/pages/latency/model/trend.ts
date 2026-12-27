@@ -2,7 +2,7 @@
 // (when the page asks for them) the group's own p95 is read from them added together, as the period's is. Without them
 // the p95 of different routes cannot be put together, and what is drawn is the slowest route's p95 of each hour, which the
 // group's own p95 is at most. Either way it is an upper bound of a bucket, and written "at most" like every percentile.
-import type { LatencySeries } from '../api/metricsApi'
+import type { LatencySeries } from '@/api/metricsApi'
 import { percentileOf } from './latency'
 
 const HOUR_MS = 3_600_000

@@ -2,7 +2,7 @@
 // group and by route, and whether in-node reads keep the budget. A percentile is always the upper bound of a bucket,
 // as the node gives it, and a series' own percentiles are never averaged: buckets are added, and the percentile is read
 // from the sum, as the node reads it from one.
-import { BUCKET_BOUNDS_MS, BUCKET_COUNT, type LatencySeries } from '../api/metricsApi'
+import { BUCKET_BOUNDS_MS, BUCKET_COUNT, type LatencySeries } from '@/api/metricsApi'
 
 /** A percentile: `atMost` the upper bound of its bucket, or `beyond` the last one (slower than the last bound). */
 export type Bound = { kind: 'atMost'; ms: number } | { kind: 'beyond' }
@@ -95,16 +95,4 @@ export function verdictOf(p95: Bound | undefined, budgetMs: number): Verdict | u
   if (p95 === undefined) return undefined
   if (p95.kind === 'atMost' && p95.ms <= budgetMs) return { kind: 'within' }
   return lowerBoundOf(p95) >= budgetMs ? { kind: 'over' } : { kind: 'undetermined' }
-}
-
-/** Every in-node read put together, for the budget; nothing when none was measured. */
-export function inNodeReads(series: readonly LatencySeries[]): Row | undefined {
-  const reads = series.filter((one) => one.kind === 'serve' && one.isInNodeRead && one.count > 0)
-  return reads.length === 0 ? undefined : rowOf('in-node reads', reads)
-}
-
-/** Each in-node read route's own row, with the verdict: which of them breaks the budget. */
-export function readsOverBudget(series: readonly LatencySeries[], budgetMs: number): Row[] {
-  const reads = series.filter((one) => one.kind === 'serve' && one.isInNodeRead && one.count > 0)
-  return byKey([...groupBy(reads, routeKey)].map(([key, parts]) => rowOf(key, parts))).filter((row) => verdictOf(row.p95, budgetMs)?.kind === 'over')
 }

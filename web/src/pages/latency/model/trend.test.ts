@@ -1,4 +1,4 @@
-import type { LatencySeries } from '../api/metricsApi'
+import type { LatencySeries } from '@/api/metricsApi'
 import { hasHours, hoursBetween, isExactTrend, MAX_HOURS, trendFor, trendOf } from './trend'
 
 const HOUR = 3_600_000

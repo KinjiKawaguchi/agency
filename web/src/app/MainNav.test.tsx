@@ -32,6 +32,17 @@ describe('the menus', () => {
     expect(labels(main).map((text) => text?.replace(/\d+$/, ''))).toEqual(['Inbox', 'Talk', 'Organization', 'Settings'])
   })
 
+  it('has a fifth for who asked for it in the developer’s settings: the latency', async () => {
+    window.localStorage.setItem('agency.trials', 'on')
+    window.localStorage.setItem('agency.latency', 'on')
+    renderApp({ path: '/latency', node: createTestNode({ metrics: 'usual' }), enrolled: true })
+    const main = await screen.findByRole('navigation', { name: 'Main menu' })
+    expect(labels(main).map((text) => text?.replace(/\d+$/, ''))).toEqual(['Inbox', 'Talk', 'Organization', 'Settings', 'Latency'])
+    expect(within(main).getByRole('link', { name: 'Latency' })).toHaveAttribute('aria-current', 'page')
+    window.localStorage.removeItem('agency.trials')
+    window.localStorage.removeItem('agency.latency')
+  })
+
   it('says the name above the entries', async () => {
     renderApp({ path: '/desk' })
     await screen.findByRole('navigation', { name: 'Main menu' })

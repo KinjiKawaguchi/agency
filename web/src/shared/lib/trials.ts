@@ -12,6 +12,7 @@ type Trial = keyof typeof TRIALS
 export type LookOf<Name extends Trial> = (typeof TRIALS)[Name][number]
 
 const SWITCH_KEY = 'agency.trials'
+const LATENCY_KEY = 'agency.latency'
 const keyOf = (name: Trial): string => `agency.trial.${name}`
 const TRIAL_NAMES = Object.keys(TRIALS) as Trial[]
 
@@ -40,15 +41,22 @@ function write(key: string, value: string | null): void {
   for (const listener of listeners) listener()
 }
 
-/** Turns the trials on or off in this browser. Off, the looks that were chosen are forgotten too. */
+/** Turns the trials on or off in this browser. Off, the looks that were chosen are forgotten too, and the page of the latency goes. */
 export function setTrying(isOn: boolean): void {
   if (isOn) return write(SWITCH_KEY, 'on')
-  for (const key of [SWITCH_KEY, ...TRIAL_NAMES.map(keyOf)]) write(key, null)
+  for (const key of [SWITCH_KEY, LATENCY_KEY, ...TRIAL_NAMES.map(keyOf)]) write(key, null)
 }
 
 const isTrying = (): boolean => read(SWITCH_KEY) === 'on'
 
 export const useIsTrying = (): boolean => useSyncExternalStore(subscribe, isTrying)
+
+/** Whether the main menu leads to the page of the latency, which is for developers. */
+export const setLatencyShown = (isShown: boolean): void => write(LATENCY_KEY, isShown ? 'on' : null)
+
+const isLatencyShown = (): boolean => isTrying() && read(LATENCY_KEY) === 'on'
+
+export const useIsLatencyShown = (): boolean => useSyncExternalStore(subscribe, isLatencyShown)
 
 export function useTrial<Name extends Trial>(name: Name): { look: LookOf<Name>; setLook: (look: LookOf<Name>) => void } {
   const looks: readonly LookOf<Name>[] = TRIALS[name]
