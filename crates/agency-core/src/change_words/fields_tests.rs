@@ -156,6 +156,12 @@ fn delegation(agents: u32) -> Delegation {
     }
 }
 
+/// The words of `delegation(agents)`.
+fn key_of_app(agents: &str) -> String {
+    let code = key(9).pairing_code();
+    format!("set the key of unit app for bob (pairing code {code}, at most 1 unit below it, at most {agents} in it)")
+}
+
 #[test]
 fn what_the_root_sets_is_added_changed_and_removed() {
     let before = before();
@@ -181,10 +187,7 @@ fn what_the_root_sets_is_added_changed_and_removed() {
         [
             said("add a recovery key", one(Added, About::RecoveryKey)),
             said("set the sequencer key", one(Added, About::SequencerKey)),
-            said(
-                "set the key of unit app for bob (units 1, agents 2)",
-                held(Added)
-            ),
+            said(key_of_app("2 agents"), held(Added)),
         ]
     );
     assert_eq!(
@@ -195,10 +198,7 @@ fn what_the_root_sets_is_added_changed_and_removed() {
                 "replace the sequencer key",
                 one(Changed, About::SequencerKey)
             ),
-            said(
-                "set the key of unit app for bob (units 1, agents 3)",
-                held(Changed)
-            ),
+            said(key_of_app("3 agents"), held(Changed)),
         ]
     );
     assert_eq!(

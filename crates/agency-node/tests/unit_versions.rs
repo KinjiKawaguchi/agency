@@ -665,9 +665,13 @@ async fn the_history_says_what_the_root_set_and_removed_of_the_unit_keys() {
         .take(3)
         .flat_map(|one| &one.changes)
         .collect();
+    let set = format!(
+        "set the key of unit dev for bob (pairing code {}, at most 4 units below it, at most 4 agents in it)",
+        unit_key().public().pairing_code()
+    );
     for said in [
         "set the sequencer key",
-        "set the key of unit dev for bob (units 4, agents 4)",
+        set.as_str(),
         "remove the key of unit dev",
     ] {
         assert!(

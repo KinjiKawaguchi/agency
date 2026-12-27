@@ -9,6 +9,7 @@ mod placement;
 mod practices;
 mod restore;
 mod seats;
+mod terms;
 mod validate;
 
 use crate::clock;
@@ -22,6 +23,7 @@ pub use change::{check_agent_change, unit_in_reach, Arming, Verdict};
 #[cfg(kani)]
 pub(crate) use placement::is_outside_the_org;
 pub use restore::taken_back;
+pub use terms::DelegationTerms;
 pub(crate) use validate::validate;
 
 /// The most ids in the reach of one delegation (`units`, `agents` and `externals` together).

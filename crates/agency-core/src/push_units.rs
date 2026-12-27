@@ -4,12 +4,13 @@
 //! hour is pushed, later ones of that hour are in the history only, and a version that removes something is told apart
 //! from the others of the hour. The words are the node's own, written from the difference, never the agent's `note`.
 use crate::audit::recent_agent_entries;
+use crate::change_words::{place_in_a_list, AFTER_THE_LEADING};
 use crate::error::Result;
 use crate::node::Node;
 use crate::notice::{Notice, NoticeKind};
 use crate::push::Candidate;
 use agency_proto::clock::Duration;
-use agency_proto::history::HistoryEntry;
+use agency_proto::history::{HistoryChange, HistoryEntry};
 use agency_proto::OrgDefinition;
 use std::collections::BTreeSet;
 
@@ -17,8 +18,11 @@ use std::collections::BTreeSet;
 pub(crate) const VERSIONS_CONSIDERED: u64 = 200;
 pub(crate) const WITHIN_HOURS: i64 = 24;
 
-/// The most changes a notice names; the rest are counted.
+/// The most changes a notice names beside those that lead; the rest are counted.
 const MOST_NAMED: usize = 3;
+/// The most octets of changes a notice names: what every push carries beside its title and the facts it is opened
+/// with. What leads comes first, so it is what a notice of more than that keeps.
+const MOST_OCTETS: usize = 750;
 
 /// The hour a version was signed in, as the key of a group: `2026-12-06T09`.
 fn hour_of(at: &str) -> Option<&str> {
@@ -32,16 +36,44 @@ fn is_removal(changes: &[String]) -> bool {
     changes.iter().any(|one| one.starts_with("remove "))
 }
 
-/// The first changes in words, and how many more there are.
-fn what(changes: &[String]) -> String {
-    let named: Vec<&str> = changes
+/// Each change that leads ("What the owner is told") by name, then the first of the rest, as far as `MOST_OCTETS`
+/// holds them, and how many more there are. `details` are the changes as fields, in the order of the words.
+fn what(changes: &[String], details: &[HistoryChange]) -> String {
+    let (mut led, rest): (Vec<_>, Vec<_>) = changes
         .iter()
-        .take(MOST_NAMED)
-        .map(String::as_str)
-        .collect();
-    let mut words = named.join("; ");
-    if changes.len() > MOST_NAMED {
-        words.push_str(&format!("; and {} more", changes.len() - MOST_NAMED));
+        .enumerate()
+        .map(|(index, words)| {
+            let place = details
+                .get(index)
+                .map_or(AFTER_THE_LEADING, |fields| place_in_a_list(words, fields));
+            (place, words.as_str())
+        })
+        .partition(|(place, _)| *place < AFTER_THE_LEADING);
+    led.sort_by_key(|(place, _)| *place);
+    let ordered = led.into_iter().chain(rest.into_iter().take(MOST_NAMED));
+    let mut words = String::new();
+    let mut named = 0;
+    for (_, one) in ordered {
+        let joint = if named == 0 { "" } else { "; " };
+        if named > 0 && words.len() + joint.len() + one.len() > MOST_OCTETS {
+            break;
+        }
+        words.push_str(joint);
+        words.push_str(one);
+        named += 1;
+    }
+    // A first change longer than a push carries is cut, at a character.
+    if words.len() > MOST_OCTETS {
+        let mut end = MOST_OCTETS - '\u{2026}'.len_utf8();
+        while !words.is_char_boundary(end) {
+            end -= 1;
+        }
+        words.truncate(end);
+        words.push('\u{2026}');
+    }
+    let counted = changes.len() - named;
+    if counted > 0 {
+        words.push_str(&format!("; and {counted} more"));
     }
     words
 }
@@ -79,7 +111,12 @@ fn candidate(
                 unit: unit.clone(),
                 agent: agent.clone(),
                 label: (!is_hidden).then(|| label_of(definition, agent)).flatten(),
-                what: (!is_hidden && !entry.changes.is_empty()).then(|| what(&entry.changes)),
+                what: (!is_hidden && !entry.changes.is_empty()).then(|| {
+                    what(
+                        &entry.changes,
+                        entry.change_details.as_deref().unwrap_or_default(),
+                    )
+                }),
                 is_removal,
             },
             badge: 0,
@@ -114,6 +151,8 @@ pub(crate) fn unit_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Candid
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::change_words::UNNAMED_WORDS;
+    use agency_proto::history::{ChangeKind, ChangeSubject};
 
     fn words(items: &[&str]) -> Vec<String> {
         items.iter().map(|one| (*one).to_owned()).collect()
@@ -136,11 +175,66 @@ mod tests {
 
     #[test]
     fn the_first_three_changes_are_named_and_the_rest_counted() {
-        assert_eq!(what(&words(&["a", "b", "c"])), "a; b; c");
-        assert_eq!(what(&words(&["a", "b", "c", "d"])), "a; b; c; and 1 more");
+        assert_eq!(what(&words(&["a", "b", "c"]), &[]), "a; b; c");
         assert_eq!(
-            what(&words(&["a", "b", "c", "d", "e", "f"])),
+            what(&words(&["a", "b", "c", "d"]), &[]),
+            "a; b; c; and 1 more"
+        );
+        assert_eq!(
+            what(&words(&["a", "b", "c", "d", "e", "f"]), &[]),
             "a; b; c; and 3 more"
         );
+    }
+
+    #[test]
+    fn what_leads_is_named_however_many_other_changes_stand_before_it() {
+        let of = |kind, about| HistoryChange::new(kind, about);
+        let plain = of(ChangeKind::Changed, ChangeSubject::Department);
+        let changes = words(&[
+            "a",
+            "b",
+            "c",
+            "d",
+            "remove agent x",
+            "change the node",
+            UNNAMED_WORDS,
+        ]);
+        let mut details = vec![plain; 4];
+        details.push(of(ChangeKind::Removed, ChangeSubject::Agent));
+        details.push(of(ChangeKind::Changed, ChangeSubject::Node));
+        details.push(of(ChangeKind::Changed, ChangeSubject::Org));
+        assert_eq!(
+            what(&changes, &details),
+            format!("{UNNAMED_WORDS}; change the node; remove agent x; a; b; c; and 1 more")
+        );
+    }
+
+    #[test]
+    fn a_notice_holds_what_a_push_carries_and_counts_the_rest() {
+        let removed = HistoryChange::new(ChangeKind::Removed, ChangeSubject::Agent);
+        let long = "x".repeat(MOST_OCTETS / 2 - 1);
+        let changes = vec![long.clone(), long.clone(), long.clone()];
+        let details = vec![removed; 3];
+        assert_eq!(
+            what(&changes, &details),
+            format!("{long}; {long}; and 1 more")
+        );
+        // Three octets a character, so that the cut falls between two.
+        let one = "あ".repeat(MOST_OCTETS);
+        let said = what(std::slice::from_ref(&one), &details);
+        assert!(
+            said.len() <= MOST_OCTETS && said.ends_with('\u{2026}'),
+            "{said}"
+        );
+        assert!(said.trim_end_matches('\u{2026}').chars().all(|c| c == 'あ'));
+    }
+
+    #[test]
+    fn a_change_too_long_for_a_push_is_cut_at_the_last_character_that_fits() {
+        let cut = |one: String| what(std::slice::from_ref(&one), &[]);
+        let kept = |count: usize| "あ".repeat(count) + "\u{2026}";
+        assert_eq!(cut("あ".repeat(MOST_OCTETS)), kept(249));
+        let offset = "a".to_owned() + &"あ".repeat(MOST_OCTETS);
+        assert_eq!(cut(offset), "a".to_owned() + &kept(248));
     }
 }

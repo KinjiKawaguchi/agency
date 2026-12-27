@@ -112,6 +112,18 @@ fn every_notice() -> Vec<Notice> {
         .collect()
 }
 
+#[test]
+fn a_unit_notice_names_its_changes_past_the_length_of_a_title() {
+    let what = "w".repeat(TEXT_CHARS * 3);
+    let unit = every_kind(Some(&what))
+        .into_iter()
+        .find(|one| matches!(one.kind, NoticeKind::Unit { .. }))
+        .unwrap();
+    let body = payload(&unit)["body"].as_str().unwrap().to_owned();
+    assert!(body.starts_with(&what), "{body}");
+    assert!(body.ends_with("to undo it."), "{body}");
+}
+
 #[tokio::test]
 async fn every_kind_of_notice_is_sent_as_a_body_of_one_length() {
     let (url, seen) = stand_in().await;
