@@ -82,6 +82,9 @@ export const nav = {
   label: 'Main menu',
   fold: 'Fold the menu',
   unfold: 'Open the menu',
+  /** The last row under an entry: it brings more of what waits there, in place. */
+  rest: (count: number) => `${count} more`,
+  fewer: 'Show fewer',
   desk: 'Inbox',
   org: 'Units',
   organization: 'Organization',

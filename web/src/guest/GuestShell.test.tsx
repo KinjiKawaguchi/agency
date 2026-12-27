@@ -17,7 +17,12 @@ const BOBS = 'Which sample should the next run use?'
 /** A title or a phrase may be on the page more than once (a card and its list). */
 const shown = (text: string | RegExp) => screen.findAllByText(text)
 
-const labels = (menu: HTMLElement): (string | null)[] => within(menu).getAllByRole('link').map((link) => link.textContent?.replace(/\d+$/, '') ?? null)
+/** The words of the entries, without the rows of what waits under them. */
+const labels = (menu: HTMLElement): (string | null)[] =>
+  within(menu)
+    .getAllByRole('link')
+    .filter((link) => link.closest('[data-slot=sidebar-menu-sub]') === null)
+    .map((link) => link.textContent?.replace(/\d+$/, '') ?? null)
 
 /** A node whose team also has a request addressed to someone else, which a guest must not be given. */
 function guestNode() {
