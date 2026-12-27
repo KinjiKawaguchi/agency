@@ -34,7 +34,7 @@ for (const theme of ['light', 'dark'] as const) {
       await screenshot(page, { path: `${DIRECTORY}/guest-desk-${theme}-${viewport.name}.png`, animations: 'disabled' })
       await menu.getByRole('link', { name: /^Settings/ }).click()
       await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
-      await expect(page.getByRole('heading', { name: /Home nodes/ })).toHaveCount(0)
+      await expect(page.getByRole('list', { name: /Home nodes/ })).toHaveCount(0)
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/guest-devices-${theme}-${viewport.name}.png`, animations: 'disabled' })
     })

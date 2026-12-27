@@ -13,7 +13,7 @@ import { createTestNode } from '@/test/testDevice'
 import type { SettingsContext } from '../../model/row'
 import { browsersRow } from './browsers'
 import { membersRow } from './members'
-import { nodeRow } from './node'
+import { nodeRow } from '../node/nodeRow'
 import { speedRow } from './speed'
 
 type Node = ReturnType<typeof createTestNode>
@@ -105,25 +105,23 @@ describe('the home node row', () => {
     expect(text().textContent).toBe('')
   })
 
-  it('opens with the version as the node gave it, or as could not be read, and the state apart from it', async () => {
+  it('opens with the version as the node gave it, or as could not be read, and the home node in use either way', async () => {
     const node = createTestNode()
     const about = await answerOf(node, '/api/about')
     const shown = show(node, () => undefined, <Detail context={context} />)
-    const version = (await screen.findByText('Version')).nextElementSibling as HTMLElement
-    await waitFor(() => expect(version).toHaveTextContent(about.node))
+    expect(await screen.findByText(`v${about.node}`)).toBeInTheDocument()
     shown.unmount()
     show(node, (request) => (isAbout(request) ? failure(503) : undefined), <Detail context={context} />)
-    const failedVersion = (await screen.findByText('Version')).nextElementSibling as HTMLElement
-    await waitFor(() => expect(failedVersion).toHaveTextContent(UNREADABLE))
-    expect((screen.getByText('State').nextElementSibling as HTMLElement).textContent).toBe('Connected')
+    expect(await screen.findByText('Its version could not be read')).toBeInTheDocument()
+    expect(screen.getByText('In use')).toBeInTheDocument()
   })
 
   it('draws a bar, and not a failure, for a fact the node has not yet answered', async () => {
     show(createTestNode(), (request) => (isAbout(request) ? hang() : undefined), <Detail context={context} />)
-    const version = (await screen.findByText('Version')).nextElementSibling as HTMLElement
+    const facts = (await screen.findByText('In use')).closest('li')?.querySelector('.settings-node-facts') as HTMLElement
     await settle()
-    expect(version.textContent).toBe('')
-    expect(version.firstElementChild).not.toBeNull()
+    expect(facts.textContent).toBe('')
+    expect(facts.querySelector('.skeleton')).not.toBeNull()
   })
 
   it('says the state could not be read when only that read failed, and a bar while it is read', async () => {
@@ -141,7 +139,7 @@ describe('the home node row', () => {
     const readAgain = await screen.findByRole('button', { name: 'Read again' })
     isDown = false
     await userEvent.click(readAgain)
-    expect(await screen.findByText('Version')).toBeInTheDocument()
+    expect(await screen.findByText('In use')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

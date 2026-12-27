@@ -26,4 +26,5 @@
   .settings-fold { transition: none; }
 }
 
-.settings-rows { margin: 0; padding: 0; list-style: none; }
+/* The lines of a list on a page stand apart by space; only the settings' own list of rows has rules. */
+.settings-section .settings-rows { margin: 0; padding: 0; border: 0; list-style: none; }
