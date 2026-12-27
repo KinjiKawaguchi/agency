@@ -38,6 +38,7 @@ function Detail() {
 
 export const recoveryKeyRow: SettingsRow = {
   id: 'recoveryKey',
+  icon: 'shield',
   group: 'security',
   title: (t) => t.settingsScreen.rows.recoveryKey,
   about: (t) => t.settingsScreen.about.recoveryKey,

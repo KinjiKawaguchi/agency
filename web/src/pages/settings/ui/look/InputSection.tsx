@@ -52,7 +52,7 @@ export function InputSection() {
   const isOn = recognition !== undefined && !settings.isOff
   const sendsAway = useSendsAway(recognition, language, isOn)
   return (
-    <Section title={t.settingsLook.input}>
+    <Section title={t.settingsLook.input} icon="mic">
       <SwitchRow label={text.use} note={recognition === undefined ? text.unavailable : undefined} checked={isOn} disabled={recognition === undefined} onChange={(next) => setOff(!next)} />
       <Fold isOpen={isOn}>
         <Nested>

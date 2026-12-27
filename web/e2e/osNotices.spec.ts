@@ -35,12 +35,16 @@ async function confirmInTerminal(request: APIRequestContext, page: Page): Promis
   expect((await request.post(`/__mock/device-add?code=${code}`)).status()).toBe(204)
 }
 
-test('turns on from the devices screen, and is still on after a reload', async ({ page }) => {
+test('turns on in the settings, and is still on after a reload', async ({ page }) => {
   await page.goto('/settings?item=notices')
-  await page.getByRole('button', { name: 'Turn on notifications' }).click()
-  await expect(page.getByRole('button', { name: 'Turn off notifications' })).toBeVisible()
+  const button = page.getByRole('switch', { name: 'Get notifications in this browser' })
+  await expect(button).not.toBeChecked()
+  await button.click()
+  await expect(button).toBeChecked()
+  // The mock node has no Web Push, so only the open page tells what is new.
+  await expect(page.getByText('They come only while Agency is open.')).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Turn off notifications' })).toBeVisible()
+  await expect(button).toBeChecked()
 })
 
 test('shows a notification of the browser for what is new while the page is hidden, and opens it when clicked', async ({ page, request, browser }) => {
@@ -92,12 +96,11 @@ for (const view of [
     mkdirSync('e2e-screenshots', { recursive: true })
     await page.setViewportSize({ width: view.width, height: view.height })
     await page.goto(`/settings?item=notices&theme=${view.theme}`)
-    const card = page.locator('section[aria-labelledby="os-notices"]')
-    await expect(card).toBeVisible()
-    await screenshot(card, { path: `e2e-screenshots/os-notices-off-${view.theme}-${view.name}.png`, animations: 'disabled' })
-    await page.getByRole('button', { name: 'Turn on notifications' }).click()
-    await expect(page.getByRole('button', { name: 'Turn off notifications' })).toBeVisible()
-    await screenshot(card, { path: `e2e-screenshots/os-notices-on-${view.theme}-${view.name}.png`, animations: 'disabled' })
-    await screenshot(page, { path: `e2e-screenshots/devices-with-notices-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
+    const button = page.getByRole('switch', { name: 'Get notifications in this browser' })
+    await expect(button).not.toBeChecked()
+    await screenshot(page, { path: `e2e-screenshots/os-notices-off-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
+    await button.click()
+    await expect(button).toBeChecked()
+    await screenshot(page, { path: `e2e-screenshots/os-notices-on-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
   })
 }

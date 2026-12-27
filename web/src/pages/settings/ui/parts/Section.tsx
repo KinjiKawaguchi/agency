@@ -1,12 +1,19 @@
 import { useId, type ReactNode } from 'react'
+import { Icon } from '@/icons/Icon'
+import type { IconName } from '@/icons/names'
 import './section.css'
 
-/** A part of a page of the settings: its heading, and the lines under it. */
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+/** A part of a page of the settings: its heading, and the lines under it. The first of a page has none where the page's own name says what it is. Every heading has an icon before its words. */
+export function Section({ title, icon, children }: { children: ReactNode } & ({ title: string; icon: IconName } | { title?: never; icon?: never })) {
   const id = useId()
   return (
-    <section className="settings-section" aria-labelledby={id}>
-      <h3 id={id}>{title}</h3>
+    <section className="settings-section" aria-labelledby={title === undefined ? undefined : id}>
+      {title === undefined ? null : (
+        <h3 id={id}>
+          <Icon name={icon} />
+          {title}
+        </h3>
+      )}
       {children}
     </section>
   )

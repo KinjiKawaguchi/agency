@@ -59,6 +59,8 @@
   background: var(--accent-soft);
 }
 
+.settings-row > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
+
 .settings-value {
   display: inline-flex;
   flex: none;
@@ -81,6 +83,9 @@
   margin: 0 0 4px;
   font-size: 22px;
 }
+
+#settings-detail-title { display: flex; align-items: flex-start; gap: 8px; }
+#settings-detail-title > .icon { flex: none; width: 24px; height: 24px; margin-top: 4px; }
 
 .settings-back {
   align-self: flex-start;

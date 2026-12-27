@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import type { Messages } from '@/i18n/en'
+import type { IconName } from '@/icons/names'
 import type { WebPushControl } from '@/pwa/useWebPush'
 
 export type GroupId = 'account' | 'security' | 'connections' | 'org' | 'notices' | 'look'
@@ -21,11 +22,13 @@ export type Offer = 'yes' | 'no' | 'loading'
  */
 export interface SettingsRow {
   id: string
+  /** Stands before its name, in the list and over the open page. */
+  icon: IconName
   group: GroupId
   title: (t: Messages) => string
   /** The one line under the heading of the open row; a row that has nothing to say beyond its heading has none. */
   about?: (t: Messages) => string
-  /** A mark before the title in the list, a decoration (the account's face): it says nothing a screen reader would miss. */
+  /** What stands before the title in the list instead of the icon, a decoration (the account's face): it says nothing a screen reader would miss. */
   Lead?: ComponentType
   /** A hook: whether the viewer has the row. */
   useOffer: (context: SettingsContext) => Offer

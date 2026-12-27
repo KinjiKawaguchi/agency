@@ -37,7 +37,7 @@ export function DisplaySection() {
   const isTrying = useIsTrying()
   const text = t.settingsLook
   return (
-    <Section title={text.display}>
+    <Section title={text.display} icon="display">
       <ChoiceRow label={text.theme} options={THEMES.map((value) => ({ value, word: text.themes[value] }))} value={theme} onChange={setTheme} />
       <ChoiceRow label={t.settings.language} options={LOCALES.map((value) => ({ value, word: LOCALE_NAMES[value] }))} value={locale} onChange={setLocale} />
       {isTrying ? <ChoiceTrial /> : null}

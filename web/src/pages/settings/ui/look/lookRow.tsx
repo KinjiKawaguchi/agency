@@ -26,6 +26,7 @@ function Detail() {
 
 export const lookRow: SettingsRow = {
   id: 'look',
+  icon: 'display',
   group: 'look',
   title: (t) => t.settingsLook.title,
   useOffer: alwaysOffered,
