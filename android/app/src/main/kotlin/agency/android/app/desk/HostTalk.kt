@@ -16,6 +16,8 @@ internal data class HostTalkState(
     val visible: Boolean = false, val session: TalkSessionRead? = null,
     val selected: ConversationKey? = null, val readMarks: ReadMarkGate = ReadMarkGate(),
     val denied: Boolean = false, val refresh: Long = 0,
+    /** Counts the times the app came to the front again: the open conversation is then read again. */
+    val returns: Long = 0,
 ) {
     /** The conversations, once opened: never a stand-in while they are being opened or failed. */
     val client: Conversations? get() = (session as? Reading.Complete)?.value
@@ -66,6 +68,7 @@ internal class HostTalk(private val scope: CoroutineScope, val io: CoroutineDisp
     }
 
     fun refresh() { mutable.value = state.value.copy(refresh = state.value.refresh + 1) }
+    fun returned() { mutable.value = state.value.copy(returns = state.value.returns + 1) }
 
     fun select(key: ConversationKey?) {
         navigating()

@@ -15,7 +15,9 @@ internal fun nodeSettingsRow(state: HostState, words: SettingsWords): SettingsRo
     val facts = state.nodeFacts ?: return null
     val address = state.address?.let(::hostOf) ?: return null
     val connected: Reading<String, Nothing> = when (state.read) {
-        is Reading.Complete -> Reading.Complete(words.text("values.connected"))
+        // A whole answer that a later read failed to replace says nothing of the node now.
+        is Reading.Complete -> if (state.read.refreshFailed == null) Reading.Complete(words.text("values.connected"))
+            else Reading.Unreadable(emptyList())
         Reading.Loading -> Reading.Loading
         is Reading.Partial, is Reading.Unreadable -> Reading.Unreadable(emptyList())
     }

@@ -53,6 +53,11 @@ const approvalWords = {
     'root.custody.hardware': 'ハードウェア', 'root.custody.browser': 'ブラウザのプロファイル', 'root.custody.file': 'ファイル',
   },
 }
+// The button of a decision that waits for the sign-in, which the web has none of (a browser reloads the page): the iPhone app's words.
+const signInWords = {
+  en: { 'decided.signInAgain': 'Sign in again' },
+  ja: { 'decided.signInAgain': 'サインインし直す' },
+}
 // Fixed UI words follow the glossary; request content and wire identifiers are not catalogs.
 const checkEnglishWorkWords = (value, name) => assert(
   !/\b(?:tickets?|epics?|sub[- ]?tickets?)\b/i.test(value),
@@ -105,6 +110,7 @@ for (const locale of ['en', 'ja']) {
     ...rootWords,
     ...heldWords,
     ...Object.entries(approvalWords[locale]),
+    ...Object.entries(signInWords[locale]),
     ['time.unknown', time.unknown],
     ['explanation.mockBy', inbox.explanation.mock('{author}')],
     ['decided.refusedNoReason', refusedNoReason + (locale === 'ja' ? '。' : '.')],

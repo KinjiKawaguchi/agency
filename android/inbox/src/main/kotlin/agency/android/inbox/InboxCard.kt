@@ -13,12 +13,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun InboxCard(entry: InboxEntry, ui: InboxListState, words: InboxWords, wide: Boolean, manyOrgs: Boolean, onOpen: (InboxEntry) -> Unit) {
+internal fun InboxCard(entry: InboxEntry, ui: InboxListState, words: InboxWords, wide: Boolean, manyOrgs: Boolean, modifier: Modifier = Modifier,
+    onOpen: (InboxEntry) -> Unit) {
     val unread = ui.seen.unread(entry)
     val query = ui.conditions.query
     val whenRead = inboxTime(entry.lastAt)
     val border = if (ui.selected == entry.key) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outlineVariant
-    OutlinedCard(onClick = { onOpen(entry) }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, border),
+    OutlinedCard(onClick = { onOpen(entry) }, modifier = modifier.fillMaxWidth(), border = BorderStroke(1.dp, border),
         colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val place = if (entry.teamLabel == null) entry.orgLabel else if (manyOrgs) "${entry.orgLabel} / ${entry.teamLabel}" else entry.teamLabel
