@@ -8,7 +8,7 @@ import { UnitTree } from './UnitTree'
 import type { AgentStates } from './useAgentStates'
 
 // The talk bubble reads the node, which a tree drawn alone has none of; the page test has it.
-vi.mock('../talk/TalkTo', () => ({ TalkToOrgAgent: () => null }))
+vi.mock('@/features/talk-to', () => ({ TalkToOrgAgent: () => null }))
 
 type ChartUnit = OrgChart['units'][number]
 const unit = (id: string, parent?: string): ChartUnit => ({ id, label: `Unit ${id}`, ...(parent === undefined ? {} : { parent }), holds: { people: 0, agents: 0 } })

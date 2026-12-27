@@ -6,7 +6,7 @@ import { conversationQuery, conversationsQuery } from '../api/queries'
 import { completeOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
 import { useReadParts } from '../reading/useReadParts'
-import { useTalkAccess } from '../talk/useTalkAccess'
+import { useTalkAccess } from '@/entities/conversation'
 import { conversationsEnded, conversationsToRead, type WantedConversation } from './readings'
 
 /** How soon the conversations awaiting a reply are read again, and how often the list that says which they are. The Talk page reads its own the same way. */

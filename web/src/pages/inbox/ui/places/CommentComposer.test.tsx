@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { sampleTeamView } from '@/api/teamview'
 import { I18nProvider } from '@/i18n'
 import { teamOf } from '@/test/views'
-import type { Draft } from '@/features/draft'
+import type { Draft } from '@/entities/draft'
 import { openItems } from '@/entities/request'
 import { CommentComposer } from './CommentComposer'
 

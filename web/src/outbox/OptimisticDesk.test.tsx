@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
-import { loadDrafts, draftOf } from '@/features/draft'
+import { loadDrafts, draftOf } from '@/entities/draft'
 import type { createMockNode } from '../mock/node'
 import { pile } from '../test/pile'
 import { refreshQueries, renderApp } from '../test/render'

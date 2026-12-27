@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
-import { useSpokenCursor, type SpokenCursor } from '@/talk/voice/useSpokenCursor'
+import { useSpokenCursor, type SpokenCursor } from '@/shared/voice'
 
-const FieldMic = lazy(() => import('@/talk/voice/FieldMic'))
+const FieldMic = lazy(() => import('@/entities/voice-field'))
 
 export interface InboxVoice extends SpokenCursor {
   /** Talk's microphone, loaded with the box; nothing where the browser has no speech recognition. */
