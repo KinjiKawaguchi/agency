@@ -204,7 +204,7 @@ fn what_the_root_sets_is_added_changed_and_removed() {
     assert_eq!(
         fields(&again, &cleared),
         [
-            said("replace the recovery key", one(Removed, About::RecoveryKey)),
+            said("remove the recovery key", one(Removed, About::RecoveryKey)),
             said(
                 "remove the sequencer key",
                 one(Removed, About::SequencerKey)
@@ -222,27 +222,24 @@ fn a_new_root_names_who_it_is_and_a_revoked_key_is_a_removal() {
         body.root.account = id("bob");
         body.revoked = vec![key(1)];
     });
-    assert_eq!(
-        fields(&before, &after),
-        [
-            said("move the root to a new key", one(Changed, About::Root)),
-            said(
-                "make bob the root",
-                one(Changed, About::Root)
-                    .with_member(id("bob"))
-                    .with_name("Bob")
-            ),
-            said(
-                "make bob the org's head",
-                one(Changed, About::Org).with_name("Acme")
-            ),
-            said("revoke 1 key(s)", one(Removed, About::RevokedKeys)),
-        ]
+    let all = fields(&before, &after);
+    assert_fields_of(
+        &all,
+        "move the root to a new key",
+        one(Changed, About::Root),
     );
+    assert_fields_of(
+        &all,
+        "make bob the root",
+        one(Changed, About::Root)
+            .with_member(id("bob"))
+            .with_name("Bob"),
+    );
+    assert_fields_of(&all, "revoke 1 key(s)", one(Removed, About::RevokedKeys));
 }
 
 #[test]
-fn the_org_its_units_and_their_budgets_and_heads() {
+fn the_org_its_units_and_their_budgets() {
     let before = before();
     let set = next(&before, |body| {
         body.label = "Acme Inc".into();
@@ -253,7 +250,6 @@ fn the_org_its_units_and_their_budgets_and_heads() {
             .filter(|one| one.id == id("app"))
         {
             unit.weekly_budget_usd = Some(50);
-            unit.head = Some(id("lead"));
         }
     });
     let again = next(&set, |body| {
@@ -293,11 +289,6 @@ fn the_org_its_units_and_their_budgets_and_heads() {
         &all,
         "set a weekly budget of 50 USD for unit app",
         budget(Added),
-    );
-    assert_fields_of(
-        &all,
-        "make lead the head of team app",
-        one(Changed, About::Team).with_id("app").with_name("App"),
     );
     assert_fields_of(
         &fields(&set, &again),

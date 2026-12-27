@@ -20,15 +20,16 @@ pub(super) fn root_changes(
         );
     }
     if old.recovery != new.recovery {
-        let words = if old.recovery.is_none() {
-            "add a recovery key"
-        } else {
-            "replace the recovery key"
-        };
-        let fields = match (&old.recovery, &new.recovery) {
-            (None, _) => added(ChangeSubject::RecoveryKey),
-            (Some(_), None) => removed(ChangeSubject::RecoveryKey),
-            (Some(_), Some(_)) => changed(ChangeSubject::RecoveryKey),
+        let (fields, words) = match (&old.recovery, &new.recovery) {
+            (None, _) => (added(ChangeSubject::RecoveryKey), "add a recovery key"),
+            (Some(_), None) => (
+                removed(ChangeSubject::RecoveryKey),
+                "remove the recovery key",
+            ),
+            (Some(_), Some(_)) => (
+                changed(ChangeSubject::RecoveryKey),
+                "replace the recovery key",
+            ),
         };
         say(fields, words.into());
     }

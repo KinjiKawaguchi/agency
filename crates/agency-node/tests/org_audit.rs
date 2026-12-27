@@ -5,9 +5,7 @@ mod common;
 use agency_core::audit::{org_history, SignatureCheck};
 use agency_core::{orgs, seats};
 use agency_proto::clock::Duration;
-use agency_proto::history::{
-    ChangeKind, ChangeSubject, HistoryChange, HistorySigner, SignerKey,
-};
+use agency_proto::history::{ChangeKind, ChangeSubject, HistoryChange, HistorySigner, SignerKey};
 use agency_proto::org::{Root, SignedOrg};
 use agency_proto::seat::Seat;
 use agency_proto::{AccountKey, Kind, OrgDefinition, Person, Signed};

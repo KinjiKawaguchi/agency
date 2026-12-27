@@ -37,7 +37,7 @@ pub enum ChangeKind {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum ChangeSubject {
-    /// The org itself: its name, its head, its shape, and a change no other subject names.
+    /// The org itself: its name, who heads it, its shape, and a change no other subject names.
     Org,
     /// The root: its key, the account that holds it, and a recovery of it.
     Root,

@@ -740,6 +740,18 @@ mod tests {
             ],
             "{said:?}"
         );
+        let named = |about| HistoryChange::new(agency_proto::history::ChangeKind::Changed, about);
+        let fields: Vec<_> = every_change_with_fields(&before, &after)
+            .into_iter()
+            .map(|(_, fields)| fields)
+            .collect();
+        assert_eq!(
+            fields[1..],
+            [
+                named(ChangeSubject::Team).with_id("app").with_name("App"),
+                named(ChangeSubject::Org).with_name("Acme"),
+            ]
+        );
     }
 
     /// A team that goes to a node, or is added on one, is said with its node: a held change tells the owner where the work
