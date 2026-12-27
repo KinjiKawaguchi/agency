@@ -1,6 +1,6 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import type { ReactElement } from 'react'
-import { lastAtOf, openItems } from '../desk/items'
+import { lastAtOf, openItems } from '../entities/request'
 import { compareNewestFirst } from '../i18n/instant'
 import { useCapability } from '../reading/useCapability'
 import { useTalkAccess } from '../talk/useTalkAccess'

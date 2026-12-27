@@ -1,6 +1,6 @@
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect, useRouterState, type RouterHistory } from '@tanstack/react-router'
 import { stateOfStep, useSteps, type StepOptions } from '../shared/lib/steps'
-import { DeskPage } from '../desk/DeskPage'
+import { DeskPage } from '@/pages/inbox'
 import { AddDeviceNotice } from '../device/AddDeviceNotice'
 import { isGuestPage, useStanding } from '../guest/useStanding'
 import { Notices } from '../notifications/Notices'

@@ -1,4 +1,4 @@
-import { setConfirmBefore, useConfirmBefore } from '@/desk/confirmBefore'
+import { setConfirmBefore, useConfirmBefore } from '@/features/confirm-before'
 import { useI18n } from '@/i18n'
 import { Info } from '@/shared/ui/info'
 import { SwitchRow } from '@/shared/ui/switch-row'

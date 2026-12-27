@@ -6,15 +6,15 @@ import { Markdown } from '../markdown/Markdown'
 // Initial-script panes use their existing classes instead of adding pane-scroll to that script.
 // Keep the CSS aliases tied to the elements they style, including each inbox item variant.
 const MARKUP = [
-  ['desk-pile', 'desk/DeskPage.tsx', 'div'],
-  ['inbox-item', 'desk/inbox/InboxItem.tsx', 'article'],
-  ['inbox-item', 'desk/inbox/SignDetail.tsx', 'article'],
-  ['inbox-item', 'desk/inbox/InboxSkeleton.tsx', 'div'],
-  ['inbox-act', 'desk/inbox/InboxItem.tsx', 'div'],
-  ['inbox-others', 'desk/inbox/InboxItem.tsx', 'p'],
-  ['inbox-cmd', 'desk/inbox/SignDetail.tsx', 'div'],
-  ['inbox-sheet', 'desk/inbox/DecideSheet.tsx', 'div'],
-  ['inbox-exp-scroll', 'desk/inbox/explanation/PartViews.tsx', 'div'],
+  ['desk-pile', 'pages/inbox/ui/DeskPage.tsx', 'div'],
+  ['inbox-item', 'pages/inbox/ui/InboxItem.tsx', 'article'],
+  ['inbox-item', 'pages/inbox/ui/SignDetail.tsx', 'article'],
+  ['inbox-item', 'pages/inbox/ui/InboxSkeleton.tsx', 'div'],
+  ['inbox-act', 'pages/inbox/ui/InboxItem.tsx', 'div'],
+  ['inbox-others', 'pages/inbox/ui/InboxItem.tsx', 'p'],
+  ['inbox-cmd', 'pages/inbox/ui/SignDetail.tsx', 'div'],
+  ['inbox-sheet', 'shared/sheet/DecideSheet.tsx', 'div'],
+  ['inbox-exp-scroll', 'entities/explanation/ui/PartViews.tsx', 'div'],
 ] as const
 const MARKDOWN = ['.md pre', '.md-table'] as const
 const source = (file: string): string => readFileSync(join(process.cwd(), 'src', file), 'utf8')

@@ -1,4 +1,4 @@
-import { DecideSheet } from '../../desk/inbox/DecideSheet'
+import { DecideSheet } from '@/shared/sheet'
 import { useI18n } from '../../i18n'
 import { IconButton } from '../../icons/IconButton'
 import '../../i18n/areas/talkRefusal'
