@@ -89,6 +89,7 @@ export const nav = {
   org: 'Units',
   organization: 'Organization',
   settings: 'Settings',
+  latency: 'Latency',
   tickets: 'Tasks',
   talk: 'Talk',
 } as const

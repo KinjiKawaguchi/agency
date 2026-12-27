@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
-import { setTrying, useIsTrying, useTrial } from './trials'
+import { setLatencyShown, setTrying, useIsLatencyShown, useIsTrying, useTrial } from './trials'
 
 const trial = () => renderHook(() => ({ ...useTrial('choice'), isTrying: useIsTrying() })).result
 
@@ -39,6 +39,17 @@ describe('trials', () => {
     expect(result.current).toMatchObject({ look: 'thumb', isTrying: false })
     setTrying(false)
     for (const spy of spies) spy.mockRestore()
+  })
+
+  it('shows the way to the latency only while the developer features are on, and forgets it when they go off', () => {
+    const { result } = renderHook(useIsLatencyShown)
+    act(() => setLatencyShown(true))
+    expect(result.current).toBe(false)
+    act(() => setTrying(true))
+    expect(result.current).toBe(true)
+    act(() => setTrying(false))
+    act(() => setTrying(true))
+    expect(result.current).toBe(false)
   })
 
   it('shows the first look for one that is no longer tried', () => {

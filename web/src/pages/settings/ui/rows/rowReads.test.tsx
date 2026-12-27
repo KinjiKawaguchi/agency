@@ -14,7 +14,6 @@ import type { SettingsContext } from '../../model/row'
 import { signersRow } from '../signers/signersRow'
 import { membersRow } from './members'
 import { nodeRow } from '../node/nodeRow'
-import { speedRow } from './speed'
 
 type Node = ReturnType<typeof createTestNode>
 type Answer = (request: Request) => Response | Promise<Response> | undefined
@@ -165,51 +164,5 @@ describe('the members row', () => {
     show(createTestNode({ members: true }), (request) => (isAnyMembers(request) ? hang() : undefined), <Value context={context} />)
     await settle()
     expect(text().textContent).toBe('')
-  })
-})
-
-describe('the node response speed row', () => {
-  const isMetrics = (request: Request) => pathOf(request) === '/api/metrics'
-  const Value = speedRow.Value
-  const Offer = ({ isMember = true }: { isMember?: boolean }) => <p>{speedRow.useOffer({ ...context, isMember })}</p>
-
-  it('says the median of the node’s own reads as the bucket the node gave', async () => {
-    show(createTestNode({ metrics: 'usual' }), () => undefined, <Value context={context} />)
-    await waitFor(() => expect(text()).toHaveTextContent(/\d/))
-    expect(text()).not.toHaveTextContent('Not measured')
-  })
-
-  it('says not measured for a node that has measured nothing yet', async () => {
-    show(createTestNode({ metrics: 'empty' }), () => undefined, <Value context={context} />)
-    await waitFor(() => expect(text()).toHaveTextContent('Not measured'))
-  })
-
-  it('says it could not be read when the node failed, and draws a bar while it is read', async () => {
-    const failed = show(createTestNode({ metrics: 'usual' }), (request) => (isMetrics(request) ? failure(503) : undefined), <Value context={context} />)
-    await waitFor(() => expect(text()).toHaveTextContent(UNREADABLE))
-    failed.unmount()
-    show(createTestNode({ metrics: 'usual' }), (request) => (isMetrics(request) ? hang() : undefined), <Value context={context} />)
-    await settle()
-    expect(text().textContent).toBe('')
-  })
-
-  it('is offered once the node has measured, and when it failed to answer (that is not a refusal)', async () => {
-    const answered = show(createTestNode({ metrics: 'usual' }), () => undefined, <Offer />)
-    await waitFor(() => expect(text()).toHaveTextContent('yes'))
-    answered.unmount()
-    show(createTestNode({ metrics: 'usual' }), (request) => (isMetrics(request) ? failure(503) : undefined), <Offer />)
-    await waitFor(() => expect(text()).toHaveTextContent('yes'))
-  })
-
-  it('is left out when the node refuses the measurements to the viewer (403) or the viewer is hosted, and is not decided while they are asked', async () => {
-    const refused = show(createTestNode({ metrics: 'usual' }), (request) => (isMetrics(request) ? failure(403) : undefined), <Offer />)
-    await waitFor(() => expect(text()).toHaveTextContent('no'))
-    refused.unmount()
-    const hosted = show(createTestNode({ metrics: 'usual' }), () => undefined, <Offer isMember={false} />)
-    await waitFor(() => expect(text()).toHaveTextContent('no'))
-    hosted.unmount()
-    show(createTestNode({ metrics: 'usual' }), (request) => (isMetrics(request) ? hang() : undefined), <Offer />)
-    await settle()
-    expect(text()).toHaveTextContent('loading')
   })
 })

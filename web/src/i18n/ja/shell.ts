@@ -82,6 +82,7 @@ export const nav: Messages['nav'] = {
   org: '単位',
   organization: '組織',
   settings: '設定',
+  latency: 'レイテンシ',
   tickets: 'タスク',
   talk: 'チャット',
 }

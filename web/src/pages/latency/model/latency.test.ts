@@ -1,7 +1,7 @@
-import sample from '../../../testdata/metrics.sample.json' with { type: 'json' }
-import { readMetrics } from '../api/metricsAnswers'
-import type { LatencySeries } from '../api/metricsApi'
-import { groupsOf, inNodeReads, percentileOf, readsOverBudget, rowOf, verdictOf } from './latency'
+import sample from '../../../../../testdata/metrics.sample.json' with { type: 'json' }
+import { readMetrics } from '@/api/metricsAnswers'
+import type { LatencySeries } from '@/api/metricsApi'
+import { groupsOf, percentileOf, rowOf, verdictOf } from './latency'
 
 const buckets = (at: Record<number, number>): number[] => Array.from({ length: 15 }, (_, index) => at[index] ?? 0)
 const series = (overrides: Partial<LatencySeries> & { buckets: number[] }): LatencySeries => ({
@@ -74,13 +74,6 @@ describe('the rows by route group', () => {
     expect(groupsOf([series({ buckets: buckets({}) })], 'serve')).toEqual([])
     expect(groupsOf(all, 'client')).toEqual([])
   })
-
-  it('puts only the in-node reads under the budget', () => {
-    const reads = inNodeReads(all)
-    expect(reads?.count).toBe(11)
-    expect(inNodeReads([all[3]!])).toBeUndefined()
-    expect(readsOverBudget(all, 100).map((row) => row.key)).toEqual(['GET /api/me'])
-  })
 })
 
 describe('the budget is a test of the p95 against a bound', () => {
@@ -100,12 +93,6 @@ describe('the budget is a test of the p95 against a bound', () => {
     expect(verdictOf({ kind: 'atMost', ms: 1 }, 1)).toEqual({ kind: 'within' })
     expect(verdictOf({ kind: 'beyond' }, 30_000)).toEqual({ kind: 'over' })
     expect(verdictOf({ kind: 'beyond' }, 40_000)).toEqual({ kind: 'undetermined' })
-  })
-
-  it('lists no read as over the budget that may be within it', () => {
-    const reads = [series({ name: 'GET /api/me', buckets: buckets({ 6: 10 }) })]
-    expect(readsOverBudget(reads, 75)).toEqual([])
-    expect(readsOverBudget(reads, 50).map((row) => row.key)).toEqual(['GET /api/me'])
   })
 
   it('reads a row of one series like the node does', () => {
