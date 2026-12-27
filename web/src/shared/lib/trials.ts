@@ -1,8 +1,8 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
 /**
- * Looks that are tried on the real screens before one of them is chosen. The first is what everybody sees. Who opens the settings once with `?trials=on` gets a switch in the settings (and
- * loses it, and the look chosen with it, with `?trials=off`); it is kept in that browser. A trial ends by a change of the code that keeps one look and takes the others and their entry here away.
+ * Looks that are tried on the real screens before one of them is chosen. The first is what everybody sees. Who turns on the developer features in the settings
+ * can choose another; both are kept in that browser, and turning them off forgets the look too. A trial ends by a change of the code that keeps one look and takes the others and their entry here away.
  */
 export const TRIALS = {
   choice: ['thumb', 'line', 'ink', 'ground', 'joined', 'apart'],
@@ -40,14 +40,11 @@ function write(key: string, value: string | null): void {
   for (const listener of listeners) listener()
 }
 
-/** Reads `?trials=` of the address the page was opened with. */
-export function readTrialsOf(search: string): void {
-  const asked = new URLSearchParams(search).get('trials')
-  if (asked === 'on') write(SWITCH_KEY, 'on')
-  if (asked === 'off') for (const key of [SWITCH_KEY, ...TRIAL_NAMES.map(keyOf)]) write(key, null)
+/** Turns the trials on or off in this browser. Off, the looks that were chosen are forgotten too. */
+export function setTrying(isOn: boolean): void {
+  if (isOn) return write(SWITCH_KEY, 'on')
+  for (const key of [SWITCH_KEY, ...TRIAL_NAMES.map(keyOf)]) write(key, null)
 }
-
-if (typeof window !== 'undefined') readTrialsOf(window.location.search)
 
 const isTrying = (): boolean => read(SWITCH_KEY) === 'on'
 

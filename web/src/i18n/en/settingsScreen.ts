@@ -16,6 +16,7 @@ export const settingsScreen = {
     look: 'Colors and language',
     voice: 'Voice input',
     recoveryKey: 'Recovery key',
+    developer: 'Developer',
   },
   /** What each row says under its heading when it is open. */
   about: {
@@ -54,11 +55,6 @@ export const settingsScreen = {
     toMake: 'To make it, run this on the root key’s node:',
     toReplace: 'To replace it, run this on the root key’s node:',
     words: 'The 24 recovery words appear only on the screen where the command runs. They are never shown here.',
-  },
-  /** Seen only by who opened the settings with `?trials=on`. */
-  trial: {
-    choice: 'Look of the choices (trial)',
-    choiceLooks: { thumb: 'White thumb', line: 'Underline', ink: 'Black thumb', ground: 'Gray ground', joined: 'Joined frame', apart: 'Separate pills' },
   },
   voice: {
     unavailable: 'This browser cannot turn speech into text.',

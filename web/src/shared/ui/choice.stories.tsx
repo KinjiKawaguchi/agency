@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { useEffect, useState } from 'react'
-import { readTrialsOf, useTrial, type LookOf } from '../lib/trials'
+import { useState } from 'react'
+import type { LookOf } from '../lib/trials'
 import { Choice } from './choice'
 
 const options = [
@@ -11,13 +11,8 @@ const options = [
 type Theme = (typeof options)[number]['value']
 
 function Sample({ disabled, look }: { disabled?: boolean; look?: LookOf<'choice'> }) {
-  const { setLook } = useTrial('choice')
-  useEffect(() => {
-    readTrialsOf('?trials=on')
-    setLook(look ?? 'thumb')
-  }, [look, setLook])
   const [value, setValue] = useState<Theme>('auto')
-  return <Choice label="配色" options={options} value={value} onChange={setValue} disabled={disabled} />
+  return <Choice label="配色" options={options} value={value} onChange={setValue} disabled={disabled} look={look} />
 }
 
 const meta = { title: 'Parts/Choice', component: Sample } satisfies Meta<typeof Sample>

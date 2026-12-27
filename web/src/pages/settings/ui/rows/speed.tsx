@@ -4,13 +4,16 @@ import { useApi } from '@/api/context'
 import { metricsQuery } from '@/api/lazyQueries/metrics'
 import { useI18n } from '@/i18n'
 import { inNodeReads } from '@/metrics/latency'
-import { NodeSpeedSection } from '@/metrics/NodeSpeedSection'
 import { useBoundText } from '@/metrics/useBound'
 import { errorOf } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
+import { lazyPage } from '@/shared/lib/lazyPage'
 import { Skeleton } from '@/shared/Skeleton'
 import type { Offer, SettingsContext, SettingsRow } from '../../model/row'
 import '@/i18n/areas/settingsScreen'
+
+/** The tables and the charts are fetched when the row is opened: the code of the settings is the part every row shares. */
+const NodeSpeedSection = lazyPage(() => import('@/metrics/NodeSpeedSection').then((section) => ({ default: section.NodeSpeedSection })))
 
 /** The period the list's value is about: the last day, as the section's first period is. */
 const PERIOD_DAYS = 1

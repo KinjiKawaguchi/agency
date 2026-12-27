@@ -18,6 +18,7 @@ export const settingsScreen: Messages['settingsScreen'] = {
     look: '配色と言語',
     voice: '声で入力',
     recoveryKey: '復旧の鍵',
+    developer: '開発者',
   },
   about: {
     members: '各組織のメンバー、そのブラウザとアプリ、まだ参加していない人、組織の鍵の署名を待つ変更を見ます。招待リンクの作成と承認は、組織の鍵を持つノードでできます。ほかの変更は、そのノードの agency で行います。',
@@ -54,10 +55,6 @@ export const settingsScreen: Messages['settingsScreen'] = {
     toMake: '作るには、組織の鍵のノードで、次を実行します。',
     toReplace: '取り替えるには、組織の鍵のノードで、次を実行します。',
     words: '24 語のリカバリーフレーズは、コマンドを実行した画面にだけ出ます。ここには出しません。',
-  },
-  trial: {
-    choice: '1つを選ぶ形（試し）',
-    choiceLooks: { thumb: '白いつまみ', line: '下線', ink: '黒いつまみ', ground: '灰色の地だけ', joined: 'つながった枠', apart: '離れた丸' },
   },
   voice: {
     unavailable: 'このブラウザは、話した言葉を文字にできません。',
