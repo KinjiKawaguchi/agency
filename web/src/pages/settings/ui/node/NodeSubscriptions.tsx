@@ -7,7 +7,7 @@ import { useRead } from '@/reading/useRead'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { SubscriptionCard } from '@/funding/SubscriptionCard'
 import { ReadFailed } from '../ReadFailed'
-import { useReadAgain } from './ownerOffer'
+import { useReadAgain } from '../rows/ownerOffer'
 import '@/i18n/areas/unitBudget'
 
 /** Weekly first: it is the one that decides how much work fits. */
