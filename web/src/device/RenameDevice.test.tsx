@@ -311,7 +311,7 @@ describe('renaming one of the account’s devices', () => {
     await user.type(field, '台所のタブレット')
     await save(user, '保存')
     expect(await screen.findByText('acmeで、名前を台所のタブレットに変えました。')).toBeInTheDocument()
-    expect(await screen.findByText('このブラウザはclubに追加されていないため、そこでは新しい名前に署名できません。')).toBeInTheDocument()
+    expect(await screen.findByText('このブラウザはclubに登録されていないため、そこでは新しい名前に署名できません。')).toBeInTheDocument()
     expect(await screen.findByText('clubでは、まだ元の名前のままです。')).toBeInTheDocument()
   })
 })

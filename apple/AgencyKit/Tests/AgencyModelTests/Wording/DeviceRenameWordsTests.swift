@@ -17,7 +17,7 @@ struct DeviceRenameWordsTests {
             ("rename.gone", [], W.gone), ("rename.failed", ["no"], W.failed("no")),
         ])
         #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
-        #expect(W.notAddedIn("beta") == "このアプリはbetaに追加されていないため、そこでは新しい名前に署名できません。")
+        #expect(W.notAddedIn("beta") == "このアプリはbetaに登録されていないため、そこでは新しい名前に署名できません。")
         #expect(W.apart([("Old phone", "acme、lab"), ("Phone", "beta")]) == "組織によって名前が違います: acme、labではOld phone、betaではPhone。")
         #expect(W.pendingRoot(command: "agency root-sign") == "新しい名前を送りました。組織の鍵のノードが署名すると有効になります。そのノードで agency root-sign を実行してください。")
     }

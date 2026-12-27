@@ -32,7 +32,7 @@ class HeldApprovalOfferTest {
             assertNull("$kind: the list has no key, so nothing is confirmed from it", screen.sentenceOf(fields))
         }
         val read = listed("addDevice", member = "bob", label = "Phone").copy(what = null, key = "KEY", keyCode = "7F3A-91C2-5E0D")
-        assertEquals("bob のブラウザやアプリ「Phone」の追加\n照合コード: 7F3A-91C2-5E0D", screen.sentenceOf(read))
+        assertEquals("bob のブラウザやアプリ「Phone」の登録\n照合コード: 7F3A-91C2-5E0D", screen.sentenceOf(read))
     }
 
     @Test fun aChangeTheAppCannotSayIsNotOffered() {

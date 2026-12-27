@@ -35,7 +35,7 @@ impl Words {
                 "This app’s key can no longer be used. Nothing was sent. Decide in a browser or app that is already added, or add this app again."
             }
             Self::Japanese => {
-                "このアプリの鍵はもう使えません。何も送っていません。すでに追加したブラウザかアプリで決めるか、このアプリをもう一度追加してください。"
+                "このアプリの鍵はもう使えません。何も送っていません。すでに登録したブラウザかアプリで決めるか、このアプリをもう一度登録してください。"
             }
         }
     }

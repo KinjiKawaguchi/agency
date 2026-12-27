@@ -12,7 +12,7 @@ export const members: Messages['members'] = {
   hosted: 'このノードが預かっています',
   hostedSignIn: { set: 'サインインが設定されています', unset: 'サインインはまだ設定されていません' },
   noDevices: 'まだブラウザもアプリもありません。',
-  device: (label, kind, added) => `${label}(${kind}、${added}に追加)`,
+  device: (label, kind, added) => `${label}(${kind}、${added}に登録)`,
   keyKinds: { ed25519: 'ブラウザや CLI の鍵', p256: '電話・アプリの鍵' },
   department: (id) => `部署 ${id}`,
   seats: 'まだ参加していない人',

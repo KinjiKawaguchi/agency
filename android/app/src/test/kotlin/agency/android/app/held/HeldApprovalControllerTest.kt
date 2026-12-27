@@ -72,7 +72,7 @@ class HeldApprovalControllerTest {
         f.terms = HeldTermsResult.Read(HeldTerms.json(kind = "addDevice", extra = ""","label":"Pixel","device":"d-pixel","key":"${HeldTerms.ROOT}","keyCustody":"hardware""""))
         f.controller.ask(change, "Acme", real)
         val code = uniffi.agency_client_protocol.publicKeyDetails(HeldTerms.ROOT).pairingCode
-        assertEquals("alice のブラウザやアプリ「Pixel」の追加\n照合コード: $code\n鍵の保管場所: ハードウェア", (f.controller.state as HeldApprovalState.Confirming).sentence)
+        assertEquals("alice のブラウザやアプリ「Pixel」の登録\n照合コード: $code\n鍵の保管場所: ハードウェア", (f.controller.state as HeldApprovalState.Confirming).sentence)
     }
 
     @Test fun termsThatCannotBeReadOrWordedAreNothingSentAndNothingIsSigned() = runTest {

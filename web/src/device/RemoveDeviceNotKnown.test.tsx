@@ -46,8 +46,8 @@ const clientFor = (node: ReturnType<typeof createTestNode>, turns: readonly Turn
 const removeLaptop = async (node: ReturnType<typeof createTestNode>, client: ReturnType<typeof createApiClient>, locale?: 'ja') => {
   const user = userEvent.setup()
   renderApp({ path: '/devices', node, client, enrolled: true, ...(locale === undefined ? {} : { locale }) })
-  await user.click(await screen.findByRole('button', { name: locale === 'ja' ? 'Work laptopを外す' : 'Remove Work laptop' }))
-  await confirmRemoval(user, locale === 'ja' ? 'このブラウザを外す' : undefined)
+  await user.click(await screen.findByRole('button', { name: locale === 'ja' ? 'Work laptopの登録を解除' : 'Remove Work laptop' }))
+  await confirmRemoval(user, locale === 'ja' ? 'このブラウザの登録を解除' : undefined)
 }
 
 describe('a removal whose answer or list read did not come back', () => {
@@ -102,7 +102,7 @@ describe('a removal whose answer or list read did not come back', () => {
   it('says it in Japanese', async () => {
     const node = withLaptop()
     await removeLaptop(node, clientFor(node, ['lost']), 'ja')
-    expect(await screen.findByText('ノードの答えが届かなかったため、外せたかどうか分かりません。一覧は、いまの状態を示しています。')).toBeInTheDocument()
+    expect(await screen.findByText('ノードの答えが届かなかったため、登録を解除できたかどうか分かりません。一覧は、いまの状態を示しています。')).toBeInTheDocument()
   })
 
   describe('in several orgs', () => {

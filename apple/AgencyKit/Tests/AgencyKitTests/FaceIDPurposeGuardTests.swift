@@ -18,7 +18,7 @@ struct FaceIDPurposeGuardTests {
         let english = try Self.read("Shared/en.lproj/InfoPlist.strings")
         #expect(project.components(separatedBy: "NSFaceIDUsageDescription:").count == 2, "the iPhone's, once")
         let line = try #require(project.split(separator: "\n").first { $0.contains("NSFaceIDUsageDescription:") }).description
-        for part in ["リクエストの決定", "コメント", "メッセージの送信", "署名に使うブラウザとアプリの追加・名前の変更・取り外し", "Face ID"] {
+        for part in ["リクエストの決定", "コメント", "メッセージの送信", "署名に使うブラウザとアプリの登録・名前の変更・登録解除", "Face ID"] {
             #expect(line.contains(part), Comment(rawValue: "the project's line does not say \(part)"))
             #expect(part == "Face ID" || japanese.contains(part), Comment(rawValue: "the Japanese strings do not say \(part)"))
         }

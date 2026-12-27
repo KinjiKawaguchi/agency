@@ -52,7 +52,7 @@ async function ask(answer: Answer, locale: 'en' | 'ja' = 'en'): Promise<void> {
   const node = createMockNode()
   const client = createApiClient(async (request) => (isWrite(request, '/api/devices/requests') ? answer() : node.handle(request)))
   renderApp({ path: '/devices', node, client, keyStore: memoryKeyStore(), locale })
-  await userEvent.setup().click(await screen.findByRole('button', { name: locale === 'ja' ? 'このブラウザを追加' : 'Add this device' }))
+  await userEvent.setup().click(await screen.findByRole('button', { name: locale === 'ja' ? 'このブラウザを登録' : 'Add this device' }))
 }
 
 /** Another device asks to be added, and this one approves it; the node answers the change as `answer` says. */
@@ -75,8 +75,8 @@ async function remove(answer: Answer, locale: 'en' | 'ja' = 'en'): Promise<void>
   const client = createApiClient(async (request) => (isWrite(request, '/api/devices/changes') ? answer() : node.handle(request)))
   renderApp({ path: '/devices', node, client, enrolled: true, locale })
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: locale === 'ja' ? 'Work laptopを外す' : 'Remove Work laptop' }))
-  const button = await screen.findByRole('button', { name: locale === 'ja' ? 'このブラウザを外す' : 'Remove this device' })
+  await user.click(await screen.findByRole('button', { name: locale === 'ja' ? 'Work laptopの登録を解除' : 'Remove Work laptop' }))
+  const button = await screen.findByRole('button', { name: locale === 'ja' ? 'このブラウザの登録を解除' : 'Remove this device' })
   await waitFor(() => expect(button).toBeEnabled())
   await user.click(button)
 }
@@ -110,8 +110,8 @@ describe.each(WRITES)('what the devices screen says when %s failed', (_name, wri
 describe('the same in Japanese', () => {
   it.each([
     ['asking to add this device', ask, 'ノードにリクエストできませんでした。ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。'],
-    ['approving another device', approve, 'ブラウザやアプリを追加できませんでした。ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。'],
-    ['removing a device', remove, 'ノードの答えが届かなかったため、外せたかどうか分かりません。一覧は、いまの状態を示しています。'],
+    ['approving another device', approve, 'ブラウザやアプリを登録できませんでした。ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。'],
+    ['removing a device', remove, 'ノードの答えが届かなかったため、登録を解除できたかどうか分かりません。一覧は、いまの状態を示しています。'],
   ] as const)('says it in Japanese when %s failed, and the node’s English nowhere', async (_name, write, said) => {
     await write(() => json({ error: PROBE }, 503), 'ja')
     expect(await screen.findByText(said)).toBeInTheDocument()
@@ -120,6 +120,6 @@ describe('the same in Japanese', () => {
 
   it('quotes a refusal’s reason in corner brackets', async () => {
     await remove(() => json({ error: PROBE }, 400), 'ja')
-    expect(await screen.findByText(`ブラウザやアプリを外せませんでした。ノードが受け付けませんでした: 「${PROBE}」`)).toBeInTheDocument()
+    expect(await screen.findByText(`ブラウザやアプリの登録を解除できませんでした。ノードが受け付けませんでした: 「${PROBE}」`)).toBeInTheDocument()
   })
 })

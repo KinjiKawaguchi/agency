@@ -27,18 +27,18 @@ extension Ja {
 
         public static func confirmSend(_ protection: KeyProtection) -> String { "送るときに \(by(protection))確認します。" }
 
-        public static func confirmAdd(_ protection: KeyProtection) -> String { "追加するときに \(by(protection))確認します。" }
+        public static func confirmAdd(_ protection: KeyProtection) -> String { "登録するときに \(by(protection))確認します。" }
 
         public static func resetExplain(_ protection: KeyProtection) -> String {
             switch protection {
             case .faceID:
-                "Face ID の登録を変えたあとで署名できなくなったときに使います。作り直すと、このアプリをもう一度追加する必要があります。"
+                "Face ID の登録を変えたあとで署名できなくなったときに使います。作り直すと、このアプリをもう一度登録する必要があります。"
             case .touchID:
-                "Touch ID の登録を変えたあとで署名できなくなったときに使います。作り直すと、このアプリをもう一度追加する必要があります。"
+                "Touch ID の登録を変えたあとで署名できなくなったときに使います。作り直すと、このアプリをもう一度登録する必要があります。"
             case .faceIDOrPasscode, .touchIDOrPasscode, .passcode:
-                "鍵を使えなくなったときに使います。作り直すと、このアプリをもう一度追加する必要があります。"
+                "鍵を使えなくなったときに使います。作り直すと、このアプリをもう一度登録する必要があります。"
             case .touchIDOrPassword:
-                "鍵を使えなくなったときに使います。作り直すと、この Mac をもう一度追加する必要があります。"
+                "鍵を使えなくなったときに使います。作り直すと、この Mac をもう一度登録する必要があります。"
             }
         }
 
@@ -52,7 +52,7 @@ extension Ja {
             public static let cannotDecide = "このアプリの鍵を使えないため、決定はできません。読むことはできます。もう一度試すか、鍵を作り直してください。"
             /// Said when the Keychain would not delete the key the person chose to make again: it is still there.
             public static func resetFailed(_ reason: String) -> String { "鍵を作り直せませんでした。いまの鍵はそのまま残っています: \(reason)" }
-            public static let makeExplain = "使えない鍵は残したまま、新しい鍵を作って、このアプリをもう一度追加します。追加するまで、このアプリでは決定も、コメントもできません。"
+            public static let makeExplain = "使えない鍵は残したまま、新しい鍵を作って、このアプリをもう一度登録します。登録するまで、このアプリでは決定も、コメントもできません。"
         }
 
         /// The screen for a key that was in use and is gone from this device: with the passcode, or because the app was restored to another phone or a Mac was migrated.
@@ -60,10 +60,10 @@ extension Ja {
         public enum Gone {
             public static let title = "このアプリの鍵がなくなりました"
             public static func explain(previousCode: String) -> String {
-                "決定に署名する鍵が、このアプリから消えています。パスコードを消した、または別の iPhone、iPad、Mac に復元した、などが考えられます。鍵は自動では作りません。ノードには、前の鍵（照合コード \(previousCode)）が、追加されたブラウザやアプリとして残っています。その鍵は、もう署名できません。"
+                "決定に署名する鍵が、このアプリから消えています。パスコードを消した、または別の iPhone、iPad、Mac に復元した、などが考えられます。鍵は自動では作りません。ノードには、前の鍵（照合コード \(previousCode)）が、登録されたブラウザやアプリとして残っています。その鍵は、もう署名できません。"
             }
             public static let make = "新しい鍵を作る"
-            public static let makeExplain = "新しい鍵を作って、このアプリをもう一度追加します。追加したあと、ほかのブラウザやアプリの一覧から、前の鍵を外してください。追加するまで、このアプリでは決定も、コメントもできません。"
+            public static let makeExplain = "新しい鍵を作って、このアプリをもう一度登録します。登録したあと、ほかのブラウザやアプリの一覧で、前の鍵の登録を解除してください。登録するまで、このアプリでは決定も、コメントもできません。"
             /// What a decision that cannot be signed says while the key is gone.
             public static let cannotDecide = "このアプリの鍵がなくなったため、決定はできません。読むことはできます。新しい鍵を作ってください。"
         }
@@ -71,23 +71,23 @@ extension Ja {
         /// Moving a key made to take Face ID alone to one that takes Face ID or the passcode (`KeyMover`).
         public enum Move {
             public static let title = "鍵を、パスコードでも使える形に移す"
-            public static let explain = "いまの鍵は、Face ID だけで使う形です。Face ID かパスコードで使える新しい鍵を作り、いまの鍵でそれを追加してから、いまの鍵を外します。途中で、いまの鍵の確認が出ます。ノードに受け取られるまで、いまの鍵を使い続けます。"
+            public static let explain = "いまの鍵は、Face ID だけで使う形です。Face ID かパスコードで使える新しい鍵を作り、いまの鍵でそれを登録してから、いまの鍵の登録を解除します。途中で、いまの鍵の確認が出ます。ノードに受け取られるまで、いまの鍵を使い続けます。"
             public static let button = "鍵を移す"
             public static let confirm = "移す"
             public static let moving = "移しています…"
             public static let otherKeyKept = "別の鍵がすでに保存されているため、移せません。アプリを開き直してください。"
-            public static let noRequest = "新しい鍵の追加の申し込みが、ノードの一覧に見当たりません"
+            public static let noRequest = "新しい鍵の登録の申し込みが、ノードの一覧に見当たりません"
             public static let moved = "鍵を移しました。この鍵は、Face ID かパスコードで使えます。"
             public static func earlierKept(_ reason: String) -> String {
-                "新しい鍵に移しましたが、前の鍵を外せませんでした: \(reason)。前の鍵は一覧に残っています。一覧から外してください。"
+                "新しい鍵に移しましたが、前の鍵の登録を解除できませんでした: \(reason)。前の鍵は一覧に残っています。一覧で登録を解除してください。"
             }
-            public static let additionNotTaken = "新しい鍵の追加が、まだノードに受け取られていません。ルートの確認を待っているときは、確認してから、もう一度「鍵を移す」を押してください。それまでは、いまの鍵を使います。"
+            public static let additionNotTaken = "新しい鍵の登録が、まだノードに受け取られていません。ルートの確認を待っているときは、確認してから、もう一度「鍵を移す」を押してください。それまでは、いまの鍵を使います。"
             /// Said after the earlier key could not sign: the new key's code, and the two ways to add it without the earlier key.
             public static func fromAnother(_ code: String) -> String {
-                "新しい鍵の照合コードは \(code) です。追加済みの別のブラウザやアプリでこのコードを確かめて追加するか、ノードのマシンで「agency device-add」を実行すると、いまの鍵を使わずに追加できます。追加できたら、もう一度「鍵を移す」を押してください。"
+                "新しい鍵の照合コードは \(code) です。登録済みの別のブラウザやアプリでこのコードを確かめて登録するか、ノードのマシンで「agency device-add」を実行すると、いまの鍵を使わずに登録できます。登録できたら、もう一度「鍵を移す」を押してください。"
             }
             public static let decisionsKept = "送信待ちの決定が残っているため、まだ移せません。先に送り終えてください。"
-            public static let removalNotTaken = "前の鍵を外す操作が、まだノードの一覧に反映されていません。ルートの確認を待っているときは、確認してから、もう一度「鍵を移す」を押してください。それまで、前の鍵は消さずに残します。"
+            public static let removalNotTaken = "前の鍵の登録を解除する操作が、まだノードの一覧に反映されていません。ルートの確認を待っているときは、確認してから、もう一度「鍵を移す」を押してください。それまで、前の鍵は消さずに残します。"
             public static let orgNotRead = "ノードの一覧に、前の鍵がある組織の一部が出てきませんでした。もう一度「鍵を移す」を押してください。それまで、前の鍵は消さずに残します。"
             /// What the person is told of how the move came out.
             public static func said(_ outcome: KeyMoveOutcome) -> String {
