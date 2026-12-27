@@ -1,4 +1,4 @@
-import type { Recognition, RecognitionResultEvent } from '../talk/voice/recognizer'
+import type { Recognition, RecognitionResultEvent } from '@/shared/voice-recognition'
 
 /** What the stand-in recognition was told to hear: words, and whether the browser is done with them. */
 export interface Heard {

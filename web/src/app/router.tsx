@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect, useRouterState, type RouterHistory } from '@tanstack/react-router'
 import { stateOfStep, useSteps, type StepOptions } from '../shared/lib/steps'
 import { DeskPage } from '@/pages/inbox'
+import { ConversationPage, TalkPage } from '@/pages/talk'
 import { AddDeviceNotice } from '../device/AddDeviceNotice'
 import { isGuestPage, useStanding } from '../guest/useStanding'
 import { Notices } from '../notifications/Notices'
@@ -10,7 +11,7 @@ import { isOrgPage, OrgHead, OrgPages } from '../pages/org-pages'
 import { SettingsPage } from '../pages/settings'
 import { SignInExpiredBanner } from '../shared/SignInExpired'
 import { Loading, Skeleton } from '../shared/Skeleton'
-import { TalkWindowProvider } from '../talkwindow/TalkWindowProvider'
+import { TalkWindowProvider } from '@/widgets/talk-window'
 import { SidebarProvider } from '../shared/ui/sidebar'
 import { useI18n } from '../i18n'
 import { useMediaQuery } from '../shared/useMediaQuery'
@@ -24,8 +25,6 @@ import { useMenuFold } from './useMenuFold'
 
 // Every page is fetched apart from the first script: the inbox ahead of its opening (inboxAhead.ts), as it is what a person opens first, and the others when they are opened.
 const OrgPage = lazyPage(() => import('../units/UnitsPage').then((page) => ({ default: page.UnitsPage })))
-const TalkPage = lazyPage(() => import('../talk/TalkPage').then((page) => ({ default: page.TalkPage })))
-const ConversationPage = lazyPage(() => import('../talk/ConversationPage').then((page) => ({ default: page.ConversationPage })))
 const ClaimPage = lazyPage(() => import('../claim/ClaimPage').then((page) => ({ default: page.ClaimPage })))
 
 /** The claim page is a person's first page, before there is anything of the app for them: it has none of the app's bar and notices. */

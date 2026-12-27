@@ -6,7 +6,7 @@ import { I18nProvider } from '../i18n'
 import { MOST_HITS } from './unitSearch'
 import { UnitTree } from './UnitTree'
 
-vi.mock('../talk/TalkTo', () => ({ TalkToOrgAgent: () => null }))
+vi.mock('@/features/talk-to', () => ({ TalkToOrgAgent: () => null }))
 
 type ChartUnit = OrgChart['units'][number]
 type ChartMember = OrgChart['members'][number]

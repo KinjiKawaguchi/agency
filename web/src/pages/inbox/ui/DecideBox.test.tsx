@@ -16,7 +16,7 @@ import { memoryKeyStore } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { FakeRecognition, installRecognition } from '@/test/fakeRecognition'
 import { teamOf } from '@/test/views'
-import { EMPTY_DRAFT, type Draft, DraftStorageProvider, type DraftStorage } from '@/features/draft'
+import { EMPTY_DRAFT, type Draft, DraftStorageProvider, type DraftStorage } from '@/entities/draft'
 import { openItems, type DeskItem } from '@/entities/request'
 import { actionsOf, DecideBox } from './DecideBox'
 

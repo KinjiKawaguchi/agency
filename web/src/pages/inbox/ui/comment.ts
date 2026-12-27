@@ -1,4 +1,4 @@
-import type { Draft } from '@/features/draft'
+import type { Draft } from '@/entities/draft'
 
 /**
  * Text with no option picked, on a document that has options, is a comment: the turn goes back to the
