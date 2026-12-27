@@ -1,31 +1,34 @@
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useRef, useState } from 'react'
-import type { ApiClient } from '../api/client'
-import { useApi } from '../api/context'
-import type { Device, DeviceList } from '../api/clientApi'
-import { allDecisionsQuery, DEVICES_KEY, devicesQuery, meQuery } from '../api/queries'
-import { useI18n } from '../i18n'
-import type { OutboxEntry } from '../outbox/entry'
-import { useOutbox } from '../outbox/OutboxProvider'
-import { completeOf } from '../reading/reading'
-import { useRead } from '../reading/useRead'
-import { answerOf } from '../rootchange/changes'
-import { useToast } from '../shared/Toasts'
-import { signChange } from './changes'
-import type { DeviceKey } from './deviceKey'
-import { deviceWriteFailure } from './deviceWriteFailure'
-import { pairingCodeOf } from './fingerprint'
+import type { ApiClient } from '@/api/client'
+import { useApi } from '@/api/context'
+import type { Device, DeviceList } from '@/api/clientApi'
+import { allDecisionsQuery, DEVICES_KEY, devicesQuery, meQuery } from '@/api/queries'
+import { useI18n } from '@/i18n'
+import type { OutboxEntry } from '@/outbox/entry'
+import { useOutbox } from '@/outbox/OutboxProvider'
+import { completeOf } from '@/reading/reading'
+import { useRead } from '@/reading/useRead'
+import { answerOf } from '@/rootchange/changes'
+import { useToast } from '@/shared/Toasts'
+import { signChange } from '@/device/changes'
+import type { DeviceKey } from '@/device/deviceKey'
+import { deviceWriteFailure } from '@/device/deviceWriteFailure'
+import { pairingCodeOf } from '@/device/fingerprint'
+import { Button } from '@/shared/ui/button'
+import { Note, withoutRepeats, type NoteWords } from './Note'
 import { QueuedDecisions } from './QueuedDecisions'
-import { queuedCount } from './queuedCount'
-import { isRemovable, removalPlanOf, removeChangeFor, type RemovalPlan } from './removal'
-import { mayHaveBeenWritten, removalOutcomeOf, type RemovalStep } from './removalOutcome'
-import { isAnswerLost } from '../api/answerLost'
-import { useReplaceDeviceKey } from './useDeviceKey'
-import { useFailureHere } from './useFailureHere'
-import '../i18n/areas/devicesPage'
-import { deviceChangeCalls } from '../api/calls/deviceChanges'
+import { queuedCount } from '@/device/queuedCount'
+import { isRemovable, removalPlanOf, removeChangeFor, type RemovalPlan } from '@/device/removal'
+import { mayHaveBeenWritten, removalOutcomeOf, type RemovalStep } from '@/device/removalOutcome'
+import { isAnswerLost } from '@/api/answerLost'
+import { useReplaceDeviceKey } from '@/device/useDeviceKey'
+import { useFailureHere } from '@/device/useFailureHere'
+import '@/i18n/areas/devicesPage'
+import '@/i18n/areas/settingsSigners'
+import { deviceChangeCalls } from '@/api/calls/deviceChanges'
 
-const ConfirmDialog = lazy(() => import('../shared/ui/confirm-dialog').then((module) => ({ default: module.ConfirmDialog })))
+const ConfirmDialog = lazy(() => import('@/shared/ui/confirm-dialog').then((module) => ({ default: module.ConfirmDialog })))
 
 const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
 
@@ -43,32 +46,33 @@ interface Props {
 export function RemoveDevice({ device, list, ownKey }: Props) {
   const { t } = useI18n()
   const words = t.devicesPage.remove
+  const short = t.settingsSigners
   const plan = removalPlanOf(list, device.publicKey, ownKey.publicKey)
   // The confirmation stays in the tree once it was asked for, so that it can close as smoothly as it opened.
   const [asked, setAsked] = useState<'never' | 'open' | 'closed'>('never')
-  const [told, setTold] = useState<readonly string[]>([]) /* stand-in-ok(device): what this click was told by the node, kept in this row */
+  const [told, setTold] = useState<readonly NoteWords[]>([]) /* stand-in-ok(device): what this click was told by the node, kept in this row */
   const kept = keptBy(plan, useOutbox().entries)
-  if (kept > 0) return <p className="muted device-remove-note">{words.keptFirst(kept)}</p>
-  if (plan.lastIn.length > 0) return <p className="muted device-remove-note">{words.last(device.label, plan.lastIn.join(', '))}</p>
+  if (kept > 0) return <Note note={{ what: short.unsent(kept), more: words.keptFirst(kept) }} />
+  if (plan.lastIn.length > 0) return <Note note={{ what: plan.orgs.length > 1 ? short.onlyOneIn(plan.lastIn.join(', ')) : short.onlyOne, more: words.last(device.label, plan.lastIn.join(', ')) }} />
   if (!isRemovable(plan)) {
     // Listed only where this browser cannot sign: it cannot be removed from here, and the row says where it stays listed (also right after a removal that left it there).
-    const lines = [...new Set([...told, ...(plan.unsignedIn.length > 0 ? [words.stillIn(plan.unsignedIn.join(', '))] : [])])]
-    return lines.length === 0 ? null : <div className="device-remove">{lines.map((message) => <p key={message} className="muted device-remove-note">{message}</p>)}</div>
+    const stays = plan.unsignedIn.join(', ')
+    return withoutRepeats([...told, ...(plan.unsignedIn.length > 0 ? [{ what: short.stillIn(stays), more: words.stillIn(stays) }] : [])]).map((note) => <Note key={`${note.what}${note.more}`} note={note} />)
   }
   return (
-    <div className="device-remove">
-      <button className="btn small" type="button" aria-label={words.buttonFor(device.label)} onClick={() => { setTold([]); setAsked('open') }}>
+    <>
+      <Button className="signers-remove" type="button" variant="outline" size="sm" aria-label={words.buttonFor(device.label)} onClick={() => { setTold([]); setAsked('open') }}>
         {words.button}
-      </button>
+      </Button>
       {asked === 'never' ? null : (
         <Suspense fallback={null}>
-          <Confirmation device={device} plan={plan} ownKey={ownKey} isOpen={asked === 'open'} onDone={(messages) => { setAsked('closed'); setTold(messages) }} onCancel={() => setAsked('closed')} />
+          <Confirmation device={device} plan={plan} ownKey={ownKey} isOpen={asked === 'open'} onDone={(notes) => { setAsked('closed'); setTold(notes) }} onCancel={() => setAsked('closed')} />
         </Suspense>
       )}
-      {told.map((message) => (
-        <p key={message} className="device-lead" role="status">{message}</p>
+      {told.map((note) => (
+        <Note key={`${note.what}${note.more}`} note={note} role="status" />
       ))}
-    </div>
+    </>
   )
 }
 
@@ -134,9 +138,10 @@ async function stepOf<C>(org: string, sign: () => Promise<C>, submit: (change: C
   }
 }
 
-function Confirmation({ device, plan, ownKey, isOpen, onDone, onCancel }: Pick<Props, 'device' | 'ownKey'> & { plan: RemovalPlan; isOpen: boolean; onDone: (messages: readonly string[]) => void; onCancel: () => void }) {
+function Confirmation({ device, plan, ownKey, isOpen, onDone, onCancel }: Pick<Props, 'device' | 'ownKey'> & { plan: RemovalPlan; isOpen: boolean; onDone: (notes: readonly NoteWords[]) => void; onCancel: () => void }) {
   const { t } = useI18n()
   const words = t.devicesPage.remove
+  const short = t.settingsSigners
   const api = useApi()
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -176,12 +181,12 @@ function Confirmation({ device, plan, ownKey, isOpen, onDone, onCancel }: Pick<P
       const outcome = removalOutcomeOf(steps, steps.some(mayHaveBeenWritten) ? await listedIn(queryClient, api, device.publicKey) : undefined)
       // Nothing was sent, or every change was refused: the removal failed, and the first failure says why.
       if (outcome.failed !== undefined && !steps.some(mayHaveBeenWritten)) throw outcome.failed.failure
-      const waiting = [
-        ...(outcome.isPendingRoot ? [pendingWords] : []),
-        ...outcome.messages,
-        ...(outcome.isHandedOn ? [words.handedOn] : []),
-        ...(outcome.isNotKnown ? [words.notKnown] : []),
-        ...(outcome.failed === undefined ? [] : [deviceWriteFailure(t, words.failed, outcome.failed.failure)]),
+      const waiting: readonly NoteWords[] = [
+        ...(outcome.isPendingRoot ? [{ what: short.removalWaits, more: pendingWords }] : []),
+        ...outcome.messages.map((what) => ({ what })),
+        ...(outcome.isHandedOn ? [{ what: short.removalHandedOn, more: words.handedOn }] : []),
+        ...(outcome.isNotKnown ? [{ what: short.removalNotKnown, more: words.notKnown, isTrouble: true }] : []),
+        ...(outcome.failed === undefined ? [] : [{ what: words.failed, more: deviceWriteFailure(t, words.failed, outcome.failed.failure), isTrouble: true }]),
       ]
       isRemoved.current = waiting.length === 0
       // The org has revoked this browser's key once the removal is done (not while it is only held, handed on, or not known): it makes a new one, and the
@@ -190,11 +195,11 @@ function Confirmation({ device, plan, ownKey, isOpen, onDone, onCancel }: Pick<P
       return { waiting, removedFrom: outcome.removedFrom, stillIn: [...fresh.unsignedIn] }
     },
     onSuccess: ({ waiting, removedFrom, stillIn }) => {
-      const left = stillIn.length > 0 ? [words.stillIn(stillIn.join(', '))] : []
+      const left = stillIn.length > 0 ? [{ what: short.stillIn(stillIn.join(', ')), more: words.stillIn(stillIn.join(', ')) }] : []
       // Where the device is removed and where it is still listed (this browser cannot sign there, or the removal there is not done) are said apart: "can never sign again" is said only of the orgs it left.
       if (waiting.length === 0) toast(stillIn.length > 0 ? words.removedFrom(device.label, removedFrom.join(', ')) : plan.isThisDevice ? words.removedThis : words.removed(device.label))
       else if (removedFrom.length > 0) toast(words.removedFrom(device.label, removedFrom.join(', ')))
-      onDone([...new Set([...waiting, ...left])])
+      onDone(withoutRepeats([...waiting, ...left]))
     },
     onError: (failure) => {
       if (!isRemoved.current) return sayProblem(deviceWriteFailure(t, words.failed, failure))
@@ -214,10 +219,10 @@ function Confirmation({ device, plan, ownKey, isOpen, onDone, onCancel }: Pick<P
       problem={problem}
       canConfirm={viewer !== undefined && pairingCode !== undefined}
     >
-      <div className="device-remove-said">
+      <div className="signers-said">
         {pairingCode === undefined ? null : <p>{words.body(device.label, pairingCode)}</p>}
         {plan.orgs.length > 1 ? <p>{words.fromOrgs(plan.orgs.map((one) => one.org).join(', '))}</p> : null}
-        {plan.isThisDevice ? <p className="device-remove-warning">{words.thisDevice}</p> : null}
+        {plan.isThisDevice ? <p>{words.thisDevice}</p> : null}
         {plan.unsignedIn.length > 0 ? <p>{words.stillIn(plan.unsignedIn.join(', '))}</p> : null}
         {queued === undefined ? null : <QueuedDecisions count={queuedCount(queued.entries, plan.orgs)} isThisDevice={plan.isThisDevice} label={device.label} />}
       </div>

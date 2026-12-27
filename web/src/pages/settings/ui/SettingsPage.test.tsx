@@ -301,7 +301,7 @@ describe('a row whose reading is not there yet, or failed', () => {
     renderApp({ path: '/settings?item=browsers', node, client, enrolled: true })
     const row = await screen.findByRole('button', { name: /^Browsers and apps that sign/ })
     const article = within(await screen.findByRole('article'))
-    expect(await article.findByRole('heading', { level: 2, name: 'Your devices' })).toBeInTheDocument()
+    expect(await article.findByRole('heading', { level: 3, name: 'Added devices' })).toBeInTheDocument()
     expect(row.querySelector('.skeleton')).not.toBeNull()
     expect(screen.queryByText('Could not be read.')).not.toBeInTheDocument()
     release()

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { askToBeAdded, startNode, type TestNode } from './harness'
+import { askToBeAdded, expectCustodyStated, startNode, thisDeviceAdded, type TestNode } from './harness'
 
 // A browser that says its key is kept in `browser` is added only with the root key's presence (docs/protocol.md, "Key custody"): the node holds the
 // add that the account key signed. The device is not added until then, and a node whose root key is in a plain file, the harness's default, does not
@@ -16,7 +16,7 @@ test.afterAll(async () => {
 
 test('a browser that states its custody is held for the root key, and not added by a node that cannot give the presence', async ({ page }) => {
   await page.goto(`${node.url}/devices`)
-  await expect(page.getByText(/This browser says its key is kept in “browser”/)).toBeVisible()
+  await expectCustodyStated(page)
   const code = await askToBeAdded(page)
 
   const approved = await node.approveDevice()
@@ -30,5 +30,5 @@ test('a browser that states its custody is held for the root key, and not added 
 
   await page.reload()
   await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
-  await expect(page.getByText(/This device is added\./)).toHaveCount(0)
+  await expect(thisDeviceAdded(page)).toHaveCount(0)
 })

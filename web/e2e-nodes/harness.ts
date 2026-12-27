@@ -7,7 +7,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -306,6 +306,28 @@ export async function askToBeAdded(page: Page): Promise<string> {
   await page.getByRole('button', { name: 'Add this device' }).click()
   await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
   return (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
+}
+
+/** The line of this browser in the page's list of the added devices: there is one once the node has added it, and none before. */
+export const thisDeviceAdded = (page: Page): Locator =>
+  page
+    .getByRole('region', { name: 'Added devices' })
+    .getByRole('listitem')
+    .filter({ has: page.getByText('this device', { exact: true }) })
+
+/** The page shows this browser among the added devices, under the name it asked with, and no longer asks to add it or waits for an approval. */
+export async function expectThisDeviceAdded(page: Page): Promise<void> {
+  await expect(thisDeviceAdded(page)).toHaveCount(1)
+  await expect(thisDeviceAdded(page)).toContainText('Browser')
+  await expect(page.getByText('This device is not added yet')).toHaveCount(0)
+  await expect(page.getByText('Waiting for you to approve this device')).toHaveCount(0)
+}
+
+/** The page says, behind the mark beside this browser's state, that its key is kept in the browser. */
+export async function expectCustodyStated(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'About this device’s key', exact: true }).click()
+  await expect(page.getByText(/This browser says its key is kept in “browser”/)).toBeVisible()
+  await page.keyboard.press('Escape')
 }
 
 /**

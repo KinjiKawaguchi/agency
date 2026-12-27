@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { askToBeAdded, askWithoutStatingCustody, startTalkingNode, type TestNode } from './harness'
+import { askToBeAdded, askWithoutStatingCustody, expectThisDeviceAdded, startTalkingNode, type TestNode } from './harness'
 
 // The talk list against a real node (#1804): the node lists `conversationSearch` and `conversationUnread`, searches what it keeps and answers the
 // agent with the line around the match, and takes the read mark of an entry it holds.
@@ -30,7 +30,7 @@ async function writeToLead(page: Page): Promise<void> {
   const code = await askToBeAdded(page)
   expect(await node.approveDevice()).toContain(code)
   await page.reload()
-  await expect(page.getByText(/This device is added\./)).toBeVisible()
+  await expectThisDeviceAdded(page)
   await page.goto(`${node.url}/talk/acme/app/lead`)
   await page.getByRole('textbox', { name: 'Message to Lead' }).fill(QUESTION)
   await page.getByRole('button', { name: 'Send' }).click()

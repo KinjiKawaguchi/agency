@@ -67,8 +67,8 @@ test('asks to be added, is confirmed in the terminal, then signs a decision the 
   await expect(page.getByText(/Approve it from one of your devices/)).toHaveCount(0)
   await confirmInTerminal(request, code)
   // It asks again every few seconds while it waits.
-  await expect(page.getByText(/This device is added\./)).toBeVisible({ timeout: 10_000 })
-  await expect(page.getByText(`Its id is d-${code.replaceAll('-', '')}.`)).toBeVisible()
+  await expect(page.getByText('this device', { exact: true })).toBeVisible({ timeout: 10_000 })
+  await expect(page.locator('.signers-facts')).toContainText(`d-${code.replaceAll('-', '')}`)
 
   await page.getByRole('link', { name: 'Inbox' }).click()
   await page.getByRole('article').locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
@@ -86,7 +86,7 @@ test('asks to be added, is confirmed in the terminal, then signs a decision the 
 test('confirms a second device from the first, by comparing codes', async ({ page, request, browser }) => {
   await confirmInTerminal(request, await askToBeAdded(page, 'Laptop'))
   await page.reload()
-  await expect(page.getByText(/This device is added\./)).toBeVisible()
+  await expect(page.getByText('this device', { exact: true })).toBeVisible()
 
   // A second browser profile is another device: its own IndexedDB, its own key.
   const phoneContext = await browser.newContext({ baseURL: page.url().replace(/\/(devices|settings).*$/, '') })
@@ -104,7 +104,7 @@ test('confirms a second device from the first, by comparing codes', async ({ pag
     await expect(page.getByText('Phone is added.')).toBeVisible()
     await expect(page.getByLabel('Pairing code of Phone')).toHaveCount(0)
 
-    await expect(phone.getByText(/This device is added\./)).toBeVisible({ timeout: 10_000 })
+    await expect(phone.getByText('this device', { exact: true })).toBeVisible({ timeout: 10_000 })
     await expect(phone.getByRole('list').getByText('Laptop')).toBeVisible()
   } finally {
     await phoneContext.close()
@@ -149,7 +149,7 @@ for (const view of VIEWS) {
 
     await confirmInTerminal(request, (await page.getByLabel('Pairing code of this device').textContent()) ?? '')
     await page.reload()
-    await expect(page.getByText(/This device is added\./)).toBeVisible()
+    await expect(page.getByText('this device', { exact: true })).toBeVisible()
 
     const phoneContext = await browser.newContext({ baseURL: new URL(page.url()).origin })
     try {

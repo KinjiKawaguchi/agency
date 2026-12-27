@@ -1,12 +1,12 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { deviceChangeCalls } from '../api/calls/deviceChanges'
-import { createApiClient } from '../api/client'
-import { createMockNode } from '../mock/node'
-import { memoryKeyStore, refreshQueries, renderApp } from '../test/render'
-import { createTestNode } from '../test/testDevice'
-import { deviceKeyOf, generateKeyPair } from './deviceKey'
-import { deviceIdOf } from './fingerprint'
+import { deviceChangeCalls } from '@/api/calls/deviceChanges'
+import { createApiClient } from '@/api/client'
+import { createMockNode } from '@/mock/node'
+import { memoryKeyStore, refreshQueries, renderApp } from '@/test/render'
+import { createTestNode } from '@/test/testDevice'
+import { deviceKeyOf, generateKeyPair } from '@/device/deviceKey'
+import { deviceIdOf } from '@/device/fingerprint'
 
 // What the devices screen says when the node did not take a change of devices: the screen's sentence, then what happened in the app's words by the status, and the
 // node's own reason only where it refused the change for one (400, 409). A probe sentence of the node is on no screen otherwise: not in the text, an aria-label or a title.

@@ -1,17 +1,17 @@
 import { focusManager } from '@tanstack/react-query'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createApiClient, type ApiClient } from '../api/client'
-import type { Transport } from '../api/calls/transport'
-import type { DeviceChangeCalls } from '../api/calls/deviceChanges'
-import { createMockNode } from '../mock/node'
-import { DEVICES_KEY, DEVICES_LIVE_MS, POLL_MS } from '../api/queries'
-import { currentQueryClient, memoryKeyStore, refreshQueries, renderApp } from '../test/render'
-import { slowDeviceListAfterRequest } from '../test/slowNode'
-import { createTestNode } from '../test/testDevice'
-import { deviceKeyOf, generateKeyPair, type DeviceKey } from './deviceKey'
-import { settledDeviceKey } from './useDeviceKey'
-import { deviceChangeCalls } from '../api/calls/deviceChanges'
+import { createApiClient, type ApiClient } from '@/api/client'
+import type { Transport } from '@/api/calls/transport'
+import type { DeviceChangeCalls } from '@/api/calls/deviceChanges'
+import { createMockNode } from '@/mock/node'
+import { DEVICES_KEY, DEVICES_LIVE_MS, POLL_MS } from '@/api/queries'
+import { currentQueryClient, memoryKeyStore, refreshQueries, renderApp } from '@/test/render'
+import { slowDeviceListAfterRequest } from '@/test/slowNode'
+import { createTestNode } from '@/test/testDevice'
+import { deviceKeyOf, generateKeyPair, type DeviceKey } from '@/device/deviceKey'
+import { settledDeviceKey } from '@/device/useDeviceKey'
+import { deviceChangeCalls } from '@/api/calls/deviceChanges'
 
 const CODE = /^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/
 
@@ -44,12 +44,12 @@ describe('devices screen', () => {
     renderApp({ path: '/devices', enrolled: false })
     expect((await screen.findByLabelText('Pairing code of this device')).textContent).toMatch(CODE)
     expect(await screen.findByRole('button', { name: 'Add this device' })).toBeInTheDocument()
-    expect(screen.getByText(/This device is not added yet\. To decide or comment, it has to be added\. Ask below, and the next screen says how it gets approved\./)).toBeInTheDocument()
+    expect(screen.getByText('This device is not added yet')).toBeInTheDocument()
   })
 
   it('says in Japanese, too, that decisions and comments need a device, and how to add this one', async () => {
     renderApp({ path: '/devices', enrolled: false, locale: 'ja' })
-    expect(await screen.findByText(/このブラウザはまだ登録されていません。決めたり、コメントしたりするには、登録する必要があります。/)).toBeInTheDocument()
+    expect(await screen.findByText('登録すると、決定やコメントができるようになります。')).toBeInTheDocument()
   })
 
   it('shows the same code on a second visit, because the key is kept', async () => {
@@ -94,7 +94,7 @@ describe('devices screen', () => {
     await screen.findByText(/Waiting for you to approve this device/)
     expect(node.addDeviceFromTerminal((await browserKey(keyStore)).pairingCode)).toBe(true)
     await refreshQueries()
-    expect(await screen.findByText(/This device is added\./)).toBeInTheDocument()
+    expect(await screen.findByText('this device')).toBeInTheDocument()
     const list = within(within(screen.getByRole('main')).getByRole('list', { name: '' }))
     expect(list.getByText('Browser')).toBeInTheDocument()
     expect(list.getByText('this device')).toBeInTheDocument()
@@ -110,8 +110,8 @@ describe('devices screen', () => {
     await screen.findByText(/Waiting for you to approve this device/)
     expect(node.addDeviceFromTerminal((await browserKey(keyStore)).pairingCode)).toBe(true)
     await refreshQueries()
-    await screen.findByText(/This device is added\./)
-    expect(screen.getByText('No device is waiting to be added.')).toBeInTheDocument()
+    await screen.findByText('this device')
+    expect(screen.queryByText('Waiting for your approval')).not.toBeInTheDocument()
 
     const phone = await otherDeviceAsks(node, 'Phone')
     await refreshQueries()
@@ -208,7 +208,7 @@ describe('devices screen', () => {
         : node.handle(request),
     )
     renderApp({ path: '/devices', node, enrolled: true, client: refusing })
-    expect(await screen.findByText('No device is waiting to be added.')).toBeInTheDocument()
+    expect(await screen.findByText('this device')).toBeInTheDocument()
     await otherDeviceAsks(node, 'Tablet')
     await refreshQueries()
     await user.click(await screen.findByRole('button', { name: 'The codes match: approve it' }))
@@ -241,7 +241,7 @@ describe('devices screen', () => {
     const generateKey = vi.spyOn(crypto.subtle, 'generateKey').mockRejectedValue(new Error('NotSupportedError'))
     try {
       renderApp({ path: '/devices' })
-      expect(await screen.findByRole('alert')).toHaveTextContent('This browser cannot make device keys.')
+      expect(await screen.findByRole('alert')).toHaveTextContent('This browser cannot sign.')
       expect(screen.getByText(/Secure page: .* · WebCrypto: yes · IndexedDB: /)).toBeInTheDocument()
     } finally {
       generateKey.mockRestore()
@@ -252,7 +252,7 @@ describe('devices screen', () => {
     const user = userEvent.setup()
     renderApp({ path: '/devices', node: createMockNode(), enrolled: false })
     await user.click(await screen.findByRole('button', { name: 'Add this device' }))
-    const steps = within(await screen.findByText('How it gets approved').then((heading) => heading.parentElement as HTMLElement))
+    const steps = within(await screen.findByText('Waiting for you to approve this device').then((heading) => heading.closest('.signers-card') as HTMLElement))
     expect(steps.getByText(/You have no device yet, so approve it on the machine that runs this node/)).toBeInTheDocument()
     expect(steps.getByText('/usr/local/bin/agency --dir /var/agency device-add')).toBeInTheDocument()
     expect(steps.queryByText(/Approve it from one of your devices/)).not.toBeInTheDocument()
@@ -263,7 +263,7 @@ describe('devices screen', () => {
     const user = userEvent.setup()
     renderApp({ path: '/devices', node: createTestNode(), enrolled: false })
     await user.click(await screen.findByRole('button', { name: 'Add this device' }))
-    const steps = within(await screen.findByText('How it gets approved').then((heading) => heading.parentElement as HTMLElement))
+    const steps = within(await screen.findByText('Waiting for you to approve this device').then((heading) => heading.closest('.signers-card') as HTMLElement))
     expect(steps.getByText(/Approve it from one of your devices: Browser\. Open Agency there, go to Devices/)).toBeInTheDocument()
     expect(steps.getByText(/The terminal cannot add a second device unless the command line is already one of your devices/)).toBeInTheDocument()
     expect(steps.queryByText('/usr/local/bin/agency --dir /var/agency device-add')).not.toBeInTheDocument()
@@ -299,21 +299,21 @@ describe('devices screen', () => {
     const keyStore = memoryKeyStore()
     renderApp({ path: '/devices', node, enrolled: false, keyStore, client: slowDeviceListAfterRequest(node) })
     await user.click(await screen.findByRole('button', { name: 'Add this device' }))
-    // The code is on the screen before the click as well, and is large only once the node lists the request
-    // as waiting: wait for that, or the code found is the small one of a moment ago.
+    // The code is behind the ⓘ before the click as well, and stands in the card only once the node lists the request
+    // as waiting: wait for that, or the code found is the one of a moment ago.
     await screen.findByText(/Waiting for you to approve this device/)
     const code = await screen.findByLabelText('Pairing code of this device')
-    expect(code).toHaveClass('large')
+    expect(code.closest('[data-slot="info-content"]')).toBeNull()
     node.addDeviceFromTerminal((await browserKey(keyStore)).pairingCode)
-    expect(await screen.findByText(/This device is added\./, undefined, { timeout: 8000 })).toBeInTheDocument()
-    expect(screen.queryByText('How it gets approved')).not.toBeInTheDocument()
+    expect(await screen.findByText('this device', undefined, { timeout: 8000 })).toBeInTheDocument()
+    expect(screen.queryByText('Waiting for you to approve this device')).not.toBeInTheDocument()
   })
 
   it('reads in Japanese', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/devices', node: createMockNode(), enrolled: false, locale: 'ja' })
     await user.click(await screen.findByRole('button', { name: 'このブラウザを登録' }))
-    expect(await screen.findByText('承認のしかた')).toBeInTheDocument()
+    expect(await screen.findByText('承認を待っています')).toBeInTheDocument()
     expect(screen.getByText('/usr/local/bin/agency --dir /var/agency device-add')).toBeInTheDocument()
   })
 })
@@ -325,7 +325,7 @@ describe('a device list that stays current while the screen is open', () => {
     const node = createTestNode()
     // The poll is made fast, so that the test waits for its own, not for a 4-second one.
     renderApp({ path: '/devices', node, enrolled: true, devicesPollMs: 50 })
-    expect(await screen.findByText('No device is waiting to be added.')).toBeInTheDocument()
+    expect(await screen.findByText('this device')).toBeInTheDocument()
     const other = await otherDeviceAsks(node, 'Phone')
     // Within less than the real poll (4 seconds): it is the injected one that is waited for.
     expect(await screen.findByLabelText('Pairing code of Phone', undefined, { timeout: 3000 })).toHaveTextContent(other.pairingCode)
@@ -342,7 +342,7 @@ describe('a device list that stays current while the screen is open', () => {
       return node.handle(request)
     })
     renderApp({ path: '/devices', node, enrolled: true, client: counted, devicesPollMs: 50 })
-    expect(await screen.findByText('No device is waiting to be added.')).toBeInTheDocument()
+    expect(await screen.findByText('this device')).toBeInTheDocument()
     focusManager.setFocused(false)
     // A read that began before the tab was hidden is counted when it reaches the node: what is counted is taken once none is on its way, and then no poll may add one.
     await waitFor(() => expect(currentQueryClient().isFetching({ queryKey: DEVICES_KEY })).toBe(0))
@@ -506,7 +506,7 @@ describe('whether this browser keeps its key', () => {
     expect(await screen.findByRole('alert', { name: '' })).toHaveTextContent('earlier key is gone')
     first.unmount()
     renderApp({ path: '/devices', node: createMockNode(), enrolled: false, keyStore: memoryKeyStore(), locale: 'ja' })
-    expect(await screen.findByText(/このブラウザの前の鍵が消えています/)).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('このブラウザの前の鍵が消えています。')
   })
 
   it('stops saying it once the new key is added, and does not say it again after a reload', async () => {
@@ -515,12 +515,12 @@ describe('whether this browser keeps its key', () => {
     const node = createMockNode()
     const keyStore = memoryKeyStore()
     renderApp({ path: '/devices', node, enrolled: false, keyStore })
-    expect(await screen.findByText(/earlier key is gone/)).toBeInTheDocument()
+    expect(await screen.findByText(/earlier key is gone: its site data was cleared/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add this device' }))
     await screen.findByText(/Waiting for you to approve this device/)
     expect(node.addDeviceFromTerminal((await browserKey(keyStore)).pairingCode)).toBe(true)
     await refreshQueries()
-    await screen.findByText(/This device is added\./)
+    await screen.findByText('this device')
     await waitFor(() => expect(screen.queryByText(/earlier key is gone/)).not.toBeInTheDocument())
     expect(window.localStorage.getItem('agency.deviceKeyLost')).toBeNull()
   })

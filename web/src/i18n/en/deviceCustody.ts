@@ -15,8 +15,6 @@ export const deviceCustody = {
   },
   codeIsTheCheck: 'The code is the check: approve a device only when you are looking at it, with this code on its screen.',
   holdsHere: (mine: string, theirs: string) => `Approving it here waits for the root key’s node to sign it: this device’s key counts as “${mine}”, which ranks below “${theirs}”.`,
-  keptIn: (where: string) => `key kept in “${where}”`,
-  keptInUnstated: (where: string) => `key counts as kept in “${where}”`,
 }
 
 // This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.
