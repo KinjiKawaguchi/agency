@@ -47,6 +47,8 @@ data class TalkListState(
     val answer: TalkListRead = Reading.Loading,
     val asking: String? = null,
     val problem: TalkProblem? = null,
+    /** A read the person asked for is under way. */
+    val isReadAsked: Boolean = false,
 )
 
 /** Owned by one admitted account. Call on the UI dispatcher; close before changing accounts. */
@@ -77,7 +79,8 @@ class TalkListSession internal constructor(
     fun changeQuery(query: String) {
         if (!state.value.canSearch || state.value.base.rows == null || query == state.value.query) return
         if (query.codePointCount(0, query.length) > 100 || query.codePoints().anyMatch { it in 0xD800..0xDFFF }) return
-        mutable.value = state.value.copy(query = query)
+        // Another query is another read: the one the person asked for is no longer what is waited for.
+        mutable.value = state.value.copy(query = query, isReadAsked = false)
         load(debounce = true)
     }
 
@@ -91,19 +94,28 @@ class TalkListSession internal constructor(
 
     fun refresh() = load(debounce = false)
 
+    /** A read the person asked for, by pulling the list down or by the button of a failed read: one under way is not started again. */
+    fun readAgain() {
+        if (state.value.access != TalkAccess.AVAILABLE || state.value.isReadAsked) return
+        val isReading = state.value.asking != null
+        mutable.value = state.value.copy(isReadAsked = true)
+        if (!isReading) load(debounce = false)
+    }
+
     private fun load(debounce: Boolean) {
         if (state.value.access != TalkAccess.AVAILABLE) return
         val turn = ++generation
         request?.cancel()
         val query = state.value.query.takeIf { trimNodeWhitespace(it).isNotEmpty() }.orEmpty()
-        mutable.value = state.value.copy(asking = query, problem = null,
+        // Under a read the person asked for, the failure before it stays said until a read succeeds.
+        mutable.value = state.value.copy(asking = query, problem = state.value.problem.takeIf { state.value.isReadAsked },
             answer = if (query.isEmpty()) state.value.base else state.value.answer)
         request = scope.launch {
             if (debounce && query.isNotEmpty()) delay(debounceMillis)
             try {
                 val answer = talkListReading(read(query))
                 if (turn != generation) return@launch
-                mutable.value = state.value.copy(answer = answer, asking = null,
+                mutable.value = state.value.copy(answer = answer, asking = null, problem = null, isReadAsked = false,
                     base = if (query.isEmpty()) answer else state.value.base)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (failure: Exception) {
@@ -124,7 +136,7 @@ class TalkListSession internal constructor(
         }
         // The first answer failing leaves nothing read: unreadable, by the problem's name only, never the exception's words.
         val answer = state.value.answer.takeIf { it != Reading.Loading } ?: Reading.Unreadable(listOf(ReadFailure(problem.name)))
-        mutable.value = state.value.copy(asking = null, problem = problem, answer = answer)
+        mutable.value = state.value.copy(asking = null, problem = problem, answer = answer, isReadAsked = false)
     }
 
     override fun close() {

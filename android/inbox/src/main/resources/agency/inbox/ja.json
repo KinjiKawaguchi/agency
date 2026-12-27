@@ -29,6 +29,7 @@
   "root.custody.hardware": "ハードウェア",
   "root.custody.browser": "ブラウザのプロファイル",
   "root.custody.file": "ファイル",
+  "decided.signInAgain": "サインインし直す",
   "time.unknown": "時刻は分かりません",
   "explanation.mockBy": "{author} のモック",
   "decided.refusedNoReason": "チームのノードが決定を受け付けませんでした。",

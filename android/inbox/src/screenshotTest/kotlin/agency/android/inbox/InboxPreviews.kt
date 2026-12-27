@@ -31,6 +31,10 @@ private fun Show(read: InboxReading, initial: InboxListState = InboxListState())
 @PreviewTest @PhonePreviews @Composable fun ReadyInbox() = Show(inboxReading(sample()))
 @PreviewTest @PhonePreviews @Composable fun LoadingInbox() = Show(Reading.Loading)
 @PreviewTest @PhonePreviews @Composable fun FailedInbox() = Show(inboxFailure(NodeFailure(Failure.TRANSPORT)))
+@PreviewTest @PhonePreviews @Composable fun FailedRereadInbox() = InboxTheme {
+    InboxScreen(inboxReading(sample()), InboxListState(), {}, {}, {},
+        rereading = InboxRereading(failure = "ホームノードを読み込めませんでした。接続を確認して、もう一度お試しください。"))
+}
 @PreviewTest @PhonePreviews @Composable fun NoMatchingInbox() = Show(inboxReading(sample()), InboxListState(InboxConditions(query = "unmatched")))
 @PreviewTest @PhonePreviews @Composable fun EmptyInbox() {
     val snapshot = sample()

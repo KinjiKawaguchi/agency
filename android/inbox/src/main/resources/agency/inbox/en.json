@@ -8,6 +8,7 @@
   "root.custody.hardware": "hardware",
   "root.custody.browser": "a browser profile",
   "root.custody.file": "a file",
+  "decided.signInAgain": "Sign in again",
   "time.unknown": "Time not known",
   "explanation.mockBy": "{author}’s mock",
   "decided.refusedNoReason": "The team’s node refused the decision.",
