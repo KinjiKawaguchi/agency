@@ -13,6 +13,12 @@ const hasPage = typeof document !== 'undefined'
 // Run as if it were another day, when asked to (`AGENCY_TEST_NOW`, see shiftedClock.ts); nothing changes without it.
 installShiftedClock(globalThis, process.env.AGENCY_TEST_NOW)
 
+// The tests' page hides a popover and has no way to open one: here it is shown once it is asked to open. How it closes is the browser tests' to say (e2e/accountMenu.spec.ts).
+if (hasPage)
+  HTMLElement.prototype.showPopover ??= function (this: HTMLElement) {
+    this.style.display = 'block'
+  }
+
 // Making the device key (WebCrypto) can take longer than a second on a busy machine, as it does the first
 // time after a build. Waiting longer costs nothing when the answer comes sooner.
 configure({ asyncUtilTimeout: 10_000 })

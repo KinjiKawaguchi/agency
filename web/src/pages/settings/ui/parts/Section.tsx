@@ -19,14 +19,7 @@ export function Section({ title, icon, children }: { children: ReactNode } & ({ 
   )
 }
 
-/** What opens and folds in its place. Folded, it is still drawn, so that it can fold away, and nobody can reach it. */
-export function Fold({ isOpen, children }: { isOpen: boolean; children: ReactNode }) {
-  return (
-    <div className="settings-fold" data-open={isOpen || undefined} inert={!isOpen} aria-hidden={!isOpen || undefined}>
-      <div>{children}</div>
-    </div>
-  )
-}
+export { Fold } from '@/shared/ui/fold'
 
 /** The lines a setting has of its own: they hang from it, on the lines the menu draws for its entries. */
 export const Nested = ({ children }: { children: ReactNode }) => <div className="settings-nested">{children}</div>
