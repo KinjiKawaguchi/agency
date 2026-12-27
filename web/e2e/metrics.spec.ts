@@ -8,6 +8,9 @@ const SIZES = [['light', 1280, 900], ['dark', 390, 844]] as const
 
 const hasNoSidewaysScroll = (page: Page): Promise<boolean> => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
+/** Words as wide as in the widest font a machine may draw them with: the fonts of the machines that run this differ by a few percent. A button does not take the spacing of its page. */
+const inWideFont = (page: Page): Promise<unknown> => page.locator('.latency, .latency-row').evaluateAll((all: HTMLElement[]) => all.forEach((one) => (one.style.letterSpacing = '0.08em')))
+
 /** The words and numbers of a line that lie over one another, by their text. */
 const overlaps = (page: Page): Promise<string[]> =>
   page.evaluate(() =>
@@ -60,6 +63,7 @@ for (const locale of ['en', 'ja']) {
     await page.addInitScript((kept) => localStorage.setItem('agency.locale', kept), locale)
     await page.goto('/latency')
     await expect(page.locator('.latency-row')).not.toHaveCount(0)
+    await inWideFont(page)
     for (const width of [320, 390, 760, 1100, 1140, 1280]) {
       await page.setViewportSize({ width, height: 900 })
       expect(await overlaps(page), `at ${width}px`).toEqual([])
@@ -78,6 +82,7 @@ for (const [theme, width, height] of [...SIZES, ['light', 320, 700] as const]) {
     await reads.getByRole('button', { name: /^Teams/ }).click()
     const hours = reads.getByRole('slider', { name: '95% of each hour of Teams' })
     await expect(hours).toBeVisible()
+    await inWideFont(page)
     const note = hours.locator('.latency-note')
     // At both ends the note stays inside the plot, beyond which the fold cuts it, with the longest time as well.
     for (const x of [2, (await hours.boundingBox())!.width - 2]) {
