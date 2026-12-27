@@ -644,6 +644,9 @@ impl WorkItem {
         for parent in &self.parents {
             within("a parent's ref", &parent.reference, limits::NAME)?;
             within("a parent's title", &parent.title, limits::TITLE)?;
+            if let Some(assignee) = &parent.assignee {
+                within("a parent's assignee", assignee, limits::NAME)?;
+            }
         }
         match &self.eta {
             Some(eta) => within("an estimate's basis", &eta.basis, limits::LINE),
