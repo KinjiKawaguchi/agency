@@ -87,7 +87,7 @@ describe('what the script every page loads holds', () => {
   })
 
   it('leaves the unit budget calls and rendering in the lazy tab', () => {
-    expect(loaded.filter(file => file.startsWith('units/tabs/budget/'))).toEqual([])
+    expect(loaded.filter(file => file.startsWith('pages/org-chart/ui/tabs/budget/'))).toEqual([])
   })
 
   it('does not hold the readers of the answers of a screen that loads on demand, nor the claim page: each is fetched with what asks for it', () => {

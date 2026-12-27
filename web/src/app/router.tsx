@@ -22,9 +22,9 @@ import { NodeNoticeLine } from './NodeNoticeLine'
 import { ShellTop } from './ShellTop'
 import { lazyPage } from '../shared/lib/lazyPage'
 import { useMenuFold } from './useMenuFold'
+import { UnitsPage as OrgPage } from '@/pages/org-chart'
 
 // Every page is fetched apart from the first script: the inbox ahead of its opening (inboxAhead.ts), as it is what a person opens first, and the others when they are opened.
-const OrgPage = lazyPage(() => import('../units/UnitsPage').then((page) => ({ default: page.UnitsPage })))
 const ClaimPage = lazyPage(() => import('../claim/ClaimPage').then((page) => ({ default: page.ClaimPage })))
 
 /** The claim page is a person's first page, before there is anything of the app for them: it has none of the app's bar and notices. */
@@ -106,7 +106,7 @@ const deskRoute = createRoute({
 
 const nonEmpty = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
 
-// The address names the org and the unit (`/org/<org>/<unit>`), and the tab is a search parameter, or it names one of the pages beside the chart (`?page=`), with the org it begins with (`?org=`); all are read as the page reads them (units/UnitsPage.tsx), which is loaded with the page and not with the first script.
+// The address names the org and the unit (`/org/<org>/<unit>`), and the tab is a search parameter, or it names one of the pages beside the chart (`?page=`), with the org it begins with (`?org=`); all are read as the page reads them (pages/org-chart/ui/UnitsPage.tsx), which is loaded with the page and not with the first script.
 const orgSearch = (search: Record<string, unknown>): { tab?: unknown; person?: unknown; assignee?: unknown; task?: unknown; heldBy?: unknown; via?: unknown; page?: unknown; org?: unknown } => search
 
 // One route for the list and for a unit's page, so that opening a unit does not draw the list again (its place in the list is kept).

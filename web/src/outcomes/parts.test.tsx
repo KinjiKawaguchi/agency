@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/react'
 import type { KpiInfo, Reading, Readings } from '../api/outcomesApi'
 import { I18nProvider } from '../i18n'
 import { en } from '../i18n/en'
-import { ReadingsSection } from '../units/tabs/goal/ReadingsSection'
-import { refusalOf } from '../units/tabs/goal/refusal'
+import { ReadingsSection } from '../pages/org-chart/ui/tabs/goal/ReadingsSection'
+import { refusalOf } from '../pages/org-chart/ui/tabs/goal/refusal'
 
 const count: KpiInfo = { id: 'k', label: 'Open bugs', kind: 'product', unit: 'count', goodWhen: 'lower' }
 const ready: Reading = { team: 'app', epic: 'app#1', kpi: 'k', shippedOn: '2026-10-20', state: 'ready', before: { date: '2026-10-15', value: 10 }, after: { date: '2026-11-10', value: 8 }, change: -2, changeRatio: -0.2, overlapping: [] }

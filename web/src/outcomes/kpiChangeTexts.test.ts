@@ -3,7 +3,7 @@ import sample from '../../../testdata/kpi-change-texts.json' with { type: 'json'
 import type { KpiInfo } from '../api/outcomesApi'
 import { durationUnits as en } from '../i18n/en/durationUnits'
 import { durationUnits as ja } from '../i18n/ja/durationUnits'
-import { formatKpiChange } from '../units/tabs/results/format'
+import { formatKpiChange } from '../pages/org-chart/ui/tabs/results/format'
 
 /**
  * The text of a KPI's change for the same change on every client: `testdata/kpi-change-texts.json` is the table the Apple app's tests read too. It was made by running `formatKpiChange` on each

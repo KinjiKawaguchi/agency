@@ -33,7 +33,7 @@ STATUS_NAME = re.compile(r"onPace|willRunOut|ON_PACE|WILL_RUN_OUT|['\"]unused['\
 
 # The files that name the node's statuses because they read them: the web decodes the answer's status, Android's enum has the wire names.
 READERS = (
-    "web/src/units/tabs/budget/fundingAnswers.ts",
+    "web/src/pages/org-chart/ui/tabs/budget/fundingAnswers.ts",
     "android/client/src/main/kotlin/agency/android/client/organization/budget/Funding.kt",
     "apple/AgencyKit/Sources/AgencyModel/Funding/WindowForecast.swift",
 )
