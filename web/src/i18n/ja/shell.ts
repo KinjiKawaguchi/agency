@@ -83,7 +83,7 @@ export const nav: Messages['nav'] = {
   organization: '組織',
   settings: '設定',
   latency: 'レイテンシ',
-  /** The person's own menu, where their name could not be read. */
+  /** The own menu of the person, where their name could not be read. */
   account: 'アカウント',
   tickets: 'タスク',
   talk: 'チャット',
