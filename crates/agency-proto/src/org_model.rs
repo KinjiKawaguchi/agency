@@ -237,6 +237,11 @@ impl OrgDefinition {
         Self { head, ..self }
     }
 
+    /// Unit `id` as it is written, in a definition written in units, for a reader of what `units()` does not carry.
+    pub fn written_unit(&self, id: &Id) -> Option<&OrgUnit> {
+        self.units.iter().find(|one| &one.id == id)
+    }
+
     /// The targets of unit `unit` as the definition states them; none for a unit it does not have, and in a
     /// definition written with departments and teams, which has no targets.
     pub fn targets_of(&self, unit: &Id) -> &[crate::target::Target] {
