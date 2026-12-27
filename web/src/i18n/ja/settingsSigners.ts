@@ -2,6 +2,7 @@
 import type { Messages } from '../en'
 
 export const settingsSigners: Messages['settingsSigners'] = {
+  short: 'ブラウザとアプリ',
   listed: '登録済みのブラウザとアプリ',
   waiting: '承認待ち',
   notAdded: 'このブラウザは、まだ登録されていません',
@@ -37,7 +38,7 @@ export const settingsSigners: Messages['settingsSigners'] = {
     says: (asks, agrees) => `例: ${asks}と${agrees}に同じコードが表示され、${agrees}で承認すると、${asks}に「登録されました」と表示されるところ。`,
     example: '例',
     here: 'このブラウザ',
-    settings: 'ブラウザとアプリ',
+    settings: '署名に使うブラウザとアプリ',
     inbox: 'インボックス',
     waits: '承認を待っています',
     isAdded: '登録されました',

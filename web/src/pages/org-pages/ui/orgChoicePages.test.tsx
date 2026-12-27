@@ -27,10 +27,10 @@ const orgFilter = () => within(screen.getByRole('group', { name: 'Organization' 
 describe.each([
   { row: 'members', options: { members: true }, mark: 'Open seats' },
   { row: 'history', options: { history: 2 }, mark: 'Version 2' },
-])('the $row row of an account that belongs to more than one org', ({ row, options, mark }) => {
+])('the $row page of an account that belongs to more than one org', ({ row, options, mark }) => {
   it('shows every org the owner can read by default, each under its name', async () => {
     const { node, client } = everyOrgReadable(options)
-    renderApp({ path: `/settings?item=${row}`, node, client, enrolled: true })
+    renderApp({ path: `/org?page=${row}`, node, client, enrolled: true })
     await screen.findAllByText(mark)
     expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent).filter((name) => ['Lab', 'Club'].includes(name ?? ''))).toEqual(['Lab', 'Club'])
     expect(orgFilter().getAllByRole('button').every((chip) => chip.getAttribute('aria-pressed') === 'false')).toBe(true)
@@ -39,13 +39,13 @@ describe.each([
   it('shows one org when it is chosen in the filter, keeps the choice, and shows every org again in one step', async () => {
     const user = userEvent.setup()
     const { node, client } = everyOrgReadable(options)
-    const first = renderApp({ path: `/settings?item=${row}`, node, client, enrolled: true })
+    const first = renderApp({ path: `/org?page=${row}`, node, client, enrolled: true })
     await screen.findAllByText(mark)
     await user.click(orgFilter().getByRole('button', { name: 'Lab' }))
     expect(screen.queryByRole('heading', { level: 3, name: 'Club' })).not.toBeInTheDocument()
     first.unmount()
 
-    renderApp({ path: `/settings?item=${row}`, node, client, enrolled: true })
+    renderApp({ path: `/org?page=${row}`, node, client, enrolled: true })
     await screen.findAllByText(mark)
     expect(orgFilter().getByRole('button', { name: 'Lab' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('heading', { level: 3, name: 'Club' })).not.toBeInTheDocument()
@@ -54,27 +54,27 @@ describe.each([
   })
 })
 
-describe('the members and the history rows', () => {
+describe('the members and the history pages', () => {
   const marks = { members: 'Open seats', history: 'Version 2' }
   it.each([
     { chosenOn: 'members', then: 'history', mark: 'Version 2' },
     { chosenOn: 'history', then: 'members', mark: 'Open seats' },
-  ] as const)('keep a choice each: an org chosen on the $chosenOn row does not narrow the $then row, and it keeps its own', async ({ chosenOn, then, mark }) => {
+  ] as const)('keep a choice each: an org chosen on the $chosenOn page does not narrow the $then page, and it keeps its own', async ({ chosenOn, then, mark }) => {
     const user = userEvent.setup()
     const { node, client } = everyOrgReadable({ members: true, history: 2 })
-    const first = renderApp({ path: `/settings?item=${chosenOn}`, node, client, enrolled: true })
+    const first = renderApp({ path: `/org?page=${chosenOn}`, node, client, enrolled: true })
     await screen.findAllByText(marks[chosenOn])
     await user.click(orgFilter().getByRole('button', { name: 'Lab' }))
     expect(screen.queryByRole('heading', { level: 3, name: 'Club' })).not.toBeInTheDocument()
     first.unmount()
 
-    const other = renderApp({ path: `/settings?item=${then}`, node, client, enrolled: true })
+    const other = renderApp({ path: `/org?page=${then}`, node, client, enrolled: true })
     await screen.findAllByText(mark)
     expect(orgFilter().getAllByRole('button').every((chip) => chip.getAttribute('aria-pressed') === 'false')).toBe(true)
     expect(await screen.findByRole('heading', { level: 3, name: 'Club' })).toBeInTheDocument()
     other.unmount()
 
-    renderApp({ path: `/settings?item=${chosenOn}`, node, client, enrolled: true })
+    renderApp({ path: `/org?page=${chosenOn}`, node, client, enrolled: true })
     await screen.findAllByText(marks[chosenOn])
     expect(orgFilter().getByRole('button', { name: 'Lab' })).toHaveAttribute('aria-pressed', 'true')
   })

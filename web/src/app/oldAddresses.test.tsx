@@ -19,6 +19,22 @@ it('leads the row the node’s speeds had in the settings to their page', async 
   expect(history.location.pathname).toBe('/latency')
 })
 
+describe('a page of the organization that was a row of the settings', () => {
+  it.each([
+    ['members', 'Members'],
+    ['history', 'History'],
+    ['plugins', 'Plugins'],
+    ['recoveryKey', 'Recovery key'],
+  ])('is led from its old address, %s, to its page, in place and with the org it named', async (item, name) => {
+    const all = createTestNode({ members: true, history: 3, plugins: 'sample', recoveryKeys: { acme: { isSet: true } } })
+    const { history } = renderApp({ path: `/settings?item=${item}&org=acme`, node: all, enrolled: true })
+    expect(await screen.findByRole('heading', { level: 2, name })).toBeInTheDocument()
+    expect(history.location.pathname).toBe('/org')
+    expect(Object.fromEntries(new URLSearchParams(history.location.search))).toEqual({ page: item, org: 'acme' })
+    expect(history.length).toBe(1)
+  })
+})
+
 describe('a search parameter that a screen does not have', () => {
   it('opens no unit on the organization screen, which is read from the path alone', async () => {
     const { history } = renderApp({ path: '/org?org=acme&unit=dev&team=app', node: node(), enrolled: true })

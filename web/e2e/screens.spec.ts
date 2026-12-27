@@ -13,12 +13,40 @@ test.afterEach(() => {
   expect(errors()).toEqual([])
 })
 
-test('the organization entry has no menu of pages', async ({ page, request }) => {
+test('the organization opens at its chart, whose row under the entry is the open one', async ({ page, request }) => {
   await resetNode(request, { chart: 'sample' })
   await page.goto('/org')
   await expect(page.getByRole('group', { name: 'Tree of units' })).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Organization pages' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Org chart' })).toHaveAttribute('aria-current', 'page')
 })
+
+for (const [name, width] of [['folded', 1280], ['on a phone', 390]] as const) {
+  test(`the name of an organization page opens the other pages under it, with the menu ${name}`, async ({ page, request }) => {
+    await resetNode(request, { chart: 'sample', members: true, history: 3 })
+    await page.addInitScript(() => localStorage.setItem('agency.menu', 'folded'))
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/org?page=members')
+    const button = page.getByRole('button', { name: 'Members', exact: true })
+    const pages = page.getByRole('dialog', { name: 'Pages of the organization' })
+    await expect(button).toHaveAttribute('aria-expanded', 'false')
+    await button.click()
+    await expect(pages).toBeVisible()
+    await expect(button).toHaveAttribute('aria-expanded', 'true')
+    await expect
+      .poll(async () => {
+        const [list, over] = [await pages.boundingBox(), await button.boundingBox()]
+        return list !== null && over !== null && list.y >= over.y + over.height && list.x >= 0 && list.x + list.width <= width
+      })
+      .toBe(true)
+    await button.click()
+    await expect(pages).toBeHidden()
+    await button.click()
+    await pages.getByRole('link', { name: 'History' }).click()
+    await expect(page).toHaveURL(/\/org\?page=history$/)
+    await expect(page.getByRole('button', { name: 'History', exact: true })).toBeVisible()
+    await expect(pages).toBeHidden()
+  })
+}
 
 test('switches the language and keeps it across a reload', async ({ page }) => {
   await withStandInRecognition(page)

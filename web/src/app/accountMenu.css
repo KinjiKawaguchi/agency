@@ -135,3 +135,11 @@
     min-height: 44px;
   }
 }
+
+/* Under the face it was opened from, at the right edge of a phone. */
+.account-menu[data-under] {
+  position: absolute;
+  inset: auto 16px auto auto;
+  max-height: calc(100dvh - var(--under, 0px) - var(--tabbar-h) - 12px);
+  transform-origin: top right;
+}

@@ -1,6 +1,8 @@
 // The settings' page of the devices that sign: its headings and the short lines. What each line means in full is in devicesPage and deviceCustody.
 
 export const settingsSigners = {
+  /** The page's name in the menu, whose rows are narrow. */
+  short: 'Browsers and apps',
   listed: 'Added devices',
   waiting: 'Waiting for your approval',
   /** This browser, until it is added. */
@@ -41,7 +43,7 @@ export const settingsSigners = {
     says: (asks: string, agrees: string) => `Example: ${asks} and ${agrees} show the same code. Once it is approved on ${agrees}, ${asks} says that it is added.`,
     example: 'e.g.',
     here: 'This browser',
-    settings: 'Devices',
+    settings: 'Browsers and apps that sign',
     inbox: 'Inbox',
     waits: 'Waiting for approval',
     isAdded: 'Added',

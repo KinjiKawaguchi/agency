@@ -18,7 +18,7 @@ export interface OrgScope {
 }
 
 /**
- * The orgs a settings row shows out of the ones its owner can read: all of them by default, those chosen on that row's screen when some are, and the org the address names
+ * The orgs a page shows out of the ones its owner can read: all of them by default, those chosen on that page when some are, and the org the address names
  * until the owner chooses. `me` may still be read: until then nothing is chosen.
  */
 export function useOrgScope(me: Me | undefined, screen: OrgScreen, readable: readonly string[], address: string | undefined): OrgScope {

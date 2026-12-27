@@ -18,7 +18,7 @@ import '../i18n/areas/members'
 import '../i18n/areas/settingsScreen'
 
 interface SectionProps {
-  /** What the owner's read of the org's members has shown so far: the settings row reads it, for the list and for this. */
+  /** What the owner's read of the org's members has shown so far: the page reads it, for its row in the menu and for this. */
   access: MembersAccess
   /** The org the address names: shown alone until an org is chosen in the filter. Every org the owner can read is shown when absent or unknown, or the orgs chosen on this screen. */
   org: string | undefined

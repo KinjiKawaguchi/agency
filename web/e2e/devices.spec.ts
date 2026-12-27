@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { decisionsTaken, resetNode, trackErrors, screenshot } from './helpers'
+import { withStandInRecognition } from './standInRecognition'
 
 const CODE = /^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/
 
@@ -16,8 +17,10 @@ test.afterEach(() => {
 })
 
 test('makes a key on first use, keeps the same one across reloads, and keeps it from being read out', async ({ page }) => {
+  await withStandInRecognition(page)
   await page.goto('/desk')
   await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('link', { name: 'Browsers and apps that sign' }).click()
   const code = page.getByLabel('Pairing code of this device')
   await expect(code).toHaveText(CODE)
   const first = await code.textContent()

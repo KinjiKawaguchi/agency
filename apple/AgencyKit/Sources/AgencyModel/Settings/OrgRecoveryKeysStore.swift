@@ -9,7 +9,7 @@ public protocol OrgRecoveryKeysSource: Sendable {
 
 extension NodeClient: OrgRecoveryKeysSource {}
 
-/// Whether each org this node holds the root key of has a recovery key, for the settings' row 復旧の鍵.
+/// Whether each org this node holds the root key of has a recovery key, for the settings' row リカバリーキー.
 ///
 /// The row is the owner's: it is offered once the node has said which orgs' root keys it holds and there is one, and not before, so that a viewer who is not the owner never sees it
 /// come and go. A read that fails leaves what was shown, and shows nothing when there was nothing: no row, as for the other rows of the owner. Nothing is kept: a read is the

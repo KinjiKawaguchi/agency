@@ -20,7 +20,7 @@ function open(options: Options = {}, stand: Stand = () => undefined) {
     if (request.method === 'POST' && /claim/.test(path)) sent.push({ path, body: await request.clone().json() })
     return stand(request, path) ?? node.handle(request)
   })
-  renderApp({ path: '/settings?item=members', node, client, enrolled: true })
+  renderApp({ path: '/org?page=members', node, client, enrolled: true })
   return { sent }
 }
 

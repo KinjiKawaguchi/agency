@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { enrolBrowser, resetNode, screenshot, showFirstRequest } from './helpers'
+import { withStandInRecognition } from './standInRecognition'
 
 // The talk window on a real page: where it stands against the bar of the inbox's sign buttons and the page beside it, which a test without a layout cannot say. The screenshots are kept
 // with the screens' (e2e-screenshots) so that a reviewer sees the window's states.
@@ -32,6 +33,8 @@ async function start(page: Page, request: Parameters<typeof resetNode>[0], size:
   await enrolBrowser(page, request)
   await withLongThread(page)
   await keptAs(page, state)
+  // Two of these open the settings, whose first page asks the browser's speech recognition.
+  await withStandInRecognition(page)
   await page.setViewportSize(size)
   await page.goto(`/desk?theme=${theme}`)
 }
