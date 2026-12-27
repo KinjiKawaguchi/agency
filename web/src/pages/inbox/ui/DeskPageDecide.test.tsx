@@ -6,6 +6,9 @@ import { createTestNode, decideAsTestDevice } from '@/test/testDevice'
 import { pile } from '@/test/pile'
 import { OUTBOX_STORAGE_KEY } from '@/outbox/storage'
 import { priorityKey } from '@/outbox/entry'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 // What the page of the desk does with a decision: what it signs and keeps, when it sends, and where it goes next. DeskPage.test.tsx has the pile, the filters and the links.
 

@@ -2,6 +2,9 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
 import { choiceAfterPress, draftFromKept, draftOf, isDraft, loadDrafts, readStoredDrafts, saveDrafts, withDraft, withoutDraft, type Drafts } from './drafts'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 describe('drafts', () => {
   it('survive a reload of the page, so signing in again does not cost what was written', async () => {

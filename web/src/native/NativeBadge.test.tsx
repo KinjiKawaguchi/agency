@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { createTestNode } from '../test/testDevice'
 import { renderApp } from '../test/render'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 type Native = { platform: string; push: null; setBadge: ReturnType<typeof vi.fn> }
 

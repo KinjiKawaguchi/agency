@@ -9,6 +9,9 @@ import { settledDeviceKey } from '../device/useDeviceKey'
 import { guestOf } from './provisional'
 import { isGuestPage } from './useStanding'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const GUEST = { member: 'carol', label: 'Carol' }
 const PROPOSAL = 'Add a second frontend agent'
@@ -110,8 +113,8 @@ describe('what a member hosted by the node has', () => {
     expect(history.location.pathname).toBe('/settings')
     expect(screen.queryByRole('heading', { name: /Home nodes/ })).not.toBeInTheDocument()
     const main = screen.getByRole('navigation', { name: 'Main menu' })
-    expect(within(main).getByRole('link', { name: /^Browsers and apps that sign/ })).toHaveAttribute('aria-current', 'page')
-    expect(within(main).getByRole('link', { name: /^Settings/ })).toHaveAttribute('aria-current', 'true')
+    expect(await within(main).findByRole('link', { name: /^Browsers and apps that sign/ })).toHaveAttribute('aria-current', 'page')
+    await waitFor(() => expect(within(main).getByRole('link', { name: /^Settings/ })).toHaveAttribute('aria-current', 'true'))
   })
 
   it('answers a request with their own device, as their member', async () => {

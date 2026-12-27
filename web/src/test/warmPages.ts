@@ -22,3 +22,8 @@ export async function warmUnitPages(tabs?: readonly string[]): Promise<void> {
 export async function warmTalkPages(): Promise<void> {
   await Promise.all([import('../talk/TalkPage'), import('../talk/ConversationPage')])
 }
+
+/** The inbox. A file that draws the app at `/desk`, where it opens when no path is given, warms it. */
+export async function warmInbox(): Promise<void> {
+  await (await import('../pages/inbox')).fetchInbox()
+}

@@ -8,6 +8,9 @@ import { currentQueryClient, refreshQueries, renderApp } from '../test/render'
 import { createTestNode, decideAsTestDevice } from '../test/testDevice'
 import { deviceKeyOf, generateKeyPair } from '../device/deviceKey'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const askFrom = async (node: ReturnType<typeof createMockNode>, label: string) => {
   const key = await deviceKeyOf(await generateKeyPair())

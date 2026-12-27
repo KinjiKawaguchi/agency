@@ -1,6 +1,9 @@
 import { screen, waitFor } from '@testing-library/react'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const node = () => createTestNode({ chart: 'sample', tickets: true, outcomes: true, members: true, history: 3, moreOrgs: true })
 

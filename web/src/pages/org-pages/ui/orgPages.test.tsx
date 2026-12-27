@@ -9,6 +9,9 @@ import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { isOrgPage } from '..'
 import { ROWS } from './rows'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const everyPage = () => createTestNode({ chart: 'sample', members: true, history: 3, plugins: 'sample', recoveryKeys: { acme: { isSet: true } } })
 /** A node that has the chart, and none of the other pages: it holds the root key of no org. */

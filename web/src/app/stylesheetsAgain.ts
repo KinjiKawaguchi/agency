@@ -40,7 +40,7 @@ async function askAgain(missing: HTMLLinkElement): Promise<void> {
  * promise that is kept once they are there, when the last request has failed too, or after three seconds. A request that still waits then stays in the page, and its
  * styles apply when it is answered.
  *
- * To be called by the page's script, which the browser runs only when every stylesheet before it has arrived or failed.
+ * To be called by the page's script, which the browser runs only when every stylesheet before it has arrived or failed, and before that script loads any other page.
  */
 export function stylesheetsAgain(): Promise<void> | undefined {
   const missing = [...document.head.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].filter((link) => !hasRules(link))

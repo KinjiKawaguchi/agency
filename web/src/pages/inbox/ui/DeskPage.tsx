@@ -29,7 +29,7 @@ import { NO_CONDITIONS, type Conditions } from './conditions'
 import { useOrgChoice } from '@/shared/orgChoice'
 import { signEntryOf, type SignEntry } from './entries'
 import { rootChangesOf } from '@/rootchange/changes'
-import { InboxItemSkeleton } from './InboxSkeleton'
+import { InboxItemSkeleton, InboxPageSkeleton, PHONE } from './InboxSkeleton'
 import { MissingRequest } from './MissingRequest'
 import { DecidedDetail } from './DecidedDetail'
 import { decidedIdOf } from './decided'
@@ -55,9 +55,6 @@ function sendFailureText(t: Messages, failure: unknown): string {
   if (failure instanceof CannotSignError) return failure.reason === 'unsupported' ? t.desk.paper.cannotSign.unsupported : t.desk.paper.cannotSign.prompt
   return writeFailureText(t, t.desk.paper.sendFailed, failure)
 }
-
-/** Below this width the inbox is a list, and a request opened from it is a screen of its own. */
-const PHONE = '(max-width: 719px)'
 
 interface DeskPageProps {
   /** The open item's key, kept in the address so a link opens the same document. */
@@ -232,7 +229,9 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   const isNamed = requested !== undefined
   const isWaiting = isLoading && (items.length === 0 || isNamed)
   const openPlace = isWaiting ? <InboxItemSkeleton /> : isNamed ? <MissingRequest isUnread={unreadTeams.length > 0} onBack={isPhone ? () => onSelect(undefined) : undefined} /> : null
-  if (me === undefined) return <InboxUnread error={error ?? failing} onRetry={retry} />
+  // Before the viewer is known the page keeps the frame it stood in while its files came, so that nothing moves; a failure to read them is said in its place.
+  const unread = error ?? failing
+  if (me === undefined) return unread === null ? <InboxPageSkeleton selected={requested} /> : <InboxUnread error={unread} onRetry={retry} />
   const pile = (
     <div className="desk-pile">
       {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? (decidedId === undefined ? selectedKey : requested))} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} onRetry={retry} fold={isPhone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}

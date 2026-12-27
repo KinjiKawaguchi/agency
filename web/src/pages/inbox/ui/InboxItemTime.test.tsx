@@ -2,6 +2,9 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { sampleTeamView } from '@/api/teamview'
 import { renderApp } from '@/test/render'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 // The line under a request's title says who raised it and when. A time that cannot be read is said as the word alone ("Time not known"), as the other lines of the app do (#1936): the
 // line does not carry "From bob" beside it, and a time that reads keeps "From X · time".

@@ -4,6 +4,9 @@ import { createApiClient, type ApiClient } from '@/api/client'
 import { pile } from '@/test/pile'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 type Node = ReturnType<typeof createTestNode>
 type Open = { org: string; team: string; id: string; kind: string; title: string; answerWith: { kind: string; target: string }; options: { key: string }[] }

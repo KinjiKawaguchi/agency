@@ -1,0 +1,63 @@
+import { render, screen } from '@testing-library/react'
+import { I18nProvider } from '@/i18n'
+import { InboxPageSkeleton, PHONE } from './InboxSkeleton'
+
+const draw = (selected?: string) =>
+  render(
+    <I18nProvider initial="en">
+      <InboxPageSkeleton selected={selected} />
+    </I18nProvider>,
+  )
+const list = () => document.querySelector<HTMLElement>('.desk-pile')
+const item = () => document.querySelector('.inbox-item-shape')
+const keep = (hidden: boolean, width: number) => window.localStorage.setItem('agency.sidebar.inbox', JSON.stringify({ hidden, width }))
+
+const onPhone = () =>
+  Object.defineProperty(window, 'matchMedia', {
+    value: (query: string) => ({ matches: query === PHONE, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }),
+    configurable: true,
+  })
+
+afterEach(() => {
+  Reflect.deleteProperty(window, 'matchMedia')
+  window.localStorage.clear()
+})
+
+describe('the inbox’s page before it is here', () => {
+  it('holds the list, as wide as it was left, beside the open request, and says once that the requests are read', () => {
+    keep(false, 300)
+    draw()
+    expect(list()?.style.width).toBe('300px')
+    expect(item()).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Search and narrow' })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Reading the requests.')
+  })
+
+  it('holds the folded list as its column, with the way to show it', () => {
+    keep(true, 300)
+    draw()
+    expect(document.querySelector('.desk')?.getAttribute('data-list')).toBe('hidden')
+    expect(list()?.style.width).toBe('')
+    expect(document.querySelector('.inbox-card-shape')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Show the list' })).toBeDisabled()
+  })
+
+  it('holds on a phone the list alone, which does not fold, where the address names no request', () => {
+    keep(true, 300)
+    onPhone()
+    draw()
+    expect(document.querySelector('.desk')?.getAttribute('data-screen')).toBe('list')
+    expect(document.querySelector('.inbox-card-shape')).not.toBeNull()
+    expect(item()).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Hide the list' })).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Reading the requests.')
+  })
+
+  it('holds on a phone the open request alone where the address names one', () => {
+    onPhone()
+    draw('acme:app:r-1')
+    expect(document.querySelector('.desk')?.getAttribute('data-screen')).toBe('detail')
+    expect(list()).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent('Reading the requests.')
+  })
+})

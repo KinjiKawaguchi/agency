@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const PROPOSAL = 'Add a second frontend agent'
 const LIST_FAILED = 'Requests could not be read'

@@ -8,6 +8,9 @@ import { EMPTY_DRAFT } from '@/features/draft'
 import { openItems } from '@/entities/request'
 import { teamOf } from '@/test/views'
 import { actionsOf } from './DecideBox'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const PROPOSAL = 'Add a second frontend agent'
 const QUESTION = 'Which database should the app use in production?'

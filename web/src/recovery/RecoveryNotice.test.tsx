@@ -5,6 +5,9 @@ import { createFormatters } from '../i18n/format'
 import { heldNode } from '../test/heldNode'
 import { refreshQueries, renderApp } from '../test/render'
 import { isId, recoveriesOf } from './recoveries'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const AT = '2026-12-01T09:30:00Z'
 const STARTED = { takesEffectAt: AT, newRootKey: 'b7c8d9e0f1a2', replacesRecoveryKey: true }

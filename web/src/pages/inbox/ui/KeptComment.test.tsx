@@ -6,6 +6,9 @@ import { loadOutbox } from '@/outbox/storage'
 import { pile } from '@/test/pile'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 /** The sample request that is open first: one with options, so that words alone on it are a comment. */
 const PROPOSAL = 'Add a second frontend agent'

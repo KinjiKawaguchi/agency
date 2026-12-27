@@ -4,6 +4,9 @@ import { sampleTeamView } from '@/api/teamview'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { viaMarkOf } from './via'
+import { warmInbox } from '@/test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const PROPOSAL = 'Add a second frontend agent'
 const QUESTION = 'Which database should the app use in production?'

@@ -6,6 +6,9 @@ import { FlowFeed } from '../units/tabs/state/FlowFeed'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { withRequestFor } from '../test/views'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 // A name of the team's runtime, drawn where a person's name would be, has each character that hides or reorders a line as a mark.
 const RLO = String.fromCodePoint(0x202e)

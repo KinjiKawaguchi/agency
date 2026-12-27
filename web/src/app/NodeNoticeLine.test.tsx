@@ -2,8 +2,12 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { act, screen, waitFor } from '@testing-library/react'
 import { createApiClient } from '../api/client'
+import { TEAM_KEY } from '../api/queries'
 import { currentQueryClient, refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const source = (file: string): string => readFileSync(join(process.cwd(), 'src', file), 'utf8')
 const strip = (): HTMLElement => {
@@ -30,7 +34,7 @@ describe('the strip at the top of the pane', () => {
 
   it('says nothing, and is empty, for a team shown as a replica whose refresh worked', async () => {
     renderApp()
-    await screen.findAllByText(/Site/)
+    await waitFor(() => expect(currentQueryClient().getQueryData([...TEAM_KEY, 'acme', 'site'])).toMatchObject({ status: 'ready', team: { source: { kind: 'replica' } } }))
     await refreshQueries()
     expect(strip()).toBeEmptyDOMElement()
   })

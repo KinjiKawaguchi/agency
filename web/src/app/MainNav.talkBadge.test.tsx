@@ -4,6 +4,9 @@ import { createApiClient } from '../api/client'
 import { heldNode } from '../test/heldNode'
 import { currentQueryClient, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const isList = (request: Request): boolean => request.method === 'GET' && new URL(request.url, 'http://mock.local').pathname === '/api/conversations'
