@@ -98,7 +98,7 @@ fn unit_key_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut
 }
 
 /// `fields` with the unit `id` of `definition`, and its name where the definition lists it.
-fn of_unit(fields: HistoryChange, definition: &OrgDefinition, id: &Id) -> HistoryChange {
+pub(super) fn of_unit(fields: HistoryChange, definition: &OrgDefinition, id: &Id) -> HistoryChange {
     let name = definition
         .groups()
         .find(|one| &one.id == id)
