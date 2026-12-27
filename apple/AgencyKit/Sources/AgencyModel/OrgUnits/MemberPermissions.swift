@@ -17,7 +17,7 @@ public struct MemberPermission: Equatable, Sendable, Identifiable {
     public var words: String { Ja.UnitPerson.Permissions.line(label, value) }
 }
 
-/// What the page says a member may do (`web/src/units/person/permissions.ts`, `PersonPage.tsx`). An agent decides nothing, signs nothing (it holds no key) and reads its own team. A person
+/// What the page says a member may do (`web/src/pages/org-chart/ui/person/permissions.ts`, `PersonPage.tsx`). An agent decides nothing, signs nothing (it holds no key) and reads its own team. A person
 /// decides the requests addressed to them; their role and what they read are not drawn until the node says the role, and the org changes of the root key are the viewer's own, on the node
 /// that holds it. A member of a kind this app does not know has none said: it claims to be neither.
 public enum MemberPermissions {

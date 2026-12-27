@@ -3,7 +3,7 @@
 import Foundation
 import Testing
 
-/// What the owner's page says of what waits for their answer, and why a member has no state (`web/src/units/person/waiting.ts`, `PersonPage.tsx`).
+/// What the owner's page says of what waits for their answer, and why a member has no state (`web/src/pages/org-chart/ui/person/waiting.ts`, `PersonPage.tsx`).
 @MainActor
 @Suite("What a member is doing now")
 struct MemberNowTests {

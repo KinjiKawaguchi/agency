@@ -20,7 +20,7 @@ public struct AwaitedRequest: Equatable, Sendable {
     public var deskKey: String { DeskItem.key(org: org, team: team, request: request) }
 }
 
-/// What the page of one member of an org says of them (`web/src/units/person/PersonPage.tsx`, `presence.ts`): the word beside their kind, the line their team's runtime gives, and the
+/// What the page of one member of an org says of them (`web/src/pages/org-chart/ui/person/PersonPage.tsx`, `presence.ts`): the word beside their kind, the line their team's runtime gives, and the
 /// requests of the viewer that hold them up. It is worked out from the teams' views and says nothing of a member no view names, never a state in its place.
 public struct MemberPage: Equatable, Sendable {
     /// What the head says of them beside their kind: the viewer's turn, or waiting on someone else, when that is so; else the state their team gives.

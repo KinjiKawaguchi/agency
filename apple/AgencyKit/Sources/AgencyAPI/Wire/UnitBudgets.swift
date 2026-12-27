@@ -2,7 +2,7 @@ import AgencyProtocol
 import Foundation
 
 /// `GET /api/orgs/<org>/budget` (`docs/protocol.md`, "Units' budgets"): how this week's spend stands against the budget of every unit, and what each unit has given to the units below
-/// it. The node works out the state and the excess; the app draws them, and works out neither. It is read as the web reads it (`web/src/units/tabs/budget/unitBudgetAnswers.ts`): an
+/// it. The node works out the state and the excess; the app draws them, and works out neither. It is read as the web reads it (`web/src/pages/org-chart/ui/tabs/budget/unitBudgetAnswers.ts`): an
 /// answer that contradicts itself is a failed read, never a number the app made up.
 public struct UnitBudgets: Decodable, Equatable, Sendable {
     public let org: String

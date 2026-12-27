@@ -1,7 +1,7 @@
 import AgencyAPI
 import Foundation
 
-/// What the results tab of a unit's page draws (`web/src/units/tabs/results`): the org's KPI numbers over the last 90 days. The node has no numbers of a unit's own, so every
+/// What the results tab of a unit's page draws (`web/src/pages/org-chart/ui/tabs/results`): the org's KPI numbers over the last 90 days. The node has no numbers of a unit's own, so every
 /// unit's tab shows the org's, and a number is entered on the outcomes page, not here.
 public enum UnitResults {
     /// What the tab's frame holds.

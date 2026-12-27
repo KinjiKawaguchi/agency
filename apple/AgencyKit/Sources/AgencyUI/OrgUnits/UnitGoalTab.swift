@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The 目標 tab of a unit's page (`web/src/units/tabs/goal`): the unit's targets for each KPI, the nearest one of a unit above as a reference, and for the owner the course of
+/// The 目標 tab of a unit's page (`web/src/pages/org-chart/ui/tabs/goal`): the unit's targets for each KPI, the nearest one of a unit above as a reference, and for the owner the course of
 /// the KPI's numbers beside them. A target is in the signed definition, so every reader sees it; the numbers are the owner's, and for anyone else that part is not drawn and not
 /// explained. The numbers are business data: they are kept in memory only, and a plain cover goes over them whenever the iPhone app is not in front.
 struct UnitGoalTab: View {

@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The タスク tab of a unit's page: the unit's tasks and projects, read from the owner's tickets of the org (`web/src/units/tabs/tasks`). The read is the owner's alone and is the one the
+/// The タスク tab of a unit's page: the unit's tasks and projects, read from the owner's tickets of the org (`web/src/pages/org-chart/ui/tabs/tasks`). The read is the owner's alone and is the one the
 /// tasks page makes (`TicketsStore`), so the tab is offered as that page is: the page's access says whether it is here at all (`TicketsStore.access(of:)`), and what the tab draws is only
 /// what that read gave. While it is read, the words stay and only the values are bars; a read that failed says so here.
 struct UnitTasksTab: View {

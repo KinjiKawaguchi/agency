@@ -1,7 +1,7 @@
 import AgencyAPI
 import Foundation
 
-/// What the owner's own page says in place of a state (`web/src/units/person/waiting.ts`): how many requests wait for their answer in the teams of this org, and in which, as the node
+/// What the owner's own page says in place of a state (`web/src/pages/org-chart/ui/person/waiting.ts`): how many requests wait for their answer in the teams of this org, and in which, as the node
 /// lists them (`mine`). A team that could not be read is named, and what was read is said by team, never as a total that claims to be the whole; nothing is said as none for what is
 /// not known.
 public enum WaitingOnYou: Equatable, Sendable {

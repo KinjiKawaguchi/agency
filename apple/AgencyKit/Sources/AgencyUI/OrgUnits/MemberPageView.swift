@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The page of a person or an agent, opened from a row of the unit tree (`web/src/units/person/PersonPage.tsx`): the way back to the unit it was opened from, their face and name, their
+/// The page of a person or an agent, opened from a row of the unit tree (`web/src/pages/org-chart/ui/person/PersonPage.tsx`): the way back to the unit it was opened from, their face and name, their
 /// kind with what the head says of them (the viewer's turn, waiting on someone else, or the state their team gives and since when), the line their team's runtime gives, and the
 /// request that holds them up when they wait for the viewer. A member the chart does not have says so. What a team has not said is a bar while the teams are read, never a value of
 /// the app's.
