@@ -4,42 +4,29 @@ import { refreshQueries, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 
 const MADE_AT = '2026-12-03T12:00:00Z'
-const rowName = /^Recovery key/
+const link = () => screen.queryByRole('link', { name: 'Recovery key' })
 
-describe('the recovery key row of the settings', () => {
-  it('is in the security group, after the browsers and apps, and says the key is made', async () => {
-    renderApp({ path: '/settings', node: createTestNode({ recoveryKeys: { acme: { isSet: true, madeAt: MADE_AT } } }), enrolled: true })
-    const row = await screen.findByRole('button', { name: rowName })
-    expect(row).toHaveTextContent('Made')
-    const names = screen.getAllByRole('button').map((button) => button.textContent ?? '')
-    expect(names.findIndex((name) => name.startsWith('Recovery key'))).toBe(names.findIndex((name) => name.startsWith('Browsers and apps that sign')) + 1)
+describe('the recovery key page of the organization', () => {
+  it('is the last page under the organization in the menu, for who holds a root key on this node', async () => {
+    renderApp({ path: '/org', node: createTestNode({ members: true, history: 3, recoveryKeys: { acme: { isSet: true, madeAt: MADE_AT } } }), enrolled: true })
+    await screen.findByRole('link', { name: 'Recovery key' })
+    const pages = within(screen.getByRole('list', { name: 'Organization' })).getAllByRole('link')
+    expect(pages.at(-1)).toHaveTextContent('Recovery key')
   })
 
-  it('says the key is not made yet, and that the node did not say when it left it out', async () => {
-    const { unmount } = renderApp({ path: '/settings', node: createTestNode({ recoveryKeys: { acme: { isSet: false } } }), enrolled: true })
-    expect(await screen.findByRole('button', { name: rowName })).toHaveTextContent('Not made yet')
-    unmount()
-    renderApp({ path: '/settings', node: createTestNode({ recoveryKeys: { acme: 'absent' } }), enrolled: true })
-    expect(await screen.findByRole('button', { name: rowName })).toHaveTextContent('Not known')
+  it('says its name in Japanese with the owner’s words', async () => {
+    renderApp({ path: '/org', node: createTestNode({ recoveryKeys: { acme: { isSet: true } } }), enrolled: true, locale: 'ja' })
+    expect(await screen.findByRole('link', { name: 'リカバリーキー' })).toBeInTheDocument()
   })
 
-  it('says it in Japanese with the owner’s words', async () => {
-    renderApp({ path: '/settings', node: createTestNode({ recoveryKeys: { acme: { isSet: true } } }), enrolled: true, locale: 'ja' })
-    expect(await screen.findByRole('button', { name: /^復旧の鍵/ })).toHaveTextContent('あります')
+  it('is not there for a member the node hosts, whom its address leads to their decisions', async () => {
+    const { history } = renderApp({ path: '/org?page=recoveryKey', node: createTestNode({ guest: { member: 'carol', label: 'Carol' } }), enrolled: true })
+    await screen.findByRole('link', { name: /^Inbox/ })
+    await waitFor(() => expect(history.location.pathname).toBe('/desk'))
+    expect(link()).toBeNull()
   })
 
-  it('says the worst of several orgs', async () => {
-    renderApp({ path: '/settings', node: createTestNode({ moreOrgs: true, recoveryKeys: { acme: { isSet: true }, lab: { isSet: false }, club: { isSet: true } } }), moreOrgs: true, enrolled: true })
-    expect(await screen.findByRole('button', { name: rowName })).toHaveTextContent('Not made yet')
-  })
-
-  it('is not there for a member the node hosts', async () => {
-    renderApp({ path: '/settings', node: createTestNode({ guest: { member: 'carol', label: 'Carol' } }), enrolled: true })
-    await screen.findByRole('button', { name: /^Browsers and apps/ })
-    expect(screen.queryByRole('button', { name: rowName })).toBeNull()
-  })
-
-  it('shows a bar, not a word, until the node has answered the viewer, and has no row while it is not known whose root key it holds', async () => {
+  it('has no row until the node has said whose root key it holds', async () => {
     let release: () => void = () => undefined
     const node = createTestNode({ recoveryKeys: { acme: { isSet: true } } })
     const held = new Promise<void>((resolve) => {
@@ -49,36 +36,41 @@ describe('the recovery key row of the settings', () => {
       if (new URL(request.url, 'http://mock.local').pathname === '/api/me') await held
       return node.handle(request)
     })
-    renderApp({ path: '/settings', node, client, enrolled: true })
-    await waitFor(() => expect(screen.queryByRole('button', { name: rowName })).toBeNull())
+    renderApp({ path: '/org?page=recoveryKey', node, client, enrolled: true })
+    await screen.findByRole('navigation', { name: 'Main menu' })
+    expect(link()).toBeNull()
     await act(async () => release())
-    expect(await screen.findByRole('button', { name: rowName })).toHaveTextContent('Made')
+    expect(await screen.findByRole('link', { name: 'Recovery key' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByText('Acme has a recovery key.')).toBeInTheDocument()
   })
 
-  it('has no row, and no failure of its own, while the node cannot say who the viewer is', async () => {
+  it('has no row, and the chart stands in its place, while the node cannot say who the viewer is', async () => {
     const node = createTestNode()
     const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/me' ? new Response('{}', { status: 503 }) : node.handle(request)))
-    renderApp({ path: '/settings', node, client, enrolled: true })
-    await screen.findByRole('button', { name: /^Browsers and apps/ })
-    await waitFor(() => expect(screen.queryByRole('button', { name: rowName })).toBeNull())
+    renderApp({ path: '/org?page=recoveryKey', node, client, enrolled: true })
+    // The chart reads the account too: once that read has failed, the chart says so in its own place and the rest of the screen stays.
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Org chart' })).toHaveAttribute('aria-current', 'page')
+    expect(link()).toBeNull()
   })
 
   it('keeps what the node said while a later read of it fails', async () => {
     const node = createTestNode({ recoveryKeys: { acme: { isSet: false } } })
     let isFailing = false
     const client = createApiClient(async (request) => (isFailing && new URL(request.url, 'http://mock.local').pathname === '/api/me' ? new Response('{}', { status: 503 }) : node.handle(request)))
-    renderApp({ path: '/settings', node, client, enrolled: true })
-    expect(await screen.findByRole('button', { name: rowName })).toHaveTextContent('Not made yet')
+    renderApp({ path: '/org?page=recoveryKey', node, client, enrolled: true })
+    expect(await screen.findByText('Acme has no recovery key yet.')).toBeInTheDocument()
     isFailing = true
     await refreshQueries(['me'])
-    expect(screen.getByRole('button', { name: rowName })).toHaveTextContent('Not made yet')
+    expect(screen.getByText('Acme has no recovery key yet.')).toBeInTheDocument()
+    expect(link()).toBeInTheDocument()
   })
 })
 
-describe('the open recovery key row', () => {
+describe('what the recovery key page says', () => {
   const open = async (recoveryKeys: NonNullable<Parameters<typeof createTestNode>[0]>['recoveryKeys'], locale: 'en' | 'ja' = 'en') => {
-    renderApp({ path: '/settings?item=recoveryKey', node: createTestNode({ recoveryKeys }), enrolled: true, locale })
-    await screen.findByRole('heading', { name: locale === 'en' ? 'Recovery key' : '復旧の鍵' })
+    renderApp({ path: '/org?page=recoveryKey', node: createTestNode({ recoveryKeys }), enrolled: true, locale })
+    await screen.findByRole('heading', { name: locale === 'en' ? 'Recovery key' : 'リカバリーキー' })
   }
 
   it('names the command that makes the key, when there is none, and has no button to make it', async () => {
@@ -121,7 +113,7 @@ describe('the open recovery key row', () => {
 
   it('says it all in Japanese', async () => {
     await open({ acme: { isSet: false } }, 'ja')
-    expect(await screen.findByText('Acme の復旧の鍵はまだありません。')).toBeInTheDocument()
+    expect(await screen.findByText('Acme のリカバリーキーはまだありません。')).toBeInTheDocument()
     expect(screen.getByText('作るには、組織の鍵のノードで、次を実行します。')).toBeInTheDocument()
     expect(screen.getByText('24 語のリカバリーフレーズは、コマンドを実行した画面にだけ出ます。ここには出しません。')).toBeInTheDocument()
   })

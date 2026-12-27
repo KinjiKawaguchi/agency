@@ -47,7 +47,7 @@ describe('a push subscription names the device of this browser', () => {
     expect(node.pushSubscriptions()[0]).not.toHaveProperty('device')
     const held = await settledDeviceKey(keyStore)
     if (held.status !== 'ready') throw new Error('no key')
-    await user.click(await screen.findByRole('button', { name: /^Browsers and apps that sign/ }))
+    await user.click(await screen.findByRole('link', { name: /^Browsers and apps that sign/ }))
     await user.click(await screen.findByRole('button', { name: 'Add this device' }))
     await screen.findByText(/Waiting for you to approve this device/)
     expect(node.addDeviceFromTerminal(held.key.pairingCode)).toBe(true)

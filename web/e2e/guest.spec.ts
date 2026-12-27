@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
+import { withStandInRecognition } from './standInRecognition'
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [
@@ -23,6 +24,7 @@ test.afterEach(() => {
 for (const theme of ['light', 'dark'] as const) {
   for (const viewport of VIEWPORTS) {
     test(`a member the node hosts has their decisions and their devices, in ${theme} at ${viewport.name} width`, async ({ page }) => {
+      await withStandInRecognition(page)
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       await page.goto(`/desk?theme=${theme}`)
       const menu = page.getByRole('navigation', { name: 'Main menu' })

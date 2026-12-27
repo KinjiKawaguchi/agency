@@ -37,9 +37,9 @@ export const devicesPage = {
   approval: {
     why: 'Compare the code above with the one the approving device shows. If one character differs, do not approve it: someone may have put another key in its place.',
     inOrgs: (orgs: string) => `In ${orgs}:`,
-    fromDevices: (labels: string) => `Approve it from one of your devices: ${labels}. Open Agency there, go to Devices, find this request, compare the code, and press “The codes match: approve it”.`,
+    fromDevices: (labels: string) => `Approve it from one of your devices: ${labels}. Open Agency there, go to “Browsers and apps that sign” in Settings, find this request, compare the code, and press “The codes match: approve it”.`,
     onNode: 'You have no device yet, so approve it on the machine that runs this node. In a terminal there, run:',
-    fromPhone: (labels: string, orgs: string) => `Approve it from ${labels}, whose key is kept in hardware: open Agency there, go to Devices, find this request, compare the code, and approve it. This node then adds it to ${orgs} with your account key, and the root key of ${orgs} writes it.`,
+    fromPhone: (labels: string, orgs: string) => `Approve it from ${labels}, whose key is kept in hardware: open Agency there, go to “Browsers and apps that sign” in Settings, find this request, compare the code, and approve it. This node then adds it to ${orgs} with your account key, and the root key of ${orgs} writes it.`,
     onNodeToo: 'Or approve it on the machine that runs this node. In a terminal there, run:',
     codeNote: 'It shows a code. If it is the pairing code of this device, confirm it there.',
     onNodeNote: 'It shows a code. If it is the pairing code of this device, confirm it there.',

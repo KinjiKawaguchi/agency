@@ -1,23 +1,25 @@
 import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { HISTORY_MOST_PAGES, HISTORY_PAGE } from '../api/lazyQueries/history'
 import { phoneWidth } from '../test/phoneWidth'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 
-/** The row of the organization section in the list of the settings. */
-const historyRow = () => screen.queryByRole('button', { name: /^History/ })
-const otherRow = () => screen.findByRole('button', { name: /^Browsers and apps/ })
+/** The page's row under the organization in the main menu. */
+const historyRow = () => screen.queryByRole('link', { name: 'History' })
+/** The chart is there for everyone, and is what opens for who does not have the page. */
+const otherRow = () => waitFor(() => expect(screen.getByRole('link', { name: 'Org chart' })).toHaveAttribute('aria-current', 'page'))
 const versionsShown = () => screen.queryAllByText(/^Version \d+$/).map((one) => one.textContent)
 const refused = (status: number) => (): Promise<Response> => Promise.resolve(new Response(JSON.stringify({ error: 'no' }), { status, headers: { 'content-type': 'application/json' } }))
 const isHistory = (request: Request): boolean => new URL(request.url, 'http://mock.local').pathname.endsWith('/history')
-/** A read of the screen's pages, not the settings' one-entry test of whether the viewer is the owner. */
+/** A read of the screen's pages, not the page's one-entry test of whether the viewer is the owner. */
 const isPageRead = (request: Request): boolean => isHistory(request) && new URL(request.url, 'http://mock.local').searchParams.get('limit') === String(HISTORY_PAGE)
 
-describe('the owner’s history, in the settings', () => {
+describe('the owner’s history, on a page of the organization', () => {
   it('draws what the node says of each version, newest first: the sample’s kept version, the gap, and the version compared across it', async () => {
-    renderApp({ path: '/settings?item=history', node: createTestNode({ history: 3 }), enrolled: true })
-    expect(await screen.findByRole('button', { name: /^History/ })).toBeInTheDocument()
+    renderApp({ path: '/org?page=history', node: createTestNode({ history: 3 }), enrolled: true })
+    expect(await screen.findByRole('link', { name: 'History' })).toBeInTheDocument()
     await screen.findByText('Version 3')
     expect(versionsShown()).toEqual(['Version 3', 'Version 2', 'Version 1'])
     expect(screen.getByText('create the org Acme')).toBeInTheDocument()
@@ -46,7 +48,7 @@ describe('the owner’s history, in the settings', () => {
         { headers: { 'content-type': 'application/json' } },
       )
     })
-    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    renderApp({ path: '/org?page=history', node, client, enrolled: true })
     await screen.findByText('Version 2')
     expect(screen.getByText('The signature is valid')).toBeInTheDocument()
     expect(screen.getByText(/^The signature is not valid/)).toBeInTheDocument()
@@ -69,7 +71,7 @@ describe('the owner’s history, in the settings', () => {
         ],
       })
     })
-    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    renderApp({ path: '/org?page=history', node, client, enrolled: true })
     await screen.findByText('Version 4')
     const signers = [...document.querySelectorAll('[data-signer]')]
     expect(signers.map((one) => [one.getAttribute('data-signer'), one.textContent?.trim()])).toEqual([
@@ -87,7 +89,7 @@ describe('the owner’s history, in the settings', () => {
       if (isPageRead(request)) asked.push(new URL(request.url, 'http://mock.local').search)
       return node.handle(request)
     })
-    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    renderApp({ path: '/org?page=history', node, client, enrolled: true })
     await screen.findByText(`Version ${HISTORY_PAGE + 30}`)
     expect(versionsShown()).toEqual(Array.from({ length: HISTORY_PAGE + 30 }, (_none, index) => `Version ${HISTORY_PAGE + 30 - index}`))
     expect(asked).toEqual([`?limit=${HISTORY_PAGE}`, `?after=${HISTORY_PAGE}&limit=${HISTORY_PAGE}`])
@@ -96,7 +98,7 @@ describe('the owner’s history, in the settings', () => {
   it('says the list could not be read, in place, when a later page fails, and draws no part of it as if it were the whole', async () => {
     const node = createTestNode({ history: HISTORY_PAGE + 5 })
     const client = createApiClient((request) => (isHistory(request) && new URL(request.url, 'http://mock.local').searchParams.has('after') ? refused(500)() : node.handle(request)))
-    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    renderApp({ path: '/org?page=history', node, client, enrolled: true })
     expect(await screen.findByRole('alert')).toHaveTextContent('The node could not answer just now. Try again in a moment.')
     expect(versionsShown()).toHaveLength(0)
   })
@@ -110,7 +112,7 @@ describe('the owner’s history, in the settings', () => {
       if (isPageRead(request)) asked += 1
       return Response.json(pageAsked(Number(new URL(request.url, 'http://mock.local').searchParams.get('after') ?? 0)))
     })
-    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    renderApp({ path: '/org?page=history', node, client, enrolled: true })
     await screen.findByText(`Version ${HISTORY_MOST_PAGES}`)
     expect(asked).toBe(HISTORY_MOST_PAGES)
     expect(versionsShown()[0]).toBe(`Version ${HISTORY_MOST_PAGES}`)
@@ -125,7 +127,7 @@ describe('the owner’s history, in the settings', () => {
       if (isPageRead(request)) asked += 1
       return Response.json({ entries: [{ version: 1, changes: [], isKept: true }], more: true })
     })
-    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    renderApp({ path: '/org?page=history', node, client, enrolled: true })
     await screen.findByText('Version 1')
     expect(asked).toBe(2)
     expect(versionsShown()).toEqual(['Version 1'])
@@ -135,7 +137,7 @@ describe('the owner’s history, in the settings', () => {
     const node = createTestNode({ history: 3 })
     const isFirstPage = (request: Request): boolean => isHistory(request) && new URL(request.url, 'http://mock.local').searchParams.get('limit') === String(HISTORY_PAGE)
     const client = createApiClient((request) => (isFirstPage(request) ? refused(403)() : node.handle(request)))
-    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    renderApp({ path: '/org?page=history', node, client, enrolled: true })
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(versionsShown()).toHaveLength(0)
     expect(historyRow()).toBeInTheDocument()
@@ -150,7 +152,7 @@ describe('the owner’s history, in the settings', () => {
       asked += 1
       return new Promise<Response>(() => undefined)
     })
-    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    renderApp({ path: '/org?page=history', node, client, enrolled: true })
     // The suite's waitFor: vi.waitFor gives up after a second of its own, less than drawing the app and loading the row's code can take on a busy machine.
     await waitFor(() => expect(asked).toBeGreaterThan(0))
     expect(document.querySelector('.skeleton, [aria-busy="true"]')).not.toBeNull()
@@ -158,30 +160,30 @@ describe('the owner’s history, in the settings', () => {
     expect(versionsShown()).toHaveLength(0)
   })
 
-  it('is a row of the organization section of the settings for the owner, and no longer an entry of the menu', async () => {
-    renderApp({ path: '/settings?item=history', node: createTestNode({ history: 3 }), enrolled: true })
+  it('is a page under the organization in the menu for the owner, and the one that is open', async () => {
+    renderApp({ path: '/org?page=history', node: createTestNode({ history: 3 }), enrolled: true })
     await screen.findByText('Version 3')
-    expect(historyRow()).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'History' })).not.toBeInTheDocument()
+    expect(historyRow()).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('heading', { level: 2, name: 'History' })).toBeInTheDocument()
   })
 
-  it('does not ask a node that does not list the capability, says it does not report the history, and has no row in the settings', async () => {
+  it('does not ask a node that does not list the capability, says it does not report the history, and has no row in the menu', async () => {
     const node = createTestNode()
     const asked: string[] = []
     const client = createApiClient((request) => {
       asked.push(new URL(request.url, 'http://mock.local').pathname)
       return node.handle(request)
     })
-    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    renderApp({ path: '/org?page=history', node, client, enrolled: true })
     await otherRow()
     expect(asked.some((path) => path.endsWith('/history'))).toBe(false)
     expect(historyRow()).not.toBeInTheDocument()
   })
 
-  it('shows nothing, says nothing and has no row in the settings for anyone the node answers 403 (not the owner)', async () => {
+  it('shows nothing, says nothing and has no row in the menu for anyone the node answers 403 (not the owner)', async () => {
     const node = createTestNode({ history: 3 })
     const client = createApiClient((request) => (isHistory(request) ? refused(403)() : node.handle(request)))
-    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    renderApp({ path: '/org?page=history', node, client, enrolled: true })
     await otherRow()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(historyRow()).not.toBeInTheDocument()
@@ -190,7 +192,7 @@ describe('the owner’s history, in the settings', () => {
   it('is not taken from the owner by a failure: the row stays and says so in place', async () => {
     const node = createTestNode({ history: 3 })
     const client = createApiClient((request) => (isHistory(request) ? refused(500)() : node.handle(request)))
-    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    renderApp({ path: '/org?page=history', node, client, enrolled: true })
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(historyRow()).toBeInTheDocument()
   })
@@ -198,7 +200,7 @@ describe('the owner’s history, in the settings', () => {
   it('says a failure to read what the node says of itself in place, and does not call it a node without a history', async () => {
     const node = createTestNode({ history: 3 })
     const client = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname === '/api/about' ? refused(500)() : node.handle(request)))
-    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    renderApp({ path: '/org?page=history', node, client, enrolled: true })
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.queryByText('This node does not report the history yet.')).not.toBeInTheDocument()
   })
@@ -206,14 +208,14 @@ describe('the owner’s history, in the settings', () => {
   it('says a history with no version so, never a count made up', async () => {
     const node = createTestNode({ history: 3 })
     const client = createApiClient(async (request) => (isHistory(request) ? new Response(JSON.stringify({ entries: [] }), { headers: { 'content-type': 'application/json' } }) : node.handle(request)))
-    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    renderApp({ path: '/org?page=history', node, client, enrolled: true })
     expect(await screen.findByText('The node keeps no version of this org.')).toBeInTheDocument()
   })
 
   it('draws a change without a character that reorders the line', async () => {
     const node = createTestNode({ history: 3 })
     const client = createApiClient(async (request) => (isHistory(request) ? new Response(JSON.stringify({ entries: [{ version: 1, changes: [`add member bo${String.fromCodePoint(0x202e)}b`], isKept: true }] }), { headers: { 'content-type': 'application/json' } }) : node.handle(request)))
-    const { container } = renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    const { container } = renderApp({ path: '/org?page=history', node, client, enrolled: true })
     expect(await screen.findByText('add member bo?b')).toBeInTheDocument()
     expect(container.textContent).not.toContain(String.fromCodePoint(0x202e))
   })
@@ -229,8 +231,8 @@ describe('the owner’s history, in the settings', () => {
     // the node says of itself to rename a device, as a guest may (docs/protocol.md).
     const restore = phoneWidth()
     try {
-      renderApp({ path: '/settings?item=history', node, client, enrolled: true })
-      await otherRow()
+      renderApp({ path: '/settings', node, client, enrolled: true })
+      await screen.findByRole('button', { name: /^Browsers and apps/ })
       expect(historyRow()).not.toBeInTheDocument()
       expect(asked.some((path) => path.endsWith('/history'))).toBe(false)
       expect(asked).not.toContain('/api/about')
@@ -246,17 +248,18 @@ describe('the owner’s history, in the settings', () => {
       asked.push(new URL(request.url, 'http://mock.local').pathname)
       return node.handle(request)
     })
-    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
-    // The devices beside the list have read what the node says of itself, to rename one: that answer is now in the cache
-    // the rows' access reads.
+    renderApp({ path: '/org?page=history', node, client, enrolled: true })
+    // The address leads a hosted member to their decisions; the devices they open next read what the node says of itself, to rename one: that answer is then in the cache the rows' access reads.
+    await userEvent.click(await screen.findByRole('link', { name: 'Settings' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Browsers and apps that sign' }))
     expect((await screen.findAllByRole('button', { name: /^Rename / })).length).toBeGreaterThan(0)
     expect(historyRow()).not.toBeInTheDocument()
     expect(asked.some((path) => path.endsWith('/history'))).toBe(false)
   })
 
   it('says it in Japanese', async () => {
-    renderApp({ path: '/settings?item=history', node: createTestNode({ history: 3 }), enrolled: true, locale: 'ja' })
-    expect(await screen.findByRole('button', { name: /^組織の変更履歴/ })).toBeInTheDocument()
+    renderApp({ path: '/org?page=history', node: createTestNode({ history: 3 }), enrolled: true, locale: 'ja' })
+    expect(await screen.findByRole('link', { name: '組織の変更履歴' })).toBeInTheDocument()
     expect(await screen.findByText('版 3')).toBeInTheDocument()
     expect(screen.getByText(/新しい順に見ます/)).toBeInTheDocument()
     expect(screen.getByText('このノードは、この版を保管していません。')).toBeInTheDocument()

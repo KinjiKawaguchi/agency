@@ -5,7 +5,7 @@ import SwiftUI
 import Testing
 @testable import AgencyUI
 
-/// The screen of 復旧の鍵 at phone width: an org whose key is made (with and without the day), one whose key is not made, one the node did not say for, several orgs, and an id that is
+/// The screen of リカバリーキー at phone width: an org whose key is made (with and without the day), one whose key is not made, one the node did not say for, several orgs, and an id that is
 /// not put into a command. Nothing is wider than the screen, and the recovery words are nowhere. With `AGENCY_SNAPSHOT_DIR` set, each test leaves a PNG to look at.
 @MainActor
 @Suite("Recovery key screen renderings", .serialized)

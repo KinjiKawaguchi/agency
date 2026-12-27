@@ -16,13 +16,11 @@ describe('the page for developers, in the settings', () => {
     show()
     expect(await theSwitch()).not.toBeChecked()
     expect(looks()).toBeNull()
-    expect(screen.getByRole('button', { name: /^Developer/ })).toHaveTextContent('Off')
   })
 
   it('offers the looks of the choices once it is on, and keeps the one that is picked', async () => {
     show()
     await userEvent.click(await theSwitch())
-    expect(screen.getByRole('button', { name: /^Developer/ })).toHaveTextContent('On')
     expect(within(screen.getByRole('radiogroup')).getAllByRole('radio')).toHaveLength(6)
     expect(picked()).toHaveAccessibleName('White thumb')
     await userEvent.click(screen.getByRole('radio', { name: 'Black thumb' }))

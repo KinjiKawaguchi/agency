@@ -49,6 +49,26 @@ describe('the menus', () => {
     expect(document.querySelector('[data-slot=sidebar-header]')).toHaveTextContent('Agency')
   })
 
+  it('says beside the name the version the node gives of itself, and nothing until it has', async () => {
+    const node = createTestNode()
+    const { client, release } = heldNode(node, ['/api/about'])
+    renderApp({ path: '/desk', node, client, enrolled: true })
+    await screen.findByRole('link', { name: 'Organization' })
+    const name = document.querySelector('.nav-name') as HTMLElement
+    expect(name.textContent).toBe('Agency')
+    release()
+    await waitFor(() => expect(name.textContent).toBe('Agency v0.4.0'))
+  })
+
+  it('says no version to a member the node hosts, for whom it is not asked', async () => {
+    const node = createTestNode({ guest: { member: 'carol', label: 'Carol' } })
+    renderApp({ path: '/settings', node, enrolled: true })
+    await screen.findByRole('link', { name: 'Display and input' })
+    await waitFor(() => expect(currentQueryClient().isFetching()).toBe(0))
+    expect(document.querySelector('.nav-name')?.textContent).toBe('Agency')
+    expect(currentQueryClient().getQueryData(['about'])).toBeUndefined()
+  })
+
   it('draws no Agency mark in the frame, wide or narrow', async () => {
     for (const matching of [[], ['(max-width: 719px)']]) {
       stubMatchMedia(matching)
@@ -60,18 +80,31 @@ describe('the menus', () => {
     }
   })
 
-  it('opens the organization at its units, with no menu of its own', async () => {
+  it('opens the organization at its chart, which its row under the entry names', async () => {
     renderApp({ path: '/org/acme/dev', node: createTestNode({ chart: 'sample' }), enrolled: true })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
-    expect(within(main).getByRole('link', { name: 'Organization' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.queryByRole('navigation', { name: /pages$/ })).not.toBeInTheDocument()
+    expect(await within(main).findByRole('link', { name: 'Org chart' })).toHaveAttribute('aria-current', 'page')
+    await waitFor(() => expect(within(main).getByRole('link', { name: 'Organization' })).toHaveAttribute('aria-current', 'true'))
+    // Besides the menu there are the tabs of the open unit, and no other way through the pages.
+    expect(screen.getAllByRole('navigation').filter((nav) => !nav.classList.contains('unit-tabs'))).toEqual([main])
   })
 
-  it('has no menu of its own on an entry that is one page', async () => {
+  it('is on the entry itself where the menu is folded, which shows no row under it', async () => {
+    window.localStorage.setItem('agency.menu', 'folded')
     renderApp({ path: '/settings' })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
+    await within(main).findByRole('link', { name: 'Home node' })
     expect(within(main).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.queryByRole('navigation', { name: /pages$/ })).not.toBeInTheDocument()
+    window.localStorage.removeItem('agency.menu')
+  })
+
+  it('has no pages under its entries on a phone, whose bar has no room for them', async () => {
+    stubMatchMedia(['(max-width: 719px)'])
+    renderApp({ path: '/settings', enrolled: true })
+    const main = await screen.findByRole('navigation', { name: 'Main menu' })
+    await screen.findByRole('button', { name: /^Home node/ })
+    expect(main.querySelector('[data-slot=sidebar-menu-sub]')).toBeNull()
+    expect(within(main).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('reads in Japanese', async () => {
@@ -256,15 +289,16 @@ describe('the account entry', () => {
     expect(entry.querySelector('[data-slot=sidebar-menu-word]')?.textContent).toBe(entry.getAttribute('aria-label'))
   })
 
-  it('is not drawn where the viewer could not be read: the foot of the menu is empty, not a face of nobody', async () => {
+  it('stays where the viewer could not be read, for the way out: named for what it is, with no face of nobody', async () => {
     const { client } = flakyNode([{ match: '/api/me', exact: true }])
     renderApp({ path: '/settings', client, enrolled: true })
     await screen.findByRole('navigation', { name: 'Main menu' })
     await waitFor(() => expect(currentQueryClient().isFetching()).toBe(0), { timeout: 8000 })
-    expect(foot()).toBeNull()
+    const entry = within(foot() as HTMLElement).getByRole('button', { name: 'Account' })
+    expect(entry.querySelector('.face')).toBeNull()
   })
 
-  it('is nowhere in the shell on a phone: it is the first row of the settings', async () => {
+  it('is nowhere in the shell on a phone: it stands at the head of the settings', async () => {
     stubMatchMedia([PHONE])
     renderApp({ path: '/settings' })
     await screen.findByRole('navigation', { name: 'Main menu' })

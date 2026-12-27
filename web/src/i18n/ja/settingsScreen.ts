@@ -17,7 +17,7 @@ export const settingsScreen: Messages['settingsScreen'] = {
     notices: '通知とウィジェット',
     look: '配色と言語',
     voice: '声で入力',
-    recoveryKey: '復旧の鍵',
+    recoveryKey: 'リカバリーキー',
     developer: '開発者',
   },
   about: {
@@ -48,10 +48,10 @@ export const settingsScreen: Messages['settingsScreen'] = {
     keyNotKnown: '分かりません',
   },
   recoveryKey: {
-    made: (org) => `${org} の復旧の鍵があります。`,
-    madeOn: (org, date) => `${org} の復旧の鍵があります。${date} に作りました。`,
-    notMade: (org) => `${org} の復旧の鍵はまだありません。`,
-    notKnown: (org) => `このノードは、${org} の復旧の鍵があるかどうかを答えませんでした。`,
+    made: (org) => `${org} のリカバリーキーがあります。`,
+    madeOn: (org, date) => `${org} のリカバリーキーがあります。${date} に作りました。`,
+    notMade: (org) => `${org} のリカバリーキーはまだありません。`,
+    notKnown: (org) => `このノードは、${org} のリカバリーキーがあるかどうかを答えませんでした。`,
     toMake: '作るには、組織の鍵のノードで、次を実行します。',
     toReplace: '取り替えるには、組織の鍵のノードで、次を実行します。',
     words: '24 語のリカバリーフレーズは、コマンドを実行した画面にだけ出ます。ここには出しません。',

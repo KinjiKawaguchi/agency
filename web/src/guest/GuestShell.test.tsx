@@ -110,7 +110,8 @@ describe('what a member hosted by the node has', () => {
     expect(history.location.pathname).toBe('/settings')
     expect(screen.queryByRole('heading', { name: /Home nodes/ })).not.toBeInTheDocument()
     const main = screen.getByRole('navigation', { name: 'Main menu' })
-    expect(within(main).getByRole('link', { name: /^Settings/ })).toHaveAttribute('aria-current', 'page')
+    expect(within(main).getByRole('link', { name: /^Browsers and apps that sign/ })).toHaveAttribute('aria-current', 'page')
+    expect(within(main).getByRole('link', { name: /^Settings/ })).toHaveAttribute('aria-current', 'true')
   })
 
   it('answers a request with their own device, as their member', async () => {

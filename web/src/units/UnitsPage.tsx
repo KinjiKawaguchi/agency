@@ -176,7 +176,17 @@ function OldNode() {
 }
 
 /** The org screen: the tree of units of an org, the left side, and the page of the unit that is open, the right side (agency#1514). */
-export function UnitsPage({ org: named, unit, tab: namedTab, person: namedPerson, assignee: namedAssignee, task, heldBy, via }: Props) {
+export function UnitsPage(props: Props) {
+  const { t } = useI18n()
+  // The account and what the node can do are read for the whole screen: a failed read is said here, and the menu and the rest of the app stay.
+  return (
+    <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
+      <OrgScreen {...props} />
+    </Region>
+  )
+}
+
+function OrgScreen({ org: named, unit, tab: namedTab, person: namedPerson, assignee: namedAssignee, task, heldBy, via }: Props) {
   const org = textOf(named)
   const tab = tabOf(namedTab)
   const { t } = useI18n()

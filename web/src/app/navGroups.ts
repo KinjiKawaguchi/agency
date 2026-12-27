@@ -15,7 +15,8 @@ export interface Group {
 
 /**
  * The main menu has four entries, in this order: the inbox, talk, the organization and settings. An entry is always there, also when the node cannot serve its
- * screen, which then says why. An entry opens one page and has no menu of its own. Who asks for it in the developer's settings has a fifth, the latency.
+ * screen, which then says why. An entry opens one page; the organization and the settings have more, which
+ * stand under the entry while it is open (`MainNav`). Who asks for it in the developer's settings has a fifth, the latency.
  */
 const DESK: Group = { key: 'desk', icon: 'inbox', label: (t) => t.nav.desk, pages: [{ to: '/desk', label: (t) => t.nav.desk }], others: [] }
 const TALK: Group = { key: 'talk', icon: 'chat', label: (t) => t.nav.talk, pages: [{ to: '/talk', label: (t) => t.nav.talk }], others: [] }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import type { Funding, UsageWindow } from '../api/clientApi'
 import { useApi } from '../api/context'
 import { meQuery } from '../api/queries'
@@ -113,15 +113,33 @@ function SignOut() {
   )
 }
 
-/** What opens from the person's own name: how much of each subscription is used, and the way out. `label` is that name, as the node gives it. It is loaded by the first press, so it opens as it comes. */
-export default function AccountMenu({ id, label }: { id: string; label: string }): ReactNode {
+interface AccountMenuProps {
+  id: string
+  /** The person's name, as the node gives it. */
+  label: string
+  /** What the menu opens under; without it, it stands over the foot of the main menu. */
+  under?: RefObject<HTMLElement | null> | undefined
+}
+
+/** What opens from the person's own name: how much of each subscription is used, and the way out. It is loaded by the first press, so it opens as it comes. */
+export default function AccountMenu({ id, label, under }: AccountMenuProps): ReactNode {
   const menu = useRef<HTMLDivElement>(null)
+  const [place, setPlace] = useState<CSSProperties>()
   // It stays in the page while it is closed: at each opening the limits are drawn anew, by the time it is then.
   // stand-in-ok(index): counts the openings of this menu, nothing the node says
   const [openings, setOpenings] = useState(0)
+  // It goes with what it opens under as the page scrolls, and is no higher than what is left of the screen below that.
+  const stand = () => {
+    const at = under?.current?.getBoundingClientRect()
+    if (at !== undefined) setPlace({ top: at.bottom + window.scrollY, '--under': `${at.bottom}px` } as CSSProperties)
+  }
+  const comes = () => {
+    stand()
+    setOpenings((count) => count + 1)
+  }
   useEffect(() => menu.current?.showPopover(), [])
   return (
-    <Popover ref={menu} id={id} className="account-menu" aria-label={label} onBeforeToggle={(event) => event.newState === 'open' && setOpenings((count) => count + 1)}>
+    <Popover ref={menu} id={id} className="account-menu" aria-label={label} data-under={under === undefined ? undefined : ''} style={place} onBeforeToggle={(event) => event.newState === 'open' && comes()}>
       <Limits key={openings} />
       <SignOut />
     </Popover>

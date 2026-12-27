@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
+import { phoneWidth } from '../test/phoneWidth'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 
@@ -106,5 +107,58 @@ describe('the menu that opens from the person’s name', () => {
     expect(within(menu).queryByText('74%')).not.toBeInTheDocument()
     expect(within(menu).getByText('5 hours: no usage has been read since the reset.')).toBeInTheDocument()
     now.mockRestore()
+  })
+})
+
+describe('the way out the node names', () => {
+  it.each([
+    ['a path of the host', '/cdn-cgi/access/logout'],
+    ['an address of a gateway', 'https://login.example.com/logout?next=%2F'],
+  ])('is the link where the node says it is: %s', async (_name, place) => {
+    renderApp({ path: '/desk', node: createTestNode({ signOut: place }), enrolled: true })
+    expect(await within(await open()).findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', place)
+  })
+
+  it('keeps the path of Access when the node refuses to tell the page', async () => {
+    const node = createTestNode({ signOut: 'https://login.example.com/logout' })
+    const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/about' ? new Response(JSON.stringify({ error: 'Not for this person.' }), { status: 403, headers: { 'content-type': 'application/json' } }) : node.handle(request)))
+    renderApp({ path: '/desk', node, client, enrolled: true })
+    expect(await within(await open()).findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/cdn-cgi/access/logout')
+  })
+})
+
+describe('the person’s face on a phone', () => {
+  let restore: () => void
+  beforeEach(() => {
+    restore = phoneWidth()
+  })
+  afterEach(() => restore())
+
+  it('stands at the head of the settings’ list and opens the same menu, with the limits and the way out', async () => {
+    renderApp({ path: '/settings', enrolled: true })
+    const list = within(await screen.findByRole('region', { name: 'Settings' }))
+    const face = await list.findByRole('button', { name: 'Alice' })
+    expect(face.querySelector('.face')).not.toBeNull()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const menu = within(await open())
+    expect(menu.getByRole('heading', { name: 'Plan limits' })).toBeInTheDocument()
+    expect(await menu.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/cdn-cgi/access/logout')
+  })
+
+  it('is not on the other entries', async () => {
+    renderApp({ path: '/desk', enrolled: true })
+    await screen.findByRole('link', { name: /^Settings/ })
+    expect(screen.queryByRole('button', { name: 'Alice' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the way out where the viewer could not be read, under a name that is not theirs and with no face', async () => {
+    const node = createTestNode()
+    const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/me' ? new Response(JSON.stringify({ error: 'The node is unavailable.' }), { status: 400, headers: { 'content-type': 'application/json' } }) : node.handle(request)))
+    renderApp({ path: '/settings', node, client, enrolled: true })
+    const account = await screen.findByRole('button', { name: 'Account' })
+    expect(account.querySelector('.face')).toBeNull()
+    await userEvent.click(account)
+    const menu = within(await screen.findByRole('dialog', { name: 'Account' }))
+    expect(await menu.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/cdn-cgi/access/logout')
   })
 })

@@ -46,6 +46,47 @@
   font-weight: 700;
 }
 
+/* What the node says it is, beside the name. */
+.nav-name small {
+  color: var(--ink-3);
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The viewer's face where there is no menu at the side for it: as large as a finger needs, with the face at the page's edge. */
+.account-face {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -8px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* Over what is on screen, at the foot of it: the place it is said from is as narrow as an icon. */
+.account-failed {
+  position: fixed;
+  z-index: 50;
+  bottom: calc(var(--tabbar-h) + 62px);
+  left: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: min(320px, calc(100vw - 16px));
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-panel);
+  background: var(--bg);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font-size: var(--text-support);
+  white-space: normal;
+}
+
 .nav-row-name {
   flex: 1;
   min-width: 0;

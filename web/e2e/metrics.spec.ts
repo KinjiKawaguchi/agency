@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { resetNode, screenshot } from './helpers'
+import { withStandInRecognition } from './standInRecognition'
 
 const DIRECTORY = 'e2e-screenshots'
 const READS = 'Answers of the home node'
@@ -27,6 +28,7 @@ const overlaps = (page: Page): Promise<string[]> =>
 
 test('leads who may not read the times to the settings', async ({ page, request }) => {
   await resetNode(request, { evaluation: true })
+  await withStandInRecognition(page)
   await page.goto('/latency')
   await expect(page).toHaveURL(/\/settings/)
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()

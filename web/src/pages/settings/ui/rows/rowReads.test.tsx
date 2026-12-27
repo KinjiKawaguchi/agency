@@ -12,7 +12,6 @@ import { memoryKeyStore } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import type { SettingsContext } from '../../model/row'
 import { signersRow } from '../signers/signersRow'
-import { membersRow } from './members'
 import { nodeRow } from '../node/nodeRow'
 
 type Node = ReturnType<typeof createTestNode>
@@ -21,7 +20,6 @@ type Answer = (request: Request) => Response | Promise<Response> | undefined
 const failure = (status: number) => new Response(JSON.stringify({ error: `failure ${status}` }), { status })
 const hang = () => new Promise<Response>(() => {})
 const pathOf = (request: Request) => new URL(request.url, 'http://mock.local').pathname
-const UNREADABLE = 'Could not be read'
 const context: SettingsContext = { isMember: true, org: undefined, webPush: undefined as never }
 
 /** What a part of the settings draws on the node, which answers as `answer` says where it names a read and as the mock does elsewhere. */
@@ -33,7 +31,7 @@ function show(node: Node, answer: Answer, part: ReactNode) {
         <I18nProvider initial="en">
           <KeyStoreProvider store={memoryKeyStore()}>
             <DeviceKeyProvider>
-              <div data-testid="part">{part}</div>
+              {part}
             </DeviceKeyProvider>
           </KeyStoreProvider>
         </I18nProvider>
@@ -42,7 +40,6 @@ function show(node: Node, answer: Answer, part: ReactNode) {
   )
 }
 
-const text = () => screen.getByTestId('part')
 const settle = () => new Promise((done) => setTimeout(done, 60))
 /** The mock's answer to a read, to be changed and given back. */
 async function answerOf(node: Node, path: string) {
@@ -51,27 +48,7 @@ async function answerOf(node: Node, path: string) {
 
 describe('the browsers row', () => {
   const isDevices = (request: Request) => pathOf(request) === '/api/devices'
-  const Value = signersRow.Value
   const Detail = signersRow.Detail
-
-  it('counts each device the node lists once, across the orgs', async () => {
-    const node = createTestNode()
-    const list = await answerOf(node, '/api/devices')
-    const [org] = list.orgs
-    const first = org.devices[0]
-    const twice = { ...list, orgs: [{ ...org, devices: [first, { ...first, id: 'd-other' }] }, { ...org, devices: [first] }] }
-    show(node, (request) => (isDevices(request) ? Response.json(twice) : undefined), <Value context={context} />)
-    await waitFor(() => expect(text()).toHaveTextContent('2'))
-  })
-
-  it('says it could not be read when the list failed, and draws a bar and no number while it is read', async () => {
-    const failed = show(createTestNode(), (request) => (isDevices(request) ? failure(503) : undefined), <Value context={context} />)
-    await waitFor(() => expect(text()).toHaveTextContent(UNREADABLE))
-    failed.unmount()
-    show(createTestNode(), (request) => (isDevices(request) ? hang() : undefined), <Value context={context} />)
-    await settle()
-    expect(text().textContent).toBe('')
-  })
 
   it('opens with the failure and a way to read again, then shows the browsers once the list is read', async () => {
     let isDown = true
@@ -86,23 +63,7 @@ describe('the browsers row', () => {
 describe('the home node row', () => {
   const isMe = (request: Request) => pathOf(request) === '/api/me'
   const isAbout = (request: Request) => pathOf(request) === '/api/about'
-  const Value = nodeRow.Value
   const Detail = nodeRow.Detail
-
-  it('says connected once the node has said who the viewer is', async () => {
-    show(createTestNode(), () => undefined, <Value context={context} />)
-    await waitFor(() => expect(text()).toHaveTextContent('Connected'))
-  })
-
-  it('says it could not be read when the node did not say, and nothing while it is asked', async () => {
-    const failed = show(createTestNode(), (request) => (isMe(request) ? failure(503) : undefined), <Value context={context} />)
-    await waitFor(() => expect(text()).toHaveTextContent(UNREADABLE))
-    expect(text()).not.toHaveTextContent('Connected')
-    failed.unmount()
-    show(createTestNode(), (request) => (isMe(request) ? hang() : undefined), <Value context={context} />)
-    await settle()
-    expect(text().textContent).toBe('')
-  })
 
   it('opens with the version as the node gave it, or as could not be read, and the home node in use either way', async () => {
     const node = createTestNode()
@@ -140,29 +101,5 @@ describe('the home node row', () => {
     await userEvent.click(readAgain)
     expect(await screen.findByText('In use')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  })
-})
-
-describe('the members row', () => {
-  const isAnyMembers = (request: Request) => /^\/api\/orgs\/[^/]+\/members$/.test(pathOf(request))
-  const Value = membersRow.Value
-
-  it('says how many people the orgs the owner reads have, all of them together', async () => {
-    const node = createTestNode({ members: true })
-    const members = await answerOf(node, '/api/orgs/acme/members')
-    show(node, () => undefined, <Value context={context} />)
-    expect(members.members.length).toBeGreaterThan(0)
-    await waitFor(() => expect(text()).toHaveTextContent(new RegExp(`^${members.members.length} people$`)))
-  })
-
-  it('says it could not be read when the node would not say which orgs the owner can read', async () => {
-    show(createTestNode({ members: true }), (request) => (pathOf(request) === '/api/about' ? failure(503) : undefined), <Value context={context} />)
-    await waitFor(() => expect(text()).toHaveTextContent(UNREADABLE))
-  })
-
-  it('draws no number and no failure while the people are being read', async () => {
-    show(createTestNode({ members: true }), (request) => (isAnyMembers(request) ? hang() : undefined), <Value context={context} />)
-    await settle()
-    expect(text().textContent).toBe('')
   })
 })
