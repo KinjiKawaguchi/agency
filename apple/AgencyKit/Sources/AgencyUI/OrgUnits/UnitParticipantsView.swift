@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The participants of a unit on its 状態 tab (`web/src/units/tabs/state/TeamNotices.tsx`, `ParticipantLanes.tsx`, `BlockedWork.tsx`): the teams it could not read as they are, the
+/// The participants of a unit on its 状態 tab (`web/src/pages/org-chart/ui/tabs/state/TeamNotices.tsx`, `ParticipantLanes.tsx`, `BlockedWork.tsx`): the teams it could not read as they are, the
 /// people and agents by what they are doing, and the work that cannot move. A team still being read is a bar after the lanes; one that could not be read is named above them and
 /// is not counted.
 struct UnitParticipantsView: View {

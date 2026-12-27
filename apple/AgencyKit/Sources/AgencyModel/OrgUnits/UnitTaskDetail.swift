@@ -7,7 +7,7 @@ extension UnitTask {
     public var assigneeWords: String { ticket.assignee ?? Ja.UnitTasks.Row.unassigned }
 }
 
-/// What a task's detail says of it (`web/src/units/tabs/tasks/TaskDetail.tsx`): its reference and title, and the properties the board gives of it, in the web's order. The text of the issue
+/// What a task's detail says of it (`web/src/pages/org-chart/ui/tabs/tasks/TaskDetail.tsx`): its reference and title, and the properties the board gives of it, in the web's order. The text of the issue
 /// is on the board and the node does not give it; what happened to the task lately is another slice.
 public struct UnitTaskDetail: Equatable, Sendable {
     /// One line of the properties. A line the node gave nothing for is not there (the points), or says what the absence is: nobody holds it, it is in no project, it has no priority.

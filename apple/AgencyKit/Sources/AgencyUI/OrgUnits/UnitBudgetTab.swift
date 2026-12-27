@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The 予算 tab of a unit's page (`web/src/units/tabs/budget`): this week's spend against the unit's weekly budget as the node worked it out (`UnitWeekly`), and where the spend went among the
+/// The 予算 tab of a unit's page (`web/src/pages/org-chart/ui/tabs/budget`): this week's spend against the unit's weekly budget as the node worked it out (`UnitWeekly`), and where the spend went among the
 /// units below (`UnitSpend`). A node that does not give the units' budgets still gives the teams' spend, which is the first region then. The amounts are business data: they are kept in memory
 /// only, and a plain cover goes over them whenever the iPhone app is not in front.
 struct UnitBudgetTab: View {

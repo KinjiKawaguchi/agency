@@ -1,7 +1,7 @@
 import AgencyAPI
 import Foundation
 
-/// What the section of the tasks a member holds says (`web/src/units/person/HeldTasks.tsx`). The tickets are the owner's alone, so a viewer the node does not give them to has no section,
+/// What the section of the tasks a member holds says (`web/src/pages/org-chart/ui/person/HeldTasks.tsx`). The tickets are the owner's alone, so a viewer the node does not give them to has no section,
 /// and a read that fails is the section's failure; a member no team names is not counted as holding none.
 public enum HeldSection: Equatable, Sendable {
     /// No section: not for this viewer, or a member who is in no team and that no team names.

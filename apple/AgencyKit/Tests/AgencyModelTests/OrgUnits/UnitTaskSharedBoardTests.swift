@@ -3,7 +3,7 @@
 import Foundation
 import Testing
 
-/// Teams that read one board list the same epics and tickets: the tab shows each item once (`web/src/units/tabs/tasks/taskModel.ts`, `keysOf` and `itemsOf`).
+/// Teams that read one board list the same epics and tickets: the tab shows each item once (`web/src/pages/org-chart/ui/tabs/tasks/taskModel.ts`, `keysOf` and `itemsOf`).
 @Suite("A board item several teams list is shown once")
 struct UnitTaskSharedBoardTests {
     // MARK: Fixtures

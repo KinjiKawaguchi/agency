@@ -1,7 +1,7 @@
 import AgencyAPI
 import Foundation
 
-/// A team of a unit's page: the unit that a harness runs, which is a team of its org with the unit's id and name (`web/src/units/subtree.ts`).
+/// A team of a unit's page: the unit that a harness runs, which is a team of its org with the unit's id and name (`web/src/pages/org-chart/model/subtree.ts`).
 public struct UnitTeam: Equatable, Sendable {
     public let org: String
     public let team: String
@@ -54,7 +54,7 @@ public enum TeamLine: Equatable, Sendable {
     }
 }
 
-/// What the 状態 tab says of the teams it could not read as they are, above the lanes (`web/src/units/tabs/state/TeamNotices.tsx`): the teams that failed, named in one line with why,
+/// What the 状態 tab says of the teams it could not read as they are, above the lanes (`web/src/pages/org-chart/ui/tabs/state/TeamNotices.tsx`): the teams that failed, named in one line with why,
 /// and each team shown as a copy that could not be renewed, with how old it is and why. A team still being read has no notice (its place in the lanes is a bar), and a team read from
 /// its own node, or a copy that was renewed, has nothing to say.
 public struct TeamNotices: Equatable, Sendable {
@@ -86,7 +86,7 @@ public struct TeamNotices: Equatable, Sendable {
 }
 
 /// The people and agents of a unit's teams (the unit's and those of the units under it) by what they are doing, how each team was read, and the work that cannot move,
-/// from the team views the viewer reads (`web/src/units/tabs/state/participants.ts`). A team that has not answered or that failed contributes nothing and is said as that: none of
+/// from the team views the viewer reads (`web/src/pages/org-chart/ui/tabs/state/participants.ts`). A team that has not answered or that failed contributes nothing and is said as that: none of
 /// it is counted as nobody. The viewer is not listed among the participants (the team addresses them by a name of its own).
 public struct UnitParticipants: Equatable, Sendable {
     public struct Lane: Equatable, Sendable {

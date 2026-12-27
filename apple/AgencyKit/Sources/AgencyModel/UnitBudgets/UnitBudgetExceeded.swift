@@ -1,7 +1,7 @@
 import AgencyAPI
 import Foundation
 
-/// The units that give more to the units below than they have, once a change is made (`web/src/units/tabs/budget/BudgetExceeded.tsx`). The node names them in the answer to the change; the app
+/// The units that give more to the units below than they have, once a change is made (`web/src/pages/org-chart/ui/tabs/budget/BudgetExceeded.tsx`). The node names them in the answer to the change; the app
 /// works out only the amounts to say of the change, from the answer it read before it. Told and never refused: the change is made all the same.
 public struct UnitBudgetExceeded: Equatable, Identifiable, Sendable {
     public struct Amounts: Equatable, Sendable {

@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// Under the weekly budget, for the owner of the org's root key (`web/src/units/tabs/budget/OwnerBudgetActions.tsx`): the changes that wait for the owner's signature and what stays until they are signed,
+/// Under the weekly budget, for the owner of the org's root key (`web/src/pages/org-chart/ui/tabs/budget/OwnerBudgetActions.tsx`): the changes that wait for the owner's signature and what stays until they are signed,
 /// the units the change leaves over their budget, and the button that opens the sheet. Nothing is drawn for anyone else.
 struct UnitBudgetChangeControls: View {
     let change: UnitBudgetChangeStore

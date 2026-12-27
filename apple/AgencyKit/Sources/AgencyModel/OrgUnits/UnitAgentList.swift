@@ -18,7 +18,7 @@ public enum AgentStateLine: Equatable, Sendable {
     case unreadable
 }
 
-/// The 状態 tab's list of agents: the unit's agents by what they are doing (`web/src/units/tabs/state/AgentsList.tsx`).
+/// The 状態 tab's list of agents: the unit's agents by what they are doing.
 public enum UnitAgentList {
     /// The agents with their readings, the ones working first, then the idle, then the ones not running, then the ones with a state this app does not know, then the ones no view
     /// names; within each the order of the chart.
