@@ -1,44 +1,79 @@
 //! An org's change history in words (docs/protocol.md, "Org definition"): every version this node keeps, which key
 //! signed it, and what it changed. The versions are signed and each names the one before it, so this is a record
 //! no one can rewrite; these are only its words.
-use crate::change_words::every_change;
+use crate::change_words::every_change_with_fields;
 use crate::error::Result;
 use crate::node::Node;
 use crate::orgs::load;
 use agency_proto::agent_unit_keys::delegation_of;
 use agency_proto::clock::{self, OffsetDateTime};
+use agency_proto::history::{ChangeKind, ChangeSubject, HistoryChange, HistorySigner, SignerKey};
 pub use agency_proto::history::{HistoryEntry, SignatureCheck};
-use agency_proto::org::{verify_successor, SignedOrg, Succession};
-use agency_proto::{Id, Kind};
+use agency_proto::org::{printable, verify_successor, Person, SignedOrg, Succession};
+use agency_proto::{Id, Kind, OrgDefinition};
 
-/// Which key of `before` (or, for the first version, of the version itself) signed `doc`.
-fn signer_of(before: Option<&SignedOrg>, doc: &SignedOrg) -> Option<String> {
+/// Which key of `before` (or, for the first version, of the version itself) signed `doc`: in words and as fields,
+/// worked out together so that the two never disagree.
+fn signer_of(before: Option<&SignedOrg>, doc: &SignedOrg) -> Option<(String, HistorySigner)> {
     if let (Some(unit), Some(before)) = (&doc.unit, before) {
         return unit_signer_of(before, doc, unit);
     }
-    let root = &before.unwrap_or(doc).body.root;
+    let keyed = &before.unwrap_or(doc).body;
+    let root = &keyed.root;
     if doc.verify(Kind::Org, &root.public_key) {
-        return Some(format!("root key {}", root.public_key.fingerprint()));
+        let words = format!("root key {}", root.public_key.fingerprint());
+        return Some((words, holder(SignerKey::Root, keyed, &root.account)));
     }
-    root.recovery
+    let recovery = root
+        .recovery
         .as_ref()
-        .filter(|key| doc.verify(Kind::Org, key))
-        .map(|key| format!("recovery key {}", key.fingerprint()))
+        .filter(|key| doc.verify(Kind::Org, key))?;
+    let fields = HistorySigner {
+        key: SignerKey::Recovery,
+        member: None,
+        name: None,
+    };
+    Some((format!("recovery key {}", recovery.fingerprint()), fields))
+}
+
+/// The signer fields of a key that the account `account` holds, with the member of that account in `definition`.
+fn holder(key: SignerKey, definition: &OrgDefinition, account: &Id) -> HistorySigner {
+    let person: Option<&Person> = definition.people.iter().find(|one| &one.account == account);
+    HistorySigner {
+        key,
+        member: person.map(|person| person.id.clone()),
+        name: person.map(|person| printable(&person.label)),
+    }
 }
 
 /// A version a unit's key signed is read with the whole rule: the key, the mark, and what that key may change. The key
 /// of a person and the key of an agent are told apart, and an agent's note is quoted last, as the words of whoever
 /// asked the agent, which decide nothing.
-fn unit_signer_of(before: &SignedOrg, doc: &SignedOrg, unit: &Id) -> Option<String> {
+fn unit_signer_of(
+    before: &SignedOrg,
+    doc: &SignedOrg,
+    unit: &Id,
+) -> Option<(String, HistorySigner)> {
     if let Some(version) = agent_version(before, doc) {
         let note = version
             .note
             .map(|note| format!(", asked as \"{note}\""))
             .unwrap_or_default();
-        return Some(format!(
+        let words = format!(
             "agent {}, with key {} of unit {unit}, marked by the root's node{note}",
             version.agent, version.key
-        ));
+        );
+        let agent = before
+            .body
+            .agents()
+            .iter()
+            .find(|one| one.id == version.agent);
+        let fields = HistorySigner {
+            key: SignerKey::Agent,
+            member: None,
+            name: agent.map(|one| printable(&one.label)),
+        };
+        return Some((words, fields));
     }
     let is_taken = verify_successor(before, doc) == Ok(Succession::Unit { unit: unit.clone() });
     let delegation = before
@@ -48,11 +83,13 @@ fn unit_signer_of(before: &SignedOrg, doc: &SignedOrg, unit: &Id) -> Option<Stri
         .iter()
         .find(|one| &one.unit == unit)?;
     is_taken.then(|| {
-        format!(
+        let words = format!(
             "{}, with key {} of unit {unit}, marked by the root's node",
             delegation.account,
             delegation.public_key.fingerprint()
-        )
+        );
+        let fields = holder(SignerKey::Unit, &before.body, &delegation.account);
+        (words, fields)
     })
 }
 
@@ -73,7 +110,7 @@ fn agent_version(before: &SignedOrg, doc: &SignedOrg) -> Option<AgentVersion> {
     is_taken.then(|| AgentVersion {
         agent: delegation.agent.clone(),
         key: delegation.public_key.fingerprint(),
-        note: doc.note.as_deref().map(agency_proto::org::printable),
+        note: doc.note.as_deref().map(printable),
     })
 }
 
@@ -83,7 +120,10 @@ fn entry(kept_before: Option<&SignedOrg>, doc: &SignedOrg) -> HistoryEntry {
     // The version just before: none for the first, and unknown when the last kept one is older.
     let just_before = kept_before.filter(|before| before.body.version + 1 == version);
     let is_known = version == 1 || just_before.is_some();
-    let signed_by = is_known.then(|| signer_of(just_before, doc)).flatten();
+    let (signed_by, signer) = is_known
+        .then(|| signer_of(just_before, doc))
+        .flatten()
+        .unzip();
     let signature = match (is_known, &signed_by) {
         (false, _) => SignatureCheck::NotChecked,
         (true, Some(_)) => SignatureCheck::Valid,
@@ -94,12 +134,15 @@ fn entry(kept_before: Option<&SignedOrg>, doc: &SignedOrg) -> HistoryEntry {
         None if version == 1 => Some(doc.body.prev.is_none()),
         None => None,
     };
-    let changes = match kept_before {
-        Some(before) => every_change(&before.body, &doc.body),
-        None => vec![format!(
-            "create the org {}",
-            agency_proto::org::printable(&doc.body.label)
-        )],
+    let (changes, change_details): (Vec<String>, Vec<HistoryChange>) = match kept_before {
+        Some(before) => every_change_with_fields(&before.body, &doc.body)
+            .into_iter()
+            .unzip(),
+        None => (
+            vec![format!("create the org {}", printable(&doc.body.label))],
+            vec![HistoryChange::new(ChangeKind::Added, ChangeSubject::Org)
+                .with_name(&doc.body.label)],
+        ),
     };
     let agent = just_before.and_then(|before| agent_version(before, doc));
     HistoryEntry {
@@ -110,11 +153,13 @@ fn entry(kept_before: Option<&SignedOrg>, doc: &SignedOrg) -> HistoryEntry {
         agent: agent.as_ref().map(|version| version.agent.clone()),
         note: agent.and_then(|version| version.note),
         signed_by,
+        signer,
         follows,
         compared_with: kept_before
             .filter(|_| just_before.is_none())
             .map(|before| before.body.version),
         changes,
+        change_details: Some(change_details),
         is_kept: true,
     }
 }
@@ -228,12 +273,14 @@ pub fn org_history_page(node: &Node, org: &Id, query: &HistoryQuery) -> Result<H
                 at: None,
                 signature: None,
                 signed_by: None,
+                signer: None,
                 follows: None,
                 compared_with: None,
                 unit: None,
                 agent: None,
                 note: None,
                 changes: vec![],
+                change_details: None,
                 is_kept: false,
             }),
             None => {}

@@ -411,6 +411,14 @@ async fn the_history_names_the_agent_its_key_and_what_it_was_asked() {
         Some("scout")
     );
     assert_eq!(last.note.as_deref(), Some("staffing"));
+    assert_eq!(
+        last.signer,
+        Some(agency_proto::history::HistorySigner {
+            key: agency_proto::history::SignerKey::Agent,
+            member: None,
+            name: Some("Scout".into()),
+        })
+    );
     let first = &page.entries[0];
     assert!(first.unit.is_none() && first.agent.is_none() && first.note.is_none());
     assert!(

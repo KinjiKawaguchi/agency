@@ -2,7 +2,8 @@
 //! who may read its funding, and the proof its teams ask it for. A reader reads the node's funding, a threshold decides
 //! which login new sessions run on and a proof key decides whose calls a team takes as the node's, so the prompt names
 //! each change of a node, whatever else the version does, and each key in full, as `agency runtime-proof-key` prints it.
-use super::{change, Change};
+use super::{added, change, changed, removed, Change};
+use agency_proto::history::ChangeSubject;
 use agency_proto::org::printable;
 use agency_proto::org_nodes::{NodeFundingReader, NodeProof, OrgNode};
 use agency_proto::OrgDefinition;
@@ -19,7 +20,10 @@ pub(super) fn node_changes(
         match before.node(&node.origin) {
             None => {
                 let words = format!("add node {} ({})", node.origin, printable(&node.label));
-                changes.push(change(NODE, words));
+                let fields = added(ChangeSubject::Node)
+                    .with_id(&node.origin)
+                    .with_name(&node.label);
+                changes.push(change(NODE, fields, words));
                 field_changes(
                     &OrgNode::new(node.origin.clone(), node.label.clone()),
                     node,
@@ -31,7 +35,11 @@ pub(super) fn node_changes(
     }
     for node in before.nodes() {
         if after.node(&node.origin).is_none() {
-            changes.push(change(NODE, format!("remove node {}", node.origin)));
+            let fields = removed(ChangeSubject::Node)
+                .with_id(&node.origin)
+                .with_name(&node.label);
+            let words = format!("remove node {}", node.origin);
+            changes.push(change(NODE, fields, words));
         }
     }
     team_proof_changes(before, after, changes);
@@ -56,14 +64,22 @@ fn team_proof_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &m
                 proof.mode.name()
             ),
         };
-        changes.push(change(NODE, words));
+        let fields = changed(ChangeSubject::Team)
+            .with_id(&team.id)
+            .with_name(&team.label);
+        changes.push(change(NODE, fields, words));
     }
 }
 
 /// What changed of one node, field by field.
 fn field_changes(old: &OrgNode, new: &OrgNode, changes: &mut Vec<Change>) {
     let origin = &new.origin;
-    let mut say = |words: String| changes.push(change(NODE, words));
+    let mut say = |words: String| {
+        let fields = changed(ChangeSubject::Node)
+            .with_id(origin)
+            .with_name(&new.label);
+        changes.push(change(NODE, fields, words));
+    };
     if old.label != new.label {
         say(format!("rename node {origin} to {}", printable(&new.label)));
     }

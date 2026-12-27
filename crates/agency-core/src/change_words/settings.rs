@@ -4,8 +4,9 @@
 //!
 //! A team's working settings (agency#5253) are named by section: which sections a version sets, changes or takes away,
 //! never their values, which the node does not read.
-use super::{change, Change};
+use super::{change, changed, Change};
 use agency_proto::agent_settings::RunsOn;
+use agency_proto::history::ChangeSubject;
 use agency_proto::org::printable;
 use agency_proto::working_settings::WorkingSettings;
 use agency_proto::OrgDefinition;
@@ -23,12 +24,17 @@ pub(super) fn settings_changes(
             continue;
         };
         let id = &agent.id;
+        let of = || {
+            changed(ChangeSubject::Agent)
+                .with_id(id)
+                .with_name(&agent.label)
+        };
         if old.job != agent.job {
             let words = agent.job.as_deref().map_or_else(
                 || format!("clear the job of agent {id}"),
                 |job| format!("make agent {id} {}", printable(job)),
             );
-            changes.push(change(SETTINGS, words));
+            changes.push(change(SETTINGS, of(), words));
         }
         if old.brief != agent.brief {
             let verb = if agent.brief.is_some() {
@@ -36,17 +42,23 @@ pub(super) fn settings_changes(
             } else {
                 "clear"
             };
-            changes.push(change(SETTINGS, format!("{verb} the brief of agent {id}")));
+            let words = format!("{verb} the brief of agent {id}");
+            changes.push(change(SETTINGS, of(), words));
         }
         if old.runs_on != agent.runs_on {
             let words = agent.runs_on.as_ref().map_or_else(
                 || format!("clear what agent {id} runs on"),
                 |runs_on| format!("run agent {id} on {}", runs_on_words(runs_on)),
             );
-            changes.push(change(SETTINGS, words));
+            changes.push(change(SETTINGS, of(), words));
         }
     }
     for unit in after.units().filter(|unit| unit.team.is_some()) {
+        let of = || {
+            changed(ChangeSubject::Team)
+                .with_id(&unit.id)
+                .with_name(&unit.label)
+        };
         let (old, new) = (
             before.team_practices(&unit.id),
             after.team_practices(&unit.id),
@@ -54,20 +66,20 @@ pub(super) fn settings_changes(
         if old != new {
             let verb = if new.is_some() { "change" } else { "clear" };
             let words = format!("{verb} the practices of team {}", unit.id);
-            changes.push(change(SETTINGS, words));
+            changes.push(change(SETTINGS, of(), words));
         }
         let (old, new) = (
             before.team_working_settings(&unit.id),
             after.team_working_settings(&unit.id),
         );
-        let changed = changed_sections(old, new);
-        if !changed.is_empty() {
+        let sections = changed_sections(old, new);
+        if !sections.is_empty() {
             let words = format!(
                 "change the working settings of team {}: {}",
                 unit.id,
-                changed.join(", ")
+                sections.join(", ")
             );
-            changes.push(change(SETTINGS, words));
+            changes.push(change(SETTINGS, of(), words));
         }
     }
 }
