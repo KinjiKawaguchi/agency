@@ -1,11 +1,11 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createApiClient } from '../api/client'
-import { createMockNode } from '../mock/node'
-import { refreshQueries, renderApp } from '../test/render'
-import { TEST_DEVICE, TEST_DEVICE_ID, testKeyStore } from '../test/testDevice'
-import { deviceKeyOf, generateKeyPair } from './deviceKey'
-import { deviceChangeCalls } from '../api/calls/deviceChanges'
+import { createApiClient } from '@/api/client'
+import { createMockNode } from '@/mock/node'
+import { refreshQueries, renderApp } from '@/test/render'
+import { TEST_DEVICE, TEST_DEVICE_ID, testKeyStore } from '@/test/testDevice'
+import { deviceKeyOf, generateKeyPair } from '@/device/deviceKey'
+import { deviceChangeCalls } from '@/api/calls/deviceChanges'
 
 const OTHER_KEY = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
 const browser = (inOrgs: readonly string[]) => ({ id: TEST_DEVICE_ID, label: 'Browser', publicKey: TEST_DEVICE.publicKey, in: inOrgs })
@@ -19,11 +19,11 @@ describe('a browser that is a device of one org of the account', () => {
     const user = userEvent.setup()
     const node = nodeWith([browser(['acme']), phone(['lab'])])
     renderApp({ path: '/devices', node, keyStore: testKeyStore() })
-    expect(await screen.findByText(/This device is added\./)).toBeInTheDocument()
+    expect(await screen.findByText('this device')).toBeInTheDocument()
     expect(await screen.findByText('Not added everywhere yet')).toBeInTheDocument()
     expect(screen.getByText(/This device is not added in Lab\./)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add this device' }))
-    expect(await screen.findByText(/Waiting for you to approve this device in Lab\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Waiting for you to approve this device in Lab/)).toBeInTheDocument()
     const { requests } = await createApiClient((request) => node.handle(request)).devices()
     expect(requests.map((one) => one.publicKey)).toEqual([TEST_DEVICE.publicKey])
     // The way to approve it is shown for the org that lacks it: a device it already has.
@@ -32,7 +32,7 @@ describe('a browser that is a device of one org of the account', () => {
 
   it('shows no ask once every org holds its key', async () => {
     renderApp({ path: '/devices', node: nodeWith([browser(['acme', 'lab'])]), keyStore: testKeyStore() })
-    expect(await screen.findByText(/This device is added\./)).toBeInTheDocument()
+    expect(await screen.findByText('this device')).toBeInTheDocument()
     expect(screen.queryByText('Not added everywhere yet')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add this device' })).not.toBeInTheDocument()
   })

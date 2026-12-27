@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { resetNode, trackErrors, screenshot } from './helpers'
+import { behindInfo, resetNode, trackErrors, screenshot } from './helpers'
 
 // What the person is told about this browser's key, in a real browser: that it may be removed, and that an earlier one is gone.
 
@@ -23,11 +23,11 @@ const LOST = /earlier key is gone/
 test('says whether the browser keeps the key, and asks it to when the person asks to add this device', async ({ page }) => {
   await page.goto('/devices')
   await expect(page.getByLabel('Pairing code of this device')).toHaveText(CODE)
-  await expect(page.getByText(KEPT).or(page.getByText(AT_RISK))).toBeVisible()
+  await behindInfo(page, 'About this device’s key', page.getByText(KEPT).or(page.getByText(AT_RISK)))
   await expect(page.getByText(LOST)).toHaveCount(0)
   await page.getByRole('button', { name: 'Add this device' }).click()
   await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
-  await expect(page.getByText(KEPT).or(page.getByText(AT_RISK))).toBeVisible()
+  await behindInfo(page, 'About this device’s key', page.getByText(KEPT).or(page.getByText(AT_RISK)))
 })
 
 for (const view of [

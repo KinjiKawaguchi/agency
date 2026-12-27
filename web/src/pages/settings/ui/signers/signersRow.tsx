@@ -1,12 +1,12 @@
 import { useApi } from '@/api/context'
 import { devicesQuery } from '@/api/queries'
-import { BrowsersSettings } from '@/device/DevicesPage'
 import { errorOf } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
 import { ReadFailed } from '../ReadFailed'
 import { Skeleton } from '@/shared/Skeleton'
 import { alwaysOffered, type SettingsRow } from '../../model/row'
-import { useReadAgain } from './ownerOffer'
+import { useReadAgain } from '../rows/ownerOffer'
+import { SignersSection } from './SignersSection'
 import { useI18n } from '@/i18n'
 import '@/i18n/areas/devicesPage'
 import '@/i18n/areas/settingsScreen'
@@ -26,10 +26,10 @@ function Detail() {
   const devices = useRead(devicesQuery(useApi()))
   const readAgain = useReadAgain(['devices'])
   if (devices.status === 'unreadable') return <ReadFailed error={errorOf(devices.failures)} onRetry={readAgain} />
-  return <BrowsersSettings />
+  return <SignersSection />
 }
 
-export const browsersRow: SettingsRow = {
+export const signersRow: SettingsRow = {
   id: 'browsers',
   icon: 'devices',
   group: 'security',

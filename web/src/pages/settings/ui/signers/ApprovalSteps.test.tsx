@@ -1,11 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
-import { createApiClient } from '../api/client'
-import { ApiProvider } from '../api/context'
-import type { DeviceList } from '../api/clientApi'
-import { createQueryClient } from '../api/queryClient'
-import { I18nProvider } from '../i18n'
-import { createMockNode } from '../mock/node'
+import { render, screen, waitFor } from '@testing-library/react'
+import { createApiClient } from '@/api/client'
+import { ApiProvider } from '@/api/context'
+import type { DeviceList } from '@/api/clientApi'
+import { createQueryClient } from '@/api/queryClient'
+import { I18nProvider } from '@/i18n'
+import { createMockNode } from '@/mock/node'
 import { ApprovalSteps } from './ApprovalSteps'
 
 const PUBLIC_KEY = 'B'.repeat(43) + '='
@@ -18,7 +18,7 @@ function steps(of: DeviceList, handle: (request: Request) => Promise<Response>, 
     <QueryClientProvider client={createQueryClient([0, 0])}>
       <ApiProvider client={createApiClient(handle)}>
         <I18nProvider initial={locale}>
-          <ApprovalSteps list={of} publicKey={PUBLIC_KEY} />
+          <ApprovalSteps list={of} publicKey={PUBLIC_KEY} code="0123-4567-89ab" />
         </I18nProvider>
       </ApiProvider>
     </QueryClientProvider>,
@@ -63,8 +63,30 @@ describe('the ways to approve a first device', () => {
     steps({ ...firstIn(phone), node: { command: '/usr/local/bin/agency device-add' } } as unknown as DeviceList, offering, 'ja')
     expect(await screen.findByText('/usr/local/bin/agency device-add')).toBeInTheDocument()
     expect(screen.getByText(/^Lab では: Phone（Face ID などで守られた鍵）で Agency を開き/)).toBeInTheDocument()
-    expect(screen.getByText('コードが表示されます。上のコードと同じなら、そこで確認してください。')).toBeInTheDocument()
+    expect(screen.getByText('コードが表示されます。このブラウザの照合コードと同じなら、そこで確認してください。')).toBeInTheDocument()
     expect(screen.queryByText(/このマシンでだけできます/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['en', /the one above/],
+    ['ja', /上のコード/],
+  ] as const)('name the code to compare on the node’s step, not its place, and have it between every picture, whose code is an example, and that step (%s)', async (locale, place) => {
+    for (const of of [list('acme', 'lab'), firstIn(phone)]) {
+      const { container, unmount } = steps(of, offering, locale)
+      // The node's step comes with the node's answers, and the picture is loaded.
+      const [command, examples] = await waitFor(() => {
+        const found = [container.querySelector<HTMLElement>('.signers-command'), [...container.querySelectorAll('.ap-code')]] as const
+        expect(found[0]).not.toBeNull()
+        expect(found[1].length).toBeGreaterThan(0)
+        return [found[0]!, found[1]] as const
+      })
+      const code = screen.getByText('0123-4567-89ab')
+      expect(code.compareDocumentPosition(command)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      for (const example of examples) expect(example.compareDocumentPosition(code)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(command.parentElement).not.toHaveTextContent(place)
+      expect(command.parentElement).toHaveTextContent(locale === 'en' ? /pairing code of this device/ : /このブラウザの照合コード|このノード用のコマンド/)
+      unmount()
+    }
   })
 
   it('name no phone for a key kept in a browser, nor toward a node that does not offer it, nor for an org whose root key is elsewhere', async () => {

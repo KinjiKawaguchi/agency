@@ -1,15 +1,15 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createApiClient } from '../api/client'
-import { currentQueryClient, renderApp } from '../test/render'
-import { createTestNode } from '../test/testDevice'
-import { deviceKeyOf, generateKeyPair } from './deviceKey'
-import { deviceIdOf } from './fingerprint'
+import { createApiClient } from '@/api/client'
+import { currentQueryClient, renderApp } from '@/test/render'
+import { createTestNode } from '@/test/testDevice'
+import { deviceKeyOf, generateKeyPair } from '@/device/deviceKey'
+import { deviceIdOf } from '@/device/fingerprint'
 
 // The pairing code of a device is worked out in the browser; here the test says when it is done, to see the confirmation before it is.
 const codes = vi.hoisted(() => ({ isHeld: false, pending: new Map<string, (code: string) => void>() }))
-vi.mock('./fingerprint', async (original) => {
-  const real = await original<typeof import('./fingerprint')>()
+vi.mock('@/device/fingerprint', async (original) => {
+  const real = await original<typeof import('@/device/fingerprint')>()
   return { ...real, pairingCodeOf: (publicKey: string) => (codes.isHeld ? new Promise<string>((resolve) => codes.pending.set(publicKey, resolve)) : real.pairingCodeOf(publicKey)) }
 })
 
