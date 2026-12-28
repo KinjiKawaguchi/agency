@@ -53,6 +53,11 @@ describe('what is said of the teams that could not be read as they are', () => {
     )
   })
 
+  it('ends the sentence as Japanese does', async () => {
+    show([failed('app', 'App'), failed('web', 'Web')], 'ja')
+    expect((await screen.findByRole('status')).textContent).toMatch(/ここにありません: App, Web。[^\s.]/)
+  })
+
   it('draws a line for each copy under a key of its own', async () => {
     const warn = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     show([copy(), copy({ team: 'web', label: 'Web' })])
