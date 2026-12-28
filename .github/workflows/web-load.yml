@@ -1,0 +1,127 @@
+name: web-load
+run-name: web-load, tree ${{ inputs.tree }}
+
+# Judges how fast the web client draws the first request of the inbox, before a release (docs/releasing.md, step 7). Started by hand, on main, when no train runs:
+#   gh workflow run web-load.yml --ref main -f tree=1
+# One reading of the load test fails by chance, so a pull request's run only records it. Here the same reading is taken many times, each on a runner of its own, and
+# scripts/ci/judge_load.py judges them together. A tree has one run: the `checks` job of release-please.yml lets no release out for a web client that has failed here,
+# or that has not passed. A run whose `judge` job was skipped has judged nothing (`count` says why). A run is never started again: attempt 1 is the one that counts.
+on:
+  workflow_dispatch:
+    inputs:
+      tree:
+        description: 'Which tree this is for the release: 1 for the first one judged, 2 for the second, 3 from the third on'
+        type: choice
+        options: ['1', '2', '3']
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-load
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      numbers: ${{ steps.plan.outputs.numbers }}
+      leg: ${{ steps.plan.outputs.leg }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        name: Number the readings, and find the part of the browser tests that holds the load test
+        run: python3 -I -B scripts/ci/judge_load.py plan >> "$GITHUB_OUTPUT"
+
+  # The part of the browser tests that holds the load test, run as e2e.yml runs it: the test beside it in the other process is part of what a reading is.
+  # At most 15 at a time, so that the checks of the pull requests keep runners.
+  reading:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 15
+      matrix:
+        number: ${{ fromJSON(needs.plan.outputs.numbers) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      - uses: ./.github/actions/cache-on-main
+        with:
+          save: 'false'
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+      - id: week
+        name: Name this week for the cache of the system packages
+        run: echo "value=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/cache-on-main
+        with:
+          save: 'false'
+          path: /var/tmp/apt-debs/*.deb
+          key: playwright-debs-${{ runner.os }}-${{ runner.arch }}-shell-${{ steps.week.outputs.value }}
+          restore-keys: |
+            playwright-debs-${{ runner.os }}-${{ runner.arch }}-shell-
+      - uses: ./.github/actions/playwright
+      # Another test of the part that fails does not take the reading away.
+      - name: Take the reading
+        continue-on-error: true
+        working-directory: web
+        env:
+          LEG: ${{ needs.plan.outputs.leg }}
+          LOAD_READING: ${{ runner.temp }}/load-reading.json
+          FLAKY_REPORT: ${{ runner.temp }}/flaky-e2e.txt
+          E2E_SCREENSHOTS: '0'
+        run: ../scripts/ci/run-e2e-leg.sh "$LEG" 4 2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: load-reading-${{ matrix.number }}
+          path: ${{ runner.temp }}/load-reading.json
+          if-no-files-found: error
+          retention-days: 90
+
+  # Fails, and with it skips `judge`, when the readings cannot be judged. It tells no reading. It runs in a
+  # run that was cancelled too (`always()`), as `judge` does: a run that goes badly is not thrown away by stopping it.
+  count:
+    needs: [plan, reading]
+    if: ${{ always() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: load-reading-*
+          path: ${{ runner.temp }}/readings
+      - name: Count the readings
+        env:
+          TREE: ${{ inputs.tree }}
+        run: python3 -I -B scripts/ci/judge_load.py count "$RUNNER_TEMP/readings" "$TREE"
+
+  judge:
+    needs: count
+    if: ${{ always() && needs.count.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: load-reading-*
+          path: ${{ runner.temp }}/readings
+      - name: Judge the readings
+        env:
+          TREE: ${{ inputs.tree }}
+        run: |
+          set -o pipefail
+          python3 -I -B scripts/ci/judge_load.py judge "$RUNNER_TEMP/readings" "$TREE" | tee -a "$GITHUB_STEP_SUMMARY"
