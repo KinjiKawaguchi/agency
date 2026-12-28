@@ -3,7 +3,7 @@ import { useApi } from '@/api/context'
 import { aboutQuery } from '@/api/queries'
 import { completeOf, type Reading } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
-import { spendOf } from './budgetModel'
+import { ownSpendOf, spendOf, type OwnSpend } from './budgetModel'
 import { fundingQuery } from './funding'
 import { spendQuery } from './spend'
 import { unitBudgetsQuery } from './unitBudgets'
@@ -32,10 +32,17 @@ export function useBudgetParts({ org, chart, unit }: TabProps) {
   const funding = useRead({ ...fundingQuery(api, org), enabled: owner === 'available' || owner === 'unknown' })
   const aboutAccess = aboutReading.status === 'loading' ? 'loading' : 'unknown'
   const spendAnswer = completeOf(spend)
+  const spendAccess: Access = budgetOffered === undefined ? aboutAccess : budgetOffered ? statusOf(spend) : 'none'
+  // The unit's own line stands only for a unit with a team, where the node offers the read and does not refuse it.
+  const hasOwnLine = budgetOffered === true && spendAccess !== 'none' && chart.units.some(one => one.id === unit && one.team !== undefined)
+  const own: OwnSpend | undefined = !hasOwnLine ? undefined
+    : spendAnswer?.status === 'available' ? ownSpendOf(unit, spendAnswer.readings)
+      : { state: spendAccess === 'loading' ? 'loading' : 'unread' }
   return {
-    spend: budgetOffered === undefined ? aboutAccess : budgetOffered ? statusOf(spend) : 'none',
+    spend: spendAccess,
     funding: fundingOffered === undefined ? aboutAccess : !fundingOffered || owner === 'none' ? 'none' : owner === 'loading' ? 'loading' : statusOf(funding),
     amount: spendAnswer?.status === 'available' ? spendOf(spendAnswer.readings).amount : undefined,
+    own,
     allocation: about === undefined ? aboutAccess : allocationOffered ? statusOf(allocation) : 'none',
     supported: about === undefined ? undefined : budgetOffered || fundingOffered || allocationOffered,
   } as const

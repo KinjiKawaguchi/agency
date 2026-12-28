@@ -23,17 +23,26 @@
 .budget-row > a { display: flex; align-items: center; min-height: 40px; overflow-wrap: anywhere; }
 .budget-row > a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .budget-row .gauge-ends { display: none; }
-.budget-share, .allocation-share { color: var(--ink-2); text-align: right; }
+.budget-share { color: var(--ink-2); text-align: right; }
 .budget-unknown { grid-column: 2 / -1; }
 .unit-budget .part > .budget-scale { display: flex; justify-content: space-between; gap: var(--space-12); font-size: var(--text-note); color: var(--ink-2); }
-.allocation-row { grid-template-columns: minmax(0, 1fr) minmax(80px, 2fr) 7ch 48px; }
+/* A unit below: its name, what it spent against its own budget as a bar, and the two amounts. */
+.share-row { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) minmax(9ch, auto); }
+.share-sum { color: var(--ink-2); text-align: right; white-space: nowrap; }
+.share-sum b { color: var(--ink); }
+.share-unread { text-align: right; }
+.share-row[data-stand='warning'] .gauge > i { background: var(--hold); }
+.share-row[data-stand='over'] .gauge > i { background: var(--seal); }
+.share-row[data-stand='over'] .share-sum b { color: var(--seal); }
 .allocation-unset { min-width: 0; }
 @container (max-width: 520px) {
   .budget-row { grid-template-columns: minmax(0, 1fr) minmax(70px, 1fr) auto; gap: var(--space-8); }
   .budget-share { display: none; }
   .budget-row > a { text-wrap: balance; }
-  .allocation-row { grid-template-columns: minmax(0, 1fr) 7ch 48px; }
-  .allocation-row > a { grid-column: 1 / -1; }
+  /* The bar takes a line of its own under the name and the amounts. */
+  .share-row { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-4) var(--space-12); padding-block: var(--space-8); }
+  .share-row > .gauge-box, .share-row > .allocation-unset { grid-area: 2 / 1 / 3 / -1; }
+  .share-row > .share-none { display: none; }
 }
 
 /* The funding by node: the node's name with what is read of it beside it, then its sources or why there are none. */

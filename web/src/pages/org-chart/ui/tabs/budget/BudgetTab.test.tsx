@@ -16,7 +16,7 @@ import BudgetTab from './BudgetTab'
 beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-02T12:00:00Z') }))
 afterEach(() => vi.useRealTimers())
 
-function show(options: { allocation?: UnitBudgets; allocationStatus?: number; partial?: boolean; zero?: boolean; fundingStatus?: number; accessStatus?: number; fundingOutcome?: () => number | undefined; budgetStatus?: number; deniedChild?: boolean; differentWeek?: boolean; locale?: 'en' | 'ja'; capabilities?: string[]; funding?: BudgetFunding | (() => BudgetFunding); wait?: Promise<void>; fail?: () => boolean } = {}) {
+function show(options: { allocation?: UnitBudgets; allocationStatus?: number; partial?: boolean; zero?: boolean; fundingStatus?: number; accessStatus?: number; fundingOutcome?: () => number | undefined; budgetStatus?: number; deniedChild?: boolean; differentWeek?: boolean; locale?: 'en' | 'ja'; capabilities?: string[]; funding?: BudgetFunding | (() => BudgetFunding); wait?: Promise<void>; fail?: () => boolean; ownTeam?: 'failed' | 'partial' | 'waits' | 'zero' } = {}) {
   const calls: string[] = []
   const api = createApiClient(async request => {
     const path = new URL(request.url).pathname
@@ -27,8 +27,12 @@ function show(options: { allocation?: UnitBudgets; allocationStatus?: number; pa
       if (options.budgetStatus !== undefined && (!options.deniedChild || path.includes('/lab/'))) return Response.json({ error: 'fixture budget refusal' }, { status: options.budgetStatus })
       await options.wait
       if (options.fail?.()) return Response.json({ error: 'fixture unavailable' }, { status: 503 })
+      const own = path.includes('/design/') ? options.ownTeam : undefined
+      if (own === 'waits') await new Promise(() => undefined)
+      if (own === 'failed') return Response.json({ error: 'fixture unavailable' }, { status: 503 })
       const amount = path.includes('/design/') ? 10 : path.includes('/product/') ? 30 : 60
-      return Response.json(teamBudget(options.zero ? 0 : amount, options.partial === true && path.includes('/lab/'), options.differentWeek === true && path.includes('/lab/') ? '2026-12-07' : '2026-11-30'))
+      const isPartial = own === 'partial' || (options.partial === true && path.includes('/lab/'))
+      return Response.json(teamBudget(options.zero || own === 'zero' ? 0 : amount, isPartial, options.differentWeek === true && path.includes('/lab/') ? '2026-12-07' : '2026-11-30'))
     }
     const funding = typeof options.funding === 'function' ? options.funding() : options.funding ?? budgetFunding
     if (path === '/api/funding') return options.accessStatus === undefined ? Response.json(funding.funding) : Response.json({ error: 'fixture access refusal' }, { status: options.accessStatus })
@@ -291,30 +295,31 @@ it.each([
   ['within its budget', withDesign({}), '$200'],
   ['over its budget', withDesign({ spentUsd: 250, state: 'over' }), '$200'],
   ['having given more than its budget', withDesign({ capUsd: 100, givenUsd: 150, exceeded: true }), '$100'],
-] as const)('says the budget once at each bar that has one, and names no right end the bar above has named, for a unit %s (%s)', async (_state, allocation, amount) => {
+] as const)('says the budget once at its bar, for a unit %s (%s)', async (_state, allocation, amount) => {
   for (const locale of ['ja', 'en'] as const) {
     cleanup()
     show({ allocation, capabilities: ['budget', 'unitBudgets', 'orgProgress'], locale })
     await screen.findByRole('heading', { name: '制作チームの契約' })
     const bars = [...document.querySelectorAll('.gauge-box')].filter(box => box.querySelector('.gauge-limit-label') !== null && box.closest('.sub-card') === null)
-    expect(bars).toHaveLength(2)
+    expect(bars).toHaveLength(1)
     for (const bar of bars) expect((bar.textContent ?? '').split(amount)).toHaveLength(2)
-    expect(document.querySelector('.budget-allocation .budget-scale')).toBeNull()
   }
 })
-it('orders weekly spend, allocation, breakdown and subscriptions with separate access', async () => {
+it('orders weekly spend, the one breakdown and subscriptions, with the unit’s own line from its team', async () => {
   show({ allocation: allocations, capabilities: ['budget', 'unitBudgets', 'orgProgress'] })
   await screen.findByRole('heading', { name: '制作チームの契約' })
-  expect(screen.getAllByRole('heading', { level: 3 }).map(one => one.textContent)).toEqual(['週次予算と使った金額', '予算の配分', '使った金額の内訳', '契約', '制作チームの契約', '調査チームの契約'])
+  expect(screen.getAllByRole('heading', { level: 3 }).map(one => one.textContent)).toEqual(['週次予算と使った金額', '内訳', '契約', '制作チームの契約', '調査チームの契約'])
+  expect(await screen.findByText('デザインに直接所属')).toBeInTheDocument()
+  expect([...document.querySelectorAll('.share-row')].at(-1)).toHaveTextContent('$10')
   expect(screen.getByText('予算 $200')).toBeInTheDocument()
   expect(screen.queryByText('この単位の週次予算は、まだ決まっていません。')).toBeNull()
   expect(screen.queryByRole('button', { name: /予算を決める|編集/ })).toBeNull()
 })
 it.each([403, 404])('keeps readable allocation when spend and subscriptions are refused (%s)', async status => {
   show({ allocation: allocations, capabilities: ['budget', 'unitBudgets', 'orgProgress'], budgetStatus: status, accessStatus: status })
-  expect(await screen.findByText('75%')).toBeInTheDocument()
+  expect(await screen.findByText('配っていない予算 $50')).toBeInTheDocument()
   await waitFor(() => expect(screen.queryByRole('heading', { name: '週次予算と使った金額' })).toBeNull())
-  expect(screen.queryByRole('heading', { name: '使った金額の内訳' })).toBeNull()
+  expect(screen.queryByText(/に直接所属$/)).toBeNull()
   expect(screen.queryByRole('heading', { name: '契約' })).toBeNull()
   expect(screen.queryByRole('alert')).toBeNull()
 })
@@ -323,6 +328,25 @@ it('keeps the spend breakdown and subscriptions after the unit-budget read fails
   expect(await screen.findByRole('heading', { name: '制作チームの契約' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: '使った金額の内訳' })).toBeInTheDocument()
   expect(screen.getAllByRole('alert').every(one => one.textContent?.includes('ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。'))).toBe(true)
+})
+const withUnitBudgets = { allocation: allocations, capabilities: ['budget', 'unitBudgets'] }
+const ownLine = (): Element | undefined => [...document.querySelectorAll('.share-row')].find(row => row.textContent?.startsWith('デザインに直接所属'))
+it.each(['failed', 'partial'] as const)('says on the unit’s own line that its spend is not known where its team’s answer is %s', async ownTeam => {
+  show({ ...withUnitBudgets, ownTeam })
+  await waitFor(() => expect(ownLine()).toHaveTextContent('使った金額は、まだ分かりません。'))
+  expect(ownLine()).not.toHaveTextContent('$')
+})
+it('holds the unit’s own line in its shape while its team is being read', async () => {
+  show({ ...withUnitBudgets, ownTeam: 'waits' })
+  await screen.findByText('配っていない予算 $50')
+  expect(ownLine()?.querySelector('[aria-busy="true"]')).not.toBeNull()
+  expect(ownLine()).not.toHaveTextContent('$')
+})
+it('draws no line for a unit whose own team spent nothing', async () => {
+  show({ ...withUnitBudgets, ownTeam: 'zero' })
+  await waitFor(() => expect(document.querySelector('.budget-number')).not.toBeNull())
+  await screen.findByText('配っていない予算 $50')
+  await waitFor(() => expect(ownLine()).toBeUndefined())
 })
 it('marks partial unit spend and never calls the remaining amount exact', async () => {
   const allocation = { ...allocations, units: allocations.units.map(row => row.unit === 'design' ? { ...row, partial: true } : row) }

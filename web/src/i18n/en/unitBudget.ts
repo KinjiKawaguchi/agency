@@ -1,10 +1,14 @@
 export const unitBudget = {
   weekly: 'This week’s budget and spend',
+  // The iOS and Android tabs draw the words of the split of a budget among the units below; the web draws `notGiven` and the over-given notice.
   allocation: 'Budget allocation',
   notSet: 'Not set',
   unitCap: (amount: string) => `This unit’s budget ${amount}`,
   unitCapPercent: (amount: string) => `This unit’s budget ${amount} (100%)`,
   givenTotal: (amount: string) => `Total given ${amount}`,
+  notGiven: (amount: string) => `${amount} not given out`,
+  shares: 'Breakdown',
+  direct: (name: string) => `Directly in ${name}`,
   allocationEmpty: 'Once this unit has a weekly budget, how it is shared with the units below shows here.',
   allocationUncapped: 'This unit has no weekly budget yet. The right edge of each bar is the total given to the units below.',
   allocationWithin: (cap: string, given: string, rest: string) => `Of this unit's weekly budget of ${cap}, ${given} is given to the units below. ${rest} is left. The % at the right is the share of this unit's budget.`,

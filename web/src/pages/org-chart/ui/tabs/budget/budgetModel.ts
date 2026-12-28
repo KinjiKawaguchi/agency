@@ -64,6 +64,17 @@ export function breakdownOf(chart: OrgChart, unit: string, readings: readonly Te
   })]
 }
 
+/** What a unit's own team spent this week: still being read, not to be read now, or the amount. */
+export type OwnSpend = { state: 'loading' } | { state: 'unread' } | { state: 'read'; amount: number }
+
+/** Nothing where the unit's own team spent nothing, or where the teams answered for different weeks. An answer that did not come, or a part of one, is said, so that the line is not taken for no spend. */
+export function ownSpendOf(unit: string, readings: readonly TeamBudget[]): OwnSpend | undefined {
+  const own = spendOf(readings.filter(one => one.unit.id === unit))
+  if (own.unread.length > 0) return { state: 'unread' }
+  if (spendOf(readings).differentWeeks !== undefined || own.amount === undefined || own.amount <= 0) return undefined
+  return { state: 'read', amount: own.amount }
+}
+
 /** A source id is local to its node; only the home node may use the home threshold array. */
 export function thresholdOf(data: BudgetFunding, node: NodeFundingEntry, source: string): number | undefined {
   return node.isHome ? data.thresholds.find(one => one.source === source)?.sevenDayThreshold : undefined
