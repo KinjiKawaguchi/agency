@@ -8,7 +8,7 @@ import { isNotTheOwner } from './useOutcomesAccess'
 import { useResultsAccess } from './useResultsAccess'
 import { Icon } from '@/icons/Icon'
 import { Part } from '@/shared/Part'
-import { Button } from '@/shared/ui/button'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { errorOf, type Reading } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
@@ -89,7 +89,7 @@ export default function GoalTab(props: TabProps) {
   ]
   const targets = [
     isKeptByRules && changes.choices.length === 0 ? null : (
-      <Part key="targets" title={t.unitGoal.title} icon="target" end={changes.choices.length === 0 ? null : <Button variant="outline" size="lg" onClick={() => setSheet({ choices: changes.choices })}>{t.unitTargetEditor.setTarget}</Button>}>
+      <Part key="targets" title={t.unitGoal.title} icon="target" end={changes.choices.length === 0 ? null : <PlainButton look="outlineLarge" onClick={() => setSheet({ choices: changes.choices })}>{t.unitTargetEditor.setTarget}</PlainButton>}>
         {isKeptByRules ? null : <p className="muted unit-goal-scope">{t.unitGoal.scope}</p>}
         {goals.length === 0 && rules.length === 0 && plugins.status !== 'loading' ? <NoTargets /> : null}
         {goals.length === 0 ? null : <Goals org={org} goals={goals} numbers={numbers} editOf={editOf} />}

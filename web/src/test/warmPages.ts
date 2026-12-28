@@ -16,7 +16,8 @@ export function tabLoadersOf<Loader>(views: Readonly<Record<string, Loader>>, ta
  * Called in a function, `beforeAll(() => warmUnitPages())`: given as it is, vitest hands the hook its suite as `tabs`, and reads the parameter as a fixture. */
 export async function warmUnitPages(tabs?: readonly string[]): Promise<void> {
   const taskParts = tabs === undefined || tabs.includes('tasks') ? [import('../pages/org-chart/ui/tabs/tasks/parts').then((parts) => parts.loadTaskParts())] : []
-  await Promise.all([import('../pages/org-chart/ui/UnitsPage'), import('../pages/org-chart/ui/person/PersonPage'), import('../pages/org-chart/ui/person/HeldTasks'), import('../pages/org-chart/ui/SeatPage'), import('../pages/org-chart/ui/place/PlaceLevels'), ...tabLoadersOf(TAB_VIEWS, tabs).map((load) => load()), ...taskParts])
+  const goalParts = tabs === undefined || tabs.includes('goal') ? [import('../pages/org-chart/ui/tabs/goal/parts').then((parts) => parts.kpiNumbers.load())] : []
+  await Promise.all([import('../pages/org-chart/ui/UnitsPage'), import('../pages/org-chart/ui/person/PersonPage'), import('../pages/org-chart/ui/person/HeldTasks'), import('../pages/org-chart/ui/SeatPage'), import('../pages/org-chart/ui/place/PlaceLevels'), ...tabLoadersOf(TAB_VIEWS, tabs).map((load) => load()), ...taskParts, ...goalParts])
 }
 
 /** What the talk page and a conversation draw. The page's index gives its pages lazily, so it is their parts that are imported here. */

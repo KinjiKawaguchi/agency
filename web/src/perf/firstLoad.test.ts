@@ -173,6 +173,22 @@ describe('what the talk window holds', () => {
   })
 })
 
+describe('what a unit’s goal tab, its budget tab and the sheet of a new task wait for before they are drawn', () => {
+  it.each(['goal/GoalTab.tsx', 'budget/BudgetTab.tsx', 'tasks/NewTaskSheet.tsx'])('is none of the packages that the common parts are built on: %s', (entry) => {
+    const loaded = [...firstLoad(join(SRC, 'pages/org-chart/ui/tabs', entry))].filter((file) => /\.tsx?$/.test(file))
+    const packages = new Set(loaded.flatMap((file) => packagesOf(readFileSync(file, 'utf8'))))
+    expect([...packages].filter((name) => name.startsWith('@base-ui/') || ['cn', 'class-variance-authority'].includes(name))).toEqual([])
+    expect([...packages]).toContain('react')
+  })
+
+  it('is not what only a press shows: the line that enters a number, the numbers entered, and the sheets of a target and of a budget', () => {
+    const loaded = ['goal/GoalTab.tsx', 'budget/BudgetTab.tsx'].flatMap((entry) => [...firstLoad(join(SRC, 'pages/org-chart/ui/tabs', entry))]).map((file) => relative(join(SRC, 'pages/org-chart/ui/tabs'), file))
+    expect(loaded.filter((file) => ['goal/KpiNumbers.tsx', 'goal/TargetSheet.tsx', 'budget/BudgetSheet.tsx', 'budget/OwnerBudgetActions.tsx'].includes(file))).toEqual([])
+    // The walk reaches what each tab draws.
+    expect(loaded).toEqual(expect.arrayContaining(['goal/GoalCard.tsx', 'budget/UnitWeekly.tsx']))
+  })
+})
+
 describe('what the organization page waits for before it is drawn', () => {
   const loaded = [...firstLoad(join(SRC, 'pages/org-chart/ui/UnitsPage.tsx'))].map((file) => relative(SRC, file))
 

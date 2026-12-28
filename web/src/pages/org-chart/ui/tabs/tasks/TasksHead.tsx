@@ -44,7 +44,7 @@ export function TasksHead({ view, onView, openTasks, listedProjects, filters, on
     // The row did not come. What an address narrows the list to stays written, so that it is not taken for all of it, and the one button that asks for a task stays.
     return (
       <>
-        <LoadFailed failures={failures} onTryAgain={ask} waiting={<ToolsShape {...words} filters={NO_FILTERS} add={null} />} />
+        <LoadFailed isPart failures={failures} onTryAgain={ask} waiting={<ToolsShape {...words} filters={NO_FILTERS} add={null} />} />
         <div className="ut-tools">
           <AssigneeChip assignee={filters.assignee} />
           {add}
