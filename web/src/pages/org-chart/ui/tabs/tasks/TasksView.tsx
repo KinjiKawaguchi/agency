@@ -172,7 +172,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
           </div>
         ) : isEmpty ? (
           // A task can still be asked of the teams that answered where another did not.
-          <div className="empty">
+          <div className="empty ut-none">
             {noTasks}
             {addTask(true)}
           </div>
@@ -200,7 +200,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
               </div>
             ) : isTree && shown === 0 ? (
               // Projects with no task yet make a tree with no row.
-              <div className="empty">{noTasks}</div>
+              <div className="empty ut-none">{noTasks}</div>
             ) : isTree ? (
               <TaskTree roots={roots} selected={selected} onOpenTask={(key) => open({ kind: 'task', key }, 'list')} onOpenProject={(key) => open({ kind: 'project', key }, 'list')} />
             ) : view === 'tasks' ? (
