@@ -137,39 +137,60 @@ struct PageSessionTests {
         #expect(held.0.value == nil && held.1.value == nil)
     }
 
-    @Test("many pages in one process leave nothing behind: every view and store is gone, and the web processes are back to where they were")
-    func manyPages() async throws {
-        let before = Self.processes()
+    /// The most processes of its own pages a run may leave: WebKit may keep one or two ready for the next view.
+    nonisolated static let processesLeft = 2
+
+    private struct Loaded {
         var held: [(Weak<WKWebView>, Weak<WKWebsiteDataStore>)] = []
-        for _ in 0..<25 {
-            let session = try #require(await session())
-            let view = try #require(session.view)
-            held.append((Weak(view), Weak(view.configuration.websiteDataStore)))
-            view.load(URLRequest(url: try #require(URL(string: PageRelayFiles.pageAddress))))
-            for _ in 0..<50 where view.isLoading || view.url == nil { try await Task.sleep(for: .milliseconds(100)) }
-            session.end()
-        }
-        try await Task.sleep(for: .seconds(5))
-        #expect(held.allSatisfy { $0.0.value == nil && $0.1.value == nil }, "views left: \(held.filter { $0.0.value != nil }.count), stores left: \(held.filter { $0.1.value != nil }.count)")
-        if let before, let after = Self.processes() { #expect(after.content <= before.content + 2 && after.network <= before.network + 2, "web processes: \(before) then \(after)") }
+        var kept: [PageSession] = []
+        var web: Set<pid_t> = []
+        var network: Set<pid_t> = []
     }
 
-    /// The web content and network processes of this machine, read from the process list (macOS; `nil` where it cannot be read).
-    private static func processes() -> (content: Int, network: Int)? {
+    /// Loads `count` pages one after another, ending each or keeping it, and notes the processes each ran in (macOS).
+    private func load(_ count: Int, ending: Bool) async throws -> Loaded {
+        var loaded = Loaded()
+        for _ in 0..<count {
+            let session = try #require(await session())
+            let view = try #require(session.view)
+            loaded.held.append((Weak(view), Weak(view.configuration.websiteDataStore)))
+            view.load(URLRequest(url: try #require(URL(string: PageRelayFiles.pageAddress))))
+            for _ in 0..<50 where view.isLoading || view.url == nil { try await Task.sleep(for: .milliseconds(100)) }
+            #if os(macOS)
+            loaded.web.insert(try await PageProcesses.id(.web, of: view))
+            loaded.network.insert(try await PageProcesses.id(.network, of: view))
+            #endif
+            if ending { session.end() } else { loaded.kept.append(session) }
+        }
+        try await Task.sleep(for: .seconds(5))
+        return loaded
+    }
+
+    @Test("many pages in one process leave nothing behind: every view and store is gone, and their web processes with them")
+    func manyPages() async throws {
+        let pages = try await load(25, ending: true)
+        #expect(pages.held.allSatisfy { $0.0.value == nil && $0.1.value == nil }, "views left: \(pages.held.filter { $0.0.value != nil }.count), stores left: \(pages.held.filter { $0.1.value != nil }.count)")
         #if os(macOS)
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/bin/ps")
-        task.arguments = ["-axo", "command="]
-        let pipe = Pipe()
-        task.standardOutput = pipe
-        guard (try? task.run()) != nil else { return nil }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        task.waitUntilExit()
-        let lines = String(decoding: data, as: UTF8.self).split(separator: "\n")
-        return (lines.filter { $0.contains("WebKit.WebContent") }.count, lines.filter { $0.contains("WebKit.Networking") }.count)
-        #else
-        return nil
+        Self.expectFewProcessesLeft(web: pages.web, network: pages.network)
         #endif
     }
+
+    #if os(macOS)
+    /// No more than `processesLeft` of the processes the pages ran in are still there.
+    private nonisolated static func expectFewProcessesLeft(web: Set<pid_t>, network: Set<pid_t>) {
+        let webLeft = web.filter(PageProcesses.isAlive)
+        #expect(webLeft.count <= processesLeft, "web processes of these pages still running: \(webLeft.sorted()), of \(web.count)")
+        let networkLeft = network.filter(PageProcesses.isAlive)
+        #expect(networkLeft.count <= processesLeft, "network processes of these pages still running: \(networkLeft.sorted()), of \(network.count)")
+    }
+
+    /// The process check of `manyPages` on pages that are not let go, loaded the same way: it has to fail, and this test fails if it does not.
+    @Test("pages that are kept are left behind, and the check of processes says so")
+    func keptPagesAreLeftBehind() async throws {
+        let pages = try await load(Self.processesLeft + 1, ending: false)
+        withKnownIssue("pages that are kept keep their web processes") { Self.expectFewProcessesLeft(web: pages.web, network: pages.network) }
+        pages.kept.forEach { $0.end() }
+    }
+    #endif
 }
 #endif
