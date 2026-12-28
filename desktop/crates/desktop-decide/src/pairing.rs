@@ -294,6 +294,21 @@ impl Pairing {
         }
     }
 
+    /// A request that waits, for the pictures of hosted captures: no key is held for `public`, no node was asked, and `listing`
+    /// stands for what its last read said.
+    #[cfg(feature = "capture-fixtures")]
+    #[must_use]
+    pub fn waiting_for_captures(scope: KeyScope, public: PublicKey, listing: Listing) -> Self {
+        Self {
+            scope,
+            approval: Some(Approval::of(&listing, &public)),
+            public,
+            awaited: Awaited::AnyOrg,
+            stage: PairingStage::Waiting,
+            listing: Some(listing),
+        }
+    }
+
     /// The code the person compares on the other device: the key's own, never one the node says.
     pub fn code(&self) -> String {
         self.public.pairing_code()
