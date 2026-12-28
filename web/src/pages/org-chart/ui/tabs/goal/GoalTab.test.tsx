@@ -251,7 +251,8 @@ describe('the readings', () => {
 })
 
 it('does not ask a viewer the node refuses the readings to again when the window, the connection or the tab comes back', async () => {
-  const node = createTestNode({ chart: 'goals', now: NOW, outcomes: true })
+  // The tickets give the unit a tab to leave to.
+  const node = createTestNode({ chart: 'goals', now: NOW, outcomes: true, tickets: true })
   let reads = 0
   const client = createApiClient((request) => {
     if (new URL(request.url).pathname !== '/api/orgs/acme/outcomes/readings') return node.handle(request)
@@ -281,7 +282,7 @@ it('does not ask a viewer the node refuses the readings to again when the window
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(reads, 'nor when the connection comes back').toBe(settled)
     const user = userEvent.setup()
-    await user.click(screen.getByRole('link', { name: 'State' }))
+    await user.click(screen.getByRole('link', { name: 'Tasks' }))
     await waitFor(() => expect(document.querySelector('.unit-goal')).toBeNull())
     await user.click(screen.getByRole('link', { name: 'Targets' }))
     await card('Activation')

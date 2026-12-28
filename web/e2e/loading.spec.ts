@@ -23,8 +23,8 @@ async function notReady(page: Page, times = Number.POSITIVE_INFINITY): Promise<{
   return { reads: () => reads }
 }
 
-// The Status tab of a team's unit reads the team's view for what its agents are doing.
-const SCREENS = [{ name: 'unit-state', path: '/org/acme/app?tab=state' }] as const
+// The page of an agent reads the team's view for what they are doing.
+const SCREENS = [{ name: 'agent', path: '/org/acme/app?person=app-lead' }] as const
 
 for (const screen of SCREENS) {
   test(`${screen.name}: a skeleton while the view is not ready, with no error and nothing sideways`, async ({ page }) => {

@@ -5,7 +5,7 @@ import { at } from '@/api/routes'
 import { POLL_MS } from '@/api/queries'
 import { readOrgProgress, type OrgProgressRead } from './progressAnswers'
 
-/** The periods the status tab offers, in days. */
+/** The periods the org's progress offers, in days. */
 export const PROGRESS_DAYS = [7, 14, 30] as const
 export type ProgressDays = (typeof PROGRESS_DAYS)[number]
 

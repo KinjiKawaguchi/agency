@@ -24,7 +24,7 @@ describe('the views of the tabs of a unit’s page', () => {
   })
 
   it('name a tab by the folder of its file, and no tab by a folder that is not one', () => {
-    expect(tabOfFile('./state/StateTab.tsx')).toBe('state')
+    expect(tabOfFile('./goal/GoalTab.tsx')).toBe('goal')
     expect(tabOfFile('./budget/BudgetTab.tsx')).toBe('budget')
     expect(tabOfFile('./tasks/TasksTab.tsx')).toBe('tasks')
     expect(tabOfFile('./notATab/SomeTab.tsx')).toBeUndefined()

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useI18n } from '@/i18n'
 import { Face } from '@/people/Face'
-import type { BlockedRow } from './participants'
+import type { BlockedRow } from './blockedOf'
 import '@/i18n/areas/unitParticipants'
 
 /** How many rows are shown before the rest fold away. */
@@ -15,18 +15,17 @@ export function BlockedWork({ rows }: { rows: readonly BlockedRow[] }) {
   if (rows.length === 0) return null
   const shown = isExpanded ? rows : rows.slice(0, ROWS_SHOWN)
   return (
-    <div className="us-lane us-blocked">
-      <div className="us-lane-h">{words.title}</div>
-      <ul className="us-agents" aria-label={words.title}>
+    <>
+      <ul className="unit-blocked-list" aria-label={words.title}>
         {shown.map(({ org, team, item, label, blocked }) => {
           const assignee = item.assignee ?? words.unassigned
           return (
             // Stryker disable next-line StringLiteral: the key of a list item, which no behaviour reads.
-            <li key={`${org}/${team}/${item.ref}`} className="us-agent">
+            <li key={`${org}/${team}/${item.ref}`}>
               <Face label={assignee} kind="agent" size="sm" title={assignee} />
-              <div className="us-agent-body">
-                <span className="us-name">{item.title}</span>
-                <span className="muted us-note-line">
+              <div>
+                <strong>{item.title}</strong>
+                <span className="muted">
                   <span className="mono ref">{item.ref}</span> {assignee} · {label}
                   {` · ${words.reasons[blocked.reason]} ${words.since(fmt.shortDate(blocked.since))}`}
                 </span>
@@ -40,6 +39,6 @@ export function BlockedWork({ rows }: { rows: readonly BlockedRow[] }) {
           {words.more(rows.length - shown.length)}
         </button>
       ) : null}
-    </div>
+    </>
   )
 }

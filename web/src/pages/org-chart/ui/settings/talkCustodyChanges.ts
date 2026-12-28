@@ -1,6 +1,6 @@
 import type { Custody } from '@/api/clientApi'
-import type { PendingRootAnswer } from '../../../../../../../../bindings/PendingRootAnswer'
-import type { TalkCustodyChanged } from '../../../../../../../../bindings/TalkCustodyChanged'
+import type { PendingRootAnswer } from '../../../../../../bindings/PendingRootAnswer'
+import type { TalkCustodyChanged } from '../../../../../../bindings/TalkCustodyChanged'
 import { checked } from '@/api/calls/transport'
 import type { Transport } from '@/api/calls/transport'
 import { MalformedAnswer } from '@/api/malformedAnswer'

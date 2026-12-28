@@ -138,7 +138,7 @@ describe('the recent activity and the tasks held of a person', () => {
   it('are drawn for a person the node names, as for an agent, with the live mark', async () => {
     open('/org/acme/app?person=dana', 'en')
     expect(await screen.findByText('Recent activity')).toBeInTheDocument()
-    expect(document.querySelector('.person-now .us-live')).not.toBeNull()
+    expect(document.querySelector('.person-now .person-live')).not.toBeNull()
     expect(await drawnHeldTasks('Tasks they hold')).toBeInTheDocument()
   })
 
@@ -152,7 +152,7 @@ describe('the recent activity and the tasks held of a person', () => {
     open('/org/acme/product?person=alice', 'en')
     await screen.findByText('A member’s state is shown only when the team’s runtime gives it.')
     expect(screen.queryByText('Recent activity')).not.toBeInTheDocument()
-    expect(document.querySelector('.person-now .us-live')).toBeNull()
+    expect(document.querySelector('.person-now .person-live')).toBeNull()
     expect(screen.queryByRole('region', { name: 'Tasks they hold' })).not.toBeInTheDocument()
   })
 })
@@ -193,7 +193,7 @@ describe('the page of the viewer', () => {
     const doing = await screen.findByRole('region', { name: 'What you are doing now' })
     expect(await screen.findByRole('region', { name: 'Requests for you' })).toBeInTheDocument()
     await waitFor(() => expect(document.querySelector('.person-head')?.textContent).toMatch(/Person · Working/))
-    expect(doing.querySelector('.us-live')).not.toBeNull()
+    expect(doing.querySelector('.person-live')).not.toBeNull()
     expect(await drawnHeldTasks('Tasks they hold')).toBeInTheDocument()
   })
 
@@ -325,7 +325,7 @@ describe('the recent activity of a team that does not report it', () => {
     openLead('answers')
     const now = await screen.findByRole('region', { name: 'What they are doing now' })
     // The page has read both teams once: the agent's events of `app` are listed.
-    await waitFor(() => expect(now.querySelectorAll('.us-row').length).toBeGreaterThan(0))
+    await waitFor(() => expect(now.querySelectorAll('.person-event').length).toBeGreaterThan(0))
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(within(now).queryByText(/could not be read/)).not.toBeInTheDocument()
   })

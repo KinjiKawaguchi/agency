@@ -8,7 +8,7 @@ const answer = (change: (raw: Record<string, unknown>) => void = () => undefined
   return raw
 }
 
-describe('the progress answer as the status tab reads it', () => {
+describe('the progress answer as the org’s progress reads it', () => {
   it('reads the numbers of the sample the protocol pins', () => {
     const read = readOrgProgress(answer())
     expect(read).toMatchObject({ days: 14, firstDay: '2026-11-11', lastDay: '2026-11-24', merged: 6, reverts: 1, membersBusy: 3, costUsd: 13.3, utilization: 0.586 })

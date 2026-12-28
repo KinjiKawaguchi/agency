@@ -94,8 +94,25 @@ describe('where a notice leads', () => {
     expect(targetOf(e('request', 'request:acme/app/r-1/x'))).toEqual({ to: '/desk', item: 'acme:app:r-1/x' })
   })
 
-  it('leads a participant who waits and a blocked item to the Status tab of their team’s unit, a device to the devices, a decision to the desk', () => {
-    expect(targetOf(e('participant', `participant:acme/app/${sampleTeamView.people[1]!.id}`))).toEqual({ to: '/org', org: 'acme', unit: 'app' })
+  it('leads one participant who waits to the member they are and to their conversation', () => {
+    const person = sampleTeamView.people[1]!
+    const event = e('participant', `participant:acme/app/${person.id}`)
+    const talked = { ...team, view: { ...team.view, people: team.view.people.map((one) => (one.id === person.id ? { ...one, talkWith: 'swe-1' } : one)) } }
+    const at = (known: typeof team) => noticesFor([event], { ...lookups, teams: [known] }, en, on)[0]?.target
+    const conversation = { org: 'acme', team: 'app', talkWith: 'swe-1' }
+    expect(at({ ...talked, agentParties: new Map([[person.id, 'app-lead']]) })).toEqual({ to: '/talk', conversation, member: { org: 'acme', id: 'app-lead' } })
+    expect(at({ ...talked, personParties: new Map([[person.id, 'alice']]) })).toEqual({ to: '/talk', conversation, member: { org: 'acme', id: 'alice' } })
+    expect(at(talked)).toEqual({ to: '/talk', conversation })
+    const { talkWith: _, ...silent } = person
+    expect(at({ ...team, view: { ...team.view, people: [silent] }, agentParties: new Map([[person.id, 'app-lead']]) })).toEqual({ to: '/talk', member: { org: 'acme', id: 'app-lead' } })
+  })
+
+  it('leads several who wait to the conversations', () => {
+    const events = [e('participant', 'participant:acme/app/backend'), e('participant', 'participant:acme/app/frontend')]
+    expect(noticesFor(events, lookups, en, on)[0]?.target).toEqual({ to: '/talk' })
+  })
+
+  it('leads a blocked item to the page of its team’s unit, a device to the devices, a decision to the desk', () => {
     expect(targetOf(e('blocked', `blocked:acme/app/${blockedItem.ref}`))).toEqual({ to: '/org', org: 'acme', unit: 'app' })
     expect(targetOf(e('device', 'device:k1'))).toEqual({ to: '/devices' })
     expect(targetOf(e('decision', 'decision:d1:refused'))).toEqual({ to: '/desk' })
