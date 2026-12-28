@@ -67,18 +67,15 @@
 }
 
 /* Over what is on screen, at the foot of it: the place it is said from is as narrow as an icon. */
-.account-failed {
+.load-failed.account-failed {
   position: fixed;
   z-index: 50;
   bottom: calc(var(--tabbar-h) + 62px);
   left: 8px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 8px;
   max-width: min(320px, calc(100vw - 16px));
   margin: 0;
-  padding: 10px 12px;
+  padding: 16px 12px 12px;
   border-radius: var(--radius-panel);
   background: var(--bg);
   box-shadow: var(--shadow-float);

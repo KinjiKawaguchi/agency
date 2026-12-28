@@ -5,18 +5,38 @@ import { useI18n } from '../i18n'
 import { Icon } from '../icons/Icon'
 import { Face } from '../people/Face'
 import { useRead } from '../reading/useRead'
+import { LoadNotice, useServedBuild } from '../shared/lib/LoadFailed'
+import { PlainButton } from '../shared/ui/plain-button'
 import { SidebarFooter, SidebarMenuButton, SidebarMenuWord } from '../shared/ui/sidebar'
 
-/** Where the menu cannot be fetched: said, with a way to fetch the page and its parts again. */
-function NotLoaded() {
+/**
+ * Where the menu cannot be fetched: said, with a way to ask for it again in place. The whole page is offered, with what that may cost said first, only where asking in place
+ * cannot bring it: the node is seen to serve another build, or it answers and the menu has failed to come twice, as where a browser keeps a failed import. The page is
+ * never loaded again by itself, which would take what is being written elsewhere on it.
+ */
+function NotLoaded({ failures, onTryAgain }: { failures: number; onTryAgain: () => void }) {
   const { t } = useI18n()
+  const text = t.app.pageLoad
+  const served = useServedBuild()
+  if (served === undefined) return null
+  const isKept = served !== 'silent' && failures >= 2
+  if (served === 'newer' || isKept) {
+    return (
+      <LoadNotice className="account-failed" line={served === 'newer' ? text.updated : text.partFailed}>
+        <p>{text.reloadMayClear}</p>
+        <PlainButton look="outline" onClick={() => window.location.reload()}>
+          <Icon name="refresh" />
+          {text.reload}
+        </PlainButton>
+      </LoadNotice>
+    )
+  }
   return (
-    <p className="account-failed" role="alert">
-      {t.app.pageLoad.failed}{' '}
-      <button type="button" className="btn" onClick={() => window.location.reload()}>
-        {t.app.pageLoad.reload}
-      </button>
-    </p>
+    <LoadNotice className="account-failed" line={served === 'silent' ? text.unreachable : text.partFailed}>
+      <PlainButton look="outline" onClick={onTryAgain}>
+        {text.again}
+      </PlainButton>
+    </LoadNotice>
   )
 }
 
@@ -44,16 +64,23 @@ type AccountMenu = typeof import('./AccountMenu').default
  */
 function useMenu(label: string | undefined, under?: RefObject<HTMLElement | null>): { menu: ReactNode; press: () => void } {
   const [Loaded, setLoaded] = useState<AccountMenu | 'failed'>()
+  // stand-in-ok(device): no press of this tab has failed yet
+  const [failures, setFailures] = useState(0)
   const press = (): void => {
     if (Loaded !== undefined && Loaded !== 'failed') return
+    // What was said of the last failure goes, so that the next one asks the node again.
+    setLoaded(undefined)
     import('./AccountMenu')
       .then((menu) => menu.default)
       .then(
         (Menu) => setLoaded(() => Menu),
-        () => setLoaded('failed'),
+        () => {
+          setFailures((now) => now + 1)
+          setLoaded('failed')
+        },
       )
   }
-  const menu = Loaded === undefined || label === undefined ? null : Loaded === 'failed' ? <NotLoaded /> : <Loaded id={MENU} label={label} under={under} />
+  const menu = Loaded === undefined || label === undefined ? null : Loaded === 'failed' ? <NotLoaded failures={failures} onTryAgain={press} /> : <Loaded id={MENU} label={label} under={under} />
   return { menu, press }
 }
 

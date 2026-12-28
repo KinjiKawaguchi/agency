@@ -68,7 +68,7 @@ for (const viewport of VIEWPORTS) {
   })
 }
 
-test('says that the page could not be loaded when its files are refused, and a reload brings the request that the address names', async ({ page, request }) => {
+test('says that the page could not be loaded when its files are refused, and loading again brings the request that the address names', async ({ page, request }) => {
   await resetNode(request)
   await page.route(INBOX_FILES, (route) => route.abort())
   await page.goto('/desk?item=acme:app:r-20261124-110000-a1b2')
@@ -77,6 +77,7 @@ test('says that the page could not be loaded when its files are refused, and a r
   await expect(page.getByRole('navigation', { name: 'Main menu' })).toBeVisible()
 
   await page.unroute(INBOX_FILES)
-  await failure.getByRole('button', { name: 'Reload' }).click()
+  // The node answers with the build this tab runs, so no new version is spoken of.
+  await failure.getByRole('button', { name: 'Load again' }).click()
   await expect(page.getByRole('heading', { level: 2, name: 'Which database should the app use in production?' })).toBeVisible()
 })

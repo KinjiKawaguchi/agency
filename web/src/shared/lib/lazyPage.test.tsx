@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { Component, type ReactElement, type ReactNode } from 'react'
 import { I18nProvider } from '../../i18n'
 import { lazyPage, loadOnce } from './lazyPage'
@@ -78,53 +78,10 @@ describe('a load that is asked for once', () => {
   })
 })
 
+// What is said and offered where the files did not come is in LoadFailed.test.tsx.
 describe('a page that cannot be fetched', () => {
-  let reload: ReturnType<typeof vi.fn>
-  const original = window.location
-
-  beforeEach(() => {
-    // The page asks for its files again after a failure, and the failure is logged by React; neither is what these tests are about.
-    vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    reload = vi.fn()
-    Object.defineProperty(window, 'location', { configurable: true, value: { ...original, reload } })
-  })
-  afterEach(() => {
-    Object.defineProperty(window, 'location', { configurable: true, value: original })
-    vi.restoreAllMocks()
-  })
-
-  it('says so, with "Try again", and fetches it through a new import, so that the failure React kept is not the answer', async () => {
-    const load = vi.fn<() => Promise<{ default: typeof Greeting }>>().mockRejectedValueOnce(new Error('Failed to fetch dynamically imported module')).mockResolvedValue({ default: Greeting })
-    draw(lazyPage(load))
-    expect(await screen.findByRole('alert')).toHaveTextContent('This page could not be loaded.')
-    expect(screen.queryByText(/Failed to fetch/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText('Hello, Alice')).toBeInTheDocument()
-    expect(load).toHaveBeenCalledTimes(2)
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  })
-
-  it('says, at a second failure, that a new version may have been installed, and offers to reload, not to try again', async () => {
-    const load = vi.fn<() => Promise<{ default: typeof Greeting }>>().mockRejectedValue(new Error('Failed to fetch dynamically imported module'))
-    draw(lazyPage(load))
-    await screen.findByRole('button', { name: 'Try again' })
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText(/A new version of Agency may have been installed/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
-    expect(load).toHaveBeenCalledTimes(2)
-    fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
-    expect(reload).toHaveBeenCalledTimes(1)
-  })
-
-  it('says it in Japanese, both times', async () => {
-    const load = vi.fn<() => Promise<{ default: typeof Greeting }>>().mockRejectedValue(new Error('x'))
-    draw(lazyPage(load), 'ja')
-    expect(await screen.findByRole('alert')).toHaveTextContent('このページを読み込めませんでした。')
-    fireEvent.click(screen.getByRole('button', { name: 'もう一度試す' }))
-    expect(await screen.findByText(/新しい版の Agency が入った可能性があり/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '再読み込み' })).toBeInTheDocument()
-  })
+  beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => undefined))
+  afterEach(() => vi.restoreAllMocks())
 
   it('does not take a page that failed to draw for one that failed to come: it goes up to whoever catches it', async () => {
     class Catcher extends Component<{ children: ReactNode }, { message: string | null }> {
@@ -148,7 +105,7 @@ describe('a page that cannot be fetched', () => {
       </I18nProvider>,
     )
     expect(await screen.findByText('caught: it drew badly')).toBeInTheDocument()
-    expect(screen.queryByText('This page could not be loaded.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
 
