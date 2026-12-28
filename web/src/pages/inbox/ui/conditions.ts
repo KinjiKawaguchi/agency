@@ -133,8 +133,7 @@ export function hitOf(entry: RequestEntry, query: string, whoOf: (from: string) 
     if (found !== undefined) return { source: 'post', who: whoOf(message.from /* shown-ok(passed): handed to `whoOf`, which draws it through the person's label or `printable(` */), ...found }
   }
   const sources: Array<[Hit['source'], string]> = [
-    // The first line of the explanation is on the card already, with the words marked.
-    ['explanation', request.context.split('\n').slice(1).join('\n')],
+    ['explanation', request.context],
     ['document', request.document ?? '' /* stand-in-ok(optional): a request has a document only when it is a proposal */],
     ...request.options.flatMap((option): Array<[Hit['source'], string]> => [['option', option.text], ['option', option.detail ?? '' /* stand-in-ok(optional): an option has a detail only when its author wrote one */]]),
   ]

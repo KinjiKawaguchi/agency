@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
 import type { Me } from '@/api/clientApi'
@@ -21,12 +21,14 @@ import { GroupHead } from './GroupHead'
 import { RequestCard, SignCard } from './InboxCard'
 import { InboxTop } from './InboxTop'
 import { InboxSkeleton, NarrowShape } from './InboxSkeleton'
+import { KIND_ICONS } from './kindIcons'
 import { LIST_KINDS, type ListKind } from './kinds'
 import { raisersOf } from './narrow/people'
 import { unreadOf, useSeen } from './seen'
 import { UnreadTeams } from './UnreadTeams'
 import '@/shared/ui/theme.css'
 import './list.css'
+import './nothing.css'
 
 interface InboxListProps {
   me: Me
@@ -50,21 +52,32 @@ interface InboxListProps {
   fold?: { isFolded: boolean; onFold: (isFolded: boolean) => void } | undefined
 }
 
-type FoldKey = ListKind | 'recent' | 'others'
+type FoldKey = ListKind | 'handled' | 'others'
 
-function NothingHere({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
+/** Conditions narrow the list and nothing meets them: what to do about it, and the way to take them all off. */
+function NothingMatches({ onClear }: { onClear: () => void }) {
+  const text = useI18n().t.desk.inbox.noMatch
   return (
     <div className="inbox-nothing">
-      <span className="inbox-nothing-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24">
-          <path d="M4 13l2.2-7h11.6L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" />
-          <path d="M4 13h4.5l1 2.5h5l1-2.5H20" />
-          <path d="M9.5 9.5l2 2 3.5-3.5" />
-        </svg>
-      </span>
-      <strong>{title}</strong>
-      <span>{text}</span>
-      {children}
+      <strong>{text.title}</strong>
+      <span>{text.text}</span>
+      <PlainButton look="outline" onClick={onClear}>
+        {text.clear}
+      </PlainButton>
+    </div>
+  )
+}
+
+/** Every team was read and nothing waits for the viewer: a calm picture and its words. */
+function NothingWaits() {
+  const { t } = useI18n()
+  return (
+    <div className="inbox-nothing is-done">
+      <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+        <circle cx="24" cy="24" r="18" />
+        <path d="m16 24.5 5.5 5.5 11-11.5" />
+      </svg>
+      <p>{t.desk.inbox.empty.line}</p>
     </div>
   )
 }
@@ -76,9 +89,9 @@ export function InboxFailed({ error, onRetry }: { error: Error; onRetry: () => v
     <div className="inbox-failed" role="alert">
       <strong>{t.desk.inbox.failed.title}</strong>
       <span>{failureText(t, error)}</span>
-      <button type="button" className="btn" onClick={onRetry}>
+      <PlainButton look="outline" onClick={onRetry}>
         {t.desk.inbox.failed.retry}
-      </button>
+      </PlainButton>
     </div>
   )
 }
@@ -140,7 +153,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   const isFolded = (key: FoldKey): boolean => folded[key] === true && needle === ''
   const toggle = (key: FoldKey) => () => setFolded((now) => ({ ...now, [key]: now[key] !== true }))
   const cards = (list: readonly RequestEntry[], label: string) => (
-    <div role="listbox" aria-label={label}>
+    <div className="inbox-rows" role="listbox" aria-label={label}>
       {list.map((entry) => (
         <RequestCard key={entry.key} entry={entry} isSelected={entry.key === selected} isManyOrgs={isManyOrgs} query={conditions.query} unread={unreadOf(entry, seen)} onSelect={() => onSelect(entry.key)} />
       ))}
@@ -151,9 +164,9 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
     if (count === 0) return null
     return (
       <section key={kind}>
-        <GroupHead label={text.kinds[kind]} count={count} isFolded={isFolded(kind)} onToggle={toggle(kind)} />
+        <GroupHead mark={<Icon name={KIND_ICONS[kind]} />} label={text.kinds[kind]} count={count} isFolded={isFolded(kind)} onToggle={toggle(kind)} />
         {isFolded(kind) ? null : kind === 'sign' ? (
-          <ul className="inbox-signs">
+          <ul className="inbox-rows inbox-signs">
             {visibleSigns.map((entry) => (
               <SignCard key={entry.key} entry={entry} isSelected={entry.key === selected} query={conditions.query} isManyOrgs={isManyOrgs} onSelect={() => onSelect(entry.key)} />
             ))}
@@ -195,14 +208,10 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
       {LIST_KINDS.map(group)}
       {shownCount === 0 && !isLoading && error === null ? (
         isNarrowed(conditions) ? (
-          <NothingHere title={text.noMatch.title} text={text.noMatch.text}>
-            <button type="button" className="btn" onClick={() => setConditions(NO_CONDITIONS)}>
-              {text.noMatch.clear}
-            </button>
-          </NothingHere>
+          <NothingMatches onClear={() => setConditions(NO_CONDITIONS)} />
         ) : unreadTeams.length > 0 ? null : (
           // Nothing waits only when every team was read: a team that could not be read is said above, and may hold requests.
-          <NothingHere title={text.empty.title} text={text.empty.text} />
+          <NothingWaits />
         )
       ) : null}
       {isLoading && requests.length > 0 ? (
@@ -210,13 +219,13 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
           <Skeleton kind="box" />
         </Loading>
       ) : null}
-      <RecentDecisions me={me} conditions={conditions} isFolded={folded.recent === true} onToggle={toggle('recent')} selected={selected} onOpen={onSelect} />
       {others.length === 0 ? null : (
         <section>
-          <GroupHead label={text.others} count={others.length} isFolded={isFolded('others')} onToggle={toggle('others')} />
+          <GroupHead mark={<Icon name="person" />} label={text.others} count={others.length} isFolded={isFolded('others')} onToggle={toggle('others')} />
           {isFolded('others') ? null : cards(others, text.others)}
         </section>
       )}
+      <RecentDecisions me={me} conditions={conditions} isFolded={folded.handled} onFold={(isShut) => setFolded((now) => ({ ...now, handled: isShut }))} selected={selected} onOpen={onSelect} />
     </section>
   )
 }

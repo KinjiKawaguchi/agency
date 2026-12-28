@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
+import { handled } from '@/test/inboxMenus'
 import { createTestNode } from '../test/testDevice'
 import { loadOutbox } from '../outbox/storage'
 import { renderApp } from '../test/render'
@@ -62,8 +63,8 @@ describe('an expired sign-in', () => {
     state.isExpired = true
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     expect(await screen.findAllByText(EXPIRED)).not.toHaveLength(0)
-    // Nothing is lost: it is among the recent decisions as made, and nothing says it could not be sent.
-    expect(await within(await screen.findByRole('region', { name: 'Recent decisions' })).findByText('Add a second frontend agent')).toBeInTheDocument()
+    // Nothing is lost: it is among what was handled as made, and nothing says it could not be sent.
+    expect(await within(await handled()).findByText('Add a second frontend agent')).toBeInTheDocument()
     expect(document.querySelector('.is-kept.is-failed')).toBeNull()
     expect(node.decisions()).toHaveLength(0)
     state.isExpired = false

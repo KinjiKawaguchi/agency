@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
+import { handled } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { teamOf, withRequestFor } from '@/test/views'
@@ -34,7 +35,7 @@ describe('a request addressed to a seat or an external party the viewer answers 
   it('shows the label as text: a label with markup is not markup', async () => {
     renderApp({ node: nodeFor('<b>Erin</b>'), path: '/desk', enrolled: true })
     expect(within(await pileRow()).getByText('Answer for <b>Erin</b>')).toBeInTheDocument()
-    expect(document.querySelector('.pile-for b')).toBeNull()
+    expect(document.querySelector('.pile-for b, .inbox-stand-in b')).toBeNull()
   })
 
   it('says nothing of it for a request that is the viewer’s own', async () => {
@@ -56,7 +57,7 @@ describe('a request addressed to a seat or an external party the viewer answers 
     expect(node.decisions()[0]).not.toHaveProperty('relayedFor')
     const log = await createApiClient((request) => node.handle(request)).decisions(10)
     expect(log.entries[0]).toMatchObject({ target: REQUEST, relayedFor: { id: 'finance', label: 'Erin (outside counsel)' } })
-    expect(await screen.findByText('Answered for Erin (outside counsel).')).toBeInTheDocument()
+    expect(await within(await handled()).findByText('Answered for Erin (outside counsel).')).toBeInTheDocument()
   })
 
   it('says nothing in the log for a label with nothing in it', async () => {
@@ -67,7 +68,7 @@ describe('a request addressed to a seat or an external party the viewer answers 
     await user.click(screen.getByRole('button', { name: /Include them/ }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect((await createApiClient((request) => node.handle(request)).decisions(10)).entries[0]).toMatchObject({ relayedFor: { label: '  ' } })
-    await screen.findByRole('region', { name: /Recent decisions/ })
+    await handled()
     expect(screen.queryByText(/^Answered for /)).not.toBeInTheDocument()
     expect(screen.queryAllByText(/^Answer for /)).toHaveLength(0)
   })
@@ -81,6 +82,7 @@ describe('a request addressed to a seat or an external party the viewer answers 
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     const log = await createApiClient((request) => node.handle(request)).decisions(10)
     expect(log.entries[0]).not.toHaveProperty('relayedFor')
+    await handled()
     expect(screen.queryByText(/^Answered for /)).not.toBeInTheDocument()
   })
 })
@@ -123,7 +125,7 @@ describe('a team on another node that does not address the viewer by a name, onl
     await user.click(screen.getByRole('button', { name: /Include them/ }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(node.decisions()[0]).not.toHaveProperty('relayedFor')
-    expect(await screen.findByText('Answered for Erin (outside counsel).')).toBeInTheDocument()
+    expect(await within(await handled()).findByText('Answered for Erin (outside counsel).')).toBeInTheDocument()
   })
 
   it('says a party the definition does not have yet by its id, which the node gives in place of a label', async () => {

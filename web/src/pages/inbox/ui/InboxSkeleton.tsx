@@ -9,17 +9,14 @@ export const PHONE = '(max-width: 719px)'
 
 const Bar = ({ width, height = 14 }: { width: string; height?: number }) => <span className="skeleton" style={{ width, height }} aria-hidden="true" />
 
-function CardShape({ lines, sub }: { lines: readonly string[]; sub: string }) {
+function CardShape({ title, by }: { title: string; by: string }) {
   return (
     <div className="inbox-card inbox-card-shape">
-      <span className="inbox-card-top">
-        <Bar width="84px" height={20} />
-        <Bar width="38px" />
+      <span className="skeleton inbox-face-shape" aria-hidden="true" />
+      <span className="inbox-card-words">
+        <Bar width={title} />
+        <Bar width={by} height={12} />
       </span>
-      {lines.map((width) => (
-        <Bar key={width} width={width} height={16} />
-      ))}
-      <Bar width={sub} />
     </div>
   )
 }
@@ -63,15 +60,15 @@ export function KindsShape() {
 }
 
 /** A group of the list: its heading and its rows, which stand one under another with no space between. */
-function GroupShape({ label, cards }: { label: string; cards: ReadonlyArray<{ lines: readonly string[]; sub: string }> }) {
+function GroupShape({ label, cards }: { label: string; cards: ReadonlyArray<{ title: string; by: string }> }) {
   return (
     <section>
       <div className="inbox-group-shape">
         <Bar width={label} />
       </div>
-      <div>
+      <div className="inbox-rows">
         {cards.map((card) => (
-          <CardShape key={card.sub} lines={card.lines} sub={card.sub} />
+          <CardShape key={card.title} title={card.title} by={card.by} />
         ))}
       </div>
     </section>
@@ -119,8 +116,8 @@ export function InboxSkeleton({ isSilent = false }: { isSilent?: boolean }) {
             <SearchShape />
             <KindsShape />
           </div>
-          <GroupShape label="30%" cards={[{ lines: ['88%', '52%'], sub: '58%' }, { lines: ['70%'], sub: '46%' }]} />
-          <GroupShape label="22%" cards={[{ lines: ['94%', '66%'], sub: '52%' }]} />
+          <GroupShape label="30%" cards={[{ title: '88%', by: '58%' }, { title: '70%', by: '46%' }]} />
+          <GroupShape label="22%" cards={[{ title: '94%', by: '52%' }]} />
         </div>
       )}
     </div>

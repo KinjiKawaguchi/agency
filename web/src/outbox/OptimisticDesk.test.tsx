@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { loadDrafts, draftOf } from '@/entities/draft'
 import type { createMockNode } from '../mock/node'
+import { handledNow } from '@/test/inboxMenus'
 import { pile } from '../test/pile'
 import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
@@ -14,13 +15,12 @@ beforeAll(() => warmInbox())
 const PROPOSAL = 'Add a second frontend agent'
 const QUESTION = 'Which database should the app use in production?'
 const PENDING = 'Drop support for the old export format?'
-const RECENT = 'Recent decisions'
 const ENVELOPES = /\/envelopes$/
 
 const isEnvelope = (request: Request): boolean => request.method === 'POST' && ENVELOPES.test(new URL(request.url, 'http://mock.local').pathname)
 const json = (status: number, body: unknown, headers: Record<string, string> = {}): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
 /** The recent decisions, where a decision of this browser is told from the moment it is made: nothing of how far it has got, and only one that cannot go is said. */
-const recent = () => screen.queryByRole('region', { name: RECENT })
+const recent = () => handledNow()
 const rowOf = (title: string): HTMLElement | undefined => within(recent() ?? document.body).queryAllByRole('listitem').find((row) => row.textContent?.includes(title))
 /** The row of a decision of this browser that cannot go (the log has a refused decision of its own among the earlier ones). */
 const failedRow = (): HTMLElement | undefined => within(recent() ?? document.body).queryAllByRole('listitem').find((row) => row.classList.contains('is-kept') && row.classList.contains('is-failed'))

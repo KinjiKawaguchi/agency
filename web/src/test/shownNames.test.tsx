@@ -28,7 +28,8 @@ describe('the name of who drafted a request, when the team has no such person', 
     renderApp({ node: createTestNode({ view: viewFrom(RAW) }), path: '/desk', enrolled: true })
     await screen.findAllByText(proposalTitle)
     const row = (await screen.findAllByText(proposalTitle)).map((one) => one.closest('button')).find((one) => one !== null) as HTMLElement
-    expect(row).toHaveTextContent(`From ${SHOWN}`)
+    // The row names who raised it with no word before the name, and their team after it.
+    expect(row.querySelector('.participant-name')?.textContent?.startsWith(`${SHOWN} `)).toBe(true)
     // The paper's stamp says it in a title and an initial, not in a line of text: the markup, attributes included, is what is looked at.
     expect(document.body.innerHTML).toContain(SHOWN)
     expect(document.body.innerHTML).not.toContain(RLO)

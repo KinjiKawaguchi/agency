@@ -7,6 +7,7 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Outline: Story = { name: 'outline' }
+export const Primary: Story = { name: 'primary', args: { look: 'primary', children: '取り消す' } }
 export const Ghost: Story = { name: 'ghost', args: { look: 'ghost', children: 'すべて外す' } }
 export const Row: Story = { name: 'row', args: { look: 'row', children: '通知' } }
 export const Heading: Story = { name: 'heading', args: { look: 'heading', children: '組織図' } }

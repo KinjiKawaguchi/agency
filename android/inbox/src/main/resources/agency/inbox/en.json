@@ -71,7 +71,7 @@
   "confirm.skip": "Do not ask again (you can turn it back on in the settings)",
   "confirm.send": "Sign and send",
   "confirm.cancel": "Cancel",
-  "decided.title": "Recent decisions",
+  "decided.title": "Handled",
   "decided.commentOnly": "Only a comment",
   "decided.failed": "Could not be sent",
   "decided.resend": "Send again",

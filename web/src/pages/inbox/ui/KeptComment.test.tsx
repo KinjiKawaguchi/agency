@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { loadOutbox } from '@/outbox/storage'
+import { handled } from '@/test/inboxMenus'
 import { pile } from '@/test/pile'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
@@ -44,7 +45,7 @@ describe('what the browser keeps of a request until the node has it', () => {
     await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('failed'))
     await user.click(await pile.findByText(PROPOSAL))
     await user.type(await screen.findByLabelText(/^Comment/), 'What I wrote since.')
-    const recent = screen.getByRole('region', { name: 'Recent decisions' })
+    const recent = await handled()
     expect(recent).toHaveTextContent('Discarding it gives back what you wrote.')
     await user.click(within(recent).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
     await waitFor(() => expect(loadOutbox()).toEqual([]))

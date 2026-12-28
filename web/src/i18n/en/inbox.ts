@@ -60,7 +60,7 @@ export const inbox = {
   },
   /** What a screen reader is told while the teams are read. */
   loading: 'Reading the requests.',
-  empty: { title: 'No requests', text: 'New ones from your teams appear here.' },
+  empty: { title: 'No requests', text: 'New ones from your teams appear here.', line: 'No request needs your reply.' },
   noMatch: { title: 'No request matches', text: 'Change the words or the filters, or remove them.', clear: 'Remove all conditions' },
   failed: {
     title: 'Requests could not be read',
@@ -140,7 +140,7 @@ export const inbox = {
     cancel: 'Cancel',
   },
   decided: {
-    title: 'Recent decisions',
+    title: 'Handled',
     commentOnly: 'Only a comment',
     failed: 'Could not be sent',
     resend: 'Send again',

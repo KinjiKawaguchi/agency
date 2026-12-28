@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { PersonKind } from '@/api/teamview'
 import { initials } from '@/people/identity'
 import { Face, type FaceSize } from '@/people/Face'
@@ -19,3 +20,10 @@ export function WhoFace({ who, size }: { who: Who; size: FaceSize }) {
     </span>
   )
 }
+
+/** The name, and the team after it. Each is given as it is drawn, so that the words searched can be marked in it. */
+export const WhoName = ({ name, team }: { name: ReactNode; team: ReactNode }) => (
+  <span className="participant-name">
+    {name} <small>{team}</small>
+  </span>
+)

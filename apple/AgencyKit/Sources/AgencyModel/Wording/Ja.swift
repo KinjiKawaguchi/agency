@@ -102,7 +102,7 @@ public enum Ja {
         public static let commented = "コメントしました。"
 
         public static func refusedDetail(_ reason: String) -> String { "チームのノードが受け付けませんでした: \(reason)" }
-        public static func unavailable(_ reason: String) -> String { "最近の決定を読み込めませんでした: \(reason)" }
+        public static func unavailable(_ reason: String) -> String { "対応済みのリクエストを読み込めませんでした: \(reason)" }
     }
 }
 

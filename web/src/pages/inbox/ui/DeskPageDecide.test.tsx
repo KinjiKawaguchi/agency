@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
-import { openMenu } from '@/test/inboxMenus'
+import { handled, openMenu } from '@/test/inboxMenus'
 import { refreshQueries, renderApp } from '@/test/render'
 import { createTestNode, decideAsTestDevice } from '@/test/testDevice'
 import { pile } from '@/test/pile'
@@ -66,7 +66,7 @@ describe('what the desk sends of a decision', () => {
     await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
     await decideAsTestDevice(createApiClient((request) => node.handle(request)), { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: PROPOSAL, text: 'x' })
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
-    const recent = await screen.findByRole('region', { name: 'Recent decisions' })
+    const recent = await handled()
     await waitFor(() => expect(recent.querySelector('.is-kept.is-failed')).not.toBeNull())
     expect(recent.querySelector('.is-kept.is-failed')).toHaveTextContent('Chose “Reject”.')
   })
@@ -292,7 +292,7 @@ describe('what a decision given up comes back as', () => {
     }
     window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([entry]))
     renderApp()
-    const recent = await screen.findByRole('region', { name: 'Recent decisions' })
+    const recent = await handled()
     await user.click(await within(recent).findByRole('button', { name: 'Discard: Task seven' }))
     await waitFor(() => expect(within(recent).queryByRole('button', { name: 'Discard: Task seven' })).toBeNull())
     expect(window.sessionStorage.getItem('agency.drafts') ?? '[]').not.toContain('priority:')

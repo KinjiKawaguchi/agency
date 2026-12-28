@@ -68,7 +68,7 @@ describe('the inbox with a team the node cannot read', () => {
     const { node, client } = teamsDown(/\/teams\/app\/view$/)
     renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: QUICK })
     await waitFor(() => teamLine('App'))
-    expect(screen.queryByText('No requests')).not.toBeInTheDocument()
+    expect(screen.queryByText('No request needs your reply.')).not.toBeInTheDocument()
     expect(screen.queryByText(LIST_FAILED)).not.toBeInTheDocument()
   })
 
@@ -93,6 +93,6 @@ describe('the inbox with a team the node cannot read', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Filter' })).toBeEnabled())
     expect(screen.getAllByText(LIST_FAILED)).toHaveLength(1)
     expect(document.querySelector('.inbox-unread-team')).toBeNull()
-    expect(screen.queryByText('No requests')).not.toBeInTheDocument()
+    expect(screen.queryByText('No request needs your reply.')).not.toBeInTheDocument()
   })
 })

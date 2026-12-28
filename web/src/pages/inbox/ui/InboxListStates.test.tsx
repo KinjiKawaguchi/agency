@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import type { DecisionEntry, Me } from '@/api/clientApi'
@@ -26,6 +26,7 @@ const QUESTION = 'Which database should the app use in production?'
 const PENDING = 'Drop support for the old export format?'
 
 const CHANGE = { id: 'c1', org: 'acme', kind: 'addMember', member: 'carol', label: 'Carol', what: 'add member carol (Carol)', receivedAt: '2026-11-24T10:00:00Z' }
+const EMPTY = 'No request needs your reply.'
 const SIGN_TITLE = 'Add member Carol (carol)'
 
 const acme = { id: 'acme', label: 'Acme', isRoot: true, teams: [{ id: 'app', label: 'Kitchen', location: 'local' as const, viewer: 'owner' }] }
@@ -257,25 +258,25 @@ describe('what the list says when there is nothing to list', () => {
 
   it('says that no request waits when every team was read and none holds one', async () => {
     await show(nobody)
-    expect(screen.getByText('No requests')).toBeInTheDocument()
+    expect(screen.getByText(EMPTY)).toBeInTheDocument()
   })
 
   it('does not say it while a team is still being read', async () => {
     await show({ ...nobody, isLoading: true })
-    expect(screen.queryByText('No requests')).toBeNull()
+    expect(screen.queryByText(EMPTY)).toBeNull()
   })
 
   it('does not say it when the read failed, and says the failure with a button to read again', async () => {
     const user = userEvent.setup()
     const shown = await show({ ...nobody, error: new Error('x') })
-    expect(screen.queryByText('No requests')).toBeNull()
+    expect(screen.queryByText(EMPTY)).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Read again' }))
     expect(shown.retried).toEqual([1])
   })
 
   it('does not say it when a team could not be read, as that team may hold requests, and names it', async () => {
     await show({ ...nobody, unreadTeams: [failureOf('Notebook')] })
-    expect(screen.queryByText('No requests')).toBeNull()
+    expect(screen.queryByText(EMPTY)).toBeNull()
     expect(screen.getByText('Notebook')).toBeInTheDocument()
   })
 
@@ -290,7 +291,7 @@ describe('what the list says when there is nothing to list', () => {
   it('says that nothing matches, not that nothing waits, when conditions narrow the list', async () => {
     await show({ conditions: { query: 'zzzz' } })
     expect(screen.getByText('No request matches')).toBeInTheDocument()
-    expect(screen.queryByText('No requests')).toBeNull()
+    expect(screen.queryByText(EMPTY)).toBeNull()
   })
 
   it('has a quiet skeleton under the requests while another team is still being read, and none when all were', async () => {
@@ -374,6 +375,29 @@ describe('the button that folds the list', () => {
   })
 })
 
+describe('the row of a request that waits for another member', () => {
+  it('says whose reply it waits for, and not how many participants wait', async () => {
+    const items = itemsOf()
+    const pending = items.find((item) => item.request.title === PENDING) as DeskItem
+    await show({ items: [pending] })
+    const row = screen.getByRole('option')
+    expect(row).toHaveTextContent(/Waiting for .+ reply\. You can read it, but not answer it\./)
+    expect(row.querySelector('.inbox-waiting.is-mine')).toBeNull()
+    expect(row).not.toHaveTextContent(/waiting$|participants? (is|are) waiting/)
+  })
+})
+
+describe('the count of posts on the row of a request', () => {
+  it('is said from the first reply on, and not for the explanation alone', async () => {
+    const question = itemsOf().find((item) => item.request.title === QUESTION) as DeskItem
+    await show({ items: [question] })
+    expect(screen.getByRole('option')).toHaveTextContent('2 posts')
+    cleanup()
+    await show({ items: [{ ...question, request: { ...question.request, thread: [] } }] })
+    expect(screen.getByRole('option')).not.toHaveTextContent(/[0-9] posts?/)
+  })
+})
+
 describe('the open request among the cards', () => {
   it('opens the request of a card, and the change to sign of its own', async () => {
     const user = userEvent.setup()
@@ -428,21 +452,33 @@ describe('the groups that are there only when they hold something', () => {
 
   it('says nothing is empty or unmatched while there is something to list', async () => {
     await show()
-    expect(screen.queryByText('No requests')).toBeNull()
+    expect(screen.queryByText(EMPTY)).toBeNull()
     expect(screen.queryByText('No request matches')).toBeNull()
   })
 })
 
-describe('the recent decisions among the groups', () => {
-  it('fold with their heading, and open again', async () => {
+describe('what was handled, at the end of the list', () => {
+  it('is folded as given, and unfolds and folds with its heading', async () => {
     const user = userEvent.setup()
     await show({ log: [LOGGED] })
-    expect(screen.getByText('A decision of the log')).toBeInTheDocument()
-    const head = screen.getByRole('button', { name: /Recent decisions/ })
-    await user.click(head)
     expect(screen.queryByText('A decision of the log')).toBeNull()
-    await user.click(head)
+    expect(head('Handled')).toHaveTextContent('1')
+    await user.click(head('Handled'))
     expect(screen.getByText('A decision of the log')).toBeInTheDocument()
+    await user.click(head('Handled'))
+    expect(screen.queryByText('A decision of the log')).toBeNull()
+  })
+
+  it('stands after the requests that wait for another member, which stand after the viewer’s and the changes to sign', async () => {
+    await show({ me: meOf([acme], [CHANGE]), log: [LOGGED] })
+    const names = Array.from(document.querySelectorAll('.inbox-group-head button')).map((button) => button.textContent)
+    expect(names).toEqual(['Needs a reply2', 'Needs a signature1', 'Waiting for another member’s reply1', 'Handled1'])
+  })
+
+  it('is there below the calm picture when nothing waits', async () => {
+    await show({ items: [], log: [LOGGED] })
+    expect(screen.getByText(EMPTY)).toBeInTheDocument()
+    expect(head('Handled')).toBeInTheDocument()
   })
 })
 

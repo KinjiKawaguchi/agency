@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { openMenu } from '@/test/inboxMenus'
+import { handled, openMenu } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { withRequestFor } from '@/test/views'
@@ -63,10 +63,10 @@ describe('the inbox, narrowed by words', () => {
   it('applies the same words to the recent decisions, and keeps in sight the one that did not get through, whatever narrows the list', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk' })
-    const recent = await screen.findByRole('region', { name: 'Recent decisions' })
+    const recent = await handled()
     const all = within(recent).getAllByRole('listitem').length
     expect(all).toBeGreaterThan(2)
-    const kept = () => within(screen.getByRole('region', { name: 'Recent decisions' })).getAllByRole('listitem')
+    const kept = () => within(screen.getByRole('region', { name: 'Handled' })).getAllByRole('listitem')
     await user.type(await ready(), 'zzzz')
     expect(kept().length).toBeLessThan(all)
     for (const row of kept()) expect(row).toHaveTextContent('Could not be sent')
@@ -171,17 +171,22 @@ describe('the groups of the inbox', () => {
     expect(cardTitles()).toEqual([PROPOSAL])
   })
 
-  it('fold the recent decisions too, and show them while words are searched', async () => {
+  it('have what was handled folded as given with its count, and show it while words are searched', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk' })
     await ready()
-    const recent = await screen.findByRole('region', { name: 'Recent decisions' })
-    const title = within(recent).getAllByRole('listitem')[0]?.querySelector('.decided-title')?.textContent ?? ''
+    const group = await screen.findByRole('region', { name: 'Handled' })
+    const head = within(group).getByRole('button', { name: /Handled/ })
+    expect(head).toHaveAttribute('aria-expanded', 'false')
+    expect(head.querySelector('.count')?.textContent).toMatch(/^[1-9]/)
+    expect(within(group).queryAllByRole('listitem')).toHaveLength(0)
+    await user.click(head)
+    const title = within(group).getAllByRole('listitem')[0]?.querySelector('.decided-title')?.textContent ?? ''
     expect(title).not.toBe('')
-    await user.click(within(recent).getByRole('button', { name: /Recent decisions/ }))
-    expect(within(recent).queryAllByRole('listitem')).toHaveLength(0)
+    await user.click(head)
+    expect(within(group).queryAllByRole('listitem')).toHaveLength(0)
     await user.type(screen.getByRole('searchbox', { name: 'Search requests' }), title)
-    expect(within(await screen.findByRole('region', { name: 'Recent decisions' })).getAllByRole('listitem').length).toBeGreaterThan(0)
+    expect(within(await screen.findByRole('region', { name: 'Handled' })).getAllByRole('listitem').length).toBeGreaterThan(0)
   })
 
   it('list a question and a decision as one kind, with options or without, beside the signatures, and say a kind that nothing is in as an empty list', async () => {
@@ -229,6 +234,6 @@ describe('a read that fails', () => {
     renderApp({ path: '/desk', failWith: 500 })
     expect(await screen.findByText('Requests could not be read')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Read again' })).toBeInTheDocument()
-    expect(screen.queryByText('No requests')).not.toBeInTheDocument()
+    expect(screen.queryByText('No request needs your reply.')).not.toBeInTheDocument()
   })
 })

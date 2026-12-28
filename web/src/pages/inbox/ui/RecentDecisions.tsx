@@ -5,10 +5,12 @@ import { useApi } from '@/api/context'
 import { failureText } from '@/api/failure'
 import { decisionsQuery } from '@/api/queries'
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
 import { writeTail } from '@/api/writeFailure'
 import { errorOf } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
 import { printable } from '@/shared/printable'
+import { PlainButton } from '@/shared/ui/plain-button'
 import type { KeptDecision } from '@/outbox/entry'
 import { behaviorOf } from '@/outbox/kinds'
 import { nextTryIn } from '@/outbox/nextTry'
@@ -54,9 +56,9 @@ function DecidedRow({ entry, teamLabel, isOpen, onOpen }: { entry: DecisionEntry
     <li className={`decided${isRefused ? ' is-failed' : ''}${isOpen ? ' is-open' : ''}`}>
       <div className="decided-top">
         {answersRequest(entry) ? (
-          <button type="button" className="decided-title decided-open" aria-current={isOpen ? 'true' : undefined} onClick={() => onOpen(decidedKeyOf(entry.id))}>
+          <PlainButton look="bare" className="decided-title decided-open" aria-current={isOpen ? 'true' : undefined} onClick={() => onOpen(decidedKeyOf(entry.id))}>
             {title}
-          </button>
+          </PlainButton>
         ) : (
           <span className="decided-title">{title}</span>
         )}
@@ -119,9 +121,9 @@ function KeptRow({ entry, teamLabel, saysPause }: { entry: KeptDecision; teamLab
           {entry.isExpired === true ? null : <p className="decided-detail">{failedReason}</p>}
           {isAnswer ? <p className="decided-detail">{entry.chosenLabel === undefined ? text.discardWordsNote : text.discardNote}</p> : null}
           <div className="decided-acts">
-            <button className="btn primary" type="button" aria-label={text.discardFor(title)} onClick={() => outbox.discard(entry.id)}>
+            <PlainButton look="primary" aria-label={text.discardFor(title)} onClick={() => outbox.discard(entry.id)}>
               {text.discard}
-            </button>
+            </PlainButton>
           </div>
         </>
       ) : null}
@@ -161,16 +163,17 @@ interface RecentDecisionsProps {
   me: Me
   /** What narrows the inbox: the decisions shown are the ones that meet it. */
   conditions: Conditions
-  isFolded: boolean
-  onToggle: () => void
+  /** Whether the viewer folded or unfolded the group, which then holds; nothing until they have. */
+  isFolded: boolean | undefined
+  onFold: (isFolded: boolean) => void
   /** The key of what is open beside the list: a decision opened from here is marked. */
   selected: string | undefined
   /** Opens a decision by its key, to read the request it answered. */
   onOpen: (key: string) => void
 }
 
-/** The decisions made lately, with where each one stands: the answered requests have left the pile. */
-export function RecentDecisions({ me, conditions, isFolded, onToggle, selected, onOpen }: RecentDecisionsProps) {
+/** What was handled: the decisions made lately, with where each one stands. The answered requests have left the list, and these are folded under their name at its end. */
+export function RecentDecisions({ me, conditions, isFolded, onFold, selected, onOpen }: RecentDecisionsProps) {
   const { t } = useI18n()
   const api = useApi()
   const log = useRead(decisionsQuery(api))
@@ -186,12 +189,18 @@ export function RecentDecisions({ me, conditions, isFolded, onToggle, selected, 
   const count = kept.length + entries.length
   if (count === 0) return null
   const pause = pauseSaid(outbox.isPaused, kept)
+  // Until the viewer folds or unfolds it the group is folded, but for two that open it: a decision of this browser that cannot go or waits to be sent again, and the decision that is open beside the list.
+  const isStuck = kept.some((entry) => entry.phase !== 'sending') || pause.where !== 'none'
+  const holdsOpen = entries.some((entry) => decidedKeyOf(entry.id) === selected)
   // While words are searched the group is open, as the groups of requests are.
-  const isShut = isFolded && needleOf(conditions.query) === ''
+  const isShut = (isFolded ?? !(isStuck || holdsOpen)) && needleOf(conditions.query) === ''
+  const hasFailed = kept.some((entry) => entry.phase === 'failed') || entries.some((entry) => entry.state.kind === 'refused')
   const shown = isExpanded ? entries : entries.slice(0, Math.max(FOLD_AT - kept.length, 1))
   return (
     <section className="recent" aria-label={t.desk.inbox.decided.title}>
-      <GroupHead label={t.desk.inbox.decided.title} count={count} isFolded={isShut} onToggle={onToggle} />
+      <GroupHead mark={<Icon name="handled" />} label={t.desk.inbox.decided.title} count={count} isFolded={isShut} onToggle={() => onFold(!isShut)}>
+        {isShut && hasFailed ? <span className="decided-tag tag-failed">{t.desk.inbox.decided.failed}</span> : null}
+      </GroupHead>
       {isShut || pause.where !== 'head' ? null : <p className="decided-detail decided-pause" role="status">{t.desk.inbox.decided.signInEnded}</p>}
       {isShut ? null : (
       <ol className="decided-list">
@@ -204,9 +213,9 @@ export function RecentDecisions({ me, conditions, isFolded, onToggle, selected, 
       </ol>
       )}
       {!isShut && entries.length > shown.length ? (
-        <button className="pile-more" type="button" onClick={() => setIsExpanded(true)}>
+        <PlainButton look="outline" className="decided-more" onClick={() => setIsExpanded(true)}>
           {t.desk.pile.showMore(entries.length - shown.length)}
-        </button>
+        </PlainButton>
       ) : null}
     </section>
   )

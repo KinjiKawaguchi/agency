@@ -92,7 +92,7 @@
   "confirm.skip": "次回から、この確認を表示しない（設定でいつでも戻せます）",
   "confirm.send": "署名して送る",
   "confirm.cancel": "やめる",
-  "decided.title": "最近の決定",
+  "decided.title": "対応済み",
   "decided.commentOnly": "コメントだけ",
   "decided.failed": "送信できませんでした",
   "decided.resend": "再送信",

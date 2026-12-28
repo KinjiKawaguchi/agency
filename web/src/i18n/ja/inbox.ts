@@ -52,7 +52,7 @@ export const inbox: Messages['desk']['inbox'] = {
     revokedAgentKeyTitle: 'あとから取り消されたエージェントの鍵で起案したリクエストです。まだ答えていません。',
   },
   loading: '読み込み中です。',
-  empty: { title: 'リクエストはありません', text: 'チームから届くと、ここに表示されます。' },
+  empty: { title: 'リクエストはありません', text: 'チームから届くと、ここに表示されます。', line: '返信が必要なリクエストはありません' },
   noMatch: { title: '条件に合うリクエストはありません', text: '言葉や絞り込みを変えるか、解除してください。', clear: '条件をすべて外す' },
   failed: {
     title: 'リクエストを読み込めませんでした',
@@ -124,7 +124,7 @@ export const inbox: Messages['desk']['inbox'] = {
     cancel: 'やめる',
   },
   decided: {
-    title: '最近の決定',
+    title: '対応済み',
     commentOnly: 'コメントだけ',
     failed: '送信できませんでした',
     resend: '再送信',
