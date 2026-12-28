@@ -103,7 +103,34 @@ fn an_answer_counts_against_a_hold_only_while_one_is_being_set() {
     assert!(order.answered.is_empty());
 }
 
+#[test]
+fn a_hold_of_a_request_neither_turn_lists_is_over_ten_minutes_after_it_was_set() {
+    let hold = kept(None).hold;
+    let after = |minutes| now() + Duration::minutes(minutes);
+    assert!(!is_over_unlisted(&hold, true, after(9)));
+    assert!(is_over_unlisted(&hold, true, after(10)));
+    assert!(!is_over_unlisted(&hold, false, after(10)));
+}
+
 proptest! {
+    /// Another node's view cannot tell a request on the team's turn from one that is gone, so a hold of a request it
+    /// does not list is over only once 30 days have passed since it was set and since its time.
+    #[test]
+    fn a_hold_elsewhere_outlasts_its_start_and_its_time_by_thirty_days(
+        age in 0i64..2400,
+        time in proptest::option::of(-2400i64..2400),
+    ) {
+        let hours = |count| Duration::hours(count);
+        let until = time.map(|hour| clock::format(now() + hours(hour)));
+        let hold = kept(until.as_deref()).hold;
+
+        let is_over = is_over_unlisted(&hold, false, now() + hours(age));
+
+        let thirty_days = 30 * 24;
+        let is_long_past_time = time.is_none_or(|hour| age - hour >= thirty_days);
+        prop_assert_eq!(is_over, age >= thirty_days && is_long_past_time);
+    }
+
     /// Listing apart moves requests and loses none: every request that was `mine` is in `mine` or in `held`, never
     /// both, in `held` exactly when its hold still holds, and `mine` keeps its order.
     #[test]
