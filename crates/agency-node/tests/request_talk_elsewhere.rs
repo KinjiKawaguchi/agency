@@ -17,6 +17,7 @@ use reqwest::{Client, StatusCode};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
+use time::Duration;
 
 type Memory = Arc<Mutex<MemoryRuntimeState>>;
 
@@ -105,6 +106,13 @@ async fn with_bobs_proposal() -> (Two, Memory) {
     (Two { alice, bob, key }, memory)
 }
 
+/// bob's node reads the team again, a second later: the same read at the same instant is a copy of one alice's node
+/// already took, which it refuses.
+async fn reads_again(bob: &Running) {
+    bob.clock.advance(Duration::seconds(1));
+    refresh_now(&bob.node).await.unwrap();
+}
+
 async fn writes(two: &Two, choice: Option<&str>) {
     let payload = agency_proto::Payload {
         text: "Why this one?".into(),
@@ -114,13 +122,13 @@ async fn writes(two: &Two, choice: Option<&str>) {
     let sent = decide_as(&two.bob, &two.key, "a-1", payload).await.unwrap();
     assert_eq!(sent, Decided::Delivered);
     deliver_due(&two.bob.node).await.unwrap();
-    refresh_now(&two.bob.node).await.unwrap();
+    reads_again(&two.bob).await;
 }
 
 async fn replies(two: &Two) {
     let reply = json!({ "request": "a-1", "text": "Because." });
     as_agent(&two.alice, "reply", reply).await;
-    refresh_now(&two.bob.node).await.unwrap();
+    reads_again(&two.bob).await;
 }
 
 #[tokio::test]
@@ -203,7 +211,6 @@ async fn a_node_that_gives_no_talk_is_not_asked_and_drops_no_record() {
     assert_eq!(kept(&two.bob), ["a-1"]);
 }
 
-/// A read of the team's talk by `account`, signed with `reader`'s key for `signed_path`, sent to alice's node.
 #[tokio::test]
 async fn a_read_of_the_talk_that_fails_keeps_the_last_answer_and_every_record() {
     let (two, memory) = with_bobs_proposal().await;
@@ -211,7 +218,7 @@ async fn a_read_of_the_talk_that_fails_keeps_the_last_answer_and_every_record() 
     assert_eq!(seen(&two.bob, "a-1", "2030-01-01T00:00:00Z").await, 200);
     memory.lock().unwrap().team_turn_fails = true;
 
-    refresh_now(&two.bob.node).await.unwrap();
+    reads_again(&two.bob).await;
 
     let after = read(&two.bob, APART).await;
     assert_eq!(
@@ -235,7 +242,7 @@ async fn a_record_that_cannot_be_read_does_not_keep_the_view_from_being_taken() 
     });
     assert_eq!(as_agent(&two.alice, "ask", second).await["id"], "a-2");
 
-    refresh_now(&two.bob.node).await.unwrap();
+    reads_again(&two.bob).await;
 
     let snapshot = read(&two.bob, "/api/orgs/acme/teams/app/view").await;
     let requests = snapshot["view"]["requests"].as_array().unwrap();
@@ -277,7 +284,9 @@ async fn the_teams_node_gives_a_reader_their_own_requests_in_talk_alone() {
         state.asked[1].waiting = Some(RequestTurn::Team);
     }
 
+    two.bob.clock.advance(Duration::seconds(1));
     let (status, answer) = federated(&two, &of_alice(&two, TALK)).await;
+    two.bob.clock.advance(Duration::seconds(1));
     let another = federated(&two, &of_alice(&two, "/fed/v1/teams/acme/app/view")).await;
     let real = of_alice(&two, TALK);
     let audience = real

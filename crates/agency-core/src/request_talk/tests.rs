@@ -1,5 +1,5 @@
 use super::*;
-use agency_proto::view::{RequestOption, ThreadMessage};
+use agency_proto::view::{RequestOption, RequestTurn, ThreadMessage};
 use proptest::prelude::{prop_assert_eq, proptest};
 
 fn at(minute: u8) -> Timestamp {
