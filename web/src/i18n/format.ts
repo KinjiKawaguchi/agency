@@ -38,17 +38,23 @@ export interface Formatters {
   dayWithYear: (iso: string) => string
 }
 
+/** Makes a format when it is first used, and keeps it: each takes a slow device some milliseconds, and a screen uses only a few. */
+function onFirstUse<Format>(make: () => Format): () => Format {
+  let made: Format | undefined
+  return () => (made ??= make())
+}
+
 export function createFormatters(locale: Locale, now: () => number = Date.now): Formatters {
   const shortFormat = (unit: 'minute' | 'hour' | 'day') => new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short' })
   const longFormat = (unit: 'minute' | 'hour' | 'day') => new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' })
-  const relativeFormat = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
-  const dateTimeFormat = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-  const clockFormat = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' })
-  const dayFormat = new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' })
-  const numberFormat = new Intl.NumberFormat(locale)
-  const shortDateFormat = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' })
-  const calendarDateFormat = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
-  const dayWithYearFormat = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' })
+  const relativeFormat = onFirstUse(() => new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }))
+  const dateTimeFormat = onFirstUse(() => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))
+  const clockFormat = onFirstUse(() => new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }))
+  const dayFormat = onFirstUse(() => new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' }))
+  const numberFormat = onFirstUse(() => new Intl.NumberFormat(locale))
+  const shortDateFormat = onFirstUse(() => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' }))
+  const calendarDateFormat = onFirstUse(() => new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }))
+  const dayWithYearFormat = onFirstUse(() => new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' }))
 
   const unknown = (locale === 'ja' ? jaTime : enTime).unknown
   /** The formatted time, or the word for one that cannot be read. */
@@ -65,9 +71,9 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
         const delta = moment - now()
         const size = Math.abs(delta)
         if (size < MINUTE) return justNow
-        if (size < HOUR) return relativeFormat.format(Math.round(delta / MINUTE), 'minute')
-        if (size < 2 * DAY) return relativeFormat.format(Math.round(delta / HOUR), 'hour')
-        return relativeFormat.format(Math.round(delta / DAY), 'day')
+        if (size < HOUR) return relativeFormat().format(Math.round(delta / MINUTE), 'minute')
+        if (size < 2 * DAY) return relativeFormat().format(Math.round(delta / HOUR), 'hour')
+        return relativeFormat().format(Math.round(delta / DAY), 'day')
       }),
     remaining: (iso) =>
       when(iso, (moment) => {
@@ -88,16 +94,16 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
         if (size < 2 * DAY) return shortFormat('hour').format(Math.round(size / HOUR))
         return shortFormat('day').format(Math.round(size / DAY))
       }),
-    dateTime: (iso) => when(iso, (moment) => dateTimeFormat.format(moment)),
-    clock: (iso) => when(iso, (moment) => clockFormat.format(moment)),
-    day: (iso) => when(iso, (moment) => dayFormat.format(moment)),
-    integer: (value) => numberFormat.format(value),
-    money: (usd) => `$${usd >= 1000 ? numberFormat.format(Math.round(usd)) : usd >= 10 ? usd.toFixed(0) : usd.toFixed(2)}`,
+    dateTime: (iso) => when(iso, (moment) => dateTimeFormat().format(moment)),
+    clock: (iso) => when(iso, (moment) => clockFormat().format(moment)),
+    day: (iso) => when(iso, (moment) => dayFormat().format(moment)),
+    integer: (value) => numberFormat().format(value),
+    money: (usd) => `$${usd >= 1000 ? numberFormat().format(Math.round(usd)) : usd >= 10 ? usd.toFixed(0) : usd.toFixed(2)}`,
     compact: (value) =>
       value >= 1e9 ? `${(value / 1e9).toFixed(2)}B` : value >= 1e6 ? `${(value / 1e6).toFixed(1)}M` : value >= 1e3 ? `${(value / 1e3).toFixed(1)}K` : String(Math.round(value)),
     percent: (value) => `${Math.round(value)}%`,
-    shortDate: (date) => when(dayStart(date), (moment) => shortDateFormat.format(moment)),
-    calendarDate: (date) => when(dayStart(date), (moment) => calendarDateFormat.format(moment)),
-    dayWithYear: (iso) => when(iso, (moment) => dayWithYearFormat.format(moment)),
+    shortDate: (date) => when(dayStart(date), (moment) => shortDateFormat().format(moment)),
+    calendarDate: (date) => when(dayStart(date), (moment) => calendarDateFormat().format(moment)),
+    dayWithYear: (iso) => when(iso, (moment) => dayWithYearFormat().format(moment)),
   }
 }

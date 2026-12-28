@@ -1,3 +1,4 @@
+import { compareNewestFirst } from '@/i18n/instant'
 import type { RequestEntry, SignEntry } from './entries'
 import type { ListKind } from './kinds'
 
@@ -73,7 +74,7 @@ export function matchesSign(entry: SignEntry, description: string, conditions: C
   return (conditions.kind === 'all' || conditions.kind === 'sign') && isCovered(conditions, { org: entry.org }) && (needle === '' || `${description}\n${entry.org}\n${entry.orgLabel}`.toLowerCase().includes(needle))
 }
 
-const byRecent = (a: RequestEntry, b: RequestEntry): number => b.lastAt.localeCompare(a.lastAt)
+const byRecent = (a: RequestEntry, b: RequestEntry): number => compareNewestFirst(a.lastAt, b.lastAt)
 
 /** The entries in the order asked: the newest post first, or the ones that stop the most members first (and the newest among them). */
 export const sortedEntries = (entries: readonly RequestEntry[], sort: Sort): RequestEntry[] =>

@@ -6,7 +6,9 @@ export const PEER_TEXT_MOST = 200
 /** What is read of a longer text before it is cut: a text of this many characters or more is cut for sure, whatever it is made of. */
 const READ_LEAST = 4_000
 
-const GRAPHEMES = new Intl.Segmenter('en', { granularity: 'grapheme' })
+/** Made for the first text and kept: every page that can show such a text brings this file, few of them show one, and it takes a slow device some milliseconds to make. */
+let made: Intl.Segmenter | undefined
+const graphemes = (): Intl.Segmenter => (made ??= new Intl.Segmenter('en', { granularity: 'grapheme' }))
 
 /**
  * A sentence another node wrote about a node or a team (why a copy could not be renewed, why a team could not report), as it is drawn until the node gives a code the web says in its own words:
@@ -18,7 +20,7 @@ export function peerText(given: string): string {
   const oneLine = printableText(head).replace(/\s+/gu, ' ').trim()
   let kept = ''
   let count = 0
-  for (const { segment } of GRAPHEMES.segment(oneLine)) {
+  for (const { segment } of graphemes().segment(oneLine)) {
     if (count === PEER_TEXT_MOST) return `${kept.trimEnd()}…`
     kept += segment
     count += 1

@@ -110,6 +110,12 @@ describe('the order of the cards', () => {
     const recent = sortedEntries([{ ...(a as RequestEntry), waiting: 0, lastAt: '2026-11-25T00:00:00Z' }, { ...(b as RequestEntry), waiting: 2, lastAt: '2026-11-24T00:00:00Z' }], 'recent')
     expect(recent.map((entry) => entry.waiting)).toEqual([0, 2])
   })
+
+  it('orders by the moment, as the menu does: a part of a second counts, and a time that cannot be read is last', () => {
+    const [one] = entries()
+    const times = ['x', '2026-11-25T00:00:00Z', '2026-11-25T00:00:00.5Z', '2026-11-26T00:00:00Z']
+    expect(sortedEntries(times.map((lastAt) => ({ ...(one as RequestEntry), lastAt })), 'recent').map((entry) => entry.lastAt)).toEqual(['2026-11-26T00:00:00Z', '2026-11-25T00:00:00.5Z', '2026-11-25T00:00:00Z', 'x'])
+  })
 })
 
 describe('the words that were searched, in what is drawn', () => {

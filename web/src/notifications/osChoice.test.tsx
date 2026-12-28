@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { installFakeNotification, type FakeNotifications } from '../test/fakeNotification'
-import { useOsNotices } from './osChoice'
+import { useIsOsNoticeOn, useOsNotices } from './osChoice'
 
 describe('the choice follows what the browser allows', () => {
   let fake: FakeNotifications
@@ -32,6 +32,23 @@ describe('the choice follows what the browser allows', () => {
       status.dispatchEvent(new Event('change'))
     })
     await waitFor(() => expect(result.current).toMatchObject({ support: 'denied', isOn: false }))
+  })
+
+  it('is on only where the viewer asked for them and they are allowed, and the browser is asked only then', async () => {
+    const permission = vi.spyOn(Notification, 'permission', 'get').mockReturnValue('granted')
+    const off = renderHook(() => useIsOsNoticeOn())
+    expect(off.result.current).toBe(false)
+    expect(permission).not.toHaveBeenCalled()
+    off.unmount()
+    window.localStorage.setItem('agency.osNotices', 'on')
+    const { result } = renderHook(() => useIsOsNoticeOn())
+    expect(result.current).toBe(true)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    permission.mockReturnValue('denied')
+    act(() => void status.dispatchEvent(new Event('change')))
+    expect(result.current).toBe(false)
   })
 
   it('stops listening when it is no longer shown', async () => {

@@ -1,4 +1,5 @@
 import * as React from "react"
+import { flushSync } from "react-dom"
 import { cn } from "./plain-cn"
 
 type SidebarContextProps = {
@@ -109,7 +110,21 @@ interface Place {
   slides: boolean
 }
 
-/** Where the open row stands in the menu: the innermost one that is shown, so an entry when the sidebar is folded. It is read again whenever the menu changes its size. */
+/** Where a row stands in the menu. */
+function placeOf(menu: HTMLElement, row: HTMLElement): Omit<Place, "slides"> {
+  const from = menu.getBoundingClientRect()
+  const at = row.getBoundingClientRect()
+  return { top: at.top - from.top, height: at.height, left: at.left - from.left, right: from.right - at.right }
+}
+
+/** The place that is kept where the mark stands there already, so that nothing is drawn again. */
+const movedTo = (next: Place) => (now: Place | undefined) =>
+  now?.top === next.top && now.height === next.height && now.left === next.left && now.right === next.right ? now : next
+
+/**
+ * Where the open row stands in the menu: the innermost one that is shown, so an entry when the sidebar is folded. It is read again whenever the menu was drawn, gets another row or changes its size.
+ * After a draw it is read in the next frame, before that frame is painted: read at once, each of the draws of a page that loads would make the browser lay the whole page out.
+ */
 function useMark(state: string) {
   const menu = React.useRef<HTMLUListElement>(null)
   const marked = React.useRef<HTMLElement>(undefined)
@@ -121,23 +136,31 @@ function useMark(state: string) {
       marked.current = undefined
       return setPlace(undefined)
     }
-    const from = menu.current.getBoundingClientRect()
-    const at = open.getBoundingClientRect()
-    const next = {
-      top: at.top - from.top,
-      height: at.height,
-      left: at.left - from.left,
-      right: from.right - at.right,
-      slides: marked.current !== undefined && marked.current !== open,
+    const last = marked.current
+    const next = { ...placeOf(menu.current, open), slides: last !== undefined && last !== open }
+    if (next.slides && last?.isConnected) {
+      // The mark slides from where the last row stands now, not from where it stood before the menu changed its shape. The browser takes the place for the start of the slide once it is asked for it.
+      const start = { ...placeOf(menu.current, last), slides: false }
+      flushSync(() => setPlace(movedTo(start)))
+      menu.current.querySelector("[data-slot=sidebar-menu-mark]")?.getBoundingClientRect()
     }
     marked.current = open
-    setPlace((now) => (now?.top === next.top && now.height === next.height && now.left === next.left && now.right === next.right ? now : next))
+    setPlace(movedTo(next))
   }, [state])
-  React.useLayoutEffect(read)
-  React.useEffect(() => {
-    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(read)
+  React.useLayoutEffect(() => {
+    const frame = requestAnimationFrame(() => flushSync(read))
+    return () => cancelAnimationFrame(frame)
+  })
+  React.useLayoutEffect(() => {
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => flushSync(read))
     if (menu.current) observer?.observe(menu.current)
-    return () => observer?.disconnect()
+    // Rows under an entry come by themselves, and where their room was held the menu keeps its size.
+    const rows = new MutationObserver(() => requestAnimationFrame(() => flushSync(read)))
+    if (menu.current) rows.observe(menu.current, { subtree: true, childList: true, attributeFilter: ["data-active"] })
+    return () => {
+      observer?.disconnect()
+      rows.disconnect()
+    }
   }, [read])
   return { menu, place }
 }
