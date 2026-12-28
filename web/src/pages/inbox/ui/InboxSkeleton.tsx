@@ -1,4 +1,5 @@
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
 import { SIDEBARS, useSidebar } from '@/shared/sidebar'
 import { useMediaQuery } from '@/shared/useMediaQuery'
@@ -8,31 +9,66 @@ export const PHONE = '(max-width: 719px)'
 
 const Bar = ({ width, height = 14 }: { width: string; height?: number }) => <span className="skeleton" style={{ width, height }} aria-hidden="true" />
 
-function CardShape({ lines, sub }: { lines: readonly string[]; sub: string }) {
+function CardShape({ title, by }: { title: string; by: string }) {
   return (
     <div className="inbox-card inbox-card-shape">
-      <span className="inbox-card-top">
-        <Bar width="84px" height={20} />
-        <Bar width="38px" />
+      <span className="skeleton inbox-face-shape" aria-hidden="true" />
+      <span className="inbox-card-words">
+        <Bar width={title} />
+        <Bar width={by} height={12} />
       </span>
-      {lines.map((width) => (
-        <Bar key={width} width={width} height={16} />
-      ))}
-      <Bar width={sub} />
+    </div>
+  )
+}
+
+// The controls of the list in the room they take, without the common parts: those come after the list, and these are in the first script. They stand while the page is fetched, and over the
+// list until its controls are here.
+
+/** The buttons that narrow and order the list, before they can be pressed. */
+export const NarrowShape = () => (
+  <>
+    <IconButton icon="filter" disabled />
+    <IconButton icon="sort" disabled />
+  </>
+)
+
+export function SearchShape() {
+  const text = useI18n().t.desk.inbox
+  return (
+    <div className="inbox-search" aria-hidden="true">
+      <Icon name="search" />
+      <span className="inbox-search-shape">{text.search}</span>
+    </div>
+  )
+}
+
+export function KindsShape() {
+  const text = useI18n().t.desk.inbox
+  return (
+    <div className="inbox-kinds" aria-hidden="true">
+      <span>{text.kinds.all}</span>
+      <span>
+        <Icon name="reply" />
+        {text.kinds.request}
+      </span>
+      <span>
+        <Icon name="sign" />
+        {text.kinds.sign}
+      </span>
     </div>
   )
 }
 
 /** A group of the list: its heading and its rows, which stand one under another with no space between. */
-function GroupShape({ label, cards }: { label: string; cards: ReadonlyArray<{ lines: readonly string[]; sub: string }> }) {
+function GroupShape({ label, cards }: { label: string; cards: ReadonlyArray<{ title: string; by: string }> }) {
   return (
     <section>
       <div className="inbox-group-shape">
         <Bar width={label} />
       </div>
-      <div>
+      <div className="inbox-rows">
         {cards.map((card) => (
-          <CardShape key={card.sub} lines={card.lines} sub={card.sub} />
+          <CardShape key={card.title} title={card.title} by={card.by} />
         ))}
       </div>
     </section>
@@ -48,9 +84,9 @@ function useListShape() {
 
 /**
  * What stands where the inbox's list will be while the teams are read: the words the page knows stay, and each value the node has not given is a bar. The shape
- * is the real one (the heading with its buttons, a group's heading, the rows), so that nothing moves when the list takes its place, and no count is drawn that was
- * not given. It also stands while the page itself is fetched, so it is in the first script. It is silent where the open request's shape beside it says that the
- * requests are read.
+ * is the real one (the heading with its buttons, the search, the kinds, a group's heading, the rows), so that nothing moves when the list takes its place, and no
+ * count is drawn that was not given. It also stands while the page itself is fetched, so it is in the first script. It is silent where the open request's shape
+ * beside it says that the requests are read.
  */
 export function InboxSkeleton({ isSilent = false }: { isSilent?: boolean }) {
   const { t } = useI18n()
@@ -69,14 +105,19 @@ export function InboxSkeleton({ isSilent = false }: { isSilent?: boolean }) {
       ) : (
         <div className="inbox">
           <header className="inbox-head">
-            <h1>{text.title}</h1>
-            <IconButton icon="search" label={text.sidebar.narrow} disabled />
+            <h1>
+              <Icon name="inbox" />
+              {text.title}
+            </h1>
+            <NarrowShape />
             {isPhone ? null : <IconButton icon="dock" label={text.sidebar.hide} disabled />}
           </header>
-          {/* The list's place for what narrows it holds nothing until it is opened, and takes the space around it all the same. */}
-          <div className="inbox-top" />
-          <GroupShape label="30%" cards={[{ lines: ['88%', '52%'], sub: '58%' }, { lines: ['70%'], sub: '46%' }]} />
-          <GroupShape label="22%" cards={[{ lines: ['94%', '66%'], sub: '52%' }]} />
+          <div className="inbox-top">
+            <SearchShape />
+            <KindsShape />
+          </div>
+          <GroupShape label="30%" cards={[{ title: '88%', by: '58%' }, { title: '70%', by: '46%' }]} />
+          <GroupShape label="22%" cards={[{ title: '94%', by: '52%' }]} />
         </div>
       )}
     </div>

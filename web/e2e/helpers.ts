@@ -67,6 +67,16 @@ export async function showFirstRequest(page: Page): Promise<void> {
   await expect(article).toBeVisible()
 }
 
+/** The group of what was handled in the inbox, unfolded: as given it is only its name and its count. */
+export async function openHandled(page: Page, name = 'Handled'): Promise<Locator> {
+  const group = page.getByRole('region', { name })
+  const head = group.locator('.inbox-group-head button')
+  await expect(head).toBeVisible()
+  if ((await head.getAttribute('aria-expanded')) === 'false') await head.click()
+  await expect(head).toHaveAttribute('aria-expanded', 'true')
+  return group
+}
+
 /** Collects what the page logs as errors, so a test can fail on a broken page that still looks right. */
 export function trackErrors(page: Page): () => string[] {
   const errors: string[] = []

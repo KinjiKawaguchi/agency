@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useI18n } from '../../i18n'
-import { Icon } from '../../icons/Icon'
-import { PlainButton } from '../ui/plain-button'
+import { useI18n } from '../../../i18n'
+import { Icon } from '../../../icons/Icon'
+import { PlainButton } from '../../ui/plain-button'
 import { servedBuild, type Served } from './servedBuild'
 import './loadFailed.css'
 

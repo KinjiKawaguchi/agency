@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { acceptedEnvelopes, decisionsTaken, enrolBrowser, resetNode, trackErrors } from './helpers'
+import { acceptedEnvelopes, decisionsTaken, enrolBrowser, resetNode, trackErrors, openHandled } from './helpers'
 import { withStandInRecognition } from './standInRecognition'
 
 const PROPOSAL = 'Add a second frontend agent'
@@ -46,7 +46,7 @@ test('decides a proposal: picks an option, moves on at once, and the node has it
   expect(snapshot.view.requests.map((one) => one.id)).not.toContain(PROPOSAL_ID)
 
   // The request has left the team's view, but the log under the pile still names it, with where it stands.
-  const recent = page.getByRole('region', { name: /Recent decisions/ })
+  const recent = await openHandled(page)
   await expect(recent.getByRole('listitem').first()).toContainText(PROPOSAL)
   const log = (await (await request.get('/api/decisions?limit=1')).json()) as { entries: Array<{ title?: string; target: string }> }
   expect(log.entries[0]).toMatchObject({ title: PROPOSAL, target: PROPOSAL_ID })
@@ -87,7 +87,7 @@ test('reports a decision the node queued for later', async ({ page, request }) =
   await decisionsTaken(page, request)
   await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(0)
   // The node holds it: nothing of that is said.
-  await expect(page.getByRole('region', { name: /Recent decisions/ }).getByRole('listitem').first()).not.toContainText(/delivered/i)
+  await expect((await openHandled(page)).getByRole('listitem').first()).not.toContainText(/delivered/i)
 })
 
 test('answers a pending decision in free text', async ({ page, request }) => {

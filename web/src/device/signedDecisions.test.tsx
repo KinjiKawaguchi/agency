@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { createMockNode } from '../mock/node'
+import { handled } from '@/test/inboxMenus'
 import { memoryKeyStore, renderApp } from '../test/render'
 import { settledDeviceKey } from './useDeviceKey'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
@@ -78,7 +79,7 @@ describe('deciding with the device key', () => {
     await enrol(node, keyStore)
     renderApp({ node, keyStore })
     await approve(user)
-    const row = (await screen.findByRole('region', { name: /Recent decisions/ })).querySelector('li')
+    const row = (await handled()).querySelector('li')
     expect(row).toHaveTextContent('Add a second frontend agent')
     expect(row).toHaveTextContent('Chose “Approve”.')
   })

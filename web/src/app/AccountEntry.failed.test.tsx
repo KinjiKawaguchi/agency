@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '../test/render'
-import type { Served } from '../shared/lib/servedBuild'
+import type { Served } from '../shared/lib/loading'
 
 const arrival = vi.hoisted(() => ({ fails: true, served: 'same' as Served }))
 vi.mock('./AccountMenu', () => ({
@@ -10,7 +10,7 @@ vi.mock('./AccountMenu', () => ({
     return ({ label }: { label: string }) => <div role="dialog" aria-label={label} />
   },
 }))
-vi.mock('../shared/lib/servedBuild', () => ({ servedBuild: () => Promise.resolve(arrival.served) }))
+vi.mock('../shared/lib/loading/servedBuild', () => ({ servedBuild: () => Promise.resolve(arrival.served) }))
 
 const original = window.location
 const reload = vi.fn()

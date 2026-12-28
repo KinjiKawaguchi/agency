@@ -1,11 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
+import { openMenu } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
+import { filterTree } from './narrow/menus'
 
-beforeAll(() => warmInbox())
+beforeAll(() => Promise.all([warmInbox(), filterTree.load()]))
 
 const PROPOSAL = 'Add a second frontend agent'
 const LIST_FAILED = 'Requests could not be read'
@@ -46,9 +48,7 @@ describe('the inbox with a team the node cannot read', () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: QUICK })
     await screen.findByRole('option', { name: new RegExp(PROPOSAL) })
-    await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
-    await user.click(screen.getByRole('button', { name: 'Filter' }))
-    await user.click(within(screen.getByRole('group', { name: 'Organizations and teams (any number)' })).getByRole('button', { name: 'App' }))
+    await user.click(openMenu('Filter').getByRole('checkbox', { name: 'App' }))
     expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
     const line = await waitFor(() => teamLine('Site'))
     expect(within(line).getByText(TEAM_FAILED)).toBeInTheDocument()
@@ -60,7 +60,6 @@ describe('the inbox with a team the node cannot read', () => {
     renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: QUICK })
     await screen.findByRole('option', { name: new RegExp(PROPOSAL) })
     await waitFor(() => teamLine('Site'))
-    await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
     await user.type(screen.getByRole('searchbox', { name: 'Search requests' }), 'frontend')
     expect(document.querySelector('.inbox-results')).toHaveTextContent('1 request matches.')
   })
@@ -69,7 +68,7 @@ describe('the inbox with a team the node cannot read', () => {
     const { node, client } = teamsDown(/\/teams\/app\/view$/)
     renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: QUICK })
     await waitFor(() => teamLine('App'))
-    expect(screen.queryByText('No requests')).not.toBeInTheDocument()
+    expect(screen.queryByText('No request needs your reply.')).not.toBeInTheDocument()
     expect(screen.queryByText(LIST_FAILED)).not.toBeInTheDocument()
   })
 
@@ -90,10 +89,10 @@ describe('the inbox with a team the node cannot read', () => {
   it('says the list could not be read, once, when no team could be read', async () => {
     const { node, client } = teamsDown(/./)
     renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: QUICK })
-    // The list is drawn once every read has ended (before, its skeleton shows a button to search that is turned off): it is there that the failure must be said.
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Search and narrow' })).toBeEnabled())
+    // The list is drawn once every read has ended (before, its skeleton shows a button to filter that is turned off): it is there that the failure must be said.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Filter' })).toBeEnabled())
     expect(screen.getAllByText(LIST_FAILED)).toHaveLength(1)
     expect(document.querySelector('.inbox-unread-team')).toBeNull()
-    expect(screen.queryByText('No requests')).not.toBeInTheDocument()
+    expect(screen.queryByText('No request needs your reply.')).not.toBeInTheDocument()
   })
 })

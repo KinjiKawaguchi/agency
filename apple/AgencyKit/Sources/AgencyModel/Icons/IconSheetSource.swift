@@ -2,7 +2,7 @@
 enum IconSheetSource {
     static let svg = ##"""
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Icon set, 57 symbols. 24 x 24 grid, line 1.5, round ends, one soft fill (13%) on the main shape.
+<!-- Icon set. 24 x 24 grid, line 1.5, round ends, one soft fill (13%) on the main shape.
      Use: <svg width="20" height="20"><use href="icons.svg#i-search"/></svg>; colour comes from currentColor. -->
 <svg xmlns="http://www.w3.org/2000/svg">
   <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -216,6 +216,26 @@ enum IconSheetSource {
   <symbol id="i-outside" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <title>外部</title><desc>Outside: someone the org asks who is not in it</desc>
     <path fill="currentColor" fill-opacity="0.13" d="M18.5 13v4.5a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2H11"/><path d="M14.5 4.5h5v5M19.5 4.5l-8 8"/>
+  </symbol>
+  <symbol id="i-reply" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>返信が必要</title><desc>Needs a reply: a request that waits for the viewer's answer</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M4 5.5h16V16h-9l-4 3.5V16H4z"/><path d="M8.5 10.7h.01M12 10.7h.01M15.5 10.7h.01"/>
+  </symbol>
+  <symbol id="i-sign" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>署名が必要</title><desc>Needs a signature: a change that waits for the root key's signature</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M14.5 5l4 4L9 18.5l-5 1 1-5z"/><path d="M13 20h7"/>
+  </symbol>
+  <symbol id="i-stand-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>代理回答</title><desc>Answer for another: the viewer answers in the place of another member</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="9.5" cy="8.3" r="3.5"/><path d="M3 19.5c0-3.4 2.9-5.6 6.5-5.6 1 0 2 .2 2.8.5M15 17h6M18.5 14.5L21 17l-2.5 2.5"/>
+  </symbol>
+  <symbol id="i-handled" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>対応済み</title><desc>Handled: the decisions the viewer made lately</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="12" cy="12" r="8.5"/><path d="M8.3 12.3l2.5 2.5 5-5.3"/>
+  </symbol>
+  <symbol id="i-newest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>新しい順</title><desc>Newest first: the order of a list by time</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="15.5" cy="12" r="5"/><path d="M15.5 9.5V12l1.7 1.2M5.5 5v14M3 16.5L5.5 19 8 16.5"/>
   </symbol>
   <symbol id="i-activity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <title>状態</title><desc>State: what goes on in a unit now</desc>

@@ -1,4 +1,4 @@
-import { fetchServedPage } from '../../api/client'
+import { fetchServedPage } from '../../../api/client'
 
 /**
  * What the node was found to serve when files did not come: `newer` only where it serves another build than this tab runs, `same` where it serves this one,

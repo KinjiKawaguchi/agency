@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { I18nProvider } from '../../i18n'
-import { lazyPage } from './lazyPage'
+import { I18nProvider } from '../../../i18n'
+import { lazyPage } from '../lazyPage'
 import { servedBuild, type Served } from './servedBuild'
 
 vi.mock('./servedBuild', () => ({ servedBuild: vi.fn() }))

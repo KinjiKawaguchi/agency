@@ -1,0 +1,72 @@
+/* What stands where the list has no rows: nothing waits, nothing matches, or the list or a team could not be read. */
+.inbox-nothing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-32) var(--space-16);
+  color: var(--ink-2);
+  font-size: var(--text-body);
+  text-align: center;
+}
+
+.inbox-nothing strong {
+  color: var(--ink);
+  font-size: var(--text-title);
+}
+
+.inbox-nothing.is-done {
+  padding-block: var(--space-48);
+  animation: inbox-come var(--time-appear) var(--ease-move);
+}
+
+.inbox-nothing.is-done svg {
+  width: 48px;
+  height: 48px;
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A notice is a thin left rule in its colour: the list that could not be read, or above the requests of the others each team that could not be, by its name. */
+.inbox-unread-teams {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: var(--space-8) 0;
+}
+
+.inbox-unread-team,
+.inbox-failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-4) 0 var(--space-4) var(--space-12);
+  border-left: 3px solid var(--hold);
+}
+
+.inbox-failed {
+  gap: var(--space-8);
+}
+
+.inbox-nothing [data-slot='button'],
+.inbox-failed [data-slot='button'] {
+  height: var(--height-normal);
+  padding-inline: var(--space-16);
+}
+
+@media (max-width: 719px) {
+  .inbox-nothing [data-slot='button'],
+  .inbox-failed [data-slot='button'] {
+    height: var(--height-large);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inbox-nothing.is-done {
+    animation: none;
+  }
+}

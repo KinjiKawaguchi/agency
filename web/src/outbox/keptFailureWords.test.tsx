@@ -1,6 +1,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
+import { handled, handledNow } from '@/test/inboxMenus'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { warmInbox, warmUnitPages } from '../test/warmPages'
@@ -21,15 +22,15 @@ const TASK = 'Fix the date on the invoice page'
 
 const TASKS = '/org/acme/app?tab=tasks'
 
-const DECIDED = { en: 'Recent decisions', ja: '最近の決定' } as const
+const DECIDED = { en: 'Handled', ja: '対応済み' } as const
 
-/** The recent decisions may list others; a task that did not fail is not among them. */
+/** What was handled may list others; a task that did not fail is not among them. */
 function expectNoRowFor(title: string): void {
-  const recent = screen.queryByRole('region', { name: DECIDED.en })
+  const recent = handledNow(DECIDED.en)
   if (recent !== null) expect(within(recent).queryByText(title)).not.toBeInTheDocument()
 }
 
-/** A priority set in the task's properties on the unit's Tasks tab, answered as `answer` says, and the inbox opened: a way to its row among the recent decisions, which tell it only once it cannot go. */
+/** A priority set in the task's properties on the unit's Tasks tab, answered as `answer` says, and the inbox opened: a way to its row among what was handled, which tell it only once it cannot go. */
 async function tried(answer: () => Response | Promise<Response>, locale: 'en' | 'ja' = 'en'): Promise<() => HTMLElement> {
   const user = userEvent.setup()
   const node = createTestNode({ chart: 'sample', tickets: true, prioritize: true })
@@ -40,7 +41,7 @@ async function tried(answer: () => Response | Promise<Response>, locale: 'en' | 
   await user.selectOptions(await properties.findByRole('combobox', { name: locale === 'ja' ? '優先度' : 'Priority' }), 'high')
   await user.click(within(screen.getByRole('navigation', { name: locale === 'ja' ? 'メインメニュー' : 'Main menu' })).getByRole('link', { name: locale === 'ja' ? /インボックス/ : /Inbox/ }))
   // The row is drawn again as the try ends, so it is looked up each time it is read.
-  return () => within(screen.getByRole('region', { name: DECIDED[locale] })).getByText(TASK).closest('li') as HTMLElement
+  return () => within(handledNow(DECIDED[locale]) as HTMLElement).getByText(TASK).closest('li') as HTMLElement
 }
 
 afterEach(() => window.localStorage.removeItem(OUTBOX_STORAGE_KEY))
@@ -108,7 +109,7 @@ describe('what a task that did not go says of why, among the recent decisions', 
     }
     window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([entry]))
     renderApp({ path: '/desk', node: createTestNode({ tickets: true, prioritize: true }), enrolled: true })
-    const recent = within(await screen.findByRole('region', { name: DECIDED.en }))
+    const recent = within(await handled(DECIDED.en))
     expect(await recent.findByText('The org already has a KPI with that id.')).toBeInTheDocument()
     expect(everythingSaid()).not.toContain(PROBE)
   })
@@ -133,7 +134,7 @@ describe('what a task that did not go says of why, among the recent decisions', 
     }
     window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([entry]))
     renderApp({ path: '/desk', node: createTestNode({ tickets: true, prioritize: true }), enrolled: true })
-    const recent = within(await screen.findByRole('region', { name: DECIDED.en }))
+    const recent = within(await handled(DECIDED.en))
     expect(await recent.findByText('The node did not accept it.')).toBeInTheDocument()
   })
 })

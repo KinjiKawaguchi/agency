@@ -1,93 +1,106 @@
-import { useState } from 'react'
+import type { ComponentType } from 'react'
 import type { Me } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { IconButton } from '@/icons/IconButton'
-import { filterCount, needleOf, NO_CONDITIONS, type Conditions } from './conditions'
-import { InboxFilters } from './InboxFilters'
-import { LIST_KINDS } from './kinds'
+import { PlainButton } from '@/shared/ui/plain-button'
+import { isNarrowed, isSameFrom, needleOf, NO_CONDITIONS, type Conditions } from './conditions'
+import type { SearchAndKindsProps } from './controls/SearchAndKinds'
+import { NotLoaded } from './controls/NotLoaded'
+import { KindsShape, SearchShape } from './InboxSkeleton'
+import { WhoFace } from './Participant'
+import type { Raiser } from './narrow/people'
 
-interface InboxTopProps {
+interface AppliedProps {
   me: Me
-  /** Whoever raised the requests that were read, for the people to choose among. */
-  froms: readonly string[]
+  /** Whoever raised the requests that were read: a person in force is shown with their face. */
+  raisers: readonly Raiser[]
   conditions: Conditions
   onChange: (next: Conditions) => void
   /** How many requests meet the conditions, and how many there are in all (not known while some team could not be read). */
   shownCount: number
   allCount: number | undefined
-  /** Whether the search, the filters and the kinds are shown: they open from the list's heading. The conditions in force are shown either way, each with the way to take it off. */
-  isOpen: boolean
 }
 
-/** What narrows the inbox: the search, the panel of filters, the conditions that stand as chips that remove themselves, and the kinds. */
-export function InboxTop({ me, froms, conditions, onChange, shownCount, allCount, isOpen }: InboxTopProps) {
+/** A place as its chip names it: the org too only for someone who belongs to more than one. */
+function placeName(me: Me, key: string): string {
+  const [org, team] = key.split('/')
+  const orgRef = me.orgs.find((one) => one.id === org)
+  if (team === undefined) return orgRef?.label ?? key
+  const teamLabel = orgRef?.teams.find((one) => one.id === team)?.label ?? team
+  return me.orgs.length > 1 ? `${orgRef?.label ?? org} / ${teamLabel}` : teamLabel
+}
+
+/**
+ * What is in force, and how many requests are left where the list is narrowed: the words, the places, the people and what waits for another member are chips that take themselves off. The kind has none, as its own button shows it, and
+ * neither has the order, which takes nothing out of the list and is told by the dot of its button.
+ */
+function Applied({ me, raisers, conditions, onChange, shownCount, allCount }: AppliedProps) {
   const { t } = useI18n()
   const text = t.desk.inbox
-  const [isFilterOpen, setIsFilterOpen] = useState(false)
-  const needle = needleOf(conditions.query)
-  const placeLabel = (key: string): string => {
-    const [org, team] = key.split('/')
-    const orgRef = me.orgs.find((one) => one.id === org)
-    const teamLabel = orgRef?.teams.find((one) => one.id === team)?.label ?? team
-    return team === undefined ? (orgRef?.label ?? key) : me.orgs.length > 1 ? `${orgRef?.label ?? org} / ${teamLabel}` : (teamLabel ?? key)
-  }
-  // What turns the filter on is also said in its name, since a colour alone is not read: the word of the icon and how many conditions narrow the list.
-  const narrowedBy = filterCount(conditions)
-  const dropChips = [
-    ...(needle === '' ? [] : [{ id: 'query', label: text.applied.query(conditions.query.trim()), drop: () => onChange({ ...conditions, query: '' }) }]),
-    ...conditions.places.map((key) => ({ id: `place:${key}`, label: placeLabel(key), drop: () => onChange({ ...conditions, places: conditions.places.filter((one) => one !== key) }) })),
-    ...conditions.froms.map((from) => ({ id: `from:${from}`, label: from, drop: () => onChange({ ...conditions, froms: conditions.froms.filter((one) => one !== from) }) })),
-    ...(conditions.sort === 'recent' ? [] : [{ id: 'sort', label: text.filters.sortWaiting, drop: () => onChange({ ...conditions, sort: 'recent' }) }]),
-    // With the kinds' tabs closed, a kind in force is said as a condition like the others.
-    ...(isOpen || conditions.kind === 'all' ? [] : [{ id: 'kind', label: text.kinds[conditions.kind], drop: () => onChange({ ...conditions, kind: 'all' }) }]),
+  const isLess = isNarrowed(conditions)
+  if (!isLess && !conditions.hasOthers) return null
+  const chips = [
+    ...(needleOf(conditions.query) === '' ? [] : [{ id: 'query', mark: <Icon name="search" />, label: text.applied.query(conditions.query.trim()), drop: () => onChange({ ...conditions, query: '' }) }]),
+    ...conditions.places.map((key) => ({ id: `place:${key}`, mark: <Icon name="org" />, label: placeName(me, key), drop: () => onChange({ ...conditions, places: conditions.places.filter((one) => one !== key) }) })),
+    ...conditions.froms.map((from) => ({
+      id: `from:${JSON.stringify([from.org, from.team, from.name])}`,
+      mark: <WhoFace who={{ name: from.name, kind: raisers.find((one) => isSameFrom(one, from))?.kind }} size="xs" />,
+      label: `${placeName(me, `${from.org}/${from.team}`)} / ${from.name}`,
+      drop: () => onChange({ ...conditions, froms: conditions.froms.filter((one) => !isSameFrom(one, from)) }),
+    })),
+    ...(conditions.hasOthers ? [{ id: 'others', mark: <Icon name="person" />, label: text.others, drop: () => onChange({ ...conditions, hasOthers: false }) }] : []),
   ]
+  const inForce = chips.length + (conditions.kind === 'all' ? 0 : 1) + (conditions.sort === 'recent' ? 0 : 1)
   return (
-    <div className="inbox-top">
-      {isOpen ? (
-      <div className="inbox-search">
-        <input type="search" value={conditions.query} placeholder={text.search} aria-label={text.search} autoComplete="off" onChange={(event) => onChange({ ...conditions, query: event.target.value })} />
-        <IconButton
-          icon="filter"
-          label={narrowedBy === 0 ? undefined : text.filters.withCount(t.icons.words.filter, narrowedBy)}
-          aria-expanded={isFilterOpen}
-          className={narrowedBy > 0 ? 'is-on' : undefined}
-          onClick={() => setIsFilterOpen((open) => !open)} />
-      </div>
+    <div className="inbox-applied" role="group" aria-label={text.applied.label}>
+      {chips.map((chip) => (
+        <PlainButton key={chip.id} look="bare" className="inbox-achip" aria-label={text.applied.drop(chip.label)} onClick={chip.drop}>
+          {chip.mark}
+          <span className="inbox-achip-name">{chip.label}</span>
+          <Icon name="close" />
+        </PlainButton>
+      ))}
+      {inForce > 1 ? (
+        <PlainButton look="ghost" onClick={() => onChange(NO_CONDITIONS)}>
+          {text.applied.clear}
+        </PlainButton>
       ) : null}
-      {isOpen && isFilterOpen ? <InboxFilters me={me} froms={froms} conditions={conditions} onChange={onChange} /> : null}
-      {dropChips.length === 0 ? null : (
-        <div className="inbox-applied" role="group" aria-label={text.applied.label}>
-          {dropChips.map((chip) => (
-            <button key={chip.id} type="button" className="inbox-achip" aria-label={text.applied.drop(chip.label)} onClick={chip.drop}>
-              <span>{chip.label}</span>
-              <Icon name="close" />
-            </button>
-          ))}
-          {dropChips.length > 1 ? (
-            <button
-              type="button"
-              className="btn quiet"
-              onClick={() => onChange(NO_CONDITIONS)}
-            >
-              {text.applied.clear}
-            </button>
-          ) : null}
-          {/* With nothing to show, the list below says so in its heading: the line stays a status for a screen reader and is not drawn twice. */}
-          <span className={shownCount === 0 ? 'inbox-results sr-only' : 'inbox-results'} role="status">
-            {shownCount === 0 ? text.applied.none : allCount === undefined ? text.applied.matching(shownCount) : text.applied.results(shownCount, allCount)}
-          </span>
-        </div>
+      {/* With nothing to show, the list below says so in its heading: the line stays a status for a screen reader and is not drawn twice. */}
+      {isLess ? (
+        <span className={shownCount === 0 ? 'inbox-results sr-only' : 'inbox-results'} role="status">
+          {shownCount === 0 ? text.applied.none : allCount === undefined ? text.applied.matching(shownCount) : text.applied.results(shownCount, allCount)}
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
+interface InboxTopProps extends AppliedProps {
+  /** The search and the kinds, once their files are here. */
+  SearchAndKinds: ComponentType<SearchAndKindsProps> | undefined
+  /** How many times in a row the files did not come. */
+  failures: number
+  onTryAgain: () => void
+  /** A pointer came to the place of the controls, while it is held for them. */
+  onPointerEnter?: (() => void) | undefined
+}
+
+/**
+ * What narrows the inbox and is always in view: the search, the kinds, and what is in force. What is in force stands with the list from its first draw, as an org that was chosen is kept between
+ * visits; the search and the kinds are shapes of their size until their files are here.
+ */
+export function InboxTop({ SearchAndKinds, failures, onTryAgain, onPointerEnter, ...applied }: InboxTopProps) {
+  return (
+    <div className="inbox-top" onPointerEnter={onPointerEnter}>
+      {SearchAndKinds === undefined ? (
+        <>
+          {failures > 0 ? <NotLoaded failures={failures} onTryAgain={onTryAgain} /> : <SearchShape />}
+          <KindsShape />
+        </>
+      ) : (
+        <SearchAndKinds conditions={applied.conditions} onChange={applied.onChange} />
       )}
-      {isOpen ? (
-      <div className="inbox-kinds" role="group" aria-label={text.kindsLabel}>
-        {(['all', ...LIST_KINDS] as const).map((kind) => (
-          <button type="button" key={kind} aria-pressed={conditions.kind === kind} onClick={() => onChange({ ...conditions, kind })}>
-            {text.kinds[kind]}
-          </button>
-        ))}
-      </div>
-      ) : null}
+      <Applied {...applied} />
     </div>
   )
 }

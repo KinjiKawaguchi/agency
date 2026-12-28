@@ -21,7 +21,7 @@ describe('the pane beside the inbox list', () => {
 
   it('is blank beside an empty list, which says there is none', async () => {
     renderApp({ path: '/desk', nothingWaiting: true, earlierDecisions: false })
-    expect(await screen.findByText('No requests')).toBeInTheDocument()
+    expect(await screen.findByText('No request needs your reply.')).toBeInTheDocument()
     expect(screen.queryByText(LINE)).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
   })

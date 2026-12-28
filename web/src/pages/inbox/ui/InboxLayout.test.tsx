@@ -1,11 +1,13 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { sampleTeamView } from '@/api/teamview'
+import { showOthers } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
+import { filterTree } from './narrow/menus'
 
-beforeAll(() => warmInbox())
+beforeAll(() => Promise.all([warmInbox(), filterTree.load()]))
 
 const PROPOSAL = 'Add a second frontend agent'
 const QUESTION = 'Which database should the app use in production?'
@@ -195,6 +197,7 @@ describe('the bar that keeps deciding in reach', () => {
     stubIntersectionObserver()
     const user = userEvent.setup()
     renderApp({ path: '/desk', view: { ...sampleTeamView, requests: sampleTeamView.requests.map((request) => ({ ...request, to: 'frontend' })) } })
+    await showOthers()
     await user.click(await screen.findAllByRole('option').then((all) => all[0] as HTMLElement))
     setBoxInView(false)
     expect(screen.queryByRole('group', { name: 'Decide or comment' })).not.toBeInTheDocument()

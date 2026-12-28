@@ -12,7 +12,7 @@ vi.mock('@/pages/settings/ui/SettingsPage', () => ({
     throw new Error('the settings did not arrive')
   },
 }))
-vi.mock('@/shared/lib/servedBuild', () => ({ servedBuild: () => Promise.resolve('newer') }))
+vi.mock('@/shared/lib/loading/servedBuild', () => ({ servedBuild: () => Promise.resolve('newer') }))
 
 const original = window.location
 afterEach(() => {

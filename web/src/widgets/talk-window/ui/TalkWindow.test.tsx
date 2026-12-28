@@ -345,7 +345,7 @@ describe('the states of the window', () => {
     keep(OPEN_LEAD)
     renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
     await within(await frame()).findByRole('textbox', { name: 'Message to Lead' })
-    await user.click(await screen.findByRole('button', { name: 'Search and narrow' }))
+    await waitFor(() => expect(screen.getByRole('searchbox', { name: 'Search requests' })).toBeEnabled())
     await user.click(await screen.findByRole('searchbox', { name: 'Search requests' }))
     await user.keyboard('{Escape}')
     await frame()

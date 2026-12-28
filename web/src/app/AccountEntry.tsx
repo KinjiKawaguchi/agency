@@ -5,7 +5,7 @@ import { useI18n } from '../i18n'
 import { Icon } from '../icons/Icon'
 import { Face } from '../people/Face'
 import { useRead } from '../reading/useRead'
-import { LoadNotice, useServedBuild } from '../shared/lib/LoadFailed'
+import { LoadNotice, useServedBuild } from '../shared/lib/loading'
 import { PlainButton } from '../shared/ui/plain-button'
 import { SidebarFooter, SidebarMenuButton, SidebarMenuWord } from '../shared/ui/sidebar'
 

@@ -8,27 +8,6 @@
   color: var(--ink-3);
 }
 
-
-
-
-
-
-
-
-
-
-
-
-.pile-more {
-  width: 100%;
-  height: 34px;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--ink-2);
-  font-size: 13px;
-}
-
 /* ── The open request: see inbox/item.css; what is kept here is shared with it ── */
 .hint {
   color: var(--ink-3);
@@ -46,32 +25,33 @@
   font-weight: 600;
 }
 
-/* ── Recently decided: under the pile ── */
+/* ── What was handled: the last group of the list ── */
 .decided-list {
   display: flex;
   flex-direction: column;
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-4);
   padding: 0;
   list-style: none;
 }
 
-/* A decision: a hairline above and space, no frame; one that has not been sent has a thin rule at its left in its colour. */
+/* A decision reads as a row of the list: its title as a request's, the rest small. */
 .decided {
-  padding: 10px 0 10px 11px;
-  border-top: 1px solid var(--border);
-  border-left: 3px solid transparent;
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-panel);
 }
 
 .decided-top {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-8);
 }
 
 .decided-title {
   min-width: 0;
-  font-weight: 600;
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-row);
   overflow-wrap: anywhere;
 }
 
@@ -82,8 +62,7 @@
   border: 0;
   background: none;
   color: inherit;
-  font: inherit;
-  font-weight: 600;
+  font-family: inherit;
   text-align: left;
   cursor: pointer;
 }
@@ -93,8 +72,7 @@
 }
 
 .decided.is-open {
-  border-left-color: var(--accent);
-  background: var(--hover);
+  background: var(--accent-soft);
 }
 
 /* The options of an opened decision are a list to read, drawn as the options of an open request. */
@@ -105,17 +83,17 @@ ol.inbox-options {
 }
 
 .decided-words {
-  margin-top: 10px;
+  margin-top: var(--space-8);
 }
 
 .decided-tag {
   flex: none;
-  padding: 0 8px;
+  padding: 0 var(--space-8);
   border-radius: var(--radius-control);
   background: var(--raised);
   color: var(--ink-2);
-  font-size: 11.5px;
-  font-weight: 650;
+  font-size: var(--text-note);
+  font-weight: var(--weight-strong);
 }
 
 .decided-tag.tag-failed {
@@ -126,20 +104,32 @@ ol.inbox-options {
 .decided-acts {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
 }
 
-.decided-acts .btn {
-  min-height: 40px;
+.decided-acts [data-slot='button'] {
+  height: var(--height-normal);
+  padding-inline: var(--space-16);
+}
+
+.decided-more[data-slot='button'] {
+  width: 100%;
+}
+
+@media (max-width: 719px) {
+  .decided-acts [data-slot='button'],
+  .decided-more[data-slot='button'] {
+    height: var(--height-large);
+  }
 }
 
 .decided-answer,
 .decided-detail,
 .decided-meta {
-  margin: 2px 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: var(--text-support);
 }
 
 .decided-answer {
@@ -155,23 +145,15 @@ ol.inbox-options {
 }
 
 .decided-pause {
-  margin: 0 0 6px;
-}
-
-.decided.state-queued {
-  border-left-color: var(--hold);
-}
-
-.decided.state-refused {
-  border-left-color: var(--seal);
+  margin: 0 var(--space-12) var(--space-4);
 }
 
 .decided-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 10px;
+  gap: 0 var(--space-8);
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: var(--text-note);
 }
 
 .doc-cannot-sign {
@@ -195,7 +177,6 @@ ol.inbox-options {
   justify-content: center;
   text-decoration: none;
 }
-
 
 .pile-for {
   color: var(--ink-2);
