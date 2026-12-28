@@ -2,6 +2,7 @@
 import AgencyAPI
 import AgencyModel
 import AgencyProtocol
+import AppKit
 import SwiftUI
 import Testing
 @testable import AgencyUI
@@ -39,14 +40,37 @@ struct RootChangeSnapshotTests {
         }
     }
 
+    /// A change of one paragraph: a line break in the node's words is shown as `?`, so that the length alone decides the height.
+    private func item(changes: Int) -> RootChangeNotice.Item {
+        let what = (1...changes).map { "change number \($0)" }.joined(separator: ", ")
+        return notice([change(#","what":"\#(what)","kind":"somethingNew""#)]).items[0]
+    }
+
+    @Test("on the Mac, what a card opens is a sheet wide and tall enough to read, however long the change is")
+    func macSheet() throws {
+        let now = Timestamp.date(from: "2026-11-26T12:00:00Z")!
+        let host = NSHostingView(rootView: RootChangeSheet(item: item(changes: 30), now: now, onClose: {}).background(Color.white))
+        host.appearance = NSAppearance(named: .aqua)
+        let size = host.fittingSize
+        #expect(size.width == 420, "\(size.width) points wide")
+        #expect(size.height >= 420, "\(size.height) points tall")
+        host.frame = CGRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.appearance = host.appearance
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: rep)
+        if let directory = Snapshot.outputDirectory, let data = rep.representation(using: .png, properties: [:]) {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try data.write(to: directory.appendingPathComponent("root-change-mac-sheet-light.png"))
+        }
+    }
+
     @Test("what a card opens says the whole change: it grows with every change listed, where the card stops at two lines")
     func whole() {
         let now = Timestamp.date(from: "2026-11-26T12:00:00Z")!
-        // One paragraph: a line break in the node's words is shown as `?`, so that the length alone decides the height.
-        func item(changes: Int) -> RootChangeNotice.Item {
-            let what = (1...changes).map { "change number \($0)" }.joined(separator: ", ")
-            return notice([change(#","what":"\#(what)","kind":"somethingNew""#)]).items[0]
-        }
         func opened(_ changes: Int) -> CGFloat {
             Snapshot.capture("root-change-opened-\(changes)", RootChangeContent(item: item(changes: changes), now: now, onClose: {})).size.height
         }

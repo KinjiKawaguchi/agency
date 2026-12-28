@@ -42,7 +42,7 @@ extension Ja {
         public static let readAgain = "もう一度読み込む"
         public static let signAt = "組織の鍵のノードで署名します"
         public static let orgChange = "組織の変更"
-        public static let signRun = "まとめて署名するには、組織の鍵のノードで次を実行してください："
+        public static let signRun = "まとめて署名するには、組織の鍵のノードで次を実行してください:"
         public static let copy = "コピー"
         public static let copied = "コピーしました。"
 
