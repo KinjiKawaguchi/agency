@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -57,7 +58,7 @@ class TheRule(unittest.TestCase):
 
     def test_exactly_what_is_needed_passes(self) -> None:
         # .39 * f + .61 * s = 60/101 with both shares 60/101.
-        self.assertTrue(cold(many(60, 41, 60, 41))[0])
+        self.assertEqual(cold(many(60, 41, 60, 41)), (True, 'passes: under the limit on 60 of 101 fast runners and on 60 of 101 slow ones, weighed 0.594 where 0.594 is needed'))
         self.assertFalse(cold(many(60, 41, 59, 42))[0])
 
     def test_the_bar_rises_with_the_second_tree_and_the_third_and_stays_there(self) -> None:
@@ -81,6 +82,8 @@ class TheRule(unittest.TestCase):
         # A missing one may have been of a fast runner. Slow ones alone: 63 of 91 fails and 66 of 91 passes; all of them fast: 11 of 21 passes and 4 of 21 fails.
         self.assertEqual(judge_load.why_nothing_is_judged(many(0, 10, 52, 28, absent=11), 1), why)
         self.assertEqual(judge_load.why_nothing_is_judged(many(4, 6, 66, 14, absent=11), 1), why)
+        # No more of them are fast than are missing: twelve would come to 12 of 22 and 51 of 80, over the bar, and no split of eleven does.
+        self.assertIsNone(judge_load.why_nothing_is_judged(many(0, 10, 51, 29, absent=11), 1))
         # The bar is that of the tree: no split of the missing ones comes to 63/101.
         self.assertIsNone(judge_load.why_nothing_is_judged(many(20, 20, 30, 20, absent=11), 2))
 
@@ -162,6 +165,12 @@ class TheCommand(unittest.TestCase):
         self.assertEqual((code, text.count(' passes: ')), (0, 2))
         self.assertEqual(self.with_readings(101, 'judge', cold_ms=2000)[0], 1)
         self.assertIn('where 0.624 is needed', self.with_readings(101, 'judge', tree='2')[1])
+
+    def test_the_script_that_the_workflow_starts_ends_with_the_verdict(self) -> None:
+        with tempfile.TemporaryDirectory() as place:
+            write(Path(place), {number: told(2000, 299 if number <= 40 else 320) for number in range(1, 102)})
+            ended = subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts' / 'ci' / 'judge_load.py'), 'judge', place, '1'], check=False, capture_output=True, text=True)
+        self.assertEqual((ended.returncode, ended.stdout.count('does not pass'), ended.stderr), (1, 1, ''))
 
     def test_other_arguments_tell_how_it_is_used(self) -> None:
         for arguments in ((), ('judge',), ('plan', 'x'), ('judge', 'x'), ('other', 'x', '1'), ('judge', 'x', '0'), ('judge', 'x', 'y'), ('judge', 'x', '1', 'y')):

@@ -101,7 +101,8 @@ def judged(readings: dict[int, Reading | None], key: str, limit: int, tree: int,
     share = FAST_WEIGHT * Fraction(sum(fast), len(fast)) + (1 - FAST_WEIGHT) * Fraction(sum(slow), len(slow))
     needed = Fraction(NEEDED[min(tree, len(NEEDED)) - 1], READINGS)
     line = f'under the limit on {sum(fast)} of {len(fast)} fast runners and on {sum(slow)} of {len(slow)} slow ones'
-    return share >= needed, f'{"passes" if share >= needed else "does not pass"}: {line}, weighed {float(share):.3f} where {float(needed):.3f} is needed'
+    is_met = share >= needed
+    return is_met, f'{"passes" if is_met else "does not pass"}: {line}, weighed {float(share):.3f} where {float(needed):.3f} is needed'
 
 
 def limit_of(name: str) -> int:
