@@ -28,6 +28,8 @@ export const desk = {
   },
   tray: {
     title: 'Sending decisions',
+    /** No screen of the web says this one: it is here for the iPhone app, whose word is held to it (SharedWordsTieTests.swift). */
+    titleMessages: 'Sending messages',
     sending: 'Sending…',
     // `retry` is when the next try is, as the log words it ("in under a minute", "in 4 minutes"), and null when it is now.
     retrying: (retry: string | null) => `Not sent yet. ${retry === null ? 'Trying again now.' : `Next try ${retry}.`}`,

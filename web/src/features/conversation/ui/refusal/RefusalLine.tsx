@@ -67,7 +67,7 @@ export function RefusalLine({ refusal, state, onWriteAgain }: Props) {
       </NotGone>
       <NextStep refusal={refusal} onWriteAgain={onWriteAgain} onOpenSheet={openSheet} onNearSheet={warm} />
       {isSheetOpen && Sheet !== undefined ? <Sheet onClose={() => setIsSheetOpen(false)} /> : null}
-      {isSheetOpen && Sheet === undefined && failures > 0 ? <LoadFailed failures={failures} onTryAgain={ask} waiting={null} /> : null}
+      {isSheetOpen && Sheet === undefined && failures > 0 ? <LoadFailed failures={failures} onTryAgain={ask} waiting={null} isPart /> : null}
     </div>
   )
 }

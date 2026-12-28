@@ -26,6 +26,7 @@ export const desk: Messages['desk'] = {
   },
   tray: {
     title: '送信中の決定',
+    titleMessages: '送信中のメッセージ',
     sending: '送信中…',
     retrying: (retry: string | null) => `まだ送れていません。${retry === null ? 'まもなく再送します。' : `次の再送は ${retry} です。`}`,
     sendAgain: '再送信',

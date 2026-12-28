@@ -128,7 +128,7 @@ describe('what the script every page loads holds', () => {
 
   it('names no icon but those of the frame: the drawings of the others come with the pages', () => {
     // The names of icons that these files write for something else.
-    const OTHER_THINGS = ['app/useMenuFold.ts: open', 'notifications/engine.ts: reply', 'notifications/present.ts: info', 'notifications/present.ts: reply', 'pages/org-pages/index.ts: history', 'shared/lib/trials.ts: joined']
+    const OTHER_THINGS = ['notifications/present.ts: info', 'pages/org-pages/index.ts: history', 'shared/Toasts.tsx: info', 'shared/lib/trials.ts: joined']
     const files = loaded.filter((file) => /\.tsx?$/.test(file) && !/^(api|i18n)\/|^icons\/names\.ts$/.test(file))
     const named = files.flatMap((file) => {
       const words = new Set([...readFileSync(join(SRC, file), 'utf8').matchAll(/['"]([a-z-]+)['"]/g)].map((found) => found[1] ?? ''))
