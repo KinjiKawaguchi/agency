@@ -124,7 +124,7 @@ describe('the screens of the client', () => {
 
   it('draw no icon of their own: the one inline SVG of a file is a chart, a graph or a picture that is not an icon', () => {
     // A ratchet: the files below draw an SVG of their own today (charts, graphs, an empty state's picture, the priority bars and the states of a task, which the set does not have, and the spinner, the tick that is drawn and the pointer of a moving picture, which move: an icon of the set is one still picture); a new file does not, and one that moves to an icon of the set leaves the list.
-    const KNOWN = ['pages/latency/ui/HourTrend.tsx', 'trends/TrendChart.tsx', 'pages/inbox/ui/InboxList.tsx', 'pages/org-chart/ui/tabs/tasks/icons.tsx', 'shared/ui/spinner.tsx', 'shared/ui/save-button.tsx', 'pages/settings/ui/look/ConfirmPicture.tsx', 'pages/settings/ui/notices/HowToAllow.tsx', 'pages/settings/ui/signers/ApprovingPicture.tsx', 'shared/lib/loading/LoadFailed.tsx']
+    const KNOWN = ['pages/latency/ui/HourTrend.tsx', 'trends/TrendChart.tsx', 'pages/inbox/ui/list/InboxList.tsx', 'pages/org-chart/ui/tabs/tasks/icons.tsx', 'shared/ui/spinner.tsx', 'shared/ui/save-button.tsx', 'pages/settings/ui/look/ConfirmPicture.tsx', 'pages/settings/ui/notices/HowToAllow.tsx', 'pages/settings/ui/signers/ApprovingPicture.tsx', 'shared/lib/loading/LoadFailed.tsx']
     const own = code.filter(({ file, text }) => !file.startsWith('icons/') && /<svg\b/.test(text)).map(({ file }) => file)
     expect(own.filter((file) => !KNOWN.includes(file))).toEqual([])
   })

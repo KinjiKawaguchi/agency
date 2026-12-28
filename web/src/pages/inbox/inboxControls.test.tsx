@@ -4,15 +4,15 @@ import type { OnDemand } from '@/shared/lib/loading'
 import { fetchInbox } from './index'
 
 // The files of the controls over the list (the search, the kinds, the filter and the order) come, or do not, when the test says so, and so does the browser's idle time.
-type Parts = typeof import('./ui/controls/InboxControls')
+type Parts = typeof import('./ui/list/controls/InboxControls')
 const held = vi.hoisted(() => ({ source: undefined as unknown, loads: [] as Array<{ arrive: () => void; fail: () => void }>, idle: new Map<number, () => void>() }))
 const source = () => held.source as OnDemand<Parts>
-vi.mock('./ui/controls/controls', () => ({ controls: { now: () => source().now(), load: () => source().load() } }))
+vi.mock('./ui/list/controls/controls', () => ({ controls: { now: () => source().now(), load: () => source().load() } }))
 
 let parts: Parts
 beforeAll(async () => {
   await fetchInbox()
-  parts = await import('./ui/controls/InboxControls')
+  parts = await import('./ui/list/controls/InboxControls')
 })
 
 beforeEach(async () => {

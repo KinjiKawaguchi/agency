@@ -6,7 +6,7 @@ import { showOthers } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { teamOf, withRequestFor } from '@/test/views'
 import { warmInbox } from '@/test/warmPages'
-import { filterTree } from './narrow/menus'
+import { filterTree } from './list/narrow/menus'
 
 beforeAll(() => Promise.all([warmInbox(), filterTree.load()]))
 

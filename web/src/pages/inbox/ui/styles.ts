@@ -3,7 +3,7 @@
 // The order is the order of the rules in the first stylesheet, so this is the first import of the page's entry.
 import '@/shared/sheet/sheet.css'
 import '@/recovery/recovery.css'
-import './item.css'
+import './request/item.css'
 import '@/shared/skeleton.css'
 import '@/shared/orgChip.css'
 import '@/shared/teamFailed.css'

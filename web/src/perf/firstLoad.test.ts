@@ -75,12 +75,12 @@ describe('what the inbox waits for before it is drawn', () => {
     const packages = new Set(files.filter((file) => /\.tsx?$/.test(file)).flatMap((file) => packagesOf(readFileSync(join(SRC, file), 'utf8'))))
     expect([...packages].filter((name) => name.startsWith('@base-ui/') || ['cn', 'class-variance-authority'].includes(name))).toEqual([])
     // The walk reaches the list, and reads packages.
-    expect(files).toContain('pages/inbox/ui/InboxList.tsx')
+    expect(files).toContain('pages/inbox/ui/list/InboxList.tsx')
     expect([...packages]).toContain('react')
   })
 
   it('does not hold the controls, nor what their two menus show', () => {
-    const after = ['pages/inbox/ui/controls/InboxControls.ts', 'pages/inbox/ui/controls/SearchAndKinds.tsx', 'pages/inbox/ui/narrow/Narrow.tsx', 'pages/inbox/ui/narrow/FilterTree.tsx', 'pages/inbox/ui/narrow/PickTree.tsx', 'pages/inbox/ui/narrow/SortChoice.tsx', 'pages/inbox/ui/narrow/pick.css', 'shared/ui/checkbox.tsx', 'shared/ui/radio-group.tsx']
+    const after = ['pages/inbox/ui/list/controls/InboxControls.ts', 'pages/inbox/ui/list/controls/SearchAndKinds.tsx', 'pages/inbox/ui/list/narrow/Narrow.tsx', 'pages/inbox/ui/list/narrow/FilterTree.tsx', 'pages/inbox/ui/list/narrow/PickTree.tsx', 'pages/inbox/ui/list/narrow/SortChoice.tsx', 'pages/inbox/ui/list/narrow/pick.css', 'shared/ui/checkbox.tsx', 'shared/ui/radio-group.tsx']
     expect(files.filter((file) => after.includes(file))).toEqual([])
   })
 })

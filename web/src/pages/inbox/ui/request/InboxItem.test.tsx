@@ -1,0 +1,279 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { sampleTeamView, type ThreadMessage } from '@/api/teamview'
+import { openMenu, showOthers } from '@/test/inboxMenus'
+import { renderApp } from '@/test/render'
+import { createTestNode } from '@/test/testDevice'
+import { withRequestFor } from '@/test/views'
+import { EMPTY_DRAFT } from '@/entities/draft'
+import { openItems } from '@/entities/request'
+import { teamOf } from '@/test/views'
+import { actionsOf } from '../decide/DecideBox'
+import { warmInbox } from '@/test/warmPages'
+import { filterTree } from '../list/narrow/menus'
+
+beforeAll(() => Promise.all([warmInbox(), filterTree.load()]))
+
+const PROPOSAL = 'Add a second frontend agent'
+const QUESTION = 'Which database should the app use in production?'
+const PENDING = 'Drop support for the old export format?'
+
+const messages = (count: number): ThreadMessage[] => Array.from({ length: count }, (_, index) => ({ from: 'lead', text: `Post ${index + 1}`, at: `2026-11-24T12:${String(index).padStart(2, '0')}:00Z` }))
+const withThread = (title: string, thread: ThreadMessage[]) => ({ ...sampleTeamView, requests: sampleTeamView.requests.map((request) => (request.title === title ? { ...request, thread } : request)) })
+const itemsOf = () => openItems([teamOf(sampleTeamView)])
+const itemFor = (title: string) => itemsOf().find((item) => item.request.title === title) as ReturnType<typeof itemsOf>[number]
+const postsOf = () => within(screen.getByRole('list', { name: 'The explanation and the replies, newest first' })).getAllByRole('listitem')
+
+describe('what the buttons of the box offer', () => {
+  it('has a decision need an option, and a comment need words, on a request that asks for a decision', () => {
+    const item = itemFor(PROPOSAL)
+    expect(actionsOf(item, EMPTY_DRAFT)).toEqual({ primary: 'decide', isPrimaryReady: false, hasComment: true, isCommentReady: false, keySends: 'comment' })
+    expect(actionsOf(item, { text: '', choice: 'approve' })).toMatchObject({ isPrimaryReady: true, isCommentReady: false, keySends: 'primary' })
+    expect(actionsOf(item, { text: ' words ', choice: null })).toMatchObject({ isPrimaryReady: false, isCommentReady: true, keySends: 'comment' })
+    // Words with an option picked: the key decides, as the main button does, with the words as a note.
+    expect(actionsOf(item, { text: 'words', choice: 'approve' })).toMatchObject({ keySends: 'primary' })
+  })
+
+  it('has a question replied to with an option or with words, and no button for a comment', () => {
+    const item = itemFor(QUESTION)
+    expect(actionsOf(item, EMPTY_DRAFT)).toEqual({ primary: 'reply', isPrimaryReady: false, hasComment: false, isCommentReady: false, keySends: 'primary' })
+    expect(actionsOf(item, { text: 'words', choice: null })).toMatchObject({ isPrimaryReady: true, keySends: 'primary' })
+    expect(actionsOf(item, { text: '', choice: sampleTeamView.requests.find((request) => request.title === QUESTION)?.options[0]?.key ?? null }).isPrimaryReady).toBe(true)
+  })
+
+  it('has a request with no options answered with words, and no button for a comment', () => {
+    const item = itemFor(PENDING)
+    expect(actionsOf(item, EMPTY_DRAFT)).toMatchObject({ primary: 'decide', isPrimaryReady: false, hasComment: false })
+    expect(actionsOf(item, { text: 'Drop it.', choice: null })).toMatchObject({ isPrimaryReady: true, keySends: 'primary' })
+  })
+})
+
+describe('a comment over the node’s limit', () => {
+  const LIMIT = 4000
+  const sendable = (text: string, choice: string | null) => {
+    const actions = actionsOf(itemFor(PROPOSAL), { text, choice })
+    return [actions.isPrimaryReady, actions.isCommentReady]
+  }
+
+  it('is sent at the limit and at its trimmed length, and held one over, with a decision or alone', () => {
+    expect(sendable('a'.repeat(LIMIT), 'approve')).toEqual([true, true])
+    expect(sendable(`  ${'a'.repeat(LIMIT)}\n`, 'approve')).toEqual([true, true])
+    expect(sendable('a'.repeat(LIMIT + 1), 'approve')).toEqual([false, false])
+    expect(sendable('a'.repeat(LIMIT + 1), null)).toEqual([false, false])
+  })
+
+  it('counts a character the way the node does, by Unicode scalar value: an emoji is one, so one more makes it over by one', () => {
+    expect(sendable('a'.repeat(LIMIT - 1) + '\u{1F44D}', 'approve')).toEqual([true, true])
+    expect(sendable('a'.repeat(LIMIT - 1) + '\u{1F44D}\u{1F44D}', 'approve')).toEqual([false, false])
+  })
+
+  it('says the limit and by how much only once the text is over, next to the box', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/desk' })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    const note = screen.getByRole('textbox', { name: /^Comment/ })
+    await user.click(note)
+    await user.paste('a'.repeat(LIMIT))
+    expect(screen.queryByText(/is over by/)).toBeNull()
+    expect(note).not.toHaveAttribute('aria-invalid', 'true')
+    await user.paste('\u{1F44D}')
+    const line = screen.getByText('A comment is at most 4,000 characters. It is over by 1.')
+    expect(line).toHaveAttribute('role', 'status')
+    expect(note).toHaveAttribute('aria-describedby', line.id)
+    expect(note).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('button', { name: 'Send a comment' })).toBeDisabled()
+    await user.paste('a'.repeat(1203))
+    expect(screen.getByText('A comment is at most 4,000 characters. It is over by 1,204.')).toBeInTheDocument()
+  })
+})
+
+describe('the open request', () => {
+  it('is its title, then the box to decide, then the posts', async () => {
+    renderApp({ path: '/desk' })
+    const title = await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    const box = screen.getByRole('group', { name: 'Options' })
+    const posts = screen.getByRole('list', { name: 'The explanation and the replies, newest first' })
+    expect(title.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(box.compareDocumentPosition(posts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('article')).toHaveTextContent('Needs a reply')
+  })
+
+  it('lists the posts newest first, with the first explanation last, and names a decision and the viewer’s own post', async () => {
+    const view = withThread(PROPOSAL, [
+      { from: 'lead', text: 'Older', at: '2026-11-24T12:00:00Z' },
+      { from: 'owner', by: 'alice', text: 'Mine', at: '2026-11-24T12:10:00Z' },
+      { from: 'owner', by: 'alice', text: '', choice: 'approve', at: '2026-11-24T12:20:00Z' },
+    ])
+    renderApp({ path: '/desk', node: createTestNode({ view }) })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    const posts = postsOf()
+    expect(posts).toHaveLength(4)
+    expect(posts[0]).toHaveTextContent(/^You\s*chose “Approve”/)
+    expect(posts[1]).toHaveTextContent(/^You.*Mine$/)
+    expect(posts[2]).toHaveTextContent(/^Lead.*Older$/)
+    expect(posts[3]).toHaveClass('is-first')
+    expect(posts[3]).toHaveTextContent('The web client epic is behind its forecast by four days.')
+  })
+
+  it('says "You" of a post whose `by` is the viewer’s account id, and of no other member’s, even one the runtime names the same', async () => {
+    // A post's `by` is an org member id; `from` is the runtime's name, which two members can share (a decider the team's people does not list is written as `owner`).
+    const view = withThread(PROPOSAL, [
+      { from: 'lead', text: 'The author', at: '2026-11-24T12:00:00Z' },
+      { from: 'owner', by: 'alice', text: 'By the account', at: '2026-11-24T12:10:00Z' },
+      { from: 'owner', by: 'bob', text: 'By another member under the same name', at: '2026-11-24T12:20:00Z' },
+      { from: 'lead', by: 'alice', text: 'By the account under another name', at: '2026-11-24T12:30:00Z' },
+    ])
+    renderApp({ path: '/desk', node: createTestNode({ view }) })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    const posts = postsOf()
+    expect(posts[0]).toHaveTextContent(/^You.*By the account under another name$/)
+    expect(posts[1]).toHaveTextContent(/^Alice.*By another member under the same name$/)
+    expect(posts[2]).toHaveTextContent(/^You.*By the account$/)
+    expect(posts[3]).toHaveTextContent(/^Lead.*The author$/)
+  })
+
+  it('names a post with no `by` by its author, even when the runtime’s name for it is the viewer’s own', async () => {
+    // The sample node names its viewer `owner`; a post the team runtime wrote under that name carries no member id.
+    const view = withThread(PROPOSAL, [
+      { from: 'owner', text: 'Written by the team runtime', at: '2026-11-24T12:10:00Z' },
+      { from: 'seat', by: 'alice', text: 'Answered for a seat', at: '2026-11-24T12:20:00Z' },
+    ])
+    renderApp({ path: '/desk', node: createTestNode({ view }) })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    const posts = postsOf()
+    expect(posts[0]).toHaveTextContent(/^You.*Answered for a seat$/)
+    expect(posts[1]).toHaveTextContent(/^Alice.*Written by the team runtime$/)
+  })
+
+  it('shows the six newest posts, folds the older ones behind a button, and has a jump to the first explanation', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/desk', node: createTestNode({ view: withThread(PROPOSAL, messages(9)) }) })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    const texts = () => postsOf().filter((post) => post.querySelector('.inbox-post-text') !== null && !post.classList.contains('is-first')).map((post) => post.querySelector('.inbox-post-text')?.textContent)
+    expect(texts()).toEqual(['Post 9', 'Post 8', 'Post 7', 'Post 6', 'Post 5', 'Post 4'])
+    expect(screen.getByRole('button', { name: 'To the first explanation ↓' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Show 3 older' }))
+    expect(texts()).toHaveLength(9)
+    await user.click(screen.getByRole('button', { name: 'Fold the older posts' }))
+    expect(texts()).toHaveLength(6)
+  })
+
+  it('has no fold and no jump for a short thread', async () => {
+    renderApp({ path: '/desk', node: createTestNode({ view: withThread(PROPOSAL, messages(6)) }) })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    expect(screen.queryByRole('button', { name: /older|first explanation/ })).not.toBeInTheDocument()
+  })
+
+  it('sends only a comment from the button for it, with what was picked left out, and keeps the pick', async () => {
+    const user = userEvent.setup()
+    const { node } = renderApp({ path: '/desk' })
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Not before December.')
+    await user.click(screen.getByRole('button', { name: 'Send a comment' }))
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    expect(node.decisions()[0]).toMatchObject({ text: 'Not before December.' })
+    expect(node.decisions()[0]).not.toHaveProperty('choice')
+  })
+
+  it('sends words alone from the keyboard as the button that names the key does: a comment, never a decision', async () => {
+    const user = userEvent.setup()
+    const { node } = renderApp({ path: '/desk' })
+    await user.type(await screen.findByRole('textbox', { name: /^Comment/ }), 'Words only.')
+    expect(screen.getByRole('button', { name: 'Send a comment' })).toHaveAttribute('title', expect.stringMatching(/^Send a comment \((⌘|Ctrl) Enter\)$/))
+    expect(screen.getByRole('button', { name: 'Decide' })).not.toHaveAttribute('title')
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    expect(node.decisions()[0]).toMatchObject({ text: 'Words only.' })
+    expect(node.decisions()[0]).not.toHaveProperty('choice')
+  })
+
+  it('decides from the keyboard once an option is picked, as the button that then names the key does', async () => {
+    const user = userEvent.setup()
+    const { node } = renderApp({ path: '/desk' })
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'With a note.')
+    expect(screen.getByRole('button', { name: /^Decide with/ })).toHaveAttribute('title', expect.stringMatching(/^Decide with .* \((⌘|Ctrl) Enter\)$/))
+    expect(screen.getByRole('button', { name: 'Send a comment' })).not.toHaveAttribute('title')
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    expect(node.decisions()[0]).toMatchObject({ choice: 'approve', text: 'With a note.' })
+  })
+
+  it('sends nothing from the keyboard while the words have a problem, or while an IME composition is open', async () => {
+    const user = userEvent.setup()
+    const { node } = renderApp({ path: '/desk' })
+    const field = await screen.findByRole('textbox', { name: /^Comment/ })
+    await user.click(field)
+    await user.paste('x'.repeat(4001))
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await user.clear(field)
+    await user.type(field, 'かんじ')
+    // An Enter that confirms a conversion, with Cmd held: the browser marks it as part of the composition.
+    fireEvent.keyDown(field, { key: 'Enter', metaKey: true, isComposing: true })
+    fireEvent.keyDown(field, { key: 'Enter', metaKey: true, keyCode: 229 })
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(node.decisions()).toEqual([])
+  })
+
+  it('has the team’s tag narrow the inbox to the team, and take it off again', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/desk', moreOrgs: true })
+    const tag = await screen.findByRole('button', { name: /Acme \/ App/ })
+    expect(tag).toHaveAttribute('aria-pressed', 'false')
+    await user.click(tag)
+    expect(tag).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Remove Acme / App' })).toBeInTheDocument()
+    await user.click(tag)
+    expect(screen.queryByRole('button', { name: 'Remove Acme / App' })).not.toBeInTheDocument()
+  })
+
+  it('takes the org off a condition and puts the team in its place, so that the team’s tag narrows to the team', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/desk', moreOrgs: true })
+    await waitFor(() => expect(screen.queryAllByRole('option').length).toBeGreaterThan(1))
+    await user.click(openMenu('Filter').getByRole('checkbox', { name: 'Acme' }))
+    expect(screen.getByRole('button', { name: 'Remove Acme' })).toBeInTheDocument()
+    await user.click(screen.getByTitle('Show only this team’s requests'))
+    expect(screen.queryByRole('button', { name: 'Remove Acme' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove Acme / App' })).toBeInTheDocument()
+  })
+
+  it('gives each post a key of its own when one person posts twice in the same second', async () => {
+    const errors: string[] = []
+    const spy = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => void errors.push(String(args[0])))
+    renderApp({ path: '/desk', node: createTestNode({ view: withThread(PROPOSAL, [{ from: 'lead', text: 'One', at: '2026-11-24T12:00:00Z' }, { from: 'lead', text: 'Two', at: '2026-11-24T12:00:00Z' }]) }) })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    expect(screen.getByText('One')).toBeInTheDocument()
+    expect(screen.getByText('Two')).toBeInTheDocument()
+    expect(errors.filter((message) => message.includes('same key'))).toEqual([])
+    spy.mockRestore()
+  })
+
+  it('says it waits for another member, with no box to decide, when it is not the viewer’s', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/desk', view: withRequestFor('frontend') })
+    await showOthers()
+    await user.click(await screen.findByRole('option', { name: /nightly export include archived projects/ }))
+    expect(screen.getByRole('article')).toHaveTextContent('Waiting for Frontend’s reply. You can read it, but not answer it.')
+    expect(within(screen.getByRole('article')).queryByRole('textbox')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('article')).queryByRole('group')).not.toBeInTheDocument()
+  })
+})
+
+describe('a change that waits for the root key’s signature, opened', () => {
+  it('shows the command that signs it, which can be copied', async () => {
+    const user = userEvent.setup()
+    const written: string[] = []
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => void written.push(text) }, configurable: true })
+    renderApp({ path: '/desk', node: createTestNode({ rootChanges: [{ id: 'c1', org: 'acme', kind: 'addMember', member: 'carol', label: 'Carol', what: 'add member carol (Carol)', receivedAt: '2026-11-24T10:00:00Z' }] }) })
+    await user.click(await screen.findByRole('button', { name: /Add member Carol/ }))
+    const detail = screen.getByRole('article')
+    expect(within(detail).getByRole('heading', { level: 2 })).toHaveTextContent('Add member Carol (carol)')
+    expect(detail).toHaveTextContent('Needs a signature')
+    expect(detail).toHaveTextContent('To sign them together, run this on the root key’s node:')
+    await user.click(within(detail).getByRole('button', { name: 'Copy' }))
+    expect(written).toEqual(['agency root-sign'])
+    expect(await within(detail).findByText('Copied.')).toBeInTheDocument()
+    Reflect.deleteProperty(navigator, 'clipboard')
+  })
+})
