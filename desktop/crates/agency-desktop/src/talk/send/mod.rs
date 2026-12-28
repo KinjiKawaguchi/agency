@@ -2,7 +2,10 @@
 //! message once, posts the signed bytes, and says in the app's own words what became of it. The steps are the state
 //! machine's (`desktop-talk`'s `Sending`); this draws them and runs the two that wait, the key's answer and the node's,
 //! off the window's thread.
+#[cfg(feature = "capture-fixtures")]
+mod capture;
 mod drafts;
+mod ended;
 mod flow;
 mod lines;
 mod signing;
@@ -17,7 +20,7 @@ pub(super) mod voice_tests;
 use agency_proto::Id;
 use desktop_client::talk::Entry;
 use desktop_components::Prose;
-use desktop_decide::MessageTarget;
+use desktop_decide::{Listing, MessageTarget};
 use desktop_talk::{
     CustodyNote, Draft, Failure, MOST_CHARACTERS, Place, Sending, SentMessages, Unposted,
 };
@@ -34,7 +37,7 @@ pub use signing::{PostMessage, TalkReady, TalkSigning};
 pub use voice::Speech;
 
 use crate::inbox::SignInGone;
-use crate::pair::{AddThisApp, SigningLost};
+use crate::pair::{AddThisApp, SigningLost, SignsFor};
 
 /// From this many characters on, the box says how many it holds of the most a message may.
 const COUNT_FROM: usize = 3_600;
@@ -78,6 +81,10 @@ pub struct ComposerView {
     /// The device whose key the send under way was given to, which may not be the one the box signs with by the time of the
     /// answer; none before the first send.
     signing_device: Option<Id>,
+    /// Whether the box's org lists that device, in the node's list read for the key the box signs with now; none before one is read.
+    is_signer_listed: Option<bool>,
+    /// Whether the reason of a message that cannot be sent again is open.
+    is_why_open: bool,
     /// The words of the send under way, as they were when it began: what leaves the field when the node takes it.
     sent_words: String,
     sources: Sources,
@@ -142,6 +149,8 @@ impl ComposerView {
             sent: SentMessages::new(),
             started: 0,
             signing_device: None,
+            is_signer_listed: None,
+            is_why_open: false,
             sent_words: String::new(),
             sources: parts.sources,
             task: None,
@@ -152,19 +161,38 @@ impl ComposerView {
     }
 
     /// What the box signs and posts with from now on. The words in the field stay. With a key, a send that failed for good is
-    /// over: what stopped it is mended, and the next press is a new message. A message the node may have is still sent again
-    /// as it was signed.
+    /// over: what stopped it is mended, and the next press is a new message. What the key of another device was asked to sign is
+    /// not waited for. A message the node may have is still sent again as it was signed, where `may_send_again` says so.
     pub(in crate::talk) fn set_signing(
         &mut self,
         signing: TalkSigning,
         post: PostMessage,
         cx: &mut Context<Self>,
     ) {
-        if matches!(signing, TalkSigning::Ready(_)) && !self.sending.can_retry() {
-            self.sending = self.sending.write_again().0;
+        if let TalkSigning::Ready(ready) = &signing {
+            if self.signing_device.as_ref() != Some(&ready.signer.device) {
+                self.stop_asking();
+            }
+            if !self.sending.can_retry() {
+                self.sending = self.sending.write_again().0;
+            }
         }
         self.signing = signing;
+        self.is_signer_listed = None;
         self.post = post;
+        cx.notify();
+    }
+
+    /// The node's list, read for the key that the box signs with: whether the box's org lists the key that signed the last send.
+    pub(in crate::talk) fn resend_where_listed(
+        &mut self,
+        listing: &Listing,
+        cx: &mut Context<Self>,
+    ) {
+        self.is_signer_listed = self
+            .signing_device
+            .as_ref()
+            .map(|device| SignsFor::Only(listing.orgs_with(device)).includes(&self.place.org));
         cx.notify();
     }
 
@@ -185,6 +213,24 @@ impl ComposerView {
             self.sent = awaiting;
             cx.notify();
         }
+    }
+
+    /// What the box signs with now.
+    #[cfg(test)]
+    pub(crate) fn signing(&self) -> &TalkSigning {
+        &self.signing
+    }
+
+    /// Whether the box's org lists the key that signed the last send, as far as a list was read.
+    #[cfg(test)]
+    pub(crate) fn is_signer_listed(&self) -> Option<bool> {
+        self.is_signer_listed
+    }
+
+    /// Whether the box says why its last send did not go.
+    #[cfg(test)]
+    pub(crate) fn has_failure(&self) -> bool {
+        self.sending.failure().is_some()
     }
 
     #[cfg(test)]
@@ -252,7 +298,11 @@ impl Render for ComposerView {
                         )),
                 )
             })
-            .children(self.failure_note(window))
+            .children(if self.is_ended() {
+                Some(self.ended_note(cx))
+            } else {
+                self.failure_note(window)
+            })
             .child(self.buttons(refusal.is_none(), cx))
     }
 }
@@ -271,8 +321,8 @@ impl ComposerView {
         )
     }
 
-    /// What can be pressed now: nothing while the key or the node is asked; to send again or to write again after a
-    /// failure, and to open the page for this app where the org does not list it; to send otherwise, when there is a key to sign with and words that can be sent.
+    /// What can be pressed now: nothing while the key or the node is asked; to write again alone where the message cannot be sent
+    /// again as it was signed; to send again or to write again after another failure, and to open the page for this app where the org does not list it; to send otherwise, when there is a key to sign with and words that can be sent.
     fn buttons(&self, can_send: bool, cx: &mut Context<Self>) -> gpui::Div {
         let words = self.words;
         let row = div().flex().gap_2();
@@ -288,7 +338,7 @@ impl ComposerView {
                             .text_color(cx.theme().muted_foreground)
                             .child(Prose::new(words.pairing_entry_talk())),
                     )
-                    .child(self.add_button(None, cx));
+                    .child(self.add_button(cx));
             }
             return row.child(
                 div()
@@ -297,6 +347,9 @@ impl ComposerView {
                     .child(Prose::new(words.composer_no_key())),
             );
         };
+        if self.is_ended() {
+            return row.child(self.write_again_button(cx).primary());
+        }
         if self.sending.can_retry() {
             return row
                 .child(
@@ -313,10 +366,7 @@ impl ComposerView {
         if let Some(failure) = self.sending.failure() {
             let offers_page = *failure == Failure::Unposted(Unposted::DeviceNotAccepted);
             return row
-                .when(offers_page, |el| {
-                    let refused_by = self.target.as_ref().map(|target| target.org.clone());
-                    el.child(self.add_button(refused_by, cx))
-                })
+                .when(offers_page, |el| el.child(self.add_button(cx)))
                 .child(self.write_again_button(cx));
         }
         let is_busy = self.sending.is_signing() || self.sending.is_posting();
@@ -335,8 +385,9 @@ impl ComposerView {
         )
     }
 
-    /// Opens the page where this app asks to be added, for the org that did not take its device when there is one.
-    fn add_button(&self, refused_by: Option<Id>, cx: &mut Context<Self>) -> Button {
+    /// Opens the page where this app asks to be added, for the org of the conversation.
+    fn add_button(&self, cx: &mut Context<Self>) -> Button {
+        let refused_by = self.target.as_ref().map(|target| target.org.clone());
         Button::new("composer-add")
             .debug_selector(|| "composer-add".into())
             .primary()

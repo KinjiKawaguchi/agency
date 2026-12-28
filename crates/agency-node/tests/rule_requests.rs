@@ -56,11 +56,19 @@ fn described_now(runtime: &Runtime) -> u32 {
 }
 
 fn script(runtime: &Runtime, outcome: Result<String, NodeWriteError>) {
-    runtime.lock().unwrap().node_writes.outcomes.push_back(outcome);
+    runtime
+        .lock()
+        .unwrap()
+        .node_writes
+        .outcomes
+        .push_back(outcome);
 }
 
 fn record(alice: &Running) -> Value {
-    serde_json::from_str(&std::fs::read_to_string(alice.data_dir().join("rule-breakings.json")).unwrap()).unwrap()
+    serde_json::from_str(
+        &std::fs::read_to_string(alice.data_dir().join("rule-breakings.json")).unwrap(),
+    )
+    .unwrap()
 }
 
 fn request_step(alice: &Running) -> Value {
@@ -86,13 +94,21 @@ async fn a_due_request_is_described_right_before_it_is_asked_and_filed_from_rule
     let NodeWriteSent::Ask(ask) = &made[0].sent else {
         panic!("{made:?}");
     };
-    assert_eq!(ask.to.as_deref(), Some("owner"), "asked of the account by its runtime name");
+    assert_eq!(
+        ask.to.as_deref(),
+        Some("owner"),
+        "asked of the account by its runtime name"
+    );
     assert_eq!(described_now(&runtime), 1, "described afresh for the call");
     assert_eq!(request_step(&alice), json!({ "step": "done" }));
     assert_eq!(record(&alice)["requests"][0]["id"], "n-1");
     // Filed: another read neither describes nor asks again.
     later(&alice, 300);
-    runtime.lock().unwrap().requests.push(("n-1".into(), "Filed".into()));
+    runtime
+        .lock()
+        .unwrap()
+        .requests
+        .push(("n-1".into(), "Filed".into()));
     alice.read_plugins().await;
     assert_eq!((calls(&runtime).len(), described_now(&runtime)), (1, 1));
 }
@@ -103,8 +119,15 @@ async fn a_runtime_that_cannot_be_described_now_is_not_called_and_the_request_wa
     runtime.lock().unwrap().node_writes.description = Some(Err(error(503)));
     alice.read_plugins().await;
     assert_eq!(described_now(&runtime), 1);
-    assert!(calls(&runtime).is_empty(), "no call after a failed describe");
-    assert_eq!(request_step(&alice), json!({ "step": "waiting" }), "nothing claimed");
+    assert!(
+        calls(&runtime).is_empty(),
+        "no call after a failed describe"
+    );
+    assert_eq!(
+        request_step(&alice),
+        json!({ "step": "waiting" }),
+        "nothing claimed"
+    );
     runtime.lock().unwrap().node_writes.description = Some(Ok(description(true)));
     later(&alice, 300);
     alice.read_plugins().await;
@@ -130,7 +153,10 @@ async fn a_resend_that_did_not_run_keeps_the_key_words_and_first_call_of_the_att
     alice.read_plugins().await;
     let sent = keys(&runtime);
     assert_eq!(sent.len(), 3, "{sent:?}");
-    assert!(sent.iter().all(|key| key == &sent[0] && key.is_some()), "{sent:?}");
+    assert!(
+        sent.iter().all(|key| key == &sent[0] && key.is_some()),
+        "{sent:?}"
+    );
     assert_eq!(request_step(&alice), json!({ "step": "done" }));
     assert_eq!(described_now(&runtime), 3, "described before each call");
 }
@@ -144,14 +170,21 @@ async fn a_429_draws_a_new_key_for_the_next_call() {
     alice.read_plugins().await;
     let sent = keys(&runtime);
     assert_eq!(sent.len(), 2, "{sent:?}");
-    assert!(sent[0].is_some() && sent[1].is_some() && sent[0] != sent[1], "{sent:?}");
+    assert!(
+        sent[0].is_some() && sent[1].is_some() && sent[0] != sent[1],
+        "{sent:?}"
+    );
 }
 
 #[tokio::test]
 async fn a_filed_request_whose_rule_is_kept_again_is_closed_from_rules_with_the_note() {
     let (alice, dir, runtime) = asking(true).await;
     alice.read_plugins().await;
-    runtime.lock().unwrap().requests.push(("n-1".into(), "Filed".into()));
+    runtime
+        .lock()
+        .unwrap()
+        .requests
+        .push(("n-1".into(), "Filed".into()));
     let kept = json!({ "parts": [{ "type": "text", "text": "read" }], "measures": [{ "id": "critical", "value": "0" }] });
     std::fs::write(dir.path().join("answer.json"), kept.to_string()).unwrap();
     later(&alice, 300);
@@ -171,10 +204,18 @@ async fn a_filed_request_whose_rule_is_kept_again_is_closed_from_rules_with_the_
 #[tokio::test]
 async fn a_team_with_a_participant_named_rules_is_not_asked_and_the_request_waits() {
     let (alice, _dir, runtime) = asking(true).await;
-    runtime.lock().unwrap().people.push(common::talk::agent(FROM));
+    runtime
+        .lock()
+        .unwrap()
+        .people
+        .push(common::talk::agent(FROM));
     alice.read_plugins().await;
     assert!(calls(&runtime).is_empty(), "{:?}", calls(&runtime));
-    assert_eq!(request_step(&alice), json!({ "step": "waiting" }), "nothing claimed");
+    assert_eq!(
+        request_step(&alice),
+        json!({ "step": "waiting" }),
+        "nothing claimed"
+    );
     runtime.lock().unwrap().people.clear();
     later(&alice, 300);
     alice.read_plugins().await;
@@ -218,7 +259,11 @@ async fn a_runtime_that_does_not_list_both_ask_and_close_is_never_asked() {
         runtime.lock().unwrap().node_writes.description = Some(Ok(lacking));
         alice.read_plugins().await;
         assert!(calls(&runtime).is_empty(), "{ops:?}: {:?}", calls(&runtime));
-        assert_ne!(request_step(&alice), json!({ "step": "waiting" }), "{ops:?}: given up");
+        assert_ne!(
+            request_step(&alice),
+            json!({ "step": "waiting" }),
+            "{ops:?}: given up"
+        );
         later(&alice, 300);
         alice.read_plugins().await;
         assert!(calls(&runtime).is_empty(), "{ops:?}");
@@ -234,13 +279,17 @@ async fn an_org_that_gives_the_name_rules_to_anyone_is_not_asked() {
     type Give = fn(&mut Value);
     let cases: [(&str, Give); 5] = [
         ("a member's account", |body| {
-            let people = body["people"].as_array_mut().expect("the definition's people");
+            let people = body["people"]
+                .as_array_mut()
+                .expect("the definition's people");
             let mut named = people[0].clone();
             named["account"] = json!(FROM);
             people.push(named);
         }),
         ("a member's id", |body| {
-            let people = body["people"].as_array_mut().expect("the definition's people");
+            let people = body["people"]
+                .as_array_mut()
+                .expect("the definition's people");
             let mut named = people[0].clone();
             named["id"] = json!(FROM);
             people.push(named);
@@ -262,14 +311,22 @@ async fn an_org_that_gives_the_name_rules_to_anyone_is_not_asked() {
     for (case, give) in cases {
         let (alice, _dir, runtime) = asking(true).await;
         let path = alice.data_dir().join("orgs/acme.json");
-        let mut definition: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let mut definition: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         give(&mut definition["body"]);
         std::fs::write(&path, definition.to_string()).unwrap();
         let loaded = alice.node.store().load_org_shared(&common::id("acme"));
-        assert!(matches!(loaded, Ok(Some(_))), "{case}: the definition loads");
+        assert!(
+            matches!(loaded, Ok(Some(_))),
+            "{case}: the definition loads"
+        );
         alice.read_plugins().await;
         assert!(calls(&runtime).is_empty(), "{case}: {:?}", calls(&runtime));
-        assert_ne!(request_step(&alice), json!({ "step": "waiting" }), "{case}: given up");
+        assert_ne!(
+            request_step(&alice),
+            json!({ "step": "waiting" }),
+            "{case}: given up"
+        );
     }
 }
 
@@ -288,14 +345,22 @@ async fn a_filed_request_and_one_given_up_are_logged() {
     let (alice, _dir, _runtime) = asking(true).await;
     alice.read_plugins().await;
     let lines = request_lines(&alice);
-    assert!(lines.iter().any(|line| line.contains(": request filed")), "{lines:?}");
+    assert!(
+        lines.iter().any(|line| line.contains(": request filed")),
+        "{lines:?}"
+    );
     let (bob, _dir, runtime) = asking(true).await;
     let mut lacking = description(true);
     lacking.ops = vec!["describe".into(), "ask".into()];
     runtime.lock().unwrap().node_writes.description = Some(Ok(lacking));
     bob.read_plugins().await;
     let lines = request_lines(&bob);
-    assert!(lines.iter().any(|line| line.contains(": request refused: 404")), "{lines:?}");
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains(": request refused: 404")),
+        "{lines:?}"
+    );
 }
 
 /// A request's words name the unit by its label in the org's definition, not by its id.
@@ -345,9 +410,17 @@ async fn a_resend_to_a_runtime_that_no_longer_lists_write_id_is_not_made_and_is_
     later(&alice, 16 * 60);
     alice.read_plugins().await;
     assert_eq!(calls(&runtime).len(), 1, "{:?}", calls(&runtime));
-    assert_ne!(request_step(&alice)["step"], "claimed", "{}", request_step(&alice));
+    assert_ne!(
+        request_step(&alice)["step"],
+        "claimed",
+        "{}",
+        request_step(&alice)
+    );
     let lines = request_lines(&alice);
-    assert!(lines.iter().any(|line| line.contains(": request lost")), "{lines:?}");
+    assert!(
+        lines.iter().any(|line| line.contains(": request lost")),
+        "{lines:?}"
+    );
 }
 
 /// A claimed request whose runtime can no longer be asked ends with its claim: it is not left claimed, which would
@@ -364,7 +437,12 @@ async fn a_claimed_request_whose_runtime_can_no_longer_be_asked_ends() {
     later(&alice, 16 * 60);
     alice.read_plugins().await;
     assert_eq!(calls(&runtime).len(), 1);
-    assert_ne!(request_step(&alice)["step"], "claimed", "{}", request_step(&alice));
+    assert_ne!(
+        request_step(&alice)["step"],
+        "claimed",
+        "{}",
+        request_step(&alice)
+    );
 }
 
 /// A request is the reader's when its `to` is their runtime name in the team (`viewer`): an owner the team also maps in
@@ -402,10 +480,15 @@ async fn an_attachment_that_names_request_is_taken_only_where_the_runtime_lists_
     let mut lacking = description(true);
     lacking.ops = vec!["describe".into(), "ask".into()];
     runtime.lock().unwrap().node_writes.description = Some(Ok(lacking));
-    let (status, answer) = common::plugins::owner(&alice, reqwest::Method::PUT, ATTACHED, Some(body.clone())).await;
+    let (status, answer) =
+        common::plugins::owner(&alice, reqwest::Method::PUT, ATTACHED, Some(body.clone())).await;
     assert_eq!(status, 400, "{answer}");
-    assert!(answer.to_string().contains("does not list ask and close"), "{answer}");
+    assert!(
+        answer.to_string().contains("does not list ask and close"),
+        "{answer}"
+    );
     runtime.lock().unwrap().node_writes.description = Some(Ok(description(true)));
-    let (status, answer) = common::plugins::owner(&alice, reqwest::Method::PUT, ATTACHED, Some(body)).await;
+    let (status, answer) =
+        common::plugins::owner(&alice, reqwest::Method::PUT, ATTACHED, Some(body)).await;
     assert_eq!(status, 200, "{answer}");
 }

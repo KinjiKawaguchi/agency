@@ -2,7 +2,7 @@ import AgencyAPI
 import Foundation
 
 // What an agent's timeline says on a screen: the plan as rows, with the times worked out against the time of the answer (the node's clock, never this
-// device's), as the web works it out (`web/src/timeline/shownPlan.ts`). Words are not chosen here.
+// device's). Words are not chosen here.
 
 /// What a step is drawn as: its state, and a step being done that the node finds unchanged.
 public enum ShownKind: Equatable, Sendable {

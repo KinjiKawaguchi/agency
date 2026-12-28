@@ -122,6 +122,33 @@ fn a_listed_request_gets_its_kept_decision_back_in_its_box() {
     assert!(none.is_empty());
 }
 
+/// The person gave the kept decision up, and its file is still there: neither this inbox nor the next one of the account takes it back.
+#[test]
+fn a_decision_given_up_takes_no_box_again() {
+    let inbox = inbox_read(Ok(json!({"entries": []})));
+    let data = inbox.data().unwrap();
+    let key = key_of(&inbox);
+    let kept = document("2026-01-09T00:00:00Z", "r-1");
+    let restored = Decisions::default().restored(std::slice::from_ref(&kept), data);
+    let (open, given_up) = restored.giving_up(&key);
+    assert_eq!(given_up.as_ref(), Some(&kept.body.id));
+    assert_eq!(open.given_up(), std::slice::from_ref(&kept.body.id));
+    assert!(matches!(stage(&open, &key), Some(Stage::Reviewing { .. })));
+    let (same, none) = open.giving_up(&key);
+    assert_eq!(none, None, "nothing is kept any more");
+    assert_eq!(same.given_up().len(), 1);
+    for decisions in [open.after_read(data), open.unresolved()] {
+        let read = decisions.restored(std::slice::from_ref(&kept), data);
+        assert!(!matches!(stage(&read, &key), Some(Stage::Kept(_))));
+    }
+    // Another envelope for the same request is not the one given up.
+    let mut body = serde_json::to_value(&kept).unwrap();
+    body["body"]["id"] = "f".repeat(32).into();
+    let another: Signed<Envelope> = serde_json::from_value(body).unwrap();
+    let read = open.restored(std::slice::from_ref(&another), data);
+    assert_eq!(stage(&read, &key), Some(&Stage::Kept(another)));
+}
+
 /// Another process of the app, or a read that could not open the folder at first: the box was opened before the
 /// envelope on disk was seen.
 #[test]

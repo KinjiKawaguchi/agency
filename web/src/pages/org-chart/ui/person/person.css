@@ -1,0 +1,37 @@
+/* The page of a person or an agent: who they are, then its parts one under the other (shared/part.css), told apart by space. */
+.person-page { display: flex; flex-direction: column; gap: var(--space-32); min-width: 0; }
+.person-page > .unit-back { margin-bottom: calc(var(--space-24) * -1); }
+.person-page p { margin: 0; overflow-wrap: anywhere; }
+
+.person-head { display: flex; gap: var(--space-16); align-items: flex-start; }
+.person-head-text { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; }
+.person-head h2 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-12); font-size: var(--text-heading); line-height: var(--leading-heading); overflow-wrap: anywhere; }
+.person-head p { font-size: var(--text-body); }
+.person-talk { flex: none; }
+
+.person-sub { margin: 0; color: var(--ink-2); font-size: var(--text-support); font-weight: var(--weight-strong); line-height: var(--leading-row); }
+.person-recent { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.person-feed { margin: 0; padding: 0; list-style: none; }
+.person-event { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-8) 0; font-size: var(--text-body); }
+.person-event-time { flex: none; width: 4.5em; font-size: var(--text-note); font-variant-numeric: tabular-nums; }
+.person-event-body { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.person-event-text { display: block; color: var(--ink-2); font-size: var(--text-support); }
+.person-event-team { margin-right: var(--space-8); padding: 0 var(--space-8); border-radius: var(--radius-control); background: var(--hover); color: var(--ink-2); font-size: var(--text-note); }
+.person-unread { font-size: var(--text-support); }
+.person-live { display: inline-flex; align-items: center; gap: var(--space-8); color: var(--ok); font-size: var(--text-support); font-weight: var(--weight-heading); }
+.person-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: person-live 1.6s ease-in-out infinite; }
+@keyframes person-live { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .person-live i { animation: none; } }
+
+.person-rows { margin: 0; padding: 0; list-style: none; }
+.person-row { display: flex; align-items: center; gap: var(--space-12); min-height: 44px; font-size: var(--text-body); }
+.person-row > .icon { flex: none; width: 20px; height: 20px; color: var(--ink-2); }
+.person-row > span { overflow-wrap: anywhere; }
+.person-row > .muted { flex: none; margin-left: auto; font-size: var(--text-support); }
+.person-row-main { min-width: 0; }
+.person-link { text-decoration: underline; text-underline-offset: 3px; }
+
+.person-held-group { display: flex; flex-direction: column; gap: var(--space-4); }
+.person-held-group h4 { margin: 0; color: var(--ink-2); font-size: var(--text-support); font-weight: var(--weight-strong); line-height: var(--leading-row); }
+.person-held-task { flex: 1 1 auto; min-width: 0; padding: var(--space-8) 0; color: inherit; overflow-wrap: anywhere; }
+.person-held-task:hover { text-decoration: underline; text-underline-offset: 3px; }

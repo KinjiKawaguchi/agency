@@ -20,8 +20,8 @@ class NoticeWordsTest {
     }
 
     @Test fun aDeviceNamesItselfOrNothing() {
-        assertEquals("ブラウザやアプリ「Pixel」が追加を待っています", ja.title(Notice.Device("t", "Pixel")))
-        assertEquals("ブラウザやアプリが追加を待っています", ja.title(Notice.Device("t", null)))
+        assertEquals("ブラウザやアプリ「Pixel」が登録を待っています", ja.title(Notice.Device("t", "Pixel")))
+        assertEquals("ブラウザやアプリが登録を待っています", ja.title(Notice.Device("t", null)))
         assertEquals("Device “Pixel” is waiting to be added", en.title(Notice.Device("t", "Pixel")))
         assertEquals("A device is waiting to be added", en.title(Notice.Device("t", null)))
     }

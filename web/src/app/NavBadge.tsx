@@ -1,5 +1,5 @@
 import { SidebarMenuBadge } from '../shared/ui/sidebar'
-import { shownCount, type NavCount } from './navCount'
+import { shownCount, type NavCount } from '../shared/lib/navCount'
 
 /**
  * The count an entry carries, over the entry's end, so that a badge coming or going shifts nothing: a placeholder of one digit while it is asked (never a 0), the number when it is

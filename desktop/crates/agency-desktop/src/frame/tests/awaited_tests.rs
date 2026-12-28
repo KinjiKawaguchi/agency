@@ -30,7 +30,7 @@ fn alice() -> Id {
     Id::parse("alice").unwrap()
 }
 
-fn device_of(turn: usize) -> Id {
+pub(super) fn device_of(turn: usize) -> Id {
     key_of(turn).1.device_id()
 }
 
@@ -43,21 +43,39 @@ struct Account {
     removed: Vec<usize>,
     /// The org of each message that was posted, and whether it lists the device that signed it.
     posted: Vec<(String, bool)>,
+    /// The org whose team takes no device's message, whatever the list says.
+    refusing: Option<&'static str>,
+    /// The list is not given.
+    is_list_hidden: bool,
+    /// The answer to a message that was posted does not come back.
+    is_post_unanswered: bool,
 }
 
 #[derive(Clone, Default)]
-struct Node(Arc<Mutex<Account>>);
+pub(super) struct Node(Arc<Mutex<Account>>);
 
 impl Node {
-    fn list(&self, org: &'static str, turns: &[usize]) {
+    pub(super) fn list(&self, org: &'static str, turns: &[usize]) {
         self.0.lock().unwrap().listed.insert(org, turns.to_vec());
     }
 
-    fn remove(&self, turn: usize) {
+    pub(super) fn remove(&self, turn: usize) {
         self.0.lock().unwrap().removed.push(turn);
     }
 
-    fn posted(&self) -> Vec<(String, bool)> {
+    pub(super) fn refuse_posts_to(&self, org: &'static str) {
+        self.0.lock().unwrap().refusing = Some(org);
+    }
+
+    pub(super) fn hide_the_list(&self, is_hidden: bool) {
+        self.0.lock().unwrap().is_list_hidden = is_hidden;
+    }
+
+    pub(super) fn leave_posts_unanswered(&self, is_unanswered: bool) {
+        self.0.lock().unwrap().is_post_unanswered = is_unanswered;
+    }
+
+    pub(super) fn posted(&self) -> Vec<(String, bool)> {
         self.0.lock().unwrap().posted.clone()
     }
 }
@@ -94,6 +112,9 @@ impl DeviceNode for SignedIn {
 
     fn devices(&mut self) -> Result<Listing, NodeFailure> {
         let account = self.node.0.lock().unwrap();
+        if account.is_list_hidden {
+            return Err(NodeFailure::Unreachable);
+        }
         let orgs = account
             .listed
             .iter()
@@ -122,10 +143,14 @@ impl Posts for SignedIn {
                         .message;
                     let mut account = node.0.lock().unwrap();
                     let org = message.body.org.to_string();
-                    let is_taken = account.listed.get(org.as_str()).is_some_and(|turns| {
+                    let is_listed = account.listed.get(org.as_str()).is_some_and(|turns| {
                         turns.iter().any(|turn| device_of(*turn) == message.signer)
                     });
+                    let is_taken = is_listed && account.refusing != Some(org.as_str());
                     account.posted.push((org, is_taken));
+                    if account.is_post_unanswered {
+                        return Err(Error::Transport);
+                    }
                     Ok(if is_taken {
                         MessageAnswer::Taken(MessageTaken::Queued)
                     } else {
@@ -209,12 +234,20 @@ impl BookStore for Book {
     }
 }
 
-/// The page's backends, each over the same store, book and node, as the app makes them.
-fn backends(node: &Node) -> NewBackend {
+/// What stays of the app on its machine while it does not run: the keys and the book that names them.
+#[derive(Default)]
+pub(super) struct Machine {
+    store: Store,
+    book: Book,
+}
+
+/// The page's backends, each over the store and the book of `machine` and the same node, as the app makes them each time it
+/// starts.
+fn backends(node: &Node, machine: &Machine) -> NewBackend {
     let (node, store, book, holds) = (
         node.clone(),
-        Store::default(),
-        Book::default(),
+        machine.store.clone(),
+        machine.book.clone(),
         Holds::default(),
     );
     Box::new(move || {
@@ -236,7 +269,7 @@ fn backends(node: &Node) -> NewBackend {
 }
 
 /// The agents of the talk page, in the order of its rows: one of acme and two of lab.
-fn agents() -> Vec<Agent> {
+pub(super) fn agents() -> Vec<Agent> {
     [("acme", "lead"), ("lab", "lead"), ("lab", "coder")]
         .map(|(org, talk_with)| Agent {
             org: org.into(),
@@ -246,8 +279,12 @@ fn agents() -> Vec<Agent> {
         .to_vec()
 }
 
-/// The app after it was added in both orgs with its first key, on the conversation of acme, with words written to each agent.
-fn open_added<'a>(cx: &'a mut TestAppContext, node: &Node) -> Harness<'a> {
+/// The app as it starts on `machine`, on the conversation of acme, with words written to each agent.
+pub(super) fn start_on<'a>(
+    cx: &'a mut TestAppContext,
+    node: &Node,
+    machine: &Machine,
+) -> Harness<'a> {
     let opener: ConversationOpener = Arc::new(|place| {
         Arc::new(move || {
             Ok(Some(Conversation {
@@ -263,17 +300,27 @@ fn open_added<'a>(cx: &'a mut TestAppContext, node: &Node) -> Harness<'a> {
             unavailable: vec![],
         }))
     };
-    let mut frame = open_with_backend(cx, list, opener, Some(backends(node)));
+    let mut frame = open_with_backend(cx, list, opener, Some(backends(node, machine)));
     for agent in agents() {
         let place = desktop_talk::Place::of(&agent);
         frame
             .talk
             .read_with(frame.visual, |talk, _| talk.drafts().keep(&place, "Hello"));
     }
-    node.list("acme", &[1]);
-    node.list("lab", &[1]);
     frame.click("rail-talk");
     frame.click("talk-row-0");
+    frame
+}
+
+/// The app after it was added in both orgs with its first key, on the conversation of acme.
+pub(super) fn open_added<'a>(
+    cx: &'a mut TestAppContext,
+    node: &Node,
+    machine: &Machine,
+) -> Harness<'a> {
+    let mut frame = start_on(cx, node, machine);
+    node.list("acme", &[1]);
+    node.list("lab", &[1]);
     frame.click("composer-add");
     frame.click("pair-ask");
     frame.wait(5);
@@ -284,7 +331,7 @@ fn open_added<'a>(cx: &'a mut TestAppContext, node: &Node) -> Harness<'a> {
 
 impl Harness<'_> {
     /// Whether the page that adds the app has a request that waits, shown or not.
-    fn is_waiting(&mut self) -> bool {
+    pub(super) fn is_waiting(&mut self) -> bool {
         self.visual.run_until_parked();
         let add = self.frame.read_with(self.visual, |frame, _| {
             frame.add.clone().expect("the frame has the page")
@@ -295,18 +342,18 @@ impl Harness<'_> {
     }
 
     /// Leaves the open conversation for the one of `row`, and sends what is written there.
-    fn send_in(&mut self, row: &'static str) {
+    pub(super) fn send_in(&mut self, row: &'static str) {
         self.click("conversation-back");
         self.click(row);
         self.click("composer-send");
     }
 }
 
-fn taken(org: &str) -> (String, bool) {
+pub(super) fn taken(org: &str) -> (String, bool) {
     (org.to_owned(), true)
 }
 
-fn refused(org: &str) -> (String, bool) {
+pub(super) fn refused(org: &str) -> (String, bool) {
     (org.to_owned(), false)
 }
 
@@ -315,7 +362,7 @@ fn the_page_waits_for_the_org_that_refused_the_app_and_the_other_org_signs_throu
     cx: &mut TestAppContext,
 ) {
     let node = Node::default();
-    let mut frame = open_added(cx, &node);
+    let mut frame = open_added(cx, &node, &Machine::default());
     node.list("acme", &[]);
     frame.click("composer-send");
     assert_eq!(node.posted(), [refused("acme")]);
@@ -349,7 +396,7 @@ fn a_new_key_takes_the_old_ones_place_only_once_the_org_that_lists_the_old_one_l
     cx: &mut TestAppContext,
 ) {
     let node = Node::default();
-    let mut frame = open_added(cx, &node);
+    let mut frame = open_added(cx, &node, &Machine::default());
     node.list("acme", &[]);
     node.remove(1);
     frame.click("composer-send");
@@ -381,7 +428,7 @@ fn a_new_key_takes_the_old_ones_place_only_once_the_org_that_lists_the_old_one_l
 #[gpui::test]
 fn a_page_that_waits_waits_for_the_org_it_was_last_wanted_for(cx: &mut TestAppContext) {
     let node = Node::default();
-    let mut frame = open_added(cx, &node);
+    let mut frame = open_added(cx, &node, &Machine::default());
     node.list("acme", &[]);
     frame.click("composer-send");
     frame.click("composer-add");
@@ -410,7 +457,7 @@ fn a_page_that_waits_offers_a_new_key_once_the_key_it_asks_with_was_removed(
     cx: &mut TestAppContext,
 ) {
     let node = Node::default();
-    let mut frame = open_added(cx, &node);
+    let mut frame = open_added(cx, &node, &Machine::default());
     node.list("acme", &[]);
     frame.click("composer-send");
     frame.click("composer-add");

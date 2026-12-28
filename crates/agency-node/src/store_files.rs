@@ -91,6 +91,12 @@ pub fn unreadable_lines(node: &Node) -> Vec<String> {
                 .last_prioritized(&ticket, &ticket, "probe")
                 .map(|_| ()),
         );
+        say(
+            "record of task changes",
+            store
+                .last_task_change(&ticket, &ticket, "assign", "probe")
+                .map(|_| ()),
+        );
     }
     if let Err(error) = store.rule_breakings() {
         lines.push(format!(

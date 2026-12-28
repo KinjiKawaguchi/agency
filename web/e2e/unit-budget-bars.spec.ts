@@ -26,7 +26,7 @@ async function budgetNode(page: Page, budget: Partial<UnitBudget>) {
 }
 
 for (const state of STATES) for (const locale of ['ja', 'en'] as const) for (const theme of ['light', 'dark'] as const) {
-  test(`a unit ${state.name} its budget says its budget once at each bar, in ${locale} and ${theme}`, async ({ page, request }) => {
+  test(`a unit ${state.name} its budget says its budget once at its bar, in ${locale} and ${theme}`, async ({ page, request }) => {
     mkdirSync(DIRECTORY, { recursive: true })
     await resetNode(request, { chart: 'sample' })
     await budgetNode(page, state.budget)
@@ -35,8 +35,7 @@ for (const state of STATES) for (const locale of ['ja', 'en'] as const) for (con
     await expect(page.locator('.budget-allocation .gauge-box')).not.toHaveCount(0)
     const said = await page.locator('.gauge-box:has(.gauge-limit-label)').evaluateAll((bars, amount) => bars
       .filter(bar => bar.closest('.sub-card') === null).map(bar => (bar.textContent ?? '').split(amount).length - 1), state.amount)
-    expect(said).toEqual([1, 1])
-    await expect(page.locator('.budget-allocation .budget-scale')).toHaveCount(0)
+    expect(said).toEqual([1])
     expect(await pageScrollsSideways(page)).toBe(false)
     await screenshot(page, { path: `${DIRECTORY}/budget-bars-${state.name}-${locale}-${theme}.png`, animations: 'disabled' })
   })

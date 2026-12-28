@@ -113,6 +113,10 @@ fn records_of_the_node() -> Vec<Read> {
         one("prioritized.json", |data| {
             data.last_prioritized(&acme(), &web(), "t-1").map(|_| ())
         }),
+        one("task-changes.json", |data| {
+            data.last_task_change(&acme(), &web(), "assign", "t-1")
+                .map(|_| ())
+        }),
         one("decisions.json", |data| {
             data.recent_decisions(1).map(|_| ())
         }),

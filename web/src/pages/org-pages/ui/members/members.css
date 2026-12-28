@@ -1,0 +1,48 @@
+/* The people and the agents of an org, one row each. */
+.mb-org-name, .mb-held-head > h3 { display: flex; align-items: center; gap: var(--space-8); margin: var(--space-16) 0 var(--space-8); font-size: var(--text-title); }
+.mb-org-name > .icon, .mb-held-head > h3 > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
+.mb-list, .mb-details, .mb-held > ul { margin: 0; padding: 0; list-style: none; }
+:is(div, button).mb-row { display: flex; align-items: center; gap: var(--space-12); box-sizing: border-box; width: 100%; min-width: 0; min-height: 52px; padding: var(--space-8); border: 0; border-radius: var(--radius-panel); background: none; color: var(--ink); font: inherit; font-size: var(--text-body); text-align: left; }
+button.mb-row { cursor: pointer; transition: background-color var(--time-touch); }
+button.mb-row:hover { background: color-mix(in oklch, var(--hover) 60%, transparent); }
+.mb-who { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mb-place { color: var(--ink-2); font-size: var(--text-support); }
+.mb-turn { display: inline-flex; flex: none; color: var(--ink-3); transition: rotate var(--time-change) var(--ease-move); }
+.mb-turn > .icon { width: 16px; height: 16px; }
+[aria-expanded='true'] > .mb-turn { rotate: 180deg; }
+.mb-empty { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 36px; height: 36px; border: 1.5px dashed var(--border-strong); border-radius: 50%; color: var(--ink-3); }
+.mb-empty > .icon { width: 18px; height: 18px; }
+
+/* How one stands in the org: a shape and a colour, and the word beside it. */
+.mb-standing { display: inline-flex; flex: none; color: var(--ink-3); }
+.mb-standing > .icon { width: 14px; height: 14px; }
+.mb-standing[data-standing='joined'] { color: var(--ok); }
+.mb-standing[data-standing='noAddress'] { color: var(--hold); }
+.mb-standing[data-standing='outside'] { color: var(--flow); }
+.find-filters button[aria-pressed='true'] .mb-standing { color: inherit; }
+
+/* What opens under a row hangs from its face. */
+.mb-details, .mb-invite { margin: 0 0 var(--space-8) 26px; padding: var(--space-4) var(--space-8) var(--space-4) 30px; border-left: 1px solid var(--border); font-size: var(--text-support); }
+.mb-details > li { display: flex; align-items: center; gap: var(--space-8); min-height: 32px; color: var(--ink-2); overflow-wrap: anywhere; }
+.mb-details .icon { flex: none; width: 18px; height: 18px; }
+.mb-invite { display: grid; justify-items: start; gap: var(--space-12); }
+.mb-invite p { margin: 0; }
+/* It takes the keyboard only while the link is made, and is no control. */
+form.mb-invite:focus-visible { outline: none; }
+.mb-required::after { content: '*'; color: var(--destructive-text); }
+.mb-send { display: flex; align-items: center; gap: var(--space-8); color: var(--ink-2); }
+.mb-link { font-family: var(--mono); overflow-wrap: anywhere; user-select: all; }
+.mb-asks { display: block; }
+
+.mb-held { position: relative; margin-top: var(--space-24); }
+.mb-held-head { display: flex; align-items: center; gap: var(--space-8); margin: var(--space-16) 0 var(--space-8); }
+.mb-held-head > h3 { margin: 0; }
+.mb-held > ul > li { padding: var(--space-4) 0; font-size: var(--text-body); overflow-wrap: anywhere; }
+
+@media (max-width: 719px) {
+  .mb-details, .mb-invite { margin-left: var(--space-24); padding-left: var(--space-16); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.mb-row, .mb-turn { transition: none; }
+}

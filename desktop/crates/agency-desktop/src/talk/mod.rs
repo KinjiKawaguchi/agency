@@ -1,5 +1,7 @@
 //! The talk page of the signed-in app: what the node says of talk for the account, and the page that shows it. The
 //! frame asks it whether talk is there and how many replies wait, and draws it when the person is on talk.
+#[cfg(feature = "capture-fixtures")]
+mod capture;
 mod conversation;
 mod list;
 mod send;

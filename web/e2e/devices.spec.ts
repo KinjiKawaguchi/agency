@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { decisionsTaken, resetNode, trackErrors, screenshot } from './helpers'
+import { decisionsTaken, resetNode, trackErrors, screenshot, openHandled } from './helpers'
+import { withStandInRecognition } from './standInRecognition'
 
 const CODE = /^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/
 
@@ -16,8 +17,10 @@ test.afterEach(() => {
 })
 
 test('makes a key on first use, keeps the same one across reloads, and keeps it from being read out', async ({ page }) => {
+  await withStandInRecognition(page)
   await page.goto('/desk')
   await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('link', { name: 'Browsers and apps that sign' }).click()
   const code = page.getByLabel('Pairing code of this device')
   await expect(code).toHaveText(CODE)
   const first = await code.textContent()
@@ -67,8 +70,8 @@ test('asks to be added, is confirmed in the terminal, then signs a decision the 
   await expect(page.getByText(/Approve it from one of your devices/)).toHaveCount(0)
   await confirmInTerminal(request, code)
   // It asks again every few seconds while it waits.
-  await expect(page.getByText(/This device is added\./)).toBeVisible({ timeout: 10_000 })
-  await expect(page.getByText(`Its id is d-${code.replaceAll('-', '')}.`)).toBeVisible()
+  await expect(page.getByText('this device', { exact: true })).toBeVisible({ timeout: 10_000 })
+  await expect(page.locator('.signers-facts')).toContainText(`d-${code.replaceAll('-', '')}`)
 
   await page.getByRole('link', { name: 'Inbox' }).click()
   await page.getByRole('article').locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
@@ -80,13 +83,13 @@ test('asks to be added, is confirmed in the terminal, then signs a decision the 
   // The mock node checked the signature of the browser's WebCrypto key over the canonical text.
   const accepted = (await (await request.get('/__mock/envelopes')).json()) as Array<{ signer: string; body: { target: string; kind: string } }>
   expect(accepted).toMatchObject([{ signer: `d-${code.replaceAll('-', '')}`, body: { kind: 'answer', target: 'r-20261124-113000-c3d4' } }])
-  await expect(page.getByRole('region', { name: /Recent decisions/ }).getByRole('listitem').first()).toContainText('Chose “Approve”.')
+  await expect((await openHandled(page)).getByRole('listitem').first()).toContainText('Chose “Approve”.')
 })
 
 test('confirms a second device from the first, by comparing codes', async ({ page, request, browser }) => {
   await confirmInTerminal(request, await askToBeAdded(page, 'Laptop'))
   await page.reload()
-  await expect(page.getByText(/This device is added\./)).toBeVisible()
+  await expect(page.getByText('this device', { exact: true })).toBeVisible()
 
   // A second browser profile is another device: its own IndexedDB, its own key.
   const phoneContext = await browser.newContext({ baseURL: page.url().replace(/\/(devices|settings).*$/, '') })
@@ -104,7 +107,7 @@ test('confirms a second device from the first, by comparing codes', async ({ pag
     await expect(page.getByText('Phone is added.')).toBeVisible()
     await expect(page.getByLabel('Pairing code of Phone')).toHaveCount(0)
 
-    await expect(phone.getByText(/This device is added\./)).toBeVisible({ timeout: 10_000 })
+    await expect(phone.getByText('this device', { exact: true })).toBeVisible({ timeout: 10_000 })
     await expect(phone.getByRole('list').getByText('Laptop')).toBeVisible()
   } finally {
     await phoneContext.close()
@@ -149,7 +152,7 @@ for (const view of VIEWS) {
 
     await confirmInTerminal(request, (await page.getByLabel('Pairing code of this device').textContent()) ?? '')
     await page.reload()
-    await expect(page.getByText(/This device is added\./)).toBeVisible()
+    await expect(page.getByText('this device', { exact: true })).toBeVisible()
 
     const phoneContext = await browser.newContext({ baseURL: new URL(page.url()).origin })
     try {

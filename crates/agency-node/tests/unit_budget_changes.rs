@@ -44,7 +44,13 @@ fn units(alice: &Running, app_label: &str) -> Value {
 }
 
 fn body(alice: &Running) -> agency_proto::OrgDefinition {
-    alice.node.store().load_org(&id("acme")).unwrap().unwrap().body
+    alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body
 }
 
 fn budget_of(alice: &Running, unit: &str) -> Option<u32> {
@@ -429,7 +435,11 @@ async fn a_change_whose_marked_version_cannot_be_read_is_neither_listed_refused_
     for error in [listed, refused] {
         assert!(error.message.contains("could not be read"), "{error:?}");
     }
-    assert_eq!(held_file(&alice, &handle).id, handle, "the held change stays");
+    assert_eq!(
+        held_file(&alice, &handle).id,
+        handle,
+        "the held change stays"
+    );
 }
 
 /// A unit's label is text someone wrote: it stays inside its quotes in the presence prompt and cannot read as a change.
@@ -474,7 +484,9 @@ async fn budget_changes_share_the_limit_of_the_owners_app() {
         refused.message
     );
     let key = agency_proto::AccountKey::from_seed([0x41; 32]);
-    agency_core::devices::add_device_kept(&alice.node, "Phone", &key.public(), None, None).await.unwrap();
+    agency_core::devices::add_device_kept(&alice.node, "Phone", &key.public(), None, None)
+        .await
+        .unwrap();
     assert_eq!(
         held_ids(&alice).len(),
         MOST_HELD_AIMS_PER_ORG + 1,

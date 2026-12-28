@@ -264,12 +264,18 @@ async fn the_panel_of_a_units_own_attachment_gives_back_what_put_took_and_one_ab
     let product = panels(&alice, PRODUCT).await;
     assert_eq!(product.len(), 1);
     assert_eq!(product[0]["onBroken"], json!(["mark"]));
-    assert_eq!(product[0]["limits"], json!([{ "rule": "critical", "limit": "3" }]));
+    assert_eq!(
+        product[0]["limits"],
+        json!([{ "rule": "critical", "limit": "3" }])
+    );
     assert_eq!(product[0]["settings"], json!({ "repos": ["acme/app"] }));
     let below = one_panel(&alice).await;
     assert_eq!(below["unit"], "product");
     for member in ["onBroken", "limits", "settings"] {
-        assert!(below.get(member).is_none(), "{member} on a panel above: {below}");
+        assert!(
+            below.get(member).is_none(),
+            "{member} on a panel above: {below}"
+        );
     }
 }
 
@@ -282,7 +288,10 @@ async fn an_own_panel_says_none_as_empty_lists() {
     let panel = one_panel(&alice).await;
     assert_eq!(panel["onBroken"], json!([]));
     assert_eq!(panel["limits"], json!([]), "no limit of the owner's");
-    assert_eq!(panel["rules"][0]["state"], "off", "no limit of the owner's and none by default");
+    assert_eq!(
+        panel["rules"][0]["state"], "off",
+        "no limit of the owner's and none by default"
+    );
 }
 
 #[tokio::test]

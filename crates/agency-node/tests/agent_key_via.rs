@@ -272,7 +272,8 @@ async fn an_agent_message_written_with_a_key_says_so_in_the_copy_for_the_root() 
     let record = bob
         .node
         .store()
-        .agent_messages_sent(&id("acme")).unwrap()
+        .agent_messages_sent(&id("acme"))
+        .unwrap()
         .into_iter()
         .find(|record| record.message.id == copy.message.id)
         .unwrap();
@@ -312,7 +313,8 @@ fn state_of(bob: &Running, message: &MessageFromAgent) -> (SentState, Option<Str
     let record = bob
         .node
         .store()
-        .agent_messages_sent(&id("acme")).unwrap()
+        .agent_messages_sent(&id("acme"))
+        .unwrap()
         .into_iter()
         .find(|record| record.message.id == message.id)
         .unwrap();
@@ -328,7 +330,8 @@ async fn a_message_queued_with_a_key_is_never_told_or_given_back_once_the_key_is
     let held = queued_on(&bob, 2, 22);
     let read = |message: &MessageFromAgent| {
         let path = routes::agent_message(&id("acme"), &id("web"), &message.id);
-        let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path).unwrap();
+        let auth =
+            sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path).unwrap();
         read_back(&bob.node, &id("acme"), &id("web"), &message.id, &auth)
     };
     assert_eq!(

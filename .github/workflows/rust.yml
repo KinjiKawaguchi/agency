@@ -26,7 +26,7 @@ jobs:
         with:
           components: clippy, rustfmt
           shared-key: rust-lint
-      - run: cargo fmt --all -- --check
+      - run: scripts/check-format.sh
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   # The tests in parts, each building only the test binaries it runs (scripts/ci/rust_test_parts.py says which): the build is most of their time.

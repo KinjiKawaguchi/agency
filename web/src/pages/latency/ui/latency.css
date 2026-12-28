@@ -1,0 +1,92 @@
+/* The page of the latency: each kind is a list of groups on one scale. Its lines fold their columns by their own width. */
+.latency { display: grid; gap: 28px; max-width: 880px; }
+.latency > .page-title { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 22px; }
+.latency > .page-title > .icon { flex: none; width: 24px; height: 24px; }
+.latency-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.latency-top p, .latency-top p > [role='status'] { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; }
+.latency-top .icon { width: 18px; height: 18px; }
+.latency-mark { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ink-3); color: var(--bg); font-size: 11px; font-style: normal; font-weight: 700; line-height: 1; }
+
+.latency-kind { container-type: inline-size; min-width: 0; }
+.latency-kind ul { margin: 0; padding: 0; list-style: none; }
+/* A time past the last step ("over 30,000 ms") is the widest a column holds, in a font wider than most, and the name of the browsers and apps the widest name. */
+.latency-kind > header, .latency-row { display: grid; grid-template-columns: 188px minmax(60px, 1fr) 130px 122px 122px 52px 44px 16px; align-items: center; gap: 0 10px; }
+.latency-kind > header { min-height: 32px; color: var(--ink-3); font-size: 12px; text-align: right; }
+.latency-kind > header > div { grid-column: 1 / 3; display: flex; align-items: center; gap: 4px 8px; white-space: nowrap; }
+.latency-kind h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink); font-size: 14px; font-weight: 700; text-wrap: nowrap; }
+.latency-kind h2 > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
+.latency-kind > header small { font-size: 12px; }
+.latency-row { position: relative; box-sizing: border-box; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; cursor: pointer; }
+.latency-row::before { content: ''; position: absolute; inset: 0 -10px; border-radius: 8px; z-index: -1; transition: background var(--time-change); }
+.latency-kind { isolation: isolate; }
+.latency-row:hover::before { background: var(--hover); }
+.latency-name { display: flex; align-items: center; gap: 6px; font-weight: 500; text-align: left; }
+.latency-main { font-weight: 700; white-space: nowrap; }
+.latency-row > .latency-more { color: var(--ink-2); white-space: nowrap; }
+.latency-chevron { display: grid; place-items: center; color: var(--ink-3); rotate: -90deg; transition: rotate var(--time-change) var(--ease-move); }
+.latency-chevron .icon { width: 14px; height: 14px; }
+.latency-row[aria-expanded='true'] .latency-chevron { rotate: 90deg; }
+
+.latency-bar { position: relative; height: 8px; }
+.latency-bar > span { position: absolute; inset: 0 auto 0 0; background: var(--ink); transition: width var(--time-tell) var(--ease-move), left var(--time-tell) var(--ease-move); }
+.latency-bar > span[data-whole] { border-radius: 0 4px 4px 0; }
+.latency-bar > [data-over] { border-left: 2px solid var(--bg); border-radius: 0 4px 4px 0; background: var(--seal); }
+.latency-bar > i { position: absolute; top: -6px; bottom: -6px; border-left: 1.5px dashed var(--ink-3); }
+
+.latency-detail { display: grid; gap: 14px; padding: 6px 0 18px; }
+.latency-detail > dl { display: none; margin: 0; }
+/* As high as the hours that take its place: their key, the plot and the times under it. */
+.latency-coming { height: 186px; }
+.latency-plot { position: relative; height: 132px; border-bottom: 1px solid var(--border-strong); cursor: crosshair; touch-action: pan-y; }
+.latency-plot > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.latency-plot path { fill: none; vector-effect: non-scaling-stroke; }
+.latency-plot .latency-line { stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.latency-plot .latency-dots { stroke-width: 6; }
+.latency-plot .latency-line[data-over] { stroke: var(--seal); }
+.latency-plot .latency-wash { fill: var(--seal); opacity: 0.12; }
+.latency-limit { position: absolute; inset-inline: 0; border-top: 1.5px dashed var(--ink-3); pointer-events: none; }
+.latency-key > span { display: flex; align-items: center; }
+.latency-key { display: flex; align-items: center; justify-content: space-between; min-height: 32px; color: var(--ink-2); font-size: 12px; }
+.latency-key i { display: inline-block; width: 18px; margin-right: 6px; border-top: 1.5px dashed var(--ink-3); }
+.latency-hair { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--ink-3); pointer-events: none; }
+.latency-hair > i { position: absolute; left: -6px; width: 9px; height: 9px; margin-top: -6px; border: 2px solid var(--bg); border-radius: 50%; background: var(--ink); }
+.latency-hair > i[data-over] { background: var(--seal); }
+/* It starts at the outer edge of the hour's line, so that at the last hour it ends with the plot. */
+.latency-note { position: absolute; bottom: calc(100% + 4px); left: -1px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; width: max-content; max-width: 100cqi; padding: 5px 10px; border-radius: 8px; background: var(--bg); box-shadow: var(--shadow-float); font-size: 13px; }
+.latency-note small { color: var(--ink-2); font-size: 12px; }
+.latency-times { display: flex; justify-content: space-between; padding-top: 4px; color: var(--ink-3); font-size: 12px; }
+.latency-quiet { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink-2); font-size: 13px; }
+.latency-quiet .icon { width: 16px; height: 16px; }
+.latency-routes li { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.latency-routes small { flex: none; color: var(--ink-2); font-size: 12px; }
+.latency-routes code { flex: 1; min-width: 0; overflow: hidden; color: var(--ink-2); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+
+@container (max-width: 839px) {
+  .latency-kind > header { display: flex; }
+  .latency-kind > header > div { flex: 1; flex-wrap: wrap; min-width: 0; }
+  .latency-kind > header small { margin-left: auto; }
+  .latency-kind h2 { text-wrap: wrap; }
+  .latency-kind > header > span, .latency-row > .latency-more { display: none; }
+  .latency-row { grid-template-columns: minmax(0, 1fr) auto 16px; gap: 8px 10px; padding: 10px 0 14px; }
+  .latency-row > .latency-bar { grid-area: 2 / 1 / auto / -1; }
+  .latency-routes li { padding: 4px 0; }
+  .latency-routes code { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+  .latency-detail > dl { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 8px; }
+  .latency-detail dt { color: var(--ink-3); font-size: 12px; }
+  .latency-detail dd { margin: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+}
+@media (prefers-reduced-motion: reduce) { .latency-bar > span, .latency-chevron, .latency-row::before { transition: none; } }
+
+.latency-mark[data-over] { background: var(--seal); color: var(--on-seal); }
+.latency-goal { display: grid; grid-template-columns: 188px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; min-height: 44px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.latency-goal > b { font-weight: 500; }
+.latency-goal > span:not([data-slot]) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.latency-goal small { color: var(--ink-2); font-size: 13px; }
+@container (max-width: 839px) {
+  .latency-goal { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 0; }
+  .latency-goal > span:not([data-slot]) { grid-area: 2 / 1 / auto / -1; }
+}
+
+.latency-nothing { display: grid; justify-items: center; gap: 12px; padding: 48px 16px; color: var(--ink-2); text-align: center; }
+.latency-nothing .icon { width: 28px; height: 28px; color: var(--ink-3); }
+.latency-nothing p { margin: 0; }

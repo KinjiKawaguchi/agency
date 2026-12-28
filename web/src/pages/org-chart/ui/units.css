@@ -1,0 +1,179 @@
+/* The org screen's tree of units. Flat: a line leads from each unit to what is under it, and the open row has a soft fill. */
+/* Wide: the list on the left and the page of the open unit on the right. A phone shows one of them, the page once a unit is open. */
+.units-page { display: flex; flex-direction: column; gap: var(--space-16); min-width: 0; }
+.units-count { margin: 0 0 var(--space-8); color: var(--ink-2); font-size: var(--text-body); }
+.units-seats { display: inline-flex; align-items: center; gap: var(--space-4); margin-left: var(--space-8); vertical-align: middle; }
+.seat-circle { flex: none; box-sizing: border-box; border: 1px dashed var(--ink-3); border-radius: 50%; }
+.units-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 var(--space-32); align-items: start; }
+.units-split[data-open] .units-list { display: none; }
+.units-split:not([data-open]) .units-detail { display: none; }
+@media (min-width: 720px) {
+  .units-split { grid-template-columns: auto minmax(0, 1fr); }
+  .units-split[data-open] .units-list, .units-split:not([data-open]) .units-detail { display: block; }
+}
+.units-choose { margin: var(--space-16) 0; }
+
+.units-page .empty > .icon { display: block; width: 28px; height: 28px; margin-bottom: var(--space-8); }
+.unit-not-loaded { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); font-size: var(--text-body); }
+
+.unit-page { display: flex; flex-direction: column; gap: var(--space-16); min-width: 0; }
+.unit-back { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); }
+.unit-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-16); }
+/* The name takes the free width, and the one who answers for the unit stands after it. */
+.unit-title { flex: 1 1 auto; min-width: 0; }
+.unit-head h2 { margin: 0; font-size: var(--text-heading); overflow-wrap: anywhere; }
+.unit-name-line { display: flex; align-items: center; gap: var(--space-8); }
+.unit-name-line h2 { min-width: 0; }
+/* The gear's place beside the name, held before the gear's own script is here so that nothing moves when it comes. It takes no height: the button is taller than the name's line. */
+.unit-gear { display: flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 0; }
+.unit-gear:has(> .unit-gear-none) { display: none; }
+@media (max-width: 719px) { .unit-gear { width: 44px; } }
+.unit-answers { display: flex; align-items: center; gap: var(--space-8); min-width: 0; margin: 0; font-size: var(--text-body); }
+.unit-seat-where { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); }
+.unit-seat-where a { text-decoration: underline; text-underline-offset: 3px; }
+.unit-tabbar { display: flex; align-items: flex-end; gap: var(--space-8); border-bottom: 1px solid var(--border); }
+.unit-tabs { display: flex; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
+.unit-actions { display: flex; align-items: center; flex: none; }
+.unit-actions:empty { display: none; }
+.unit-tabs a { min-height: 40px; margin-bottom: -1px; padding: 0 var(--space-12); display: inline-flex; align-items: center; gap: var(--space-4); border-bottom: 2px solid transparent; color: var(--ink-2); font-size: var(--text-body); }
+.unit-tabs a:hover { color: var(--ink); }
+.unit-tabs a > .icon { width: 18px; height: 18px; }
+.unit-tabs a[aria-current='page'] { border-bottom-color: var(--ink); color: var(--ink); font-weight: var(--weight-strong); }
+.unit-tabs-reading { min-height: 41px; align-items: center; padding: 0 var(--space-12); }
+.unit-tabs-reading .skeleton { width: 40%; height: 14px; }
+.unit-frame { min-height: 120px; }
+
+/* The tree scrolls inside its own frame, so that the units stacked on top stay on top. */
+.unit-tree {
+  --cap: 112px;
+  --stack: 0px;
+  position: relative;
+  min-width: 0;
+  max-height: min(78vh, 900px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--border);
+  /* A row scrolled or focused to the top edge comes to rest below the stack that is on top, not behind it. */
+  scroll-padding-top: var(--stack);
+}
+
+/* The stack lies over the rows without taking room from them: a slot of no height that sticks to the top, so that its coming and going moves nothing. */
+.unit-stack-slot { position: sticky; top: 0; z-index: 2; height: 0; }
+.unit-stack {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-bottom: var(--space-4);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.unit-stack:empty { display: none; }
+
+.unit-anc {
+  border: none;
+  padding: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: var(--text-note);
+  line-height: 1.6;
+  color: var(--ink-2);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.unit-anc.more { color: var(--ink-3); }
+
+/* The canvas slides left as deeper rows are read; a row steps right by its depth, but never farther than the slide plus a cap, so a deep row stays on screen. */
+.unit-canvas { --shift: 0px; transform: translateX(calc(-1 * var(--shift))); transition: transform var(--time-change) var(--ease-move); }
+.unit-row {
+  /* Never left of the slide: a row shallower than the one being read sits at the left edge, not past it. */
+  --x: max(var(--shift), min(calc(var(--d) * var(--ind)), calc(var(--shift) + var(--cap))));
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: var(--x);
+  width: calc(100% - max(0px, var(--x) - var(--shift)));
+  position: relative;
+  padding-left: var(--space-2);
+  min-height: 44px;
+  font-size: var(--text-body);
+}
+
+/* The lines of the tree, each under the fold of the unit it comes from (`--at`, a level above the row's): one that passes the row, and one that turns to it. Where the slide has put the
+   row as far left as that unit there is no room between them, and the line has no width. */
+.unit-line, .unit-elbow {
+  --from: max(var(--shift), min(calc(var(--at) * var(--ind)), calc(var(--shift) + var(--cap))));
+  --thin: min(1px, max(0px, var(--x) - var(--from)));
+  position: absolute;
+  top: 0;
+  left: calc(var(--from) - var(--x) + 13px);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.unit-line { bottom: 0; width: var(--thin); background: var(--border-strong); }
+.unit-elbow { width: max(0px, var(--x) - var(--from) - 10px); height: 50%; border: solid var(--border-strong); border-width: 0 0 var(--thin) var(--thin); border-bottom-left-radius: 6px; }
+/* A row with nothing to fold has room as far as its face or its name. */
+.unit-row:has(> span.unit-fold) > .unit-elbow { width: max(0px, var(--x) - var(--from) + 6px); }
+
+.unit-row > .unit-fold { flex: none; width: 22px; min-width: 22px; min-height: 32px; }
+.unit-fold > .icon { width: 16px; height: 16px; transition: transform var(--time-change) var(--ease-move); }
+.unit-fold[aria-expanded='false'] > .icon { transform: rotate(-90deg); }
+
+.unit-node {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 44px;
+  padding: 0 var(--space-8);
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.unit-node:hover { background: var(--hover); }
+.unit-node[aria-current='true'] { background: var(--accent-soft); }
+.unit-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The node says a plugin's rule of the unit is broken: a small amber square, to look at and nothing to press. */
+.unit-mark { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 2px; background: var(--hold); color: var(--bg); font-size: var(--text-note); font-weight: var(--weight-heading); line-height: 1; }
+.unit-level { flex: none; margin-left: auto; font-size: var(--text-note); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) { .unit-canvas, .unit-fold > .icon { transition: none; } }
+
+/* A person, an agent or a seat under a unit: a face, the name, and what they are here. The head comes first; no job titles. The whole row is the name's to press. */
+.unit-person { position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--space-8); min-height: 40px; padding: 0 var(--space-8); border-radius: var(--radius-control); }
+.unit-person:hover { background: var(--hover); }
+.unit-person:has([aria-current='true']) { background: var(--accent-soft); }
+.unit-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; }
+.unit-dot.is-working { background: var(--ok); }
+.unit-dot.is-idle { border: 2px solid var(--ink-3); }
+.unit-dot.is-away { background: var(--idle); }
+.unit-dot.is-loading { background: var(--hover); }
+.unit-seat { color: var(--ink-2); }
+.unit-person-name { padding: 0; border: none; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.unit-person-name::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.unit-seat .unit-person-name { color: inherit; }
+/* Over the name's press, so that the pointer can rest on what the badge says. */
+.unit-badge[title] { position: relative; z-index: 1; }
+.unit-talk { flex: none; margin-right: var(--space-4); }
+
+/* Wide, the list is beside the page, so the page needs no way back to it, and the rows are as low as a pointer needs. */
+@media (min-width: 720px) {
+  .unit-back { display: none; }
+  .unit-row, .unit-node { min-height: 36px; }
+  .unit-person { min-height: 34px; }
+}
+@media (max-width: 719px) { .unit-more { min-height: 44px; } }
+/* The orgs' chips above the trees (the inbox's chips), and each org's name above its tree. */
+.units-orgs { margin: 0 0 var(--space-12); }
+.units-of-org + .units-of-org { margin-top: var(--space-24); }
+.units-org-name { margin: 0 0 var(--space-8); font-size: var(--text-title); font-weight: var(--weight-heading); color: var(--ink); }

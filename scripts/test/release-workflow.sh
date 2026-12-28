@@ -457,6 +457,16 @@ spawn broken "a scope before a blank line and a comment" release-please.yml '/^ 
 spawn broken "the checks job has no permissions block (the workflow's own: contents and pull requests write)" release-please.yml '/^  checks:/,/^  builds:/ {/^    permissions:/d;/^      actions: write/d}' "permissions other than exactly 'actions: write'"
 spawn broken "the branch name is not checked" release-please.yml '/^  checks:/,/^  builds:/ s|grep -qE .\^release-please--branches--main(--components--\[a-z\]+)?\$.|true|' "does not check the branch name"
 spawn broken "the checks job checks out the repository" release-please.yml '/^  checks:/,/^  builds:/ s|^    steps:|    steps:\n      - uses: actions/checkout@v7|' "checks out the repository"
+# The release of the component agency is checked only when the web's limits are judged.
+spawn broken "the checks job holds another component to the web's limits" release-please.yml '/^  checks:/,/^  builds:/ s|--components--agency ]; then|--components--desktop ]; then|' "does not hold the release of the component agency to the web's limits"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the checks job judges the branch alone" release-please.yml '/^  checks:/,/^  builds:/ s|for ref in "\$sha" main; do|for ref in "$sha"; do|' "does not judge both the branch's newest commit and main"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the checks job judges main alone" release-please.yml '/^  checks:/,/^  builds:/ s|for ref in "\$sha" main; do|for ref in main; do|' "does not judge both the branch's newest commit and main"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the checks job reads judging.ts of one ref" release-please.yml '/^  checks:/,/^  builds:/ s|judging\.ts?ref=\$ref|judging.ts?ref=$sha|' "does not read web/src/perf/judging.ts at each of them"
+spawn broken "the checks job approves a record release too" release-please.yml '/^  checks:/,/^  builds:/ s|Judging = .judge.|Judging = .*|' "does not require web/src/perf/judging.ts to say judge"
+spawn broken "the checks job goes on when the web's limits are not judged" release-please.yml '/^  checks:/,/^  builds:/ s#grep -qxF "export#true "export#' "does not require web/src/perf/judging.ts to say judge"
 if mine; then
   fresh_root; sed -i 's|^  checks:|  # actions/checkout would be wrong here (a comment)\n  checks:|' "$place/root/.github/workflows/release-please.yml"; run
   [ "$status" -eq 0 ] || fail "a comment that names a checkout fails the check: $output"

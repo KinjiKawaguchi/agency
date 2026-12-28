@@ -9,6 +9,9 @@ import { settledDeviceKey } from '../device/useDeviceKey'
 import { guestOf } from './provisional'
 import { isGuestPage } from './useStanding'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const GUEST = { member: 'carol', label: 'Carol' }
 const PROPOSAL = 'Add a second frontend agent'
@@ -17,7 +20,12 @@ const BOBS = 'Which sample should the next run use?'
 /** A title or a phrase may be on the page more than once (a card and its list). */
 const shown = (text: string | RegExp) => screen.findAllByText(text)
 
-const labels = (menu: HTMLElement): (string | null)[] => within(menu).getAllByRole('link').map((link) => link.textContent?.replace(/\d+$/, '') ?? null)
+/** The words of the entries, without the rows of what waits under them. */
+const labels = (menu: HTMLElement): (string | null)[] =>
+  within(menu)
+    .getAllByRole('link')
+    .filter((link) => link.closest('[data-slot=sidebar-menu-sub]') === null)
+    .map((link) => link.textContent?.replace(/\d+$/, '') ?? null)
 
 /** A node whose team also has a request addressed to someone else, which a guest must not be given. */
 function guestNode() {
@@ -105,7 +113,8 @@ describe('what a member hosted by the node has', () => {
     expect(history.location.pathname).toBe('/settings')
     expect(screen.queryByRole('heading', { name: /Home nodes/ })).not.toBeInTheDocument()
     const main = screen.getByRole('navigation', { name: 'Main menu' })
-    expect(within(main).getByRole('link', { name: /^Settings/ })).toHaveAttribute('aria-current', 'page')
+    expect(await within(main).findByRole('link', { name: /^Browsers and apps that sign/ })).toHaveAttribute('aria-current', 'page')
+    await waitFor(() => expect(within(main).getByRole('link', { name: /^Settings/ })).toHaveAttribute('aria-current', 'true'))
   })
 
   it('answers a request with their own device, as their member', async () => {
@@ -138,7 +147,7 @@ describe('before the node has said who the viewer is', () => {
     const { history } = renderApp({ node, client, path: '/talk', enrolled: true })
     await screen.findByRole('navigation', { name: 'Main menu' })
     expect(within(screen.getByRole('navigation', { name: 'Main menu' })).queryAllByRole('link')).toHaveLength(0)
-    expect(screen.queryByRole('heading', { level: 1, name: 'Agents you can talk to' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Talk' })).not.toBeInTheDocument()
     expect(history.location.pathname).toBe('/talk')
     release()
     await waitFor(() => expect(history.location.pathname).toBe('/desk'))
@@ -150,9 +159,9 @@ describe('before the node has said who the viewer is', () => {
     const { client, release } = heldNode(node, ['/api/me'])
     renderApp({ node, client, path: '/settings?item=node', enrolled: true })
     await screen.findByRole('heading', { level: 1, name: 'Settings' })
-    expect(screen.queryByRole('region', { name: 'Home nodes' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Home nodes' })).not.toBeInTheDocument()
     release()
-    expect(await screen.findByRole('region', { name: 'Home nodes' })).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'Home nodes' })).toBeInTheDocument()
   })
 
   it('gives everyone else their pages as before, once it has', async () => {
@@ -195,12 +204,12 @@ describe('before the node has said who the viewer is', () => {
       return node.handle(request)
     })
     renderApp({ node, client, path: '/talk', enrolled: true })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Agents you can talk to' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Talk' })).toBeInTheDocument()
     isDown = false
     // A read started again after a failure shows as pending with no error, but the page is not taken away for it.
     void currentQueryClient().refetchQueries({ queryKey: ['me'] })
     await waitFor(() => expect(currentQueryClient().isFetching({ queryKey: ['me'] })).toBe(1))
-    expect(screen.getByRole('heading', { level: 1, name: 'Agents you can talk to' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Talk' })).toBeInTheDocument()
     release()
     await waitFor(() => expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Inbox', 'Talk', 'Organization', 'Settings']))
   })

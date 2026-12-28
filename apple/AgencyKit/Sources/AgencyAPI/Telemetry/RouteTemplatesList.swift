@@ -4,6 +4,7 @@
 extension RouteTemplates {
     /// The routes a client may name, in the order of `testdata/route-templates.json`.
     public static let all: [String] = [
+        "DELETE /api/orgs/{org}/teams/{team}/requests/{id}/hold",
         "DELETE /api/push/subscriptions/{id}",
         "DELETE /api/push/tokens/{token}",
         "GET /api/about",
@@ -56,6 +57,8 @@ extension RouteTemplates {
         "POST /api/orgs/{org}/teams/{team}/conversations/{target}/read",
         "POST /api/orgs/{org}/teams/{team}/envelopes",
         "POST /api/orgs/{org}/teams/{team}/messages",
+        "POST /api/orgs/{org}/teams/{team}/requests/{id}/hold",
+        "POST /api/orgs/{org}/teams/{team}/requests/{id}/seen",
         "POST /api/orgs/{org}/teams/{team}/talk-custody",
         "POST /api/orgs/{org}/units/{unit}/budget",
         "POST /api/orgs/{org}/units/{unit}/budget/clear",

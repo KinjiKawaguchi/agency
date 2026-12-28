@@ -79,7 +79,7 @@ impl Words {
     pub const fn pairing_ask(self) -> &'static str {
         match self {
             Self::English => "Add this app",
-            Self::Japanese => "このアプリを追加",
+            Self::Japanese => "このアプリを登録",
         }
     }
 
@@ -98,7 +98,7 @@ impl Words {
                 "This app is not added yet. To decide or comment, it has to be added. Ask below, and the next screen says how it gets approved."
             }
             Self::Japanese => {
-                "このアプリはまだ追加されていません。決めたり、コメントしたりするには、追加する必要があります。下のボタンでリクエストすると、次の画面で承認のしかたが分かります。"
+                "このアプリはまだ登録されていません。決めたり、コメントしたりするには、登録する必要があります。下のボタンでリクエストすると、次の画面で承認のしかたが分かります。"
             }
         }
     }
@@ -110,7 +110,35 @@ impl Words {
                 "Waiting for you to approve this app. This screen updates by itself once it is approved."
             }
             Self::Japanese => {
-                "このアプリの追加を待っています。承認されると、この画面は自動で切り替わります。"
+                "このアプリの登録を待っています。承認されると、この画面は自動で切り替わります。"
+            }
+        }
+    }
+
+    /// Said when the node no longer holds the request open and the app is not added.
+    pub const fn pairing_request_ended(self) -> &'static str {
+        match self {
+            Self::English => "The request is no longer open",
+            Self::Japanese => "リクエストは無効になりました",
+        }
+    }
+
+    /// The button that asks again after that.
+    pub const fn pairing_ask_again(self) -> &'static str {
+        match self {
+            Self::English => "Ask again",
+            Self::Japanese => "もう一度リクエスト",
+        }
+    }
+
+    /// What the ⓘ beside that line opens: why the request ended, and that the code stays the same.
+    pub const fn pairing_request_ended_why(self) -> &'static str {
+        match self {
+            Self::English => {
+                "The node keeps a request only for a limited time. Asking again uses the same key, so the pairing code stays the same."
+            }
+            Self::Japanese => {
+                "ノードがリクエストを預かる時間には限りがあります。もう一度リクエストしても同じ鍵を使うので、照合コードは変わりません。"
             }
         }
     }
@@ -119,7 +147,7 @@ impl Words {
     pub const fn pairing_added(self) -> &'static str {
         match self {
             Self::English => "This app is added. Your decisions are signed with its key.",
-            Self::Japanese => "このアプリは追加済みです。決定には、このアプリの鍵で署名します。",
+            Self::Japanese => "このアプリは登録済みです。決定には、このアプリの鍵で署名します。",
         }
     }
 
@@ -158,7 +186,7 @@ impl Words {
         match self {
             Self::English => "Add this app to decide or comment. What you wrote is kept.",
             Self::Japanese => {
-                "決めたりコメントしたりするには、このアプリを追加してください。書いた内容は残してあります。"
+                "決めたりコメントしたりするには、このアプリを登録してください。書いた内容は残してあります。"
             }
         }
     }
@@ -168,7 +196,7 @@ impl Words {
         match self {
             Self::English => "Add this app to write to an agent. What you wrote is kept.",
             Self::Japanese => {
-                "エージェントにメッセージを送るには、このアプリを追加してください。書いた内容は残してあります。"
+                "エージェントにメッセージを送るには、このアプリを登録してください。書いた内容は残してあります。"
             }
         }
     }
@@ -181,7 +209,7 @@ impl Words {
                 "This app’s key was removed from an org of your account, so it cannot be added again. Make a new key for this app and ask to add that one."
             }
             Self::Japanese => {
-                "このアプリの鍵は、アカウントのある組織から外されたため、もう一度追加することはできません。このアプリで新しい鍵を作り、その鍵の追加をリクエストしてください。"
+                "このアプリの鍵は、アカウントのある組織で登録を解除されたため、もう一度登録することはできません。このアプリで新しい鍵を作り、その鍵の登録をリクエストしてください。"
             }
         }
     }
@@ -193,7 +221,7 @@ impl Words {
                 "The new key is in no org yet: every org this app was in has to add it again, each approved from another device there."
             }
             Self::Japanese => {
-                "新しい鍵は、まだどの組織にも追加されていません。このアプリが追加されていたすべての組織で、もう一度追加が必要です。それぞれ、その組織の別の署名に使うブラウザやアプリから承認します。"
+                "新しい鍵は、まだどの組織にも登録されていません。このアプリが登録されていたすべての組織で、もう一度登録が必要です。それぞれ、その組織の別の署名に使うブラウザやアプリから承認します。"
             }
         }
     }
@@ -288,7 +316,7 @@ impl Words {
                 "This app’s key is gone from this computer or can no longer be used, so nothing was sent. Make a new key for this app and ask to add that one. This app stays listed with its old key until that is removed."
             }
             Self::Japanese => {
-                "このアプリの鍵がこのコンピューターからなくなったか、使えなくなったため、何も送っていません。このアプリで新しい鍵を作り、その鍵の追加をリクエストしてください。古い鍵のこのアプリは、外すまで一覧に残ります。"
+                "このアプリの鍵がこのコンピューターからなくなったか、使えなくなったため、何も送っていません。このアプリで新しい鍵を作り、その鍵の登録をリクエストしてください。古い鍵のこのアプリは、登録を解除するまで一覧に残ります。"
             }
         }
     }
@@ -321,7 +349,7 @@ impl Words {
         match self {
             Self::English => "You are signed out. Sign in again, then add this app.",
             Self::Japanese => {
-                "サインアウトされています。サインインし直してから、このアプリを追加してください。"
+                "サインアウトされています。サインインし直してから、このアプリを登録してください。"
             }
         }
     }
@@ -356,6 +384,9 @@ mod tests {
             words.pairing_asking().to_owned(),
             words.pairing_not_added().to_owned(),
             words.pairing_waiting().to_owned(),
+            words.pairing_request_ended().to_owned(),
+            words.pairing_ask_again().to_owned(),
+            words.pairing_request_ended_why().to_owned(),
             words.pairing_added().to_owned(),
             words.pairing_added_as("d-1").to_owned(),
             words.pairing_key_place().to_owned(),

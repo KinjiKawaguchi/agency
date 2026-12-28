@@ -2,6 +2,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
+import { ownWords } from './settings-own.mjs'
 // Web catalogs use extensionless TypeScript imports; resolve them without changing the web's module boundary.
 registerHooks({ resolve(specifier, context, next) {
   if (specifier.startsWith('.') && !/\.[a-z]+$/i.test(specifier) && context.parentURL?.includes('/web/src/i18n/')) {
@@ -28,14 +29,14 @@ for (const language of ['en', 'ja']) {
     'devices.remove.joinTwo': ' と ',
     'devices.remove.joinMany': '、',
     'devices.remove.authCount': 'この端末の認証（指紋か顔）が、組織ごとに 1 回あります。{orgs} で、{count} 回です。',
-    'devices.remove.waitingFor': '{orgs} の分は、署名を待っています。もう一度「外す」を押すと、続けます。',
-    'devices.remove.authTitle': 'ブラウザやアプリを外します',
+    'devices.remove.waitingFor': '{orgs} の分は、署名を待っています。もう一度「登録を解除」を押すと、続けます。',
+    'devices.remove.authTitle': 'ブラウザやアプリの登録を解除します',
     'devices.remove.authSubtitle': '{org}({position} / {total})',
-    'devices.remove.authDescription': '{label}(照合コード {code})を外します。二度と署名できません。',
+    'devices.remove.authDescription': '{label}(照合コード {code})の登録を解除します。二度と署名できません。',
     // The account row's way out: the words of the question it opens (「ホームノードを変更しますか？」), since the app has no sign-out to end and a word that promised one would mislead.
     'account.changeHome': 'ホームノードを変更',
-    'devices.requests.title': '追加の申し出',
-    'devices.requests.lead': '新しいブラウザやアプリを追加したいという申し出は、インボックスに届きます。',
+    'devices.requests.title': '登録の申し出',
+    'devices.requests.lead': '新しいブラウザやアプリを登録したいという申し出は、インボックスに届きます。',
     'devices.requests.open': 'インボックスで確かめる',
     // The inbox's pairing card says this while a request waits (pairing_waiting); the web's sentence adds that the screen switches by itself, which the settings do not do.
     'devices.lacking.waiting': 'このアプリの承認を待っています',
@@ -44,7 +45,7 @@ for (const language of ['en', 'ja']) {
     'about.appNotices': 'アプリを閉じているときも通知します。',
     'appNotices.request': 'リクエストがあなたを待っているとき',
     'appNotices.reply': 'エージェントが返信したとき',
-    'appNotices.device': 'ブラウザやアプリが追加を待っているとき',
+    'appNotices.device': 'ブラウザやアプリが登録を待っているとき',
     'appNotices.heldChange': '署名の申し出があったとき',
     // As the owner's mock of the settings draws the kind (settings-v9, agency#5300).
     'appNotices.teamNode': 'チームのノードが 24 時間応答しないとき、また応答したとき',
@@ -122,40 +123,21 @@ for (const language of ['en', 'ja']) {
     'members.org': members.org,
     'members.heading': members.members,
     'members.none': members.noMembers,
-    'members.roles.member': members.roles.member,
-    'members.roles.answerer': members.roles.answerer,
     'members.hosted': members.hosted,
-    'members.hostedSignIn.set': members.hostedSignIn.set,
-    'members.hostedSignIn.unset': members.hostedSignIn.unset,
-    'members.noDevices': members.noDevices,
     'members.device': members.device('{label}', '{kind}', '{added}'),
     'members.keyKinds.ed25519': members.keyKinds.ed25519,
     'members.keyKinds.p256': members.keyKinds.p256,
     'members.department': members.department('{id}'),
-    'members.seats': members.seats,
-    'members.noSeats': members.noSeats,
-    'members.externals': members.externals,
-    'members.noExternals': members.noExternals,
     'members.askAbout': members.askAbout('{topics}'),
     'members.noTopics': members.noTopics,
     'members.answeredBy': members.answeredBy('{names}'),
     'members.ownerAnswers': members.ownerAnswers,
     // The claim link and the waiting claims (agency#5552): the web's words.
-    ...Object.fromEntries(Object.entries(members.claims).map(([key, text]) => [`members.claims.${key}`, text])),
-    ...Object.fromEntries(Object.entries(members.link).map(([key, text]) => [`members.link.${key}`, text])),
+    ...Object.fromEntries(['code', 'reject', 'failed', 'unread', 'onMac'].map(key => [`members.claims.${key}`, members.claims[key]])),
+    ...Object.fromEntries(['make', 'email', 'copy', 'failed', 'emailInvalid', 'localOnly'].map(key => [`members.link.${key}`, members.link[key]])),
     'rows.history': words.rows.history,
-    'about.history': words.about.history,
-    'history.version': history.version('{number}'),
-    'history.signed': history.signed('{when}'),
     'history.signedBy': history.signedBy('{key}'),
-    'history.signatures.valid': history.signatures.valid,
-    'history.signatures.invalid': history.signatures.invalid,
-    'history.signatures.notChecked': history.signatures.notChecked,
-    'history.notKept': history.notKept,
-    'history.fork': history.fork,
-    'history.comparedWith': history.comparedWith('{number}'),
     'history.noChanges': history.noChanges,
-    'history.empty': history.empty,
     'about.notices': words.about.notices,
     'rows.plugins': words.rows.plugins,
     'about.plugins': words.about.plugins,
@@ -186,8 +168,6 @@ for (const language of ['en', 'ja']) {
     'members.link.emailIsOwner': app.writeRefusal.claimEmailIsOwner,
     'members.link.emailIsGuest': app.writeRefusal.claimEmailIsGuest,
     'members.held': members.held,
-    'members.heldLead': members.heldLead,
-    'members.noneHeld': members.noneHeld,
     'members.heldAt': members.heldAt('{what}', '{when}'),
     // The list of the browsers and apps and their removal (agency#3635 row 10, the owner's answers to t945, lhja and xweg): the web's words, with 「この端末」 (xweg) where the web says this browser.
     // Counts are said exactly or as a floor ("以上"), which the web's sentence chooses by a flag: each is made both ways.
@@ -219,6 +199,7 @@ for (const language of ['en', 'ja']) {
     'devices.remove.queuedOther.exact': remove.queuedOther('{count}', false, '{label}'),
     'devices.remove.queuedOther.atLeast': remove.queuedOther('{count}', true, '{label}'),
     ...native,
+    ...ownWords[language],
     // The recovery key row: the owner's words, the same as the web's.
     'rows.recoveryKey': words.rows.recoveryKey,
     'about.recoveryKey': words.about.recoveryKey,

@@ -37,8 +37,8 @@ describe('a sidebar', () => {
   it('is shown at its initial width by a browser that kept nothing, with an edge that says its width and range', () => {
     render(<Harness />)
     expect(screen.getByText('What the sidebar holds')).toBeVisible()
-    expect(widthOf()).toBe('224px')
-    expect(edge()).toHaveAttribute('aria-valuenow', '224')
+    expect(widthOf()).toBe('296px')
+    expect(edge()).toHaveAttribute('aria-valuenow', '296')
     expect(edge()).toHaveAttribute('aria-valuemin', '180')
     expect(edge()).toHaveAttribute('aria-valuemax', '420')
     expect(edge()).toHaveAttribute('aria-controls', 'the-side')
@@ -50,11 +50,11 @@ describe('a sidebar', () => {
     render(<Harness />)
     edge().focus()
     await user.keyboard('{ArrowRight}{ArrowRight}')
-    expect(edge()).toHaveAttribute('aria-valuenow', '256')
-    expect(widthOf()).toBe('256px')
-    expect(kept()).toEqual({ hidden: false, width: 256 })
+    expect(edge()).toHaveAttribute('aria-valuenow', '328')
+    expect(widthOf()).toBe('328px')
+    expect(kept()).toEqual({ hidden: false, width: 328 })
     await user.keyboard('{ArrowLeft}')
-    expect(kept()).toEqual({ hidden: false, width: 240 })
+    expect(kept()).toEqual({ hidden: false, width: 312 })
     await user.keyboard('{End}')
     expect(kept()).toEqual({ hidden: false, width: 420 })
     await user.keyboard('{Home}')
@@ -63,7 +63,7 @@ describe('a sidebar', () => {
 
   it('is made wider by dragging its edge, by as far as it is dragged, and stops when it is let go', () => {
     render(<Harness />)
-    fireEvent.pointerDown(edge(), { button: 0, clientX: 224, pointerId: 1 })
+    fireEvent.pointerDown(edge(), { button: 0, clientX: 296, pointerId: 1 })
     fireEvent.pointerMove(edge(), { clientX: 300, pointerId: 1 })
     expect(widthOf()).toBe('300px')
     fireEvent.pointerMove(edge(), { clientX: 330, pointerId: 1 })
@@ -75,9 +75,9 @@ describe('a sidebar', () => {
 
   it('is not dragged by a button other than the main one', () => {
     render(<Harness />)
-    fireEvent.pointerDown(edge(), { button: 2, clientX: 224, pointerId: 1 })
+    fireEvent.pointerDown(edge(), { button: 2, clientX: 296, pointerId: 1 })
     fireEvent.pointerMove(edge(), { clientX: 300, pointerId: 1 })
-    expect(widthOf()).toBe('224px')
+    expect(widthOf()).toBe('296px')
   })
 
   it('hides to a strip at its edge with its button, shows again from the strip, and keeps whether it is hidden', async () => {
@@ -86,12 +86,12 @@ describe('a sidebar', () => {
     await user.click(screen.getByRole('button', { name: 'Hide the list' }))
     expect(screen.queryByText('What the sidebar holds')).toBeNull()
     expect(screen.queryByRole('separator')).toBeNull()
-    expect(kept()).toEqual({ hidden: true, width: 224 })
+    expect(kept()).toEqual({ hidden: true, width: 296 })
     const show = screen.getByRole('button', { name: 'Show the list' })
     expect(show).toHaveAttribute('aria-expanded', 'false')
     await user.click(show)
     expect(screen.getByText('What the sidebar holds')).toBeVisible()
-    expect(kept()).toEqual({ hidden: false, width: 224 })
+    expect(kept()).toEqual({ hidden: false, width: 296 })
   })
 
   it('hides with Enter on its edge', async () => {
@@ -100,7 +100,7 @@ describe('a sidebar', () => {
     edge().focus()
     await user.keyboard('{Enter}')
     expect(screen.queryByText('What the sidebar holds')).toBeNull()
-    expect(kept()).toEqual({ hidden: true, width: 224 })
+    expect(kept()).toEqual({ hidden: true, width: 296 })
   })
 
   it('shows its own folded form in place of the strip, and nothing when that is nothing', async () => {
@@ -137,7 +137,7 @@ describe('a sidebar', () => {
   it('kept as something that cannot be read is shown at its initial width', () => {
     window.localStorage.setItem(keyOf(SPEC.name), '{not json')
     render(<Harness />)
-    expect(widthOf()).toBe('224px')
+    expect(widthOf()).toBe('296px')
     expect(screen.getByText('What the sidebar holds')).toBeVisible()
   })
 
@@ -153,7 +153,7 @@ describe('a sidebar', () => {
       render(<Harness />)
       edge().focus()
       await user.keyboard('{ArrowRight}')
-      expect(widthOf()).toBe('240px')
+      expect(widthOf()).toBe('312px')
       await user.click(screen.getByRole('button', { name: 'Hide the list' }))
       expect(screen.queryByText('What the sidebar holds')).toBeNull()
     } finally {

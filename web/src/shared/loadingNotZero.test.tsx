@@ -2,6 +2,9 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { heldNode } from '../test/heldNode'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 // While the node has not answered, a screen shows that it is loading, never a value that looks like an answer
 // (a 0, an empty list, "nothing to decide"): nobody could tell loading from really 0. Each test holds one read, looks
@@ -38,7 +41,7 @@ describe('a screen before the node has answered', () => {
     await waitFor(() => expect(document.querySelector('.inbox-card-shape')).not.toBeNull())
     expect(document.querySelector('.inbox-group-head')).toBeNull()
     expect(screen.queryByText(/^Requests for you/)).not.toBeInTheDocument()
-    expect(screen.queryByText('No requests')).not.toBeInTheDocument()
+    expect(screen.queryByText('No request needs your reply.')).not.toBeInTheDocument()
     await release()
     await waitFor(() => expect(document.querySelector('.inbox-group-head .count')?.textContent).toMatch(/^\d+$/))
     expect(screen.queryByText(/^Requests for you/)).not.toBeInTheDocument()
@@ -65,10 +68,10 @@ describe('a screen before the node has answered', () => {
     await screen.findByRole('navigation', { name: 'Main menu' })
     // The list has its cards (the teams answered), so the only placeholder box left is the one of the decisions.
     await screen.findAllByRole('listbox')
-    expect(screen.queryByRole('region', { name: /Recent decisions/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Handled' })).not.toBeInTheDocument()
     await waitFor(() => expect(document.querySelectorAll('[aria-busy="true"] .skeleton.box').length).toBe(1))
     await release()
-    expect(await screen.findByRole('region', { name: /Recent decisions/ })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Handled' })).toBeInTheDocument()
   })
 
   it('draws no head of counts, so no 0 agents and no 0 waiting, on the talk list until the node has given the list, then the numbers', async () => {

@@ -50,8 +50,8 @@ impl TalkReady {
         (self.signer.clone(), self.provider.clone())
     }
 
-    /// A device and a provider of a test's own making: no key of the app's.
-    #[cfg(test)]
+    /// A device and a provider of a test's or a capture's own making: no key of the app's.
+    #[cfg(any(test, feature = "capture-fixtures"))]
     pub fn new(
         account: agency_proto::Id,
         device: agency_proto::Id,

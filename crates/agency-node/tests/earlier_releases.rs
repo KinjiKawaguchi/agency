@@ -21,8 +21,8 @@ mod snapshot_files;
 
 use checks::read_everything;
 use snapshot_files::{
-    copy_of, damaged, file_name, id, json_files, parse_file, recovery_start_of,
-    rewrite, snapshots, sorted_entries, stem, taken_of, version_of,
+    copy_of, damaged, file_name, id, json_files, parse_file, recovery_start_of, rewrite, snapshots,
+    sorted_entries, stem, taken_of, version_of,
 };
 
 #[test]

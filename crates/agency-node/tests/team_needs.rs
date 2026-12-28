@@ -53,7 +53,10 @@ impl PartialRuntime for Spy {
     }
 
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
-        self.read.lock().unwrap().push(team.team.as_str().to_owned());
+        self.read
+            .lock()
+            .unwrap()
+            .push(team.team.as_str().to_owned());
         if self.down.contains(&team.team.as_str()) {
             return Err(RuntimeError {
                 status: 503,
@@ -125,10 +128,7 @@ async fn org_taking(down: Vec<&'static str>, takes_below: bool) -> (Running, Arc
     let (inner, memory) = memory_runtime();
     let spy = Arc::new(Spy {
         inner,
-        needing: vec![
-            ("web", needs(&[26, 40])),
-            ("side", needs(&[50])),
-        ],
+        needing: vec![("web", needs(&[26, 40])), ("side", needs(&[50]))],
         down,
         takes_below,
         offered: Mutex::new(vec![]),
@@ -138,9 +138,20 @@ async fn org_taking(down: Vec<&'static str>, takes_below: bool) -> (Running, Arc
     let bob = joined_bob(&alice).await;
     let acme = id("acme");
     units::org_shape(&alice.node, &acme).unwrap();
-    for (name, parent) in [("web", "app"), ("calm", "app"), ("down", "app"), ("lab", "app"), ("side", "app-sibling")] {
+    for (name, parent) in [
+        ("web", "app"),
+        ("calm", "app"),
+        ("down", "app"),
+        ("lab", "app"),
+        ("side", "app-sibling"),
+    ] {
         if name == "side" {
-            units::add(&alice.node, &acme, OrgUnit::new(id("app-sibling"), "Sibling")).unwrap();
+            units::add(
+                &alice.node,
+                &acme,
+                OrgUnit::new(id("app-sibling"), "Sibling"),
+            )
+            .unwrap();
         }
         units::add(&alice.node, &acme, unit_in(name, parent)).unwrap();
     }
@@ -152,9 +163,12 @@ async fn org_taking(down: Vec<&'static str>, takes_below: bool) -> (Running, Arc
             .node
             .update_config(|config| {
                 let runtime = RuntimeCommand::of(vec!["/nonexistent".into()]);
-                config
-                    .teams
-                    .push(HostedTeam::new(acme.clone(), id(name), id("alice"), runtime));
+                config.teams.push(HostedTeam::new(
+                    acme.clone(),
+                    id(name),
+                    id("alice"),
+                    runtime,
+                ));
             })
             .unwrap();
         units::change(&alice.node, &acme, &id(name), placed_on(&alice.url())).unwrap();
@@ -220,7 +234,10 @@ async fn the_team_above_is_handed_the_teams_below_that_need_members_and_none_tha
         "the one on another node as of its replica, the one here as of the node's read; not calm, not down (unreadable), not side (not below)"
     );
     let text = serde_json::to_string(below).unwrap();
-    assert!(!text.contains("app#9") && !text.contains("high"), "no issue is named: {text}");
+    assert!(
+        !text.contains("app#9") && !text.contains("high"),
+        "no issue is named: {text}"
+    );
 }
 
 #[tokio::test]
@@ -228,8 +245,17 @@ async fn a_team_never_read_or_unreadable_or_silent_is_left_out() {
     let (alice, spy, _bob) = org(vec![]).await;
     read_app(&alice).await;
     let offered = spy.offered.lock().unwrap();
-    let teams: Vec<&str> = offered.last().unwrap().iter().map(|one| one.team.as_str()).collect();
-    assert_eq!(teams, vec!["web"], "lab has no replica yet, down answers, calm says nothing");
+    let teams: Vec<&str> = offered
+        .last()
+        .unwrap()
+        .iter()
+        .map(|one| one.team.as_str())
+        .collect();
+    assert_eq!(
+        teams,
+        vec!["web"],
+        "lab has no replica yet, down answers, calm says nothing"
+    );
 }
 
 #[tokio::test]

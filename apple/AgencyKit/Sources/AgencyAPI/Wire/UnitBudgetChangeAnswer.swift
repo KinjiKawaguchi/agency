@@ -2,7 +2,7 @@ import Foundation
 
 /// What the node answers to a unit's budget set or taken away by the owner's app (`docs/protocol.md`, "A unit's budget, from the owner's client"): `202` while the root's key has
 /// not signed it (`held`), and `200` when it signed at once (`changed`). Both name in `exceeded` the units whose units below are given more than their own budget once the change is
-/// made; the change is made all the same. It is read as the web reads it (`web/src/units/tabs/budget/budgetChanges.ts`): an answer of neither shape is a failed write, never a change
+/// made; the change is made all the same. It is read as the web reads it (`web/src/pages/org-chart/ui/tabs/budget/budgetChanges.ts`): an answer of neither shape is a failed write, never a change
 /// taken for made.
 public enum UnitBudgetChangeAnswer: Decodable, Equatable, Sendable {
     case held(pending: String, exceeded: [String])

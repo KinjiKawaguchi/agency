@@ -61,7 +61,11 @@ async fn a_guest_reads_its_own_member_org_and_requests_and_nothing_of_the_owners
             "filedAt": "2026-11-24T11:59:00Z"
         }]
     });
-    std::fs::write(alice.data_dir().join("rule-breakings.json"), filed.to_string()).unwrap();
+    std::fs::write(
+        alice.data_dir().join("rule-breakings.json"),
+        filed.to_string(),
+    )
+    .unwrap();
     let (status, team) = call(
         &alice,
         Method::GET,
@@ -234,6 +238,7 @@ async fn a_guest_decides_only_as_its_member_and_never_as_the_owner() {
         payload: Payload {
             text: String::new(),
             choice: Some("ok".into()),
+            seen: None,
         },
         account: id(account),
         at: alice.node.now_text(),
@@ -331,6 +336,7 @@ async fn a_guest_decides_in_no_team_on_another_node_so_nothing_is_logged_for_a_s
         payload: Payload {
             text: String::new(),
             choice: Some("ok".into()),
+            seen: None,
         },
         account: id("carol"),
         at: alice.node.now_text(),
@@ -384,6 +390,7 @@ async fn an_envelope_of_another_account_under_a_kept_id_is_a_conflict_even_after
         payload: Payload {
             text: String::new(),
             choice: Some("ok".into()),
+            seen: None,
         },
         account: id(account),
         at: alice.node.now_text(),
@@ -497,7 +504,8 @@ async fn a_guest_cannot_confirm_the_desktop_apps_sign_in_even_from_its_page() {
 }
 
 #[tokio::test]
-async fn a_guest_and_the_owner_reach_the_libraries_of_pages_and_an_address_off_the_list_fetches_nothing() {
+async fn a_guest_and_the_owner_reach_the_libraries_of_pages_and_an_address_off_the_list_fetches_nothing(
+) {
     let (alice, _) = with_guest().await;
     for who in [CAROL, "alice@example.com"] {
         let off = "/api/page-libs?url=https%3A%2F%2Fesm.sh%2Freact%4018.3.1%2Fx.js";
@@ -558,6 +566,10 @@ async fn a_library_is_named_for_a_guest_once_a_page_of_its_own_view_names_it() {
     let react = LibraryUrl::parse(REACT).unwrap();
     let names = || agency_core::guest_reads::names_library(&alice.node, &carol, &react);
     assert!(!names().await, "no page names it yet");
-    memory.lock().unwrap().asked.push(request_with_a_page(&alice, REACT));
+    memory
+        .lock()
+        .unwrap()
+        .asked
+        .push(request_with_a_page(&alice, REACT));
     assert!(names().await, "a page of a request carol answers names it");
 }

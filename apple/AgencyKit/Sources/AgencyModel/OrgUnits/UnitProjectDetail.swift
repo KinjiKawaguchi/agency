@@ -6,7 +6,7 @@ extension UnitProject {
     public var priorityTarget: UnitTask { UnitTask(key: key, team: team, teams: teams, ticket: epic.ticket, project: nil) }
 }
 
-/// What a project's detail says of it (`web/src/units/tabs/tasks/ProjectDetail.tsx`): its reference and title, how far it is, the tasks of it, and its properties in the web's order.
+/// What a project's detail says of it (`web/src/pages/org-chart/ui/tabs/tasks/ProjectDetail.tsx`): its reference and title, how far it is, the tasks of it, and its properties in the web's order.
 public struct UnitProjectDetail: Equatable, Sendable {
     /// One line of the properties.
     public enum Property: Equatable, Sendable {

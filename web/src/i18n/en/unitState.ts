@@ -1,6 +1,6 @@
 import { namesOf } from './list'
 
-// The 状態 tab of a unit's page: what is happening in its teams. Its Japanese follows the owner's mock v24 and docs/glossary.md.
+// What is happening in the teams of a unit: the events of a member's page, and the progress of the org. The rest is what the apps' 状態 tab says, which reads its words here. Its Japanese follows the owner's mock v24 and docs/glossary.md.
 export const unitState = {
   title: 'Happening now',
   live: 'Live',

@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { createTestNode } from '../test/testDevice'
 import { renderApp } from '../test/render'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 type Native = { platform: string; push: null; setBadge: ReturnType<typeof vi.fn> }
 
@@ -31,7 +34,7 @@ describe('the app icon’s badge', () => {
     const native = installApp()
     const { withRequestFor } = await import('../test/views')
     renderApp({ view: withRequestFor('frontend') })
-    await screen.findByRole('heading', { level: 2, name: /Waiting for another member’s reply/ })
+    await screen.findByRole('heading', { level: 2, name: /Needs a reply/ })
     await waitFor(() => expect(counts(native).length).toBeGreaterThan(0))
     expect(new Set(counts(native))).toEqual(new Set([3]))
   })

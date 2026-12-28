@@ -8,8 +8,11 @@
 
 mod app;
 #[cfg(feature = "capture-fixtures")]
+mod capture_ended;
+#[cfg(feature = "capture-fixtures")]
 mod capture_fixtures;
 mod colors;
+mod ended;
 mod frame;
 mod inbox;
 mod launch;
@@ -45,6 +48,15 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    #[cfg(feature = "capture-fixtures")]
+    match capture_ended::start_of(&args) {
+        Ok(Some(start)) => return capture_ended::run(start),
+        Ok(None) => {}
+        Err(usage) => {
+            eprintln!("{usage}");
+            return ExitCode::from(2);
+        }
+    }
     #[cfg(not(feature = "capture-fixtures"))]
     let args = std::env::args_os().skip(1);
     let mode = match Mode::from_args(args) {
@@ -102,14 +114,10 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// Opens the app's window, or ends the process with status 1 when it cannot.
-fn open_window(
-    mode: Mode,
-    #[cfg(feature = "capture-fixtures")] has_capture_signer: bool,
-    cx: &mut App,
-) {
+/// The app's window: its size, its place, its title and what the system calls the app.
+fn window_options(cx: &App) -> WindowOptions {
     let bounds = Bounds::centered(None, size(px(1000.), px(720.)), cx);
-    let options = WindowOptions {
+    WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(TitlebarOptions {
             title: Some("Agency".into()),
@@ -117,7 +125,16 @@ fn open_window(
         }),
         app_id: Some(APP_ID.into()),
         ..Default::default()
-    };
+    }
+}
+
+/// Opens the app's window, or ends the process with status 1 when it cannot.
+fn open_window(
+    mode: Mode,
+    #[cfg(feature = "capture-fixtures")] has_capture_signer: bool,
+    cx: &mut App,
+) {
+    let options = window_options(cx);
     let opened = cx.open_window(options, |window, cx| match mode.clone() {
         Mode::Node { origin, words, .. } => {
             let bridge = signin::Bridge::serve(signin::System, cx);

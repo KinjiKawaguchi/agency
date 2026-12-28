@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/check-budget.ts",
     "preview": "vite preview",
+    "folders": "steiger ./src --fail-on-warnings",
     "typecheck": "tsc --noEmit && tsc --noEmit -p e2e && tsc --noEmit -p e2e-nodes && tsc --noEmit -p e2e-names",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -29,6 +30,7 @@
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
+    "@feature-sliced/steiger-plugin": "0.9.0",
     "@playwright/test": "^1.65.1",
     "@storybook/react-vite": "^11.1.0",
     "@stryker-mutator/core": "10.1.1",
@@ -43,6 +45,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "fast-check": "4.11.0",
     "jsdom": "^31.0.1",
+    "steiger": "0.11.0",
     "storybook": "^11.1.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",

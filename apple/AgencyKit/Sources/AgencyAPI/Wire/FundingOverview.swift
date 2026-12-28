@@ -2,7 +2,7 @@ import AgencyProtocol
 import Foundation
 
 /// `GET /api/funding` (`docs/protocol.md`, "The owner's view"): the funding of every node the account works on, the home node first. It is read as the web reads it
-/// (`web/src/units/tabs/budget/fundingAnswers.ts`): an answer that contradicts itself (no home node, two, a node or a source twice, a window that is not its name's) is a failed
+/// (`web/src/pages/org-chart/ui/tabs/budget/fundingAnswers.ts`): an answer that contradicts itself (no home node, two, a node or a source twice, a window that is not its name's) is a failed
 /// read, never a card the app made up.
 public struct FundingOverview: Decodable, Equatable, Sendable {
     public let nodes: [NodeFunding]

@@ -200,7 +200,7 @@ class WhatTheCheckSays(unittest.TestCase):
 
 class TheFilesItReads(unittest.TestCase):
     def test_a_path_that_names_only_a_forecast_is_read(self):
-        self.assertEqual(len(problems({"web/src/units/Forecast.tsx": "const below = 85\n"}, exceptions={})), 1)
+        self.assertEqual(len(problems({"web/src/pages/org-chart/ui/Forecast.tsx": "const below = 85\n"}, exceptions={})), 1)
 
     def test_a_path_that_names_a_usage_window_in_lower_case_is_read(self):
         self.assertEqual(len(problems({"desktop/crates/app/src/usagewindow.rs": "let below = 85;\n"}, exceptions={})), 1)

@@ -4,6 +4,7 @@
 //! Only titles and labels leave the node, and none when `push.hideTitles` is set.
 use crate::error::{Error, Result};
 use crate::guests::Caller;
+use crate::holds::Listing;
 use crate::node::Node;
 pub use crate::notice::{Notice, NoticeKind};
 use crate::push_devices::check_device;
@@ -270,10 +271,12 @@ async fn waiting_in(
     };
     let label = team_label(definition, team);
     let requests = view.requests.iter();
-    Ok(requests
+    let waiting = requests
         .filter(|request| mine.contains(&request.id))
         .map(|request| waiting(org, team, &label, request, is_hidden))
-        .collect())
+        .collect();
+    let listing = Listing::Elsewhere(&view.requests);
+    Ok(crate::holds::on_push(node, &person.id, org, team, listing, waiting).await)
 }
 
 /// Requests that are `person`'s to decide in a team on this node, by the same rule as `TeamSnapshot.mine`.
@@ -294,11 +297,15 @@ pub(crate) async fn waiting_in_hosted(
     };
     let mine = mine(&view, &reader);
     let label = team_label(definition, &hosted.team);
-    view.requests
+    let (org, team) = (&definition.org, &hosted.team);
+    let waiting = view
+        .requests
         .iter()
         .filter(|request| mine.contains(&request.id))
-        .map(|request| waiting(&definition.org, &hosted.team, &label, request, is_hidden))
-        .collect()
+        .map(|request| waiting(org, team, &label, request, is_hidden))
+        .collect();
+    let listing = Listing::Here(hosted);
+    crate::holds::on_push(node, person, org, team, listing, waiting).await
 }
 
 async fn waiting_for_owner(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {

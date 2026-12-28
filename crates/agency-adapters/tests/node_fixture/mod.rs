@@ -115,6 +115,7 @@ pub fn envelope(at: &str, byte: u8) -> Signed<Envelope> {
     let payload = Payload {
         text: String::new(),
         choice: Some("a".into()),
+        seen: None,
     };
     let body = Envelope {
         id: EnvelopeId::from_bytes([byte; 16]),

@@ -40,6 +40,36 @@ class TalkListSessionTest {
         unsupported.close()
     }
 
+    @Test fun `a read the person asks for is started once, and the failure before it stays said until one succeeds`() = runBlocking {
+        val source = Source(); val session = session(source, this)
+        yield(); source.answer(base); yield()
+        session.readAgain(); session.readAgain(); yield()
+        assertEquals(1, source.pending.size)
+        assertTrue(session.state.value.isReadAsked)
+        assertEquals(base, session.state.value.answer.rows)
+        source.fail(NodeFailure(Failure.TRANSPORT)); yield()
+        assertFalse(session.state.value.isReadAsked)
+        assertEquals(TalkProblem.UNREACHABLE, session.state.value.problem)
+        assertEquals(base, session.state.value.answer.rows)
+        session.readAgain(); yield()
+        assertEquals(TalkProblem.UNREACHABLE, session.state.value.problem)
+        source.answer(base); yield()
+        assertNull(session.state.value.problem)
+        assertFalse(session.state.value.isReadAsked)
+        session.close()
+    }
+
+    @Test fun `asking while a read is under way waits for that one`() = runBlocking {
+        val source = Source(); val session = session(source, this)
+        yield()
+        session.readAgain(); yield()
+        assertEquals(1, source.pending.size)
+        assertTrue(session.state.value.isReadAsked)
+        source.answer(base); yield()
+        assertFalse(session.state.value.isReadAsked)
+        session.close()
+    }
+
     @Test fun `initial read has no stand-in answer and unavailable clients send nothing`() = runBlocking {
         val source = Source()
         val session = session(source, this)

@@ -1,0 +1,16 @@
+/* The people who wait to be let in: a card each, with the code to compare. */
+.approvals-org { display: flex; align-items: center; gap: var(--space-8); margin: var(--space-16) 0 var(--space-8); font-size: var(--text-title); }
+.approvals-org > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
+.claims { display: grid; gap: var(--space-12); margin: 0; padding: 0; list-style: none; }
+.claim { display: grid; gap: var(--space-16); padding: var(--space-16); border-radius: var(--radius-panel); background: var(--raised); }
+.claim p { margin: 0; }
+.claim-name { display: flex; align-items: center; gap: var(--space-12); min-width: 0; font-size: var(--text-title); }
+.claim-name > b { min-width: 0; overflow-wrap: anywhere; }
+.claim-face { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 36px; height: 36px; border: 1.5px dashed var(--border-strong); border-radius: 50%; color: var(--ink-3); }
+.claim-code { display: grid; gap: var(--space-4); }
+.claim-code > p, .claim-waits { display: flex; align-items: center; gap: var(--space-8); color: var(--ink-2); font-size: var(--text-support); }
+.claim-code > p > span, .claim-waits > span { min-width: 0; overflow-wrap: anywhere; }
+.claim-code > strong { font-family: var(--mono); font-size: var(--text-heading); font-weight: var(--weight-strong); line-height: var(--leading-heading); letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.claim-code .icon, .claim-waits > .icon { flex: none; width: 18px; height: 18px; }
+.claim-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.claim-failure { color: var(--seal); font-size: var(--text-support); }

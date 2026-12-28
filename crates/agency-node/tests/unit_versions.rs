@@ -104,12 +104,20 @@ async fn the_roots_node_marks_a_unit_signed_version_without_the_root_key() {
 /// (`put_org_in_units`), signed with alice's account key: bob's node is given it as it is, and takes the root's and
 /// the unit's versions after it.
 async fn copy_to(alice: &Running, bob: &Running) {
-    let mut version = alice.node.store().load_org(&acme()).unwrap().unwrap().body.version;
+    let mut version = alice
+        .node
+        .store()
+        .load_org(&acme())
+        .unwrap()
+        .unwrap()
+        .body
+        .version;
     while version > 1
         && alice
             .node
             .store()
-            .load_org_version(&acme(), version).unwrap()
+            .load_org_version(&acme(), version)
+            .unwrap()
             .unwrap()
             .body
             .is_in_units()
@@ -120,10 +128,16 @@ async fn copy_to(alice: &Running, bob: &Running) {
     let in_units = alice
         .node
         .store()
-        .load_org_version(&acme(), version).unwrap()
+        .load_org_version(&acme(), version)
+        .unwrap()
         .unwrap();
     bob.replace_kept_version(&in_units);
-    while let Some(doc) = alice.node.store().load_org_version(&acme(), version + 1).unwrap() {
+    while let Some(doc) = alice
+        .node
+        .store()
+        .load_org_version(&acme(), version + 1)
+        .unwrap()
+    {
         orgs::receive(&bob.node, doc).await.unwrap();
         version += 1;
     }
@@ -271,6 +285,10 @@ async fn a_members_node_takes_the_marked_version_and_the_history_names_the_key()
             .as_str()
         )
     );
+    let signer = last.signer.as_ref().unwrap();
+    assert_eq!(signer.key, agency_proto::history::SignerKey::Unit);
+    assert_eq!(signer.member, Some(id("bob")));
+    assert!(signer.name.is_some(), "{signer:?}");
 }
 
 /// The definition an invite's read answers, read on a thread of its own and waited for at most five seconds: a node
@@ -279,7 +297,13 @@ fn read_for_invite(alice: &Running, code: &str) -> agency_core::Result<SignedOrg
     let (node, code) = (alice.node.clone(), code.to_owned());
     let (sender, answer) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let _ = sender.send(orgs::read_definition(&node, &acme(), Some(&code), &Default::default(), "/"));
+        let _ = sender.send(orgs::read_definition(
+            &node,
+            &acme(),
+            Some(&code),
+            &Default::default(),
+            "/",
+        ));
     });
     answer
         .recv_timeout(std::time::Duration::from_secs(5))
@@ -294,8 +318,7 @@ async fn a_joiner_checks_the_root_key_on_the_last_version_it_signed() {
     let link =
         invites::invite(&alice.node, &acme(), None, agency_proto::org::Role::Member).unwrap();
     let code = agency_proto::invite::Invite::parse(&link).unwrap().code;
-    let read =
-        read_for_invite(&alice, &code).unwrap();
+    let read = read_for_invite(&alice, &code).unwrap();
     assert_eq!(
         read, by_root,
         "the invite's read answers the root's last version"
@@ -321,14 +344,16 @@ async fn an_invites_read_fails_while_the_last_root_version_cannot_be_read() {
         .join(format!("{:06}.json", by_root.body.version));
     std::fs::write(&path, "{ not a version").unwrap();
 
-    let error = read_for_invite(&alice, &code)
-        .unwrap_err();
+    let error = read_for_invite(&alice, &code).unwrap_err();
 
     assert!(error.message.contains("could not be read"), "{error:?}");
     std::fs::remove_file(&path).unwrap();
-    let read =
-        read_for_invite(&alice, &code).unwrap();
-    assert_eq!(read, current(&alice), "a version not kept ends the walk, as before");
+    let read = read_for_invite(&alice, &code).unwrap();
+    assert_eq!(
+        read,
+        current(&alice),
+        "a version not kept ends the walk, as before"
+    );
 }
 
 #[tokio::test]
@@ -640,9 +665,13 @@ async fn the_history_says_what_the_root_set_and_removed_of_the_unit_keys() {
         .take(3)
         .flat_map(|one| &one.changes)
         .collect();
+    let set = format!(
+        "set the key of unit dev for bob (pairing code {}, at most 4 units below it, at most 4 agents in it)",
+        unit_key().public().pairing_code()
+    );
     for said in [
         "set the sequencer key",
-        "set the key of unit dev for bob (units 4, agents 4)",
+        set.as_str(),
         "remove the key of unit dev",
     ] {
         assert!(

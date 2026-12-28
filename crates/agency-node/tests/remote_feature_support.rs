@@ -217,7 +217,8 @@ async fn a_node_that_lists_the_capability_and_answers_404_is_still_not_found() {
 }
 
 #[tokio::test]
-async fn a_node_that_lists_the_capability_and_answers_403_gives_no_effort_numbers_to_this_account() {
+async fn a_node_that_lists_the_capability_and_answers_403_gives_no_effort_numbers_to_this_account()
+{
     let (alice, hits) = alice_with_team_answering(StatusCode::FORBIDDEN, |alice| {
         Some(read_ago(alice, about_of("0.3.0", None), Duration::hours(1)))
     })
@@ -236,7 +237,8 @@ async fn a_404_from_either_read_marks_the_node_to_be_read_again_soon() {
         alice
             .node
             .store()
-            .peer_abouts(&id("acme")).unwrap()
+            .peer_abouts(&id("acme"))
+            .unwrap()
             .values()
             .all(|kept| kept.should_read_again)
     };
@@ -411,7 +413,10 @@ async fn evaluation_reason(alice: &Running) -> String {
 #[tokio::test]
 async fn a_team_node_that_answers_404_or_403_to_an_evaluation_says_which() {
     for (status, reason) in [
-        (StatusCode::NOT_FOUND, "the team's node does not give delivery numbers"),
+        (
+            StatusCode::NOT_FOUND,
+            "the team's node does not give delivery numbers",
+        ),
         (
             StatusCode::FORBIDDEN,
             "the team's node does not give delivery numbers to this account",
@@ -422,6 +427,10 @@ async fn a_team_node_that_answers_404_or_403_to_an_evaluation_says_which() {
         })
         .await;
         assert_eq!(evaluation_reason(&alice).await, reason, "{status}");
-        assert_eq!(hits.load(Ordering::SeqCst), 1, "{status}: the route was called");
+        assert_eq!(
+            hits.load(Ordering::SeqCst),
+            1,
+            "{status}: the route was called"
+        );
     }
 }

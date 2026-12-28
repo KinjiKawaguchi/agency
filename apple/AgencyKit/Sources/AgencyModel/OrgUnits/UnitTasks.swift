@@ -12,7 +12,7 @@ public struct MissingTeam: Equatable, Sendable {
     }
 }
 
-/// What the タスク tab draws for a unit: the answer cut to the unit's teams (`web/src/units/unitTasks.ts`), the teams of the unit that have no tickets in it, and whether the unit has a team at all.
+/// What the タスク tab draws for a unit: the answer cut to the unit's teams (`web/src/pages/org-chart/model/unitTasks.ts`), the teams of the unit that have no tickets in it, and whether the unit has a team at all.
 public struct UnitTasks: Equatable, Sendable {
     /// The teams of the unit that answered, as they answered, in the unit's order.
     public let teams: [TeamTickets]

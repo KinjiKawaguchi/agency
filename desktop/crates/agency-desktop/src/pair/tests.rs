@@ -1,5 +1,6 @@
 //! The page where this app asks to be added: what a press does, once, and what is said of each way the request ends. The
 //! key is a fake store's, the node a fake that answers what the test says and keeps what it was asked.
+mod ended_tests;
 mod hold_tests;
 mod release_tests;
 mod signers_tests;
@@ -180,12 +181,29 @@ fn scope() -> KeyScope {
     KeyScope::new("https://node.example", Id::parse("alice").unwrap())
 }
 
+/// What the node says of the requests it holds open.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Requests {
+    /// Every request it was asked for.
+    #[default]
+    Held,
+    /// None: it let them go.
+    LetGo,
+    /// Nothing: the answer does not name them.
+    NotSaid,
+    /// The list cannot be read at all.
+    Unread,
+}
+
 /// What the node does: what it was asked, what it lists, and how it fails.
 #[derive(Default)]
 struct NodeState {
     asked: Vec<DeviceRequestInput>,
     ask_failure: Option<NodeFailure>,
     lists_the_key: bool,
+    /// A second org, `lab`, is there and lists the key.
+    lab_lists_the_key: bool,
+    requests: Requests,
     reads: usize,
     /// What was posted through the node's own client, as the app's talk box posts a message.
     posts: Vec<Vec<u8>>,
@@ -253,24 +271,32 @@ impl DeviceNode for Node {
     fn devices(&mut self) -> Result<Listing, NodeFailure> {
         let mut state = self.state.lock().unwrap();
         state.reads += 1;
+        if state.requests == Requests::Unread {
+            return Err(NodeFailure::Unreachable);
+        }
         let keys = if state.lists_the_key {
             vec![public_key()]
         } else {
             Vec::new()
         };
-        let requests = state
-            .asked
-            .iter()
-            .map(|asked| asked.public_key.clone())
-            .collect();
+        let held = state.asked.iter().map(|asked| asked.public_key.clone());
+        let requests = match state.requests {
+            Requests::Held => Some(held.collect()),
+            Requests::LetGo => Some(Vec::new()),
+            Requests::NotSaid | Requests::Unread => None,
+        };
+        let listed = |org: &str, keys: Vec<PublicKey>| ListedOrg {
+            org: Id::parse(org).unwrap(),
+            keys,
+            labels: Vec::new(),
+        };
+        let lab = state
+            .lab_lists_the_key
+            .then(|| listed("lab", vec![public_key()]));
         Ok(Listing {
-            orgs: vec![ListedOrg {
-                org: Id::parse("acme").unwrap(),
-                keys,
-                labels: Vec::new(),
-            }],
+            orgs: std::iter::once(listed("acme", keys)).chain(lab).collect(),
             node_command: None,
-            requests: Some(requests),
+            requests,
         })
     }
 }
@@ -488,12 +514,10 @@ fn a_waiting_request_is_read_again_and_the_page_is_added_only_when_the_node_list
     page.node.lock().unwrap().lists_the_key = true;
     page.wait(6);
     let expected = public_key().device_id().to_string();
-    assert_eq!(
-        page.screen(),
-        Screen::Added {
-            device_id: expected
-        }
-    );
+    let Screen::Added { device_id, .. } = page.screen() else {
+        panic!("the node lists the key");
+    };
+    assert_eq!(device_id, expected);
     assert_eq!(page.added.load(Ordering::SeqCst), 1);
     assert!(page.is_drawn("pair-id"));
     let reads = page.node.lock().unwrap().reads;

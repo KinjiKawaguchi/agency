@@ -577,6 +577,18 @@ impl TeamRuntime for TimedRuntime {
         .await
     }
 
+    async fn change_task(
+        &self,
+        team: &HostedTeam,
+        change: agency_proto::ticket_change::TaskChange,
+    ) -> Result<(), RuntimeError> {
+        let name = match change {
+            agency_proto::ticket_change::TaskChange::Status(_) => "runtime setStatus",
+            agency_proto::ticket_change::TaskChange::Assignee(_) => "runtime assign",
+        };
+        self.call(name, self.inner.change_task(team, change)).await
+    }
+
     async fn message(
         &self,
         team: &HostedTeam,

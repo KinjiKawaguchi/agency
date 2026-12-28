@@ -52,20 +52,42 @@ fn input(date: &str) -> ObservationInput {
 }
 
 fn says_line_two_could_not_be_read(words: &str) {
-    assert!(words.contains("acme.jsonl of this node could not be read"), "{words}");
-    assert!(words.contains("line 2"), "the line is named by its number: {words}");
-    assert!(!words.contains("9876543"), "what the line holds is not in it: {words}");
+    assert!(
+        words.contains("acme.jsonl of this node could not be read"),
+        "{words}"
+    );
+    assert!(
+        words.contains("line 2"),
+        "the line is named by its number: {words}"
+    );
+    assert!(
+        !words.contains("9876543"),
+        "what the line holds is not in it: {words}"
+    );
 }
 
 #[tokio::test]
 async fn the_numbers_are_none_when_the_file_is_not_there_and_an_error_when_it_cannot_be_read() {
     let alice = node_with_numbers(&[GOOD]).await;
-    assert_eq!(alice.node.store().observations(&id("other")).unwrap(), vec![]);
-    assert_eq!(alice.node.store().observations(&id("acme")).unwrap().len(), 1);
-    std::fs::write(alice.data_dir().join(FILE), format!("{GOOD}\n\n{SPOILED}\n")).unwrap();
+    assert_eq!(
+        alice.node.store().observations(&id("other")).unwrap(),
+        vec![]
+    );
+    assert_eq!(
+        alice.node.store().observations(&id("acme")).unwrap().len(),
+        1
+    );
+    std::fs::write(
+        alice.data_dir().join(FILE),
+        format!("{GOOD}\n\n{SPOILED}\n"),
+    )
+    .unwrap();
     let error = alice.node.store().observations(&id("acme")).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Internal);
-    assert!(error.message.contains("line 3"), "a blank line before it is no entry, and is counted: {error:?}");
+    assert!(
+        error.message.contains("line 3"),
+        "a blank line before it is no entry, and is counted: {error:?}"
+    );
     assert!(!error.message.contains("9876543"), "{error:?}");
 }
 
@@ -73,9 +95,13 @@ async fn the_numbers_are_none_when_the_file_is_not_there_and_an_error_when_it_ca
 async fn a_number_is_not_entered_after_a_read_that_missed_one() {
     let alice = node_with_numbers(&[GOOD, SPOILED]).await;
     let before = kept(&alice);
-    let error = record(&alice.node, &id("acme"), input("2026-11-21")).await.unwrap_err();
+    let error = record(&alice.node, &id("acme"), input("2026-11-21"))
+        .await
+        .unwrap_err();
     says_line_two_could_not_be_read(&error.message);
-    let error = record_new(&alice.node, &id("acme"), input("2026-11-22")).await.unwrap_err();
+    let error = record_new(&alice.node, &id("acme"), input("2026-11-22"))
+        .await
+        .unwrap_err();
     says_line_two_could_not_be_read(&error.message);
     assert_eq!(kept(&alice), before, "nothing was entered");
 }

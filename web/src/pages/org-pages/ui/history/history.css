@@ -1,0 +1,50 @@
+/* The history of an org, newest first: whose key signed on the left, joined by one line. */
+.hs-org-name { display: flex; align-items: center; gap: var(--space-8); margin: var(--space-16) 0 var(--space-8); font-size: var(--text-title); }
+.hs-org-name > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
+.hs-day { padding-top: var(--space-16); }
+.hs-date { margin: 0 0 var(--space-8); font-size: var(--text-body); font-weight: var(--weight-heading); }
+.hs-list, .hs-changes { margin: 0; padding: 0; list-style: none; }
+
+.hs-entry { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 var(--space-12); padding-bottom: var(--space-24); }
+.hs-entry::before { content: ''; position: absolute; top: 32px; bottom: 4px; left: 13.5px; border-left: 1px solid var(--border); }
+.hs-day:last-of-type .hs-entry:last-child::before { display: none; }
+.hs-face { display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px; border: 1.5px dashed var(--border-strong); border-radius: 50%; color: var(--ink-2); font-size: var(--text-support); font-weight: var(--weight-strong); }
+.hs-face[data-known] { border: 0; background: var(--hover); }
+.hs-face > .icon { width: 16px; height: 16px; }
+.hs-body { min-width: 0; }
+
+.hs-head { display: flex; align-items: flex-start; gap: var(--space-8); margin: 0; padding-top: var(--space-4); font-size: var(--text-support); overflow-wrap: anywhere; }
+.hs-head [data-slot='info'], .hs-trouble [data-slot='info'], .hs-gap [data-slot='info'] { display: inline-grid; vertical-align: middle; }
+.hs-signer > b { font-weight: var(--weight-strong); }
+.hs-key { display: block; padding-top: var(--space-4); overflow-wrap: anywhere; }
+.hs-unknown { color: var(--ink-2); }
+.hs-when { display: flex; flex: none; gap: var(--space-8); margin-left: auto; color: var(--ink-3); font-size: var(--text-note); font-variant-numeric: tabular-nums; }
+
+.hs-trouble { margin: var(--space-4) 0 0; color: var(--ink-2); font-size: var(--text-support); overflow-wrap: anywhere; }
+.hs-trouble[data-kind='wrong'] { color: var(--seal); }
+.hs-trouble[data-kind='unsure'] { color: var(--hold); }
+
+.hs-changes { display: grid; gap: var(--space-2); padding-top: var(--space-4); }
+.hs-changes li { font-size: var(--text-body); overflow-wrap: anywhere; }
+.hs-change { display: flex; align-items: flex-start; gap: var(--space-8); color: var(--ink-2); }
+.hs-change b { color: var(--ink); font-weight: var(--weight-strong); }
+.hs-change small { margin-left: var(--space-4); color: var(--ink-3); font-size: var(--text-note); }
+.hs-kind { display: inline-flex; flex: none; }
+.hs-kind > .icon { width: 16px; height: 16px; }
+.hs-change > .hs-kind { margin-top: var(--space-4); }
+.hs-kind[data-kind='added'] { color: var(--ok); }
+.hs-kind[data-kind='changed'] { color: var(--flow); }
+.hs-kind[data-kind='removed'] { color: var(--destructive-text); }
+.find-filters button[aria-pressed='true'] .hs-kind { color: inherit; }
+.hs-none { margin: var(--space-4) 0 0; font-size: var(--text-support); }
+
+.hs-gap { position: relative; padding: 0 0 var(--space-24) 40px; color: var(--ink-2); font-size: var(--text-support); }
+.hs-gap::before { content: ''; position: absolute; top: 0; bottom: 4px; left: 13.5px; border-left: 1px dashed var(--border-strong); }
+
+/* The rest of a long entry comes as it is asked for. */
+.hs-changes[data-opened] > li:nth-child(n + 5) { animation: hs-comes var(--time-change) var(--ease-move); }
+@keyframes hs-comes { from { opacity: 0; transform: translateY(-4px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hs-changes[data-opened] > li:nth-child(n + 5) { animation: none; }
+}

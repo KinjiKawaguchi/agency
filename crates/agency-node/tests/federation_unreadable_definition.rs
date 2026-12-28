@@ -74,7 +74,8 @@ fn body(path: &str, org: &str, at: &str) -> Value {
             account: id("mallory"),
             at: at.to_owned(),
         };
-        let signed = Signed::sign(Kind::Envelope, envelope, key.public().device_id(), &key).unwrap();
+        let signed =
+            Signed::sign(Kind::Envelope, envelope, key.public().device_id(), &key).unwrap();
         return serde_json::to_value(signed).unwrap();
     }
     if path.ends_with("/definition") || path.ends_with("/unit-versions") {
@@ -91,16 +92,31 @@ fn body(path: &str, org: &str, at: &str) -> Value {
         let signer = key.public().device_id();
         let signed = match kind {
             Kind::Message => serde_json::to_value(
-                Signed::sign(kind, serde_json::from_value::<agency_proto::message::Message>(value).unwrap(), signer, &key)
-                    .unwrap(),
+                Signed::sign(
+                    kind,
+                    serde_json::from_value::<agency_proto::message::Message>(value).unwrap(),
+                    signer,
+                    &key,
+                )
+                .unwrap(),
             ),
             Kind::Device => serde_json::to_value(
-                Signed::sign(kind, serde_json::from_value::<agency_proto::device::DeviceChange>(value).unwrap(), signer, &key)
-                    .unwrap(),
+                Signed::sign(
+                    kind,
+                    serde_json::from_value::<agency_proto::device::DeviceChange>(value).unwrap(),
+                    signer,
+                    &key,
+                )
+                .unwrap(),
             ),
             _ => serde_json::to_value(
-                Signed::sign(kind, serde_json::from_value::<agency_proto::invite::JoinRequest>(value).unwrap(), id("mallory"), &key)
-                    .unwrap(),
+                Signed::sign(
+                    kind,
+                    serde_json::from_value::<agency_proto::invite::JoinRequest>(value).unwrap(),
+                    id("mallory"),
+                    &key,
+                )
+                .unwrap(),
             ),
         };
         signed.unwrap()

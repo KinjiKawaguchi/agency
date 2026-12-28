@@ -1,0 +1,54 @@
+/* The goals tab of a unit's page: its parts one under the other (shared/part.css), a card for each KPI. How a card folds goes by the tab's own width, since it stands beside the list of units. */
+.unit-goal { display: flex; flex-direction: column; gap: var(--space-32); min-width: 0; container-type: inline-size; }
+:where(.unit-goal) p { margin: 0; overflow-wrap: anywhere; }
+.unit-goal-scope { font-size: var(--text-support); line-height: var(--leading-body); }
+.unit-goal-waiting { display: grid; gap: var(--space-4); padding: var(--space-12) var(--space-16); border-radius: var(--radius-panel); background: var(--hover); font-size: var(--text-body); overflow-wrap: anywhere; }
+.unit-goal-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); }
+
+/* One KPI: its name and what can be done with it, where it stands, and its course beside that where there is room. */
+.unit-goal-kpi { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12) var(--space-24); min-width: 0; padding: var(--space-12) var(--space-16) var(--space-16); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--panel); font-size: var(--text-support); font-variant-numeric: tabular-nums; }
+.unit-goal-head { display: flex; align-items: center; gap: var(--space-4); min-height: 36px; }
+.unit-goal-head h4 { flex: 1; min-width: 0; margin: 0; font-size: var(--text-body); font-weight: var(--weight-heading); overflow-wrap: anywhere; }
+.unit-goal-now { display: grid; align-content: start; gap: var(--space-4); min-width: 0; }
+.unit-goal-target { font-size: var(--text-body); font-weight: var(--weight-strong); }
+.unit-goal-course { display: grid; gap: var(--space-4); margin-top: var(--space-8); }
+.unit-goal-course .skeleton.title { height: 41px; max-width: 100%; }
+.unit-goal-course .skeleton.box { height: 160px; }
+.unit-goal .kpi-value { font-size: var(--text-figure); font-weight: var(--weight-heading); }
+.kpi-move.is-better, .unit-goal-move.is-better { color: var(--ok); }
+.kpi-move.is-worse, .unit-goal-move.is-worse { color: var(--seal); }
+/* The word moves to the next line whole: Japanese would break it between any two of its characters. */
+.kpi-quality, .unit-goal-quality { margin-left: var(--space-8); font-weight: var(--weight-strong); white-space: nowrap; }
+.unit-goal-trend { min-width: 0; }
+.kpi-listed { margin: 0; padding: 0; list-style: none; }
+.kpi-listed li { display: flex; flex-wrap: wrap; gap: var(--space-8) var(--space-24); padding: var(--space-4) 0; }
+/* Compact currency labels must stay together, including Japanese units such as 万. */
+.unit-goal .ev-axis { min-width: 6em; }
+.unit-goal .ev-axis span { white-space: nowrap; }
+@container (min-width: 620px) {
+  .unit-goal-kpi { grid-template-columns: 232px minmax(0, 1fr); }
+  .unit-goal-kpi > :not(.unit-goal-now, .unit-goal-trend), .unit-goal-now:not(:has(+ .unit-goal-trend)) { grid-column: 1 / -1; }
+}
+
+.unit-goal-empty { display: grid; justify-items: center; gap: var(--space-8); padding: var(--space-24) 0; text-align: center; }
+.unit-goal-empty > .icon { width: 36px; height: 36px; color: var(--ink-2); }
+.unit-goal-empty h4 { margin: 0; font-size: var(--text-title); }
+.unit-goal-empty p { max-width: 32em; line-height: var(--leading-body); }
+
+/* The targets of the units below: a card for each unit, two beside each other where there is room. */
+.unit-goal-below, .unit-goal-below ul { margin: 0; padding: 0; list-style: none; }
+.unit-goal-below { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: var(--space-12); }
+.unit-goal-below > li { min-width: 0; padding: var(--space-4) var(--space-16) var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--panel); }
+.unit-goal-below a { display: flex; align-items: center; gap: var(--space-8); min-height: 44px; color: var(--ink); font-size: var(--text-body); text-decoration: none; overflow-wrap: anywhere; }
+.unit-goal-below a:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.unit-goal-below a > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
+.unit-goal-below a > .muted { font-size: var(--text-note); }
+.unit-goal-below ul > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-12); padding: var(--space-8) 0; border-top: 1px solid var(--border); font-size: var(--text-support); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* The readings: how each KPI stood before and after a team's work. */
+.unit-goal-team > h4 { margin: 0 0 var(--space-4); font-size: var(--text-body); }
+.unit-goal-team + .unit-goal-team { margin-top: var(--space-16); }
+.unit-goal-reading-list { margin: 0; padding: 0; list-style: none; }
+.unit-goal-reading { display: grid; gap: var(--space-4); padding: var(--space-12) 0; border-top: 1px solid var(--border); font-size: var(--text-support); font-variant-numeric: tabular-nums; }
+.unit-goal-reading h5 { margin: 0; font-size: var(--text-body); overflow-wrap: anywhere; }
+.unit-goal-overlap { padding-left: var(--space-8); border-left: 2px solid var(--border-strong); }

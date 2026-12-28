@@ -1,5 +1,5 @@
 import type { BudgetStatus, ChartUnit, OrgChart } from '../api/clientApi'
-import type { BudgetFunding } from '../units/tabs/budget/fundingAnswers'
+import type { BudgetFunding } from '../pages/org-chart/ui/tabs/budget/fundingAnswers'
 
 const unit = (id: string, label: string, parent?: string, node?: string): ChartUnit => ({
   id, label, holds: { people: 1, agents: 2 }, ...(parent === undefined ? {} : { parent }), ...(node === undefined ? {} : { team: { node } }),

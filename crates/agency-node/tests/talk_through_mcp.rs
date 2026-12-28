@@ -140,7 +140,7 @@ async fn a_team_here_the_agents_mcp_answer_is_the_reply_the_owner_reads() {
     assert_eq!(list["agents"][0]["isAwaitingReply"], false, "{list}");
     assert_eq!(
         replies_for(&alice.node)
-        .unwrap()
+            .unwrap()
             .iter()
             .map(|reply| (reply.talk_with.as_str(), reply.is_held))
             .collect::<Vec<_>>(),
@@ -216,7 +216,7 @@ async fn an_answer_the_harness_holds_reaches_the_owner_as_held_with_no_text() {
     );
     assert_eq!(
         replies_for(&alice.node)
-        .unwrap()
+            .unwrap()
             .iter()
             .map(|reply| reply.is_held)
             .collect::<Vec<_>>(),

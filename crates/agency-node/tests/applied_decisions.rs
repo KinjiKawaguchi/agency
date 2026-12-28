@@ -66,6 +66,7 @@ fn prioritize(running: &Running, key: &AccountKey, byte: u8) -> Signed<Envelope>
         payload: Payload {
             text: String::new(),
             choice: Some("high".into()),
+            seen: None,
         },
         account: running.node.account(),
         at: running.node.now_text(),
@@ -83,7 +84,8 @@ async fn second_device(running: &Running, first: &AccountKey) -> AccountKey {
     };
     let added =
         agency_core::devices::add_device(&running.node, "Second", &key.public(), Some(&signer))
-            .await.unwrap();
+            .await
+            .unwrap();
     assert!(
         added
             .iter()
@@ -175,6 +177,7 @@ fn with_words(running: &Running, key: &AccountKey) -> Signed<Envelope> {
     let payload = Payload {
         text: "Ship it.".into(),
         choice: Some("approve".into()),
+        seen: None,
     };
     sign_answer(running, key, "r-1", payload)
 }

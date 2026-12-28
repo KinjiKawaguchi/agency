@@ -32,6 +32,7 @@ pub mod files;
 pub mod funding;
 pub mod github;
 pub mod handoff;
+mod hold_files;
 pub mod keychain_root_keys;
 pub mod keychain_sequencer_keys;
 pub mod launch;

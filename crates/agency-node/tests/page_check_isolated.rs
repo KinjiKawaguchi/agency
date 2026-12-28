@@ -30,7 +30,10 @@ async fn checks_a_page_nested_to_the_limit_and_one_at_its_longest() {
     let html = format!("<script>{nested}; while (true) {{}}</script>");
     assert_eq!(
         isolated().outcome(&html).await,
-        Outcome::Found(vec![Finding::EndlessLoop { line: 1, column: 3 * MAX_NESTING + 12 }])
+        Outcome::Found(vec![Finding::EndlessLoop {
+            line: 1,
+            column: 3 * MAX_NESTING + 12
+        }])
     );
     // A page of the most characters, each of 4 bytes, is read whole: the loop at its end is found.
     let script = "<script>for (;;) {}</script>";
@@ -62,7 +65,10 @@ async fn a_check_past_its_time_limit_is_ended_and_could_not_be_checked() {
     let script = "<script>while (true) {}</script>";
     let html = format!("{}{script}", "😀".repeat(limits::HTML - script.len()));
     assert_eq!(
-        isolated().with_limit(Duration::from_millis(1)).outcome(&html).await,
+        isolated()
+            .with_limit(Duration::from_millis(1))
+            .outcome(&html)
+            .await,
         Outcome::NotChecked(NotChecked::TookTooLong)
     );
 }

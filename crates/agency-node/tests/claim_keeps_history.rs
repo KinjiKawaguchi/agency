@@ -4,12 +4,12 @@
 //! node's record of who signs in as whom. Alice's node is the root and runs the team `app`.
 mod common;
 
-use agency_proto::claim::ClaimInput;
 use agency_adapters::memory::MemoryRuntimeState;
 use agency_core::client::decision_log;
 use agency_core::decisions::accept_envelope;
 use agency_core::outbox::deliver_due;
 use agency_core::{claims, seats, ErrorKind};
+use agency_proto::claim::ClaimInput;
 use agency_proto::seat::Seat;
 use agency_proto::{AccountKey, Envelope, EnvelopeId, EnvelopeKind, Kind, Signed};
 use common::{alice, answer, decide_as, device, id, Running};
@@ -51,7 +51,11 @@ async fn org_with_a_seat() -> (Running, Memory) {
 async fn claim_carols_seat(alice: &Running) {
     let link = claims::seat_invite(&alice.node, &id("acme"), id("carol"), CAROL).unwrap();
     let code = link.link.split("code=").nth(1).unwrap().to_owned();
-    claims::redeem(&alice.node, &ClaimInput::signed(&code, &phone(), "Firefox on Windows"), CAROL)
+    claims::redeem(
+        &alice.node,
+        &ClaimInput::signed(&code, &phone(), "Firefox on Windows"),
+        CAROL,
+    )
     .await
     .unwrap();
     let pairing = phone().public().pairing_code();

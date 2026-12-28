@@ -67,7 +67,7 @@ pub(crate) fn check_signed(
     Ok((doc, place))
 }
 
-/// A `prioritize` or a `createTicket` for a team on another node that this node has read recently and found
+/// A `prioritize`, a `createTicket`, a `setStatus` or an `assign` for a team on another node that this node has read recently and found
 /// without the capability of its kind is refused here, with the release the node runs, instead of being queued for
 /// a node that would refuse it. A node never read, or not read lately, says nothing, and the envelope is sent.
 fn refuse_for_lacking_node(
@@ -80,6 +80,8 @@ fn refuse_for_lacking_node(
     let (capability, what) = match kind {
         EnvelopeKind::Prioritize => (Capability::Prioritize, "a ticket's priority being set"),
         EnvelopeKind::CreateTicket => (Capability::CreateTicket, "a ticket being created"),
+        EnvelopeKind::SetStatus => (Capability::SetStatus, "a task's status being set"),
+        EnvelopeKind::Assign => (Capability::Assign, "a task being given to someone"),
         EnvelopeKind::Answer | EnvelopeKind::Judge => return Ok(()),
     };
     if node.runs_here(org, team) {
@@ -197,5 +199,15 @@ pub async fn decide_with_device(
     let signed = Signed::sign(Kind::Envelope, envelope, device.id.clone(), device.key)
         .map_err(|error| Error::internal(error.to_string()))?;
     let account = node.account();
-    decide_signed(node, &account, org, team, signed, DecisionNote::default()).await
+    let target = signed.body.target.clone();
+    let decided = decide_signed(node, &account, org, team, signed, DecisionNote::default()).await?;
+    crate::holds::answered(
+        node,
+        &crate::guests::Caller::Owner,
+        org,
+        team,
+        kind,
+        &target,
+    );
+    Ok(decided)
 }

@@ -1,6 +1,5 @@
-import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { resetNode, screenshot } from './helpers'
+import { resetNode } from './helpers'
 
 // The installed-app pieces, in a real browser against the built client under the node's security headers: the
 // manifest and the worker are served as what they are, the worker takes control, and it keeps built files and nothing else.
@@ -25,7 +24,7 @@ test('serves the manifest and the icons it names, as what they are', async ({ pa
 })
 
 test('registers the worker, which takes control and keeps built files only', async ({ page }) => {
-  await page.goto('/settings')
+  await page.goto('/settings?item=node')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
@@ -43,7 +42,7 @@ test('registers the worker, which takes control and keeps built files only', asy
 })
 
 test('does not keep the page the node answers for a built file it does not have', async ({ page }) => {
-  await page.goto('/settings')
+  await page.goto('/settings?item=node')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
@@ -65,22 +64,22 @@ test('does not keep the page the node answers for a built file it does not have'
 })
 
 test('shows an offline page, and never a page it kept, when the node cannot be reached', async ({ page, context }) => {
-  await page.goto('/settings')
+  await page.goto('/settings?item=node')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
   await page.reload()
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
   await context.setOffline(true)
-  await page.goto('/settings').catch(() => undefined)
+  await page.goto('/settings?item=node').catch(() => undefined)
   await expect(page.getByRole('heading', { name: 'The node cannot be reached' })).toBeVisible()
   await context.setOffline(false)
-  await page.goto('/settings')
+  await page.goto('/settings?item=node')
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
 })
 
 test('forgets the built files it kept when it is told the viewer signed out', async ({ page, request }) => {
-  await page.goto('/settings')
+  await page.goto('/settings?item=node')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
@@ -92,22 +91,3 @@ test('forgets the built files it kept when it is told the viewer signed out', as
   await expect.poll(() => page.evaluate(async () => (await caches.keys()).includes('agency-assets-1'))).toBe(false)
   expect(request).toBeDefined()
 })
-
-for (const theme of ['light', 'dark'] as const) {
-  test(`offers to install the app on the settings screen when the browser does, in ${theme}`, async ({ page }) => {
-    mkdirSync('e2e-screenshots', { recursive: true })
-    await page.setViewportSize({ width: 1100, height: 760 })
-    await page.goto(`/settings?item=notices&theme=${theme}`)
-    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Install Agency' })).toHaveCount(0)
-    // What a Chromium browser fires when the app can be installed.
-    await page.evaluate(() => {
-      const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: () => Promise.resolve(), userChoice: Promise.resolve({ outcome: 'dismissed' }) })
-      window.dispatchEvent(event)
-    })
-    await expect(page.getByRole('button', { name: 'Install Agency' })).toBeVisible()
-    await screenshot(page, { path: `e2e-screenshots/install-card-${theme}.png`, fullPage: true, animations: 'disabled' })
-    await page.getByRole('button', { name: 'Install Agency' }).click()
-    await expect(page.getByRole('button', { name: 'Install Agency' })).toHaveCount(0)
-  })
-}

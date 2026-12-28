@@ -311,7 +311,11 @@ async fn the_list_takes_the_threshold_of_the_home_orgs_entry_and_no_other_orgs()
         .node
         .update_config(|config| config.funding[0].seven_day_threshold = Some(70))
         .unwrap();
-    assert_eq!(thresholds(&alice), vec![70, 80], "each source's own, before any entry");
+    assert_eq!(
+        thresholds(&alice),
+        vec![70, 80],
+        "each source's own, before any entry"
+    );
 
     agency_core::orgs::create(&alice.node, id("beta"), "Beta".into()).unwrap();
     sign_threshold(&alice, "beta", 60);
@@ -322,5 +326,9 @@ async fn the_list_takes_the_threshold_of_the_home_orgs_entry_and_no_other_orgs()
     assert_eq!(thresholds(&alice), vec![70, 80], "beta is not the home org");
 
     sign_threshold(&alice, "acme", 95);
-    assert_eq!(thresholds(&alice), vec![95, 95], "the home org's threshold, for every source");
+    assert_eq!(
+        thresholds(&alice),
+        vec![95, 95],
+        "the home org's threshold, for every source"
+    );
 }

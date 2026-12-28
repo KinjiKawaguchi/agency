@@ -28,13 +28,12 @@ export const desk = {
   },
   tray: {
     title: 'Sending decisions',
+    /** No screen of the web says this one: it is here for the iPhone app, whose word is held to it (SharedWordsTieTests.swift). */
     titleMessages: 'Sending messages',
-    titleBoth: 'Sending decisions and messages',
     sending: 'Sending…',
     // `retry` is when the next try is, as the log words it ("in under a minute", "in 4 minutes"), and null when it is now.
     retrying: (retry: string | null) => `Not sent yet. ${retry === null ? 'Trying again now.' : `Next try ${retry}.`}`,
     sendAgain: 'Send again',
-    sendAgainFor: (title: string) => `Send again: ${title}`,
     discard: 'Discard',
     unreachable: 'Not sent. The home node cannot be reached.',
     discardFor: (title: string) => `Discard: ${title}`,
@@ -65,7 +64,7 @@ export const desk = {
     // A decision that makes a task: it answers no request, so the log says what was asked for.
     newTicket: 'A new task.',
     newTicketWith: (priority: string) => `A new task, priority ${priority}.`,
-    unavailable: (reason: string) => `Recent decisions could not be loaded: ${reason}`,
+    unavailable: (reason: string) => `What was handled could not be loaded: ${reason}`,
   },
   paper: {
     noteLabelOpen: 'Your answer',

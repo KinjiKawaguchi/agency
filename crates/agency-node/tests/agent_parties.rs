@@ -66,7 +66,8 @@ async fn an_agent_of_a_team_elsewhere_is_named_by_its_node_and_only_as_this_node
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web")).unwrap()
+        .load_replica(&id("acme"), &id("web"))
+        .unwrap()
         .unwrap();
     assert_eq!(
         replica.agent_parties.len(),
@@ -123,7 +124,8 @@ async fn a_view_answer_naming_more_than_two_hundred_agent_parties_is_not_kept() 
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web")).unwrap()
+        .load_replica(&id("acme"), &id("web"))
+        .unwrap()
         .unwrap();
     assert!(
         replica.view.is_none() && replica.error.is_some(),
@@ -163,7 +165,8 @@ async fn a_team_node_that_names_another_team_s_agent_as_its_own_is_not_believed(
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web")).unwrap()
+        .load_replica(&id("acme"), &id("web"))
+        .unwrap()
         .unwrap();
     assert!(
         replica
@@ -288,7 +291,8 @@ async fn a_snapshot_of_a_team_elsewhere_names_only_the_agents_this_node_s_defini
 }
 
 #[tokio::test]
-async fn a_snapshot_of_a_team_whose_participants_are_no_agent_of_the_org_says_only_the_agent_that_is_away() {
+async fn a_snapshot_of_a_team_whose_participants_are_no_agent_of_the_org_says_only_the_agent_that_is_away(
+) {
     let (alice, memory, _) = ready().await;
     memory.lock().unwrap().people = vec![agent("swe-1")];
     in_units(&alice, None);
@@ -318,7 +322,9 @@ async fn a_snapshot_of_a_team_with_no_agent_of_the_org_in_its_reach_leaves_agent
         .body
         .agents()
         .iter()
-        .map(|agent| agency_proto::org_units::Agent::new(agent.id.clone(), agent.label.clone(), None))
+        .map(|agent| {
+            agency_proto::org_units::Agent::new(agent.id.clone(), agent.label.clone(), None)
+        })
         .collect();
     doc.body = doc.body.with_agents(elsewhere);
     alice.replace_kept_version(&doc);
@@ -356,7 +362,11 @@ async fn a_participant_that_a_team_node_elsewhere_names_for_two_agents_is_said_o
     with_agent(&alice, &alice, "web-backend", "web");
     refresh(&alice.node).await.unwrap();
     let snapshot = snapshot(&alice, "web").await;
-    let said: Vec<&Value> = snapshot["agentParties"].as_array().unwrap().iter().collect();
+    let said: Vec<&Value> = snapshot["agentParties"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .collect();
     assert!(
         said.iter().all(|party| party["name"] != "lead"),
         "the node named lead for two agents, so neither is said: {snapshot}"
@@ -370,7 +380,8 @@ async fn a_participant_that_a_team_node_elsewhere_names_for_two_agents_is_said_o
 }
 
 #[tokio::test]
-async fn a_person_a_team_node_names_that_this_node_does_not_put_in_the_team_keeps_no_participant_from_its_agent() {
+async fn a_person_a_team_node_names_that_this_node_does_not_put_in_the_team_keeps_no_participant_from_its_agent(
+) {
     let (alice, memory, _) = ready().await;
     memory.lock().unwrap().people = vec![agent("swe-1")];
     let mut view: Value =

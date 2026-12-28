@@ -1,6 +1,8 @@
 //! The production inbox list. The view holds the app-owned state, the words and the retained search input;
 //! the read runs on the background executor and is applied to the current state, never to a captured one.
 mod body;
+#[cfg(feature = "capture-fixtures")]
+mod capture;
 #[cfg(test)]
 mod column_tests;
 pub(crate) mod confirm;
@@ -12,6 +14,9 @@ pub(crate) use item::WIDE as WIDE_VIEWPORT;
 #[cfg(test)]
 pub(crate) mod decide_tests;
 mod element_ids;
+mod ended;
+#[cfg(test)]
+mod ended_tests;
 mod explanation;
 #[cfg(test)]
 mod explanation_tests;
@@ -22,6 +27,8 @@ mod item_tests;
 #[cfg(test)]
 mod key_tests;
 mod linked_text;
+#[cfg(test)]
+mod orgs_tests;
 #[cfg(test)]
 mod restart_tests;
 mod rows;
@@ -35,13 +42,14 @@ mod sheet_tests;
 mod tests;
 mod titles;
 
+use crate::pair::SignsFor;
 use crate::preferences::{self, Preferences};
 use confirm::Signing;
 use decide::KEY_CONTEXT;
 use desktop_client::{
     ClientIdentity, DevelopmentTransport, ReadClient, Result, inbox::InboxSnapshot,
 };
-use desktop_decide::{Confirmation, KeptStore, NoKeptStore};
+use desktop_decide::{Confirmation, KeptStore, Listing, NoKeptStore};
 use desktop_inbox::{
     AccountKey, Decisions, Detail, Inbox, ItemKey, List, SignInScreen, Step, unsettled,
 };
@@ -71,6 +79,8 @@ struct Opened {
     is_unfolded: bool,
     is_document_open: bool,
     is_copied: bool,
+    /// Whether the reason of a decision that cannot be sent again is open.
+    is_why_open: bool,
 }
 
 fn system_millis() -> i64 {
@@ -94,6 +104,11 @@ pub struct InboxView {
     /// The box of each request the person has opened, kept while the inbox is read again.
     decisions: Decisions,
     signing: Signing,
+    /// The orgs that `signing` signs for.
+    signs_for: SignsFor,
+    /// The node's list, read for the key of `signing`: a kept decision that another key signed goes again only to an org that lists
+    /// that key there. None before one is read.
+    listed: Option<Listing>,
     /// Where the signed envelopes with no final answer are kept between runs.
     kept_store: Arc<dyn KeptStore>,
     /// What is laid over the page, if anything.
@@ -160,6 +175,8 @@ impl InboxView {
             inbox: Inbox::new(account),
             decisions: Decisions::default(),
             signing: Signing::Unavailable,
+            signs_for: SignsFor::default(),
+            listed: None,
             sheet: None,
             confirmation: Confirmation::Ask,
             preferences: Arc::new(preferences::InMemory::default()),
@@ -354,6 +371,7 @@ impl InboxView {
         self.inbox = inbox;
         let read = self.read.clone();
         let store = self.kept_store.clone();
+        let given_up = self.decisions.given_up().to_vec();
         let now = (self.clock)();
         let answer = cx.background_executor().spawn(async move {
             let result = read();
@@ -362,6 +380,7 @@ impl InboxView {
                 .ok()
                 .and_then(|snapshot| snapshot.decisions().as_ref().ok());
             let waiting = unsettled(store.as_ref(), log, now);
+            ended::forget_again(store.as_ref(), &waiting, &given_up);
             (result, waiting)
         });
         self.task = Some(cx.spawn(async move |this, cx| {

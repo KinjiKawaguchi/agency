@@ -4,9 +4,9 @@
 mod common;
 
 use agency_core::agent_messages::{copies_of, read_back, retell_due, SentState};
+use agency_core::conversations::{conversation, conversation_list, mark_read, replies_for, store};
 use agency_core::read_auth::sign_request_for_peer;
 use agency_core::routes;
-use agency_core::conversations::{conversation, conversation_list, mark_read, replies_for, store};
 use agency_node::mcp::{Agent, LoopbackNode, Server};
 use common::talk::{agent, two_teams};
 use common::{alice, id, Running};
@@ -33,7 +33,10 @@ fn as_agent(running: &Running, team: &str, name: &str) -> Server<LoopbackNode> {
 async fn tool(server: &Server<LoopbackNode>, name: &str, arguments: Value) -> (String, bool) {
     let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": name, "arguments": arguments } });
     let answer = server.handle(call).await.unwrap();
-    let text = answer["result"]["content"][0]["text"].as_str().unwrap().to_owned();
+    let text = answer["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     (text, answer["result"]["isError"] == true)
 }
 
@@ -46,8 +49,15 @@ async fn an_agent_message_is_not_kept_over_a_sent_file_that_cannot_be_read() {
 
     let (said, is_error) = tool(&reviewer, "message_agent", finding).await;
     assert!(is_error, "{said}");
-    assert!(said.contains("sent.json") && said.contains("could not be read"), "{said}");
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), SPOILED, "not written over");
+    assert!(
+        said.contains("sent.json") && said.contains("could not be read"),
+        "{said}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        SPOILED,
+        "not written over"
+    );
 
     let (said, is_error) = tool(&reviewer, "my_messages", json!({})).await;
     assert!(is_error, "the log is not a shorter list: {said}");
@@ -92,9 +102,16 @@ async fn marks_that_cannot_be_read_are_not_numbered_over() {
     let path = spoil(&alice, "conversations/acme/app.marks.json");
     let error = store(&alice.node, &id("acme"), &id("app"), vec![]).unwrap_err();
     assert!(error.message.contains("app.marks.json"), "{error:?}");
-    assert_eq!(std::fs::read_to_string(path).unwrap(), SPOILED, "the counter is not reset");
+    assert_eq!(
+        std::fs::read_to_string(path).unwrap(),
+        SPOILED,
+        "the counter is not reset"
+    );
     assert!(
-        !alice.data_dir().join("conversations/acme/app.json").exists(),
+        !alice
+            .data_dir()
+            .join("conversations/acme/app.json")
+            .exists(),
         "no conversation was written beside it"
     );
 }
@@ -134,8 +151,19 @@ async fn a_copy_of_a_notice_is_not_called_a_duplicate_while_the_taken_file_canno
     assert!(!is_error, "{said}");
     app.lock().unwrap().refuses_agent_op = None;
     // The runtime refused for now, and the id is let go; here it is still taken, as while another copy is being handed over.
-    let notice = bob.node.store().agent_messages_sent(&id("acme")).unwrap().remove(0).message.id;
-    alice.node.store().record_message_taken(&notice, &alice.node.now_text()).unwrap();
+    let notice = bob
+        .node
+        .store()
+        .agent_messages_sent(&id("acme"))
+        .unwrap()
+        .remove(0)
+        .message
+        .id;
+    alice
+        .node
+        .store()
+        .record_message_taken(&notice, &alice.node.now_text())
+        .unwrap();
     let path = spoil(&alice, "agent-messages/acme/app.taken.json");
     half_a_minute(&[&alice, &bob]);
 
@@ -144,7 +172,10 @@ async fn a_copy_of_a_notice_is_not_called_a_duplicate_while_the_taken_file_canno
     let kept = bob.node.store().agent_messages_sent(&id("acme")).unwrap();
     assert_eq!(kept.len(), 1);
     assert_ne!(kept[0].state, SentState::Taken, "{:?}", kept[0]);
-    assert!(app.lock().unwrap().agent_messages.is_empty(), "nothing was handed over");
+    assert!(
+        app.lock().unwrap().agent_messages.is_empty(),
+        "nothing was handed over"
+    );
     assert_eq!(std::fs::read_to_string(path).unwrap(), SPOILED);
 }
 
@@ -152,7 +183,12 @@ async fn a_copy_of_a_notice_is_not_called_a_duplicate_while_the_taken_file_canno
 async fn the_copy_for_the_root_is_not_kept_over_a_copy_file_that_cannot_be_read() {
     let (_alice, _app, bob, _) = two_teams().await;
     let path = spoil(&bob, "agent-messages/acme/copies.json");
-    let (said, is_error) = tool(&as_agent(&bob, "web", "reviewer"), "message_agent", finding()).await;
+    let (said, is_error) = tool(
+        &as_agent(&bob, "web", "reviewer"),
+        "message_agent",
+        finding(),
+    )
+    .await;
     assert!(is_error, "{said}");
     assert!(said.contains("copies.json"), "{said}");
     assert_eq!(std::fs::read_to_string(path).unwrap(), SPOILED);
@@ -166,7 +202,12 @@ async fn the_tally_of_dropped_copies_is_not_counted_from_zero_over_a_file_that_c
     let reviewer = as_agent(&bob, "web", "reviewer");
     let (said, is_error) = tool(&reviewer, "message_agent", finding()).await;
     assert!(!is_error, "{said}");
-    let one = bob.node.store().agent_message_copies(&id("acme")).unwrap().remove(0);
+    let one = bob
+        .node
+        .store()
+        .agent_message_copies(&id("acme"))
+        .unwrap()
+        .remove(0);
     let full: Vec<_> = (0..agency_core::agent_messages::COPIES_PER_TEAM)
         .map(|number| {
             let mut copy = one.clone();
@@ -178,7 +219,10 @@ async fn the_tally_of_dropped_copies_is_not_counted_from_zero_over_a_file_that_c
             copy
         })
         .collect();
-    bob.node.store().save_agent_message_copies(&id("acme"), &full).unwrap();
+    bob.node
+        .store()
+        .save_agent_message_copies(&id("acme"), &full)
+        .unwrap();
     let path = spoil(&bob, "agent-messages/acme/copies-dropped.json");
     half_a_minute(&[&bob]);
 
@@ -194,12 +238,25 @@ async fn the_tally_of_dropped_copies_is_not_counted_from_zero_over_a_file_that_c
 #[tokio::test]
 async fn a_message_is_not_given_back_as_not_found_while_the_sent_file_cannot_be_read() {
     let (alice, _app, bob, _) = two_teams().await;
-    let (said, is_error) = tool(&as_agent(&bob, "web", "reviewer"), "message_agent", finding()).await;
+    let (said, is_error) = tool(
+        &as_agent(&bob, "web", "reviewer"),
+        "message_agent",
+        finding(),
+    )
+    .await;
     assert!(!is_error, "{said}");
-    let message = bob.node.store().agent_messages_sent(&id("acme")).unwrap().remove(0).message;
+    let message = bob
+        .node
+        .store()
+        .agent_messages_sent(&id("acme"))
+        .unwrap()
+        .remove(0)
+        .message;
     spoil(&bob, "agent-messages/acme/sent.json");
     for running in [&alice, &bob] {
-        running.clock.advance(agency_proto::clock::Duration::seconds(1));
+        running
+            .clock
+            .advance(agency_proto::clock::Duration::seconds(1));
     }
     let path = routes::agent_message(&id("acme"), &id("web"), &message.id);
     let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path).unwrap();
@@ -210,16 +267,22 @@ async fn a_message_is_not_given_back_as_not_found_while_the_sent_file_cannot_be_
 }
 
 #[tokio::test]
-async fn a_conversation_that_cannot_be_read_is_not_an_empty_list_a_missing_entry_or_an_unread_count() {
+async fn a_conversation_that_cannot_be_read_is_not_an_empty_list_a_missing_entry_or_an_unread_count(
+) {
     let (alice, _) = alice().await;
     spoil(&alice, "conversations/acme/app.json");
 
     let listed = conversation_list(&alice.node).await.unwrap_err();
     assert!(listed.message.contains("app.json"), "{listed:?}");
-    let one = conversation(&alice.node, &id("acme"), &id("app"), "backend").await.unwrap_err();
+    let one = conversation(&alice.node, &id("acme"), &id("app"), "backend")
+        .await
+        .unwrap_err();
     assert!(one.message.contains("app.json"), "{one:?}");
     let marked = mark_read(&alice.node, &id("acme"), &id("app"), "backend", "m-1").unwrap_err();
-    assert!(marked.message.contains("app.json"), "no such entry would be a lie: {marked:?}");
+    assert!(
+        marked.message.contains("app.json"),
+        "no such entry would be a lie: {marked:?}"
+    );
 }
 
 #[tokio::test]
@@ -228,7 +291,9 @@ async fn read_marks_that_cannot_be_read_are_not_a_conversation_never_read() {
     memory.lock().unwrap().people = vec![agent("backend")];
     spoil(&alice, "conversations/acme/app.marks.json");
 
-    let error = conversation(&alice.node, &id("acme"), &id("app"), "backend").await.unwrap_err();
+    let error = conversation(&alice.node, &id("acme"), &id("app"), "backend")
+        .await
+        .unwrap_err();
 
     assert!(error.message.contains("app.marks.json"), "{error:?}");
 }

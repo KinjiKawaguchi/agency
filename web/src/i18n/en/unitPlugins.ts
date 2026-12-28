@@ -1,9 +1,11 @@
 // A unit's plugins on the org screen: the rules to keep on the 目標 tab and the mark in the tree. Its Japanese follows the owner's mock v28 and docs/glossary.md; the four states of a rule and
 // its figures are the proposal that is on the owner's table, and the wording of a rule that is kept follows it.
 export const unitPlugins = {
+  /** The part of a unit's page that holds its plugins. */
+  title: 'Plugins',
   /** Beside a plugin of an upper unit, on the units below it: where it is attached. */
   from: (unit: string) => `Attached to ${unit}`,
-  /** Attaching a plugin to a unit, and detaching it: the unit page's 状態 tab. */
+  /** Attaching a plugin to a unit, and detaching it: the plugins of the unit's page. */
   attach: {
     add: 'Add a plugin',
     title: 'Add a plugin',

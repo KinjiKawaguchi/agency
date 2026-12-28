@@ -3,6 +3,7 @@
 mod ago;
 mod approval;
 mod composer;
+mod ended;
 mod labels;
 mod pairing;
 mod relative;
@@ -62,11 +63,11 @@ mod tests {
         );
         assert_eq!(
             Words::Japanese.root_add_device("Laptop", "bob"),
-            "bob のブラウザやアプリ「Laptop」の追加"
+            "bob のブラウザやアプリ「Laptop」の登録"
         );
         assert_eq!(
             Words::Japanese.root_remove_device("d-1", "bob"),
-            "bob のブラウザやアプリ d-1 の取り外し"
+            "bob のブラウザやアプリ d-1 の登録解除"
         );
         assert_eq!(
             Words::Japanese.root_unknown_change(),

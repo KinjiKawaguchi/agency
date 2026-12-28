@@ -59,7 +59,10 @@ impl PartialRuntime for Spy {
     }
 
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
-        self.read.lock().unwrap().push(team.team.as_str().to_owned());
+        self.read
+            .lock()
+            .unwrap()
+            .push(team.team.as_str().to_owned());
         if self.down.contains(&team.team.as_str()) {
             return Err(RuntimeError {
                 status: 503,
@@ -132,8 +135,19 @@ async fn org(down: Vec<&'static str>, takes: bool) -> (Running, Arc<Spy>, Runnin
     let bob = joined_bob(&alice).await;
     let acme = id("acme");
     units::org_shape(&alice.node, &acme).unwrap();
-    units::add(&alice.node, &acme, OrgUnit::new(id("app-sibling"), "Sibling")).unwrap();
-    for (name, parent) in [("web", "app"), ("down", "app"), ("lab", "app"), ("far", "app"), ("side", "app-sibling")] {
+    units::add(
+        &alice.node,
+        &acme,
+        OrgUnit::new(id("app-sibling"), "Sibling"),
+    )
+    .unwrap();
+    for (name, parent) in [
+        ("web", "app"),
+        ("down", "app"),
+        ("lab", "app"),
+        ("far", "app"),
+        ("side", "app-sibling"),
+    ] {
         units::add(&alice.node, &acme, unit_in(name, parent)).unwrap();
     }
     agency_core::peer_about::read_origin(&alice.node, &acme, &bob.url())
@@ -144,9 +158,12 @@ async fn org(down: Vec<&'static str>, takes: bool) -> (Running, Arc<Spy>, Runnin
             .node
             .update_config(|config| {
                 let runtime = RuntimeCommand::of(vec!["/nonexistent".into()]);
-                config
-                    .teams
-                    .push(HostedTeam::new(acme.clone(), id(name), id("alice"), runtime));
+                config.teams.push(HostedTeam::new(
+                    acme.clone(),
+                    id(name),
+                    id("alice"),
+                    runtime,
+                ));
             })
             .unwrap();
         units::change(&alice.node, &acme, &id(name), placed_on(&alice.url())).unwrap();
@@ -222,8 +239,18 @@ async fn a_team_never_read_is_left_out() {
     let (alice, spy, _bob) = org(vec![], true).await;
     read_app(&alice).await;
     let offered = spy.offered.lock().unwrap();
-    let teams: Vec<&str> = offered.last().unwrap().tickets.iter().map(|one| one.team.as_str()).collect();
-    assert_eq!(teams, vec!["web", "down", "side"], "lab and far have no copy yet");
+    let teams: Vec<&str> = offered
+        .last()
+        .unwrap()
+        .tickets
+        .iter()
+        .map(|one| one.team.as_str())
+        .collect();
+    assert_eq!(
+        teams,
+        vec!["web", "down", "side"],
+        "lab and far have no copy yet"
+    );
 }
 
 #[tokio::test]

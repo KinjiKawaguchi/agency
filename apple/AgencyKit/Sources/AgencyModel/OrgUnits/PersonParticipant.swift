@@ -2,7 +2,7 @@ import AgencyAPI
 import Foundation
 
 /// Which participant of a team's view is a person of the org: the one rule the tree of units and the page of a member read a person's state by
-/// (`readPersons` of `web/src/units/usePersonStates.ts`).
+/// (`readPersons` of `web/src/pages/org-chart/model/usePersonStates.ts`).
 enum PersonParticipant {
     /// The participant the node names as `person` (`personParties`) and, for the viewer, whom a team addresses by a name of its own (`TeamSnapshot.viewer`): that participant, where no entry
     /// of the team names the viewer, and none names that participant as another person. A name or a label is never matched: a participant called `bob` is not the person `bob`.

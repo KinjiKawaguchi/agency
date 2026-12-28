@@ -77,7 +77,7 @@ test('draws no microphone in a browser that has no speech recognition', async ({
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0)
 })
 
-test('opens the voice row of the settings when the microphone is pressed with voice off', async ({ page, request }) => {
+test('opens the settings’ page of input when the microphone is pressed with voice off', async ({ page, request }) => {
   await resetNode(request, { conversations: true })
   await withTalkableAgent(page)
   await withStandInRecognition(page)
@@ -85,6 +85,6 @@ test('opens the voice row of the settings when the microphone is pressed with vo
   await enrolBrowser(page, request)
   await page.goto('/talk/acme/app/lead')
   await page.getByRole('button', { name: 'Voice input is off. This opens its settings.' }).click()
-  await expect(page).toHaveURL(/\/settings\?item=voice$/)
+  await expect(page).toHaveURL(/\/settings\?item=look$/)
   await expect(page.getByRole('switch', { name: 'Voice input' })).not.toBeChecked()
 })

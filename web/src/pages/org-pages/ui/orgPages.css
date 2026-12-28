@@ -1,0 +1,25 @@
+/* The name of the open page of the organization, which opens the other pages where the main menu does not show them. */
+.org-page > .open-page { max-width: 800px; }
+.org-head { margin: -8px 0 12px; }
+.org-page-name { margin: -8px; }
+.org-head > .org-page-name { margin-block: 0; }
+.org-page-word { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.org-page-word > .icon { flex: none; width: 24px; height: 24px; }
+.org-page-name > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); transition: transform var(--time-change) var(--ease-move); }
+.org-page-name[aria-expanded='true'] > .icon { transform: rotate(180deg); }
+
+/* Its place on the page is given by the name's: the browser draws it over everything, from the page's own corner. */
+.org-pages-list { position: absolute; inset: auto; width: max-content; min-width: 200px; transform-origin: top left; }
+.org-pages-list ul { margin: 0; padding: 0; list-style: none; }
+.org-pages-list a { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 12px; border-radius: var(--radius-control); color: var(--ink); font-size: var(--text-support); text-decoration: none; }
+.org-pages-list a:hover { background: color-mix(in oklch, var(--hover) 60%, transparent); }
+.org-pages-list a[aria-current] { background: var(--accent-soft); }
+.org-pages-list a > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
+
+@media (pointer: coarse) {
+  .org-pages-list a { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .org-page-name > .icon { transition: none; }
+}

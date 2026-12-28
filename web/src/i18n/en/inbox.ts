@@ -16,6 +16,15 @@ export const inbox = {
     sort: 'Order',
     sortRecent: 'Newest post first',
     sortWaiting: 'Most participants waiting first',
+    /** The button of the order, while it is not the usual one. */
+    withChoice: (word: string, choice: string) => `${word}: ${choice}`,
+    /** The tree of the filter: the orgs, their teams, and whoever raised a request. */
+    tree: 'Teams and authors',
+    withOthers: 'Also show what waits for another member',
+    seek: 'Search by name or team',
+    nothingFound: 'Nothing found',
+    /** The files of the search, or of what a menu shows, did not come. */
+    notLoaded: 'This part could not be loaded.',
   },
   applied: {
     label: 'Conditions applied',
@@ -52,7 +61,7 @@ export const inbox = {
   },
   /** What a screen reader is told while the teams are read. */
   loading: 'Reading the requests.',
-  empty: { title: 'No requests', text: 'New ones from your teams appear here.' },
+  empty: { title: 'No requests', text: 'New ones from your teams appear here.', line: 'No request needs your reply.' },
   noMatch: { title: 'No request matches', text: 'Change the words or the filters, or remove them.', clear: 'Remove all conditions' },
   failed: {
     title: 'Requests could not be read',
@@ -119,7 +128,6 @@ export const inbox = {
   sidebar: {
     hide: 'Hide the list',
     show: 'Show the list',
-    narrow: 'Search and narrow',
   },
   confirm: {
     label: 'Confirm sending',
@@ -133,7 +141,7 @@ export const inbox = {
     cancel: 'Cancel',
   },
   decided: {
-    title: 'Recent decisions',
+    title: 'Handled',
     commentOnly: 'Only a comment',
     failed: 'Could not be sent',
     resend: 'Send again',
@@ -162,7 +170,7 @@ export const inbox = {
     unreadable: (reason: string) => `This decision could not be loaded: ${reason}`,
     missing: 'This decision is not in the log any more: the node keeps the last 500.',
   },
-  /** The row of the settings that says whether a confirmation comes before deciding (kept on the Devices screen until the settings screen is built). */
+  /** The setting that says whether a confirmation comes before deciding, as the Android app says it (`android/tools/settings-words.mjs`). The web's own words are in `settingsLook.confirm`. */
   settings: {
     title: 'Confirm before deciding',
     on: 'Ask',

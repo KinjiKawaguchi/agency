@@ -1,7 +1,7 @@
 import Foundation
 
 /// `GET /api/orgs/<org>/progress/projects` (`docs/protocol.md`, "Progress by project"): for each project that moved in the last 24 hours, its progress items in each window and the time of
-/// its last one, as the node counted them. The app counts nothing. It is read as the web reads it (`web/src/units/tabs/tasks/progress/projectsProgressAnswers.ts`): an answer that is not
+/// its last one, as the node counted them. The app counts nothing. It is read as the web reads it (`web/src/pages/org-chart/ui/tabs/tasks/progress/projectsProgressAnswers.ts`): an answer that is not
 /// what the route promises is a failed read, never a count the app made up.
 public struct ProjectsProgress: Decodable, Equatable, Sendable {
     /// The most items a window can hold: ten reads of 500 events, the node's cut.

@@ -9,6 +9,7 @@ export const unitGoal = {
   noTarget: 'This unit has no target for this KPI.',
   above: (unit: string, value: string, date: string) => `Upper unit (${unit}): target ${value}, by ${date}`,
   aboutAbove: 'A target of an upper unit is shown as a reference. A unit does not inherit it.',
+  below: 'Targets of the units below',
   wholeOrg: 'Whole org',
   numbersUnread: 'The numbers of the KPIs could not be read.',
   readingsUnread: 'The readings could not be read.',

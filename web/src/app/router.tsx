@@ -1,24 +1,31 @@
+import { Suspense } from 'react'
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect, useRouterState, type RouterHistory } from '@tanstack/react-router'
-import { stateOfStep, useSteps, type StepOptions } from './steps'
-import { DeskPage } from '../desk/DeskPage'
+import { stateOfStep, useSteps, type StepOptions } from '../shared/lib/steps'
+import { DeskPage } from '@/pages/inbox'
+import { ConversationPage, TalkPage } from '@/pages/talk'
 import { AddDeviceNotice } from '../device/AddDeviceNotice'
 import { isGuestPage, useStanding } from '../guest/useStanding'
 import { Notices } from '../notifications/Notices'
+import { LatencyPage } from '../pages/latency'
+import { isOrgPage, OrgHead, OrgPages } from '../pages/org-pages'
+import { SettingsPage } from '../pages/settings'
 import { SignInExpiredBanner } from '../shared/SignInExpired'
 import { Loading, Skeleton } from '../shared/Skeleton'
-import { TalkWindowProvider } from '../talkwindow/TalkWindowProvider'
+import { TalkWindowProvider } from '@/widgets/talk-window'
 import { SidebarProvider } from '../shared/ui/sidebar'
-import { MainNav } from './MainNav'
+import { useI18n } from '../i18n'
+import { useMediaQuery } from '../shared/useMediaQuery'
+import { AccountFace } from './AccountEntry'
+import { approvalsToSay, EntryCountsProvider, useCountsOfEntries } from './EntryCounts'
+import { MainNav, PHONE } from './MainNav'
 import { NodeNoticeLine } from './NodeNoticeLine'
+import { PageFailed } from './PageFailed'
 import { ShellTop } from './ShellTop'
-import { lazyPage } from './lazyPage'
+import { lazyPage } from '../shared/lib/lazyPage'
 import { useMenuFold } from './useMenuFold'
+import { UnitsPage as OrgPage } from '@/pages/org-chart'
 
-// The desk is what a person opens first, and what a hosted member has; the other pages, the devices included, are fetched when they are opened.
-const SettingsPage = lazyPage(() => import('../settings/SettingsPage').then((page) => ({ default: page.SettingsPage })))
-const OrgPage = lazyPage(() => import('../units/UnitsPage').then((page) => ({ default: page.UnitsPage })))
-const TalkPage = lazyPage(() => import('../talk/TalkPage').then((page) => ({ default: page.TalkPage })))
-const ConversationPage = lazyPage(() => import('../talk/ConversationPage').then((page) => ({ default: page.ConversationPage })))
+// Every page is fetched apart from the first script: the inbox ahead of its opening (inboxAhead.ts), as it is what a person opens first, and the others when they are opened.
 const ClaimPage = lazyPage(() => import('../claim/ClaimPage').then((page) => ({ default: page.ClaimPage })))
 
 /** The claim page is a person's first page, before there is anything of the app for them: it has none of the app's bar and notices. */
@@ -44,26 +51,28 @@ function AppShell({ path }: { path: string }) {
   const isWaiting = (standing.status === 'loading' || standing.status === 'guest') && !isGuestPage(shown)
   return (
     <TalkWindowProvider>
-      <SidebarProvider open={isMenuOpen} onOpenChange={openMenu}>
-        <MainNav />
-        <div className="shell-body">
-          <NodeNoticeLine />
-          <ShellTop />
-          <Notices />
-          <main className="page">
-            <SignInExpiredBanner />
-            <AddDeviceNotice />
-            {isWaiting ? (
-              <Loading>
-                <Skeleton kind="title" />
-                <Skeleton />
-              </Loading>
-            ) : (
-              <Outlet />
-            )}
-          </main>
-        </div>
-      </SidebarProvider>
+      <EntryCountsProvider>
+        <SidebarProvider open={isMenuOpen} onOpenChange={openMenu}>
+          <MainNav />
+          <div className="shell-body">
+            <NodeNoticeLine />
+            <ShellTop />
+            <Notices />
+            <main className="page">
+              <SignInExpiredBanner />
+              <AddDeviceNotice />
+              {isWaiting ? (
+                <Loading>
+                  <Skeleton kind="title" />
+                  <Skeleton />
+                </Loading>
+              ) : (
+                <Outlet />
+              )}
+            </main>
+          </div>
+        </SidebarProvider>
+      </EntryCountsProvider>
     </TalkWindowProvider>
   )
 }
@@ -98,8 +107,8 @@ const deskRoute = createRoute({
 
 const nonEmpty = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
 
-// The address names the org and the unit (`/org/<org>/<unit>`), and the tab is a search parameter; both are read as the page reads them (units/UnitsPage.tsx), which is loaded with the page and not with the first script.
-const orgSearch = (search: Record<string, unknown>): { tab?: unknown; person?: unknown; assignee?: unknown; task?: unknown; heldBy?: unknown; via?: unknown } => search
+// The address names the org and the unit (`/org/<org>/<unit>`), and the tab is a search parameter, or it names one of the pages beside the chart (`?page=`), with the org it begins with (`?org=`); all are read as the page reads them (pages/org-chart/ui/UnitsPage.tsx), which is loaded with the page and not with the first script.
+const orgSearch = (search: Record<string, unknown>): { tab?: unknown; person?: unknown; seat?: unknown; assignee?: unknown; task?: unknown; heldBy?: unknown; via?: unknown; page?: unknown; org?: unknown } => search
 
 // One route for the list and for a unit's page, so that opening a unit does not draw the list again (its place in the list is kept).
 const orgRoute = createRoute({
@@ -107,9 +116,26 @@ const orgRoute = createRoute({
   path: '/org/{-$org}/{-$unit}',
   validateSearch: orgSearch,
   component: function OrgRoute() {
-    const { tab, person, assignee, task, heldBy, via } = orgRoute.useSearch()
+    const { tab, person, seat, assignee, task, heldBy, via, page, org: orgOfPage } = orgRoute.useSearch()
     const { org, unit } = orgRoute.useParams()
-    return <OrgPage org={org} unit={unit} tab={tab} person={person} assignee={assignee} task={task} heldBy={heldBy} via={via} />
+    // On a phone a unit, a person or a seat is a screen of its own, with its own way back.
+    const isAlone = useMediaQuery(PHONE) && (unit !== undefined || nonEmpty(person) !== undefined || nonEmpty(seat) !== undefined)
+    const chart = (
+      <>
+        {isAlone ? null : (
+          <Suspense fallback={null}>
+            <OrgHead />
+          </Suspense>
+        )}
+        <OrgPage org={org} unit={unit} tab={tab} person={person} seat={seat} assignee={assignee} task={task} heldBy={heldBy} via={via} />
+      </>
+    )
+    if (!isOrgPage(page)) return chart
+    return (
+      <OrgPages page={page} org={nonEmpty(orgOfPage) ?? org}>
+        {chart}
+      </OrgPages>
+    )
   },
 })
 
@@ -137,14 +163,21 @@ const settingsRoute = createRoute({
     const { item, org } = settingsRoute.useSearch()
     const navigate = settingsRoute.useNavigate()
     const steps = useSteps()
+    const { t } = useI18n()
+    const counts = useCountsOfEntries()
+    // An address of the settings that names what stands elsewhere opens it there: the node's speeds, and the pages of the organization.
+    if (item === 'speed') return <Navigate to="/latency" replace />
+    if (isOrgPage(item)) return <Navigate to="/org/{-$org}/{-$unit}" search={{ page: item, org }} replace />
     const select = (row: string | undefined, options?: StepOptions): void => {
       if (row === undefined && steps.isStep) return steps.back()
       void navigate({ search: row === undefined ? {} : { item: row }, replace: options?.isStep !== true, ...stateOfStep(options) })
     }
-    return <SettingsPage org={org} selected={item} onSelect={select} />
+    return <SettingsPage org={org} selected={item} approvals={approvalsToSay(counts, t)} account={<AccountFace />} onSelect={select} />
   },
 })
-/** The screen of the devices is the settings row of the browsers and apps that sign: the app's own notices open this address, which leads there. */
+const latencyRoute = createRoute({ getParentRoute: () => rootRoute, path: '/latency', component: LatencyPage })
+
+/** The screen of the devices is the settings page of the browsers and apps that sign: the app's own notices open this address, which leads there. */
 const devicesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/devices', component: () => <Navigate to="/settings" search={{ item: 'browsers' }} replace /> })
 
 // `/claim/continue` is where the public landing page sends the person after the sign-in; `/claim` itself is the landing page,
@@ -152,10 +185,10 @@ const devicesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/devi
 const claimRoute = createRoute({ getParentRoute: () => rootRoute, path: '/claim', component: ClaimPage })
 const claimContinueRoute = createRoute({ getParentRoute: () => rootRoute, path: '/claim/continue', component: ClaimPage })
 
-const routeTree = rootRoute.addChildren([indexRoute, claimRoute, claimContinueRoute, deskRoute, settingsRoute, orgRoute, talkRoute.addChildren([talkIndexRoute, conversationRoute]), devicesRoute])
+const routeTree = rootRoute.addChildren([indexRoute, claimRoute, claimContinueRoute, deskRoute, settingsRoute, orgRoute, talkRoute.addChildren([talkIndexRoute, conversationRoute]), devicesRoute, latencyRoute])
 
 export function createAppRouter(history?: RouterHistory) {
-  return createRouter({ routeTree, ...(history === undefined ? {} : { history }) })
+  return createRouter({ routeTree, defaultErrorComponent: PageFailed, ...(history === undefined ? {} : { history }) })
 }
 
 declare module '@tanstack/react-router' {

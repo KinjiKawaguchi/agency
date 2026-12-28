@@ -20,4 +20,5 @@ export const settingsPlugins: Messages['settingsPlugins'] = {
     couldNotAnswer: '切り替えられませんでした。ノードがいま、答えを返せませんでした。',
   },
   attachHint: 'プラグインを単位に付けるのは、組織の画面の単位の「状態」からです。',
+  attachAtTargets: 'プラグインを単位に付けるのは、組織の画面の単位の「目標」からです。',
 }

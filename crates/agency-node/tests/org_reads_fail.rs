@@ -18,7 +18,10 @@ fn break_the_orgs(running: &Running, how: usize) {
     }
 }
 
-const WAYS: [&str; 2] = ["an org file that does not parse", "an orgs folder that is not one"];
+const WAYS: [&str; 2] = [
+    "an org file that does not parse",
+    "an orgs folder that is not one",
+];
 
 fn says_orgs_could_not_be_read(words: &str, way: &str) {
     assert!(words.contains("could not be read"), "{way}: {words}");
@@ -37,8 +40,14 @@ async fn a_timed_pass_fails_and_changes_nothing_when_the_orgs_cannot_be_read() {
         break_the_orgs(&alice, how);
         let error = notify_waiting(&alice.node).await.unwrap_err();
         says_orgs_could_not_be_read(&error.message, way);
-        assert_eq!(alice.node.store().notified(), before, "{way}: nothing was recorded");
-        let error = agency_core::ships::record_all(&alice.node).await.unwrap_err();
+        assert_eq!(
+            alice.node.store().notified(),
+            before,
+            "{way}: nothing was recorded"
+        );
+        let error = agency_core::ships::record_all(&alice.node)
+            .await
+            .unwrap_err();
         says_orgs_could_not_be_read(&error.message, way);
         let error = agency_core::views::waiting_lines(&alice.node).unwrap_err();
         says_orgs_could_not_be_read(&error.message, way);
@@ -91,10 +100,16 @@ async fn status_says_the_orgs_could_not_be_read_and_not_a_node_with_no_orgs() {
             assert!(output.status.success(), "{output:?}");
             String::from_utf8_lossy(&output.stdout).into_owned()
         };
-        assert!(said(&alice).contains("Org acme"), "{way}: the org is listed");
+        assert!(
+            said(&alice).contains("Org acme"),
+            "{way}: the org is listed"
+        );
         break_the_orgs(&alice, how);
         let status = said(&alice);
-        assert!(status.contains("The orgs could not be read"), "{way}: {status}");
+        assert!(
+            status.contains("The orgs could not be read"),
+            "{way}: {status}"
+        );
         assert!(!status.contains("Org acme"), "{way}: {status}");
     }
 }
@@ -107,5 +122,7 @@ async fn a_node_with_no_orgs_folder_has_no_orgs_and_the_reads_answer_it() {
     let (status, answer) = body(get(&alice, "/api/me").send().await.unwrap()).await;
     assert_eq!(status, StatusCode::OK, "{answer}");
     assert_eq!(answer["orgs"].as_array().map(Vec::len), Some(0), "{answer}");
-    assert!(agency_core::conversations::replies_for(&alice.node).unwrap().is_empty());
+    assert!(agency_core::conversations::replies_for(&alice.node)
+        .unwrap()
+        .is_empty());
 }

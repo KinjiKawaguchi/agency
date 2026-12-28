@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Locator, type Page, type Request } from '@playwright/test'
 import { queryOfFeatures, type AskedOfFeatures } from '../src/mock/features/index'
 import { keepsScreenshots } from '../src/test/screenshotSwitch'
 
@@ -67,6 +67,16 @@ export async function showFirstRequest(page: Page): Promise<void> {
   await expect(article).toBeVisible()
 }
 
+/** The group of what was handled in the inbox, unfolded: as given it is only its name and its count. */
+export async function openHandled(page: Page, name = 'Handled'): Promise<Locator> {
+  const group = page.getByRole('region', { name })
+  const head = group.locator('.inbox-group-head button')
+  await expect(head).toBeVisible()
+  if ((await head.getAttribute('aria-expanded')) === 'false') await head.click()
+  await expect(head).toHaveAttribute('aria-expanded', 'true')
+  return group
+}
+
 /** Collects what the page logs as errors, so a test can fail on a broken page that still looks right. */
 export function trackErrors(page: Page): () => string[] {
   const errors: string[] = []
@@ -75,7 +85,25 @@ export function trackErrors(page: Page): () => string[] {
     // A refused request is logged by the browser; the tests that expect one check the screen instead.
     if (message.type() === 'error' && !message.text().includes('Failed to load resource')) errors.push(message.text())
   })
-  return () => errors
+  // A built file of the app that never came leaves the page without its styles or a part of it, and what the test then sees says nothing of the cause.
+  const missing = new Map<string, string>()
+  const builtFile = (request: Request): string | undefined => {
+    const { pathname } = new URL(request.url())
+    return pathname.startsWith('/assets/') ? pathname : undefined
+  }
+  page.on('requestfailed', (request) => {
+    const file = builtFile(request)
+    const reason = request.failure()?.errorText
+    // The browser itself ends what a page that is left was still loading.
+    if (file !== undefined && reason !== 'net::ERR_ABORTED') missing.set(file, `${file} did not arrive: ${reason}`)
+  })
+  page.on('response', (response) => {
+    const file = builtFile(response.request())
+    if (file === undefined) return
+    if (response.status() >= 400) missing.set(file, `${file} did not arrive: ${response.status()}`)
+    else missing.delete(file)
+  })
+  return () => [...errors, ...missing.values()]
 }
 
 /** True when the page itself scrolls sideways. A chart may scroll inside its own frame, but the page may not. */
@@ -99,7 +127,7 @@ export async function enrolBrowser(page: Page, request: APIRequestContext, origi
   const code = (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
   expect((await request.post(`/__mock/device-add?code=${code}`)).status()).toBe(204)
   await page.reload()
-  await expect(page.getByText(/This device is added\./)).toBeVisible()
+  await expect(page.getByText('this device', { exact: true })).toBeVisible()
   return code
 }
 
@@ -185,4 +213,13 @@ export async function screenshot(target: Page, options: Parameters<Page['screens
 export async function screenshot(target: Locator, options: Parameters<Locator['screenshot']>[0]): Promise<void>
 export async function screenshot(target: Page | Locator, options: Parameters<Page['screenshot']>[0]): Promise<void> {
   if (keepsScreenshots(process.env)) await target.screenshot(options)
+}
+
+/** Opens the ⓘ named `label`, checks that `said` can then be read, and closes it again. */
+export async function behindInfo(page: Page, label: string, said: Locator): Promise<void> {
+  await expect(said).toBeHidden()
+  await page.getByRole('button', { name: label, exact: true }).click()
+  await expect(said).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(said).toBeHidden()
 }

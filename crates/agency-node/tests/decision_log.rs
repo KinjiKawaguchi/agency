@@ -15,6 +15,7 @@ fn titled(running: &Running, key: &AccountKey, target: &str, title: &str) -> Val
     let payload = Payload {
         text: "Go".into(),
         choice: Some("a".into()),
+        seen: None,
     };
     let envelope = sign_answer(running, key, target, payload);
     json!({ "envelope": envelope, "title": title, "choiceLabel": " Option A " })
@@ -37,7 +38,8 @@ async fn second_device(running: &Running, first: &AccountKey) -> AccountKey {
     };
     let added =
         agency_core::devices::add_device(&running.node, "Second", &key.public(), Some(&signer))
-            .await.unwrap();
+            .await
+            .unwrap();
     assert!(
         added
             .iter()
@@ -74,7 +76,15 @@ async fn one_decision_carries_the_request_it_answered() {
     assert_eq!(sent.status(), 202);
     let one = |id: String| {
         let alice = &alice;
-        async move { body(get(alice, &format!("/api/decisions/{id}")).send().await.unwrap()).await }
+        async move {
+            body(
+                get(alice, &format!("/api/decisions/{id}"))
+                    .send()
+                    .await
+                    .unwrap(),
+            )
+            .await
+        }
     };
     assert_eq!(
         one(id.clone()).await.1.get("request"),
@@ -94,7 +104,11 @@ async fn one_decision_carries_the_request_it_answered() {
         (Some("r-1"), Some("Make a key?"), Some("r-1"))
     );
     let log = decisions(&alice, "").await;
-    assert_eq!(log["entries"][0].get("request"), None, "the log stays light");
+    assert_eq!(
+        log["entries"][0].get("request"),
+        None,
+        "the log stays light"
+    );
 }
 
 #[tokio::test]
@@ -167,6 +181,7 @@ async fn logs_local_decisions_as_applied() {
         payload: agency_proto::Payload {
             text: "x".into(),
             choice: None,
+            seen: None,
         },
         at: "2026-11-24T12:00:00Z".into(),
         is_local: false,
@@ -418,6 +433,7 @@ async fn an_entry_made_before_the_device_was_kept_has_no_signer() {
         payload: Payload {
             text: "x".into(),
             choice: None,
+            seen: None,
         },
         at: "2026-11-24T12:00:00Z".into(),
         is_local: true,
@@ -456,8 +472,13 @@ async fn a_decision_kept_before_its_team_moved_away_is_refused_there_and_says_to
         .clock
         .advance(agency_proto::clock::Duration::minutes(1));
     bob.clock.advance(agency_proto::clock::Duration::minutes(1));
-    agency_core::orgs::move_team(&alice.node, &id("acme"), &id("app"), "http://127.0.0.1:9".into())
-        .unwrap();
+    agency_core::orgs::move_team(
+        &alice.node,
+        &id("acme"),
+        &id("app"),
+        "http://127.0.0.1:9".into(),
+    )
+    .unwrap();
     agency_core::outbox::deliver_due(&bob.node).await.unwrap();
 
     let log = decisions(&bob, "").await;
@@ -467,7 +488,10 @@ async fn a_decision_kept_before_its_team_moved_away_is_refused_there_and_says_to
         said.contains("moved to http://127.0.0.1:9") && said.contains("made again"),
         "{said}"
     );
-    assert!(memory.lock().unwrap().applied.is_empty(), "nothing was applied");
+    assert!(
+        memory.lock().unwrap().applied.is_empty(),
+        "nothing was applied"
+    );
 }
 
 #[tokio::test]
@@ -480,9 +504,19 @@ async fn a_decision_is_not_applied_while_the_log_it_is_to_be_written_in_cannot_b
     let broken = "{ not a log of decisions";
     std::fs::write(&path, broken).unwrap();
 
-    let refused = decide_as(&alice, &key, "r-1", answer("no")).await.unwrap_err();
+    let refused = decide_as(&alice, &key, "r-1", answer("no"))
+        .await
+        .unwrap_err();
 
     assert_eq!(refused.kind, agency_core::ErrorKind::Unavailable);
-    assert_eq!(memory.lock().unwrap().applied.len(), applied, "nothing was applied");
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
+    assert_eq!(
+        memory.lock().unwrap().applied.len(),
+        applied,
+        "nothing was applied"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        broken,
+        "the file is as it was"
+    );
 }

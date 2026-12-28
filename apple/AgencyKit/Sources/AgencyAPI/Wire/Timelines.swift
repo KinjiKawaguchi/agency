@@ -1,9 +1,9 @@
 import AgencyProtocol
 import Foundation
 
-/// `GET /api/orgs/<org>/teams/<team>/timelines` (`docs/protocol.md`, "Timelines"): what each agent of a team plans and does. It is read as the web reads it
-/// (`web/src/api/timelineAnswers.ts`): a plan is never drawn in part, so an agent with a step, a run or a request that cannot be read is given as unreadable,
-/// with none of it, and a shorter plan is never taken for the whole. The other agents of the answer are still read.
+/// `GET /api/orgs/<org>/teams/<team>/timelines` (`docs/protocol.md`, "Timeline"): what each agent of a team plans and does. A plan is never drawn in part, so
+/// an agent with a step, a run or a request that cannot be read is given as unreadable, with none of it, and a shorter plan is never taken for the whole. The
+/// other agents of the answer are still read.
 public struct Timelines: Decodable, Equatable, Sendable {
     public let org: String
     public let team: String

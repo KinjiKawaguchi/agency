@@ -1,0 +1,111 @@
+import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
+import { personOf } from '@/people/viewer'
+import { describeChange } from '@/rootchange/describe'
+import { useHeldNames } from '@/rootchange/useHeldNames'
+import { printable } from '@/shared/printable'
+import { PlainButton } from '@/shared/ui/plain-button'
+import { WhoFace, WhoName } from '@/entities/participant'
+import { hitOf, type Hit } from '../../model/conditions'
+import type { RequestEntry, SignEntry } from '../../model/entries'
+import { deciderOf, placeOf } from '../../model/entries'
+import { Marked } from './Marked'
+import { ViaMark } from '../ViaMark'
+
+interface RequestCardProps {
+  entry: RequestEntry
+  isSelected: boolean
+  isManyOrgs: boolean
+  query: string
+  /** How many replies of the team the viewer has not read. */
+  unread: number
+  onSelect: () => void
+}
+
+/** Where the words searched were found, when it is not in the title: the place, and the stretch around them. */
+function HitLine({ hit, query }: { hit: Hit; query: string }) {
+  const { t } = useI18n()
+  const text = t.desk.inbox.card
+  return (
+    <span className="inbox-hit">
+      {hit.source === 'post' ? text.hit(hit.who ?? '' /* stand-in-ok(index): a hit in a post always has the post's author */) : hit.source === 'explanation' ? text.hitFirst : hit.source === 'document' ? text.hitDocument : text.hitOption}
+      {hit.isCutBefore ? '…' : ''}
+      <Marked text={hit.text} query={query} />
+      {hit.isCutAfter ? '…' : ''}
+    </span>
+  )
+}
+
+/** What stops, for the viewer's own request: how many participants wait. For another member's, whose reply it waits for. */
+function Waits({ entry }: { entry: RequestEntry }) {
+  const text = useI18n().t.desk.inbox.card
+  const decider = deciderOf(entry.item)
+  if (entry.isMine && entry.waiting === 0) return null
+  return (
+    <span className={entry.isMine ? 'inbox-waiting is-mine' : 'inbox-waiting'}>
+      <Icon name="clock" />
+      <span>{entry.isMine ? text.waiting(entry.waiting) : decider === undefined ? text.othersLineUnnamed : text.othersLine(decider)}</span>
+    </span>
+  )
+}
+
+/** A request of the list: the face of who raised it, its title, their name and team, and what has to be known before it is opened. */
+export function RequestCard({ entry, isSelected, isManyOrgs, query, unread, onSelect }: RequestCardProps) {
+  const { t, fmt } = useI18n()
+  const text = t.desk.inbox.card
+  const { request, relayedFor, drafter } = entry.item
+  const hit = hitOf(entry, query, (name) => personOf(entry.item.view, name)?.label ?? printable(name))
+  return (
+    <PlainButton look="bare" className={`inbox-card${isSelected ? ' is-selected' : ''}`} role="option" aria-selected={isSelected} onClick={onSelect}>
+      <WhoFace who={{ name: entry.raisedBy, kind: drafter?.kind }} size="md" />
+      <span className="inbox-card-words">
+        <span className="inbox-title">
+          {unread > 0 ? <span className="inbox-new-dot" aria-hidden="true" /> : null}
+          <Marked text={request.title} query={query} />
+        </span>
+        {hit === undefined ? null : <HitLine hit={hit} query={query} />}
+        <span className="inbox-sub">
+          <WhoName name={<Marked text={entry.raisedBy} query={query} />} team={<Marked text={placeOf(entry, isManyOrgs)} query={query} />} />
+          {relayedFor === undefined ? null : (
+            <span className="inbox-stand-in">
+              <Icon name="stand-in" />
+              <span>{t.desk.pile.answerFor(relayedFor)}</span>
+            </span>
+          )}
+          <Waits entry={entry} />
+          {entry.posts > 1 ? <span>{text.posts(entry.posts)}</span> : null}
+          {unread > 0 ? <span className="inbox-new-text">{text.newReplies(unread)}</span> : null}
+          <ViaMark request={request} />
+        </span>
+      </span>
+      <span className="inbox-when">{fmt.relative(entry.lastAt, t.time.justNow)}</span>
+    </PlainButton>
+  )
+}
+
+/** A change that waits for the root key's signature: it is told with the command that signs it; its detail offers to approve it from this browser where the root's node takes approvals. */
+export function SignCard({ entry, query, isManyOrgs, isSelected, onSelect }: { entry: SignEntry; query: string; isManyOrgs: boolean; isSelected: boolean; onSelect: () => void }) {
+  const { t, fmt } = useI18n()
+  const description = describeChange(entry.change, t.desk.rootChanges, useHeldNames([entry.change]))
+  return (
+    <li>
+      <PlainButton look="bare" className={`inbox-card inbox-sign${isSelected ? ' is-selected' : ''}`} aria-current={isSelected ? 'true' : undefined} onClick={onSelect}>
+        <span className="inbox-sign-mark">
+          <Icon name="sign" />
+        </span>
+        <span className="inbox-card-words">
+          <span className="inbox-title">
+            <Marked text={description} query={query} />
+          </span>
+          <span className="inbox-sub">
+            {isManyOrgs ? <span>{entry.orgLabel}</span> : null}
+            <span>
+              {t.desk.inbox.card.signOnRoot}: <code>agency root-sign</code>
+            </span>
+          </span>
+        </span>
+        <span className="inbox-when">{fmt.relative(entry.change.receivedAt, t.time.justNow)}</span>
+      </PlainButton>
+    </li>
+  )
+}

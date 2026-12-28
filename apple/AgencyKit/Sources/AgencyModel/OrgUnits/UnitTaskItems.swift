@@ -66,7 +66,7 @@ public struct UnitProject: Equatable, Sendable, Identifiable {
     }
 }
 
-/// The tasks and projects of a unit, as the teams' answers have them (`web/src/units/tabs/tasks/taskModel.ts`). The node gave each ticket its status and its effective priority; nothing
+/// The tasks and projects of a unit, as the teams' answers have them (`web/src/pages/org-chart/ui/tabs/tasks/taskModel.ts`). The node gave each ticket its status and its effective priority; nothing
 /// here works out either: it groups, filters and pages.
 public enum UnitTaskItems {
     /// How many rows of a group show at once, and how many each "more" adds.

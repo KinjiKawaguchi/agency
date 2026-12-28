@@ -3,7 +3,7 @@
 import Foundation
 import Testing
 
-/// The tree of units as the web draws it (`web/src/units/unitModel.ts`): every level the same step, a deep branch slides left as it is read, the units
+/// The tree of units as the web draws it (`web/src/pages/org-chart/model/unitModel.ts`): every level the same step, a deep branch slides left as it is read, the units
 /// above the row being read stand on top, a few of them, and many children of one unit come a page at a time.
 @Suite("The unit tree")
 struct UnitTreeTests {

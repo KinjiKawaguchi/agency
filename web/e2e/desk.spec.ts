@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { acceptedEnvelopes, decisionsTaken, enrolBrowser, resetNode, trackErrors } from './helpers'
+import { acceptedEnvelopes, decisionsTaken, enrolBrowser, resetNode, trackErrors, openHandled } from './helpers'
+import { withStandInRecognition } from './standInRecognition'
 
 const PROPOSAL = 'Add a second frontend agent'
 const PENDING = 'Drop support for the old export format?'
@@ -45,7 +46,7 @@ test('decides a proposal: picks an option, moves on at once, and the node has it
   expect(snapshot.view.requests.map((one) => one.id)).not.toContain(PROPOSAL_ID)
 
   // The request has left the team's view, but the log under the pile still names it, with where it stands.
-  const recent = page.getByRole('region', { name: /Recent decisions/ })
+  const recent = await openHandled(page)
   await expect(recent.getByRole('listitem').first()).toContainText(PROPOSAL)
   const log = (await (await request.get('/api/decisions?limit=1')).json()) as { entries: Array<{ title?: string; target: string }> }
   expect(log.entries[0]).toMatchObject({ title: PROPOSAL, target: PROPOSAL_ID })
@@ -86,7 +87,7 @@ test('reports a decision the node queued for later', async ({ page, request }) =
   await decisionsTaken(page, request)
   await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(0)
   // The node holds it: nothing of that is said.
-  await expect(page.getByRole('region', { name: /Recent decisions/ }).getByRole('listitem').first()).not.toContainText(/delivered/i)
+  await expect((await openHandled(page)).getByRole('listitem').first()).not.toContainText(/delivered/i)
 })
 
 test('answers a pending decision in free text', async ({ page, request }) => {
@@ -127,8 +128,9 @@ test('asks before it signs: a confirmation says what is sent, can be cancelled, 
   await decisionsTaken(page, request)
   expect(await page.evaluate(() => window.localStorage.getItem('agency.inbox.confirmBefore'))).toBe('off')
   // The settings hold the same value, and turn it back on.
-  await page.goto('/settings?item=confirm')
-  const toggle = page.getByRole('switch', { name: /Ask for a confirmation before deciding/ })
+  await withStandInRecognition(page)
+  await page.goto('/settings?item=look')
+  const toggle = page.getByRole('switch', { name: 'Confirm before sending' })
   await expect(toggle).not.toBeChecked()
   await toggle.check()
   expect(await page.evaluate(() => window.localStorage.getItem('agency.inbox.confirmBefore'))).toBeNull()

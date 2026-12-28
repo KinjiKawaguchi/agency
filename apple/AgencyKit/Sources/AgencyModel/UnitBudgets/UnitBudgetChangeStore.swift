@@ -34,7 +34,7 @@ public enum UnitBudgetNotice: Equatable, Sendable {
     }
 }
 
-/// A unit's weekly budget set or taken away by the owner's app (`web/src/units/tabs/budget/OwnerBudgetActions.tsx`): who may do it, what waits for the owner's signature, and what the node answered to
+/// A unit's weekly budget set or taken away by the owner's app (`web/src/pages/org-chart/ui/tabs/budget/OwnerBudgetActions.tsx`): who may do it, what waits for the owner's signature, and what the node answered to
 /// the last change. Only the owner on the node that holds the org's root key may; everyone else, and a node that does not list `unitBudgetChanges`, gets no control and is not asked again.
 /// A change is held until the owner signs it (the usual case) and is never shown as made before the version is read.
 @MainActor

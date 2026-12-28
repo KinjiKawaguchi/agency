@@ -52,11 +52,14 @@ interface ChoiceProps<Value extends string> {
   value: Value
   onChange: (value: Value) => void
   disabled?: boolean
+  /** Draws it in this look, whichever is in use: for the page where the looks are compared. */
+  look?: LookOf<'choice'>
 }
 
 /** One of two to four short values, such as the theme. There is always one: a press on the one that is chosen changes nothing. A mark slides to the one that is pressed. */
-export function Choice<Value extends string>({ label, options, value, onChange, disabled }: ChoiceProps<Value>) {
-  const { look } = useTrial('choice')
+export function Choice<Value extends string>({ label, options, value, onChange, disabled, look: given }: ChoiceProps<Value>) {
+  const { look: inUse } = useTrial('choice')
+  const look = given ?? inUse
   const { group, item, mark } = LOOKS[look]
   const { group: ref, place } = usePlace(value, look)
   const choose = (pressed: readonly string[]) => {

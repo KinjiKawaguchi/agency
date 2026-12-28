@@ -2,7 +2,8 @@
 //! stores and its Client API, compared with what is on disk.
 use super::{counters, later_files};
 use super::{
-    file_name, id, json_files, parse_file, recovery_start_of, sorted_entries, stem, taken_of, version_of,
+    file_name, id, json_files, parse_file, recovery_start_of, sorted_entries, stem, taken_of,
+    version_of,
 };
 use agency_adapters::files::DataDir;
 use agency_adapters::memory::{ManualClock, MemoryDelivery, MemoryRootKeys, MemoryRuntime};
@@ -73,7 +74,9 @@ fn check_org_chain(store: &dyn OrgStore, data: &Path, org: &Id) -> Result<Signed
                 .version_taken(org, version)
                 .ok()
                 .flatten()
-                .ok_or_else(|| format!("the note of when {org} version {version} was taken does not read"))?;
+                .ok_or_else(|| {
+                    format!("the note of when {org} version {version} was taken does not read")
+                })?;
             continue;
         }
         let version =
@@ -109,7 +112,8 @@ fn check_org_chain(store: &dyn OrgStore, data: &Path, org: &Id) -> Result<Signed
             .map_err(|error| format!("{org} version {}: {error}", pair[1].body.version))?;
     }
     let current = store
-        .load_org(org).unwrap()
+        .load_org(org)
+        .unwrap()
         .ok_or_else(|| format!("the current definition of {org} does not read"))?;
     match chain.last() {
         Some(last) if last.digest() == current.digest() => Ok(current),

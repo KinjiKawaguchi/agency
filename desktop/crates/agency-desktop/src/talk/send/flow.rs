@@ -107,6 +107,14 @@ impl ComposerView {
         }));
     }
 
+    /// The signature that the key is asked for, if it is, is not waited for: the message is not posted, and its words stay.
+    pub(in crate::talk) fn stop_asking(&mut self) {
+        if self.sending.is_signing() {
+            self.task = None;
+            self.sending = self.sending.unsigned(Unsigned::Declined);
+        }
+    }
+
     /// The key answered: a signature that verifies is kept as the bytes to post; any other answer is no message.
     fn signed(
         &mut self,
@@ -133,8 +141,24 @@ impl ComposerView {
         cx.notify();
     }
 
-    /// The person asked for the same message again, as it was signed: the key is not asked.
+    /// Whether the message of the last send may go again: the app signs for the org, and the key that signed the message is the
+    /// one it signs with, or one that the org lists. A list that was not read says neither.
+    pub(super) fn may_send_again(&self) -> bool {
+        match &self.signing {
+            TalkSigning::Ready(ready) => {
+                self.signing_device.as_ref() == Some(&ready.signer.device)
+                    || self.is_signer_listed == Some(true)
+            }
+            TalkSigning::NotAdded | TalkSigning::Unavailable => false,
+        }
+    }
+
+    /// The person asked for the same message again, as it was signed: the key is not asked. An org that no longer lists the key
+    /// that signed it gets nothing, and the message stays in the box.
     pub(super) fn press_send_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.may_send_again() {
+            return;
+        }
         let (next, effect) = self.sending.retry(self.age_seconds());
         self.sending = next;
         self.run(effect, window, cx);
@@ -144,6 +168,7 @@ impl ComposerView {
     /// The person gives the failed send up: the words stay in the field, and the next send is a new message.
     pub(super) fn write_again(&mut self, cx: &mut Context<Self>) {
         self.sending = self.sending.write_again().0;
+        self.is_why_open = false;
         cx.notify();
     }
 

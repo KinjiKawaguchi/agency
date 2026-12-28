@@ -1,6 +1,7 @@
 //! The records a decision or a message is checked against before it is taken, and then added to: the two that stop a
 //! copy from being taken twice (`applied.json`, `messages-taken.json`), the last priority applied to each ticket
-//! (`prioritized.json`), and a team's conversation. A record that is there and cannot be read says nothing about
+//! (`prioritized.json`), the last status and assignee decisions applied to each task (`task-changes.json`), and a
+//! team's conversation. A record that is there and cannot be read says nothing about
 //! what it held: the node refuses (503, send it again) and writes nothing over it, never taking it for an empty one.
 use crate::conversations::ConversationRecord;
 use crate::error::{Error, ErrorKind, Result};
@@ -44,6 +45,19 @@ pub(crate) fn last_prioritized(
 ) -> Result<Option<String>> {
     node.store()
         .last_prioritized(org, team, target)
+        .map_err(|_| unreadable())
+}
+
+/// The `at` of the last decision of `op` applied to the task, if its record is still kept.
+pub(crate) fn last_task_change(
+    node: &Node,
+    org: &Id,
+    team: &Id,
+    op: &str,
+    target: &str,
+) -> Result<Option<String>> {
+    node.store()
+        .last_task_change(org, team, op, target)
         .map_err(|_| unreadable())
 }
 

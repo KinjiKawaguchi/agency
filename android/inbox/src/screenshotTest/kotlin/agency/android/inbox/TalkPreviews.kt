@@ -37,6 +37,10 @@ fun TalkListSearching() = ShowTalk(talkReady().copy(query = "一覧", asking = "
 fun TalkListFailed() = ShowTalk(talkReady().copy(query = "一覧", problem = TalkProblem.UNREACHABLE))
 
 @PreviewTest @PhonePreviews @Composable
+fun TalkListRereadFailed() = InboxTheme { TalkListScreen(talkReady().copy(problem = TalkProblem.UNREACHABLE), {}, {}, {},
+    unreachable = "ホームノードを読み込めませんでした。接続を確認して、もう一度お試しください。") }
+
+@PreviewTest @PhonePreviews @Composable
 fun TalkListPartial() = ShowTalk(talkReady(talkBase.copy(unavailable = listOf(UnreadTeam("acme", "design")))))
 
 @PreviewTest @PhonePreviews @Composable

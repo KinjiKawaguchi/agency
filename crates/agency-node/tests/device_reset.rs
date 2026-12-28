@@ -24,7 +24,11 @@ fn current(running: &Running) -> agency_proto::org::SignedOrg {
 fn listed(running: &Running, member: &str) -> Vec<String> {
     let doc = current(running);
     let person = doc.body.member(&id(member)).unwrap();
-    person.devices.iter().map(|one| one.id.to_string()).collect()
+    person
+        .devices
+        .iter()
+        .map(|one| one.id.to_string())
+        .collect()
 }
 
 #[tokio::test]
@@ -42,12 +46,18 @@ async fn a_person_whose_only_device_key_is_lost_adds_a_device_again_without_maki
 
     assert_eq!(doc.body.version, before + 1, "one version");
     assert!(listed(&alice, "alice").is_empty());
-    assert!(doc.body.revoked.contains(&lost.public()), "the lost key never signs again");
+    assert!(
+        doc.body.revoked.contains(&lost.public()),
+        "the lost key never signs again"
+    );
     let added = add_device(&alice.node, "Laptop", &laptop.public(), None)
         .await
         .unwrap();
     assert!(matches!(added[0].1, Added::Done(_)), "{added:?}");
-    assert_eq!(listed(&alice, "alice"), [laptop.public().device_id().to_string()]);
+    assert_eq!(
+        listed(&alice, "alice"),
+        [laptop.public().device_id().to_string()]
+    );
     assert_eq!(version(&alice), before + 2);
     let laptop_id = laptop.public().device_id();
     let by_laptop = DeviceSigner {
@@ -57,7 +67,10 @@ async fn a_person_whose_only_device_key_is_lost_adds_a_device_again_without_maki
     let again = add_device(&alice.node, "Old", &lost.public(), Some(&by_laptop))
         .await
         .unwrap();
-    assert!(matches!(again[0].1, Added::Failed(_)), "a revoked key is not added back: {again:?}");
+    assert!(
+        matches!(again[0].1, Added::Failed(_)),
+        "a revoked key is not added back: {again:?}"
+    );
 }
 
 #[tokio::test]
@@ -69,16 +82,28 @@ async fn the_reset_is_signed_by_the_root_key_alone_with_the_presence_it_asks() {
 
     let doc = reset_member_devices(&alice.node, &id("acme"), &id("alice")).unwrap();
 
-    assert_eq!(alice.root_keys.signed(), before_signed + 1, "the root key signed it, once");
+    assert_eq!(
+        alice.root_keys.signed(),
+        before_signed + 1,
+        "the root key signed it, once"
+    );
     let prompts = alice.root_keys.prompts();
     assert_eq!(prompts.len(), 1, "{prompts:?}");
-    assert!(prompts[0].contains("remove device"), "the prompt names what it signs: {prompts:?}");
-    assert!(doc.verify(Kind::Org, &doc.body.root.public_key), "the root key's signature");
+    assert!(
+        prompts[0].contains("remove device"),
+        "the prompt names what it signs: {prompts:?}"
+    );
+    assert!(
+        doc.verify(Kind::Org, &doc.body.root.public_key),
+        "the root key's signature"
+    );
     assert_eq!(doc.signer, doc.body.root.account);
     let history = org_history(&alice.node, &id("acme"), None).unwrap();
     let last = history.last().unwrap();
     assert!(
-        last.changes.iter().any(|change| change.contains("remove device")),
+        last.changes
+            .iter()
+            .any(|change| change.contains("remove device")),
         "the history says which device left: {last:?}"
     );
 }
@@ -89,7 +114,9 @@ async fn the_devices_of_no_other_member_are_touched() {
     device(&alice).await;
     let bob = joined_bob(&alice).await;
     let key = AccountKey::generate();
-    let added = add_device(&bob.node, "Bob's phone", &key.public(), None).await.unwrap();
+    let added = add_device(&bob.node, "Bob's phone", &key.public(), None)
+        .await
+        .unwrap();
     assert!(matches!(added[0].1, Added::Done(_)), "{added:?}");
     let bobs = listed(&alice, "bob");
     assert_eq!(bobs.len(), 1);
@@ -109,7 +136,10 @@ async fn a_reset_is_refused_for_each_state_it_cannot_take_and_signs_nothing() {
 
     let none = reset_member_devices(&alice.node, &id("acme"), &id("alice")).unwrap_err();
     assert_eq!(none.kind, ErrorKind::Conflict, "{none:?}");
-    assert!(none.message.contains("first device with their account key"), "{none:?}");
+    assert!(
+        none.message.contains("first device with their account key"),
+        "{none:?}"
+    );
     let unknown = reset_member_devices(&alice.node, &id("acme"), &id("nobody")).unwrap_err();
     assert_eq!(unknown.kind, ErrorKind::NotFound, "{unknown:?}");
     let not_root = reset_member_devices(&bob.node, &id("acme"), &id("bob")).unwrap_err();
@@ -129,9 +159,16 @@ async fn a_hosted_member_is_not_reset_and_the_way_back_is_named() {
     let error = reset_member_devices(&alice.node, &id("acme"), &id("carol")).unwrap_err();
 
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
-    assert!(error.message.contains("guest-remove --to-seat"), "{error:?}");
+    assert!(
+        error.message.contains("guest-remove --to-seat"),
+        "{error:?}"
+    );
     assert_eq!(version(&alice), before);
-    assert_eq!(listed(&alice, "carol").len(), 1, "the member keeps its device");
+    assert_eq!(
+        listed(&alice, "carol").len(),
+        1,
+        "the member keeps its device"
+    );
 }
 
 /// Runs the flow of `agency device-reset` on alice's node for alice, and gives what it said, whether it asked, and the
@@ -140,7 +177,11 @@ fn flow(
     alice: &Running,
     is_asking: bool,
     answer: bool,
-) -> (agency_core::Result<Option<agency_proto::org::SignedOrg>>, Vec<String>, bool) {
+) -> (
+    agency_core::Result<Option<agency_proto::org::SignedOrg>>,
+    Vec<String>,
+    bool,
+) {
     let mut said = vec![];
     let mut asked = false;
     let done = agency_node::device_reset_flow::reset(
@@ -168,15 +209,24 @@ async fn the_flow_lists_each_device_then_asks_and_signs_only_after_a_yes() {
     assert!(asked, "it asks");
     assert_eq!(done.unwrap(), None, "a no signs nothing");
     assert_eq!(version(&alice), before);
-    assert!(said[0].contains("lists 1 device(s)") && said[0].contains("can never sign again"), "{said:?}");
-    assert!(said[1].contains(&key.public().pairing_code()) && said[1].contains("Test"), "{said:?}");
+    assert!(
+        said[0].contains("lists 1 device(s)") && said[0].contains("can never sign again"),
+        "{said:?}"
+    );
+    assert!(
+        said[1].contains(&key.public().pairing_code()) && said[1].contains("Test"),
+        "{said:?}"
+    );
     assert_eq!(said.last().unwrap(), "Nothing was removed.");
 
     let (done, said, asked) = flow(&alice, true, true);
 
     assert!(asked);
     assert_eq!(done.unwrap().unwrap().body.version, before + 1);
-    assert!(said.last().unwrap().contains("agency device-add"), "{said:?}");
+    assert!(
+        said.last().unwrap().contains("agency device-add"),
+        "{said:?}"
+    );
 }
 
 #[tokio::test]
@@ -220,5 +270,8 @@ async fn the_listing_prints_a_label_made_printable() {
     let listed = devices_to_reset(&alice.node, &id("acme"), &id("alice")).unwrap();
 
     assert_eq!(listed.len(), 1);
-    assert_eq!(listed[0].label, "Phone?gnp.exe", "the reordering character does not reach the terminal");
+    assert_eq!(
+        listed[0].label, "Phone?gnp.exe",
+        "the reordering character does not reach the terminal"
+    );
 }

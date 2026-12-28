@@ -270,7 +270,11 @@ async fn a_node_that_was_not_read_is_asked_and_what_it_says_is_checked_and_made_
         let alice = alice_with_ext(&url, None).await;
         let (_, answer) = org_tickets(&alice).await;
         assert_eq!(reason_of(&answer, "ext"), NODE_WRONG, "{what}");
-        assert_eq!(code_of(&answer, "ext").as_deref(), Some("badAnswer"), "{what}");
+        assert_eq!(
+            code_of(&answer, "ext").as_deref(),
+            Some("badAnswer"),
+            "{what}"
+        );
     }
 }
 
@@ -505,4 +509,42 @@ fn places_of_opt(answer: &Value, team: &str) -> Option<Vec<String>> {
         .iter()
         .any(|one| one["team"] == team)
         .then(|| places_of(answer, team))
+}
+
+/// The answer of `ext` with a status and an assign target on each of its tickets in no epic.
+fn with_change_targets(tickets: &mut serde_json::Value) {
+    for ticket in tickets["withoutEpic"].as_array_mut().unwrap() {
+        ticket["statusWith"] = ticket["ref"].clone();
+        ticket["assignWith"] = ticket["ref"].clone();
+    }
+}
+
+#[tokio::test]
+async fn a_team_whose_node_cannot_change_a_task_is_given_no_target_for_it_and_is_named() {
+    for (capability, target, other, named) in [
+        (
+            Capability::SetStatus,
+            "statusWith",
+            "assignWith",
+            "statusUnavailable",
+        ),
+        (
+            Capability::Assign,
+            "assignWith",
+            "statusWith",
+            "assignUnavailable",
+        ),
+    ] {
+        let (url, _) = stub_node(StatusCode::OK, ext_sample(with_change_targets)).await;
+        let about = about_without("0.2.0", capability);
+        let alice = alice_with_ext(&url, Some((about, Duration::hours(1)))).await;
+
+        let (status, answer) = org_tickets(&alice).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let teams = answer["teams"].to_string();
+        assert!(!teams.contains(&format!("\"{target}\"")), "{answer}");
+        assert!(teams.contains(&format!("\"{other}\"")), "{answer}");
+        assert_eq!(answer[named].as_array().unwrap().len(), 1, "{answer}");
+        assert_eq!(answer[named][0]["team"], "ext", "{answer}");
+    }
 }

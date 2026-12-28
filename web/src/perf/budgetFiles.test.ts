@@ -115,14 +115,19 @@ describe('what keeps the build from meeting its budget', () => {
 
   it('is what is over a limit first, and then the limits for a chunk the build does not have', () => {
     const built = [asset('index-AbCdEfGh.js', 100_001, true), asset('Markdown-12345678.js')]
-    const found = budgetProblems(built, budget)
+    const found = budgetProblems(built, budget, 'judge')
     expect(found).toHaveLength(2)
     expect(found[0]).toContain('script every page loads')
     expect(found[1]).toContain('chunk Gone,')
   })
 
   it('is nothing for a build within the budget that has every chunk named', () => {
-    expect(budgetProblems([asset('index-AbCdEfGh.js', 90_000, true), asset('Markdown-12345678.js'), asset('Gone-12345678.js')], budget)).toEqual([])
+    expect(budgetProblems([asset('index-AbCdEfGh.js', 90_000, true), asset('Markdown-12345678.js'), asset('Gone-12345678.js')], budget, 'judge')).toEqual([])
+  })
+
+  it('is only the limits for a chunk the build does not have while the limits are recorded', () => {
+    const built = [asset('index-AbCdEfGh.js', 100_001, true), asset('Markdown-12345678.js')]
+    expect(budgetProblems(built, budget, 'record')).toEqual([expect.stringContaining('chunk Gone,')])
   })
 })
 

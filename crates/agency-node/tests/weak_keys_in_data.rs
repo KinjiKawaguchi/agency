@@ -49,8 +49,15 @@ async fn an_org_file_with_a_weak_key_is_not_read_is_left_as_it_is_and_status_nam
 
     let data = DataDir::new(alice.data_dir());
     let unread = data.load_org(&common::id("acme")).unwrap_err();
-    assert!(unread.message.contains("orgs/acme.json"), "not read, and not taken for none: {}", unread.message);
-    assert!(data.read_orgs().is_err(), "the orgs cannot all be read: no org is left out silently");
+    assert!(
+        unread.message.contains("orgs/acme.json"),
+        "not read, and not taken for none: {}",
+        unread.message
+    );
+    assert!(
+        data.read_orgs().is_err(),
+        "the orgs cannot all be read: no org is left out silently"
+    );
     let status = status_of(&alice);
     assert!(
         status.contains("orgs/acme.json holds a public key this node does not read"),
@@ -82,11 +89,19 @@ async fn an_org_file_with_a_weak_key_is_not_read_is_left_as_it_is_and_status_nam
 #[tokio::test]
 async fn a_version_without_the_weak_key_is_taken_while_the_file_is_there_and_the_orgs_read_again() {
     let (alice, _) = alice().await;
-    let good = alice.node.store().load_org(&common::id("acme")).unwrap().unwrap();
+    let good = alice
+        .node
+        .store()
+        .load_org(&common::id("acme"))
+        .unwrap()
+        .unwrap();
     let key = alice.node.key().public().encoded();
     put_weak_key(&alice, "orgs/acme.json", &key, IDENTITY);
     let data = DataDir::new(alice.data_dir());
-    assert!(data.read_orgs().is_err(), "the file is there and the orgs cannot be read");
+    assert!(
+        data.read_orgs().is_err(),
+        "the file is there and the orgs cannot be read"
+    );
     // The way out the status names: the root's node signs a version without the key and this node takes it.
     agency_core::orgs::receive(&alice.node, good).await.unwrap();
     assert_eq!(data.read_orgs().unwrap().len(), 1, "the org is read again");
@@ -105,8 +120,14 @@ async fn a_request_file_with_a_weak_key_is_not_read_and_status_names_it() {
         serde_json::to_string(&request).unwrap(),
     )
     .unwrap();
-    let unread = DataDir::new(alice.data_dir()).device_requests().unwrap_err();
-    assert!(unread.message.contains("device-requests.json"), "not read, and not taken for none: {}", unread.message);
+    let unread = DataDir::new(alice.data_dir())
+        .device_requests()
+        .unwrap_err();
+    assert!(
+        unread.message.contains("device-requests.json"),
+        "not read, and not taken for none: {}",
+        unread.message
+    );
     let status = status_of(&alice);
     assert!(
         status.contains("device-requests.json holds a public key this node does not read"),

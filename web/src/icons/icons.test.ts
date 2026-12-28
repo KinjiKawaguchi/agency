@@ -4,7 +4,10 @@ import { join, relative } from 'node:path'
 import { ja } from '../i18n/ja'
 import { outsideTheRules } from '../test/drawingRules'
 import { en } from '../i18n/en'
-import { drawingOf, drawnIds, iconFile, iconId, ICON_NAMES, idOf, NOT_ADOPTED, spriteOf, STATE_KINDS, stateId, symbolsOf } from './registry'
+import frameDrawings from '../../../design/icons/icons.svg?frame'
+import iconFile from '../../../design/icons/icons.svg?raw'
+import { drawings as pageDrawings } from './pageDrawings'
+import { drawingOf, drawnIds, FRAME_ICONS, iconId, ICON_NAMES, idOf, NOT_ADOPTED, partsOf, spriteOf, STATE_KINDS, stateId, symbolsOf } from './registry'
 
 // The file of the icons (design/icons/icons.svg) is the one source of every client's icons. It is markup that the web puts in the page, so it is held to what a drawing may be: no script, no style, no
 // address, no foreign content; and every symbol in it is either adopted, a state mark, or named as not adopted, so that one that is added is looked at.
@@ -85,6 +88,19 @@ describe('the sprite', () => {
   })
 })
 
+describe('the two parts of the sprite', () => {
+  it('hold every drawing once: the first script the icons of the frame, and the file of the pages the others with the state marks', () => {
+    const { frame, pages } = partsOf(spriteOf(iconFile))
+    const idsOf = (part: string) => symbolsOf(part).map((symbol) => idOf(symbol)).sort()
+    expect(idsOf(frame)).toEqual(FRAME_ICONS.map(iconId).sort())
+    expect([...idsOf(frame), ...idsOf(pages)].sort()).toEqual([...drawnIds()].sort())
+  })
+
+  it('are what the build gives for the two addresses', () => {
+    expect({ frame: frameDrawings, pages: pageDrawings }).toEqual(partsOf(spriteOf(iconFile)))
+  })
+})
+
 // What no screen does with its own hands: draw an icon of its own, put a bare icon in a button, or use an icon that is not adopted.
 const SRC = join(process.cwd(), 'src')
 const sources = (dir: string): string[] =>
@@ -107,8 +123,8 @@ describe('the screens of the client', () => {
   })
 
   it('draw no icon of their own: the one inline SVG of a file is a chart, a graph or a picture that is not an icon', () => {
-    // A ratchet: the files below draw an SVG of their own today (charts, graphs, an empty state's picture, the priority bars and the states of a task, which the set does not have, and the spinner and the tick that is drawn, which move: an icon of the set is one still picture); a new file does not, and one that moves to an icon of the set leaves the list.
-    const KNOWN = ['metrics/HourChart.tsx', 'units/tabs/results/ResultsTab.tsx', 'talk/entries.tsx', 'trends/TrendChart.tsx', 'desk/inbox/InboxList.tsx', 'units/tabs/tasks/icons.tsx', 'shared/ui/spinner.tsx', 'shared/ui/save-button.tsx']
+    // A ratchet: the files below draw an SVG of their own today (charts, graphs, an empty state's picture, the priority bars and the states of a task, which the set does not have, and the spinner, the tick that is drawn and the pointer of a moving picture, which move: an icon of the set is one still picture); a new file does not, and one that moves to an icon of the set leaves the list.
+    const KNOWN = ['pages/latency/ui/HourTrend.tsx', 'trends/TrendChart.tsx', 'pages/inbox/ui/list/InboxList.tsx', 'pages/org-chart/ui/tabs/tasks/icons.tsx', 'shared/ui/spinner.tsx', 'shared/ui/save-button.tsx', 'pages/settings/ui/look/ConfirmPicture.tsx', 'pages/settings/ui/notices/HowToAllow.tsx', 'pages/settings/ui/signers/ApprovingPicture.tsx', 'shared/lib/loading/LoadFailed.tsx']
     const own = code.filter(({ file, text }) => !file.startsWith('icons/') && /<svg\b/.test(text)).map(({ file }) => file)
     expect(own.filter((file) => !KNOWN.includes(file))).toEqual([])
   })

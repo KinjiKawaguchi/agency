@@ -217,6 +217,26 @@ pub trait AppliedLog {
         at: &str,
         now: &str,
     ) -> Result<()>;
+    /// The `at` of the last decision of `op` (`setStatus` or `assign`) applied to `target` of a team, if its
+    /// record is still kept. A record that is there and cannot be read is an error, as for `last_prioritized`.
+    fn last_task_change(
+        &self,
+        org: &Id,
+        team: &Id,
+        op: &str,
+        target: &str,
+    ) -> Result<Option<String>>;
+    /// Records that a decision of `op` made at `at` was applied to `target` of a team, at `now`, dropping old
+    /// records as `record_prioritized` does.
+    fn record_task_change(
+        &self,
+        org: &Id,
+        team: &Id,
+        op: &str,
+        target: &str,
+        at: &str,
+        now: &str,
+    ) -> Result<()>;
 }
 
 pub trait OutboxStore {
@@ -510,6 +530,18 @@ pub struct TimelineAgents {
     pub unreadable: Vec<String>,
 }
 
+/// What people keep of their requests: the ones they have put off (`holds`), and how far they have seen the replies
+/// to those they are in talk about (`request_talk`).
+pub trait HoldStore: Send + Sync {
+    /// Every hold; the default when none is kept, and an error when the file is there and cannot be read or parsed, so
+    /// that nothing writes over it.
+    fn request_holds(&self) -> Result<crate::holds::RequestHolds>;
+    fn save_request_holds(&self, holds: &crate::holds::RequestHolds) -> Result<()>;
+    /// Every record of what was seen; the default and an error as `request_holds` has them.
+    fn request_seen(&self) -> Result<crate::request_talk::RequestsSeen>;
+    fn save_request_seen(&self, seen: &crate::request_talk::RequestsSeen) -> Result<()>;
+}
+
 pub trait Store:
     ConfigStore
     + OrgStore
@@ -535,6 +567,7 @@ pub trait Store:
     + AuditStore
     + PluginStore
     + TimelineStore
+    + HoldStore
     + Send
     + Sync
 {
@@ -565,6 +598,7 @@ impl<
             + AuditStore
             + PluginStore
             + TimelineStore
+            + HoldStore
             + Send
             + Sync,
     > Store for T

@@ -1,5 +1,6 @@
 import type { Messages } from '../en'
 export const unitPlugins: Messages['unitPlugins'] = {
+  title: 'プラグイン',
   from: (unit) => `${unit} に付いています`,
   attach: {
     add: '＋ プラグインを足す',

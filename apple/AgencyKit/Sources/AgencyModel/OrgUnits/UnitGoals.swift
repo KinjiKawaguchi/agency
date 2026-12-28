@@ -1,7 +1,7 @@
 import AgencyAPI
 import Foundation
 
-/// What the goal tab of a unit's page says (`web/src/units/tabs/goal/goalModel.ts`): for each KPI that the unit or a unit above it has a target for, the unit's own target and the
+/// What the goal tab of a unit's page says (`web/src/pages/org-chart/ui/tabs/goal/goalModel.ts`): for each KPI that the unit or a unit above it has a target for, the unit's own target and the
 /// nearest one above, which is a reference and never the unit's own. A target is in the signed definition, so every reader of the chart sees it; the numbers beside it are the owner's.
 public enum UnitGoals {
     public struct Goal: Equatable, Identifiable, Sendable {

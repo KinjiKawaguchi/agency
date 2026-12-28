@@ -1,0 +1,30 @@
+/* The settings: a list of pages, and the one that is open. One screen at a time on a phone; side by side from 720px, unless the main menu lists the pages. */
+.settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.settings-list { min-width: 0; }
+.settings-list > header { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
+.settings-list h1 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--text-heading); line-height: var(--leading-heading); }
+.settings-list h1 > .icon { flex: none; width: 24px; height: 24px; }
+.settings > .open-page { max-width: 800px; }
+
+.settings[data-screen='list'] > .open-page,
+.settings[data-screen='detail'] > .settings-list { display: none; }
+
+.settings-back { align-self: flex-start; margin: -8px 0 -4px -4px; }
+
+@media (min-width: 720px) {
+  /* The entry of the main menu says the name already, so it is only read aloud here. */
+  .settings-list > header { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .settings:not([data-in-menu]) { grid-template-columns: 296px minmax(0, 1fr); gap: 32px; }
+  .settings:not([data-in-menu]) > .settings-list {
+    position: sticky;
+    top: 16px;
+    /* What scrolls also cuts: room for the focus outline of what stands at the edge. */
+    margin-left: -4px;
+    padding: 4px 12px 4px 4px;
+    border-right: 1px solid var(--border);
+    height: calc(100dvh - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .settings[data-in-menu] { gap: 0; }
+}

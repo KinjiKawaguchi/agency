@@ -1,14 +1,13 @@
 import { useApi } from '../api/context'
 import { POLL_MS, devicesQuery } from '../api/queries'
-import { useWaiting } from '../desk/useWaitingCount'
+import { useWaiting } from '@/entities/request'
 import { enrollmentOf } from '../device/enrollment'
 import { useDeviceKey } from '../device/useDeviceKey'
 import type { Reading } from '../reading/reading'
 import { useCapability } from '../reading/useCapability'
 import { useRead } from '../reading/useRead'
-import { talkEntryCount } from '../talk/entryCount'
-import { useTalkAccess } from '../talk/useTalkAccess'
-import { countOfWaiting, type NavCount } from './navCount'
+import { talkEntryCount, useTalkAccess } from '@/entities/conversation'
+import { countOfWaiting, type NavCount } from '../shared/lib/navCount'
 
 export interface EntryCounts {
   /** The requests waiting for the viewer: the count of the inbox. */

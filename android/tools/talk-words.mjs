@@ -61,8 +61,8 @@ const native = {
     'composer.draftKeptClaim': '書いた内容は残してあります。',
     'composer.signingFailed': 'メッセージに署名できませんでした。書いた内容は残してあります。もう一度試してください。',
     'composer.keepingFailed': 'メッセージをこのアプリに残せなかったため、送っていません。書いた内容は入力欄にあります。もう一度試してください。',
-    'composer.cannotAdd': 'エージェントにメッセージを送るには、このアプリを追加してください。書いた内容は残してあります。',
-    'composer.add': 'このアプリを追加',
+    'composer.cannotAdd': 'エージェントにメッセージを送るには、このアプリを登録してください。書いた内容は残してあります。',
+    'composer.add': 'このアプリを登録',
     'composer.unavailable': 'このアプリでは、メッセージに署名する鍵を使えません。チャットは読めます。書いた内容は残してあります。',
     'composer.signIn': 'サインインの有効期限が切れました。もう一度サインインしてください。書いた内容は残してあります。',
     'composer.custodyTakes': 'このチームがメッセージを受け取るのは、鍵を{taken}に置いたブラウザやアプリからだけです。このアプリの鍵は{own}にあるため、送った内容は「届きませんでした」と表示されます。',
@@ -130,6 +130,8 @@ for (const language of ['en', 'ja']) {
     'composer.count': talk.composer.count('{used}', '{most}'),
     'composer.tooLong': talk.composer.tooLong('{most}'),
     'composer.loading': app.loading,
+    // Said to a screen reader while the agent list is read again at the person's request.
+    loading: app.loading,
     ...Object.fromEntries(['conversationWith', 'awayTitle', 'waitingFor', 'team'].map(key => [key, talk[key]('{label}')])),
     earlier: talk.earlier('{count}'), toFirst: talk.toFirst,
     // The icon beside an agent of the organization screens that opens its conversation, named for that agent.

@@ -52,6 +52,11 @@ pub struct MemoryRuntimeState {
     pub create_answers_lost: u32,
     /// Whether it answers 404 to `createTicket`, like a runtime that does not list the op.
     pub cannot_create: bool,
+    /// The changes of a task's status or assignee it completed, in order: one for each envelope id. It takes
+    /// them while it reports tickets, and answers 404 like a runtime without the ops otherwise.
+    pub changed: Vec<agency_proto::ticket_change::TaskChange>,
+    /// How many of the next changes it applies whose answer is lost: it answers 503 after applying.
+    pub change_answers_lost: u32,
     /// The participant metrics it reports, with `days` set to the range asked for, and its own time zone as
     /// it is; `None` answers 404 like a runtime without `participantMetrics`. The ranges and time zones
     /// asked for are in `participant_asks`.
@@ -456,6 +461,31 @@ impl TeamRuntime for MemoryRuntime {
         Ok(())
     }
 
+    async fn change_task(
+        &self,
+        _team: &HostedTeam,
+        change: agency_proto::ticket_change::TaskChange,
+    ) -> Result<(), RuntimeError> {
+        let mut state = self.0.lock().map_err(|_| poisoned())?;
+        let Some(Ok(tickets)) = state.tickets.as_ref() else {
+            return Err(agency_core::ports::not_offered(change.op()));
+        };
+        if state.changed.iter().any(|done| done.id() == change.id()) {
+            return Ok(());
+        }
+        let after = super::task_changes::apply(tickets, &change)?;
+        state.tickets = Some(Ok(after));
+        state.changed.push(change);
+        if state.change_answers_lost > 0 {
+            state.change_answers_lost -= 1;
+            return Err(RuntimeError {
+                status: 503,
+                message: "the answer was lost".into(),
+            });
+        }
+        Ok(())
+    }
+
     async fn create_ticket(
         &self,
         _team: &HostedTeam,
@@ -739,10 +769,13 @@ impl TeamRuntime for MemoryRuntime {
         let waiting = match decision.kind {
             EnvelopeKind::Answer => &mut state.requests,
             EnvelopeKind::Judge => &mut state.pending,
-            EnvelopeKind::Prioritize | EnvelopeKind::CreateTicket => {
+            EnvelopeKind::Prioritize
+            | EnvelopeKind::CreateTicket
+            | EnvelopeKind::SetStatus
+            | EnvelopeKind::Assign => {
                 return Err(RuntimeError {
                     status: 400,
-                    message: "a priority or a new ticket is not a decision of `decide`".into(),
+                    message: "only an answer or a judgement is a decision of `decide`".into(),
                 })
             }
         };

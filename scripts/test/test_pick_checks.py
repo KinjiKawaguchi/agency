@@ -62,6 +62,7 @@ EXAMPLES = {
     'the settings of the workflow linters': ('.github/zizmor.yml', {'workflows'}),
     'repository settings, and the settings of the agents that work in it': ('.github/advisory-checks', {'repo'}),
     'compares the generated bindings with the Rust types': ('scripts/check-bindings.sh', {'rust', 'repo'}),
+    'the format check of the Rust files': ('scripts/check-format.sh', {'rust', 'repo'}),
     'the test runner of Rust on Linux (nextest), its settings and the parts it runs in': ('scripts/ci/rust_test_parts.py', {'rust', 'repo', 'mutation-python'}),
     'the test runners of Rust (on Linux and on macOS) and web': ('scripts/ci/flaky-summary.sh', {'rust', 'web', 'repo', 'macos'}),
     'runs the Rust mutants': ('scripts/ci/mutants-in-diff.sh', {'mutation', 'mutation-client-protocol', 'repo'}),
@@ -97,7 +98,7 @@ EXAMPLES = {
     'attributes change how every check reads the files below': ('web/.gitattributes', set(PICK.AREAS)),
     'run by the job that lints the workflows': ('scripts/test/zizmor-ignores.sh', {'workflows', 'repo'}),
     'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left': ('scripts/ci/check-clean-tree.sh', {'rust', 'web', 'e2e', 'repo', 'mutation-python'}),
-    'finds the lines no mutant is made of': ('scripts/ci/rust-items/src/main.rs', {'mutation', 'mutation-client-protocol', 'repo'}),
+    'finds the lines no mutant is made of': ('scripts/ci/rust-items/src/main.rs', {'mutation', 'mutation-client-protocol', 'repo', 'rust'}),
     'the second pass of the Rust mutants, run with the real cargo-mutants': ('scripts/test/mutants-second-pass/a/src/lib.rs.txt', {'mutation', 'repo'}),
     'code that only macOS compiles: the macOS tests run too': ('crates/agency-node/src/key_file.rs', {'rust', 'mutation', 'macos'}),
     'the Rust workspace': ('crates/agency-core/src/lib.rs', {'rust', 'mutation'}),
@@ -281,9 +282,9 @@ class RulesTest(unittest.TestCase):
         self.assertIn('mutation-kotlin', selected('android/tools/gradle_retry.py'))
 
     def test_a_clients_funding_code_runs_the_check_that_no_client_holds_the_funding_cut(self):
-        for path in ('web/src/funding/projection.ts', 'web/src/units/tabs/budget/Subscriptions.tsx', 'apple/AgencyKit/Sources/AgencyModel/Funding/WindowForecast.swift',
+        for path in ('web/src/funding/projection.ts', 'web/src/pages/org-chart/ui/tabs/budget/Subscriptions.tsx', 'apple/AgencyKit/Sources/AgencyModel/Funding/WindowForecast.swift',
                      'android/inbox/src/main/kotlin/agency/android/organization/budget/FundingModel.kt', 'desktop/crates/app/src/usagewindow.rs',
-                     'web/src/units/Forecast.tsx'):
+                     'web/src/pages/org-chart/ui/Forecast.tsx'):
             with self.subTest(path):
                 self.assertIn('repo', selected(path))
         self.assertEqual(selected('web/src/funding/forecast.ts'), {'web', 'e2e', 'mutation', 'repo'})

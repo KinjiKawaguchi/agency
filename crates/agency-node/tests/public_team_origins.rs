@@ -4,16 +4,16 @@
 mod common;
 
 use agency_core::orgs::{add_team, amend, move_team};
-use agency_proto::org::TeamPlace;
 use agency_core::unit_delegations;
 use agency_proto::agent_unit_keys::AgentDelegation;
 use agency_proto::clock::Duration;
 use agency_proto::org::OrgDefinition;
+use agency_proto::org::TeamPlace;
 use agency_proto::Signed;
 use common::agent_unit::{acme, agent_key, current};
 use common::{alice, body as body_of, id, joined_bob, post, Running};
-use reqwest::StatusCode;
 use proptest::prelude::*;
+use reqwest::StatusCode;
 
 const PUBLIC: &str = "https://qa.example.com";
 
@@ -45,16 +45,31 @@ const LOCAL: [&str; 9] = [
 async fn a_node_writes_no_team_at_a_local_origin_unless_its_configuration_allows_it() {
     let (alice, _) = alice().await;
     refuse_local_origins(&alice);
-    let before = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
+    let before = alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body
+        .version;
     for origin in LOCAL {
         let refused = add_team(&alice.node, &id("acme"), place("qa", origin)).unwrap_err();
         assert!(
-            refused.message.contains("not an address on the public internet"),
+            refused
+                .message
+                .contains("not an address on the public internet"),
             "{origin}: {}",
             refused.message
         );
     }
-    let kept = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body;
+    let kept = alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body;
     assert_eq!(kept.version, before, "nothing was written");
     add_team(&alice.node, &id("acme"), place("qa", PUBLIC)).unwrap();
 
@@ -63,7 +78,12 @@ async fn a_node_writes_no_team_at_a_local_origin_unless_its_configuration_allows
         .update_config(|config| config.federation.allow_local_origins = true)
         .unwrap();
     for (index, origin) in LOCAL.iter().enumerate() {
-        add_team(&alice.node, &id("acme"), place(&format!("l{index}"), origin)).unwrap();
+        add_team(
+            &alice.node,
+            &id("acme"),
+            place(&format!("l{index}"), origin),
+        )
+        .unwrap();
     }
 }
 
@@ -77,25 +97,54 @@ async fn a_team_left_at_an_origin_it_already_had_does_not_stop_the_org_being_cha
         Ok(())
     })
     .unwrap();
-    let moved = move_team(&alice.node, &id("acme"), &id("qa"), "http://127.0.0.1:8".into());
-    assert!(moved.is_err(), "a team moved to another local origin is a new one");
+    let moved = move_team(
+        &alice.node,
+        &id("acme"),
+        &id("qa"),
+        "http://127.0.0.1:8".into(),
+    );
+    assert!(
+        moved.is_err(),
+        "a team moved to another local origin is a new one"
+    );
     move_team(&alice.node, &id("acme"), &id("qa"), PUBLIC.into()).unwrap();
 }
 
 #[tokio::test]
-async fn a_node_takes_no_version_that_places_a_team_at_a_local_origin_unless_its_configuration_allows_it() {
+async fn a_node_takes_no_version_that_places_a_team_at_a_local_origin_unless_its_configuration_allows_it(
+) {
     let (alice, _) = alice().await;
     let bob = joined_bob(&alice).await;
     refuse_local_origins(&bob);
-    let taken = bob.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
+    let taken = bob
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body
+        .version;
     add_team(&alice.node, &id("acme"), place("qa", "http://10.1.2.3")).unwrap();
-    let version = |running: &Running| running.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
+    let version = |running: &Running| {
+        running
+            .node
+            .store()
+            .load_org(&id("acme"))
+            .unwrap()
+            .unwrap()
+            .body
+            .version
+    };
     assert!(version(&alice) > taken);
     let posted = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
 
-    let refused = agency_core::orgs::receive(&bob.node, posted.clone()).await.unwrap_err();
+    let refused = agency_core::orgs::receive(&bob.node, posted.clone())
+        .await
+        .unwrap_err();
     assert!(
-        refused.message.contains("not an address on the public internet"),
+        refused
+            .message
+            .contains("not an address on the public internet"),
         "{}",
         refused.message
     );
@@ -178,10 +227,23 @@ async fn an_agents_key_places_no_team_at_a_local_origin_even_where_local_origins
         &agent_key(),
     )
     .unwrap();
-    let (status, answer) = body_of(post(&alice, "/fed/v1/orgs/acme/unit-versions", &serde_json::to_value(&doc).unwrap()).send().await.unwrap()).await;
+    let (status, answer) = body_of(
+        post(
+            &alice,
+            "/fed/v1/orgs/acme/unit-versions",
+            &serde_json::to_value(&doc).unwrap(),
+        )
+        .send()
+        .await
+        .unwrap(),
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
     assert!(
-        answer["error"].as_str().unwrap().contains("not an address on the public internet"),
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .contains("not an address on the public internet"),
         "{answer}"
     );
     assert_eq!(current(&alice).body.version, before, "nothing was marked");
@@ -191,13 +253,18 @@ async fn an_agents_key_places_no_team_at_a_local_origin_even_where_local_origins
 async fn a_node_on_the_public_internet_does_not_connect_to_the_node_that_invited_it() {
     let (alice, _) = alice().await;
     let carol = common::node_on_the_public_internet("carol", common::memory_runtime().0).await;
-    let link = agency_core::invites::invite(&alice.node, &id("acme"), None, agency_proto::Role::Member).unwrap();
+    let link =
+        agency_core::invites::invite(&alice.node, &id("acme"), None, agency_proto::Role::Member)
+            .unwrap();
 
     let refused = agency_core::invites::join(&carol.node, &link, |_| true).await;
 
     // The invite names alice's node at a loopback address: nothing is read from it.
     let said = format!("{:?}", refused.expect_err("the join is refused"));
-    assert!(said.contains("not an address on the public internet"), "{said}");
+    assert!(
+        said.contains("not an address on the public internet"),
+        "{said}"
+    );
 }
 
 #[tokio::test]
@@ -210,10 +277,14 @@ async fn the_first_version_a_node_takes_of_an_org_places_no_team_at_a_local_orig
         .update_config(|config| config.trust(id("acme"), doc.body.root.public_key.fingerprint()))
         .unwrap();
 
-    let refused = agency_core::orgs::receive(&dave.node, doc).await.unwrap_err();
+    let refused = agency_core::orgs::receive(&dave.node, doc)
+        .await
+        .unwrap_err();
 
     assert!(
-        refused.message.contains("not an address on the public internet"),
+        refused
+            .message
+            .contains("not an address on the public internet"),
         "{}",
         refused.message
     );

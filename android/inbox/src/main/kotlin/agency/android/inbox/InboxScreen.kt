@@ -27,7 +27,10 @@ data class InboxListState(
     fun showing(conditions: InboxConditions): InboxListState = copy(conditions = conditions, folded = emptySet(), selected = null)
 }
 
-/** The header and conditions stay above the independently scrolling list. [asked] replaces the conditions once, and [onAskedShown] says it was taken. */
+/**
+ * The header and conditions stay above the independently scrolling list. [asked] replaces the conditions once, and [onAskedShown]
+ * says it was taken. [onRetry] is what a pull of the list, its screen reader action and the buttons of a failed read do.
+ */
 @Composable
 fun InboxScreen(
     read: InboxReading, ui: InboxListState, onChange: (InboxListState) -> Unit,
@@ -37,6 +40,7 @@ fun InboxScreen(
     /** What the org's names say for the held changes; none while they are being read (the node's own words stand). */
     heldNames: agency.android.client.held.HeldNames? = agency.android.client.held.HeldNames.NONE,
     asked: InboxConditions? = null, onAskedShown: () -> Unit = {},
+    rereading: InboxRereading = InboxRereading(),
 ) {
     val language = LocalConfiguration.current.locales[0].language
     val words = remember(language) { InboxWords.forLanguage(language) }
@@ -54,19 +58,32 @@ fun InboxScreen(
         if (asked != null) onAskedShown()
     }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(words.text("title"), fontSize = 26.sp, modifier = Modifier.semantics { heading() })
+        Text(words.text("title"), fontSize = 26.sp,
+            modifier = Modifier.semantics { heading() }.readsAgain(words.text("failed.retry"), onRetry))
         if (read is Reading.Loading || read is Reading.Complete) {
             InboxSummary(words, read.countOf { checkNotNull(entries).size }, snapshot?.waitingPeople)
         }
         InboxControls(snapshot, entries, ui.conditions, words, partialRead) { onChange(ui.copy(conditions = it)) }
-        when (read) {
-            Reading.Loading -> InboxSkeleton(words)
-            is Reading.Unreadable -> InboxFailure(words, onRetry)
-            is Reading.Partial, is Reading.Complete -> key(ui.conditions) {
-                InboxRows(checkNotNull(snapshot), checkNotNull(entries), ui, words, showExcerpt, partialRead, onChange, onRetry, recent) { entry ->
-                    onChange(ui.open(entry)); onOpen(entry)
+        PullToReadAgain(rereading.isAsked, words.text("loading"), onRetry, Modifier.weight(1f)) {
+            when (read) {
+                Reading.Loading -> InboxSkeleton(words)
+                is Reading.Unreadable -> UnreadInbox(words, rereading.failure, onRetry)
+                is Reading.Partial, is Reading.Complete -> key(ui.conditions) {
+                    InboxRows(checkNotNull(snapshot), checkNotNull(entries), ui, words, showExcerpt, partialRead, onChange, onRetry, recent,
+                        rereading.failure) { entry -> onChange(ui.open(entry)); onOpen(entry) }
                 }
             }
+        }
+    }
+}
+
+/** A first read that failed: the failure and its button alone, in a list so that it too can be pulled. */
+@Composable
+private fun UnreadInbox(words: InboxWords, failure: String?, onRetry: () -> Unit) {
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            if (failure == null) InboxFailure(words, onRetry)
+            else ReadFailureNotice(failure, words.text("failed.retry"), onRetry)
         }
     }
 }
@@ -75,11 +92,13 @@ fun InboxScreen(
 private fun InboxRows(
     snapshot: InboxSnapshot, entries: List<InboxEntry>, ui: InboxListState, words: InboxWords, showExcerpt: Boolean,
     partialRead: Boolean,
-    onChange: (InboxListState) -> Unit, onRetry: () -> Unit, recent: RecentDecisionGroup?, onOpen: (InboxEntry) -> Unit,
+    onChange: (InboxListState) -> Unit, onRetry: () -> Unit, recent: RecentDecisionGroup?, failure: String?, onOpen: (InboxEntry) -> Unit,
 ) {
     val decisions = recent?.entries.orEmpty().filter { it.matches(ui.conditions) }
     val groups = sections(entries, ui.conditions, ui.folded)
-    LazyColumn(Modifier.testTag("inbox-list-scroll"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val retry = words.text("failed.retry")
+    LazyColumn(Modifier.fillMaxSize().testTag("inbox-list-scroll"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (failure != null) item(key = "read-failure") { ReadFailureNotice(failure, retry, onRetry) }
         snapshot.teams.filter { it.source.error != null || it.source.knownKind == SnapshotSourceKind.UNKNOWN }.forEach { team ->
             item(key = "source:${team.view.org}:${team.view.team}") { InboxSourceNotice(team.source, team.view.label, words, onRetry) }
         }
@@ -95,12 +114,12 @@ private fun InboxRows(
                 }
             }
             items(group.rows, key = { it.key }) { entry ->
-                InboxCard(entry, ui, words, showExcerpt, snapshot.me.orgs.size > 1, onOpen)
+                InboxCard(entry, ui, words, showExcerpt, snapshot.me.orgs.size > 1, Modifier.readsAgain(retry, onRetry), onOpen)
             }
         }
         if (recent != null) item(key = "recent") {
             RecentDecisions(decisions, snapshot.refusedLater, ui.conditions.needle.isNotEmpty(), words, recent.canRetry, recent.onRetry,
-                recent.onDiscard)
+                recent.onDiscard, onRetry)
         }
     }
 }

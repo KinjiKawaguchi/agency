@@ -1,8 +1,8 @@
 //! A work item's chain of parents and its priorities (`WorkItem.parents`, `priority`, `effectivePriority`): what the
 //! wire holds, and the chain a node keeps (`TeamView::settled`), which ends where the links loop.
 use agency_proto::tickets::Priority;
-use agency_proto::view::WorkItem;
-use agency_proto::work_parents::{settled_parents, ParentItem, MAX_PARENTS};
+use agency_proto::view::{WorkItem, WorkStatus};
+use agency_proto::work_parents::{settled_parents, ChildCount, ParentItem, MAX_PARENTS};
 use agency_proto::TeamView;
 use proptest::prelude::*;
 use serde_json::{json, Value};
@@ -10,10 +10,7 @@ use serde_json::{json, Value};
 const SAMPLE: &str = include_str!("../../../testdata/teamview.sample.json");
 
 fn parent(reference: &str) -> ParentItem {
-    ParentItem {
-        reference: reference.into(),
-        title: format!("Title of {reference}"),
-    }
+    ParentItem::new(reference, format!("Title of {reference}"))
 }
 
 fn refs(parents: &[ParentItem]) -> Vec<&str> {
@@ -83,6 +80,51 @@ fn a_parent_beyond_the_text_limits_fails_the_view() {
     let long_ref = parent(&"a".repeat(201));
     let (view, _) = view_with(vec![long_ref]).settled();
     assert!(view.check_limits().unwrap_err().contains("a parent's ref"));
+    let long_assignee = ParentItem {
+        assignee: Some("a".repeat(201)),
+        ..parent("app#10")
+    };
+    let (view, _) = view_with(vec![long_assignee]).settled();
+    assert!(view
+        .check_limits()
+        .unwrap_err()
+        .contains("a parent's assignee"));
+}
+
+#[test]
+fn what_the_board_says_of_a_parent_is_passed_on_and_what_it_does_not_say_is_left_out() {
+    let wire = json!([
+        {
+            "ref": "app#10", "title": "Persistent sessions", "status": "inProgress", "assignee": "alice",
+            "effectivePriority": "high", "children": { "total": 3, "done": 1 }
+        },
+        { "ref": "app#1", "title": "Accounts", "priority": "high", "effectivePriority": "high" }
+    ]);
+    let read: Vec<ParentItem> = serde_json::from_value(wire.clone()).unwrap();
+    assert_eq!(
+        read,
+        [
+            ParentItem {
+                status: Some(WorkStatus::InProgress),
+                assignee: Some("alice".into()),
+                effective_priority: Some(Priority::High),
+                children: Some(ChildCount { total: 3, done: 1 }),
+                ..ParentItem::new("app#10", "Persistent sessions")
+            },
+            ParentItem {
+                priority: Some(Priority::High),
+                effective_priority: Some(Priority::High),
+                ..ParentItem::new("app#1", "Accounts")
+            }
+        ]
+    );
+    let (kept, _) = view_with(read).settled();
+    assert_eq!(serde_json::to_value(&kept.work[0].parents).unwrap(), wire);
+    let bare = json!({ "ref": "app#1", "title": "Accounts" });
+    assert_eq!(
+        serde_json::to_value(ParentItem::new("app#1", "Accounts")).unwrap(),
+        bare
+    );
 }
 
 #[test]

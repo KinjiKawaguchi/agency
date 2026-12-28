@@ -1,4 +1,4 @@
-// The participants of a unit on its 状態 tab, and the states a person's page gives them. Its Japanese follows the words of the owner's old participants page (`people`) and docs/glossary.md.
+// The blocked work of a unit, and the states a person's page gives them. The rest is what the apps' 状態 tab says of a unit's participants, which reads its words here. Its Japanese follows the words of the owner's old participants page (`people`) and docs/glossary.md.
 export const unitParticipants = {
   title: 'Participants',
   none: 'No team of this unit lists a participant.',

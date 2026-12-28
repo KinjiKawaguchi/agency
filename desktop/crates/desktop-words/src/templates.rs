@@ -48,14 +48,14 @@ impl Words {
     pub fn root_add_device(self, label: &str, member: &str) -> String {
         match self {
             Self::English => format!("Add device {label} for {member}"),
-            Self::Japanese => format!("{member} のブラウザやアプリ「{label}」の追加"),
+            Self::Japanese => format!("{member} のブラウザやアプリ「{label}」の登録"),
         }
     }
 
     pub fn root_remove_device(self, device: &str, member: &str) -> String {
         match self {
             Self::English => format!("Remove device {device} of {member}"),
-            Self::Japanese => format!("{member} のブラウザやアプリ {device} の取り外し"),
+            Self::Japanese => format!("{member} のブラウザやアプリ {device} の登録解除"),
         }
     }
 

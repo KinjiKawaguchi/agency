@@ -318,7 +318,9 @@ fn a_page_whose_key_was_given_up_starts_again_and_finds_the_key_lost(cx: &mut Te
         page.stepped(
             Screen::Added {
                 device_id: "d-1".to_owned(),
+                listing: Listing::default(),
             },
+            None,
             cx,
         );
         assert!(page.take_signing().is_some());

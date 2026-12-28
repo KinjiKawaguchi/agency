@@ -54,7 +54,7 @@ export const app: Messages['app'] = {
     targetExists: 'このユニットには、その目標がすでにあります。',
     targetsFull: 'この組織は、すでに持てる数の目標を持っています。',
     targetMissing: 'このユニットには、その目標はありません。',
-    deviceKeyRevoked: 'このブラウザの鍵は、アカウントのある組織から外されたため、もう一度追加することはできません。このブラウザで新しい鍵を作り、その鍵で追加を頼んでください。',
+    deviceKeyRevoked: 'このブラウザの鍵は、アカウントのある組織で登録を解除されたため、もう一度登録することはできません。このブラウザで新しい鍵を作り、その鍵で登録を頼んでください。',
     teamMovedAway: 'このチームは今は別のノードで動いているため、このノードはもう、このチームへの決定を受け付けません。',
     claimEmailIsOwner: 'そのアドレスは、ノードの管理者のアドレスです。',
     claimEmailIsGuest: 'そのアドレスは、すでにゲストとして登録されています。',
@@ -66,9 +66,12 @@ export const app: Messages['app'] = {
   signInExpired: { message: 'サインインの有効期限が切れました。再読み込みして、もう一度サインインしてください。', reload: '再読み込み', nothingToShow: 'サインインし直すまで、表示できる内容がありません。' },
   pageLoad: {
     failed: 'このページを読み込めませんでした。',
-    tryAgain: 'もう一度試す',
-    newVersion: 'このページを読み込めませんでした。新しい版の Agency が入った可能性があり、このタブが持っている画面は古くなっています。',
+    partFailed: 'この部分を読み込めませんでした。',
+    unreachable: 'ホームノードに接続できません。',
+    again: 'もう一度読み込む',
+    updated: '新しいバージョンが入りました。',
     reload: '再読み込み',
+    reloadMayClear: '再読み込みすると、入力の途中の文字は消えることがあります。',
   },
 }
 
@@ -76,10 +79,15 @@ export const nav: Messages['nav'] = {
   label: 'メインメニュー',
   fold: 'メニューをたたむ',
   unfold: 'メニューを開く',
+  rest: (count) => `ほか ${count} 件`,
+  fewer: '少なくする',
   desk: 'インボックス',
   org: '単位',
   organization: '組織',
   settings: '設定',
+  latency: 'レイテンシ',
+  /** The own menu of the person, where their name could not be read. */
+  account: 'アカウント',
   tickets: 'タスク',
   talk: 'チャット',
 }

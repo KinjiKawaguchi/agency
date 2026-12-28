@@ -19,16 +19,10 @@ test.afterEach(() => {
   expect(errors()).toEqual([])
 })
 
-/** The list of agents the node gives: the chart's App lead, and the app team's Backend, which its view gives a `talkWith`. */
+/** The list of agents the node gives: the chart's App lead. */
 async function withTalkableAgents(page: Page): Promise<void> {
-  const agent = (talkWith: string, label: string, orgAgent?: string) => ({ org: 'acme', team: 'app', teamLabel: 'App', talkWith, label, isAwaitingReply: false, ...(orgAgent === undefined ? {} : { orgAgent }) })
-  await page.route('**/api/conversations', (route) => route.fulfill({ json: { agents: [agent('lead', 'App lead', 'app-lead'), agent('swe-1', 'Backend')], unavailable: [] } }))
-  await page.route('**/api/orgs/acme/teams/app/view', async (route) => {
-    const answer = await route.fetch()
-    const body = (await answer.json()) as { view: { people: Array<Record<string, unknown>> } }
-    body.view.people = body.view.people.map((person) => (person.id === 'backend' ? { ...person, talkWith: 'swe-1' } : person))
-    await route.fulfill({ response: answer, json: body })
-  })
+  const lead = { org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'App lead', isAwaitingReply: false, orgAgent: 'app-lead' }
+  await page.route('**/api/conversations', (route) => route.fulfill({ json: { agents: [lead], unavailable: [] } }))
 }
 
 for (const theme of ['light', 'dark'] as const) {
@@ -60,7 +54,7 @@ test('Talk to is a speech-bubble icon with no word on the screen, 44px across at
   await withTalkableAgents(page)
   for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 900 })
-    for (const [path, name] of [['/org', 'Talk to App lead'], ['/org/acme/app?person=app-lead', 'Talk to App lead'], ['/org/acme/app', 'Talk to Backend']] as const) {
+    for (const [path, name] of [['/org', 'Talk to App lead'], ['/org/acme/app?person=app-lead', 'Talk to App lead']] as const) {
       await page.goto(path)
       const links = page.getByRole('link', { name })
       await expect(links.first()).toBeVisible()

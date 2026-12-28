@@ -46,8 +46,8 @@ extension Ja {
         public static func name(of kind: HeldChange.Kind) -> String {
             switch kind {
             case .addMember: "メンバーの追加"
-            case .addDevice: "ブラウザやアプリの追加"
-            case .removeDevice: "ブラウザやアプリの取り外し"
+            case .addDevice: "ブラウザやアプリの登録"
+            case .removeDevice: "ブラウザやアプリの登録解除"
             case .renameDevice: "ブラウザやアプリの名前の変更"
             case .claimSeat: "まだ参加していない人をメンバーにする"
             case .setAim: "狙いを決める"

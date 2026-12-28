@@ -16,11 +16,13 @@ export const settingsScreen = {
     look: 'Colors and language',
     voice: 'Voice input',
     recoveryKey: 'Recovery key',
+    developer: 'Developer',
   },
-  /** What each row says under its heading when it is open. */
+  /** What the mark beside an open row's heading is called, and what each row says there. */
+  aboutPage: (title: string) => `About ${title}`,
   about: {
     members: 'The members of each org, their devices, the seats no one has taken yet, and what waits for the root key. Claim links are created and approved on the node that holds the root key. Other changes are made with agency on that node.',
-    history: 'Every version of the org the node keeps, newest first: when the root signed it, what its signature showed, and what it changed. It is read-only, and the signature is the node’s verdict, not this page’s.',
+    history: 'Every change of the org the node keeps, newest first: when it was signed, what its signature showed, and what it changed. It is read-only, and the signature is the node’s verdict, not this page’s.',
     plugins: 'The plugins this node can run. Only the ones that are on run and can be attached to a unit. Turning one off keeps its units and settings.',
     browsers: 'These browsers and apps can sign your decisions.',
     confirm: 'Whether a confirmation comes before a decision is signed.',
@@ -54,11 +56,6 @@ export const settingsScreen = {
     toMake: 'To make it, run this on the root key’s node:',
     toReplace: 'To replace it, run this on the root key’s node:',
     words: 'The 24 recovery words appear only on the screen where the command runs. They are never shown here.',
-  },
-  /** Seen only by who opened the settings with `?trials=on`. */
-  trial: {
-    choice: 'Look of the choices (trial)',
-    choiceLooks: { thumb: 'White thumb', line: 'Underline', ink: 'Black thumb', ground: 'Gray ground', joined: 'Joined frame', apart: 'Separate pills' },
   },
   voice: {
     unavailable: 'This browser cannot turn speech into text.',

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Starts the desktop app from a package, in a system that has nothing but the package, and checks that it opens its
 # window, draws the first frame and exits 0 (agency-desktop --smoke, which finishes within 30 seconds). It is run inside
-# a clean ubuntu:24.04 container by the workflow, with the package's directory mounted, as root. The app is also run with the development signer's flag,
+# a clean ubuntu:24.04 container by the workflow, with the package's directory mounted, as root. The app is also run with the two flags of a capture build,
 # which the app of a release must refuse (exit 2).
 #
 #   desktop/release/smoke-linux.sh deb <package.deb>
@@ -41,10 +41,20 @@ run() { # run <command...>: under a virtual display and a session bus, with noth
 # so it prints its usage and exits 2 without starting. The rest of the arguments are valid, so that 2 can only mean the flag: a build that took the flag
 # would start the app, which does not exit 2.
 refuses_development_signer() { # refuses_development_signer <command...>
-  local status=0 output
-  output="$(timeout 60 "$@" --development-node http://127.0.0.1:4711 --development-account alice --development-signer 2>&1)" || status=$?
+  refuses --development-signer "$@" --development-node http://127.0.0.1:4711 --development-account alice --development-signer
+}
+
+# Nor has it the start that shows what ended from samples, which is the capture build's too.
+refuses_capture_start() { # refuses_capture_start <command...>
+  refuses --capture-ended "$@" --capture-ended page closed
+}
+
+refuses() { # refuses <flag> <command with its arguments...>: exit 2, which is the usage error
+  local flag="$1" status=0 output
+  shift
+  output="$(timeout 60 "$@" 2>&1)" || status=$?
   [ "$status" -eq 2 ] || {
-    echo "the packaged $app was run with --development-signer and exited $status, not 2:" >&2
+    echo "the packaged $app was run with $flag and exited $status, not 2:" >&2
     printf '%s\n' "$output" | sed 's/^/  | /' >&2
     exit 1
   }
@@ -74,6 +84,7 @@ if [ "$how" = deb ]; then
   echo "starting the installed $app"
   run "$app" --smoke
   refuses_development_signer "$app"
+  refuses_capture_start "$app"
 else
   # A download of an artifact has lost the executable bit, and the directory it is in may be read-only.
   image="$home/$(basename "$file")"
@@ -82,5 +93,6 @@ else
   echo "starting $file"
   run "$image" --appimage-extract-and-run --smoke
   refuses_development_signer "$image" --appimage-extract-and-run
+  refuses_capture_start "$image" --appimage-extract-and-run
 fi
 echo "$how smoke test passed"

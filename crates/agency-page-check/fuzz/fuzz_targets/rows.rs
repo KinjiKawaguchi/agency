@@ -19,7 +19,9 @@ fuzz_target!(|bytes: &[u8]| {
         return;
     };
     let depth = usize::from(u16::from_be_bytes([*depth_high, *depth_low])) % (2 * MAX_NESTING + 2);
-    let size = size.iter().fold(0usize, |size, byte| (size << 8 | usize::from(*byte)) % HTML);
+    let size = size
+        .iter()
+        .fold(0usize, |size, byte| (size << 8 | usize::from(*byte)) % HTML);
     let (open, close, bracketed) = match kind % 5 {
         0 => ("(", ")", true),
         1 => ("[", "]", true),
@@ -27,7 +29,11 @@ fuzz_target!(|bytes: &[u8]| {
         3 => ("f(", ")", true),
         _ => ("!", "", false),
     };
-    let depth = if bracketed { depth } else { depth * LONGEST_CHAIN / (2 * MAX_NESTING + 1) };
+    let depth = if bracketed {
+        depth
+    } else {
+        depth * LONGEST_CHAIN / (2 * MAX_NESTING + 1)
+    };
     let filler = ["a", "😀", "\n", " ", "é"][usize::from(*filler) % 5];
     let before = filler.repeat(size);
     let nested = format!("{}x{}", open.repeat(depth), close.repeat(depth));
@@ -37,7 +43,12 @@ fuzz_target!(|bytes: &[u8]| {
     let loop_at = html.rfind("while").unwrap();
     let found = std::thread::Builder::new()
         .stack_size(STACK)
-        .spawn(move || check(&html).into_iter().zip(std::iter::repeat(html)).collect::<Vec<_>>())
+        .spawn(move || {
+            check(&html)
+                .into_iter()
+                .zip(std::iter::repeat(html))
+                .collect::<Vec<_>>()
+        })
         .unwrap()
         .join()
         .unwrap();
@@ -52,12 +63,18 @@ fuzz_target!(|bytes: &[u8]| {
     let (line, column) = place(html, loop_at);
     expected.push(Finding::EndlessLoop { line, column });
     let found: Vec<Finding> = found.into_iter().map(|(finding, _)| finding).collect();
-    assert_eq!(found, expected, "a page {size} characters long, nested {depth} deep");
+    assert_eq!(
+        found, expected,
+        "a page {size} characters long, nested {depth} deep"
+    );
 });
 
 /// The line and the column (both from 1, the column in characters) of the byte `at`.
 fn place(html: &str, at: usize) -> (usize, usize) {
     let before = &html[..at];
     let line_start = before.rfind('\n').map_or(0, |newline| newline + 1);
-    (before.matches('\n').count() + 1, before[line_start..].chars().count() + 1)
+    (
+        before.matches('\n').count() + 1,
+        before[line_start..].chars().count() + 1,
+    )
 }

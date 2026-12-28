@@ -36,7 +36,11 @@ async fn answered(
 }
 
 fn kept(running: &Running) -> Vec<ConversationRecord> {
-    running.node.store().conversation(&id("acme"), &id("web")).unwrap()
+    running
+        .node
+        .store()
+        .conversation(&id("acme"), &id("web"))
+        .unwrap()
 }
 
 #[tokio::test]
@@ -246,7 +250,8 @@ async fn a_team_node_that_names_another_teams_agent_as_its_own_gets_no_label() {
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web")).unwrap()
+        .load_replica(&id("acme"), &id("web"))
+        .unwrap()
         .unwrap();
     assert_eq!(
         replica.agent_parties.len(),
@@ -304,7 +309,8 @@ async fn a_participant_that_a_team_node_names_for_two_agents_gets_no_label() {
 }
 
 #[tokio::test]
-async fn a_person_a_team_node_names_that_this_node_does_not_put_in_the_team_keeps_no_agent_from_its_label() {
+async fn a_person_a_team_node_names_that_this_node_does_not_put_in_the_team_keeps_no_agent_from_its_label(
+) {
     let (alice, _, _) = common::talk::ready().await;
     let (origin, answer) = stub_node().await;
     let mut view: serde_json::Value =
@@ -522,7 +528,11 @@ async fn a_conversation_the_team_node_cannot_read_is_not_written_over_by_a_read_
         .unwrap_err();
 
     assert_eq!(refused.kind, agency_core::ErrorKind::Unavailable);
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        broken,
+        "the file is as it was"
+    );
 }
 
 #[tokio::test]
@@ -536,5 +546,9 @@ async fn a_conversation_the_home_node_cannot_read_is_not_written_over_by_a_read_
         .unwrap_err();
 
     assert_eq!(refused.kind, agency_core::ErrorKind::Unavailable);
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        broken,
+        "the file is as it was"
+    );
 }

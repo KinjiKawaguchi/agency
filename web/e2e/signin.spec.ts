@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { decisionsTaken, enrolBrowser, resetNode, waitOnClock, screenshot } from './helpers'
+import { decisionsTaken, enrolBrowser, resetNode, waitOnClock, screenshot, openHandled } from './helpers'
 
 // A tunnel serves the page under a named host, not the node's own address. `agency.localhost` reaches the
 // preview server as one while staying a secure context, which WebCrypto needs; `*.test` is mapped to this
@@ -31,8 +31,8 @@ test('says the sign-in expired when the session ends, keeps the decision, and se
   const banner = page.locator('.signin-notice')
   await expect(banner).toContainText('Your sign-in expired. Reload to sign in again.')
   await expect(page.getByText(/Could not reach the node/)).toHaveCount(0)
-  // The decision is kept, not lost: it is among the recent decisions as made while the sign-in is gone.
-  await expect(page.getByRole('region', { name: 'Recent decisions' })).toContainText('Add a second frontend agent')
+  // The decision is kept, not lost: it is among what was handled as made while the sign-in is gone.
+  await expect(await openHandled(page)).toContainText('Add a second frontend agent')
   await expect(page.locator('li.decided.is-kept.is-failed')).toHaveCount(0)
 
   // The viewer signs in again: the node answers once more, the reload keeps the decision (kept in the browser), the notice is gone, and it is sent.

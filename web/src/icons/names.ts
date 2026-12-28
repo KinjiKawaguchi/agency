@@ -6,8 +6,19 @@ export const ICON_NAMES = [
   'edit', 'remove', 'refresh', 'copy', 'link', 'bell', 'check', 'lock', 'person', 'agent', 'clock', 'plug', 'key', 'key-revoked',
   'dock', 'float', 'minimize', 'up',
   'display', 'devices', 'home', 'people', 'history', 'shield', 'info', 'leave', 'code', 'latency',
+  'person-add', 'person-check', 'joined', 'mail', 'not-joined', 'outside',
+  'reply', 'sign', 'stand-in', 'handled', 'newest',
+  'head',
+  'activity', 'tasks', 'target', 'budget', 'results',
+  'whole', 'unwhole',
 ] as const
 export type IconName = (typeof ICON_NAMES)[number]
+
+/**
+ * The icons that the script every page loads draws itself: the menu, the lines over a page and the inbox's skeleton. Their drawings are in that script; those of the others are in a file of their own,
+ * which comes with the pages (pageIcons.ts). A test holds the list to what that script's files name.
+ */
+export const FRAME_ICONS: readonly IconName[] = ['search', 'filter', 'sort', 'open', 'chat', 'inbox', 'org', 'settings', 'refresh', 'copy', 'person', 'clock', 'plug', 'dock', 'latency', 'reply', 'sign']
 
 /** The icon of talking to an agent, by its name in the file. The catalog's words are keyed by it from here, since the glossary's check of the English words refuses that name as a word on a screen. */
 export const TALK_ICON = 'chat' as const

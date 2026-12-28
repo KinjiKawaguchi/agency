@@ -37,7 +37,8 @@ fn version(alice: &Running) -> u64 {
     alice
         .node
         .store()
-        .load_org(&id("acme")).unwrap()
+        .load_org(&id("acme"))
+        .unwrap()
         .unwrap()
         .body
         .version
@@ -425,6 +426,10 @@ async fn a_version_is_not_signed_while_what_was_kept_of_the_other_nodes_cannot_b
     std::fs::write(&abouts, "{ not an about").unwrap();
     let refused = kpis::add(&alice.node, &id("acme"), kpi("activation")).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Internal, "{}", refused.message);
-    assert!(refused.message.contains("about/acme.json"), "{}", refused.message);
+    assert!(
+        refused.message.contains("about/acme.json"),
+        "{}",
+        refused.message
+    );
     assert_eq!(version(&alice), before, "nothing was signed");
 }

@@ -1,4 +1,5 @@
 mod awaited_tests;
+mod restarted_tests;
 mod signing_tests;
 
 use super::FrameView;
