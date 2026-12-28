@@ -603,6 +603,13 @@ require "the 'checks' job of release-please.yml does not judge both the branch's
 require "the 'checks' job of release-please.yml does not read web/src/perf/judging.ts at each of them (contents/web/src/perf/judging.ts?ref=\$ref)." "$checks_run" '"repos/$GH_REPO/contents/web/src/perf/judging.ts?ref=$ref"'
 # shellcheck disable=SC2016  # the text of the workflow
 require "the 'checks' job of release-please.yml does not require web/src/perf/judging.ts to say judge, as a whole line, before it approves." "$checks_run" "grep -qxF \"export const JUDGING: Judging = 'judge'\" <<< \"\$judging\""
+# The time the web client takes to draw is judged by web-load.yml: the client main has now must have passed there on a first attempt, and never have failed.
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'checks' job of release-please.yml does not read what web-load.yml said of the web client on main before it approves." "$checks_run" 'judged="$(loads_judged)" || {'
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'checks' job of release-please.yml does not compare the web client of a web-load.yml run with main's (web/ and design/icons/)." "$checks_run" '[ "$of_head" = "$client" ] || continue'
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'checks' job of release-please.yml does not require a web-load.yml run that passed on its first attempt, and none that failed." "$checks_run" "if ! grep -qxF '1 success' <<< \"\$judged\" || grep -qvE '^[0-9]+ success\$' <<< \"\$judged\"; then"
 lacks "the 'checks' job of release-please.yml checks out the repository: it has no need of it, and holds a write token." "$checks_job" "actions/checkout"
 # The desktop release: the packages are started after a real install before the checksums are signed, from the commit that
 # release-resolve-ref.yml named, and nothing goes to a GitHub Release.

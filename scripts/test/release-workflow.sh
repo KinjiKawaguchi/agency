@@ -466,6 +466,11 @@ spawn broken "the checks job judges main alone" release-please.yml '/^  checks:/
 # shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the checks job reads judging.ts of one ref" release-please.yml '/^  checks:/,/^  builds:/ s|judging\.ts?ref=\$ref|judging.ts?ref=$sha|' "does not read web/src/perf/judging.ts at each of them"
 spawn broken "the checks job approves a record release too" release-please.yml '/^  checks:/,/^  builds:/ s|Judging = .judge.|Judging = .*|' "does not require web/src/perf/judging.ts to say judge"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the checks job does not read what web-load.yml said" release-please.yml '/^  checks:/,/^  builds:/ s/judged="\$(loads_judged)" ||/judged="1 success" ||/' "does not read what web-load.yml said"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the checks job takes the load of any client" release-please.yml '/^  checks:/,/^  builds:/ s/\[ "\$of_head" = "\$client" \] || continue/true/' "does not compare the web client of a web-load.yml run with main's"
+spawn broken "the checks job takes a load that passed on a later attempt" release-please.yml "/^  checks:/,/^  builds:/ s/grep -qxF '1 success'/grep -qF success/" "does not require a web-load.yml run that passed on its first attempt"
 spawn broken "the checks job goes on when the web's limits are not judged" release-please.yml '/^  checks:/,/^  builds:/ s#grep -qxF "export#true "export#' "does not require web/src/perf/judging.ts to say judge"
 if mine; then
   fresh_root; sed -i 's|^  checks:|  # actions/checkout would be wrong here (a comment)\n  checks:|' "$place/root/.github/workflows/release-please.yml"; run

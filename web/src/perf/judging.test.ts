@@ -1,8 +1,13 @@
-import { failing, recorded } from './judging'
+import { failing, JUDGING, recorded } from './judging'
 
 const OVER = ['The script is 101 kB; the budget is 100 kB.', 'The style is 11 kB; the budget is 10 kB.']
 
 describe('what is over a limit', () => {
+  it('fails: the limits are judged', () => {
+    expect(failing(OVER, JUDGING)).toEqual(OVER)
+    expect(recorded(OVER, JUDGING)).toEqual([])
+  })
+
   it('fails, all of it, while the limits are judged, and nothing is only told', () => {
     expect(failing(OVER, 'judge')).toEqual(OVER)
     expect(recorded(OVER, 'judge')).toEqual([])
