@@ -8,7 +8,8 @@ publish.workspace = true
 # The system's notifications: the notification server of the desktop session on Linux (org.freedesktop.Notifications
 # over D-Bus), and a toast on Windows, under the app's identity that the installer gives its Start menu entry.
 [target.'cfg(target_os = "linux")'.dependencies]
-zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
+# At least 5.19.1: earlier releases stop reading the connection at a message header they do not know (GHSA-pw6x-mf6v-82h4).
+zbus = { version = "5.19.1", default-features = false, features = ["async-io", "blocking-api"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications", "Win32_UI_Shell"] }
