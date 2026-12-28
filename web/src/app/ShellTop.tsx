@@ -1,7 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useI18n } from '../i18n'
-import { isNativeApp } from '../nodes/homeNodes'
-import { useHomeNodes } from '../nodes/useHomeNodes'
+import { isNativeApp, useHomeNodes } from '../entities/home-node'
 
 /**
  * The strip at the top of the pane: the name of the home node once the owner lists another one. The viewer's face is not here: wide, it is at the foot of the rail, and on a

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useApi } from '../api/context'
-import { meQuery } from '../api/queries'
-import { completeOf } from '../reading/reading'
-import { useRead } from '../reading/useRead'
+import { useApi } from '@/api/context'
+import { meQuery } from '@/api/queries'
+import { completeOf } from '@/reading/reading'
+import { useRead } from '@/reading/useRead'
 import { listedNodes, loadHomeNodes, saveHomeNodes, type HomeNodes, type ListedNode } from './homeNodes'
 
 /** Said when the list changes, so every part of the page that shows it reads it again. */
