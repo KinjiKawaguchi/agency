@@ -37,3 +37,14 @@ export const readingsQuery = (api: ApiClient, org: string) =>
     refetchOnReconnect: (query) => isNotRefused(query.state.error),
     retryOnMount: (query) => isNotRefused(query.state.error),
   })
+
+/** Keyed under the org's numbers, so that what makes them stale (a number entered) makes this stale too; `version` is the definition's, whose targets the answer is for. */
+export const unitReadingsQuery = (api: ApiClient, org: string, unit: string, version: number) =>
+  queryOptions({
+    queryKey: ['outcomes', org, 'units', unit, version],
+    queryFn: () => api.calls(outcomesCalls).unitReadings(org, unit),
+    staleTime: 2 * POLL_MS,
+    refetchOnWindowFocus: (query) => isNotRefused(query.state.error),
+    refetchOnReconnect: (query) => isNotRefused(query.state.error),
+    retryOnMount: (query) => isNotRefused(query.state.error),
+  })
