@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, useSyncExternalStore, type ComponentProps, type ComponentType, type ReactElement, type ReactNode } from 'react'
 import { Loading, Skeleton } from '../Skeleton'
-import { LoadFailed } from './LoadFailed'
+import { LoadFailed } from './loading'
 
 /** The page's own files could not be fetched: not the page failing to draw, which is not this module's to catch. */
 class PageLoadError extends Error {

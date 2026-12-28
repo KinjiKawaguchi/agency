@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { decisionsTaken, enrolBrowser, resetNode, showFirstRequest, trackErrors, screenshot } from './helpers'
+import { decisionsTaken, enrolBrowser, resetNode, showFirstRequest, trackErrors, screenshot, openHandled } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const PROPOSAL = 'Add a second frontend agent'
@@ -34,10 +34,10 @@ test('moves to the next request at once while a slow node has not answered, and 
     await route.continue()
   })
   await approve(page)
-  // The node has not answered: the next request is open at once, the decided one is off the pile, and the decision is among the recent ones as made.
+  // The node has not answered: the next request is open at once, the decided one is off the pile, and the decision is among what was handled as made.
   await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(NEXT, { timeout: 2_000 })
   await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Recent decisions' })).toContainText(PROPOSAL)
+  await expect(await openHandled(page)).toContainText(PROPOSAL)
   await expect(page.getByText('Sending…')).toHaveCount(0)
   expect(((await (await request.get('/__mock/envelopes')).json()) as unknown[]).length).toBe(0)
   release()
@@ -50,8 +50,8 @@ test('moves to the next request at once while a slow node has not answered, and 
 test('keeps a decision the node did not take, survives a reload, and sends the same one when the page is opened again', async ({ page, request }) => {
   await page.route(ENVELOPES, (route) => route.abort('connectionrefused'))
   await approve(page)
-  // Nothing is said of a connection that was lost: the decision is among the recent ones as made, and kept in the browser.
-  await expect(page.getByRole('region', { name: 'Recent decisions' })).toContainText(PROPOSAL)
+  // Nothing is said of a connection that was lost: the decision is among what was handled as made, and kept in the browser.
+  await expect(await openHandled(page)).toContainText(PROPOSAL)
   await expect.poll(() => page.evaluate(() => (JSON.parse(window.localStorage.getItem('agency.outbox') ?? '[]') as unknown[]).length)).toBe(1)
   await expect(page.locator(KEPT_FAILED)).toHaveCount(0)
   // A reload loses nothing: the request is still off the pile, and the same decision is tried again when the page is open.

@@ -39,7 +39,9 @@ describe('the changes that wait for the root key’s signature, in the inbox', (
     expect(within(one).getByRole('heading', { level: 2 })).toHaveTextContent('Needs a signature2')
     const rows = within(one).getAllByRole('listitem')
     expect(rows).toHaveLength(2)
-    expect(rows[0]).toHaveTextContent(`${createFormatters('en').relative(WAITING[0]?.receivedAt ?? '', 'just now')}add member carol (Carol)`)
+    // What it changes is read first, and when it was asked ends the row.
+    expect(rows[0]?.textContent).toMatch(/^add member carol \(Carol\)/)
+    expect(rows[0]?.textContent?.endsWith(createFormatters('en').relative(WAITING[0]?.receivedAt ?? '', 'just now'))).toBe(true)
     expect(rows[1]).toHaveTextContent('add device iPhone for bob')
     expect(rows[0]).toHaveTextContent('Signed on the root key’s node: agency root-sign')
     expect(within(rows[0] as HTMLElement).getByText('agency root-sign').tagName).toBe('CODE')

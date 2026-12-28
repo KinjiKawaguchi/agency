@@ -53,7 +53,7 @@ test('opening a request from the list is a screen of its own, with a way back', 
 test('an empty desk says nothing waits, with no blank paper', async ({ page, request }) => {
   await resetNode(request, { empty: true })
   await page.goto('/desk')
-  await expect(page.getByText('New ones from your teams appear here.')).toBeVisible()
+  await expect(page.getByText('No request needs your reply.')).toBeVisible()
   await expect(page.getByRole('article')).toHaveCount(0)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inbox')
 })
@@ -77,7 +77,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     await resetNode(request, { empty: true })
     await page.goto('/desk')
-    await expect(page.getByText('New ones from your teams appear here.')).toBeVisible()
+    await expect(page.getByText('No request needs your reply.')).toBeVisible()
     await shoot('empty-desk')
   })
 }

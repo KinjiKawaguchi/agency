@@ -1,14 +1,14 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createApiClient } from '@/api/client'
+import { createApiClient, SIGN_IN_AGAIN } from '@/api/client'
 import type { DecisionEntry, Envelope, Me, Message, Signed } from '@/api/clientApi'
 import { ApiProvider } from '@/api/context'
 import { createQueryClient } from '@/api/queryClient'
 import { I18nProvider } from '@/i18n'
 import type { KeptDecision, KeptMessage } from '@/outbox/entry'
 import { OutboxProvider } from '@/outbox/OutboxProvider'
-import { OUTBOX_STORAGE_KEY } from '@/outbox/storage'
+import { loadOutbox, OUTBOX_STORAGE_KEY } from '@/outbox/storage'
 import { decidedKeyOf } from './decided'
 import { NO_CONDITIONS, type Conditions } from './conditions'
 import { RecentDecisions } from './RecentDecisions'
@@ -98,21 +98,28 @@ interface Shown {
   log?: readonly DecisionEntry[]
   kept?: ReadonlyArray<KeptDecision | KeptMessage>
   conditions?: Partial<Conditions>
-  isFolded?: boolean
+  /** Unfolded when it is left out; `undefined` is a viewer who has neither folded nor unfolded it. */
+  isFolded?: boolean | undefined
   selected?: string
   /** The clock the outbox goes by: a time long past keeps a waiting decision from being tried again while the test reads it. */
   now?: () => number
+  /** The node takes no decision, as the sign-in is gone: said once the log and the viewer have been read, since a call that works says the sign-in holds. */
+  isSignInGone?: boolean
 }
 
 /** The group over a node that answers the log and the viewer and holds every other call, with the outbox kept in the browser as the test says. Settled once the log has been read and drawn. */
-async function show(shown: Shown = {}): Promise<{ toggled: () => number; opened: () => string[] }> {
+async function show(shown: Shown = {}): Promise<{ folds: () => boolean[]; opened: () => string[] }> {
   window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(shown.kept ?? []))
-  let toggles = 0
+  const folds: boolean[] = []
   const opened: string[] = []
   const client = createApiClient(async (request) => {
     const path = new URL(request.url, 'http://mock.local').pathname
     if (path === '/api/decisions') return Response.json({ entries: shown.log ?? [] })
     if (path === '/api/me') return Response.json(ME)
+    if (shown.isSignInGone === true && request.method === 'POST') {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+      return Response.json({ error: SIGN_IN_AGAIN }, { status: 401 })
+    }
     return new Promise<Response>(() => undefined)
   })
   render(
@@ -123,10 +130,8 @@ async function show(shown: Shown = {}): Promise<{ toggled: () => number; opened:
             <RecentDecisions
               me={ME}
               conditions={{ ...NO_CONDITIONS, ...shown.conditions }}
-              isFolded={shown.isFolded ?? false}
-              onToggle={() => {
-                toggles += 1
-              }}
+              isFolded={'isFolded' in shown ? shown.isFolded : false}
+              onFold={(isFolded) => void folds.push(isFolded)}
               selected={shown.selected}
               onOpen={(key) => opened.push(key)}
             />
@@ -138,12 +143,12 @@ async function show(shown: Shown = {}): Promise<{ toggled: () => number; opened:
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 80))
   })
-  return { toggled: () => toggles, opened: () => opened }
+  return { folds: () => folds, opened: () => opened }
 }
 
 afterEach(() => window.localStorage.removeItem(OUTBOX_STORAGE_KEY))
 
-const group = (): HTMLElement | null => screen.queryByRole('region', { name: 'Recent decisions' })
+const group = (): HTMLElement | null => screen.queryByRole('region', { name: 'Handled' })
 const rows = (): HTMLElement[] => within(group() as HTMLElement).queryAllByRole('listitem')
 const titles = (): string[] => rows().map((row) => row.querySelector('.decided-title')?.textContent ?? '')
 const answerOf = (row: HTMLElement): string | undefined => row.querySelector('.decided-answer')?.textContent ?? undefined
@@ -338,7 +343,7 @@ describe('the group of the recent decisions', () => {
 
   it('counts what it holds in its head, the kept ones and the log’s', async () => {
     await show({ log: many(3), kept: [kept('a')] })
-    expect(within(group() as HTMLElement).getByRole('button', { name: /Recent decisions/ })).toHaveTextContent('4')
+    expect(within(group() as HTMLElement).getByRole('button', { name: /Handled/ })).toHaveTextContent('4')
   })
 
   it('folds the log behind a button after six rows, and gives the rest when it is pressed', async () => {
@@ -367,14 +372,73 @@ describe('the group of the recent decisions', () => {
     expect(within(group() as HTMLElement).getByRole('button', { name: 'Show 2 more' })).toBeInTheDocument()
   })
 
-  it('shows its head only when folded, with no rows and no button, and tells the toggle when its head is pressed', async () => {
-    const { toggled } = await show({ log: many(9), isFolded: true })
-    const head = within(group() as HTMLElement).getByRole('button', { name: /Recent decisions/ })
+  it('shows its head only when folded, with no rows and no button, and asks to be unfolded when its head is pressed', async () => {
+    const { folds } = await show({ log: many(9), isFolded: true })
+    const head = within(group() as HTMLElement).getByRole('button', { name: /Handled/ })
     expect(head).toHaveAttribute('aria-expanded', 'false')
     expect(rows()).toHaveLength(0)
     expect(within(group() as HTMLElement).queryByRole('button', { name: /^Show/ })).toBeNull()
     await userEvent.setup().click(head)
-    expect(toggled()).toBe(1)
+    expect(folds()).toEqual([false])
+  })
+
+  const isOpen = (): string | null => within(group() as HTMLElement).getByRole('button', { name: /Handled/ }).getAttribute('aria-expanded')
+
+  it('is folded as given, and asks to be folded when it is open and its head is pressed', async () => {
+    await show({ log: many(2), isFolded: undefined })
+    expect(isOpen()).toBe('false')
+    cleanup()
+    const { folds } = await show({ log: many(2) })
+    await userEvent.setup().click(within(group() as HTMLElement).getByRole('button', { name: /Handled/ }))
+    expect(folds()).toEqual([true])
+  })
+
+  it.each([
+    ['could not be sent', failed('f', { status: 403 })],
+    ['waits to be sent again', kept('w')],
+  ])('is open as given while a decision of this browser %s, until the viewer folds it', async (_name, stuck) => {
+    await show({ log: many(1), kept: [stuck], isFolded: undefined })
+    expect(isOpen()).toBe('true')
+    cleanup()
+    await show({ log: many(1), kept: [stuck], isFolded: true })
+    expect(isOpen()).toBe('false')
+  })
+
+  it('is open as given while a decision is being sent and the sign-in is gone, and folded while it is only being sent', async () => {
+    const body = { id: 's', kind: 'answer', payload: {} }
+    const sending = kept('s', { phase: 'sending', envelope: { body, signer: 'laptop', signature: 'sig' } as unknown as Signed<Envelope> })
+    await show({ kept: [sending], isFolded: undefined, isSignInGone: true })
+    // It is still being sent: what opens the group is the sign-in alone.
+    expect(loadOutbox().map((entry) => entry.phase)).toEqual(['sending'])
+    expect(isOpen()).toBe('true')
+    expect(detailsOf(rows()[0] as HTMLElement)).toEqual(['Your sign-in expired. Sign in again and this decision is sent.'])
+    cleanup()
+    await show({ kept: [sending], isFolded: undefined })
+    expect(loadOutbox().map((entry) => entry.phase)).toEqual(['sending'])
+    expect(isOpen()).toBe('false')
+  })
+
+  it('is open as given while the decision that is open is in it, until the viewer folds it', async () => {
+    await show({ log: many(2), isFolded: undefined, selected: decidedKeyOf('l1') })
+    expect(isOpen()).toBe('true')
+    cleanup()
+    await show({ log: many(2), isFolded: undefined, selected: decidedKeyOf('elsewhere') })
+    expect(isOpen()).toBe('false')
+    cleanup()
+    await show({ log: many(2), isFolded: true, selected: decidedKeyOf('l1') })
+    expect(isOpen()).toBe('false')
+  })
+
+  it('says in its head, while it is folded, that one in it could not be sent', async () => {
+    const said = () => within(group() as HTMLElement).queryAllByText('Could not be sent').length
+    await show({ log: [logged('r', { state: { kind: 'refused', message: 'Taken.' } })], isFolded: true })
+    expect(said()).toBe(1)
+    cleanup()
+    await show({ kept: [failed('f', { status: 403 })], isFolded: true })
+    expect(said()).toBe(1)
+    cleanup()
+    await show({ log: many(2), isFolded: true })
+    expect(said()).toBe(0)
   })
 
   it('is open while words are searched, though it is folded', async () => {
@@ -386,7 +450,7 @@ describe('the group of the recent decisions', () => {
 describe('the decisions the conditions of the inbox leave in', () => {
   const NARROWINGS: ReadonlyArray<readonly [string, Partial<Conditions>]> = [
     ['a kind of request', { kind: 'request' }],
-    ['a person who raised requests', { froms: ['Bob'] }],
+    ['a person who raised requests, whom the log does not say', { froms: [{ org: 'acme', team: 'app', name: 'Bob' }] }],
     ['a place that is another team', { places: ['acme/site'] }],
     ['words that are in no row', { query: 'zebra' }],
   ]
@@ -403,6 +467,11 @@ describe('the decisions the conditions of the inbox leave in', () => {
     ['several places', ['acme/site', 'acme/app']],
   ])('keeps the decisions of a team that is in the places: %s', async (_name, places) => {
     await show({ log: [logged('a')], kept: [kept('w')], conditions: { places } })
+    expect(titles()).toEqual(['Kept w', 'Title a'])
+  })
+
+  it('keeps the decisions of a team that is chosen beside a person of another', async () => {
+    await show({ log: [logged('a'), logged('b', { team: 'site' })], kept: [kept('w')], conditions: { places: ['acme/app'], froms: [{ org: 'acme', team: 'site', name: 'Bob' }] } })
     expect(titles()).toEqual(['Kept w', 'Title a'])
   })
 

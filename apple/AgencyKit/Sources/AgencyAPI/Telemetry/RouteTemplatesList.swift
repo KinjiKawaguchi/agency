@@ -58,6 +58,7 @@ extension RouteTemplates {
         "POST /api/orgs/{org}/teams/{team}/envelopes",
         "POST /api/orgs/{org}/teams/{team}/messages",
         "POST /api/orgs/{org}/teams/{team}/requests/{id}/hold",
+        "POST /api/orgs/{org}/teams/{team}/requests/{id}/seen",
         "POST /api/orgs/{org}/teams/{team}/talk-custody",
         "POST /api/orgs/{org}/units/{unit}/budget",
         "POST /api/orgs/{org}/units/{unit}/budget/clear",

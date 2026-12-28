@@ -113,6 +113,7 @@ pub async fn team_snapshot(
         // The node's rule requests are addressed to the owner, so none is in a guest's view.
         rule_requests: vec![],
         held: Default::default(),
+        in_talk: Default::default(),
         view,
         viewer,
         source: SnapshotSource::Local,

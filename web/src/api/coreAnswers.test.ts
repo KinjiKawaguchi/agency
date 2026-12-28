@@ -128,6 +128,22 @@ describe('a team’s snapshot', () => {
     expect(isRefused(readTeamSnapshot, changed(file, withHeld({ 'r-1': { at, claimedClient: 5 } })))).toBe(true)
   })
 
+  it('takes a snapshot with or without requests in talk, and refuses one in another form', () => {
+    const file = 'client/team-snapshot-local.json'
+    const withTalk = (inTalk: unknown) => (snapshot: Record<string, any>): void => {
+      snapshot.inTalk = inTalk
+    }
+    const repliedAt = '2026-01-02T00:00:00Z'
+    expect(isRefused(readTeamSnapshot, changed(file, (snapshot) => delete snapshot.inTalk))).toBe(false)
+    expect(isRefused(readTeamSnapshot, changed(file, withTalk({ 'r-1': { isUnread: false } })))).toBe(false)
+    expect(isRefused(readTeamSnapshot, changed(file, withTalk({ 'r-1': { repliedAt, isUnread: true } })))).toBe(false)
+    expect(isRefused(readTeamSnapshot, changed(file, withTalk(null)))).toBe(true)
+    expect(isRefused(readTeamSnapshot, changed(file, withTalk([])))).toBe(true)
+    expect(isRefused(readTeamSnapshot, changed(file, withTalk({ 'r-1': {} })))).toBe(true)
+    expect(isRefused(readTeamSnapshot, changed(file, withTalk({ 'r-1': { repliedAt, isUnread: 1 } })))).toBe(true)
+    expect(isRefused(readTeamSnapshot, changed(file, withTalk({ 'r-1': { repliedAt: null, isUnread: true } })))).toBe(true)
+  })
+
   it('refuses work, epics and what is waited on that are not what they should be', () => {
     const withWork = (snapshot: Record<string, any>): void => {
       snapshot.view.work = [{ ref: 'a#1', title: 'T', status: 'backlog', eta: { p50: 'x', p80: 'y', basis: 'z' } }]

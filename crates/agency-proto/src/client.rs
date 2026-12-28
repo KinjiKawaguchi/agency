@@ -312,6 +312,15 @@ pub struct TeamSnapshot {
         optional
     )]
     pub held: BTreeMap<String, crate::holds::RequestHold>,
+    /// The requests the viewer is in talk about, by id, which are then left out of `mine`; those on the team's turn are
+    /// in the view's requests too (see "Requests in talk" in docs/protocol.md). Only when the client asks for them
+    /// apart; left out when there is none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(
+        as = "Option<std::collections::BTreeMap<String, crate::request_talk::RequestInTalk>>",
+        optional
+    )]
+    pub in_talk: BTreeMap<String, crate::request_talk::RequestInTalk>,
     pub source: SnapshotSource,
 }
 

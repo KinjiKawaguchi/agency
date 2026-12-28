@@ -293,7 +293,7 @@ agency logs --since 10m
 
 - `/api/me` lists the account, and the org with the team `app` and `"location":"local"`.
 - The team's view ends in `200`. With `503`, the answer's `error` says why the node could not run the team runtime (see [Troubleshooting](#troubleshooting)).
-- In the browser, **Decisions** shows what the team waits on you for. Answer one, then check that **Recently decided** marks it **Applied** and that the team received it.
+- In the browser, **Decisions** shows what the team waits on you for. Answer one, then check that **Handled** marks it **Applied** and that the team received it.
 
 To check the team runtime by itself, run it the way the node does:
 

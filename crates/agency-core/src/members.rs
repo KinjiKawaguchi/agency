@@ -168,7 +168,7 @@ fn remove(
     };
     // Read before the version is signed: a node that cannot read its holds, its guests or its push registrations removes
     // nothing, instead of a member whose holds, sign-in records or registrations stay behind.
-    node.store().request_holds()?;
+    crate::holds::check_readable(node)?;
     let kept = Hosted {
         guests: node.store().guests()?,
         tokens: node.store().push_tokens()?,

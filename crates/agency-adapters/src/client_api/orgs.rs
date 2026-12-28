@@ -8,6 +8,7 @@ use agency_core::client::{org_definition, submit_signed_decision, team_snapshot}
 use agency_core::effort::org_effort;
 use agency_core::evaluation::org_evaluation;
 use agency_core::holds;
+use agency_core::request_talk;
 use agency_core::timeline::serve::team_timelines;
 use agency_core::usage::team_usage;
 use agency_core::{Error, ErrorKind};
@@ -75,6 +76,11 @@ async fn get_team(
         Some("apart") => true,
         Some(_) => return refuse(StatusCode::BAD_REQUEST, "holds must be apart"),
     };
+    let is_talk_apart = match query.get("talk").map(String::as_str) {
+        None => false,
+        Some("apart") => true,
+        Some(_) => return refuse(StatusCode::BAD_REQUEST, "talk must be apart"),
+    };
     let result = async {
         let (org, team) = (parse_id(&org)?, parse_id(&team)?);
         let snapshot = match &admitted {
@@ -87,8 +93,14 @@ async fn get_team(
                 "a claimant may not do this",
             )),
         }?;
-        match is_apart {
-            true => holds::apart(&api.node, &caller_of(&admitted), &org, &team, snapshot),
+        let caller = caller_of(&admitted);
+        // Held ones first, so that a held request is in no other list.
+        let snapshot = match is_apart {
+            true => holds::apart(&api.node, &caller, &org, &team, snapshot)?,
+            false => snapshot,
+        };
+        match is_talk_apart {
+            true => request_talk::apart(&api.node, &caller, &org, &team, snapshot).await,
             false => Ok(snapshot),
         }
     };

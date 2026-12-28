@@ -96,6 +96,7 @@ pub mod recovery;
 pub mod recovery_key_state;
 pub mod releases;
 pub mod reorganize;
+pub mod request_talk;
 pub mod routes;
 mod seat_links;
 pub mod seats;

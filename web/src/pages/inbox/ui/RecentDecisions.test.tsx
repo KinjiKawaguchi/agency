@@ -1,13 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
+import { handled } from '@/test/inboxMenus'
 import { currentQueryClient, renderApp } from '@/test/render'
 import { createTestNode, decideAsTestDevice } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
 
 beforeAll(() => warmInbox())
 
-const recent = async () => within(await screen.findByRole('region', { name: /Recent decisions/ }))
+const recent = async () => within(await handled())
 
 describe('recently decided', () => {
   it('lists the earlier decisions under the pile, newest first, with a word only for the one the node refused', async () => {
@@ -47,7 +48,7 @@ describe('recently decided', () => {
     const user = userEvent.setup()
     renderApp({ earlierDecisions: false })
     await screen.findByRole('article')
-    expect(screen.queryByRole('region', { name: /Recent decisions/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Handled' })).not.toBeInTheDocument()
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await waitFor(async () => expect((await recent()).getAllByRole('listitem')).toHaveLength(1))
@@ -86,7 +87,7 @@ describe('recently decided', () => {
   it('does not stop the desk when the log cannot be read, and says so', async () => {
     renderApp({ decisionLogFailsWith: 500 })
     expect(await screen.findByRole('option', { name: /Add a second frontend agent/ })).toBeInTheDocument()
-    expect(await screen.findByText('Recent decisions could not be loaded: The node could not answer just now. Try again in a moment.')).toBeInTheDocument()
+    expect(await screen.findByText('What was handled could not be loaded: The node could not answer just now. Try again in a moment.')).toBeInTheDocument()
     expect(screen.queryByText(/The decision log could not be read/)).toBeNull()
   })
 
@@ -103,7 +104,7 @@ describe('recently decided', () => {
     await currentQueryClient().refetchQueries({ queryKey: ['decisions'] })
     await waitFor(() => expect(currentQueryClient().isFetching()).toBe(0))
     expect((await recent()).getAllByRole('listitem')).toHaveLength(4)
-    expect(screen.queryByText(/Recent decisions could not be loaded/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/What was handled could not be loaded/)).not.toBeInTheDocument()
   })
 
   it('opens a decision to read the request it answered, as it was, with the option chosen marked and the note sent with it', async () => {

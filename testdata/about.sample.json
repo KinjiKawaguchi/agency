@@ -72,6 +72,7 @@
     "recoveryNode",
     "requestHolds",
     "requestPages",
+    "requestTalk",
     "richRequests",
     "ruleActions",
     "setStatus",

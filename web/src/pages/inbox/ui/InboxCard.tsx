@@ -1,12 +1,15 @@
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
+import { personOf } from '@/people/viewer'
 import { describeChange } from '@/rootchange/describe'
 import { useHeldNames } from '@/rootchange/useHeldNames'
-import { personOf } from '@/people/viewer'
 import { printable } from '@/shared/printable'
-import { hitOf } from './conditions'
+import { PlainButton } from '@/shared/ui/plain-button'
+import { hitOf, type Hit } from './conditions'
 import type { RequestEntry, SignEntry } from './entries'
 import { deciderOf, placeOf } from './entries'
 import { Marked } from './Marked'
+import { WhoFace, WhoName } from './Participant'
 import { ViaMark } from './ViaMark'
 
 interface RequestCardProps {
@@ -19,69 +22,64 @@ interface RequestCardProps {
   onSelect: () => void
 }
 
-/** The sentence that says who raised a request, with the name marked where it holds the words searched. */
-function FromName({ sentence, name, query }: { sentence: (name: string) => string; name: string; query: string }) {
-  const mark = '\u0001'
-  const parts = sentence(mark).split(mark)
+/** Where the words searched were found, when it is not in the title: the place, and the stretch around them. */
+function HitLine({ hit, query }: { hit: Hit; query: string }) {
+  const { t } = useI18n()
+  const text = t.desk.inbox.card
   return (
-    <>
-      {parts[0]}
-      <Marked text={name} query={query} />
-      {parts[1]}
-    </>
+    <span className="inbox-hit">
+      {hit.source === 'post' ? text.hit(hit.who ?? '' /* stand-in-ok(index): a hit in a post always has the post's author */) : hit.source === 'explanation' ? text.hitFirst : hit.source === 'document' ? text.hitDocument : text.hitOption}
+      {hit.isCutBefore ? '…' : ''}
+      <Marked text={hit.text} query={query} />
+      {hit.isCutAfter ? '…' : ''}
+    </span>
   )
 }
 
-/** The first line of what a request says, for the wide card. */
-const firstLineOf = (context: string): string => context.split('\n').find((line) => line.trim() !== '') ?? '' /* stand-in-ok(optional): a request whose context has no line has nothing to show of it */
+/** What stops, for the viewer's own request: how many participants wait. For another member's, whose reply it waits for. */
+function Waits({ entry }: { entry: RequestEntry }) {
+  const text = useI18n().t.desk.inbox.card
+  const decider = deciderOf(entry.item)
+  if (entry.isMine && entry.waiting === 0) return null
+  return (
+    <span className={entry.isMine ? 'inbox-waiting is-mine' : 'inbox-waiting'}>
+      <Icon name="clock" />
+      <span>{entry.isMine ? text.waiting(entry.waiting) : decider === undefined ? text.othersLineUnnamed : text.othersLine(decider)}</span>
+    </span>
+  )
+}
 
+/** A request of the list: the face of who raised it, its title, their name and team, and what has to be known before it is opened. */
 export function RequestCard({ entry, isSelected, isManyOrgs, query, unread, onSelect }: RequestCardProps) {
   const { t, fmt } = useI18n()
-  const text = t.desk.inbox
-  const { request } = entry.item
-  const decider = deciderOf(entry.item)
-  const hit = hitOf(entry, query, (from) => personOf(entry.item.view, from)?.label ?? printable(from))
-  const parts = [
-    { id: 'from', node: entry.isMine ? <FromName sentence={text.card.from /* shown-ok(passed): the page's own sentence; the name in it is drawn through `Marked`, from a label made printable */} name={entry.raisedBy} query={query} /> : decider === undefined ? text.card.othersLineUnnamed : text.card.othersLine(decider), className: undefined },
-    ...(entry.item.relayedFor === undefined ? [] : [{ id: 'for', node: t.desk.pile.answerFor(entry.item.relayedFor), className: 'pile-for' }]),
-    ...(entry.isMine && entry.waiting > 0 ? [{ id: 'waiting', node: text.card.waiting(entry.waiting), className: undefined }] : []),
-    ...(entry.posts > 1 ? [{ id: 'posts', node: text.card.posts(entry.posts), className: undefined }] : []),
-    ...(unread > 0 ? [{ id: 'new', node: text.card.newReplies(unread), className: 'inbox-new-text' }] : []),
-  ]
+  const text = t.desk.inbox.card
+  const { request, relayedFor, drafter } = entry.item
+  const hit = hitOf(entry, query, (name) => personOf(entry.item.view, name)?.label ?? printable(name))
   return (
-    <button className={`inbox-card${isSelected ? ' is-selected' : ''}`} type="button" role="option" aria-selected={isSelected} onClick={onSelect}>
-      <span className="inbox-card-top">
-        <span className="inbox-card-tags">
-          <span className="inbox-tag">
-            <Marked text={placeOf(entry, isManyOrgs)} query={query} />
-          </span>
+    <PlainButton look="bare" className={`inbox-card${isSelected ? ' is-selected' : ''}`} role="option" aria-selected={isSelected} onClick={onSelect}>
+      <WhoFace who={{ name: entry.raisedBy, kind: drafter?.kind }} size="md" />
+      <span className="inbox-card-words">
+        <span className="inbox-title">
+          {unread > 0 ? <span className="inbox-new-dot" aria-hidden="true" /> : null}
+          <Marked text={request.title} query={query} />
+        </span>
+        {hit === undefined ? null : <HitLine hit={hit} query={query} />}
+        <span className="inbox-sub">
+          <WhoName name={<Marked text={entry.raisedBy} query={query} />} team={<Marked text={placeOf(entry, isManyOrgs)} query={query} />} />
+          {relayedFor === undefined ? null : (
+            <span className="inbox-stand-in">
+              <Icon name="stand-in" />
+              <span>{t.desk.pile.answerFor(relayedFor)}</span>
+            </span>
+          )}
+          <Waits entry={entry} />
+          {entry.posts > 1 ? <span>{text.posts(entry.posts)}</span> : null}
+          {unread > 0 ? <span className="inbox-new-text">{text.newReplies(unread)}</span> : null}
           <ViaMark request={request} />
         </span>
-        <span className="inbox-when">{fmt.relative(entry.lastAt, t.time.justNow)}</span>
       </span>
-      <span className="inbox-title">
-        {unread > 0 ? <span className="inbox-new-dot" aria-hidden="true" /> : null}
-        <Marked text={request.title} query={query} />
-      </span>
-      <span className="inbox-snippet">
-        <Marked text={firstLineOf(request.context)} query={query} />
-      </span>
-      {hit === undefined ? null : (
-        <span className="inbox-hit">
-          {hit.source === 'post' ? text.card.hit(hit.who ?? '' /* stand-in-ok(index): a hit in a post always has the post's author */) : hit.source === 'explanation' ? text.card.hitFirst : hit.source === 'document' ? text.card.hitDocument : text.card.hitOption}
-          {hit.isCutBefore ? '…' : ''}
-          <Marked text={hit.text} query={query} />
-          {hit.isCutAfter ? '…' : ''}
-        </span>
-      )}
-      <span className="inbox-sub">
-        {parts.map((part) => (
-          <span key={part.id} className={`inbox-sub-part${part.className === undefined ? '' : ` ${part.className}`}`}>
-            {part.node}
-          </span>
-        ))}
-      </span>
-    </button>
+      <span className="inbox-when">{fmt.relative(entry.lastAt, t.time.justNow)}</span>
+    </PlainButton>
   )
 }
 
@@ -91,18 +89,23 @@ export function SignCard({ entry, query, isManyOrgs, isSelected, onSelect }: { e
   const description = describeChange(entry.change, t.desk.rootChanges, useHeldNames([entry.change]))
   return (
     <li>
-      <button type="button" className={`inbox-card inbox-sign${isSelected ? ' is-selected' : ''}`} aria-current={isSelected ? 'true' : undefined} onClick={onSelect}>
-        <span className="inbox-card-top">
-          <span className="inbox-tag">{isManyOrgs ? entry.orgLabel : null}</span>
-          <span className="inbox-when">{fmt.relative(entry.change.receivedAt, t.time.justNow)}</span>
+      <PlainButton look="bare" className={`inbox-card inbox-sign${isSelected ? ' is-selected' : ''}`} aria-current={isSelected ? 'true' : undefined} onClick={onSelect}>
+        <span className="inbox-sign-mark">
+          <Icon name="sign" />
         </span>
-        <span className="inbox-title">
-          <Marked text={description} query={query} />
+        <span className="inbox-card-words">
+          <span className="inbox-title">
+            <Marked text={description} query={query} />
+          </span>
+          <span className="inbox-sub">
+            {isManyOrgs ? <span>{entry.orgLabel}</span> : null}
+            <span>
+              {t.desk.inbox.card.signOnRoot}: <code>agency root-sign</code>
+            </span>
+          </span>
         </span>
-        <span className="inbox-sub">
-          {t.desk.inbox.card.signOnRoot}: <code>agency root-sign</code>
-        </span>
-      </button>
+        <span className="inbox-when">{fmt.relative(entry.change.receivedAt, t.time.justNow)}</span>
+      </PlainButton>
     </li>
   )
 }

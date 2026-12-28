@@ -2,6 +2,7 @@
 import type { AgentParty } from "./AgentParty.js";
 import type { PersonParty } from "./PersonParty.js";
 import type { RequestHold } from "./RequestHold.js";
+import type { RequestInTalk } from "./RequestInTalk.js";
 import type { SnapshotSource } from "./SnapshotSource.js";
 import type { TeamView } from "./TeamView.js";
 
@@ -49,4 +50,10 @@ ruleRequests?: Array<string>,
  * The requests the viewer has put off, by id, which are then left out of `mine` (see "Holding a request" in
  * docs/protocol.md). Only when the client asks for them apart; left out when there is none.
  */
-held?: { [key in string]: RequestHold }, source: SnapshotSource, };
+held?: { [key in string]: RequestHold }, 
+/**
+ * The requests the viewer is in talk about, by id, which are then left out of `mine`; those on the team's turn are
+ * in the view's requests too (see "Requests in talk" in docs/protocol.md). Only when the client asks for them
+ * apart; left out when there is none.
+ */
+inTalk?: { [key in string]: RequestInTalk }, source: SnapshotSource, };

@@ -48,7 +48,7 @@ describe('a search parameter that a screen does not have', () => {
 
   it('narrows nothing in the inbox', async () => {
     renderApp({ path: '/desk?team=lab%2Fnotebook', moreOrgs: true })
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Search and narrow' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Filter' })).toBeEnabled())
     expect(screen.queryByRole('group', { name: 'Conditions applied' })).not.toBeInTheDocument()
   })
 })
