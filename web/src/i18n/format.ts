@@ -47,7 +47,6 @@ function onFirstUse<Format>(make: () => Format): () => Format {
 export function createFormatters(locale: Locale, now: () => number = Date.now): Formatters {
   const shortFormat = (unit: 'minute' | 'hour' | 'day') => new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short' })
   const longFormat = (unit: 'minute' | 'hour' | 'day') => new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' })
-  const relativeFormat = onFirstUse(() => new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }))
   const dateTimeFormat = onFirstUse(() => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))
   const clockFormat = onFirstUse(() => new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }))
   const dayFormat = onFirstUse(() => new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' }))
@@ -56,11 +55,18 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
   const calendarDateFormat = onFirstUse(() => new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }))
   const dayWithYearFormat = onFirstUse(() => new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' }))
 
-  const unknown = (locale === 'ja' ? jaTime : enTime).unknown
+  const { unknown, fromNow } = locale === 'ja' ? jaTime : enTime
   /** The formatted time, or the word for one that cannot be read. */
   const when = (iso: string, format: (moment: number) => string): string => {
     const moment = instantOf(iso)
     return moment === undefined ? unknown : format(moment)
+  }
+  /** A number as the language writes it. Under a thousand that is its digits alone, in both languages: the first format that a page makes takes the longest, and no number of the inbox needs one. */
+  const integer = (value: number): string => (Number.isInteger(value) && value >= 0 && value < 1000 ? String(value) : numberFormat().format(value))
+  /** The words of `Intl.RelativeTimeFormat` from the catalog, for the same reason. */
+  const relative = (delta: number, unitSize: number, unit: 'minute' | 'hour' | 'day'): string => {
+    const size = Math.abs(Math.round(delta / unitSize))
+    return fromNow(size, integer(size), unit, delta < 0)
   }
   const dayStart = (date: string): string => `${date}T00:00:00Z`
 
@@ -71,9 +77,9 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
         const delta = moment - now()
         const size = Math.abs(delta)
         if (size < MINUTE) return justNow
-        if (size < HOUR) return relativeFormat().format(Math.round(delta / MINUTE), 'minute')
-        if (size < 2 * DAY) return relativeFormat().format(Math.round(delta / HOUR), 'hour')
-        return relativeFormat().format(Math.round(delta / DAY), 'day')
+        if (size < HOUR) return relative(delta, MINUTE, 'minute')
+        if (size < 2 * DAY) return relative(delta, HOUR, 'hour')
+        return relative(delta, DAY, 'day')
       }),
     remaining: (iso) =>
       when(iso, (moment) => {
@@ -97,7 +103,7 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
     dateTime: (iso) => when(iso, (moment) => dateTimeFormat().format(moment)),
     clock: (iso) => when(iso, (moment) => clockFormat().format(moment)),
     day: (iso) => when(iso, (moment) => dayFormat().format(moment)),
-    integer: (value) => numberFormat().format(value),
+    integer,
     money: (usd) => `$${usd >= 1000 ? numberFormat().format(Math.round(usd)) : usd >= 10 ? usd.toFixed(0) : usd.toFixed(2)}`,
     compact: (value) =>
       value >= 1e9 ? `${(value / 1e9).toFixed(2)}B` : value >= 1e6 ? `${(value / 1e6).toFixed(1)}M` : value >= 1e3 ? `${(value / 1e3).toFixed(1)}K` : String(Math.round(value)),
