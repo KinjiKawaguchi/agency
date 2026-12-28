@@ -52,7 +52,7 @@ export function PluginsSection({ plugins, listKey, loading }: { plugins: readonl
           ))}
         </section>
       )}
-      <p className="muted plugins-hint">{text.attachHint}</p>
+      <p className="muted plugins-hint">{text.attachAtTargets}</p>
     </div>
   )
 }

@@ -91,7 +91,7 @@ describe('the plugins page of the organization', () => {
     expect(off.getByText('Keys it uses: Repository token (set)')).toBeInTheDocument()
     // A plugin whose keys the node could not tell says so, and nothing says it has none.
     expect(off.getByText('Release date').closest('.plugin-line')).toHaveTextContent('Its keys could not be read')
-    expect(screen.getByText('To attach a plugin to a unit, open the unit’s State on the org screen.')).toBeInTheDocument()
+    expect(screen.getByText('To attach a plugin to a unit, open the unit’s Targets on the org screen.')).toBeInTheDocument()
     // Nothing in the pane but the switches changes anything.
     expect(screen.getByRole('button', { name: 'Turn off Uptime' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /^Turn (on|off) / })).toHaveLength(3)
