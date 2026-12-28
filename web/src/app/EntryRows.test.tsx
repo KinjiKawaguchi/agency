@@ -91,6 +91,54 @@ describe('what waits under the entries of the main menu', () => {
     expect(await within(main).findByRole('list', { name: /^Inbox, \d+ waiting/ })).toBeInTheDocument()
   })
 
+  describe('the room of the rows while they are read', () => {
+    const room = (main: HTMLElement) => main.querySelector('[data-slot=sidebar-menu-sub-room]')
+    /** The menu while the requests of one team are held back. */
+    const drawHeld = async (options: object = {}) => {
+      const node = createTestNode(options)
+      const { client, release } = heldNode(node, [/\/teams\/app\/view$/])
+      const { unmount } = renderApp({ path: '/org', node, client, enrolled: true })
+      const main = await menu()
+      await waitFor(() => expect(main.querySelector('.skeleton-count')).not.toBeNull())
+      return { main, release, unmount }
+    }
+
+    it('is held under the inbox on a first visit, with nothing to read or press in it, and goes when the rows are here', async () => {
+      const { main, release } = await drawHeld()
+      expect(room(main)?.children).toHaveLength(3)
+      expect(room(main)).toHaveAttribute('aria-hidden', 'true')
+      await act(() => release())
+      const list = await within(main).findByRole('list', { name: /^Inbox, \d+ waiting/ })
+      expect(room(main)).toBeNull()
+      // The rows take the room at once: they do not grow into it.
+      expect(list.parentElement?.className).not.toContain('starting:grid-rows-[0fr]')
+    })
+
+    it('is what the rows took the last time', async () => {
+      localStorage.setItem('agency.menu.lines.desk', '1')
+      const { main, release } = await drawHeld()
+      expect(room(main)?.children).toHaveLength(1)
+      await act(() => release())
+      const list = await within(main).findByRole('list', { name: /^Inbox, \d+ waiting/ })
+      await waitFor(() => expect(localStorage.getItem('agency.menu.lines.desk')).toBe(String(list.children.length)))
+    })
+
+    it('is held for nothing where nothing stood, and what comes then grows into its place', async () => {
+      localStorage.setItem('agency.menu.lines.desk', '0')
+      const { main, release } = await drawHeld()
+      expect(room(main)).toBeNull()
+      await act(() => release())
+      const list = await within(main).findByRole('list', { name: /^Inbox, \d+ waiting/ })
+      expect(list.parentElement?.className).toContain('starting:grid-rows-[0fr]')
+    })
+
+    it('is that of a first visit where what is kept is not a number of lines', async () => {
+      localStorage.setItem('agency.menu.lines.desk', 'many')
+      const { main } = await drawHeld()
+      expect(room(main)?.children).toHaveLength(3)
+    })
+  })
+
   it('has no rows in the bar of a phone', async () => {
     stubPhone()
     renderApp({ path: '/org', enrolled: true })
