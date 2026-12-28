@@ -1,6 +1,6 @@
 import Foundation
 
-/// The drawings of the owner's icon set (agency#1538): 54 icons and 3 state marks, each a symbol of `design/icons/icons.svg` (ids `i-<name>` and `state-<name>`).
+/// The drawings of the owner's icon set (agency#1538): 57 icons and 3 state marks, each a symbol of `design/icons/icons.svg` (ids `i-<name>` and `state-<name>`).
 /// The same drawings are the web's and Android's; here they are drawn from the same data, never from SF Symbols.
 public enum IconName: String, CaseIterable, Sendable {
     case search, filter, sort, add, close, back, open, more, send, mic, chat, inbox, org, settings
@@ -14,7 +14,7 @@ public enum IconName: String, CaseIterable, Sendable {
     case joined, mail
     case notJoined = "not-joined"
     case outside
-    case activity, tasks
+    case activity, tasks, target, budget, results
     case seal, comment, resend, discard
 
     /// The id of the symbol in the sheet.

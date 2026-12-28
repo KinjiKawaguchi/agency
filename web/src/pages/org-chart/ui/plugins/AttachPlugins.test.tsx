@@ -11,7 +11,7 @@ import { AddPluginSheet } from './AddPluginSheet'
 import { attachableSpecs, isAttachedTo } from './attachable'
 import { DetachButton } from './DetachButton'
 
-// The two writes of a unit's plugins on their own: what the add sheet lists and sends, and what 外す sends. The page's tests (StateTabPlugins.test.tsx) have them in the tab.
+// The two writes of a unit's plugins on their own: what the add sheet lists and sends, and what 外す sends. The page's tests (PluginsPart.test.tsx) have them in their place.
 
 const specs = (...entries: unknown[]): PluginSpec[] => readPluginSpecs({ plugins: entries })
 const entry = (id: string, changes: Record<string, unknown> = {}) => ({ id, label: id.toUpperCase(), reads: `Reads ${id}`, provider: 'node', isOn: true, keys: [], settings: [], rules: [], attachedTo: [], ...changes })

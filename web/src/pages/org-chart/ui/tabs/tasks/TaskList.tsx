@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
 import { PriorityIcon, StateIcon } from './icons'
 import { groupsOf, pageOf, PAGE, type StateGroup, type Task } from './taskModel'
 import '@/i18n/areas/unitTasks'
@@ -33,7 +34,7 @@ function Group({ group, teamName, selected, onSelect }: { group: StateGroup } & 
   return (
     <section className="ut-group" aria-label={t.unitTasks.list(word)}>
       <button type="button" className="ut-group-head" aria-expanded={isOpen} onClick={() => setIsOpen((was) => !was)}>
-        <span className="ut-fold" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+        <Icon name="open" />
         <StateIcon state={group.state} decorative />
         <span>{t.unitTasks.group.fold(word, fmt.integer(group.tasks.length))}</span>
       </button>

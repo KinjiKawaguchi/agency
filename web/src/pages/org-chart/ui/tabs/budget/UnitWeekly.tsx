@@ -4,6 +4,8 @@ import type { TabProps } from '..'
 import { useApi } from '@/api/context'
 import { MalformedAnswer } from '@/api/malformedAnswer'
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
+import '@/shared/part.css'
 import { BudgetActions } from './BudgetActions'
 import { Gauge } from '@/shared/Gauge'
 import { unitBudgetsQuery } from './unitBudgets'
@@ -21,7 +23,7 @@ export function UnitWeekly(props: TabProps) {
   const cap = row.capUsd === undefined ? undefined : money(row.capUsd)
   const difference = row.capUsd === undefined ? undefined : row.spentUsd - row.capUsd
   const excess = difference !== undefined && difference > 0 && money(difference) !== '$0' ? money(difference) : undefined
-  return <BudgetActions {...props} budgets={data.data}>{controls => <section className="budget-section"><div className="budget-heading"><h3>{t.unitBudget.weekly}</h3>{controls.heading}</div>
+  return <BudgetActions {...props} budgets={data.data}>{controls => <section className="part" aria-label={t.unitBudget.weekly}><div className="part-head budget-heading"><Icon name="budget" /><h3>{t.unitBudget.weekly}</h3>{controls.heading}</div>
     <p className="muted">{t.unitBudget.since(fmt.shortDate(data.data.weekStart))}</p>
     {cap === undefined ? <p className="muted">{t.unitBudget.noBudget}</p> : null}
     {row.partial === true ? <p>{t.unitBudget.partial}</p> : null}

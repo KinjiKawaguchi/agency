@@ -15,7 +15,7 @@ interface BoardProps {
 
 /**
  * The tasks by state, side by side, the highest priority first: a column for each state from what is being worked on to what waits, its head (the state and how many)
- * stuck to the top, at most `BOARD_MOST` items in a column and the rest counted. Flat: a line between the columns and between the items, never a box. On a phone the
+ * stuck to the top, at most `BOARD_MOST` items in a column and the rest counted. Each item is a card; the columns stand apart by space alone. On a phone the
  * columns keep their width and the board scrolls sideways.
  */
 export function TaskBoard({ tasks, showDone, teamName, selected, onOpen }: BoardProps) {

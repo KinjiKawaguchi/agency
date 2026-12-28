@@ -8,7 +8,7 @@ import type { KpiSeries, Outcomes } from '@/api/outcomesApi'
 import { I18nProvider } from '@/i18n'
 import type { Locale } from '@/i18n/locale'
 import { warmUnitPages } from '@/test/warmPages'
-import ResultsTab from './ResultsTab'
+import { OrgNumbers } from './OrgNumbers'
 
 beforeAll(() => warmUnitPages())
 
@@ -22,9 +22,9 @@ const answer = (series: KpiSeries[] = [measured, missing], org = 'acme'): Outcom
 })
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-function show(fetcher: FetchLike = () => Promise.resolve(json(answer())), locale: Locale = 'en', queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })) {
+function show(fetcher: FetchLike = () => Promise.resolve(json(answer())), locale: Locale = 'en', queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }), drawnAbove: ReadonlySet<string> = new Set()) {
   const client = createApiClient(fetcher)
-  const view = (org: string) => <QueryClientProvider client={queryClient}><ApiProvider client={client}><I18nProvider initial={locale}><ResultsTab org={org} /></I18nProvider></ApiProvider></QueryClientProvider>
+  const view = (org: string) => <QueryClientProvider client={queryClient}><ApiProvider client={client}><I18nProvider initial={locale}><OrgNumbers org={org} drawnAbove={drawnAbove} /></I18nProvider></ApiProvider></QueryClientProvider>
   const result = render(view('acme'))
   return { queryClient, ...result, changeOrg: (org: string) => result.rerender(view(org)) }
 }
@@ -34,8 +34,8 @@ it('reads only the chosen org outcomes and labels them as org numbers', async ()
   const fetcher = vi.fn<FetchLike>(() => Promise.resolve(json(answer())))
   show(fetcher)
   const shown = await kpi()
-  expect(shown.getByText('0', { selector: '.unit-results-value' })).toBeInTheDocument()
-  expect(screen.getByText('These numbers are for the whole org. Numbers for individual units are not available yet.')).toHaveClass('muted', 'unit-results-scope')
+  expect(shown.getByText('0', { selector: '.kpi-value' })).toBeInTheDocument()
+  expect(screen.getByText('These numbers are for the whole org. Numbers for individual units are not available yet.')).toHaveClass('muted', 'unit-goal-scope')
   expect(fetcher).toHaveBeenCalledTimes(1)
   expect(fetcher.mock.calls[0]?.[0].method).toBe('GET')
   expect(fetcher.mock.calls[0]?.[0].url).toContain('/api/orgs/acme/outcomes?days=90')
@@ -48,7 +48,7 @@ it('says on a KPI that its plugin cannot be read, in the words of a plugin panel
   show(() => Promise.resolve(json(answer([{ ...measured, unread: true }, missing]))))
   const shown = await kpi()
   expect(shown.getByText('Plugin: Cannot be read')).toBeInTheDocument()
-  expect(shown.getByText('0', { selector: '.unit-results-value' })).toBeInTheDocument()
+  expect(shown.getByText('0', { selector: '.kpi-value' })).toBeInTheDocument()
   expect((await kpi('Lead time')).queryByText('Plugin: Cannot be read')).not.toBeInTheDocument()
 })
 
@@ -61,14 +61,27 @@ it.each([
   show(() => Promise.resolve(json(answer([{ ...measured, uncounted }, missing]))))
   const shown = await kpi()
   expect(shown.getByText(words)).toBeInTheDocument()
-  expect(shown.getByText('0', { selector: '.unit-results-value' })).toBeInTheDocument()
+  expect(shown.getByText('0', { selector: '.kpi-value' })).toBeInTheDocument()
   expect((await kpi('Lead time')).queryByText(words)).not.toBeInTheDocument()
+})
+
+it('leaves out the KPIs that have a card of their own above, and says whose the numbers are only where nothing above has said it', async () => {
+  show(undefined, 'en', undefined, new Set(['shipped']))
+  await kpi('Lead time')
+  expect(screen.queryByRole('article', { name: 'Features shipped' })).not.toBeInTheDocument()
+  expect(screen.queryByText(/^These numbers are for the whole org/)).not.toBeInTheDocument()
+})
+
+it('is not there, heading and all, when every KPI has a card of its own above', async () => {
+  show(undefined, 'en', undefined, new Set(['shipped', 'lead']))
+  await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
+  expect(screen.queryByRole('heading')).not.toBeInTheDocument()
 })
 
 it('keeps a missing number distinct from a real zero and dates the latest number', async () => {
   show()
   const shown = await kpi()
-  expect(shown.getByText('0', { selector: '.unit-results-value' })).toBeInTheDocument()
+  expect(shown.getByText('0', { selector: '.kpi-value' })).toBeInTheDocument()
   expect(shown.getByText('Last number entered: Nov 24')).toBeInTheDocument()
   const empty = await kpi('Lead time')
   expect(empty.getByText('No number has been entered yet.')).toBeInTheDocument()
@@ -90,7 +103,7 @@ it('shows a before-period number only as dated history, never as a current value
   const shown = await kpi('Lead time')
   expect(shown.getByText('No number in this period.')).toBeInTheDocument()
   expect(shown.getByText('Last number: 2m, Nov 21.')).toBeInTheDocument()
-  expect(document.querySelector('.unit-results-value')).toBeNull()
+  expect(document.querySelector('.kpi-value')).toBeNull()
   expect(shown.queryByText('No number has been entered yet.')).not.toBeInTheDocument()
   expect(shown.queryByRole('group')).not.toBeInTheDocument()
 })
@@ -100,21 +113,21 @@ it('lists negative series without clipping or dropping their signed numbers', as
   const shown = await kpi()
   expect(shown.getByRole('list', { name: 'Numbers' })).toHaveTextContent('Nov 22-3Nov 242')
   expect(shown.queryByRole('group')).not.toBeInTheDocument()
-  expect(shown.getByText('2', { selector: '.unit-results-value' })).toBeInTheDocument()
+  expect(shown.getByText('2', { selector: '.kpi-value' })).toBeInTheDocument()
 })
 
 it('keeps each KPI currency instead of converting it to dollars', async () => {
   const money = { ...measured, kpi: { ...measured.kpi, unit: 'money' as const, currency: 'JPY' }, points: [{ date: '2026-11-24', value: 1350000 }] }
   show(() => Promise.resolve(json(answer([money]))))
-  expect((await kpi()).getByText('¥1,350,000', { selector: '.unit-results-value' })).toBeInTheDocument()
+  expect((await kpi()).getByText('¥1,350,000', { selector: '.kpi-value' })).toBeInTheDocument()
 })
 
 it.each(['en', 'ja'] as const)('shows only the specified empty state when the org has no KPIs (%s)', async (locale) => {
   show(() => Promise.resolve(json(answer([]))), locale)
   const title = locale === 'en' ? 'This unit has no results yet' : 'この単位の成果は、まだありません'
-  expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
+  expect(await screen.findByText(title)).toBeInTheDocument()
   expect(screen.getAllByRole('heading')).toHaveLength(1)
-  expect(document.querySelector('.unit-results-scope')).toBeNull()
+  expect(document.querySelector('.unit-goal-scope')).toBeNull()
   expect(screen.queryByRole('article')).not.toBeInTheDocument()
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })
@@ -173,13 +186,13 @@ it('removes one org numbers while the next org is still loading', async () => {
   await waitFor(() => expect(screen.queryByRole('article')).not.toBeInTheDocument())
   expect(screen.getByRole('status')).toBeInTheDocument()
   await act(async () => release(json(answer([], 'other'))))
-  expect(await screen.findByRole('heading', { name: 'This unit has no results yet' })).toBeInTheDocument()
+  expect(await screen.findByText('This unit has no results yet')).toBeInTheDocument()
 })
 
 it('uses the approved Japanese scope sentence and the mock missing-number words', async () => {
   show(undefined, 'ja')
   await kpi()
-  expect(screen.getByText('組織全体の数字です。単位ごとの数字は、まだありません。')).toHaveClass('muted', 'unit-results-scope')
+  expect(screen.getByText('組織全体の数字です。単位ごとの数字は、まだありません。')).toHaveClass('muted', 'unit-goal-scope')
   expect(screen.getByText('数字は、まだ入っていません。')).toBeInTheDocument()
 })
 
@@ -208,7 +221,7 @@ describe('which way is better and how a KPI moved from its baseline', () => {
     before: { date: '2026-11-20', value: before },
     points: [{ date: '2026-11-24', value: latest }],
   })
-  const movement = () => document.querySelector('.unit-results-move')
+  const movement = () => document.querySelector('.kpi-move')
 
   it.each([
     ['higher', 2, 5, 'Higher is better.', 'Rose +3 since Nov 20 (2).better', 'is-better'],
@@ -230,17 +243,17 @@ describe('which way is better and how a KPI moved from its baseline', () => {
     show(() => Promise.resolve(json(answer([moved('higher', before, latest)]))))
     await kpi()
     expect(movement()).toHaveTextContent('Unchanged since Nov 20 (4).')
-    expect(movement()?.className).toBe('unit-results-move')
-    expect(document.querySelector('.unit-results-quality')).toBeNull()
+    expect(movement()?.className).toBe('kpi-move')
+    expect(document.querySelector('.kpi-quality')).toBeNull()
   })
 
   it('says the movement but neither way nor better or worse when the node does not say which way is better', async () => {
     show(() => Promise.resolve(json(answer([moved(undefined, 2, 5)]))))
     const shown = await kpi()
     expect(movement()).toHaveTextContent('Rose +3 since Nov 20 (2).')
-    expect(movement()?.className).toBe('unit-results-move')
+    expect(movement()?.className).toBe('kpi-move')
     expect(shown.queryByText(/is better\.$/)).not.toBeInTheDocument()
-    expect(document.querySelector('.unit-results-quality')).toBeNull()
+    expect(document.querySelector('.kpi-quality')).toBeNull()
   })
 
   it('says no movement without a baseline, or without a number in the period', async () => {
@@ -267,5 +280,5 @@ describe('which way is better and how a KPI moved from its baseline', () => {
 })
 
 it('moves the word of better or worse to the next line whole', () => {
-  expect(readFileSync('src/pages/org-chart/ui/tabs/results/results.css', 'utf8')).toMatch(/\.unit-results-quality \{[^}]*white-space: nowrap/)
+  expect(readFileSync('src/pages/org-chart/ui/tabs/goal/goal.css', 'utf8')).toMatch(/\.kpi-quality, \.unit-goal-quality \{[^}]*white-space: nowrap/)
 })
