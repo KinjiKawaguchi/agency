@@ -2,6 +2,7 @@
 import AgencyAPI
 import AgencyModel
 import AgencyProtocol
+import AppKit
 import SwiftUI
 import Testing
 @testable import AgencyUI
@@ -41,6 +42,16 @@ struct HeldApprovalSnapshotTests {
         check("held-approval-sheet", HeldApprovalContent(opened: try #require(store.opened), onConfirm: {}, onRetry: {}, onClose: {}))
         await store.confirm()
         check("held-approval-signed", HeldApprovalContent(opened: try #require(store.opened), onConfirm: {}, onRetry: {}, onClose: {}))
+    }
+
+    @Test("on the Mac, the approval's sheet is a sheet wide and tall enough to read, however long a field is")
+    func macSheet() async throws {
+        let store = HeldApprovalStore(approver: Approver())
+        await store.open(try item())
+        let content = HeldApprovalContent(opened: try #require(store.opened), onConfirm: {}, onRetry: {}, onClose: {})
+        let size = NSHostingView(rootView: HeldApprovalSheet(content: content)).fittingSize
+        #expect(size.width == 420, "\(size.width) by \(size.height) points")
+        #expect(size.height >= 420, "\(size.width) by \(size.height) points")
     }
 }
 #endif
