@@ -1,0 +1,82 @@
+/* One that is no person on the team: a dashed ring of the size of a face, with initials as large as a face's (people/face.css). */
+.participant-face {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  border: 1px dashed var(--border-strong);
+  border-radius: 50%;
+  color: var(--ink-2);
+  font-weight: var(--weight-heading);
+}
+
+/* The sizes, the initials' too, follow people/face.css and not the scale of the theme, so that both kinds of face are alike side by side. */
+.participant-face.size-xs { width: 20px; height: 20px; font-size: 9px; }
+.participant-face.size-sm { width: 28px; height: 28px; font-size: 11px; }
+.participant-face.size-md { width: 36px; height: 36px; font-size: 13px; }
+.participant-face.size-lg { width: 46px; height: 46px; font-size: 15px; }
+
+.participant-name {
+  overflow-wrap: anywhere;
+}
+
+.participant-name small {
+  color: var(--ink-3);
+  font-size: inherit;
+}
+
+/* A face with the mark of what they are doing at its corner; one that is not running is at half strength. The ring round the mark has the colour of what the face stands on. */
+.participant-stated {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.participant-stated.is-away > :first-child {
+  opacity: 0.5;
+}
+
+.participant-state {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: inline-flex;
+}
+
+.participant-state .state-mark .state-ring {
+  fill: var(--participant-ground, var(--bg));
+}
+
+/* The place in the organization: the names above give way first. */
+.participant-way {
+  display: flex;
+  gap: var(--space-4);
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--text-note);
+}
+
+.participant-way-above,
+.participant-way-end {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.participant-way-above {
+  min-width: 0;
+}
+
+.participant-way-step,
+.participant-way-end {
+  flex: none;
+}
+
+.participant-way-end {
+  max-width: 100%;
+}
+
+/* At work is blue, of an agent as of a task: green says done. */
+.participant-state .state-mark.is-working {
+  color: var(--flow);
+}

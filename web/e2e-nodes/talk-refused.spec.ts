@@ -29,7 +29,11 @@ test('a message from a key the team does not take is shown as not delivered, wit
   await page.getByRole('textbox', { name: 'Message to Lead' }).fill(text)
   await page.getByRole('button', { name: 'Send' }).click()
 
-  await expect(page.getByText(/^Not delivered\. This browser’s key is not kept where this team takes it\./)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('Not delivered.', { exact: true })).toBeVisible({ timeout: 30_000 })
+  const why = page.getByRole('button', { name: 'Not delivered. Details' })
+  await why.click()
+  await expect(page.getByRole('dialog').getByText('This browser’s key is not kept where this team takes it.')).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'How to fix' })).toBeVisible()
   await expect(page.getByText(text)).toBeVisible()
   expect(node.recorded('messages.jsonl')).toEqual([])

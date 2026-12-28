@@ -1,5 +1,5 @@
+import type { Who } from '@/entities/participant'
 import type { RequestEntry } from '../entries'
-import type { Who } from '../Participant'
 
 /** Someone who raised a request the list holds, and the team it is from. */
 export interface Raiser extends Who {

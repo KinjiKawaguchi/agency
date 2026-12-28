@@ -1,32 +1,41 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useId, useRef, useState } from 'react'
-import { Link } from '@tanstack/react-router'
+import { useRef, useState } from 'react'
 import { failureText } from '@/api/failure'
 import type { ConversationListAnswer, ShownAgent } from '@/api/conversationAnswers'
+import { useTalkCapabilities, type TalkAccess } from '@/entities/conversation'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { StateMark } from '@/icons/StateMark'
-import { Face } from '@/people/Face'
-import { placeLabel } from '@/shared/orgMark'
 import { Loading, Skeleton } from '@/shared/Skeleton'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { NO_FILTER, filterAgents, totalUnread, type AgentFilter } from '../model/agentFilter'
-import { TalkHead } from './TalkHead'
-import { useNodeSearch, wordsOfSearch, type NodeSearch } from '../model/useNodeSearch'
-import { useTalkCapabilities, type TalkAccess } from '@/entities/conversation'
+import { groupsOf, type AgentGroup } from '../model/groupsOf'
+import { useNodeSearch, wordsOfSearch } from '../model/useNodeSearch'
 import { useTalkOrgs } from '../model/useTalkOrgs'
+import { AgentRow, type OnChoose } from './AgentRow'
+import { Missing } from './Missing'
+import { SearchLine } from './SearchLine'
+import { TalkHead } from './TalkHead'
+import '@/shared/ui/theme.css'
 import './conversationList.css'
 import '@/i18n/areas/talk'
 
-/** What choosing an agent of the list does, when it is not opening its page: the talk window takes the conversation in itself. */
-export type OnChoose = (agent: ShownAgent) => void
+/** Where an agent's team is in its org, from the top down to the team; nothing where that is not known. */
+export type WayOf = (agent: ShownAgent) => readonly string[] | undefined
+
+interface Props {
+  /** What choosing an agent does, when it is not opening its page. */
+  onChoose?: OnChoose | undefined
+  /** Given where the org's chart is read. Without it each row names the team. */
+  wayOf?: WayOf | undefined
+}
 
 /** What the list pane says while the access is read, when it could not be read (with the way to read it again), and when the list is there. */
-export function AgentList({ access, onChoose }: { access: Exclude<TalkAccess, { status: 'none' }>; onChoose?: OnChoose }) {
+export function AgentList({ access, ...rows }: Props & { access: Exclude<TalkAccess, { status: 'none' }> }) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
   if (access.status === 'loading') return <Loading quiet><Skeleton kind="short" /><Skeleton /></Loading>
   if (access.status === 'unknown') return <Failed message={failureText(t, access.error)} onRetry={() => void queryClient.refetchQueries({ predicate: (query) => query.state.status === 'error' })} />
-  return <Agents answer={access.list} onChoose={onChoose} />
+  return <Agents answer={access.list} {...rows} />
 }
 
 /** A failed read, as a failure, with the button to read again. */
@@ -35,14 +44,14 @@ function Failed({ message, onRetry }: { message: string; onRetry: () => void }) 
   return (
     <div className="empty talk-failed" role="alert">
       <p>{message}</p>
-      <button className="btn" type="button" onClick={onRetry}>
+      <PlainButton look="outline" onClick={onRetry}>
         {t.talk.readAgain}
-      </button>
+      </PlainButton>
     </div>
   )
 }
 
-function Agents({ answer, onChoose }: { answer: ConversationListAnswer; onChoose: OnChoose | undefined }) {
+function Agents({ answer, ...rows }: Props & { answer: ConversationListAnswer }) {
   const { t } = useI18n()
   const { canSearch } = useTalkCapabilities()
   const [filter, setFilter] = useState<AgentFilter>(NO_FILTER)
@@ -68,11 +77,11 @@ function Agents({ answer, onChoose }: { answer: ConversationListAnswer; onChoose
           <TalkHead agents={agents} shown={shown} filter={filter} onChange={setFilter} isNodeSearch={isNodeSearch} unread={totalUnread(answer)} orgs={orgs} orgChoice={orgChoice} />
           {isNodeSearch && wordsOfSearch(filter.query) !== '' ? <SearchLine search={search} /> : null}
           {shown.length === 0 && search.status !== 'searching' && search.status !== 'failed' ? (
-            <p className="muted">{t.talk.head.noMatch}</p>
+            <p className="muted talk-no-match">{t.talk.head.noMatch}</p>
           ) : (
             <ul className="talk-list" aria-label={t.talk.list}>
-              {shown.map((agent) => (
-                <AgentRow key={`${agent.org}/${agent.team}/${agent.talkWith}`} agent={agent} orgLabel={markOf(agent)} onChoose={onChoose} />
+              {groupsOf(shown).map((group) => (
+                <Group key={group.kind} group={group} markOf={markOf} {...rows} />
               ))}
             </ul>
           )}
@@ -82,91 +91,22 @@ function Agents({ answer, onChoose }: { answer: ConversationListAnswer; onChoose
   )
 }
 
-/** What the search says under the head: that it is searching, or why it could not, and that the rows below are from before. Its line is kept while words are typed, so the rows do not move when it speaks. */
-function SearchLine({ search }: { search: NodeSearch }) {
+const GROUP_ICONS = { recent: 'clock', others: 'agent' } as const
+
+/** The heading of a group and its agents. All the groups are one list, so the heading is an item of it that is not counted as one. */
+function Group({ group, markOf, onChoose, wayOf }: Props & { group: AgentGroup; markOf: ReturnType<typeof useTalkOrgs>['markOf'] }) {
   const { t } = useI18n()
   return (
-    <div className="talk-search-line">
-      {search.status === 'searching' ? (
-        <p className="muted talk-searching" role="status">
-          {t.talk.head.searching}
-        </p>
-      ) : null}
-      {search.status === 'failed' ? (
-        <p className="talk-search-failed" role="alert">
-          {t.talk.head.searchFailed(failureText(t, search.error))} {t.talk.head.searchBefore}{' '}
-          <button className="btn small" type="button" onClick={search.retry}>
-            {t.talk.head.searchAgain}
-          </button>
-        </p>
-      ) : null}
-    </div>
-  )
-}
-
-function Missing({ answer }: { answer: ConversationListAnswer }) {
-  const { t } = useI18n()
-  if (answer.unavailable.length === 0) return null
-  return (
-    <div className="talk-rule talk-missing" role="status">
-      <p>{t.talk.teamsMissing}</p>
-      <ul>
-        {answer.unavailable.map((one) => (
-          <li key={`${one.org}/${one.team}`}>{t.talk.missing(one.org, one.team)}</li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
-/** A count above this is drawn as "99+" in a row; its name, for a screen reader and for the pointer, keeps the exact number. */
-const MOST_SHOWN_UNREAD = 99
-
-/** `orgLabel` is given for an account that belongs to more than one org: the row then says whose team it is, as a card of the inbox does. */
-function AgentRow({ agent, orgLabel, onChoose }: { agent: ShownAgent; orgLabel: string | undefined; onChoose: OnChoose | undefined }) {
-  const { t, fmt } = useI18n()
-  const markId = useId()
-  // A list shows what an agent is doing as a mark and no word (its own conversation says it in words); a state the node does not give has no mark, never one for idle.
-  const state = agent.state === 'working' || agent.state === 'idle' || agent.state === 'away' ? agent.state : undefined
-  const unread = agent.unread !== undefined && agent.unread > 0 ? agent.unread : undefined
-  // The time of an entry the node gave, or that it is not known when it cannot be read; the entry shown is the hit when the search found one, else the last.
-  const when = (entry: { kind: Parameters<typeof t.talk.last>[0]; at: string }): string => (fmt.isTime(entry.at) ? t.talk.last(entry.kind, fmt.relative(entry.at, t.time.justNow)) : t.time.unknown)
-  const inner = (
     <>
-      <span className={`talk-face${state === 'away' ? ' is-away' : ''}`}>
-        <Face label={agent.label} kind="agent" size="md" />
-        {state === undefined ? null : (
-          <span id={markId} className="talk-mark">
-            <StateMark kind={state} />
-          </span>
-        )}
-      </span>
-      <span className="talk-name">{agent.label}</span>
-      <span className="muted talk-team">{t.talk.team(orgLabel === undefined ? agent.teamLabel : placeLabel(orgLabel, agent.teamLabel, true))}</span>
-      {unread === undefined ? null : (
-        <span className="talk-unread" title={t.desk.inbox.card.newReplies(unread)}>
-          <Icon name="chat" />
-          <i className="talk-dot" aria-hidden="true" />
-          <span aria-hidden="true">{unread > MOST_SHOWN_UNREAD ? `${fmt.integer(MOST_SHOWN_UNREAD)}+` : fmt.integer(unread)}</span>
-          <span className="sr-only">{t.desk.inbox.card.newReplies(unread)}</span>
-        </span>
-      )}
-      {agent.isAwaitingReply ? <span className="talk-awaiting">{t.talk.awaitingReply}</span> : null}
-      {agent.hit === undefined ? null : <span className="talk-hit">{agent.hit.text}</span>}
-      <span className="muted talk-last">{agent.hit !== undefined ? when(agent.hit) : agent.last === undefined ? t.talk.noConversation : when(agent.last)}</span>
+      <li className="talk-group" role="presentation">
+        <h2>
+          <Icon name={GROUP_ICONS[group.kind]} />
+          {t.talk.groups[group.kind]}
+        </h2>
+      </li>
+      {group.agents.map((agent) => (
+        <AgentRow key={`${agent.org}/${agent.team}/${agent.talkWith}`} agent={agent} orgLabel={markOf(agent)} way={wayOf?.(agent)} onChoose={onChoose} />
+      ))}
     </>
-  )
-  return (
-    <li className="talk-row">
-      {onChoose === undefined ? (
-        <Link className="talk-link" to="/talk/$org/$team/$talkWith" params={{ org: agent.org, team: agent.team, talkWith: agent.talkWith }} aria-label={t.talk.open(agent.label)} aria-describedby={state === undefined ? undefined : markId}>
-          {inner}
-        </Link>
-      ) : (
-        <button type="button" className="talk-link" onClick={() => onChoose(agent)} aria-label={t.talk.open(agent.label)} aria-describedby={state === undefined ? undefined : markId}>
-          {inner}
-        </button>
-      )}
-    </li>
   )
 }

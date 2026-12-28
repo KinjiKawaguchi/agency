@@ -6,6 +6,8 @@ import type { Me } from '@/api/clientApi'
 import type { ShownAgent } from '@/api/conversationAnswers'
 import { OrgFilter } from '@/shared/OrgFilter'
 import type { OrgChoice } from '@/shared/orgChoice'
+import { PlainButton } from '@/shared/ui/plain-button'
+import { PlainInput } from '@/shared/ui/plain-input'
 import { countsOf, teamChoices, type AgentFilter } from '../model/agentFilter'
 import { SEARCH_MOST_CHARACTERS } from '../model/useNodeSearch'
 import './conversationList.css'
@@ -80,47 +82,50 @@ export function TalkHead({ agents, shown, filter, onChange, isNodeSearch, unread
         </ul>
       </div>
       {isSearching ? (
-        <input
-          id={fieldId}
-          className="talk-search"
-          type="search"
-          autoFocus
-          aria-label={t.icons.words.search}
-          placeholder={isNodeSearch ? words.searchHintNode : words.searchHint}
-          {...(isNodeSearch ? { maxLength: SEARCH_MOST_CHARACTERS } : {})}
-          value={filter.query}
-          onChange={(event) => onChange({ ...filter, query: event.target.value })}
-        />
+        <div className="talk-seek">
+          <Icon name="search" />
+          <PlainInput
+            id={fieldId}
+            className="talk-search"
+            type="search"
+            autoFocus
+            aria-label={t.icons.words.search}
+            placeholder={isNodeSearch ? words.searchHintNode : words.searchHint}
+            {...(isNodeSearch ? { maxLength: SEARCH_MOST_CHARACTERS } : {})}
+            value={filter.query}
+            onChange={(event) => onChange({ ...filter, query: event.target.value })}
+          />
+        </div>
       ) : null}
       {isChoosing ? <OrgFilter orgs={orgs} chosen={orgChoice.chosen} label={words.orgs} onChoose={orgChoice.choose} /> : null}
       {isChoosing ? (
         <div className="talk-choices" role="group" aria-label={words.teams}>
           {choices.map((choice) => (
-            <button key={choice.key} className="talk-choice" type="button" aria-pressed={filter.teams.has(choice.key)} onClick={() => toggleTeam(choice.key)}>
+            <PlainButton key={choice.key} look="bare" className="talk-choice" aria-pressed={filter.teams.has(choice.key)} onClick={() => toggleTeam(choice.key)}>
               {choice.label}
-            </button>
+            </PlainButton>
           ))}
         </div>
       ) : null}
       {orgChips.length > 0 || chips.length > 0 || isQueryShown ? (
         <div className="talk-applied">
           {isQueryShown ? (
-            <button className="talk-chip" type="button" aria-label={words.removeQuery(filter.query.trim())} title={words.removeQuery(filter.query.trim())} onClick={() => onChange({ ...filter, query: '' })}>
+            <PlainButton look="bare" className="talk-chip" aria-label={words.removeQuery(filter.query.trim())} title={words.removeQuery(filter.query.trim())} onClick={() => onChange({ ...filter, query: '' })}>
               <span>{words.query(filter.query.trim())}</span>
               <Icon name="close" />
-            </button>
+            </PlainButton>
           ) : null}
           {orgChips.map((org) => (
-            <button key={org.id} className="talk-chip" type="button" aria-label={words.removeOrg(org.label)} title={words.removeOrg(org.label)} onClick={() => orgChoice.choose(orgChoice.chosen.filter((id) => id !== org.id))}>
+            <PlainButton key={org.id} look="bare" className="talk-chip" aria-label={words.removeOrg(org.label)} title={words.removeOrg(org.label)} onClick={() => orgChoice.choose(orgChoice.chosen.filter((id) => id !== org.id))}>
               <span>{org.label}</span>
               <Icon name="close" />
-            </button>
+            </PlainButton>
           ))}
           {chips.map((choice) => (
-            <button key={choice.key} className="talk-chip" type="button" aria-label={words.removeTeam(choice.label)} title={words.removeTeam(choice.label)} onClick={() => toggleTeam(choice.key)}>
+            <PlainButton key={choice.key} look="bare" className="talk-chip" aria-label={words.removeTeam(choice.label)} title={words.removeTeam(choice.label)} onClick={() => toggleTeam(choice.key)}>
               <span>{choice.label}</span>
               <Icon name="close" />
-            </button>
+            </PlainButton>
           ))}
         </div>
       ) : null}

@@ -129,6 +129,23 @@ describe('what the script every page loads holds', () => {
   })
 })
 
+describe('what the talk waits for before it is drawn', () => {
+  it.each(['pages/talk/ui/TalkPage.tsx', 'pages/talk/ui/OpenConversation.tsx', 'widgets/talk-window/ui/TalkWindow.tsx'])('is none of the packages that the common parts are built on: %s', (entry) => {
+    const loaded = [...firstLoad(join(SRC, entry))].filter((file) => /\.tsx?$/.test(file))
+    const packages = new Set(loaded.flatMap((file) => packagesOf(readFileSync(file, 'utf8'))))
+    expect([...packages].filter((name) => name.startsWith('@base-ui/') || ['cn', 'class-variance-authority'].includes(name))).toEqual([])
+    expect([...packages]).toContain('react')
+  })
+})
+
+describe('what the talk window holds', () => {
+  it('is no reading of the org’s chart, which the talk page alone does', () => {
+    const chart = join(SRC, 'api/lazyQueries/chart.ts')
+    expect([...firstLoad(join(SRC, 'widgets/talk-window/ui/TalkWindow.tsx'))]).not.toContain(chart)
+    expect([...firstLoad(join(SRC, 'pages/talk/ui/TalkPage.tsx'))]).toContain(chart)
+  })
+})
+
 describe('what the organization page waits for before it is drawn', () => {
   const loaded = [...firstLoad(join(SRC, 'pages/org-chart/ui/UnitsPage.tsx'))].map((file) => relative(SRC, file))
 

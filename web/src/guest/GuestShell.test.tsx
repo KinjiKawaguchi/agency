@@ -147,7 +147,7 @@ describe('before the node has said who the viewer is', () => {
     const { history } = renderApp({ node, client, path: '/talk', enrolled: true })
     await screen.findByRole('navigation', { name: 'Main menu' })
     expect(within(screen.getByRole('navigation', { name: 'Main menu' })).queryAllByRole('link')).toHaveLength(0)
-    expect(screen.queryByRole('heading', { level: 1, name: 'Agents you can talk to' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Talk' })).not.toBeInTheDocument()
     expect(history.location.pathname).toBe('/talk')
     release()
     await waitFor(() => expect(history.location.pathname).toBe('/desk'))
@@ -204,12 +204,12 @@ describe('before the node has said who the viewer is', () => {
       return node.handle(request)
     })
     renderApp({ node, client, path: '/talk', enrolled: true })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Agents you can talk to' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Talk' })).toBeInTheDocument()
     isDown = false
     // A read started again after a failure shows as pending with no error, but the page is not taken away for it.
     void currentQueryClient().refetchQueries({ queryKey: ['me'] })
     await waitFor(() => expect(currentQueryClient().isFetching({ queryKey: ['me'] })).toBe(1))
-    expect(screen.getByRole('heading', { level: 1, name: 'Agents you can talk to' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Talk' })).toBeInTheDocument()
     release()
     await waitFor(() => expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Inbox', 'Talk', 'Organization', 'Settings']))
   })

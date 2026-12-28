@@ -2,8 +2,8 @@ import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { pageScrollsSideways, resetNode, stickingOut, trackErrors, screenshot } from './helpers'
 
-// The list beside the open conversation in a real browser: wide, both panes; on a phone, one of them, with the way back to the list; and the space of the right pane is kept
-// while the list is read or cannot be.
+// The list in a real browser: alone on the page while nothing is open; then beside the open conversation on a wide screen, and on a phone the conversation alone, with the way
+// back to the list.
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [
@@ -38,8 +38,9 @@ for (const theme of ['light', 'dark'] as const) {
       await page.goto(`/talk?theme=${theme}`)
       await expect(page.getByRole('list', { name: 'Agents' })).toBeVisible()
       const isWide = viewport.width >= 720
-      if (isWide) await expect(page.getByText('Choose a conversation')).toBeVisible()
-      else await expect(page.getByText('Choose a conversation')).toBeHidden()
+      // The list has the page until a conversation is open.
+      await expect(page.locator('.talk-detail')).toHaveCount(0)
+      expect((await box(page, '.talk-list'))?.width ?? 0).toBeGreaterThan(viewport.width >= 720 ? 600 : 300)
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/talk-split-nothing-open-${theme}-${viewport.name}.png`, animations: 'disabled' })
 
@@ -47,6 +48,8 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByRole('heading', { level: 1, name: 'Lead' })).toBeVisible()
       if (isWide) {
         await expect(page.getByRole('list', { name: 'Agents' })).toBeVisible()
+        // It has moved to the side of the open one.
+        await expect.poll(async () => (await box(page, '.talk-list-pane'))?.width).toBe(340)
         await expect(page.getByRole('link', { name: 'Open the conversation with Lead' })).toHaveAttribute('aria-current', 'page')
       } else {
         await expect(page.getByRole('list', { name: 'Agents' })).toBeHidden()
@@ -56,7 +59,7 @@ for (const theme of ['light', 'dark'] as const) {
       await screenshot(page, { path: `${DIRECTORY}/talk-split-open-${theme}-${viewport.name}.png`, animations: 'disabled' })
     })
 
-    test(`says the list could not be read, in its own pane, with the right pane's space kept, in ${theme} at ${viewport.name} width`, async ({ page, request }) => {
+    test(`says the list could not be read, in its own place, in ${theme} at ${viewport.name} width`, async ({ page, request }) => {
       await resetNode(request, { chart: 'sample', conversations: true })
       await page.route('**/api/conversations', (route) => route.fulfill({ status: 400, json: { error: 'The node did not understand the read.' } }))
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
@@ -65,8 +68,6 @@ for (const theme of ['light', 'dark'] as const) {
       // A refusal that another try would not change is told at once; a node that is down is tried again for half a minute first, with the skeleton in the list's place.
       await expect(alert).toBeVisible()
       await expect(alert.getByRole('button', { name: 'Read again' })).toBeVisible()
-      await expect(page.getByText('Choose a conversation')).toBeHidden()
-      if (viewport.width >= 720) expect((await box(page, '.talk-detail'))?.width ?? 0).toBeGreaterThan(400)
       await screenshot(page, { path: `${DIRECTORY}/talk-split-unreadable-${theme}-${viewport.name}.png`, animations: 'disabled' })
     })
   }
@@ -89,7 +90,8 @@ test('keeps the open conversation when the window changes between wide and a pho
   await expect(page.getByRole('list', { name: 'Agents' })).toBeVisible()
   await expect(page.getByRole('heading', { level: 1, name: 'Lead' })).toBeHidden()
   await page.setViewportSize({ width: 1280, height: 800 })
-  await expect(page.getByText('Choose a conversation')).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Agents' })).toBeVisible()
+  await expect(page.locator('.talk-detail')).toHaveCount(0)
 })
 
 test('scrolls the list and the open conversation each by itself on a wide screen, with the search at the top of the list and the box at the foot of the conversation', async ({ page, request }) => {
