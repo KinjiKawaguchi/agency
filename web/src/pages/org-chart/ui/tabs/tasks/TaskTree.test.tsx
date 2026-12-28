@@ -8,6 +8,9 @@ import { readTickets, type OrgTicketsAnswer, type ShownTicket } from '@/api/tick
 import { PAGE } from './taskModel'
 import { TabProviders } from './TabProviders'
 import { TasksView } from './TasksView'
+import { loadTaskParts } from './parts'
+
+beforeAll(() => loadTaskParts())
 
 type ChartUnit = OrgChart['units'][number]
 const unit = (id: string, parent?: string, team = false): ChartUnit => ({ id, label: `Unit ${id}`, ...(parent === undefined ? {} : { parent }), ...(team ? { team: { node: 'https://alice.example' } } : {}), holds: { people: 0, agents: 0 } })
