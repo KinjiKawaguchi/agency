@@ -2,6 +2,7 @@ import '@/i18n/areas/pagePlaces'
 import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n'
 import { IconButton } from '@/icons/IconButton'
+import './drawer.css'
 
 export type DrawerTab = 'thread' | 'comments'
 
@@ -36,7 +37,7 @@ export function PageDrawer({ id, tab, onTab, onClose, threadCount, commentCount,
             </button>
           ))}
         </div>
-        <IconButton icon="close" className="page-icon is-quiet" label={words.close} onClick={onClose} />
+        <IconButton icon="close" className="request-icon is-quiet" label={words.close} onClick={onClose} />
       </div>
       <div id={`${id}-panel`} className="page-drawer-body" role="tabpanel" aria-labelledby={`${id}-${tab}`}>
         {children}

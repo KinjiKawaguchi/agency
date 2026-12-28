@@ -1,8 +1,11 @@
 import '@/i18n/areas/pagePlaces'
 import { useI18n } from '@/i18n'
 import { printable } from '@/shared/printable'
+import { PlainButton } from '@/shared/ui/plain-button'
+import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select'
 import type { Place } from '@/entities/explanation'
 import type { PageLinks } from './usePageLinks'
+import './placePicker.css'
 
 interface PlacePickerProps {
   links: PageLinks
@@ -25,22 +28,22 @@ export function PlacePicker({ links, place, onChange, id }: PlacePickerProps) {
       <label htmlFor={id}>{text.placeLabel}</label>
       <div className="inbox-place-row">
         {/* stand-in-ok(routing): the empty value is the option of the whole request, never a value that is shown */}
-        <select id={id} value={place?.id ?? ''} onChange={(event) => onChange(shown.find((one) => one.id === event.target.value))}>
-          <option value="">{text.wholeRequest}</option>
+        <NativeSelect id={id} value={place?.id ?? ''} onChange={(event) => onChange(shown.find((one) => one.id === event.target.value))}>
+          <NativeSelectOption value="">{text.wholeRequest}</NativeSelectOption>
           {shown.map((one) => (
-            <option key={one.id} value={one.id}>
+            <NativeSelectOption key={one.id} value={one.id}>
               {printable(one.heading)}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
         {!links.canPickInPage ? null : links.isPicking ? (
-          <button type="button" className="btn" onClick={links.stopPicking}>
+          <PlainButton look="outline" onClick={links.stopPicking}>
             {text.stopPicking}
-          </button>
+          </PlainButton>
         ) : (
-          <button type="button" className="btn" onClick={links.pick}>
+          <PlainButton look="outline" onClick={links.pick}>
             {text.pick}
-          </button>
+          </PlainButton>
         )}
       </div>
       {links.isPicking ? (

@@ -5,8 +5,6 @@ export const pagePlaces: Messages['pagePlaces'] = {
   tools: 'スレッド、ページへのコメント、決める',
   openDrawer: (messages, comments) => `スレッド（${messages}）とページへのコメント（${comments}）`,
   drawer: 'スレッドとページへのコメント',
-  decideMenu: '決める',
-  replyMenu: '返信する',
   pin: (number, heading) => `コメント ${number}: ${heading}`,
   commentLabel: 'コメント',
   commentAbout: (heading) => `「${heading}」について`,

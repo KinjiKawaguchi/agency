@@ -18,7 +18,8 @@ import { FakeRecognition, installRecognition } from '@/test/fakeRecognition'
 import { teamOf } from '@/test/views'
 import { EMPTY_DRAFT, type Draft, DraftStorageProvider, type DraftStorage } from '@/entities/draft'
 import { openItems, type DeskItem } from '@/entities/request'
-import { actionsOf, DecideBox } from './DecideBox'
+import { actionsOf } from './actions'
+import { DecideBox } from './DecideBox'
 
 type Props = Parameters<typeof DecideBox>[0]
 type Shown = Omit<Props, 'draft' | 'onChange' | 'onSend' | 'signing'> & { signing?: SigningState; start?: Draft; storage?: DraftStorage }
@@ -203,7 +204,7 @@ describe('a device that cannot sign', () => {
     const status = document.querySelector('.doc-cannot-sign') as HTMLElement
     expect(status).toHaveTextContent('This device is not added in')
     const link = within(status).getByRole('link', { name: 'Add this device' })
-    expect(link).toHaveClass('btn', 'primary')
+    expect(link).toHaveClass('bg-primary')
     expect(link.getAttribute('href')).toMatch(/^\/settings\?item=browsers#/)
   })
 })

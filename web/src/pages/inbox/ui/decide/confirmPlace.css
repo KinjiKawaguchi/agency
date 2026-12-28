@@ -1,0 +1,27 @@
+/* Where the confirmation will stand: in the middle of the window, over the request it is about. The list beside it can still be pressed, which ends the question. */
+.confirm-place {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-sheet);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  align-items: center;
+  width: min(360px, calc(100vw - 2 * var(--space-16)));
+  height: fit-content;
+  margin: auto;
+  padding: var(--space-16);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+}
+
+.confirm-place p {
+  margin: 0;
+}
+
+.confirm-place > [data-slot='button'] {
+  height: var(--height-normal);
+  padding-inline: var(--space-16);
+}

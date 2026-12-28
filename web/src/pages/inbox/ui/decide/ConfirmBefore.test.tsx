@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ja } from '@/i18n/ja'
 import { renderApp } from '@/test/render'
@@ -9,7 +9,7 @@ beforeAll(() => warmInbox())
 const PROPOSAL = 'Add a second frontend agent'
 const QUESTION = 'Which database should the app use in production?'
 
-const dialog = () => screen.findByRole('dialog', { name: 'Send this?' })
+const dialog = () => screen.findByRole('alertdialog', { name: 'Send this?' })
 
 describe('the confirmation before deciding', () => {
   it('says back what is about to be signed, and sends it only when it is confirmed', async () => {
@@ -23,12 +23,15 @@ describe('the confirmation before deciding', () => {
     expect(sheet).toHaveTextContent('App')
     expect(sheet).toHaveTextContent('You chose “Approve”.')
     expect(sheet).toHaveTextContent('Note: Start next week.')
-    expect(sheet).toHaveTextContent('It cannot be taken back once signed.')
+    // What is signed, where, and that it is final stand in sight.
+    expect(within(sheet).getByText(/^It is signed in this browser, then sent to the team’s node\. It cannot be taken back once signed\./).closest('[data-slot="info-content"]')).toBeNull()
     expect(node.decisions()).toHaveLength(0)
+    // Red is for what takes something away.
+    expect(within(sheet).getByRole('button', { name: 'Sign and send' })).not.toHaveClass('bg-destructive')
     await user.click(within(sheet).getByRole('button', { name: 'Sign and send' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(node.decisions()[0]).toMatchObject({ choice: 'approve', text: 'Start next week.' })
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
   it('keeps what it says back when a number key is pressed under it, the chosen option’s number too', async () => {
@@ -50,7 +53,8 @@ describe('the confirmation before deciding', () => {
     renderApp({ confirmBefore: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
-    expect(within(await dialog()).getByRole('button', { name: 'Sign and send' })).toHaveFocus()
+    const send = within(await dialog()).getByRole('button', { name: 'Sign and send' })
+    await waitFor(() => expect(send).toHaveFocus())
   })
 
   it('sends nothing when it is cancelled, by its button or by Escape, and keeps what was picked and written', async () => {
@@ -60,14 +64,27 @@ describe('the confirmation before deciding', () => {
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Wait.')
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     await user.click(within(await dialog()).getByRole('button', { name: 'Cancel' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     await dialog()
     await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(node.decisions()).toHaveLength(0)
     expect(screen.getByRole('checkbox', { name: /Approve/ })).toBeChecked()
     expect(screen.getByRole('textbox', { name: /^Comment/ })).toHaveValue('Wait.')
+  })
+
+  it('is left by a press outside it, which sends nothing, and not by a press inside it', async () => {
+    const user = userEvent.setup()
+    const { node } = renderApp({ confirmBefore: true })
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
+    fireEvent.mouseDown(within(await dialog()).getByText('You chose “Approve”.'))
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    fireEvent.mouseDown(document.body)
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(node.decisions()).toHaveLength(0)
+    expect(screen.getByRole('checkbox', { name: /Approve/ })).toBeChecked()
   })
 
   it('is asked each time until it is turned off, and "do not ask again" turns it off for the next decision', async () => {
@@ -90,7 +107,7 @@ describe('the confirmation before deciding', () => {
     await user.type(await screen.findByRole('textbox', { name: /^Your answer/ }), 'Drop it.')
     await user.click(screen.getByRole('button', { name: 'Decide' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(3))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
   it('has a comment sent at once, as it decides nothing', async () => {
@@ -99,7 +116,7 @@ describe('the confirmation before deciding', () => {
     await user.type(await screen.findByRole('textbox', { name: /^Comment/ }), 'A question first.')
     await user.click(screen.getByRole('button', { name: 'Send a comment' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
   it('says only a comment is sent when a question is replied to with words alone', async () => {
