@@ -9,6 +9,11 @@ struct HeldApprovalSheet: View {
 
     var body: some View {
         ScrollView { content }
+            // A Mac sheet takes its size from what it holds, and a scrolled column of text says none of its own.
+            #if os(macOS)
+            .frame(width: 420)
+            .frame(minHeight: 420)
+            #endif
             .presentationDetents([.medium, .large])
             .roundSheet()
     }
