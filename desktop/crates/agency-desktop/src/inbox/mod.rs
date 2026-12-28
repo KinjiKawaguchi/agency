@@ -1,6 +1,8 @@
 //! The production inbox list. The view holds the app-owned state, the words and the retained search input;
 //! the read runs on the background executor and is applied to the current state, never to a captured one.
 mod body;
+#[cfg(feature = "capture-fixtures")]
+mod capture;
 #[cfg(test)]
 mod column_tests;
 pub(crate) mod confirm;
@@ -12,6 +14,9 @@ pub(crate) use item::WIDE as WIDE_VIEWPORT;
 #[cfg(test)]
 pub(crate) mod decide_tests;
 mod element_ids;
+mod ended;
+#[cfg(test)]
+mod ended_tests;
 mod explanation;
 #[cfg(test)]
 mod explanation_tests;
@@ -74,6 +79,8 @@ struct Opened {
     is_unfolded: bool,
     is_document_open: bool,
     is_copied: bool,
+    /// Whether the reason of a decision that cannot be sent again is open.
+    is_why_open: bool,
 }
 
 fn system_millis() -> i64 {
@@ -99,9 +106,9 @@ pub struct InboxView {
     signing: Signing,
     /// The orgs that `signing` signs for.
     signs_for: SignsFor,
-    /// The node's list that said the key of `signing` is added: a kept decision that another key signed goes again only to an
-    /// org that lists that key there. It lists nothing where no list was read.
-    listed: Listing,
+    /// The node's list, read for the key of `signing`: a kept decision that another key signed goes again only to an org that lists
+    /// that key there. None before one is read.
+    listed: Option<Listing>,
     /// Where the signed envelopes with no final answer are kept between runs.
     kept_store: Arc<dyn KeptStore>,
     /// What is laid over the page, if anything.
@@ -169,7 +176,7 @@ impl InboxView {
             decisions: Decisions::default(),
             signing: Signing::Unavailable,
             signs_for: SignsFor::default(),
-            listed: Listing::default(),
+            listed: None,
             sheet: None,
             confirmation: Confirmation::Ask,
             preferences: Arc::new(preferences::InMemory::default()),
@@ -364,6 +371,7 @@ impl InboxView {
         self.inbox = inbox;
         let read = self.read.clone();
         let store = self.kept_store.clone();
+        let given_up = self.decisions.given_up().to_vec();
         let now = (self.clock)();
         let answer = cx.background_executor().spawn(async move {
             let result = read();
@@ -372,6 +380,7 @@ impl InboxView {
                 .ok()
                 .and_then(|snapshot| snapshot.decisions().as_ref().ok());
             let waiting = unsettled(store.as_ref(), log, now);
+            ended::forget_again(store.as_ref(), &waiting, &given_up);
             (result, waiting)
         });
         self.task = Some(cx.spawn(async move |this, cx| {

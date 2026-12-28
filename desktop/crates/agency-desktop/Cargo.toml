@@ -39,9 +39,9 @@ desktop-cng = { path = "../desktop-cng", optional = true }
 libc = "=0.2.189"
 
 [features]
-# The build of hosted captures only: a flag that gives the app a throwaway key, for a disposable node to refuse. The
-# builds that ship never turn it on, and then the flag is not in the program at all.
-capture-fixtures = ["dep:base64", "dep:p256", "desktop-client/capture-fixtures"]
+# The build of hosted captures only: a flag that gives the app a throwaway key, for a disposable node to refuse, and one that
+# shows what ended from samples. The builds that ship never turn it on, and then neither flag is in the program at all.
+capture-fixtures = ["dep:base64", "dep:p256", "desktop-client/capture-fixtures", "desktop-decide/capture-fixtures"]
 # The page where the app asks to be added, with its key in the Windows platform provider. The app signs only with a provider
 # whose qualification on the machine is recorded (docs/desktop-signing.md), and none is yet: no release turns this on, and a
 # build without it says it cannot sign on every machine.
