@@ -3,7 +3,6 @@ import type { Messages } from '../en'
 
 export const history: Messages['history'] = {
   org: '組織',
-  noOrgs: 'どの組織にも入っていません。',
   loading: 'ノードに問い合わせています…',
   unavailable: 'このノードは、組織の変更履歴をまだ返しません。',
   empty: 'このノードは、この組織の変更を保管していません。',
