@@ -159,6 +159,18 @@ struct TimelinesStoreTests {
         #expect(store.reading(of: app) == .complete(answer(agents: ["builder", "reviewer"])))
     }
 
+    @Test("an answer does not stay once the node refuses to show it (403)")
+    func refusedAfterAnswer() async {
+        source.queue(.success(answer()), .failure(NodeError.http(status: 403, message: "no")))
+        let store = TimelinesStore(source: source)
+        await store.refresh(app)
+        await store.refresh(app)
+        guard case .some(.unreadable) = store.reading(of: app) else {
+            Issue.record("not unreadable: \(String(describing: store.reading(of: app)))")
+            return
+        }
+    }
+
     @Test("an answer about another team is not this team's")
     func otherTeam() async {
         source.queue(.success(answer(team: "web")))

@@ -73,6 +73,9 @@ public final class TimelinesStore {
             readings[team] = .complete(answer)
         } catch where DeskStore.isCancelled(error) {
             // A read that was cancelled says nothing: what was there stays.
+        } catch NodeError.http(let status, let message) where status == 403 {
+            // The node no longer shows this team's to this person: what was read before is not to stay.
+            readings[team] = .unreadable(failures: [ReadFailure(why: DeskStore.reason(NodeError.http(status: status, message: message)))])
         } catch {
             let why = DeskStore.reason(error)
             if let held = readings[team]?.whole {
