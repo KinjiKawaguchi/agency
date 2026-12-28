@@ -1,4 +1,4 @@
-import type { WebPushControl } from '@/pwa/useWebPush'
+import type { WebPushControl } from '@/shared/web-push'
 import type { PageRow, RowContext } from '@/widgets/page-rows'
 
 /** What a page of the settings may need: also Web Push in this browser, read once for the pages that show it and the cards that speak of it. */

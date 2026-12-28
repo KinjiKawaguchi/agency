@@ -1,4 +1,4 @@
-import type { PushEvent, PushFailure, PushSubscription as NodeSubscription, PushSubscriptionInput } from '../api/clientApi'
+import type { PushEvent, PushFailure, PushSubscription as NodeSubscription, PushSubscriptionInput } from '@/api/clientApi'
 
 /** What the browser has for Web Push. A page opened over plain http, with no worker, or on an iPhone or iPad has none that the app offers. */
 export interface BrowserSupport {

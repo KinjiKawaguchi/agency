@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError } from '../api/client'
-import type { ApiClient } from '../api/client'
+import { ApiError } from '@/api/client'
+import type { ApiClient } from '@/api/client'
 import { type BrowserSupport, type NodeTakes, type PushDelivery, browserLabel, deliveryOf, isMadeWith, isWebPushOffered, keyBytes, pushCompany, subscriptionInput } from './webPush'
 
 /** What failed: reading where it stands, turning it on, or turning it off (the notices then go on). */

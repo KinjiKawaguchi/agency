@@ -1,5 +1,4 @@
-import type { WebPushBrowser } from '../pwa/useWebPush'
-import { keyBytes } from '../pwa/webPush'
+import { keyBytes, type WebPushBrowser } from '../shared/web-push'
 import { MOCK_VAPID_KEY } from '../mock/webPush'
 
 /** A subscription as the browser holds it: its endpoint, the key it was made with, and what it can say of itself. */

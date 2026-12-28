@@ -5,7 +5,7 @@ import { askForInbox } from './app/inboxAhead'
 import { startOfApp } from './app/readAhead'
 import { fetchPageIcons } from './icons/pageIcons'
 import { stylesheetsAgain } from './app/stylesheetsAgain'
-import { registerServiceWorker } from './pwa/register'
+import { registerServiceWorker } from './app/pwa/register'
 import './theme/tokens.css'
 import './theme/base.css'
 

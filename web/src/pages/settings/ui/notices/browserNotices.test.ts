@@ -1,4 +1,4 @@
-import type { WebPushState } from '@/pwa/useWebPush'
+import type { WebPushState } from '@/shared/web-push'
 import { browserNotices } from './browserNotices'
 
 const on = (delivery: Extract<WebPushState, { kind: 'on' }>['delivery'] = { kind: 'unknown' }): Extract<WebPushState, { kind: 'on' }> => ({ kind: 'on', id: 'one', delivery })

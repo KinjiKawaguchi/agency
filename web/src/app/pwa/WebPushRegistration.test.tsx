@@ -1,9 +1,9 @@
 import { screen, waitFor } from '@testing-library/react'
-import { createApiClient } from '../api/client'
-import { installFakeNotification, type FakeNotifications } from '../test/fakeNotification'
-import { fakePushBrowser } from '../test/fakePushBrowser'
-import { renderApp } from '../test/render'
-import { createTestNode } from '../test/testDevice'
+import { createApiClient } from '../../api/client'
+import { installFakeNotification, type FakeNotifications } from '../../test/fakeNotification'
+import { fakePushBrowser } from '../../test/fakePushBrowser'
+import { renderApp } from '../../test/render'
+import { createTestNode } from '../../test/testDevice'
 
 describe('a subscription the browser holds, wherever the viewer is', () => {
   let fake: FakeNotifications
