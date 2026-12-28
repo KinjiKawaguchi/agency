@@ -1,5 +1,5 @@
 /* The entries of a conversation. The owner's own messages alone are in a bubble, at the right; a reply is plain text over the width. */
-.talk-fold { display: flex; justify-content: center; gap: var(--space-12); }
+.talk-fold { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-4) var(--space-12); }
 .talk-thread { list-style: none; margin: auto auto 0; padding: 0; }
 .talk-item { position: relative; padding-top: var(--space-4); }
 .talk-item.is-mine + .talk-item.is-agent, .talk-item.is-agent + .talk-item.is-mine { padding-top: var(--space-16); }
