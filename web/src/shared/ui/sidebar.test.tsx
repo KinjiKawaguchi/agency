@@ -10,6 +10,8 @@ let asked: number
 let shift: number
 let stood: string[]
 let last: number
+// The theme's classes are not read here, and a list without them counts as a row: the side menu's direction is said by itself.
+let direction: HTMLStyleElement
 
 const frame = (): void =>
   act(() => {
@@ -24,6 +26,9 @@ beforeEach(() => {
   shift = 0
   stood = []
   last = 0
+  direction = document.createElement('style')
+  direction.textContent = '[data-slot=sidebar-menu] { flex-direction: column; }'
+  document.head.append(direction)
   vi.stubGlobal('requestAnimationFrame', (work: () => void) => {
     last += 1
     frames.set(last, work)
@@ -38,6 +43,7 @@ beforeEach(() => {
   })
 })
 afterEach(() => {
+  direction.remove()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })

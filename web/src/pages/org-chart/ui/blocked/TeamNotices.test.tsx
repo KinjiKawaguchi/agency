@@ -84,7 +84,7 @@ describe('what is said of the teams that could not be read as they are', () => {
 
   it('says it in Japanese', async () => {
     show([failed('web', 'Web')], 'ja')
-    expect(await screen.findByRole('status')).toHaveTextContent('次のチームを読めませんでした。止まっている仕事はここにありません: Web.')
+    expect(await screen.findByRole('status')).toHaveTextContent('次のチームを読めませんでした。止まっている仕事はここにありません: Web。')
     expect(screen.getByRole('button', { name: 'もう一度読み込む' })).toBeInTheDocument()
   })
 })
