@@ -12,10 +12,12 @@ export function onPageDrawings(one: () => void): () => void {
 }
 
 /**
- * Asks for the drawings that only the pages use, once however many ask. The app asks for them as it starts, beside the first page's own files, and a page is drawn once they are here
- * (shared/lib/lazyPage.tsx), so that no button of it stands without its picture.
+ * Asks for the drawings that only the pages use, once however many ask. The app asks for them as it starts, beside the first page's own files, and no page waits for them
+ * (shared/lib/lazyPage.tsx): an icon keeps its box from the start, so nothing moves when its picture comes. A request that drops is made once more at once; where both fail,
+ * the next page that is opened asks again.
  */
 export const fetchPageIcons = loadOnce(async () => {
-  drawings = (await import('./pageDrawings')).drawings
+  const file = () => import('./pageDrawings')
+  drawings = (await file().catch(file)).drawings
   for (const one of told) one()
 })
