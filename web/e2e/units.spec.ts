@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { pageScrollsSideways, resetNode } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode } from './helpers'
 
 // The org screen's tree of units: the layout that jsdom cannot see. A branch 14 levels deep, then the shallower rows after it, and enough rows after those to scroll the deep branch up under the stack.
 
@@ -66,14 +66,152 @@ test('a unit chosen from the stack on top comes to rest below the stack, not beh
 })
 
 for (const [name, width] of [['wide', 1280], ['narrow', 390]] as const) {
-  test(`a row of a person or agent in the tree carries no role or affiliation tag, ${name}`, async ({ page, request }) => {
+  test(`a row of a person or agent in the tree says who answers for a unit, and stays in the tree, ${name}`, async ({ page, request }) => {
     await resetNode(request, { chart: 'sample' })
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/org')
     await expect(page.getByRole('group', { name: 'Tree of units' })).toBeVisible()
     await expect(page.locator('[data-person]').first()).toBeVisible()
     expect(await page.locator('[data-person]').count()).toBeGreaterThan(3)
-    await expect(page.locator('.unit-tag')).toHaveCount(0)
-    await expect(page.locator('[data-person]').filter({ hasText: /Head|Also here/ })).toHaveCount(0)
+    await expect(page.locator('[data-person="app-lead"] .unit-badge')).toHaveText('Head')
+    await expect(page.locator('[data-unit="web"][data-person="dev-lead"] .unit-badge')).toHaveText('Also')
+    expect(await pageScrollsSideways(page)).toBe(false)
   })
 }
+
+test('the tree takes the whole window and gives it back at Escape, and keeps its place while the page has it', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample' })
+  await page.setViewportSize({ width: 1280, height: 420 })
+  await page.goto('/org/acme/dev')
+  const tree = page.locator('.unit-tree')
+  const menu = page.locator('[data-slot="sidebar"]')
+  await expect(tree).toBeVisible()
+  await tree.evaluate((node) => node.scrollTo({ top: 60 }))
+  const place = await tree.evaluate((node) => node.scrollTop)
+  expect(place).toBeGreaterThan(0)
+
+  await page.getByRole('button', { name: 'Show this page in full screen' }).click()
+  await expect(menu).toBeHidden()
+  await expect(tree).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeVisible()
+  await expect(tree).toBeVisible()
+  expect(await tree.evaluate((node) => node.scrollTop)).toBe(place)
+
+  await page.getByRole('button', { name: 'Show the org chart in full screen' }).click()
+  await expect(menu).toBeHidden()
+  await expect(page.locator('.units-detail')).toBeHidden()
+  expect(await pageScrollsSideways(page)).toBe(false)
+  // What is opened from the tree is seen: the tree gives the window back.
+  await page.locator('[data-person="carol"] .unit-person-name').click()
+  await expect(page.getByRole('heading', { level: 2, name: 'Carol' })).toBeVisible()
+  await expect(menu).toBeVisible()
+})
+
+test('Escape gives the window back while the talk window is docked beside the page, and the talk window takes only its own', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', conversations: true })
+  await enrolBrowser(page, request)
+  await page.addInitScript(() => window.localStorage.setItem('agency.talk.window.alice', JSON.stringify({ layout: 'docked', presence: 'open', place: { org: 'acme', team: 'app', talkWith: 'lead' }, position: null })))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/org/acme/app')
+  const talk = page.locator('.tw-window.is-docked')
+  const menu = page.locator('[data-slot="sidebar"]')
+  await expect(talk).toBeVisible()
+  await page.getByRole('button', { name: 'Show this page in full screen' }).click()
+  await expect(menu).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeVisible()
+  await expect(talk).toBeVisible()
+
+  await page.getByRole('button', { name: 'Show this page in full screen' }).click()
+  await expect(menu).toBeHidden()
+  await talk.focus()
+  await page.keyboard.press('Escape')
+  await expect(talk).toHaveCount(0)
+  await expect(menu).toBeHidden()
+})
+
+test('the name of the home node stays over what has the whole window', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', homeNodes: true })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/org/acme/app')
+  const node = page.locator('.node-chip')
+  await expect(node).toBeVisible()
+  for (const [name, shown] of [['Show this page in full screen', '.unit-head'], ['Show the org chart in full screen', '.unit-tree']] as const) {
+    await page.getByRole('button', { name }).click()
+    await expect(page.locator('[data-slot="sidebar"]')).toBeHidden()
+    await expect(node).toBeInViewport({ ratio: 1 })
+    await expect(async () => {
+      const above = (await node.boundingBox())!
+      const below = (await page.locator(shown).boundingBox())!
+      expect(below.y).toBeGreaterThanOrEqual(above.y + above.height)
+      expect(below.y).toBeLessThan(800)
+    }).toPass()
+    // The tree scrolls by itself: the window does not, which would carry the name out of sight.
+    if (shown === '.unit-tree') expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0)
+    await page.getByRole('button', { name: 'Leave full screen' }).click()
+    await expect(page.locator('[data-slot="sidebar"]')).toBeVisible()
+  }
+})
+
+test('Escape closes the place of the line before it gives the window back', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample' })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/org/acme/app')
+  await page.getByRole('button', { name: 'Show this page in full screen' }).click()
+  await expect(page.locator('[data-slot="sidebar"]')).toBeHidden()
+  await page.locator('.unit-head .place-line').hover()
+  const place = page.getByRole('dialog', { name: 'Where App is in the org' })
+  await expect(place).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(place).toBeHidden()
+  await expect(page.locator('[data-slot="sidebar"]')).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-slot="sidebar"]')).toBeVisible()
+})
+
+test('the line that names a place shows it in the org, and Escape closes it', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample' })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/org/acme/app')
+  await page.locator('.unit-head .place-line').hover()
+  const place = page.getByRole('dialog', { name: 'Where App is in the org' })
+  await expect(place.getByRole('listitem')).toHaveText(['Acme', 'Product', 'Development', 'App'])
+  await page.keyboard.press('Escape')
+  await expect(place).toBeHidden()
+})
+
+/** The names on the place line that are cut, and whether the marks between them are all seen. */
+const placeLine = (page: Page) =>
+  page.locator('.unit-head .place-line').evaluate((line) => ({
+    cut: [...line.querySelectorAll('.place-name, .place-end')].filter((name) => name.scrollWidth > name.clientWidth).map((name) => name.textContent),
+    marks: [...line.querySelectorAll('.place-mark')].filter((mark) => mark.getBoundingClientRect().width > 0).length,
+  }))
+
+for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+  for (const [what, path] of [['a unit', '/org/acme/app'], ['a seat', '/org/acme/app?seat=frank']] as const) {
+    test(`the line under the name of ${what} has the units above it in full, with the marks between them, at ${size.width} px`, async ({ page, request }) => {
+      await resetNode(request, { chart: 'sample' })
+      await page.setViewportSize(size)
+      await page.goto(path)
+      await expect(page.locator('.unit-head .place-line')).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      const { cut, marks } = await placeLine(page)
+      expect(cut).toEqual([])
+      expect(marks).toBeGreaterThan(0)
+      expect(await pageScrollsSideways(page)).toBe(false)
+    })
+  }
+}
+
+test('where the row has no room the names above are cut and the marks between them stay', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample' })
+  const long = (id: string, parent?: string) => ({ ...unit(id, parent), label: `A unit with a rather long name ${id}` })
+  await page.route(/\/api\/orgs\/[^/]+\/chart$/, (route) => route.fulfill({ json: { ...DEEP, units: [long('a'), long('b', 'a'), long('c', 'b')] } }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/org/acme/c')
+  await expect(page.locator('.unit-head .place-line')).toBeVisible()
+  const { cut, marks } = await placeLine(page)
+  expect(cut).toContain('A unit with a rather long name a')
+  expect(marks).toBe(1)
+})

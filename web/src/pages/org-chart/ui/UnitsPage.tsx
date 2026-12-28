@@ -5,23 +5,31 @@ import { useApi } from '@/api/context'
 import { aboutQuery, meQuery } from '@/api/queries'
 import { orgChartQuery } from '@/api/lazyQueries/chart'
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
 import { OrgFilter } from '@/shared/OrgFilter'
 import { useOrgChoice } from '@/shared/orgChoice'
+import { lazyPage } from '@/shared/lib/lazyPage'
 import { Region } from '@/shared/Region'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { Sidebar, SIDEBARS, useSidebar } from '@/shared/sidebar'
+import { useWhole, WholeButton } from '@/shared/whole'
 import { SeatCircle } from './SeatCircle'
 import { INDENT } from '../model/unitModel'
 import { showsConvergence } from './convergence/access'
 import { OrgConvergence } from './convergence/OrgConvergence'
-import { PersonPage } from './person/PersonPage'
+import { PersonPageShape } from './person/PersonPageShape'
 import { UnitPage, type AskedTask } from './UnitPage'
 import { useMarkedUnits } from './plugins/useUnitPlugins'
 import { UnitTree } from './tree/UnitTree'
 import { tabOf, type UnitTab } from '../model/unitTabs'
 import { useAgentStates } from '../model/useAgentStates'
 import './units.css'
+import './chartWhole.css'
 import '@/i18n/areas/orgUnits'
+
+/** The page of a member, and that of a seat, are read only once one is opened, so their files come then. */
+const PersonPage = lazyPage(() => import('./person/PersonPage').then((module) => ({ default: module.PersonPage })), PersonPageShape)
+const SeatPage = lazyPage(() => import('./SeatPage').then((module) => ({ default: module.SeatPage })))
 
 /** A search parameter of the address that is text, or nothing: the address is the viewer's to write, so what is not text, or is empty, names nothing. */
 const textOf = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
@@ -37,6 +45,8 @@ interface Props {
   assignee?: unknown
   /** The member whose page is open, if the address names one. */
   person?: unknown
+  /** The seat whose page is open, if the address names one. */
+  seat?: unknown
   /** The task the tasks tab opens with (`?task=`), the member who holds it and whose page asked for it (`?heldBy=`) and the unit that page was opened from (`?via=`). */
   task?: unknown
   heldBy?: unknown
@@ -74,21 +84,25 @@ function SeatCount({ seats }: { seats: OrgChart['seats'] }) {
   )
 }
 
+/** What is open beside the trees, of the org the address names. */
+interface Open {
+  unit: string | undefined
+  person: string | undefined
+  seat: string | undefined
+}
+
 /** The tree of one org: how many units and participants it has, and the tree. An org with no unit says so where its tree would be. */
-function OrgTree({ org, selected, person, tab }: { org: string; selected: string | undefined; person: string | undefined; tab: UnitTab }) {
+function OrgTree({ org, open, tab, onOpened }: { org: string; open: Open | undefined; tab: UnitTab; onOpened: () => void }) {
   const { t } = useI18n()
   const api = useApi()
   const navigate = useNavigate()
   const { data: chart } = useSuspenseQuery(orgChartQuery(api, org))
   const agentStates = useAgentStates(org)
   const marked = useMarkedUnits(org)
-  if (chart.units.length === 0) {
-    return (
-      <div className="empty">
-        <strong>{t.orgUnits.empty.title}</strong>
-        <p className="muted">{t.orgUnits.empty.text}</p>
-      </div>
-    )
+  if (chart.units.length === 0) return <NoUnits />
+  const show = (unit: string | undefined, page: { person?: string; seat?: string }): void => {
+    void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit }, search: { tab, ...page } })
+    onOpened()
   }
   return (
     <>
@@ -96,22 +110,51 @@ function OrgTree({ org, selected, person, tab }: { org: string; selected: string
         {t.orgUnits.count(chart.units.length, chart.members.length)}
         <SeatCount seats={chart.seats} />
       </p>
-      <UnitTree org={org} chart={chart} agentStates={agentStates} marked={marked} selected={selected} openedPerson={person} onSelect={(next) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: next }, search: { tab } })} onOpenPerson={(member, from) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: from }, search: { tab, person: member } })} />
+      <UnitTree
+        org={org}
+        chart={chart}
+        agentStates={agentStates}
+        marked={marked}
+        selected={open?.unit}
+        openedPerson={open?.person}
+        openedSeat={open?.seat}
+        onSelect={(unit) => show(unit, {})}
+        onOpenPerson={(person, from) => show(from, { person })}
+        onOpenSeat={(seat, from) => show(from, { seat })}
+      />
     </>
   )
 }
 
-/** The page on the right: the person or the unit that is open, of the org the address names. */
-function OpenPage({ org, unit, tab, person, assignee, asked }: { org: string; unit: string | undefined; tab: UnitTab; person: string | undefined; assignee: string | undefined; asked: AskedTask }) {
+/** The page on the right: the person, the seat or the unit that is open, of the org the address names. */
+function OpenPage({ org, open: { unit, person, seat }, tab, assignee, asked }: { org: string; open: Open; tab: UnitTab; assignee: string | undefined; asked: AskedTask }) {
   const api = useApi()
   const { data: chart } = useSuspenseQuery(orgChartQuery(api, org))
   if (person !== undefined) return <PersonPage org={org} chart={chart} unit={unit} member={person} />
+  if (seat !== undefined) return <SeatPage org={org} chart={chart} unit={unit} seat={seat} />
   return unit === undefined ? <ChooseUnit /> : <UnitPage org={org} chart={chart} unit={unit} tab={tab} assignee={assignee} asked={asked} />
 }
 
 function ChooseUnit() {
   const { t } = useI18n()
-  return <p className="muted units-choose">{t.orgUnits.page.choose}</p>
+  return (
+    <div className="units-choose empty">
+      <Icon name="org" />
+      <p className="muted">{t.orgUnits.page.choose}</p>
+    </div>
+  )
+}
+
+/** What stands in the place of the tree of an org that has no unit. */
+function NoUnits() {
+  const { t } = useI18n()
+  return (
+    <div className="empty">
+      <Icon name="org" />
+      <strong>{t.orgUnits.empty.title}</strong>
+      <p className="muted">{t.orgUnits.empty.text}</p>
+    </div>
+  )
 }
 
 interface ForestProps {
@@ -119,32 +162,37 @@ interface ForestProps {
   orgs: Me['orgs']
   /** Whether each tree has its org's name above it: an account of one org has nothing to tell its org from. */
   isNamed: boolean
-  /** The org the address names, whose unit or person is open. */
-  open: string | undefined
-  unit: string | undefined
+  /** The org the address names, whose unit, person or seat is open. */
+  named: string | undefined
+  open: Open
   tab: UnitTab
-  person: string | undefined
   assignee: string | undefined
   asked: AskedTask
   /** Whether each tree has the versions of its org's definition under it: the node's owner's, on a node that serves them. */
   hasConvergence: boolean
 }
 
+/** Beside the page, the tree stays as it is when something is opened from it. */
+const stay = (): void => undefined
+
 /** One tree for each org shown, one under the other, each under its org's name; beside them, the page of the unit that is open (agency#2716). */
-function Forest({ orgs, isNamed, open, unit, tab, person, assignee, asked, hasConvergence }: ForestProps) {
+function Forest({ orgs, isNamed, named, open, tab, assignee, asked, hasConvergence }: ForestProps) {
   const { t } = useI18n()
-  const isOpen = unit !== undefined || person !== undefined
+  const isOpen = open.unit !== undefined || open.person !== undefined || open.seat !== undefined
+  const { whole, toggle, leave } = useWhole(isOpen)
+  const words = t.orgUnits.whole
   const sidebar = useSidebar(SIDEBARS.units)
   // Wide, the list and the page are side by side; on a phone one is shown at a time, the page once a unit is open.
   return (
     <div className="units-split" data-open={isOpen ? '' : undefined}>
       <Sidebar sidebar={sidebar} id="units-list">
         <div className="units-list">
+          <WholeButton className="units-whole" isWhole={whole === 'list'} words={{ enter: words.chart, leave: words.leave }} onToggle={() => toggle('list')} />
           {orgs.map((one) => (
             <section key={one.id} className="units-of-org" aria-label={isNamed ? one.label : undefined}>
               {isNamed ? <h2 className="units-org-name">{one.label}</h2> : null}
               <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
-                <OrgTree org={one.id} selected={open === one.id ? unit : undefined} person={open === one.id ? person : undefined} tab={tab} />
+                <OrgTree org={one.id} open={named === one.id ? open : undefined} tab={tab} onOpened={whole === 'list' ? leave : stay} />
               </Region>
               {hasConvergence ? <OrgConvergence org={one.id} /> : null}
             </section>
@@ -152,12 +200,15 @@ function Forest({ orgs, isNamed, open, unit, tab, person, assignee, asked, hasCo
         </div>
       </Sidebar>
       <div className="units-detail">
-        {open === undefined || !isOpen ? (
+        {named === undefined || !isOpen ? (
           <ChooseUnit />
         ) : (
-          <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
-            <OpenPage org={open} unit={unit} tab={tab} person={person} assignee={assignee} asked={asked} />
-          </Region>
+          <>
+            <WholeButton className="units-whole" isWhole={whole === 'page'} words={{ enter: words.page, leave: words.leave }} onToggle={() => toggle('page')} />
+            <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
+              <OpenPage org={named} open={open} tab={tab} assignee={assignee} asked={asked} />
+            </Region>
+          </>
         )}
       </div>
     </div>
@@ -169,6 +220,7 @@ function OldNode() {
   const { t } = useI18n()
   return (
     <div className="empty">
+      <Icon name="home" />
       <strong>{t.orgUnits.oldNode.title}</strong>
       <p className="muted">{t.orgUnits.oldNode.text}</p>
     </div>
@@ -186,7 +238,7 @@ export function UnitsPage(props: Props) {
   )
 }
 
-function OrgScreen({ org: named, unit, tab: namedTab, person: namedPerson, assignee: namedAssignee, task, heldBy, via }: Props) {
+function OrgScreen({ org: named, unit, tab: namedTab, person: namedPerson, seat: namedSeat, assignee: namedAssignee, task, heldBy, via }: Props) {
   const org = textOf(named)
   const tab = tabOf(namedTab)
   const { t } = useI18n()
@@ -201,12 +253,9 @@ function OrgScreen({ org: named, unit, tab: namedTab, person: namedPerson, assig
       <h1 className="sr-only">{t.orgUnits.title}</h1>
       <OrgFilter orgs={me.orgs} chosen={choice.chosen} label={t.orgUnits.chooseOrg} onChoose={choice.choose} className="units-orgs" />
       {me.orgs.length === 0 ? (
-        <div className="empty">
-          <strong>{t.orgUnits.empty.title}</strong>
-          <p className="muted">{t.orgUnits.empty.text}</p>
-        </div>
+        <NoUnits />
       ) : about.capabilities.includes('orgChart') ? (
-        <Forest orgs={shown} isNamed={me.orgs.length > 1} open={org} unit={unit} tab={tab} person={textOf(namedPerson)} assignee={textOf(namedAssignee)} asked={{ task: textOf(task), heldBy: textOf(heldBy), via: textOf(via) }} hasConvergence={showsConvergence(me, about)} />
+        <Forest orgs={shown} isNamed={me.orgs.length > 1} named={org} open={{ unit, person: textOf(namedPerson), seat: textOf(namedSeat) }} tab={tab} assignee={textOf(namedAssignee)} asked={{ task: textOf(task), heldBy: textOf(heldBy), via: textOf(via) }} hasConvergence={showsConvergence(me, about)} />
       ) : (
         <OldNode />
       )}

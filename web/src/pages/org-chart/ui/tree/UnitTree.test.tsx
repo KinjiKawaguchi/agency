@@ -16,11 +16,11 @@ const chartOf = (...units: ChartUnit[]): OrgChart => ({ org: 'acme', label: 'Acm
 
 const noStates: AgentStates = { states: new Map(), isLoading: false }
 
-function show(chart: OrgChart, props: { selected?: string; onSelect?: (id: string) => void; onOpenPerson?: (member: string, unit: string | undefined) => void; agentStates?: AgentStates } = {}) {
+function show(chart: OrgChart, props: { selected?: string; onSelect?: (id: string) => void; onOpenPerson?: (member: string, unit: string | undefined) => void; onOpenSeat?: (seat: string, unit: string | undefined) => void; agentStates?: AgentStates } = {}) {
   window.localStorage.clear()
   return render(
     <I18nProvider initial="en">
-      <UnitTree org="acme" chart={chart} selected={props.selected} onSelect={props.onSelect ?? (() => undefined)} onOpenPerson={props.onOpenPerson ?? (() => undefined)} agentStates={props.agentStates ?? noStates} />
+      <UnitTree org="acme" chart={chart} selected={props.selected} onSelect={props.onSelect ?? (() => undefined)} onOpenPerson={props.onOpenPerson ?? (() => undefined)} onOpenSeat={props.onOpenSeat ?? (() => undefined)} agentStates={props.agentStates ?? noStates} />
     </I18nProvider>,
   )
 }
@@ -150,16 +150,34 @@ describe('the tree of units', () => {
   })
 })
 
+describe('the badge of the one who answers for a unit', () => {
+  const chart: OrgChart = {
+    ...chartOf({ ...unit('a'), head: 'p' }, { ...unit('b'), head: 'p' }),
+    members: [{ id: 'p', label: 'Pat', kind: 'person', unit: 'a', heads: ['a', 'b'] }, { id: 'q', label: 'Quinn', kind: 'person', unit: 'a', heads: [] }],
+  }
+  const rowsOf = (member: string): HTMLElement[] => [...tree().querySelectorAll<HTMLElement>(`[data-person="${member}"]`)]
+
+  it('is on the head where they sit, says of the other place that they hold it too, and is on nobody else', () => {
+    show(chart)
+    const [home, other] = rowsOf('p') as [HTMLElement, HTMLElement]
+    expect(within(home).getByText('Head')).toBeInTheDocument()
+    expect(within(other).getByText('Also')).toHaveAttribute('title', 'Sits in Unit a, and is the head here too')
+    expect(rowsOf('q')).toHaveLength(1)
+    expect(rowsOf('q')[0]?.querySelector('.unit-badge')).toBeNull()
+  })
+})
+
 describe('the seats in the tree', () => {
   const chart: OrgChart = { ...chartOf(unit('a')), seats: [{ id: 'dan', label: 'Dan', unit: 'a' }] }
 
-  it('draws a seat as a dashed circle and its name, which says on hover and to a screen reader that no one has joined it, and opens nothing', () => {
-    show(chart)
+  it('draws a seat as a dashed circle, its name and that no one has joined, and opens its page from the unit it is under', async () => {
+    const onOpenSeat = vi.fn()
+    show(chart, { onOpenSeat })
     const row = tree().querySelector('[data-seat="dan"]') as HTMLElement
-    expect(within(row).getByText('Dan')).toHaveAttribute('aria-hidden', 'true')
-    expect(within(row).getByText('Dan, not yet joined')).toHaveClass('sr-only')
-    expect(within(row).getByTitle('Not yet joined')).toContainElement(row.querySelector('.seat-circle') as HTMLElement)
-    expect(within(row).queryByRole('button')).toBeNull()
+    expect(row.querySelector('.seat-circle')).not.toBeNull()
+    expect(within(row).getByText('Not joined')).toBeInTheDocument()
+    await userEvent.setup().click(within(row).getByRole('button', { name: 'Dan, not joined' }))
+    expect(onOpenSeat.mock.calls).toEqual([['dan', 'a']])
   })
 
   it('stacks the unit of a seat that is the row being read, as it does of a person', async () => {
