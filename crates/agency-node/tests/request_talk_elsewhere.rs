@@ -54,6 +54,21 @@ fn kept(bob: &Running) -> Vec<String> {
     of_team.map_or_else(Vec::new, |all| all.keys().cloned().collect())
 }
 
+/// What `bob`'s journal says of the reads of the talk.
+fn said(bob: &Running) -> Vec<String> {
+    let mut lines = Vec::new();
+    for file in std::fs::read_dir(bob.data_dir().join("logs")).unwrap() {
+        let raw = std::fs::read_to_string(file.unwrap().path()).unwrap();
+        for line in raw.lines() {
+            let line: Value = serde_json::from_str(line).unwrap();
+            if line["event"] == "request-talk" {
+                lines.push(line["message"].as_str().unwrap().to_owned());
+            }
+        }
+    }
+    lines
+}
+
 struct Two {
     alice: Running,
     bob: Running,
@@ -227,6 +242,38 @@ async fn a_read_of_the_talk_that_fails_keeps_the_last_answer_and_every_record() 
         "{after}"
     );
     assert_eq!(kept(&two.bob), ["a-1"]);
+}
+
+#[tokio::test]
+async fn what_was_given_of_the_talk_stays_through_a_failed_read_and_goes_when_none_is_given() {
+    let (two, memory) = with_bobs_proposal().await;
+    writes(&two, None).await;
+    memory.lock().unwrap().team_turn_fails = true;
+    reads_again(&two.bob).await;
+    let failed = read(&two.bob, APART).await;
+    memory.lock().unwrap().team_turn_fails = false;
+    alice_gives_no_talk(&two);
+
+    reads_again(&two.bob).await;
+
+    let kept_one = &failed["inTalk"]["a-1"];
+    assert_eq!(kept_one, &json!({ "isUnread": false }), "{failed}");
+    assert_eq!(read(&two.bob, APART).await.get("inTalk"), None);
+}
+
+#[tokio::test]
+async fn a_failed_read_of_the_talk_is_in_the_journal_without_the_other_nodes_words() {
+    let (two, memory) = with_bobs_proposal().await;
+    writes(&two, None).await;
+    memory.lock().unwrap().team_turn_fails = true;
+
+    reads_again(&two.bob).await;
+
+    two.bob.clock.advance(Duration::seconds(1));
+    let (_, answer) = federated(&two, &of_alice(&two, TALK)).await;
+    assert!(answer.to_string().contains("no view"), "{answer}");
+    let line = "the requests in talk of acme/app were not read: Refused";
+    assert_eq!(said(&two.bob), [line]);
 }
 
 #[tokio::test]
