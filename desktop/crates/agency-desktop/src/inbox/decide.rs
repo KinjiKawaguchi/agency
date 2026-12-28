@@ -313,7 +313,7 @@ impl InboxView {
     }
 
     /// A decision that is signed and has no final answer: what it says, that the node may have it, and the button that
-    /// sends the same one again. Nothing of it can be changed.
+    /// sends the same one again, or that decides anew where it cannot be sent again. Nothing of it can be changed.
     fn kept(
         &self,
         detail: &RequestDetail<'_>,
@@ -331,7 +331,7 @@ impl InboxView {
             self.words
                 .confirm_chose(option.map_or(key, |option| option.text.as_str()))
         });
-        div()
+        let signed = div()
             .debug_selector(|| "decide-kept".into())
             .flex()
             .flex_col()
@@ -346,7 +346,15 @@ impl InboxView {
                         .debug_selector(|| "decide-kept-note".into())
                         .child(Prose::new(self.words.confirm_note(&payload.text))),
                 )
-            })
+            });
+        if self.is_ended(&detail.row.key) {
+            let is_comment = self
+                .decisions
+                .get(&detail.row.key)
+                .is_some_and(Deciding::keeps_comment);
+            return signed.child(self.ended(is_comment, cx));
+        }
+        signed
             .child(
                 div()
                     .text_color(crate::colors::attention_text(cx.theme()))

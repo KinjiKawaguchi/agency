@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, normalize, relative } from 'node:path'
+import { FRAME_ICONS, ICON_NAMES } from '../icons/names'
 
 // What the script every page loads holds is what `main.tsx` imports, and what those import, as far as a plain `import` goes (a `import()` is a
 // screen that loads when it is asked for, and an `import type` is gone when the code is built). A file of a screen's folder that gets into that
@@ -74,13 +75,25 @@ describe('what the inbox waits for before it is drawn', () => {
     const packages = new Set(files.filter((file) => /\.tsx?$/.test(file)).flatMap((file) => packagesOf(readFileSync(join(SRC, file), 'utf8'))))
     expect([...packages].filter((name) => name.startsWith('@base-ui/') || ['cn', 'class-variance-authority'].includes(name))).toEqual([])
     // The walk reaches the list, and reads packages.
-    expect(files).toContain('pages/inbox/ui/InboxList.tsx')
+    expect(files).toContain('pages/inbox/ui/list/InboxList.tsx')
     expect([...packages]).toContain('react')
   })
 
   it('does not hold the controls, nor what their two menus show', () => {
-    const after = ['pages/inbox/ui/controls/InboxControls.ts', 'pages/inbox/ui/controls/SearchAndKinds.tsx', 'pages/inbox/ui/narrow/Narrow.tsx', 'pages/inbox/ui/narrow/FilterTree.tsx', 'pages/inbox/ui/narrow/PickTree.tsx', 'pages/inbox/ui/narrow/SortChoice.tsx', 'pages/inbox/ui/narrow/pick.css', 'shared/ui/checkbox.tsx', 'shared/ui/radio-group.tsx']
+    const after = ['pages/inbox/ui/list/controls/InboxControls.ts', 'pages/inbox/ui/list/controls/SearchAndKinds.tsx', 'pages/inbox/ui/list/narrow/Narrow.tsx', 'pages/inbox/ui/list/narrow/FilterTree.tsx', 'pages/inbox/ui/list/narrow/PickTree.tsx', 'pages/inbox/ui/list/narrow/SortChoice.tsx', 'pages/inbox/ui/list/narrow/pick.css', 'shared/ui/checkbox.tsx', 'shared/ui/radio-group.tsx']
     expect(files.filter((file) => after.includes(file))).toEqual([])
+  })
+})
+
+describe('what the tasks tab waits for before its list is drawn', () => {
+  const files = [...firstLoad(join(SRC, 'pages/org-chart/ui/tabs/tasks/TasksTab.tsx'))].map((file) => relative(SRC, file))
+  const tasks = (name: string): string => `pages/org-chart/ui/tabs/tasks/${name}`
+
+  it('does not hold the controls over the list, nor what is opened from it', () => {
+    const after = [...['TasksTools.ts', 'TaskFilters.tsx', 'TaskViews.tsx', 'TaskDetail.tsx', 'ProjectDetail.tsx', 'TaskBoard.tsx', 'progress/ProjectsProgress.tsx'].map(tasks), 'shared/ui/button.tsx', 'shared/ui/toggle.tsx', 'shared/ui/toggle-group.tsx', 'shared/ui/checkbox.tsx', 'shared/ui/native-select.tsx']
+    expect(files.filter((file) => after.includes(file))).toEqual([])
+    // The walk reaches the list.
+    expect(files).toContain(tasks('TaskTree.tsx'))
   })
 })
 
@@ -120,8 +133,22 @@ describe('what the script every page loads holds', () => {
       'api/ticketsAnswers.ts',
       'claim/ClaimPage.tsx',
       'claim/useClaim.ts',
+      'i18n/areas/claim.ts',
     ]
     expect(loaded.filter((file) => lazy.includes(file))).toEqual([])
+  })
+
+  it('names no icon but those of the frame: the drawings of the others come with the pages', () => {
+    // The names of icons that these files write for something else.
+    const OTHER_THINGS = ['notifications/present.ts: info', 'pages/org-pages/index.ts: history', 'shared/Toasts.tsx: info', 'shared/lib/trials.ts: joined']
+    const files = loaded.filter((file) => /\.tsx?$/.test(file) && !/^(api|i18n)\/|^icons\/names\.ts$/.test(file))
+    const named = files.flatMap((file) => {
+      const words = new Set([...readFileSync(join(SRC, file), 'utf8').matchAll(/['"]([a-z-]+)['"]/g)].map((found) => found[1] ?? ''))
+      return ICON_NAMES.filter((name) => words.has(name)).map((name) => ({ file, name }))
+    })
+    expect(named.filter(({ file, name }) => !FRAME_ICONS.includes(name) && !OTHER_THINGS.includes(`${file}: ${name}`))).toEqual([])
+    // Each of the frame's is drawn by it: one that is not would weigh on every page for nothing.
+    expect(FRAME_ICONS.filter((icon) => !named.some(({ name }) => name === icon))).toEqual([])
   })
 
   it('does hold the frame, so that the walk reaches it (a walk that finds nothing would pass)', () => {
@@ -143,6 +170,22 @@ describe('what the talk window holds', () => {
     const chart = join(SRC, 'api/lazyQueries/chart.ts')
     expect([...firstLoad(join(SRC, 'widgets/talk-window/ui/TalkWindow.tsx'))]).not.toContain(chart)
     expect([...firstLoad(join(SRC, 'pages/talk/ui/TalkPage.tsx'))]).toContain(chart)
+  })
+})
+
+describe('what a unit’s goal tab, its budget tab and the sheet of a new task wait for before they are drawn', () => {
+  it.each(['goal/GoalTab.tsx', 'budget/BudgetTab.tsx', 'tasks/NewTaskSheet.tsx'])('is none of the packages that the common parts are built on: %s', (entry) => {
+    const loaded = [...firstLoad(join(SRC, 'pages/org-chart/ui/tabs', entry))].filter((file) => /\.tsx?$/.test(file))
+    const packages = new Set(loaded.flatMap((file) => packagesOf(readFileSync(file, 'utf8'))))
+    expect([...packages].filter((name) => name.startsWith('@base-ui/') || ['cn', 'class-variance-authority'].includes(name))).toEqual([])
+    expect([...packages]).toContain('react')
+  })
+
+  it('is not what only a press shows: the line that enters a number, the numbers entered, and the sheets of a target and of a budget', () => {
+    const loaded = ['goal/GoalTab.tsx', 'budget/BudgetTab.tsx'].flatMap((entry) => [...firstLoad(join(SRC, 'pages/org-chart/ui/tabs', entry))]).map((file) => relative(join(SRC, 'pages/org-chart/ui/tabs'), file))
+    expect(loaded.filter((file) => ['goal/KpiNumbers.tsx', 'goal/TargetSheet.tsx', 'budget/BudgetSheet.tsx', 'budget/OwnerBudgetActions.tsx'].includes(file))).toEqual([])
+    // The walk reaches what each tab draws.
+    expect(loaded).toEqual(expect.arrayContaining(['goal/GoalCard.tsx', 'budget/UnitWeekly.tsx']))
   })
 })
 

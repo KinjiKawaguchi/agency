@@ -5,6 +5,9 @@ import { createApiClient } from '@/api/client'
 import { TabProviders } from './TabProviders'
 import { createMockNode } from '@/mock/node'
 import TasksTab from './TasksTab'
+import { loadTaskParts } from './parts'
+
+beforeAll(() => loadTaskParts())
 
 const chart: OrgChart = {
   org: 'acme',

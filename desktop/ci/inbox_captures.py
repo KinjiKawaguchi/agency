@@ -260,10 +260,9 @@ def describe_stall(app, window, log):
     log.flush()
 
 
-def launch_and_save(address, locale, theme, width, name, log, before_save, extra):
-    app = subprocess.Popen([str(BINARY), "--development-node", address, "--language", locale,
-                            "--appearance", theme, "--development-account", "alice", *extra],
-                           stdout=log, stderr=subprocess.STDOUT)
+def launch_and_save(arguments, width, name, log, before_save):
+    """Start the app with `arguments` and save its window at `width`. Says whether it drew."""
+    app = subprocess.Popen([str(BINARY), *arguments], stdout=log, stderr=subprocess.STDOUT)
     try:
         window = window_for(app)
         if not first_frame(window, OUTPUT / f"{name}.png"):
@@ -298,13 +297,19 @@ def launch_and_save(address, locale, theme, width, name, log, before_save, extra
 
 
 def capture(address, state, locale, theme, width, before_save=lambda _: None, extra=(), label=None):
-    """Capture one state; a start whose window never draws is described in its log and started again, at most
-    three times. Says whether the state was captured, so that every state is tried before the run fails."""
+    """Capture one state of the inbox that the node at `address` answers for."""
     Node.state = state
-    name = f"inbox-{label or state}-{locale}-{theme}-{width}"
+    arguments = ["--development-node", address, "--language", locale, "--appearance", theme,
+                 "--development-account", "alice", *extra]
+    return capture_start(arguments, width, f"inbox-{label or state}-{locale}-{theme}-{width}", before_save)
+
+
+def capture_start(arguments, width, name, before_save=lambda _: None):
+    """Capture one start as `name`; one whose window never draws is described in its log and started again, at most
+    three times. Says whether it was captured, so that every one is tried before the run fails."""
     with (OUTPUT / f"{name}.log").open("w") as log:
         for attempt in range(1, 4):
-            if launch_and_save(address, locale, theme, width, name, log, before_save, extra):
+            if launch_and_save(arguments, width, name, log, before_save):
                 break
             print(f"{name}: start {attempt} showed one colour for 5 s", flush=True)
         else:

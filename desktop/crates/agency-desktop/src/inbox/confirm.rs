@@ -87,20 +87,24 @@ impl InboxView {
         };
         self.signing = signing;
         self.signs_for = SignsFor::EveryOrg;
-        self.listed = Listing::default();
+        self.listed = None;
         cx.notify();
     }
 
-    /// The node's list that said the key is added: a decision that an earlier key signed, and whose answer never came, may
-    /// be sent again to the orgs that list that key there.
-    pub(crate) fn resend_where_listed(&mut self, listing: Listing) {
-        self.listed = listing;
+    /// The node's list, read for the key that the box signs with: a decision that another key signed before, and whose answer never
+    /// came, may be sent again to the orgs that list that key there.
+    pub(crate) fn resend_where_listed(&mut self, listing: Listing, cx: &mut Context<Self>) {
+        self.listed = Some(listing);
+        cx.notify();
     }
 
     /// The orgs where a kept decision that the key of `device` signed may be sent again.
     #[cfg(test)]
     pub(crate) fn listed_with(&self, device: &Id) -> std::collections::BTreeSet<Id> {
-        self.listed.orgs_with(device)
+        self.listed
+            .as_ref()
+            .map(|listing| listing.orgs_with(device))
+            .unwrap_or_default()
     }
 
     /// The orgs the box signs for with the key it has: a request of any other shows the app as not added, a confirmation open
@@ -294,13 +298,31 @@ impl InboxView {
     }
 
     /// Whether the kept decision of the request `key` may be sent again while `ready` signs: the key that signed it is the one
-    /// of `ready`, or one that the request's org listed when the key of `ready` was added.
+    /// of `ready`, or one that the request's org lists. A list that was not read says neither.
     fn may_send_again(&self, key: &ItemKey, ready: &Ready) -> bool {
         let Some(Stage::Kept(document)) = self.decisions.get(key).map(Deciding::stage) else {
             return false;
         };
-        document.signer == ready.signer.device
-            || SignsFor::Only(self.listed.orgs_with(&document.signer)).includes(&key.org().org)
+        document.signer == ready.signer.device || self.is_signer_listed(key, document) == Some(true)
+    }
+
+    /// Whether the org of the request `key` lists the key that signed `document`, in the node's list read for the key the box signs
+    /// with now; none before one is read.
+    fn is_signer_listed(&self, key: &ItemKey, document: &Signed<Envelope>) -> Option<bool> {
+        let orgs = self.listed.as_ref()?.orgs_with(&document.signer);
+        Some(SignsFor::Only(orgs).includes(&key.org().org))
+    }
+
+    /// Whether the kept decision of the request `key` ended: the app signs for its org, with a key that may not send it again, as a
+    /// list said that was read for that key. With no list the decision may still go again, so nothing has ended.
+    pub(super) fn is_ended(&self, key: &ItemKey) -> bool {
+        let Some(Stage::Kept(document)) = self.decisions.get(key).map(Deciding::stage) else {
+            return false;
+        };
+        self.is_signer_listed(key, document).is_some()
+            && self
+                .ready_for(key)
+                .is_some_and(|ready| !self.may_send_again(key, ready))
     }
 
     /// The person asks for the open request's kept decision to be sent again: the same document, and the key is not

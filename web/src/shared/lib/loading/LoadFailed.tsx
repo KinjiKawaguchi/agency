@@ -61,6 +61,8 @@ interface LoadFailedProps {
   onTryAgain: () => void
   /** What stands in the screen's place while the node is asked. */
   waiting: ReactNode
+  /** Whether what did not come is a part of a page that is itself here, and not the page. */
+  isPart?: boolean
 }
 
 /**
@@ -68,13 +70,13 @@ interface LoadFailedProps {
  * of reach only when nothing answered. A second failure where the node serves the same build loads the whole page: a browser can keep a failed import, and the node answers,
  * so the page will come. Nothing is loaded again without a press, and where no build could be told the whole page is never loaded: what is open in it would go with it.
  */
-export function LoadFailed({ failures, onTryAgain, waiting }: LoadFailedProps) {
+export function LoadFailed({ failures, onTryAgain, waiting, isPart = false }: LoadFailedProps) {
   const { t } = useI18n()
   const text = t.app.pageLoad
   const served = useServedBuild()
   if (served === undefined) return waiting
   const isNewer = served === 'newer'
-  const line = isNewer ? text.updated : served === 'silent' ? text.unreachable : text.failed
+  const line = isNewer ? text.updated : served === 'silent' ? text.unreachable : isPart ? text.partFailed : text.failed
   const press = (): void => {
     if (isNewer || (served === 'same' && failures >= 2)) window.location.reload()
     else onTryAgain()

@@ -2,11 +2,12 @@ import { useState } from 'react'
 import type { KpiSeries, Outcomes } from '@/api/outcomesApi'
 import { useI18n } from '@/i18n'
 import { IconButton } from '@/icons/IconButton'
-import { Skeleton } from '@/shared/Skeleton'
+import { OnDemandPart } from '@/shared/lib/loading'
+import { Loading, Skeleton } from '@/shared/Skeleton'
 import type { Goal } from './goalModel'
 import { KpiNow } from './KpiNow'
-import { EnterLine, History } from './KpiNumbers'
 import { KpiTrend } from './KpiTrend'
+import { kpiNumbers } from './parts'
 import { useShownTarget } from './shownTarget'
 import '@/i18n/areas/unitGoal'
 import '@/i18n/areas/unitTargetEditor'
@@ -20,6 +21,21 @@ export interface CardEdit {
   isDisabled: boolean
   describedBy: string | undefined
   onEdit: () => void
+}
+
+/** Asks for what the two buttons open ahead of the press. That it did not come is told only once one is pressed. */
+const warm = (): void => void kpiNumbers.load().catch(() => undefined)
+
+/** The place of the line that enters a number while its files come: its two fields, and the room of its two buttons. */
+function EnterShape() {
+  return (
+    <Loading quiet>
+      <div className="unit-goal-enter-line unit-goal-enter-shape">
+        <Skeleton />
+        <Skeleton kind="short" />
+      </div>
+    </Loading>
+  )
 }
 
 /**
@@ -40,8 +56,8 @@ export function GoalCard({ org, goal, numbers, edit }: { org: string; goal: Goal
         <h4>{goal.kpi.label}</h4>
         {owned === undefined ? null : (
           <>
-            <IconButton icon="clock" label={isOpen ? t.outcomes.history.hide : t.outcomes.history.show} aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)} />
-            <IconButton icon="add" label={t.outcomes.enter.open} aria-expanded={isEntering} onClick={() => setIsEntering(true)} />
+            <IconButton icon="clock" label={isOpen ? t.outcomes.history.hide : t.outcomes.history.show} aria-expanded={isOpen} onPointerEnter={warm} onFocus={warm} onClick={() => setIsOpen(!isOpen)} />
+            <IconButton icon="add" label={t.outcomes.enter.open} aria-expanded={isEntering} onPointerEnter={warm} onFocus={warm} onClick={() => setIsEntering(true)} />
           </>
         )}
         {edit === undefined ? null : <IconButton icon="edit" label={t.unitTargetEditor.editTarget} disabled={edit.isDisabled} aria-describedby={edit.describedBy} onClick={edit.onEdit} />}
@@ -58,8 +74,16 @@ export function GoalCard({ org, goal, numbers, edit }: { org: string; goal: Goal
         )}
       </div>
       {owned === undefined || owned.series.points.length === 0 ? null : <div className="unit-goal-trend"><KpiTrend series={owned.series} until={owned.today} days={owned.days} /></div>}
-      {owned !== undefined && isEntering ? <EnterLine org={org} kpi={owned.series.kpi} today={owned.today} onClose={() => setIsEntering(false)} /> : null}
-      {owned !== undefined && isOpen ? <History org={org} kpi={owned.series.kpi} /> : null}
+      {owned !== undefined && isEntering ? (
+        <OnDemandPart source={kpiNumbers} shape={<EnterShape />}>
+          {({ EnterLine }) => <EnterLine org={org} kpi={owned.series.kpi} today={owned.today} onClose={() => setIsEntering(false)} />}
+        </OnDemandPart>
+      ) : null}
+      {owned !== undefined && isOpen ? (
+        <OnDemandPart source={kpiNumbers} shape={<Loading quiet><Skeleton /></Loading>}>
+          {({ History }) => <History org={org} kpi={owned.series.kpi} />}
+        </OnDemandPart>
+      ) : null}
     </article>
   )
 }

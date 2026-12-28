@@ -1,5 +1,5 @@
 import sample from '../../../../../../../testdata/client/tickets.json' with { type: 'json' }
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import type { OrgChart } from '@/api/clientApi'
@@ -30,10 +30,13 @@ describe('adding a task from a unit page', () => {
     expect(await screen.findByRole('dialog', { name: 'New task' })).toBeInTheDocument()
   })
 
-  it.each(['state', 'budget'])('is not asked for from the %s tab, nor from the head of the page', async (tab) => {
-    renderApp({ path: `/org/acme/app?tab=${tab}`, node: node(), enrolled: true })
-    await screen.findByRole('navigation', { name: /^Pages of / }, { timeout: 5000 })
-    await new Promise((resolve) => setTimeout(resolve, 300))
+  it('is not left behind on the budget tab, nor put in the head of the page', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/org/acme/app?tab=tasks', node: createTestNode({ chart: 'sample', tickets: true, createTicket: true, budget: true }), enrolled: true })
+    await screen.findByRole('button', ADD, { timeout: 5000 })
+    const tabs = screen.getByRole('navigation', { name: /^Pages of / })
+    await user.click(within(tabs).getByRole('link', { name: 'Budget' }))
+    await waitFor(() => expect(within(tabs).getByRole('link', { name: 'Budget' })).toHaveAttribute('aria-current', 'page'))
     expect(screen.queryByRole('button', ADD)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'New task' })).not.toBeInTheDocument()
   })

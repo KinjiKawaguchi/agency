@@ -90,7 +90,7 @@ impl TalkView {
     /// sent again to an org that lists that key there.
     pub(crate) fn resend_where_listed(&self, listing: &Listing, cx: &mut Context<Self>) {
         for composer in self.composers.values() {
-            composer.update(cx, |composer, _| composer.resend_where_listed(listing));
+            composer.update(cx, |composer, cx| composer.resend_where_listed(listing, cx));
         }
     }
 

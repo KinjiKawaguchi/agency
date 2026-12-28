@@ -9,6 +9,7 @@ import { useI18n } from '../i18n'
 import { forgetClaimCode, takeClaimCode } from './claimCode'
 import type { ClaimFailure, ClaimState } from '../api/claimShapes'
 import { claimCalls } from '../api/calls/claim'
+import '../i18n/areas/claim'
 
 /** How often the page asks whether the owner has confirmed, while it waits (and the tab is in front). */
 export const CLAIM_POLL_MS = 3000

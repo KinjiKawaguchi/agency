@@ -55,8 +55,8 @@ describe('the page of a person or an agent', () => {
   it('tells the recent activity of the agent by its runtime name, newest first, and none of another’s', async () => {
     open('/org/acme/app?person=app-lead')
     await screen.findByText('Recent activity')
-    await waitFor(() => expect(document.querySelectorAll('.person-now .us-row').length).toBeGreaterThan(0))
-    const rows = [...document.querySelectorAll('.person-now .us-row')]
+    await waitFor(() => expect(document.querySelectorAll('.person-now .person-event').length).toBeGreaterThan(0))
+    const rows = [...document.querySelectorAll('.person-now .person-event')]
     expect(rows.length).toBeLessThanOrEqual(8)
     const times = rows.map((row) => row.querySelector('time')?.getAttribute('datetime') ?? '')
     expect([...times].sort().reverse()).toEqual(times)

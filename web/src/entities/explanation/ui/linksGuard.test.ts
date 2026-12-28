@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 // The links of an explanation (agency#2307): the web addresses in its free text are links, and only through `LinkedText`, which makes a link only of what
 // `openableUrl` allows; a mock is drawn in its own frame and makes none. A file here that drew an anchor, set an address or read text as Markdown or HTML would make
 // links by another rule, so none does.
-const FOLDERS = ['src/entities/explanation/model', 'src/entities/explanation/ui', 'src/pages/inbox/ui/explanation']
+const FOLDERS = ['src/entities/explanation/model', 'src/entities/explanation/ui', 'src/pages/inbox/ui/request/explanation']
 const sources = FOLDERS.flatMap((folder) =>
   readdirSync(folder)
     .filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))

@@ -3,7 +3,8 @@
 //! (`spec/desktop-deciding/Deciding.tla`): reviewing, confirming, prepared, awaiting presence, signed, sending, sent;
 //! a cancel, a refusal and a failure go back to reviewing with what was written, and a notice of why. A decision whose
 //! post ended with no final answer is kept: the node may have it, so the same document is what is sent next, and no
-//! other one is signed for the request until the node has taken or refused it.
+//! other one is signed for the request until the node has taken or refused it, or the person gives up one that the app
+//! cannot send again.
 use crate::complete::{NoDocument, complete};
 use crate::prepare::{NotPrepared, Prepared, prepare};
 use crate::provider::{Outcome, SignRequest};
@@ -141,6 +142,11 @@ impl Deciding {
 
     pub fn draft(&self) -> &Draft {
         &self.draft
+    }
+
+    /// Whether what is kept is a comment, which decides nothing.
+    pub fn keeps_comment(&self) -> bool {
+        matches!(&self.stage, Stage::Kept(document) if is_comment(&document.body, &self.decidable))
     }
 
     /// The person changed what they wrote: only while the box is open.
@@ -298,6 +304,25 @@ impl Deciding {
         }
     }
 
+    /// The person gives up a kept decision that the app cannot send again, to decide anew: back in the box as after a
+    /// refusal, with what was written and no notice, held if the explanation was rewritten. The id is the envelope's that
+    /// is given up, which nothing posts from now on; there is none in any other stage. The caller asks only where the org
+    /// no longer lists the key that signed it: the node may have the envelope, and refuses a second decision then.
+    pub fn decide_anew(self) -> (Self, Option<EnvelopeId>) {
+        match self.stage {
+            Stage::Kept(document) => {
+                let given_up = document.body.id.clone();
+                let sending = Self {
+                    stage: Stage::Sending(document),
+                    ..self
+                };
+                let opened = sending.sent(Err(SendFailure::Refused)).without_notice();
+                (opened, Some(given_up))
+            }
+            stage => (Self { stage, ..self }, None),
+        }
+    }
+
     /// The home node answered the send. Only a sent decision empties the box, of all but what was set aside. A refused
     /// one goes back to the box, held if the explanation was rewritten while it was being sent, so the next send is made
     /// on the new one. Any other failure says nothing final of the document: it is kept.
@@ -306,9 +331,7 @@ impl Deciding {
         match (self.stage, result) {
             (Stage::Sending(document), Ok(())) => {
                 let envelope = document.body;
-                let is_comment = envelope.kind == EnvelopeKind::Answer
-                    && envelope.payload.choice.is_none()
-                    && !self.decidable.option_keys.is_empty();
+                let is_comment = is_comment(&envelope, &self.decidable);
                 Self {
                     stage: Stage::Sent {
                         id: envelope.id,
@@ -355,6 +378,13 @@ impl Deciding {
             ..self
         }
     }
+}
+
+/// Words sent with no option picked, on a request that has options (protocol.md, "A comment").
+fn is_comment(envelope: &Envelope, decidable: &Decidable) -> bool {
+    envelope.kind == EnvelopeKind::Answer
+        && envelope.payload.choice.is_none()
+        && !decidable.option_keys.is_empty()
 }
 
 /// Back to the box: what was written is kept, since only `sent` empties it.

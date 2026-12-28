@@ -10,6 +10,8 @@ use std::collections::BTreeMap;
 #[derive(Clone, Debug, Default)]
 pub struct Decisions {
     boxes: BTreeMap<ItemKey, Deciding>,
+    /// The envelopes that the person gave up: one that is still kept somewhere takes no box again.
+    given_up: Vec<EnvelopeId>,
 }
 
 impl Decisions {
@@ -41,6 +43,29 @@ impl Decisions {
         }
     }
 
+    /// The person gives up the kept decision of `key` (`Deciding::decide_anew`), with the envelope that is given up; nothing where
+    /// none is kept.
+    pub fn giving_up(&self, key: &ItemKey) -> (Self, Option<EnvelopeId>) {
+        let Some(deciding) = self.boxes.get(key) else {
+            return (self.clone(), None);
+        };
+        let (deciding, id) = deciding.clone().decide_anew();
+        let decisions = self.with(key, deciding);
+        let given_up = [decisions.given_up.as_slice(), id.as_slice()].concat();
+        (
+            Self {
+                given_up,
+                ..decisions
+            },
+            id,
+        )
+    }
+
+    /// The envelopes that the person gave up.
+    pub fn given_up(&self) -> &[EnvelopeId] {
+        &self.given_up
+    }
+
     /// The same step of every box.
     pub fn each(&self, step: impl Fn(Deciding) -> Deciding) -> Self {
         self.each_where(|_| true, step)
@@ -65,15 +90,21 @@ impl Decisions {
                 (key.clone(), next)
             })
             .collect();
-        Self { boxes }
+        Self {
+            boxes,
+            given_up: self.given_up.clone(),
+        }
     }
 
     /// Each request a read lists whose box holds nothing signed gets back the decision kept for it from before: a kept
-    /// one, sent again only when the person says. What was written in the box is set aside, and not lost.
+    /// one, sent again only when the person says. What was written in the box is set aside, and not lost. One that the person
+    /// gave up stays given up.
     pub fn restored(&self, kept: &[Signed<Envelope>], data: &InboxData) -> Self {
         kept.iter().fold(self.clone(), |decisions, document| {
             match data.answered_by(&document.body) {
-                Some((key, decidable)) if decisions.gives_way(&key) => {
+                Some((key, decidable))
+                    if decisions.gives_way(&key) && !self.given_up.contains(&document.body.id) =>
+                {
                     let kept = Deciding::kept(decidable, document.clone());
                     let kept = match decisions.get(&key) {
                         Some(open) => kept.in_place_of(open),
@@ -156,12 +187,15 @@ impl Decisions {
                 (is_listed || !is_over).then(|| (key.clone(), next))
             })
             .collect();
-        Self { boxes }
+        Self {
+            boxes,
+            given_up: self.given_up.clone(),
+        }
     }
 
     /// The boxes whose decision is signed and has no final answer, each as a kept one: what a new inbox of the same
     /// account begins with, so that a new sign-in signs no second decision. A post under way counts as not answered,
-    /// since its answer comes to the inbox that is gone.
+    /// since its answer comes to the inbox that is gone. What was given up stays so there.
     pub fn unresolved(&self) -> Self {
         let boxes = self
             .boxes
@@ -177,13 +211,19 @@ impl Decisions {
                 (key.clone(), posted.sent(Err(SendFailure::Other)))
             })
             .collect();
-        Self { boxes }
+        Self {
+            boxes,
+            given_up: self.given_up.clone(),
+        }
     }
 
     fn with(&self, key: &ItemKey, deciding: Deciding) -> Self {
         let mut boxes = self.boxes.clone();
         boxes.insert(key.clone(), deciding);
-        Self { boxes }
+        Self {
+            boxes,
+            given_up: self.given_up.clone(),
+        }
     }
 }
 

@@ -20,7 +20,8 @@ const numbers = () => screen.queryByRole('region', { name: 'KPIs' })
 const HINT = /could not be read|whole org|Last number|No number|KPIs|Readings/
 
 const open = (handler: (request: Request, node: ReturnType<typeof createTestNode>) => Promise<Response>, retryDelays: readonly number[] = [0]) => {
-  const node = createTestNode({ chart: 'goals', outcomes: true, now: NOW })
+  // The tickets give the unit a tab to leave to.
+  const node = createTestNode({ chart: 'goals', outcomes: true, tickets: true, now: NOW })
   const fetcher = vi.fn((request: Request) => handler(request, node))
   // The top unit has no target for the KPI of a unit below, so the org's other KPIs have a part of their own there.
   const view = renderApp({ path: '/org/acme/product?tab=results', node, client: createApiClient(fetcher), enrolled: true, retryDelays })
@@ -132,7 +133,7 @@ describe('a viewer the node refuses the org’s numbers', () => {
     expect(await screen.findByText(target, undefined, { timeout: 5000 })).toBeInTheDocument()
     await waitFor(() => expect(currentQueryClient().getQueryState(['outcomes', 'acme', 90])?.status).toBe('error'))
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    await user.click(screen.getByRole('link', { name: 'State' }))
+    await user.click(screen.getByRole('link', { name: 'Tasks' }))
     await waitFor(() => expect(document.querySelector('.unit-goal')).toBeNull())
     isHeld = true
     const reads = outcomesReads()

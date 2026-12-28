@@ -105,8 +105,8 @@ fn deliver(address: String) -> Deliver {
     })
 }
 
-/// The signing of a capture run: the throwaway key as the account's device, and the delivery to the disposable node.
-pub fn signing(account: &AccountKey, address: &str) -> Option<Signing> {
+/// A new throwaway key as a device of `account`: who signs with it, and the key. It is in memory alone.
+pub fn throwaway(account: &AccountKey) -> Option<(Signer, Arc<Mutex<dyn Provider + Send>>)> {
     let key = ThrowawayKey::generate()?;
     let public = key.public()?;
     let signer = Signer {
@@ -115,6 +115,12 @@ pub fn signing(account: &AccountKey, address: &str) -> Option<Signing> {
         key: public,
     };
     let provider: Arc<Mutex<dyn Provider + Send>> = Arc::new(Mutex::new(key));
+    Some((signer, provider))
+}
+
+/// The signing of a capture run: the throwaway key as the account's device, and the delivery to the disposable node.
+pub fn signing(account: &AccountKey, address: &str) -> Option<Signing> {
+    let (signer, provider) = throwaway(account)?;
     Some(Signing::Ready(Box::new(Ready {
         signer,
         provider,

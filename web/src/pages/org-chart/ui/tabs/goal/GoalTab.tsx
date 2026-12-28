@@ -8,7 +8,7 @@ import { isNotTheOwner } from './useOutcomesAccess'
 import { useResultsAccess } from './useResultsAccess'
 import { Icon } from '@/icons/Icon'
 import { Part } from '@/shared/Part'
-import { Button } from '@/shared/ui/button'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { errorOf, type Reading } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
@@ -32,6 +32,7 @@ import '@/theme/flat.css'
 import './goal.css'
 import './kpiNumbers.css'
 
+const OrgProgress = lazy(() => import('./progress/OrgProgress').then((module) => ({ default: module.OrgProgress })))
 const TargetSheet = lazy(() => import('./TargetSheet'))
 // The plugins' panels are the owner's and draw what a plugin answers, which most viewers of the tab have no use for.
 const PluginsPart = lazy(() => import('../../plugins/PluginsPart').then((module) => ({ default: module.PluginsPart })))
@@ -76,6 +77,9 @@ export default function GoalTab(props: TabProps) {
   // The rules of the unit's plugins, as far as the node has said them: a unit whose plugins are not read (not asked, not the owner's, not answered yet) has none to draw.
   const rules = plugins.status === 'available' ? rulesToKeep(plugins.value.panels, unit) : []
   const numbers = numbersOf(read)
+  // How the org is doing is on its top unit: with several top units, none of them is the org.
+  const roots = treeOf(chart).roots
+  const isTop = roots.length === 1 && roots[0] === unit
   // A unit with no target that has rules keeps to those: the page opens on them, and the targets' own words wait for a target to be set.
   const isKeptByRules = goals.length === 0 && rules.length > 0
   // Drawn as a list with keys, so that the plugins keep what is open in them when a rule is broken and they come first.
@@ -85,7 +89,7 @@ export default function GoalTab(props: TabProps) {
   ]
   const targets = [
     isKeptByRules && changes.choices.length === 0 ? null : (
-      <Part key="targets" title={t.unitGoal.title} icon="target" end={changes.choices.length === 0 ? null : <Button variant="outline" size="lg" onClick={() => setSheet({ choices: changes.choices })}>{t.unitTargetEditor.setTarget}</Button>}>
+      <Part key="targets" title={t.unitGoal.title} icon="target" end={changes.choices.length === 0 ? null : <PlainButton look="outlineLarge" onClick={() => setSheet({ choices: changes.choices })}>{t.unitTargetEditor.setTarget}</PlainButton>}>
         {isKeptByRules ? null : <p className="muted unit-goal-scope">{t.unitGoal.scope}</p>}
         {goals.length === 0 && rules.length === 0 && plugins.status !== 'loading' ? <NoTargets /> : null}
         {goals.length === 0 ? null : <Goals org={org} goals={goals} numbers={numbers} editOf={editOf} />}
@@ -93,6 +97,7 @@ export default function GoalTab(props: TabProps) {
     ),
     <TargetsBelow key="below" org={org} chart={chart} unit={unit} />,
     outcomes === 'available' ? <OrgNumbers key="numbers" org={org} drawnAbove={new Set(goals.map((goal) => goal.kpi.id))} /> : null,
+    isTop ? <Suspense key="progress" fallback={null}><OrgProgress org={org} chart={chart} unit={unit} /></Suspense> : null,
     outcomes === 'available' ? <UnitReadings key="readings" org={org} chart={chart} unit={unit} numbers={numbers} /> : null,
   ]
   return (

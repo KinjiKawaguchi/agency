@@ -19,28 +19,28 @@ const tabs = async (): Promise<HTMLElement> => screen.findByRole('navigation', {
 const headOf = (): HTMLElement | null => document.querySelector('.unit-head .unit-answers')
 
 describe('the page of a unit', () => {
-  it('names the unit and its head, and has the four tabs in order, the first one shown when the address names none', async () => {
+  it('names the unit and its head, and has the three tabs in order, the first one shown when the address names none', async () => {
     open('/org/acme/dev')
     expect(await screen.findByRole('heading', { level: 2, name: 'Development' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Head: Development lead' })).toBe(headOf())
     expect(headOf()).toHaveTextContent('Development leadHead')
     const links = within(await tabs()).getAllByRole('link')
-    expect(links.map((link) => link.textContent)).toEqual(['State', 'Tasks', 'Budget', 'Targets'])
-    expect(links.filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent)).toEqual(['State'])
+    expect(links.map((link) => link.textContent)).toEqual(['Tasks', 'Budget', 'Targets'])
+    expect(links.filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent)).toEqual(['Tasks'])
   })
 
   it('leaves the tabs out that the node does not give the viewer, and the address that names one goes to the first that is', async () => {
     const { history } = renderApp({ path: '/org/acme/dev?tab=tasks', node: createTestNode({ chart: 'sample', budget: true }), enrolled: true })
     const links = within(await tabs()).getAllByRole('link').map((link) => link.textContent)
-    expect(links).toEqual(['State', 'Budget', 'Targets'])
-    await waitFor(() => expect(history.location.search).toContain('tab=state'))
+    expect(links).toEqual(['Budget', 'Targets'])
+    await waitFor(() => expect(history.location.search).toContain('tab=budget'))
   })
 
   it('leaves the budget tab out where the node gives neither the spend nor the funding', async () => {
     const { history } = renderApp({ path: '/org/acme/dev?tab=budget', node: createTestNode({ chart: 'sample', tickets: true, outcomes: true }), enrolled: true })
     const links = within(await tabs()).getAllByRole('link').map((link) => link.textContent)
-    expect(links).toEqual(['State', 'Tasks', 'Targets'])
-    await waitFor(() => expect(history.location.search).toContain('tab=state'))
+    expect(links).toEqual(['Tasks', 'Targets'])
+    await waitFor(() => expect(history.location.search).toContain('tab=tasks'))
   })
 
   it('shows the tab the address names, and a tab chosen goes into the address and keeps the unit', async () => {
@@ -71,9 +71,42 @@ describe('the page of a unit', () => {
     expect(within(await tabs()).queryByRole('img', { name: 'A rule is not kept' })).not.toBeInTheDocument()
   })
 
+  describe('the blocked work of the unit', () => {
+    const blocked = () => screen.findByRole('region', { name: 'Blocked work' }, { timeout: 5000 })
+    const openAt = (path: string, options: Parameters<typeof createTestNode>[0]) => renderApp({ path, node: createTestNode({ chart: 'sample', ...options }), enrolled: true })
+
+    it('stands over the tasks with the reason, since when and who holds it, and on no other tab', async () => {
+      openAt('/org/acme/app', { tickets: true })
+      const part = await blocked()
+      expect(within(part).getByText('Remove the old export format')).toBeInTheDocument()
+      expect(within(part).getByText(/Needs a decision since Nov 23/)).toBeInTheDocument()
+      expect(within(part).getAllByText(/Unassigned/).length).toBeGreaterThan(0)
+      await userEvent.click(within(await screen.findByRole('navigation', { name: 'Pages of App' })).getByRole('link', { name: 'Targets' }))
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Blocked work' })).not.toBeInTheDocument())
+    })
+
+    it('is where the old address of the state leads, also for a viewer who has no tasks', async () => {
+      openAt('/org/acme/app?tab=state', { tickets: true })
+      await blocked()
+      expect(screen.getByRole('link', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page')
+      cleanup()
+      openAt('/org/acme/app?tab=state', {})
+      await blocked()
+      expect(screen.queryByRole('link', { name: 'Tasks' })).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Targets' })).toHaveAttribute('aria-current', 'page')
+    })
+
+    it('is not there for a unit with no team under it', async () => {
+      openAt('/org/acme/studio', {})
+      await screen.findByRole('heading', { level: 3, name: 'Targets' }, { timeout: 5000 })
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      expect(screen.queryByRole('region', { name: 'Blocked work' })).not.toBeInTheDocument()
+    })
+  })
+
   it('takes a tab that does not exist for the first', async () => {
     open('/org/acme/dev?tab=nowhere')
-    expect(within(await tabs()).getByRole('link', { name: 'State' })).toHaveAttribute('aria-current', 'page')
+    expect(within(await tabs()).getByRole('link', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('opens the page from the tree and keeps the tab on the next unit', async () => {
@@ -119,7 +152,7 @@ describe('the page of a unit', () => {
   it('says the tabs in Japanese, with the owner’s words', async () => {
     open('/org/acme/dev', 'ja')
     const nav = await screen.findByRole('navigation', { name: 'Developmentのページ' })
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['状態', 'タスク', '予算', '目標'])
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['タスク', '予算', '目標'])
     expect(headOf()).toHaveTextContent('Development lead責任者')
   })
 
@@ -137,7 +170,7 @@ describe('the page of a unit', () => {
       TAB_VIEWS.budget = { view, useAccess: () => 'none' }
       open('/org/acme/dev')
       const links = within(await tabs()).getAllByRole('link').map((link) => link.textContent)
-      expect(links).toEqual(['State', 'Tasks', 'Targets'])
+      expect(links).toEqual(['Tasks', 'Targets'])
     })
 
     it('draws no row while an answer is awaited, and then the whole row in the order of the mock, so that no tab is put in among the others', async () => {
@@ -155,7 +188,7 @@ describe('the page of a unit', () => {
       open('/org/acme/dev')
       await screen.findByRole('heading', { level: 2, name: 'Development' })
       expect(screen.queryByRole('navigation', { name: 'Pages of Development' })).not.toBeInTheDocument()
-      expect(within(await tabs()).getAllByRole('link').map((link) => link.textContent)).toEqual(['State', 'Tasks', 'Budget', 'Targets'])
+      expect(within(await tabs()).getAllByRole('link').map((link) => link.textContent)).toEqual(['Tasks', 'Budget', 'Targets'])
     })
 
     it('gives each tab’s access the org, the chart and the unit of the page, so that an access can depend on the unit', async () => {
@@ -175,7 +208,7 @@ describe('the page of a unit', () => {
     it('keeps a tab whose read failed for another reason than a refusal, so that its frame can say what is the matter', async () => {
       TAB_VIEWS.budget = { view, useAccess: () => 'unknown' }
       open('/org/acme/dev')
-      expect(within(await tabs()).getAllByRole('link').map((link) => link.textContent)).toEqual(['State', 'Tasks', 'Budget', 'Targets'])
+      expect(within(await tabs()).getAllByRole('link').map((link) => link.textContent)).toEqual(['Tasks', 'Budget', 'Targets'])
     })
 
     it('does not leave the row a bar for good when an answer is slow: the tab is kept after a while', async () => {
@@ -198,8 +231,8 @@ describe('the page of a unit', () => {
       TAB_VIEWS.budget = { view, useAccess: () => 'none' }
       const { history } = open('/org/acme/dev?tab=budget')
       await tabs()
-      await waitFor(() => expect(history.location.search).toContain('tab=state'))
-      expect(within(await tabs()).getByRole('link', { name: 'State' })).toHaveAttribute('aria-current', 'page')
+      await waitFor(() => expect(history.location.search).toContain('tab=tasks'))
+      expect(within(await tabs()).getByRole('link', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page')
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       await settle()
       expect(screen.queryByText('shown')).not.toBeInTheDocument()
@@ -220,7 +253,7 @@ describe('the page of a unit', () => {
       TAB_VIEWS.budget = { view: spy.view, useAccess: () => 'none' }
       const { history } = open('/org/acme/dev?tab=budget')
       await tabs()
-      await waitFor(() => expect(history.location.search).toContain('tab=state'))
+      await waitFor(() => expect(history.location.search).toContain('tab=tasks'))
       await settle()
       expect(spy.drawn()).toBe(0)
     })

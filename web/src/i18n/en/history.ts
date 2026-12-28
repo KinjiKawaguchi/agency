@@ -2,7 +2,6 @@
 
 export const history = {
   org: 'Organization',
-  noOrgs: 'You are in no organization.',
   loading: 'Asking the node…',
   unavailable: 'This node does not report the history yet.',
   empty: 'The node keeps no change of this org.',

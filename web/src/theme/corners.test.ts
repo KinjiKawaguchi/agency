@@ -33,10 +33,10 @@ describe('corners', () => {
 
   it.each([
     ['theme/base.css', '.btn', 'control'],
-    ['pages/inbox/ui/list.css', '.inbox-achip', 'control'],
+    ['pages/inbox/ui/list/list.css', '.inbox-achip', 'control'],
     ['pages/inbox/ui/frame.css', '.inbox-search-shape', 'control'],
     ['features/conversation/ui/dock.css', '.talk-composer-row', 'panel'],
-    ['pages/inbox/ui/item.css', '.inbox-note', 'panel'],
+    ['pages/inbox/ui/request/item.css', '.inbox-note', 'panel'],
     ['device/device.css', '.device-card', 'panel'],
     ['recovery/recovery.css', '.recovery-notice', 'panel'],
   ] as const)('%s %s has the %s corner', (file, selector, token) => {

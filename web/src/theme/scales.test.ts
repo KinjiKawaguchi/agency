@@ -52,10 +52,9 @@ describe('scales', () => {
     const odd = stylesheets.flatMap((file) => oddWidths(source(file)).map((width) => `${file}: ${width}`))
     expect(odd).toEqual([
       'claim/claim.css: max 480px',
-      'pages/inbox/ui/item.css: max 720px',
+      'pages/inbox/ui/request/item.css: max 720px',
       'pages/org-chart/ui/plugins/pluginSheet.css: max 520px',
       'pages/org-chart/ui/tabs/goal/targetSheet.css: max 520px',
-      'pages/org-chart/ui/tabs/state/state.css: min 1000px',
       'theme/tokens.css: max 720px',
     ])
   })

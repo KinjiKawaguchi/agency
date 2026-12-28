@@ -78,14 +78,14 @@ impl Mode {
 }
 
 /// The options both modes with a node share, each at most once.
-struct Options {
-    words: Option<Words>,
-    is_dark: Option<bool>,
+pub(crate) struct Options {
+    pub(crate) words: Option<Words>,
+    pub(crate) is_dark: Option<bool>,
     account: Option<String>,
 }
 
 impl Options {
-    fn read(options: &[OsString], takes_account: bool) -> Result<Self, &'static str> {
+    pub(crate) fn read(options: &[OsString], takes_account: bool) -> Result<Self, &'static str> {
         let mut chosen = Self {
             words: None,
             is_dark: None,
@@ -172,7 +172,7 @@ mod tests {
 
     #[cfg(not(feature = "capture-fixtures"))]
     #[test]
-    fn a_build_without_the_capture_feature_has_no_signer_flag() {
+    fn a_build_without_the_capture_feature_has_no_flag_of_a_capture() {
         let address = "http://127.0.0.1:4711";
         for args in [
             vec![
@@ -184,6 +184,8 @@ mod tests {
             ],
             vec!["--development-signer"],
             vec!["--development-node", address, "--development-signer"],
+            vec!["--capture-ended", "page", "closed"],
+            vec!["--capture-ended", "decision", "open", "--language", "ja"],
         ] {
             assert_eq!(mode(&args), Err(USAGE), "{args:?}");
         }

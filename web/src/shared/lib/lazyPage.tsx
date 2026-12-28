@@ -1,6 +1,9 @@
 import { Component, lazy, Suspense, useSyncExternalStore, type ComponentProps, type ComponentType, type ReactElement, type ReactNode } from 'react'
 import { Loading, Skeleton } from '../Skeleton'
-import { LoadFailed } from './loading'
+import { fetchPageIcons } from '@/icons/pageIcons'
+import { LoadFailed } from './loading/LoadFailed'
+
+export { loadOnce } from './loadOnce'
 
 /** The page's own files could not be fetched: not the page failing to draw, which is not this module's to catch. */
 class PageLoadError extends Error {
@@ -75,25 +78,10 @@ function arrivalOfPage() {
 }
 
 /**
- * A load that is asked for once: whoever asks while the files come, or after, gets the one load. The build tool waits for a page's styles only in the call that
- * asks for them first, so a second call of `import()` could draw the page before they are there. A load that failed is forgotten, so that the next asks again.
- */
-export function loadOnce<Loaded>(load: () => Promise<Loaded>): () => Promise<Loaded> {
-  let asked: Promise<Loaded> | undefined
-  return () => {
-    asked ??= load().catch((reason: unknown) => {
-      asked = undefined
-      throw reason
-    })
-    return asked
-  }
-}
-
-/**
  * A page that is fetched when it is first opened, not with every page: the script of a page nobody has opened is not downloaded,
  * parsed, or run. While it comes, `Waiting` stands in its place (a skeleton, as any region that is waiting on something). Both take the
  * props of the page. A page that cannot be fetched says so (`LoadFailed`), and a try again fetches it through a new lazy
- * component, since `React.lazy` keeps the failure it had.
+ * component, since `React.lazy` keeps the failure it had. The drawings of the pages' icons are a file of their own (icons/pageIcons.ts), which a page asks for and does not wait for.
  *
  * It is drawn again by itself when the page has come (`arrival`): React alone holds what replaces a skeleton back until the skeleton has stood for 300 ms.
  */
@@ -101,6 +89,8 @@ export function lazyPage<Page extends ComponentType<any>>(load: () => Promise<{ 
   const arrival = arrivalOfPage()
   const fetchPage = () =>
     lazy(() => {
+      // Asked for again where an earlier request failed, and not waited for: a page stands without its icons rather than not at all.
+      void fetchPageIcons().catch(() => undefined)
       const page = load().catch((reason: unknown) => {
         throw new PageLoadError(reason)
       })

@@ -98,7 +98,7 @@ button.inbox-card.is-selected {
 }
 
 /* In a narrow list the time would take the words' room: it stands under them, in line with them past the face (36px) and its gap. */
-@container inbox-rows (max-width: 279px) {
+@container inbox-rows (max-width: 319px) {
   .inbox-card {
     flex-wrap: wrap;
     row-gap: var(--space-2);
