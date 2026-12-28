@@ -192,6 +192,8 @@ describe('the page of a person or an agent', () => {
       // The node's own answer gives `lead` no task: the epic is the project's and the tasks are others'.
       openWith(ok(sampleTickets))
       expect(await screen.findByText('No tasks in progress, waiting for release or next.', undefined, { timeout: 5000 })).toBeInTheDocument()
+      // With every team read, none held is said as 0 beside the heading.
+      expect(screen.getByRole('region', { name: 'Tasks they hold' }).querySelector('.count')?.textContent?.trim()).toBe('0')
     })
 
     it('says it in Japanese with the states joined by 、, as the owner reads them', async () => {
