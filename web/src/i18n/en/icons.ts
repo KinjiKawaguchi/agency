@@ -51,6 +51,8 @@ export const icons = {
     mail: 'Email not set',
     'not-joined': 'Not joined',
     outside: 'Outside',
+    activity: 'State',
+    tasks: 'Tasks',
   },
   states: { working: 'Working', idle: 'Idle', away: 'Not running' },
 } as const

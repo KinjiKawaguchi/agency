@@ -4,11 +4,14 @@ import type { OrgChart } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { ticketsQuery } from '@/api/lazyQueries/tickets'
 import { useI18n } from '@/i18n'
+import { Nothing, PartHead } from '@/shared/Part'
 import { Region } from '@/shared/Region'
 import { Loading, Skeleton } from '@/shared/Skeleton'
+import { StateIcon } from '../tabs/tasks/icons'
 import { shortTitle } from '../tabs/tasks/taskModel'
 import type { AgentNames } from './agentNames'
 import { heldBy } from './heldBy'
+import './person.css'
 import '@/i18n/areas/unitPerson'
 import '@/i18n/areas/unitTasks'
 
@@ -34,7 +37,7 @@ export function HeldTasks({ org, chart, kind, member, via, identity, isAccessAwa
   const { t } = useI18n()
   const text = t.unitPerson.held
   return (
-    <section className="person-held" aria-label={text.title}>
+    <section className="part person-held" aria-label={text.title}>
       {isAccessAwaited || identity.status === 'loading' ? (
         <Loading quiet>
           <Head count={undefined} isAwaited />
@@ -43,7 +46,7 @@ export function HeldTasks({ org, chart, kind, member, via, identity, isAccessAwa
       ) : identity.names.size === 0 ? (
         <>
           <Head count={undefined} isAwaited={false} />
-          <p className="muted">{identity.unread.length === 0 ? (kind === 'agent' ? text.unnamed : text.unnamedMember) : text.unread(identity.unread)}</p>
+          <Nothing icon="tasks">{identity.unread.length === 0 ? (kind === 'agent' ? text.unnamed : text.unnamedMember) : text.unread(identity.unread)}</Nothing>
         </>
       ) : (
         <Region what={text.title} skeleton={<Head count={undefined} isAwaited />}>
@@ -58,11 +61,16 @@ export function HeldTasks({ org, chart, kind, member, via, identity, isAccessAwa
 function Head({ count, isAwaited }: { count: number | undefined; isAwaited: boolean }) {
   const { t, fmt } = useI18n()
   return (
-    <div className="us-h">
-      {t.unitPerson.held.title}
-      {count !== undefined ? <span className="count"> {fmt.integer(count)}</span> : null}
-      {isAwaited ? <Skeleton kind="short" /> : null}
-    </div>
+    <PartHead
+      title={t.unitPerson.held.title}
+      icon="tasks"
+      beside={
+        <>
+          {count !== undefined ? <span className="count">{fmt.integer(count)}</span> : null}
+          {isAwaited ? <Skeleton kind="short" /> : null}
+        </>
+      }
+    />
   )
 }
 
@@ -78,13 +86,14 @@ function HeldRead({ org, chart, member, via, names, unreadViews }: { org: string
   return (
     <>
       <Head count={count} isAwaited={false} />
-      {held.groups.length === 0 && unread.length === 0 ? <p className="muted">{text.empty}</p> : null}
+      {held.groups.length === 0 && unread.length === 0 ? <Nothing icon="tasks">{text.empty}</Nothing> : null}
       {held.groups.map((group) => (
         <div key={group.project === undefined ? 'no-project' : group.project.key} className="person-held-group">
           <h4>{group.project === undefined ? text.noProject : group.project.title}</h4>
-          <ul>
+          <ul className="person-rows">
             {group.tasks.map(({ key, team, ticket }) => (
-              <li key={key}>
+              <li key={key} className="person-row">
+                <StateIcon state={ticket.status} decorative />
                 <Link className="person-held-task" to="/org/{-$org}/{-$unit}" params={{ org, unit: team }} search={{ tab: 'tasks', task: key, heldBy: member, ...(via === undefined ? {} : { via }) }}>
                   {shortTitle(ticket.title)}
                 </Link>
@@ -97,7 +106,7 @@ function HeldRead({ org, chart, member, via, names, unreadViews }: { org: string
       {held.backlog.map(({ team, name, count: backlogCount }) => {
         return (
           <p key={team} className="muted">
-            <Link className="person-held-link" to="/org/{-$org}/{-$unit}" params={{ org, unit: team }} search={{ tab: 'tasks', assignee: name }}>
+            <Link className="person-link" to="/org/{-$org}/{-$unit}" params={{ org, unit: team }} search={{ tab: 'tasks', assignee: name }}>
               {text.backlog(backlogCount, chart.units.find((unit) => unit.id === team)?.label ?? team)}
             </Link>
           </p>

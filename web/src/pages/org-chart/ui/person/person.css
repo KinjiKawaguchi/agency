@@ -1,21 +1,27 @@
-/* The page of a person or an agent: flat, the sections told apart by a hairline under their heading. */
-.person-page { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-.person-head { display: flex; gap: 12px; align-items: center; }
-.person-head-text { min-width: 0; }
-.person-head h2 { margin: 0; display: flex; align-items: center; gap: 4px; font-size: 22px; overflow-wrap: anywhere; }
-.person-head p { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
-.person-now { display: flex; flex-direction: column; gap: 12px; }
-.person-where { display: flex; flex-direction: column; }
-.person-place { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
-.person-permissions { display: flex; flex-direction: column; }
-.person-permissions ul { list-style: none; margin: 0; padding: 0; }
-.person-permissions li { padding: 10px 0; border-bottom: 1px solid var(--border); }
+/* The page of a person or an agent: who they are, then its parts one under the other (shared/part.css), told apart by space. */
+.person-page { display: flex; flex-direction: column; gap: var(--space-32); min-width: 0; }
+.person-page > .unit-back { margin-bottom: calc(var(--space-24) * -1); }
+.person-page p { margin: 0; overflow-wrap: anywhere; }
 
-.person-held { display: flex; flex-direction: column; gap: 8px; }
-.person-held-group h4 { margin: 8px 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
-.person-held-group ul { list-style: none; margin: 0; padding: 0; }
-.person-held-group li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
-.person-held-link,
-.person-held-task { text-decoration: underline; text-underline-offset: 2px; color: inherit; }
-/* The way to the inbox, a link in running text: underlined, since the base style leaves a link looking like the text around it. */
-.person-waiting-link { text-decoration: underline; text-underline-offset: 3px; }
+.person-head { display: flex; gap: var(--space-16); align-items: flex-start; }
+.person-head-text { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; }
+.person-head h2 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-12); font-size: var(--text-heading); line-height: var(--leading-heading); overflow-wrap: anywhere; }
+.person-head p { font-size: var(--text-body); }
+.person-talk { flex: none; }
+
+.person-sub { margin: 0; color: var(--ink-2); font-size: var(--text-support); font-weight: var(--weight-strong); line-height: var(--leading-row); }
+.person-now .us-col { gap: var(--space-4); }
+.person-now .us-row { border-bottom: 0; }
+
+.person-rows { margin: 0; padding: 0; list-style: none; }
+.person-row { display: flex; align-items: center; gap: var(--space-12); min-height: 44px; font-size: var(--text-body); }
+.person-row > .icon { flex: none; width: 20px; height: 20px; color: var(--ink-2); }
+.person-row > span { overflow-wrap: anywhere; }
+.person-row > .muted { flex: none; margin-left: auto; font-size: var(--text-support); }
+.person-row-main { min-width: 0; }
+.person-link { text-decoration: underline; text-underline-offset: 3px; }
+
+.person-held-group { display: flex; flex-direction: column; gap: var(--space-4); }
+.person-held-group h4 { margin: 0; color: var(--ink-2); font-size: var(--text-support); font-weight: var(--weight-strong); line-height: var(--leading-row); }
+.person-held-task { flex: 1 1 auto; min-width: 0; padding: var(--space-8) 0; color: inherit; overflow-wrap: anywhere; }
+.person-held-task:hover { text-decoration: underline; text-underline-offset: 3px; }
