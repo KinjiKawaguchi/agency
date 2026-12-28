@@ -44,13 +44,17 @@ pub(crate) fn refuse_if_hosted(node: &Node, org: &Id, team: &Id) -> Result<()> {
 
 /// Removes a team from the org's definition: the next version, without it. It refuses while the team is
 /// still in this node's own configuration, so a team that runs here is never left without a place in the
-/// org; the team is taken out of `config.json` first.
+/// org; the team is taken out of `config.json` first. The holds this node keeps of its requests go with it.
 pub fn remove(node: &Node, org: &Id, team: &Id) -> Result<SignedOrg> {
     refuse_if_hosted(node, org, team)?;
-    amend(node, org, |body| {
+    // Read before the version is signed: a node that cannot read its holds removes nothing.
+    node.store().request_holds()?;
+    let doc = amend(node, org, |body| {
         if !body.drop_team(team) {
             return Err(not_in_org(team, org));
         }
         Ok(())
-    })
+    })?;
+    crate::holds::forget_team(node, org, team)?;
+    Ok(doc)
 }

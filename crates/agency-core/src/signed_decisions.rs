@@ -199,5 +199,15 @@ pub async fn decide_with_device(
     let signed = Signed::sign(Kind::Envelope, envelope, device.id.clone(), device.key)
         .map_err(|error| Error::internal(error.to_string()))?;
     let account = node.account();
-    decide_signed(node, &account, org, team, signed, DecisionNote::default()).await
+    let target = signed.body.target.clone();
+    let decided = decide_signed(node, &account, org, team, signed, DecisionNote::default()).await?;
+    crate::holds::answered(
+        node,
+        &crate::guests::Caller::Owner,
+        org,
+        team,
+        kind,
+        &target,
+    );
+    Ok(decided)
 }
