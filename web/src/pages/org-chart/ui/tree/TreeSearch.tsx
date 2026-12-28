@@ -1,9 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
 import { Face } from '@/people/Face'
+import { PlainButton } from '@/shared/ui/plain-button'
+import { PlainInput } from '@/shared/ui/plain-input'
 import type { UnitTree } from '../../model/unitModel'
 import { MOST_HITS, searchTree, type UnitHit } from './unitSearch'
+import '@/shared/ui/theme.css'
 import './treeSearch.css'
 import '@/i18n/areas/orgUnits'
 
@@ -20,13 +24,13 @@ function Hit({ hit, onOpen }: { hit: UnitHit; onOpen: () => void }) {
   const { t } = useI18n()
   return (
     <li>
-      <button type="button" className="unit-hit" onClick={onOpen}>
+      <PlainButton look="bare" className="unit-hit" onClick={onOpen}>
         {hit.kind === 'member' ? <Face label={hit.label} kind={hit.member.kind === 'agent' ? 'agent' : 'human'} size="sm" /> : null}
         <span className="unit-hit-words">
           <span className="unit-hit-name">{hit.label}</span>
           {hit.path.length === 0 ? null : <span className="unit-hit-path">{hit.path.join(t.orgUnits.search.between)}</span>}
         </span>
-      </button>
+      </PlainButton>
     </li>
   )
 }
@@ -44,7 +48,10 @@ export function TreeSearch({ chart, tree, onOpen, children }: Props) {
   }
   return (
     <>
-      <input type="search" className="unit-search" value={query} placeholder={text.field} aria-label={text.field} autoComplete="off" onChange={(event) => setQuery(event.target.value)} />
+      <div className="unit-seek">
+        <Icon name="search" />
+        <PlainInput type="search" className="unit-search" value={query} placeholder={text.field} aria-label={text.field} autoComplete="off" onChange={(event) => setQuery(event.target.value)} />
+      </div>
       <p className="unit-found" role="status">
         {!isSearching ? null : hits.length === 0 ? text.none : text.found(hits.length)}
       </p>

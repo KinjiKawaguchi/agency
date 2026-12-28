@@ -15,11 +15,15 @@ afterEach(() => {
 const open = (path: string, locale: 'en' | 'ja' = 'en') => renderApp({ path, locale, node: createTestNode({ chart: 'sample', tickets: true, outcomes: true, budget: true }), enrolled: true })
 const tabs = async (): Promise<HTMLElement> => screen.findByRole('navigation', { name: 'Pages of Development' })
 
+/** The one the page's head names as answering for the unit. */
+const headOf = (): HTMLElement | null => document.querySelector('.unit-head .unit-answers')
+
 describe('the page of a unit', () => {
   it('names the unit and its head, and has the four tabs in order, the first one shown when the address names none', async () => {
     open('/org/acme/dev')
     expect(await screen.findByRole('heading', { level: 2, name: 'Development' })).toBeInTheDocument()
-    expect(screen.getByText('Head: Development lead')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Head: Development lead' })).toBe(headOf())
+    expect(headOf()).toHaveTextContent('Development leadHead')
     const links = within(await tabs()).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual(['State', 'Tasks', 'Budget', 'Targets'])
     expect(links.filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent)).toEqual(['State'])
@@ -102,14 +106,21 @@ describe('the page of a unit', () => {
   it('names no head for a unit that has none', async () => {
     open('/org/acme/studio')
     expect(await screen.findByRole('heading', { level: 2, name: 'Studio' })).toBeInTheDocument()
-    expect(screen.queryByText(/^Head: /)).not.toBeInTheDocument()
+    expect(headOf()).toBeNull()
+  })
+
+  it('says of a head who sits in another unit that they head this one too, and where they sit', async () => {
+    open('/org/acme/web')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Web' })).toBeInTheDocument()
+    expect(headOf()).toHaveTextContent('Development leadAlso')
+    expect(within(headOf() as HTMLElement).getByTitle('Sits in Development, and is the head here too')).toBeInTheDocument()
   })
 
   it('says the tabs in Japanese, with the owner’s words', async () => {
     open('/org/acme/dev', 'ja')
     const nav = await screen.findByRole('navigation', { name: 'Developmentのページ' })
     expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['状態', 'タスク', '予算', '目標'])
-    expect(screen.getByText('責任者: Development lead')).toBeInTheDocument()
+    expect(headOf()).toHaveTextContent('Development lead責任者')
   })
 
   it('draws the view a slice registered for the tab shown, in the frame, with the org, the chart and the unit, and an empty frame for a tab with none', async () => {

@@ -63,16 +63,16 @@ class UnitPageTest {
     @Test fun theSeatsOfTheUnitStandUnderItsHeadAsNamesThatOpenNothingAndSayOnALongPressThatNoOneHasJoined() {
         val chart = sample().copy(seats = listOf(ChartSeat("dan", "Dan", "Product"), ChartSeat("eve", "Eve", "App"), ChartSeat("fay", "Fay", null)))
         compose.setContent { InboxTheme { UnitPageFrame(chart, "Product", false, {}) {} } }
-        compose.onNodeWithContentDescription("Dan, not yet joined").assertExists().assertHasNoClickAction().assertHeightIsAtLeast(48.dp)
-        compose.onNodeWithContentDescription("Eve, not yet joined").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Fay, not yet joined").assertDoesNotExist()
-        compose.onNodeWithText("Not yet joined").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Dan, not yet joined").performTouchInput { longClick() }
-        compose.onNodeWithText("Not yet joined").assertExists()
+        compose.onNodeWithContentDescription("Dan, not joined").assertExists().assertHasNoClickAction().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithContentDescription("Eve, not joined").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Fay, not joined").assertDoesNotExist()
+        compose.onNodeWithText("Not joined").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Dan, not joined").performTouchInput { longClick() }
+        compose.onNodeWithText("Not joined").assertExists()
     }
     @Test fun aChartThatDoesNotSayTheSeatsDrawsNoSeatRow() {
         compose.setContent { InboxTheme { UnitPageFrame(sample(), "Product", false, {}) {} } }
-        compose.onNodeWithContentDescription("not yet joined", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("not joined", substring = true).assertDoesNotExist()
     }
     @Test fun noAgentIsDifferentFromAnAgentWhoseStateCannotBeRead() {
         val chart = sample().copy(members = listOf(ChartMember("a", "Reviewer", ChartMemberKind.AGENT,
