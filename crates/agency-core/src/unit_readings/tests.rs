@@ -49,7 +49,7 @@ fn only_the_days_the_units_plugin_gave_a_number_for_are_the_units() {
         number("revenue", 4, Some("deps"), 1, 4.0),
     ];
     assert_eq!(
-        values(&own_numbers(&numbers, &link(), CountedFrom::All)),
+        values(&own_numbers(&numbers, &link(), CountedFrom::After(0))),
         [2.0]
     );
     assert_eq!(own_numbers(&numbers, &link(), CountedFrom::Nothing), []);
@@ -62,21 +62,22 @@ fn a_correction_by_hand_of_the_plugins_day_counts() {
         number("open-work", 2, None, 2, 5.0),
     ];
     assert_eq!(
-        values(&own_numbers(&numbers, &link(), CountedFrom::All)),
+        values(&own_numbers(&numbers, &link(), CountedFrom::After(0))),
         [5.0]
     );
 }
 
 #[test]
-fn a_moved_link_counts_from_its_start_on() {
+fn a_moved_link_counts_only_the_numbers_entered_after_it_was_made() {
+    // All in one second, and another KPI's between them: the KPI's own order is what counts.
     let numbers = [
-        number("open-work", 1, Some("deps"), 4, 1.0),
+        number("open-work", 1, Some("deps"), 5, 1.0),
+        number("revenue", 1, Some("deps"), 5, 9.0),
         number("open-work", 2, Some("deps"), 5, 2.0),
-        number("open-work", 3, Some("deps"), 6, 3.0),
+        number("open-work", 3, Some("deps"), 5, 3.0),
     ];
-    let start = at(5);
     assert_eq!(
-        values(&own_numbers(&numbers, &link(), CountedFrom::Since(&start))),
+        values(&own_numbers(&numbers, &link(), CountedFrom::After(1))),
         [2.0, 3.0]
     );
 }
@@ -102,23 +103,21 @@ fn any_number() -> impl Strategy<Value = Observation> {
 
 proptest! {
     /// Whatever the org holds and in whatever order, a unit's numbers are of the link's KPI, one for a day, oldest
-    /// first, and each of a day for which the link's plugin entered a number at or after the link's start.
+    /// first, and each of a day for which the link's plugin entered a number after those the link's start leaves out.
     #[test]
     fn a_units_number_is_of_a_day_its_plugin_gave(
         numbers in prop::collection::vec(any_number(), 0..30),
-        start in 0u8..10,
+        left_out in 0usize..10,
     ) {
-        let start = at(start);
-        let own = own_numbers(&numbers, &link(), CountedFrom::Since(&start));
+        let own = own_numbers(&numbers, &link(), CountedFrom::After(left_out));
         let plugin = Source::Connector { name: "deps".into() };
+        let counted: Vec<&Observation> =
+            numbers.iter().filter(|one| one.kpi == link().kpi).skip(left_out).collect();
         for one in &own {
             prop_assert_eq!(&one.kpi, &link().kpi);
-            let is_given = numbers.iter().any(|given| {
-                given.date == one.date
-                    && given.kpi == link().kpi
-                    && given.source == plugin
-                    && given.entered_at.as_str() >= start.as_str()
-            });
+            let is_given = counted
+                .iter()
+                .any(|given| given.date == one.date && given.source == plugin);
             prop_assert!(is_given);
         }
         prop_assert!(own.windows(2).all(|pair| pair[0].date.as_str() < pair[1].date.as_str()));

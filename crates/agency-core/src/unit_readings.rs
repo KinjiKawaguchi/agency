@@ -29,24 +29,23 @@ struct Kept<'a> {
     today: CalendarDate,
 }
 
-/// The numbers of the link's KPI that are the unit's: those of each day the link's plugin gave one, counted from `from`,
-/// as they count now (a correction entered by hand on such a day wins, as in every reading), oldest first.
+/// The numbers of the link's KPI that are the unit's: those of each day the link's plugin gave one, past the ones
+/// `from` leaves out, as they count now (a correction entered by hand on such a day wins, as in every reading), oldest
+/// first.
 fn own_numbers(
     observations: &[Observation],
     link: &KeptSource,
-    from: CountedFrom<'_>,
+    from: CountedFrom,
 ) -> Vec<Observation> {
-    let is_counted = |entered_at: &Timestamp| match from {
-        CountedFrom::All => true,
-        CountedFrom::Since(start) => entered_at.as_str() >= start.as_str(),
-        CountedFrom::Nothing => false,
+    let CountedFrom::After(left_out) = from else {
+        return Vec::new();
     };
     let of_kpi = || observations.iter().filter(|one| one.kpi == link.kpi);
     let days: HashSet<&str> = of_kpi()
+        .skip(left_out)
         .filter(
             |one| matches!(&one.source, Source::Connector { name } if name == link.plugin.as_str()),
         )
-        .filter(|one| is_counted(&one.entered_at))
         .map(|one| one.date.as_str())
         .collect();
     let on_those_days = of_kpi().filter(|one| days.contains(one.date.as_str()));

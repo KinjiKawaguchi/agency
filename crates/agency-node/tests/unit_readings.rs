@@ -241,3 +241,81 @@ async fn nobody_but_the_owner_reads_a_units_figures() {
     .await;
     assert_eq!(status, 404, "{answer}");
 }
+
+/// The plugin attached to `product` too, and the KPI linked to that attachment.
+async fn link_to_product(alice: &Running) {
+    let attached = json!({
+        "limits": [{ "rule": "critical", "limit": "0" }],
+        "everySeconds": 300,
+        "settings": { "repos": ["acme/web"] },
+    });
+    let path = "/api/orgs/acme/units/product/plugins/deps";
+    let (status, made) = owner(alice, Method::PUT, path, Some(attached)).await;
+    assert_eq!(status, 200, "{made}");
+    let link = json!({ "unit": "product", "plugin": "deps", "output": "open" });
+    let (status, made) = owner(alice, Method::PUT, SOURCE, Some(link)).await;
+    assert_eq!(status, 200, "{made}");
+}
+
+/// `app`'s number of yesterday is entered, and the KPI then linked to `product`, `later` after it.
+async fn figure_after_a_move(later: Duration) -> (FigureState, FigureState) {
+    let (alice, _, dir) = alice_with_targets().await;
+    with_output(&alice, &dir, yesterdays(&alice)).await;
+    link_to_app(&alice).await;
+    let before = read(&alice, OF_PRODUCT).await;
+    assert_eq!(of(&before, "app").figure, FigureState::Known);
+    alice.clock.advance(later);
+    link_to_product(&alice).await;
+    let readings = read(&alice, OF_PRODUCT).await;
+    (of(&readings, "app").figure, of(&readings, "product").figure)
+}
+
+#[tokio::test]
+async fn a_moved_link_hands_the_next_unit_none_of_the_numbers_entered_before() {
+    let figures = figure_after_a_move(Duration::seconds(1)).await;
+    assert_eq!(figures, (FigureState::NotLinked, FigureState::NoNumber));
+}
+
+/// The node's time is kept in whole seconds.
+#[tokio::test]
+async fn a_link_moved_in_the_second_of_a_number_does_not_hand_it_on() {
+    let figures = figure_after_a_move(Duration::ZERO).await;
+    assert_eq!(figures, (FigureState::NotLinked, FigureState::NoNumber));
+}
+
+/// A KPI unlinked by a node that did not keep the starts yet has numbers, and nothing says whose they are.
+#[tokio::test]
+async fn a_first_link_takes_no_number_that_was_there_before_the_starts_were_kept() {
+    let (alice, _, dir) = alice_with_targets().await;
+    with_output(&alice, &dir, yesterdays(&alice)).await;
+    link_to_app(&alice).await;
+    let (status, answer) = owner(&alice, Method::DELETE, SOURCE, None).await;
+    assert_eq!(status, 204, "{answer}");
+    let none = agency_core::plugins::LinkStarts::default();
+    alice.node.store().save_kpi_link_starts(&none).unwrap();
+    alice.clock.advance(Duration::seconds(1));
+    link_to_product(&alice).await;
+    let readings = read(&alice, OF_PRODUCT).await;
+    assert_eq!(of(&readings, "product").figure, FigureState::NoNumber);
+}
+
+/// A link that stood when the node began to keep the starts takes its earlier numbers as its own, also after it is
+/// taken away and made again: by unlinking the KPI, or by detaching the plugin.
+#[tokio::test]
+async fn a_link_that_stood_before_the_starts_keeps_its_numbers_when_it_is_made_again() {
+    const ATTACHED: &str = "/api/orgs/acme/units/app/plugins/deps";
+    for taken_away in [SOURCE, ATTACHED] {
+        let (alice, _, dir) = alice_with_targets().await;
+        with_output(&alice, &dir, yesterdays(&alice)).await;
+        link_to_app(&alice).await;
+        let none = agency_core::plugins::LinkStarts::default();
+        alice.node.store().save_kpi_link_starts(&none).unwrap();
+        let (status, answer) = owner(&alice, Method::DELETE, taken_away, None).await;
+        assert_eq!(status, 204, "{taken_away}: {answer}");
+        attach(&alice, json!({ "settings": { "repos": ["acme/app"] } })).await;
+        link_to_app(&alice).await;
+        let readings = read(&alice, OF_PRODUCT).await;
+        let figure = of(&readings, "app").figure;
+        assert_eq!(figure, FigureState::Known, "{taken_away}");
+    }
+}
