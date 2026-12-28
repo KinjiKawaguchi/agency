@@ -5,6 +5,7 @@ import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import type { Messages } from '@/i18n/en'
 import { knownReasonCode } from '@/shared/reasonCode'
+import { Button } from '@/shared/ui/button'
 import type { OpeningTask } from '..'
 import { NEW_TICKET_PRIORITIES } from './createTicket'
 import { teamsOfUnit, treeOf } from '../../../model/unitModel'
@@ -167,9 +168,9 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
             {shown === 0 && hasFilters(filters) ? (
               <div className="empty">
                 <p className="muted">{t.unitTasks.noMatch.text}</p>
-                <button type="button" className="btn small" onClick={() => setFilters(NO_FILTERS)}>
+                <Button variant="outline" size="sm" onClick={() => setFilters(NO_FILTERS)}>
                   {t.unitTasks.noMatch.remove}
-                </button>
+                </Button>
               </div>
             ) : view === 'tasks' ? (
               layout === 'board' ? (

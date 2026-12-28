@@ -1,4 +1,5 @@
 import { useI18n } from '@/i18n'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { PriorityIcon, StateIcon } from './icons'
 import { BOARD_MOST, columnsOf, type StateGroup, type Task } from './taskModel'
 import '@/i18n/areas/unitTasks'
@@ -44,7 +45,7 @@ function Column({ column, teamName, selected, onOpen }: { column: StateGroup } &
       <ul className="ut-cards">
         {shown.map((task) => (
           <li key={task.key}>
-            <button type="button" className="ut-card" disabled={task.isProvisional === true} aria-current={selected === task.key ? 'true' : undefined} onClick={() => onOpen(task.key)}>
+            <PlainButton look="bare" className="ut-card" disabled={task.isProvisional === true} aria-current={selected === task.key ? 'true' : undefined} onClick={() => onOpen(task.key)}>
               <span className="ut-card-top">
                 <PriorityIcon priority={task.ticket.effectivePriority} />
                 <span className="ut-ref">{task.ticket.ref}</span>
@@ -52,7 +53,7 @@ function Column({ column, teamName, selected, onOpen }: { column: StateGroup } &
               </span>
               <span className="ut-card-title">{task.ticket.title}</span>
               {teamName === undefined ? null : <span className="ut-card-team">{teamName(task.teams)}</span>}
-            </button>
+            </PlainButton>
           </li>
         ))}
       </ul>

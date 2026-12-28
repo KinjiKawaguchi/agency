@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 // The screens that are built of the common parts (shared/ui) alone: a control, a text size and a colour of their own have no place in them. A folder is added when its screen has moved.
-const FOLDERS = ['pages/settings', 'pages/org-pages', 'widgets/page-rows']
+const FOLDERS = ['pages/settings', 'pages/org-pages', 'widgets/page-rows', 'pages/org-chart/ui/tabs/budget', 'pages/org-chart/ui/tabs/goal', 'pages/org-chart/ui/tabs/tasks']
 // The drawn pictures show a screen made small, so some of their words are smaller than any on a page. No other size is added.
 const IN_PICTURES = [
   'pages/settings/ui/look/confirmPicture.css: 10px',

@@ -1,5 +1,6 @@
 import { Gauge } from '@/shared/Gauge'
 import { useI18n } from '@/i18n'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { PriorityIcon, StateIcon } from './icons'
 import { progressOf, projectRows, shortTitle, type Project } from './taskModel'
 import '@/i18n/areas/unitTasks'
@@ -22,7 +23,7 @@ export function ProjectList({ projects, teamName, selected, onSelect }: { projec
         const person = epic.assignee ?? t.unitTasks.row.unassigned
         const team = teamName === undefined ? undefined : t.unitTasks.row.team(teamName(project.teams))
         return (
-          <button key={project.key} type="button" className="ut-project ut-row" aria-current={selected === project.key ? 'true' : undefined} onClick={() => onSelect(project.key)}>
+          <PlainButton look="bare" key={project.key} className="ut-project ut-row" aria-current={selected === project.key ? 'true' : undefined} onClick={() => onSelect(project.key)}>
             <span className="ut-cell">
               <StateIcon state={epic.status} />
               <span className="ut-title">{title}</span>
@@ -35,7 +36,7 @@ export function ProjectList({ projects, teamName, selected, onSelect }: { projec
             <span className="ut-cell ut-progress">
               <Gauge label={t.unitTasks.progressOf(title)} value={done} end={total} startLabel="0" endLabel={t.unitTasks.progress(fmt.integer(done), fmt.integer(total))} />
             </span>
-          </button>
+          </PlainButton>
         )
       })}
     </div>

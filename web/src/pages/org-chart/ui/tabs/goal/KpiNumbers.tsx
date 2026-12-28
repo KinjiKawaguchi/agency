@@ -7,6 +7,7 @@ import { writeFailureTail } from '@/api/writeFailure'
 import type { KpiInfo } from '@/api/outcomesApi'
 import { numberHistoryQuery } from '@/api/lazyQueries/outcomes'
 import { useI18n } from '@/i18n'
+import { Input } from '@/shared/ui/input'
 import { IconButton } from '@/icons/IconButton'
 import { errorOf } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
@@ -57,8 +58,8 @@ export function EnterLine({ org, kpi, today, onClose }: { org: string; kpi: KpiI
       }}
     >
       <div className="unit-goal-enter-line">
-        <input type="text" inputMode={isDuration ? 'text' : 'decimal'} placeholder={isDuration ? t.unitTargetEditor.durationHint : undefined} aria-label={text.value} value={form.value} onChange={(event) => setForm({ ...form, value: event.target.value })} aria-invalid={problem === 'value'} />
-        <input type="date" aria-label={text.day} value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} aria-invalid={problem === 'date'} />
+        <Input type="text" inputMode={isDuration ? 'text' : 'decimal'} placeholder={isDuration ? t.unitTargetEditor.durationHint : undefined} aria-label={text.value} value={form.value} onChange={(event) => setForm({ ...form, value: event.target.value })} aria-invalid={problem === 'value'} />
+        <Input type="date" aria-label={text.day} value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} aria-invalid={problem === 'date'} />
         <IconButton icon="close" label={text.close} onClick={onClose} />
         <IconButton icon="check" type="submit" label={save.isPending ? text.saving : text.save} disabled={save.isPending} />
       </div>

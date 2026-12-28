@@ -1,5 +1,6 @@
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { Checkbox } from '@/shared/ui/checkbox'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import '@/shared/ui/theme.css'
 import '@/i18n/areas/unitTasks'
@@ -58,7 +59,7 @@ export function LayoutSwitch({ layout, onLayout, showDone, onShowDone }: LayoutP
       </ToggleGroup>
       {layout === 'board' ? (
         <label className="ut-check">
-          <input type="checkbox" checked={showDone} onChange={(event) => onShowDone(event.target.checked)} />
+          <Checkbox checked={showDone} onChange={(event) => onShowDone(event.target.checked)} />
           <span>{t.unitTasks.showDone}</span>
         </label>
       ) : null}
