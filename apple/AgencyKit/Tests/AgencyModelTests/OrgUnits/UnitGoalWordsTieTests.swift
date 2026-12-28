@@ -20,8 +20,8 @@ struct UnitGoalWordsTieTests {
         ]
     }
 
-    /// The readings of the aims under the goals are not drawn yet.
-    private static let notBuilt: Set<String> = ["readingsUnread", "readingsNone"]
+    /// The readings of the aims under the goals and the targets of the units below are not drawn yet.
+    private static let notBuilt: Set<String> = ["readingsUnread", "readingsNone", "below"]
 
     @Test("each word of the tab is the web's, read from the web's file")
     func same() throws {

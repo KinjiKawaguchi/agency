@@ -3,6 +3,7 @@ import type { ChartUnit } from '@/api/clientApi'
 import type { Panel } from '@/api/calls/unitPlugins'
 import { modelOf, ExplanationView } from '@/entities/explanation'
 import { useI18n } from '@/i18n'
+import { IconButton } from '@/icons/IconButton'
 import { WithoutLinks } from '@/links/LinkedText'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { DetachButton } from './DetachButton'
@@ -52,7 +53,7 @@ function PanelBody({ panel }: { panel: Panel }) {
   )
 }
 
-/** One plugin's panel on a unit's 状態 tab: its name, what it reads and how often, the rules it keeps, and its body. */
+/** One plugin's panel on a unit's page: its name, what it reads and how often, the rules it keeps, and its body. */
 export function PluginPanel({ org, panel, unit, units }: Props) {
   const { t } = useI18n()
   const text = t.unitPlugins
@@ -65,11 +66,11 @@ export function PluginPanel({ org, panel, unit, units }: Props) {
   return (
     <section className="plugin-panel" aria-label={panel.label}>
       <div className="plugin-top">
-        <h3>{panel.label}</h3>
+        <h4>{panel.label}</h4>
         <span className="muted plugin-meta">{meta.join(' · ')}</span>
         {isReference(panel, unit) ? null : (
           <span className="plugin-acts">
-            {draft === undefined ? null : <button type="button" className="btn quiet" onClick={() => setOpened(panel)}>{text.settings.open}</button>}
+            {draft === undefined ? null : <IconButton icon="settings" label={text.settings.open} onClick={() => setOpened(panel)} />}
             <DetachButton org={org} unit={unit} plugin={panel.plugin} />
           </span>
         )}

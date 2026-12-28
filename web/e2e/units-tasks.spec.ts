@@ -40,7 +40,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.goto(`/org/acme/dev?tab=tasks&theme=${theme}&lang=ja`)
       const list = page.getByRole('region', { name: 'タスク' })
       await expect(list.getByRole('button', { name: /^タスク \d+$/ })).toBeVisible()
-      await expect(list.getByRole('button', { name: /^[▾▸]?作業中、\d+$/ })).toBeVisible()
+      await expect(list.getByRole('button', { name: /^作業中、\d+$/ })).toBeVisible()
       await expect(list.getByText('Ask for a passkey on the sign-in page')).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/unit-tasks-list-${theme}-${width.name}.png`, animations: 'disabled' })

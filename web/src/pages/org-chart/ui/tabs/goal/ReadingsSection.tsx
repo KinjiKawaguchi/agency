@@ -1,8 +1,9 @@
 import type { KpiInfo, Reading, Readings } from '@/api/outcomesApi'
 import { useI18n } from '@/i18n'
+import { Part } from '@/shared/Part'
 import { Loading, Skeleton } from '@/shared/Skeleton'
-import { formatKpiChange, formatKpiValue, isWrittenAsZero } from '../results/format'
-import { movementOf } from '../results/movement'
+import { formatKpiChange, formatKpiValue, isWrittenAsZero } from './format'
+import { movementOf } from './movement'
 import { refusalOf } from './refusal'
 import '@/i18n/areas/outcomes'
 import '@/i18n/areas/durationUnits'
@@ -85,8 +86,7 @@ export function ReadingsSection({ readings, kpis, teamLabels, none }: SectionPro
   const { t } = useI18n()
   const text = t.outcomes.readings
   return (
-    <section className="unit-goal-readings" aria-labelledby="unit-goal-readings">
-      <h3 id="unit-goal-readings">{text.title}</h3>
+    <Part className="unit-goal-readings" title={text.title} icon="check">
       <p className="muted unit-goal-scope">{text.lead}</p>
       {readings === undefined ? (
         <Loading quiet>
@@ -95,7 +95,7 @@ export function ReadingsSection({ readings, kpis, teamLabels, none }: SectionPro
       ) : (
         <Teams readings={readings} kpis={kpis} teamLabels={teamLabels} none={none} />
       )}
-    </section>
+    </Part>
   )
 }
 

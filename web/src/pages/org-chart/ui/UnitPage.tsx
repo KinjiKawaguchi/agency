@@ -4,9 +4,11 @@ import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { Skeleton } from '@/shared/Skeleton'
 import { HEAD_ACTIONS, TAB_VIEWS, type TabAccess, type TabProps } from './tabs'
+import { useMarkedUnits } from './plugins/useUnitPlugins'
 import { UNIT_TABS, type UnitTab } from '../model/unitTabs'
 import './units.css'
 import '@/i18n/areas/orgUnits'
+import '@/i18n/areas/unitPlugins'
 
 interface Props {
   org: string
@@ -50,13 +52,15 @@ function useTabs(props: TabProps): { shown: readonly UnitTab[]; isReading: boole
 
 /**
  * The page of one unit, the right side of the org screen: its name, its head, and the tabs of what the unit has. Each tab is an empty frame until the
- * slice of the screen that fills it (state, tasks, budget, goal, results), so the page never shows a value the node has not given.
+ * slice of the screen that fills it (state, tasks, budget, goal), so the page never shows a value the node has not given.
  */
 export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const text = t.orgUnits.page
   const { shown: tabs, isReading } = useTabs({ org, chart, unit })
+  // The tree has asked for these: the mark of a rule that is not kept stands on the tab that says which.
+  const marked = useMarkedUnits(org)
   // The address names a tab the viewer may not have, now that every answer is in: the first they may have is shown instead, and the address says so.
   const first = tabs[0]
   const isHidden = !isReading && !tabs.includes(tab) && first !== undefined
@@ -98,6 +102,7 @@ export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
             {tabs.map((one) => (
               <Link key={one} to="/org/{-$org}/{-$unit}" params={{ org, unit }} search={{ tab: one }} replace aria-current={one === tab ? 'page' : undefined}>
                 {text.tabs[one]}
+                {one === 'goal' && marked.has(unit) ? <span className="unit-mark" role="img" title={t.unitPlugins.mark.title} aria-label={t.unitPlugins.mark.label}>!</span> : null}
               </Link>
             ))}
           </nav>

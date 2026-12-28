@@ -64,7 +64,7 @@ describe('the tasks of a unit', () => {
   it('are in groups by state, in the order of the tab, with the count of each and the finished ones folded', () => {
     show(oneTeam, 'top')
     const heads = screen.getAllByRole('button', { expanded: undefined }).filter((button) => button.classList.contains('ut-group-head'))
-    expect(heads.map((head) => head.textContent)).toEqual(['▾In progress, 1', '▾Next, 1', '▾Backlog, 2', '▸Done, 1'])
+    expect(heads.map((head) => head.textContent)).toEqual(['In progress, 1', 'Next, 1', 'Backlog, 2', 'Done, 1'])
     expect(heads[3]).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByText('Store the passkey\'s public key')).not.toBeInTheDocument()
   })
@@ -114,6 +114,39 @@ describe('the tasks of a unit', () => {
     const [again] = rowsOf(section('Tasks that are in progress'))
     expect(again).toHaveAttribute('aria-current', 'true')
     expect(rowsOf(section('Tasks that are next'))[0]).not.toHaveAttribute('aria-current')
+  })
+
+  it('stay on the choice that is pressed again, on both switches', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top')
+    await user.click(screen.getByRole('button', { name: 'Tasks 4' }))
+    expect(screen.getByRole('button', { name: 'Tasks 4' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'List' }))
+    expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Board' }))
+    expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('group', { name: 'Board of tasks' })).toBeInTheDocument()
+  })
+
+  it('take the keyboard: one Tab stop for a switch, arrows to move in it, and the choice that is on said and kept', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top')
+    const tasks = screen.getByRole('button', { name: 'Tasks 4' })
+    const projects = screen.getByRole('button', { name: 'Projects 1' })
+    expect(tasks).toHaveAttribute('tabindex', '0')
+    expect(projects).toHaveAttribute('tabindex', '-1')
+    tasks.focus()
+    await user.keyboard('{ArrowRight}')
+    await waitFor(() => expect(projects).toHaveFocus())
+    expect(tasks).toHaveAttribute('aria-pressed', 'true')
+    await user.keyboard('{Enter}')
+    expect(projects).toHaveAttribute('aria-pressed', 'true')
+    expect(tasks).toHaveAttribute('aria-pressed', 'false')
+    await user.keyboard('{Enter}')
+    expect(projects).toHaveAttribute('aria-pressed', 'true')
+    await user.tab()
+    expect(tasks).not.toHaveFocus()
+    expect(projects).not.toHaveFocus()
   })
 
   it('count on the switch the tasks that are not done, and the projects', () => {
@@ -500,7 +533,7 @@ describe('in Japanese', () => {
     expect(screen.getByRole('button', { name: 'タスク 4' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'プロジェクト 1' })).toBeInTheDocument()
     const heads = screen.getAllByRole('button').filter((button) => button.classList.contains('ut-group-head')).map((button) => button.textContent)
-    expect(heads).toEqual(['▾作業中、1', '▾次にやる、1', '▾バックログ、2', '▸完了、1'])
+    expect(heads).toEqual(['作業中、1', '次にやる、1', 'バックログ、2', '完了、1'])
     expect(screen.getAllByRole('img', { name: '優先度 高' }).length).toBeGreaterThan(0)
     expect(screen.getAllByText('担当なし', { selector: '.ut-tag' }).length).toBeGreaterThan(0)
   })
@@ -739,7 +772,7 @@ describe('the detail of a project', () => {
 
   it('lists its tasks by state, the finished ones folded, and opens one of them, with the way back naming the project', async () => {
     const user = await opened()
-    expect(screen.getAllByRole('button').filter((button) => button.classList.contains('ut-group-head')).map((head) => head.textContent)).toEqual(['▾In progress, 1', '▾Backlog, 1', '▸Done, 1'])
+    expect(screen.getAllByRole('button').filter((button) => button.classList.contains('ut-group-head')).map((head) => head.textContent)).toEqual(['In progress, 1', 'Backlog, 1', 'Done, 1'])
     await user.click(screen.getByText('Ask for a passkey on the sign-in page'))
     expect(screen.getByRole('heading', { level: 2, name: 'Ask for a passkey on the sign-in page' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '‹ Project' }))

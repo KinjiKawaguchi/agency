@@ -38,13 +38,13 @@ describe('the views of the tabs of a unit’s page', () => {
       './tasks/useTasksAccess.ts': { useTasksAccess, helper: useFundingAccess },
       './budget/useFundingAccess.ts': { useFundingAccess },
       './budget/useBudgetAccess.ts': { useBudgetAccess },
-      './results/useResultsAccess.ts': { useSomethingElse: useFundingAccess },
+      './goal/useTargetsAccess.ts': { useSomethingElse: useFundingAccess },
     }
     expect(accessOfView('./tasks/TasksTab.tsx', modules)).toBe(useTasksAccess)
     expect(accessOfView('./budget/BudgetTab.tsx', modules), 'the file named after the view, not the first of its folder').toBe(useBudgetAccess)
     expect(accessOfView('./budget/FundingTab.tsx', modules), 'the access file is found by the name of the view').toBe(useFundingAccess)
     expect(accessOfView('./budget/OtherTab.tsx', modules), 'a hook of the folder that is not the one of the view').toBeUndefined()
-    expect(accessOfView('./results/ResultsTab.tsx', modules), 'a file of the right name whose hook has another name').toBeUndefined()
+    expect(accessOfView('./goal/TargetsTab.tsx', modules), 'a file of the right name whose hook has another name').toBeUndefined()
     expect(accessOfView('./goal/GoalTab.tsx', modules), 'a tab with no access file is for everyone').toBeUndefined()
     expect(accessOfView('./tasks/Tasks.tsx', modules)).toBeUndefined()
   })

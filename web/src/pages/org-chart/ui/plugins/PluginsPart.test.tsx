@@ -1,5 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react'
-import sample from '../../../../../../../testdata/plugins.sample.json' with { type: 'json' }
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import sample from '../../../../../../testdata/plugins.sample.json' with { type: 'json' }
 import { createApiClient } from '@/api/client'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
@@ -7,12 +7,12 @@ import { createTestNode } from '@/test/testDevice'
 const [own] = sample.unit.panels
 const open = (unit: string, options: Parameters<typeof createTestNode>[0] = {}, locale: 'en' | 'ja' = 'en') => {
   const node = createTestNode({ chart: 'sample', now: new Date('2026-11-24T12:00:00Z'), plugins: 'sample', unitPanels: 'sample', ...options })
-  return renderApp({ path: `/org/acme/${unit}?tab=state`, locale, node, client: createApiClient((request) => node.handle(request)), enrolled: true })
+  return renderApp({ path: `/org/acme/${unit}?tab=goal`, locale, node, client: createApiClient((request) => node.handle(request)), enrolled: true })
 }
 const panel = async (name: string, index = 0) => within((await screen.findAllByRole('region', { name }, { timeout: 5000 }))[index] as HTMLElement)
 const withState = (changes: Record<string, unknown>) => [{ ...own, ...changes }]
 
-describe('a unit’s plugin panels on its 状態 tab', () => {
+describe('a unit’s plugins on its page', () => {
   it('draw a plugin attached to the unit: its name, what it reads and how often, and the parts of its answer', async () => {
     open('app', { unitPanels: [own] })
     const uptime = await panel('Uptime')
@@ -136,6 +136,17 @@ describe('a unit’s plugin panels on its 状態 tab', () => {
     expect(uptime.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
   })
 
+  it('stand under the targets, and before them when a rule is not kept', async () => {
+    const order = () => [...document.querySelectorAll('.unit-goal > section')].map((part) => part.getAttribute('aria-label'))
+    open('app', { unitPanels: withState({ rules: [] }) })
+    await panel('Uptime')
+    expect(order()).toEqual(['Targets', 'Plugins'])
+    cleanup()
+    open('app', { chart: 'goals', unitPanels: withState({ rules: [{ ...own?.rules[0], state: 'broken' }] }) })
+    await panel('Uptime')
+    await waitFor(() => expect(order()).toEqual(['Rules to keep', 'Plugins', 'Targets']))
+  })
+
   it('offer no add where no plugin can be attached', async () => {
     open('app', { unitPanels: [own] })
     await panel('Uptime')
@@ -151,13 +162,13 @@ describe('a unit’s plugin panels on its 状態 tab', () => {
 
   it('are not drawn by a node that does not list the capability', async () => {
     open('app', { plugins: undefined })
-    expect(await screen.findByRole('heading', { name: 'Happening now' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'This unit has no targets yet' }, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Uptime' })).not.toBeInTheDocument()
   })
 
   it('are not drawn for a unit that has none', async () => {
     open('app', { unitPanels: [] })
-    expect(await screen.findByRole('heading', { name: 'Happening now' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'This unit has no targets yet' }, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Uptime' })).not.toBeInTheDocument()
   })
 })

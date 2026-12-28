@@ -32,8 +32,10 @@ function show(data = answer(), options: { unit?: string; wait?: Promise<void>; s
 
 it('shows direct children on one scale, their budget shares and the node’s total', async () => {
   show()
-  const region = await screen.findByRole('region', { name: '予算の配分' })
-  expect(within(region).getByText('この単位の週次予算 $100 のうち、$60 を下の単位に配っています。残り $40。右の % は、この単位の予算に対する割合です。')).toBeInTheDocument()
+  // The part has its name while it is read too, so what is waited for is the sentence and not the region.
+  const sentence = await screen.findByText('この単位の週次予算 $100 のうち、$60 を下の単位に配っています。残り $40。右の % は、この単位の予算に対する割合です。')
+  const region = screen.getByRole('region', { name: '予算の配分' })
+  expect(region).toContainElement(sentence)
   expect(within(region).getByRole('link', { name: '調査' })).toHaveAttribute('href', '/org/acme/research?tab=budget')
   expect(within(region).queryByText('海外の調査')).toBeNull()
   expect(within(region).getByText('60%')).toBeInTheDocument()

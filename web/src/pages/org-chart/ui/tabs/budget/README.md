@@ -25,7 +25,7 @@ flag, given sum and excess flag. The chart selects direct children; a missing ro
 fails the region instead of becoming zero. A missing cap is distinct from $0.
 Allocation bars share max(cap, given), or given when uncapped; percentages use
 the parent's cap. A zero cap has no defined percentage. An all-unset split shows
-no numeric scale. A left-line excess notice tells without blocking. Each part
+no numeric scale. An excess notice tells without blocking. Each part
 has its own loading, failure and quiet 403/404 handling, with no further polling
 after refusal. The unset-budget sentence precedes spend. Partial unit spend is
 marked incomplete and never has an exact remaining amount. The node's `over`
