@@ -13,7 +13,7 @@ const OTHER_ORGS = ['lab', 'club']
 const OWN_ORG = 'acme'
 
 /** A node whose other orgs answer the members and the history as the account's own org does, so that every org of the account can be read. */
-function everyOrgReadable(options: { members?: boolean; history?: number }) {
+function everyOrgReadable(options: { members?: boolean; history?: number; claims?: 'none' }) {
   const node = createTestNode({ ...options, moreOrgs: true })
   const client = createApiClient(async (request) => {
     const url = new URL(request.url, 'http://mock.local')
@@ -56,6 +56,28 @@ describe.each([
     expect(screen.queryByRole('heading', { level: 3, name: 'Club' })).not.toBeInTheDocument()
     await user.click(orgFilter().getByRole('button', { name: 'Lab' }))
     expect(await screen.findByRole('heading', { level: 3, name: 'Club' })).toBeInTheDocument()
+  })
+})
+
+describe('a claim link just made in a row of one org', () => {
+  it('is still there after another org was chosen in the filter, and its org goes with the form once that is closed', async () => {
+    const user = userEvent.setup()
+    const { node, client } = everyOrgReadable({ members: true, claims: 'none' })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
+    await screen.findAllByText('Dan (finance)')
+    const own = within(await screen.findByRole('region', { name: 'Acme' }))
+    await user.click(await own.findByRole('button', { name: 'Invite Dan (finance)' }))
+    await user.type(own.getByLabelText('Email address'), 'dan@example.com{Enter}')
+    const link = await own.findByText(/claim#code=/)
+    await user.click(orgFilter().getByRole('button', { name: 'Club' }))
+    expect(link).toBeInTheDocument()
+    expect(link).not.toBeVisible()
+    expect(screen.queryByRole('region', { name: 'Acme' })).not.toBeInTheDocument()
+    await user.click(orgFilter().getByRole('button', { name: 'Acme' }))
+    expect(link).toBeVisible()
+    await user.click(within(link.closest('li') as HTMLElement).getByRole('button', { name: 'Close' }))
+    await user.click(orgFilter().getByRole('button', { name: 'Acme' }))
+    expect(screen.queryByRole('heading', { level: 3, name: 'Acme', hidden: true })).not.toBeInTheDocument()
   })
 })
 

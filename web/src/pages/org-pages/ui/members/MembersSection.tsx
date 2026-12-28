@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useApi } from '@/api/context'
 import { failureText } from '@/api/failure'
 import { membersQuery, waitingClaimsQuery } from '@/api/lazyQueries/members'
@@ -18,6 +18,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { Find } from '../find/Find'
 import { AgentsList } from './AgentsList'
 import { HeldChanges } from './HeldChanges'
+import type { KeepOrg } from './PartyRow'
 import { PeopleList } from './PeopleList'
 import { StandingIcon, STANDINGS, type StandingFilter } from './standing'
 import type { MembersAccess } from './useMembersAccess'
@@ -40,6 +41,17 @@ interface Looked {
   filter: StandingFilter
 }
 
+/** The orgs with an invitation open in a row, one entry for each: they stay on the page while the filter leaves them out, since the link in such a row is shown only once. */
+function useKeptOrgs(): { kept: readonly string[]; keep: KeepOrg } {
+  // stand-in-ok(device): no form is open when the page opens
+  const [kept, setKept] = useState<readonly string[]>([])
+  const keep = useCallback((org: string) => {
+    setKept((now) => [...now, org])
+    return () => setKept((now) => now.filter((_, at) => at !== now.indexOf(org)))
+  }, [])
+  return { kept, keep }
+}
+
 /** Who takes part in each org shown, for its owner: its people first, and its agents a press away. What is looked for stays when the kind changes. */
 export function MembersSection({ access, org }: SectionProps) {
   const { t } = useI18n()
@@ -48,9 +60,11 @@ export function MembersSection({ access, org }: SectionProps) {
   const me = completeOf(useRead(meQuery(api)))
   const scope = useOrgScope(me, 'members', access.status === 'available' ? access.orgs : [], org)
   const [looked, setLooked] = useState<Looked>({ kind: 'people', words: '', filter: 'all' })
+  const { kept, keep } = useKeptOrgs()
   if (access.status === 'loading') return <Loading><Skeleton kind="short" /></Loading>
   if (access.status === 'unknown') return <p className="empty" role="alert">{failureText(t, access.error)}</p>
   if (access.status === 'none') return <p className="empty">{text.unavailable}</p>
+  const drawn = scope.options.filter(({ id }) => scope.shown.includes(id) || kept.includes(id))
   return (
     <>
       <OrgFilter orgs={scope.options} chosen={scope.pressed} label={text.org} onChoose={scope.choose} />
@@ -58,19 +72,19 @@ export function MembersSection({ access, org }: SectionProps) {
       <Find through={text.through} words={looked.words} onWords={(words) => setLooked({ ...looked, words })}>
         {looked.kind === 'people' ? <StandingFilters filter={looked.filter} onFilter={(filter) => setLooked({ ...looked, filter })} /> : null}
       </Find>
-      {scope.shown.map((id) => (
-        <section key={id} aria-label={scope.shown.length > 1 ? scope.labelOf(id) : undefined}>
+      {drawn.map(({ id }) => (
+        <section key={id} hidden={!scope.shown.includes(id)} aria-label={scope.shown.length > 1 ? scope.labelOf(id) : undefined}>
           {scope.shown.length > 1 ? (
             <h3 className="mb-org-name">
               <Icon name="org" />
               {scope.labelOf(id)}
             </h3>
           ) : null}
-          {/* The people stay behind the agents: a row that was opened stays open. */}
+          {/* The people stay behind the agents: a link just made in a row is not lost. */}
           <div hidden={looked.kind !== 'people'}>
-            <PeopleOf org={id} looked={looked} />
+            <PeopleOf org={id} looked={looked} onKeep={keep} />
           </div>
-          {looked.kind === 'agents' ? <AgentsList org={id} words={looked.words} /> : null}
+          {looked.kind === 'agents' && scope.shown.includes(id) ? <AgentsList org={id} words={looked.words} /> : null}
         </section>
       ))}
     </>
@@ -97,7 +111,7 @@ function StandingFilters({ filter, onFilter }: { filter: StandingFilter; onFilte
   )
 }
 
-function PeopleOf({ org, looked }: { org: string; looked: Looked }) {
+function PeopleOf({ org, looked, onKeep }: { org: string; looked: Looked; onKeep: KeepOrg }) {
   const { t } = useI18n()
   const api = useApi()
   const members = useRead(membersQuery(api, org))
@@ -119,7 +133,7 @@ function PeopleOf({ org, looked }: { org: string; looked: Looked }) {
         </p>
       ) : null}
       {/* A list that has not been read offers no new link, since a new link would end a claim someone may be waiting on. */}
-      <PeopleList members={members.value} claims={waiting} words={looked.words} filter={looked.filter} />
+      <PeopleList members={members.value} claims={waiting} words={looked.words} filter={looked.filter} onKeep={onKeep} />
       <HeldChanges members={members.value} claims={waiting} />
     </>
   )
