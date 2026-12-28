@@ -631,14 +631,17 @@ describe('the KPI choice, from the definition', () => {
     await user.click(await screen.findByRole('button', { name: 'Add a target' }, { timeout: 5000 }))
     expect(await screen.findByRole('dialog', {}, { timeout: 5000 })).toBeInTheDocument()
     for (const kpi of ['revenue', 'lead-time', 'satisfaction']) target.hold(kpi)
-    await comeBack()
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 5000 })
+    // What `/api/me` answered first stands for a few seconds, so the viewer comes back until it is read again.
+    await waitFor(async () => {
+      await comeBack()
+      expect(screen.queryByRole('dialog')).toBeNull()
+    }, { timeout: 15_000 })
     target.drop()
     await comeBack()
     expect(await screen.findByRole('button', { name: 'Add a target' }, { timeout: 5000 })).toBeInTheDocument()
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)) })
     expect(screen.queryByRole('dialog')).toBeNull()
-  })
+  }, 30_000)
 
   it('keeps the words of a tab with no target where there is no number to set one for (#5743)', async () => {
     open({ unset: true, kpis: 'none' })
