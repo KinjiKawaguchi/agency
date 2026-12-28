@@ -5,7 +5,7 @@ import { peerText } from '@/shared/peerText'
 import { readReasonCode } from '@/shared/reasonCode'
 import type { ReasonCode } from '@/api/clientApi'
 
-/** What the status tab draws of `GET /api/orgs/{org}/progress`: the delivery numbers, never the funding (the budget tab reads that part). */
+/** What the org's progress draws of `GET /api/orgs/{org}/progress`: the delivery numbers, never the funding (the budget tab reads that part). */
 export interface OrgProgressRead {
   days: number
   /** The first and last day of the period, as the node gives them. */

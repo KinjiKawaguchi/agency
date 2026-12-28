@@ -1,5 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
@@ -15,6 +15,10 @@ import { UNIT_TABS, type UnitTab } from '../model/unitTabs'
 import './units.css'
 import '@/i18n/areas/orgUnits'
 import '@/i18n/areas/unitPlugins'
+
+// Each is drawn only for some units or some viewers, and is fetched after the page.
+const UnitBlocked = lazy(() => import('./blocked/UnitBlocked'))
+const UnitSettings = lazy(() => import('./settings/UnitSettings'))
 
 interface Props {
   org: string
@@ -36,7 +40,7 @@ export interface AskedTask {
 }
 
 /** The drawing beside the name of each tab. */
-const TAB_ICONS: Readonly<Record<UnitTab, IconName>> = { state: 'activity', tasks: 'tasks', budget: 'budget', goal: 'target' }
+const TAB_ICONS: Readonly<Record<UnitTab, IconName>> = { tasks: 'tasks', budget: 'budget', goal: 'target' }
 
 const everyone = (): TabAccess => 'available'
 
@@ -61,7 +65,7 @@ function useTabs(props: TabProps): { shown: readonly UnitTab[]; isReading: boole
 
 /**
  * The page of one unit, the right side of the org screen: its name, its head, and the tabs of what the unit has. Each tab is an empty frame until the
- * slice of the screen that fills it (state, tasks, budget, goal), so the page never shows a value the node has not given.
+ * slice of the screen that fills it (tasks, budget, goal), so the page never shows a value the node has not given.
  */
 export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
   const { t } = useI18n()
@@ -96,7 +100,7 @@ export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
   return (
     <div className="unit-page">
       <BackToUnits org={org} />
-      <UnitHead chart={chart} unit={shown} />
+      <UnitHead org={org} chart={chart} unit={shown} />
       {isReading ? (
         // Which tabs the viewer may have is not known yet: the row comes whole, in the order of the mock, once it is, so that no tab is put in among the others later.
         <div className="unit-tabs unit-tabs-reading" aria-hidden="true">
@@ -123,6 +127,11 @@ export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
         </div>
       )}
       <div className="unit-frame" role="region" aria-label={text.tabs[tab]}>
+        {View === undefined || tab !== first ? null : (
+          <Suspense fallback={null}>
+            <UnitBlocked key={unit} chart={chart} unit={unit} />
+          </Suspense>
+        )}
         {View === undefined ? null : (
           <Suspense fallback={null}>
             <View
@@ -140,8 +149,8 @@ export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
   )
 }
 
-/** The name of the unit, where it is in the org, and the one who answers for it. */
-function UnitHead({ chart, unit }: { chart: OrgChart; unit: OrgChart['units'][number] }) {
+/** The name of the unit, where it is in the org, its settings for a viewer who has any, and the one who answers for it. */
+function UnitHead({ org, chart, unit }: { org: string; chart: OrgChart; unit: OrgChart['units'][number] }) {
   const { t } = useI18n()
   const head = unit.head === undefined ? undefined : chart.members.find((member) => member.id === unit.head)
   const above = treeOf(chart).pathOf(unit.id).slice(0, -1)
@@ -151,6 +160,9 @@ function UnitHead({ chart, unit }: { chart: OrgChart; unit: OrgChart['units'][nu
         <h2>{unit.label}</h2>
         <PlaceLine org={chart.label} way={above.map((one) => one.label)} name={unit.label} />
       </div>
+      <Suspense fallback={null}>
+        <UnitSettings key={unit.id} org={org} chart={chart} unit={unit.id} />
+      </Suspense>
       {head === undefined ? null : (
         <div className="unit-answers" role="group" aria-label={t.orgUnits.page.head(head.label)}>
           <Face label={head.label} kind={head.kind === 'agent' ? 'agent' : 'human'} size="xs" />

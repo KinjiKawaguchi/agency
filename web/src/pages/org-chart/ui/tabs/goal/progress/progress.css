@@ -1,8 +1,5 @@
-/* The progress of the org on the status tab of its top unit. Flat: hairlines between parts, a thin left rule for a failure, bars in the flow colour. */
-.op { display: flex; flex-direction: column; gap: 14px; min-width: 0; margin-bottom: 24px; }
-.op-period { display: inline-flex; flex-wrap: wrap; gap: 6px; }
-.op-seg { min-height: 36px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: none; color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer; }
-.op-seg.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+/* The progress of the org on the goals tab of its top unit (shared/part.css). Flat: hairlines between parts, a thin left rule for a failure, bars in the flow colour. */
+.op { gap: var(--space-12); }
 
 .op-figures { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
 .op-figure { display: flex; flex-direction: column; min-width: 0; }

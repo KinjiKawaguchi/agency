@@ -1,7 +1,8 @@
 import '@/i18n/areas/teamTalk'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { TabProps } from '../..'
+import { Part } from '@/shared/Part'
+import type { TabProps } from '../tabs'
 import type { Me } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
@@ -41,8 +42,7 @@ export default function OwnerTalkCustody({ org, chart, unit }: TabProps) {
   const browsers = letsBrowsers(team.talkCustody)
   const now = team.talkCustody === undefined ? t.teamTalk.orgSaysNothing : browsers ? t.teamTalk.browsersToo : t.teamTalk.hardwareOnly
   const refused = mutation.error instanceof ApiError && (mutation.error.status === 403 || mutation.error.status === 404)
-  return <div className="us-custody" role="group" aria-label={t.teamTalk.title}>
-    <div className="us-h">{t.teamTalk.title}</div>
+  return <Part title={t.teamTalk.title} icon="chat" className="unit-custody">
     <p>{now}</p>
     {waiting ? <HeldChange letsBrowsers={letsBrowsers(held.custody)} /> : <>
       <TalkFailure error={mutation.error} />
@@ -51,7 +51,7 @@ export default function OwnerTalkCustody({ org, chart, unit }: TabProps) {
         {browsers ? t.teamTalk.onlyHardware : t.teamTalk.letBrowsers}
       </button>
     </>}
-  </div>
+  </Part>
 }
 
 /** A change waiting for the root key: what it does once signed, and the command that signs it. No control: the node has no way to withdraw a held change. */
@@ -61,10 +61,10 @@ function HeldChange({ letsBrowsers }: { letsBrowsers: boolean }) {
   const copy = () => {
     void navigator.clipboard?.writeText('agency root-sign').then(() => setIsCopied(true), () => undefined)
   }
-  return <div role="status" className="us-custody-held">
+  return <div role="status" className="unit-custody-held">
     <p>{letsBrowsers ? t.teamTalk.waitingBrowsers : t.teamTalk.waitingHardware}</p>
     <p>{t.teamTalk.signOn}</p>
-    <div className="us-custody-cmd">
+    <div className="unit-custody-cmd">
       <code>agency root-sign</code>
       <button type="button" className="btn quiet" onClick={copy}>{t.teamTalk.copy}</button>
     </div>

@@ -6,7 +6,7 @@ import { createQueryClient } from '@/api/queryClient'
 import { ApiError } from '@/api/errors'
 import { TEAM_KEY } from '@/api/queries'
 import { I18nProvider } from '@/i18n'
-import type { TeamLine } from './participants'
+import type { TeamLine } from './blockedOf'
 import { TeamNotices } from './TeamNotices'
 
 const place = { org: 'acme', team: 'app', label: 'App' }
@@ -27,18 +27,18 @@ function show(lines: readonly TeamLine[], locale: 'en' | 'ja' = 'en') {
   return client
 }
 
-describe('what the state tab says of the teams it could not read as they are', () => {
+describe('what is said of the teams that could not be read as they are', () => {
   it('has nothing to say of a team read from its own node, of a team still being read, or of a copy that says nothing', async () => {
     show([ready(), { status: 'loading', org: 'acme', team: 'web', label: 'Web' }, ready({ team: 'docs', label: 'Docs', source: { kind: 'replica', fetchedAt: '2026-12-04T01:00:00Z', triedAt: '2026-12-04T02:00:00Z' } })])
     await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(document.querySelector('.us-notices')).toBeNull()
+    expect(document.querySelector('.unit-blocked-notices')).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
   })
 
-  it('names the teams that failed in one line, says their agents are not listed and why, and has one button to read them again', async () => {
+  it('names the teams that failed in one line, says their blocked work is not here and why, and has one button to read them again', async () => {
     const client = show([failed('app', 'App'), failed('web', 'Web'), ready({ team: 'docs', label: 'Docs' })])
     const line = await screen.findByRole('status')
-    expect(line).toHaveTextContent('These teams could not be read, so their agents are not listed: App, Web.')
+    expect(line).toHaveTextContent('These teams could not be read, so their blocked work is not here: App, Web.')
     expect(screen.queryByText('Docs')).toBeNull()
     const invalidate = vi.spyOn(client, 'invalidateQueries')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Read again' }))
@@ -49,7 +49,7 @@ describe('what the state tab says of the teams it could not read as they are', (
     show([failed('app', 'App'), failed('web', 'Web', new ApiError('no', 404)), failed('docs', 'Docs')])
     const line = (await screen.findByRole('status')).querySelector('p') as HTMLElement
     expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'These teams could not be read, so their agents are not listed: App, Web, Docs. The node cannot be reached. Try again in a moment. The node did not give the answer.',
+      'These teams could not be read, so their blocked work is not here: App, Web, Docs. The node cannot be reached. Try again in a moment. The node did not give the answer.',
     )
   })
 
@@ -57,14 +57,14 @@ describe('what the state tab says of the teams it could not read as they are', (
     const warn = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     show([copy(), copy({ team: 'web', label: 'Web' })])
     await screen.findByText('Web')
-    expect(document.querySelectorAll('.us-notice.is-copy')).toHaveLength(2)
+    expect(document.querySelectorAll('.unit-blocked-notice.is-copy')).toHaveLength(2)
     expect(warn.mock.calls.filter(([message]) => String(message).includes('same key'))).toEqual([])
     warn.mockRestore()
   })
 
   it('says how old a copied view is that says why, with the team’s label, and has no line for a copy that says nothing', async () => {
     show([copy(), ready({ team: 'web', label: 'Web' })])
-    const line = (await screen.findByText('App')).closest('.us-notice') as HTMLElement
+    const line = (await screen.findByText('App')).closest('.unit-blocked-notice') as HTMLElement
     expect(line.textContent).toMatch(/unreachable/)
     expect(screen.queryByText('Web')).toBeNull()
     expect(screen.getAllByRole('status')).toHaveLength(1)
@@ -79,7 +79,7 @@ describe('what the state tab says of the teams it could not read as they are', (
 
   it('says it in Japanese', async () => {
     show([failed('web', 'Web')], 'ja')
-    expect(await screen.findByRole('status')).toHaveTextContent('次のチームを読めませんでした。そのエージェントは一覧にありません: Web.')
+    expect(await screen.findByRole('status')).toHaveTextContent('次のチームを読めませんでした。止まっている仕事はここにありません: Web.')
     expect(screen.getByRole('button', { name: 'もう一度読み込む' })).toBeInTheDocument()
   })
 })

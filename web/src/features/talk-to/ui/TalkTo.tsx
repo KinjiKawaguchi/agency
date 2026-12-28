@@ -4,7 +4,7 @@ import type { ShownAgent } from '@/api/conversationAnswers'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { TALK_ICON } from '@/icons/names'
-import { orgAgentEntry, participantEntry, useTalkableAgents, useTalkWindow } from '@/entities/conversation'
+import { orgAgentEntry, useTalkableAgents, useTalkWindow } from '@/entities/conversation'
 import '@/i18n/areas/talk'
 import './talkTo.css'
 
@@ -30,13 +30,5 @@ function TalkLink({ agent, className }: { agent: ShownAgent; className: string }
 /** "Talk to" on an org agent's card of the org chart, only when the node lists that agent of the org. */
 export function TalkToOrgAgent({ org, member, className }: { org: string; member: string; className: string }) {
   const agent = orgAgentEntry(useTalkableAgents(), org, member)
-  return agent === undefined ? null : <TalkLink agent={agent} className={className} />
-}
-
-/** "Talk to" on a team's participant, only when its team's view gives it a `talkWith` and the node lists it. */
-export function TalkToParticipant({ org, team, talkWith, className }: { org: string; team: string; talkWith: string | undefined; className: string }) {
-  const agents = useTalkableAgents()
-  // Stryker disable next-line ConditionalExpression: no listed agent has an undefined `talkWith`, so looking one up by it finds none, as not looking does
-  const agent = talkWith === undefined ? undefined : participantEntry(agents, org, team, talkWith)
   return agent === undefined ? null : <TalkLink agent={agent} className={className} />
 }

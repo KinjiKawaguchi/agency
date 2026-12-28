@@ -8,11 +8,10 @@ import { Nothing, Part } from '@/shared/Part'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { teamsUnder, type UnitTeam } from '../../model/subtree'
 import type { AgentReading } from '../../model/useAgentStates'
-import { Line } from '../tabs/state/FlowFeed'
+import { EventLine } from './EventLine'
 import { RECENT_WINDOW_MS, recentOf } from './recent'
 import { useHeldRefs } from './useHeldRefs'
 import { WaitingOnYou } from './WaitingOnYou'
-import '../tabs/state/state.css'
 import './person.css'
 import '@/i18n/areas/unitPerson'
 
@@ -59,7 +58,7 @@ export function MemberNow({ org, chart, member, reading, isTeamFailed, isStateAw
 function Live() {
   const { t } = useI18n()
   return (
-    <span className="us-live">
+    <span className="person-live">
       <i aria-hidden="true" />
       {t.unitPerson.now.live}
     </span>
@@ -97,7 +96,7 @@ function RecentActivity({ org, chart, member, reading }: { org: string; chart: O
   // Only a read that failed is one that could not be read: a team whose node answers that it reports no activity (`unreported`) is not that.
   const unread = stream.failing.map((key) => labels.get(key) ?? key)
   return (
-    <div className="us-col">
+    <div className="person-recent">
       <h4 className="person-sub">{text.recent.title}</h4>
       <Recent recent={recent} labels={labels} unread={unread} isReading={stream.pending.length > 0 || held.isReading} hasTeams={teams.length > 0} hasUnreported={stream.unreported.length > 0} />
     </div>
@@ -129,21 +128,21 @@ function Recent({ recent, labels, unread, isReading, hasTeams, hasUnreported }: 
       {recent.length === 0 ? (
         unread.length === 0 && !hasUnreported ? <Nothing icon="activity">{t.unitPerson.recent.empty}</Nothing> : null
       ) : (
-        <ol className="us-feed">
+        <ol className="person-feed">
           {recent.map(({ org: eventOrg, team, event }) => (
-            <li key={`${eventOrg}/${team}/${event.id}`} className="us-row">
-              <time className="muted us-time" dateTime={event.at}>
+            <li key={`${eventOrg}/${team}/${event.id}`} className="person-event">
+              <time className="muted person-event-time" dateTime={event.at}>
                 {fmt.clock(event.at)}
               </time>
-              <div className="us-body">
-                {labels.size > 1 ? <span className="us-tag">{labels.get(`${eventOrg}/${team}`) ?? team}</span> : null}
-                <Line event={event} />
+              <div className="person-event-body">
+                {labels.size > 1 ? <span className="person-event-team">{labels.get(`${eventOrg}/${team}`) ?? team}</span> : null}
+                <EventLine event={event} />
               </div>
             </li>
           ))}
         </ol>
       )}
-      {unread.length === 0 ? null : <p className="muted us-note">{t.unitPerson.recent.unread(unread)}</p>}
+      {unread.length === 0 ? null : <p className="muted person-unread">{t.unitPerson.recent.unread(unread)}</p>}
     </>
   )
 }

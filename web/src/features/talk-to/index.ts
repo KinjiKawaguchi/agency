@@ -1,1 +1,1 @@
-export { TalkToOrgAgent, TalkToParticipant } from './ui/TalkTo'
+export { TalkToOrgAgent } from './ui/TalkTo'

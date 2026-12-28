@@ -55,7 +55,6 @@ describe('scales', () => {
       'pages/inbox/ui/item.css: max 720px',
       'pages/org-chart/ui/plugins/pluginSheet.css: max 520px',
       'pages/org-chart/ui/tabs/goal/targetSheet.css: max 520px',
-      'pages/org-chart/ui/tabs/state/state.css: min 1000px',
       'theme/tokens.css: max 720px',
     ])
   })

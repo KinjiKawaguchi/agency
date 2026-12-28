@@ -37,6 +37,8 @@ export const orgUnits = {
     head: (name: string) => `Head: ${name}`,
     notFound: { title: 'No such unit', text: 'This unit is not in the org.' },
     choose: 'Choose a unit.',
+    settings: (name: string) => `Settings of ${name}`,
+    blockedMissing: 'These teams could not be read, so their blocked work is not here:',
     tabs: { state: 'State', tasks: 'Tasks', budget: 'Budget', goal: 'Targets', results: 'Results' },
   },
 } as const

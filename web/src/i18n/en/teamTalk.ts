@@ -1,4 +1,4 @@
-// Who may write to a team's agents, as its owner sees and changes it on the team's status tab.
+// Who may write to a team's agents, as its owner sees and changes it in the settings of the team's unit.
 
 export const teamTalk = {
   title: 'Who may write to its agents',

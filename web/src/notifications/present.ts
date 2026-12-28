@@ -13,7 +13,7 @@ export interface Lookups {
   conversations?: readonly ConversationAnswer[]
 }
 
-/** Where a notice leads: the page that shows what it is about (for one request, that request on the desk; for a participant or blocked work, the Status tab of the team's unit, the unit of the same id). */
+/** Where a notice leads: the page that shows what it is about (for one request, that request on the desk; for a participant or blocked work, the page of the team's unit, at the tab it opens on, the unit of the same id). */
 export type NoticeTarget = { to: '/desk'; item?: string } | { to: '/org'; org: string; unit: string } | { to: '/devices' } | { to: '/talk'; conversation?: { org: string; team: string; talkWith: string } }
 
 export interface Notice {
