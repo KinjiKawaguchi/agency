@@ -66,9 +66,12 @@ export const app: Messages['app'] = {
   signInExpired: { message: 'サインインの有効期限が切れました。再読み込みして、もう一度サインインしてください。', reload: '再読み込み', nothingToShow: 'サインインし直すまで、表示できる内容がありません。' },
   pageLoad: {
     failed: 'このページを読み込めませんでした。',
-    tryAgain: 'もう一度試す',
-    newVersion: 'このページを読み込めませんでした。新しい版の Agency が入った可能性があり、このタブが持っている画面は古くなっています。',
+    partFailed: 'この部分を読み込めませんでした。',
+    unreachable: 'ホームノードに接続できません。',
+    again: 'もう一度読み込む',
+    updated: '新しいバージョンが入りました。',
     reload: '再読み込み',
+    reloadMayClear: '再読み込みすると、入力の途中の文字は消えることがあります。',
   },
 }
 
