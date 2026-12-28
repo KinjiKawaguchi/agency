@@ -19,5 +19,5 @@ export function OnDemandPart<Part>({ source, shape, around = (standing) => stand
   const { part, failures, ask } = useOnDemand(source)
   useEffect(() => ask(), [ask])
   if (part !== undefined) return children(part)
-  return around(failures > 0 ? <LoadFailed failures={failures} onTryAgain={ask} waiting={shape} /> : shape)
+  return around(failures > 0 ? <LoadFailed isPart failures={failures} onTryAgain={ask} waiting={shape} /> : shape)
 }

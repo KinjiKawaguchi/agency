@@ -1,7 +1,7 @@
 import * as React from "react"
-import { cn } from "cn"
-
 import { Icon } from "@/icons/Icon"
+// Classes are joined as they are: a class given to these parts says where they stand, and does not replace one of the look's own. So a sheet that has a select does not bring the cn package.
+import { cn } from "./plain-cn"
 
 type NativeSelectProps = Omit<React.ComponentProps<"select">, "size"> & {
   size?: "sm" | "default"

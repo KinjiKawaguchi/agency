@@ -4,8 +4,12 @@ import { cn } from "./plain-cn"
 const LOOKS = {
   /** The outlined button of button.tsx, small. */
   outline: "h-8 justify-center gap-1 border border-input bg-background px-3 text-sm font-semibold whitespace-nowrap hover:bg-muted",
+  /** The outlined button of button.tsx, large. */
+  outlineLarge: "h-11 justify-center gap-1.5 border border-input bg-background px-6 text-sm font-semibold whitespace-nowrap hover:bg-muted dark:bg-input/30 dark:hover:bg-input/50",
   /** The filled button of button.tsx, small. */
   primary: "h-8 justify-center gap-1 bg-primary px-3 text-sm font-semibold whitespace-nowrap text-primary-foreground! hover:bg-primary/80",
+  /** The filled button of button.tsx, large. */
+  primaryLarge: "h-11 justify-center gap-1.5 border border-transparent bg-primary px-6 text-sm font-semibold whitespace-nowrap text-primary-foreground! hover:bg-primary/80 disabled:pointer-events-none disabled:opacity-50",
   /** The button with no edge of button.tsx, small. */
   ghost: "h-8 justify-center gap-1 px-3 text-sm font-semibold whitespace-nowrap hover:bg-muted",
   /** A row of a list, over its whole width; the one that is open has a mark of its own behind it. */
