@@ -141,3 +141,18 @@ fn a_time_is_after_another_only_when_it_is_later() {
     let with_fraction = Timestamp::parse("2026-11-24T12:00:00.000Z").unwrap();
     assert!(!is_after(&at(0), &with_fraction), "the same moment");
 }
+
+#[test]
+fn a_team_keeps_the_records_with_the_newest_marks_only() {
+    let marked = |minute: usize| {
+        let at = format!("2026-11-24T{:02}:{:02}:00Z", minute / 60, minute % 60);
+        (format!("a-{minute}"), Timestamp::parse(&at).unwrap())
+    };
+    let mut of_team: BTreeMap<String, Timestamp> = (0..MAX_SEEN + 2).map(marked).collect();
+
+    within_bound(&mut of_team);
+
+    assert_eq!(of_team.len(), MAX_SEEN);
+    assert!(!of_team.contains_key("a-0") && !of_team.contains_key("a-1"));
+    assert!(of_team.contains_key("a-2"));
+}

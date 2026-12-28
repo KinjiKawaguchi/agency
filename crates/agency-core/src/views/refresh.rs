@@ -122,6 +122,7 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
             failing_since: None,
             is_not_found: false,
             tag,
+            talk: previous.talk,
         },
         // The view this node holds is still the answer: nothing to keep but that it was read just now, and that the
         // team's node answered (which ends a wait).
@@ -149,6 +150,11 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
                 ..previous
             }
         }
+    };
+    // Only after a read the team's node answered: what it gives of the talk goes with that view.
+    let next = match next.failures {
+        0 => crate::request_talk::refreshed(node, org, place, next).await?,
+        _ => next,
     };
     node.store().save_replica(org, &place.id, &next)
 }

@@ -3,6 +3,7 @@ use crate::memory::ManualClock;
 use agency_core::config::RuntimeCommand;
 use agency_core::funding_overview::PeerFunding;
 use agency_core::ports::{DefinitionAccess, PartialRuntime};
+use agency_proto::request_talk::RequestsInTalk;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::timeline::Timelines;
 use agency_proto::{EnvelopeKind, Id, RuntimeDecision};
@@ -89,6 +90,14 @@ impl Peers for FakePeers {
         _: &str,
         _: &ReadAuth,
     ) -> Result<agency_proto::conversation::ConversationFeed, PeerError> {
+        self.fail().await
+    }
+    async fn get_requests_in_talk(
+        &self,
+        _: &str,
+        _: &str,
+        _: &ReadAuth,
+    ) -> Result<RequestsInTalk, PeerError> {
         self.fail().await
     }
     async fn get_evaluation(

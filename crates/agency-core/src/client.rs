@@ -329,7 +329,7 @@ pub(crate) fn relayed_for(
 
 /// `relayed_for` for a team on another node: the seats and external parties its node says the reader
 /// answers for, with their labels from this node's definition of the org.
-fn remote_relayed_for(
+pub(crate) fn remote_relayed_for(
     definition: &OrgDefinition,
     answers_for: &[AnswersFor],
     reader: &Id,

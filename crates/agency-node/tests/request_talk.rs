@@ -194,6 +194,58 @@ async fn a_held_request_is_in_the_held_list_alone() {
     assert_eq!(both["mine"], json!(["r-1"]));
 }
 
+/// Alice has commented on `a-1`, has its reply, and has put it off; then someone else's comment puts it on the team's
+/// turn, which leaves her hold.
+async fn held_then_on_the_teams_turn() -> Running {
+    let (alice, memory, key) = with_proposal().await;
+    decide_as(&alice, &key, "a-1", comment()).await.unwrap();
+    reply(&alice).await;
+    let path = "/api/orgs/acme/teams/app/requests/a-1/hold";
+    let until = json!({ "until": "2027-01-01T00:00:00Z" });
+    let call = post(&alice, path, &until).header("x-agency-token", TOKEN);
+    assert_eq!(call.send().await.unwrap().status(), 200);
+    {
+        let mut state = memory.lock().unwrap();
+        let request = &mut state.asked[0];
+        request.thread.as_mut().unwrap().push(ThreadMessage {
+            from: "bob".into(),
+            text: "And the other one?".into(),
+            choice: None,
+            by: Some(id("bob")),
+            at: Timestamp::parse(AT).unwrap(),
+        });
+        request.waiting = Some(RequestTurn::Team);
+    }
+    alice
+}
+
+#[tokio::test]
+async fn a_held_request_on_the_teams_turn_is_in_talk_only_for_a_client_that_lists_no_holds() {
+    let alice = held_then_on_the_teams_turn().await;
+
+    let both = read(&alice, BOTH).await;
+    let talk = read(&alice, APART).await;
+
+    assert_eq!(both.get("inTalk"), None);
+    assert_eq!(both.get("held"), None);
+    assert_eq!(listed(&both), ["r-1"]);
+    assert!(talk["inTalk"].get("a-1").is_some(), "{talk}");
+}
+
+#[tokio::test]
+async fn a_hold_whose_time_has_passed_keeps_nothing_out_of_talk() {
+    let alice = held_then_on_the_teams_turn().await;
+    let path = alice.data_dir().join("request-holds.json");
+    let record = std::fs::read_to_string(&path).unwrap();
+    assert!(record.contains("2027-01-01T00:00:00Z"), "{record}");
+    let passed = record.replace("2027-01-01T00:00:00Z", "2000-01-01T00:00:00Z");
+    std::fs::write(&path, passed).unwrap();
+
+    let both = read(&alice, BOTH).await;
+
+    assert!(both["inTalk"].get("a-1").is_some(), "{both}");
+}
+
 /// Alice's node with carol a guest, and `a-1`, a proposal to `finance`, which is carol's to decide, with a
 /// message of each of `writers` on it and the turn with the team.
 async fn with_finance_talk(writers: &[&str]) -> (Running, Memory) {
