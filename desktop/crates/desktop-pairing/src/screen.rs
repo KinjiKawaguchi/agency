@@ -141,6 +141,14 @@ impl Screen {
         }
     }
 
+    /// The orgs that the request still waits for (`Pairing::awaited_orgs`).
+    pub fn awaited_orgs(&self) -> Vec<Id> {
+        match self {
+            Self::Waiting { pairing } => pairing.awaited_orgs(),
+            Self::NotAdded { .. } | Self::Ended { .. } | Self::Added { .. } => Vec::new(),
+        }
+    }
+
     /// The code to compare, while the request waits.
     pub fn code(&self) -> Option<String> {
         match self {

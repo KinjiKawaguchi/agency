@@ -150,6 +150,12 @@ impl Awaited {
         }
     }
 
+    /// Whether the app signs for `listed` while it waits.
+    fn signs_for(&self, listed: &ListedOrg) -> bool {
+        self.signing()
+            .is_some_and(|signing| listed.lists_device(signing))
+    }
+
     /// Whether `listing` lists `public` in each org it has to be listed in. An org that the listing does not have lists nothing.
     fn is_met(&self, listing: &Listing, public: &PublicKey) -> bool {
         let is_taken = match self {
@@ -159,12 +165,40 @@ impl Awaited {
                 .iter()
                 .any(|listed| listed.org == *org && listed.keys.contains(public)),
         };
-        let is_lost = |listed: &ListedOrg| {
-            self.signing()
-                .is_some_and(|signing| listed.lists_device(signing))
-                && !listed.keys.contains(public)
-        };
+        let is_lost = |listed: &ListedOrg| self.signs_for(listed) && !listed.keys.contains(public);
         is_taken && !listing.orgs.iter().any(is_lost)
+    }
+
+    /// The orgs that have still to list `public`: the one that did not take the device first, then those that list the device
+    /// that signs, in the order of `listing`. Where any org of the account would do, it is named only when there is one, since
+    /// naming several would say that each of them is needed.
+    fn open_orgs(&self, listing: &Listing, public: &PublicKey) -> Vec<Id> {
+        let is_open = |org: &Id| {
+            !listing
+                .orgs
+                .iter()
+                .any(|listed| listed.org == *org && listed.keys.contains(public))
+        };
+        let refused_by = match self {
+            Self::RefusedBy { org, .. } => Some(org),
+            Self::AnyOrg | Self::Replacing { .. } => None,
+        };
+        let signed_for = listing.orgs.iter().filter(|listed| self.signs_for(listed));
+        let named: Vec<Id> = refused_by
+            .into_iter()
+            .chain(
+                signed_for
+                    .map(|listed| &listed.org)
+                    .filter(|org| Some(*org) != refused_by),
+            )
+            .filter(|org| is_open(org))
+            .cloned()
+            .collect();
+        let is_any_enough = refused_by.is_none() && named.is_empty() && !lists(listing, public);
+        match listing.orgs.as_slice() {
+            [only] if is_any_enough => vec![only.org.clone()],
+            _ => named,
+        }
     }
 }
 
@@ -289,6 +323,18 @@ impl Pairing {
             return None;
         }
         Some((signing.clone(), self.listing.as_ref()?.orgs_with(signing)))
+    }
+
+    /// The orgs that the request still waits for, as the node's list was last read: none once it is added or ended, and none
+    /// where any of several orgs would do. An org that did not take the device is named before a list has been read.
+    pub fn awaited_orgs(&self) -> Vec<Id> {
+        match (self.stage, &self.listing) {
+            (PairingStage::Added | PairingStage::Ended, _) => Vec::new(),
+            (PairingStage::Waiting, Some(listing)) => self.awaited.open_orgs(listing, &self.public),
+            (PairingStage::Waiting, None) => {
+                self.awaited.open_orgs(&Listing::default(), &self.public)
+            }
+        }
     }
 
     pub fn stage(&self) -> PairingStage {
