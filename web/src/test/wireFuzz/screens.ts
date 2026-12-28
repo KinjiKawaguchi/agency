@@ -21,7 +21,7 @@ export const SCREENS: Readonly<Record<string, readonly string[]>> = {
   waitingClaims: ['/org?page=members', '/org?page=approvals'],
   orgHistory: ['/org?page=history'],
   orgConvergence: ['/org/acme/app'],
-  outcomes: ['/org/acme/product?tab=results'],
+  outcomes: ['/org/acme/product?tab=goal'],
   readings: ['/org/acme/app?tab=goal'],
   pushSubscriptions: ['/settings?item=notices'],
   pushTokens: ['/settings?item=notices'],
@@ -31,7 +31,7 @@ export const SCREENS: Readonly<Record<string, readonly string[]>> = {
 
 /** The calls whose answer no address of the node's own screens draws in the test's setting, each with why. */
 export const NOT_SHOWN: Readonly<Record<string, string>> = {
-  numberHistory: 'opened by a click on a KPI of the results page, which an address does not say, and the mock node does not serve it',
+  numberHistory: 'opened by a click on a KPI of the goals tab, which an address does not say, and the mock node does not serve it',
   unitBudgets: 'the mock node does not serve it (a 404 is no access, which the budget tab hides): `unitBudgets.test.ts` and the budget page tests drive it with a client of their own',
   funding: 'the mock node does not serve it (a 404 is no access, which the budget tab hides): `fundingAnswers.test.ts` and the budget page tests drive it with a client of their own',
   progress: 'the mock node does not serve it (a 404 is no access, which the budget tab hides): `fundingAnswers.test.ts` and the budget page tests drive it with a client of their own',

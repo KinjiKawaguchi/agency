@@ -56,6 +56,8 @@ extension Ja {
             case .activity: "状態"
             case .tasks: "タスク"
             case .target: "目標"
+            case .budget: "予算"
+            case .results: "成果"
             case .seal: "決める"
             case .comment: "コメントする"
             case .resend: "再送信"

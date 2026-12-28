@@ -4,6 +4,7 @@ import type { ChartUnit } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { aboutQuery } from '@/api/queries'
 import { useI18n } from '@/i18n'
+import { Nothing, Part } from '@/shared/Part'
 import { Region } from '@/shared/Region'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { fundingQuery } from './funding'
@@ -16,7 +17,7 @@ import '@/i18n/areas/unitBudget'
 
 export function Subscriptions({ org, teams }: { org: string; teams: readonly ChartUnit[] }) {
   const { t } = useI18n()
-  return <Region what={t.unitBudget.subscriptions} skeleton={<section className="budget-section"><h3>{t.unitBudget.subscriptions}</h3><Loading quiet><Skeleton kind="line" /><Skeleton kind="short" /></Loading></section>}>
+  return <Region what={t.unitBudget.subscriptions} skeleton={<Part title={t.unitBudget.subscriptions} icon="clock"><Loading quiet><Skeleton kind="line" /><Skeleton kind="short" /></Loading></Part>}>
       <FundingAccess org={org} teams={teams} />
     </Region>
 }
@@ -27,7 +28,7 @@ function FundingAccess(props: { org: string; teams: readonly ChartUnit[] }) {
   const { data: about } = useSuspenseQuery(aboutQuery(api))
   const access = useFundingAccess(about.capabilities.includes('orgProgress'))
   if (access === 'none' || access === 'loading') return null
-  return about.capabilities.includes('orgProgress') ? <FundingRead {...props} /> : <p>{t.unitBudget.unsupported}</p>
+  return about.capabilities.includes('orgProgress') ? <FundingRead {...props} /> : <Nothing icon="clock">{t.unitBudget.unsupported}</Nothing>
 }
 
 const originOf = (value: string): string => { try { return new URL(value).origin } catch { return value } }
@@ -40,11 +41,11 @@ function FundingRead({ org, teams }: { org: string; teams: readonly ChartUnit[] 
   const data = access.data
   const origins = new Set(teams.flatMap(one => one.team === undefined ? [] : [originOf(one.team.node)]))
   const nodes = data.funding.nodes.filter(one => origins.has(originOf(one.node.origin)))
-  if (nodes.length === 0) return <p>{t.unitBudget.unavailable}</p>
+  if (nodes.length === 0) return <Nothing icon="clock">{t.unitBudget.unavailable}</Nothing>
   const now = Date.now()
-  return <section className="budget-section"><h3>{t.unitBudget.subscriptions}</h3>
+  return <Part title={t.unitBudget.subscriptions} icon="clock">
     {nodes.map(node => <FundingNode key={node.node.origin} node={node} data={data} now={now} retry={() => void refetch()} />)}
-  </section>
+  </Part>
 }
 
 /** One node and what its funding says: the home node's sources with the line to watch, another node's usage and reset only, or why there is none. */

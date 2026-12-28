@@ -1,6 +1,9 @@
 /** The tabs of a unit's page, in the order they are drawn. */
-export const UNIT_TABS = ['state', 'tasks', 'budget', 'goal', 'results'] as const
+export const UNIT_TABS = ['state', 'tasks', 'budget', 'goal'] as const
 export type UnitTab = (typeof UNIT_TABS)[number]
 
+/** Where an address leads that names a tab the page does not have but a link or a bookmark may still name: the tab that holds what that one held. */
+const HELD_BY: Readonly<Record<string, UnitTab>> = { results: 'goal' }
+
 /** The tab named in the address, or the first one when it names none that exists. */
-export const tabOf = (value: unknown): UnitTab => UNIT_TABS.find((tab) => tab === value) ?? UNIT_TABS[0]
+export const tabOf = (value: unknown): UnitTab => UNIT_TABS.find((tab) => tab === value) ?? (typeof value === 'string' && Object.hasOwn(HELD_BY, value) ? HELD_BY[value] : undefined) ?? UNIT_TABS[0]

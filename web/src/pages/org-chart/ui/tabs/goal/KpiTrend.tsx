@@ -7,12 +7,12 @@ import '@/i18n/areas/outcomes'
 import '@/i18n/areas/durationUnits'
 
 /** The shared chart has a zero floor; negative series keep every signed number in a list. */
-export function ResultsTrend({ series, until, days }: { series: KpiSeries; until: string; days: number }) {
+export function KpiTrend({ series, until, days }: { series: KpiSeries; until: string; days: number }) {
   const { t, locale, fmt } = useI18n()
   const { kpi, points } = series
   const show = (value: number) => formatKpiValue(value, kpi, locale, t.durationUnits)
   if (points.some((point) => point.value < 0)) return (
-    <ul className="unit-results-numbers" aria-label={t.outcomes.listed}>
+    <ul className="kpi-listed" aria-label={t.outcomes.listed}>
       {points.map((point) => <li key={point.date}><span className="muted">{fmt.shortDate(point.date)}</span><span>{show(point.value)}</span></li>)}
     </ul>
   )

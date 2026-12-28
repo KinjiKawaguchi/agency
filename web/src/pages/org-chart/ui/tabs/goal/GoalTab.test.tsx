@@ -1,5 +1,6 @@
 import { focusManager, onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { ApiProvider } from '@/api/context'
 import { I18nProvider } from '@/i18n'
@@ -249,12 +250,13 @@ describe('the readings', () => {
   })
 })
 
-it('does not ask a viewer the node refuses the readings to again when the window or the connection comes back', async () => {
-  const node = createTestNode({ chart: 'goals', now: NOW })
+it('does not ask a viewer the node refuses the readings to again when the window, the connection or the tab comes back', async () => {
+  const node = createTestNode({ chart: 'goals', now: NOW, outcomes: true })
   let reads = 0
   const client = createApiClient((request) => {
-    if (new URL(request.url).pathname === '/api/orgs/acme/outcomes/readings') reads += 1
-    return node.handle(request)
+    if (new URL(request.url).pathname !== '/api/orgs/acme/outcomes/readings') return node.handle(request)
+    reads += 1
+    return Promise.resolve(Response.json({ error: 'not yours' }, { status: 403 }))
   })
   renderApp({ path: '/org/acme/app?tab=goal', node, client, enrolled: true })
   await card('Activation')
@@ -278,6 +280,13 @@ it('does not ask a viewer the node refuses the readings to again when the window
     }
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(reads, 'nor when the connection comes back').toBe(settled)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('link', { name: 'State' }))
+    await waitFor(() => expect(document.querySelector('.unit-goal')).toBeNull())
+    await user.click(screen.getByRole('link', { name: 'Targets' }))
+    await card('Activation')
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(reads, 'nor when the tab comes back').toBe(settled)
   } finally {
     focusManager.setFocused(undefined)
     onlineManager.setOnline(true)

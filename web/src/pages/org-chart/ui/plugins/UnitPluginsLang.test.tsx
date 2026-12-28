@@ -14,7 +14,7 @@ async function panelReadsOf(locale: 'en' | 'ja'): Promise<string[]> {
     if (url.pathname === '/api/orgs/acme/units/app/plugins') asked.push(url.search)
     return node.handle(request)
   })
-  renderApp({ path: '/org/acme/app?tab=state', locale, node, client, enrolled: true })
+  renderApp({ path: '/org/acme/app?tab=goal', locale, node, client, enrolled: true })
   await waitFor(() => expect(asked.length).toBeGreaterThan(0), { timeout: 5000 })
   return asked
 }

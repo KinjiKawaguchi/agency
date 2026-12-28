@@ -29,13 +29,12 @@ function open(options: { outcomes?: boolean; unit?: string; locale?: 'en' | 'ja'
 const card = async (name = 'Activation') => within(await screen.findByRole('article', { name }, { timeout: 5000 }))
 
 describe('the owner’s controls of a KPI on the Goal tab', () => {
-  it('are a fold of the numbers entered and a button that enters one, named by title and label only', async () => {
+  it('are a button that opens the numbers entered and one that enters a number, named by title and label only', async () => {
     open()
     const kpi = await card()
     const fold = await kpi.findByRole('button', { name: 'Show history' })
     expect(fold).toHaveAttribute('title', 'Show history')
     expect(fold).toHaveAttribute('aria-expanded', 'false')
-    expect(fold).toHaveTextContent('▸')
     const add = kpi.getByRole('button', { name: 'Enter a number' })
     expect(add).toHaveAttribute('title', 'Enter a number')
     expect(add.textContent).toBe('')
@@ -246,14 +245,13 @@ describe('entering a number', () => {
 })
 
 describe('the numbers entered', () => {
-  it('fold open under the course, newest first, each with its day, and fold away again', async () => {
+  it('open under the course, newest first, each with its day, and fold away again', async () => {
     const user = userEvent.setup()
     open()
     const kpi = await card()
     await user.click(await kpi.findByRole('button', { name: 'Show history' }))
     const fold = kpi.getByRole('button', { name: 'Hide history' })
     expect(fold).toHaveAttribute('aria-expanded', 'true')
-    expect(fold).toHaveTextContent('▾')
     const list = await kpi.findByRole('list', { name: 'History: Activation' })
     const rows = within(list).getAllByRole('listitem').map((row) => row.textContent)
     expect(rows.length).toBeGreaterThan(1)
