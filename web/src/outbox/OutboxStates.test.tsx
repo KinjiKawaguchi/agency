@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient, SIGN_IN_AGAIN } from '../api/client'
 import type { createMockNode } from '../mock/node'
+import { handledNow } from '@/test/inboxMenus'
 import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { ENVELOPE_MAX_AGE_SECONDS } from './expiry'
@@ -16,11 +17,14 @@ beforeAll(() => warmInbox())
 // and "unconfirmed" and "not reached" are never drawn on the web (`unconfirmedWords.test.ts` keeps the words one).
 
 const PROPOSAL = 'Add a second frontend agent'
-const RECENT = 'Recent decisions'
 const SIGNED_OUT = 'Your sign-in expired. Sign in again and this decision is sent.'
 const isEnvelope = (request: Request): boolean => request.method === 'POST' && new URL(request.url, 'http://mock.local').pathname.endsWith('/envelopes')
 const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-const recent = (): HTMLElement => screen.getByRole('region', { name: RECENT })
+const recent = (): HTMLElement => {
+  const group = handledNow()
+  if (group === null) throw new Error('Nothing was handled.')
+  return group
+}
 const keptDecision = (): KeptDecision => loadOutbox()[0] as KeptDecision
 const rows = (): HTMLElement[] => within(recent()).queryAllByRole('listitem').filter((row) => row.classList.contains('is-kept'))
 
@@ -92,7 +96,7 @@ describe('state: expired (a decision signed more than seven days ago)', () => {
 
   it('says it in Japanese', async () => {
     await keptFor(8, 0, 'ja')
-    await waitFor(() => expect(screen.getByRole('region', { name: '最近の決定' })).toHaveTextContent('署名から 7 日を過ぎています。破棄して、もう一度決めてください。'))
+    await waitFor(() => expect(handledNow('対応済み')).toHaveTextContent('署名から 7 日を過ぎています。破棄して、もう一度決めてください。'))
   })
 })
 

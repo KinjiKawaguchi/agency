@@ -1,0 +1,21 @@
+/* The buttons at the end of the list's heading, and the menus they open. */
+.narrow-button {
+  position: relative;
+}
+
+/* A dot while the choice behind the button is not as given. The button's word says what it is. */
+.narrow-button.is-on::after {
+  content: '';
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--flow);
+}
+
+.narrow-menu[data-slot='popover'] {
+  overflow-y: auto;
+  transform-origin: top right;
+}

@@ -47,17 +47,41 @@ describe('what narrows the inbox', () => {
     expect(all.filter((entry) => matchesRequest(entry, only({ places: ['acme/site'] })))).toHaveLength(0)
     expect(all.filter((entry) => matchesRequest(entry, only({ places: ['other'] })))).toHaveLength(0)
     const raisedBy = all[0]?.raisedBy ?? ''
-    expect(all.some((entry) => matchesRequest(entry, only({ froms: [raisedBy] })))).toBe(true)
-    expect(all.filter((entry) => matchesRequest(entry, only({ froms: ['nobody'] })))).toHaveLength(0)
+    expect(all.some((entry) => matchesRequest(entry, only({ froms: [{ org: 'acme', team: 'app', name: raisedBy }] })))).toBe(true)
+    expect(all.filter((entry) => matchesRequest(entry, only({ froms: [{ org: 'acme', team: 'app', name: 'nobody' }] })))).toHaveLength(0)
     expect(all.filter((entry) => matchesRequest(entry, only({ kind: 'request', places: ['acme'], query: 'database' })))).toHaveLength(1)
     expect(all.filter((entry) => matchesRequest(entry, only({ kind: 'request', places: ['acme'], query: 'no such thing' })))).toHaveLength(0)
+  })
+
+  describe('by more than one line of the filter lists what any of them covers', () => {
+    const raised = (org: string, team: string, raisedBy: string): RequestEntry => ({ ...(entries()[0] as RequestEntry), org, team, raisedBy })
+    const all = [raised('acme', 'app', 'Bob'), raised('acme', 'app', 'Carol'), raised('acme', 'kitchen', 'Bob'), raised('acme', 'kitchen', 'Carol'), raised('lab', 'app', 'Bob')]
+    const bobOf = (org: string, team: string) => ({ org, team, name: 'Bob' })
+    const left = (change: Partial<Conditions>) => all.filter((entry) => matchesRequest(entry, only(change))).map((entry) => `${entry.org}/${entry.team} ${entry.raisedBy}`)
+
+    it('a team and a person of another team', () => {
+      expect(left({ places: ['acme/app'], froms: [bobOf('acme', 'kitchen')] })).toEqual(['acme/app Bob', 'acme/app Carol', 'acme/kitchen Bob'])
+    })
+
+    it('a person of one team alone, though the name is in other teams and orgs too', () => {
+      expect(left({ froms: [bobOf('acme', 'kitchen')] })).toEqual(['acme/kitchen Bob'])
+      expect(left({ froms: [bobOf('acme', 'kitchen'), bobOf('lab', 'app')] })).toEqual(['acme/kitchen Bob', 'lab/app Bob'])
+    })
+
+    it('an org and a team or a person of it: the whole org', () => {
+      const whole = ['acme/app Bob', 'acme/app Carol', 'acme/kitchen Bob', 'acme/kitchen Carol']
+      expect(left({ places: ['acme', 'acme/app'] })).toEqual(whole)
+      expect(left({ places: ['acme'], froms: [bobOf('acme', 'app')] })).toEqual(whole)
+    })
   })
 
   it('leaves a change that waits for a signature out when a person who raised a request is asked for, and takes the org, the kind and the words of it', () => {
     const sign = signEntryOf(me, { id: 'c1', org: 'acme', receivedAt: '2026-11-24T10:00:00Z' })
     const words = 'add member carol'
     expect(matchesSign(sign, words, NO_CONDITIONS)).toBe(true)
-    expect(matchesSign(sign, words, only({ froms: ['Lead'] }))).toBe(false)
+    expect(matchesSign(sign, words, only({ froms: [{ org: 'acme', team: 'app', name: 'Lead' }] }))).toBe(false)
+    expect(matchesSign(sign, words, only({ places: ['acme/app'], froms: [{ org: 'acme', team: 'app', name: 'Lead' }] }))).toBe(false)
+    expect(matchesSign(sign, words, only({ places: ['acme'], froms: [{ org: 'acme', team: 'app', name: 'Lead' }] }))).toBe(true)
     expect(matchesSign(sign, words, only({ kind: 'request' }))).toBe(false)
     expect(matchesSign(sign, words, only({ kind: 'sign' }))).toBe(true)
     expect(matchesSign(sign, words, only({ places: ['other'] }))).toBe(false)
@@ -70,7 +94,7 @@ describe('what narrows the inbox', () => {
   it('narrows by words, places, people or a kind, and not by the order', () => {
     expect(isNarrowed(NO_CONDITIONS)).toBe(false)
     expect(isNarrowed(only({ sort: 'waiting' }))).toBe(false)
-    for (const change of [{ query: 'x' }, { places: ['acme'] }, { froms: ['Lead'] }, { kind: 'request' as const }]) expect(isNarrowed(only(change)), JSON.stringify(change)).toBe(true)
+    for (const change of [{ query: 'x' }, { places: ['acme'] }, { froms: [{ org: 'acme', team: 'app', name: 'Lead' }] }, { kind: 'request' as const }]) expect(isNarrowed(only(change)), JSON.stringify(change)).toBe(true)
     expect(isNarrowed(only({ query: '  ' }))).toBe(false)
   })
 })
@@ -102,8 +126,8 @@ describe('the words that were searched, in what is drawn', () => {
   it('says where else a word was found when the title has none of it: the first explanation, the document, then the options, after the posts', () => {
     const [first] = entries((list) => list.map((request) => (request.title === PROPOSAL ? { ...request, context: 'Intro.\nAlpha line', document: '# Beta document', options: [{ key: 'a', text: 'Gamma option', isRecommended: false, detail: 'delta detail' }] } : request)))
     const at = (word: string) => hitOf(first as RequestEntry, word, () => '')
-    expect(at('alpha')).toMatchObject({ source: 'explanation', who: undefined, text: 'Alpha line' })
-    expect(at('intro')).toBeUndefined()
+    expect(at('alpha')).toMatchObject({ source: 'explanation', who: undefined, text: 'Intro. Alpha line', isCutBefore: false, isCutAfter: false })
+    expect(at('intro')).toMatchObject({ source: 'explanation', who: undefined, text: 'Intro. Alpha line' })
     expect(at('beta')).toMatchObject({ source: 'document' })
     expect(at('gamma')).toMatchObject({ source: 'option', text: 'Gamma option' })
     expect(at('delta')).toMatchObject({ source: 'option', text: 'delta detail' })

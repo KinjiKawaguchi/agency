@@ -1,13 +1,15 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
+import { handled, openMenu, showOthers } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode, decideAsTestDevice } from '@/test/testDevice'
 import { pile } from '@/test/pile'
 import { withRequestFor } from '@/test/views'
 import { warmInbox } from '@/test/warmPages'
+import { filterTree } from './narrow/menus'
 
-beforeAll(() => warmInbox())
+beforeAll(() => Promise.all([warmInbox(), filterTree.load()]))
 
 const PROPOSAL = 'Add a second frontend agent'
 const QUESTION = 'Which database should the app use in production?'
@@ -22,14 +24,12 @@ describe('decision desk filtered to an org', () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk', moreOrgs: true })
     expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
-await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
-    await user.click(screen.getByRole('button', { name: 'Filter' }))
-    await user.click(await screen.findByRole('button', { name: 'Lab (all)' }))
+    await user.click(openMenu('Filter').getByRole('checkbox', { name: 'Lab' }))
     expect(await (await inbox()).findByRole('option', { name: /Publish the notebook under the lab’s name\?/ })).toBeInTheDocument()
     expect((await inbox()).queryByRole('option', { name: new RegExp(PROPOSAL) })).not.toBeInTheDocument()
     cleanup()
     renderApp({ path: '/desk', moreOrgs: true })
-    expect(await screen.findByRole('button', { name: 'Search and narrow (1)' })).toHaveClass('is-on')
+    expect(await screen.findByRole('button', { name: 'Filter (1)' })).toHaveClass('is-on')
     expect(await (await inbox()).findByRole('option', { name: /Publish the notebook under the lab’s name\?/ })).toBeInTheDocument()
     expect((await inbox()).queryByRole('option', { name: new RegExp(PROPOSAL) })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Remove Lab' }))
@@ -41,9 +41,7 @@ await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
     const user = userEvent.setup()
     renderApp({ path: '/desk', moreOrgs: true })
     expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
-await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
-    await user.click(screen.getByRole('button', { name: 'Filter' }))
-    await user.click(await screen.findByRole('button', { name: 'Lab (all)' }))
+    await user.click(openMenu('Filter').getByRole('checkbox', { name: 'Lab' }))
     expect(await screen.findByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()
     const kept = Object.keys(window.localStorage).filter((key) => key.startsWith('agency.orgs.chosen.'))
     expect(kept.map((key) => key.split('.').at(-1))).toEqual(['inbox'])
@@ -54,7 +52,7 @@ await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
     window.localStorage.removeItem(inboxKey!)
     renderApp({ path: '/desk', moreOrgs: true })
     expect(await (await inbox()).findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Search and narrow' })).not.toHaveClass('is-on')
+    expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveClass('is-on')
   })
 })
 
@@ -158,16 +156,19 @@ describe('decision desk', () => {
   it('marks a recent decision that is open as the open one in the list', async () => {
     const user = userEvent.setup()
     renderApp()
-    const recent = within(await screen.findByRole('region', { name: /Recent decisions/ }))
+    const recent = within(await handled())
     await user.click(recent.getByRole('button', { name: 'Which hosting plan should the landing page use?' }))
     await screen.findByRole('article', { name: 'Which hosting plan should the landing page use?' })
     expect(recent.getByRole('button', { name: 'Which hosting plan should the landing page use?' })).toHaveAttribute('aria-current', 'true')
   })
 
-  it('groups the pile and lists a request for someone else apart', async () => {
+  it('groups the pile, and lists a request for someone else apart once the filter says so', async () => {
     renderApp({ view: withRequestFor('frontend') })
-    const headings = (await inbox()).getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent?.replace('▾', ''))
-    expect(headings).toEqual(['Needs a reply3', 'Recent decisions4', 'Waiting for another member’s reply1'])
+    const list = await inbox()
+    const headings = () => list.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+    expect(headings()).toEqual(['Needs a reply3', 'Handled4Could not be sent'])
+    await showOthers()
+    expect(headings()).toEqual(['Needs a reply3', 'Waiting for another member’s reply1', 'Handled4Could not be sent'])
   })
 
   it('sends the chosen option and the note with the request’s own answer target, and opens the next document at once', async () => {
@@ -317,6 +318,7 @@ describe('decision desk', () => {
     // A draft is kept for it (as a reload brings back), so that only the rule that it is not the viewer's to decide stops it from being sent.
     window.sessionStorage.setItem('agency.drafts', JSON.stringify([['acme:app:r-20261124-120000-e5f6', { text: 'Include them.', choice: 'yes' }]]))
     const { node } = renderApp({ view: withRequestFor('frontend') })
+    await showOthers()
     await user.click(await screen.findByRole('option', { name: /nightly export include archived projects/ }))
     expect(screen.getAllByText(/Waiting for Frontend’s reply/)).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Reply' })).not.toBeInTheDocument()
@@ -332,6 +334,7 @@ describe('decision desk', () => {
     // A draft is kept for it, and the confirmation is on: only the rule that it is not the viewer's to decide keeps the confirmation from opening.
     window.sessionStorage.setItem('agency.drafts', JSON.stringify([['acme:app:r-20261124-120000-e5f6', { text: 'Include them.', choice: 'yes' }]]))
     renderApp({ view: withRequestFor('frontend'), confirmBefore: true })
+    await showOthers()
     await user.click(await screen.findByRole('option', { name: /nightly export include archived projects/ }))
     await screen.findAllByText(/Waiting for Frontend’s reply/)
     await user.keyboard('{Meta>}{Enter}{/Meta}')
@@ -348,7 +351,7 @@ describe('decision desk', () => {
     await decideAsTestDevice(createApiClient((request) => node.handle(request)), { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: PROPOSAL, text: 'x' })
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     // The request is off the pile and the failure is a row of the recent decisions, told in our words for a 404 and not in the node's; discarding gives it back with what was chosen.
-    const recent = await screen.findByRole('region', { name: 'Recent decisions' })
+    const recent = await handled()
     expect(await within(recent).findByText('It is no longer there. Open the page again to check.')).toBeInTheDocument()
     expect(recent).not.toHaveTextContent('That request is not open.')
     expect(recent.querySelector('.is-kept.is-failed')).toHaveTextContent('Could not be sent')
@@ -398,7 +401,7 @@ describe('decision desk', () => {
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     // The node took it (queued): nothing of that is said, and the request stays off the pile while the node's log says it is queued.
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
-    expect(await within(await screen.findByRole('region', { name: 'Recent decisions' })).findByText(PROPOSAL)).toBeInTheDocument()
+    expect(await within(await handled()).findByText(PROPOSAL)).toBeInTheDocument()
     expect(screen.queryByText('Saved, not delivered')).not.toBeInTheDocument()
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
   })
@@ -408,7 +411,7 @@ describe('decision desk', () => {
     renderApp({ refuseDecisionsWith: 'The decision has expired.' })
     await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
-    const recent = await screen.findByRole('region', { name: 'Recent decisions' })
+    const recent = await handled()
     expect(await within(recent).findByText(/The decision has expired\./)).toBeInTheDocument()
     await user.click(within(recent).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
     await user.click(await pile.findByText(PROPOSAL))

@@ -9,8 +9,12 @@ export interface DeskKeyActions {
   onSend: () => void
 }
 
-/** True while focus is in a control that takes typed text. A focused checkbox (an option of the box to decide) does not count. */
-function isTextField(target: EventTarget | null): boolean {
+/**
+ * True while focus is in a control that has the keys for itself: one that takes typed text, or one of the orders of the list (the common part's radio, which is no input).
+ * A focused checkbox (an option of the box to decide) does not count.
+ */
+function hasKeysForItself(target: EventTarget | null): boolean {
+  if (target instanceof HTMLElement && target.getAttribute('role') === 'radio') return true
   if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true
   return target instanceof HTMLInputElement && target.type !== 'checkbox'
 }
@@ -35,7 +39,7 @@ export function useDeskKeys(actions: DeskKeyActions): void {
         return
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return
-      if (isTextField(event.target)) return
+      if (hasKeysForItself(event.target)) return
       if (event.key === 'j' || event.key === 'k') {
         // A sheet over the page (the box to decide, the confirmation) holds the keys: the list behind it does not move.
         if (document.querySelector('[role="dialog"][aria-modal="true"]') !== null) return

@@ -108,7 +108,7 @@ It should demonstrate:
 
 The detail screen, signing and sending are later work.
 Their layout still constrains the list: the decision box precedes the posts; newer posts come first; a persistent action area remains reachable while reading; very wide layouts place the decision box in the right column.
-Recent decisions and failed-send actions must eventually follow the glossary's kept-decision rules, with no progress tray or sending state added to the inbox.
+What was handled and failed-send actions must eventually follow the glossary's kept-decision rules, with no progress tray or sending state added to the inbox.
 
 For eventual node integration, the [Client API](protocol.md#client-api) supplies `mine`, `waitingOnViewer`, `source` and `answerWith`; the app must not derive authority or a signing target from labels.
 Loading and failed team reads remain visible even when other teams have answered.

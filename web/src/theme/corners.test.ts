@@ -33,8 +33,8 @@ describe('corners', () => {
 
   it.each([
     ['theme/base.css', '.btn', 'control'],
-    ['pages/inbox/ui/inbox.css', '.inbox-achip', 'control'],
-    ['pages/inbox/ui/inbox.css', '.inbox-search input', 'control'],
+    ['pages/inbox/ui/list.css', '.inbox-achip', 'control'],
+    ['pages/inbox/ui/frame.css', '.inbox-search-shape', 'control'],
     ['features/conversation/ui/conversation.css', '.talk-field', 'panel'],
     ['pages/inbox/ui/item.css', '.inbox-note', 'panel'],
     ['device/device.css', '.device-card', 'panel'],

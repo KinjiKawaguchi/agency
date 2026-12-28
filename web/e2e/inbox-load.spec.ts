@@ -19,7 +19,7 @@ const boxOf = async (part: Locator): Promise<{ x: number; y: number; width: numb
   return box
 }
 
-/** Where the frame stands. The button that searches and the first row are given, as they are a shape first and the real ones after. */
+/** Where the frame stands. The search field and the first row are given, as they are a shape first and the real ones after. */
 async function frameOf(page: Page, search: Locator, row: Locator): Promise<Record<string, number>> {
   const menu = await boxOf(page.getByRole('navigation', { name: 'Main menu' }))
   const heading = await boxOf(page.getByRole('heading', { level: 1, name: 'Inbox' }))
@@ -51,18 +51,18 @@ for (const viewport of VIEWPORTS) {
 
     await expect(page.locator('.inbox-card-shape').first()).toBeVisible()
     await expect(page.getByRole('option')).toHaveCount(0)
-    const search = page.getByRole('button', { name: 'Search and narrow' })
-    await expect(search).toBeDisabled()
+    const filter = page.getByRole('button', { name: 'Filter' })
+    await expect(filter).toBeDisabled()
     // This browser is not added as a device, which is said above the inbox: it is waited for, as it takes room.
     await expect(page.locator('.device-notice')).toBeVisible()
-    const before = await frameOf(page, search, page.locator('.inbox-card-shape').first())
+    const before = await frameOf(page, page.locator('.inbox-search-shape'), page.locator('.inbox-card-shape').first())
 
     letThrough()
     const row = page.locator('.inbox').getByRole('option').first()
     await expect(row).toBeVisible()
     await expect(page.locator('.inbox-card-shape')).toHaveCount(0)
-    await expect(search).toBeEnabled()
-    const after = await frameOf(page, search, row)
+    await expect(filter).toBeEnabled()
+    const after = await frameOf(page, page.getByRole('searchbox', { name: 'Search requests' }), row)
     const moved = Object.keys(before).filter((edge) => !(Math.abs((after[edge] ?? Number.NaN) - (before[edge] ?? Number.NaN)) <= 1))
     expect(moved.map((edge) => `${edge}: ${before[edge]} to ${after[edge]}`)).toEqual([])
   })
