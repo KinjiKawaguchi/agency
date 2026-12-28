@@ -15,8 +15,8 @@ import GoalTab from './GoalTab'
 
 const open = (options: TargetNodeOptions = {}, locale: 'en' | 'ja' = 'en', unit = 'app') => {
   const target = createTargetNode(options)
-  renderApp({ path: `/org/acme/${unit}?tab=goal`, locale, node: target.node, client: target.client, enrolled: true })
-  return target
+  const { history } = renderApp({ path: `/org/acme/${unit}?tab=goal`, locale, node: target.node, client: target.client, enrolled: true })
+  return { ...target, history }
 }
 /** The tab alone, for a viewer the page itself does not open for (a hosted member, an identity the node refuses). */
 const openTab = (options: TargetNodeOptions) => {
@@ -582,6 +582,62 @@ describe('the KPI choice, from the definition', () => {
     expect(dialog.getByLabelText('Target')).toHaveValue('4.5')
     await user.click(dialog.getByRole('button', { name: 'Close' }))
     expect(await screen.findByRole('heading', { name: 'Set a target' })).toBeInTheDocument()
+  })
+
+  it('keeps the start and what is typed in it when a later read of the plugins fails (#5743)', async () => {
+    const target = open({ unset: true, panels: 'read' })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /^Satisfaction/ }, { timeout: 5000 }))
+    await user.type(screen.getByLabelText('Target'), '4.5')
+    target.setPanels('failing')
+    await comeBack()
+    // The plugins' own part says so once every try has failed.
+    expect(await screen.findByText('Cannot be read', {}, { timeout: 15_000 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Set a target' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Target')).toHaveValue('4.5')
+  }, 30_000)
+
+  it('gives up the start once the node says the unit keeps to rules, also when a read fails afterwards (#5743)', async () => {
+    const target = open({ unset: true, panels: 'read' })
+    expect(await screen.findByRole('heading', { name: 'Set a target' }, { timeout: 5000 })).toBeInTheDocument()
+    target.setPanels('rules')
+    await comeBack()
+    expect(await screen.findByRole('region', { name: 'Rules to keep' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Set a target' })).toBeNull()
+    target.setPanels('failing')
+    await comeBack()
+    expect(await screen.findByText('Cannot be read', {}, { timeout: 15_000 })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Set a target' })).toBeNull()
+  }, 30_000)
+
+  it('does not open the dialog by itself again after another unit was looked at (#5743)', async () => {
+    const target = open()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Add a target' }, { timeout: 5000 }))
+    expect(await screen.findByRole('dialog', {}, { timeout: 5000 })).toBeInTheDocument()
+    act(() => target.history.push('/org/acme/product?tab=goal'))
+    expect(await screen.findByRole('heading', { name: 'Product' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    act(() => target.history.push('/org/acme/app?tab=goal'))
+    expect(await screen.findByRole('heading', { name: 'App' }, { timeout: 5000 })).toBeInTheDocument()
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)) })
+    expect(screen.getByRole('button', { name: 'Add a target' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('does not open the dialog by itself again once a number can be chosen again (#5743)', async () => {
+    const target = open()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Add a target' }, { timeout: 5000 }))
+    expect(await screen.findByRole('dialog', {}, { timeout: 5000 })).toBeInTheDocument()
+    for (const kpi of ['revenue', 'lead-time', 'satisfaction']) target.hold(kpi)
+    await comeBack()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 5000 })
+    target.drop()
+    await comeBack()
+    expect(await screen.findByRole('button', { name: 'Add a target' }, { timeout: 5000 })).toBeInTheDocument()
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)) })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('keeps the words of a tab with no target where there is no number to set one for (#5743)', async () => {

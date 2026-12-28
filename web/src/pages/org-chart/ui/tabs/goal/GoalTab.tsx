@@ -21,6 +21,7 @@ import { useTargetChanges } from './useTargetChanges'
 import { ReadingsSection } from './ReadingsSection'
 import { OrgNumbers } from './OrgNumbers'
 import { AddGoal } from './AddGoal'
+import { useIsRuleless } from './useIsRuleless'
 import { TargetsBelow } from './TargetsBelow'
 import { rulesToKeep } from '../../plugins/panelRules'
 import { RulesToKeep } from '../../plugins/RulesToKeep'
@@ -91,9 +92,10 @@ export default function GoalTab(props: TabProps) {
   ]
   // The unit whose dialog of a new target is open. While it is, the tab does not turn into the start below, which would take the dialog and what is typed in it away.
   const [addingTo, setAddingTo] = useState<string>()
-  // A unit with nothing to show of targets, but numbers to set one for, begins with the way to the first one. A unit that keeps to rules has no such start, so the node has to
-  // have said that there are none: not while the plugins are read, and not when they could not be.
-  const isRuleless = (plugins.status === 'available' && rules.length === 0) || plugins.status === 'none'
+  // A dialog that has left the screen (another unit is shown, or no number is left to choose) is closed, so that it does not open by itself later.
+  if (addingTo !== undefined && (addingTo !== unit || changes.choices.length === 0)) setAddingTo(undefined)
+  // A unit with nothing to show of targets, but numbers to set one for, begins with the way to the first one. A unit that keeps to rules has no such start.
+  const isRuleless = useIsRuleless(unit, plugins.status, rules.length)
   const isStart = goals.length === 0 && isRuleless && changes.choices.length > 0 && addingTo !== unit
   const targets = [
     isStart ? (
