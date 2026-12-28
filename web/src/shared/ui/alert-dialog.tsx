@@ -1,8 +1,33 @@
 import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog"
-import { cn } from "cn"
+import { Button as ButtonPrimitive } from "@base-ui/react/button"
 
-import { Button } from "@/shared/ui/button"
+import { cn } from "./plain-cn"
+
+/** What the buttons of button.tsx have in common, at their usual size. */
+const BUTTON =
+  "group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent text-sm font-semibold whitespace-nowrap transition-[color,background-color,border-color,opacity,translate] select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 h-9 gap-1.5 px-4 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3"
+
+/** The looks of button.tsx that a question needs. Written out here, as button.tsx brings the cn package, and a page that has no other use for it would load it only to ask. */
+const LOOKS = {
+  default: "bg-primary text-primary-foreground hover:bg-primary/80",
+  ghost:
+    "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
+  destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/85",
+}
+
+function DialogButton({
+  className,
+  look,
+  ...props
+}: ButtonPrimitive.Props & { className?: string; look: keyof typeof LOOKS }) {
+  return (
+    <ButtonPrimitive
+      className={cn(BUTTON, LOOKS[look], className)}
+      {...props}
+    />
+  )
+}
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
@@ -23,7 +48,7 @@ function AlertDialogPortal({ ...props }: AlertDialogPrimitive.Portal.Props) {
 function AlertDialogOverlay({
   className,
   ...props
-}: AlertDialogPrimitive.Backdrop.Props) {
+}: AlertDialogPrimitive.Backdrop.Props & { className?: string }) {
   return (
     <AlertDialogPrimitive.Backdrop
       data-slot="alert-dialog-overlay"
@@ -41,6 +66,7 @@ function AlertDialogContent({
   size = "default",
   ...props
 }: AlertDialogPrimitive.Popup.Props & {
+  className?: string
   size?: "default" | "sm"
 }) {
   return (
@@ -110,7 +136,9 @@ function AlertDialogMedia({
 function AlertDialogTitle({
   className,
   ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Title>) {
+}: React.ComponentProps<typeof AlertDialogPrimitive.Title> & {
+  className?: string
+}) {
   return (
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
@@ -126,7 +154,9 @@ function AlertDialogTitle({
 function AlertDialogDescription({
   className,
   ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Description>) {
+}: React.ComponentProps<typeof AlertDialogPrimitive.Description> & {
+  className?: string
+}) {
   return (
     <AlertDialogPrimitive.Description
       data-slot="alert-dialog-description"
@@ -139,31 +169,22 @@ function AlertDialogDescription({
   )
 }
 
+/** The button that answers the question with yes. */
 function AlertDialogAction({
-  className,
+  look = "default",
   ...props
-}: React.ComponentProps<typeof Button>) {
-  return (
-    <Button
-      data-slot="alert-dialog-action"
-      className={cn(className)}
-      {...props}
-    />
-  )
+}: Omit<React.ComponentProps<typeof DialogButton>, "look"> & {
+  look?: "default" | "destructive"
+}) {
+  return <DialogButton data-slot="alert-dialog-action" look={look} {...props} />
 }
 
-function AlertDialogCancel({
-  className,
-  variant = "ghost",
-  size = "default",
-  ...props
-}: AlertDialogPrimitive.Close.Props &
-  Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
+/** The button that leaves the question. */
+function AlertDialogCancel(props: AlertDialogPrimitive.Close.Props) {
   return (
     <AlertDialogPrimitive.Close
       data-slot="alert-dialog-cancel"
-      className={cn(className)}
-      render={<Button variant={variant} size={size} />}
+      render={<DialogButton look="ghost" />}
       {...props}
     />
   )

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
+import { buttonVariants } from './button'
 import { ConfirmDialog } from './confirm-dialog'
 
 type Asked = Partial<Pick<ComponentProps<typeof ConfirmDialog>, 'isPending' | 'canConfirm' | 'problem' | 'choice' | 'look' | 'isConfirmFirst' | 'isLeftOutside'>>
@@ -76,6 +77,16 @@ describe('the confirmation', () => {
     cleanup()
     show({ look: 'default' })
     expect(await screen.findByRole('button', { name: 'Remove' })).not.toHaveClass('bg-destructive')
+  })
+
+  it.each([
+    ['Cancel', 'default', 'ghost'],
+    ['Remove', 'default', 'default'],
+    ['Remove', 'destructive', 'destructive'],
+  ] as const)('draws %s (%s) as the button of the other pages is drawn', async (name, look, variant) => {
+    show({ look })
+    const classes = (await screen.findByRole('button', { name })).className.split(' ')
+    expect(classes.toSorted()).toEqual(buttonVariants({ variant }).split(' ').toSorted())
   })
 
   it('stays at a press outside it, unless the caller says that such a press leaves it', async () => {

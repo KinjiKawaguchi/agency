@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useI18n } from '@/i18n'
 import { printable } from '@/shared/printable'
 import { Checkbox } from '@/shared/ui/checkbox'
-import type { ConfirmDialog } from '@/shared/ui/confirm-dialog'
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog'
 import type { Draft } from '@/entities/draft'
 import type { DeskItem } from '@/entities/request'
 import { sentTextOf } from '../../model/placedComment'
@@ -21,7 +21,7 @@ export interface ConfirmSendProps {
  * What is about to be signed and sent, said back before the owner's key signs it; it cannot be taken back after. It can be turned off, here or in the settings. The focus starts on the button that
  * sends, so that the keys that asked for it go on: Enter sends; Escape cancels, and so does a press outside, for nothing is lost by leaving this question.
  */
-function ConfirmSend({ item, draft, place, onSend, onCancel, Dialog }: ConfirmSendProps & { Dialog: typeof ConfirmDialog }) {
+export function ConfirmSend({ item, draft, place, onSend, onCancel }: ConfirmSendProps) {
   const { t } = useI18n()
   const text = t.desk.inbox.confirm
   const [skipNext, setSkipNext] = useState(false)
@@ -35,7 +35,7 @@ function ConfirmSend({ item, draft, place, onSend, onCancel, Dialog }: ConfirmSe
     </label>
   )
   return (
-    <Dialog isOpen onClose={onCancel} title={text.title} words={{ confirm: text.send, cancel: text.cancel, pending: '' }} onConfirm={() => onSend(skipNext)} isPending={false} choice={skip} look="default" isConfirmFirst isLeftOutside>
+    <ConfirmDialog isOpen onClose={onCancel} title={text.title} words={{ confirm: text.send, cancel: text.cancel, pending: '' }} onConfirm={() => onSend(skipNext)} isPending={false} choice={skip} look="default" isConfirmFirst isLeftOutside>
       <div className="inbox-summary-box">
         <strong>{printable(item.request.title)}</strong>
         <span className="small">{place}</span>
@@ -43,14 +43,6 @@ function ConfirmSend({ item, draft, place, onSend, onCancel, Dialog }: ConfirmSe
         {note === '' ? null : <span className="small inbox-post-text">{text.note(note)}</span>}
       </div>
       <p className="hint">{text.hint}</p>
-    </Dialog>
+    </ConfirmDialog>
   )
-}
-
-/** The question in the common dialog. The dialog is fetched with `import()`, as every screen that asks fetches it, so that its files are one part for all of them. */
-export async function loadConfirmSend() {
-  const { ConfirmDialog: Dialog } = await import('@/shared/ui/confirm-dialog')
-  return function ConfirmSendInDialog(props: ConfirmSendProps) {
-    return <ConfirmSend {...props} Dialog={Dialog} />
-  }
 }

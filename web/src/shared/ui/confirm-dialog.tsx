@@ -65,7 +65,7 @@ export function ConfirmDialog({ isOpen, onClose, title, children, words, onConfi
         )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isPending}>{words.cancel}</AlertDialogCancel>
-          <AlertDialogAction ref={confirmButton} variant={look} disabled={isPending || !canConfirm} focusableWhenDisabled={isPending} aria-busy={isPending} onClick={onConfirm}>
+          <AlertDialogAction ref={confirmButton} look={look} disabled={isPending || !canConfirm} focusableWhenDisabled={isPending} aria-busy={isPending} onClick={onConfirm}>
             {/* The spinner lies over the word, which keeps its place, so that neither button moves. */}
             {isPending && <Spinner className="absolute" />}
             <span className={isPending ? 'opacity-0' : undefined}>{words.confirm}</span>
