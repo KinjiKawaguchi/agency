@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { I18nProvider } from '@/i18n'
 import { openMenu } from '@/test/inboxMenus'
 import { NarrowMenu } from './NarrowMenu'
-import { onDemand } from '@/shared/lib/onDemand'
+import { onDemand } from '@/shared/lib/loading'
 
 const Shown = () => <p>What the menu shows</p>
 

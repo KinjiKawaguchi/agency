@@ -1,4 +1,4 @@
-import { onDemand } from '@/shared/lib/onDemand'
+import { onDemand } from '@/shared/lib/loading'
 
 // The parts of the tasks tab that its list does not wait for: what stands over the list comes after it, and the rest when it is opened.
 export const tools = onDemand(() => import('./TasksTools'))

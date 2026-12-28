@@ -17,7 +17,9 @@ public enum IconName: String, CaseIterable, Sendable {
     case reply, sign
     case standIn = "stand-in"
     case handled, newest
+    case head
     case activity, tasks, target, budget, results
+    case whole, unwhole
     case seal, comment, resend, discard
 
     /// The id of the symbol in the sheet.

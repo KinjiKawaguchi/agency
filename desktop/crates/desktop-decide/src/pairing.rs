@@ -173,6 +173,9 @@ impl Awaited {
 pub enum PairingStage {
     /// Asked, and the node does not list this key yet in the orgs that are awaited.
     Waiting,
+    /// The node no longer holds the request open, and does not list this key in the orgs that are awaited: a person asks again.
+    /// An approval that the node took while the request was open can still add the key, so the list is read on.
+    Ended,
     /// The node lists this key as a device of the account in the orgs that are awaited.
     Added,
 }
@@ -288,8 +291,19 @@ impl Pairing {
         Self { awaited, ..self }
     }
 
-    /// The pairing after reading `node`'s list: added when the awaited orgs list this key, waiting when they do not. A node
-    /// that is not this pairing's, or that gives no answer, leaves the pairing as it was. The first list read for a request that
+    /// Whether `listing` says which requests the node holds open and this key's is none of them, while an awaited org lacks the
+    /// key. A list that does not say which are open ends nothing.
+    fn has_ended(&self, listing: &Listing) -> bool {
+        let is_let_go = listing
+            .requests
+            .as_ref()
+            .is_some_and(|open| !open.contains(&self.public));
+        is_let_go && !self.awaited.is_met(listing, &self.public)
+    }
+
+    /// The pairing after reading `node`'s list: added when the awaited orgs list this key; when they do not, waiting while the
+    /// node holds the request open and ended once it says that it does not. A node that is not this pairing's, or that gives no
+    /// answer, leaves the pairing as it was. The first list read for a request that
     /// waits for any org adds nothing: it says first whether an old key is in use, whose orgs are awaited then (`open_old_key`).
     pub fn checked(&self, node: &mut impl DeviceNode) -> Result<Self, NotPaired> {
         if node.scope() != &self.scope {
@@ -299,6 +313,8 @@ impl Pairing {
         let is_first_of_any = self.awaited == Awaited::AnyOrg && self.listing.is_none();
         let stage = if !is_first_of_any && self.awaited.is_met(&list, &self.public) {
             PairingStage::Added
+        } else if self.has_ended(&list) {
+            PairingStage::Ended
         } else {
             PairingStage::Waiting
         };

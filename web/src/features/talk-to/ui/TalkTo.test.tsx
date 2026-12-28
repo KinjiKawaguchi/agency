@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '@/api/client'
 import { TALK_ICON, iconId } from '@/icons/names'
 import { renderApp } from '@/test/render'
@@ -34,8 +34,9 @@ describe('"Talk to" on the org screen', () => {
 
   it('is the same icon button in the head of the agent’s page', async () => {
     renderApp({ path: '/org/acme/app?person=app-lead', node: chartNode(listOf([agent({ team: 'app', talkWith: 'lead', label: 'App lead', orgAgent: 'app-lead' })])), enrolled: true })
-    const head = (await screen.findByRole('heading', { level: 2, name: /App lead/ })).closest('header')
-    expectOnlyTheBubble(await within(head as HTMLElement).findByRole('link', { name: 'Talk to App lead' }), 'Talk to App lead')
+    // The head is looked up at each try: while the page's files come, its shape has a head of its own, without the button. The row in the tree has a button of the same name.
+    const link = await waitFor(() => within(screen.getByRole('heading', { level: 2, name: /App lead/ }).closest('header') as HTMLElement).getByRole('link', { name: 'Talk to App lead' }))
+    expectOnlyTheBubble(link, 'Talk to App lead')
   })
 
   it('is the same icon button on the line of a participant the team’s view gives a talkWith, in the state tab of a unit', async () => {

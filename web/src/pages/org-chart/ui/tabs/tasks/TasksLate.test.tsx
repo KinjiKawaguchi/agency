@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createApiClient } from '@/api/client'
 import type { OrgChart } from '@/api/clientApi'
 import { readTickets } from '@/api/ticketsAnswers'
-import type { OnDemand } from '@/shared/lib/onDemand'
+import type { OnDemand } from '@/shared/lib/loading'
 import { createTestNode } from '@/test/testDevice'
 import { TabProviders } from './TabProviders'
 import { TasksView } from './TasksView'
@@ -24,7 +24,7 @@ beforeAll(async () => {
 })
 
 beforeEach(async () => {
-  const { onDemand } = await import('@/shared/lib/onDemand')
+  const { onDemand } = await import('@/shared/lib/loading/onDemand')
   held.loads = []
   for (const name of ['tools', 'taskDetail', 'projectDetail', 'taskBoard', 'projectsProgress']) {
     held.sources.set(name, onDemand(() => new Promise((resolve, reject) => held.loads.push({ name, arrive: () => resolve(modules[name]), fail: () => reject(new TypeError('not loaded')) }))))

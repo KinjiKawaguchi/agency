@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { LoadFailed } from './loading'
+import { LoadFailed } from './LoadFailed'
 import { useOnDemand, type OnDemand } from './onDemand'
 
 interface OnDemandPartProps<Part> {

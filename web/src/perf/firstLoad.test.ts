@@ -140,3 +140,21 @@ describe('what the script every page loads holds', () => {
     expect(loaded).toEqual(expect.arrayContaining(['app/router.tsx', 'i18n/index.tsx', 'people/Face.tsx']))
   })
 })
+
+describe('what the organization page waits for before it is drawn', () => {
+  const loaded = [...firstLoad(join(SRC, 'pages/org-chart/ui/UnitsPage.tsx'))].map((file) => relative(SRC, file))
+
+  it('is none of the packages that the common parts are built on: the tree and the head of the open page are drawn without them', () => {
+    const packages = new Set(loaded.filter((file) => /\.tsx?$/.test(file)).flatMap((file) => packagesOf(readFileSync(join(SRC, file), 'utf8'))))
+    expect([...packages].filter((name) => name.startsWith('@base-ui/') || ['cn', 'class-variance-authority'].includes(name))).toEqual([])
+    expect([...packages]).toContain('react')
+  })
+
+  it('is not what only a press shows: the levels of a place, and the page of a seat', () => {
+    expect(loaded.filter((file) => ['pages/org-chart/ui/place/PlaceLevels.tsx', 'pages/org-chart/ui/SeatPage.tsx'].includes(file))).toEqual([])
+  })
+
+  it('is the tree and the page of a unit', () => {
+    expect(loaded).toEqual(expect.arrayContaining(['pages/org-chart/ui/tree/UnitTree.tsx', 'pages/org-chart/ui/UnitPage.tsx']))
+  })
+})

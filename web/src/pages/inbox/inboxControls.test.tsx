@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { renderApp } from '@/test/render'
-import type { OnDemand } from '@/shared/lib/onDemand'
+import type { OnDemand } from '@/shared/lib/loading'
 import { fetchInbox } from './index'
 
 // The files of the controls over the list (the search, the kinds, the filter and the order) come, or do not, when the test says so, and so does the browser's idle time.
@@ -16,7 +16,7 @@ beforeAll(async () => {
 })
 
 beforeEach(async () => {
-  const { onDemand } = await import('@/shared/lib/onDemand')
+  const { onDemand } = await import('@/shared/lib/loading')
   held.loads = []
   held.idle.clear()
   let asked = 0

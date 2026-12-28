@@ -77,6 +77,8 @@ struct Node {
     asked: Vec<DeviceRequestInput>,
     ask_failure: Option<NodeFailure>,
     listed: Result<Vec<PublicKey>, NodeFailure>,
+    /// The keys of the requests the node holds open: those it was asked for, until the test says otherwise.
+    open: Vec<PublicKey>,
     scope: KeyScope,
 }
 
@@ -86,6 +88,7 @@ impl Node {
             asked: Vec::new(),
             ask_failure: None,
             listed: Ok(Vec::new()),
+            open: Vec::new(),
             scope: scope(),
         }
     }
@@ -100,10 +103,13 @@ impl DeviceNode for Node {
         self.asked.push(input.clone());
         match self.ask_failure {
             Some(failure) => Err(failure),
-            None => Ok(AskedFor {
-                public_key: input.public_key.clone(),
-                device_id: input.public_key.device_id(),
-            }),
+            None => {
+                self.open.push(input.public_key.clone());
+                Ok(AskedFor {
+                    public_key: input.public_key.clone(),
+                    device_id: input.public_key.device_id(),
+                })
+            }
         }
     }
 
@@ -115,7 +121,7 @@ impl DeviceNode for Node {
                 labels: Vec::new(),
             }],
             node_command: None,
-            requests: Some(Vec::new()),
+            requests: Some(self.open.clone()),
         })
     }
 }
@@ -270,6 +276,61 @@ fn only_a_waiting_screen_has_a_list_and_an_old_key() {
     assert!(matches!(added, Screen::Added { .. }));
     for screen in [start, added] {
         assert!(screen.listing().is_none() && screen.old_key().is_none());
+    }
+}
+
+#[test]
+fn a_request_that_ended_keeps_the_list_and_the_old_key_and_shows_no_code() {
+    let mut node = Node::new();
+    node.listed = Ok(vec![public_of(2)]);
+    let signing = public_of(2).device_id();
+    let waiting = Screen::start(NAME)
+        .ask(&mut node, &key(1), "Desk app")
+        .awaiting(&Awaited::Replacing {
+            signing: signing.clone(),
+        });
+    node.open.clear();
+    let ended = waiting.read(&mut node);
+    assert!(matches!(ended, Screen::Ended { .. }));
+    let acme = BTreeSet::from([Id::parse("acme").unwrap()]);
+    assert_eq!(ended.old_key(), Some((signing, acme)));
+    assert_eq!(ended.listing().unwrap().orgs[0].keys, [public_of(2)]);
+    assert_eq!((ended.code(), ended.approval()), (None, None));
+    // The orgs awaited may change after it ended, and with them the old key; it stays ended.
+    let elsewhere = ended.clone().awaiting(&Awaited::AnyOrg);
+    assert!(matches!(elsewhere, Screen::Ended { .. }));
+    assert_eq!(elsewhere.old_key(), None);
+}
+
+#[test]
+fn a_request_that_ended_is_read_on_and_added_once_the_node_lists_the_key_after_all() {
+    let mut node = Node::new();
+    let waiting = Screen::start(NAME).ask(&mut node, &key(1), "Desk app");
+    node.open.clear();
+    let ended = waiting.read(&mut node);
+    assert_eq!(ended.read(&mut node), ended);
+    node.listed = Err(NodeFailure::Unreachable);
+    assert_eq!(ended.read(&mut node), ended);
+    node.listed = Ok(vec![public_of(1)]);
+    assert!(matches!(ended.read(&mut node), Screen::Added { .. }));
+    assert_eq!(node.asked.len(), 1);
+}
+
+#[test]
+fn a_request_that_ended_is_asked_again_with_the_same_key_and_the_answer_is_what_shows() {
+    let mut node = Node::new();
+    let key = key(1);
+    let waiting = Screen::start(NAME).ask(&mut node, &key, NAME);
+    node.open.clear();
+    let ended = waiting.read(&mut node);
+    let again = Screen::start(NAME).ask(&mut node, &key, NAME);
+    assert_eq!(node.asked[1], node.asked[0]);
+    assert_eq!(again.code(), waiting.code());
+    assert_eq!(ended.clone().after_asking(again.clone()), again);
+    // A try that did not go is said: there is no request left to wait for.
+    for failure in every_failure() {
+        let answer = Screen::not_asked(NAME, failure);
+        assert_eq!(ended.clone().after_asking(answer.clone()), answer);
     }
 }
 

@@ -1,9 +1,9 @@
 import { useId, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { IconButton } from '@/icons/IconButton'
 import { Loading, Skeleton } from '@/shared/Skeleton'
-import { useOnDemand, type OnDemand } from '@/shared/lib/onDemand'
 import { Popover } from '@/shared/ui/popover'
 import { NotLoaded } from '../controls/NotLoaded'
+import { useOnDemand, type OnDemand } from '@/shared/lib/loading'
 
 /** How wide the menu is, how far it stands from its button, and from the edges of the window, in px. */
 const WIDTH = 320
