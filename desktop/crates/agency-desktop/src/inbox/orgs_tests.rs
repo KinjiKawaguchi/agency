@@ -123,7 +123,7 @@ fn a_decision_kept_for_an_org_the_key_does_not_sign_for_stays_and_is_not_posted(
 }
 
 /// The box signs with the key of another device from now on.
-fn sign_with_another_key(view: &mut InboxView, cx: &mut Context<InboxView>) {
+pub(super) fn sign_with_another_key(view: &mut InboxView, cx: &mut Context<InboxView>) {
     let Signing::Ready(ready) = view.signing().clone() else {
         panic!("the box signs");
     };
@@ -136,7 +136,7 @@ fn sign_with_another_key(view: &mut InboxView, cx: &mut Context<InboxView>) {
 }
 
 /// The node's list, where `org` alone has a device, the one of the first key.
-fn listed_in(org: &str) -> Listing {
+pub(super) fn listed_in(org: &str) -> Listing {
     Listing {
         orgs: vec![ListedOrg {
             org: Id::parse(org).unwrap(),
@@ -174,7 +174,7 @@ fn a_confirmation_is_closed_by_another_key_and_not_by_the_same_one(cx: &mut Test
     assert_eq!((asked(&rig), taken(&rig)), (0, 0));
 }
 
-/// The button stays on a kept decision, and a press sends it only where the key that signed it is still listed.
+/// A kept decision is sent again only where the key that signed it is still listed, whatever asks for it.
 #[gpui::test]
 fn a_kept_decision_of_an_earlier_key_goes_again_only_to_an_org_that_lists_that_key(
     cx: &mut TestAppContext,
@@ -186,23 +186,28 @@ fn a_kept_decision_of_an_earlier_key_goes_again_only_to_an_org_that_lists_that_k
     app.view.update(&mut *app.visual, sign_with_another_key);
     for listing in [None, Some(listed_in("lab"))] {
         if let Some(listing) = listing {
-            app.view.update(&mut *app.visual, |view, _| {
-                view.resend_where_listed(listing)
+            app.view.update(&mut *app.visual, |view, cx| {
+                view.resend_where_listed(listing, cx)
             });
         }
-        app.click("decide-send-again");
+        app.view
+            .update(&mut *app.visual, |view, cx| view.send_again(cx));
+        app.visual.run_until_parked();
         assert_eq!(taken(&rig), 1);
         assert!(matches!(stage(&mut app), Stage::Kept(_)));
-        assert!(app.shows("decide-kept") && app.shows("decide-send-again"));
+        assert!(app.shows("decide-kept") && !app.shows("decide-send-again"));
     }
-    app.view.update(&mut *app.visual, |view, _| {
-        view.resend_where_listed(listed_in("acme"));
+    app.view.update(&mut *app.visual, |view, cx| {
+        view.resend_where_listed(listed_in("acme"), cx);
     });
     app.click("decide-send-again");
     assert_eq!((asked(&rig), taken(&rig)), (1, 2));
     // The list is the one of the key that took over then, and says nothing once the next one did.
-    app.view.update(&mut *app.visual, sign_with_another_key);
-    app.click("decide-send-again");
+    app.view.update(&mut *app.visual, |view, cx| {
+        sign_with_another_key(view, cx);
+        view.send_again(cx);
+    });
+    app.visual.run_until_parked();
     assert_eq!(taken(&rig), 2);
 }
 

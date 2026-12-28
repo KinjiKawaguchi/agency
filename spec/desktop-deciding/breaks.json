@@ -218,5 +218,45 @@
         "ELSE \"held\"\n    /\\ open' = open - 1\n    /\\ UNCHANGED <<disk, "
       ]
     ]
+  },
+  {
+    "invariant": "GivenUpOnlyWhereBarred",
+    "break": "a kept decision is given up although the app can send it again",
+    "edits": [
+      [
+        "    /\\ stage = \"kept\"\n    /\\ barred\n",
+        "    /\\ stage = \"kept\"\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "SignedOnWhatWasRead",
+    "break": "a decision given up opens the box on the explanation read before a rewrite",
+    "edits": [
+      [
+        "/\\ stage' = IF seen = rev THEN \"reviewing\" ELSE \"held\"",
+        "/\\ stage' = \"reviewing\""
+      ]
+    ]
+  },
+  {
+    "invariant": "OnDiskWhileUnanswered",
+    "break": "a decision given up stays on disk, and is back at the next start",
+    "edits": [
+      [
+        "    /\\ disk' = FALSE\n    /\\ open' = open - 1\n    /\\ early'",
+        "    /\\ UNCHANGED disk\n    /\\ open' = open - 1\n    /\\ early'"
+      ]
+    ]
+  },
+  {
+    "invariant": "DraftKept",
+    "break": "a decision given up empties the box",
+    "edits": [
+      [
+        "    /\\ early' = (early \\/ ~barred)\n    /\\ UNCHANGED <<draft, ",
+        "    /\\ early' = (early \\/ ~barred)\n    /\\ draft' = \"empty\"\n    /\\ UNCHANGED <<"
+      ]
+    ]
   }
 ]

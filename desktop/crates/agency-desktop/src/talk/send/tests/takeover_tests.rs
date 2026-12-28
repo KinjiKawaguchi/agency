@@ -67,12 +67,13 @@ fn a_message_of_an_earlier_key_goes_again_only_to_an_org_that_lists_that_key(
     });
     for listing in [None, Some(listed_in("lab"))] {
         if let Some(listing) = listing {
-            box_.view.update(box_.visual, |view, _| {
-                view.resend_where_listed(&listing);
+            box_.view.update(box_.visual, |view, cx| {
+                view.resend_where_listed(&listing, cx);
             });
         }
-        box_.click("composer-send-again");
         box_.view.update_in(box_.visual, |view, window, cx| {
+            assert!(view.is_ended());
+            view.press_send_again(window, cx);
             view.on_send_key(window, cx);
         });
         box_.visual.run_until_parked();
@@ -81,21 +82,88 @@ fn a_message_of_an_earlier_key_goes_again_only_to_an_org_that_lists_that_key(
         assert_eq!(box_.field(), "hello");
     }
     box_.view.update(box_.visual, |view, cx| {
-        view.resend_where_listed(&listed_in("acme"));
+        view.resend_where_listed(&listed_in("acme"), cx);
         view.set_signing(signing_with(8), view.post.clone(), cx);
     });
-    box_.click("composer-send-again");
+    box_.view.update_in(box_.visual, |view, window, cx| {
+        view.press_send_again(window, cx);
+    });
+    box_.visual.run_until_parked();
     assert_eq!(
         box_.posted().len(),
         1,
         "the list was the one of the key before"
     );
-    box_.view.update(box_.visual, |view, _| {
-        view.resend_where_listed(&listed_in("acme"));
+    box_.view.update(box_.visual, |view, cx| {
+        view.resend_where_listed(&listed_in("acme"), cx);
+        assert!(!view.is_ended());
     });
     box_.click("composer-send-again");
     let posted = box_.posted();
     assert_eq!(posted.len(), 2);
     assert_eq!(posted[0], posted[1]);
     assert_eq!(box_.asked(), 1);
+}
+
+/// The box of a message with no answer that the key of the app may not send again.
+fn with_a_message_that_ended(cx: &mut TestAppContext) -> Rig<'_> {
+    let mut box_ = rig(cx, vec![Err(Error::Transport), QUEUED], true, None);
+    box_.write("hello");
+    box_.click("composer-send");
+    assert!(!box_.is_drawn("composer-ended"), "it can be sent again");
+    box_.view.update(box_.visual, |view, cx| {
+        view.set_signing(signing_with(7), view.post.clone(), cx);
+    });
+    box_
+}
+
+#[gpui::test]
+fn a_message_that_cannot_go_again_says_so_with_the_reason_behind_the_mark(cx: &mut TestAppContext) {
+    let mut box_ = with_a_message_that_ended(cx);
+    assert!(box_.is_drawn("composer-ended") && box_.is_drawn("composer-why"));
+    assert!(box_.is_drawn("composer-write-again"));
+    assert!(!box_.is_drawn("composer-ended-why"), "it is behind the ⓘ");
+    box_.click("composer-why");
+    assert!(box_.is_drawn("composer-ended-why"));
+    box_.click("composer-why");
+    assert!(!box_.view.read_with(box_.visual, |view, _| view.is_why_open));
+    assert_eq!(box_.posted().len(), 1, "reading the reason sends nothing");
+    assert!(box_.sending().can_retry());
+}
+
+#[gpui::test]
+fn writing_a_message_that_ended_again_keeps_its_words_and_sends_nothing_by_itself(
+    cx: &mut TestAppContext,
+) {
+    let mut box_ = with_a_message_that_ended(cx);
+    box_.click("composer-why");
+    box_.click("composer-write-again");
+    assert_eq!(box_.field(), "hello");
+    assert!(!box_.sending().can_retry());
+    let (is_ended, is_why_open) = box_
+        .view
+        .read_with(box_.visual, |view, _| (view.is_ended(), view.is_why_open));
+    assert!(!is_ended && !is_why_open);
+    assert_eq!((box_.asked(), box_.posted().len()), (1, 1));
+    box_.click("composer-send");
+    let posted = box_.posted();
+    assert_eq!(posted.len(), 2);
+    assert_ne!(
+        input_of(&posted[0]).message.body.id,
+        input_of(&posted[1]).message.body.id,
+        "another message, which the person sent"
+    );
+}
+
+/// An app that cannot sign says that, and not that the message ended: nothing says which key signs next.
+#[gpui::test]
+fn a_box_with_no_key_does_not_say_that_its_message_ended(cx: &mut TestAppContext) {
+    let mut box_ = with_a_message_that_ended(cx);
+    let is_ended = box_.view.update(box_.visual, |view, cx| {
+        view.set_signing(TalkSigning::NotAdded, view.post.clone(), cx);
+        view.is_ended()
+    });
+    assert!(!is_ended);
+    assert!(box_.is_drawn("composer-not-added"));
+    assert!(box_.sending().can_retry());
 }

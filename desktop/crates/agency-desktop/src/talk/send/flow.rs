@@ -143,7 +143,7 @@ impl ComposerView {
 
     /// Whether the message of the last send may go again: the app signs for the org, and the key that signed the message is the
     /// one it signs with, or one that the org listed when that one was added.
-    fn may_send_again(&self) -> bool {
+    pub(super) fn may_send_again(&self) -> bool {
         match &self.signing {
             TalkSigning::Ready(ready) => {
                 self.signing_device.as_ref() == Some(&ready.signer.device) || self.is_signer_listed
@@ -167,6 +167,7 @@ impl ComposerView {
     /// The person gives the failed send up: the words stay in the field, and the next send is a new message.
     pub(super) fn write_again(&mut self, cx: &mut Context<Self>) {
         self.sending = self.sending.write_again().0;
+        self.is_why_open = false;
         cx.notify();
     }
 

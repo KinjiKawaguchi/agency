@@ -93,8 +93,9 @@ impl InboxView {
 
     /// The node's list that said the key is added: a decision that an earlier key signed, and whose answer never came, may
     /// be sent again to the orgs that list that key there.
-    pub(crate) fn resend_where_listed(&mut self, listing: Listing) {
+    pub(crate) fn resend_where_listed(&mut self, listing: Listing, cx: &mut Context<Self>) {
         self.listed = listing;
+        cx.notify();
     }
 
     /// The orgs where a kept decision that the key of `device` signed may be sent again.
@@ -301,6 +302,18 @@ impl InboxView {
         };
         document.signer == ready.signer.device
             || SignsFor::Only(self.listed.orgs_with(&document.signer)).includes(&key.org().org)
+    }
+
+    /// Whether the kept decision of the request `key` ended: the app signs for its org, with a key that may not send it again.
+    pub(super) fn is_ended(&self, key: &ItemKey) -> bool {
+        let is_kept = matches!(
+            self.decisions.get(key).map(Deciding::stage),
+            Some(Stage::Kept(_))
+        );
+        is_kept
+            && self
+                .ready_for(key)
+                .is_some_and(|ready| !self.may_send_again(key, ready))
     }
 
     /// The person asks for the open request's kept decision to be sent again: the same document, and the key is not

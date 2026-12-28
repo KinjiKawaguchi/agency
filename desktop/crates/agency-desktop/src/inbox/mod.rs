@@ -12,6 +12,9 @@ pub(crate) use item::WIDE as WIDE_VIEWPORT;
 #[cfg(test)]
 pub(crate) mod decide_tests;
 mod element_ids;
+mod ended;
+#[cfg(test)]
+mod ended_tests;
 mod explanation;
 #[cfg(test)]
 mod explanation_tests;
@@ -39,6 +42,7 @@ mod titles;
 
 use crate::pair::SignsFor;
 use crate::preferences::{self, Preferences};
+use agency_proto::EnvelopeId;
 use confirm::Signing;
 use decide::KEY_CONTEXT;
 use desktop_client::{
@@ -74,6 +78,8 @@ struct Opened {
     is_unfolded: bool,
     is_document_open: bool,
     is_copied: bool,
+    /// Whether the reason of a decision that cannot be sent again is open.
+    is_why_open: bool,
 }
 
 fn system_millis() -> i64 {
@@ -104,6 +110,8 @@ pub struct InboxView {
     listed: Listing,
     /// Where the signed envelopes with no final answer are kept between runs.
     kept_store: Arc<dyn KeptStore>,
+    /// The kept envelopes the person gave up: one that a read finds in the store all the same takes no box.
+    given_up: Vec<EnvelopeId>,
     /// What is laid over the page, if anything.
     sheet: Option<Sheet>,
     /// Whether a confirmation comes before a decision is signed and sent, and where the person's choice is kept.
@@ -174,6 +182,7 @@ impl InboxView {
             confirmation: Confirmation::Ask,
             preferences: Arc::new(preferences::InMemory::default()),
             kept_store: Arc::new(NoKeptStore),
+            given_up: Vec::new(),
             is_skip_next_checked: false,
             is_note_stale: false,
             note,
@@ -389,6 +398,10 @@ impl InboxView {
                 this.inbox = this
                     .inbox
                     .finish_refresh(&refresh, result, |change| titles::root_title(words, change));
+                let waiting: Vec<_> = waiting
+                    .into_iter()
+                    .filter(|document| !this.given_up.contains(&document.body.id))
+                    .collect();
                 if let Some(data) = this.inbox.data() {
                     let decisions = this.decisions.restored(&waiting, data).after_read(data);
                     this.take_decisions(decisions);

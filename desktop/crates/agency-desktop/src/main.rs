@@ -10,6 +10,7 @@ mod app;
 #[cfg(feature = "capture-fixtures")]
 mod capture_fixtures;
 mod colors;
+mod ended;
 mod frame;
 mod inbox;
 mod launch;

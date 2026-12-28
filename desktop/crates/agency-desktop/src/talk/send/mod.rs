@@ -3,6 +3,7 @@
 //! machine's (`desktop-talk`'s `Sending`); this draws them and runs the two that wait, the key's answer and the node's,
 //! off the window's thread.
 mod drafts;
+mod ended;
 mod flow;
 mod lines;
 mod signing;
@@ -80,6 +81,8 @@ pub struct ComposerView {
     signing_device: Option<Id>,
     /// The box's org listed that device when the key the box signs with now was added.
     is_signer_listed: bool,
+    /// Whether the reason of a message that cannot be sent again is open.
+    is_why_open: bool,
     /// The words of the send under way, as they were when it began: what leaves the field when the node takes it.
     sent_words: String,
     sources: Sources,
@@ -145,6 +148,7 @@ impl ComposerView {
             started: 0,
             signing_device: None,
             is_signer_listed: false,
+            is_why_open: false,
             sent_words: String::new(),
             sources: parts.sources,
             task: None,
@@ -178,10 +182,15 @@ impl ComposerView {
     }
 
     /// The node's list that said the key of the box is added: whether the box's org lists the key that signed the last send.
-    pub(in crate::talk) fn resend_where_listed(&mut self, listing: &Listing) {
+    pub(in crate::talk) fn resend_where_listed(
+        &mut self,
+        listing: &Listing,
+        cx: &mut Context<Self>,
+    ) {
         self.is_signer_listed = self.signing_device.as_ref().is_some_and(|device| {
             SignsFor::Only(listing.orgs_with(device)).includes(&self.place.org)
         });
+        cx.notify();
     }
 
     /// The words in the field now.
@@ -280,7 +289,11 @@ impl Render for ComposerView {
                         )),
                 )
             })
-            .children(self.failure_note(window))
+            .children(if self.is_ended() {
+                Some(self.ended_note(cx))
+            } else {
+                self.failure_note(window)
+            })
             .child(self.buttons(refusal.is_none(), cx))
     }
 }
@@ -299,8 +312,8 @@ impl ComposerView {
         )
     }
 
-    /// What can be pressed now: nothing while the key or the node is asked; to send again or to write again after a
-    /// failure, and to open the page for this app where the org does not list it; to send otherwise, when there is a key to sign with and words that can be sent.
+    /// What can be pressed now: nothing while the key or the node is asked; to write again alone where the message cannot be sent
+    /// again as it was signed; to send again or to write again after another failure, and to open the page for this app where the org does not list it; to send otherwise, when there is a key to sign with and words that can be sent.
     fn buttons(&self, can_send: bool, cx: &mut Context<Self>) -> gpui::Div {
         let words = self.words;
         let row = div().flex().gap_2();
@@ -325,6 +338,9 @@ impl ComposerView {
                     .child(Prose::new(words.composer_no_key())),
             );
         };
+        if self.is_ended() {
+            return row.child(self.write_again_button(cx).primary());
+        }
         if self.sending.can_retry() {
             return row
                 .child(

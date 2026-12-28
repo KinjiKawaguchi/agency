@@ -3,7 +3,8 @@
 //! (`spec/desktop-deciding/Deciding.tla`): reviewing, confirming, prepared, awaiting presence, signed, sending, sent;
 //! a cancel, a refusal and a failure go back to reviewing with what was written, and a notice of why. A decision whose
 //! post ended with no final answer is kept: the node may have it, so the same document is what is sent next, and no
-//! other one is signed for the request until the node has taken or refused it.
+//! other one is signed for the request until the node has taken or refused it, or the person gives up one that the app
+//! cannot send again.
 use crate::complete::{NoDocument, complete};
 use crate::prepare::{NotPrepared, Prepared, prepare};
 use crate::provider::{Outcome, SignRequest};
@@ -294,6 +295,25 @@ impl Deciding {
                 },
                 Some(document),
             ),
+            stage => (Self { stage, ..self }, None),
+        }
+    }
+
+    /// The person gives up a kept decision that the app cannot send again, to decide anew: back in the box as after a
+    /// refusal, with what was written and no notice, held if the explanation was rewritten. The id is the envelope's that
+    /// is given up, which nothing posts from now on; there is none in any other stage. The caller asks only where the org
+    /// no longer lists the key that signed it: the node may have the envelope, and refuses a second decision then.
+    pub fn decide_anew(self) -> (Self, Option<EnvelopeId>) {
+        match self.stage {
+            Stage::Kept(document) => {
+                let given_up = document.body.id.clone();
+                let sending = Self {
+                    stage: Stage::Sending(document),
+                    ..self
+                };
+                let opened = sending.sent(Err(SendFailure::Refused)).without_notice();
+                (opened, Some(given_up))
+            }
             stage => (Self { stage, ..self }, None),
         }
     }

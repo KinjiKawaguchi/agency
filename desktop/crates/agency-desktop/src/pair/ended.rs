@@ -1,27 +1,28 @@
-//! What the page draws of a request that ended: one short line, the reason behind the ⓘ beside it, and the button that asks
+//! What the page draws of a request that ended: the line, the reason behind the ⓘ beside it (`crate::ended`), and the button that asks
 //! again. The node decides that a request ended (`Pairing::checked`); nothing is asked until the person presses the button.
 use super::PairView;
-use desktop_components::Prose;
+use crate::ended::{Names, line_with_mark, plain_line, reason};
 use desktop_pairing::Screen;
-use gpui::{Context, Div, div, prelude::*, px};
-use gpui_component::{ActiveTheme, Disableable, button::*};
+use gpui::{Context, Div, div, prelude::*};
+use gpui_component::{Disableable, button::*};
+
+const NAMES: Names = Names {
+    line: "pair-state",
+    mark: "pair-why",
+    reason: "pair-ended-why",
+};
 
 impl PairView {
     /// The line that says where the page stands, with the ⓘ beside it where a request ended.
     pub(super) fn state_block(&self, cx: &mut Context<Self>) -> Div {
-        let line = div()
-            .debug_selector(|| "pair-state".into())
-            .max_w(px(560.))
-            .child(Prose::new(self.state_line()));
+        let line = self.state_line();
         let Screen::Ended { .. } = self.screen else {
-            return line;
+            return plain_line(&NAMES, line);
         };
-        div().flex().items_center().gap_1().child(line).child(
-            Button::new("pair-why")
-                .debug_selector(|| "pair-why".into())
-                .ghost()
-                .label("ⓘ")
-                .on_click(cx.listener(|this, _, _, cx| this.press_why(cx))),
+        line_with_mark(
+            &NAMES,
+            line,
+            cx.listener(|this, _, _, cx| this.press_why(cx)),
         )
     }
 
@@ -33,14 +34,12 @@ impl PairView {
 
     /// The reason, once it is opened.
     pub(super) fn why_block(&self, cx: &mut Context<Self>) -> Div {
-        div().children(self.is_why_open.then(|| {
-            div()
-                .debug_selector(|| "pair-ended-why".into())
-                .max_w(px(560.))
-                .text_sm()
-                .text_color(cx.theme().muted_foreground)
-                .child(Prose::new(self.words.pairing_request_ended_why()))
-        }))
+        div().children(reason(
+            &NAMES,
+            self.words.pairing_request_ended_why(),
+            self.is_why_open,
+            cx,
+        ))
     }
 
     /// The button that asks again, with the key and under the name of the request that ended.

@@ -26,6 +26,11 @@
 (*   Refused, Unanswered  `Deciding::sent` with a failure that is final    *)
 (*                  (`SendFailure::is_final`), and with any other          *)
 (*   SendAgain      `Deciding::sending` of a kept decision                 *)
+(*   GiveUp         `Deciding::decide_anew`: the person gives up a kept    *)
+(*                  decision that the app cannot send again, and is back   *)
+(*                  in the box                                             *)
+(*   Relist         the node's list, read again: whether the org lists the *)
+(*                  key that signed the kept decision                      *)
 (*   Restart        the app ends and starts again: a box is kept again from *)
 (*                  its envelope on disk (`Deciding::kept`)                *)
 (*   TakesOver      a read finds on disk an envelope that another process   *)
@@ -35,8 +40,14 @@
 (*                  the home node had taken (`Decisions::after_read`)      *)
 (*   disk           whether the envelope is on disk (`KeptStore`, written   *)
 (*                  and dropped by `post_kept`)                            *)
+(*   barred         the org does not list the key that signed the kept     *)
+(*                  decision, so the app does not send it again            *)
+(*                  (`InboxView::is_ended`); it may change at any time     *)
 (*   open           ghost: the documents signed for the request that the   *)
-(*                  node has neither taken nor refused                     *)
+(*                  node has neither taken nor refused, without those the  *)
+(*                  person gave up                                         *)
+(*   early          ghost: the person gave up a document that the app      *)
+(*                  could still send                                       *)
 (*   rev, seen      the explanation now (`Decidable::explanation`), and    *)
 (*                  the one the person read (`Deciding::read`)             *)
 (*   prepRev        the explanation a prepared decision was made on        *)
@@ -65,9 +76,9 @@ Stages == {"reviewing", "held", "gone", "confirming", "prepared", "awaiting", "s
 Unsigned == {"reviewing", "held", "confirming", "prepared"}
 Signed == {"signed", "sending", "kept", "sent"}
 
-VARIABLES stage, draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open, disk, shown
+VARIABLES stage, draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open, disk, shown, barred, early
 
-vars == <<stage, draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open, disk, shown>>
+vars == <<stage, draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open, disk, shown, barred, early>>
 
 Init ==
     /\ stage = "reviewing"
@@ -85,6 +96,8 @@ Init ==
     /\ open = 0
     /\ disk = FALSE
     /\ shown = 1
+    /\ barred = FALSE
+    /\ early = FALSE
 
 (* The person sends from the box: confirmed first when their setting asks it, or when they read a changed one and
    have confirmed no send since. *)
@@ -195,8 +208,25 @@ Unanswered ==
 (* The person sends the kept document again: the provider is not asked. *)
 SendAgain ==
     /\ stage = "kept"
+    /\ ~barred
     /\ stage' = "sending"
     /\ UNCHANGED <<draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open, disk>>
+
+(* The person gives up a document that the app cannot send again. The node may have it, and refuses a second decision then; the app
+   never posts it any more. The box is as after a refusal. *)
+GiveUp ==
+    /\ stage = "kept"
+    /\ barred
+    /\ stage' = IF seen = rev THEN "reviewing" ELSE "held"
+    /\ disk' = FALSE
+    /\ open' = open - 1
+    /\ early' = (early \/ ~barred)
+    /\ UNCHANGED <<draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, barred>>
+
+(* Another key takes the place of the one that signed, or the org lists that one again. *)
+Relist ==
+    /\ barred' = ~barred
+    /\ UNCHANGED <<stage, draft, rev, seen, prepRev, stale, forced, sends, asks, docRev, answeredOn, readUnconfirmed, open, disk, early>>
 
 (* The app ends and starts again. What was only in memory is gone, a signed document that was never posted with it; an
    envelope on disk comes back as a kept one, and the box shows the explanation as it is now. *)
@@ -238,9 +268,12 @@ Next ==
     \/ /\ \/ Send \/ Confirm \/ Cancel \/ Ask \/ AnswerSigned \/ AnswerNone
           \/ Rewrite \/ Poll \/ Close \/ Sending \/ Sent \/ Refused \/ Unanswered \/ SendAgain
           \/ TakesOver \/ LogRefuses
-       /\ UNCHANGED shown
+       /\ UNCHANGED <<shown, barred, early>>
     \/ /\ ReadIt \/ Restart
        /\ shown' = rev
+       /\ UNCHANGED <<barred, early>>
+    \/ /\ GiveUp \/ Relist
+       /\ UNCHANGED shown
 
 Spec == Init /\ [][Next]_vars
 
@@ -263,6 +296,8 @@ TypeOK ==
     /\ open \in 0..MaxSends
     /\ disk \in BOOLEAN
     /\ shown \in 1..MaxRev
+    /\ barred \in BOOLEAN
+    /\ early \in BOOLEAN
 
 (* Every signature follows one send by the person: the provider is asked at most once for each, and never again
    after a cancel or an error. *)
@@ -281,8 +316,11 @@ ConfirmedAfterRead == readUnconfirmed => stage \notin {"prepared", "awaiting", "
 (* A decision is prepared on the explanation the person was told of, also in a box a kept decision took for a while. *)
 PreparedOnWhatWasShown == stage \in {"confirming", "prepared", "awaiting"} => prepRev = shown
 
-(* While the node may have a decision of the request, no other one is signed for it. *)
+(* While the node may have a decision of the request, no other one is signed for it, unless the person gave that one up. *)
 OneOpenDecision == open <= 1
+
+(* A decision that the node may have is given up only where the app cannot send it again. *)
+GivenUpOnlyWhereBarred == ~early
 
 (* A posted envelope with no final answer is on disk, and nothing else is. *)
 OnDiskWhileUnanswered == disk <=> stage \in {"sending", "kept"}

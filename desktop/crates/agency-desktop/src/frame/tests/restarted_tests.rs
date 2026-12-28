@@ -245,10 +245,10 @@ fn after_the_takeover_what_the_old_key_signed_goes_again_only_to_the_org_that_li
     assert_eq!(listed, BTreeSet::from([Id::parse("lab").unwrap()]));
     frame.click("conversation-back");
     frame.click("talk-row-0");
-    frame.click("composer-send-again");
+    assert!(frame.is_drawn("composer-ended"));
     assert_eq!(node.posted(), sent, "acme removed the key that signed it");
     let acme = frame.composer(0);
-    assert!(acme.read_with(frame.visual, |composer, _| composer.has_failure()));
+    assert!(acme.read_with(frame.visual, |composer, _| composer.is_ended()));
     frame.click("conversation-back");
     frame.click("talk-row-1");
     frame.click("composer-send-again");

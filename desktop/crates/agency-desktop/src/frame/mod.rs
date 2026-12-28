@@ -139,7 +139,7 @@ impl FrameView {
             self.talk
                 .update(cx, |talk, cx| talk.resend_where_listed(&listing, cx));
             self.inbox
-                .update(cx, |inbox, _| inbox.resend_where_listed(listing));
+                .update(cx, |inbox, cx| inbox.resend_where_listed(listing, cx));
         }
     }
 
