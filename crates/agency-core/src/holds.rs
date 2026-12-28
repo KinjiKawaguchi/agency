@@ -128,7 +128,12 @@ fn check_until(until: &Timestamp, now: OffsetDateTime) -> Result<()> {
     Ok(())
 }
 
-async fn snapshot_of(node: &Node, caller: &Caller, org: &Id, team: &Id) -> Result<TeamSnapshot> {
+pub(crate) async fn snapshot_of(
+    node: &Node,
+    caller: &Caller,
+    org: &Id,
+    team: &Id,
+) -> Result<TeamSnapshot> {
     match caller {
         Caller::Owner => crate::client::team_snapshot(node, org, team).await,
         Caller::Guest(guest) => crate::guest_reads::team_snapshot(node, guest, org, team).await,
@@ -232,9 +237,19 @@ fn drop_where(node: &Node, scope: &str, is_gone: impl Fn(&str, &KeptHold) -> boo
     drop_in_order(node, scope, is_gone)
 }
 
-/// Drops every hold whose member, org and team `is_gone` names: what has left this node keeps none.
+/// Whether what `forget` rewrites can be read: asked before a removal, so that a node that cannot drop what it kept
+/// removes nothing.
+pub(crate) fn check_readable(node: &Node) -> Result<()> {
+    node.store().request_holds()?;
+    node.store().request_seen()?;
+    Ok(())
+}
+
+/// Drops every hold, and every record of what was seen, whose member, org and team `is_gone` names: what has left this
+/// node keeps none.
 fn forget(node: &Node, is_gone: impl Fn(&str, &str, &str) -> bool) -> Result<()> {
     let _order = node.hold_order();
+    crate::request_talk::forget(node, &is_gone)?;
     let mut all = node.store().request_holds()?;
     let before = all.teams.len();
     all.teams.retain(|scope, _| {

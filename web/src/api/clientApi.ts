@@ -37,6 +37,7 @@ export type { TeamPlace } from '../../../bindings/TeamPlace'
 export type { TeamRef } from '../../../bindings/TeamRef'
 export type { TeamSnapshot } from '../../../bindings/TeamSnapshot'
 export type { RequestHold } from '../../../bindings/RequestHold'
+export type { RequestInTalk } from '../../../bindings/RequestInTalk'
 
 /** One decision: which request it answers (`answerWith` is copied from the request) and what was decided. */
 export interface DecisionAnswer {
