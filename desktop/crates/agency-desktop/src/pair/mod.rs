@@ -342,7 +342,8 @@ impl PairView {
     /// with, so it starts again as a new page does, with a backend of its own: the next press opens the kept key, or finds it
     /// lost or removed and offers a new one. A page that waits asks again with the same key, so that a key an org has removed
     /// since is found, and waits for `awaited` from now on; a read under way is dropped, since it would answer for the orgs
-    /// awaited before. A page that asks, for the first time or again, goes on as it is, and what it asked for waits for
+    /// awaited before. One whose request ended drops its read for the same reason and starts it anew for `awaited`, but asks only
+    /// at a press. A page that asks, for the first time or again, goes on as it is, and what it asked for waits for
     /// `awaited`: two asks at a time could leave the page with the answer of one and its backend with that of the other.
     pub fn start_again(&mut self, awaited: Awaited, cx: &mut Context<Self>) {
         self.awaited = awaited;
@@ -356,6 +357,10 @@ impl PairView {
             Screen::Waiting { .. } if !self.is_working => {
                 let name = self.name(cx);
                 self.ask(Screen::start(&name), name, cx);
+            }
+            Screen::Ended { .. } if !self.is_working => {
+                self.screen = self.screen.clone().awaiting(&self.awaited);
+                self.wait_and_read(cx);
             }
             Screen::Waiting { .. } | Screen::Ended { .. } | Screen::NotAdded { .. } => {}
         }
@@ -446,8 +451,8 @@ impl PairView {
         }
     }
 
-    /// A step ended: the screen is what it said, and a request that waits is read again after a while. An old key that the step
-    /// found in use signs until then, for the orgs that list it.
+    /// A step ended: the screen is what it said, and the list is read again after a while where a request waits or ended. An old key
+    /// that the step found in use signs until the app is added, for the orgs that list it.
     fn stepped(&mut self, screen: Screen, old_signing: Option<Signers>, cx: &mut Context<Self>) {
         if let Some(old_signing) = old_signing {
             self.keep_old_signing(old_signing);
@@ -461,14 +466,12 @@ impl PairView {
             cx.emit(OldKeyInUse { device, orgs });
         }
         match self.screen {
-            Screen::Waiting { .. } => self.wait_and_read(cx),
+            Screen::Waiting { .. } | Screen::Ended { .. } => self.wait_and_read(cx),
             Screen::Added { .. } if !was_added => {
                 self.task = None;
                 cx.emit(Added);
             }
-            Screen::Added { .. } | Screen::Ended { .. } | Screen::NotAdded { .. } => {
-                self.task = None;
-            }
+            Screen::Added { .. } | Screen::NotAdded { .. } => self.task = None,
         }
         cx.notify();
     }

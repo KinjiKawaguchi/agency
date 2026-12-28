@@ -88,7 +88,7 @@ pub enum Screen {
     /// Asked, and no device of the account is this key yet: the code the person compares on the approving device.
     Waiting { pairing: Box<Pairing> },
     /// The node no longer holds the request open and the app is not added: the person is offered to ask again, with the same
-    /// key and so with the same code.
+    /// key and so with the same code. The list is still read, since an approval taken before can add the app yet.
     Ended { pairing: Box<Pairing> },
     /// The node lists this key as a device of the account, in `listing`, the list that said so.
     Added { device_id: String, listing: Listing },
@@ -226,8 +226,9 @@ impl Screen {
     /// The screen after reading the node's list: added when the awaited orgs list this key, waiting when they do not and the node
     /// holds the request open, ended when it says that it does not, and as it was when the list cannot be read.
     pub fn read(&self, node: &mut impl DeviceNode) -> Self {
-        let Self::Waiting { pairing } = self else {
-            return self.clone();
+        let pairing = match self {
+            Self::Waiting { pairing } | Self::Ended { pairing } => pairing,
+            Self::NotAdded { .. } | Self::Added { .. } => return self.clone(),
         };
         match pairing.checked(node) {
             Ok(checked) if checked.stage() == PairingStage::Added => Self::Added {

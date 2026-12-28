@@ -201,6 +201,8 @@ struct NodeState {
     asked: Vec<DeviceRequestInput>,
     ask_failure: Option<NodeFailure>,
     lists_the_key: bool,
+    /// A second org, `lab`, is there and lists the key.
+    lab_lists_the_key: bool,
     requests: Requests,
     reads: usize,
     /// What was posted through the node's own client, as the app's talk box posts a message.
@@ -283,12 +285,16 @@ impl DeviceNode for Node {
             Requests::LetGo => Some(Vec::new()),
             Requests::NotSaid | Requests::Unread => None,
         };
+        let listed = |org: &str, keys: Vec<PublicKey>| ListedOrg {
+            org: Id::parse(org).unwrap(),
+            keys,
+            labels: Vec::new(),
+        };
+        let lab = state
+            .lab_lists_the_key
+            .then(|| listed("lab", vec![public_key()]));
         Ok(Listing {
-            orgs: vec![ListedOrg {
-                org: Id::parse("acme").unwrap(),
-                keys,
-                labels: Vec::new(),
-            }],
+            orgs: std::iter::once(listed("acme", keys)).chain(lab).collect(),
             node_command: None,
             requests,
         })

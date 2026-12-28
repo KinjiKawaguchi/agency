@@ -29,7 +29,7 @@ fn with_an_ended_request(cx: &mut TestAppContext) -> Page<'_> {
 }
 
 #[gpui::test]
-fn a_page_whose_request_ended_offers_to_ask_again_and_reads_and_asks_nothing_by_itself(
+fn a_page_whose_request_ended_offers_to_ask_again_and_asks_nothing_by_itself(
     cx: &mut TestAppContext,
 ) {
     let mut page = with_an_ended_request(cx);
@@ -37,11 +37,24 @@ fn a_page_whose_request_ended_offers_to_ask_again_and_reads_and_asks_nothing_by_
     assert!(page.is_drawn("pair-why"));
     assert!(!page.is_drawn("pair-code"));
     assert!(!page.is_drawn("pair-how"));
-    let reads = page.reads();
-    page.wait(60);
-    assert_eq!(page.reads(), reads);
+    page.wait(6);
+    assert!(matches!(page.screen(), Screen::Ended { .. }));
     assert_eq!(page.asked().len(), 1);
     assert_eq!(page.added.load(Ordering::SeqCst), 0);
+}
+
+/// An approval taken while the request was open can add the app later: a change that waited for the root's presence, or one
+/// stored between the two reads that the node's answer is made of.
+#[gpui::test]
+fn a_page_whose_request_ended_is_added_without_a_press_once_the_node_lists_its_key(
+    cx: &mut TestAppContext,
+) {
+    let mut page = with_an_ended_request(cx);
+    page.node.lock().unwrap().lists_the_key = true;
+    page.wait(6);
+    assert!(matches!(page.screen(), Screen::Added { .. }));
+    assert_eq!(page.asked().len(), 1);
+    assert_eq!(page.added.load(Ordering::SeqCst), 1);
 }
 
 #[gpui::test]
@@ -60,6 +73,11 @@ fn the_line_the_button_and_the_reason_are_the_words_of_a_request_that_ended(
     page.click("pair-why");
     assert!(page.why_open());
     assert!(page.is_drawn("pair-ended-why"));
+    page.wait(6);
+    assert!(
+        page.why_open(),
+        "a read that changes nothing leaves it open"
+    );
     page.click("pair-why");
     assert!(!page.why_open());
     assert_eq!(page.asked().len(), 1, "reading the reason asks nothing");
@@ -116,6 +134,29 @@ fn a_list_that_is_not_read_or_does_not_name_the_requests_leaves_the_page_waiting
         assert!(page.is_drawn("pair-code"));
         assert!(!page.is_drawn("pair-ask-again"));
     }
+}
+
+/// The read under way when the page is wanted for another org was for the orgs awaited before: its answer adds nothing.
+#[gpui::test]
+fn a_page_whose_request_ended_and_that_is_wanted_for_another_org_is_added_by_that_org_alone(
+    cx: &mut TestAppContext,
+) {
+    let mut page = with_an_ended_request(cx);
+    let awaited = Awaited::RefusedBy {
+        org: Id::parse("lab").unwrap(),
+        signing: Id::parse("old-device").unwrap(),
+    };
+    page.view
+        .update(page.visual, |view, cx| view.start_again(awaited, cx));
+    page.node.lock().unwrap().lists_the_key = true;
+    page.wait(6);
+    assert!(matches!(page.screen(), Screen::Ended { .. }));
+    assert_eq!(page.added.load(Ordering::SeqCst), 0);
+    page.node.lock().unwrap().lab_lists_the_key = true;
+    page.wait(6);
+    assert!(matches!(page.screen(), Screen::Added { .. }));
+    assert_eq!(page.added.load(Ordering::SeqCst), 1);
+    assert_eq!(page.asked().len(), 1);
 }
 
 /// A box that offers the page wants it for an org: that opens the page as it stands, and only the press asks again.

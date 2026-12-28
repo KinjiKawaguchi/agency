@@ -173,8 +173,8 @@ impl Awaited {
 pub enum PairingStage {
     /// Asked, and the node does not list this key yet in the orgs that are awaited.
     Waiting,
-    /// The node no longer holds the request open, and does not list this key in the orgs that are awaited: nobody can approve
-    /// it any more, and the app asks again.
+    /// The node no longer holds the request open, and does not list this key in the orgs that are awaited: a person asks again.
+    /// An approval that the node took while the request was open can still add the key, so the list is read on.
     Ended,
     /// The node lists this key as a device of the account in the orgs that are awaited.
     Added,

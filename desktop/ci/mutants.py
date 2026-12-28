@@ -383,6 +383,8 @@ SEND_CASES = [
     ('awaited-kept', 'pair/mod.rs', 'self.awaited = awaited;', 'let _ = awaited;', 'a_page_that_waits_waits_for_the_org_it_was_last_wanted_for'),
     ('awaited-by-a-page-that-waits', 'pair/mod.rs', 'self.ask(Screen::start(&name), name, cx);', 'drop(name);', 'a_page_that_waits_waits_for_the_org_it_was_last_wanted_for'),
     ('ended-asked-again', 'pair/mod.rs', 'Screen::Ended { .. } => Screen::start(&name),', 'Screen::Ended { .. } => return,', 'asking_again_sends_the_same_key_and_name_and_the_page_is_added_once_that_key_is_listed'),
+    ('ended-read-on', 'pair/mod.rs', 'Screen::Waiting { .. } | Screen::Ended { .. } => self.wait_and_read(cx),', 'Screen::Waiting { .. } => self.wait_and_read(cx),\n            Screen::Ended { .. } => self.task = None,', 'a_page_whose_request_ended_is_added_without_a_press_once_the_node_lists_its_key'),
+    ('ended-awaits-anew', 'pair/mod.rs', 'Screen::Ended { .. } if !self.is_working => {', 'Screen::Ended { .. } if false => {', 'a_page_whose_request_ended_and_that_is_wanted_for_another_org_is_added_by_that_org_alone'),
     ('ended-line', 'pair/mod.rs', 'Screen::Ended { .. } => words.pairing_request_ended(),', 'Screen::Ended { .. } => words.pairing_waiting(),', 'the_line_the_button_and_the_reason_are_the_words_of_a_request_that_ended'),
     ('ended-reason-closed', 'pair/mod.rs', 'self.is_why_open = self.is_why_open && matches!(screen, Screen::Ended { .. });', '', 'asking_again_sends_the_same_key_and_name_and_the_page_is_added_once_that_key_is_listed'),
     ('ended-reason-behind', 'pair/ended.rs', 'self.is_why_open.then(|| {', 'Some(true).map(|_| {', 'the_line_the_button_and_the_reason_are_the_words_of_a_request_that_ended'),

@@ -280,7 +280,7 @@ fn only_a_waiting_screen_has_a_list_and_an_old_key() {
 }
 
 #[test]
-fn a_request_that_ended_keeps_the_list_and_the_old_key_and_waits_for_nothing() {
+fn a_request_that_ended_keeps_the_list_and_the_old_key_and_shows_no_code() {
     let mut node = Node::new();
     node.listed = Ok(vec![public_of(2)]);
     let signing = public_of(2).device_id();
@@ -300,9 +300,20 @@ fn a_request_that_ended_keeps_the_list_and_the_old_key_and_waits_for_nothing() {
     let elsewhere = ended.clone().awaiting(&Awaited::AnyOrg);
     assert!(matches!(elsewhere, Screen::Ended { .. }));
     assert_eq!(elsewhere.old_key(), None);
-    // It is read no more, also once the node lists the key.
-    node.listed = Ok(vec![public_of(1), public_of(2)]);
+}
+
+#[test]
+fn a_request_that_ended_is_read_on_and_added_once_the_node_lists_the_key_after_all() {
+    let mut node = Node::new();
+    let waiting = Screen::start(NAME).ask(&mut node, &key(1), "Desk app");
+    node.open.clear();
+    let ended = waiting.read(&mut node);
     assert_eq!(ended.read(&mut node), ended);
+    node.listed = Err(NodeFailure::Unreachable);
+    assert_eq!(ended.read(&mut node), ended);
+    node.listed = Ok(vec![public_of(1)]);
+    assert!(matches!(ended.read(&mut node), Screen::Added { .. }));
+    assert_eq!(node.asked.len(), 1);
 }
 
 #[test]
