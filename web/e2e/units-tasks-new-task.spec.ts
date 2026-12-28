@@ -54,7 +54,7 @@ async function withTwoTeams(page: Page): Promise<void> {
 async function openSheet(page: Page, theme: 'light' | 'dark', width: (typeof WIDTHS)[number]): Promise<void> {
   await page.setViewportSize({ width: width.width, height: width.height })
   await page.goto(`/org/acme/dev?tab=tasks&theme=${theme}&lang=ja`)
-  await page.getByRole('button', { name: '新しいタスク' }).click()
+  await page.getByRole('button', { name: 'タスクを追加' }).click()
   await expect(page.getByRole('dialog', { name: '新しいタスク' })).toBeVisible()
 }
 

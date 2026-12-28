@@ -10,6 +10,7 @@ import type { OpeningTask } from '..'
 import { NEW_TICKET_PRIORITIES } from './createTicket'
 import { teamsOfUnit, treeOf } from '../../../model/unitModel'
 import { answerOfUnit, tasksOfUnit, type MissingTeam } from '../../../model/unitTasks'
+import { AddTask, AddTaskSheet, useCreatable } from './AddTask'
 import { ProjectDetail } from './ProjectDetail'
 import { TaskBoard } from './TaskBoard'
 import { TaskDetail } from './TaskDetail'
@@ -133,6 +134,10 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
     setFilters(NO_FILTERS)
     setStateChoice('all')
   }
+  // The sheet is the view's and not its button's: the first task that arrives takes the button in the middle away, and what is typed in the sheet stays.
+  const creatable = useCreatable(unitTasks.teams)
+  const [isAsking, setIsAsking] = useState(false)
+  const addTask = (isAlone: boolean) => (creatable.length === 0 ? null : <AddTask isAlone={isAlone} onAsk={() => setIsAsking(true)} />)
   // A team that did not answer may have tasks, so none is not said then.
   const noTasks =
     missing.length > 0 ? null : (
@@ -166,7 +171,11 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
             <p className="muted">{t.unitTasks.noTeam.text}</p>
           </div>
         ) : isEmpty ? (
-          <div className="empty">{noTasks}</div>
+          // A task can still be asked of the teams that answered where another did not.
+          <div className="empty">
+            {noTasks}
+            {addTask(true)}
+          </div>
         ) : (
           <>
             <TasksOrProjectsSwitch view={view} onView={setView} tasks={t.unitTasks.tasks(fmt.integer(openCount(tasks)))} projects={t.unitTasks.projects(fmt.integer(listedProjects.length))} />
@@ -179,6 +188,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
                 view={view}
               />
               {view === 'tasks' ? <LayoutSwitch layout={layout} onLayout={setLayout} showDone={showDone} onShowDone={setShowDone} /> : null}
+              {addTask(false)}
             </div>
             {isTree ? <StateChoices states={statesOf([...tasks, ...provisional], stateChoice)} chosen={stateChoice} onChoose={setStateChoice} /> : null}
             {shown === 0 && isNarrowed ? (
@@ -212,6 +222,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
           </>
         )}
       </div>
+      {isAsking && creatable.length > 0 ? <AddTaskSheet chart={chart} org={answer.org} creatable={creatable} onClose={() => setIsAsking(false)} /> : null}
       {taskOpened === undefined ? null : (
         <TaskDetail
           org={answer.org}
