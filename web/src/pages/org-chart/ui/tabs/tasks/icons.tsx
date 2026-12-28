@@ -9,10 +9,11 @@ import './stateIcon.css'
  * A priority as an icon: "!" for the highest, three bars with 3, 2 or 1 of them dark for high, medium and low, and three light bars for deferred and none.
  * Drawn from the priority the node gave; named by the same words for a screen reader and as the hover text, so that nobody has to guess what the bars mean.
  */
-export function PriorityIcon({ priority }: { priority: ShownPriority | undefined }) {
+export function PriorityIcon({ priority, isFromParent = false }: { priority: ShownPriority | undefined; isFromParent?: boolean }) {
   const { t } = useI18n()
   const level = levelOf(priority)
-  const label = t.unitTasks.priorityOf(t.unitTasks.priorities[priorityWord(priority)])
+  const own = t.unitTasks.priorityOf(t.unitTasks.priorities[priorityWord(priority)])
+  const label = isFromParent ? t.unitTasks.fromParent(own) : own
   if (level >= 4) {
     return (
       <svg className="ut-icon ut-priority" role="img" aria-label={label} viewBox="0 0 16 16" width="16" height="16">

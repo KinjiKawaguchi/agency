@@ -42,6 +42,27 @@
 .ut-more { margin: var(--space-4) 0 0 var(--space-32); min-height: 32px; padding: 0 var(--space-12); border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: none; color: var(--ink-2); font: inherit; font-size: var(--text-support); cursor: pointer; }
 .ut-more:hover { background: var(--hover); }
 
+/* The tree: a project is faint and its tasks stand under it on lines that join them to it; a task is in ink. */
+.ut-tree, .ut-branches, .ut-under { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.ut-branches { gap: var(--space-8); }
+.ut-under > li { position: relative; padding-left: var(--space-24); }
+.ut-under > li::before { content: ''; position: absolute; top: 0; left: var(--space-16); box-sizing: border-box; width: var(--space-8); height: 20px; border: 0 solid var(--border-strong); border-width: 0 0 2px 2px; border-bottom-left-radius: var(--space-8); }
+.ut-under > li:not(:last-child)::after { content: ''; position: absolute; top: 0; bottom: 0; left: var(--space-16); border-left: 2px solid var(--border-strong); }
+.ut-node { display: flex; align-items: center; gap: var(--space-8); width: 100%; min-height: 36px; padding: var(--space-4) var(--space-12); border: none; border-radius: var(--radius-panel); background: none; color: var(--ink); font: inherit; font-size: var(--text-body); font-weight: var(--weight-strong); text-align: left; cursor: pointer; transition: background-color var(--time-touch); }
+.ut-node:hover { background: var(--hover); }
+.ut-node[aria-current='true'] { background: var(--accent-soft); }
+.ut-parent { color: var(--ink-3); font-weight: var(--weight-normal); }
+.ut-parent[aria-current='true'] { color: var(--ink); }
+.ut-node > .ut-icon { flex: none; }
+.ut-node-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ut-node[aria-current='true'] > .ut-node-title { white-space: normal; }
+.ut-node-title > .ut-ref { display: block; font-weight: var(--weight-normal); }
+.ut-node-progress { flex: none; color: var(--ink-3); font-size: var(--text-note); }
+.ut-node-holder { display: inline-flex; flex: none; }
+.ut-states { flex-wrap: wrap; }
+.ut-add { align-self: center; }
+.ut-none { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+
 .ut-projects { display: flex; flex-direction: column; }
 .ut-project { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(8em, 2fr); align-items: center; gap: 12px; }
 .ut-project-head { padding: var(--space-4) var(--space-12); font-size: var(--text-note); color: var(--ink-3); }

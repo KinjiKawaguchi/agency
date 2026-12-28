@@ -65,7 +65,7 @@ describe('the タスク tab of a unit’s page', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     expect(screen.queryByText(/Tasks \d/)).not.toBeInTheDocument()
-    expect(screen.queryByText('This unit has no tasks')).not.toBeInTheDocument()
+    expect(screen.queryByText('No tasks')).not.toBeInTheDocument()
   })
 
   it('says the same in Japanese', async () => {

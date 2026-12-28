@@ -10,17 +10,21 @@ const panelChip = async (user: ReturnType<typeof userEvent.setup>, group: string
   await user.click(within(screen.getByRole('group', { name: group })).getByRole('button', { name }))
 }
 const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('.ut-row')]
+// The tab starts on the tree; these tests read the rows of the list, which write who holds each task.
+const toList = async (): Promise<void> => userEvent.setup().click(await screen.findByRole('button', { name: 'List' }))
 
 describe('the assignee filter of the tasks tab, kept in the address', () => {
   it('opens the tab narrowed to the assignee a link names', async () => {
     open('/org/acme/app?tab=tasks&assignee=bob')
     expect(await assigneeChip('Assignee bob')).toBeInTheDocument()
+    await toList()
     await waitFor(() => expect(rows().length).toBeGreaterThan(0))
     for (const row of rows()) expect(within(row).getByText('bob')).toBeInTheDocument()
   })
 
   it('shows all of the tasks when the address names no assignee, and the same tasks as the unfiltered list for `all`', async () => {
     open('/org/acme/app?tab=tasks')
+    await toList()
     await waitFor(() => expect(rows().length).toBeGreaterThan(1))
     expect(screen.queryByRole('group', { name: 'Conditions applied' })).not.toBeInTheDocument()
     await waitFor(() => expect(rows().length).toBeGreaterThan(1))
@@ -30,6 +34,7 @@ describe('the assignee filter of the tasks tab, kept in the address', () => {
   it('narrows to the tasks nobody holds for `none`', async () => {
     open('/org/acme/app?tab=tasks&assignee=none')
     expect(await assigneeChip('No assignee')).toBeInTheDocument()
+    await toList()
     await waitFor(() => expect(rows().length).toBeGreaterThan(0))
     for (const row of rows()) expect(within(row).getByText('No assignee')).toBeInTheDocument()
   })
@@ -52,6 +57,7 @@ describe('the assignee filter of the tasks tab, kept in the address', () => {
     expect(await screen.findByText('No task matches the filters.')).toBeInTheDocument()
     await user.click(within((await screen.findByText('No task matches the filters.')).parentElement as HTMLElement).getByRole('button', { name: 'Remove the filters' }))
     await waitFor(() => expect(history.location.search).not.toContain('assignee'))
+    await toList()
     await waitFor(() => expect(rows().length).toBeGreaterThan(0))
   })
 
@@ -74,6 +80,7 @@ describe('the assignee filter of the tasks tab, kept in the address', () => {
     await waitFor(() => expect(history.location.search).not.toContain('assignee'))
     expect(history.location.search).toContain('tab=tasks')
     expect(screen.queryByRole('button', { name: 'Remove Assignee nobody-here' })).not.toBeInTheDocument()
+    await toList()
     await waitFor(() => expect(rows().length).toBeGreaterThan(0))
   })
 })

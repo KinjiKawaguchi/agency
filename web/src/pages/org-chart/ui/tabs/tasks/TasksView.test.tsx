@@ -1,5 +1,5 @@
 import sample from '../../../../../../../testdata/client/tickets.json' with { type: 'json' }
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ActivityEvent } from '@/api/activityApi'
 import { createApiClient } from '@/api/client'
@@ -34,6 +34,9 @@ function show(chart: OrgChart, unitId: string, given: OrgTicketsAnswer = answer,
     </TabProviders>
   )
   const rendered = render(view(given))
+  // The tab starts on the tree (TaskTree.test.tsx); the tests here are of the list, the board and the projects.
+  const list = within(rendered.container).queryByRole('button', { name: locale === 'ja' ? '一覧' : 'List' })
+  if (list !== null) fireEvent.click(list)
   return { node: test, ...rendered, again: (answerNow: OrgTicketsAnswer) => rendered.rerender(view(answerNow)) }
 }
 
@@ -381,7 +384,7 @@ describe('the filters', () => {
     show(oneTeam, 'top')
     await choose(user, 'Priority', 'Highest')
     expect(screen.getByText('No task matches the filters.')).toBeInTheDocument()
-    expect(screen.queryByText('This unit has no tasks')).not.toBeInTheDocument()
+    expect(screen.queryByText('No tasks')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Remove the filters' }))
     expect(screen.getByText('Try a dark theme')).toBeInTheDocument()
     expect(applied()).not.toBeInTheDocument()
@@ -477,14 +480,14 @@ describe('a unit with nothing to show', () => {
 
   it('says it has no tasks when its team answered with none', () => {
     show(oneTeam, 'top', empty())
-    expect(screen.getByText('This unit has no tasks')).toBeInTheDocument()
+    expect(screen.getByText('No tasks')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Tasks/ })).not.toBeInTheDocument()
   })
 
   it('says that a unit has no team, in the owner’s sentence, and does not call it an empty board', () => {
     show(chartOf(unit('top'), unit('lone')), 'lone')
     expect(screen.getByText('This unit has no team')).toBeInTheDocument()
-    expect(screen.queryByText('This unit has no tasks')).not.toBeInTheDocument()
+    expect(screen.queryByText('No tasks')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Tasks/ })).not.toBeInTheDocument()
   })
 
@@ -494,7 +497,7 @@ describe('a unit with nothing to show', () => {
     expect(screen.getByText('These teams’ tasks are not here:')).toBeInTheDocument()
     expect(screen.getByText('Unit app could not be read')).toBeInTheDocument()
     expect(screen.queryByText(/did not answer/)).not.toBeInTheDocument()
-    expect(screen.queryByText('This unit has no tasks')).not.toBeInTheDocument()
+    expect(screen.queryByText('No tasks')).not.toBeInTheDocument()
   })
 
   it('names a team that the answer names neither way as missing, with a sentence of its own, and never as an empty unit', () => {
@@ -502,7 +505,7 @@ describe('a unit with nothing to show', () => {
     expect(screen.getByText('These teams’ tasks are not here:')).toBeInTheDocument()
     expect(screen.getByText('The node’s answer did not include Unit app.')).toBeInTheDocument()
     expect(screen.queryByText(/could not be read/)).not.toBeInTheDocument()
-    expect(screen.queryByText('This unit has no tasks')).not.toBeInTheDocument()
+    expect(screen.queryByText('No tasks')).not.toBeInTheDocument()
     expect(screen.queryByText('This unit has no team')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Tasks/ })).not.toBeInTheDocument()
   })
@@ -538,10 +541,10 @@ describe('in Japanese', () => {
     expect(screen.getAllByText('担当なし', { selector: '.ut-tag' }).length).toBeGreaterThan(0)
   })
 
-  it('says that a unit has no tasks in the owner’s sentence', () => {
+  it('says that a unit has no tasks, with nothing more', () => {
     show(oneTeam, 'top', { ...answer, teams: [{ ...(answer.teams[0] as OrgTicketsAnswer['teams'][number]), epics: [], withoutEpic: [] }] }, 'ja')
-    expect(screen.getByText('この単位には、タスクがありません')).toBeInTheDocument()
-    expect(screen.getByText('チームのボードにタスクができると、ここに並びます。')).toBeInTheDocument()
+    expect(screen.getByText('タスクはありません')).toBeInTheDocument()
+    expect(screen.queryByText('チームのボードにタスクができると、ここに並びます。')).not.toBeInTheDocument()
   })
 
   it('says that a team is missing, and that no team runs a unit', () => {

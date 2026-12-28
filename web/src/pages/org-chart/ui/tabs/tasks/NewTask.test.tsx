@@ -1,5 +1,5 @@
 import sample from '../../../../../../../testdata/client/tickets.json' with { type: 'json' }
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import type { OrgChart } from '@/api/clientApi'
@@ -9,7 +9,6 @@ import { createTestNode, TEST_DEVICE, TEST_DEVICE_ID } from '@/test/testDevice'
 import { createTicketAnswer } from './createTicket'
 import { readTickets, type OrgTicketsAnswer } from '@/api/ticketsAnswers'
 import { TabProviders } from './TabProviders'
-import NewTaskHeadAction from './NewTaskHeadAction'
 import { TasksView } from './TasksView'
 
 type ChartUnit = OrgChart['units'][number]
@@ -21,7 +20,13 @@ const section = (name: string) => screen.getByRole('region', { name })
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-/** The tab’s view and the head’s action that asks for a task, on a node that gives `given` as the owner's tickets and takes the tasks asked for when `options` says so. */
+/** The tab starts on the tree; the rows that are looked for by their state are those of the list. */
+const toList = (locale: 'en' | 'ja' = 'en') => {
+  const list = screen.queryByRole('button', { name: locale === 'ja' ? '一覧' : 'List' })
+  if (list !== null) fireEvent.click(list)
+}
+
+/** The tab’s view, on a node that gives `given` as the owner's tickets and takes the tasks asked for when `options` says so. */
 function show(chart: OrgChart, unitId: string, given: OrgTicketsAnswer = answer, locale: 'en' | 'ja' = 'en', _events: readonly unknown[] = [], options: Parameters<typeof createTestNode>[0] = {}, holdDecisions = false, keepStorage = false, refuseWith: number | undefined = undefined, aboutIs: 'never' | 'fails' | undefined = undefined) {
   if (!keepStorage) window.localStorage.clear()
   const node = createTestNode({ moreOrgs: false, tickets: true, ...options })
@@ -34,36 +39,34 @@ function show(chart: OrgChart, unitId: string, given: OrgTicketsAnswer = answer,
     if (path === '/api/orgs/acme/tickets') return json(given === answer ? sample : given)
     return node.handle(request)
   })
-  return {
-    node,
-    ...render(
-      <TabProviders client={client} locale={locale}>
-        <NewTaskHeadAction org="acme" chart={chart} unit={unitId} />
-        <TasksView chart={chart} unit={unitId} answer={given} />
-      </TabProviders>,
-    ),
-  }
+  const rendered = render(
+    <TabProviders client={client} locale={locale}>
+      <TasksView chart={chart} unit={unitId} answer={given} />
+    </TabProviders>,
+  )
+  toList(locale)
+  return { node, ...rendered }
 }
 
 describe('a new task', () => {
   const open = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.click(await screen.findByRole('button', { name: 'New task' }))
+    await user.click(await screen.findByRole('button', { name: 'Add a task' }))
     return screen.findByRole('dialog', { name: 'New task' })
   }
 
   it('is asked for by a button, only where the node lists the capability and a team gave a place for it', async () => {
     show(oneTeam, 'top', answer, 'en', [], { createTicket: true })
-    expect(await screen.findByRole('button', { name: 'New task' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Add a task' })).toBeInTheDocument()
   })
 
   it('is asked for only for the teams of the unit that is open: a unit with no team of its own, or beside the one that has a place, has none', async () => {
     const chart = chartOf(unit('top'), unit('app', 'top', true), unit('site', 'top', true), unit('idle', 'top'))
     for (const [unitId, offered] of [['top', true], ['app', true], ['site', false], ['idle', false]] as const) {
       show(chart, unitId, answer, 'en', [], { createTicket: true })
-      if (offered) expect(await screen.findByRole('button', { name: 'New task' })).toBeInTheDocument()
+      if (offered) expect(await screen.findByRole('button', { name: 'Add a task' })).toBeInTheDocument()
       else {
         await new Promise((resolve) => setTimeout(resolve, 250))
-        expect(screen.queryByRole('button', { name: 'New task' }), unitId).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Add a task' }), unitId).not.toBeInTheDocument()
       }
       cleanup()
     }
@@ -73,14 +76,14 @@ describe('a new task', () => {
     show(oneTeam, 'top')
     expect(await screen.findByRole('group', { name: 'Tasks or projects' })).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 100))
-    expect(screen.queryByRole('button', { name: 'New task' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add a task' })).not.toBeInTheDocument()
   })
 
   it.each(['never', 'fails'] as const)('is not asked for while the node has not said what it lists, nor when it cannot say (/api/about %s)', async (aboutIs) => {
     show(oneTeam, 'top', answer, 'en', [], { createTicket: true }, false, false, undefined, aboutIs)
     expect(await screen.findByRole('group', { name: 'Tasks or projects' })).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 250))
-    expect(screen.queryByRole('button', { name: 'New task' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add a task' })).not.toBeInTheDocument()
   })
 
   it('is not asked for when no team of the unit gave a place', async () => {
@@ -89,7 +92,7 @@ describe('a new task', () => {
     show(oneTeam, 'top', { ...answer, teams: [{ ...without, epics: team.epics.map(({ createWith: _place, ...epic }) => epic) }] }, 'en', [], { createTicket: true })
     expect(await screen.findByRole('group', { name: 'Tasks or projects' })).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 100))
-    expect(screen.queryByRole('button', { name: 'New task' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add a task' })).not.toBeInTheDocument()
   })
 
   it('asks for a title, a project and a priority, and for a team only where the unit has more than one that can have one', async () => {
@@ -196,7 +199,6 @@ describe('a new task', () => {
     })
     render(
       <TabProviders client={client}>
-        <NewTaskHeadAction org="acme" chart={oneTeam} unit="top" />
         <TasksView chart={oneTeam} unit="top" answer={answer} />
       </TabProviders>,
     )
@@ -223,7 +225,6 @@ describe('a new task', () => {
     })
     render(
       <TabProviders client={client}>
-        <NewTaskHeadAction org="acme" chart={oneTeam} unit="top" />
         <TasksView chart={oneTeam} unit="top" answer={answer} />
       </TabProviders>,
     )
@@ -249,7 +250,6 @@ describe('a new task', () => {
     })
     render(
       <TabProviders client={client}>
-        <NewTaskHeadAction org="acme" chart={oneTeam} unit="top" />
         <TasksView chart={oneTeam} unit="top" answer={answer} />
       </TabProviders>,
     )
@@ -363,7 +363,7 @@ describe('a new task', () => {
     await user.type(sheet.getByLabelText('Title'), 'Never sent')
     await user.click(sheet.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'New task' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Add a task' })).toHaveFocus()
     await open(user)
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -373,7 +373,7 @@ describe('a new task', () => {
   it('says its words in Japanese', async () => {
     const user = userEvent.setup()
     show(oneTeam, 'top', answer, 'ja', [], { createTicket: true })
-    await user.click(await screen.findByRole('button', { name: '新しいタスク' }))
+    await user.click(await screen.findByRole('button', { name: 'タスクを追加' }))
     const sheet = within(await screen.findByRole('dialog', { name: '新しいタスク' }))
     await user.click(sheet.getByLabelText('題'))
     await user.paste('あ'.repeat(201))

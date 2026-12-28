@@ -115,6 +115,34 @@ impl Words {
         }
     }
 
+    /// Said when the node no longer holds the request open and the app is not added.
+    pub const fn pairing_request_ended(self) -> &'static str {
+        match self {
+            Self::English => "The request is no longer open",
+            Self::Japanese => "リクエストは無効になりました",
+        }
+    }
+
+    /// The button that asks again after that.
+    pub const fn pairing_ask_again(self) -> &'static str {
+        match self {
+            Self::English => "Ask again",
+            Self::Japanese => "もう一度リクエスト",
+        }
+    }
+
+    /// What the ⓘ beside that line opens: why the request ended, and that the code stays the same.
+    pub const fn pairing_request_ended_why(self) -> &'static str {
+        match self {
+            Self::English => {
+                "The node keeps a request only for a limited time. Asking again uses the same key, so the pairing code stays the same."
+            }
+            Self::Japanese => {
+                "ノードがリクエストを預かる時間には限りがあります。もう一度リクエストしても同じ鍵を使うので、照合コードは変わりません。"
+            }
+        }
+    }
+
     /// Said when the node lists this app's key as a device of the account.
     pub const fn pairing_added(self) -> &'static str {
         match self {
@@ -356,6 +384,9 @@ mod tests {
             words.pairing_asking().to_owned(),
             words.pairing_not_added().to_owned(),
             words.pairing_waiting().to_owned(),
+            words.pairing_request_ended().to_owned(),
+            words.pairing_ask_again().to_owned(),
+            words.pairing_request_ended_why().to_owned(),
             words.pairing_added().to_owned(),
             words.pairing_added_as("d-1").to_owned(),
             words.pairing_key_place().to_owned(),
