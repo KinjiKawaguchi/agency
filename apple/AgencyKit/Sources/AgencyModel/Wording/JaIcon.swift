@@ -53,6 +53,8 @@ extension Ja {
             case .mail: "メール未設定"
             case .notJoined: "未参加"
             case .outside: "外部"
+            case .activity: "状態"
+            case .tasks: "タスク"
             case .seal: "決める"
             case .comment: "コメントする"
             case .resend: "再送信"
