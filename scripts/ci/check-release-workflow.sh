@@ -593,6 +593,16 @@ if [ "$checks_permissions" != "actions: write;contents: read;" ]; then
 fi
 # shellcheck disable=SC2016  # the text of the workflow
 require "the 'checks' job of release-please.yml does not check the branch name against the release branches' pattern before it approves." "$checks_job" "grep -qE '^release-please--branches--main(--components--[a-z]+)?\$'"
+# The web client's limits are only printed while web/src/perf/judging.ts says `record`, so the release of the component `agency` gets its checks only
+# when both the commit they are for and main, which the branch is merged into, say `judge` (agency#5782).
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'checks' job of release-please.yml does not hold the release of the component agency to the web's limits (if [ \"\$branch\" = release-please--branches--main--components--agency ])." "$checks_run" 'if [ "$branch" = release-please--branches--main--components--agency ]; then'
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'checks' job of release-please.yml does not judge both the branch's newest commit and main (for ref in \"\$sha\" main)." "$checks_run" 'for ref in "$sha" main; do'
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'checks' job of release-please.yml does not read web/src/perf/judging.ts at each of them (contents/web/src/perf/judging.ts?ref=\$ref)." "$checks_run" '"repos/$GH_REPO/contents/web/src/perf/judging.ts?ref=$ref"'
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'checks' job of release-please.yml does not require web/src/perf/judging.ts to say judge, as a whole line, before it approves." "$checks_run" "grep -qxF \"export const JUDGING: Judging = 'judge'\" <<< \"\$judging\""
 lacks "the 'checks' job of release-please.yml checks out the repository: it has no need of it, and holds a write token." "$checks_job" "actions/checkout"
 # The desktop release: the packages are started after a real install before the checksums are signed, from the commit that
 # release-resolve-ref.yml named, and nothing goes to a GitHub Release.

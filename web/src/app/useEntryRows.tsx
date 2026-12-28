@@ -21,10 +21,10 @@ export interface EntryRow {
 /**
  * What waits for the viewer under the inbox and under talk: the requests that are theirs to decide, the newest post first as the inbox lists them, and the conversations with replies they
  * have not read. A conversation that is open keeps its row, though opening it reads its replies: a row that is pressed does not go from under the pointer.
- * They are read from the same answers as the entries' counts, so nothing more is asked. While those are read there is no row, and the entry's badge says that it is being read; when a
+ * They are read from the same answers as the entries' counts, so nothing more is asked. While those are read the rows are not known (undefined), and the entry's badge says that it is being read; when a
  * part of them cannot be read, the rest is shown and the badge carries the warning.
  */
-export function useEntryRows(): { inbox: readonly EntryRow[]; talk: readonly EntryRow[] } {
+export function useEntryRows(): { inbox: readonly EntryRow[] | undefined; talk: readonly EntryRow[] | undefined } {
   const location = useRouterState({ select: (state) => state.location })
   return { inbox: useInboxRows(location), talk: useTalkRows(location) }
 }
@@ -34,9 +34,9 @@ interface Place {
   search: { item?: unknown }
 }
 
-function useInboxRows({ pathname, search }: Place): readonly EntryRow[] {
+function useInboxRows({ pathname, search }: Place): readonly EntryRow[] | undefined {
   const { teams, isLoading } = useTeams()
-  if (isLoading) return []
+  if (isLoading) return undefined
   return openItems(teams)
     .filter((item) => item.isMine)
     .toSorted((a, b) => compareNewestFirst(lastAtOf(a.request), lastAtOf(b.request)))
@@ -49,10 +49,11 @@ function useInboxRows({ pathname, search }: Place): readonly EntryRow[] {
     }))
 }
 
-function useTalkRows({ pathname }: Place): readonly EntryRow[] {
+function useTalkRows({ pathname }: Place): readonly EntryRow[] | undefined {
   const access = useTalkAccess()
   // A node that keeps no read marks says nothing of what is unread, so there is no row; it is asked only once the list is there, as the count is (`useEntryCounts`).
   const marks = useCapability('conversationUnread', { enabled: access.status === 'available' })
+  if (access.status === 'loading' || (access.status === 'available' && marks.status === 'loading')) return undefined
   if (access.status !== 'available' || marks.status !== 'complete' || !marks.value) return []
   const rows = access.list.agents.flatMap(({ org, team, teamLabel, talkWith, label, unread }) => {
     const isOpen = pathname === `/talk/${[org, team, talkWith].map(encodeURIComponent).join('/')}`

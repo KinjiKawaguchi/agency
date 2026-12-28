@@ -1,6 +1,7 @@
 import type { ChartUnit } from '@/api/clientApi'
 import type { Beyond } from '../../../../../../bindings/Beyond'
 import { useI18n } from '@/i18n'
+import { Part } from '@/shared/Part'
 import { figuresOf } from './ruleFigures'
 import type { RuleToKeep } from './panelRules'
 import './plugins.css'
@@ -46,8 +47,7 @@ export function RulesToKeep({ rules, units, hasTargets }: Props) {
   const text = t.unitPlugins.rules
   const unitLabel = (id: string): string => units.find((one) => one.id === id)?.label ?? id
   return (
-    <section className="plugin-rules" aria-label={text.title}>
-      <h3>{text.title}</h3>
+    <Part title={text.title} icon="plug">
       {hasTargets ? null : <p className="muted plugin-rules-scope">{text.scope}</p>}
       <ul className="plugin-rule-list">
         {rules.map((one) => (
@@ -69,6 +69,6 @@ export function RulesToKeep({ rules, units, hasTargets }: Props) {
           </li>
         ))}
       </ul>
-    </section>
+    </Part>
   )
 }

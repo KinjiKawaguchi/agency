@@ -2,14 +2,21 @@ import * as React from "react"
 import { cn } from "./plain-cn"
 import { useSidebar } from "./sidebar"
 
-/** What waits under an entry, on a line that comes down from the entry's icon and branches to each row. It grows into its place when it comes, and folds away with the sidebar. A phone's bar has no room for it: do not draw it there. */
-function SidebarMenuSub({ className, ...props }: React.ComponentProps<"ul">) {
+/** What waits under an entry, on a line that comes down from the entry's icon and branches to each row. It grows into its place when it comes, unless its room was held for it (`isRoomHeld`), and folds away with the sidebar. A phone's bar has no room for it: do not draw it there. */
+function SidebarMenuSub({
+  className,
+  isRoomHeld = false,
+  ...props
+}: React.ComponentProps<"ul"> & { isRoomHeld?: boolean }) {
   const { state } = useSidebar()
 
   return (
     <div
       inert={state === "collapsed"}
-      className="grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-(--time-change) ease-(--ease-move) group-data-[collapsible=icon]:grid-rows-[0fr] group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none starting:grid-rows-[0fr] starting:opacity-0"
+      className={cn(
+        "grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-(--time-change) ease-(--ease-move) group-data-[collapsible=icon]:grid-rows-[0fr] group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none starting:opacity-0",
+        isRoomHeld ? undefined : "starting:grid-rows-[0fr]"
+      )}
     >
       <ul
         data-slot="sidebar-menu-sub"

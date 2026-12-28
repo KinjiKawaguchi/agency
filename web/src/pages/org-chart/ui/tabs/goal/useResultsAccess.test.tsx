@@ -25,7 +25,7 @@ function probe(initial: Mode) {
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     </ApiProvider>
   )
-  const hook = renderHook(() => useResultsAccess({ org: 'acme' } as TabProps), { wrapper })
+  const hook = renderHook((org: string) => useResultsAccess({ org } as TabProps), { wrapper, initialProps: 'acme' })
   const readAgain = (next: Mode) => {
     mode.current = next
     void client.refetchQueries({ queryKey: ['outcomes'] })
@@ -33,7 +33,7 @@ function probe(initial: Mode) {
   return { ...hook, readAgain }
 }
 
-describe('whether the viewer has the results tab', () => {
+describe('whether the viewer has the org’s numbers', () => {
   it('is being decided while the node has not answered, and available once it has', async () => {
     const waiting = probe('hangs')
     expect(waiting.result.current).toBe('loading')
@@ -41,7 +41,7 @@ describe('whether the viewer has the results tab', () => {
     await waitFor(() => expect(result.current).toBe('available'))
   })
 
-  it('keeps the tab when the read failed for a reason that is not a refusal, also while it is read again', async () => {
+  it('keeps them when the read failed for a reason that is not a refusal, also while it is read again', async () => {
     const { result, readAgain } = probe(503)
     await waitFor(() => expect(result.current).toBe('available'))
     readAgain('hangs')
@@ -49,14 +49,14 @@ describe('whether the viewer has the results tab', () => {
     expect(result.current).toBe('available')
   })
 
-  it('has no tab for a viewer the node refuses (403), and gives it back once the numbers come', async () => {
+  it('has none for a viewer the node refuses (403), and gives it back once the numbers come', async () => {
     const { result, readAgain } = probe(403)
     await waitFor(() => expect(result.current).toBe('none'))
     readAgain('answers')
     await waitFor(() => expect(result.current).toBe('available'))
   })
 
-  it('takes the tab away when a later read is refused, and does not give it back while the next is asked', async () => {
+  it('takes them away when a later read is refused, and does not give it back while the next is asked', async () => {
     const { result, readAgain } = probe('answers')
     await waitFor(() => expect(result.current).toBe('available'))
     readAgain(403)
@@ -64,5 +64,13 @@ describe('whether the viewer has the results tab', () => {
     readAgain('hangs')
     await new Promise((settle) => setTimeout(settle, 30))
     expect(result.current).toBe('none')
+  })
+
+  it('does not carry the refusal of one org over to another that has not been answered', async () => {
+    const { result, readAgain, rerender } = probe(403)
+    await waitFor(() => expect(result.current).toBe('none'))
+    readAgain('hangs')
+    rerender('other')
+    expect(result.current).toBe('loading')
   })
 })

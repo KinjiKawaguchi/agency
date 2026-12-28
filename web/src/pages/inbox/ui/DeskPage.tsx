@@ -109,13 +109,15 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   // Stryker restore ArrayDeclaration
 
   const items = useMemo(() => openItems(teams), [teams])
+  // What the page opens by itself: only what the list shows as given or by the filter. A request that a link names is looked up among all of them.
+  const offered = useMemo(() => items.filter((item) => item.isMine || conditions.hasOthers), [items, conditions.hasOthers])
   const signs = useMemo(() => (me === undefined ? NO_SIGNS : rootChangesOf(me).map((change) => signEntryOf(me, change))), [me])
   // A change that waits for the root key's signature may be the open one: it is opened by its key, which no request has.
   const selectedSign = signs.find((entry) => entry.key === requested)
   // A recent decision may be the open one: it is opened by its key, which no request has.
   const decidedId = decidedIdOf(requested)
   // The key of a change to sign or of a recent decision is no request's, so it resolves to none.
-  const selectedKey = resolveSelection(items, requested)
+  const selectedKey = resolveSelection(requested === undefined ? offered : items, requested)
   // On a phone the first screen is the list: nothing is open in it, so no card is selected, no reply is read as it is shown, and no request is drawn behind it.
   const isListScreen = isPhone && requested === undefined
   const current = isListScreen ? undefined : items.find((item) => item.key === selectedKey)
@@ -173,9 +175,10 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
         // On a phone the list is where a decision goes back to; wider, the next request opens at once.
         if (isPhone) onSelect(undefined)
         else {
-          const after = stepSelection(items, item.key, 1)
-          const next = after !== item.key ? after : stepSelection(items, item.key, -1)
-          if (next !== item.key) onSelect(next)
+          const after = stepSelection(offered, item.key, 1)
+          const next = after !== item.key ? after : stepSelection(offered, item.key, -1)
+          // After the last one nothing is named any more: the key of what was just decided would be said not to be there.
+          onSelect(next === item.key ? undefined : next)
         }
       } catch (failure) {
         toast(sendFailureText(t, failure), 'error')
@@ -183,7 +186,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
         signingNow.current.delete(item.key)
       }
     },
-    [drafts, isPhone, items, onSelect, outbox, sign, t, toast],
+    [drafts, isPhone, offered, onSelect, outbox, sign, t, toast],
   )
 
   /** What pressing the button to decide does: asks first while the confirmation is on, and signs and sends at once when it is off. A comment decides nothing and is sent at once. */
@@ -202,7 +205,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     onMove: (step) => {
       // The list screen of a phone has no request open, though `selectedKey` falls back to the first.
       // Stryker disable next-line ConditionalExpression,EqualityOperator,ArrowFunction: the list tells its order as soon as it has drawn, so the items' own order stands in only for a key pressed before that
-      const next = stepKey(order.current.length > 0 ? order.current : items.map((item) => item.key), isListScreen ? undefined : selectedKey, step)
+      const next = stepKey(order.current.length > 0 ? order.current : offered.map((item) => item.key), isListScreen ? undefined : selectedKey, step)
       if (next !== undefined) onSelect(next)
     },
     onPick: (position) => {

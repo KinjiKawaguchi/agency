@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { sampleTeamView, type ThreadMessage } from '@/api/teamview'
-import { openMenu } from '@/test/inboxMenus'
+import { openMenu, showOthers } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { withRequestFor } from '@/test/views'
@@ -252,6 +252,7 @@ describe('the open request', () => {
   it('says it waits for another member, with no box to decide, when it is not the viewer’s', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk', view: withRequestFor('frontend') })
+    await showOthers()
     await user.click(await screen.findByRole('option', { name: /nightly export include archived projects/ }))
     expect(screen.getByRole('article')).toHaveTextContent('Waiting for Frontend’s reply. You can read it, but not answer it.')
     expect(within(screen.getByRole('article')).queryByRole('textbox')).not.toBeInTheDocument()

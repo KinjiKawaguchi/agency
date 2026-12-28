@@ -56,6 +56,11 @@ export const icons = {
     'stand-in': 'Answer for another',
     handled: 'Handled',
     newest: 'Newest first',
+    activity: 'State',
+    tasks: 'Tasks',
+    target: 'Targets',
+    budget: 'Budget',
+    results: 'Results',
   },
   states: { working: 'Working', idle: 'Idle', away: 'Not running' },
 } as const

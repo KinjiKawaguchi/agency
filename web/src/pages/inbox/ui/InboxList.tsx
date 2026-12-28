@@ -9,7 +9,7 @@ import { rootChangesOf } from '@/rootchange/changes'
 import { describeChange } from '@/rootchange/describe'
 import { useHeldNames } from '@/rootchange/useHeldNames'
 import { Loading, Skeleton } from '@/shared/Skeleton'
-import { whenIdle } from '@/shared/lib/whenIdle'
+import { whenIdle } from '@/shared/lib/loading'
 import type { DeskItem } from '@/entities/request'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { RecentDecisions } from './RecentDecisions'
@@ -146,10 +146,13 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   const visible = sortedEntries(requests.filter((entry) => matchesRequest(entry, conditions)), conditions.sort)
   const visibleSigns = signs.filter((entry) => matchesSign(entry, describeChange(entry.change, t.desk.rootChanges, names), conditions))
   const visibleMine = visible.filter((entry) => entry.isMine)
-  const shownCount = visibleMine.length + visibleSigns.length
-  const mine = requests.filter((entry) => entry.isMine)
-  const allCount = mine.length + signs.length
-  const raisers = useMemo(() => raisersOf(requests), [requests])
+  const others = conditions.hasOthers ? visible.filter((entry) => !entry.isMine) : []
+  const ownCount = visibleMine.length + visibleSigns.length
+  // What the list shows, out of what it would show with no other condition: what waits for another member is in both only while it is listed.
+  const shownCount = ownCount + others.length
+  const allCount = requests.filter((entry) => entry.isMine || conditions.hasOthers).length + signs.length
+  // Whoever raised only requests that are not listed would leave the list empty when chosen.
+  const raisers = useMemo(() => raisersOf(requests.filter((entry) => entry.isMine || conditions.hasOthers)), [requests, conditions.hasOthers])
   const isFolded = (key: FoldKey): boolean => folded[key] === true && needle === ''
   const toggle = (key: FoldKey) => () => setFolded((now) => ({ ...now, [key]: now[key] !== true }))
   const cards = (list: readonly RequestEntry[], label: string) => (
@@ -175,7 +178,6 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
       </section>
     )
   }
-  const others = visible.filter((entry) => !entry.isMine)
   const orderKeys = isFolded('request') ? [] : visibleMine.map((entry) => entry.key)
   const orderId = orderKeys.join('\u0000')
   // The keys are told when the order changes, which `orderId` (their joined text) says; `onOrder` is a state setter and `orderKeys` is made anew at each draw.
@@ -206,9 +208,9 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
         <InboxFailed error={error} onRetry={onRetry} />
       )}
       {LIST_KINDS.map(group)}
-      {shownCount === 0 && !isLoading && error === null ? (
+      {ownCount === 0 && !isLoading && error === null ? (
         isNarrowed(conditions) ? (
-          <NothingMatches onClear={() => setConditions(NO_CONDITIONS)} />
+          shownCount > 0 ? null : <NothingMatches onClear={() => setConditions(NO_CONDITIONS)} />
         ) : unreadTeams.length > 0 ? null : (
           // Nothing waits only when every team was read: a team that could not be read is said above, and may hold requests.
           <NothingWaits />

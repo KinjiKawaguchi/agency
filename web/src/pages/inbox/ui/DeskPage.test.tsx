@@ -1,7 +1,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
-import { handled, openMenu } from '@/test/inboxMenus'
+import { handled, openMenu, showOthers } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode, decideAsTestDevice } from '@/test/testDevice'
 import { pile } from '@/test/pile'
@@ -162,10 +162,13 @@ describe('decision desk', () => {
     expect(recent.getByRole('button', { name: 'Which hosting plan should the landing page use?' })).toHaveAttribute('aria-current', 'true')
   })
 
-  it('groups the pile and lists a request for someone else apart', async () => {
+  it('groups the pile, and lists a request for someone else apart once the filter says so', async () => {
     renderApp({ view: withRequestFor('frontend') })
-    const headings = (await inbox()).getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
-    expect(headings).toEqual(['Needs a reply3', 'Waiting for another member’s reply1', 'Handled4Could not be sent'])
+    const list = await inbox()
+    const headings = () => list.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+    expect(headings()).toEqual(['Needs a reply3', 'Handled4Could not be sent'])
+    await showOthers()
+    expect(headings()).toEqual(['Needs a reply3', 'Waiting for another member’s reply1', 'Handled4Could not be sent'])
   })
 
   it('sends the chosen option and the note with the request’s own answer target, and opens the next document at once', async () => {
@@ -315,6 +318,7 @@ describe('decision desk', () => {
     // A draft is kept for it (as a reload brings back), so that only the rule that it is not the viewer's to decide stops it from being sent.
     window.sessionStorage.setItem('agency.drafts', JSON.stringify([['acme:app:r-20261124-120000-e5f6', { text: 'Include them.', choice: 'yes' }]]))
     const { node } = renderApp({ view: withRequestFor('frontend') })
+    await showOthers()
     await user.click(await screen.findByRole('option', { name: /nightly export include archived projects/ }))
     expect(screen.getAllByText(/Waiting for Frontend’s reply/)).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Reply' })).not.toBeInTheDocument()
@@ -330,6 +334,7 @@ describe('decision desk', () => {
     // A draft is kept for it, and the confirmation is on: only the rule that it is not the viewer's to decide keeps the confirmation from opening.
     window.sessionStorage.setItem('agency.drafts', JSON.stringify([['acme:app:r-20261124-120000-e5f6', { text: 'Include them.', choice: 'yes' }]]))
     renderApp({ view: withRequestFor('frontend'), confirmBefore: true })
+    await showOthers()
     await user.click(await screen.findByRole('option', { name: /nightly export include archived projects/ }))
     await screen.findAllByText(/Waiting for Frontend’s reply/)
     await user.keyboard('{Meta>}{Enter}{/Meta}')

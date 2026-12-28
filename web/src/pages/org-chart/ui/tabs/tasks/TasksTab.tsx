@@ -3,6 +3,7 @@ import type { OrgChart } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { ticketsQuery } from '@/api/lazyQueries/tickets'
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
 import { Region } from '@/shared/Region'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import type { OpeningTask } from '..'
@@ -27,9 +28,9 @@ function TasksSkeleton() {
   const { t } = useI18n()
   return (
     <Loading>
-      <div className="period ut-switch" aria-hidden="true">
-        <span className="btn primary">{t.unitTasks.tasks('')}<Skeleton kind="short" /></span>
-        <span className="btn">{t.unitTasks.projects('')}<Skeleton kind="short" /></span>
+      <div className="ut-reading" aria-hidden="true">
+        <span><Icon name="tasks" />{t.unitTasks.tasks('')}<Skeleton kind="short" /></span>
+        <span><Icon name="target" />{t.unitTasks.projects('')}<Skeleton kind="short" /></span>
       </div>
       {[0, 1, 2, 3, 4].map((row) => (
         <div key={row} className="ut-skeleton-row"><Skeleton /></div>

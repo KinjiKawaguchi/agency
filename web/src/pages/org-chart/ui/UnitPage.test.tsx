@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { lazy, useEffect, useState } from 'react'
 import { TAB_VIEWS } from './tabs'
@@ -16,12 +16,12 @@ const open = (path: string, locale: 'en' | 'ja' = 'en') => renderApp({ path, loc
 const tabs = async (): Promise<HTMLElement> => screen.findByRole('navigation', { name: 'Pages of Development' })
 
 describe('the page of a unit', () => {
-  it('names the unit and its head, and has the five tabs in order, the first one shown when the address names none', async () => {
+  it('names the unit and its head, and has the four tabs in order, the first one shown when the address names none', async () => {
     open('/org/acme/dev')
     expect(await screen.findByRole('heading', { level: 2, name: 'Development' })).toBeInTheDocument()
     expect(screen.getByText('Head: Development lead')).toBeInTheDocument()
     const links = within(await tabs()).getAllByRole('link')
-    expect(links.map((link) => link.textContent)).toEqual(['State', 'Tasks', 'Budget', 'Targets', 'Results'])
+    expect(links.map((link) => link.textContent)).toEqual(['State', 'Tasks', 'Budget', 'Targets'])
     expect(links.filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent)).toEqual(['State'])
   })
 
@@ -35,7 +35,7 @@ describe('the page of a unit', () => {
   it('leaves the budget tab out where the node gives neither the spend nor the funding', async () => {
     const { history } = renderApp({ path: '/org/acme/dev?tab=budget', node: createTestNode({ chart: 'sample', tickets: true, outcomes: true }), enrolled: true })
     const links = within(await tabs()).getAllByRole('link').map((link) => link.textContent)
-    expect(links).toEqual(['State', 'Tasks', 'Targets', 'Results'])
+    expect(links).toEqual(['State', 'Tasks', 'Targets'])
     await waitFor(() => expect(history.location.search).toContain('tab=state'))
   })
 
@@ -48,6 +48,23 @@ describe('the page of a unit', () => {
     expect(history.location.pathname).toBe('/org/acme/dev')
     expect(within(await tabs()).getByRole('link', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('region', { name: 'Tasks' })).toBeInTheDocument()
+  })
+
+  it('leads the address of the outcomes, which were a tab of their own, to the targets', async () => {
+    open('/org/acme/dev?tab=results')
+    expect(within(await tabs()).getByRole('link', { name: 'Targets' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('region', { name: 'KPIs' })).toBeInTheDocument()
+  })
+
+  it('marks the targets of a unit the node says a rule of a plugin is not kept in, and of no other', async () => {
+    const node = () => createTestNode({ chart: 'sample', plugins: 'sample', orgAttachments: 'sample' })
+    renderApp({ path: '/org/acme/app', node: node(), enrolled: true })
+    const nav = await screen.findByRole('navigation', { name: 'Pages of App' })
+    expect(await within(nav).findByRole('img', { name: 'A rule is not kept' })).toHaveAttribute('title', 'A rule of a plugin is not kept')
+    cleanup()
+    renderApp({ path: '/org/acme/dev', node: node(), enrolled: true })
+    await waitFor(() => expect(document.querySelector('[data-unit="app"] .unit-mark')).not.toBeNull())
+    expect(within(await tabs()).queryByRole('img', { name: 'A rule is not kept' })).not.toBeInTheDocument()
   })
 
   it('takes a tab that does not exist for the first', async () => {
@@ -91,7 +108,7 @@ describe('the page of a unit', () => {
   it('says the tabs in Japanese, with the owner’s words', async () => {
     open('/org/acme/dev', 'ja')
     const nav = await screen.findByRole('navigation', { name: 'Developmentのページ' })
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['状態', 'タスク', '予算', '目標', '成果'])
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['状態', 'タスク', '予算', '目標'])
     expect(screen.getByText('責任者: Development lead')).toBeInTheDocument()
   })
 
@@ -107,10 +124,9 @@ describe('the page of a unit', () => {
     const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 80))
     it('leaves a tab the viewer may not have out of the row, with nothing said of it', async () => {
       TAB_VIEWS.budget = { view, useAccess: () => 'none' }
-      TAB_VIEWS.results = { view, useAccess: () => 'available' }
       open('/org/acme/dev')
       const links = within(await tabs()).getAllByRole('link').map((link) => link.textContent)
-      expect(links).toEqual(['State', 'Tasks', 'Targets', 'Results'])
+      expect(links).toEqual(['State', 'Tasks', 'Targets'])
     })
 
     it('draws no row while an answer is awaited, and then the whole row in the order of the mock, so that no tab is put in among the others', async () => {
@@ -128,7 +144,7 @@ describe('the page of a unit', () => {
       open('/org/acme/dev')
       await screen.findByRole('heading', { level: 2, name: 'Development' })
       expect(screen.queryByRole('navigation', { name: 'Pages of Development' })).not.toBeInTheDocument()
-      expect(within(await tabs()).getAllByRole('link').map((link) => link.textContent)).toEqual(['State', 'Tasks', 'Budget', 'Targets', 'Results'])
+      expect(within(await tabs()).getAllByRole('link').map((link) => link.textContent)).toEqual(['State', 'Tasks', 'Budget', 'Targets'])
     })
 
     it('gives each tab’s access the org, the chart and the unit of the page, so that an access can depend on the unit', async () => {
@@ -148,7 +164,7 @@ describe('the page of a unit', () => {
     it('keeps a tab whose read failed for another reason than a refusal, so that its frame can say what is the matter', async () => {
       TAB_VIEWS.budget = { view, useAccess: () => 'unknown' }
       open('/org/acme/dev')
-      expect(within(await tabs()).getAllByRole('link').map((link) => link.textContent)).toEqual(['State', 'Tasks', 'Budget', 'Targets', 'Results'])
+      expect(within(await tabs()).getAllByRole('link').map((link) => link.textContent)).toEqual(['State', 'Tasks', 'Budget', 'Targets'])
     })
 
     it('does not leave the row a bar for good when an answer is slow: the tab is kept after a while', async () => {

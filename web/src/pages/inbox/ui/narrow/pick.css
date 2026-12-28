@@ -1,4 +1,9 @@
 /* What the two menus of the list's heading show: the tree of places and people, and the orders. */
+/* The one line over the tree. */
+.pick-others {
+  margin-bottom: var(--space-8);
+}
+
 .narrow-menu .pick-search {
   position: sticky;
   top: calc(-1 * var(--space-8));

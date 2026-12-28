@@ -5,6 +5,7 @@ import { useApi } from '@/api/context'
 import { aboutQuery } from '@/api/queries'
 import { useI18n } from '@/i18n'
 import { Gauge } from '@/shared/Gauge'
+import { Nothing, Part } from '@/shared/Part'
 import { Region } from '@/shared/Region'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { breakdownOf, spendOf, teamsOf, type TeamBudget } from './budgetModel'
@@ -27,14 +28,14 @@ export default function BudgetTab(props: TabProps) {
 
 function BudgetLoading() {
   const { t } = useI18n()
-  return <section className="budget-section"><h3>{t.unitBudget.weekly}</h3><Loading><Skeleton kind="short" /><Skeleton kind="title" /></Loading></section>
+  return <Part title={t.unitBudget.weekly} icon="budget"><Loading><Skeleton kind="short" /><Skeleton kind="title" /></Loading></Part>
 }
 
 function BudgetParts(props: TabProps) {
   const { data: about } = useSuspenseQuery(aboutQuery(useApi()))
   const { t } = useI18n()
   const { spend, funding, allocation, amount, supported } = useBudgetParts(props)
-  if (supported === false) return <p>{t.unitBudget.unsupported}</p>
+  if (supported === false) return <Nothing icon="budget">{t.unitBudget.unsupported}</Nothing>
   return <>
     {spend === 'none' ? null : <Region what={t.unitBudget.weekly} skeleton={<BudgetLoading />}>{about.capabilities.includes('unitBudgets') ? <UnitWeekly {...props} /> : <BudgetRead {...props} />}</Region>}
     {allocation === 'none' ? null : <Allocation {...props} />}
@@ -52,7 +53,7 @@ function BudgetRead({ org, chart, unit }: TabProps) {
   const total = spendOf(data)
   const money = (amount: number) => `$${fmt.integer(Math.round(amount))}`
   const names = (teams: readonly { label: string }[]) => new Intl.ListFormat(locale === 'en' ? 'en-GB' : 'ja').format(teams.map(one => one.label))
-  return <section className="budget-section"><h3>{t.unitBudget.weekly}</h3>
+  return <Part title={t.unitBudget.weekly} icon="budget">
     {total.weekStart === undefined ? null : <p className="muted">{t.unitBudget.since(fmt.shortDate(total.weekStart))}</p>}
     <p className="muted">{t.unitBudget.noBudget}</p>
     {total.amount === undefined ? (total.differentWeeks === undefined ? <p>{t.unitBudget.noSpend}</p> : null) : <p className="budget-number">{money(total.amount)}</p>}
@@ -60,7 +61,7 @@ function BudgetRead({ org, chart, unit }: TabProps) {
     {total.unread.length === 0 ? null : <div className="budget-notice"><p>{t.unitBudget.unread(names(total.unread))}</p>
       {total.amount === undefined ? null : <p>{t.unitBudget.partial}</p>}
       <button className="btn small" onClick={() => void refetch()}>{t.loading.tryAgain}</button></div>}
-  </section>
+  </Part>
 }
 
 function BreakdownRead(props: TabProps) {
@@ -74,7 +75,7 @@ function Breakdown({ org, chart, unit, readings }: TabProps & { readings: readon
   const total = spendOf(readings)
   const money = (amount: number) => `$${fmt.integer(Math.round(amount))}`
   if (rows.length === 0 || total.differentWeeks !== undefined) return null
-  return <section className="budget-section"><h3>{t.unitBudget.breakdown}</h3><p className="muted">{t.unitBudget.breakdownHint}</p>
+  return <Part title={t.unitBudget.breakdown} icon="results"><p className="muted">{t.unitBudget.breakdownHint}</p>
     {rows.map(row => <div className="budget-row" key={row.unit.id}>
       {row.self ? <span>{t.unitBudget.self}</span> : <Link to="/org/{-$org}/{-$unit}" params={{ org, unit: row.unit.id }} search={{ tab: 'budget' }}>{row.unit.label}</Link>}
       {row.spend.amount === undefined || total.amount === undefined ? <span className="muted budget-unknown">{t.unitBudget.noSpend}</span> : <>
@@ -84,5 +85,5 @@ function Breakdown({ org, chart, unit, readings }: TabProps & { readings: readon
       </>}
     </div>)}
     {total.amount === undefined ? null : <p className="budget-scale"><span>$0</span><span>{t.unitBudget.total(money(total.amount))}</span></p>}
-  </section>
+  </Part>
 }

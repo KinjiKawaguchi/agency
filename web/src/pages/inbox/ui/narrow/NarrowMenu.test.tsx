@@ -68,7 +68,7 @@ describe('the files of a menu', () => {
     const { loads, end } = draw()
     const menu = openMenu('Filter')
     await end(0, 'fail')
-    fireEvent.click(menu.getByRole('button', { name: 'Try again' }))
+    fireEvent.click(menu.getByRole('button', { name: 'Load again' }))
     expect(loads).toHaveLength(2)
     await end(1, 'fail')
     expect(menu.getByRole('alert')).toHaveTextContent('This part could not be loaded.')

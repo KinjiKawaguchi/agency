@@ -1,6 +1,7 @@
 import type { Me, OrgRef } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { Checkbox } from '@/shared/ui/checkbox'
 import { isSameFrom, type Conditions, type From } from '../conditions'
 import { WhoFace } from '../Participant'
 import type { Raiser } from './people'
@@ -18,7 +19,7 @@ const toggled = (list: readonly string[], value: string): string[] => (list.incl
 const toggledFrom = (list: readonly From[], { org, team, name }: From): From[] =>
   list.some((one) => isSameFrom(one, { org, team, name })) ? list.filter((one) => !isSameFrom(one, { org, team, name })) : [...list, { org, team, name }]
 
-/** The places and the people the list can be narrowed to, as one tree: the orgs (for someone who belongs to more than one), their teams, and in a team whoever raised a request. */
+/** Whether what waits for another member is listed too, and the places and the people the list can be narrowed to, as one tree: the orgs (for someone who belongs to more than one), their teams, and in a team whoever raised a request. */
 export function FilterTree({ me, raisers, conditions, onChange }: FilterTreeProps) {
   const { t } = useI18n()
   const text = t.desk.inbox.filters
@@ -40,5 +41,14 @@ export function FilterTree({ me, raisers, conditions, onChange }: FilterTreeProp
   })
   const teamsOf = (org: OrgRef): readonly Branch[] => org.teams.map((team) => place(`${org.id}/${team.id}`, team.label, raisers.filter((one) => one.org === org.id && one.team === team.id).map(person)))
   const branches = me.orgs.length > 1 ? me.orgs.map((org) => place(org.id, org.label, teamsOf(org))) : me.orgs.flatMap(teamsOf)
-  return <PickTree branches={branches} label={text.tree} search={text.seek} none={text.nothingFound} />
+  return (
+    <>
+      <label className="pick-row pick-others">
+        <Checkbox checked={conditions.hasOthers} onChange={() => onChange({ ...conditions, hasOthers: !conditions.hasOthers })} />
+        <Icon name="person" />
+        <span className="pick-name">{text.withOthers}</span>
+      </label>
+      <PickTree branches={branches} label={text.tree} search={text.seek} none={text.nothingFound} />
+    </>
+  )
 }

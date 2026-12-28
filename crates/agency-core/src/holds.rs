@@ -1,6 +1,7 @@
 //! Requests a person has put off (docs/protocol.md, "Holding a request"). A hold is the reader's own view of a
 //! request: their home node keeps it (`request-holds.json`) and lists the request apart. Nothing of it is signed or
 //! sent to another node, and whoever else may answer the request sees it as before.
+use crate::config::HostedTeam;
 use crate::error::{Error, ErrorKind, Result};
 use crate::guests::Caller;
 use crate::node::Node;
@@ -17,9 +18,20 @@ use std::collections::BTreeMap;
 pub const MAX_HOLD_DAYS: i64 = 366;
 /// The most holds one person has in one team at once.
 pub const MAX_HOLDS: usize = 200;
-/// How old a hold is before the request's absence from the team's view drops it: longer than any read the node
+/// How old a hold is before the request's absence from the team's list drops it: longer than any read the node
 /// keeps of a view, so that a view from before the request was filed drops nothing.
 const DROPPED_AFTER_MINUTES: i64 = 10;
+/// How long a hold outlasts its start, and its time, while another node's view does not list its request. That view
+/// has the owner's turn alone, so a request on the team's turn is not to be told from one that is gone.
+const UNLISTED_ELSEWHERE_DAYS: i64 = 30;
+
+/// Where the requests that are still there are read, to drop the holds of the rest.
+pub(crate) enum Listing<'a> {
+    /// A team on this node, whose runtime is asked for both turns.
+    Here(&'a HostedTeam),
+    /// A team on another node, whose view has the owner's turn alone.
+    Elsewhere(&'a [Request]),
+}
 
 /// A hold as the node keeps it, with the envelope that would answer the request: one the node takes from the person
 /// ends the hold.
@@ -147,7 +159,10 @@ pub async fn hold(
     let snapshot = snapshot_of(node, caller, org, team).await?;
     let is_waiting = snapshot.mine.iter().any(|one| one == request);
     let scope = scope(&member, org, team);
-    drop_gone(node, &scope, &snapshot.view.requests)?;
+    let hosted = node.hosted(org, team);
+    let listed = Listing::Elsewhere(&snapshot.view.requests);
+    let listing = hosted.as_ref().map_or(listed, Listing::Here);
+    drop_gone(node, &scope, listing).await?;
     let found = snapshot
         .view
         .requests
@@ -251,14 +266,39 @@ pub(crate) fn forget_org(node: &Node, org: &Id) -> Result<()> {
     forget(node, |_, of, _| of == org.as_str())
 }
 
-/// Drops the holds of requests that the team's view, just read, no longer lists.
-fn drop_gone(node: &Node, scope: &str, listed: &[Request]) -> Result<()> {
+/// Whether a hold whose request is not listed is over at `now`. `has_both_turns` says that the list it is missing
+/// from would have it on either turn.
+fn is_over_unlisted(hold: &RequestHold, has_both_turns: bool, now: OffsetDateTime) -> bool {
+    let Some(at) = clock::parse(hold.at.as_str()) else {
+        return false;
+    };
+    if has_both_turns {
+        return now - at >= Duration::minutes(DROPPED_AFTER_MINUTES);
+    }
+    let until = hold.until.as_ref();
+    let until = until.and_then(|until| clock::parse(until.as_str()));
+    // Past its time too, so that a request that comes back after it is told once more.
+    let from = until.map_or(at, |until| until.max(at));
+    now - from >= Duration::days(UNLISTED_ELSEWHERE_DAYS)
+}
+
+fn drop_unlisted(node: &Node, scope: &str, listed: &[Request], has_both_turns: bool) -> Result<()> {
     let now = node.now();
     drop_where(node, scope, |request, kept| {
-        let is_old = clock::parse(kept.hold.at.as_str())
-            .is_some_and(|at| now - at >= Duration::minutes(DROPPED_AFTER_MINUTES));
-        is_old && !listed.iter().any(|one| one.id == request)
+        is_over_unlisted(&kept.hold, has_both_turns, now)
+            && !listed.iter().any(|one| one.id == request)
     })
+}
+
+/// Drops the holds of requests that are gone. A team that cannot be read drops none.
+async fn drop_gone(node: &Node, scope: &str, listing: Listing<'_>) -> Result<()> {
+    match listing {
+        Listing::Here(hosted) => match node.runtime().view_with_team_turn(hosted).await {
+            Ok(view) => drop_unlisted(node, scope, &view.requests, true),
+            Err(_) => Ok(()),
+        },
+        Listing::Elsewhere(listed) => drop_unlisted(node, scope, listed, false),
+    }
 }
 
 /// Takes the caller's hold of `request` back. There may be none.
@@ -327,14 +367,14 @@ pub fn apart(
 }
 
 /// What the push tells of `candidates`, the requests of one team that wait for `member`: a held one is left out, and
-/// one whose time has come is told once more, under a key of its own. The holds of requests the team's view no longer
-/// lists (`listed`) are dropped. A record that cannot be read holds nothing back: a request is told rather than lost.
-pub(crate) fn on_push(
+/// one whose time has come is told once more, under a key of its own. The holds of requests that are gone (by
+/// `listing`) are dropped. A record that cannot be read holds nothing back: a request is told rather than lost.
+pub(crate) async fn on_push(
     node: &Node,
     member: &Id,
     org: &Id,
     team: &Id,
-    listed: &[Request],
+    listing: Listing<'_>,
     candidates: Vec<Candidate>,
 ) -> Vec<Candidate> {
     let scope = scope(member, org, team);
@@ -346,7 +386,7 @@ pub(crate) fn on_push(
     };
     let now = node.now();
     // A record that cannot be written keeps a hold of a request that is gone, which lists nothing.
-    let _ = drop_gone(node, &scope, listed);
+    let _ = drop_gone(node, &scope, listing).await;
     let prefix = format!("{org}/{team}/");
     candidates
         .into_iter()

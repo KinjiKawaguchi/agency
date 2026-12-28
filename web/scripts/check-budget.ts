@@ -1,4 +1,5 @@
-// Weighs the built client (dist/) and fails when it is over the budget (web/budget/, one limit to a file). Run by `npm run build`; `--table` prints the
+// Weighs the built client (dist/) and fails when it is over the budget (web/budget/, one limit to a file), or only says so while the limits are
+// recorded (src/perf/judging.ts). Run by `npm run build`; `--table` prints the
 // numbers and never fails, for a reader who wants them.
 //   --dist <dir>     the built client to weigh (default: dist)
 //   --budget <dir>   the folder of limits to hold it to (default: budget)
@@ -7,8 +8,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { brotliCompressSync, constants } from 'node:zlib'
-import { budgetFromFiles, budgetProblems, ceilingNotes, chunkName, loadOf } from '../src/perf/budget.ts'
+import { budgetFromFiles, budgetProblems, ceilingNotes, chunkName, loadOf, overBudget } from '../src/perf/budget.ts'
 import { weightOf } from '../src/perf/growth.ts'
+import { JUDGING, recorded } from '../src/perf/judging.ts'
 import { readBudgetFiles } from './budgetFiles.ts'
 import { weigh } from './weigh.ts'
 
@@ -40,11 +42,12 @@ if (existsSync(join(import.meta.dirname, '..', 'budget.json'))) {
   process.exit(1)
 }
 const budget = budgetFromFiles(readBudgetFiles(budgetDir))
-const found = budgetProblems(assets, budget)
+const found = budgetProblems(assets, budget, JUDGING)
 if (found.length > 0) {
   console.error(`\nThe client does not meet its budget (web/budget/):\n- ${found.join('\n- ')}\nA limit is a ceiling with room in it, so a pull request that is over one has added a jump. If the weight is meant, raise the ceiling in the file of that limit and say in the pull request what grew (docs/releasing.md, step 7).\n${WHERE}`)
   process.exit(1)
 }
-console.log('Within the budget (web/budget/).')
+const told = recorded(overBudget(assets, budget), JUDGING)
+console.log(told.length > 0 ? `Over the budget (web/budget/), recorded and not judged (src/perf/judging.ts):\n- ${told.join('\n- ')}` : 'Within the budget (web/budget/).')
 const notes = ceilingNotes(assets, budget)
 if (notes.length > 0) console.log(`Note: ${notes.length === 1 ? 'a ceiling has' : `${notes.length} ceilings have`} little room left. A ceiling is looked at when a release is made (docs/releasing.md, step 7), and a pull request need not move it:\n- ${notes.join('\n- ')}`)

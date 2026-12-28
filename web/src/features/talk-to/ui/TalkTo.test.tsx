@@ -34,8 +34,8 @@ describe('"Talk to" on the org screen', () => {
 
   it('is the same icon button in the head of the agent’s page', async () => {
     renderApp({ path: '/org/acme/app?person=app-lead', node: chartNode(listOf([agent({ team: 'app', talkWith: 'lead', label: 'App lead', orgAgent: 'app-lead' })])), enrolled: true })
-    const head = await screen.findByRole('heading', { level: 2, name: /App lead/ })
-    expectOnlyTheBubble(await within(head).findByRole('link', { name: 'Talk to App lead' }), 'Talk to App lead')
+    const head = (await screen.findByRole('heading', { level: 2, name: /App lead/ })).closest('header')
+    expectOnlyTheBubble(await within(head as HTMLElement).findByRole('link', { name: 'Talk to App lead' }), 'Talk to App lead')
   })
 
   it('is the same icon button on the line of a participant the team’s view gives a talkWith, in the state tab of a unit', async () => {

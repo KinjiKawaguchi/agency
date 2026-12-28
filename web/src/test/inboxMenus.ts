@@ -18,6 +18,15 @@ export async function handled(name = 'Handled'): Promise<HTMLElement> {
   return handledNow(name) as HTMLElement
 }
 
+/** Lists what waits for another member too, by the filter. The filter's files have to be loaded (`filterTree.load()`), and a test on a whole page waits for its button here. */
+export async function showOthers(): Promise<void> {
+  await screen.findByRole('button', { name: /^Filter/ })
+  const line = openMenu(/^Filter/).getByRole('checkbox', { name: 'Also show what waits for another member' })
+  fireEvent.click(line)
+  // The menu closes as a press outside it would close it.
+  line.closest<HTMLElement>('[popover]')?.style.removeProperty('display')
+}
+
 /** What the button of that name opens. jsdom has no popovers, and hides every one: the one asked for is shown here as a browser would. */
 export function openMenu(name: string | RegExp): BoundFunctions<typeof queries> {
   const button = screen.getByRole('button', { name })

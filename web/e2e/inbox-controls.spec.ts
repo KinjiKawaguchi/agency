@@ -15,7 +15,7 @@ const VIEWPORTS = [
 type Shift = { value: number; at: number; moved: string[] }
 type Watched = Window & { shifts: Shift[] }
 
-/** Keeps every layout shift of the page, with what moved. The main menu opens its own rows once the requests are read, which is no matter of the list: a shift of nothing but the menu is left out until agency#5770 is mended. */
+/** Keeps every layout shift of the page, with what moved. */
 const watchShifts = (page: Page) =>
   page.addInitScript(() => {
     const shifts: Shift[] = []
@@ -23,7 +23,6 @@ const watchShifts = (page: Page) =>
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries() as Array<PerformanceEntry & { value: number; sources?: Array<{ node: Node | null }> }>) {
         const sources = entry.sources ?? []
-        if (sources.length > 0 && sources.every(({ node }) => node instanceof Element && node.closest('nav') !== null)) continue
         shifts.push({ value: entry.value, at: entry.startTime, moved: sources.map(({ node }) => (node instanceof Element ? node.className : String(node?.nodeName))) })
       }
     }).observe({ type: 'layout-shift', buffered: true })

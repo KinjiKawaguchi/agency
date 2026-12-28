@@ -1,7 +1,7 @@
 import type { Kpi } from '../../../../../../../bindings/Kpi'
 import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
-import { formatKpiValue } from '../results/format'
+import { formatKpiValue } from './format'
 import type { HeldTarget } from './heldTargets'
 import '@/i18n/areas/durationUnits'
 import '@/i18n/areas/unitTargetEditor'

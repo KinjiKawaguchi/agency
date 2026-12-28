@@ -31,13 +31,14 @@ function placeName(me: Me, key: string): string {
 }
 
 /**
- * That the list is narrowed, and how many requests are left: the words, the places and the people are chips that take themselves off. The kind has none, as its own button shows it, and
+ * What is in force, and how many requests are left where the list is narrowed: the words, the places, the people and what waits for another member are chips that take themselves off. The kind has none, as its own button shows it, and
  * neither has the order, which takes nothing out of the list and is told by the dot of its button.
  */
 function Applied({ me, raisers, conditions, onChange, shownCount, allCount }: AppliedProps) {
   const { t } = useI18n()
   const text = t.desk.inbox
-  if (!isNarrowed(conditions)) return null
+  const isLess = isNarrowed(conditions)
+  if (!isLess && !conditions.hasOthers) return null
   const chips = [
     ...(needleOf(conditions.query) === '' ? [] : [{ id: 'query', mark: <Icon name="search" />, label: text.applied.query(conditions.query.trim()), drop: () => onChange({ ...conditions, query: '' }) }]),
     ...conditions.places.map((key) => ({ id: `place:${key}`, mark: <Icon name="org" />, label: placeName(me, key), drop: () => onChange({ ...conditions, places: conditions.places.filter((one) => one !== key) }) })),
@@ -47,6 +48,7 @@ function Applied({ me, raisers, conditions, onChange, shownCount, allCount }: Ap
       label: `${placeName(me, `${from.org}/${from.team}`)} / ${from.name}`,
       drop: () => onChange({ ...conditions, froms: conditions.froms.filter((one) => !isSameFrom(one, from)) }),
     })),
+    ...(conditions.hasOthers ? [{ id: 'others', mark: <Icon name="person" />, label: text.others, drop: () => onChange({ ...conditions, hasOthers: false }) }] : []),
   ]
   const inForce = chips.length + (conditions.kind === 'all' ? 0 : 1) + (conditions.sort === 'recent' ? 0 : 1)
   return (
@@ -64,9 +66,11 @@ function Applied({ me, raisers, conditions, onChange, shownCount, allCount }: Ap
         </PlainButton>
       ) : null}
       {/* With nothing to show, the list below says so in its heading: the line stays a status for a screen reader and is not drawn twice. */}
-      <span className={shownCount === 0 ? 'inbox-results sr-only' : 'inbox-results'} role="status">
-        {shownCount === 0 ? text.applied.none : allCount === undefined ? text.applied.matching(shownCount) : text.applied.results(shownCount, allCount)}
-      </span>
+      {isLess ? (
+        <span className={shownCount === 0 ? 'inbox-results sr-only' : 'inbox-results'} role="status">
+          {shownCount === 0 ? text.applied.none : allCount === undefined ? text.applied.matching(shownCount) : text.applied.results(shownCount, allCount)}
+        </span>
+      ) : null}
     </div>
   )
 }

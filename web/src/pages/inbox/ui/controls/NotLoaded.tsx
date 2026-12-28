@@ -10,7 +10,7 @@ export function NotLoaded({ failures, onTryAgain }: { failures: number; onTryAga
     <div className="inbox-not-loaded" role="alert">
       <span>{t.desk.inbox.filters.notLoaded}</span>
       <PlainButton look="outline" onClick={mayBeNewVersion ? () => window.location.reload() : onTryAgain}>
-        {mayBeNewVersion ? text.reload : text.tryAgain}
+        {mayBeNewVersion ? text.reload : text.again}
       </PlainButton>
     </div>
   )

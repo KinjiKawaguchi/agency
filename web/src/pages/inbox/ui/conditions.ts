@@ -25,19 +25,21 @@ export interface Conditions {
   places: readonly string[]
   /** The people who raised requests, each in a team. With no place and no person, everything is listed. */
   froms: readonly From[]
+  /** The requests that wait for another member are listed too, in a group of their own. */
+  hasOthers: boolean
   kind: KindFilter
   sort: Sort
 }
 
-export const NO_CONDITIONS: Conditions = { query: '', places: [], froms: [], kind: 'all', sort: 'recent' }
+export const NO_CONDITIONS: Conditions = { query: '', places: [], froms: [], hasOthers: false, kind: 'all', sort: 'recent' }
 
 /** The words as they are searched: trimmed and lower-cased; nothing when there is nothing to search. */
 export const needleOf = (query: string): string => query.trim().toLowerCase()
 
-/** How many conditions the filter holds: the places and the people. */
-export const filterCount = (conditions: Conditions): number => conditions.places.length + conditions.froms.length
+/** How many choices the filter holds: the places, the people, and what waits for another member. */
+export const filterCount = (conditions: Conditions): number => conditions.places.length + conditions.froms.length + (conditions.hasOthers ? 1 : 0)
 
-/** Whether anything narrows the list: words, places, people or a kind (the order does not narrow it). */
+/** Whether anything narrows the list: words, places, people or a kind (the order does not narrow it, and what waits for another member adds to it). */
 export const isNarrowed = (conditions: Conditions): boolean => needleOf(conditions.query) !== '' || conditions.places.length > 0 || conditions.froms.length > 0 || conditions.kind !== 'all'
 
 /** Whether a line chosen in the filter covers what is asked about: its org, its team, or whoever raised it in that team. What has no team, or does not say who raised it, is not covered by those. */

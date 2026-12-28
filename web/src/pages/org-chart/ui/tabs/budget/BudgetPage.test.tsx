@@ -23,6 +23,7 @@ it('opens the registered budget tab and keeps it when following a child breakdow
   const frame = await screen.findByRole('region', { name: '予算' })
   expect(await within(frame).findByText('$100')).toBeInTheDocument()
   expect(within(frame).getByRole('heading', { name: '週次予算と使った金額' })).toBeInTheDocument()
+  expect(within(frame).getByRole('region', { name: '週次予算と使った金額' }).querySelector('.part-head > .icon')).not.toBeNull()
   await user.click(within(frame).getByRole('link', { name: '調査' }))
   await waitFor(() => expect(history.location.pathname).toBe('/org/acme/research'))
   expect(history.location.search).toContain('tab=budget')

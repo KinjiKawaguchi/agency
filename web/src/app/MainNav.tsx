@@ -8,13 +8,14 @@ import { Icon } from '../icons/Icon'
 import { OrgMenu } from '../pages/org-pages'
 import { SettingsMenu } from '../pages/settings'
 import { useRead } from '../reading/useRead'
-import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuWord, SidebarTrigger, useSidebar } from '../shared/ui/sidebar'
+import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSubRoom, SidebarMenuWord, SidebarTrigger, useSidebar } from '../shared/ui/sidebar'
 import { useMediaQuery } from '../shared/useMediaQuery'
 import { useTheme } from '../theme/useTheme'
 import type { Messages } from '../i18n/en'
 import { AccountEntry } from './AccountEntry'
 import { approvalsToSay, useCountsOfEntries } from './EntryCounts'
 import { EntryLink } from './EntryLink'
+import { keepLines, keptLines, linesOf } from './entryRoom'
 import { NavBadge } from './NavBadge'
 import { entryName, type NavCount } from '../shared/lib/navCount'
 import type { Group, PagePath } from './navGroups'
@@ -37,8 +38,8 @@ function countOf(group: Group, counts: EntryCounts): NavCount | undefined {
   return group.key === 'settings' ? counts.approvals : undefined
 }
 
-/** What waits under an entry, if it is one that has rows. */
-function rowsOf(group: Group, rows: ReturnType<typeof useEntryRows>): readonly EntryRow[] {
+/** What waits under an entry, if it is one that has rows; undefined while it is read. */
+function rowsOf(group: Group, rows: ReturnType<typeof useEntryRows>): readonly EntryRow[] | undefined {
   if (group.key === 'desk') return rows.inbox
   return group.key === 'talk' ? rows.talk : []
 }
@@ -87,8 +88,26 @@ interface EntryProps {
   to: PagePath
   isCurrent: boolean
   counts: EntryCounts
-  /** What waits under it. */
-  rows: readonly EntryRow[]
+  /** What waits under it; undefined while it is read. */
+  rows: readonly EntryRow[] | undefined
+}
+
+/** What waits under an entry. While it is read, the room it took the last time is held, so that the entries below stay where they are when it comes. */
+function Waiting({ entry, label, rows, isKnown }: { entry: string; label: string; rows: readonly EntryRow[] | undefined; /** Every part of it was read, so its number is worth keeping. */ isKnown: boolean }) {
+  const [held, setHeld] = useState(() => keptLines(entry))
+  const lines = rows === undefined ? held : linesOf(rows.length)
+  // Once there is nothing under the entry, what comes later grows into its place.
+  if (rows?.length === 0 && held > 0) setHeld(0)
+  useEffect(() => {
+    if (rows !== undefined && isKnown) keepLines(entry, lines)
+  }, [entry, rows === undefined, isKnown, lines])
+  const room = held > 0 ? <SidebarMenuSubRoom lines={lines} /> : null
+  if (rows === undefined) return room
+  return rows.length === 0 ? null : (
+    <Suspense fallback={room}>
+      <EntryRows label={label} rows={rows} isRoomHeld={held > 0} />
+    </Suspense>
+  )
 }
 
 /** One entry: its link, its count, and at the side what stands under it. */
@@ -102,7 +121,7 @@ function Entry({ group, to, isCurrent, counts, rows }: EntryProps) {
   const count = countOf(group, counts)
   const name = nameOf(group, count, t)
   // The open page is named once: by its row where that is shown, and otherwise by its entry.
-  const current = isOpen && (isNamed || rows.some((row) => row.isOpen)) ? 'true' : 'page'
+  const current = isOpen && (isNamed || rows?.some((row) => row.isOpen) === true) ? 'true' : 'page'
   return (
     <SidebarMenuItem>
       <SidebarMenuButton render={<EntryLink to={to} aria-current={isCurrent ? current : undefined} />} isActive={isCurrent} aria-label={name} title={label}>
@@ -112,8 +131,8 @@ function Entry({ group, to, isCurrent, counts, rows }: EntryProps) {
       {count === undefined ? null : <NavBadge count={count} />}
       <Suspense fallback={null}>
         {isCurrent && !isPhone ? <PagesOf group={group} label={label} onNamed={setNamed} /> : null}
-        {rows.length === 0 ? null : <EntryRows label={name ?? label} rows={rows} />}
       </Suspense>
+      {isPhone || (group.key !== 'desk' && group.key !== 'talk') ? null : <Waiting entry={group.key} label={name ?? label} rows={rows} isKnown={count?.status === 'known'} />}
     </SidebarMenuItem>
   )
 }

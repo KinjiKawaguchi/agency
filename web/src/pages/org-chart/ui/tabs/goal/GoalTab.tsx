@@ -4,7 +4,10 @@ import { useApi } from '@/api/context'
 import type { Outcomes } from '@/api/outcomesApi'
 import { outcomesQuery, readingsQuery } from '@/api/lazyQueries/outcomes'
 import { useI18n } from '@/i18n'
-import { isNotTheOwner } from '../results/useOutcomesAccess'
+import { isNotTheOwner } from './useOutcomesAccess'
+import { useResultsAccess } from './useResultsAccess'
+import { Icon } from '@/icons/Icon'
+import { Part } from '@/shared/Part'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { errorOf, type Reading } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
@@ -16,6 +19,8 @@ import type { SheetMode } from './TargetSheet'
 import { heldLineId, TargetNotices } from './TargetNotices'
 import { useTargetChanges } from './useTargetChanges'
 import { ReadingsSection } from './ReadingsSection'
+import { OrgNumbers } from './OrgNumbers'
+import { TargetsBelow } from './TargetsBelow'
 import { rulesToKeep } from '../../plugins/panelRules'
 import { RulesToKeep } from '../../plugins/RulesToKeep'
 import { useUnitPlugins } from '../../plugins/useUnitPlugins'
@@ -27,8 +32,10 @@ import './goal.css'
 import './kpiNumbers.css'
 
 const TargetSheet = lazy(() => import('./TargetSheet'))
+// The plugins' panels are the owner's and draw what a plugin answers, which most viewers of the tab have no use for.
+const PluginsPart = lazy(() => import('../../plugins/PluginsPart').then((module) => ({ default: module.PluginsPart })))
 
-/** How many days of a KPI's numbers the course draws: the Results tab's. */
+/** How many days of a KPI's numbers the course draws: the org's other KPIs' too, so one read serves both. */
 const DAYS = 90
 
 // Stryker disable next-line ObjectLiteral,StringLiteral: the card draws nothing for `none`, as for any state it does not know, so only the name tells it from a made-up one
@@ -42,10 +49,11 @@ function numbersOf(read: Reading<Outcomes>): Numbers {
 }
 
 /**
- * The targets of a unit, and for the owner the course of each KPI's numbers beside them. The targets are in the signed definition, so every reader sees them;
- * the numbers are the owner's, and for anyone else this part is not drawn and not explained.
+ * The targets of a unit and of the units under it, and for the owner the course of each KPI's numbers beside them, the org's other KPIs and the readings. The targets are in the
+ * signed definition, so every reader sees them; the numbers are the owner's, and for anyone else those parts are not drawn and not explained.
  */
-export default function GoalTab({ org, chart, unit }: TabProps) {
+export default function GoalTab(props: TabProps) {
+  const { org, chart, unit } = props
   const api = useApi()
   const { t } = useI18n()
   const changes = useTargetChanges({ org, chart, unit })
@@ -60,6 +68,8 @@ export default function GoalTab({ org, chart, unit }: TabProps) {
     return { isDisabled: isHeld, describedBy: isHeld ? heldLineId(goal.kpi.id) : undefined, onEdit: () => setSheet({ kpi: goal.kpi, own }) }
   }
   const read = useRead(outcomesQuery(api, org, DAYS))
+  // The org's numbers have a check of their own: a viewer the node refuses them to has the targets, and nothing here says there is more.
+  const outcomes = useResultsAccess(props)
   const goals = goalsOf(chart, unit)
   const plugins = useUnitPlugins(org, unit)
   // The rules of the unit's plugins, as far as the node has said them: a unit whose plugins are not read (not asked, not the owner's, not answered yet) has none to draw.
@@ -67,52 +77,69 @@ export default function GoalTab({ org, chart, unit }: TabProps) {
   const numbers = numbersOf(read)
   // A unit with no target that has rules keeps to those: the page opens on them, and the targets' own words wait for a target to be set.
   const isKeptByRules = goals.length === 0 && rules.length > 0
+  // Drawn as a list with keys, so that the plugins keep what is open in them when a rule is broken and they come first.
+  const plugged = [
+    rules.length === 0 ? null : <RulesToKeep key="rules" rules={rules} units={chart.units} hasTargets={goals.length > 0} />,
+    <Suspense key="plugins" fallback={null}><PluginsPart org={org} unit={unit} units={chart.units} /></Suspense>,
+  ]
+  const targets = [
+    isKeptByRules && changes.choices.length === 0 ? null : (
+      <Part key="targets" title={t.unitGoal.title} icon="target" end={changes.choices.length === 0 ? null : <button type="button" className="btn" onClick={() => setSheet({ choices: changes.choices })}>{t.unitTargetEditor.setTarget}</button>}>
+        {isKeptByRules ? null : <p className="muted unit-goal-scope">{t.unitGoal.scope}</p>}
+        {goals.length === 0 && rules.length === 0 && plugins.status !== 'loading' ? <NoTargets /> : null}
+        {goals.length === 0 ? null : <Goals org={org} goals={goals} numbers={numbers} editOf={editOf} />}
+      </Part>
+    ),
+    <TargetsBelow key="below" org={org} chart={chart} unit={unit} />,
+    outcomes === 'available' ? <OrgNumbers key="numbers" org={org} drawnAbove={new Set(goals.map((goal) => goal.kpi.id))} /> : null,
+    outcomes === 'available' ? <UnitReadings key="readings" org={org} chart={chart} unit={unit} numbers={numbers} /> : null,
+  ]
   return (
-    <section className="unit-goal">
-      {isKeptByRules && changes.choices.length === 0 ? null : (
-        <>
-          <div className="unit-goal-head">
-            <h3>{t.unitGoal.title}</h3>
-            {changes.choices.length === 0 ? null : <button type="button" className="btn" onClick={() => setSheet({ choices: changes.choices })}>{t.unitTargetEditor.setTarget}</button>}
-          </div>
-          {isKeptByRules ? null : <p className="muted unit-goal-scope">{t.unitGoal.scope}</p>}
-        </>
-      )}
+    <div className="unit-goal">
       <TargetNotices held={changes.held} chart={chart} unit={unit} findKpi={changes.findKpi} />
-      {goals.length === 0 && rules.length === 0 && plugins.status !== 'loading' ? (
-        <div className="unit-goal-empty">
-          <h4>{t.unitGoal.empty.title}</h4>
-          <p className="muted">{t.unitGoal.empty.text}</p>
-        </div>
-      ) : (
-        <>
-          {numbers.state === 'failed' ? <p className="muted" role="status">{t.unitGoal.numbersUnread}</p> : null}
-          {numbers.state === 'ready' ? <p className="muted unit-goal-scope">{t.unitResults.scope}</p> : null}
-          <div className="unit-goal-list">{goals.map((goal) => <GoalCard key={goal.kpi.id} org={org} goal={goal} numbers={numbers} edit={editOf(goal)} />)}</div>
-          {goals.some((goal) => goal.above !== undefined) ? <p className="muted unit-goal-scope">{t.unitGoal.aboutAbove}</p> : null}
-        </>
-      )}
-      {rules.length === 0 ? null : <RulesToKeep rules={rules} units={chart.units} hasTargets={goals.length > 0} />}
-      <UnitReadings org={org} chart={chart} unit={unit} numbers={numbers} />
+      {rules.some((one) => one.standing === 'broken') ? [...plugged, ...targets] : [...targets, ...plugged]}
       {openSheet === undefined ? null : (
         <Suspense fallback={<Loading><Skeleton kind="short" /></Loading>}>
           <TargetSheet org={org} unit={unit} unitLabel={openSheet.unitLabel} mode={openSheet.mode} onClose={() => setSheet(undefined)} onComplete={(answer, request) => { changes.completed(answer, request); setSheet(undefined) }} />
         </Suspense>
       )}
-    </section>
+    </div>
+  )
+}
+
+function NoTargets() {
+  const { t } = useI18n()
+  return (
+    <div className="unit-goal-empty">
+      <Icon name="target" />
+      <h4>{t.unitGoal.empty.title}</h4>
+      <p className="muted">{t.unitGoal.empty.text}</p>
+    </div>
+  )
+}
+
+/** The cards of the unit's KPIs, and what is said once for all of them: whose the numbers are, or that they could not be read. */
+function Goals({ org, goals, numbers, editOf }: { org: string; goals: readonly Goal[]; numbers: Numbers; editOf: (goal: Goal) => CardEdit | undefined }) {
+  const { t } = useI18n()
+  return (
+    <>
+      {numbers.state === 'failed' ? <p className="muted" role="status">{t.unitGoal.numbersUnread}</p> : null}
+      {numbers.state === 'ready' ? <p className="muted unit-goal-scope">{t.unitResults.scope}</p> : null}
+      <div className="unit-goal-list">{goals.map((goal) => <GoalCard key={goal.kpi.id} org={org} goal={goal} numbers={numbers} edit={editOf(goal)} />)}</div>
+      {goals.some((goal) => goal.above !== undefined) ? <p className="muted unit-goal-scope">{t.unitGoal.aboutAbove}</p> : null}
+    </>
   )
 }
 
 /**
  * The readings of the aims of the unit's teams (its own and those of the units under it), for the owner: how each KPI stood before and after the work
- * shipped. Like the numbers, they are the owner's: for anyone else nothing is drawn and nothing is said.
+ * shipped. Like the numbers, they are the owner's: it is drawn once the viewer is known to have the numbers, and a viewer refused the readings has nothing drawn or said.
  */
 function UnitReadings({ org, chart, unit, numbers }: Pick<TabProps, 'org' | 'chart' | 'unit'> & { numbers: Numbers }) {
   const api = useApi()
   const { t } = useI18n()
   const read = useRead(readingsQuery(api, org))
-  // A viewer the node refuses the owner's numbers or readings to (403, 404) has no section at all: no heading, no bar, no sentence.
-  if (numbers.state === 'none') return null
+  // A viewer the node refuses the readings to (403, 404) has no section at all: no heading, no bar, no sentence.
   if (read.status === 'unreadable') return isNotTheOwner(errorOf(read.failures)) ? null : <p className="muted" role="status">{t.unitGoal.readingsUnread}</p>
   const teams = new Set(teamsOfUnit(treeOf(chart), unit))
   const labels = new Map(chart.units.map((one) => [one.id, one.label]))

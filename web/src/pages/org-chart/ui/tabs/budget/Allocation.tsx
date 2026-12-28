@@ -5,6 +5,7 @@ import type { TabProps } from '..'
 import { useApi } from '@/api/context'
 import { useI18n } from '@/i18n'
 import { Gauge } from '@/shared/Gauge'
+import { Nothing, Part } from '@/shared/Part'
 import { Region } from '@/shared/Region'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { allocationOf } from './allocationModel'
@@ -20,12 +21,12 @@ export function Allocation(props: TabProps) {
 
 function AllocationLoading({ chart, unit }: TabProps) {
   const { t } = useI18n()
-  return <section className="budget-section"><h3>{t.unitBudget.allocation}</h3><Loading>
+  return <Part title={t.unitBudget.allocation} icon="org"><Loading>
     <Skeleton kind="short" />
     {chart.units.filter(child => child.parent === unit).map(child => <div className="budget-row" key={child.id}>
       <span>{child.label}</span><Skeleton kind="short" /><Skeleton kind="short" />
     </div>)}
-  </Loading></section>
+  </Loading></Part>
 }
 
 function AllocationRead({ org, chart, unit }: TabProps) {
@@ -39,8 +40,7 @@ function AllocationView({ org, split }: { org: string; split: Split }) {
   const { t, fmt } = useI18n()
   const { budget, given, rows, end } = split
   const money = (amount: number) => `$${fmt.integer(amount)}`
-  return <section className="budget-section budget-allocation" aria-label={t.unitBudget.allocation}>
-    <h3>{t.unitBudget.allocation}</h3>
+  return <Part title={t.unitBudget.allocation} icon="org" className="budget-allocation">
     <AllocationSummary split={split} />
     {rows.map(row => <div className="budget-row allocation-row" key={row.unit.id}>
       <Link to="/org/{-$org}/{-$unit}" params={{ org, unit: row.unit.id }} search={{ tab: 'budget' }}>{row.unit.label}</Link>
@@ -55,13 +55,13 @@ function AllocationView({ org, split }: { org: string; split: Split }) {
     {budget.exceeded === true && budget.capUsd !== undefined ? <div className="budget-notice">
       <strong>{t.unitBudget.overAllocation}</strong><p>{t.unitBudget.overAllocationDetail(money(given), money(budget.capUsd))}</p>
     </div> : null}
-  </section>
+  </Part>
 }
 
 function AllocationSummary({ split: { budget, given, end } }: { split: Split }) {
   const { t, fmt } = useI18n()
   const money = (amount: number) => `$${fmt.integer(amount)}`
-  if (budget.capUsd === undefined) return <p>{budget.givenUsd === undefined ? t.unitBudget.allocationEmpty : t.unitBudget.allocationUncapped}</p>
+  if (budget.capUsd === undefined) return budget.givenUsd === undefined ? <Nothing icon="budget">{t.unitBudget.allocationEmpty}</Nothing> : <p>{t.unitBudget.allocationUncapped}</p>
   const cap = money(budget.capUsd)
   const label = budget.exceeded === true ? t.unitBudget.allocationOver(cap, money(given)) : t.unitBudget.allocationWithin(cap, money(given), money(budget.capUsd - given))
   return <><p>{label}</p><Gauge label={label} value={given} end={end} startLabel="$0"

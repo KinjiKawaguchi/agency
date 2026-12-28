@@ -1,15 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
-import { handled } from '@/test/inboxMenus'
+import { handled, showOthers } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { teamOf, withRequestFor } from '@/test/views'
 import { toTeam } from '@/api/teams'
 import { openItems } from '@/entities/request'
 import { warmInbox } from '@/test/warmPages'
+import { filterTree } from './narrow/menus'
 
-beforeAll(() => warmInbox())
+beforeAll(() => Promise.all([warmInbox(), filterTree.load()]))
 
 const REQUEST = 'r-20261124-120000-e5f6'
 const TITLE = 'Should the nightly export include archived projects?'
@@ -111,6 +112,7 @@ describe('a team on another node that does not address the viewer by a name, onl
     const mine = groupOf(/^Needs a reply/)
     expect(within(mine).getAllByRole('option')).toHaveLength(1)
     expect(within(mine).getByText(TITLE)).toBeInTheDocument()
+    await showOthers()
     const others = groupOf(/^Waiting for another member’s reply/)
     expect(within(others).getByText('Add a second frontend agent')).toBeInTheDocument()
     expect(within(others).queryByText(TITLE)).not.toBeInTheDocument()

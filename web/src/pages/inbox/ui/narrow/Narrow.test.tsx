@@ -37,7 +37,7 @@ function draw(conditions: Partial<Conditions> = {}, options: { me?: Me; locale?:
 
 /** The lines of the tree as they are drawn, each with how deep it is. */
 const lines = (menu: ReturnType<typeof openMenu>): string[] =>
-  menu.getAllByRole('checkbox').map((box) => {
+  menu.getAllByRole('checkbox').filter((box) => box.closest('ul') !== null).map((box) => {
     let depth = 0
     for (let list = box.closest('ul'); list !== null; list = list.parentElement?.closest('ul') ?? null) depth += 1
     return `${'-'.repeat(depth - 1)}${box.closest('label')?.querySelector('.pick-name')?.textContent}`
@@ -62,6 +62,26 @@ describe('the button of the filter', () => {
   it('says it in Japanese with the glossary word and full-width brackets', () => {
     draw({ froms: [LEAD, BOB] }, { locale: 'ja' })
     expect(screen.getByRole('button', { name: '絞り込み（2）' })).toHaveAttribute('title', '絞り込み（2）')
+  })
+})
+
+describe('the line of what waits for another member', () => {
+  it('stands over the tree, is off as given, and is put on and taken off by the same line', () => {
+    const changed = draw()
+    const menu = openMenu('Filter')
+    const [first] = menu.getAllByRole('checkbox')
+    expect(first).toBe(menu.getByRole('checkbox', { name: 'Also show what waits for another member' }))
+    expect(first).not.toBeChecked()
+    fireEvent.click(first as HTMLElement)
+    expect(changed).toEqual([{ ...NO_CONDITIONS, hasOthers: true }])
+  })
+
+  it('counts as one choice of the filter while it is on', () => {
+    const changed = draw({ hasOthers: true, froms: [LEAD] }, { locale: 'ja' })
+    const box = openMenu('絞り込み（2）').getByRole('checkbox', { name: 'ほかのメンバーの返信待ちも表示' })
+    expect(box).toBeChecked()
+    fireEvent.click(box)
+    expect(changed).toEqual([{ ...NO_CONDITIONS, froms: [LEAD] }])
   })
 })
 
@@ -103,7 +123,7 @@ describe('the tree of the filter', () => {
     type(' CAROL ')
     expect(lines(menu)).toEqual(['Lab', '-Notebook', '--Carol'])
     type('zzzz')
-    expect(menu.queryAllByRole('checkbox')).toEqual([])
+    expect(lines(menu)).toEqual([])
     expect(menu.getByRole('status')).toHaveTextContent('Nothing found')
     const popover = document.querySelector('.narrow-menu') as HTMLElement
     fireEvent(popover, Object.assign(new Event('toggle'), { oldState: 'open', newState: 'closed' }))

@@ -19,6 +19,7 @@ export const inbox: Messages['desk']['inbox'] = {
     sortWaiting: '待っている人が多い順',
     withChoice: (word, choice) => `${word}：${choice}`,
     tree: 'チームと起案者',
+    withOthers: 'ほかのメンバーの返信待ちも表示',
     seek: '名前、チームで検索',
     nothingFound: '見つかりません',
     notLoaded: 'この部分を読み込めませんでした。',
