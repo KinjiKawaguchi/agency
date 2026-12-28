@@ -36,6 +36,10 @@ export interface TargetNodeOptions {
   meAfterWrite?: Promise<void> | number
   /** The target changes wait for this before they are answered. */
   wait?: Promise<void>
+  /** No unit has a signed target, so a unit's tab begins with none. */
+  unset?: boolean
+  /** The node lists `kpiSources`: one of the sample's KPIs takes its numbers from a plugin. With `unnamed`, the node serves no plugin list to name it by. */
+  linked?: boolean | 'unnamed'
 }
 
 export interface Write {
@@ -67,12 +71,12 @@ const TARGETS_PATH = /^\/api\/orgs\/([^/]+)\/units\/([^/]+)\/targets(\/clear)?$/
  * routes, so a test of the screen has its own.
  */
 export function createTargetNode(options: TargetNodeOptions = {}): TargetNode {
-  const node = createTestNode({ chart: 'goals', now: new Date('2026-11-24T12:00:00Z'), ...(options.guest === true ? { guest: { member: 'bob', label: 'Bob' } } : {}) })
+  const node = createTestNode({ chart: 'goals', now: new Date('2026-11-24T12:00:00Z'), ...(options.linked === undefined || options.linked === false ? {} : { kpiSources: true, ...(options.linked === 'unnamed' ? {} : { plugins: 'sample' as const }) }), ...(options.guest === true ? { guest: { member: 'bob', label: 'Bob' } } : {}) })
   const writes: Write[] = []
   const reads = { me: 0, chart: 0, definition: 0, about: 0 }
   let held: readonly RootChangeRef[] = options.held ?? []
   let version = 1
-  const signedTargets = new Map<string, readonly Target[]>((chartOf('acme', 'goals')?.units ?? []).map((unit) => [unit.id, unit.targets ?? []]))
+  const signedTargets = new Map<string, readonly Target[]>((chartOf('acme', 'goals')?.units ?? []).map((unit) => [unit.id, options.unset === true ? [] : unit.targets ?? []]))
   const targetsOf = (unit: string): readonly Target[] => signedTargets.get(unit) ?? []
   const withChange = (unit: string, change: { kpi: string; value?: string; by?: string }): readonly Target[] => [
     ...targetsOf(unit).filter((one) => one.kpi !== change.kpi),

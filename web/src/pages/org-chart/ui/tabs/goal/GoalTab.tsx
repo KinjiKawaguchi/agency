@@ -8,7 +8,6 @@ import { isNotTheOwner } from './useOutcomesAccess'
 import { useResultsAccess } from './useResultsAccess'
 import { Icon } from '@/icons/Icon'
 import { Part } from '@/shared/Part'
-import { PlainButton } from '@/shared/ui/plain-button'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { errorOf, type Reading } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
@@ -21,6 +20,7 @@ import { heldLineId, TargetNotices } from './TargetNotices'
 import { useTargetChanges } from './useTargetChanges'
 import { ReadingsSection } from './ReadingsSection'
 import { OrgNumbers } from './OrgNumbers'
+import { AddGoal } from './AddGoal'
 import { TargetsBelow } from './TargetsBelow'
 import { rulesToKeep } from '../../plugins/panelRules'
 import { RulesToKeep } from '../../plugins/RulesToKeep'
@@ -33,7 +33,9 @@ import './goal.css'
 import './kpiNumbers.css'
 
 const OrgProgress = lazy(() => import('./progress/OrgProgress').then((module) => ({ default: module.OrgProgress })))
-const TargetSheet = lazy(() => import('./TargetSheet'))
+// The forms of a target are fetched when one is drawn.
+const TargetSheet = lazy(() => import('./GoalForms').then((module) => ({ default: module.TargetSheet })))
+const GoalStart = lazy(() => import('./GoalForms').then((module) => ({ default: module.GoalStart })))
 // The plugins' panels are the owner's and draw what a plugin answers, which most viewers of the tab have no use for.
 const PluginsPart = lazy(() => import('../../plugins/PluginsPart').then((module) => ({ default: module.PluginsPart })))
 
@@ -87,9 +89,15 @@ export default function GoalTab(props: TabProps) {
     rules.length === 0 ? null : <RulesToKeep key="rules" rules={rules} units={chart.units} hasTargets={goals.length > 0} />,
     <Suspense key="plugins" fallback={null}><PluginsPart org={org} unit={unit} units={chart.units} /></Suspense>,
   ]
+  // A unit with nothing to show of targets, but numbers to set one for, begins with the way to the first one. The rules are waited for: a unit that keeps to them has no such start.
+  const isStart = goals.length === 0 && rules.length === 0 && plugins.status !== 'loading' && changes.choices.length > 0
   const targets = [
-    isKeptByRules && changes.choices.length === 0 ? null : (
-      <Part key="targets" title={t.unitGoal.title} icon="target" end={changes.choices.length === 0 ? null : <PlainButton look="outlineLarge" onClick={() => setSheet({ choices: changes.choices })}>{t.unitTargetEditor.setTarget}</PlainButton>}>
+    isStart ? (
+      <Suspense key="targets" fallback={<Loading><Skeleton /></Loading>}>
+        <GoalStart key={unit} org={org} unit={unit} kpis={changes.choices} numbers={numbers} onComplete={changes.completed} />
+      </Suspense>
+    ) : isKeptByRules && changes.choices.length === 0 ? null : (
+      <Part key="targets" title={t.unitGoal.title} icon="target" end={changes.choices.length === 0 ? null : <AddGoal key={unit} org={org} unit={unit} kpis={changes.choices} numbers={numbers} onComplete={changes.completed} />}>
         {isKeptByRules ? null : <p className="muted unit-goal-scope">{t.unitGoal.scope}</p>}
         {goals.length === 0 && rules.length === 0 && plugins.status !== 'loading' ? <NoTargets /> : null}
         {goals.length === 0 ? null : <Goals org={org} goals={goals} numbers={numbers} editOf={editOf} />}

@@ -48,12 +48,12 @@ describe('the tab and the sheet', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it('opens the sheet for the KPI of the card, and a sheet for a new target starts from the first KPI the unit has none for', async () => {
+  it('opens the dialog for a new target with the numbers to choose from, the first of those the unit has none for first', async () => {
     open()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Set a target' }, { timeout: 5000 }))
-    const dialog = within(await screen.findByRole('dialog', { name: 'App: target' }))
-    expect(dialog.getByLabelText('KPI')).toHaveValue('revenue')
+    await user.click(await screen.findByRole('button', { name: 'Add a target' }, { timeout: 5000 }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Add a target' }))
+    expect((await dialog.findAllByRole('listitem'))[0]).toHaveTextContent('Monthly revenue')
   })
 })
 
