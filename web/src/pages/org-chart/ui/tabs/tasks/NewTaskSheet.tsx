@@ -4,9 +4,9 @@ import { NEW_TICKET_PRIORITIES, TITLE_MOST, titleProblem, type NewTicketPriority
 import { useCreateTicket } from './useCreateTicket'
 import { failureOfSigning } from './failureOfSigning'
 import { useToast } from '@/shared/Toasts'
-import { Button } from '@/shared/ui/button'
-import { Input } from '@/shared/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select'
+import { PlainButton } from '@/shared/ui/plain-button'
+import { PlainInput } from '@/shared/ui/plain-input'
 import { priorityWord } from './priorityWord'
 import type { Creatable } from './taskModel'
 import '@/i18n/areas/unitTasks'
@@ -127,7 +127,7 @@ export function NewTaskSheet({ creatable, org, teamName, onClose }: SheetProps) 
         <div className="ut-field">
           <label>
             <span>{text.title}</span>
-            <Input data-autofocus type="text" value={typed} aria-invalid={problem === 'long' || problem === 'hidden'} aria-describedby="ut-count" onChange={(event) => setTyped(event.target.value)} />
+            <PlainInput data-autofocus type="text" value={typed} aria-invalid={problem === 'long' || problem === 'hidden'} aria-describedby="ut-count" onChange={(event) => setTyped(event.target.value)} />
           </label>
           <span id="ut-count" className={`ut-count${problem === 'long' ? ' is-over' : ''}`}>{text.count(fmt.integer(length), fmt.integer(TITLE_MOST))}</span>
         </div>
@@ -151,8 +151,8 @@ export function NewTaskSheet({ creatable, org, teamName, onClose }: SheetProps) 
           </NativeSelect>
         </label>
         <div className="ut-sheet-actions">
-          <Button variant="outline" size="lg" onClick={onClose}>{text.cancel}</Button>
-          <Button type="submit" size="lg" disabled={problem !== undefined || isSending}>{text.create}</Button>
+          <PlainButton look="outlineLarge" onClick={onClose}>{text.cancel}</PlainButton>
+          <PlainButton type="submit" look="primaryLarge" disabled={problem !== undefined || isSending}>{text.create}</PlainButton>
         </div>
       </form>
     </div>
