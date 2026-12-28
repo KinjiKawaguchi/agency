@@ -26,7 +26,7 @@ SHARED = {
 RESTORE_ONLY = {('android-inbox.yml', 'actions/cache/restore@')}
 
 # The browsers' cache is a step of the job that wants it, since the save of a cache that a composite action calls is skipped (agency#3454): its path names the directory.
-CACHES_THEIR_FILES = {('e2e.yml', 'ms-playwright')}
+CACHES_THEIR_FILES = {('e2e.yml', 'ms-playwright'), ('web-load.yml', 'ms-playwright')}
 
 # Workflows that still repeat it. They run on a tag or a release, so a pull request cannot show that the action works there.
 STILL_INLINE: set[str] = set()

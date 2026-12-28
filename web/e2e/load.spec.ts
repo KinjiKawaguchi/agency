@@ -1,7 +1,6 @@
-import { appendFileSync, readFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { JUDGING } from '../src/perf/judging'
 import { loadNotice, NOTICE_ATTACHMENT } from '../src/perf/loadNotice'
 import { resetNode } from './helpers'
 
@@ -9,7 +8,7 @@ import { resetNode } from './helpers'
 // means the same on every run: headless Chromium with the processor slowed 4 times (a phone is not a laptop), the node on this
 // machine (the network is not what is measured), the median of 5 loads. Cold is a browser that has never seen the page; warm is the
 // same browser loading it again, with whatever it kept. The budget is in web/budget/, with the sizes of the bundle;
-// while the limits are recorded (src/perf/judging.ts) the readings are told beside them and only a reading that is missing fails.
+// the readings are told beside it and only a reading that is missing fails, since one run is over a limit by chance: many are judged together before a release (scripts/ci/judge_load.py).
 //
 // The cold limit is a percent of the time a fixed piece of script work takes in the same run (`referenceMs`), not milliseconds: a shared runner is
 // two times faster or slower from one run to the next (CI read 163 to 330 ms for the reference work in five runs, and 525 to 905 ms for the
@@ -142,23 +141,21 @@ test('draws the first request of the desk within the budget, cold and warm', asy
   const percentOfReference = { cold: (100 * numbers.cold.firstDeskMs) / reference.cold, warm: (100 * numbers.warm.firstDeskMs) / reference.warm }
   const line = `load (processor ${SLOWDOWN}x slower, median of ${RUNS}): cold first paint ${numbers.cold.firstContentfulPaintMs.toFixed(0)} ms, first desk ${numbers.cold.firstDeskMs.toFixed(0)} ms; warm first paint ${numbers.warm.firstContentfulPaintMs.toFixed(0)} ms, first desk ${numbers.warm.firstDeskMs.toFixed(0)} ms (first desk, min/median/max of ${RUNS}: cold ${spread(coldLoads.map((one) => one.firstDeskMs))}; warm ${spread(warmLoads.map((one) => one.firstDeskMs))}; first paint: cold ${spread(coldLoads.map((one) => one.firstContentfulPaintMs))}; warm ${spread(warmLoads.map((one) => one.firstContentfulPaintMs))}; reference work, min/median/max: cold ${spread(coldLoads.map((one) => one.referenceMs))}; warm ${spread(warmLoads.map((one) => one.referenceMs))}; first desk as a percent of the reference work: cold ${percentOfReference.cold.toFixed(0)}, warm ${percentOfReference.warm.toFixed(0)})`
   console.log(line)
+  const reading = {
+    cold: { firstPaintMs: numbers.cold.firstContentfulPaintMs, firstDeskMs: numbers.cold.firstDeskMs, referenceMs: reference.cold },
+    warm: { firstPaintMs: numbers.warm.firstContentfulPaintMs, firstDeskMs: numbers.warm.firstDeskMs, referenceMs: reference.warm },
+  }
   // The run's log shows a passing test's own output nowhere, so the reading goes to the reporter as an attachment, which prints it as an annotation of the check run (e2e/noticeReporter.ts).
   await test.info().attach(NOTICE_ATTACHMENT, {
-    body: loadNotice({
-      cold: { firstPaintMs: numbers.cold.firstContentfulPaintMs, firstDeskMs: numbers.cold.firstDeskMs, referenceMs: reference.cold },
-      warm: { firstPaintMs: numbers.warm.firstContentfulPaintMs, firstDeskMs: numbers.warm.firstDeskMs, referenceMs: reference.warm },
-    }),
+    body: loadNotice(reading),
     contentType: 'text/plain',
   })
   if (process.env.GITHUB_STEP_SUMMARY !== undefined) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n**Web client load**: ${line}\n`)
   const limit = (name: string): number => Number(JSON.parse(readFileSync(join(import.meta.dirname, '..', 'budget', `${name}.json`), 'utf8')))
-  for (const [name, reading] of Object.entries({ cold: percentOfReference.cold, warm: numbers.warm.firstDeskMs })) expect(Number.isFinite(reading) && reading > 0, `${name}: the first request of the desk was measured. ${line}`).toBe(true)
-  if (JUDGING === 'record') {
-    const beside = `Recorded and not judged: cold ${percentOfReference.cold.toFixed(0)}% of the reference work (limit ${limit('firstDeskColdPercentOfReference')}%), warm ${numbers.warm.firstDeskMs.toFixed(0)} ms (limit ${limit('firstDeskWarmMs')} ms)`
-    console.log(beside)
-    if (process.env.GITHUB_STEP_SUMMARY !== undefined) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n${beside}\n`)
-    return
-  }
-  expect(percentOfReference.cold, `cold: the first request of the desk. ${line}`).toBeLessThan(limit('firstDeskColdPercentOfReference'))
-  expect(numbers.warm.firstDeskMs, `warm: the first request of the desk. ${line}`).toBeLessThan(limit('firstDeskWarmMs'))
+  for (const [name, number] of Object.entries({ cold: percentOfReference.cold, warm: numbers.warm.firstDeskMs })) expect(Number.isFinite(number) && number > 0, `${name}: the first request of the desk was measured. ${line}`).toBe(true)
+  // What scripts/ci/judge_load.py reads, when this is one of the many readings that are judged together.
+  if (process.env.LOAD_READING !== undefined) writeFileSync(process.env.LOAD_READING, JSON.stringify(reading))
+  const beside = `Recorded and not judged by this test: cold ${percentOfReference.cold.toFixed(0)}% of the reference work (limit ${limit('firstDeskColdPercentOfReference')}%), warm ${numbers.warm.firstDeskMs.toFixed(0)} ms (limit ${limit('firstDeskWarmMs')} ms)`
+  console.log(beside)
+  if (process.env.GITHUB_STEP_SUMMARY !== undefined) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n${beside}\n`)
 })

@@ -125,6 +125,11 @@ describe('what keeps the build from meeting its budget', () => {
     expect(budgetProblems([asset('index-AbCdEfGh.js', 90_000, true), asset('Markdown-12345678.js'), asset('Gone-12345678.js')], budget, 'judge')).toEqual([])
   })
 
+  it('is not what all the script weighs, however far it is over the number on record', () => {
+    const light = budgetFromFiles({ ...SCALARS, 'totalJsGzip.json': '1\n' })
+    expect(budgetProblems([asset('index-AbCdEfGh.js', 90_000, true), asset('Other-12345678.js')], light, 'judge')).toEqual([])
+  })
+
   it('is only the limits for a chunk the build does not have while the limits are recorded', () => {
     const built = [asset('index-AbCdEfGh.js', 100_001, true), asset('Markdown-12345678.js')]
     expect(budgetProblems(built, budget, 'record')).toEqual([expect.stringContaining('chunk Gone,')])

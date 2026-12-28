@@ -4,8 +4,11 @@
 /** `judge`: what is over a limit fails. `record`: it is printed beside its limit and passes. The limits are the same numbers in both. */
 export type Judging = 'judge' | 'record'
 
-/** `record` while the screens are rebuilt. 0.27.0 is not released before this says `judge` again and every limit is met (docs/releasing.md, step 7). */
-export const JUDGING: Judging = 'record'
+/**
+ * No release is made while this says `record` (docs/releasing.md, step 7). It holds for what the client weighs. The time to the first desk is only recorded here, whatever this says:
+ * one reading of it fails by chance, so many are judged together before a release (scripts/ci/judge_load.py).
+ */
+export const JUDGING: Judging = 'judge'
 
 /** Which of the readings over a limit fail the check. */
 export const failing = (over: readonly string[], judging: Judging): string[] => (judging === 'judge' ? [...over] : [])
