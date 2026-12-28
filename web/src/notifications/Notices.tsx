@@ -12,7 +12,7 @@ import { useRead } from '../reading/useRead'
 import { useToast } from '../shared/Toasts'
 import { advance, START, type EngineState } from './engine'
 import { navigationOf, readChartOf, shouldTellOs, showOsNotice } from './osNotice'
-import { useOsNotices } from './osChoice'
+import { useIsOsNoticeOn } from './osChoice'
 import { noticesFor, type NoticeTarget } from './present'
 import { conversationOnScreen, conversationReadingOf, decisionStatesOf, deviceKeysOf, teamReadings } from './readings'
 import { sentDecisionIds } from './sent'
@@ -31,7 +31,7 @@ export function Notices() {
   const key = useDeviceKey()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { isOn } = useOsNotices()
+  const isOn = useIsOsNoticeOn()
   const { orgs, me } = useTeamStates({ inBackground: isOn })
   // What the notices are made of is what was read: a read that has not answered, or failed, gives the engine nothing to compare.
   const devices = completeOf(useRead({ ...devicesQuery(api), refetchIntervalInBackground: isOn }))
