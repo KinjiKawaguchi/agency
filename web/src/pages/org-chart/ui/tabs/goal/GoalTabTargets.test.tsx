@@ -134,7 +134,7 @@ describe('setting, changing and taking out a target', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it('asks once for a new target while the node has not answered, and keeps the dialog and the way back still (#5743)', async () => {
+  it('asks once for a new target while the node has not answered, and keeps its buttons still (#5743)', async () => {
     let answer: () => void = () => undefined
     const wait = new Promise<void>((resolve) => { answer = resolve })
     const target = open({ wait })
@@ -144,14 +144,28 @@ describe('setting, changing and taking out a target', () => {
     await user.click(save)
     await waitFor(() => expect(save).toBeDisabled())
     await user.click(save)
-    // Escape is the dialog's `cancel`, which jsdom does not make of the key. It is refused, so that the browser leaves the dialog open.
-    expect(fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))).toBe(false)
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(dialog.getByRole('button', { name: 'Close' })).toBeDisabled()
     expect(dialog.getByRole('button', { name: 'Choose another number' })).toBeDisabled()
     expect(dialog.getByLabelText('Target')).toBeDisabled()
     answer()
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(target.writes).toHaveLength(1)
+  })
+
+  it('closes on Escape while the node has not answered, and still takes the answer (#5743)', async () => {
+    let answer: () => void = () => undefined
+    const wait = new Promise<void>((resolve) => { answer = resolve })
+    const target = open({ wait })
+    const { user, dialog } = await adding('Satisfaction')
+    await fillNew(user, dialog, '4.5', '2027-06-30')
+    await user.click(dialog.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(target.writes).toHaveLength(1))
+    // Escape is the dialog's `cancel`, which jsdom does not make of the key.
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(waitingLines()).toHaveLength(0)
+    answer()
+    await waitFor(() => expect(waitingLines()).toHaveLength(1))
     expect(target.writes).toHaveLength(1)
   })
 

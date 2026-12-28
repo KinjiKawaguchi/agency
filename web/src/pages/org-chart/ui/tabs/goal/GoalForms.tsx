@@ -23,7 +23,7 @@ export interface GoalAddingProps {
   onComplete: (answer: TargetChangeAnswer, request: TargetRequest) => void
 }
 
-/** The way to one more target, over the tab. It stays while the node has not answered. */
+/** The way to one more target, over the tab. As the sheet of a target does, it goes on Escape also while the node has not answered; its button to close waits for the answer. */
 export function AddGoalDialog({ org, unit, kpis, numbers, onClose, onComplete }: GoalAddingProps & { onClose: () => void }) {
   const { t } = useI18n()
   const text = t.unitGoalAdd
@@ -31,12 +31,11 @@ export function AddGoalDialog({ org, unit, kpis, numbers, onClose, onComplete }:
     onComplete(answer, sent)
     onClose()
   })
-  const close = () => { if (!request.isPending) onClose() }
   return (
-    <ModalSheet label={text.add} className="goal-dialog" onCancel={close}>
+    <ModalSheet label={text.add} className="goal-dialog" onCancel={onClose}>
       <div className="goal-dialog-head">
         <h2>{text.add}</h2>
-        <IconButton icon="close" label={text.close} onClick={close} disabled={request.isPending} />
+        <IconButton icon="close" label={text.close} onClick={onClose} disabled={request.isPending} />
       </div>
       <GoalMaker org={org} kpis={kpis} numbers={numbers} request={request} />
     </ModalSheet>
