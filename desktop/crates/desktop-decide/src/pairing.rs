@@ -246,6 +246,20 @@ impl Pairing {
         })
     }
 
+    /// A request that ended, for the pictures of hosted captures: no key is held for `public`, and no node was asked.
+    #[cfg(feature = "capture-fixtures")]
+    #[must_use]
+    pub fn ended_for_captures(scope: KeyScope, public: PublicKey) -> Self {
+        Self {
+            scope,
+            public,
+            awaited: Awaited::AnyOrg,
+            stage: PairingStage::Ended,
+            approval: None,
+            listing: None,
+        }
+    }
+
     /// The code the person compares on the other device: the key's own, never one the node says.
     pub fn code(&self) -> String {
         self.public.pairing_code()

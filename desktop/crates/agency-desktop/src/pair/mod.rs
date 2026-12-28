@@ -32,6 +32,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 mod approval;
+#[cfg(feature = "capture-fixtures")]
+pub(crate) mod capture;
 mod ended;
 mod signers;
 pub(crate) mod starting;

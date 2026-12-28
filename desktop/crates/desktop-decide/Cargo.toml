@@ -13,6 +13,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
 
+[features]
+# The build of hosted captures only: a request that ended, made with no key and no node.
+capture-fixtures = []
+
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }
 

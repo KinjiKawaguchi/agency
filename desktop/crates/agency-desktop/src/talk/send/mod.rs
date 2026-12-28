@@ -2,6 +2,8 @@
 //! message once, posts the signed bytes, and says in the app's own words what became of it. The steps are the state
 //! machine's (`desktop-talk`'s `Sending`); this draws them and runs the two that wait, the key's answer and the node's,
 //! off the window's thread.
+#[cfg(feature = "capture-fixtures")]
+mod capture;
 mod drafts;
 mod ended;
 mod flow;

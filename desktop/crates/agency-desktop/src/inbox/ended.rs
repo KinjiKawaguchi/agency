@@ -53,7 +53,7 @@ impl InboxView {
     }
 
     /// The person pressed the ⓘ, which opens or closes the reason.
-    fn press_why(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn press_why(&mut self, cx: &mut Context<Self>) {
         self.opened.is_why_open = !self.opened.is_why_open;
         cx.notify();
     }
