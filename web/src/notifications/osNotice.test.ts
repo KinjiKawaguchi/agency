@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
+import { QueryClient } from '@tanstack/react-query'
+import { createApiClient } from '../api/client'
+import type { OrgChart } from '../api/clientApi'
+import { orgChartQuery } from '../api/lazyQueries/chart'
 import { installFakeNotification, setPageVisibility, type FakeNotifications } from '../test/fakeNotification'
 import { isOsNoticeOn } from './osChoice'
-import { navigationOf, shouldTellOs, showOsNotice } from './osNotice'
+import { navigationOf, readChartOf, shouldTellOs, showOsNotice } from './osNotice'
 
 describe('how a notice reaches the operating system', () => {
   let fake: FakeNotifications
@@ -29,10 +33,45 @@ describe('how a notice reaches the operating system', () => {
   })
 
   it('opens one request on the desk by its key, a team’s unit at the tab its page opens on, which has the blocked work, and every other target by its page', () => {
-    expect(navigationOf({ to: '/desk', item: 'acme:app:r-1' })).toEqual({ to: '/desk', search: { item: 'acme:app:r-1' } })
-    expect(navigationOf({ to: '/desk' })).toEqual({ to: '/desk' })
-    expect(navigationOf({ to: '/org', org: 'acme', unit: 'app' })).toEqual({ to: '/org/{-$org}/{-$unit}', params: { org: 'acme', unit: 'app' }, search: {} })
-    expect(navigationOf({ to: '/devices' })).toEqual({ to: '/devices' })
+    const unread = () => undefined
+    expect(navigationOf({ to: '/desk', item: 'acme:app:r-1' }, unread)).toEqual({ to: '/desk', search: { item: 'acme:app:r-1' } })
+    expect(navigationOf({ to: '/desk' }, unread)).toEqual({ to: '/desk' })
+    expect(navigationOf({ to: '/org', org: 'acme', unit: 'app' }, unread)).toEqual({ to: '/org/{-$org}/{-$unit}', params: { org: 'acme', unit: 'app' }, search: {} })
+    expect(navigationOf({ to: '/devices' }, unread)).toEqual({ to: '/devices' })
+    expect(navigationOf({ to: '/talk' }, unread)).toEqual({ to: '/talk' })
+  })
+
+  describe('a press on the notice of one participant who waits', () => {
+    const conversation = { org: 'acme', team: 'app', talkWith: 'lead' }
+    const target = { to: '/talk', conversation, member: { org: 'acme', id: 'app-lead' } } as const
+    const talk = { to: '/talk/$org/$team/$talkWith', params: conversation }
+    const chart = (...members: OrgChart['members']): OrgChart => ({ org: 'acme', label: 'Acme', version: 1, shape: 2, units: [], members })
+    const lead: OrgChart['members'][number] = { id: 'app-lead', label: 'App lead', kind: 'agent', unit: 'app', heads: [] }
+    /** A client that has read `read` as acme's chart, by the query the org page reads it with. */
+    const clientWith = (read: OrgChart) => {
+      const client = new QueryClient()
+      client.setQueryData(orgChartQuery(createApiClient(() => Promise.reject(new Error('not asked'))), 'acme').queryKey, read)
+      return client
+    }
+
+    it('opens their own page where the chart that was read has them', () => {
+      expect(navigationOf(target, readChartOf(clientWith(chart(lead))))).toEqual({ to: '/org/{-$org}/{-$unit}', params: { org: 'acme', unit: 'app' }, search: { person: 'app-lead' } })
+    })
+
+    it('opens their page for a member of no unit too', () => {
+      const { unit: _, ...atTop } = lead
+      expect(navigationOf(target, readChartOf(clientWith(chart(atTop))))).toEqual({ to: '/org/{-$org}/{-$unit}', params: { org: 'acme', unit: undefined }, search: { person: 'app-lead' } })
+    })
+
+    it('opens their conversation where the chart has no such member, and where the chart was not read', () => {
+      expect(navigationOf(target, readChartOf(clientWith(chart())))).toEqual(talk)
+      expect(navigationOf(target, readChartOf(new QueryClient()))).toEqual(talk)
+      expect(navigationOf({ to: '/talk', conversation }, readChartOf(clientWith(chart(lead))))).toEqual(talk)
+    })
+
+    it('opens the conversations where their team gives none and the chart was not read', () => {
+      expect(navigationOf({ to: '/talk', member: target.member }, readChartOf(new QueryClient()))).toEqual({ to: '/talk' })
+    })
   })
 
   it('says the notice in its own words under the app’s name, and opens its target when it is clicked', () => {

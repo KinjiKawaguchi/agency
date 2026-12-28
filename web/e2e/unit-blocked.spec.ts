@@ -28,6 +28,34 @@ for (const theme of ['light', 'dark'] as const) {
       await screenshot(page, { path: `${DIRECTORY}/unit-blocked-unread-${theme}-${viewport.name}.png`, animations: 'disabled' })
     })
 
+    test(`says in the unit's name line that a team is still being read, and moves nothing once it has answered, in ${theme} at ${viewport.name} width`, async ({ page, request }) => {
+      await resetNode(request, { chart: 'sample' })
+      let release = () => {}
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      // The team answers when the test lets it, with nothing blocked, so that no row comes under the tabs.
+      await page.route('**/api/orgs/acme/teams/app/view', async (route) => {
+        await held
+        const answer = await route.fetch()
+        const body = (await answer.json()) as { view: { work: Array<{ blocked?: unknown }> } }
+        await route.fulfill({ response: answer, json: { ...body, view: { ...body.view, work: body.view.work.map(({ blocked: _, ...item }) => item) } } })
+      })
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      await page.goto(`/org/acme/app?theme=${theme}`)
+      const reading = page.locator('.unit-head .unit-blocked-reading')
+      await expect(reading).toBeVisible()
+      const tabs = page.getByRole('navigation', { name: 'Pages of App' })
+      await expect(tabs).toBeVisible()
+      const before = (await tabs.boundingBox())!
+      expect(await pageScrollsSideways(page)).toBe(false)
+      expect(await stickingOut(page)).toEqual([])
+      await screenshot(page, { path: `${DIRECTORY}/unit-blocked-reading-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      release()
+      await expect(reading).toHaveCount(0)
+      expect((await tabs.boundingBox())!.y).toBeCloseTo(before.y, 0)
+    })
+
     test(`says how old a copied team is, in ${theme} at ${viewport.name} width`, async ({ page, request }) => {
       await resetNode(request, { chart: 'sample' })
       // The node serves its own copy of the team's view: the answer is the same, marked as a copy that could not be refreshed.

@@ -18,6 +18,7 @@ import '@/i18n/areas/unitPlugins'
 
 // Each is drawn only for some units or some viewers, and is fetched after the page.
 const UnitBlocked = lazy(() => import('./blocked/UnitBlocked'))
+const BlockedReading = lazy(() => import('./blocked/UnitBlocked').then((module) => ({ default: module.BlockedReading })))
 const UnitSettings = lazy(() => import('./settings/UnitSettings'))
 
 interface Props {
@@ -100,7 +101,8 @@ export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
   return (
     <div className="unit-page">
       <BackToUnits org={org} />
-      <UnitHead org={org} chart={chart} unit={shown} />
+      {/* The blocked work stands over the tab the page opens on, so that it is still being read is said there. */}
+      <UnitHead org={org} chart={chart} unit={shown} isOverBlocked={isReading || tab === first} />
       {isReading ? (
         // Which tabs the viewer may have is not known yet: the row comes whole, in the order of the mock, once it is, so that no tab is put in among the others later.
         <div className="unit-tabs unit-tabs-reading" aria-hidden="true">
@@ -150,14 +152,21 @@ export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
 }
 
 /** The name of the unit, where it is in the org, its settings for a viewer who has any, and the one who answers for it. */
-function UnitHead({ org, chart, unit }: { org: string; chart: OrgChart; unit: OrgChart['units'][number] }) {
+function UnitHead({ org, chart, unit, isOverBlocked }: { org: string; chart: OrgChart; unit: OrgChart['units'][number]; isOverBlocked: boolean }) {
   const { t } = useI18n()
   const head = unit.head === undefined ? undefined : chart.members.find((member) => member.id === unit.head)
   const above = treeOf(chart).pathOf(unit.id).slice(0, -1)
   return (
     <header className="unit-head">
       <div className="unit-title">
-        <h2>{unit.label}</h2>
+        <div className="unit-name-line">
+          <h2>{unit.label}</h2>
+          {isOverBlocked ? (
+            <Suspense fallback={null}>
+              <BlockedReading key={unit.id} chart={chart} unit={unit.id} />
+            </Suspense>
+          ) : null}
+        </div>
         <PlaceLine org={chart.label} way={above.map((one) => one.label)} name={unit.label} />
       </div>
       <Suspense fallback={null}>

@@ -41,8 +41,8 @@ const rowsOf = (place: Place, team: Team): BlockedRow[] =>
 
 /**
  * The work of a unit's teams (the unit's and those of the units under it) that cannot move, and what each team says of itself, from the team views the viewer reads (`orgs`,
- * each org's teams as the app reads them). A team that has not answered or that failed is said as that, and is not one with nothing blocked; a team of the unit that the viewer
- * has no read of is none of theirs.
+ * each org's teams as the app reads them). A team that has not answered or that failed is not one with nothing blocked: it stands as that in `teams`, and the page says so
+ * (in the unit's name line while it is read, over the blocked work when it failed). A team of the unit that the viewer has no read of is none of theirs.
  */
 export function blockedOf(teams: readonly UnitTeam[], orgs: readonly OrgStates[]): UnitBlocked {
   const asked = teams.flatMap((unit) => {
