@@ -530,12 +530,16 @@ pub struct TimelineAgents {
     pub unreadable: Vec<String>,
 }
 
-/// The requests people have put off (`holds`).
+/// What people keep of their requests: the ones they have put off (`holds`), and how far they have seen the replies
+/// to those they are in talk about (`request_talk`).
 pub trait HoldStore: Send + Sync {
     /// Every hold; the default when none is kept, and an error when the file is there and cannot be read or parsed, so
     /// that nothing writes over it.
     fn request_holds(&self) -> Result<crate::holds::RequestHolds>;
     fn save_request_holds(&self, holds: &crate::holds::RequestHolds) -> Result<()>;
+    /// Every record of what was seen; the default and an error as `request_holds` has them.
+    fn request_seen(&self) -> Result<crate::request_talk::RequestsSeen>;
+    fn save_request_seen(&self, seen: &crate::request_talk::RequestsSeen) -> Result<()>;
 }
 
 pub trait Store:

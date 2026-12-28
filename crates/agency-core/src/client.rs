@@ -222,6 +222,7 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
             person_parties: join.without_clashing(crate::views::unshared_persons(person_parties)),
             rule_requests: rule_request_ids(node, org, &place.id),
             held: BTreeMap::new(),
+            in_talk: BTreeMap::new(),
             view: crate::views::with_absent(view, join.absent),
             viewer,
             source: SnapshotSource::Local,
@@ -286,6 +287,7 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
         // Never from the team's node: a replica has no place for it, so a node's rule requests never cross nodes.
         rule_requests: Vec::new(),
         held: BTreeMap::new(),
+        in_talk: BTreeMap::new(),
         mine,
         view: crate::views::with_absent(view, join.absent),
         viewer,
