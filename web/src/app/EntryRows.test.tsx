@@ -168,9 +168,11 @@ describe('what waits under the entries of the main menu', () => {
     const list = { ...complete, agents: [{ ...first, label: 'Lead', teamLabel: 'App' }, { ...second, label: 'Lead', teamLabel: 'Web' }, ...rest] }
     const unreadCounts = Object.fromEntries(complete.agents.map((agent) => [agent.talkWith, 1]))
     renderApp({ path: '/org', node: talkNode({ conversationAnswers: { list }, unreadCounts }), enrolled: true })
-    const rows = within(await within(await menu()).findByRole('list', { name: /^Talk, / })).getAllByRole('link').map((link) => link.querySelector('.nav-row-name')?.textContent)
-    expect(rows.slice(0, 2)).toEqual(['Lead · App', 'Lead · Web'])
-    expect(rows.slice(2).every((name) => name !== undefined && !name?.includes('·'))).toBe(true)
+    const rows = within(await within(await menu()).findByRole('list', { name: /^Talk, / })).getAllByRole('link')
+    expect(rows.slice(0, 2).map((row) => row.querySelector('.nav-row-name')?.textContent)).toEqual(['Lead App', 'Lead Web'])
+    expect(rows.slice(0, 2).map((row) => row.querySelector('.nav-row-name small')?.textContent)).toEqual(['App', 'Web'])
+    expect(rows.length).toBeGreaterThan(2)
+    expect(rows.slice(2).filter((row) => row.querySelector('small') !== null)).toEqual([])
   })
 })
 

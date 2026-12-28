@@ -22,7 +22,7 @@ describe('the agents of an account that belongs to more than one org', () => {
   it('lists the agents of every org by default, each row saying whose team it is', async () => {
     const { node, client } = twoOrgs()
     renderApp({ path: '/talk', node, client, enrolled: true })
-    expect(await rowNames()).toEqual(['Lead', 'SWE 1', 'Designer', 'Scout'])
+    expect(await rowNames()).toEqual(['Lead', 'SWE 1', 'Scout', 'Designer'])
     const scout = (await screen.findByRole('link', { name: 'Open the conversation with Scout' })).closest('li') as HTMLElement
     expect(within(scout).getByText('Team Lab / Research')).toBeInTheDocument()
   })
@@ -40,7 +40,7 @@ describe('the agents of an account that belongs to more than one org', () => {
     renderApp({ path: '/talk', node, client, enrolled: true })
     expect(await rowNames()).toEqual(['Scout'])
     await user.click(await screen.findByRole('button', { name: 'Remove the organization filter Lab' }))
-    expect(await rowNames()).toEqual(['Lead', 'SWE 1', 'Designer', 'Scout'])
+    expect(await rowNames()).toEqual(['Lead', 'SWE 1', 'Scout', 'Designer'])
   })
 
   it('keeps its choice for this screen alone: a choice made on another screen does not narrow it, and one made here narrows no other', async () => {
@@ -60,6 +60,6 @@ describe('the agents of an account that belongs to more than one org', () => {
     window.localStorage.setItem(talkKey!.replace(/talk$/, 'members'), '["lab"]')
     window.localStorage.removeItem(talkKey!)
     renderApp({ path: '/talk', node, client, enrolled: true })
-    expect(await rowNames()).toEqual(['Lead', 'SWE 1', 'Designer', 'Scout'])
+    expect(await rowNames()).toEqual(['Lead', 'SWE 1', 'Scout', 'Designer'])
   })
 })

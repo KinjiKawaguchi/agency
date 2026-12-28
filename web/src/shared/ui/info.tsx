@@ -1,5 +1,5 @@
 import * as React from "react"
-import { cn } from "cn"
+import { cn } from "./plain-cn"
 import { Icon } from "@/icons/Icon"
 
 /** How long the pointer rests on the mark before it opens, and how long it may be away before it closes, in ms. */

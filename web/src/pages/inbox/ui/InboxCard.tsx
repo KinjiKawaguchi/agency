@@ -5,11 +5,11 @@ import { describeChange } from '@/rootchange/describe'
 import { useHeldNames } from '@/rootchange/useHeldNames'
 import { printable } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
+import { WhoFace, WhoName } from '@/entities/participant'
 import { hitOf, type Hit } from './conditions'
 import type { RequestEntry, SignEntry } from './entries'
 import { deciderOf, placeOf } from './entries'
 import { Marked } from './Marked'
-import { WhoFace, WhoName } from './Participant'
 import { ViaMark } from './ViaMark'
 
 interface RequestCardProps {

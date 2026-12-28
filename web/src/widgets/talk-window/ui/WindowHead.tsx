@@ -3,6 +3,7 @@ import type { ShownAgent } from '@/api/conversationAnswers'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
 import { Face } from '@/people/Face'
+import { PlainButton } from '@/shared/ui/plain-button'
 import type { Dragging } from '../model/useDragging'
 import { UnreadCount } from './UnreadCount'
 import '@/i18n/areas/talkWindow'
@@ -34,14 +35,14 @@ function Who({ agent, isMinimized, onChoose, onRestore }: Pick<HeadProps, 'agent
   return (
     <>
       {agent === undefined ? null : <Face label={agent.label} kind="agent" size="sm" />}
-      <button type="button" className="tw-who" title={isMinimized ? t.icons.words.open : words.choose} aria-expanded={isMinimized ? false : undefined} onClick={isMinimized ? onRestore : onChoose}>
+      <PlainButton look="bare" className="tw-who" title={isMinimized ? t.icons.words.open : words.choose} aria-expanded={isMinimized ? false : undefined} onClick={isMinimized ? onRestore : onChoose}>
         <b>
           {agent === undefined ? words.name : agent.label}
           {isMinimized ? null : <Icon name="open" />}
           {isMinimized ? <UnreadCount agent={agent} /> : null}
         </b>{' '}
         {agent === undefined ? null : <span>{t.talk.team(agent.teamLabel)}</span>}
-      </button>
+      </PlainButton>
     </>
   )
 }

@@ -68,6 +68,23 @@ describe('the window on a page', () => {
     expect(within(window).queryByRole('link', { name: 'See in the org' })).not.toBeInTheDocument()
   })
 
+  it('offers the agents by their team’s name and does not ask for the org’s chart, which is the page’s to read', async () => {
+    keep({ ...FIRST, presence: 'open' })
+    const { node, client, calls } = watched({ chart: 'sample' })
+    renderApp({ path: '/desk', node, client, enrolled: true })
+    const lead = await within(await frame()).findByRole('button', { name: 'Open the conversation with Lead' })
+    expect(within(lead).getByText('Team App')).toBeInTheDocument()
+    expect(calls.filter((call) => call.endsWith('/chart'))).toEqual([])
+  })
+
+  it('does not ask for the org’s chart for the open conversation either, nor does the menu', async () => {
+    keep(OPEN_LEAD)
+    const { node, client, calls } = watched({ chart: 'sample' })
+    renderApp({ path: '/desk', node, client, enrolled: true })
+    expect(await within(await frame()).findByRole('list', { name: 'Conversation with Lead' })).toBeInTheDocument()
+    expect(calls.filter((call) => call.endsWith('/chart'))).toEqual([])
+  })
+
   it('opens the choice from the other party’s name, and goes back to the conversation from there', async () => {
     const user = userEvent.setup()
     keep(OPEN_LEAD)
@@ -662,7 +679,7 @@ describe('on a phone', () => {
     expect(kept().layout).toBe('docked')
     fireEvent.click(document.querySelector('.tw-scrim') as HTMLElement)
     expect(await screen.findByRole('region', { name: 'Talk' })).toHaveClass('is-minimized')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Talk' })).not.toBeInTheDocument()
     expect(document.querySelector('.tw-pill')).toBeNull()
   })
 
@@ -685,7 +702,7 @@ describe('on a phone', () => {
     renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
     await screen.findByRole('dialog', { name: 'Talk' })
     await user.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Talk' })).not.toBeInTheDocument())
     expect(kept().presence).toBe('closed')
   })
 })
@@ -699,7 +716,7 @@ describe('its words', () => {
     for (const name of ['横に固定', '小さくする', '閉じる']) expect(await within(window).findByRole('button', { name })).toBeInTheDocument()
     await user.click(within(window).getByRole('button', { name: '横に固定' }))
     expect(within(window).getByRole('button', { name: '浮かせる' })).toBeInTheDocument()
-    await user.click(within(window).getByRole('button', { name: /^Lead/ }))
+    await user.click(within(window).getByRole('button', { name: /^Lead チーム/ }))
     expect(within(window).getByRole('heading', { name: 'チャットを選ぶ' })).toBeInTheDocument()
     await user.click(within(window).getByRole('button', { name: '閉じる' }))
     expect(await screen.findByRole('button', { name: 'チャット' })).toBeInTheDocument()

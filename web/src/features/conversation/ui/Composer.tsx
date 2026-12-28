@@ -11,11 +11,13 @@ import { isMessageIn, messageKey } from '@/outbox/entry'
 import { useOutbox } from '@/outbox/OutboxProvider'
 import { isSendKey, sendKeyOf } from '@/shared/sendKey'
 import { useToast } from '@/shared/Toasts'
+import { Info } from '@/shared/ui/info'
+import { Textarea } from '@/shared/ui/textarea'
 import { CannotSignNote } from './CannotSignNote'
 import { onWriteAgain } from '../model/writeAgain'
 import FieldMic from '@/entities/voice-field'
 import { stopListening, useSpokenCursor } from '@/shared/voice'
-import './conversation.css'
+import './dock.css'
 import '@/i18n/areas/talk'
 
 interface Props {
@@ -137,7 +139,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
         </p>
       )}
       <div className="talk-composer-row">
-        <textarea
+        <Textarea
           ref={field}
           className="talk-field"
           aria-label={words.field(label)}
@@ -163,10 +165,17 @@ export function Composer({ org, team, talkWith, label }: Props) {
         />
         <IconButton icon="send" type="submit" className="talk-send" label={isSigning ? words.sending : words.sendWith(sendKeyOf())} disabled={!canSend} aria-busy={isSigning} />
       </div>
-      <div className="talk-composer-row talk-composer-note" id="talk-composer-note">
+      <div className="talk-composer-note" id="talk-composer-note">
         {used < COUNT_FROM ? null : <span className={`muted talk-count${problem === 'tooLong' ? ' is-over' : ''}`}>{words.count(fmt.integer(used), fmt.integer(MAX_MESSAGE_CHARACTERS))}</span>}
         {problem === 'tooLong' ? <span className="talk-problem" role="alert">{words.tooLong(fmt.integer(MAX_MESSAGE_CHARACTERS))}</span> : null}
-        {problem === 'hidden' ? <span className="talk-problem" role="alert">{words.hidden}</span> : null}
+        {problem === 'hidden' ? (
+          <span className="talk-problem" role="alert">
+            {words.hiddenLead}{' '}
+            <Info label={t.talk.more(words.hiddenLead)} isTrouble>
+              {words.hidden}
+            </Info>
+          </span>
+        ) : null}
       </div>
       <DraftStorageProvider value={draftStorage}>
         <DraftStorageNote hasText={text !== ''} />
