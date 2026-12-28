@@ -85,7 +85,8 @@ function HeldRead({ org, chart, member, via, names, unreadViews }: { org: string
   const count = held.groups.reduce((sum, group) => sum + group.tasks.length, 0)
   return (
     <>
-      <Head count={count} isAwaited={false} />
+      {/* With a team unread the number would count only the others and read as the whole. */}
+      <Head count={unread.length === 0 ? count : undefined} isAwaited={false} />
       {held.groups.length === 0 && unread.length === 0 ? <Nothing icon="tasks">{text.empty}</Nothing> : null}
       {held.groups.map((group) => (
         <div key={group.project === undefined ? 'no-project' : group.project.key} className="person-held-group">
