@@ -1,4 +1,4 @@
-// What the members screen decides about a waiting claim, apart from drawing it.
+// What the pages of the members and of the approvals decide about a waiting claim, apart from drawing it.
 import type { WaitingClaim } from '@/api/calls/seatClaims'
 import type { RootChangeRef } from '@/api/clientApi'
 import { ApiError } from '@/api/errors'

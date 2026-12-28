@@ -16,7 +16,7 @@ interface OrgPagesProps {
   children: ReactNode
 }
 
-/** One page of the organization: its people, the history of its definition, its plugins or its recovery key. */
+/** One page of the organization: its people, those who wait to join, the history of its definition, its plugins or its recovery key. */
 export function OrgPages({ page, org, children }: OrgPagesProps) {
   const { t } = useI18n()
   const { pages, marks, open, context } = useOrgPages(page, org)

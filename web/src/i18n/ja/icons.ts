@@ -47,6 +47,12 @@ export const icons: Messages['icons'] = {
     leave: 'サインアウト',
     code: '開発者',
     latency: 'レイテンシ',
+    'person-add': '招待',
+    'person-check': '参加承認',
+    joined: '参加済み',
+    mail: 'メール未設定',
+    'not-joined': '未参加',
+    outside: '外部',
   },
   states: { working: '作業中', idle: '待機中', away: '起動していません' },
 }

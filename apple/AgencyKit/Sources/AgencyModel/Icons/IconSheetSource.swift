@@ -2,7 +2,7 @@
 enum IconSheetSource {
     static let svg = ##"""
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Icon set, 46 symbols. 24 x 24 grid, line 1.5, round ends, one soft fill (13%) on the main shape.
+<!-- Icon set, 52 symbols. 24 x 24 grid, line 1.5, round ends, one soft fill (13%) on the main shape.
      Use: <svg width="20" height="20"><use href="icons.svg#i-search"/></svg>; colour comes from currentColor. -->
 <svg xmlns="http://www.w3.org/2000/svg">
   <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -192,6 +192,30 @@ enum IconSheetSource {
   <symbol id="i-latency" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <title>レイテンシ</title><desc>Latency: a pulse between angle brackets, for the times that were measured</desc>
     <path d="M6.5 5.5L2 12l4.5 6.5M17.5 5.5L22 12l-4.5 6.5"/><path d="M7.5 12.5h2l1.7-5 2.3 9 1.5-4h1.5"/>
+  </symbol>
+  <symbol id="i-person-add" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>招待</title><desc>Invite: a person to be let in</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="10" cy="8.3" r="3.5"/><path d="M3.5 19.5c0-3.4 2.9-5.6 6.5-5.6 1.2 0 2.3.2 3.2.7M18 14v6M15 17h6"/>
+  </symbol>
+  <symbol id="i-person-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>参加承認</title><desc>Join approval: a person who waits to be let in</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="10" cy="8.3" r="3.5"/><path d="M3.5 19.5c0-3.4 2.9-5.6 6.5-5.6 1.2 0 2.3.2 3.2.7M14.5 17.3l2.2 2.2 4.3-4.5"/>
+  </symbol>
+  <symbol id="i-joined" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>参加済み</title><desc>Joined: a member of the org</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="12" cy="12" r="8.5"/><path d="M8.3 12.3l2.5 2.5 5-5.3"/>
+  </symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>メール未設定</title><desc>Email not set: a member who cannot sign in yet</desc>
+    <rect fill="currentColor" fill-opacity="0.13" x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 6 7.5-6"/>
+  </symbol>
+  <symbol id="i-not-joined" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>未参加</title><desc>Not joined: a place that no one has taken</desc>
+    <path d="M20.2 14.2A8.5 8.5 0 0 1 14.2 20.2M9.8 20.2A8.5 8.5 0 0 1 3.8 14.2M3.8 9.8A8.5 8.5 0 0 1 9.8 3.8M14.2 3.8A8.5 8.5 0 0 1 20.2 9.8"/>
+  </symbol>
+  <symbol id="i-outside" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>外部</title><desc>Outside: someone the org asks who is not in it</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M18.5 13v4.5a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2H11"/><path d="M14.5 4.5h5v5M19.5 4.5l-8 8"/>
   </symbol>
 </svg>
 """##

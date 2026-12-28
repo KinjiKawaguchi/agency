@@ -45,6 +45,12 @@ export const icons = {
     leave: 'Sign out',
     code: 'Developer',
     latency: 'Latency',
+    'person-add': 'Invite',
+    'person-check': 'Join approvals',
+    joined: 'Joined',
+    mail: 'Email not set',
+    'not-joined': 'Not joined',
+    outside: 'Outside',
   },
   states: { working: 'Working', idle: 'Idle', away: 'Not running' },
 } as const

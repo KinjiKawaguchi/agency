@@ -2,7 +2,9 @@ import { Link } from '@tanstack/react-router'
 import { useStanding } from '@/guest/useStanding'
 import { useI18n } from '@/i18n'
 import { useOfferOfEach, type MenuPage, type PageRow, type RowContext, type RowMarkOf } from '@/widgets/page-rows'
-import { ROWS } from './rows'
+import { useReadPeopleWhenGone } from './approvals/useClaimAnswers'
+import { useWaitingClaims } from './approvals/useWaitingClaims'
+import { ROWS, rowOf } from './rows'
 import { useMissingKey } from './rows/recoveryKey'
 import '@/i18n/areas/orgPages'
 
@@ -22,9 +24,14 @@ export function useOrgPages(selected: unknown, org?: string): OrgPagesNow {
   const context: RowContext = { isMember: useStanding().status === 'member', org }
   const offers = useOfferOfEach(ROWS, context)
   const missingKey = useMissingKey()
-  const asked = ROWS.findIndex((row) => row.id === selected)
-  const offer = offers[asked]
-  const open = offer === 'yes' ? (ROWS[asked] as PageRow) : offer === 'loading' ? 'loading' : 'chart'
+  const claims = useWaitingClaims()
+  useReadPeopleWhenGone(claims.status === 'read' ? claims.claims : undefined)
+  const offerOf = (row: PageRow) => offers[ROWS.indexOf(row)]
+  const asked = rowOf(selected, (row) => offerOf(row) !== 'no')
+  const offer = asked === undefined ? 'no' : offerOf(asked)
+  const open = asked !== undefined && offer === 'yes' ? asked : offer === 'loading' ? 'loading' : 'chart'
+  const count = claims.status === 'read' ? claims.claims.length : 0
+  const waiting: RowMarkOf | undefined = count === 0 ? undefined : { id: 'approvals', count, label: t.orgPages.waiting(count) }
   const chart: MenuPage = {
     id: 'chart',
     icon: 'org',
@@ -39,5 +46,5 @@ export function useOrgPages(selected: unknown, org?: string): OrgPagesNow {
     link: <Link to="/org/{-$org}/{-$unit}" params={{ org: undefined, unit: undefined }} search={{ page: row.id }} activeOptions={{ exact: true }} />,
     isOpen: row === open,
   }))
-  return { pages: [chart, ...rows], marks: missingKey === undefined ? [] : [missingKey], open, context }
+  return { pages: [chart, ...rows], marks: [waiting, missingKey].filter((mark) => mark !== undefined), open, context }
 }
