@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { enrolBrowser, pageScrollsSideways, resetNode } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode, screenshot } from './helpers'
 
 // The org screen's tree of units: the layout that jsdom cannot see. A branch 14 levels deep, then the shallower rows after it, and enough rows after those to scroll the deep branch up under the stack.
 
@@ -214,4 +214,41 @@ test('where the row has no room the names above are cut and the marks between th
   const { cut, marks } = await placeLine(page)
   expect(cut).toContain('A unit with a rather long name a')
   expect(marks).toBe(1)
+})
+
+test.describe('the settings of a unit', () => {
+  // The script of the gear is held by its address, which a service worker would answer for.
+  test.use({ serviceWorkers: 'block' })
+
+  test('come beside the unit’s name without moving a tab, at 390 px', async ({ page, request }) => {
+    await resetNode(request, { chart: 'sample' })
+    // The owner, on a node that takes a change of who writes to a team's agents: the viewer who has a gear.
+    await page.route('**/api/about', async (route) => {
+      const about = (await (await route.fetch()).json()) as { capabilities: string[] }
+      await route.fulfill({ json: { ...about, capabilities: [...about.capabilities, 'talkCustodyChanges'] } })
+    })
+    await page.route('**/api/me', async (route) => {
+      const me = (await (await route.fetch()).json()) as { orgs: Array<{ id: string }> }
+      await route.fulfill({ json: { ...me, orgs: me.orgs.map((org) => (org.id === 'acme' ? { ...org, isRoot: true } : org)) } })
+    })
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route(/\/assets\/UnitSettings-[^/]*\.js$/, async (route) => {
+      await held
+      await route.continue()
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/org/acme/app')
+    const tabs = page.getByRole('navigation', { name: 'Pages of App' })
+    await expect(tabs).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const before = (await tabs.boundingBox())!
+    release()
+    await expect(page.getByRole('button', { name: 'Settings of App' })).toBeVisible()
+    expect((await tabs.boundingBox())!.y).toBeCloseTo(before.y, 0)
+    expect(await pageScrollsSideways(page)).toBe(false)
+    await screenshot(page, { path: 'e2e-screenshots/unit-settings-gear-phone.png', animations: 'disabled' })
+  })
 })

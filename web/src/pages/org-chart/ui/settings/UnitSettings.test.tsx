@@ -39,10 +39,11 @@ function show(options: { unit?: string; custody?: Custody[]; root?: boolean; cap
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const chart = chartWith(options.custody)
+  const gearSlot = document.body.appendChild(document.createElement('span'))
   render(<I18nProvider initial={options.locale ?? 'en'}><ApiProvider client={api}><QueryClientProvider client={client}><Suspense fallback="Reading">
-    <UnitSettings org="acme" chart={chart} unit={options.unit ?? 'app'} />
+    <UnitSettings org="acme" chart={chart} unit={options.unit ?? 'app'} gearSlot={gearSlot} />
   </Suspense></QueryClientProvider></ApiProvider></I18nProvider>)
-  return { writes, client, signed: async () => { rootChanges = undefined; await client.invalidateQueries({ queryKey: ['me'] }) } }
+  return { writes, client, gearSlot, signed: async () => { rootChanges = undefined; await client.invalidateQueries({ queryKey: ['me'] }) } }
 }
 
 /** Opens the settings by the gear, which has the unit's name. */
@@ -134,11 +135,12 @@ describe('who may write to a team’s agents, in the settings of its unit', () =
     ['a viewer who is not the owner on the root’s node', { root: false }],
     ['a node that does not take the change', { capability: false }],
     ['a unit with no team', { unit: 'dev' }],
-  ])('shows nothing to %s', async (_, options) => {
-    show({ custody: ['hardware'], ...options })
+  ])('shows nothing to %s, and gives the gear’s place back', async (_, options) => {
+    const { gearSlot } = show({ custody: ['hardware'], ...options })
     await waitFor(() => expect(screen.queryByText('Reading')).toBeNull())
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByRole('region', { name: 'Who may write to its agents' })).toBeNull()
+    expect(gearSlot.querySelector('.unit-gear-none')).not.toBeNull()
   })
 })

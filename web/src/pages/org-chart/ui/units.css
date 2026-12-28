@@ -24,6 +24,10 @@
 .unit-head h2 { margin: 0; font-size: var(--text-heading); overflow-wrap: anywhere; }
 .unit-name-line { display: flex; align-items: center; gap: var(--space-8); }
 .unit-name-line h2 { min-width: 0; }
+/* The gear's place beside the name, held before the gear's own script is here so that nothing moves when it comes. It takes no height: the button is taller than the name's line. */
+.unit-gear { display: flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 0; }
+.unit-gear:has(> .unit-gear-none) { display: none; }
+@media (max-width: 719px) { .unit-gear { width: 44px; } }
 .unit-answers { display: flex; align-items: center; gap: var(--space-8); min-width: 0; margin: 0; font-size: var(--text-body); }
 .unit-seat-where { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); }
 .unit-seat-where a { text-decoration: underline; text-underline-offset: 3px; }

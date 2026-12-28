@@ -156,11 +156,13 @@ function UnitHead({ org, chart, unit, isOverBlocked }: { org: string; chart: Org
   const { t } = useI18n()
   const head = unit.head === undefined ? undefined : chart.members.find((member) => member.id === unit.head)
   const above = treeOf(chart).pathOf(unit.id).slice(0, -1)
+  const [gearSlot, setGearSlot] = useState<HTMLElement | null>(null)
   return (
     <header className="unit-head">
       <div className="unit-title">
         <div className="unit-name-line">
           <h2>{unit.label}</h2>
+          {unit.team === undefined ? null : <span className="unit-gear" ref={setGearSlot} />}
           {isOverBlocked ? (
             <Suspense fallback={null}>
               <BlockedReading key={unit.id} chart={chart} unit={unit.id} />
@@ -170,7 +172,7 @@ function UnitHead({ org, chart, unit, isOverBlocked }: { org: string; chart: Org
         <PlaceLine org={chart.label} way={above.map((one) => one.label)} name={unit.label} />
       </div>
       <Suspense fallback={null}>
-        <UnitSettings key={unit.id} org={org} chart={chart} unit={unit.id} />
+        <UnitSettings key={unit.id} org={org} chart={chart} unit={unit.id} gearSlot={gearSlot} />
       </Suspense>
       {head === undefined ? null : (
         <div className="unit-answers" role="group" aria-label={t.orgUnits.page.head(head.label)}>
