@@ -16,8 +16,8 @@ private func step(
 
 private func done(_ id: String) -> TimelineStep { step(id, .done, spans: [StepSpan(state: .doing, from: at(0), to: at(5))]) }
 
-private func plan(_ steps: [TimelineStep], runs: [BackgroundRun] = [], requests: [StepRequest] = []) -> ShownPlan {
-    ShownPlan(AgentTimeline(name: "builder", steps: steps, runs: runs, requests: requests), generatedAt: now)
+private func plan(_ steps: [TimelineStep], runs: [BackgroundRun] = [], requests: [StepRequest] = [], since: Int = -60) -> ShownPlan {
+    ShownPlan(AgentTimeline(name: "builder", steps: steps, runs: runs, requests: requests), generatedAt: now, since: at(since))!
 }
 
 private func stepsOf(_ rows: [ShownRow]) -> [ShownStep] {
@@ -76,7 +76,25 @@ struct ShownPlanTests {
     @Test("a step that has not begun has no time")
     func todo() throws {
         let one = try #require(stepsOf(plan([step("a", .todo)]).rows).first)
-        #expect(one.duration == nil && one.begunAt == nil)
+        #expect(one.duration == nil && one.begunAt == nil && !one.mayHaveBegunEarlier)
+    }
+
+    @Test("a first time that is not later than what the answer reaches back to may not be where the step began", arguments: [(40, true), (50, true), (51, false)])
+    func reach(from: Int, earlier: Bool) throws {
+        let one = try #require(stepsOf(plan([step("a", .doing, spans: [StepSpan(state: .doing, from: at(from))])], since: 50).rows).first)
+        #expect(one.mayHaveBegunEarlier == earlier)
+    }
+
+    @Test("a step says whether a text of it was left out")
+    func withheld() {
+        let kept = TimelineStep(id: "a", state: .todo, isWithheld: true, changedAt: at(1))
+        #expect(stepsOf(plan([kept, step("b", .todo)]).rows).map(\.isWithheld) == [true, false])
+    }
+
+    @Test("an agent that cannot be read has no plan, not an empty one")
+    func unreadable() {
+        #expect(ShownPlan(AgentTimeline(name: "builder", isUnreadable: true), generatedAt: now, since: at(0)) == nil)
+        #expect(ShownPlan(AgentTimeline(name: "builder"), generatedAt: now, since: at(0))?.rows == [])
     }
 }
 

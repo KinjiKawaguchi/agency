@@ -13,7 +13,7 @@ public enum ShownKind: Equatable, Sendable {
 
 public struct ShownRun: Equatable, Sendable, Identifiable {
     public let id: String
-    /// `nil` when it was withheld.
+    /// `nil` when the answer gives none, which does not say that one was withheld.
     public let text: String?
     public let isRunning: Bool
     /// How long it ran, or has run.
@@ -23,13 +23,17 @@ public struct ShownRun: Equatable, Sendable, Identifiable {
 public struct ShownStep: Equatable, Sendable, Identifiable {
     public let id: String
     public let kind: ShownKind
-    /// `nil` when it was withheld.
+    /// `nil` when the answer gives none; `isWithheld` says whether the node left a text of this step out.
     public let title: String?
     public let line: String?
-    /// When it began and, once over, when it ended; `nil` for a step that has not begun.
+    public let isWithheld: Bool
+    /// The first time the answer holds of it and, once over, the last; `nil` for a step with none.
     public let begunAt: Instant?
     public let endedAt: Instant?
-    /// How long it took or has taken; a step made of steps has one only once it is over.
+    /// The answer holds what ended from its `since` on: a step whose first time is not later than that may have begun before `begunAt`. A time that
+    /// ended before `since` and was followed by one after it cannot be told at all, so neither `begunAt` nor `duration` is all a step ever took.
+    public let mayHaveBegunEarlier: Bool
+    /// How long it took or has taken from `begunAt`; a step made of steps has one only once it is over.
     public let duration: TimeInterval?
     /// How long it has waited, been paused or not changed.
     public let held: TimeInterval?
@@ -63,12 +67,15 @@ public struct ShownPlan: Equatable, Sendable {
     /// The runs that belong to no step on this screen.
     public let runs: [ShownRun]
 
-    /// The plan of `agent` as the answer of `generatedAt` has it.
-    public init(_ agent: AgentTimeline, generatedAt: Instant) {
+    /// The plan of `agent` as the answer of `generatedAt` has it, which holds what ended from `since` on. `nil` for an agent that cannot be read,
+    /// which is not an agent with no plan.
+    public init?(_ agent: AgentTimeline, generatedAt: Instant, since: Instant) {
+        guard !agent.isUnreadable else { return nil }
         let ids = Set(Self.ids(of: agent.steps))
         func isOfAStep(_ run: BackgroundRun) -> Bool { run.step.map { ids.contains($0) } ?? false }
         let builder = Builder(
             now: generatedAt.date,
+            since: since.date,
             runs: Dictionary(grouping: agent.runs.filter(isOfAStep), by: { $0.step }),
             requests: Dictionary(grouping: agent.requests, by: \.step))
         rows = builder.rows(agent.steps)
@@ -102,6 +109,7 @@ public struct ShownPlan: Equatable, Sendable {
         private static let foldAllDoneFrom = 6
 
         let now: Date
+        let since: Date
         let runs: [String?: [BackgroundRun]]
         let requests: [String: [StepRequest]]
 
@@ -122,7 +130,8 @@ public struct ShownPlan: Equatable, Sendable {
             let isTimed = step.steps.isEmpty || kind.isOver
             return ShownStep(
                 id: step.id, kind: kind, title: step.title, line: kind == .unchanged || !step.steps.isEmpty ? nil : step.line,
-                begunAt: begunAt, endedAt: endedAt, duration: isTimed ? begunAt.map { elapsed($0, to: endedAt?.date ?? now) } : nil,
+                isWithheld: step.isWithheld, begunAt: begunAt, endedAt: endedAt, mayHaveBegunEarlier: begunAt.map { $0.date <= since } ?? false,
+                duration: isTimed ? begunAt.map { elapsed($0, to: endedAt?.date ?? now) } : nil,
                 held: heldSince(step, kind: kind).map { elapsed($0, to: now) }, runs: (runs[step.id] ?? []).map(run),
                 requests: (requests[step.id] ?? []).map(\.id), steps: rows(step.steps))
         }

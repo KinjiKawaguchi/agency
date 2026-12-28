@@ -165,7 +165,7 @@ public struct StepSpan: Decodable, Equatable, Sendable {
 /// Something that ran, or runs, in the agent's background.
 public struct BackgroundRun: Decodable, Equatable, Sendable {
     public let id: String
-    /// `nil` when it was withheld.
+    /// `nil` when the node gave none. The answer does not say whether one was withheld.
     @ShownIfPresent public private(set) var text: String?
     /// The id of the step it was started under, when it was under one.
     public let step: String?
