@@ -6,6 +6,9 @@ import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
 import { writeFailureText } from '@/api/writeFailure'
 import { useI18n } from '@/i18n'
+import { Button } from '@/shared/ui/button'
+import { Input } from '@/shared/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select'
 import { durationSeconds } from '@/trends/durationText'
 import { formatKpiValue } from './format'
 import { isCalendarDay, valueProblem, valueUnit } from './targetForm'
@@ -78,26 +81,26 @@ function TargetForm({ org, unit, mode, onClose, onComplete }: Props) {
       {'kpi' in mode ? <p className="target-sheet-kpi">{mode.kpi.label}</p> : (
         <>
           <label htmlFor={ids.kpi}>{t.unitTargetEditor.kpiInput}</label>
-          <select id={ids.kpi} value={kpiId} disabled={isLocked} onChange={(event) => setKpiId(event.target.value)}>
-            {mode.choices.map((one) => <option key={one.id} value={one.id}>{one.label}</option>)}
-          </select>
+          <NativeSelect id={ids.kpi} value={kpiId} disabled={isLocked} onChange={(event) => setKpiId(event.target.value)}>
+            {mode.choices.map((one) => <NativeSelectOption key={one.id} value={one.id}>{one.label}</NativeSelectOption>)}
+          </NativeSelect>
         </>
       )}
       <label htmlFor={ids.value}>{t.unitTargetEditor.valueInput}</label>
       <div className="target-sheet-value">
-        <input id={ids.value} inputMode={isDuration ? 'text' : 'decimal'} autoComplete="off" value={value} disabled={isLocked} aria-invalid={problem !== undefined} aria-describedby={problem === undefined ? undefined : ids.hint}
+        <Input id={ids.value} inputMode={isDuration ? 'text' : 'decimal'} autoComplete="off" value={value} disabled={isLocked} aria-invalid={problem !== undefined} aria-describedby={problem === undefined ? undefined : ids.hint}
           onChange={(event) => setValue(event.target.value)} />
         {unitText === undefined ? null : <span id={ids.unit} className="muted">{unitText}</span>}
       </div>
       {problem === undefined ? null : <p id={ids.hint} className="target-sheet-error">{problem === 'trailingZero' ? t.unitTargetEditor.valueTrailingZero : problem === 'duration' ? t.unitTargetEditor.valueDuration : t.unitTargetEditor.valueForm}</p>}
       <label htmlFor={ids.day}>{t.unitTargetEditor.dayInput}</label>
-      <input id={ids.day} type="date" value={day} disabled={isLocked} aria-invalid={isDayTouched && !isCalendarDay(day)} onChange={(event) => { setDay(event.target.value); setIsDayTouched(true) }} />
+      <Input id={ids.day} type="date" value={day} disabled={isLocked} aria-invalid={isDayTouched && !isCalendarDay(day)} onChange={(event) => { setDay(event.target.value); setIsDayTouched(true) }} />
       {isDayTouched && !isCalendarDay(day) ? <p className="target-sheet-error">{t.unitTargetEditor.dayInvalid}</p> : null}
       <Failure error={mutation.error} />
       <div className="target-sheet-buttons">
-        <button className="btn primary" disabled={isLocked || draft === undefined || !isChanged}>{t.unitTargetEditor.requestChange}</button>
-        <button type="button" className="btn" onClick={onClose} disabled={mutation.isPending}>{t.unitTargetEditor.cancelChange}</button>
-        {'kpi' in mode ? <button type="button" className="btn quiet" disabled={isLocked} onClick={() => send({ kind: 'clear', input: { kpi: mode.kpi.id } })}>{t.unitTargetEditor.removeTarget}</button> : null}
+        <Button type="submit" size="lg" disabled={isLocked || draft === undefined || !isChanged}>{t.unitTargetEditor.requestChange}</Button>
+        <Button variant="outline" size="lg" onClick={onClose} disabled={mutation.isPending}>{t.unitTargetEditor.cancelChange}</Button>
+        {'kpi' in mode ? <Button variant="ghost" size="lg" disabled={isLocked} onClick={() => send({ kind: 'clear', input: { kpi: mode.kpi.id } })}>{t.unitTargetEditor.removeTarget}</Button> : null}
       </div>
     </form>
   )
