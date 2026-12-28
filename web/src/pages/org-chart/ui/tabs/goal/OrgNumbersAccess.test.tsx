@@ -51,7 +51,10 @@ describe('a viewer the node refuses the org’s numbers', () => {
     await act(() => vi.advanceTimersByTimeAsync(1000))
     const reads = outcomesReads()
     expect(reads).toBeGreaterThan(0)
+    // The menu may read the same numbers, so a page that mounts after the refusal is answered asks once more; after that nothing asks again.
+    expect(reads).toBeLessThanOrEqual(2)
     await act(() => vi.advanceTimersByTimeAsync(90_000))
+    expect(outcomesReads()).toBe(reads)
     await act(async () => { await currentQueryClient().refetchQueries({ queryKey: ['outcomes'] }) })
     watch.disconnect()
     expect(numbers()).not.toBeInTheDocument()
