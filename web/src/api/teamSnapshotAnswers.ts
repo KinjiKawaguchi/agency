@@ -1,6 +1,6 @@
 // A team's snapshot (`GET /api/orgs/{org}/teams/{team}/view`): who is doing what, the requests that wait, the work and the forecasts. It is read once, here, before the desk, the
 // overview or a unit's page sees it, so that none of them indexes into a list or a field that is not there.
-import type { TeamSnapshot } from './clientApi'
+import type { RequestHold, TeamSnapshot } from './clientApi'
 import type { Part, TeamRequest, TeamView } from './teamview'
 import { count, flag, list, maybe, dict, obj, reading, tagged, text, word } from './shape'
 
@@ -127,6 +127,7 @@ const snapshot = obj<TeamSnapshot>({
   agentParties: maybe(list(obj({ name: text, id: text }))),
   personParties: maybe(list(obj({ name: text, id: text }))),
   ruleRequests: maybe(list(text)),
+  held: maybe(dict(obj<RequestHold>({ at: text, until: maybe(text), claimedClient: maybe(text) }))),
   source: tagged('kind', { replica: obj({ fetchedAt: maybe(text), triedAt: text, error: maybe(text) }) }),
 })
 

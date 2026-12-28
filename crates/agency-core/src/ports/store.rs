@@ -530,6 +530,14 @@ pub struct TimelineAgents {
     pub unreadable: Vec<String>,
 }
 
+/// The requests people have put off (`holds`).
+pub trait HoldStore: Send + Sync {
+    /// Every hold; the default when none is kept, and an error when the file is there and cannot be read or parsed, so
+    /// that nothing writes over it.
+    fn request_holds(&self) -> Result<crate::holds::RequestHolds>;
+    fn save_request_holds(&self, holds: &crate::holds::RequestHolds) -> Result<()>;
+}
+
 pub trait Store:
     ConfigStore
     + OrgStore
@@ -555,6 +563,7 @@ pub trait Store:
     + AuditStore
     + PluginStore
     + TimelineStore
+    + HoldStore
     + Send
     + Sync
 {
@@ -585,6 +594,7 @@ impl<
             + AuditStore
             + PluginStore
             + TimelineStore
+            + HoldStore
             + Send
             + Sync,
     > Store for T

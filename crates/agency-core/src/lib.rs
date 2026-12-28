@@ -48,6 +48,7 @@ pub mod guest_reads;
 pub mod guests;
 pub mod harness_settings;
 pub mod held_approvals;
+pub mod holds;
 pub mod invites;
 pub mod kept;
 mod kept_versions;

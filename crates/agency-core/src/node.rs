@@ -42,6 +42,8 @@ pub struct Node {
     /// Held while a decision is checked against what the node already kept and queued, so that two sends
     /// of one envelope keep one parcel. Never held across an await.
     intake: Mutex<()>,
+    /// The order of the writes of the holds and of the answers that end them (`holds`). Never held across an await.
+    holds: Mutex<crate::holds::HoldOrder>,
     /// Serializes the writes of the accounts that read bound (`change_bound_readers`).
     bound_readers_lock: Mutex<()>,
     /// Whether the owner has been told that the file of those accounts cannot be read.
@@ -145,6 +147,7 @@ impl Node {
             build: OnceLock::new(),
             built_ins: OnceLock::new(),
             intake: Mutex::new(()),
+            holds: Mutex::default(),
             bound_readers_lock: Mutex::default(),
             is_unreadable_said: AtomicBool::new(false),
             is_own_origins_unreadable_said: AtomicBool::new(false),
@@ -254,6 +257,12 @@ impl Node {
         if let Some(bell) = self.bell.get() {
             bell.ring();
         }
+    }
+
+    pub(crate) fn hold_order(&self) -> MutexGuard<'_, crate::holds::HoldOrder> {
+        self.holds
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     pub(crate) fn intake(&self) -> MutexGuard<'_, ()> {
