@@ -1096,7 +1096,7 @@ Requests in talk (capability `requestTalk`; agency#5702):
 - A team on another node is read by the home node's own account, from two places that are listed together by the rule above, with the record of what was seen kept on the home node as for its own teams.
 
 - A request on the person's turn is in the replica's view, with its thread: it is listed whether or not the team's node lists `peerRequestTalk`.
-- A request on the team's turn is in no view of another node. When the home node reads the view of a team whose node lists `peerRequestTalk`, it also reads `GET /fed/v1/teams/<org>/<team>/requests-in-talk` and keeps the answer beside the replica. It takes the answer as it takes a view (the same limits, at most 2 MiB), and of it only the requests on the team's turn that its own rule gives the person. A read that fails leaves the last answer.
+- A request on the team's turn is in no view of another node. When the home node reads the view of a team whose node lists `peerRequestTalk`, it also reads `GET /fed/v1/teams/<org>/<team>/requests-in-talk` and keeps the answer beside the replica. It takes the answer as it takes a view (the same limits, at most 2 MiB), and of it only the requests on the team's turn that its own rule gives the person. A read that fails leaves the last answer, and neither it nor a record that cannot be dropped keeps the view from being taken.
 - Toward a node that does not list it, a commented request is in no list until the author replies.
 - A record of what was seen is dropped when a read of the view and of that list both succeeded and neither has the request. Toward a node that does not list `peerRequestTalk`, nothing is dropped by absence.
 

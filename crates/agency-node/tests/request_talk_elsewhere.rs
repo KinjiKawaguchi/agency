@@ -9,9 +9,10 @@ use agency_core::peer_about::{read_origin, PeerAbout};
 use agency_core::read_auth::{sign_for_peer, sign_read_for, ReadAuth};
 use agency_core::views::refresh_now;
 use agency_proto::about::About;
-use agency_proto::{clock, AccountKey, Id};
+use agency_proto::view::RequestTurn;
+use agency_proto::{clock, AccountKey};
 use common::talk::{agent, ready};
-use common::{body, decide_as, device, get, id, joined_bob, post, Running, TOKEN};
+use common::{body, decide_as, get, hardware_device_with, id, joined_bob, post, Running, TOKEN};
 use reqwest::{Client, StatusCode};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -59,6 +60,23 @@ struct Two {
     key: AccountKey,
 }
 
+/// bob's phone: a hardware key, which alone writes words to an agent. alice's node, the org's root, holds it until
+/// she signs it.
+async fn bobs_phone(alice: &Running, bob: &Running) -> AccountKey {
+    let key = AccountKey::generate();
+    hardware_device_with(bob, "Phone", &key.public()).await;
+    let held = agency_core::pending_root::waiting(&alice.node).unwrap();
+    let ids: Vec<String> = held.iter().map(|one| one.id.clone()).collect();
+    assert_eq!(ids.len(), 1, "{held:?}");
+    alice.root_keys.ask_presence(true);
+    agency_core::pending_root::sign_held(&alice.node, &id("acme"), &ids)
+        .await
+        .unwrap();
+    alice.root_keys.ask_presence(false);
+    deliver_due(&alice.node).await.unwrap();
+    key
+}
+
 /// alice's node runs acme/app, with bob, whose node is apart, as its reviewer. `a-1` is a proposal to him, and bob's
 /// node has read the team.
 async fn with_bobs_proposal() -> (Two, Memory) {
@@ -71,7 +89,7 @@ async fn with_bobs_proposal() -> (Two, Memory) {
         })
         .unwrap();
     let bob = joined_bob(&alice).await;
-    let key = device(&bob).await;
+    let key = bobs_phone(&alice, &bob).await;
     let proposal = json!({
         "kind": "proposal",
         "title": "Make a key?",
@@ -186,6 +204,44 @@ async fn a_node_that_gives_no_talk_is_not_asked_and_drops_no_record() {
 }
 
 /// A read of the team's talk by `account`, signed with `reader`'s key for `signed_path`, sent to alice's node.
+#[tokio::test]
+async fn a_read_of_the_talk_that_fails_keeps_the_last_answer_and_every_record() {
+    let (two, memory) = with_bobs_proposal().await;
+    writes(&two, None).await;
+    assert_eq!(seen(&two.bob, "a-1", "2030-01-01T00:00:00Z").await, 200);
+    memory.lock().unwrap().team_turn_fails = true;
+
+    refresh_now(&two.bob.node).await.unwrap();
+
+    let after = read(&two.bob, APART).await;
+    assert_eq!(
+        after["inTalk"]["a-1"],
+        json!({ "isUnread": false }),
+        "{after}"
+    );
+    assert_eq!(kept(&two.bob), ["a-1"]);
+}
+
+#[tokio::test]
+async fn a_record_that_cannot_be_read_does_not_keep_the_view_from_being_taken() {
+    let (two, _memory) = with_bobs_proposal().await;
+    std::fs::write(two.bob.data_dir().join("request-seen.json"), "{").unwrap();
+    let second = json!({
+        "kind": "proposal",
+        "title": "And a second?",
+        "context": "Why it matters.",
+        "to": "reviewer",
+        "options": [{ "key": "a", "text": "Yes", "isRecommended": true }, { "key": "b", "text": "No" }],
+    });
+    assert_eq!(as_agent(&two.alice, "ask", second).await["id"], "a-2");
+
+    refresh_now(&two.bob.node).await.unwrap();
+
+    let snapshot = read(&two.bob, "/api/orgs/acme/teams/app/view").await;
+    let requests = snapshot["view"]["requests"].as_array().unwrap();
+    assert!(requests.iter().any(|one| one["id"] == "a-2"), "{snapshot}");
+}
+
 /// What alice's node answers on the route of the requests in talk to a read signed as `auth`.
 async fn federated(two: &Two, auth: &ReadAuth) -> (StatusCode, Value) {
     let mut request = Client::new().get(format!("{}{TALK}", two.alice.url()));
@@ -212,7 +268,14 @@ async fn the_teams_node_gives_a_reader_their_own_requests_in_talk_alone() {
     assert_eq!(as_agent(&two.alice, "ask", for_owner).await["id"], "a-2");
     let phone = AccountKey::generate();
     writes(&two, None).await;
-    assert_eq!(memory.lock().unwrap().asked.len(), 2);
+    // alice's own request, which bob wrote on and does not decide: it is not his to be given.
+    {
+        let mut state = memory.lock().unwrap();
+        assert_eq!(state.asked.len(), 2);
+        let thread = state.asked[0].thread.clone();
+        state.asked[1].thread = thread;
+        state.asked[1].waiting = Some(RequestTurn::Team);
+    }
 
     let (status, answer) = federated(&two, &of_alice(&two, TALK)).await;
     let another = federated(&two, &of_alice(&two, "/fed/v1/teams/acme/app/view")).await;

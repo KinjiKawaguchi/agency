@@ -156,3 +156,28 @@ fn a_team_keeps_the_records_with_the_newest_marks_only() {
     assert!(!of_team.contains_key("a-0") && !of_team.contains_key("a-1"));
     assert!(of_team.contains_key("a-2"));
 }
+
+#[test]
+fn of_another_nodes_answer_only_the_requests_on_the_teams_turn_are_taken() {
+    let view: TeamView = serde_json::from_value(serde_json::json!({
+        "org": "acme",
+        "team": "app",
+        "label": "App",
+        "generatedAt": "2026-11-24T12:00:00Z",
+        "people": [],
+        "requests": [],
+        "work": [],
+    }))
+    .unwrap();
+    let mut on_team = request(vec![comment(1)]);
+    on_team.waiting = Some(RequestTurn::Team);
+    let mut on_owner = on_team.clone();
+    on_owner.id = "r-2".into();
+    on_owner.answer_with.target = "r-2".into();
+    on_owner.waiting = Some(RequestTurn::Owner);
+
+    let answer = vec![on_team.clone(), on_owner];
+    let taken = elsewhere::taken(&view, answer, &view.org, &view.team).unwrap();
+
+    assert_eq!(taken, [on_team]);
+}

@@ -153,7 +153,7 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
     };
     // Only after a read the team's node answered: what it gives of the talk goes with that view.
     let next = match next.failures {
-        0 => crate::request_talk::refreshed(node, org, place, next).await?,
+        0 => crate::request_talk::refreshed(node, org, place, next).await,
         _ => next,
     };
     node.store().save_replica(org, &place.id, &next)
