@@ -11,7 +11,7 @@ import { fundingQuery } from './funding'
 import { useFundingAccess } from './useFundingAccess'
 import { sameAsOf, thresholdOf } from './budgetModel'
 import type { BudgetFunding } from './fundingAnswers'
-import { SubscriptionCard } from '@/funding/SubscriptionCard'
+import { SubscriptionCard } from '../../subscription/SubscriptionCard'
 import { IconButton } from '@/icons/IconButton'
 import '@/i18n/areas/unitBudget'
 

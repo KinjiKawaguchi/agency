@@ -1,4 +1,4 @@
-import type { TaggedEvent } from '@/activity/stream'
+import type { TaggedEvent } from '../../model/activity/stream'
 import { RECENT_SHOWN, RECENT_WINDOW_MS, recentOf } from './recent'
 
 const NOW = Date.parse('2026-11-24T12:00:00Z')

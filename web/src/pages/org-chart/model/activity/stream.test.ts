@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { Activity, ActivityEvent } from '../api/activityApi'
-import { ApiError } from '../api/client'
+import type { Activity, ActivityEvent } from '@/api/activityApi'
+import { ApiError } from '@/api/client'
 import { ActivityStream, FRESH_MS, type StreamSnapshot } from './stream'
 
 const T0 = Date.parse('2026-11-26T10:00:00Z')

@@ -1,5 +1,5 @@
-import { sampleTeamView, type EpicForecast } from '../api/teamview'
-import { blockedTotal, blockedWork, doneTime, epicSegments, inProgress, isDone, sortEpics, type Epic } from './work'
+import { sampleTeamView, type EpicForecast } from '@/api/teamview'
+import { blockedTotal, blockedWork, doneTime, epicSegments, inProgress, isDone, sortEpics, type Epic } from './epics'
 
 const epic = (change: Partial<EpicForecast>): EpicForecast => ({
   ref: 'app#1',

@@ -1,4 +1,4 @@
-import type { NumberEntry } from '../api/outcomesApi'
+import type { NumberEntry } from '@/api/outcomesApi'
 import { checkNumber, replacedIn } from './numberInput'
 
 const UNITS = { minute: 'm', hour: 'h', day: 'd' }

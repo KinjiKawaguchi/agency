@@ -1,4 +1,4 @@
-import type { TaggedEvent } from '@/activity/stream'
+import type { TaggedEvent } from '../../model/activity/stream'
 
 /** How many of a person's latest events show, and how far back they go. */
 export const RECENT_SHOWN = 8

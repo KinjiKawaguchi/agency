@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
-import type { UsageWindow } from '../api/clientApi'
-import { I18nProvider } from '../i18n'
+import type { UsageWindow } from '@/api/clientApi'
+import { I18nProvider } from '@/i18n'
 import { SubscriptionCard } from './SubscriptionCard'
 
 const HOUR = 3_600_000

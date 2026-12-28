@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { createApiClient } from '../api/client'
-import { ApiProvider } from '../api/context'
+import { createApiClient } from '@/api/client'
+import { ApiProvider } from '@/api/context'
 import { useActivityStream } from './useActivityStream'
 
 const NOW = Date.parse('2026-11-26T10:00:00Z')
