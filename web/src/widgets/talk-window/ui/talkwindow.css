@@ -250,6 +250,8 @@ button.tw-who:focus-visible {
 
 .tw-body .talk-dock {
   bottom: 0;
+  width: auto;
+  max-width: none;
   margin: 0 -14px;
   padding: 0.75rem 14px 0.75rem;
   background: var(--panel);
@@ -259,13 +261,19 @@ button.tw-who:focus-visible {
   position: sticky;
   top: 0;
   z-index: 2;
-  padding-top: 0.5rem;
+  padding: 0.5rem 0;
   background: var(--panel);
 }
 
-.tw-body .talk-link {
-  padding-right: 0;
-  padding-left: 0;
+/* The rows reach into the window's own space at the sides, so that their words are in line with the head. */
+.tw-body .talk-list {
+  --participant-ground: var(--panel);
+  margin: 0 -12px;
+}
+
+.tw-body :is(.talk-rule.talk-missing, .talk-search-line, .talk-no-match) {
+  margin-right: 0;
+  margin-left: 0;
 }
 
 /* A row of the choice is a button here (the list's rows are links on the talk page). */

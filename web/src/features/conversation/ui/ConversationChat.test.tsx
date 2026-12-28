@@ -145,6 +145,28 @@ describe('a conversation read as a chat', () => {
     expect(line).not.toHaveTextContent('expires')
   })
 
+  it('draws a message that is not taken yet paler, with its one ⓘ beside it, and a taken one with neither', async () => {
+    const queued = { kind: 'message', id: 'a0b1c2d3e4f5061728394a5b6c7d8e9f', at: hours(1), text: 'Waiting one', state: 'queued' }
+    const { node, client } = answering(() => ({ ...sample, entries: [...written(1), queued] }))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    const waiting = (await screen.findByText('Waiting one')).closest('li') as HTMLElement
+    expect(waiting.querySelector('.talk-own')).toHaveAttribute('data-waiting', 'queued')
+    expect(within(waiting).getAllByRole('button').map((mark) => mark.getAttribute('aria-label'))).toEqual(['Waiting for Lead Details'])
+    const taken = screen.getByText('Message 1').closest('li') as HTMLElement
+    expect(taken.querySelector('.talk-own')).not.toHaveAttribute('data-waiting')
+    expect(within(taken).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('says the time over the first entry and after a pause, and to a screen reader for every entry', async () => {
+    const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+    const entries = [200, 190, 60].map((minutes, index) => ({ kind: 'message', id: index.toString(16).padStart(32, '0'), at: at(minutes), text: `Message ${index + 1}`, state: 'delivered' }))
+    const { node, client } = answering(() => ({ ...sample, entries }))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    const items = within(await screen.findByRole('list', { name: 'Conversation with Lead' })).getAllByRole('listitem')
+    expect(items.map((item) => item.querySelector('.talk-pause') !== null)).toEqual([true, false, true])
+    expect(items.map((item) => [...item.querySelectorAll('time')].map((time) => time.dateTime))).toEqual(entries.map((entry) => [entry.at]))
+  })
+
   it('says it in Japanese with each sentence ended by its own stop, and the head and the notice use one word for a stopped agent', async () => {
     const queued = { kind: 'message', id: 'a0b1c2d3e4f5061728394a5b6c7d8e9f', at: hours(1), text: '待っています', state: 'queued' }
     const { node, client } = answering(() => ({ ...sample, state: 'away', entries: [queued] }))
@@ -152,10 +174,10 @@ describe('a conversation read as a chat', () => {
     const line = (await screen.findByText('待っています')).closest('li')?.querySelector('.talk-status')
     expect(line).toHaveTextContent('Leadに届くのを待っています。起動する前に 1 時間たつと、期限切れになります。')
     expect(line?.textContent).not.toMatch(/\. /)
-    // The state in the head and the notice under it are one word.
+    // The state in the head and the notice over the box are one word.
     expect(document.querySelector('.talk-head .talk-state')).toHaveTextContent('起動していません')
     // The notice reads as the owner worded it: the title and the body together, each sentence with its stop.
-    expect(document.querySelector('.talk-away')).toHaveTextContent('Leadは起動していません。送ったメッセージは、起動するまで待ちます。1 時間たつと期限切れになり、あとから届くことはありません。')
+    expect(document.querySelector('.talk-away')).toHaveTextContent(/^Leadは起動していません。 ?送ったメッセージは、起動するまで待ちます。1 時間たつと期限切れになり、あとから届くことはありません。$/)
   })
 
   it('puts the box to write in the dock at the foot of the page, after the thread, with the keys it sends by', async () => {

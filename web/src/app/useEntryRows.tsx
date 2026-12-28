@@ -10,6 +10,8 @@ import { useTeams } from '../teams/useTeams'
 export interface EntryRow {
   key: string
   name: string
+  /** The team of an agent, where another row has an agent of the same name. */
+  team?: string
   /** What the pointer reads: the name in full, with the team where two rows may have the same one. */
   title: string
   link: ReactElement<Record<string, unknown>>
@@ -60,8 +62,8 @@ function useTalkRows({ pathname }: Place): readonly EntryRow[] | undefined {
     const hasUnread = unread !== undefined && unread > 0
     if (!hasUnread && !isOpen) return []
     const link = <Link to="/talk/$org/$team/$talkWith" params={{ org, team, talkWith }} />
-    return [{ key: `${org}/${team}/${talkWith}`, name: label, title: `${label} · ${teamLabel}`, link, isOpen, ...(hasUnread ? { unread } : {}) }]
+    return [{ teamLabel, row: { key: `${org}/${team}/${talkWith}`, name: label, title: `${label} · ${teamLabel}`, link, isOpen, ...(hasUnread ? { unread } : {}) } }]
   })
   // Two teams may each have an agent of one name: those rows say the team too.
-  return rows.map((row) => (rows.some((other) => other !== row && other.name === row.name) ? { ...row, name: row.title } : row))
+  return rows.map(({ teamLabel, row }) => (rows.some((other) => other.row !== row && other.row.name === row.name) ? { ...row, team: teamLabel } : row))
 }

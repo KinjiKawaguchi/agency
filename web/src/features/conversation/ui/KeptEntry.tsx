@@ -1,0 +1,56 @@
+import { useEffect, useRef } from 'react'
+import { writeTail } from '@/api/writeFailure'
+import { useI18n } from '@/i18n'
+import type { Messages } from '@/i18n/en'
+import { MESSAGE_ANCHOR, type KeptMessage } from '@/outbox/entry'
+import { useOutbox } from '@/outbox/OutboxProvider'
+import { PlainButton } from '@/shared/ui/plain-button'
+import { NotGone, OwnText, Said } from './Said'
+import './thread.css'
+import '@/i18n/areas/talk'
+
+/** Why a message was not sent, as what follows the few words of its line. */
+function whyNotSent(t: Messages, entry: KeptMessage): string {
+  const what = t.talk.keptState.failed
+  const sentence = entry.isUnreachable === true ? t.desk.tray.unreachable : t.app.writeFailure(what, writeTail(t, entry.status, entry.reason, entry.code))
+  return sentence.startsWith(what) ? sentence.slice(what.length) : sentence
+}
+
+/**
+ * A message of the owner's that the node's copy has not replaced yet: kept on this device and sent as often as it takes, or taken by the node and waiting for the
+ * conversation to hold it. It shows as written, in its place at the end, and paler until the node's copy takes its place; when the sending stopped it says so instead,
+ * with the way to send it again or to discard it.
+ */
+export function KeptEntry({ entry, isAfterPause }: { entry: KeptMessage; isAfterPause: boolean }) {
+  const { t } = useI18n()
+  const outbox = useOutbox()
+  const row = useRef<HTMLLIElement>(null)
+  const words = t.talk.keptState
+  const isStopped = entry.phase === 'failed'
+  // A link to a message that did not go opens its conversation at it.
+  useEffect(() => {
+    if (window.location.hash === `#${MESSAGE_ANCHOR}${entry.id}`) row.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [entry.id])
+  return (
+    <li ref={row} id={`${MESSAGE_ANCHOR}${entry.id}`} className={`talk-item is-mine is-kept is-${entry.phase}`}>
+      <Said who={t.talk.youWrote} isMine at={entry.createdAt} isAfterPause={isAfterPause}>
+        <OwnText text={entry.signed.body.text} waiting={isStopped ? undefined : { state: 'sending', what: words.sending, why: `${words.sending} ${words.sendingWhy}` }} />
+        {isStopped ? (
+          <div className="talk-refusal">
+            <NotGone state="failed" what={words.failed}>
+              {whyNotSent(t, entry)}
+            </NotGone>
+            <span className="talk-actions">
+              <PlainButton look="outline" onClick={() => outbox.sendAgain(entry.id)}>
+                {t.desk.tray.sendAgain}
+              </PlainButton>
+              <PlainButton look="ghost" onClick={() => outbox.discard(entry.id)}>
+                {t.desk.tray.discard}
+              </PlainButton>
+            </span>
+          </div>
+        ) : null}
+      </Said>
+    </li>
+  )
+}

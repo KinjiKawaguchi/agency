@@ -1,1 +1,1 @@
-export { AgentList } from './ui/AgentList'
+export { AgentList, type WayOf } from './ui/AgentList'

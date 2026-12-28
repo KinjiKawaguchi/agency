@@ -1,54 +1,15 @@
-.talk-cannot { margin: 0; }
-/* The way on is a link, and links are plain text in this theme: underlined, so that it reads as the thing to press. */
-.talk-cannot a { text-decoration: underline; text-underline-offset: 2px; }
-.talk-count.is-over, .talk-problem { color: var(--hold); }
-
-/* The conversation reads as a chat: the oldest entry on top, the newest at the bottom, and the box to write fixed at the foot of the page. Flat: entries are told apart by a hairline, a notice by a rule at its left, never a box. */
+/* The conversation reads as a chat: the head on top, the entries (thread.css), and the box to write fixed at the foot of the page (dock.css). */
 /* The page is as tall as the screen, so that a short conversation sits at the bottom, next to the box, and the box has no empty padding under it. */
 body:has(main.page .talk-chat) .shell-body { display: flex; flex-direction: column; min-height: 100dvh; }
 body:has(main.page .talk-chat) .shell-body > main.page { flex: 1; width: 100%; display: flex; flex-direction: column; padding-bottom: 0; }
-.talk-chat { flex: 1; display: flex; flex-direction: column; gap: 0.75rem; max-width: 51rem; }
-.talk-head { display: flex; align-items: center; gap: 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); }
-.talk-head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.talk-head .page-title { margin: 0; }
-.talk-facts { display: flex; flex-wrap: wrap; gap: 0 0.5rem; font-size: 0.9em; }
-.talk-rule { display: flex; flex-direction: column; gap: 0.125rem; margin: 0; padding: 0.125rem 0 0.125rem 0.75rem; border-left: 3px solid var(--border-strong); font-size: 0.95em; }
-.talk-rule.is-warn { border-left-color: var(--hold); }
-.talk-rule.is-warn strong { color: var(--hold); }
-.talk-held { flex-direction: row; align-items: flex-start; gap: 0.5rem; border-left-color: var(--hold); color: var(--ink-2); }
-.talk-held-icon { flex: none; color: var(--hold); margin-top: 0.2em; }
-.talk-fold { display: flex; justify-content: center; gap: 0.75rem; }
-.talk-thread { list-style: none; margin: auto 0 0; padding: 0; }
-.talk-item { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); gap: 0.25rem 0.625rem; padding: 0.875rem 0; border-bottom: 1px solid var(--border); }
-.talk-item .face { margin-top: 0.125rem; }
-.talk-item.is-mine { padding-left: 0.625rem; box-shadow: inset 2px 0 0 var(--border-strong); }
-.talk-body { min-width: 0; display: flex; flex-direction: column; gap: 0.125rem; }
-.talk-h { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; font-size: 0.9em; }
-.talk-who { font-weight: 600; }
-.talk-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
-.talk-reply { white-space: normal; max-width: 100%; overflow: hidden; }
-.talk-status { margin: 0; font-size: 0.9em; color: var(--ink-2); }
-.talk-status.is-refused, .talk-status.is-expired { padding-left: 0.625rem; border-left: 3px solid var(--hold); color: var(--hold); }
-.talk-item.is-kept { border-bottom-style: dashed; }
-.talk-item.is-failed .talk-status { padding-left: 0.625rem; border-left: 3px solid var(--hold); color: var(--hold); }
-.talk-refusal { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.talk-refusal .talk-status { flex: 1; min-width: 0; padding-left: 0.625rem; border-left: 2px solid var(--hold); color: var(--ink-2); font-size: 0.95em; }
-.talk-refusal .talk-status strong { color: var(--ink); }
-.talk-empty { margin-top: auto; }
-.talk-dock { position: sticky; bottom: var(--tabbar-h); z-index: 2; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem 0 0.5rem; background: var(--bg); border-top: 1px solid var(--border); }
-.talk-waiting { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.9em; color: var(--ink-2); }
-.talk-waiting i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-2); animation: talk-pulse 1.6s ease-in-out infinite; }
-@keyframes talk-pulse { 50% { opacity: 0.25; } }
-@media (prefers-reduced-motion: reduce) { .talk-waiting i { animation: none; } }
-.talk-composer { display: flex; flex-direction: column; gap: 0.5rem; }
-.talk-field { width: 100%; box-sizing: border-box; padding: 0.625rem 0.875rem; border: 1px solid var(--border-strong); border-radius: var(--radius-panel); background: var(--panel); color: inherit; font: inherit; }
-.talk-field[aria-invalid="true"] { border-color: var(--hold); }
-.talk-composer-row { display: flex; align-items: flex-end; gap: 0.5rem; }
-.talk-composer-note { flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; }
-.talk-composer-note:empty { display: none; }
-.talk-field { flex: 1; min-width: 0; min-height: 44px; max-height: 10rem; resize: none; field-sizing: content; }
-.talk-send { background: var(--accent); color: var(--on-accent); }
-.talk-send:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
-.talk-custody { color: var(--ink-2); }
-.talk-thread > .talk-end { height: 0; padding: 0; margin: 0; border: 0; list-style: none; }
-.talk-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.25rem 0 0; }
+.talk-chat { flex: 1; display: flex; flex-direction: column; gap: var(--space-12); }
+/* The head has the whole width; what is read and written has a column in the middle of it. */
+.talk-chat > :where(:not(.talk-head)) { box-sizing: border-box; width: 100%; max-width: 768px; margin-inline: auto; }
+.talk-head { display: flex; align-items: center; gap: var(--space-12); min-height: var(--height-large); border-bottom: 1px solid var(--border); }
+.talk-head-text { flex: 1; min-width: 0; }
+.talk-head h1 { overflow: hidden; font-size: var(--text-title); font-weight: var(--weight-strong); line-height: var(--leading-row); text-overflow: ellipsis; white-space: nowrap; }
+.talk-facts { display: flex; gap: 0 var(--space-8); min-width: 0; color: var(--ink-2); font-size: var(--text-note); }
+.talk-state { flex: none; }
+/* One line, as the way that takes its place when the org's chart comes. */
+.talk-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.talk-empty { margin-block: auto; text-align: center; }

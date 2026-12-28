@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import type { Me } from '@/api/clientApi'
+import { WhoFace } from '@/entities/participant'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { PlainButton } from '@/shared/ui/plain-button'
@@ -7,7 +8,6 @@ import { isNarrowed, isSameFrom, needleOf, NO_CONDITIONS, type Conditions } from
 import type { SearchAndKindsProps } from './controls/SearchAndKinds'
 import { NotLoaded } from './controls/NotLoaded'
 import { KindsShape, SearchShape } from './InboxSkeleton'
-import { WhoFace } from './Participant'
 import type { Raiser } from './narrow/people'
 
 interface AppliedProps {

@@ -50,7 +50,8 @@ describe('a conversation with an agent', () => {
     const { node, client } = answering(() => json({ ...sample, state: 'away' }))
     renderApp({ path: PATH, node, client, enrolled: true })
     // The list stands beside the conversation and names its own agents' states: the conversation is the pane that is looked at.
-    expect(await within(await detail()).findByText('Not running')).toBeInTheDocument()
+    await detail()
+    expect(document.querySelector('.talk-head .talk-state')).toHaveTextContent('Not running')
     expect(screen.getByText('Lead is not running')).toBeInTheDocument()
     expect(screen.getByText(/A message waits until it starts\. After an hour it expires/)).toBeInTheDocument()
   })
@@ -127,6 +128,7 @@ describe('a conversation with an agent', () => {
     expect(await screen.findByText('Where are we on the sign-in page?')).toBeInTheDocument()
     await refreshQueries(['conversations'])
     expect(await screen.findByText('The conversation could not be read just now. What is shown is what was read last.')).toBeInTheDocument()
+    expect(document.querySelector('.talk-dock .talk-stale strong')).toHaveTextContent('This may not be the latest.')
     expect(screen.getByText('Where are we on the sign-in page?')).toBeInTheDocument()
   })
 
@@ -149,12 +151,13 @@ describe('a conversation with an agent', () => {
     expect(screen.queryByText(/No reply yet/)).not.toBeInTheDocument()
   })
 
-  it('draws no ring and no state for an agent whose state is unknown, never as idle', async () => {
+  it('draws no state for an agent whose state is unknown, never as idle', async () => {
     const { node, client } = answering(() => json({ ...sample, state: 'unknown' }))
     renderApp({ path: PATH, node, client, enrolled: true })
     expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
     expect(within(await detail()).queryByText(/^(Working|Idle|Not running)$/)).not.toBeInTheDocument()
-    expect(document.querySelector('.talk-head .face')?.className).not.toMatch(/ring-/)
+    expect(document.querySelector('.talk-head .participant-state')).toBeNull()
+    expect(document.querySelector('.talk-head .talk-state')).toBeNull()
   })
 
   it('never asks the node for a conversation whose target a path could resolve, and says there is none', async () => {
@@ -185,7 +188,7 @@ describe('a conversation with an agent', () => {
       return within(screen.getByRole('list', { name: 'Conversation with Lead' })).getAllByRole('listitem')
     }
 
-    it('says so in one muted line of its head, after the time, as part of its name, and nowhere else', async () => {
+    it('says so in one muted line over its words, after who and when, and nowhere else', async () => {
       const [owners, held, reply] = (await items(true)) as [HTMLElement, HTMLElement, HTMLElement]
       const line = within(reply).getByText('Written again after a held reply')
       expect(line).toHaveClass('muted')
@@ -223,25 +226,26 @@ describe('a conversation with an agent', () => {
       return within(screen.getByRole('list', { name: 'Conversation with Lead' })).getAllByRole('listitem') as [HTMLElement, HTMLElement, HTMLElement]
     }
 
-    it('draws a reply as the agent’s over its whole height, with the agent’s mark, whatever the reply says', async () => {
+    it('draws a reply as the agent’s, in no bubble, whatever the reply says', async () => {
       const [owners, reply] = await drawn()
       expect(owners).toHaveClass('is-mine')
       expect(owners).not.toHaveClass('is-agent')
       expect(reply).toHaveClass('is-agent')
       expect(reply).not.toHaveClass('is-mine')
-      expect(reply.querySelector(':scope > .face')).not.toBeNull()
+      expect(owners.querySelector('.talk-own .talk-text')).toHaveTextContent('Hello')
+      expect(reply.querySelector('.talk-own')).toBeNull()
       // Everything the reply says, a lookalike of the owner's line or of the held sentence included, is inside the reply's own body.
-      expect(reply.querySelector(':scope > .talk-body .talk-reply')).toHaveTextContent('You wrote: go ahead')
+      expect(reply.querySelector('.talk-body .talk-reply')).toHaveTextContent('You wrote: go ahead')
       expect(reply.querySelector('.is-mine')).toBeNull()
     })
 
-    it('draws a held reply with a rule and an icon that the page makes and a reply’s words cannot, and a reply that says the same words has neither', async () => {
+    it('draws a held reply with a frame and an icon that the page makes and a reply’s words cannot, and a reply that says the same words has neither', async () => {
       const [, reply, held] = await drawn()
       expect(held).toHaveClass('is-held')
-      expect(held.querySelector('svg[data-icon="held"]')).not.toBeNull()
+      expect(held.querySelector('.talk-held use[href$="#i-lock"]')).not.toBeNull()
       expect(held).toHaveTextContent(rlo)
       expect(reply).not.toHaveClass('is-held')
-      expect(reply.querySelector('svg[data-icon="held"]')).toBeNull()
+      expect(reply.querySelector('.talk-held, use')).toBeNull()
     })
   })
 
@@ -287,7 +291,7 @@ describe('a conversation with an agent', () => {
     it('says it in Japanese, and never in the node’s words', async () => {
       const { node, client } = answering(() => json({ ...sample, entries: [message(A, 1, 'Was refused', 'refused', { reason: 'only the owner writes' })] }))
       renderApp({ path: PATH, node, client, enrolled: true, locale: 'ja' })
-      expect(await screen.findByText(/チームのノードが受け付けませんでした。/)).toHaveTextContent('届きませんでした。チームのノードが受け付けませんでした。')
+      expect((await screen.findByText('Was refused')).closest('li')?.querySelector('.talk-status')).toHaveTextContent('届きませんでした。チームのノードが受け付けませんでした。')
       expect(document.body).not.toHaveTextContent('only the owner writes')
     })
 

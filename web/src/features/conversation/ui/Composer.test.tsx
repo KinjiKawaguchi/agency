@@ -19,6 +19,8 @@ const sendNow = async (user: ReturnType<typeof userEvent.setup>): Promise<void> 
 }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const isSend = (request: Request) => request.method === 'POST' && new URL(request.url, 'http://mock.local').pathname.endsWith('/messages')
+/** The buttons of a message's row that do something: not the ⓘ, which only shows the rest of its line. */
+const actionsOf = (row: HTMLElement): Array<string | null> => within(row).queryAllByRole('button').filter((button) => button.dataset.slot !== 'info').map((button) => button.textContent)
 
 describe('writing to an agent', () => {
   beforeEach(() => window.sessionStorage.clear())
@@ -46,7 +48,7 @@ describe('writing to an agent', () => {
     spy.mockRestore()
   })
 
-  it('says how many characters it holds only from 3,600, quiet, and turns to the held colour with the send off only past the most', async () => {
+  it('says how many characters it holds only from 3,600, quiet, and turns red with the send off only past the most', async () => {
     renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
     const box = await field()
     const count = () => document.querySelector('.talk-count')
@@ -71,7 +73,7 @@ describe('writing to an agent', () => {
     renderApp({ path: PATH, node, enrolled: true })
     const box = await field()
     fireEvent.change(box, { target: { value: 'ok \uD800' } })
-    expect(await screen.findByRole('alert')).toHaveTextContent('This message holds a character that cannot be sent: a control character or one that hides or reorders text.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('A character here cannot be sent. This message holds a character that cannot be sent: a control character or one that hides or reorders text.')
     expect(box).toHaveAttribute('aria-invalid', 'true')
     expect(send()).toBeDisabled()
     fireEvent.change(box, { target: { value: 'ok \u{1F44D}' } })
@@ -134,7 +136,7 @@ describe('writing to an agent', () => {
     await sendIsOn()
     await user.clear(box)
     fireEvent.change(box, { target: { value: `abc${String.fromCharCode(0x202e)}def` } })
-    expect(await screen.findByText(/cannot be sent/)).toBeInTheDocument()
+    expect(await screen.findByText('A character here cannot be sent.')).toBeInTheDocument()
     expect(send()).toBeDisabled()
     fireEvent.change(box, { target: { value: 'a'.repeat(MAX_MESSAGE_CHARACTERS + 1) } })
     expect(await screen.findByText('A message is at most 4,000 characters.')).toBeInTheDocument()
@@ -173,7 +175,7 @@ describe('writing to an agent', () => {
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'retrying' }))
     expect(mine.closest('li')).toHaveTextContent('Sending…')
     expect(mine.closest('li')).not.toHaveTextContent(/Not sent|Next try/)
-    expect(within(mine.closest('li') as HTMLElement).queryByRole('button')).not.toBeInTheDocument()
+    expect(actionsOf(mine.closest('li') as HTMLElement)).toEqual([])
     expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
     expect(node.messages()).toHaveLength(0)
   })
@@ -257,7 +259,7 @@ describe('writing to an agent', () => {
     renderApp({ path: PATH, node, enrolled: true })
     await user.type(await field(), 'Hello')
     await sendNow(user)
-    expect(await screen.findAllByText(/Not sent\. The node did not accept it: “only the \?owner writes/)).not.toHaveLength(0)
+    await waitFor(() => expect(document.querySelector('.talk-status.is-failed')).toHaveTextContent('Not sent. The node did not accept it: “only the ?owner writes'))
     expect(document.body.textContent ?? '').not.toContain(rlo)
   })
 
@@ -267,7 +269,7 @@ describe('writing to an agent', () => {
     renderApp({ path: PATH, node, enrolled: true })
     await user.type(await field(), 'first')
     await sendNow(user)
-    await screen.findAllByText(/Not sent\. The node did not accept it: “refused”/)
+    await waitFor(() => expect(document.querySelector('.talk-status.is-failed')).toHaveTextContent('Not sent. The node did not accept it: “refused”'))
     await user.type(await field(), 'second')
     const row = (await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('first')).closest('li') as HTMLElement
     await user.click(within(row).getByRole('button', { name: 'Discard' }))
@@ -305,7 +307,7 @@ describe('writing to an agent', () => {
       const refused = await rowOf('Who is on call?')
       expect(refused).toHaveTextContent('Not delivered. The team’s node did not take it.')
       expect(refused).not.toHaveTextContent('this device cannot write to agents')
-      expect(within(refused).queryByRole('button')).not.toBeInTheDocument()
+      expect(actionsOf(refused)).toEqual([])
     })
 
     it('puts the words in the box of their own conversation only', async () => {
@@ -321,9 +323,9 @@ describe('writing to an agent', () => {
     it('offers nothing on a message that is waiting or delivered', async () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       const delivered = await rowOf('Where are we on the sign-in page?')
-      expect(within(delivered).queryByRole('button')).not.toBeInTheDocument()
+      expect(actionsOf(delivered)).toEqual([])
       const waiting = await rowOf('Send me the link when it is up.')
-      expect(within(waiting).queryByRole('button')).not.toBeInTheDocument()
+      expect(actionsOf(waiting)).toEqual([])
     })
 
     it('says it in Japanese with one word, 書き直す', async () => {

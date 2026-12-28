@@ -1,6 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { PlainButton } from '@/shared/ui/plain-button'
 import '@/i18n/areas/talkWindow'
 
 interface PillProps {
@@ -18,12 +19,12 @@ export function Pill({ style, takesFocus, onPress }: PillProps) {
     if (takesFocus) tab.current?.focus()
   }, [takesFocus])
   return (
-    <button type="button" className="tw-pill" ref={tab} style={style} onClick={onPress}>
+    <PlainButton look="bare" className="tw-pill" ref={tab} style={style} onClick={onPress}>
       {/* The tab says its word: the drawing beside it is not its name. */}
       <span className="tw-pill-mark" aria-hidden="true">
         <Icon name="chat" />
       </span>
       <span>{t.talkWindow.name}</span>
-    </button>
+    </PlainButton>
   )
 }

@@ -1,12 +1,15 @@
 // The words of the Talk page and of a conversation with an agent. The names are the glossary's (docs/glossary.md, "Conversations with agents").
 export const talk = {
   title: 'Agents you can talk to',
+  /** The heading of the page. */
+  heading: 'Talk',
   lead: 'Write to an agent of one of your teams. Its reply comes back here.',
   unavailable: 'This node does not offer conversations with agents.',
   empty: 'No agent of your teams takes messages yet. The owner of a team’s node turns messages on in that node’s configuration files.',
   teamsMissing: 'These teams could not be read, so their agents are not listed:',
   missing: (org: string, team: string) => `${org} / ${team}`,
   list: 'Agents',
+  groups: { recent: 'Recent', others: 'Other agents' },
   open: (label: string) => `Open the conversation with ${label}`,
   talkTo: 'Talk to',
   talkToNamed: (label: string) => `Talk to ${label}`,
@@ -55,20 +58,25 @@ export const talk = {
     unknown: 'Where it is is not known',
   },
   noReplyYet: 'No reply yet',
+  /** The name of the ⓘ at the end of a line: the line, and that there is more to say of it. */
+  more: (what: string) => `${what} Details`,
   composer: {
     field: (label: string) => `Message to ${label}`,
     placeholder: (label: string) => `Write what you want ${label} to know or do.`,
     sendWith: (key: string) => `Send (${key} Enter)`,
     count: (used: string, most: string) => `${used} / ${most}`,
     tooLong: (most: string) => `A message is at most ${most} characters.`,
+    hiddenLead: 'A character here cannot be sent.',
     hidden: 'This message holds a character that cannot be sent: a control character or one that hides or reorders text.',
     notSent: 'Not sent.',
     sending: 'Signing…',
+    custodyLead: { off: 'Messages to this team are off.', takes: 'This team does not take this device’s key.', may: 'This team may not take this device’s key.' },
     custodyFile: 'This device keeps its key in a file. A team takes messages only from the devices it trusts, usually one whose key is in hardware, and if it does not take this one, what you send is shown as not delivered.',
     custodyBrowser: 'This browser keeps its key in its profile. A team takes messages only from the devices it trusts, usually one whose key is in hardware, and if it does not take this one, what you send is shown as not delivered.',
     custodyOff: 'Messages to this team are off: its setting names no key it takes. What you send is shown as not delivered.',
     custodyTakes: (taken: readonly string[], own: string) => `This team takes messages only from a key kept in ${taken.join(' or ')}. This device’s key is kept in ${own}, so what you send is shown as not delivered.`,
     custodyNames: { hardware: 'hardware', browser: 'a browser profile', file: 'a file' },
+    cannotLead: { notAdded: 'This device cannot write here yet.', asked: 'Waiting to be approved.', unknown: 'It is not known whether this device can write.', unsupported: 'This browser cannot sign messages.' },
     cannotAdd: 'Add this device to write to an agent. What you wrote is kept.',
     cannotAddIn: (org: string) => `This device is not added in ${org}, or was removed from it. Add it there to write to an agent. What you wrote is kept.`,
     cannotAsked: (org: string) => `This device asked to be added in ${org}. A device of that org has to approve it before you can write to an agent there. What you wrote is kept.`,
@@ -91,10 +99,12 @@ export const talk = {
   },
   keptState: {
     sending: 'Sending…',
+    sendingWhy: 'It is kept in this browser and sent until the node takes it, for an hour.',
     retrying: (retry: string | null) => `Not sent yet. ${retry === null ? 'Trying again now.' : `Next try ${retry}.`}`,
     failed: 'Not sent.',
   },
   notFound: 'There is no conversation with this agent. Its team may not offer it any more.',
+  readFailedLead: 'This may not be the latest.',
   readFailed: 'The conversation could not be read just now. What is shown is what was read last.',
 } as const
 

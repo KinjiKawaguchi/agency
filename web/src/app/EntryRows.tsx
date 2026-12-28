@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { WhoName } from '@/entities/participant'
 import { useI18n } from '../i18n'
 import { SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from '../shared/ui/sidebar-sub'
 import { shownCount } from '../shared/lib/navCount'
@@ -23,7 +24,7 @@ export default function EntryRows({ label, rows, isRoomHeld = false }: { label: 
         <SidebarMenuSubItem key={row.key} isAdded={at >= FIRST_ROWS}>
           <SidebarMenuSubButton render={row.link} isActive={row.isOpen} aria-current={row.isOpen ? 'page' : undefined} title={row.title}>
             {/* The space keeps the name and the count apart when they are read aloud; the row draws none. */}
-            <span className="nav-row-name">{row.name}</span>{' '}
+            <span className="nav-row-name">{row.team === undefined ? row.name : <WhoName name={row.name} team={row.team} />}</span>{' '}
             {row.unread === undefined ? null : (
               <>
                 <span className="nav-row-count" aria-hidden="true">{shownCount(row.unread)}</span>

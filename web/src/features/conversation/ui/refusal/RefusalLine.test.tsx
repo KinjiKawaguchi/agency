@@ -49,6 +49,9 @@ function showRefused(said: string | undefined, locale: 'en' | 'ja', state: 'refu
 
 const rowOf = async (): Promise<HTMLElement> => (await screen.findByText('Who is on call?')).closest('li') as HTMLElement
 
+/** The buttons that do something: not the ⓘ, which only shows the rest of its line. */
+const actionsOf = (row: HTMLElement): Array<string | null> => within(row).queryAllByRole('button').filter((button) => button.dataset.slot !== 'info').map((button) => button.textContent)
+
 describe('the line under a message the team’s node refused', () => {
   it.each(CASES)('says $said in plain words in English, with its one next step', async ({ said, en, next }) => {
     showRefused(said, 'en')
@@ -56,8 +59,7 @@ describe('the line under a message the team’s node refused', () => {
     expect(row.querySelector('.talk-status')).toHaveTextContent(`Not delivered. ${en}`)
     expect(within(row).getByText('Not delivered.').tagName).toBe('STRONG')
     expect(row).not.toHaveTextContent(said)
-    if (next.word !== undefined) expect(within(row).getAllByRole('button').map((button) => button.textContent)).toEqual([next.word])
-    else expect(within(row).queryByRole('button')).not.toBeInTheDocument()
+    expect(actionsOf(row)).toEqual(next.word === undefined ? [] : [next.word])
     if (next.icon !== undefined) expect(within(row).getByRole('link', { name: next.icon })).toHaveAttribute('href', '/talk')
     else expect(within(row).queryByRole('link')).not.toBeInTheDocument()
   })
@@ -74,32 +76,38 @@ describe('the line under a message the team’s node refused', () => {
     const row = await rowOf()
     expect(row.querySelector('.talk-status')).toHaveTextContent('Not delivered. It expired before the agent took it.')
     expect(row.querySelector('.talk-status')).toHaveClass('is-expired')
-    expect(within(row).getAllByRole('button').map((button) => button.textContent)).toEqual(['Write again'])
+    expect(actionsOf(row)).toEqual(['Write again'])
   })
 
-  it('has a thin amber rule of its own and is no card', async () => {
+  it('says in its line only that it did not arrive, and why behind the line’s one ⓘ', async () => {
     showRefused(NODE_WORDS.ownerOnly, 'en')
     const row = await rowOf()
-    expect(row.querySelector('.talk-refusal .talk-status.is-refused')).not.toBeNull()
+    expect(row.querySelector('.talk-status.is-refused')).not.toBeNull()
+    const marks = within(row).getAllByRole('button', { name: /Details$/ })
+    expect(marks.map((mark) => mark.getAttribute('aria-label'))).toEqual(['Not delivered. Details'])
+    const why = document.getElementById(marks[0]?.getAttribute('aria-controls') ?? '')
+    expect(why?.textContent).toBe('Only the team owner can write to this team’s agents.')
   })
 })
 
 describe('"How to fix", for a key this team does not take', () => {
+  const SHEET = 'This browser cannot write to agents'
+
   it('opens the sheet that says why, and never offers to remove the browser, and closes by its icon or Escape', async () => {
     const user = userEvent.setup()
     showRefused(NODE_WORDS.custody, 'en')
     const row = await rowOf()
     await user.click(within(row).getByRole('button', { name: 'How to fix' }))
-    const sheet = await screen.findByRole('dialog', { name: 'This browser cannot write to agents' })
+    const sheet = await screen.findByRole('dialog', { name: SHEET })
     expect(sheet).toHaveTextContent('This team takes messages only from an iPhone or Mac app that keeps its key in hardware. This team’s setting does not take a browser’s key.')
     expect(sheet).toHaveTextContent('There is no need to remove this browser.')
     expect(within(sheet).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Close'])
     await user.click(within(sheet).getByRole('button', { name: 'Close' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: SHEET })).not.toBeInTheDocument()
     await user.click(within(row).getByRole('button', { name: 'How to fix' }))
-    await screen.findByRole('dialog')
+    await screen.findByRole('dialog', { name: SHEET })
     await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: SHEET })).not.toBeInTheDocument()
   })
 
   it('says it in Japanese', async () => {

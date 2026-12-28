@@ -174,15 +174,6 @@ button.inbox-card.is-selected {
   height: 12px;
 }
 
-.participant-name {
-  overflow-wrap: anywhere;
-}
-
-.participant-name small {
-  color: var(--ink-3);
-  font-size: inherit;
-}
-
 .inbox-sub > .inbox-stand-in {
   display: inline-flex;
   flex: none;

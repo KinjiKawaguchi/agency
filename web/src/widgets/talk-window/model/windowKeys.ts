@@ -11,13 +11,14 @@ export function useShut(change: (how: (state: WindowState) => WindowState) => vo
 
 /**
  * Escape closes the open window, pressed in it or where nothing has the keyboard (the page is idle). Pressed in another part of the page, it is that part's: a field or a sheet that has the
- * keyboard takes it, and so does anything that already answered it (a key that is taken is not a close). A minimized window is left as it is.
+ * keyboard takes it, and so does anything that already answered it (a key that is taken is not a close). While an explanation (an ⓘ) is open in the window the key closes that alone. A minimized window is left as it is.
  */
 export function useCloseOnEscape(inside: RefObject<HTMLElement | null>, close: () => void, isOpen: boolean): void {
   useEffect(() => {
     if (!isOpen) return undefined
     const onKey = (event: globalThis.KeyboardEvent): void => {
       if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
+      if (inside.current?.querySelector('[data-slot="info"][aria-expanded="true"]') != null) return
       const target = event.target
       const isIdle = target === document.body || target === document.documentElement
       if (isIdle || (target instanceof Node && inside.current?.contains(target) === true)) close()
