@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { OrgChart } from '@/api/clientApi'
 import type { OrgTicketsAnswer } from '@/api/ticketsAnswers'
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
 import type { Messages } from '@/i18n/en'
 import { knownReasonCode } from '@/shared/reasonCode'
 import type { OpeningTask } from '..'
@@ -13,6 +14,7 @@ import { TaskBoard } from './TaskBoard'
 import { TaskDetail } from './TaskDetail'
 import { TaskFilters } from './TaskFilters'
 import { TaskList } from './TaskList'
+import { LayoutSwitch, TasksOrProjectsSwitch, type TaskLayout, type TasksOrProjects } from './TaskViews'
 import { ProjectsWithProgress } from './progress/ProjectsProgress'
 import { useAskedTasks } from './useAskedTasks'
 import { assigneesOf, hasFilters, itemsOf, NO_FILTERS, openCount, projectRows, projectsMatching, shortTitle, taskKeyOf, tasksMatching, type Filters, type Task } from './taskModel'
@@ -49,7 +51,7 @@ function missingLine(t: Messages, one: MissingTeam, name: string): string {
 
 export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }: ViewProps) {
   const { t, fmt, locale } = useI18n()
-  const [view, setView] = useState<'tasks' | 'projects'>('tasks')
+  const [view, setView] = useState<TasksOrProjects>('tasks')
   // The priority and the project are the screen's own; the assignee is the address's where it is given, so that a link can open the tab narrowed to one person.
   const [chosen, setChosen] = useState<Filters>(NO_FILTERS)
   const filters = useMemo((): Filters => (onAssignee === undefined ? chosen : { ...chosen, assignee: assignee ?? 'all' }), [chosen, assignee, onAssignee])
@@ -57,7 +59,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
     setChosen(next)
     if (onAssignee !== undefined && next.assignee !== filters.assignee) onAssignee(next.assignee === 'all' ? undefined : next.assignee)
   }
-  const [layout, setLayout] = useState<'list' | 'board'>('list')
+  const [layout, setLayout] = useState<TaskLayout>('list')
   const [showDone, setShowDone] = useState(false)
   const scoped = useMemo(() => {
     const unitTasks = tasksOfUnit(answer, teamsOfUnit(treeOf(chart), unit))
@@ -125,7 +127,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
   const backTo = isAsked ? opening.back.label : previous?.kind === 'project' ? t.unitTasks.detail.project : previousTask === undefined ? t.unitTasks.detail.back : previousTask.ticket.ref
   return (
     <div className="ut">
-      <div hidden={taskOpened !== undefined || projectOpened !== undefined}>
+      <div className="ut-main" hidden={taskOpened !== undefined || projectOpened !== undefined}>
         {missing.length === 0 ? null : (
           <div className="ut-missing" role="status">
             <p>{t.unitTasks.teamsMissing}</p>
@@ -144,20 +146,14 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
         ) : isEmpty ? (
           missing.length > 0 ? null : (
             <div className="empty">
+              <Icon name="tasks" />
               <strong>{t.unitTasks.empty.title}</strong>
               <p className="muted">{t.unitTasks.empty.text}</p>
             </div>
           )
         ) : (
           <>
-            <div className="period ut-switch" role="group" aria-label={t.unitTasks.switchLabel}>
-              <button type="button" className={view === 'tasks' ? 'btn primary' : 'btn'} aria-pressed={view === 'tasks'} onClick={() => setView('tasks')}>
-                {t.unitTasks.tasks(fmt.integer(openCount(tasks)))}
-              </button>
-              <button type="button" className={view === 'projects' ? 'btn primary' : 'btn'} aria-pressed={view === 'projects'} onClick={() => setView('projects')}>
-                {t.unitTasks.projects(fmt.integer(listedProjects.length))}
-              </button>
-            </div>
+            <TasksOrProjectsSwitch view={view} onView={setView} tasks={t.unitTasks.tasks(fmt.integer(openCount(tasks)))} projects={t.unitTasks.projects(fmt.integer(listedProjects.length))} />
             <div className="ut-tools">
               <TaskFilters
                 filters={filters}
@@ -166,22 +162,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
                 projects={projects.map(({ key, epic }) => ({ key, title: epic.title }))}
                 view={view}
               />
-              <div className="ut-tools-end">
-              {view === 'tasks' ? (
-                <div className="ut-layout">
-                  <div className="ut-segment" role="group" aria-label={t.unitTasks.view.label}>
-                    <button type="button" aria-pressed={layout === 'list'} onClick={() => setLayout('list')}>{t.unitTasks.view.list}</button>
-                    <button type="button" aria-pressed={layout === 'board'} onClick={() => setLayout('board')}>{t.unitTasks.view.board}</button>
-                  </div>
-                  {layout === 'board' ? (
-                    <label className="ut-check">
-                      <input type="checkbox" checked={showDone} onChange={(event) => setShowDone(event.target.checked)} />
-                      <span>{t.unitTasks.showDone}</span>
-                    </label>
-                  ) : null}
-                </div>
-              ) : null}
-              </div>
+              {view === 'tasks' ? <LayoutSwitch layout={layout} onLayout={setLayout} showDone={showDone} onShowDone={setShowDone} /> : null}
             </div>
             {shown === 0 && hasFilters(filters) ? (
               <div className="empty">

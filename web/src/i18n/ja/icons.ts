@@ -55,6 +55,7 @@ export const icons: Messages['icons'] = {
     outside: '外部',
     activity: '状態',
     tasks: 'タスク',
+    target: '目標',
   },
   states: { working: '作業中', idle: '待機中', away: '起動していません' },
 }

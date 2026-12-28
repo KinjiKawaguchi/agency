@@ -55,6 +55,7 @@ extension Ja {
             case .outside: "外部"
             case .activity: "状態"
             case .tasks: "タスク"
+            case .target: "目標"
             case .seal: "決める"
             case .comment: "コメントする"
             case .resend: "再送信"

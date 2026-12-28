@@ -53,6 +53,7 @@ export const icons = {
     outside: 'Outside',
     activity: 'State',
     tasks: 'Tasks',
+    target: 'Targets',
   },
   states: { working: 'Working', idle: 'Idle', away: 'Not running' },
 } as const

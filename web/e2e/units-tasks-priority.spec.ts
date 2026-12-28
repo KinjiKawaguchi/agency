@@ -33,7 +33,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 1100, height: 900 })
     await page.goto(`/org/acme/dev?tab=tasks&theme=${theme}&lang=ja`)
     const list = page.getByRole('region', { name: 'タスク' })
-    await list.getByRole('button', { name: /^[▾▸]?作業中、\d+$/ }).waitFor()
+    await list.getByRole('button', { name: /^作業中、\d+$/ }).waitFor()
     await list.getByRole('button', { name: /Ask for a passkey on the sign-in page/ }).click()
     const picker = list.getByRole('combobox', { name: '優先度' })
     await expect(picker).toBeVisible()
