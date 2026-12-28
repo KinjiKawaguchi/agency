@@ -6,12 +6,16 @@ mod common;
 use agency_adapters::memory::AgentMessageGate;
 use agency_core::notice::NoticeKind;
 use agency_core::push::notify_waiting;
+use agency_core::views::refresh;
 use agency_core::{members, orgs, teams};
 use agency_proto::clock::Duration;
+use agency_proto::view::RequestTurn;
 use agency_proto::{Envelope, EnvelopeId, EnvelopeKind, Kind, Signed};
 use common::guests::{call, with_guest, CAROL};
+use common::talk::agent;
 use common::{
-    alice, answer, body, decide_as, device, get, id, post, signed_answer, Running, ENVELOPES, TOKEN,
+    alice, answer, body, decide_as, device, for_bob, get, id, joined_bob, post, signed_answer,
+    Running, ENVELOPES, TOKEN,
 };
 use reqwest::{Method, StatusCode};
 use serde_json::{json, Value};
@@ -561,4 +565,72 @@ async fn an_answer_ends_the_hold_of_the_one_who_answered_and_leaves_the_other_pe
     assert_eq!(status, 202, "{result}");
     assert_eq!(kept_requests(&alice), vec!["r-1".to_owned()]);
     assert!(kept(&alice)["teams"]["alice/acme/app"]["r-1"].is_object());
+}
+
+/// Files `a-1`, a question of the team's agent, whose turn the runtime can give to either side.
+async fn ask(running: &Running, memory: &Memory) {
+    memory.lock().unwrap().people = vec![agent("backend")];
+    let question = json!({ "kind": "question", "title": "May I merge?", "context": "Why." });
+    let path = "/api/orgs/acme/teams/app/agents/backend/ask";
+    let call = post(running, path, &question).header("x-agency-token", TOKEN);
+    assert_eq!(call.send().await.unwrap().status(), 200);
+}
+
+/// As the runtime has `a-1` once another answerer has commented, or its author has replied.
+fn give_turn(memory: &Memory, turn: RequestTurn) {
+    memory.lock().unwrap().asked[0].waiting = Some(turn);
+}
+
+#[tokio::test]
+async fn a_hold_outlasts_a_turn_with_the_team() {
+    let (alice, memory) = alice().await;
+    ask(&alice, &memory).await;
+    assert_eq!(hold(&alice, "a-1", json!({})).await.0, 200);
+    give_turn(&memory, RequestTurn::Team);
+    alice.clock.advance(Duration::minutes(10));
+
+    assert_eq!(hold(&alice, "r-1", json!({})).await.0, 200);
+
+    assert_eq!(kept_requests(&alice), ["a-1", "r-1"]);
+    give_turn(&memory, RequestTurn::Owner);
+    let held = vec!["a-1".to_owned(), "r-1".to_owned()];
+    assert_eq!(lists(&alice).await, (json!([]), held));
+}
+
+#[tokio::test]
+async fn a_hold_time_that_passes_on_the_team_s_turn_is_told_when_the_request_comes_back() {
+    let (alice, memory) = with_token().await;
+    ask(&alice, &memory).await;
+    notify_waiting(&alice.node).await.unwrap();
+    let until = json!({ "until": "2026-11-24T13:00:00Z" });
+    assert_eq!(hold(&alice, "a-1", until).await.0, 200);
+    give_turn(&memory, RequestTurn::Team);
+    alice.clock.advance(Duration::hours(1));
+    notify_waiting(&alice.node).await.unwrap();
+    assert_eq!(told(&alice, 0), vec![("a-1".to_owned(), 2)], "before");
+
+    give_turn(&memory, RequestTurn::Owner);
+    notify_waiting(&alice.node).await.unwrap();
+    notify_waiting(&alice.node).await.unwrap();
+
+    assert_eq!(told(&alice, 1), vec![("a-1".to_owned(), 2)]);
+}
+
+#[tokio::test]
+async fn a_hold_of_a_request_another_node_stops_listing_is_kept_for_thirty_days() {
+    let (alice, memory) = alice().await;
+    let bob = joined_bob(&alice).await;
+    for_bob(&alice, &memory, "r-1");
+    refresh(&bob.node).await.unwrap();
+    assert_eq!(hold(&bob, "r-1", json!({})).await.0, 200);
+    memory.lock().unwrap().requests.clear();
+    refresh(&bob.node).await.unwrap();
+
+    bob.clock.advance(Duration::days(29));
+    notify_waiting(&bob.node).await.unwrap();
+    assert_eq!(kept_requests(&bob), ["r-1"]);
+
+    bob.clock.advance(Duration::days(1));
+    notify_waiting(&bob.node).await.unwrap();
+    assert_eq!(kept_requests(&bob), Vec::<String>::new());
 }
