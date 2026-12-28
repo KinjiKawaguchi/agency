@@ -26,6 +26,16 @@ struct HeldApprovalWiringGuardTests {
         #expect(try Self.code("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift").contains("onApprove: approval($0)"))
     }
 
+    @Test("a signature card opens the whole change, with the command to copy")
+    func opened() throws {
+        let card = try Self.code("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift")
+        #expect(card.contains("Button { isOpen = true } label: { facts"))
+        #expect(card.contains(".sheet(isPresented: $isOpen) { RootChangeSheet(item: item, now: now) { isOpen = false } }"))
+        let sheet = try Self.code("AgencyKit/Sources/AgencyUI/Inbox/RootChangeSheet.swift")
+        #expect(sheet.contains("Text(item.what).font(.headline)") && !sheet.contains("lineLimit"))
+        #expect(sheet.contains("Pasteboard.copy(RootChangeNotice.command)"))
+    }
+
     @Test("the sheet draws every line of the terms, and only its Approve confirms")
     func drawn() throws {
         let sheet = try Self.code("AgencyKit/Sources/AgencyUI/Inbox/HeldApprovalSheet.swift")

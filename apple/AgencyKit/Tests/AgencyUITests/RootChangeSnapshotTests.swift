@@ -38,5 +38,21 @@ struct RootChangeSnapshotTests {
             #expect(result.size.width == Snapshot.phoneWidth, "\(result.size.width) points wide, the screen is \(Snapshot.phoneWidth)")
         }
     }
+
+    @Test("what a card opens says the whole change: it grows with every line, where the card stops at four")
+    func whole() {
+        let now = Timestamp.date(from: "2026-11-26T12:00:00Z")!
+        func item(lines: Int) -> RootChangeNotice.Item {
+            let what = (1...lines).map { "change number \($0)" }.joined(separator: "\\n")
+            return notice([change(#","what":"\#(what)","kind":"somethingNew""#)]).items[0]
+        }
+        func opened(_ lines: Int) -> CGFloat {
+            Snapshot.capture("root-change-opened-\(lines)", RootChangeContent(item: item(lines: lines), now: now, onClose: {})).size.height
+        }
+        func card(_ lines: Int) -> CGFloat { Snapshot.render(SignatureCard(item: item(lines: lines), now: now)).size.height }
+
+        #expect(card(30) == card(8), "the card stays short")
+        #expect(opened(30) - opened(8) > 300, "\(opened(30) - opened(8)) points more for 22 more lines")
+    }
 }
 #endif

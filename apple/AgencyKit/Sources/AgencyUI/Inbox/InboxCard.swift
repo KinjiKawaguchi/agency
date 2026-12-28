@@ -87,16 +87,19 @@ struct InboxCard: View {
 }
 
 /// A change that waits for the root key: what it changes, from which org and when, where it is signed, and, where this device may approve it, the button that opens it.
+/// A press on what it says opens the whole of it.
 struct SignatureCard: View {
     let item: RootChangeNotice.Item
     let now: Date
     var words = ""
     /// Opens the approval of the change; `nil` where this device does not approve it.
     var onApprove: (() -> Void)?
+    @State private var isOpen = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            facts.accessibilityElement(children: .combine)
+            Button { isOpen = true } label: { facts.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
             if let onApprove {
                 Text(Ja.HeldApproval.offer).font(.footnote).foregroundStyle(.secondary).wrapping()
                 Button(action: onApprove) { Text(Ja.HeldApproval.approve) }
@@ -105,6 +108,7 @@ struct SignatureCard: View {
             }
         }
         .card()
+        .sheet(isPresented: $isOpen) { RootChangeSheet(item: item, now: now) { isOpen = false } }
     }
 
     private var facts: some View {
@@ -116,7 +120,7 @@ struct SignatureCard: View {
             }
             Text(InboxHighlight.text(item.what, words: words)).font(.headline).multilineTextAlignment(.leading).lineLimit(4).wrapping()
             Text(Ja.Inbox.signAt).font(.footnote).foregroundStyle(.secondary).wrapping()
-            Text(RootChangeNotice.command).font(.footnote.monospaced()).textSelection(.enabled).wrapping()
+            Text(RootChangeNotice.command).font(.footnote.monospaced()).wrapping()
         }
     }
 }
