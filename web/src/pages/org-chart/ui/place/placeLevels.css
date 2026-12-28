@@ -1,0 +1,6 @@
+/* The levels of a place in the org, each under the last (PlaceLevels.tsx). */
+.place { margin: 0; padding: 0; list-style: none; font-size: var(--text-support); line-height: var(--leading-row); }
+.place li { position: relative; display: flex; align-items: center; gap: var(--space-4); min-height: 26px; padding-left: calc(var(--at) * 20px); color: var(--ink-2); overflow-wrap: anywhere; }
+.place li > .icon { width: 16px; height: 16px; }
+.place li:not(:first-child)::before { content: ''; position: absolute; top: 0; left: calc((var(--at) - 1) * 20px + 7px); box-sizing: border-box; width: 9px; height: 14px; border: solid var(--border-strong); border-width: 0 0 1px 1px; border-bottom-left-radius: 8px; }
+.place li[aria-current] { color: var(--ink); font-weight: var(--weight-strong); }

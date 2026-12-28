@@ -7,7 +7,7 @@ extension Ja {
         public static let treeLabel = "単位の木"
         public static func count(units: Int, members: Int) -> String { "単位 \(JaFormat.integer(units)) つ、メンバー \(JaFormat.integer(members)) 人" }
         /// What a seat's dashed circle means: the tooltip of a seat's row and of the count of seats, never written beside either.
-        public static let notJoined = "まだ参加していない"
+        public static let notJoined = "未参加"
         /// A seat's row for the screen reader, which sees no circle.
         public static func seatLabel(_ name: String) -> String { "\(name)、\(notJoined)" }
         /// The count of seats for the screen reader.

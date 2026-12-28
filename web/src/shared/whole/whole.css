@@ -1,0 +1,12 @@
+/* One part of a page over the whole window (useWhole.ts): the main menu steps aside. The name of the home node (app/ShellTop.tsx), a notice over the page and the talk window, which has its room beside the page, stay. What else steps aside is the page's own to say, by `data-whole` on the root. */
+.whole-button.icon-button { display: none; }
+
+@media (min-width: 720px) {
+  .whole-button.icon-button { display: inline-grid; }
+  [data-whole] [data-slot='sidebar'] { display: none; }
+}
+
+/* Drawn over the parts that move, as it stands over them. */
+[data-whole-moves] .tw-window { view-transition-name: talk-window; }
+[data-whole-moves]::view-transition { pointer-events: none; }
+[data-whole-moves]::view-transition-group(*) { animation-duration: var(--time-change); animation-timing-function: var(--ease-move); }
