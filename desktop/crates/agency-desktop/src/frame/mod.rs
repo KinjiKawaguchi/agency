@@ -21,7 +21,7 @@ use crate::{
     talk::{TalkSigning, TalkView},
 };
 use agency_proto::Id;
-use desktop_decide::Awaited;
+use desktop_decide::{Awaited, Listing};
 use desktop_talk::{Page, pages};
 use desktop_words::Words;
 use gpui::{App, Div, Entity, EventEmitter, Subscription, Window, div, prelude::*, px};
