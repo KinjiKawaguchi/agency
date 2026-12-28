@@ -49,6 +49,7 @@ async function openTask(activity: Activity, locale: 'en' | 'ja' = 'en'): Promise
       <TasksView chart={chart} unit="top" answer={readTickets(sample)} />
     </TabProviders>,
   )
+  await user.click(screen.getByRole('button', { name: locale === 'ja' ? '一覧' : 'List' }))
   const working = screen.getByRole('region', { name: locale === 'ja' ? '作業中のタスク' : 'Tasks that are in progress' })
   await user.click(within(working).getAllByRole('button').find((button) => button.classList.contains('ut-row')) as HTMLElement)
   await screen.findByRole('region', { name: locale === 'ja' ? '動き' : 'Activity' })

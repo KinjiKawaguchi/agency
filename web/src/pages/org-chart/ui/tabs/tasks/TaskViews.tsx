@@ -1,12 +1,15 @@
+import type { ShownStatus } from '@/api/ticketsAnswers'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { StateIcon } from './icons'
+import type { StateChoice } from './treeModel'
 import '@/shared/ui/theme.css'
 import '@/i18n/areas/unitTasks'
 
 export type TasksOrProjects = 'tasks' | 'projects'
-export type TaskLayout = 'list' | 'board'
+export type TaskLayout = 'tree' | 'list' | 'board'
 
 /** Tasks or projects, each with its icon and how many there are of it. */
 export function TasksOrProjectsSwitch({ view, onView, tasks, projects }: { view: TasksOrProjects; onView: (view: TasksOrProjects) => void; tasks: string; projects: string }) {
@@ -33,6 +36,37 @@ export function TasksOrProjectsSwitch({ view, onView, tasks, projects }: { view:
   )
 }
 
+interface StateProps {
+  states: readonly ShownStatus[]
+  chosen: StateChoice
+  onChoose: (chosen: StateChoice) => void
+}
+
+/** The states the tree is narrowed to: all of them, or one that some task is in. A press on the one that is on leaves it on. */
+export function StateChoices({ states, chosen, onChoose }: StateProps) {
+  const { t } = useI18n()
+  return (
+    <ToggleGroup
+      className="ut-states"
+      aria-label={t.unitTasks.detail.state}
+      variant="outline"
+      size="sm"
+      value={[chosen]}
+      onValueChange={([next]) => {
+        if (next !== undefined) onChoose(next as StateChoice)
+      }}
+    >
+      <ToggleGroupItem value="all">{t.unitTasks.allStates}</ToggleGroupItem>
+      {states.map((state) => (
+        <ToggleGroupItem key={state} value={state}>
+          <StateIcon state={state} decorative />
+          {t.unitTasks.states[state]}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
+}
+
 interface LayoutProps {
   layout: TaskLayout
   onLayout: (layout: TaskLayout) => void
@@ -54,6 +88,7 @@ export function LayoutSwitch({ layout, onLayout, showDone, onShowDone }: LayoutP
           if (next !== undefined) onLayout(next as TaskLayout)
         }}
       >
+        <ToggleGroupItem value="tree">{t.unitTasks.view.tree}</ToggleGroupItem>
         <ToggleGroupItem value="list">{t.unitTasks.view.list}</ToggleGroupItem>
         <ToggleGroupItem value="board">{t.unitTasks.view.board}</ToggleGroupItem>
       </ToggleGroup>
