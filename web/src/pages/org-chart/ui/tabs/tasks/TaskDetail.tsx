@@ -1,5 +1,6 @@
 import { useI18n } from '@/i18n'
 import { Loading, Skeleton } from '@/shared/Skeleton'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { DetailShell, Property } from './DetailShell'
 import { StateIcon } from './icons'
 import { PriorityRow } from './PriorityRow'
@@ -52,9 +53,9 @@ export function TaskDetail({ org, task, project, teamName, backTo, onOpenProject
             {project === undefined ? (
               text.none
             ) : (
-              <button type="button" className="ut-link" onClick={() => onOpenProject(project.key)}>
+              <PlainButton look="bare" className="ut-link" onClick={() => onOpenProject(project.key)}>
                 {task.project?.title}
-              </button>
+              </PlainButton>
             )}
           </Property>
           <Property name={text.team}>{teamName}</Property>

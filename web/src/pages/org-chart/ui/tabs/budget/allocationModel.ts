@@ -12,6 +12,5 @@ export function allocationOf(chart: OrgChart, unit: string, answer: UnitBudgets)
   })
   // Absence means no child has a budget, not an unanswered read. Only that known empty split is zero.
   const given = budget.givenUsd === undefined ? 0 : budget.givenUsd
-  const end = budget.capUsd === undefined ? given : Math.max(budget.capUsd, given)
-  return { budget, rows, given, end }
+  return { budget, rows, given }
 }

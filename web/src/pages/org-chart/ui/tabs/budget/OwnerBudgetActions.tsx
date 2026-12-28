@@ -9,6 +9,7 @@ import { useI18n } from '@/i18n'
 import { completeOf } from '@/reading/reading'
 import { useReadDetail } from '@/reading/useRead'
 import { Loading, Skeleton } from '@/shared/Skeleton'
+import { Button } from '@/shared/ui/button'
 import type { BudgetControls } from './BudgetActions'
 import { RemoveBudget } from './RemoveBudget'
 import { BudgetExceeded, exceededBudgets, type ExceededBudget } from './BudgetExceeded'
@@ -52,7 +53,7 @@ export default function OwnerBudgetActions({ children, ...props }: TabProps & { 
       <p>{t.unitBudgetEditor.budgetInInbox}</p>
     </div>)}
     {receipt !== undefined && (waiting || receipt.answer.kind === 'changed') ? <BudgetExceeded rows={receipt.exceeded} held={receipt.answer.kind === 'held'} /> : null}
-    <button className="btn" onClick={() => setOpen(true)} disabled={waiting}>{cap === undefined ? t.unitBudgetEditor.setBudget : t.unitBudgetEditor.editBudget}</button>
+    <Button variant="outline" size="lg" onClick={() => setOpen(true)} disabled={waiting}>{cap === undefined ? t.unitBudgetEditor.setBudget : t.unitBudgetEditor.editBudget}</Button>
   </div>
   const remove = cap === undefined ? null : <RemoveBudget org={props.org} unit={props.unit} isWaiting={waiting} onComplete={completed} />
   return <>

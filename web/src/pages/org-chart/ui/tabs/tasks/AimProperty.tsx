@@ -9,6 +9,7 @@ import { useI18n } from '@/i18n'
 import { readAgain } from '@/reading/readAgain'
 import { useRead } from '@/reading/useRead'
 import { Loading, Skeleton } from '@/shared/Skeleton'
+import { Button } from '@/shared/ui/button'
 import { useShownTarget } from '../goal/shownTarget'
 import { projectAims, type ProjectAim } from './projectAim'
 import '@/i18n/areas/unitGoal'
@@ -44,7 +45,7 @@ export function AimProperty({ org, chart, team, epic, teamName, isTeamsPage }: A
     return (
       <div role="alert" className="ut-aim-failed">
         <p>{text.aimUnread(reason)}</p>
-        <button type="button" className="btn small" onClick={() => void readAgain(queryClient, definition.queryKey)}>{text.readAgain}</button>
+        <Button variant="outline" size="sm" onClick={() => void readAgain(queryClient, definition.queryKey)}>{text.readAgain}</Button>
       </div>
     )
   }

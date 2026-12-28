@@ -4,6 +4,7 @@ import type { TabProps } from '..'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
 import { useI18n } from '@/i18n'
+import { Button } from '@/shared/ui/button'
 import { BudgetFailure } from './BudgetFailure'
 import { budgetChangeCalls, type BudgetChangeAnswer } from './budgetChanges'
 
@@ -25,7 +26,7 @@ export function RemoveBudget({ org, unit, isWaiting, onComplete }: Props) {
   const isRefused = mutation.error instanceof ApiError && (mutation.error.status === 403 || mutation.error.status === 404)
   return (
     <>
-      <button type="button" className="btn quiet" disabled={isWaiting || mutation.isPending || isRefused} onClick={() => mutation.mutate()}>{t.unitBudgetEditor.removeBudget}</button>
+      <Button variant="ghost" size="lg" disabled={isWaiting || mutation.isPending || isRefused} onClick={() => mutation.mutate()}>{t.unitBudgetEditor.removeBudget}</Button>
       <BudgetFailure error={mutation.error} />
     </>
   )
