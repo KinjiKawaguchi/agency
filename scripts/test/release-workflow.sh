@@ -466,7 +466,7 @@ spawn broken "the checks job judges main alone" release-please.yml '/^  checks:/
 # shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the checks job reads judging.ts of one ref" release-please.yml '/^  checks:/,/^  builds:/ s|judging\.ts?ref=\$ref|judging.ts?ref=$sha|' "does not read web/src/perf/judging.ts at each of them"
 spawn broken "the checks job approves a record release too" release-please.yml '/^  checks:/,/^  builds:/ s|Judging = .judge.|Judging = .*|' "does not require web/src/perf/judging.ts to say judge"
-spawn broken "the checks job goes on when the web's limits are not judged" release-please.yml '/^  checks:/,/^  builds:/ s|grep -qxF "export|true "export|' "does not require web/src/perf/judging.ts to say judge"
+spawn broken "the checks job goes on when the web's limits are not judged" release-please.yml '/^  checks:/,/^  builds:/ s#grep -qxF "export#true "export#' "does not require web/src/perf/judging.ts to say judge"
 if mine; then
   fresh_root; sed -i 's|^  checks:|  # actions/checkout would be wrong here (a comment)\n  checks:|' "$place/root/.github/workflows/release-please.yml"; run
   [ "$status" -eq 0 ] || fail "a comment that names a checkout fails the check: $output"
