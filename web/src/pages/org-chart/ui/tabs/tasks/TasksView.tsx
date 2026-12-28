@@ -10,12 +10,15 @@ import type { OpeningTask } from '..'
 import { NEW_TICKET_PRIORITIES } from './createTicket'
 import { teamsOfUnit, treeOf } from '../../../model/unitModel'
 import { answerOfUnit, tasksOfUnit, type MissingTeam } from '../../../model/unitTasks'
+import { AddTask, AddTaskSheet, useCreatable } from './AddTask'
 import { ProjectDetail } from './ProjectDetail'
 import { TaskBoard } from './TaskBoard'
 import { TaskDetail } from './TaskDetail'
 import { TaskFilters } from './TaskFilters'
 import { TaskList } from './TaskList'
-import { LayoutSwitch, TasksOrProjectsSwitch, type TaskLayout, type TasksOrProjects } from './TaskViews'
+import { TaskTree } from './TaskTree'
+import { LayoutSwitch, StateChoices, TasksOrProjectsSwitch, type TaskLayout, type TasksOrProjects } from './TaskViews'
+import { rootsOf, statesOf, tasksInState, type StateChoice } from './treeModel'
 import { ProjectsWithProgress } from './progress/ProjectsProgress'
 import { useAskedTasks } from './useAskedTasks'
 import { assigneesOf, hasFilters, itemsOf, NO_FILTERS, openCount, projectRows, projectsMatching, shortTitle, taskKeyOf, tasksMatching, type Filters, type Task } from './taskModel'
@@ -60,8 +63,10 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
     setChosen(next)
     if (onAssignee !== undefined && next.assignee !== filters.assignee) onAssignee(next.assignee === 'all' ? undefined : next.assignee)
   }
-  const [layout, setLayout] = useState<TaskLayout>('list')
+  const [layout, setLayout] = useState<TaskLayout>('tree')
   const [showDone, setShowDone] = useState(false)
+  // The tree's own narrowing by state: the list groups by state and the board has a column for each.
+  const [stateChoice, setStateChoice] = useState<StateChoice>('all')
   const scoped = useMemo(() => {
     const unitTasks = tasksOfUnit(answer, teamsOfUnit(treeOf(chart), unit))
     return { unitTasks, ...itemsOf(answerOfUnit(answer, unitTasks).teams, 'merged') }
@@ -118,8 +123,29 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
   // The first detail of a trail that was asked for by another page goes back to that page, and not to the list.
   const isAsked = opening !== undefined && trail.length === 1 && trail[0]?.key === openingKey
   const back = (): void => (isAsked ? opening.back.go() : setTrail((was) => was.slice(0, -1)))
-  const isEmpty = tasks.length === 0 && listedProjects.length === 0
-  const shown = view === 'tasks' ? shownTasks.length : shownProjects.length
+  // A task that was just asked for is something to show, so that it appears where it was asked from.
+  const isEmpty = tasks.length === 0 && provisional.length === 0 && listedProjects.length === 0
+  const isTree = view === 'tasks' && layout === 'tree'
+  const treeTasks = useMemo(() => tasksInState(shownTasks, stateChoice), [shownTasks, stateChoice])
+  const roots = useMemo(() => rootsOf(projects, treeTasks), [projects, treeTasks])
+  const shown = isTree ? treeTasks.length : view === 'tasks' ? shownTasks.length : shownProjects.length
+  const isNarrowed = hasFilters(filters) || (isTree && stateChoice !== 'all')
+  const widen = (): void => {
+    setFilters(NO_FILTERS)
+    setStateChoice('all')
+  }
+  // The sheet is the view's and not its button's: the first task that arrives takes the button in the middle away, and what is typed in the sheet stays.
+  const creatable = useCreatable(unitTasks.teams)
+  const [isAsking, setIsAsking] = useState(false)
+  const addTask = (isAlone: boolean) => (creatable.length === 0 ? null : <AddTask isAlone={isAlone} onAsk={() => setIsAsking(true)} />)
+  // A team that did not answer may have tasks, so none is not said then.
+  const noTasks =
+    missing.length > 0 ? null : (
+      <>
+        <Icon name="tasks" />
+        <strong>{t.unitTasks.noTasks}</strong>
+      </>
+    )
   const taskOpened = opened?.kind === 'task' ? tasks.find((one) => one.key === opened.key) : undefined
   const projectOpened = opened?.kind === 'project' ? projects.find((one) => one.key === opened.key) : undefined
   // The way back is named for where it goes: the tab, the project a task was opened from, or the task a project was opened from.
@@ -145,13 +171,11 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
             <p className="muted">{t.unitTasks.noTeam.text}</p>
           </div>
         ) : isEmpty ? (
-          missing.length > 0 ? null : (
-            <div className="empty">
-              <Icon name="tasks" />
-              <strong>{t.unitTasks.empty.title}</strong>
-              <p className="muted">{t.unitTasks.empty.text}</p>
-            </div>
-          )
+          // A task can still be asked of the teams that answered where another did not.
+          <div className="empty ut-none">
+            {noTasks}
+            {addTask(true)}
+          </div>
         ) : (
           <>
             <TasksOrProjectsSwitch view={view} onView={setView} tasks={t.unitTasks.tasks(fmt.integer(openCount(tasks)))} projects={t.unitTasks.projects(fmt.integer(listedProjects.length))} />
@@ -164,14 +188,21 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
                 view={view}
               />
               {view === 'tasks' ? <LayoutSwitch layout={layout} onLayout={setLayout} showDone={showDone} onShowDone={setShowDone} /> : null}
+              {addTask(false)}
             </div>
-            {shown === 0 && hasFilters(filters) ? (
+            {isTree ? <StateChoices states={statesOf([...tasks, ...provisional], stateChoice)} chosen={stateChoice} onChoose={setStateChoice} /> : null}
+            {shown === 0 && isNarrowed ? (
               <div className="empty">
                 <p className="muted">{t.unitTasks.noMatch.text}</p>
-                <Button variant="outline" size="sm" onClick={() => setFilters(NO_FILTERS)}>
+                <Button variant="outline" size="sm" onClick={widen}>
                   {t.unitTasks.noMatch.remove}
                 </Button>
               </div>
+            ) : isTree && shown === 0 ? (
+              // Projects with no task yet make a tree with no row.
+              <div className="empty ut-none">{noTasks}</div>
+            ) : isTree ? (
+              <TaskTree roots={roots} selected={selected} onOpenTask={(key) => open({ kind: 'task', key }, 'list')} onOpenProject={(key) => open({ kind: 'project', key }, 'list')} />
             ) : view === 'tasks' ? (
               layout === 'board' ? (
                 <TaskBoard tasks={shownTasks} showDone={showDone} teamName={teamName} selected={selected} onOpen={(key) => open({ kind: 'task', key }, 'list')} />
@@ -191,6 +222,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
           </>
         )}
       </div>
+      {isAsking && creatable.length > 0 ? <AddTaskSheet chart={chart} org={answer.org} creatable={creatable} onClose={() => setIsAsking(false)} /> : null}
       {taskOpened === undefined ? null : (
         <TaskDetail
           org={answer.org}
