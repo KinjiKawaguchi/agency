@@ -4,6 +4,11 @@ import { createApiClient } from '@/api/client'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 
+// The pages are loaded when they are opened: they are imported here, where no wait of a test counts it (src/test/warmPages.ts).
+beforeAll(async () => {
+  await Promise.all([import('./OrgPages'), import('./members/MembersSection'), import('./history/HistorySection')])
+})
+
 const OTHER_ORGS = ['lab', 'club']
 const OWN_ORG = 'acme'
 
@@ -25,7 +30,7 @@ function everyOrgReadable(options: { members?: boolean; history?: number }) {
 const orgFilter = () => within(screen.getByRole('group', { name: 'Organization' }))
 
 describe.each([
-  { row: 'members', options: { members: true }, mark: 'Open seats' },
+  { row: 'members', options: { members: true }, mark: 'Dan (finance)' },
   { row: 'history', options: { history: 2 }, mark: '#1' },
 ])('the $row page of an account that belongs to more than one org', ({ row, options, mark }) => {
   it('shows every org the owner can read by default, each under its name', async () => {
@@ -55,10 +60,10 @@ describe.each([
 })
 
 describe('the members and the history pages', () => {
-  const marks = { members: 'Open seats', history: '#1' }
+  const marks = { members: 'Dan (finance)', history: '#1' }
   it.each([
     { chosenOn: 'members', then: 'history', mark: '#1' },
-    { chosenOn: 'history', then: 'members', mark: 'Open seats' },
+    { chosenOn: 'history', then: 'members', mark: 'Dan (finance)' },
   ] as const)('keep a choice each: an org chosen on the $chosenOn page does not narrow the $then page, and it keeps its own', async ({ chosenOn, then, mark }) => {
     const user = userEvent.setup()
     const { node, client } = everyOrgReadable({ members: true, history: 2 })

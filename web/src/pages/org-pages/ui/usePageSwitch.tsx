@@ -48,6 +48,7 @@ export function usePageSwitch(pages: readonly MenuPage[], marks: readonly RowMar
   const [isOpen, setOpen] = useState(false)
   const open = pages.find((page) => page.isOpen)
   if (isInMenu || open === undefined || pages.length < 2) return { name: null, list: null }
+  const waiting = marks.find((mark) => mark.count !== undefined && mark.id !== open.id)
 
   // It stands under the name, and goes with it as the page scrolls.
   const stand = () => {
@@ -62,6 +63,8 @@ export function usePageSwitch(pages: readonly MenuPage[], marks: readonly RowMar
           {open.title}
         </span>
         <Icon name="open" />
+        {/* Where the menu does not show the pages, the name says how many wait on another of them. */}
+        {waiting === undefined ? null : <RowMark row={waiting.id} marks={[waiting]} />}
       </PlainButton>
     ),
     list: (

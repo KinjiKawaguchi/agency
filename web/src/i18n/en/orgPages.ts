@@ -3,6 +3,9 @@ export const orgPages = {
   /** The page the entry opens: the tree of the org's units. */
   chart: 'Org chart',
   members: 'Members',
+  /** The people who opened a claim link and wait for the owner: there only while someone does. */
+  approvals: 'Join approvals',
+  waiting: (count: number) => `${count} waiting`,
   /** What opens from the page's name where the menu does not show the pages. */
   pages: 'Pages of the organization',
   /** The search over the list of a page. */

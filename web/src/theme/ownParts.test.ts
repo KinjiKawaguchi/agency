@@ -3,14 +3,6 @@ import { join } from 'node:path'
 
 // The screens that are built of the common parts (shared/ui) alone: a control, a text size and a colour of their own have no place in them. A folder is added when its screen has moved.
 const FOLDERS = ['pages/settings', 'pages/org-pages', 'widgets/page-rows']
-// These still have a control or a text size of their own. One that is built of the parts leaves the list, and none is added.
-const NOT_BUILT_YET = [
-  'pages/org-pages/ui/approvals/WaitingClaims.tsx',
-  'pages/org-pages/ui/members/ClaimLinkSheet.tsx',
-  'pages/org-pages/ui/members/MembersSection.tsx',
-  'pages/org-pages/ui/members/OrgMembersView.tsx',
-  'pages/org-pages/ui/members/members.css',
-]
 // The drawn pictures show a screen made small, so some of their words are smaller than any on a page. No other size is added.
 const IN_PICTURES = [
   'pages/settings/ui/look/confirmPicture.css: 10px',
@@ -30,7 +22,7 @@ const COLOUR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\(/gi
 const files = (end: RegExp) =>
   FOLDERS.flatMap((folder) =>
     readdirSync(join(process.cwd(), 'src', folder), { recursive: true, encoding: 'utf8' })
-      .filter((file) => end.test(file) && !file.includes('.test.') && !NOT_BUILT_YET.includes(`${folder}/${file}`))
+      .filter((file) => end.test(file) && !file.includes('.test.'))
       .map((file) => ({ file: `${folder}/${file}`, text: readFileSync(join(process.cwd(), 'src', folder, file), 'utf8') })),
   )
 const found = (end: RegExp, what: RegExp): string[] => files(end).flatMap(({ file, text }) => [...text.matchAll(what)].map((one) => `${file}: ${one[1] ?? one[0]}`))

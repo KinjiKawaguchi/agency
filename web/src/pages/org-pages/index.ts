@@ -3,7 +3,7 @@ import { lazyPage } from '@/shared/lib/lazyPage'
 import type { MenuPagesProps } from '@/widgets/page-rows'
 
 /** The pages of the organization beside its chart, by the name the address gives them (`/org?page=<id>`). */
-const PAGES = ['members', 'history', 'plugins', 'recoveryKey'] as const
+const PAGES = ['members', 'approvals', 'history', 'plugins', 'recoveryKey'] as const
 export type OrgPageId = (typeof PAGES)[number]
 
 /** Whether the address names one of the pages: the address is the viewer's to write, so what it says otherwise names none. */
