@@ -87,6 +87,9 @@ pub enum Screen {
     },
     /// Asked, and no device of the account is this key yet: the code the person compares on the approving device.
     Waiting { pairing: Box<Pairing> },
+    /// The node no longer holds the request open and the app is not added: the person is offered to ask again, with the same
+    /// key and so with the same code.
+    Ended { pairing: Box<Pairing> },
     /// The node lists this key as a device of the account, in `listing`, the list that said so.
     Added { device_id: String, listing: Listing },
 }
@@ -118,22 +121,22 @@ impl Screen {
     pub fn approval(&self) -> Option<&Approval> {
         match self {
             Self::Waiting { pairing } => pairing.approval(),
-            Self::NotAdded { .. } | Self::Added { .. } => None,
+            Self::NotAdded { .. } | Self::Ended { .. } | Self::Added { .. } => None,
         }
     }
 
-    /// The node's list as it was last read, while a request waits.
+    /// The node's list as it was last read, while a request waits and once it ended.
     pub fn listing(&self) -> Option<&Listing> {
         match self {
-            Self::Waiting { pairing } => pairing.listing(),
+            Self::Waiting { pairing } | Self::Ended { pairing } => pairing.listing(),
             Self::NotAdded { .. } | Self::Added { .. } => None,
         }
     }
 
-    /// The device of the old key that the app signs with while the request waits, and the orgs that list it (`Pairing::old_key`).
+    /// The device of the old key that the app signs with until this one is added, and the orgs that list it (`Pairing::old_key`).
     pub fn old_key(&self) -> Option<(Id, BTreeSet<Id>)> {
         match self {
-            Self::Waiting { pairing } => pairing.old_key(),
+            Self::Waiting { pairing } | Self::Ended { pairing } => pairing.old_key(),
             Self::NotAdded { .. } | Self::Added { .. } => None,
         }
     }
@@ -142,7 +145,7 @@ impl Screen {
     pub fn code(&self) -> Option<String> {
         match self {
             Self::Waiting { pairing } => Some(pairing.code()),
-            Self::NotAdded { .. } | Self::Added { .. } => None,
+            Self::NotAdded { .. } | Self::Ended { .. } | Self::Added { .. } => None,
         }
     }
 
@@ -208,16 +211,20 @@ impl Screen {
     /// The screen whose request is waited for in the orgs of `awaited`. One that waits for no request is as it was.
     #[must_use]
     pub fn awaiting(self, awaited: &Awaited) -> Self {
+        let waited_for = |pairing: Box<Pairing>| Box::new(pairing.awaiting(awaited.clone()));
         match self {
             Self::Waiting { pairing } => Self::Waiting {
-                pairing: Box::new(pairing.awaiting(awaited.clone())),
+                pairing: waited_for(pairing),
+            },
+            Self::Ended { pairing } => Self::Ended {
+                pairing: waited_for(pairing),
             },
             Self::NotAdded { .. } | Self::Added { .. } => self,
         }
     }
 
-    /// The screen after reading the node's list: added when the awaited orgs list this key, waiting when they do not, and as it
-    /// was when the list cannot be read.
+    /// The screen after reading the node's list: added when the awaited orgs list this key, waiting when they do not and the node
+    /// holds the request open, ended when it says that it does not, and as it was when the list cannot be read.
     pub fn read(&self, node: &mut impl DeviceNode) -> Self {
         let Self::Waiting { pairing } = self else {
             return self.clone();
@@ -226,6 +233,9 @@ impl Screen {
             Ok(checked) if checked.stage() == PairingStage::Added => Self::Added {
                 device_id: checked.device_id().to_string(),
                 listing: checked.listing().cloned().unwrap_or_default(),
+            },
+            Ok(checked) if checked.stage() == PairingStage::Ended => Self::Ended {
+                pairing: Box::new(checked),
             },
             Ok(checked) => Self::Waiting {
                 pairing: Box::new(checked),

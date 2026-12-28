@@ -108,6 +108,9 @@ impl DeviceNode for FakeNode {
             return Err(failure);
         }
         self.asked.push(input.clone());
+        if let Some(open) = &mut self.requests {
+            open.push(input.public_key.clone());
+        }
         let key: PublicKey = match self.answer {
             Answer::AnotherKey | Answer::AnotherKeyRightId => public(&signing_key(250)),
             _ => input.public_key.clone(),
@@ -310,8 +313,58 @@ fn a_key_that_the_list_no_longer_holds_is_not_added() {
     let mut node = FakeNode::new(here()).listing("acme", &[3]);
     assert_eq!(
         added.checked(&mut node).unwrap().stage(),
+        PairingStage::Ended,
+        "the node holds no request for it either"
+    );
+}
+
+#[test]
+fn a_request_the_node_no_longer_holds_has_ended_and_can_be_asked_again_with_the_same_code() {
+    let mut node = FakeNode::new(here()).listing("acme", &[3]);
+    let pairing = waiting(&mut node, 7);
+    // The request of another device is open, and this one is not.
+    node.requests = Some(vec![public(&signing_key(8))]);
+    let ended = pairing.checked(&mut node).unwrap();
+    assert_eq!(ended.stage(), PairingStage::Ended);
+    let again = waiting(&mut node, 7);
+    assert_eq!(again.code(), ended.code());
+    assert_eq!(
+        again.checked(&mut node).unwrap().stage(),
         PairingStage::Waiting
     );
+}
+
+#[test]
+fn a_list_that_is_not_read_or_does_not_say_which_requests_are_open_ends_none() {
+    let mut node = FakeNode::new(here()).listing("acme", &[3]);
+    let pairing = waiting(&mut node, 7);
+    node.requests = None;
+    assert_eq!(
+        pairing.checked(&mut node).unwrap().stage(),
+        PairingStage::Waiting
+    );
+    node.requests = Some(Vec::new());
+    node.list_failure = Some(NodeFailure::Unreachable);
+    assert!(pairing.checked(&mut node).is_err());
+    assert_eq!(pairing.stage(), PairingStage::Waiting);
+}
+
+/// The node lets a request go once every org lists the key: that is an app that is added, not a request that ended.
+#[test]
+fn a_request_let_go_because_the_key_is_listed_has_not_ended() {
+    let mut node = FakeNode::new(here()).listing("acme", &[7]);
+    node.list_failure = Some(NodeFailure::Unreachable);
+    let pairing = waiting(&mut node, 7);
+    node.list_failure = None;
+    node.requests = Some(Vec::new());
+    let first = pairing.checked(&mut node).unwrap();
+    assert_eq!(
+        first.stage(),
+        PairingStage::Waiting,
+        "the first list adds nothing by itself"
+    );
+    let second = first.checked(&mut node).unwrap();
+    assert_eq!(second.stage(), PairingStage::Added);
 }
 
 /// The test key that the app signs with while it asks again.
@@ -507,6 +560,46 @@ proptest! {
         prop_assert_eq!(read.stage() == PairingStage::Added, expected);
         let signing = public(&signing_key(IN_USE)).device_id();
         prop_assert_eq!(read.old_key(), Some((signing, before)));
+    }
+
+    /// Whatever the node lists and whichever requests it says are open, a request ends exactly when the node says which are open,
+    /// this one is not among them, and the org that is awaited does not list the key.
+    #[test]
+    fn a_request_ends_exactly_when_the_node_let_it_go_and_the_app_is_not_added(
+        keys in prop::array::uniform3(prop::option::of(
+            prop::sample::subsequence(vec![7, 9], 0..=2),
+        )),
+        open in prop::option::of(prop::sample::subsequence(vec![7, 8, 9], 0..=3)),
+        is_any_org in any::<bool>(),
+    ) {
+        let orgs: Vec<(&str, Vec<u8>)> = ["acme", "lab", "club"]
+            .into_iter()
+            .zip(keys)
+            .filter_map(|(org, keys)| keys.map(|keys| (org, keys)))
+            .collect();
+        let mut node = FakeNode::new(here());
+        let asked = waiting(&mut node, 7);
+        let pairing = if is_any_org {
+            asked
+        } else {
+            asked.awaiting(Awaited::RefusedBy {
+                org: id("acme"),
+                signing: public(&signing_key(IN_USE)).device_id(),
+            })
+        };
+        for (org, bytes) in &orgs {
+            node = node.listing(org, bytes);
+        }
+        node.requests = open
+            .as_ref()
+            .map(|bytes| bytes.iter().map(|byte| public(&signing_key(*byte))).collect());
+        let is_added = orgs
+            .iter()
+            .any(|(org, keys)| (is_any_org || *org == "acme") && keys.contains(&7));
+        let is_let_go = open.is_some_and(|bytes| !bytes.contains(&7));
+        let stage = pairing.checked(&mut node).unwrap().stage();
+        prop_assert_eq!(stage == PairingStage::Added, is_added);
+        prop_assert_eq!(stage == PairingStage::Ended, is_let_go && !is_added);
     }
 
     #[test]

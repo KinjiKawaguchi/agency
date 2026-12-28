@@ -32,6 +32,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 mod approval;
+mod ended;
 mod signers;
 pub(crate) mod starting;
 #[cfg(test)]
@@ -261,6 +262,8 @@ pub struct PairView {
     is_working: bool,
     /// The explanation of how the request gets approved is open, under the code.
     is_approval_open: bool,
+    /// The reason why the request ended is open, under its line.
+    is_why_open: bool,
     /// The person asked for a new key and the app has not answered yet.
     is_making_key: bool,
     /// The new key could not be made: the old one is as it was.
@@ -302,6 +305,7 @@ impl PairView {
             old_signing: None,
             is_working: false,
             is_approval_open: false,
+            is_why_open: false,
             is_making_key: false,
             is_new_key_failed: false,
             task: None,
@@ -325,7 +329,7 @@ impl PairView {
     pub fn added_listing(&self) -> Option<&Listing> {
         match &self.screen {
             Screen::Added { listing, .. } => Some(listing),
-            Screen::Waiting { .. } | Screen::NotAdded { .. } => None,
+            Screen::Waiting { .. } | Screen::Ended { .. } | Screen::NotAdded { .. } => None,
         }
     }
 
@@ -353,7 +357,7 @@ impl PairView {
                 let name = self.name(cx);
                 self.ask(Screen::start(&name), name, cx);
             }
-            Screen::Waiting { .. } | Screen::NotAdded { .. } => {}
+            Screen::Waiting { .. } | Screen::Ended { .. } | Screen::NotAdded { .. } => {}
         }
     }
 
@@ -388,13 +392,16 @@ impl PairView {
     /// The person pressed the button: a request is asked for, unless the name is a problem or a step waits.
     fn press_ask(&mut self, cx: &mut Context<Self>) {
         let name = self.name(cx);
-        let Screen::NotAdded { .. } = self.screen else {
-            return;
+        let screen = match &self.screen {
+            Screen::NotAdded { .. } => self.screen.clone(),
+            // Asked again as a first request is, with the key the backend holds.
+            Screen::Ended { .. } => Screen::start(&name),
+            Screen::Waiting { .. } | Screen::Added { .. } => return,
         };
         if self.is_working || self.is_making_key || name_problem(&name).is_some() {
             return;
         }
-        self.ask(self.screen.clone(), name, cx);
+        self.ask(screen, name, cx);
     }
 
     /// Asks from `screen` under `name`, off the window's thread, and goes on from what came of it.
@@ -447,6 +454,7 @@ impl PairView {
         }
         self.is_working = false;
         self.is_approval_open = self.is_approval_open && matches!(screen, Screen::Waiting { .. });
+        self.is_why_open = self.is_why_open && matches!(screen, Screen::Ended { .. });
         let was_added = matches!(self.screen, Screen::Added { .. });
         self.screen = screen.awaiting(&self.awaited);
         if let Some((device, orgs)) = self.screen.old_key() {
@@ -458,7 +466,9 @@ impl PairView {
                 self.task = None;
                 cx.emit(Added);
             }
-            Screen::Added { .. } | Screen::NotAdded { .. } => self.task = None,
+            Screen::Added { .. } | Screen::Ended { .. } | Screen::NotAdded { .. } => {
+                self.task = None;
+            }
         }
         cx.notify();
     }
@@ -544,6 +554,7 @@ impl PairView {
             },
             Screen::NotAdded { failure: None, .. } => words.pairing_not_added(),
             Screen::Waiting { .. } => words.pairing_waiting(),
+            Screen::Ended { .. } => words.pairing_request_ended(),
             Screen::Added { .. } => words.pairing_added(),
         }
     }
@@ -644,6 +655,7 @@ impl PairView {
                     .disabled(self.is_working || name_problem(name).is_some())
                     .on_click(cx.listener(|this, _, _, cx| this.press_ask(cx))),
             ),
+            Screen::Ended { .. } => Some(self.ask_again_button(cx)),
             Screen::Waiting { .. } | Screen::Added { .. } => None,
         }
     }
@@ -739,6 +751,7 @@ impl Render for PairView {
                 .when(self.is_approval_open, |fields| {
                     fields.child(self.approval_block(cx))
                 }),
+            Screen::Ended { .. } => self.why_block(cx),
             Screen::Added { device_id, .. } => div()
                 .debug_selector(|| "pair-id".into())
                 .text_sm()
@@ -763,12 +776,7 @@ impl Render for PairView {
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(Back))),
             )
             .child(div().text_xl().child(words.pairing_ask()))
-            .child(
-                div()
-                    .debug_selector(|| "pair-state".into())
-                    .max_w(px(560.))
-                    .child(Prose::new(self.state_line())),
-            )
+            .child(self.state_block(cx))
             .child(fields)
             .child(
                 div()

@@ -49,7 +49,7 @@ pub(super) fn starting(
 fn failure_of(screen: &Screen) -> Option<Failure> {
     match screen {
         Screen::NotAdded { failure, .. } => *failure,
-        Screen::Waiting { .. } | Screen::Added { .. } => None,
+        Screen::Waiting { .. } | Screen::Ended { .. } | Screen::Added { .. } => None,
     }
 }
 
