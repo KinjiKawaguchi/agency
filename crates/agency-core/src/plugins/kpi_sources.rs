@@ -15,7 +15,7 @@ use agency_proto::plugin::{
     KpiSource, KpiSourceInput, KpiSourceList, OutputSpec, PluginAttachment, PluginNumber,
     ReadAnswer,
 };
-use agency_proto::{Date, Id, Timestamp};
+use agency_proto::{Date, Id};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -209,12 +209,16 @@ pub async fn unlink(node: &Node, org: &Id, kpi: &Id) -> Result<()> {
         .save_kpi_sources(&current.without_kpi(org, kpi))
 }
 
-/// Keeps since when the KPI's numbers are whose, before the link itself is written (`kpi_starts`).
+/// Keeps whose the KPI's numbers are, before the link itself is written (`kpi_starts`). The caller holds the node's
+/// write lock, which every number a plugin gives is entered under.
 fn keep_starts(node: &Node, before: Option<&KeptSource>, after: Option<&KeptSource>) -> Result<()> {
-    let now =
-        Timestamp::parse(&node.now_text()).map_err(|error| Error::internal(error.to_string()))?;
+    let Some(link) = after.or(before) else {
+        return Ok(());
+    };
+    let numbers = node.store().observations(&link.org)?;
+    let entries = numbers.iter().filter(|one| one.kpi == link.kpi).count();
     let kept = node.store().kpi_link_starts()?;
-    let next = kept.clone().relinked(before, after, &now);
+    let next = kept.clone().relinked(before, after, entries);
     if next == kept {
         return Ok(());
     }
