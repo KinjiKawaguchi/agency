@@ -23,9 +23,23 @@ interface ToolsShapeProps {
   add: ReactNode
 }
 
-export function ToolsShape({ view, tasks, projects, filters, states, add }: ToolsShapeProps) {
+/** Who the tab is narrowed to, as the filters' own chip says it, for where the filters are not there; `children` is what follows the words in the chip. */
+export function AssigneeChip({ assignee, children }: { assignee: string; children?: ReactNode }) {
   const { t } = useI18n()
   const words = t.unitTasks.filters
+  if (assignee === 'all') return null
+  return (
+    <div className="ut-fapplied">
+      <span className="ut-achip ut-wait-chip">
+        <span>{assignee === 'none' ? words.unassigned : words.assigneeOf(assignee)}</span>
+        {children}
+      </span>
+    </div>
+  )
+}
+
+export function ToolsShape({ view, tasks, projects, filters, states, add }: ToolsShapeProps) {
+  const { t } = useI18n()
   return (
     <>
       <div className="ut-reading ut-switch">
@@ -36,14 +50,9 @@ export function ToolsShape({ view, tasks, projects, filters, states, add }: Tool
         <div className="ut-filters">
           <span className="icon-button" aria-hidden="true"><Icon name="filter" /></span>
           {/* An address can narrow the tab to one person from the start: its chip has its place too. */}
-          {filters.assignee === 'all' ? null : (
-            <div className="ut-fapplied">
-              <span className="ut-achip ut-wait-chip">
-                <span>{filters.assignee === 'none' ? words.unassigned : words.assigneeOf(filters.assignee)}</span>
-                <Icon name="close" />
-              </span>
-            </div>
-          )}
+          <AssigneeChip assignee={filters.assignee}>
+            <Icon name="close" />
+          </AssigneeChip>
         </div>
         {view === 'tasks' ? (
           <div className="ut-layout">

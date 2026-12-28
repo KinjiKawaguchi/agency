@@ -3,8 +3,8 @@ import type { ShownStatus } from '@/api/ticketsAnswers'
 import { useI18n } from '@/i18n'
 import { LoadFailed, useOnDemand, whenIdle } from '@/shared/lib/loading'
 import { tools } from './parts'
-import { ToolsShape } from './shapes'
-import type { Filters } from './taskModel'
+import { AssigneeChip, ToolsShape } from './shapes'
+import { NO_FILTERS, type Filters } from './taskModel'
 import type { TaskLayout, TasksOrProjects } from './TaskViews'
 import type { StateChoice } from './treeModel'
 import '@/i18n/areas/unitTasks'
@@ -39,13 +39,16 @@ export function TasksHead({ view, onView, openTasks, listedProjects, filters, on
   const tasksWord = t.unitTasks.tasks(fmt.integer(openTasks))
   const projectsWord = t.unitTasks.projects(fmt.integer(listedProjects))
   if (part === undefined) {
-    const shape = <ToolsShape view={view} tasks={tasksWord} projects={projectsWord} filters={filters} states={stateRow?.states} add={add} />
-    if (failures === 0) return shape
-    // A task can still be asked for where the rest of the row did not come.
+    const words = { view, tasks: tasksWord, projects: projectsWord, states: stateRow?.states }
+    if (failures === 0) return <ToolsShape {...words} filters={filters} add={add} />
+    // The row did not come. What an address narrows the list to stays written, so that it is not taken for all of it, and the one button that asks for a task stays.
     return (
       <>
-        <LoadFailed failures={failures} onTryAgain={ask} waiting={shape} />
-        <div className="ut-tools">{add}</div>
+        <LoadFailed failures={failures} onTryAgain={ask} waiting={<ToolsShape {...words} filters={NO_FILTERS} add={null} />} />
+        <div className="ut-tools">
+          <AssigneeChip assignee={filters.assignee} />
+          {add}
+        </div>
       </>
     )
   }
