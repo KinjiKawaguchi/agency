@@ -5,7 +5,7 @@
 export const SCREENS: Readonly<Record<string, readonly string[]>> = {
   me: ['/desk'],
   about: ['/desk'],
-  teamSnapshot: ['/desk', '/org/acme/product?tab=state'],
+  teamSnapshot: ['/desk', '/org/acme/product'],
   decisions: ['/desk'],
   decision: ['/desk?item=decided%3A01010101010101010101010101010101'],
   devices: ['/settings?item=browsers'],
@@ -15,7 +15,7 @@ export const SCREENS: Readonly<Record<string, readonly string[]>> = {
   orgChart: ['/org/acme/app'],
   orgDefinition: ['/org?page=plugins'],
   budget: ['/org/acme/app?tab=budget'],
-  activity: ['/org/acme/product?tab=state'],
+  activity: ['/org/acme/app?person=app-lead'],
   metrics: ['/latency'],
   orgMembers: ['/org?page=members'],
   waitingClaims: ['/org?page=members', '/org?page=approvals'],

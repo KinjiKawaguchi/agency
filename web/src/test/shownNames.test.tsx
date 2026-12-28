@@ -1,8 +1,5 @@
-import { render, screen } from '@testing-library/react'
-import type { ActivityEvent } from '../api/activityApi'
+import { screen } from '@testing-library/react'
 import { sampleTeamView, type TeamView } from '../api/teamview'
-import { I18nProvider } from '../i18n'
-import { FlowFeed } from '../pages/org-chart/ui/tabs/state/FlowFeed'
 import { renderApp } from './render'
 import { createTestNode } from './testDevice'
 import { withRequestFor } from './views'
@@ -55,20 +52,5 @@ describe('a message of the thread of a request', () => {
     renderApp({ node: createTestNode({ view }), path: '/desk', enrolled: true })
     expect(await screen.findAllByText(/gh\?ost/)).not.toHaveLength(0)
     expect(theDocument()).not.toContain(RLO)
-  })
-})
-
-const message = (from: string, to: string): ActivityEvent => ({ id: 'm-1', at: '2026-11-24T10:00:00Z', kind: 'message', from, to, summary: '' }) as ActivityEvent
-
-describe('who a message of the Status tab’s feed is between', () => {
-  it('is marks, where the names are the runtime’s', () => {
-    render(
-      <I18nProvider initial="en">
-        <FlowFeed events={[{ org: 'acme', team: 'app', event: message(RAW, `to${RLO}o`) }]} teamLabels={new Map([['acme/app', 'App']])} isReading={false} unread={[]} />
-      </I18nProvider>,
-    )
-    expect(document.body.textContent).toContain('gh?ost')
-    expect(document.body.textContent).toContain('to?o')
-    expect(document.body.textContent).not.toContain(RLO)
   })
 })

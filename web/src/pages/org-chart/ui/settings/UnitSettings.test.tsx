@@ -6,7 +6,7 @@ import type { Custody, Me, OrgChart, RootChangeRef } from '@/api/clientApi'
 import { createApiClient } from '@/api/client'
 import { ApiProvider } from '@/api/context'
 import { I18nProvider } from '@/i18n'
-import { TalkCustodyActions } from './TalkCustodyActions'
+import UnitSettings from './UnitSettings'
 
 const chartWith = (talkCustody: Custody[] | undefined): OrgChart => ({
   org: 'acme', label: 'Sample', version: 3, shape: 2,
@@ -40,15 +40,19 @@ function show(options: { unit?: string; custody?: Custody[]; root?: boolean; cap
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const chart = chartWith(options.custody)
   render(<I18nProvider initial={options.locale ?? 'en'}><ApiProvider client={api}><QueryClientProvider client={client}><Suspense fallback="Reading">
-    <TalkCustodyActions org="acme" chart={chart} unit={options.unit ?? 'app'} />
+    <UnitSettings org="acme" chart={chart} unit={options.unit ?? 'app'} />
   </Suspense></QueryClientProvider></ApiProvider></I18nProvider>)
   return { writes, client, signed: async () => { rootChanges = undefined; await client.invalidateQueries({ queryKey: ['me'] }) } }
 }
 
-describe('who may write to a team’s agents, on its status tab', () => {
+/** Opens the settings by the gear, which has the unit's name. */
+const openSettings = async () => userEvent.click(await screen.findByRole('button', { name: /^Settings of App$|^Appの設定$/ }))
+
+describe('who may write to a team’s agents, in the settings of its unit', () => {
   it('shows the org’s setting and asks to let browsers write, with the caution, held for the root key', async () => {
     const user = userEvent.setup()
     const { writes } = show({ custody: ['hardware'] })
+    await openSettings()
     expect(await screen.findByText('Only browsers and apps that keep their key in hardware.')).toBeInTheDocument()
     expect(screen.getByText(/no agent runs on the same machine as your browser/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Let browsers write' }))
@@ -60,9 +64,22 @@ describe('who may write to a team’s agents, on its status tab', () => {
     expect(screen.queryByText(/no agent runs on the same machine/), 'nor the caution').toBeNull()
   })
 
+  it('stands behind the gear, which opens it and closes it', async () => {
+    show({ custody: ['hardware'] })
+    const gear = await screen.findByRole('button', { name: 'Settings of App' })
+    expect(gear).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('region', { name: 'Who may write to its agents' })).toBeNull()
+    await userEvent.click(gear)
+    expect(await screen.findByRole('region', { name: 'Who may write to its agents' })).toBeInTheDocument()
+    expect(gear).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(gear)
+    expect(screen.queryByRole('region', { name: 'Who may write to its agents' })).toBeNull()
+  })
+
   it('takes browsers out with the hardware-only list', async () => {
     const user = userEvent.setup()
     const { writes } = show({ custody: ['hardware', 'browser'], signed: true })
+    await openSettings()
     expect(await screen.findByText('Browsers too, besides apps that keep their key in hardware.')).toBeInTheDocument()
     expect(screen.queryByText(/no agent runs on the same machine/)).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Only hardware' }))
@@ -71,6 +88,7 @@ describe('who may write to a team’s agents, on its status tab', () => {
 
   it('says the org has not decided where its definition says nothing, which is not the hardware only', async () => {
     show({ custody: undefined, locale: 'ja' })
+    await openSettings()
     expect(await screen.findByText('組織はまだ決めていません。チームのノードの設定に従います。')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'ブラウザからも書けるようにする' })).toBeInTheDocument()
   })
@@ -80,6 +98,7 @@ describe('who may write to a team’s agents, on its status tab', () => {
     const writeText = vi.fn(async () => undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     const { signed } = show({ custody: ['hardware'], held: [held(['hardware', 'browser'])] })
+    await openSettings()
     expect(await screen.findByText('Waiting for the root key: browsers can write once it is signed.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Let browsers write' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Copy' }))
@@ -93,6 +112,7 @@ describe('who may write to a team’s agents, on its status tab', () => {
   it('says the node’s refusal with its reason, quoted, as a refusal that has no code to say it', async () => {
     const user = userEvent.setup()
     show({ custody: ['hardware'], writeStatus: 409 })
+    await openSettings()
     await user.click(await screen.findByRole('button', { name: 'Let browsers write' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Not changed. The node did not accept it: “team app already takes messages from hardware”')
   })
@@ -103,6 +123,7 @@ describe('who may write to a team’s agents, on its status tab', () => {
   ])('says what the node answered (%d) in our words, and leaves its own sentence out', async (status, words) => {
     const user = userEvent.setup()
     show({ custody: ['hardware'], writeStatus: status })
+    await openSettings()
     await user.click(await screen.findByRole('button', { name: 'Let browsers write' }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(`Not changed. ${words}`)
@@ -117,6 +138,7 @@ describe('who may write to a team’s agents, on its status tab', () => {
     show({ custody: ['hardware'], ...options })
     await waitFor(() => expect(screen.queryByText('Reading')).toBeNull())
     await new Promise(resolve => setTimeout(resolve, 50))
-    expect(screen.queryByRole('group', { name: 'Who may write to its agents' })).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Who may write to its agents' })).toBeNull()
   })
 })

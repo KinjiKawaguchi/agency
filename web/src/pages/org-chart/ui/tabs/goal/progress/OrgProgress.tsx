@@ -9,7 +9,10 @@ import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
 import { useRead } from '@/reading/useRead'
 import { knownReasonCode } from '@/shared/reasonCode'
+import { Part } from '@/shared/Part'
 import { Skeleton } from '@/shared/Skeleton'
+import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import '@/shared/ui/theme.css'
 import { teamsUnder } from '../../../../model/subtree'
 import { daysOf, teamRowsOf } from './progressModel'
 import type { OrgProgressRead } from './progressAnswers'
@@ -24,7 +27,7 @@ const isRefused = (cause: unknown): boolean => cause instanceof ApiError && (cau
 const holesOf = (answer: OrgProgressRead) => answer.unavailable.map((one) => ({ part: one.team, state: 'unreadable' as const, why: one.reason }))
 
 /**
- * How the org is doing, at the top of the status tab of the org's top unit: what was merged and what it cost over 7, 14 or 30 days, a bar for each day, and a row for
+ * How the org is doing, on the goals tab of the org's top unit: what was merged and what it cost over 7, 14 or 30 days, a bar for each day, and a row for
  * each team. Only the owner's node answers; for anyone else the section is not there. A figure is drawn from the node's answer, and a bar stands where it is not yet.
  */
 export function OrgProgress({ org, chart, unit }: { org: string; chart: OrgChart; unit: string }) {
@@ -44,14 +47,7 @@ export function OrgProgress({ org, chart, unit }: { org: string; chart: OrgChart
     return code === undefined ? t.unitState.progress.teamFailed(labelOf(team)) : t.unitState.progress.teamFailedFor(labelOf(team), t.app.reasonCodes[code])
   }
   return (
-    <section className="op" aria-label={t.unitState.progress.title}>
-      <div className="op-period" role="group" aria-label={t.unitState.progress.period}>
-        {PROGRESS_DAYS.map((period) => (
-          <button key={period} type="button" className={`op-seg${period === days ? ' on' : ''}`} aria-pressed={period === days} onClick={() => setDays(period)}>
-            {t.unitState.progress.days(period)}
-          </button>
-        ))}
-      </div>
+    <Part title={t.unitState.progress.title} icon="activity" className="op" end={<Period days={days} onDays={setDays} />}>
       {reading.status === 'unreadable' ? (
         <div className="op-fail" role="status">
           <span>{t.unitState.progress.failed}</span>
@@ -70,7 +66,22 @@ export function OrgProgress({ org, chart, unit }: { org: string; chart: OrgChart
           ))}
         </>
       )}
-    </section>
+    </Part>
+  )
+}
+
+/** How many days the numbers are of. */
+function Period({ days, onDays }: { days: ProgressDays; onDays: (days: ProgressDays) => void }) {
+  const { t } = useI18n()
+  const choose = ([next]: readonly string[]): void => {
+    // A press on the one that is on would leave none: it stays on.
+    const period = PROGRESS_DAYS.find((one) => String(one) === next)
+    if (period !== undefined) onDays(period)
+  }
+  return (
+    <ToggleGroup aria-label={t.unitState.progress.period} variant="outline" size="sm" value={[String(days)]} onValueChange={choose}>
+      {PROGRESS_DAYS.map((period) => <ToggleGroupItem key={period} value={String(period)}>{t.unitState.progress.days(period)}</ToggleGroupItem>)}
+    </ToggleGroup>
   )
 }
 

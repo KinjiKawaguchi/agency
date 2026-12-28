@@ -5,13 +5,13 @@ import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 
 const NOW = new Date('2026-12-02T12:00:00Z')
-const TOP = '/org/acme/product?tab=state'
+const TOP = '/org/acme/product?tab=goal'
 const open = (path: string, options: Parameters<typeof createTestNode>[0] = {}, locale: 'en' | 'ja' = 'en') =>
   renderApp({ path, locale, node: createTestNode({ chart: 'sample', activity: true, progress: true, now: NOW, ...options }), enrolled: true })
 const region = () => screen.findByRole('region', { name: locale === 'ja' ? '進み' : 'Progress' })
 let locale: 'en' | 'ja' = 'en'
 
-describe('the org progress on the status tab of the top unit', () => {
+describe('the org progress on the goals tab of the top unit', () => {
   beforeEach(() => {
     locale = 'en'
   })
@@ -129,19 +129,19 @@ describe('the org progress on the status tab of the top unit', () => {
 
   it.each([403, 404])('is not there when the node answers %i: the numbers are the owner’s', async (status) => {
     open(TOP, { progressFailsWith: status })
-    await screen.findByRole('heading', { level: 3, name: 'Happening now' })
+    await screen.findByRole('heading', { level: 3, name: 'Targets' })
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Progress' })).not.toBeInTheDocument())
   })
 
   it('is not there on a node without the route', async () => {
     open(TOP, { progress: false })
-    await screen.findByRole('heading', { level: 3, name: 'Happening now' })
+    await screen.findByRole('heading', { level: 3, name: 'Targets' })
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Progress' })).not.toBeInTheDocument())
   })
 
-  it('is on the top unit only: a unit below it tells what is happening in its own teams', async () => {
-    open('/org/acme/app?tab=state')
-    await screen.findByRole('heading', { level: 3, name: 'Happening now' })
+  it('is on the top unit only: a unit below it has none', async () => {
+    open('/org/acme/app?tab=goal')
+    await screen.findByRole('heading', { level: 3, name: 'Targets' })
     expect(screen.queryByRole('region', { name: 'Progress' })).not.toBeInTheDocument()
   })
 

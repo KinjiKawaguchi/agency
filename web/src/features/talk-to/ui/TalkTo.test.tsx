@@ -39,19 +39,6 @@ describe('"Talk to" on the org screen', () => {
     expectOnlyTheBubble(link, 'Talk to App lead')
   })
 
-  it('is the same icon button on the line of a participant the team’s view gives a talkWith, in the state tab of a unit', async () => {
-    const node = chartNode(listOf([agent({ team: 'app', talkWith: 'swe-1', label: 'Backend' })]))
-    const client = createApiClient(async (request) => {
-      const answer = await node.handle(request)
-      if (new URL(request.url, 'http://mock.local').pathname !== '/api/orgs/acme/teams/app/view') return answer
-      const body = (await answer.json()) as { view: { people: Array<Record<string, unknown>> } }
-      const people = body.view.people.map((person) => (person.id === 'backend' ? { ...person, talkWith: 'swe-1' } : person))
-      return new Response(JSON.stringify({ ...body, view: { ...body.view, people } }), { status: answer.status, headers: { 'content-type': 'application/json' } })
-    })
-    renderApp({ path: '/org/acme/app', node, client, enrolled: true })
-    expectOnlyTheBubble(await screen.findByRole('link', { name: 'Talk to Backend' }), 'Talk to Backend')
-  })
-
   it('is on no row the node does not list: another agent, a person, an agent of another org, and never as a disabled button', async () => {
     const list = listOf([agent({ team: 'app', talkWith: 'lead', label: 'App lead', orgAgent: 'app-lead' }), agent({ org: 'zed', team: 'ops', talkWith: 'dev', label: 'Dev', orgAgent: 'dev-lead' })])
     renderApp({ path: '/org', node: chartNode(list), enrolled: true })

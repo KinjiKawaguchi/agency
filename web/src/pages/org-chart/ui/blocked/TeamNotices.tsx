@@ -3,13 +3,14 @@ import { failureText } from '@/api/failure'
 import { TEAM_KEY } from '@/api/queries'
 import { useI18n } from '@/i18n'
 import { hasReplicaNotice, ReplicaNotice } from '@/shared/ReplicaNotice'
-import type { TeamLine } from './participants'
+import type { TeamLine } from './blockedOf'
+import '@/i18n/areas/orgUnits'
 import '@/i18n/areas/talk'
 
 /**
- * What the state tab says of the teams it could not read as they are: one line above the lanes, in the words of the lists that miss a team. A team that failed is named, and its agents
- * are said not to be listed, with why; a team shown as a copy says how old the copy is and why it was not refreshed. One button reads them all again. A team being read has no line:
- * its place in the lanes is a skeleton, and a team read from its own node has nothing to say.
+ * What is said of the teams that could not be read as they are, above the work that cannot move. A team that failed is named, and its blocked work is said not to be
+ * here, with why; a team shown as a copy says how old the copy is and why it was not refreshed. One button reads them all again. A team being read has no line, and a team
+ * read from its own node has nothing to say.
  */
 export function TeamNotices({ lines }: { lines: readonly TeamLine[] }) {
   const { t } = useI18n()
@@ -22,16 +23,16 @@ export function TeamNotices({ lines }: { lines: readonly TeamLine[] }) {
     for (const line of [...failed, ...copies]) void queryClient.invalidateQueries({ queryKey: [...TEAM_KEY, line.org, line.team] })
   }
   return (
-    <div className="us-notices">
+    <div className="unit-blocked-notices">
       {failed.length === 0 ? null : (
-        <div className="us-notice is-failed" role="status">
+        <div className="unit-blocked-notice is-failed" role="status">
           <p>
-            {t.talk.teamsMissing} <b>{failed.map((line) => line.label).join(', ')}</b>. {causes.join(' ')}
+            {t.orgUnits.page.blockedMissing} <b>{failed.map((line) => line.label).join(', ')}</b>. {causes.join(' ')}
           </p>
         </div>
       )}
       {copies.map((line) => (
-        <div key={`${line.org}/${line.team}`} className="us-notice is-copy">
+        <div key={`${line.org}/${line.team}`} className="unit-blocked-notice is-copy">
           <b>{line.label}</b>
           <ReplicaNotice source={line.source} />
         </div>
