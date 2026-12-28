@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { POLL_MS } from '@/api/queries'
@@ -268,53 +268,50 @@ describe('who waits for the owner, on a page of their own', () => {
   })
 })
 
-describe('a claim link, made on the members screen', () => {
+describe('a claim link, made in the seat’s row', () => {
   const ask = async (address: string) => {
     await userEvent.click(await screen.findByRole('button', { name: 'Invite Dan (finance)' }))
-    const sheet = within(screen.getByRole('dialog', { name: 'Dan (finance)' }))
-    expect(sheet.getByLabelText('Email address')).toBeRequired()
-    await userEvent.type(sheet.getByLabelText('Email address'), address)
-    await userEvent.click(sheet.getByRole('button', { name: 'Create claim link' }))
-    return sheet
+    const row = within(screen.getByText('Dan (finance)').closest('li') as HTMLElement)
+    expect(row.getByLabelText('Email address')).toBeRequired()
+    await userEvent.type(row.getByLabelText('Email address'), address)
+    await userEvent.click(row.getByRole('button', { name: 'Create claim link' }))
+    return row
   }
 
   it('asks for the address, then shows the link and copies it', async () => {
     const written: string[] = []
     const user = userEvent.setup()
     const { sent } = open({ claims: 'none' }, undefined, 'members')
-    const sheet = await ask('dan@example.com')
-    expect(await sheet.findByText('https://acme.example/claim#code=made-up-code')).toBeInTheDocument()
+    const row = await ask('dan@example.com')
+    expect(await row.findByText('https://acme.example/claim#code=made-up-code')).toBeInTheDocument()
     expect(sent).toEqual([{ path: '/api/orgs/acme/seats/dan/claim-link', body: { email: 'dan@example.com' } }])
-    expect(sheet.getByText(/It is shown only now/)).toBeVisible()
+    expect(row.getByText(/It is shown only now/)).toBeVisible()
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => void written.push(text) } })
-    await user.click(sheet.getByRole('button', { name: 'Copy' }))
+    await user.click(row.getByRole('button', { name: 'Copy' }))
     expect(written).toEqual(['https://acme.example/claim#code=made-up-code'])
   })
 
-  it('does not keep the link once the sheet is closed', async () => {
+  it('does not keep the link once the form is closed', async () => {
     open({ claims: 'none' }, undefined, 'members')
-    const sheet = await ask('dan@example.com')
-    await sheet.findByText('https://acme.example/claim#code=made-up-code')
-    expect(sheet.getByRole('button', { name: 'Copy' })).toHaveFocus()
-    await userEvent.click(sheet.getByRole('button', { name: 'Close' }))
+    const row = await ask('dan@example.com')
+    await row.findByText('https://acme.example/claim#code=made-up-code')
+    expect(row.getByRole('button', { name: 'Copy' })).toHaveFocus()
+    await userEvent.click(row.getByRole('button', { name: 'Close' }))
     await userEvent.click(screen.getByRole('button', { name: 'Invite Dan (finance)' }))
     expect(screen.getByLabelText('Email address')).toHaveValue('')
     expect(screen.queryByText('https://acme.example/claim#code=made-up-code')).not.toBeInTheDocument()
   })
 
-  it.each([
-    ['Escape', () => userEvent.keyboard('{Escape}')],
-    ['a press outside', async () => fireEvent.mouseDown(document.querySelector('.inbox-sheet-wrap') as Element)],
-  ])('is let go of at %s, also while it is being made, and the keyboard goes back to the button', async (_way, close) => {
-    let release: (response: Response) => void = () => undefined
-    const { sent } = open({ claims: 'none' }, (_request, path) => (path.endsWith('/claim-link') ? new Promise<Response>((resolve) => (release = resolve)) : undefined), 'members')
-    await ask('dan@example.com')
-    await waitFor(() => expect(sent).toHaveLength(1))
-    await close()
-    expect(screen.queryByRole('dialog', { name: 'Dan (finance)' })).not.toBeInTheDocument()
-    expect(inviteButton()).toHaveFocus()
-    await act(async () => release(json({ link: 'https://acme.example/claim#code=made-up-code', email: 'dan@example.com', localOnly: false })))
-    expect(screen.queryByText('https://acme.example/claim#code=made-up-code')).not.toBeInTheDocument()
+  it('keeps a link just made while the list is narrowed or shows the agents', async () => {
+    open({ claims: 'none' }, undefined, 'members')
+    const row = await ask('dan@example.com')
+    await row.findByText('https://acme.example/claim#code=made-up-code')
+    await userEvent.click(screen.getByRole('button', { name: 'Outside' }))
+    expect(screen.getByText('https://acme.example/claim#code=made-up-code')).not.toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Agents' }))
+    await userEvent.click(screen.getByRole('button', { name: 'People' }))
+    await userEvent.click(screen.getByRole('button', { name: 'All' }))
+    expect(screen.getByText('https://acme.example/claim#code=made-up-code')).toBeVisible()
   })
 
   it.each([
@@ -324,14 +321,14 @@ describe('a claim link, made on the members screen', () => {
     ['conflict', 'The link could not be created.'],
   ])('words the refusal %s by its code', async (code, words) => {
     open({ claims: 'none' }, (_request, path) => (path.endsWith('/claim-link') ? json({ error: 'no', code }, 400) : undefined), 'members')
-    const sheet = await ask('bob@example.com')
-    expect(await sheet.findByRole('alert')).toHaveTextContent(words)
+    const row = await ask('bob@example.com')
+    expect(await row.findByRole('alert')).toHaveTextContent(words)
   })
 
   it('says nothing of an answer that did not come', async () => {
     open({ claims: 'none' }, (_request, path) => (path.endsWith('/claim-link') ? Promise.reject(new TypeError('no answer')) : undefined), 'members')
-    const sheet = await ask('dan@example.com')
-    await waitFor(() => expect(sheet.getByRole('button', { name: 'Create claim link' })).toBeEnabled())
-    expect(sheet.queryByRole('alert')).not.toBeInTheDocument()
+    const row = await ask('dan@example.com')
+    await waitFor(() => expect(row.getByRole('button', { name: 'Create claim link' })).toBeEnabled())
+    expect(row.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

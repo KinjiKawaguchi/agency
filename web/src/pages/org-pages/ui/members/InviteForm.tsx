@@ -16,8 +16,8 @@ interface Props {
 }
 
 /**
- * Makes one seat's claim link: the address, then the link to copy. The link is a secret the node answers once, so it is kept only while the sheet with the form is open: not in the query
- * cache, nor in storage.
+ * Makes one seat's claim link: the address, then the link to copy. The link is a secret the node answers once, so it is kept only while the form is open: not in the query cache, nor in
+ * storage.
  */
 export function InviteForm({ org, seat }: Props) {
   const { t } = useI18n()
@@ -33,14 +33,17 @@ export function InviteForm({ org, seat }: Props) {
     retry: false,
     gcTime: 0,
   })
-  const submit = (event: SyntheticEvent) => {
+  const submit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (email.trim() !== '' && !make.isPending) make.mutate(email.trim())
+    if (email.trim() === '' || make.isPending) return
+    // What had the keyboard is disabled while the link is made: the form holds it, so that Escape still reaches it.
+    event.currentTarget.focus()
+    make.mutate(email.trim())
   }
   if (make.data !== undefined) return <MadeLink link={make.data.link} isLocalOnly={make.data.localOnly} />
   const problem = make.isError && !isAnswerLost(make.error) ? linkFailureText(t, make.error) : undefined
   return (
-    <form className="mb-invite" aria-label={t.members.invite(seat.label)} onSubmit={submit} noValidate>
+    <form tabIndex={-1} className="mb-invite" aria-label={t.members.invite(seat.label)} onSubmit={submit} noValidate>
       <Field data-invalid={problem !== undefined || undefined}>
         <FieldLabel className="mb-required" htmlFor={id}>
           {text.email}
@@ -49,7 +52,7 @@ export function InviteForm({ org, seat }: Props) {
           id={id}
           type="email"
           required
-          data-autofocus
+          autoFocus
           value={email}
           disabled={make.isPending}
           aria-invalid={problem !== undefined}
@@ -78,7 +81,7 @@ function MadeLink({ link, isLocalOnly }: { link: string; isLocalOnly: boolean })
       <p className="mb-link">{link}</p>
       {isLocalOnly ? <p>{text.localOnly}</p> : null}
       <p className="mb-send">{text.send}</p>
-      {/* In sight before the sheet is closed, not behind a mark: closing it lets go of the link. */}
+      {/* In sight before the form is closed, not behind a mark: closing it lets go of the link. */}
       <p className="mb-send">{text.once}</p>
       {/* A browser with no clipboard leaves the link to be selected by hand. */}
       <Button ref={copy} onClick={() => void navigator.clipboard?.writeText(link).catch(() => undefined)}>
