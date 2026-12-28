@@ -259,6 +259,21 @@ function SidebarMenuBadge({
   )
 }
 
+/** The room of the rows under an entry (sidebar-sub.tsx) while they are read, so that they move nothing when they come. The folded sidebar shows no rows and holds none. */
+function SidebarMenuSubRoom({ lines }: { lines: number }) {
+  return (
+    <div
+      aria-hidden="true"
+      data-slot="sidebar-menu-sub-room"
+      className="group-data-[collapsible=icon]:hidden"
+    >
+      {Array.from({ length: lines }, (_, at) => (
+        <div key={at} className="h-7 pointer-coarse:h-11" />
+      ))}
+    </div>
+  )
+}
+
 export {
   Sidebar,
   SidebarContent,
@@ -268,6 +283,7 @@ export {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSubRoom,
   SidebarMenuWord,
   SidebarProvider,
   SidebarTrigger,

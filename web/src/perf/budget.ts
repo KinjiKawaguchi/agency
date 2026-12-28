@@ -7,6 +7,7 @@
 // room, looked at when a release is made, so that no feature has to move it.
 
 import type { Growth } from './growth.ts'
+import { failing, type Judging } from './judging.ts'
 
 export interface Asset {
   /** The file name under dist/assets, with its hash. */
@@ -190,8 +191,8 @@ export function unusedLimits(assets: readonly Asset[], budget: Budget): string[]
     .map(([folder, name]) => `The budget has a limit for the chunk ${name}, and the build has no such chunk: take web/budget/${folder}/${name}.json out, or name the chunk it is now.`)
 }
 
-/** Everything that keeps the build from meeting its budget: what is over a limit, then the limits that name no chunk. */
-export const budgetProblems = (assets: readonly Asset[], budget: Budget): string[] => [...overBudget(assets, budget), ...unusedLimits(assets, budget)]
+/** Everything that fails the build: what is over a limit, while the limits are judged, then the limits that name no chunk, always. */
+export const budgetProblems = (assets: readonly Asset[], budget: Budget, judging: Judging): string[] => [...failing(overBudget(assets, budget), judging), ...unusedLimits(assets, budget)]
 
 const MIN_ROOM = 2000
 const NEAR_ROOM = 1000
