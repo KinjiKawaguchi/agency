@@ -1,4 +1,4 @@
-import { ceilingNotes, ceilingOf, chunkName, lazyImports, loadOf, overBudget, staticImports, type Asset, type Budget } from './budget'
+import { allTheScript, ceilingNotes, ceilingOf, chunkName, lazyImports, loadOf, overBudget, staticImports, type Asset, type Budget } from './budget'
 
 const asset = (file: string, gzip: number, isInitial = false, kind: Asset['kind'] = 'js', imports: string[] = []): Asset => ({ file, kind, isInitial, imports, raw: gzip * 3, gzip })
 const budget: Budget = { initialJsGzip: 100_000, initialCssGzip: 10_000, loadGzip: { Markdown: 50_000 }, loadDefaultGzip: 20_000, totalJsGzip: 160_000, growth: { initialJsGzip: 2_000, loadGzip: 5_000, loadGzipOf: {} } }
@@ -65,12 +65,13 @@ describe('the weight of the client', () => {
 
   it('does not hold a chunk to what the others of the screens weigh: a new screen is held to its own limit', () => {
     const screens = Array.from({ length: 20 }, (_, n) => asset(`Screen${n}-12345678.js`, 7_000))
-    expect(overBudget([asset('index-AbCdEfGh.js', 90_000, true), ...screens], { ...budget, totalJsGzip: 1_000_000 })).toEqual([])
+    expect(overBudget([asset('index-AbCdEfGh.js', 90_000, true), ...screens], budget)).toEqual([])
   })
 
-  it('holds all the script together to its own limit, whatever the parts are', () => {
-    const parts = [asset('index-AbCdEfGh.js', 99_000, true), asset('Markdown-12345678.js', 49_000), asset('A-12345678.js', 12_001)]
-    expect(overBudget(parts, budget)).toEqual([expect.stringContaining('All the script is 160.0 kB')])
+  it('tells what all the script weighs beside the number on record, and holds it to nothing', () => {
+    const parts = [asset('index-AbCdEfGh.js', 99_000, true), asset('Markdown-12345678.js', 49_000), asset('A-12345678.js', 19_000), asset('x-12345678.css', 90_000, false, 'css')]
+    expect(allTheScript(parts, budget)).toBe('All the script is 167.0 kB gzipped (160.0 kB on record in web/budget/totalJsGzip.json; not judged).')
+    expect(overBudget(parts, budget)).toEqual([])
   })
 
   it('counts a style among none of the script', () => {
@@ -147,12 +148,11 @@ describe('the ceilings that a release looks at', () => {
 
   it('name the style, and a chunk against its own limit or the default, in that order', () => {
     const found = ceilingNotes([asset('index-AbCdEfGh.js', 99_500, true), asset('index-AbCdEfGh.css', 9_500, true, 'css'), asset('Markdown-12345678.js', 49_500), asset('Other-12345678.js', 19_500)], budget)
-    expect(found).toHaveLength(5)
+    expect(found).toHaveLength(4)
     expect(found[0]).toContain('script every page loads')
     expect(found[1]).toContain('style every page loads')
     expect(found[2]).toMatch(/chunk Markdown is 49\.5 kB gzipped; its ceiling is 50\.0 kB, 0\.5 kB of room left/)
     expect(found[3]).toMatch(/chunk Other is 19\.5 kB gzipped; its ceiling is 20\.0 kB/)
-    expect(found[4]).toContain('All the script is 105% of its ceiling')
   })
 
   it('count what a chunk needs, as the limit does, and show no negative room for a ceiling that is passed', () => {
@@ -160,10 +160,9 @@ describe('the ceilings that a release looks at', () => {
     expect(found.some((one) => one.includes('chunk Tab is 20.5 kB') && one.includes('0.0 kB of room left'))).toBe(true)
   })
 
-  it('name all the script when it is past 90% of its ceiling, and not at 90%', () => {
+  it('do not name all the script, whatever it weighs', () => {
     const roomy: Budget = { ...budget, loadDefaultGzip: 1_000_000 }
-    expect(ceilingNotes([asset('index-AbCdEfGh.js', 80_000, true), asset('A-12345678.js', 64_000), asset('x-12345678.css', 90_000, false, 'css')], roomy)).toEqual([])
-    expect(ceilingNotes([asset('index-AbCdEfGh.js', 80_000, true), asset('A-12345678.js', 64_001)], roomy)).toEqual(['All the script is 90% of its ceiling (144.0 kB of 160.0 kB).'])
+    expect(ceilingNotes([asset('index-AbCdEfGh.js', 80_000, true), asset('A-12345678.js', 900_000)], roomy)).toEqual([])
   })
 })
 

@@ -1,5 +1,5 @@
 import { startTransition, useCallback, useRef, useState } from 'react'
-import { loadOnce } from '../lazyPage'
+import { loadOnce } from '../loadOnce'
 
 /** A part of the page whose files come only when they are asked for. */
 export interface OnDemand<Part> {

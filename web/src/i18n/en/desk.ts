@@ -28,13 +28,10 @@ export const desk = {
   },
   tray: {
     title: 'Sending decisions',
-    titleMessages: 'Sending messages',
-    titleBoth: 'Sending decisions and messages',
     sending: 'Sending…',
     // `retry` is when the next try is, as the log words it ("in under a minute", "in 4 minutes"), and null when it is now.
     retrying: (retry: string | null) => `Not sent yet. ${retry === null ? 'Trying again now.' : `Next try ${retry}.`}`,
     sendAgain: 'Send again',
-    sendAgainFor: (title: string) => `Send again: ${title}`,
     discard: 'Discard',
     unreachable: 'Not sent. The home node cannot be reached.',
     discardFor: (title: string) => `Discard: ${title}`,

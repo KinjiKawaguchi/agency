@@ -3,7 +3,6 @@ import type { Messages } from '../en'
 
 export const members: Messages['members'] = {
   org: '組織',
-  noOrgs: 'どの組織にも入っていません。',
   loading: 'ノードに問い合わせています…',
   unavailable: 'このノードは、メンバーをまだ返しません。',
   members: '人',

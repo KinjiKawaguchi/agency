@@ -21,7 +21,8 @@ test('the page holds the sprite once, with every icon and state mark, and nothin
   await resetNode(request, {})
   await page.goto('/desk')
   await expect(page.locator('svg.icon-sprite')).toHaveCount(1)
-  expect(await page.locator('svg.icon-sprite symbol').count()).toBe(ICON_NAMES.length + STATE_KINDS.length)
+  // The drawings of the pages' icons come in a file of their own, beside the page.
+  await expect(page.locator('svg.icon-sprite symbol')).toHaveCount(ICON_NAMES.length + STATE_KINDS.length)
   for (const name of ICON_NAMES) await expect(page.locator(`svg.icon-sprite symbol#i-${name}`)).toHaveCount(1)
   for (const name of NOT_ADOPTED) await expect(page.locator(`svg.icon-sprite symbol#i-${name}`)).toHaveCount(0)
   await expect(page.locator('svg.icon-sprite')).toHaveAttribute('aria-hidden', 'true')
@@ -32,7 +33,7 @@ for (const theme of ['light', 'dark'] as const) {
     await resetNode(request, {})
     await page.setViewportSize({ width: 900, height: 420 })
     await page.goto(`/desk?theme=${theme}`)
-    await expect(page.locator('svg.icon-sprite')).toHaveCount(1)
+    await expect(page.locator('svg.icon-sprite symbol')).toHaveCount(ICON_NAMES.length + STATE_KINDS.length)
     // A catalog in the page, made of what the components make: an icon, an icon button, a state mark and a person or an agent with theirs.
     const sizes = await page.evaluate((names) => {
       const host = document.createElement('div')
