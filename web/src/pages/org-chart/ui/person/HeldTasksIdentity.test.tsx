@@ -45,6 +45,8 @@ it('lists what the teams that were read give and names the team whose view could
   // Nothing listed is not said as "no tasks" while a team that may name them is unread.
   expect(screen.getByRole('region', { name: 'Tasks they hold' })).toHaveTextContent('Site could not be read')
   expect(screen.getByRole('region', { name: 'Tasks they hold' })).not.toHaveTextContent('No tasks in progress, waiting for release or next.')
+  // No number stands beside the heading: it would count only the teams that were read.
+  expect(screen.getByRole('region', { name: 'Tasks they hold' }).querySelector('.count')).toBeNull()
 })
 
 // The org's teams are `app` and `site`: `site` is the one still read.
