@@ -167,6 +167,7 @@ fn of_another_nodes_answer_only_the_requests_on_the_teams_turn_are_taken() {
         "people": [],
         "requests": [],
         "work": [],
+        "epics": [],
     }))
     .unwrap();
     let mut on_team = request(vec![comment(1)]);
