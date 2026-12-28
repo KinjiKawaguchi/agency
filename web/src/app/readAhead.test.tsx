@@ -5,13 +5,13 @@ import { meQuery, teamQuery } from '@/api/queries'
 import { createQueryClient } from '@/api/queryClient'
 import { pile } from '@/test/pile'
 import { createTestNode, testKeyStore } from '@/test/testDevice'
-import { warmInbox } from '@/test/warmPages'
+import { warmInbox, warmSettings } from '@/test/warmPages'
 import { App } from './App'
 import { isClaimPath, readAhead, startOfApp } from './readAhead'
 
 // The settings are the page that a test opens after the inbox.
 beforeAll(async () => {
-  await Promise.all([warmInbox(), import('@/pages/settings/ui/SettingsPage')])
+  await Promise.all([warmInbox(), warmSettings()])
 })
 afterEach(() => vi.unstubAllGlobals())
 
