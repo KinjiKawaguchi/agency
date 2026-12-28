@@ -110,6 +110,17 @@ interface Place {
   slides: boolean
 }
 
+/** Where a row stands in the menu. */
+function placeOf(menu: HTMLElement, row: HTMLElement): Omit<Place, "slides"> {
+  const from = menu.getBoundingClientRect()
+  const at = row.getBoundingClientRect()
+  return { top: at.top - from.top, height: at.height, left: at.left - from.left, right: from.right - at.right }
+}
+
+/** The place that is kept where the mark stands there already, so that nothing is drawn again. */
+const movedTo = (next: Place) => (now: Place | undefined) =>
+  now?.top === next.top && now.height === next.height && now.left === next.left && now.right === next.right ? now : next
+
 /**
  * Where the open row stands in the menu: the innermost one that is shown, so an entry when the sidebar is folded. It is read again whenever the menu was drawn, gets another row or changes its size.
  * After a draw it is read in the next frame, before that frame is painted: read at once, each of the draws of a page that loads would make the browser lay the whole page out.
@@ -125,17 +136,16 @@ function useMark(state: string) {
       marked.current = undefined
       return setPlace(undefined)
     }
-    const from = menu.current.getBoundingClientRect()
-    const at = open.getBoundingClientRect()
-    const next = {
-      top: at.top - from.top,
-      height: at.height,
-      left: at.left - from.left,
-      right: from.right - at.right,
-      slides: marked.current !== undefined && marked.current !== open,
+    const last = marked.current
+    const next = { ...placeOf(menu.current, open), slides: last !== undefined && last !== open }
+    if (next.slides && last?.isConnected) {
+      // The mark slides from where the last row stands now, not from where it stood before the menu changed its shape. The browser takes the place for the start of the slide once it is asked for it.
+      const start = { ...placeOf(menu.current, last), slides: false }
+      flushSync(() => setPlace(movedTo(start)))
+      menu.current.querySelector("[data-slot=sidebar-menu-mark]")?.getBoundingClientRect()
     }
     marked.current = open
-    setPlace((now) => (now?.top === next.top && now.height === next.height && now.left === next.left && now.right === next.right ? now : next))
+    setPlace(movedTo(next))
   }, [state])
   React.useLayoutEffect(() => {
     const frame = requestAnimationFrame(() => flushSync(read))

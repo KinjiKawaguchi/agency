@@ -24,8 +24,12 @@ async function watchTheMark(page: Page): Promise<void> {
       const open = row ?? menu?.querySelector('[data-slot=sidebar-menu-button][data-active]')
       if (open === null || open === undefined) return
       const mark = menu?.querySelector('[data-slot=sidebar-menu-mark]')
-      // It slides from one row to another, and where it ends is looked at.
-      if (mark !== null && mark !== undefined && mark.getAnimations().length > 0) return
+      // It slides from one row to another, and where it ends is looked at. On its way it is to be seen: a slide from a place of another shape of the menu starts with no width at all.
+      if (mark !== null && mark !== undefined && mark.getAnimations().length > 0) {
+        const { width } = mark.getBoundingClientRect()
+        if (width < 10) seen.misses.push(`${Math.round(performance.now())} ms: the mark slides with a width of ${width}`)
+        return
+      }
       seen.frames += 1
       const at = mark === null || mark === undefined ? undefined : ends(mark)
       if (at === undefined || ends(open).some((end, index) => Math.abs(end - (at[index] ?? Infinity)) > 1)) seen.misses.push(`${Math.round(performance.now())} ms: the row at ${ends(open).join(', ')}, the mark at ${at?.join(', ') ?? 'no place'}`)

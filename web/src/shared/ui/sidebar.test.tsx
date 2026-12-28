@@ -6,6 +6,9 @@ import { SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from './side
 // The browser's frames come when the test says so, and each entry stands 40 px below the one before it.
 let frames: Map<number, () => void>
 let asked: number
+// How far the whole menu's entries stand from its top, and where the mark was each time the browser was asked for its place.
+let shift: number
+let stood: string[]
 let last: number
 
 const frame = (): void =>
@@ -18,6 +21,8 @@ const frame = (): void =>
 beforeEach(() => {
   frames = new Map()
   asked = 0
+  shift = 0
+  stood = []
   last = 0
   vi.stubGlobal('requestAnimationFrame', (work: () => void) => {
     last += 1
@@ -27,8 +32,9 @@ beforeEach(() => {
   vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id))
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     asked += 1
+    if (this.matches('[data-slot=sidebar-menu-mark]')) stood.push((this as HTMLElement).style.top)
     const at = [...document.querySelectorAll('[data-slot=sidebar-menu-button], [data-slot=sidebar-menu-sub-button]')].indexOf(this)
-    return at < 0 ? new DOMRect(10, 100, 200, 400) : new DOMRect(18, 100 + 40 * at, 184, 32)
+    return at < 0 ? new DOMRect(10, 100, 200, 400) : new DOMRect(18, 100 + shift + 40 * at, 184, 32)
   })
 })
 afterEach(() => {
@@ -76,6 +82,17 @@ describe('the mark behind the open entry', () => {
     rerender(<Menu open={undefined} />)
     frame()
     expect(mark()).toBeNull()
+  })
+
+  it('slides from where the last entry stands now, not from where it stood before the menu changed its shape', () => {
+    const { rerender } = render(<Menu open="one" />)
+    frame()
+    shift = 7
+    rerender(<Menu open="three" />)
+    frame()
+    expect(stood).toEqual(['7px'])
+    expect(mark()).toHaveStyle({ top: '87px' })
+    expect(mark()).toHaveAttribute('data-slides', 'true')
   })
 
   it('is read again in the next frame when the menu is folded', () => {
