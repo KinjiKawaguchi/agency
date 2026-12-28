@@ -3,6 +3,7 @@
 # (the pull_request event, action_required) of each release branch's newest commit is approved, a run that is not held is left alone, a run of
 # another repository or of another commit is never approved, a branch that is not a release branch is not touched, and one failure does not keep
 # the others from being tried (the job fails at the end). The release branches are the open pull requests of this repository that the stand-in lists.
+# The branch of the component `agency` is approved only when web/src/perf/judging.ts says `judge` both in its newest commit and on main.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 workflow=.github/workflows/release-please.yml
@@ -26,6 +27,8 @@ cat > "$work/bin/gh" <<'GH'
 # api repos/o/r/git/ref/heads/<branch> --jq .object.sha: the newest commit, "sha-<branch>" (none for a branch in FAKE_NO_REF).
 # api repos/o/r/actions/workflows/<file>/runs?...: the file runs/<branch>.json of the test for pr.yml, as the API answers, after FAKE_LATE calls;
 # no run for another file (main.yml runs on no pull request).
+# api -H <accept> repos/o/r/contents/web/src/perf/judging.ts?ref=<sha or main>: the file judging.ts of the test (judging-main.ts for main), as it is;
+# a failure when there is none.
 # api -X POST repos/o/r/actions/runs/<id>/approve: noted; fails for an id in FAKE_FAIL.
 [ "$1" = api ] || { echo "gh stand-in: unexpected $*" >&2; exit 64; }
 case "$*" in
@@ -33,6 +36,10 @@ case "$*" in
   *"-X POST "*"/approve") echo "$*" >> "$FAKE_LOG"
     id="${*%/approve}"; id="${id##*/}"
     case " ${FAKE_FAIL:-} " in *" $id "*) echo "gh: HTTP 403" >&2; exit 1 ;; esac ;;
+  *"/contents/web/src/perf/judging.ts?ref="*) echo "$*" >> "$FAKE_LOG"
+    file="$FAKE_DIR/judging.ts"
+    case "$*" in *"?ref=main") file="$FAKE_DIR/judging-main.ts" ;; esac
+    if [ -f "$file" ]; then cat "$file"; else echo "gh: HTTP 404" >&2; exit 1; fi ;;
   *"/git/ref/heads/"*) branch="${2##*/}"
     case " ${FAKE_NO_REF:-} " in *" $branch "*) echo "gh: HTTP 404" >&2; exit 1 ;; esac
     echo "sha-$branch" ;;
@@ -87,6 +94,10 @@ runs_of() {
   printf '{"workflow_runs":[%s]}' "${list//@SHA@/sha-$branch}" > "$work/runs/$branch.json"
 }
 held() { entry "$1" completed action_required 2026-12-02T12:00:00Z "${@:2}"; }
+# judging <line>...: what web/src/perf/judging.ts holds, on the branch and on main.
+judging() { printf '%s\n' "$@" | tee "$work/judging.ts" > "$work/judging-main.ts"; }
+judge="export const JUDGING: Judging = 'judge'"
+judging "$judge"
 runs_of "$node" "$(held 11)"
 runs_of "$desktop" "$(held 22)"
 run "$node" "$desktop"
@@ -154,6 +165,40 @@ runs_of "$node" "$(held 11)"
 run "$node"
 { [ "$status" -eq 0 ] && grep -q "actions/workflows/pr.yml/runs?branch=$node&event=pull_request&head_sha=sha-$node" "$work/log"; } || fail "the run of pr.yml is looked for by the branch, the event and the commit: $status $(cat "$work/log")"
 ! grep -q "workflows/main.yml" "$work/log" || fail "a run of main.yml is waited for: $(cat "$work/log")"
+
+# The release of the component `agency` is approved only when the web's limits are judged at the commit that is approved. The other components are not
+# held to it: the desktop's held run is approved in each of these rows.
+runs_of "$desktop" "$(held 22)"
+run "$node"
+grep -q "contents/web/src/perf/judging.ts?ref=sha-$node" "$work/log" || fail "judging.ts is read at the branch's newest commit: $(cat "$work/log")"
+grep -q "contents/web/src/perf/judging.ts?ref=main" "$work/log" || fail "judging.ts is read on main: $(cat "$work/log")"
+grep -q "actions/runs/11/approve" "$work/log" || fail "judge: the run is not approved: $status $output"
+run "$desktop"
+! grep -q "judging.ts" "$work/log" || fail "judging.ts is read for another component: $(cat "$work/log")"
+not_judged() { # <what>: with judging.ts as it is now, the agency run is not approved, the job says why, and the desktop's is approved
+  run "$node" "$desktop"
+  { [ "$status" -ne 0 ] && ! grep -q "actions/runs/11/approve" "$work/log" && grep -q "actions/runs/22/approve" "$work/log"; } || fail "$1: the agency run is approved, or the desktop's is not: $status $(cat "$work/log")"
+  case "$output" in *web/src/perf/judging.ts*"#5782"*) ;; *) fail "$1: the output does not name the file and #5782: $output" ;; esac
+}
+judging "export const JUDGING: Judging = 'record'"
+not_judged record
+judging "// $judge" "export const JUDGING: Judging = 'record'"
+not_judged "judge only in a comment"
+judging "export type Judging = 'judge' | 'record'"
+not_judged "no constant"
+record="export const JUDGING: Judging = 'record'"
+judging "$judge"
+echo "$record" > "$work/judging-main.ts"
+not_judged "record on main only"
+judging "$judge"
+echo "$record" > "$work/judging.ts"
+not_judged "record on the branch only"
+judging "$judge"
+rm "$work/judging-main.ts"
+not_judged "a file that cannot be read on main"
+judging "$judge"
+rm "$work/judging.ts"
+not_judged "a file that cannot be read on the branch"
 
 [ "$failures" -eq 0 ] && echo "release checks job: ok"
 exit "$failures"
