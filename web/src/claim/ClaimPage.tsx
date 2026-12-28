@@ -3,6 +3,7 @@ import { Skeleton } from '../shared/Skeleton'
 import { ClaimProblem } from './ClaimProblem'
 import { ClaimDone, ClaimWaiting } from './ClaimSteps'
 import { useClaim, type ClaimView } from './useClaim'
+import '../i18n/areas/claim'
 import './claim.css'
 
 /** The heading of a step that has none of its own: the page's name, over a line that says where it stands. */

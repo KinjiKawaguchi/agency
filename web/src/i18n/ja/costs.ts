@@ -4,7 +4,6 @@ import type { Messages } from '../en'
 export const costs: Messages['costs'] = {
   title: '費用',
   funding: 'サブスクリプション',
-  noFunding: '契約はまだありません。',
   kinds: { subscription: 'サブスクリプション', apiKey: 'API キー' },
   windows: { sevenDay: '週の枠', fiveHour: '5 時間の枠' },
   notStarted: (window) => `${window}はまだ始まっていません。`,
@@ -16,9 +15,6 @@ export const costs: Messages['costs'] = {
     onPace: 'このペースなら、リセットのころに使い切ります。',
     willRunOut: 'リセットの前に上限に届き、届くとこの契約のエージェントはすべて止まります。',
   },
-  barLabel: (window, used, projected) => `${window}: ${used} 使用、リセット時に約 ${projected}`,
-  resetLine: (when, relative, projected) => `リセットは ${when} (${relative})。このペースなら、そのとき約 ${projected} です。`,
-  hitLine: (when) => `${when} ごろに上限に届きます。`,
   stale: (window) => `${window}: 最後の読み取りがリセットより前のため、見込みはまだありません。`,
   readAt: (when) => `${when} に読み取り`,
   tokens: {
