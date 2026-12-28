@@ -8,12 +8,13 @@ import agency.android.settings.node.NodeFactsPane
 import java.net.URI
 
 /**
- * The home node's row, for a member whose node can say its version. Whether the node answers is the inbox read the host already made:
- * only a whole one says it does, a bar stands while it is read, and any other says it could not be read.
+ * The home node's row, for whoever is connected, a guest too: it holds the one way to another home node. The version is asked only of a node
+ * that can say it, and not for a guest. Whether the node answers is the inbox read the host already made: only a whole one says it does, a bar
+ * stands while it is read, and any other says it could not be read.
  */
-internal fun nodeSettingsRow(state: HostState, words: SettingsWords): SettingsRow? {
-    val facts = state.nodeFacts ?: return null
-    val address = state.address?.let(::hostOf) ?: return null
+internal fun nodeSettingsRow(state: HostState, words: SettingsWords, onChangeHome: () -> Unit): SettingsRow? {
+    val origin = state.address ?: return null
+    val address = hostOf(origin) ?: origin
     val connected: Reading<String, Nothing> = when (state.read) {
         // A whole answer that a later read failed to replace says nothing of the node now.
         is Reading.Complete -> if (state.read.refreshFailed == null) Reading.Complete(words.text("values.connected"))
@@ -22,7 +23,7 @@ internal fun nodeSettingsRow(state: HostState, words: SettingsWords): SettingsRo
         is Reading.Partial, is Reading.Unreadable -> Reading.Unreadable(emptyList())
     }
     return SettingsRow("node", words.text("rows.node"), words.text("about.node"), connected) {
-        NodeFactsPane(address, rememberNodeVersion(facts), connected, words)
+        NodeFactsPane(address, state.nodeFacts?.let { rememberNodeVersion(it) }, connected, words, onChangeHome)
     }
 }
 
