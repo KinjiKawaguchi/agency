@@ -1,4 +1,5 @@
 export { LoadFailed, LoadNotice, useServedBuild } from './LoadFailed'
 export { onDemand, useOnDemand, type OnDemand } from './onDemand'
+export { OnDemandPart } from './OnDemandPart'
 export type { Served } from './servedBuild'
 export { whenIdle } from './whenIdle'

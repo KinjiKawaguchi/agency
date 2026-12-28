@@ -11,6 +11,9 @@ import { TasksView } from './TasksView'
 import { ApiError } from '@/api/errors'
 import { complete, loading, unreadable } from '@/reading/reading'
 import { isNotReported, useTeamEvents } from './useTaskEvents'
+import { loadTaskParts } from './parts'
+
+beforeAll(() => loadTaskParts())
 
 // Criteria for #1733, for the activity of a task: what a task's detail says of what happened to it must come from a read that is whole (a `Reading`, src/reading).
 // "Nothing has happened" is true only of an answer the node gave whole, and what is cut, failed or not yet answered says so. The tests marked `it.skip` are unmet today

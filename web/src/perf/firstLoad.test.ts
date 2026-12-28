@@ -84,6 +84,18 @@ describe('what the inbox waits for before it is drawn', () => {
   })
 })
 
+describe('what the tasks tab waits for before its list is drawn', () => {
+  const files = [...firstLoad(join(SRC, 'pages/org-chart/ui/tabs/tasks/TasksTab.tsx'))].map((file) => relative(SRC, file))
+  const tasks = (name: string): string => `pages/org-chart/ui/tabs/tasks/${name}`
+
+  it('does not hold the controls over the list, nor what is opened from it', () => {
+    const after = [...['TasksTools.ts', 'TaskFilters.tsx', 'TaskViews.tsx', 'TaskDetail.tsx', 'ProjectDetail.tsx', 'TaskBoard.tsx', 'progress/ProjectsProgress.tsx'].map(tasks), 'shared/ui/button.tsx', 'shared/ui/toggle.tsx', 'shared/ui/toggle-group.tsx', 'shared/ui/checkbox.tsx', 'shared/ui/native-select.tsx']
+    expect(files.filter((file) => after.includes(file))).toEqual([])
+    // The walk reaches the list.
+    expect(files).toContain(tasks('TaskTree.tsx'))
+  })
+})
+
 describe('what the script every page loads holds', () => {
   const loaded = [...firstLoad(join(SRC, 'main.tsx'))].map((file) => relative(SRC, file))
 

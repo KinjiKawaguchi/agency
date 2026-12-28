@@ -15,7 +15,8 @@ export function tabLoadersOf<Loader>(views: Readonly<Record<string, Loader>>, ta
 /** The unit page and what it draws on demand: the page of a person and the tasks they hold, the page of a seat, the levels of a place, and the views of the tabs the file draws (all of them when it names none).
  * Called in a function, `beforeAll(() => warmUnitPages())`: given as it is, vitest hands the hook its suite as `tabs`, and reads the parameter as a fixture. */
 export async function warmUnitPages(tabs?: readonly string[]): Promise<void> {
-  await Promise.all([import('../pages/org-chart/ui/UnitsPage'), import('../pages/org-chart/ui/person/PersonPage'), import('../pages/org-chart/ui/person/HeldTasks'), import('../pages/org-chart/ui/SeatPage'), import('../pages/org-chart/ui/place/PlaceLevels'), ...tabLoadersOf(TAB_VIEWS, tabs).map((load) => load())])
+  const taskParts = tabs === undefined || tabs.includes('tasks') ? [import('../pages/org-chart/ui/tabs/tasks/parts').then((parts) => parts.loadTaskParts())] : []
+  await Promise.all([import('../pages/org-chart/ui/UnitsPage'), import('../pages/org-chart/ui/person/PersonPage'), import('../pages/org-chart/ui/person/HeldTasks'), import('../pages/org-chart/ui/SeatPage'), import('../pages/org-chart/ui/place/PlaceLevels'), ...tabLoadersOf(TAB_VIEWS, tabs).map((load) => load()), ...taskParts])
 }
 
 /** What the talk page and a conversation draw. The page's index gives its pages lazily, so it is their parts that are imported here. */
