@@ -8,6 +8,9 @@ import { readTickets } from '@/api/ticketsAnswers'
 import { createTestNode } from '@/test/testDevice'
 import { TabProviders } from './TabProviders'
 import { TasksView } from './TasksView'
+import { loadTaskParts } from './parts'
+
+beforeAll(() => loadTaskParts())
 
 // Criteria for #1896, for the aim of a project: the property 狙い (Aim) of a project's detail names the KPI the team's plan says the project aims at, and the target the
 // team's own unit has for that KPI (docs/protocol.md, "A unit's targets": an equality of ids, never a climb). The aim comes from the org definition (`GET /api/orgs/<org>`,

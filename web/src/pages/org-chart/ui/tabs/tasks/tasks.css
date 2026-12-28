@@ -8,6 +8,11 @@
 .ut-reading > span { display: inline-flex; align-items: center; gap: var(--space-4); min-height: 36px; padding: 0 var(--space-16); color: var(--ink-2); font-size: var(--text-body); font-weight: var(--weight-strong); }
 .ut-reading .icon { width: 16px; height: 16px; }
 .ut-reading .skeleton { width: 2em; }
+/* The shapes of the controls over the list, in the sizes of the common parts' small toggles and chips: nothing moves when the controls come. */
+.ut-wait-group { display: flex; width: fit-content; max-width: 100%; gap: var(--space-8); }
+.ut-wait-group > span { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-4); box-sizing: border-box; height: 32px; padding: 0 var(--space-12); border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--ink-2); font-size: var(--text-body); font-weight: var(--weight-strong); white-space: nowrap; }
+.ut-wait-group .icon, .ut-wait-group .ut-icon { width: 16px; height: 16px; }
+.ut-wait-chip { display: inline-flex; align-items: center; border-radius: var(--radius-control); font-size: var(--text-body); font-weight: var(--weight-strong); }
 .ut-filters { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
 .ut-fpanel { display: grid; gap: 12px; width: 100%; padding-top: 4px; }
 .ut-fgroup { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
