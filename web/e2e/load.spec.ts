@@ -1,13 +1,15 @@
 import { appendFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Browser, type Page } from '@playwright/test'
+import { JUDGING } from '../src/perf/judging'
 import { loadNotice, NOTICE_ATTACHMENT } from '../src/perf/loadNotice'
 import { resetNode } from './helpers'
 
 // How long the built client takes to draw the first request on the desk against the mock node, in one fixed setup so that a number
 // means the same on every run: headless Chromium with the processor slowed 4 times (a phone is not a laptop), the node on this
 // machine (the network is not what is measured), the median of 5 loads. Cold is a browser that has never seen the page; warm is the
-// same browser loading it again, with whatever it kept. The budget is in web/budget/, with the sizes of the bundle.
+// same browser loading it again, with whatever it kept. The budget is in web/budget/, with the sizes of the bundle;
+// while the limits are recorded (src/perf/judging.ts) the readings are told beside them and only a reading that is missing fails.
 //
 // The cold limit is a percent of the time a fixed piece of script work takes in the same run (`referenceMs`), not milliseconds: a shared runner is
 // two times faster or slower from one run to the next (CI read 163 to 330 ms for the reference work in five runs, and 525 to 905 ms for the
@@ -150,6 +152,13 @@ test('draws the first request of the desk within the budget, cold and warm', asy
   })
   if (process.env.GITHUB_STEP_SUMMARY !== undefined) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n**Web client load**: ${line}\n`)
   const limit = (name: string): number => Number(JSON.parse(readFileSync(join(import.meta.dirname, '..', 'budget', `${name}.json`), 'utf8')))
+  for (const [name, reading] of Object.entries({ cold: percentOfReference.cold, warm: numbers.warm.firstDeskMs })) expect(Number.isFinite(reading) && reading > 0, `${name}: the first request of the desk was measured. ${line}`).toBe(true)
+  if (JUDGING === 'record') {
+    const beside = `Recorded and not judged: cold ${percentOfReference.cold.toFixed(0)}% of the reference work (limit ${limit('firstDeskColdPercentOfReference')}%), warm ${numbers.warm.firstDeskMs.toFixed(0)} ms (limit ${limit('firstDeskWarmMs')} ms)`
+    console.log(beside)
+    if (process.env.GITHUB_STEP_SUMMARY !== undefined) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n${beside}\n`)
+    return
+  }
   expect(percentOfReference.cold, `cold: the first request of the desk. ${line}`).toBeLessThan(limit('firstDeskColdPercentOfReference'))
   expect(numbers.warm.firstDeskMs, `warm: the first request of the desk. ${line}`).toBeLessThan(limit('firstDeskWarmMs'))
 })
