@@ -3,9 +3,10 @@ mod common;
 
 use agency_adapters::memory::MemoryRuntimeState;
 use agency_adapters::peers::read_headers;
+use agency_core::decisions::Decided;
 use agency_core::outbox::deliver_due;
 use agency_core::peer_about::{read_origin, PeerAbout};
-use agency_core::read_auth::sign_read;
+use agency_core::read_auth::{sign_for_peer, sign_read_for, ReadAuth};
 use agency_core::views::refresh_now;
 use agency_proto::about::About;
 use agency_proto::{clock, AccountKey, Id};
@@ -92,7 +93,8 @@ async fn writes(two: &Two, choice: Option<&str>) {
         choice: choice.map(Into::into),
         seen: None,
     };
-    decide_as(&two.bob, &two.key, "a-1", payload).await.unwrap();
+    let sent = decide_as(&two.bob, &two.key, "a-1", payload).await.unwrap();
+    assert_eq!(sent, Decided::Delivered);
     deliver_due(&two.bob.node).await.unwrap();
     refresh_now(&two.bob.node).await.unwrap();
 }
@@ -111,7 +113,8 @@ async fn a_request_of_a_team_elsewhere_is_in_talk_on_either_turn_and_keeps_what_
     let asked = read(&two.bob, APART).await;
     replies(&two).await;
     let replied = read(&two.bob, APART).await;
-    let at = replied["inTalk"]["a-1"]["repliedAt"].as_str().unwrap();
+    let at = replied["inTalk"]["a-1"]["repliedAt"].as_str();
+    let at = at.unwrap_or_else(|| panic!("{replied}"));
     let marked = seen(&two.bob, "a-1", at).await;
     let after = read(&two.bob, APART).await;
     writes(&two, None).await;
@@ -183,24 +186,18 @@ async fn a_node_that_gives_no_talk_is_not_asked_and_drops_no_record() {
 }
 
 /// A read of the team's talk by `account`, signed with `reader`'s key for `signed_path`, sent to alice's node.
-async fn federated(
-    two: &Two,
-    reader: &Running,
-    account: &Id,
-    signed_path: &str,
-) -> (StatusCode, Value) {
-    let auth = sign_read(
-        reader.node.key(),
-        account,
-        "GET",
-        signed_path,
-        reader.node.now(),
-    );
+/// What alice's node answers on the route of the requests in talk to a read signed as `auth`.
+async fn federated(two: &Two, auth: &ReadAuth) -> (StatusCode, Value) {
     let mut request = Client::new().get(format!("{}{TALK}", two.alice.url()));
-    for (name, value) in read_headers(&auth) {
+    for (name, value) in read_headers(auth) {
         request = request.header(name, value);
     }
     body(request.send().await.unwrap()).await
+}
+
+/// The read of `path` that bob's node makes of alice's.
+fn of_alice(two: &Two, path: &str) -> ReadAuth {
+    sign_for_peer(&two.bob.node, &id("acme"), &two.alice.url(), path).unwrap()
 }
 
 #[tokio::test]
@@ -217,13 +214,15 @@ async fn the_teams_node_gives_a_reader_their_own_requests_in_talk_alone() {
     writes(&two, None).await;
     assert_eq!(memory.lock().unwrap().asked.len(), 2);
 
-    let (status, answer) = federated(&two, &two.bob, &id("bob"), TALK).await;
-    let another = federated(&two, &two.bob, &id("bob"), "/fed/v1/teams/acme/app/view").await;
-    let stranger = sign_read(&phone, &id("bob"), "GET", TALK, two.bob.node.now());
-    let mut forged = Client::new().get(format!("{}{TALK}", two.alice.url()));
-    for (name, value) in read_headers(&stranger) {
-        forged = forged.header(name, value);
-    }
+    let (status, answer) = federated(&two, &of_alice(&two, TALK)).await;
+    let another = federated(&two, &of_alice(&two, "/fed/v1/teams/acme/app/view")).await;
+    let real = of_alice(&two, TALK);
+    let audience = real
+        .audience
+        .as_deref()
+        .expect("a read that names alice's node");
+    let now = two.bob.node.now();
+    let forged = sign_read_for(&phone, &id("bob"), "GET", TALK, now, audience);
 
     assert_eq!(status, 200, "{answer}");
     let ids: Vec<&str> = answer["requests"]
@@ -234,5 +233,5 @@ async fn the_teams_node_gives_a_reader_their_own_requests_in_talk_alone() {
         .collect();
     assert_eq!(ids, ["a-1"]);
     assert_eq!(another.0, 404, "{another:?}");
-    assert_eq!(forged.send().await.unwrap().status(), 404);
+    assert_eq!(federated(&two, &forged).await.0, 404);
 }
