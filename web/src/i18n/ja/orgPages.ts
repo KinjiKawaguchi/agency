@@ -3,6 +3,8 @@ import type { Messages } from '../en'
 export const orgPages: Messages['orgPages'] = {
   chart: '組織図',
   members: 'メンバー',
+  approvals: '参加承認',
+  waiting: (count) => `${count} 件待っています`,
   pages: '組織のページ',
   find: { by: (through) => `検索: ${through}`, none: '見つかりませんでした。' },
 }

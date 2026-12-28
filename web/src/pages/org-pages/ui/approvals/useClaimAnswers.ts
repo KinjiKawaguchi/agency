@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { seatClaimsCalls, type WaitingClaim } from '@/api/calls/seatClaims'
 import { isAnswerLost } from '@/api/answerLost'
@@ -17,17 +17,22 @@ export interface ClaimAnswers {
   reject: (claim: WaitingClaim) => void
 }
 
-/** Reads an org's people again once a claim that was listed is gone: it may have made a member, at the node's own prompt or elsewhere. */
-export function useReadPeopleWhenGone(org: string, claims: readonly WaitingClaim[] | undefined): void {
+/** The claims last seen listed, by the client that read them: the menu, the chart and the pages all look, and the first of them to miss a claim reads the people again, once. */
+const lastListed = new WeakMap<QueryClient, readonly WaitingClaim[]>()
+
+/**
+ * Reads an org's people again once a claim that was listed is gone: it may have made a member, at the node's own prompt or elsewhere. What was listed outlives the part that
+ * saw it, so a claim that went while the viewer was on another screen is noticed when they come back.
+ */
+export function useReadPeopleWhenGone(claims: readonly WaitingClaim[] | undefined): void {
   const queries = useQueryClient()
-  const listed = useRef<readonly string[]>([])
   useEffect(() => {
     if (claims === undefined) return
-    const now = claims.map(answerKey)
-    const isGone = listed.current.some((key) => !now.includes(key))
-    listed.current = now
-    if (isGone) void queries.invalidateQueries({ queryKey: ['members', org] })
-  }, [claims, org, queries])
+    const now = new Set(claims.map(answerKey))
+    const gone = (lastListed.get(queries) ?? []) /* stand-in-ok(index): what this code saw before, nothing the first time */.filter((claim) => !now.has(answerKey(claim)))
+    lastListed.set(queries, claims)
+    for (const org of new Set(gone.map((claim) => claim.org))) void queries.invalidateQueries({ queryKey: ['members', org] })
+  }, [claims, queries])
 }
 
 /** Sends the owner's answers to one org's waiting claims. After each, whatever came of it, the claims and the people are read again, since what was read may no longer be so. */
