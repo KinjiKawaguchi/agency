@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, useSyncExternalStore, type ComponentProps, type ComponentType, type ReactElement, type ReactNode } from 'react'
-import { useI18n } from '../../i18n'
 import { Loading, Skeleton } from '../Skeleton'
+import { LoadFailed } from './LoadFailed'
 
 /** The page's own files could not be fetched: not the page failing to draw, which is not this module's to catch. */
 class PageLoadError extends Error {
@@ -9,38 +9,13 @@ class PageLoadError extends Error {
   }
 }
 
-/**
- * Set when the build tool says a file it was to fetch is gone (`vite:preloadError`): after the node has updated itself, a tab that is
- * still open asks for the files of the version it was served, and the node answers a name it no longer has with 404. A file that did not come for another reason is said the same way.
- */
-let isOutOfDate = false
-if (typeof window !== 'undefined') window.addEventListener('vite:preloadError', () => (isOutOfDate = true))
-
-function Failed({ failures, onTryAgain }: { failures: number; onTryAgain: () => void }) {
-  const { t } = useI18n()
-  const text = t.app.pageLoad
-  const mayBeNewVersion = failures >= 2 || isOutOfDate
-  return (
-    <p className="empty" role="alert">
-      {mayBeNewVersion ? text.newVersion : text.failed}{' '}
-      {mayBeNewVersion ? (
-        <button className="btn primary" type="button" onClick={() => window.location.reload()}>
-          {text.reload}
-        </button>
-      ) : (
-        <button className="btn" type="button" onClick={onTryAgain}>
-          {text.tryAgain}
-        </button>
-      )}
-    </p>
-  )
-}
-
 interface BoundaryProps {
   /** What is drawn, asked for each time it is drawn, so that a retry draws the page it has just asked for again. */
   children: () => ReactNode
   /** Makes the page fetchable again: a failed fetch is remembered by the component that made it. */
   onRetry: () => void
+  /** What stands in the page's place while the node is asked what it serves. */
+  waiting: ReactNode
 }
 
 class LoadFailure extends Component<BoundaryProps, { error: unknown; failures: number }> {
@@ -60,8 +35,9 @@ class LoadFailure extends Component<BoundaryProps, { error: unknown; failures: n
     // What is not a failure to fetch the page (the page drew badly) goes on up, to whoever catches it.
     if (!(error instanceof PageLoadError)) throw error
     return (
-      <Failed
+      <LoadFailed
         failures={failures}
+        waiting={this.props.waiting}
         onTryAgain={() => {
           this.props.onRetry()
           this.setState({ error: null })
@@ -116,9 +92,8 @@ export function loadOnce<Loaded>(load: () => Promise<Loaded>): () => Promise<Loa
 /**
  * A page that is fetched when it is first opened, not with every page: the script of a page nobody has opened is not downloaded,
  * parsed, or run. While it comes, `Waiting` stands in its place (a skeleton, as any region that is waiting on something). Both take the
- * props of the page. A page that cannot be fetched says so, with "Try again", which fetches it through a new lazy
- * component, since `React.lazy` keeps the failure it had; a second failure, or the build tool's word that a file is gone, says a new
- * version may have been installed, and offers to reload.
+ * props of the page. A page that cannot be fetched says so (`LoadFailed`), and a try again fetches it through a new lazy
+ * component, since `React.lazy` keeps the failure it had.
  *
  * It is drawn again by itself when the page has come (`arrival`): React alone holds what replaces a skeleton back until the skeleton has stood for 300 ms.
  */
@@ -138,6 +113,7 @@ export function lazyPage<Page extends ComponentType<any>>(load: () => Promise<{ 
     useSyncExternalStore(arrival.subscribe, arrival.has)
     return (
       <LoadFailure
+        waiting={<Waiting {...props} />}
         onRetry={() => {
           Lazy = fetchPage()
         }}
