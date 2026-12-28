@@ -79,6 +79,24 @@ pub(crate) async fn runtime_view(node: &Node, hosted: &HostedTeam) -> Result<Tea
         .view(hosted)
         .await
         .map_err(|error| Error::new(ErrorKind::Unavailable, error.message))?;
+    Ok(marked(node, view))
+}
+
+/// The view with the requests of both turns, for a reader that `runtime_view` has just been read for.
+pub(crate) async fn runtime_view_with_team_turn(
+    node: &Node,
+    hosted: &HostedTeam,
+) -> Result<TeamView> {
+    let view = node
+        .runtime()
+        .view_with_team_turn(hosted)
+        .await
+        .map_err(|error| Error::new(ErrorKind::Unavailable, error.message))?;
+    Ok(marked(node, view))
+}
+
+/// `view` with the requests that came with an agent key marked so, by this node's record.
+fn marked(node: &Node, view: TeamView) -> TeamView {
     let asks = node.store().agent_asks().unwrap_or_else(|error| {
         node.journal().warn(
             "agent-keys",
@@ -86,7 +104,7 @@ pub(crate) async fn runtime_view(node: &Node, hosted: &HostedTeam) -> Result<Tea
         );
         vec![]
     });
-    Ok(crate::agent_keys::marked(view, &asks))
+    crate::agent_keys::marked(view, &asks)
 }
 
 /// `runtime_view`, waiting at most `wait` for it: a runtime that does not answer by then is unavailable now, and the

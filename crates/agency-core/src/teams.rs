@@ -48,7 +48,7 @@ pub(crate) fn refuse_if_hosted(node: &Node, org: &Id, team: &Id) -> Result<()> {
 pub fn remove(node: &Node, org: &Id, team: &Id) -> Result<SignedOrg> {
     refuse_if_hosted(node, org, team)?;
     // Read before the version is signed: a node that cannot read its holds removes nothing.
-    node.store().request_holds()?;
+    crate::holds::check_readable(node)?;
     let doc = amend(node, org, |body| {
         if !body.drop_team(team) {
             return Err(not_in_org(team, org));
