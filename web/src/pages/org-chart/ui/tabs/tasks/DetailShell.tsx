@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n'
+import { Button } from '@/shared/ui/button'
 import '@/i18n/areas/unitTasks'
 
 /** A row of the properties: its name and what it says. */
@@ -29,9 +30,9 @@ export function DetailShell({ onClose, backTo, body, properties }: ShellProps) {
   const { t } = useI18n()
   return (
     <div className="ut-detail">
-      <button type="button" className="btn small ut-back" onClick={onClose}>
+      <Button variant="outline" size="sm" className="ut-back" onClick={onClose}>
         {t.unitTasks.detail.backTo(backTo)}
-      </button>
+      </Button>
       <div className="ut-detail-grid">
         <div className="ut-detail-body">{body}</div>
         <aside className="ut-detail-props" aria-label={t.unitTasks.detail.properties}>

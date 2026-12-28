@@ -1,6 +1,7 @@
 import type { PriorityChoice } from '@/api/clientApi'
 import type { ShownTicket } from '@/api/ticketsAnswers'
 import { useI18n } from '@/i18n'
+import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select'
 import { sourceOf } from './order'
 import { usePrioritySender } from './usePrioritySender'
 import { PriorityIcon } from './icons'
@@ -29,19 +30,19 @@ export function PriorityRow({ org, team, ticket, isInProject }: { org: string; t
   return (
     <>
       {isAvailable ? (
-        <select aria-label={text.detail.priority} value={current === 'none' ? '' : current} disabled={isSigning} onChange={(event) => void choose(event.target.value as PriorityChoice, text.priorities[event.target.value as PriorityChoice])}>
+        <NativeSelect size="sm" aria-label={text.detail.priority} value={current === 'none' ? '' : current} disabled={isSigning} onChange={(event) => void choose(event.target.value as PriorityChoice, text.priorities[event.target.value as PriorityChoice])}>
           {current === 'none' ? (
-            <option value="" disabled>
+            <NativeSelectOption value="" disabled>
               {text.priorities.none}
-            </option>
+            </NativeSelectOption>
           ) : null}
           {PICKS.map((pick) => (
-            <option key={pick} value={pick}>
+            <NativeSelectOption key={pick} value={pick}>
               {text.priorities[pick]}
-            </option>
+            </NativeSelectOption>
           ))}
-          {canClear ? <option value="none">{isInProject ? text.detail.clearToProject : text.detail.clear}</option> : null}
-        </select>
+          {canClear ? <NativeSelectOption value="none">{isInProject ? text.detail.clearToProject : text.detail.clear}</NativeSelectOption> : null}
+        </NativeSelect>
       ) : (
         <>
           <PriorityIcon priority={ticket.effectivePriority} /> {word}

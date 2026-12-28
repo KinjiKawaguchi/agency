@@ -4,6 +4,7 @@ import { formatDuration } from '@/trends/formatDuration'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { PriorityIcon } from '../icons'
 import { isInPicked, spansOf, STALLED_HOURS, windowSum, type Picked, type ProgressRow } from './progressModel'
 import '@/i18n/areas/durationUnits'
@@ -93,7 +94,7 @@ function BarRow({ row, names, reach, picked, isSelected, onPick, onOpen }: RowPr
     <li className={isFaded ? 'pp-row pp-faded' : 'pp-row'} aria-current={isSelected ? 'true' : undefined}>
       <span className="pp-name">
         {row.isStalled ? (
-          <button type="button" className="pp-ring" aria-label={words.stalled(STALLED_HOURS)} aria-pressed={picked?.kind === 'stalled'} onClick={() => onPick({ kind: 'stalled' })} />
+          <PlainButton look="bare" className="pp-ring" aria-label={words.stalled(STALLED_HOURS)} aria-pressed={picked?.kind === 'stalled'} onClick={() => onPick({ kind: 'stalled' })} />
         ) : (
           <span className="pp-ring-space" />
         )}
@@ -146,9 +147,9 @@ function Bar({ row, names, picked, onPick }: { row: ProgressRow; names: readonly
       )}
       {parts.map(({ tasks, index }) =>
         tasks === 0 ? null : (
-          <button
+          <PlainButton
+            look="bare"
             key={index}
-            type="button"
             className={`pp-part pp-shade-${index}${picked?.kind === 'window' && picked.index !== index ? ' pp-dim' : ''}`}
             style={{ width: share(tasks) }}
             aria-label={words.doneSegment(names[index] as string, tasks)}

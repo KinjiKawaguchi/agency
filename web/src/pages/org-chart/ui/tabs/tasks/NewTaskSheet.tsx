@@ -4,6 +4,9 @@ import { NEW_TICKET_PRIORITIES, TITLE_MOST, titleProblem, type NewTicketPriority
 import { useCreateTicket } from './useCreateTicket'
 import { failureOfSigning } from './failureOfSigning'
 import { useToast } from '@/shared/Toasts'
+import { Button } from '@/shared/ui/button'
+import { Input } from '@/shared/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select'
 import { priorityWord } from './priorityWord'
 import type { Creatable } from './taskModel'
 import '@/i18n/areas/unitTasks'
@@ -108,7 +111,7 @@ export function NewTaskSheet({ creatable, org, teamName, onClose }: SheetProps) 
         {creatable.length > 1 ? (
           <label>
             <span>{text.team}</span>
-            <select
+            <NativeSelect
               value={team}
               onChange={(event) => {
                 setTeam(event.target.value)
@@ -116,15 +119,15 @@ export function NewTaskSheet({ creatable, org, teamName, onClose }: SheetProps) 
               }}
             >
               {creatable.map((one) => (
-                <option key={one.team} value={one.team}>{teamName(one.team)}</option>
+                <NativeSelectOption key={one.team} value={one.team}>{teamName(one.team)}</NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </label>
         ) : null}
         <div className="ut-field">
           <label>
             <span>{text.title}</span>
-            <input data-autofocus type="text" value={typed} aria-invalid={problem === 'long' || problem === 'hidden'} aria-describedby="ut-count" onChange={(event) => setTyped(event.target.value)} />
+            <Input data-autofocus type="text" value={typed} aria-invalid={problem === 'long' || problem === 'hidden'} aria-describedby="ut-count" onChange={(event) => setTyped(event.target.value)} />
           </label>
           <span id="ut-count" className={`ut-count${problem === 'long' ? ' is-over' : ''}`}>{text.count(fmt.integer(length), fmt.integer(TITLE_MOST))}</span>
         </div>
@@ -132,24 +135,24 @@ export function NewTaskSheet({ creatable, org, teamName, onClose }: SheetProps) 
         {problem === 'hidden' ? <p className="ut-problem" role="alert">{text.hidden}</p> : null}
         <label>
           <span>{text.project}</span>
-          <select value={place} onChange={(event) => setPlace(Number(event.target.value))}>
+          <NativeSelect value={place} onChange={(event) => setPlace(Number(event.target.value))}>
             {places.map((one, index) => (
-              <option key={one.place} value={index}>{one.project?.title ?? text.noProject}</option>
+              <NativeSelectOption key={one.place} value={index}>{one.project?.title ?? text.noProject}</NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label>
           <span>{text.priority}</span>
-          <select value={priority} onChange={(event) => setPriority(event.target.value as NewTicketPriority | '')}>
-            <option value="">{text.noPriority}</option>
+          <NativeSelect value={priority} onChange={(event) => setPriority(event.target.value as NewTicketPriority | '')}>
+            <NativeSelectOption value="">{text.noPriority}</NativeSelectOption>
             {NEW_TICKET_PRIORITIES.map((one) => (
-              <option key={one} value={one}>{t.unitTasks.priorities[one]}</option>
+              <NativeSelectOption key={one} value={one}>{t.unitTasks.priorities[one]}</NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <div className="ut-sheet-actions">
-          <button type="button" className="btn" onClick={onClose}>{text.cancel}</button>
-          <button type="submit" className="btn primary" disabled={problem !== undefined || isSending}>{text.create}</button>
+          <Button variant="outline" size="lg" onClick={onClose}>{text.cancel}</Button>
+          <Button type="submit" size="lg" disabled={problem !== undefined || isSending}>{text.create}</Button>
         </div>
       </form>
     </div>

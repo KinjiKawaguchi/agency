@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { PriorityIcon, StateIcon } from './icons'
 import { groupsOf, pageOf, PAGE, type StateGroup, type Task } from './taskModel'
 import '@/i18n/areas/unitTasks'
@@ -33,11 +34,11 @@ function Group({ group, teamName, selected, onSelect }: { group: StateGroup } & 
   const { visible, rest, next } = pageOf(group.tasks.length, asked)
   return (
     <section className="ut-group" aria-label={t.unitTasks.list(word)}>
-      <button type="button" className="ut-group-head" aria-expanded={isOpen} onClick={() => setIsOpen((was) => !was)}>
+      <PlainButton look="bare" className="ut-group-head" aria-expanded={isOpen} onClick={() => setIsOpen((was) => !was)}>
         <Icon name="open" />
         <StateIcon state={group.state} decorative />
         <span>{t.unitTasks.group.fold(word, fmt.integer(group.tasks.length))}</span>
-      </button>
+      </PlainButton>
       {isOpen ? (
         <>
           <ul className="ut-rows">
@@ -46,9 +47,9 @@ function Group({ group, teamName, selected, onSelect }: { group: StateGroup } & 
             ))}
           </ul>
           {rest > 0 ? (
-            <button type="button" className="ut-more" onClick={() => setAsked((was) => was + PAGE)}>
+            <PlainButton look="bare" className="ut-more" onClick={() => setAsked((was) => was + PAGE)}>
               {t.unitTasks.group.more(fmt.integer(next))}
-            </button>
+            </PlainButton>
           ) : null}
         </>
       ) : null}
@@ -64,7 +65,7 @@ function TaskRow({ task, teamName, isSelected, onSelect }: { task: Task; teamNam
   // A tag is cut before the title is (tasks.css), so each carries its whole text as a title.
   return (
     <li>
-      <button type="button" className="ut-row" disabled={task.isProvisional === true} aria-current={isSelected ? 'true' : undefined} onClick={() => onSelect(task.key)}>
+      <PlainButton look="bare" className="ut-row" disabled={task.isProvisional === true} aria-current={isSelected ? 'true' : undefined} onClick={() => onSelect(task.key)}>
         <PriorityIcon priority={ticket.effectivePriority} />
         <span className="ut-ref">{ticket.ref}</span>
         <StateIcon state={ticket.status} />
@@ -77,7 +78,7 @@ function TaskRow({ task, teamName, isSelected, onSelect }: { task: Task; teamNam
           </span>
         ))}
         <span className="ut-tag" title={person}>{person}</span>
-      </button>
+      </PlainButton>
     </li>
   )
 }

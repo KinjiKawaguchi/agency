@@ -2,6 +2,8 @@ import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
+import { Button } from '@/shared/ui/button'
+import { Toggle } from '@/shared/ui/toggle'
 import { priorityWord } from './priorityWord'
 import { filterCount, NO_FILTERS, PRIORITY_CHOICES, type Filters, type PriorityFilter } from './taskModel'
 import '@/i18n/areas/unitTasks'
@@ -27,9 +29,9 @@ function ChoiceRow({ name, choices, chosen, onChoose }: { name: string; choices:
       <span className="ut-flabel">{name}</span>
       <div className="ut-fchips">
         {choices.map((choice) => (
-          <button type="button" key={choice.value} className="ut-fchip" aria-pressed={chosen === choice.value} onClick={() => onChoose(chosen === choice.value ? 'all' : choice.value)}>
-            {choice.label}
-          </button>
+          <Toggle key={choice.value} variant="outline" className="ut-fchip" pressed={chosen === choice.value} onPressedChange={(isPressed) => onChoose(isPressed ? choice.value : 'all')}>
+            <span>{choice.label}</span>
+          </Toggle>
         ))}
       </div>
     </div>
@@ -80,15 +82,15 @@ export function TaskFilters({ filters, onChange, assignees, projects, view }: Fi
       {chips.length === 0 ? null : (
         <div className="ut-fapplied" role="group" aria-label={words.applied}>
           {chips.map((chip) => (
-            <button key={chip.id} type="button" className="ut-achip" aria-label={words.drop(chip.label)} onClick={chip.drop}>
+            <Button key={chip.id} variant="secondary" className="ut-achip" aria-label={words.drop(chip.label)} onClick={chip.drop}>
               <span>{chip.label}</span>
               <Icon name="close" />
-            </button>
+            </Button>
           ))}
           {chips.length > 1 ? (
-            <button type="button" className="btn quiet" onClick={() => onChange(NO_FILTERS)}>
+            <Button variant="ghost" size="sm" onClick={() => onChange(NO_FILTERS)}>
               {words.clearAll}
-            </button>
+            </Button>
           ) : null}
         </div>
       )}
