@@ -26,7 +26,6 @@ import '@/theme/flat.css'
 import './tasks.css'
 import '@/i18n/areas/unitTasks'
 
-
 /** A detail that is open: a task or a project, by the key the tab knows it by. */
 type Opened = { kind: 'task' | 'project'; key: string }
 
@@ -55,7 +54,7 @@ function missingLine(t: Messages, one: MissingTeam, name: string): string {
 }
 
 export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }: ViewProps) {
-  const { t, fmt, locale } = useI18n()
+  const { t, locale } = useI18n()
   const [view, setView] = useState<TasksOrProjects>('tasks')
   // The priority and the project are the screen's own; the assignee is the address's where it is given, so that a link can open the tab narrowed to one person.
   const [chosen, setChosen] = useState<Filters>(NO_FILTERS)

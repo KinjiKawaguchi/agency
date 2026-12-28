@@ -24,7 +24,7 @@ beforeAll(async () => {
 })
 
 beforeEach(async () => {
-  const { onDemand } = await import('@/shared/lib/loading/onDemand')
+  const { onDemand } = await import('@/shared/lib/loading')
   held.loads = []
   for (const name of ['tools', 'taskDetail', 'projectDetail', 'taskBoard', 'projectsProgress']) {
     held.sources.set(name, onDemand(() => new Promise((resolve, reject) => held.loads.push({ name, arrive: () => resolve(modules[name]), fail: () => reject(new TypeError('not loaded')) }))))
