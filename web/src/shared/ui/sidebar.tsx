@@ -1,4 +1,5 @@
 import * as React from "react"
+import { flushSync } from "react-dom"
 import { cn } from "./plain-cn"
 
 type SidebarContextProps = {
@@ -109,7 +110,10 @@ interface Place {
   slides: boolean
 }
 
-/** Where the open row stands in the menu: the innermost one that is shown, so an entry when the sidebar is folded. It is read again whenever the menu changes its size. */
+/**
+ * Where the open row stands in the menu: the innermost one that is shown, so an entry when the sidebar is folded. It is read again whenever the menu was drawn, gets another row or changes its size.
+ * After a draw it is read in the next frame, before that frame is painted: read at once, each of the draws of a page that loads would make the browser lay the whole page out.
+ */
 function useMark(state: string) {
   const menu = React.useRef<HTMLUListElement>(null)
   const marked = React.useRef<HTMLElement>(undefined)
@@ -133,11 +137,20 @@ function useMark(state: string) {
     marked.current = open
     setPlace((now) => (now?.top === next.top && now.height === next.height && now.left === next.left && now.right === next.right ? now : next))
   }, [state])
-  React.useLayoutEffect(read)
-  React.useEffect(() => {
-    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(read)
+  React.useLayoutEffect(() => {
+    const frame = requestAnimationFrame(() => flushSync(read))
+    return () => cancelAnimationFrame(frame)
+  })
+  React.useLayoutEffect(() => {
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => flushSync(read))
     if (menu.current) observer?.observe(menu.current)
-    return () => observer?.disconnect()
+    // Rows under an entry come by themselves, and where their room was held the menu keeps its size.
+    const rows = new MutationObserver(() => requestAnimationFrame(() => flushSync(read)))
+    if (menu.current) rows.observe(menu.current, { subtree: true, childList: true, attributeFilter: ["data-active"] })
+    return () => {
+      observer?.disconnect()
+      rows.disconnect()
+    }
   }, [read])
   return { menu, place }
 }
