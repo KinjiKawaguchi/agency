@@ -126,6 +126,17 @@
   --ease-move: cubic-bezier(0.3, 0, 0.1, 1);
 }
 
+/* What stands behind a sheet. Named on the backdrop itself too: not every browser hands it the root's variables. */
+:root,
+::backdrop {
+  --backdrop: rgb(0 0 0 / 35%);
+}
+
+/* The shade at the edge of a list that goes on past it. */
+:root {
+  --scroll-shade: rgb(0 0 0 / 0.16);
+}
+
 :root[data-theme='light'] {
   color-scheme: light;
 }

@@ -8,11 +8,13 @@
 /* The button of the heading ends its line; what a change that waits says stands under it. */
 .budget-heading { flex-wrap: wrap; }
 .budget-actions { display: contents; }
-.budget-actions .btn { min-height: 40px; margin-left: auto; }
+.budget-actions [data-slot='button'] { margin-left: auto; }
 .budget-waiting, .budget-exceeded { flex-basis: 100%; order: 1; }
 .budget-amount { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-16); }
 .budget-amount > p[role] { flex-basis: 100%; }
-.budget-amount .btn { min-height: 40px; }
+/* The amount, its budget and, at the far end of the line, what is left of it. */
+.budget-sum { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-8); }
+.budget-sum > small { margin-left: auto; font-size: var(--text-support); }
 .unit-budget .part .budget-number { font-size: var(--text-figure); font-weight: var(--weight-heading); font-variant-numeric: tabular-nums; }
 .budget-notice { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); box-sizing: border-box; min-width: 0; padding: var(--space-12) var(--space-16); border-radius: var(--radius-panel); background: var(--hover); font-size: var(--text-body); overflow-wrap: anywhere; }
 .budget-notice > strong { color: var(--hold); font-weight: var(--weight-strong); }

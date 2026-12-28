@@ -8,6 +8,7 @@ import { Gauge } from '@/shared/Gauge'
 import { Nothing, Part } from '@/shared/Part'
 import { Region } from '@/shared/Region'
 import { Loading, Skeleton } from '@/shared/Skeleton'
+import { Button } from '@/shared/ui/button'
 import { breakdownOf, spendOf, teamsOf, type TeamBudget } from './budgetModel'
 import { useBudgetParts } from './useBudgetAccess'
 import { spendQuery } from './spend'
@@ -60,7 +61,7 @@ function BudgetRead({ org, chart, unit }: TabProps) {
     {total.differentWeeks === undefined ? null : <p className="budget-notice">{t.unitBudget.differentWeeks(names(total.differentWeeks))}</p>}
     {total.unread.length === 0 ? null : <div className="budget-notice"><p>{t.unitBudget.unread(names(total.unread))}</p>
       {total.amount === undefined ? null : <p>{t.unitBudget.partial}</p>}
-      <button className="btn small" onClick={() => void refetch()}>{t.loading.tryAgain}</button></div>}
+      <Button variant="outline" size="sm" onClick={() => void refetch()}>{t.loading.tryAgain}</Button></div>}
   </Part>
 }
 

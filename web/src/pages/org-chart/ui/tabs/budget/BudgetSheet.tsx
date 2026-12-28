@@ -7,6 +7,8 @@ import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
 import { MalformedAnswer } from '@/api/malformedAnswer'
 import { useI18n } from '@/i18n'
+import { Button } from '@/shared/ui/button'
+import { Input } from '@/shared/ui/input'
 import { budgetAmount, budgetChangeCalls, type BudgetChangeAnswer } from './budgetChanges'
 import { BudgetFailure } from './BudgetFailure'
 import { parentBudget } from './budgetHint'
@@ -53,15 +55,15 @@ function BudgetForm(props: Props) {
   const disabled = mutation.isPending || refused
   return <form onSubmit={event => { event.preventDefault(); if (!disabled && amount !== undefined && amount !== cap) mutation.mutate(amount) }}>
     <label htmlFor={inputId}>{t.unitBudgetEditor.budgetInput}</label>
-    <input id={inputId} inputMode="numeric" min="0" step="1" autoFocus value={draft} disabled={disabled}
+    <Input id={inputId} inputMode="numeric" min="0" step="1" autoFocus value={draft} disabled={disabled}
       aria-invalid={touched && amount === undefined} aria-describedby={`${inputId}-hint${touched && amount === undefined ? ` ${inputId}-error` : ''}`}
       onChange={event => { setDraft(event.target.value); setTouched(true) }} />
     {touched && amount === undefined ? <p id={`${inputId}-error`} className="budget-input-error">{t.unitBudgetEditor.budgetInvalid}</p> : null}
     <BudgetHint {...props} amount={amount} id={`${inputId}-hint`} />
     <BudgetFailure error={mutation.error} />
     <div className="budget-sheet-buttons">
-      <button className="btn primary" disabled={disabled || amount === undefined || amount === cap}>{t.unitBudgetEditor.requestBudgetChange}</button>
-      <button type="button" className="btn" onClick={onClose} disabled={mutation.isPending}>{t.unitBudgetEditor.cancelBudgetChange}</button>
+      <Button type="submit" size="lg" disabled={disabled || amount === undefined || amount === cap}>{t.unitBudgetEditor.requestBudgetChange}</Button>
+      <Button variant="outline" size="lg" onClick={onClose} disabled={mutation.isPending}>{t.unitBudgetEditor.cancelBudgetChange}</Button>
     </div>
   </form>
 }
