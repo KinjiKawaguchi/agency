@@ -1,4 +1,5 @@
 import { lazy, Suspense, useId, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
 import { aboutQuery, meQuery, POLL_MS } from '@/api/queries'
@@ -31,16 +32,24 @@ function useMayChangeTalk({ org, chart, unit }: TabProps): boolean {
   return supported && isTeam && !refused(failure) && canChangeBudget(completeOf(reading), org)
 }
 
-/** The settings of a unit: a gear in its head that opens them under it. For a viewer who can change none of them there is no gear, and nothing says there is more. */
-export default function UnitSettings(props: TabProps) {
+interface UnitSettingsProps extends TabProps {
+  /** The place the head holds for the gear beside the unit's name; null until the head is drawn. */
+  gearSlot: HTMLElement | null
+}
+
+/** The settings of a unit: a gear beside its name that opens them under its head. For a viewer who can change none of them there is no gear, and nothing says there is more. */
+export default function UnitSettings({ gearSlot, ...props }: UnitSettingsProps) {
   const { t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
   const id = useId()
+  const may = useMayChangeTalk(props)
   const label = props.chart.units.find((one) => one.id === props.unit)?.label
-  if (!useMayChangeTalk(props) || label === undefined) return null
+  // A viewer with no gear gives its place back (units.css).
+  if (!may || label === undefined) return gearSlot === null ? null : createPortal(<span className="unit-gear-none" />, gearSlot)
+  const gear = <IconButton icon="settings" label={t.orgUnits.page.settings(label)} aria-expanded={isOpen} aria-controls={id} onClick={() => setIsOpen(!isOpen)} />
   return (
     <>
-      <IconButton icon="settings" label={t.orgUnits.page.settings(label)} aria-expanded={isOpen} aria-controls={id} onClick={() => setIsOpen(!isOpen)} />
+      {gearSlot === null ? null : createPortal(gear, gearSlot)}
       <div id={id} className="unit-settings" hidden={!isOpen}>
         {isOpen ? (
           <Suspense fallback={<Loading><Skeleton kind="short" /></Loading>}>
