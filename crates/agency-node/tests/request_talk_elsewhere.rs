@@ -9,6 +9,7 @@ use agency_core::peer_about::{read_origin, PeerAbout};
 use agency_core::read_auth::{sign_for_peer, sign_read_for, ReadAuth};
 use agency_core::views::refresh_now;
 use agency_proto::about::About;
+use agency_proto::clock::Duration;
 use agency_proto::view::RequestTurn;
 use agency_proto::{clock, AccountKey};
 use common::talk::{agent, ready};
@@ -17,7 +18,6 @@ use reqwest::{Client, StatusCode};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
-use time::Duration;
 
 type Memory = Arc<Mutex<MemoryRuntimeState>>;
 
