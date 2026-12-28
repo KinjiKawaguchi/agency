@@ -3,7 +3,6 @@
 export const costs = {
   title: 'Costs',
   funding: 'Subscriptions',
-  noFunding: 'No funding sources yet.',
   kinds: { subscription: 'Subscription', apiKey: 'API key' },
   windows: { sevenDay: 'Weekly window', fiveHour: 'Five-hour window' },
   notStarted: (window: string) => `${window} has not started.`,
@@ -15,9 +14,6 @@ export const costs = {
     onPace: 'At this pace the window is used up around the reset.',
     willRunOut: 'The limit is reached before the reset, and every agent on this source stops until then.',
   },
-  barLabel: (window: string, used: string, projected: string) => `${window}: ${used} used, about ${projected} at the reset`,
-  resetLine: (when: string, relative: string, projected: string) => `Resets ${when} (${relative}). At this pace, about ${projected} by then.`,
-  hitLine: (when: string) => `The limit is reached around ${when}.`,
   stale: (window: string) => `${window}: the last reading is from before the reset, so there is no forecast yet.`,
   readAt: (when: string) => `Read ${when}`,
   tokens: {

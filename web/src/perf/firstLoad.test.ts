@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, normalize, relative } from 'node:path'
+import { FRAME_ICONS, ICON_NAMES } from '../icons/names'
 
 // What the script every page loads holds is what `main.tsx` imports, and what those import, as far as a plain `import` goes (a `import()` is a
 // screen that loads when it is asked for, and an `import type` is gone when the code is built). A file of a screen's folder that gets into that
@@ -132,8 +133,22 @@ describe('what the script every page loads holds', () => {
       'api/ticketsAnswers.ts',
       'claim/ClaimPage.tsx',
       'claim/useClaim.ts',
+      'i18n/areas/claim.ts',
     ]
     expect(loaded.filter((file) => lazy.includes(file))).toEqual([])
+  })
+
+  it('names no icon but those of the frame: the drawings of the others come with the pages', () => {
+    // The names of icons that these files write for something else.
+    const OTHER_THINGS = ['notifications/present.ts: info', 'pages/org-pages/index.ts: history', 'shared/Toasts.tsx: info', 'shared/lib/trials.ts: joined']
+    const files = loaded.filter((file) => /\.tsx?$/.test(file) && !/^(api|i18n)\/|^icons\/names\.ts$/.test(file))
+    const named = files.flatMap((file) => {
+      const words = new Set([...readFileSync(join(SRC, file), 'utf8').matchAll(/['"]([a-z-]+)['"]/g)].map((found) => found[1] ?? ''))
+      return ICON_NAMES.filter((name) => words.has(name)).map((name) => ({ file, name }))
+    })
+    expect(named.filter(({ file, name }) => !FRAME_ICONS.includes(name) && !OTHER_THINGS.includes(`${file}: ${name}`))).toEqual([])
+    // Each of the frame's is drawn by it: one that is not would weigh on every page for nothing.
+    expect(FRAME_ICONS.filter((icon) => !named.some(({ name }) => name === icon))).toEqual([])
   })
 
   it('does hold the frame, so that the walk reaches it (a walk that finds nothing would pass)', () => {
