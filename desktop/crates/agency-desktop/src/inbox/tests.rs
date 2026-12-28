@@ -196,7 +196,11 @@ impl Harness<'_> {
                 view.clock,
                 view.read.clone(),
                 view.words,
-                (view.confirmation, view.is_skip_next_checked),
+                (
+                    view.confirmation,
+                    view.is_skip_next_checked,
+                    view.listed.clone(),
+                ),
             )
         });
         let size = self.visual.update(|window, _| window.viewport_size());
@@ -222,6 +226,7 @@ impl Harness<'_> {
                             clock,
                             confirmation: setting.0,
                             is_skip_next_checked: setting.1,
+                            listed: setting.2,
                             ..InboxView::new(account, read, words, window, cx)
                         });
                         cx.new(|cx| Root::new(copy, window, cx))

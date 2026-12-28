@@ -142,6 +142,45 @@ fn nothing_the_box_reads_or_is_told_lets_go_of_a_kept_document() {
     assert_eq!(after.draft(), &draft(Some("ship"), "Go ahead."));
 }
 
+/// The box of a kept decision that the person gives up is the one a refusal gives back, without a notice.
+#[test]
+fn a_decision_given_up_opens_the_box_with_what_was_written_and_the_next_one_is_another() {
+    let mut provider = provider();
+    let (deciding, first) = posted(&mut provider);
+    let kept = deciding.sent(Err(SendFailure::Unreachable));
+    let set_aside = kept.clone().with_aside(draft(Some("wait"), "More."));
+    let (opened, given_up) = kept.decide_anew();
+    assert_eq!(given_up, Some(first.body.id.clone()));
+    assert_eq!(opened.stage(), &Stage::Reviewing { notice: None });
+    assert_eq!(opened.draft(), &draft(Some("ship"), "Go ahead."));
+    assert_eq!(provider.requests.len(), 1, "the key is not asked");
+    assert!(opened.clone().sending().1.is_none(), "nothing is posted");
+    let (_, second) = press(opened, 2, &mut provider);
+    assert_ne!(second.unwrap().body.id, first.body.id);
+    assert_eq!(
+        set_aside.decide_anew().0.draft(),
+        &draft(Some("wait"), "Go ahead.\n\nMore.")
+    );
+}
+
+#[test]
+fn a_decision_given_up_after_a_rewrite_holds_the_box_for_the_new_explanation() {
+    let (deciding, _) = posted(&mut provider());
+    let kept = deciding
+        .sent(Err(SendFailure::Unreachable))
+        .read(Some(decidable(&["ship", "wait"], "rewritten")));
+    assert_eq!(kept.decide_anew().0.stage(), &Stage::Held);
+}
+
+#[test]
+fn only_a_kept_decision_is_given_up() {
+    let (sending, _) = posted(&mut provider());
+    let sent = sending.clone().sent(Ok(()));
+    for deciding in [open_box(), sending, sent] {
+        assert_eq!(deciding.clone().decide_anew(), (deciding, None));
+    }
+}
+
 #[test]
 fn a_refusal_of_a_decision_sent_again_is_final() {
     let (deciding, _) = posted(&mut provider());
@@ -157,7 +196,7 @@ fn a_refusal_of_a_decision_sent_again_is_final() {
 /// What the person and the app may do with a box whose decision the node may have, short of its final answer.
 #[derive(Clone, Debug)]
 enum Step {
-    Press(u8),
+    Press,
     Edit,
     Read(u8),
     Gone,
@@ -168,7 +207,7 @@ enum Step {
 
 fn step() -> impl Strategy<Value = Step> {
     prop_oneof![
-        (2u8..20).prop_map(Step::Press),
+        Just(Step::Press),
         Just(Step::Edit),
         (0u8..2).prop_map(Step::Read),
         Just(Step::Gone),
@@ -178,6 +217,28 @@ fn step() -> impl Strategy<Value = Step> {
     ]
 }
 
+/// The box after `step`, and what it gave to the post. A press makes its decision with the id `byte`.
+fn after(
+    deciding: Deciding,
+    step: &Step,
+    byte: u8,
+    provider: &mut RecordingProvider,
+) -> (Deciding, Option<Signed<Envelope>>) {
+    let next = match step {
+        Step::Press => return press(deciding, byte, provider),
+        Step::Edit => deciding.edit(draft(Some("wait"), "")),
+        Step::Read(n) => {
+            let explanation = ["first", "second"][usize::from(*n)];
+            deciding.read(Some(decidable(&["ship", "wait"], explanation)))
+        }
+        Step::Gone => deciding.read(None),
+        Step::ReadExplanation => deciding.read_explanation(),
+        Step::Cancel => deciding.cancel(),
+        Step::Unanswered(n) => deciding.sent(Err(UNANSWERED[*n])),
+    };
+    (next, None)
+}
+
 proptest! {
     /// Until the node takes or refuses it, the signed envelope is the only one the box ever gives to be posted, and the
     /// key is asked once.
@@ -185,25 +246,12 @@ proptest! {
     fn only_the_kept_document_is_posted_until_a_final_answer(steps in prop::collection::vec(step(), 1..40)) {
         let mut provider = provider();
         let (mut deciding, first) = posted(&mut provider);
-        for step in steps {
-            deciding = match step {
-                Step::Press(byte) => {
-                    let (next, document) = press(deciding, byte, &mut provider);
-                    if let Some(document) = document {
-                        prop_assert_eq!(&document, &first);
-                    }
-                    next
-                }
-                Step::Edit => deciding.edit(draft(Some("wait"), "")),
-                Step::Read(n) => {
-                    let explanation = ["first", "second"][usize::from(n)];
-                    deciding.read(Some(decidable(&["ship", "wait"], explanation)))
-                }
-                Step::Gone => deciding.read(None),
-                Step::ReadExplanation => deciding.read_explanation(),
-                Step::Cancel => deciding.cancel(),
-                Step::Unanswered(n) => deciding.sent(Err(UNANSWERED[n])),
-            };
+        for (step, byte) in steps.iter().zip(2..) {
+            let (next, document) = after(deciding, step, byte, &mut provider);
+            if let Some(document) = document {
+                prop_assert_eq!(&document, &first);
+            }
+            deciding = next;
             prop_assert!(
                 matches!(deciding.stage(), Stage::Sending(document) | Stage::Kept(document) if document == &first),
                 "{:?}", deciding.stage()
@@ -211,6 +259,56 @@ proptest! {
         }
         prop_assert_eq!(provider.requests.len(), 1);
     }
+
+    /// Wherever the person gives a kept decision up (`None`), its envelope is never posted again, and at most one that was
+    /// not given up is. Each decision was signed for one press.
+    #[test]
+    fn a_decision_given_up_is_never_posted_again(
+        steps in prop::collection::vec(prop::option::weighted(0.8, step()), 1..40),
+    ) {
+        let mut provider = provider();
+        let (mut deciding, first) = posted(&mut provider);
+        let mut open = Some(first);
+        let mut given_up = Vec::new();
+        for (step, byte) in steps.iter().zip(2..) {
+            let Some(step) = step else {
+                let (next, id) = deciding.decide_anew();
+                if let Some(id) = id {
+                    let document = open.take();
+                    prop_assert_eq!(document.map(|document| document.body.id), Some(id.clone()));
+                    given_up.push(id);
+                }
+                deciding = next;
+                continue;
+            };
+            let (next, document) = after(deciding, step, byte, &mut provider);
+            if let Some(document) = document {
+                prop_assert!(!given_up.contains(&document.body.id));
+                prop_assert!(open.as_ref().is_none_or(|open| open == &document));
+                open = Some(document);
+            }
+            deciding = next;
+        }
+        prop_assert_eq!(provider.requests.len(), given_up.len() + usize::from(open.is_some()));
+    }
+}
+
+#[test]
+fn a_kept_box_says_whether_it_keeps_a_comment() {
+    let (deciding, _) = posted(&mut provider());
+    assert!(!deciding.keeps_comment(), "it is under way");
+    assert!(!deciding.sent(Err(SendFailure::Other)).keeps_comment());
+    let mut provider = provider();
+    let confirming = open_box().send(
+        SendKind::Comment,
+        Confirmation::Ask,
+        &signer(KEY),
+        envelope_id(1),
+    );
+    let (asked, request) = confirming.confirm().ask_presence();
+    let outcome = provider.sign(&request.unwrap());
+    let sending = asked.answered(outcome).sending().0;
+    assert!(sending.sent(Err(SendFailure::Other)).keeps_comment());
 }
 
 #[test]

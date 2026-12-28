@@ -264,6 +264,8 @@ cases = [
     ("restart-box-there", "decisions.rs", "!is_in_flight(stage)\n                && ", "", "a_listed_request_gets_its_kept_decision_back_in_its_box"),
     ("restart-box-sent", "decisions.rs", "is_comment: false,\n                        ..\n                    }\n                )\n", "is_comment: true,\n                        ..\n                    }\n                )\n", "a_box_whose_decision_was_sent_is_left_as_it_is"),
     ("restart-box-open", "decisions.rs", "self.get(key).is_none_or(|deciding| {", "self.get(key).is_none_or(|deciding| false && {", "an_open_box_with_nothing_signed_gives_way_to_the_kept_decision"),
+    ("restart-given-up", "decisions.rs", " && !self.given_up.contains(&document.body.id) =>", " =>", "a_decision_given_up_takes_no_box_again"),
+    ("restart-given-up-recorded", "decisions.rs", "[decisions.given_up.as_slice(), id.as_slice()].concat()", "decisions.given_up.clone()", "a_decision_given_up_takes_no_box_again"),
     ("restart-aside", "decisions.rs", "Some(open) => kept.in_place_of(open),", "Some(_) => kept,", "what_was_written_in_an_open_box_comes_back_when_the_kept_decision_is_answered"),
     ("restart-refused-words", "decisions.rs", "Deciding::new(now.clone(), deciding.draft().clone())", "Deciding::new(now.clone(), Draft::default())", "what_was_written_in_an_open_box_comes_back_when_the_kept_decision_is_answered"),
     ("restart-logged", "decisions.rs","if logged(&document.body.id).is_some() =>", "if false =>", "a_kept_box_takes_the_answer_the_log_has_for_its_envelope"),

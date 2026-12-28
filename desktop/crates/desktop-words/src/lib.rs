@@ -3,6 +3,7 @@
 mod ago;
 mod approval;
 mod composer;
+mod ended;
 mod labels;
 mod pairing;
 mod relative;
