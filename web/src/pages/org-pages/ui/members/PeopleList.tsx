@@ -1,13 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { WaitingClaim } from '@/api/calls/seatClaims'
-import type { OrgMembers, OrgParty } from '@/api/clientApi'
+import type { OrgMembers } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
-import { DecideSheet } from '@/shared/sheet'
 import { contains } from '../find/pageSearch'
 import { NotFound } from '../find/Find'
-import { InviteForm } from './InviteForm'
 import { MemberRow } from './MemberRow'
-import { OutsideRow, SeatRow } from './PartyRow'
+import { OutsideRow, SeatRow, type KeepOrg } from './PartyRow'
 import { isOf, standingOf, type Standing, type StandingFilter } from './standing'
 import { ChartUnread, namesUnits, textOf, useChart, usePlaceOf, type Place } from './usePlaces'
 import '@/i18n/areas/members'
@@ -18,6 +16,7 @@ interface Props {
   claims: readonly WaitingClaim[] | undefined
   words: string
   filter: StandingFilter
+  onKeep: KeepOrg
 }
 
 interface Listed {
@@ -29,11 +28,10 @@ interface Listed {
 }
 
 /** Everyone the org knows, in one list: its members, the seats no one has taken, and the external parties. */
-export function PeopleList({ members, claims, words, filter }: Props) {
+export function PeopleList({ members, claims, words, filter, onKeep }: Props) {
   const text = useI18n().t.members
   const chart = useChart(members.org, namesUnits(members))
   const placeOf = usePlaceOf(chart)
-  const [invited, setInvited] = useState<OrgParty>()
   const names = new Map(members.members.map((member) => [member.id, member.label]))
   // A newer link ends the claim made with the older one, so a seat someone waits for offers none; nor does any while the claims have not been read.
   const canInvite = (seat: string) => members.canInvite === true && claims !== undefined && !claims.some((claim) => claim.seat === seat)
@@ -44,7 +42,7 @@ export function PeopleList({ members, claims, words, filter }: Props) {
     }),
     ...members.seats.map((seat): Listed => {
       const place = placeOf(seat)
-      return { key: `seat-${seat.id}`, standing: 'notJoined', label: seat.label, place, row: <SeatRow party={seat} place={place} names={names} onInvite={canInvite(seat.id) ? () => setInvited(seat) : undefined} /> }
+      return { key: `seat-${seat.id}`, standing: 'notJoined', label: seat.label, place, row: <SeatRow org={members.org} party={seat} place={place} names={names} canInvite={canInvite(seat.id)} onKeep={onKeep} /> }
     }),
     ...members.externals.map((party): Listed => {
       const place = placeOf(party)
@@ -56,7 +54,7 @@ export function PeopleList({ members, claims, words, filter }: Props) {
   return (
     <>
       <ChartUnread chart={chart} />
-      {/* A row that does not fit what is looked for is hidden and stays: one that was opened is still open when it is back. */}
+      {/* A row that does not fit what is looked for is hidden and stays: a link just made in it is not lost. */}
       <ul className="mb-list" aria-label={text.members}>
         {everyone.map((one) => (
           <li key={one.key} hidden={!isShown(one)}>
@@ -65,12 +63,6 @@ export function PeopleList({ members, claims, words, filter }: Props) {
         ))}
       </ul>
       {everyone.some(isShown) ? null : <NotFound />}
-      {/* It stands apart from the rows, so that a link just made can still be copied when the seat offers none any more. */}
-      {invited === undefined ? null : (
-        <DecideSheet title={invited.label} onClose={() => setInvited(undefined)}>
-          <InviteForm org={members.org} seat={invited} />
-        </DecideSheet>
-      )}
     </>
   )
 }
