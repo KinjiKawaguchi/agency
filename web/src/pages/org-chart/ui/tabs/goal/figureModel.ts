@@ -42,7 +42,7 @@ export function reachOf(target: Target, figure: TargetFigure, goodWhen: KpiInfo[
   return { isMet, isLate: !isMet && daysTo(target.by, today) < 0, share }
 }
 
-/** How many targets are reached, how many have passed their date without it, and how many nothing tells of. */
+/** How many targets are reached, how many have passed their date without it, and how many have no number to judge by. */
 export interface Counts {
   met: number
   late: number
@@ -57,6 +57,7 @@ export function countsOf(below: readonly UnitTargets[], find: (unit: string, kpi
   return {
     met: reaches.filter((one) => one?.isMet === true).length,
     late: reaches.filter((one) => one?.isLate === true).length,
-    unknown: reaches.filter((one) => one === undefined).length,
+    // A number whose KPI does not say which way is better is shown on its row and judged neither way: it is not an unknown one.
+    unknown: found.filter((one) => one.figure?.latest === undefined).length,
   }
 }

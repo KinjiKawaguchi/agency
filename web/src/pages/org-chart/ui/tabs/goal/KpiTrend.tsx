@@ -17,13 +17,15 @@ export function KpiTrend({ series, until, days, mark, isJoined = false }: { seri
     </ul>
   )
   const dates = daysEnding(until, days)
+  // A mark under the chart's floor would be drawn outside the plot.
+  const drawnMark = mark !== undefined && mark.value >= 0 ? mark : undefined
   const byDate = new Map(points.map((point) => [point.date, point.value]))
   const values = dates.map((date) => byDate.get(date) ?? null)
   return <TrendChart
     dates={dates}
     lines={[{ key: kpi.id, label: kpi.label, color: 'var(--series-1)', values }]}
     max={niceMax(Math.max(...points.map((point) => point.value), mark?.value ?? 0 /* stand-in-ok(optional): a chart with no mark has nothing to make room for */))}
-    mark={mark}
+    mark={drawnMark}
     isJoined={isJoined}
     format={show}
     tickFormat={(value) => formatKpiAxis(value, kpi, locale, t.durationUnits)}

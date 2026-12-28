@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '@/api/client'
-import type { Readings } from '@/api/outcomesApi'
+import type { Readings, TargetFigure, UnitReadings } from '@/api/outcomesApi'
 import { sampleReadings } from '@/api/outcomesSamples'
+import { unitReadingsAt } from '@/mock/features/unitReadings'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmUnitPages } from '@/test/warmPages'
@@ -10,25 +11,33 @@ import { warmUnitPages } from '@/test/warmPages'
 
 beforeAll(() => warmUnitPages(['goal']))
 
-/** A client of the node that counts the reads of the unit's figures and of the org's readings. Figures are answered with `status` and readings with `readings`, when given. */
-const clientOf = (node: ReturnType<typeof createTestNode>, status?: number, readings?: Readings) => {
+/** The mock's figures of the top unit, with its Activation changed. */
+const activationAs = (change: Partial<TargetFigure>): UnitReadings => {
+  const answer = unitReadingsAt('acme', 'product') as unknown as UnitReadings
+  return { ...answer, units: answer.units.map((one) => (one.unit !== 'product' ? one : { ...one, targets: one.targets.map((target) => (target.kpi === 'activation' ? { ...target, ...change } : target)) })) }
+}
+const answered = (body: unknown): Response => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
+
+/** A client of the node that counts the reads of the unit's figures and of the org's readings. Each is answered with what is given here, when it is. */
+const clientOf = (node: ReturnType<typeof createTestNode>, status?: number, readings?: Readings, figures?: UnitReadings) => {
   const reads = { figures: 0, readings: 0 }
   const client = createApiClient(async (request) => {
     const { pathname } = new URL(request.url, 'http://mock.local')
     if (pathname.endsWith('/outcomes/readings')) {
       reads.readings += 1
-      return readings === undefined ? node.handle(request) : new Response(JSON.stringify(readings), { headers: { 'content-type': 'application/json' } })
+      return readings === undefined ? node.handle(request) : answered(readings)
     }
     if (!pathname.endsWith('/readings')) return node.handle(request)
     reads.figures += 1
-    return status === undefined ? node.handle(request) : new Response(JSON.stringify({ error: 'No answer.' }), { status })
+    if (status !== undefined) return new Response(JSON.stringify({ error: 'No answer.' }), { status })
+    return figures === undefined ? node.handle(request) : answered(figures)
   })
   return { client, reads }
 }
 
-const open = (options: Parameters<typeof createTestNode>[0], status?: number, readings?: Readings) => {
+const open = (options: Parameters<typeof createTestNode>[0], status?: number, readings?: Readings, figures?: UnitReadings) => {
   const node = createTestNode({ chart: 'goals', ...options })
-  const { client, reads } = clientOf(node, status, readings)
+  const { client, reads } = clientOf(node, status, readings, figures)
   renderApp({ path: '/org/acme/product?tab=goal', node, client, enrolled: true })
   return reads
 }
@@ -46,9 +55,28 @@ describe('the owner of a node that says where each unit stands', () => {
     open(owner)
     const activation = await card('Activation')
     expect(await within(activation).findByRole('img', { name: /% of the way to the target/ })).toBeInTheDocument()
-    expect(activation.querySelector('.unit-goal-values')).toHaveTextContent(/^47\.2%\s*50%$/)
+    expect(activation.querySelector('.unit-goal-values strong')).toHaveTextContent(/^47\.2%$/)
     expect(within(activation).getByText(/By Jun 30, 2027/)).toBeInTheDocument()
     expect(within(activation).queryByText('Whole org')).not.toBeInTheDocument()
+  })
+
+  it('keeps the day of the latest number behind the mark beside it', async () => {
+    open(owner)
+    const activation = await card('Activation')
+    const mark = await within(activation).findByRole('button', { name: 'About the numbers of Activation' })
+    expect(document.getElementById(mark.getAttribute('aria-controls') ?? '')).toHaveTextContent('Last number entered: Nov 22')
+  })
+
+  it('writes the day of the latest number on the card when the period has no number to draw', async () => {
+    open(owner, undefined, undefined, activationAs({ latest: { date: '2026-07-01', value: 47.2 }, points: [] }))
+    const activation = await card('Activation')
+    expect(await within(activation).findByText('Last number entered: Jul 1')).toBeInTheDocument()
+    expect(within(activation).queryByRole('button', { name: 'About the numbers of Activation' })).not.toBeInTheDocument()
+  })
+
+  it('says on the card that the unit’s plugin cannot give its numbers now', async () => {
+    open(owner, undefined, undefined, activationAs({ unread: true }))
+    expect(await within(await card('Activation')).findByText('Plugin: Cannot be read')).toBeInTheDocument()
   })
 
   it('says Unknown where the unit has no number of its own, and draws no gauge', async () => {

@@ -8,11 +8,14 @@ import { movementOf } from './movement'
 import '@/i18n/areas/unitFigures'
 import '@/i18n/areas/durationUnits'
 
+/** Rounded down, so that a target not reached is never read as 100%; the small addition keeps 0.29 from reading as 28%. */
+const percentOf = (share: number): number => Math.floor(share * 100 + 1e-9)
+
 /** The days left are said from this many on. */
 const NEAR_DAYS = 14
 
 /** The unit's latest number and the target it is to reach; `Unknown` where the unit has no number of its own. */
-export function FigureValues({ kpi, target, figure }: { kpi: KpiInfo; target: Target; figure: TargetFigure }) {
+export function FigureValues({ kpi, target, figure, children }: { kpi: KpiInfo; target: Target; figure: TargetFigure; children?: React.ReactNode }) {
   const { t, locale } = useI18n()
   const show = (value: number) => formatKpiValue(value, kpi, locale, t.durationUnits)
   return (
@@ -20,6 +23,7 @@ export function FigureValues({ kpi, target, figure }: { kpi: KpiInfo; target: Ta
       <strong>{figure.latest === undefined ? t.unitFigures.unknown : show(figure.latest.value)}</strong>
       <span className="unit-goal-arrow"><Icon name="back" /></span>
       <span>{show(Number(target.value))}</span>
+      {children}
     </p>
   )
 }
@@ -33,7 +37,7 @@ export function Way({ kpi, target, figure, today, above }: { kpi: KpiInfo; targe
   return (
     <>
       {reach === undefined ? null : (
-        <span className="unit-goal-gauge" role="img" aria-label={t.unitFigures.reach(Math.round(reach.share * 100))} data-stand={stand}>
+        <span className="unit-goal-gauge" role="img" aria-label={t.unitFigures.reach(percentOf(reach.share))} data-stand={stand}>
           <span style={{ width: `${reach.share * 100}%` }} />
         </span>
       )}

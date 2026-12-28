@@ -49,6 +49,9 @@ describe('the counts of the units below', () => {
   it('are of those met, those past their date, and those nothing tells of', () => {
     expect(countsOf(below, (unit, kpi) => figures[`${unit}/${kpi}`], '2026-11-24')).toEqual({ met: 1, late: 0, unknown: 1 })
     expect(countsOf(below, (unit) => (unit === 'app' ? figureOf(36, 40) : unknown), '2027-04-01')).toEqual({ met: 0, late: 1, unknown: 1 })
+    // A number whose KPI says no better way this client knows is neither met nor unknown.
+    const eitherWay = below.map((one) => ({ ...one, targets: one.targets.map(({ kpi, target }) => ({ kpi: { ...kpi, goodWhen: 'sideways' as typeof kpi.goodWhen }, target })) }))
+    expect(countsOf(eitherWay, () => figureOf(36, 42), '2026-11-24')).toEqual({ met: 0, late: 0, unknown: 0 })
   })
 
   it('are not said when the answer leaves a target out', () => {

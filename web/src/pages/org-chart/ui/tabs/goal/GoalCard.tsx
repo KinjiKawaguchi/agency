@@ -2,9 +2,11 @@ import { useState } from 'react'
 import type { KpiSeries, Outcomes, TargetFigure } from '@/api/outcomesApi'
 import { useI18n } from '@/i18n'
 import { IconButton } from '@/icons/IconButton'
+import { Info } from '@/shared/ui/info'
 import { OnDemandPart } from '@/shared/lib/loading'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import type { Goal } from './goalModel'
+import { KpiGap } from './KpiGap'
 import { KpiNow } from './KpiNow'
 import { KpiTrend } from './KpiTrend'
 import { kpiNumbers } from './parts'
@@ -16,6 +18,7 @@ import '@/i18n/areas/unitFigures'
 import '@/i18n/areas/unitGoal'
 import '@/i18n/areas/unitTargetEditor'
 import '@/i18n/areas/outcomes'
+import '@/i18n/areas/unitPlugins'
 
 /** What is known of the numbers: asked, answered, not the viewer's to read (said nowhere), or failed (said once, above). */
 export type Numbers = { state: 'loading' } | { state: 'ready'; outcomes: Outcomes } | { state: 'none' } | { state: 'failed' }
@@ -110,7 +113,10 @@ export function GoalCard({ org, goal, numbers, of, edit }: { org: string; goal: 
   )
 }
 
-/** Where the unit's target stands by the unit's own numbers: the latest against the target, how far that is, how it moved since the first, and its course. */
+/**
+ * Where the unit's target stands by the unit's own numbers: the latest against the target, how far that is, how it moved since the first, its course, and why its
+ * plugin gives none now. The day of the latest number is behind the mark beside it; with no number in the period to draw, the card writes it out.
+ */
 function UnitCourse({ goal, own, figure, today, days }: { goal: Goal; own: NonNullable<Goal['own']>; figure: TargetFigure; today: string; days: number }) {
   const { t, fmt } = useI18n()
   const show = useShownTarget(goal.kpi)
@@ -119,11 +125,15 @@ function UnitCourse({ goal, own, figure, today, days }: { goal: Goal; own: NonNu
   return (
     <>
       <div className="unit-goal-now">
-        <FigureValues kpi={goal.kpi} target={own} figure={figure} />
+        <FigureValues kpi={goal.kpi} target={own} figure={figure}>
+          {latest === undefined || points.length === 0 ? null : <Info label={t.unitFigures.workAboutLabel(goal.kpi.label)}>{t.outcomes.lastNumberIn(fmt.shortDate(latest.date))}</Info>}
+        </FigureValues>
         <Way kpi={goal.kpi} target={own} figure={figure} today={today} above={above === undefined ? undefined : t.unitFigures.aboveTarget(above.unit.label, show(above.target.value))} />
         {first === undefined || latest === undefined || first.date === latest.date ? null : (
           <p className="unit-goal-since"><Moved kpi={goal.kpi} from={first.value} to={latest.value} /><small className="muted">{t.unitFigures.since(fmt.shortDate(first.date))}</small></p>
         )}
+        {latest === undefined || points.length > 0 ? null : <p className="muted">{t.outcomes.lastNumberIn(fmt.shortDate(latest.date))}</p>}
+        <KpiGap series={figure} words={t.unitPlugins.panel} />
       </div>
       {points.length === 0 ? null : <div className="unit-goal-trend"><KpiTrend series={{ kpi: goal.kpi, points }} until={today} days={days} mark={{ value: Number(own.value), label: t.unitFigures.targetLine(show(own.value)) }} isJoined /></div>}
     </>
