@@ -8,7 +8,7 @@ import { teamOf, withRequestFor } from '@/test/views'
 import { toTeam } from '@/api/teams'
 import { openItems } from '@/entities/request'
 import { warmInbox } from '@/test/warmPages'
-import { filterTree } from './narrow/menus'
+import { filterTree } from './list/narrow/menus'
 
 beforeAll(() => Promise.all([warmInbox(), filterTree.load()]))
 

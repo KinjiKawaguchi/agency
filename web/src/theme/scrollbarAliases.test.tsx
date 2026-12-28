@@ -7,12 +7,12 @@ import { Markdown } from '../markdown/Markdown'
 // Keep the CSS aliases tied to the elements they style, including each inbox item variant.
 const MARKUP = [
   ['desk-pile', 'pages/inbox/ui/DeskPage.tsx', 'div'],
-  ['inbox-item', 'pages/inbox/ui/InboxItem.tsx', 'article'],
-  ['inbox-item', 'pages/inbox/ui/SignDetail.tsx', 'article'],
+  ['inbox-item', 'pages/inbox/ui/request/InboxItem.tsx', 'article'],
+  ['inbox-item', 'pages/inbox/ui/request/SignDetail.tsx', 'article'],
   ['inbox-item', 'pages/inbox/ui/InboxSkeleton.tsx', 'div'],
-  ['inbox-act', 'pages/inbox/ui/InboxItem.tsx', 'div'],
-  ['inbox-others', 'pages/inbox/ui/InboxItem.tsx', 'p'],
-  ['inbox-cmd', 'pages/inbox/ui/SignDetail.tsx', 'div'],
+  ['inbox-act', 'pages/inbox/ui/request/InboxItem.tsx', 'div'],
+  ['inbox-others', 'pages/inbox/ui/request/InboxItem.tsx', 'p'],
+  ['inbox-cmd', 'pages/inbox/ui/request/SignDetail.tsx', 'div'],
   ['inbox-sheet', 'shared/sheet/DecideSheet.tsx', 'div'],
   ['inbox-exp-scroll', 'entities/explanation/ui/PartViews.tsx', 'div'],
 ] as const

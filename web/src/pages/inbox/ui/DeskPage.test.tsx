@@ -7,7 +7,7 @@ import { createTestNode, decideAsTestDevice } from '@/test/testDevice'
 import { pile } from '@/test/pile'
 import { withRequestFor } from '@/test/views'
 import { warmInbox } from '@/test/warmPages'
-import { filterTree } from './narrow/menus'
+import { filterTree } from './list/narrow/menus'
 
 beforeAll(() => Promise.all([warmInbox(), filterTree.load()]))
 

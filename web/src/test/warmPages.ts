@@ -25,7 +25,7 @@ export async function warmTalkPages(): Promise<void> {
   await Promise.all([import('@/features/conversation-list'), import('@/features/conversation')])
 }
 
-const INBOX_CONTROLS = import.meta.glob<{ controls: { load: () => Promise<unknown> } }>('../pages/inbox/ui/controls/controls.ts')
+const INBOX_CONTROLS = import.meta.glob<{ controls: { load: () => Promise<unknown> } }>('../pages/inbox/ui/list/controls/controls.ts')
 
 /** The inbox, with the controls over its list. A file that draws the app at `/desk`, where it opens when no path is given, warms it. */
 export async function warmInbox(): Promise<void> {

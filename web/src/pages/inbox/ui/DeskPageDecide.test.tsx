@@ -8,7 +8,7 @@ import { pile } from '@/test/pile'
 import { OUTBOX_STORAGE_KEY } from '@/outbox/storage'
 import { priorityKey } from '@/outbox/entry'
 import { warmInbox } from '@/test/warmPages'
-import { filterTree } from './narrow/menus'
+import { filterTree } from './list/narrow/menus'
 
 beforeAll(() => Promise.all([warmInbox(), filterTree.load()]))
 
