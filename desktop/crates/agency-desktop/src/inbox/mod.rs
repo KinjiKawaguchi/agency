@@ -42,7 +42,6 @@ mod titles;
 
 use crate::pair::SignsFor;
 use crate::preferences::{self, Preferences};
-use agency_proto::EnvelopeId;
 use confirm::Signing;
 use decide::KEY_CONTEXT;
 use desktop_client::{
@@ -105,13 +104,11 @@ pub struct InboxView {
     signing: Signing,
     /// The orgs that `signing` signs for.
     signs_for: SignsFor,
-    /// The node's list that said the key of `signing` is added: a kept decision that another key signed goes again only to an
-    /// org that lists that key there. It lists nothing where no list was read.
-    listed: Listing,
+    /// The node's list, read for the key of `signing`: a kept decision that another key signed goes again only to an org that lists
+    /// that key there. None before one is read.
+    listed: Option<Listing>,
     /// Where the signed envelopes with no final answer are kept between runs.
     kept_store: Arc<dyn KeptStore>,
-    /// The kept envelopes the person gave up: one that a read finds in the store all the same takes no box.
-    given_up: Vec<EnvelopeId>,
     /// What is laid over the page, if anything.
     sheet: Option<Sheet>,
     /// Whether a confirmation comes before a decision is signed and sent, and where the person's choice is kept.
@@ -177,12 +174,11 @@ impl InboxView {
             decisions: Decisions::default(),
             signing: Signing::Unavailable,
             signs_for: SignsFor::default(),
-            listed: Listing::default(),
+            listed: None,
             sheet: None,
             confirmation: Confirmation::Ask,
             preferences: Arc::new(preferences::InMemory::default()),
             kept_store: Arc::new(NoKeptStore),
-            given_up: Vec::new(),
             is_skip_next_checked: false,
             is_note_stale: false,
             note,
@@ -373,6 +369,7 @@ impl InboxView {
         self.inbox = inbox;
         let read = self.read.clone();
         let store = self.kept_store.clone();
+        let given_up = self.decisions.given_up().to_vec();
         let now = (self.clock)();
         let answer = cx.background_executor().spawn(async move {
             let result = read();
@@ -381,6 +378,7 @@ impl InboxView {
                 .ok()
                 .and_then(|snapshot| snapshot.decisions().as_ref().ok());
             let waiting = unsettled(store.as_ref(), log, now);
+            ended::forget_again(store.as_ref(), &waiting, &given_up);
             (result, waiting)
         });
         self.task = Some(cx.spawn(async move |this, cx| {
@@ -398,10 +396,6 @@ impl InboxView {
                 this.inbox = this
                     .inbox
                     .finish_refresh(&refresh, result, |change| titles::root_title(words, change));
-                let waiting: Vec<_> = waiting
-                    .into_iter()
-                    .filter(|document| !this.given_up.contains(&document.body.id))
-                    .collect();
                 if let Some(data) = this.inbox.data() {
                     let decisions = this.decisions.restored(&waiting, data).after_read(data);
                     this.take_decisions(decisions);

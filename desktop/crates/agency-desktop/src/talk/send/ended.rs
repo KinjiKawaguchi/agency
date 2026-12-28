@@ -11,10 +11,12 @@ const NAMES: Names = Names {
 };
 
 impl ComposerView {
-    /// Whether the message of the last send waits to be sent again while the app signs for the org with a key that may not do it.
+    /// Whether the message of the last send waits to be sent again while the app signs for the org with a key that may not do it, as
+    /// a list said that was read for that key. With no list the message may still go again, so nothing has ended.
     pub(crate) fn is_ended(&self) -> bool {
         matches!(self.signing, TalkSigning::Ready(_))
             && self.sending.can_retry()
+            && self.is_signer_listed.is_some()
             && !self.may_send_again()
     }
 

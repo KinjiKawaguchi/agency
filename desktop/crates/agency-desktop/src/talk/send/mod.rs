@@ -79,8 +79,8 @@ pub struct ComposerView {
     /// The device whose key the send under way was given to, which may not be the one the box signs with by the time of the
     /// answer; none before the first send.
     signing_device: Option<Id>,
-    /// The box's org listed that device when the key the box signs with now was added.
-    is_signer_listed: bool,
+    /// Whether the box's org lists that device, in the node's list read for the key the box signs with now; none before one is read.
+    is_signer_listed: Option<bool>,
     /// Whether the reason of a message that cannot be sent again is open.
     is_why_open: bool,
     /// The words of the send under way, as they were when it began: what leaves the field when the node takes it.
@@ -147,7 +147,7 @@ impl ComposerView {
             sent: SentMessages::new(),
             started: 0,
             signing_device: None,
-            is_signer_listed: false,
+            is_signer_listed: None,
             is_why_open: false,
             sent_words: String::new(),
             sources: parts.sources,
@@ -176,20 +176,21 @@ impl ComposerView {
             }
         }
         self.signing = signing;
-        self.is_signer_listed = false;
+        self.is_signer_listed = None;
         self.post = post;
         cx.notify();
     }
 
-    /// The node's list that said the key of the box is added: whether the box's org lists the key that signed the last send.
+    /// The node's list, read for the key that the box signs with: whether the box's org lists the key that signed the last send.
     pub(in crate::talk) fn resend_where_listed(
         &mut self,
         listing: &Listing,
         cx: &mut Context<Self>,
     ) {
-        self.is_signer_listed = self.signing_device.as_ref().is_some_and(|device| {
-            SignsFor::Only(listing.orgs_with(device)).includes(&self.place.org)
-        });
+        self.is_signer_listed = self
+            .signing_device
+            .as_ref()
+            .map(|device| SignsFor::Only(listing.orgs_with(device)).includes(&self.place.org));
         cx.notify();
     }
 
@@ -216,6 +217,12 @@ impl ComposerView {
     #[cfg(test)]
     pub(crate) fn signing(&self) -> &TalkSigning {
         &self.signing
+    }
+
+    /// Whether the box's org lists the key that signed the last send, as far as a list was read.
+    #[cfg(test)]
+    pub(crate) fn is_signer_listed(&self) -> Option<bool> {
+        self.is_signer_listed
     }
 
     /// Whether the box says why its last send did not go.

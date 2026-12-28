@@ -185,6 +185,7 @@ fn a_kept_decision_of_an_earlier_key_goes_again_only_to_an_org_that_lists_that_k
     assert!(matches!(stage(&mut app), Stage::Kept(_)));
     app.view.update(&mut *app.visual, sign_with_another_key);
     for listing in [None, Some(listed_in("lab"))] {
+        let is_listing_read = listing.is_some();
         if let Some(listing) = listing {
             app.view.update(&mut *app.visual, |view, cx| {
                 view.resend_where_listed(listing, cx)
@@ -195,7 +196,9 @@ fn a_kept_decision_of_an_earlier_key_goes_again_only_to_an_org_that_lists_that_k
         app.visual.run_until_parked();
         assert_eq!(taken(&rig), 1);
         assert!(matches!(stage(&mut app), Stage::Kept(_)));
-        assert!(app.shows("decide-kept") && !app.shows("decide-send-again"));
+        assert!(app.shows("decide-kept"));
+        assert_eq!(app.shows("decide-ended"), is_listing_read);
+        assert_eq!(app.shows("decide-send-again"), !is_listing_read);
     }
     app.view.update(&mut *app.visual, |view, cx| {
         view.resend_where_listed(listed_in("acme"), cx);

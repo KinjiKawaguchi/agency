@@ -7,13 +7,17 @@ use super::tests::Harness;
 use agency_proto::{Envelope, EnvelopeId, Signed};
 use desktop_decide::{KeptStore, NotWritten, SendFailure, Stage};
 use gpui::TestAppContext;
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 
-/// A store that keeps what it is given, and says that it cannot drop anything.
+/// A store that keeps what it is given, and cannot drop anything until it is `freed`.
 #[derive(Default)]
 struct Stuck {
     kept: Mutex<Vec<Signed<Envelope>>>,
     asked_to_forget: Mutex<Vec<EnvelopeId>>,
+    freed: AtomicBool,
 }
 
 impl KeptStore for Stuck {
@@ -28,13 +32,24 @@ impl KeptStore for Stuck {
 
     fn forget(&self, id: &EnvelopeId) -> Result<(), NotWritten> {
         self.asked_to_forget.lock().unwrap().push(id.clone());
-        Err(NotWritten)
+        if !self.freed.load(Ordering::SeqCst) {
+            return Err(NotWritten);
+        }
+        self.kept.lock().unwrap().retain(|kept| kept.body.id != *id);
+        Ok(())
     }
 }
 
-/// A decision with a note, signed and posted with no answer, in a box that another key signs in since.
+/// A decision with a note, signed and posted with no answer, in a box that another key signs in since, which the request's org lists
+/// alone.
 fn kept_of_an_earlier_key(cx: &mut TestAppContext) -> (Harness<'_>, Rig, Arc<Stuck>) {
-    let (mut app, rig) = confirming(cx, "because");
+    let (app, rig) = confirming(cx, "because");
+    unanswered_for_an_earlier_key(app, rig)
+}
+
+/// What the open confirmation shows is sent and has no answer, and another key signs in the box from then on. The node's list read for
+/// it has the first key in another org alone.
+fn unanswered_for_an_earlier_key(mut app: Harness<'_>, rig: Rig) -> (Harness<'_>, Rig, Arc<Stuck>) {
     let store = Arc::new(Stuck::default());
     let used = store.clone();
     app.view
@@ -43,7 +58,10 @@ fn kept_of_an_earlier_key(cx: &mut TestAppContext) -> (Harness<'_>, Rig, Arc<Stu
     app.click("confirm-send");
     assert!(matches!(stage(&mut app), Stage::Kept(_)));
     assert!(app.shows("decide-send-again") && !app.shows("decide-anew"));
-    app.view.update(&mut *app.visual, sign_with_another_key);
+    app.view.update(&mut *app.visual, |view, cx| {
+        sign_with_another_key(view, cx);
+        view.resend_where_listed(listed_in("lab"), cx);
+    });
     app.visual.run_until_parked();
     (app, rig, store)
 }
@@ -57,6 +75,10 @@ fn a_kept_decision_that_cannot_go_again_says_so_with_the_reason_behind_the_mark(
     assert!(app.shows("decide-ended") && app.shows("decide-why") && app.shows("decide-anew"));
     assert!(!app.shows("decide-send-again"));
     assert!(!app.shows("decide-ended-why"));
+    // The box stands in a narrow column, and the ⓘ is in it whatever the length of the line.
+    let column = app.bounds("inbox-act").expect("the column is drawn");
+    let mark = app.bounds("decide-why").expect("the mark is drawn");
+    assert!(mark.right() <= column.right(), "{mark:?} in {column:?}");
     app.click("decide-why");
     assert!(app.shows("decide-ended-why"));
     app.click("decide-why");
@@ -86,17 +108,56 @@ fn deciding_anew_opens_the_box_with_what_was_written_and_sends_nothing_by_itself
         (1, 1),
         "the press sends nothing"
     );
-    assert_eq!(*store.asked_to_forget.lock().unwrap(), [first.clone()]);
+    assert_eq!(
+        *store.asked_to_forget.lock().unwrap(),
+        std::slice::from_ref(&first)
+    );
     // The file could not be dropped: a read finds it, and the box stays the person's.
     app.reread();
     app.visual.run_until_parked();
     assert_eq!(store.load().len(), 1);
+    assert_eq!(stage(&mut app), Stage::Reviewing { notice: None });
+    // Each read tries again, and the file is gone once it can be dropped.
+    store.freed.store(true, Ordering::SeqCst);
+    app.reread();
+    app.visual.run_until_parked();
+    assert!(store.load().is_empty());
     assert_eq!(stage(&mut app), Stage::Reviewing { notice: None });
     app.click("decide-primary");
     app.click("confirm-send");
     assert_eq!(taken(&rig), 2);
     let second = rig.node.lock().unwrap().taken[1].body.id.clone();
     assert_ne!(second, first, "another decision, which the person signed");
+}
+
+/// A comment decides nothing, so it is written again and not decided again.
+#[gpui::test]
+fn a_kept_comment_that_cannot_go_again_is_written_again(cx: &mut TestAppContext) {
+    let (mut app, rig) = confirming(cx, "because");
+    app.click("confirm-cancel");
+    app.click("decide-comment");
+    let (mut app, rig, _) = unanswered_for_an_earlier_key(app, rig);
+    assert!(app.shows("decide-ended") && app.shows("decide-write-again"));
+    assert!(!app.shows("decide-anew") && !app.shows("decide-send-again"));
+    app.click("decide-write-again");
+    assert_eq!(stage(&mut app), Stage::Reviewing { notice: None });
+    assert_eq!(draft(&mut app).text, "because");
+    assert_eq!((asked(&rig), taken(&rig)), (1, 1));
+}
+
+/// No list was read yet for the key that signs now: whether the org lists the first one is not known, so nothing is said to have ended
+/// and nothing is given up.
+#[gpui::test]
+fn a_kept_decision_has_not_ended_before_a_list_is_read(cx: &mut TestAppContext) {
+    let (mut app, _, store) = kept_of_an_earlier_key(cx);
+    app.view.update(&mut *app.visual, |view, cx| {
+        sign_with_another_key(view, cx);
+        view.decide_anew(cx);
+    });
+    app.visual.run_until_parked();
+    assert!(matches!(stage(&mut app), Stage::Kept(_)));
+    assert!(!app.shows("decide-ended") && !app.shows("decide-anew"));
+    assert!(store.asked_to_forget.lock().unwrap().is_empty());
 }
 
 /// The press comes where no button is drawn for it: a decision that can go again is not given up.

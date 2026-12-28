@@ -4,6 +4,8 @@ import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { Face } from '@/people/Face'
 import { TalkToOrgAgent } from '@/features/talk-to'
+import { treeOf } from '../../model/unitModel'
+import { PlaceLine } from '../place/PlaceLine'
 import { useTeamStates } from '@/teams/useTeams'
 import { useAgentStates } from '../../model/useAgentStates'
 import { usePersonStates } from '../../model/usePersonStates'
@@ -102,6 +104,7 @@ function Member({ org, chart, member, via }: { org: string; chart: OrgChart; mem
             {isAgent ? text.kinds.agent : text.kinds.person}
             {head === undefined ? null : ` · ${head.word === 'needs-you' || head.word === 'waiting' ? t.unitParticipants.person.states[head.word] : t.talk.states[head.word]}${head.since === undefined ? '' : ` ${t.unitState.agents.since(fmt.clock(head.since))}`}`}
           </p>
+          {member.unit === undefined ? null : <PlaceLine org={chart.label} way={treeOf(chart).pathOf(member.unit).map((one) => one.label)} name={member.label} />}
           {isStateAwaited ? <Skeleton kind="short" /> : null}
           {reading === undefined || reading.note === '' ? null : <p className="muted">{reading.note}</p>}
           <WaitingForAnswer memberships={memberships} />

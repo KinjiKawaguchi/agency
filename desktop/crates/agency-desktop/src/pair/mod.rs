@@ -236,6 +236,8 @@ pub struct SigningLost {
 pub struct OldKeyInUse {
     pub device: Id,
     pub orgs: BTreeSet<Id>,
+    /// The list that was read.
+    pub listing: Listing,
 }
 
 /// The person went back to where they came from.
@@ -462,8 +464,14 @@ impl PairView {
         self.is_why_open = self.is_why_open && matches!(screen, Screen::Ended { .. });
         let was_added = matches!(self.screen, Screen::Added { .. });
         self.screen = screen.awaiting(&self.awaited);
-        if let Some((device, orgs)) = self.screen.old_key() {
-            cx.emit(OldKeyInUse { device, orgs });
+        if let (Some((device, orgs)), Some(listing)) =
+            (self.screen.old_key(), self.screen.listing().cloned())
+        {
+            cx.emit(OldKeyInUse {
+                device,
+                orgs,
+                listing,
+            });
         }
         match self.screen {
             Screen::Waiting { .. } | Screen::Ended { .. } => self.wait_and_read(cx),

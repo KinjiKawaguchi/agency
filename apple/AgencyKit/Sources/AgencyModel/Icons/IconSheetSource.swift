@@ -237,6 +237,10 @@ enum IconSheetSource {
     <title>新しい順</title><desc>Newest first: the order of a list by time</desc>
     <circle fill="currentColor" fill-opacity="0.13" cx="15.5" cy="12" r="5"/><path d="M15.5 9.5V12l1.7 1.2M5.5 5v14M3 16.5L5.5 19 8 16.5"/>
   </symbol>
+  <symbol id="i-head" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>責任者</title><desc>Head: the one who answers for a unit</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M12 4l2.4 5 5.5 0.7-4 3.8 1 5.4-4.9-2.7-4.9 2.7 1-5.4-4-3.8 5.5-0.7z"/>
+  </symbol>
   <symbol id="i-activity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <title>状態</title><desc>State: what goes on in a unit now</desc>
     <path d="M3.5 12.5h4l2.5-7 4 13 2.5-6h4"/>
@@ -256,6 +260,14 @@ enum IconSheetSource {
   <symbol id="i-results" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <title>成果</title><desc>Results: what came of the work, as a line that climbs</desc>
     <path d="M4 4v16h16M7 15l4-5 4 3 5-7"/>
+  </symbol>
+  <symbol id="i-whole" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>全画面</title><desc>Full screen: gives one part of a page the whole window</desc>
+    <path d="M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15"/>
+  </symbol>
+  <symbol id="i-unwhole" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>元の大きさ</title><desc>Usual size: the opposite of i-whole; gives the window back to the page</desc>
+    <path d="M4.5 9H9V4.5M19.5 9H15V4.5M4.5 15H9v4.5M19.5 15H15v4.5"/>
   </symbol>
 </svg>
 """##

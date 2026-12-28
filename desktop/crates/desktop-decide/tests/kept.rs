@@ -294,6 +294,24 @@ proptest! {
 }
 
 #[test]
+fn a_kept_box_says_whether_it_keeps_a_comment() {
+    let (deciding, _) = posted(&mut provider());
+    assert!(!deciding.keeps_comment(), "it is under way");
+    assert!(!deciding.sent(Err(SendFailure::Other)).keeps_comment());
+    let mut provider = provider();
+    let confirming = open_box().send(
+        SendKind::Comment,
+        Confirmation::Ask,
+        &signer(KEY),
+        envelope_id(1),
+    );
+    let (asked, request) = confirming.confirm().ask_presence();
+    let outcome = provider.sign(&request.unwrap());
+    let sending = asked.answered(outcome).sending().0;
+    assert!(sending.sent(Err(SendFailure::Other)).keeps_comment());
+}
+
+#[test]
 fn a_sent_box_remembers_whether_it_sent_a_comment_or_a_decision() {
     let is_comment =
         |kind: EnvelopeKind, options: &[&str], send: SendKind, choice: Option<&str>| {

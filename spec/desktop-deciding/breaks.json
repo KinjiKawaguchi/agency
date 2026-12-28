@@ -220,12 +220,22 @@
     ]
   },
   {
-    "invariant": "GivenUpOnlyWhereBarred",
+    "invariant": "GivenUpOnlyWhereUnlisted",
     "break": "a kept decision is given up although the app can send it again",
     "edits": [
       [
-        "    /\\ stage = \"kept\"\n    /\\ barred\n",
+        "    /\\ stage = \"kept\"\n    /\\ listed = \"no\"\n",
         "    /\\ stage = \"kept\"\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "GivenUpOnlyWhereUnlisted",
+    "break": "a list that was not read counts as one that lacks the key",
+    "edits": [
+      [
+        "    /\\ stage = \"kept\"\n    /\\ listed = \"no\"\n",
+        "    /\\ stage = \"kept\"\n    /\\ listed /= \"yes\"\n"
       ]
     ]
   },
@@ -254,8 +264,8 @@
     "break": "a decision given up empties the box",
     "edits": [
       [
-        "    /\\ early' = (early \\/ ~barred)\n    /\\ UNCHANGED <<draft, ",
-        "    /\\ early' = (early \\/ ~barred)\n    /\\ draft' = \"empty\"\n    /\\ UNCHANGED <<"
+        "    /\\ early' = (early \\/ listed /= \"no\")\n    /\\ UNCHANGED <<draft, ",
+        "    /\\ early' = (early \\/ listed /= \"no\")\n    /\\ draft' = \"empty\"\n    /\\ UNCHANGED <<"
       ]
     ]
   }

@@ -20,8 +20,8 @@ describe('the units page', () => {
   it('counts the seats beside the units and the members, apart from them', async () => {
     renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })
     await screen.findByRole('group', { name: 'Tree of units' })
-    expect(screen.getByText(`Not yet joined ${sample.seats.length}`)).toBeInTheDocument()
-    expect(screen.getAllByTitle('Not yet joined').length).toBeGreaterThan(1)
+    expect(screen.getByText(`Not joined ${sample.seats.length}`)).toBeInTheDocument()
+    expect(screen.getByTitle('Not joined')).toHaveClass('units-seats')
   })
 
   it('counts no seats where the org has none', async () => {
@@ -32,8 +32,8 @@ describe('the units page', () => {
     })
     renderApp({ path: '/org', node, client, enrolled: true })
     await screen.findByRole('group', { name: 'Tree of units' })
-    expect(screen.queryByTitle('Not yet joined')).toBeNull()
-    expect(screen.queryByText(/^Not yet joined/)).toBeNull()
+    expect(screen.queryByTitle('Not joined')).toBeNull()
+    expect(screen.queryByText(/^Not joined/)).toBeNull()
   })
 
   it('has the tree in a sidebar: its edge makes it wider, and hidden it stays hidden over a new visit until it is shown again', async () => {
@@ -229,27 +229,22 @@ describe('the people and agents under the units', () => {
   const peopleRows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[data-person]')]
 
   it.each([
-    ['English', 'en', ['Head', 'Also here']],
-    ['Japanese', 'ja', ['責任者', '兼務']],
-  ] as const)('draws no role or affiliation tag on a row of a person or agent, in %s', async (_name, locale, words) => {
+    ['English', 'en', 'Head', 'Also'],
+    ['Japanese', 'ja', '責任者', '兼務'],
+  ] as const)('says on the row of a head that they are one, and on their other place that they hold it too, in %s', async (_name, locale, head, also) => {
     renderApp({ path: '/org', locale, node: node(), enrolled: true })
     await rowOf('App lead')
-    const rows = peopleRows()
-    expect(rows.length).toBeGreaterThan(3)
-    for (const row of rows) {
-      for (const word of words) expect(row).not.toHaveTextContent(word)
-      expect(row.querySelector('.unit-tag')).toBeNull()
-    }
+    const badges = peopleRows().flatMap((row) => [...row.querySelectorAll('.unit-badge')].map((badge) => `${row.dataset.unit}/${row.dataset.person}: ${badge.textContent}`))
+    expect([...badges].sort()).toEqual([`/alice: ${also}`, `app/app-lead: ${head}`, `dev/dev-lead: ${head}`, `product/alice: ${head}`, `web/dev-lead: ${also}`].sort())
   })
 
-  it('draws the head of a unit as the first row of the unit, and the one who heads several units as a row like any other in each', async () => {
+  it('draws the head of a unit as the first row of the unit, and the one who heads several units in each', async () => {
     renderApp({ path: '/org', node: node(), enrolled: true })
     await rowOf('App lead')
     const firstUnder = (unit: string): string | undefined => peopleRows().find((row) => row.dataset.unit === unit)?.dataset.person
     expect([firstUnder('app'), firstUnder('dev'), firstUnder('product')]).toEqual(['app-lead', 'dev-lead', 'alice'])
     const alice = peopleRows().filter((row) => row.dataset.person === 'alice')
     expect(alice).toHaveLength(2)
-    for (const row of alice) expect(row.querySelectorAll('.unit-person > *')).toHaveLength(2)
   })
 
   it('asks no list of conversations of a node that does not offer them, and shows no talk', async () => {
@@ -306,5 +301,85 @@ describe('the state of the agents under the units', () => {
     const row = await rowOf('App lead')
     await waitFor(() => expect(row.querySelector('.is-loading')).toBeNull())
     expect(within(row).queryByRole('img')).not.toBeInTheDocument()
+  })
+})
+
+describe('the page of a seat', () => {
+  it('opens from the tree, says that no one has joined and where it is, and goes to the unit', async () => {
+    const user = userEvent.setup()
+    const { history } = renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    await user.click(await screen.findByRole('button', { name: 'Frank, not joined' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Frank' })).toBeInTheDocument()
+    expect(history.location.pathname).toBe('/org/acme/app')
+    expect(history.location.search).toContain('seat=frank')
+    expect(screen.getByText('No one has joined here yet.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Frank, not joined' })).toHaveAttribute('aria-current', 'true')
+    await user.click(within(screen.getByRole('region', { name: 'Where they are' })).getByRole('link', { name: 'App' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'App' })).toBeInTheDocument()
+    expect(history.location.search).not.toContain('seat=')
+  })
+
+  it('says of a seat placed in no unit that it is in none', async () => {
+    renderApp({ path: '/org/acme?seat=grace', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    expect(await screen.findByRole('heading', { level: 2, name: 'Grace' })).toBeInTheDocument()
+    expect(screen.getByText('It is in no unit.')).toBeInTheDocument()
+  })
+
+  it('says so when the org has no such seat', async () => {
+    renderApp({ path: '/org/acme?seat=nobody', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    expect(await screen.findByText('No such seat')).toBeInTheDocument()
+  })
+})
+
+describe('a part of the chart page over the whole window', () => {
+  const whole = (): string | undefined => document.documentElement.dataset.whole
+  const open = async (path: string) => {
+    const page = renderApp({ path, node: createTestNode({ chart: 'sample' }), enrolled: true })
+    await screen.findByRole('group', { name: 'Tree of units' })
+    return page
+  }
+
+  it('is the tree, which gives the window back at its button and at Escape', async () => {
+    const user = userEvent.setup()
+    await open('/org')
+    expect(screen.queryByRole('button', { name: 'Show this page in full screen' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Show the org chart in full screen' }))
+    expect(whole()).toBe('list')
+    await user.click(screen.getByRole('button', { name: 'Leave full screen' }))
+    expect(whole()).toBeUndefined()
+    await user.click(screen.getByRole('button', { name: 'Show the org chart in full screen' }))
+    await user.keyboard('{Escape}')
+    expect(whole()).toBeUndefined()
+  })
+
+  it('is no longer the tree once something is opened from it', async () => {
+    const user = userEvent.setup()
+    await open('/org')
+    await user.click(screen.getByRole('button', { name: 'Show the org chart in full screen' }))
+    await user.click(screen.getByRole('button', { name: /^App$/ }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'App' })).toBeInTheDocument()
+    expect(whole()).toBeUndefined()
+  })
+
+  it('is the open page, until that is closed or the screen is left', async () => {
+    const user = userEvent.setup()
+    const { unmount } = await open('/org/acme/dev')
+    await user.click(await screen.findByRole('button', { name: 'Show this page in full screen' }))
+    expect(whole()).toBe('page')
+    await user.click(await screen.findByRole('link', { name: '‹ Units' }))
+    await waitFor(() => expect(whole()).toBeUndefined())
+    await user.click(screen.getByRole('button', { name: 'Show the org chart in full screen' }))
+    expect(whole()).toBe('list')
+    unmount()
+    expect(whole()).toBeUndefined()
+  })
+
+  it('keeps the window at an Escape that empties the search', async () => {
+    const user = userEvent.setup()
+    await open('/org')
+    await user.click(screen.getByRole('button', { name: 'Show the org chart in full screen' }))
+    await user.type(screen.getByRole('searchbox'), 'app')
+    await user.keyboard('{Escape}')
+    expect(whole()).toBe('list')
   })
 })

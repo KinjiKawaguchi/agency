@@ -2,9 +2,15 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { Suspense, useEffect, useState } from 'react'
 import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
+import type { IconName } from '@/icons/names'
+import { Face } from '@/people/Face'
 import { Skeleton } from '@/shared/Skeleton'
+import { HeadBadge } from './badges'
+import { PlaceLine } from './place/PlaceLine'
 import { HEAD_ACTIONS, TAB_VIEWS, type TabAccess, type TabProps } from './tabs'
 import { useMarkedUnits } from './plugins/useUnitPlugins'
+import { treeOf } from '../model/unitModel'
 import { UNIT_TABS, type UnitTab } from '../model/unitTabs'
 import './units.css'
 import '@/i18n/areas/orgUnits'
@@ -28,6 +34,9 @@ export interface AskedTask {
   heldBy: string | undefined
   via: string | undefined
 }
+
+/** The drawing beside the name of each tab. */
+const TAB_ICONS: Readonly<Record<UnitTab, IconName>> = { state: 'activity', tasks: 'tasks', budget: 'budget', goal: 'target' }
 
 const everyone = (): TabAccess => 'available'
 
@@ -75,6 +84,7 @@ export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
       <div className="unit-page">
         <BackToUnits org={org} />
         <div className="empty">
+          <Icon name="org" />
           <strong>{text.notFound.title}</strong>
           <p className="muted">{text.notFound.text}</p>
         </div>
@@ -83,14 +93,10 @@ export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
   }
   // The tab shown is drawn once it is known that the viewer may have it; a tab with no entry is an empty frame.
   const View = isReading || !tabs.includes(tab) ? undefined : TAB_VIEWS[tab]?.view
-  const head = shown.head === undefined ? undefined : chart.members.find((member) => member.id === shown.head)
   return (
     <div className="unit-page">
       <BackToUnits org={org} />
-      <header className="unit-head">
-        <h2>{shown.label}</h2>
-        {head === undefined ? null : <p className="muted">{text.head(head.label)}</p>}
-      </header>
+      <UnitHead chart={chart} unit={shown} />
       {isReading ? (
         // Which tabs the viewer may have is not known yet: the row comes whole, in the order of the mock, once it is, so that no tab is put in among the others later.
         <div className="unit-tabs unit-tabs-reading" aria-hidden="true">
@@ -101,6 +107,7 @@ export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
           <nav className="unit-tabs" aria-label={text.tabsLabel(shown.label)}>
             {tabs.map((one) => (
               <Link key={one} to="/org/{-$org}/{-$unit}" params={{ org, unit }} search={{ tab: one }} replace aria-current={one === tab ? 'page' : undefined}>
+                <Icon name={TAB_ICONS[one]} />
                 {text.tabs[one]}
                 {one === 'goal' && marked.has(unit) ? <span className="unit-mark" role="img" title={t.unitPlugins.mark.title} aria-label={t.unitPlugins.mark.label}>!</span> : null}
               </Link>
@@ -130,6 +137,28 @@ export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
         )}
       </div>
     </div>
+  )
+}
+
+/** The name of the unit, where it is in the org, and the one who answers for it. */
+function UnitHead({ chart, unit }: { chart: OrgChart; unit: OrgChart['units'][number] }) {
+  const { t } = useI18n()
+  const head = unit.head === undefined ? undefined : chart.members.find((member) => member.id === unit.head)
+  const above = treeOf(chart).pathOf(unit.id).slice(0, -1)
+  return (
+    <header className="unit-head">
+      <div className="unit-title">
+        <h2>{unit.label}</h2>
+        <PlaceLine org={chart.label} way={above.map((one) => one.label)} name={unit.label} />
+      </div>
+      {head === undefined ? null : (
+        <div className="unit-answers" role="group" aria-label={t.orgUnits.page.head(head.label)}>
+          <Face label={head.label} kind={head.kind === 'agent' ? 'agent' : 'human'} size="xs" />
+          <span className="unit-name">{head.label}</span>
+          <HeadBadge isAlso={head.unit !== unit.id} sitsIn={chart.units.find((one) => one.id === head.unit)?.label} />
+        </div>
+      )}
+    </header>
   )
 }
 

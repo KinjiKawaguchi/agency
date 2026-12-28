@@ -23,7 +23,8 @@ pub(crate) fn plain_line(names: &Names, line: impl Into<SharedString>) -> Div {
         .child(Prose::new(line))
 }
 
-/// The line with the ⓘ beside it. `on_press` opens or closes the reason.
+/// The line with the ⓘ beside it, as wide as its place: the line wraps where it is narrow, and the ⓘ stays in view. `on_press` opens
+/// or closes the reason.
 pub(crate) fn line_with_mark(
     names: &Names,
     line: impl Into<SharedString>,
@@ -31,13 +32,15 @@ pub(crate) fn line_with_mark(
 ) -> Div {
     let selector = names.mark;
     div()
+        .w_full()
         .flex()
         .items_center()
         .gap_1()
-        .child(plain_line(names, line))
+        .child(plain_line(names, line).min_w_0())
         .child(
             Button::new(names.mark)
                 .debug_selector(move || selector.into())
+                .flex_none()
                 .ghost()
                 .label("ⓘ")
                 .on_click(on_press),

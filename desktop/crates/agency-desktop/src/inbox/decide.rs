@@ -348,7 +348,11 @@ impl InboxView {
                 )
             });
         if self.is_ended(&detail.row.key) {
-            return signed.child(self.ended(cx));
+            let is_comment = self
+                .decisions
+                .get(&detail.row.key)
+                .is_some_and(Deciding::keeps_comment);
+            return signed.child(self.ended(is_comment, cx));
         }
         signed
             .child(

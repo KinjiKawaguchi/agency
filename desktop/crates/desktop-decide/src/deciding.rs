@@ -144,6 +144,11 @@ impl Deciding {
         &self.draft
     }
 
+    /// Whether what is kept is a comment, which decides nothing.
+    pub fn keeps_comment(&self) -> bool {
+        matches!(&self.stage, Stage::Kept(document) if is_comment(&document.body, &self.decidable))
+    }
+
     /// The person changed what they wrote: only while the box is open.
     pub fn edit(self, draft: Draft) -> Self {
         match self.stage {
@@ -326,9 +331,7 @@ impl Deciding {
         match (self.stage, result) {
             (Stage::Sending(document), Ok(())) => {
                 let envelope = document.body;
-                let is_comment = envelope.kind == EnvelopeKind::Answer
-                    && envelope.payload.choice.is_none()
-                    && !self.decidable.option_keys.is_empty();
+                let is_comment = is_comment(&envelope, &self.decidable);
                 Self {
                     stage: Stage::Sent {
                         id: envelope.id,
@@ -375,6 +378,13 @@ impl Deciding {
             ..self
         }
     }
+}
+
+/// Words sent with no option picked, on a request that has options (protocol.md, "A comment").
+fn is_comment(envelope: &Envelope, decidable: &Decidable) -> bool {
+    envelope.kind == EnvelopeKind::Answer
+        && envelope.payload.choice.is_none()
+        && !decidable.option_keys.is_empty()
 }
 
 /// Back to the box: what was written is kept, since only `sent` empties it.

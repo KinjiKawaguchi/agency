@@ -120,11 +120,18 @@ fn the_decide_box_signs_with_the_old_key_for_the_orgs_that_list_it_alone(cx: &mu
             .inbox
             .read_with(frame.visual, |inbox, _| inbox.signs_for().clone())
     };
-    let lab = SignsFor::Only([Id::parse("lab").unwrap()].into());
-    assert_eq!(signs_for(&mut frame), lab);
+    let listed = |frame: &mut Harness<'_>| {
+        frame
+            .inbox
+            .read_with(frame.visual, |inbox, _| inbox.listed_with(&device_of(1)))
+    };
+    let lab = BTreeSet::from([Id::parse("lab").unwrap()]);
+    assert_eq!(signs_for(&mut frame), SignsFor::Only(lab.clone()));
+    assert_eq!(listed(&mut frame), lab, "the list read comes with the key");
     node.list("lab", &[]);
     frame.wait(5);
     assert_eq!(signs_for(&mut frame), SignsFor::Only([].into()));
+    assert!(listed(&mut frame).is_empty(), "and each one read after it");
     node.list("lab", &[2]);
     frame.wait(5);
     assert_eq!(frame.device(), Some(device_of(2)));
@@ -145,8 +152,15 @@ fn an_org_that_removes_the_old_key_after_the_restart_gets_nothing_more_signed_wi
     frame.send_in("talk-row-1");
     let sent = [refused("acme"), taken("acme"), taken("lab")];
     assert_eq!(node.posted(), sent);
+    frame.wait(5);
+    let composer = frame.composer(1);
+    let is_listed = |frame: &mut Harness<'_>| {
+        composer.read_with(frame.visual, |composer, _| composer.is_signer_listed())
+    };
+    assert_eq!(is_listed(&mut frame), Some(true));
     node.list("lab", &[]);
     frame.wait(5);
+    assert_eq!(is_listed(&mut frame), Some(false));
     assert!(frame.is_waiting());
     assert!(frame.is_not_added_in(1) && !frame.is_not_added_in(0));
     // A conversation of lab that was not open yet says so too, and so does the open one.

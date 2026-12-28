@@ -66,13 +66,14 @@ fn a_message_of_an_earlier_key_goes_again_only_to_an_org_that_lists_that_key(
         view.set_signing(signing_with(7), view.post.clone(), cx);
     });
     for listing in [None, Some(listed_in("lab"))] {
+        let is_listing_read = listing.is_some();
         if let Some(listing) = listing {
             box_.view.update(box_.visual, |view, cx| {
                 view.resend_where_listed(&listing, cx);
             });
         }
         box_.view.update_in(box_.visual, |view, window, cx| {
-            assert!(view.is_ended());
+            assert_eq!(view.is_ended(), is_listing_read);
             view.press_send_again(window, cx);
             view.on_send_key(window, cx);
         });
@@ -105,7 +106,7 @@ fn a_message_of_an_earlier_key_goes_again_only_to_an_org_that_lists_that_key(
     assert_eq!(box_.asked(), 1);
 }
 
-/// The box of a message with no answer that the key of the app may not send again.
+/// The box of a message with no answer that the key of the app may not send again: the org lists it alone.
 fn with_a_message_that_ended(cx: &mut TestAppContext) -> Rig<'_> {
     let mut box_ = rig(cx, vec![Err(Error::Transport), QUEUED], true, None);
     box_.write("hello");
@@ -113,6 +114,7 @@ fn with_a_message_that_ended(cx: &mut TestAppContext) -> Rig<'_> {
     assert!(!box_.is_drawn("composer-ended"), "it can be sent again");
     box_.view.update(box_.visual, |view, cx| {
         view.set_signing(signing_with(7), view.post.clone(), cx);
+        view.resend_where_listed(&listed_in("lab"), cx);
     });
     box_
 }
@@ -161,6 +163,7 @@ fn a_box_with_no_key_does_not_say_that_its_message_ended(cx: &mut TestAppContext
     let mut box_ = with_a_message_that_ended(cx);
     let is_ended = box_.view.update(box_.visual, |view, cx| {
         view.set_signing(TalkSigning::NotAdded, view.post.clone(), cx);
+        view.resend_where_listed(&listed_in("lab"), cx);
         view.is_ended()
     });
     assert!(!is_ended);

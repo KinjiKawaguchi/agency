@@ -136,15 +136,21 @@ impl FrameView {
         };
         self.sign_with(signers, cx);
         if let Some(listing) = add.read(cx).added_listing().cloned() {
-            self.talk
-                .update(cx, |talk, cx| talk.resend_where_listed(&listing, cx));
-            self.inbox
-                .update(cx, |inbox, cx| inbox.resend_where_listed(listing, cx));
+            self.resend_where_listed(&listing, cx);
         }
     }
 
+    /// Both boxes know which orgs list the keys that signed before, from the node's list read for the key they sign with now.
+    fn resend_where_listed(&self, listing: &Listing, cx: &mut Context<Self>) {
+        self.talk
+            .update(cx, |talk, cx| talk.resend_where_listed(listing, cx));
+        self.inbox.update(cx, |inbox, cx| {
+            inbox.resend_where_listed(listing.clone(), cx)
+        });
+    }
+
     /// The page's new key waits, and the old one is still listed: boxes that sign with no key sign with the old one, and they sign
-    /// with it only for the orgs that list it.
+    /// with it only for the orgs that list it. What another key signed before goes again by the same list.
     fn sign_with_the_old_key(
         &self,
         add: &Entity<PairView>,
@@ -161,6 +167,7 @@ impl FrameView {
             });
             self.talk
                 .update(cx, |talk, cx| talk.sign_only_for(signs_for, cx));
+            self.resend_where_listed(&old.listing, cx);
         }
     }
 

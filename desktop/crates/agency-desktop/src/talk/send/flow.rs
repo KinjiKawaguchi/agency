@@ -142,11 +142,12 @@ impl ComposerView {
     }
 
     /// Whether the message of the last send may go again: the app signs for the org, and the key that signed the message is the
-    /// one it signs with, or one that the org listed when that one was added.
+    /// one it signs with, or one that the org lists. A list that was not read says neither.
     pub(super) fn may_send_again(&self) -> bool {
         match &self.signing {
             TalkSigning::Ready(ready) => {
-                self.signing_device.as_ref() == Some(&ready.signer.device) || self.is_signer_listed
+                self.signing_device.as_ref() == Some(&ready.signer.device)
+                    || self.is_signer_listed == Some(true)
             }
             TalkSigning::NotAdded | TalkSigning::Unavailable => false,
         }
