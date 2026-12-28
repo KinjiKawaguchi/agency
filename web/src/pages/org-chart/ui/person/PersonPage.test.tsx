@@ -35,6 +35,14 @@ describe('the page of a person or an agent', () => {
     await waitFor(() => expect(head.textContent).toMatch(/Agent · Working/))
   })
 
+  it('has its parts in one order, each with its icon: what they do now, their tasks, where they are, and what they may do', async () => {
+    const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
+    renderApp({ path: '/org/acme/app?person=app-lead', node, client: createApiClient(node.handle), enrolled: true })
+    const titles = (): string[] => screen.getAllByRole('heading', { level: 3 }).map((title) => title.textContent ?? '')
+    await waitFor(() => expect(titles()).toEqual(['What they are doing now', 'Tasks they hold', 'Where they are', 'Permissions']))
+    for (const title of titles()) expect(screen.getByRole('region', { name: title }).querySelector('.part-head > .icon'), title).not.toBeNull()
+  })
+
   it('goes back to the unit it was opened from', async () => {
     const user = userEvent.setup()
     const { history } = open('/org/acme/app?person=app-lead')

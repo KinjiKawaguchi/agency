@@ -1,0 +1,4 @@
+/* The marks of a task's state and priority. Apart from the tab's styles, because a person's page draws the state too. */
+.ut-icon { flex: none; color: var(--ink-2); }
+.ut-state-done { color: var(--ok); }
+.ut-state-inProgress { color: var(--flow); }

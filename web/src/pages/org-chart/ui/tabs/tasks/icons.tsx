@@ -3,6 +3,7 @@ import { useI18n } from '@/i18n'
 import { priorityWord } from './priorityWord'
 import { levelOf } from './taskModel'
 import '@/i18n/areas/unitTasks'
+import './stateIcon.css'
 
 /**
  * A priority as an icon: "!" for the highest, three bars with 3, 2 or 1 of them dark for high, medium and low, and three light bars for deferred and none.
