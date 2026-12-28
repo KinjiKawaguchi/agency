@@ -32,7 +32,7 @@ struct HeldApprovalWiringGuardTests {
         #expect(card.contains("Button { isOpen = true } label: { facts"))
         #expect(card.contains(".sheet(isPresented: $isOpen) { RootChangeSheet(item: item, now: now) { isOpen = false } }"))
         let sheet = try Self.code("AgencyKit/Sources/AgencyUI/Inbox/RootChangeSheet.swift")
-        #expect(sheet.contains("Text(item.what).font(.headline)") && !sheet.contains("lineLimit"))
+        #expect(sheet.contains("Text(item.what).font(.body)") && !sheet.contains("lineLimit"))
         #expect(sheet.contains("Pasteboard.copy(RootChangeNotice.command)"))
     }
 

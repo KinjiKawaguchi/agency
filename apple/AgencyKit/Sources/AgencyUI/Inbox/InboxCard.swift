@@ -86,8 +86,8 @@ struct InboxCard: View {
 
 }
 
-/// A change that waits for the root key: what it changes, from which org and when, where it is signed, and, where this device may approve it, the button that opens it.
-/// A press on what it says opens the whole of it.
+/// A change that waits for the root key, as short as a row: from which org and when, the start of what it changes, and, where this device may approve it, the button that
+/// opens the approval. A press on the row opens all of it, with the command that signs it.
 struct SignatureCard: View {
     let item: RootChangeNotice.Item
     let now: Date
@@ -118,9 +118,9 @@ struct SignatureCard: View {
                 Spacer(minLength: 0)
                 if let at = item.receivedAt { Text(Ago.text(from: at, now: now)).font(.caption).foregroundStyle(.secondary) }
             }
-            Text(InboxHighlight.text(item.what, words: words)).font(.headline).multilineTextAlignment(.leading).lineLimit(4).wrapping()
+            Text(Ja.Inbox.orgChange).font(.headline).multilineTextAlignment(.leading).wrapping()
+            Text(InboxHighlight.text(item.what, words: words)).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.leading).lineLimit(2).wrapping()
             Text(Ja.Inbox.signAt).font(.footnote).foregroundStyle(.secondary).wrapping()
-            Text(RootChangeNotice.command).font(.footnote.monospaced()).wrapping()
         }
     }
 }

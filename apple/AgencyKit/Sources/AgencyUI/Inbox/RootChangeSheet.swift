@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The sheet a signature card opens. It scrolls, so that a change the card cuts short is read whole.
+/// The sheet a signature card opens. It scrolls, so that a change the card only starts is read whole.
 struct RootChangeSheet: View {
     let item: RootChangeNotice.Item
     let now: Date
@@ -30,7 +30,8 @@ struct RootChangeContent: View {
                 Spacer(minLength: 0)
                 if let at = item.receivedAt { Text(Ago.text(from: at, now: now)).font(.caption).foregroundStyle(.secondary) }
             }
-            Text(item.what).font(.headline).textSelection(.enabled).wrapping().accessibilityAddTraits(.isHeader)
+            Text(Ja.Inbox.orgChange).font(.title3.weight(.semibold)).wrapping().accessibilityAddTraits(.isHeader)
+            Text(item.what).font(.body).textSelection(.enabled).wrapping()
             Text(Ja.Inbox.signRun).font(.subheadline).foregroundStyle(.secondary).wrapping()
             HStack(spacing: Theme.spacing) {
                 Text(RootChangeNotice.command).font(.body.monospaced()).textSelection(.enabled).wrapping()
