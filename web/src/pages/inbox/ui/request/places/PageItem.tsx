@@ -15,6 +15,7 @@ import { PageDrawer } from './PageDrawer'
 import { PageHead } from './PageHead'
 import { placedPostsOf, PlacesComments } from './PlacesComments'
 import type { Place } from '@/entities/explanation'
+import { askAgain } from '@/shared/lib/loading'
 import { PlacePicker } from './PlacePicker'
 import { useDrawer } from './useDrawer'
 import { usePageLinks } from './usePageLinks'
@@ -22,7 +23,7 @@ import { isRepliedTo } from '../../../model/kinds'
 import './places.css'
 
 /** The page and what joins it to its header are loaded when a request with a page is opened. */
-const PageMain = lazy(() => import('./PageMain'))
+const PageMain = lazy(() => askAgain(() => import('./PageMain')))
 
 /**
  * An open request with a page (the owner's mock v3 of 12/15): the page fills the main pane under one header bar, which has the title, who raised it and when, and two buttons: the drawer of the thread

@@ -6,6 +6,7 @@ import { Icon } from '@/icons/Icon'
 import type { IconName } from '@/icons/names'
 import { Face } from '@/people/Face'
 import { Skeleton } from '@/shared/Skeleton'
+import { askAgain } from '@/shared/lib/loading'
 import { HeadBadge } from './badges'
 import { PlaceLine } from './place/PlaceLine'
 import { HEAD_ACTIONS, TAB_VIEWS, type TabAccess, type TabProps } from './tabs'
@@ -17,9 +18,9 @@ import '@/i18n/areas/orgUnits'
 import '@/i18n/areas/unitPlugins'
 
 // Each is drawn only for some units or some viewers, and is fetched after the page.
-const UnitBlocked = lazy(() => import('./blocked/UnitBlocked'))
-const BlockedReading = lazy(() => import('./blocked/UnitBlocked').then((module) => ({ default: module.BlockedReading })))
-const UnitSettings = lazy(() => import('./settings/UnitSettings'))
+const UnitBlocked = lazy(() => askAgain(() => import('./blocked/UnitBlocked')))
+const BlockedReading = lazy(() => askAgain(() => import('./blocked/UnitBlocked')).then((module) => ({ default: module.BlockedReading })))
+const UnitSettings = lazy(() => askAgain(() => import('./settings/UnitSettings')))
 
 interface Props {
   org: string

@@ -7,9 +7,10 @@ import type { DeskItem } from '@/entities/request'
 import { FirstPostBody } from './explanation/FirstPostBody'
 import { placedOf } from '../../model/placedComment'
 import type { Place } from '@/shared/lib/placeId'
+import { askAgain } from '@/shared/lib/loading'
 
 /** The Markdown renderer is large and only needed once a document body is opened. */
-const Markdown = lazy(() => import('@/markdown/Markdown').then((module) => ({ default: module.Markdown })))
+const Markdown = lazy(() => askAgain(() => import('@/markdown/Markdown')).then((module) => ({ default: module.Markdown })))
 
 /** A post's words, and the place of the page they are about: by its heading in the page as it is now, else by the heading its line names. */
 function PostText({ text, places }: { text: string; places: readonly Place[] | undefined }) {

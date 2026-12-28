@@ -3,11 +3,12 @@ import type { Me } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { describeChange } from '@/rootchange/describe'
 import { useHeldNames } from '@/rootchange/useHeldNames'
+import { askAgain } from '@/shared/lib/loading'
 import { placeLabelOf } from '../../model/entries'
 import type { SignEntry } from '../../model/entries'
 
 // Approving from this browser is fetched only toward a root's node that takes approvals, so that the script every page loads does not carry it.
-const HeldApprovalBox = lazy(() => import('./held/HeldApprovalBox').then((module) => ({ default: module.HeldApprovalBox })))
+const HeldApprovalBox = lazy(() => askAgain(() => import('./held/HeldApprovalBox')).then((module) => ({ default: module.HeldApprovalBox })))
 
 /**
  * A change that waits for the root key's signature, opened: the command that signs it on the root key's node, and, where that node takes approvals from the owner's devices,

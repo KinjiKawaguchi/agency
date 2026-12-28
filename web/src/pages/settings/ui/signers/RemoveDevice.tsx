@@ -27,8 +27,9 @@ import { useFailureHere } from '@/device/useFailureHere'
 import '@/i18n/areas/devicesPage'
 import '@/i18n/areas/settingsSigners'
 import { deviceChangeCalls } from '@/api/calls/deviceChanges'
+import { askAgain } from '@/shared/lib/loading'
 
-const ConfirmDialog = lazy(() => import('@/shared/ui/confirm-dialog').then((module) => ({ default: module.ConfirmDialog })))
+const ConfirmDialog = lazy(() => askAgain(() => import('@/shared/ui/confirm-dialog')).then((module) => ({ default: module.ConfirmDialog })))
 
 const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
 

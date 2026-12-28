@@ -5,6 +5,7 @@ import { meQuery } from '@/api/queries'
 import { completeOf } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
 import { TalkWindowControlProvider, useTalkAccess, type TalkWindowControl } from '@/entities/conversation'
+import { askAgain } from '@/shared/lib/loading'
 import { opened } from '../model/windowState'
 import { useWindowState } from '../model/windowStore'
 
@@ -12,7 +13,7 @@ import { useWindowState } from '../model/windowStore'
 class WindowLoadFailed extends Error {}
 
 const TalkWindow = lazy(() =>
-  import('./TalkWindow').then(
+  askAgain(() => import('./TalkWindow')).then(
     (module) => ({ default: module.TalkWindow }),
     (reason: unknown) => {
       throw new WindowLoadFailed('The talk window could not be loaded', { cause: reason })
