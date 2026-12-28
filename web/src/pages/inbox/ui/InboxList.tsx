@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
 import type { Me } from '@/api/clientApi'
 import type { UnreadTeam } from '@/teams/useTeams'
@@ -8,18 +9,24 @@ import { rootChangesOf } from '@/rootchange/changes'
 import { describeChange } from '@/rootchange/describe'
 import { useHeldNames } from '@/rootchange/useHeldNames'
 import { Loading, Skeleton } from '@/shared/Skeleton'
+import { whenIdle } from '@/shared/lib/whenIdle'
 import type { DeskItem } from '@/entities/request'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { RecentDecisions } from './RecentDecisions'
-import { filterCount, isNarrowed, matchesRequest, matchesSign, needleOf, NO_CONDITIONS, sortedEntries, type Conditions } from './conditions'
+import { isNarrowed, matchesRequest, matchesSign, needleOf, NO_CONDITIONS, sortedEntries, type Conditions } from './conditions'
+import { controls } from './controls/controls'
+import { useOnDemand } from './controls/onDemand'
 import { requestEntryOf, signEntryOf, type RequestEntry } from './entries'
 import { GroupHead } from './GroupHead'
 import { RequestCard, SignCard } from './InboxCard'
 import { InboxTop } from './InboxTop'
-import { InboxSkeleton } from './InboxSkeleton'
+import { InboxSkeleton, NarrowShape } from './InboxSkeleton'
 import { LIST_KINDS, type ListKind } from './kinds'
+import { raisersOf } from './narrow/people'
 import { unreadOf, useSeen } from './seen'
 import { UnreadTeams } from './UnreadTeams'
-import './inbox.css'
+import '@/shared/ui/theme.css'
+import './list.css'
 
 interface InboxListProps {
   me: Me
@@ -96,10 +103,10 @@ function FoldedList({ entries, selected, onSelect, onUnfold }: { entries: Readon
       <ol className="inbox-numbers">
         {entries.map((entry, index) => (
           <li key={entry.key}>
-            <button type="button" className="inbox-number" aria-current={entry.key === selected ? 'true' : undefined} aria-label={entry.title} title={entry.title} onClick={() => onSelect(entry.key)}>
+            <PlainButton look="bare" className="inbox-number" aria-current={entry.key === selected ? 'true' : undefined} aria-label={entry.title} title={entry.title} onClick={() => onSelect(entry.key)}>
               {index + 1}
               {entry.isUnread ? <span className="inbox-new-dot" aria-hidden="true" /> : null}
-            </button>
+            </PlainButton>
           </li>
         ))}
       </ol>
@@ -110,9 +117,14 @@ function FoldedList({ entries, selected, onSelect, onUnfold }: { entries: Readon
 export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, isLoading, error, unreadTeams, onRetry, fold }: InboxListProps) {
   const { t } = useI18n()
   const text = t.desk.inbox
-  const [isNarrowing, setIsNarrowing] = useState(false)
   const [folded, setFolded] = useState<Readonly<Partial<Record<FoldKey, boolean>>>>({})
   const isManyOrgs = me.orgs.length > 1
+  // The controls over the list are asked for once the list has been painted and the browser is idle, so that no request waits for them, or at once when a pointer or the focus comes to their place.
+  const head = useOnDemand(controls)
+  const { ask } = head
+  const isHeadHeld = head.part === undefined && head.failures === 0
+  useEffect(() => (isHeadHeld ? whenIdle(ask) : undefined), [isHeadHeld, ask])
+  const atTheirPlace = isHeadHeld ? { onPointerEnter: ask, onFocus: ask } : undefined
   const requests = useMemo(() => items.map((item) => requestEntryOf(me, item)), [me, items])
   const signs = useMemo(() => rootChangesOf(me).map((change) => signEntryOf(me, change)), [me])
   const names = useHeldNames(signs.map((entry) => entry.change))
@@ -124,7 +136,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   const shownCount = visibleMine.length + visibleSigns.length
   const mine = requests.filter((entry) => entry.isMine)
   const allCount = mine.length + signs.length
-  const froms = [...new Set(requests.map((entry) => entry.raisedBy))]
+  const raisers = useMemo(() => raisersOf(requests), [requests])
   const isFolded = (key: FoldKey): boolean => folded[key] === true && needle === ''
   const toggle = (key: FoldKey) => () => setFolded((now) => ({ ...now, [key]: now[key] !== true }))
   const cards = (list: readonly RequestEntry[], label: string) => (
@@ -155,8 +167,6 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   const orderId = orderKeys.join('\u0000')
   // The keys are told when the order changes, which `orderId` (their joined text) says; `onOrder` is a state setter and `orderKeys` is made anew at each draw.
   useEffect(() => onOrder(orderKeys), [orderId])
-  // What turns the search on is said in its name, as the filter's is: how many conditions narrow the list, the kind and the words with them.
-  const narrowedBy = filterCount(conditions) + (needle === '' ? 0 : 1) + (conditions.kind === 'all' ? 0 : 1)
   if (fold?.isFolded === true) {
     const numbered = [
       ...visibleMine.map((entry) => ({ key: entry.key, title: entry.item.request.title, isUnread: unreadOf(entry, seen) > 0 })),
@@ -167,12 +177,15 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   }
   return (
     <section className="inbox" aria-labelledby="inbox-title">
-      <header className="inbox-head">
-        <h1 id="inbox-title">{text.title}</h1>
-        <IconButton icon="search" label={narrowedBy === 0 ? text.sidebar.narrow : text.filters.withCount(text.sidebar.narrow, narrowedBy)} aria-expanded={isNarrowing} className={isNarrowing || narrowedBy > 0 ? 'is-on' : undefined} onClick={() => setIsNarrowing((now) => !now)} />
+      <header className="inbox-head" {...atTheirPlace}>
+        <h1 id="inbox-title">
+          <Icon name="inbox" />
+          {text.title}
+        </h1>
+        {head.part === undefined ? <NarrowShape /> : <head.part.Narrow me={me} raisers={raisers} conditions={conditions} onChange={setConditions} />}
         {fold === undefined ? null : <IconButton icon="dock" label={text.sidebar.hide} aria-expanded onClick={() => fold.onFold(true)} />}
       </header>
-      <InboxTop me={me} froms={froms} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null && unreadTeams.length === 0 ? allCount : undefined} isOpen={isNarrowing} />
+      <InboxTop SearchAndKinds={head.part?.SearchAndKinds} failures={head.failures} onTryAgain={ask} onPointerEnter={atTheirPlace?.onPointerEnter} me={me} raisers={raisers} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null && unreadTeams.length === 0 ? allCount : undefined} />
       {/* When no team was read, the list's own failure says it once; otherwise each team that could not be read is said by its name. */}
       {error === null ? (
         <UnreadTeams teams={unreadTeams} isManyOrgs={isManyOrgs} orgLabel={(org) => me.orgs.find((one) => one.id === org)?.label ?? org} />

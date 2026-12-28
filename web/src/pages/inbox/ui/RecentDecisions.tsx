@@ -14,7 +14,7 @@ import { behaviorOf } from '@/outbox/kinds'
 import { nextTryIn } from '@/outbox/nextTry'
 import { useOutbox } from '@/outbox/OutboxProvider'
 import { isWaitingForSignIn, pauseSaid } from '@/outbox/signInPause'
-import { isInPlaces, needleOf, type Conditions } from './conditions'
+import { isCovered, needleOf, type Conditions } from './conditions'
 import { GroupHead } from './GroupHead'
 import { decidedKeyOf, teamLabelOf } from './decided'
 
@@ -136,7 +136,7 @@ function KeptRow({ entry, teamLabel, saysPause }: { entry: KeptDecision; teamLab
 /** Whether a kept decision meets the conditions: the same as a decision of the log, and one that cannot go stays in sight. */
 function keptMeetsConditions(me: Me, entry: KeptDecision, conditions: Conditions): boolean {
   if (entry.phase === 'failed') return true
-  if (conditions.kind !== 'all' || conditions.froms.length > 0 || !isInPlaces(conditions.places, entry.org, entry.team)) return false
+  if (conditions.kind !== 'all' || !isCovered(conditions, { org: entry.org, team: entry.team })) return false
   const needle = needleOf(conditions.query)
   // Stryker disable next-line ConditionalExpression,StringLiteral: an empty needle is in every text, so this line only spares building it
   if (needle === '') return true
@@ -145,12 +145,12 @@ function keptMeetsConditions(me: Me, entry: KeptDecision, conditions: Conditions
 
 /**
  * Whether a decision of the log meets the conditions the inbox is narrowed by. The log does not say which kind a request was or who raised it, so a
- * kind or a person that is asked for leaves the decisions that went through out: they are decisions of other requests than the ones asked for.
+ * kind that is asked for leaves the decisions that went through out, and of the filter only an org or a team covers one: a person does not.
  */
 function meetsConditions(me: Me, entry: DecisionEntry, conditions: Conditions): boolean {
   // A decision that did not get through (refused) stays in sight whatever narrows the list.
   if (entry.state.kind === 'refused') return true
-  if (conditions.kind !== 'all' || conditions.froms.length > 0 || !isInPlaces(conditions.places, entry.org, entry.team)) return false
+  if (conditions.kind !== 'all' || !isCovered(conditions, { org: entry.org, team: entry.team })) return false
   const needle = needleOf(conditions.query)
   // Stryker disable next-line ConditionalExpression,StringLiteral: an empty needle is in every text, so this line only spares building it
   if (needle === '') return true

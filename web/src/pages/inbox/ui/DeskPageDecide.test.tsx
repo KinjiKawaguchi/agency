@@ -1,14 +1,16 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
+import { openMenu } from '@/test/inboxMenus'
 import { refreshQueries, renderApp } from '@/test/render'
 import { createTestNode, decideAsTestDevice } from '@/test/testDevice'
 import { pile } from '@/test/pile'
 import { OUTBOX_STORAGE_KEY } from '@/outbox/storage'
 import { priorityKey } from '@/outbox/entry'
 import { warmInbox } from '@/test/warmPages'
+import { filterTree } from './narrow/menus'
 
-beforeAll(() => warmInbox())
+beforeAll(() => Promise.all([warmInbox(), filterTree.load()]))
 
 // What the page of the desk does with a decision: what it signs and keeps, when it sends, and where it goes next. DeskPage.test.tsx has the pile, the filters and the links.
 
@@ -324,10 +326,8 @@ describe('the conditions of the inbox', () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk', moreOrgs: true })
     expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
-    await user.click(screen.getByRole('button', { name: 'Filter' }))
-    await user.click(await screen.findByRole('button', { name: 'Lab (all)' }))
-    expect(await screen.findByRole('button', { name: 'Search and narrow (1)' })).toBeInTheDocument()
+    await user.click(openMenu('Filter').getByRole('checkbox', { name: 'Lab' }))
+    expect(await screen.findByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()
   })
 })
 
@@ -403,7 +403,7 @@ describe('what a change of the viewer or of the window does to the page', () => 
     renderApp({ path: '/desk', moreOrgs: true })
     expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
     await user.click(screen.getByTitle('Show only this team’s requests'))
-    expect(await screen.findByRole('button', { name: 'Search and narrow (1)' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()
     // Only an org is kept for the next time the desk opens; a team is this page's until it is left.
     const kept = Object.keys(window.localStorage).filter((key) => key.startsWith('agency.orgs.chosen.'))
     expect(kept.map((key) => window.localStorage.getItem(key)).join('')).not.toContain('acme/app')

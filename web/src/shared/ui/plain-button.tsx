@@ -4,12 +4,16 @@ import { cn } from "./plain-cn"
 const LOOKS = {
   /** The outlined button of button.tsx, small. */
   outline: "h-8 justify-center gap-1 border border-input bg-background px-3 text-sm font-semibold whitespace-nowrap hover:bg-muted",
+  /** The button with no edge of button.tsx, small. */
+  ghost: "h-8 justify-center gap-1 px-3 text-sm font-semibold whitespace-nowrap hover:bg-muted",
   /** A row of a list, over its whole width; the one that is open has a mark of its own behind it. */
   row: "min-h-9 w-full gap-2 px-3 py-1 text-left text-(length:--text-support) md:not-aria-[current]:hover:bg-muted/60 pointer-coarse:min-h-11 max-md:min-h-11 max-md:px-0 max-md:text-sm",
   /** The heading of a page, which opens something. */
   heading: "min-h-11 gap-2 px-2 text-left text-(length:--text-heading) font-bold hover:bg-muted aria-expanded:bg-muted",
   /** The way back over a page: an icon and a word. */
   back: "min-h-11 gap-1 pr-3 text-sm font-semibold",
+  /** No look at all: what is pressed is drawn by the page it stands in, such as a card with a face and three lines. */
+  bare: undefined,
 }
 
 /**
@@ -21,7 +25,7 @@ function PlainButton({ className, look, ...props }: React.ComponentProps<"button
     <button
       type="button"
       data-slot="button"
-      className={cn("inline-flex items-center rounded-md text-foreground transition-colors", LOOKS[look], className)}
+      className={cn(look === "bare" ? undefined : "inline-flex items-center rounded-md text-foreground transition-colors", LOOKS[look], className)}
       {...props}
     />
   )

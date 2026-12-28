@@ -1,13 +1,15 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
+import { openMenu } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode, decideAsTestDevice } from '@/test/testDevice'
 import { pile } from '@/test/pile'
 import { withRequestFor } from '@/test/views'
 import { warmInbox } from '@/test/warmPages'
+import { filterTree } from './narrow/menus'
 
-beforeAll(() => warmInbox())
+beforeAll(() => Promise.all([warmInbox(), filterTree.load()]))
 
 const PROPOSAL = 'Add a second frontend agent'
 const QUESTION = 'Which database should the app use in production?'
@@ -22,14 +24,12 @@ describe('decision desk filtered to an org', () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk', moreOrgs: true })
     expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
-await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
-    await user.click(screen.getByRole('button', { name: 'Filter' }))
-    await user.click(await screen.findByRole('button', { name: 'Lab (all)' }))
+    await user.click(openMenu('Filter').getByRole('checkbox', { name: 'Lab' }))
     expect(await (await inbox()).findByRole('option', { name: /Publish the notebook under the lab’s name\?/ })).toBeInTheDocument()
     expect((await inbox()).queryByRole('option', { name: new RegExp(PROPOSAL) })).not.toBeInTheDocument()
     cleanup()
     renderApp({ path: '/desk', moreOrgs: true })
-    expect(await screen.findByRole('button', { name: 'Search and narrow (1)' })).toHaveClass('is-on')
+    expect(await screen.findByRole('button', { name: 'Filter (1)' })).toHaveClass('is-on')
     expect(await (await inbox()).findByRole('option', { name: /Publish the notebook under the lab’s name\?/ })).toBeInTheDocument()
     expect((await inbox()).queryByRole('option', { name: new RegExp(PROPOSAL) })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Remove Lab' }))
@@ -41,9 +41,7 @@ await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
     const user = userEvent.setup()
     renderApp({ path: '/desk', moreOrgs: true })
     expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
-await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
-    await user.click(screen.getByRole('button', { name: 'Filter' }))
-    await user.click(await screen.findByRole('button', { name: 'Lab (all)' }))
+    await user.click(openMenu('Filter').getByRole('checkbox', { name: 'Lab' }))
     expect(await screen.findByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()
     const kept = Object.keys(window.localStorage).filter((key) => key.startsWith('agency.orgs.chosen.'))
     expect(kept.map((key) => key.split('.').at(-1))).toEqual(['inbox'])
@@ -54,7 +52,7 @@ await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
     window.localStorage.removeItem(inboxKey!)
     renderApp({ path: '/desk', moreOrgs: true })
     expect(await (await inbox()).findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Search and narrow' })).not.toHaveClass('is-on')
+    expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveClass('is-on')
   })
 })
 

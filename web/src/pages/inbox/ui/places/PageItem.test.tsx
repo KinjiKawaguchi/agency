@@ -310,7 +310,7 @@ describe('the list beside an open request', () => {
     await open()
     await user.click(screen.getByRole('button', { name: 'Hide the list' }))
     expect(document.querySelector('.desk')).toHaveAttribute('data-list', 'hidden')
-    expect(screen.queryByRole('button', { name: 'Search and narrow' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Filter' })).toBeNull()
     const open1 = screen.getByRole('button', { name: PROPOSAL })
     expect(open1).toHaveTextContent('1')
     expect(open1).toHaveAttribute('aria-current', 'true')

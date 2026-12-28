@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { sampleTeamView, type ThreadMessage } from '@/api/teamview'
+import { openMenu } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { withRequestFor } from '@/test/views'
@@ -9,8 +10,9 @@ import { openItems } from '@/entities/request'
 import { teamOf } from '@/test/views'
 import { actionsOf } from './DecideBox'
 import { warmInbox } from '@/test/warmPages'
+import { filterTree } from './narrow/menus'
 
-beforeAll(() => warmInbox())
+beforeAll(() => Promise.all([warmInbox(), filterTree.load()]))
 
 const PROPOSAL = 'Add a second frontend agent'
 const QUESTION = 'Which database should the app use in production?'
@@ -229,9 +231,7 @@ describe('the open request', () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk', moreOrgs: true })
     await waitFor(() => expect(screen.queryAllByRole('option').length).toBeGreaterThan(1))
-    await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
-    await user.click(screen.getByRole('button', { name: 'Filter' }))
-    await user.click(screen.getByRole('button', { name: 'Acme (all)' }))
+    await user.click(openMenu('Filter').getByRole('checkbox', { name: 'Acme' }))
     expect(screen.getByRole('button', { name: 'Remove Acme' })).toBeInTheDocument()
     await user.click(screen.getByTitle('Show only this team’s requests'))
     expect(screen.queryByRole('button', { name: 'Remove Acme' })).not.toBeInTheDocument()

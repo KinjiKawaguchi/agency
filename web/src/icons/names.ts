@@ -7,6 +7,7 @@ export const ICON_NAMES = [
   'dock', 'float', 'minimize', 'up',
   'display', 'devices', 'home', 'people', 'history', 'shield', 'info', 'leave', 'code', 'latency',
   'person-add', 'person-check', 'joined', 'mail', 'not-joined', 'outside',
+  'reply', 'sign', 'stand-in', 'handled', 'newest',
 ] as const
 export type IconName = (typeof ICON_NAMES)[number]
 

@@ -53,6 +53,11 @@ export const icons: Messages['icons'] = {
     mail: 'メール未設定',
     'not-joined': '未参加',
     outside: '外部',
+    reply: '返信が必要',
+    sign: '署名が必要',
+    'stand-in': '代理回答',
+    handled: '対応済み',
+    newest: '新しい順',
   },
   states: { working: '作業中', idle: '待機中', away: '起動していません' },
 }

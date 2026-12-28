@@ -2,15 +2,29 @@ import type { RequestEntry, SignEntry } from './entries'
 import type { ListKind } from './kinds'
 
 export type KindFilter = 'all' | ListKind
-export type Sort = 'recent' | 'waiting'
+/** The orders the list can stand in, the one as given first. */
+export const SORTS = ['recent', 'waiting'] as const
+export type Sort = (typeof SORTS)[number]
 
-/** What narrows the inbox: the words searched, the places (an org, or one of its teams) and the people who raised requests, the kind, and the order. */
+/** Someone who raised requests, in one team: the same name in another team is another one. */
+export interface From {
+  org: string
+  team: string
+  name: string
+}
+
+export const isSameFrom = (a: From, b: From): boolean => a.org === b.org && a.team === b.team && a.name === b.name
+
+/**
+ * What narrows the inbox: the words searched, the places (an org, or one of its teams) and the people who raised requests, the kind, and the order. The places and the people are lines of one
+ * tree: what any of them covers is listed.
+ */
 export interface Conditions {
   query: string
-  /** Each is an org id (all its teams), or `org/team`. None means every place. */
+  /** Each is an org id (all its teams), or `org/team`. */
   places: readonly string[]
-  /** Labels of the people who raised requests. None means anyone. */
-  froms: readonly string[]
+  /** The people who raised requests, each in a team. With no place and no person, everything is listed. */
+  froms: readonly From[]
   kind: KindFilter
   sort: Sort
 }
@@ -20,15 +34,18 @@ export const NO_CONDITIONS: Conditions = { query: '', places: [], froms: [], kin
 /** The words as they are searched: trimmed and lower-cased; nothing when there is nothing to search. */
 export const needleOf = (query: string): string => query.trim().toLowerCase()
 
-/** How many conditions the filter panel holds: the places, the people, and an order other than the usual one. */
-export const filterCount = (conditions: Conditions): number => conditions.places.length + conditions.froms.length + (conditions.sort === 'recent' ? 0 : 1)
+/** How many conditions the filter holds: the places and the people. */
+export const filterCount = (conditions: Conditions): number => conditions.places.length + conditions.froms.length
 
 /** Whether anything narrows the list: words, places, people or a kind (the order does not narrow it). */
 export const isNarrowed = (conditions: Conditions): boolean => needleOf(conditions.query) !== '' || conditions.places.length > 0 || conditions.froms.length > 0 || conditions.kind !== 'all'
 
-/** Whether a place condition covers an org's team: the org as a whole, or the team. */
-export const isInPlaces = (places: readonly string[], org: string, team: string | undefined): boolean =>
-  places.length === 0 || places.includes(org) || (team !== undefined && places.includes(`${org}/${team}`))
+/** Whether a line chosen in the filter covers what is asked about: its org, its team, or whoever raised it in that team. What has no team, or does not say who raised it, is not covered by those. */
+export const isCovered = ({ places, froms }: Pick<Conditions, 'places' | 'froms'>, { org, team, raisedBy }: { org: string; team?: string; raisedBy?: string }): boolean =>
+  (places.length === 0 && froms.length === 0) ||
+  places.includes(org) ||
+  (team !== undefined && places.includes(`${org}/${team}`)) ||
+  (team !== undefined && raisedBy !== undefined && froms.some((from) => isSameFrom(from, { org, team, name: raisedBy })))
 
 /** Everything a request is searched by: what the card shows, the first explanation, the options and every post. */
 export function haystackOf(entry: RequestEntry): string {
@@ -43,16 +60,15 @@ export function matchesRequest(entry: RequestEntry, conditions: Conditions): boo
   const needle = needleOf(conditions.query)
   return (
     (conditions.kind === 'all' || conditions.kind === entry.kind) &&
-    isInPlaces(conditions.places, entry.org, entry.team) &&
-    (conditions.froms.length === 0 || conditions.froms.includes(entry.raisedBy)) &&
+    isCovered(conditions, entry) &&
     (needle === '' || haystackOf(entry).includes(needle))
   )
 }
 
-/** A change that waits for a signature has no one who raised it, and no team. */
+/** A change that waits for a signature has no one who raised it, and no team: only its org covers it. */
 export function matchesSign(entry: SignEntry, description: string, conditions: Conditions): boolean {
   const needle = needleOf(conditions.query)
-  return (conditions.kind === 'all' || conditions.kind === 'sign') && conditions.froms.length === 0 && isInPlaces(conditions.places, entry.org, undefined) && (needle === '' || `${description}\n${entry.org}\n${entry.orgLabel}`.toLowerCase().includes(needle))
+  return (conditions.kind === 'all' || conditions.kind === 'sign') && isCovered(conditions, { org: entry.org }) && (needle === '' || `${description}\n${entry.org}\n${entry.orgLabel}`.toLowerCase().includes(needle))
 }
 
 const byRecent = (a: RequestEntry, b: RequestEntry): number => b.lastAt.localeCompare(a.lastAt)

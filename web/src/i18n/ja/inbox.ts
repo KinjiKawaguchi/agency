@@ -17,6 +17,11 @@ export const inbox: Messages['desk']['inbox'] = {
     sort: '並び順',
     sortRecent: '新しい投稿が上',
     sortWaiting: '待っている人が多い順',
+    withChoice: (word, choice) => `${word}：${choice}`,
+    tree: 'チームと起案者',
+    seek: '名前、チームで検索',
+    nothingFound: '見つかりません',
+    notLoaded: 'この部分を読み込めませんでした。',
   },
   applied: {
     label: 'かけている条件',
@@ -106,7 +111,6 @@ export const inbox: Messages['desk']['inbox'] = {
   sidebar: {
     hide: '一覧を隠す',
     show: '一覧を表示',
-    narrow: '検索と絞り込み',
   },
   confirm: {
     label: '送信の確認',

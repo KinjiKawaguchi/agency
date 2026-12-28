@@ -48,6 +48,11 @@ describe('the desk’s keys to move and to pick', () => {
     target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
     target.remove()
   }
+  const radio = (): HTMLElement => {
+    const one = document.createElement('span')
+    one.setAttribute('role', 'radio')
+    return one
+  }
   const inputOf = (type: string): HTMLInputElement => Object.assign(document.createElement('input'), { type })
 
   it.each([
@@ -55,6 +60,7 @@ describe('the desk’s keys to move and to pick', () => {
     ['a list to choose from', () => document.createElement('select')],
     ['a line of text', () => inputOf('text')],
     ['a search', () => inputOf('search')],
+    ['an order of the list', () => radio()],
   ])('leaves j, k and a number to %s, where they are typed', (_name, make) => {
     const actions = setup()
     for (const key of ['j', 'k', '3']) pressIn(make(), key)

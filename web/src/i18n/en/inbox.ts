@@ -16,6 +16,14 @@ export const inbox = {
     sort: 'Order',
     sortRecent: 'Newest post first',
     sortWaiting: 'Most participants waiting first',
+    /** The button of the order, while it is not the usual one. */
+    withChoice: (word: string, choice: string) => `${word}: ${choice}`,
+    /** The tree of the filter: the orgs, their teams, and whoever raised a request. */
+    tree: 'Teams and authors',
+    seek: 'Search by name or team',
+    nothingFound: 'Nothing found',
+    /** The files of the search, or of what a menu shows, did not come. */
+    notLoaded: 'This part could not be loaded.',
   },
   applied: {
     label: 'Conditions applied',
@@ -119,7 +127,6 @@ export const inbox = {
   sidebar: {
     hide: 'Hide the list',
     show: 'Show the list',
-    narrow: 'Search and narrow',
   },
   confirm: {
     label: 'Confirm sending',

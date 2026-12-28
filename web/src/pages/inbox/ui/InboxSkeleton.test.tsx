@@ -29,7 +29,8 @@ describe('the inbox’s page before it is here', () => {
     draw()
     expect(list()?.style.width).toBe('300px')
     expect(item()).not.toBeNull()
-    expect(screen.getByRole('button', { name: 'Search and narrow' })).toBeDisabled()
+    for (const name of ['Filter', 'Sort']) expect(screen.getByRole('button', { name })).toBeDisabled()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Reading the requests.')
   })
 

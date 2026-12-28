@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import type { DecisionEntry, Me } from '@/api/clientApi'
@@ -13,6 +13,11 @@ import { OutboxProvider } from '@/outbox/OutboxProvider'
 import { NO_CONDITIONS, type Conditions } from './conditions'
 import { InboxList, InboxUnread } from './InboxList'
 import { openItems, type DeskItem } from '@/entities/request'
+import { openMenu } from '@/test/inboxMenus'
+import { controls } from './controls/controls'
+import { filterTree } from './narrow/menus'
+
+beforeAll(() => Promise.all([controls.load(), filterTree.load()]))
 
 // The list of the inbox drawn on its own: the items, the viewer, the conditions and the state of the reads are what each test gives it, so that every line it decides by is read.
 
@@ -113,6 +118,9 @@ async function show(shown: Shown = {}) {
   return { ...seen, view, rerender: (next: Shown) => view.rerender(list(next, seen)) }
 }
 
+/** The button that folds a group: its heading, not the button of the same kind above the list. */
+const headOf = (name: string): HTMLElement | null => Array.from(document.querySelectorAll<HTMLElement>('.inbox-group-head button')).find((head) => head.textContent?.includes(name)) ?? null
+const head = (name: string): HTMLElement => headOf(name) as HTMLElement
 const cardTitles = (): Array<string | null | undefined> => screen.queryAllByRole('option').map((card) => card.querySelector('.inbox-title')?.textContent)
 const results = (): HTMLElement | null => document.querySelector('.inbox-results')
 const resultsText = (): string | null | undefined => results()?.textContent
@@ -128,7 +136,7 @@ describe('the groups of the list', () => {
     expect(cards.map((card) => card.getAttribute('aria-selected'))).toContain('true')
     expect(screen.getByRole('option', { selected: true })).toHaveTextContent(QUESTION)
     expect(screen.getAllByRole('option', { selected: false })).toHaveLength(2)
-    expect(screen.getByRole('button', { name: /Needs a reply/ })).toHaveTextContent('2')
+    expect(head('Needs a reply')).toHaveTextContent('2')
     expect(screen.getByRole('button', { name: /Waiting for another member’s reply/ })).toHaveTextContent('1')
   })
 
@@ -150,12 +158,12 @@ describe('the groups of the list', () => {
     const user = userEvent.setup()
     await show({ me: meOf([acme], [CHANGE]) })
     expect(screen.getByRole('button', { name: /Add member Carol/ })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Needs a signature/ }))
+    await user.click(head('Needs a signature'))
     expect(screen.queryByRole('button', { name: /Add member Carol/ })).toBeNull()
     expect(screen.getAllByRole('option')).toHaveLength(3)
-    await user.click(screen.getByRole('button', { name: /Needs a reply/ }))
+    await user.click(head('Needs a reply'))
     expect(screen.getAllByRole('option')).toHaveLength(1)
-    await user.click(screen.getByRole('button', { name: /Needs a signature/ }))
+    await user.click(head('Needs a signature'))
     expect(screen.getByRole('button', { name: /Add member Carol/ })).toBeInTheDocument()
   })
 
@@ -187,7 +195,7 @@ describe('the groups of the list', () => {
     const [first] = items.filter((item) => item.isMine)
     shown.rerender({ items: [first as DeskItem] })
     expect(shown.orders.at(-1)).toEqual([(first as DeskItem).key])
-    await user.click(screen.getByRole('button', { name: /Needs a reply/ }))
+    await user.click(head('Needs a reply'))
     expect(shown.orders.at(-1)).toEqual([])
   })
 
@@ -229,18 +237,18 @@ describe('what narrows the list', () => {
     expect(resultsText()).toBe('1 request matches.')
   })
 
-  it('says the number of the conditions in the name of the button that opens them', async () => {
-    const none = await show()
-    expect(screen.getByRole('button', { name: 'Search and narrow' })).toBeInTheDocument()
+  it('says how many match for the kind alone, though the kind has no chip', async () => {
+    await show({ me: meOf([acme], [CHANGE]), conditions: { kind: 'sign' } })
+    expect(resultsText()).toBe('1 of 3 requests match.')
+    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull()
+  })
+
+  it('says how many places and people hold in the name of the button that opens them, and nothing there of the words or the kind, which are in view', async () => {
+    const none = await show({ conditions: { query: 'database', kind: 'request' } })
+    expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveClass('is-on')
     none.view.unmount()
-    const worded = await show({ conditions: { query: 'database' } })
-    expect(screen.getByRole('button', { name: 'Search and narrow (1)' })).toBeInTheDocument()
-    worded.view.unmount()
-    const kind = await show({ conditions: { kind: 'request' } })
-    expect(screen.getByRole('button', { name: 'Search and narrow (1)' })).toBeInTheDocument()
-    kind.view.unmount()
-    await show({ conditions: { query: 'database', kind: 'request', places: ['acme'] } })
-    expect(screen.getByRole('button', { name: 'Search and narrow (3)' })).toBeInTheDocument()
+    await show({ conditions: { places: ['acme'], froms: [{ org: 'acme', team: 'app', name: 'Lead' }] } })
+    expect(screen.getByRole('button', { name: 'Filter (2)' })).toHaveClass('is-on')
   })
 })
 
@@ -409,13 +417,13 @@ describe('the groups that are there only when they hold something', () => {
   it('has no group of changes to sign when there is none, and none of the requests when none is the viewer’s', async () => {
     const items = itemsOf()
     const others = await show({ items: items.map((item) => ({ ...item, isMine: false })) })
-    expect(screen.queryByRole('button', { name: /Needs a signature/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Needs a reply/ })).toBeNull()
+    expect(headOf('Needs a signature')).toBeNull()
+    expect(headOf('Needs a reply')).toBeNull()
     expect(screen.getByRole('button', { name: /Waiting for another member’s reply/ })).toHaveTextContent('3')
     others.view.unmount()
     await show({ items: items.filter((item) => item.isMine) })
     expect(screen.queryByRole('button', { name: /Waiting for another member’s reply/ })).toBeNull()
-    expect(screen.getByRole('button', { name: /Needs a reply/ })).toHaveTextContent('2')
+    expect(head('Needs a reply')).toHaveTextContent('2')
   })
 
   it('says nothing is empty or unmatched while there is something to list', async () => {
@@ -438,33 +446,13 @@ describe('the recent decisions among the groups', () => {
   })
 })
 
-describe('the button that opens the conditions', () => {
-  it('opens them and closes them again, and is marked while they are open or while any narrows the list', async () => {
-    const user = userEvent.setup()
-    const open = await show()
-    const button = screen.getByRole('button', { name: 'Search and narrow' })
-    expect(button).toHaveAttribute('aria-expanded', 'false')
-    expect(button).not.toHaveClass('is-on')
-    await user.click(button)
-    expect(button).toHaveAttribute('aria-expanded', 'true')
-    expect(button).toHaveClass('is-on')
-    await user.click(button)
-    expect(button).toHaveAttribute('aria-expanded', 'false')
-    expect(button).not.toHaveClass('is-on')
-    open.view.unmount()
-    await show({ conditions: { query: 'database' } })
-    expect(screen.getByRole('button', { name: 'Search and narrow (1)' })).toHaveClass('is-on')
-  })
-
-  it('lists, among the people to narrow by, each one that raised a request once', async () => {
-    const user = userEvent.setup()
+describe('the menu of the filter in the list', () => {
+  it('has each one that raised a request once, the ones that wait for another member with them', async () => {
     const items = itemsOf()
     await show({ items })
-    await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
-    await user.click(screen.getByRole('button', { name: 'Filter' }))
-    const group = screen.getByRole('group', { name: 'Raised by' })
     const raisers = [...new Set(items.map((item) => item.drafter?.label ?? item.request.from))]
-    expect(within(group).getAllByRole('button').map((chip) => chip.textContent)).toEqual(raisers)
+    const names = openMenu('Filter').getAllByRole('checkbox').map((box) => box.closest('label')?.querySelector('.pick-name')?.textContent)
+    expect(names.filter((name) => name !== 'Kitchen').toSorted()).toEqual(raisers.toSorted())
   })
 
   it('does not say out of how many while the read failed', async () => {

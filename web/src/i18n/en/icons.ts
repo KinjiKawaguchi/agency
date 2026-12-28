@@ -51,6 +51,11 @@ export const icons = {
     mail: 'Email not set',
     'not-joined': 'Not joined',
     outside: 'Outside',
+    reply: 'Needs a reply',
+    sign: 'Needs a signature',
+    'stand-in': 'Answer for another',
+    handled: 'Handled',
+    newest: 'Newest first',
   },
   states: { working: 'Working', idle: 'Idle', away: 'Not running' },
 } as const

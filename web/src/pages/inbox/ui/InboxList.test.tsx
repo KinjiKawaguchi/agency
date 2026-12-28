@@ -1,11 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { openMenu } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { withRequestFor } from '@/test/views'
 import { warmInbox } from '@/test/warmPages'
+import { filterTree, sortChoice } from './narrow/menus'
 
-beforeAll(() => warmInbox())
+beforeAll(() => Promise.all([warmInbox(), filterTree.load(), sortChoice.load()]))
 
 const PROPOSAL = 'Add a second frontend agent'
 const QUESTION = 'Which database should the app use in production?'
@@ -13,10 +15,9 @@ const PENDING = 'Drop support for the old export format?'
 
 const cards = () => screen.queryAllByRole('option').filter((one) => one.tagName === 'BUTTON')
 const cardTitles = () => cards().map((card) => card.querySelector('.inbox-title')?.textContent)
-/** The search box that takes words, opened from the list's heading: the one of the placeholder shape, which is disabled, is gone once the cards are there. */
+/** The search box that takes words: the one of the placeholder shape, which is disabled, is gone once the cards are there. */
 const ready = async () => {
   await waitFor(() => expect(cards().length).toBeGreaterThan(0))
-  await userEvent.click(screen.getByRole('button', { name: 'Search and narrow' }))
   return screen.getByRole('searchbox', { name: 'Search requests' })
 }
 
@@ -72,7 +73,7 @@ describe('the inbox, narrowed by words', () => {
     await user.clear(screen.getByRole('searchbox', { name: 'Search requests' }))
     await waitFor(() => expect(kept()).toHaveLength(all))
     // The log does not say which kind a request was: a kind asked for leaves the decisions that went through out.
-    await user.click(screen.getByRole('button', { name: 'Needs a reply' }))
+    await user.click(within(screen.getByRole('group', { name: 'Kind' })).getByRole('button', { name: 'Needs a reply' }))
     expect(kept().length).toBeLessThan(all)
     for (const row of kept()) expect(row).toHaveTextContent('Could not be sent')
   })
@@ -103,9 +104,8 @@ describe('the inbox, narrowed by the filters', () => {
     renderApp({ path: '/desk', moreOrgs: true })
     await ready()
     await waitFor(() => expect(cardTitles().length).toBeGreaterThan(3))
-    await user.click(screen.getByRole('button', { name: 'Filter' }))
-    await user.click(screen.getByRole('button', { name: 'Notebook' }))
-    // The filter is an icon: darker while a condition holds, and it says how many in its name, since a colour is not read.
+    await user.click(openMenu('Filter').getByRole('checkbox', { name: 'Notebook' }))
+    // The filter is an icon: it has a dot while a condition holds, and it says how many in its name, since a dot is not read.
     const narrowed = screen.getByRole('button', { name: 'Filter (1)' })
     expect(narrowed).toHaveClass('is-on')
     expect(narrowed).toHaveAttribute('title', 'Filter (1)')
@@ -119,7 +119,7 @@ describe('the inbox, narrowed by the filters', () => {
     expect(screen.queryByRole('button', { name: /^Filter \(/ })).not.toBeInTheDocument()
     expect(cardTitles().length).toBeGreaterThan(1)
     // An org as a whole takes every team of it.
-    await user.click(screen.getByRole('button', { name: 'Lab (all)' }))
+    await user.click(openMenu('Filter').getByRole('checkbox', { name: 'Lab' }))
     expect(cardTitles()).toContain('Publish the notebook under the lab’s name?')
     expect(cardTitles()).not.toContain(PROPOSAL)
   })
@@ -128,11 +128,10 @@ describe('the inbox, narrowed by the filters', () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk' })
     await ready()
-    await user.click(screen.getByRole('button', { name: 'Filter' }))
-    const group = screen.getByRole('group', { name: 'Raised by' })
-    await user.click(within(group).getByRole('button', { name: 'Lead' }))
+    const tree = openMenu('Filter')
+    await user.click(tree.getByRole('checkbox', { name: 'Lead' }))
     expect(cardTitles()).toEqual([PROPOSAL])
-    await user.click(within(group).getByRole('button', { name: 'Backend' }))
+    await user.click(tree.getByRole('checkbox', { name: 'Backend' }))
     expect(screen.getByRole('button', { name: 'Filter (2)' })).toHaveClass('is-on')
     expect(cardTitles().toSorted()).toEqual([PROPOSAL, QUESTION].toSorted())
     await user.type(screen.getByRole('searchbox', { name: 'Search requests' }), 'database')
@@ -146,10 +145,14 @@ describe('the inbox, narrowed by the filters', () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk' })
     await ready()
-    await user.click(screen.getByRole('button', { name: 'Filter' }))
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Order' }), 'Most participants waiting first')
-    expect(screen.getByRole('button', { name: 'Remove Most participants waiting first' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Filter (1)' })).toHaveClass('is-on')
+    const orders = openMenu('Sort')
+    expect(orders.getAllByRole('radio').map((one) => one.closest('label')?.textContent)).toEqual(['Newest post first', 'Most participants waiting first'])
+    expect(screen.getByRole('button', { name: 'Sort' })).not.toHaveClass('is-on')
+    await user.click(orders.getByRole('radio', { name: 'Most participants waiting first' }))
+    // The button says the order, and no chip does: the order takes nothing out of the list.
+    expect(screen.getByRole('button', { name: 'Sort: Most participants waiting first' })).toHaveClass('is-on')
+    expect(screen.queryByRole('group', { name: 'Conditions applied' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveClass('is-on')
   })
 })
 

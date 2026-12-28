@@ -386,7 +386,7 @@ describe('the group of the recent decisions', () => {
 describe('the decisions the conditions of the inbox leave in', () => {
   const NARROWINGS: ReadonlyArray<readonly [string, Partial<Conditions>]> = [
     ['a kind of request', { kind: 'request' }],
-    ['a person who raised requests', { froms: ['Bob'] }],
+    ['a person who raised requests, whom the log does not say', { froms: [{ org: 'acme', team: 'app', name: 'Bob' }] }],
     ['a place that is another team', { places: ['acme/site'] }],
     ['words that are in no row', { query: 'zebra' }],
   ]
@@ -403,6 +403,11 @@ describe('the decisions the conditions of the inbox leave in', () => {
     ['several places', ['acme/site', 'acme/app']],
   ])('keeps the decisions of a team that is in the places: %s', async (_name, places) => {
     await show({ log: [logged('a')], kept: [kept('w')], conditions: { places } })
+    expect(titles()).toEqual(['Kept w', 'Title a'])
+  })
+
+  it('keeps the decisions of a team that is chosen beside a person of another', async () => {
+    await show({ log: [logged('a'), logged('b', { team: 'site' })], kept: [kept('w')], conditions: { places: ['acme/app'], froms: [{ org: 'acme', team: 'site', name: 'Bob' }] } })
     expect(titles()).toEqual(['Kept w', 'Title a'])
   })
 

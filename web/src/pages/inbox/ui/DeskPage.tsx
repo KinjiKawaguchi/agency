@@ -101,8 +101,11 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   const isPhone = useMediaQuery(PHONE)
   const pick = useCallback((key: string) => onSelect(key, { isStep: isPhone }), [onSelect, isPhone])
   // Stryker disable ArrayDeclaration: the list tells its order as soon as it has drawn, before a key can be pressed
-  // stand-in-ok(device): the order the list shows the requests in, kept by the page until the list says it; none is a list that has not drawn yet
-  const [order, setOrder] = useState<readonly string[]>([])
+  // The order the list shows the requests in; none is a list that has not drawn yet. Only a key pressed reads it, so it is held without a second draw of the page.
+  const order = useRef<readonly string[]>([])
+  const setOrder = useCallback((keys: readonly string[]) => {
+    order.current = keys
+  }, [])
   // Stryker restore ArrayDeclaration
 
   const items = useMemo(() => openItems(teams), [teams])
@@ -199,7 +202,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     onMove: (step) => {
       // The list screen of a phone has no request open, though `selectedKey` falls back to the first.
       // Stryker disable next-line ConditionalExpression,EqualityOperator,ArrowFunction: the list tells its order as soon as it has drawn, so the items' own order stands in only for a key pressed before that
-      const next = stepKey(order.length > 0 ? order : items.map((item) => item.key), isListScreen ? undefined : selectedKey, step)
+      const next = stepKey(order.current.length > 0 ? order.current : items.map((item) => item.key), isListScreen ? undefined : selectedKey, step)
       if (next !== undefined) onSelect(next)
     },
     onPick: (position) => {
