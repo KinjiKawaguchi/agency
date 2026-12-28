@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { I18nProvider } from '@/i18n'
 import { fetchPageIcons } from '@/icons/pageIcons'
 import { lazyPage } from './lazyPage'
@@ -26,22 +25,17 @@ describe('a page and the drawings of its icons', () => {
   })
   afterEach(() => vi.restoreAllMocks())
 
-  it('is a skeleton until both are here', async () => {
-    let arrive: () => void = () => undefined
-    vi.mocked(fetchPageIcons).mockReturnValue(new Promise((resolve) => (arrive = resolve)))
+  it('asks for the drawings and is drawn while they are still on their way', async () => {
+    vi.mocked(fetchPageIcons).mockReturnValue(new Promise(() => undefined))
     draw()
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(screen.getByText('Loading…')).toBeInTheDocument()
-    expect(screen.queryByText('Hello')).not.toBeInTheDocument()
-    arrive()
     expect(await screen.findByText('Hello')).toBeInTheDocument()
+    expect(fetchPageIcons).toHaveBeenCalledTimes(1)
   })
 
-  it('says that it could not be loaded where the drawings did not come, and asks for them again', async () => {
-    vi.mocked(fetchPageIcons).mockRejectedValueOnce(new Error('gone')).mockResolvedValue(undefined)
+  it('is drawn where the drawings do not come, and nothing says that it was not loaded', async () => {
+    vi.mocked(fetchPageIcons).mockRejectedValue(new Error('gone'))
     draw()
-    await userEvent.click(await screen.findByRole('button', { name: 'Load again' }))
     expect(await screen.findByText('Hello')).toBeInTheDocument()
-    expect(fetchPageIcons).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

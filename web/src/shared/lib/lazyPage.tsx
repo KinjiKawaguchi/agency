@@ -81,7 +81,7 @@ function arrivalOfPage() {
  * A page that is fetched when it is first opened, not with every page: the script of a page nobody has opened is not downloaded,
  * parsed, or run. While it comes, `Waiting` stands in its place (a skeleton, as any region that is waiting on something). Both take the
  * props of the page. A page that cannot be fetched says so (`LoadFailed`), and a try again fetches it through a new lazy
- * component, since `React.lazy` keeps the failure it had. The drawings of the pages' icons are a file of their own (icons/pageIcons.ts), and a page waits for it as for its own.
+ * component, since `React.lazy` keeps the failure it had. The drawings of the pages' icons are a file of their own (icons/pageIcons.ts), which a page asks for and does not wait for.
  *
  * It is drawn again by itself when the page has come (`arrival`): React alone holds what replaces a skeleton back until the skeleton has stood for 300 ms.
  */
@@ -89,12 +89,11 @@ export function lazyPage<Page extends ComponentType<any>>(load: () => Promise<{ 
   const arrival = arrivalOfPage()
   const fetchPage = () =>
     lazy(() => {
-      const page = Promise.all([load(), fetchPageIcons()]).then(
-        ([module]) => module,
-        (reason: unknown) => {
-          throw new PageLoadError(reason)
-        },
-      )
+      // Asked for again where an earlier request failed, and not waited for: a page stands without its icons rather than not at all.
+      void fetchPageIcons().catch(() => undefined)
+      const page = load().catch((reason: unknown) => {
+        throw new PageLoadError(reason)
+      })
       // Told after `lazy` has taken the page: `lazy` listens to this promise as soon as it is returned, and what listens later is called later.
       queueMicrotask(() => void page.then(arrival.tell, () => undefined))
       return page
