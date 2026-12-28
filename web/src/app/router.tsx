@@ -19,6 +19,7 @@ import { AccountFace } from './AccountEntry'
 import { approvalsToSay, EntryCountsProvider, useCountsOfEntries } from './EntryCounts'
 import { MainNav, PHONE } from './MainNav'
 import { NodeNoticeLine } from './NodeNoticeLine'
+import { PageFailed } from './PageFailed'
 import { ShellTop } from './ShellTop'
 import { lazyPage } from '../shared/lib/lazyPage'
 import { useMenuFold } from './useMenuFold'
@@ -187,7 +188,7 @@ const claimContinueRoute = createRoute({ getParentRoute: () => rootRoute, path: 
 const routeTree = rootRoute.addChildren([indexRoute, claimRoute, claimContinueRoute, deskRoute, settingsRoute, orgRoute, talkRoute.addChildren([talkIndexRoute, conversationRoute]), devicesRoute, latencyRoute])
 
 export function createAppRouter(history?: RouterHistory) {
-  return createRouter({ routeTree, ...(history === undefined ? {} : { history }) })
+  return createRouter({ routeTree, defaultErrorComponent: PageFailed, ...(history === undefined ? {} : { history }) })
 }
 
 declare module '@tanstack/react-router' {
