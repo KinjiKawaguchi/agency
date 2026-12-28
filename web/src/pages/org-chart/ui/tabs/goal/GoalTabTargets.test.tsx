@@ -562,6 +562,28 @@ describe('the KPI choice, from the definition', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   })
 
+  it('starts no unit this way while the node could not say what rules it keeps to (#5743)', async () => {
+    open({ unset: true, panels: 'unreadable' })
+    expect(await screen.findByRole('heading', { name: 'This unit has no targets yet' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Add a target' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Set a target' })).toBeNull()
+  })
+
+  it('keeps an open dialog and what is typed in it when the unit turns out to keep to no rules, and starts it that way once closed (#5743)', async () => {
+    let answer: () => void = () => undefined
+    const panelsRead = new Promise<void>((resolve) => { answer = resolve })
+    open({ unset: true, panels: panelsRead })
+    const { user, dialog } = await adding('Satisfaction')
+    await user.type(dialog.getByLabelText('Target'), '4.5')
+    expect(screen.queryByRole('heading', { name: 'This unit has no targets yet' })).toBeNull()
+    await act(async () => { answer() })
+    // The words of a tab with no target come with the answer, so the tab has heard it.
+    expect(await screen.findByRole('heading', { name: 'This unit has no targets yet' })).toBeInTheDocument()
+    expect(dialog.getByLabelText('Target')).toHaveValue('4.5')
+    await user.click(dialog.getByRole('button', { name: 'Close' }))
+    expect(await screen.findByRole('heading', { name: 'Set a target' })).toBeInTheDocument()
+  })
+
   it('keeps the words of a tab with no target where there is no number to set one for (#5743)', async () => {
     open({ unset: true, kpis: 'none' })
     expect(await screen.findByRole('heading', { name: 'This unit has no targets yet' }, { timeout: 5000 })).toBeInTheDocument()

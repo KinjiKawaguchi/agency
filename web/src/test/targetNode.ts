@@ -40,6 +40,8 @@ export interface TargetNodeOptions {
   unset?: boolean
   /** The node lists `kpiSources`: one of the sample's KPIs takes its numbers from a plugin. With `unnamed`, the node serves no plugin list to name it by. */
   linked?: boolean | 'unnamed'
+  /** The node serves plugins, and the read of a unit's fails, or is not answered until this is. */
+  panels?: 'unreadable' | Promise<void>
 }
 
 export interface Write {
@@ -71,7 +73,7 @@ const TARGETS_PATH = /^\/api\/orgs\/([^/]+)\/units\/([^/]+)\/targets(\/clear)?$/
  * routes, so a test of the screen has its own.
  */
 export function createTargetNode(options: TargetNodeOptions = {}): TargetNode {
-  const node = createTestNode({ chart: 'goals', now: new Date('2026-11-24T12:00:00Z'), ...(options.linked === undefined || options.linked === false ? {} : { kpiSources: true, ...(options.linked === 'unnamed' ? {} : { plugins: 'sample' as const }) }), ...(options.guest === true ? { guest: { member: 'bob', label: 'Bob' } } : {}) })
+  const node = createTestNode({ chart: 'goals', now: new Date('2026-11-24T12:00:00Z'), ...(options.linked === undefined || options.linked === false ? {} : { kpiSources: true, ...(options.linked === 'unnamed' ? {} : { plugins: 'sample' as const }) }), ...(options.guest === true ? { guest: { member: 'bob', label: 'Bob' } } : {}), ...(options.panels === undefined ? {} : { plugins: 'sample' as const, ...(options.panels === 'unreadable' ? { unitPluginsFailWith: 500 } : {}) }) })
   const writes: Write[] = []
   const reads = { me: 0, chart: 0, definition: 0, about: 0 }
   let held: readonly RootChangeRef[] = options.held ?? []
@@ -108,6 +110,7 @@ export function createTargetNode(options: TargetNodeOptions = {}): TargetNode {
     const matched = TARGETS_PATH.exec(url.pathname)
     if (request.method === 'POST' && matched !== null) return asked(request, url, matched)
     if (request.method !== 'GET') return node.handle(request)
+    if (url.pathname === '/api/orgs/acme/units/app/plugins' && typeof options.panels === 'object') await options.panels
     if (url.pathname === '/api/about') {
       reads.about += 1
       const about = await json<{ capabilities: string[] }>(request)

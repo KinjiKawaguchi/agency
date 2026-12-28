@@ -89,15 +89,19 @@ export default function GoalTab(props: TabProps) {
     rules.length === 0 ? null : <RulesToKeep key="rules" rules={rules} units={chart.units} hasTargets={goals.length > 0} />,
     <Suspense key="plugins" fallback={null}><PluginsPart org={org} unit={unit} units={chart.units} /></Suspense>,
   ]
-  // A unit with nothing to show of targets, but numbers to set one for, begins with the way to the first one. The rules are waited for: a unit that keeps to them has no such start.
-  const isStart = goals.length === 0 && rules.length === 0 && plugins.status !== 'loading' && changes.choices.length > 0
+  // The unit whose dialog of a new target is open. While it is, the tab does not turn into the start below, which would take the dialog and what is typed in it away.
+  const [addingTo, setAddingTo] = useState<string>()
+  // A unit with nothing to show of targets, but numbers to set one for, begins with the way to the first one. A unit that keeps to rules has no such start, so the node has to
+  // have said that there are none: not while the plugins are read, and not when they could not be.
+  const isRuleless = (plugins.status === 'available' && rules.length === 0) || plugins.status === 'none'
+  const isStart = goals.length === 0 && isRuleless && changes.choices.length > 0 && addingTo !== unit
   const targets = [
     isStart ? (
       <Suspense key="targets" fallback={<Loading><Skeleton /></Loading>}>
         <GoalStart key={unit} org={org} unit={unit} kpis={changes.choices} numbers={numbers} onComplete={changes.completed} />
       </Suspense>
     ) : isKeptByRules && changes.choices.length === 0 ? null : (
-      <Part key="targets" title={t.unitGoal.title} icon="target" end={changes.choices.length === 0 ? null : <AddGoal key={unit} org={org} unit={unit} kpis={changes.choices} numbers={numbers} onComplete={changes.completed} />}>
+      <Part key="targets" title={t.unitGoal.title} icon="target" end={changes.choices.length === 0 ? null : <AddGoal key={unit} org={org} unit={unit} kpis={changes.choices} numbers={numbers} onComplete={changes.completed} isOpen={addingTo === unit} onOpen={() => setAddingTo(unit)} onClose={() => setAddingTo(undefined)} />}>
         {isKeptByRules ? null : <p className="muted unit-goal-scope">{t.unitGoal.scope}</p>}
         {goals.length === 0 && rules.length === 0 && plugins.status !== 'loading' ? <NoTargets /> : null}
         {goals.length === 0 ? null : <Goals org={org} goals={goals} numbers={numbers} editOf={editOf} />}

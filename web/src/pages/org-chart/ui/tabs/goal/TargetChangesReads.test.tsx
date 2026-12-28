@@ -174,7 +174,9 @@ describe('a unit the chart does not list', () => {
     await waitFor(() => expect(target.reads.about).toBeGreaterThan(0))
     await waitFor(() => expect(target.reads.me).toBeGreaterThan(0))
     await quiet()
-    expect(screen.queryByRole('button', { name: /^(Set a target|Edit)$/ })).toBeNull()
+    // Neither the button of a new target, nor the start of a unit with none, nor the button of a signed one.
+    expect(screen.queryByRole('button', { name: /^(Add a target|Edit)$/ })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Set a target' })).toBeNull()
   })
 })
 
