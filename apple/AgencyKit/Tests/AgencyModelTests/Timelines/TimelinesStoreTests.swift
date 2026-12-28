@@ -159,9 +159,9 @@ struct TimelinesStoreTests {
         #expect(store.reading(of: app) == .complete(answer(agents: ["builder", "reviewer"])))
     }
 
-    @Test("an answer does not stay once the node refuses to show it (403)")
-    func refusedAfterAnswer() async {
-        source.queue(.success(answer()), .failure(NodeError.http(status: 403, message: "no")))
+    @Test("an answer does not stay once the node refuses to show it", arguments: [403, 404])
+    func refusedAfterAnswer(status: Int) async {
+        source.queue(.success(answer()), .failure(NodeError.http(status: status, message: "no")))
         let store = TimelinesStore(source: source)
         await store.refresh(app)
         await store.refresh(app)
