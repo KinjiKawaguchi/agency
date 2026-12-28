@@ -8,14 +8,14 @@ use super::{is_of, names_unit};
 use crate::delivery::Period;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
-use crate::outcomes::record_new;
+use crate::outcomes::record_linked;
 use agency_proto::observation::ObservationInput;
 use agency_proto::org::OrgDefinition;
 use agency_proto::plugin::{
     KpiSource, KpiSourceInput, KpiSourceList, OutputSpec, PluginAttachment, PluginNumber,
     ReadAnswer,
 };
-use agency_proto::{Date, Id};
+use agency_proto::{Date, Id, Timestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -55,6 +55,13 @@ impl KeptSource {
 }
 
 impl KpiSources {
+    /// The link of the KPI, none when it has none.
+    pub(crate) fn link_of(&self, org: &Id, kpi: &Id) -> Option<&KeptSource> {
+        self.sources
+            .iter()
+            .find(|one| &one.org == org && &one.kpi == kpi)
+    }
+
     fn without_kpi(self, org: &Id, kpi: &Id) -> Self {
         self.keeping(|one| &one.org != org || &one.kpi != kpi)
     }
@@ -172,7 +179,9 @@ async fn save_link(
         plugin: input.plugin,
         output: input.output,
     };
-    let rest = node.store().kpi_sources()?.without_kpi(org, kpi);
+    let current = node.store().kpi_sources()?;
+    keep_starts(node, current.link_of(org, kpi), Some(&made))?;
+    let rest = current.without_kpi(org, kpi);
     let sources = rest.sources.into_iter().chain([made.clone()]).collect();
     node.store().save_kpi_sources(&KpiSources { sources })?;
     Ok((attachment, made))
@@ -194,8 +203,22 @@ pub async fn link(node: &Node, org: &Id, kpi: &Id, input: KpiSourceInput) -> Res
 pub async fn unlink(node: &Node, org: &Id, kpi: &Id) -> Result<()> {
     definition(node, org)?;
     let _guard = node.write_lock().lock().await;
-    let rest = node.store().kpi_sources()?.without_kpi(org, kpi);
-    node.store().save_kpi_sources(&rest)
+    let current = node.store().kpi_sources()?;
+    keep_starts(node, current.link_of(org, kpi), None)?;
+    node.store()
+        .save_kpi_sources(&current.without_kpi(org, kpi))
+}
+
+/// Keeps since when the KPI's numbers are whose, before the link itself is written (`kpi_starts`).
+fn keep_starts(node: &Node, before: Option<&KeptSource>, after: Option<&KeptSource>) -> Result<()> {
+    let now =
+        Timestamp::parse(&node.now_text()).map_err(|error| Error::internal(error.to_string()))?;
+    let kept = node.store().kpi_link_starts()?;
+    let next = kept.clone().relinked(before, after, &now);
+    if next == kept {
+        return Ok(());
+    }
+    node.store().save_kpi_link_starts(&next)
 }
 
 /// Takes away the links to a plugin that is detached from a unit. The caller holds the node's write lock.
@@ -204,6 +227,13 @@ pub(super) fn forget(node: &Node, org: &Id, unit: &Id, plugin: &Id) -> Result<()
     let rest = kept.clone().keeping(|one| !one.is_from(org, unit, plugin));
     if rest == kept {
         return Ok(());
+    }
+    let gone = kept
+        .sources
+        .iter()
+        .filter(|one| one.is_from(org, unit, plugin));
+    for link in gone {
+        keep_starts(node, Some(link), None)?;
     }
     node.store().save_kpi_sources(&rest)
 }
@@ -259,7 +289,7 @@ pub(super) async fn enter(
             continue;
         }
         for number in finished_days(earlier, &latest.numbers, &source.output, &today).values() {
-            // Spares a call for a day already numbered; `record_new` is what never writes over a number.
+            // Spares a call for a day already numbered; `record_linked` is what never writes over a number.
             if entered.contains(&(source.kpi.clone(), number.date.clone())) {
                 continue;
             }
@@ -273,7 +303,7 @@ pub(super) async fn enter(
                 note: None,
                 connector: Some(source.plugin.as_str().to_owned()),
             };
-            match record_new(node, org, input).await {
+            match record_linked(node, org, input, &source).await {
                 Ok(_) => {}
                 // A value or a day the node does not take is left out, and the others are entered.
                 Err(error) if error.kind == ErrorKind::BadRequest => {}
