@@ -13,10 +13,10 @@ export const chartEdit: Messages['chartEdit'] = {
   takenTeam: '同じ名前のチームがあります', takenMember: '同じ名前のメンバーがいます',
   invalid: '表示できる文字で、1行80文字以内で入力してください。', failed: '下書きに反映できませんでした。名前と所属先を確認してください。',
   unavailable: 'ノードから編集に必要な組織の情報を取得できませんでした。', again: 'もう一度試す',
-  changed: '変更', moved: '移動', added: '追加', count: (n) => `変更 ${n}件`,
-  check: '確認', hardware: '承認には、ハードウェアで保管する鍵が必要な場合があります。',
+  changed: '変更あり', moved: '移動', added: '追加', count: (n) => `変更 ${n}件`,
+  check: '確認する', hardware: '承認には、ハードウェアで保管する鍵が必要な場合があります。',
   discardTitle: '変更を破棄しますか？', discard: '破棄する', keep: '編集を続ける',
   unsaved: '変更はこのブラウザにだけ残っています。ここを離れると失われます。',
-  stale: '組織が変わりました。編集を終えて、新しい内容からやり直してください。',
+  stale: '組織が変わりました。変更がある場合は「確認する」から下書きを作り直せます。',
   conflict: (what) => `先に次の変更を取り消してください。${what}`,
 }
