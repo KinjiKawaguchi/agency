@@ -31,7 +31,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(panel.getByText('Work laptop (pairing code dbc2-9825-1c51) can never sign again.')).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/remove-device-${theme}-${viewport.name}.png`, animations: 'disabled' })
-      await panel.getByRole('button', { name: 'Remove this device' }).click()
+      await panel.getByRole('button', { name: 'Remove' }).click()
       await expect(page.getByText('Work laptop is removed. It can never sign again.')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Remove Work laptop' })).toHaveCount(0)
       const listed = (await (await request.get('/api/devices')).json()) as { orgs: Array<{ devices: Array<{ label: string }> }> }
