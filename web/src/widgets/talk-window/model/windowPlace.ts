@@ -1,20 +1,20 @@
 import type { Position, Size } from './windowState'
 
 /** The window's size on a screen wide enough to float it, before it is made bigger or smaller, and the room it keeps from the edges and from what is reserved at the bottom. */
-export const WINDOW_WIDTH = 340
-export const WINDOW_HEIGHT = 430
+export const WINDOW_WIDTH = 372
+export const WINDOW_HEIGHT = 540
 export const EDGE = 16
 /** The room kept over a bar that sticks to the foot of the page. */
 export const OVER_BAR = 12
-/** The least height the window is drawn at, however little room there is; also the least it can be made by its edges. */
-export const LEAST_HEIGHT = 220
+/** The least height the window can be made by its edges, as long as it fits above the bar. */
+export const LEAST_HEIGHT = 320
 /** The narrowest and the widest the window can be made by its edges (the screen may draw it narrower still). */
-export const LEAST_WIDTH = 280
+export const LEAST_WIDTH = 300
 export const MOST_WIDTH = 720
 /** How far one press of an arrow key on an edge moves it. */
 export const KEY_STEP = 16
 /** How near the right edge of the screen the pointer that holds the window has to be to dock it there when it is let go. */
-export const DOCK_ZONE = 32
+export const DOCK_ZONE = 28
 
 export interface Viewport {
   width: number
@@ -52,7 +52,7 @@ export function placed(position: Position | null, size: Size | null, viewport: V
   const wanted = position ?? { right: EDGE, bottom: EDGE }
   const made = size ?? { width: WINDOW_WIDTH, height: WINDOW_HEIGHT }
   const width = Math.min(between(made.width, LEAST_WIDTH, MOST_WIDTH), Math.max(0, viewport.width - 2 * EDGE))
-  const height = Math.max(Math.min(LEAST_HEIGHT, viewport.height), Math.min(Math.max(made.height, LEAST_HEIGHT), mostHeight(viewport, reserved)))
+  const height = Math.min(Math.max(made.height, LEAST_HEIGHT), Math.max(HEAD_HEIGHT, mostHeight(viewport, reserved)))
   return {
     width,
     height,

@@ -1,16 +1,18 @@
-import { useId } from 'react'
+import { createContext, useContext, useId } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { ShownAgent } from '@/api/conversationAnswers'
 import { agentNamed, Way, WhoCard, WhoFace } from '@/entities/participant'
 import { useI18n } from '@/i18n'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { since } from '../model/since'
-import type { Place } from '../model/place'
+import { agentKey, type Place } from '../model/place'
 import './conversationList.css'
 import '@/i18n/areas/talk'
 
 /** What choosing an agent of the list does, when it is not opening its page: the talk window takes the conversation in itself. */
 export type OnChoose = (agent: ShownAgent) => void
+
+export const OpenAgent = createContext<string | undefined>(undefined)
 
 interface Props {
   agent: ShownAgent
@@ -77,6 +79,7 @@ const stateOf = (agent: ShownAgent) => (agent.state === 'unknown' ? undefined : 
 export function AgentRow({ agent, orgLabel, place, onChoose }: Props) {
   const { t } = useI18n()
   const markId = useId()
+  const open = useContext(OpenAgent)
   const { unread } = agent
   const entry = agent.last ?? agent.hit
   const state = stateOf(agent)
@@ -94,7 +97,7 @@ export function AgentRow({ agent, orgLabel, place, onChoose }: Props) {
           {inner}
         </Link>
       ) : (
-        <PlainButton {...named} look="bare" onClick={() => onChoose(agent)}>
+        <PlainButton {...named} aria-current={open === agentKey(agent) ? 'page' : undefined} look="bare" onClick={() => onChoose(agent)}>
           {inner}
         </PlainButton>
       )}
