@@ -1,7 +1,7 @@
 //! Each change's fields: what was done, what it is about, and its id, name and member, beside the sentence.
 use crate::change_words::every_change_with_fields;
 use agency_proto::agent_settings::RunsOn;
-use agency_proto::history::{ChangeKind, ChangeSubject, HistoryChange};
+use agency_proto::history::{ChangeKind, ChangeOutcome, ChangeSubject, HistoryChange, RootStep};
 use agency_proto::org::{Device, Person, Role, Root};
 use agency_proto::org_nodes::OrgNode;
 use agency_proto::org_units::{Agent, OrgUnit};
@@ -93,11 +93,15 @@ fn members_their_devices_their_claims_and_seats_are_named_with_what_was_done() {
             .with_id(device)
             .with_name(name)
             .with_member(id("bob"))
+            .with_place("Bob")
     };
     assert_eq!(
         fields(&before, &after),
         [
-            said("make bob an answerer", bob(Changed)),
+            said(
+                "make bob an answerer",
+                bob(Changed).with_outcome(ChangeOutcome::Role(Role::Answerer))
+            ),
             said(
                 format!("change device {laptop} of bob"),
                 of_bob(Changed, &laptop, "Desk")
@@ -131,6 +135,7 @@ fn a_removed_member_and_device_are_named_as_the_version_before_named_them() {
                 .with_id(&laptop)
                 .with_name("Laptop")
                 .with_member(id("bob"))
+                .with_place("Bob")
         )]
     );
     let without_bob = next(&before, |body| {
@@ -226,7 +231,7 @@ fn a_new_root_names_who_it_is_and_a_revoked_key_is_a_removal() {
     assert_fields_of(
         &all,
         "move the root to a new key",
-        one(Changed, About::Root),
+        one(Changed, About::Root).with_outcome(ChangeOutcome::Root(RootStep::NewKey)),
     );
     assert_fields_of(
         &all,
@@ -241,35 +246,21 @@ fn a_new_root_names_who_it_is_and_a_revoked_key_is_a_removal() {
 #[test]
 fn the_org_its_units_and_their_budgets() {
     let before = before();
+    let set_amount = |body: &mut OrgDefinition, usd| {
+        let app = body
+            .units_mut()
+            .iter_mut()
+            .find(|unit| unit.id == id("app"))
+            .unwrap();
+        app.weekly_budget_usd = usd;
+    };
     let set = next(&before, |body| {
         body.label = "Acme Inc".into();
         body.units_mut().push(OrgUnit::new(id("ops"), "Ops"));
-        for unit in body
-            .units_mut()
-            .iter_mut()
-            .filter(|one| one.id == id("app"))
-        {
-            unit.weekly_budget_usd = Some(50);
-        }
+        set_amount(body, Some(50));
     });
-    let again = next(&set, |body| {
-        for unit in body
-            .units_mut()
-            .iter_mut()
-            .filter(|one| one.id == id("app"))
-        {
-            unit.weekly_budget_usd = Some(60);
-        }
-    });
-    let cleared = next(&again, |body| {
-        for unit in body
-            .units_mut()
-            .iter_mut()
-            .filter(|one| one.id == id("app"))
-        {
-            unit.weekly_budget_usd = None;
-        }
-    });
+    let again = next(&set, |body| set_amount(body, Some(60)));
+    let cleared = next(&again, |body| set_amount(body, None));
     let budget = |kind| {
         one(kind, About::WeeklyBudget)
             .with_id("app")
@@ -288,12 +279,12 @@ fn the_org_its_units_and_their_budgets() {
     assert_fields_of(
         &all,
         "set a weekly budget of 50 USD for unit app",
-        budget(Added),
+        budget(Added).with_outcome(ChangeOutcome::WeeklyBudgetUsd(50)),
     );
     assert_fields_of(
         &fields(&set, &again),
         "set a weekly budget of 60 USD for unit app",
-        budget(Changed),
+        budget(Changed).with_outcome(ChangeOutcome::WeeklyBudgetUsd(60)),
     );
     assert_fields_of(
         &fields(&again, &cleared),

@@ -47,6 +47,40 @@ describe('the first entry that a node keeps', () => {
   })
 })
 
+describe('a team that went to another node', () => {
+  const move = (id: string, node: string): HistoryChange => ({ kind: 'changed', about: 'team', id, name: id, became: { node } })
+  const linesFor = (...changeDetails: HistoryChange[]) => changesOf(kept(2, { changes: changeDetails.map((_one, index) => `sentence ${index + 1}`), changeDetails })).map((line) => line.said)
+
+  it('is one line of the two that the node has for it', () => {
+    expect(linesFor(move('web', 'Lab'), move('app', 'Lab'), move('web', 'Lab'))).toEqual(['sentence 1', 'sentence 2'])
+  })
+
+  it('can be found by either of the two sentences and appears once when both match', () => {
+    const team = move('web', 'Lab')
+    const entry = kept(2, { changes: ['change team web', 'move team web to the node https://lab.example'], changeDetails: [team, team] })
+    for (const words of ['change', 'lab.example', 'team']) expect(fittingOf(entry, looking(words), own)).toHaveLength(1)
+  })
+
+  it('never combines unknown changes, other kinds, or moves without the team or destination', () => {
+    const team = move('web', 'Lab')
+    const changes: HistoryChange[] = [
+      { ...team, about: 'member' }, { ...team, about: 'futureSubject' as HistoryChange['about'] },
+      { ...team, kind: 'added' }, { ...team, kind: 'removed' },
+      { kind: 'changed', about: 'team', became: { node: 'Lab' } }, move('', 'Lab'), move('web', ''),
+    ]
+    for (const change of changes) {
+      expect(linesFor(change, change)).toHaveLength(2)
+      expect(linesFor(change, team, change)).toHaveLength(3)
+    }
+  })
+
+  it('is no reason to leave out a line that says something else', () => {
+    const plain: HistoryChange = { kind: 'changed', about: 'team', id: 'web', name: 'web' }
+    expect(linesFor(plain, move('web', 'Lab'), plain, move('web', 'Other'), { ...plain, became: { unit: 'Lab' } })).toHaveLength(5)
+    expect(changesOf(kept(2, { changes: ['same', 'same'] }))).toHaveLength(2)
+  })
+})
+
 describe('who signed', () => {
   it('is said only of a valid signature', () => {
     expect(signerOf(kept(1, { signature: 'valid', signedBy: 'root key a' }))).toEqual({ key: 'root', name: undefined, said: 'root key a' })

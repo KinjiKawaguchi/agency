@@ -1,6 +1,7 @@
 //! Members, in words: a new member, a new key or role, devices, and the ids a member takes (`formerly`).
+use super::places::{moved_to, put_in};
 use super::{added, change, changed, removed, Change, CLAIM};
-use agency_proto::history::{ChangeSubject, HistoryChange};
+use agency_proto::history::{ChangeOutcome, ChangeSubject, HistoryChange};
 use agency_proto::org::{printable, Device, Person, Role};
 use agency_proto::{Id, OrgDefinition};
 
@@ -11,56 +12,29 @@ pub(super) fn member_changes(
     changes: &mut Vec<Change>,
 ) {
     for person in &after.people {
-        let of = |fields: HistoryChange| fields.with_id(&person.id).with_name(&person.label);
         let Some(old) = before.people.iter().find(|one| one.id == person.id) else {
-            let role = if person.is_node() {
-                " as an account that only hosts teams"
-            } else if person.role == Role::Answerer {
-                " as answerer"
-            } else {
-                ""
-            };
-            let label = printable(&person.label);
-            changes.push(change(
-                "member",
-                of(added(ChangeSubject::Member)),
-                format!("add member {} ({label}){role}", person.id),
-            ));
+            changes.push(added_member(after, person));
             device_changes(&[], person, changes);
             claim_changes(before, &[], person, changes);
             continue;
         };
-        if old.public_key != person.public_key || old.account != person.account {
-            changes.push(change(
-                "member",
-                of(changed(ChangeSubject::Member)),
-                format!("replace the key of member {}", person.id),
-            ));
-        }
-        if old.role != person.role {
-            let role = if person.role == Role::Answerer {
-                "an answerer"
-            } else {
-                "a member"
-            };
-            let words = format!("make {} {role}", person.id);
-            changes.push(change("member", of(changed(ChangeSubject::Member)), words));
-        }
+        account_changes(old, person, changes);
         let is_node_changed = old.is_node() != person.is_node();
-        if is_node_changed {
-            let what = if person.is_node() {
-                "an account that only hosts teams"
-            } else {
-                "a person"
-            };
-            let words = format!("make {} {what}", person.id);
-            changes.push(change("member", of(changed(ChangeSubject::Member)), words));
-        }
         if old.label != person.label
             || rest_of(old, is_node_changed) != rest_of(person, is_node_changed)
         {
             let words = format!("change member {}", person.id);
-            changes.push(change("member", of(changed(ChangeSubject::Member)), words));
+            let unit = after.unit_of(person);
+            let moved = after.person_in(old.clone(), unit.clone());
+            let is_only_move = old.label == person.label
+                && rest_of(&moved, is_node_changed) == rest_of(person, is_node_changed);
+            let fields = moved_to(
+                member_fields(person, changed(ChangeSubject::Member)),
+                after,
+                unit.as_ref(),
+                is_only_move,
+            );
+            changes.push(change("member", fields, words));
         }
         device_changes(&old.devices, person, changes);
         claim_changes(before, &old.formerly, person, changes);
@@ -76,6 +50,68 @@ pub(super) fn member_changes(
                 format!("remove member {}", old.id),
             ));
         }
+    }
+}
+
+fn member_fields(person: &Person, fields: HistoryChange) -> HistoryChange {
+    fields.with_id(&person.id).with_name(&person.label)
+}
+
+fn added_member(after: &OrgDefinition, person: &Person) -> Change {
+    let role = if person.is_node() {
+        " as an account that only hosts teams"
+    } else if person.role == Role::Answerer {
+        " as answerer"
+    } else {
+        ""
+    };
+    let label = printable(&person.label);
+    let unit = after.unit_of(person);
+    let fields = put_in(
+        member_fields(person, added(ChangeSubject::Member)),
+        after,
+        unit.as_ref(),
+    );
+    let fields = if !person.is_node() && person.role == Role::Answerer {
+        fields.with_outcome(ChangeOutcome::Role(person.role))
+    } else {
+        fields
+    };
+    change(
+        "member",
+        fields,
+        format!("add member {} ({label}){role}", person.id),
+    )
+}
+
+fn account_changes(old: &Person, person: &Person, changes: &mut Vec<Change>) {
+    let fields = || member_fields(person, changed(ChangeSubject::Member));
+    if old.public_key != person.public_key || old.account != person.account {
+        changes.push(change(
+            "member",
+            fields(),
+            format!("replace the key of member {}", person.id),
+        ));
+    }
+    if old.role != person.role {
+        let role = if person.role == Role::Answerer {
+            "an answerer"
+        } else {
+            "a member"
+        };
+        let words = format!("make {} {role}", person.id);
+        let fields = fields().with_outcome(ChangeOutcome::Role(person.role));
+        changes.push(change("member", fields, words));
+    }
+    let is_node_changed = old.is_node() != person.is_node();
+    if is_node_changed {
+        let what = if person.is_node() {
+            "an account that only hosts teams"
+        } else {
+            "a person"
+        };
+        let words = format!("make {} {what}", person.id);
+        changes.push(change("member", fields(), words));
     }
 }
 
@@ -131,6 +167,7 @@ fn device_changes(before: &[Device], person: &Person, changes: &mut Vec<Change>)
                 .with_id(&device.id)
                 .with_name(&device.label)
                 .with_member(person.id.clone())
+                .with_place(&person.label)
         };
         match before.iter().find(|one| one.id == device.id) {
             None => {
@@ -165,7 +202,8 @@ fn device_changes(before: &[Device], person: &Person, changes: &mut Vec<Change>)
             let fields = removed(ChangeSubject::Device)
                 .with_id(&device.id)
                 .with_name(&device.label)
-                .with_member(person.id.clone());
+                .with_member(person.id.clone())
+                .with_place(&person.label);
             changes.push(change("device", fields, words));
         }
     }
