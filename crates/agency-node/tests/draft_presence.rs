@@ -386,11 +386,11 @@ async fn a_root_key_that_stopped_asking_while_the_prompt_was_up_signs_nothing() 
     assert_eq!(version(&alice), before);
 }
 
-/// The approval of the device is checked as for any other key, before any prompt: a browser approves no label.
+/// The approval of the device is checked as for any other key, before any prompt: a browser cannot raise a budget.
 #[tokio::test]
 async fn no_prompt_goes_up_for_an_approval_the_node_does_not_take() {
     let (alice, phone, browser) = with_a_key_that_prompts().await;
-    let next = renamed(&alice);
+    let next = budget_to(&alice, 600);
     let weak = approved_by(&alice, &next, &browser);
     assert_eq!(post_approval(&alice, &next, &weak).await.0, 403);
     let other = approved_by(&alice, &budget_to(&alice, 300), &phone);
@@ -523,10 +523,13 @@ async fn the_machine_goes_by_the_label_the_org_gives_its_node() {
 async fn the_prompt_says_first_what_needs_the_hardware() {
     let (alice, phone, _) = with_a_key_that_prompts().await;
     let next = draft(&alice, |body| {
-        body["units"][0]["weeklyBudgetUsd"] = json!(300);
+        body["units"][0]["weeklyBudgetUsd"] = json!(600);
         body["units"][0]["label"] = json!("Products");
     });
-    assert_eq!(terms_of(&alice, &next).custody, Custody::Hardware);
+    let terms = terms_of(&alice, &next);
+    assert_eq!(terms.custody, Custody::Hardware);
+    assert!(terms.words[0].contains(".label"));
+    assert!(terms.words[1].contains("Budget"));
     let prompt = ask(&alice, &next, &approved_by(&alice, &next, &phone))
         .await
         .unwrap();
@@ -535,5 +538,5 @@ async fn the_prompt_says_first_what_needs_the_hardware() {
     let said = draft_prompts(&alice).remove(0);
     assert!(said.starts_with("Sign 2 changes for acme"), "{said}");
     let (label, budget) = (said.find(".label").unwrap(), said.find("Budget").unwrap());
-    assert!(label < budget, "{said}");
+    assert!(budget < label, "{said}");
 }

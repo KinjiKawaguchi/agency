@@ -31,7 +31,7 @@ pub fn state(node: &Node, org: &Id, seat: &Id) -> Result<Option<ScreenPrompt>> {
         .then_some(ScreenPrompt::Ready))
 }
 
-/// The words of a held confirmation's prompt: the seat and the pairing code, for the owner to compare with the app. The
+/// The words of a held confirmation's prompt: the seat, its unit and the pairing code, for the owner to compare with the app. The
 /// browser's name for itself is left out, so that no words of the person who claims stand in the prompt.
 fn words(current: &SignedOrg, change: &PendingRootChange) -> Option<String> {
     let RootChange::ClaimSeat {
@@ -42,10 +42,12 @@ fn words(current: &SignedOrg, change: &PendingRootChange) -> Option<String> {
     else {
         return None;
     };
+    let place = pending_root::seat_words(&current.body, seat)
+        .unwrap_or_else(|| format!("seat {seat} ({seat_label}) as a member"));
     Some(format!(
-        "Sign 1 change for {}: host seat {seat} ({}) as a member (pairing code {})",
+        "Sign 1 change for {}: host {} (pairing code {})",
         current.body.org,
-        printable(seat_label),
+        printable(&place),
         device.public_key.pairing_code()
     ))
 }

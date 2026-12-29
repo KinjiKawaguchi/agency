@@ -32,7 +32,7 @@ use agency_proto::org_units::check_shape_change;
 use agency_proto::root_approval::{
     approval_custody_needed, check_root_approval, draft_digest, draft_words,
     draft_words_by_custody, words_digest, DraftApproval, DraftApprovalTerms, DraftApproved,
-    DraftBase, HeldDraft, APPROVAL_SKEW_SECONDS,
+    DraftBase, HeldDraft, OrgPast, APPROVAL_SKEW_SECONDS,
 };
 use agency_proto::{Id, OrgDefinition};
 use serde::{Deserialize, Serialize};
@@ -57,6 +57,7 @@ struct Weighed {
     draft: String,
     words: Vec<String>,
     custody: Custody,
+    past: OrgPast,
 }
 
 /// What a client makes a draft of `org` from: the newest version as it was signed. Refused where no draft would be taken
@@ -202,7 +203,7 @@ fn ask(
     weighed: &Weighed,
     spent: &BTreeMap<String, SpentDraftApproval>,
 ) -> Result<DraftPrompt> {
-    let lines = draft_words_by_custody(&current.body, &input.draft)
+    let lines = draft_words_by_custody(&current.body, &input.draft, &weighed.past)
         .map_err(|why| Error::new(ErrorKind::Forbidden, why.to_string()))?;
     let prompt = draft_presence::raise(node, current, input, &weighed.draft, lines)?;
     if let Err(error) = node.store().save_draft_approvals(spent) {
@@ -324,7 +325,8 @@ fn weigh(node: &Node, current: &SignedOrg, draft: &OrgDefinition) -> Result<Weig
     if words.is_empty() {
         return Err(Error::bad_request("the draft changes nothing"));
     }
-    let custody = approval_custody_needed(&current.body, draft)
+    let past = crate::org_past::past_for(node, current, draft)?;
+    let custody = approval_custody_needed(&current.body, draft, &past)
         .map_err(|why| Error::new(ErrorKind::Forbidden, why.to_string()))?;
     let draft =
         draft_digest(draft).ok_or_else(|| Error::bad_request("the draft cannot be read"))?;
@@ -332,6 +334,7 @@ fn weigh(node: &Node, current: &SignedOrg, draft: &OrgDefinition) -> Result<Weig
         draft,
         words,
         custody,
+        past,
     })
 }
 
