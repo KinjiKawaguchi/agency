@@ -106,7 +106,7 @@ interface Place {
   /** How far the entry's ends are from the menu's, so that the mark keeps to them while the menu folds. */
   left: number
   right: number
-  /** Another entry was opened, so the mark slides there; when the entry itself moves, the mark stays on it instead. */
+  /** Another entry was opened, so the mark slides there; when the entry itself moves, or the menu turns from a side menu into a bar or back, the mark stands at its place at once. */
   slides: boolean
 }
 
@@ -128,16 +128,20 @@ const movedTo = (next: Place) => (now: Place | undefined) =>
 function useMark(state: string) {
   const menu = React.useRef<HTMLUListElement>(null)
   const marked = React.useRef<HTMLElement>(undefined)
+  const wasBar = React.useRef(false)
   const [place, setPlace] = React.useState<Place>()
   const read = React.useCallback(() => {
-    const inner = state === "collapsed" ? null : menu.current?.querySelector<HTMLElement>("[data-slot=sidebar-menu-sub-button][data-active]")
+    // A phone's bar has entries only, whatever rows are about to leave it.
+    const isBar = menu.current !== null && getComputedStyle(menu.current).flexDirection === "row"
+    const inner = state === "collapsed" || isBar ? null : menu.current?.querySelector<HTMLElement>("[data-slot=sidebar-menu-sub-button][data-active]")
     const open = inner ?? menu.current?.querySelector<HTMLElement>("[data-slot=sidebar-menu-button][data-active]")
     if (!menu.current || !open) {
       marked.current = undefined
       return setPlace(undefined)
     }
     const last = marked.current
-    const next = { ...placeOf(menu.current, open), slides: last !== undefined && last !== open }
+    const next = { ...placeOf(menu.current, open), slides: last !== undefined && last !== open && isBar === wasBar.current }
+    wasBar.current = isBar
     if (next.slides && last?.isConnected) {
       // The mark slides from where the last row stands now, not from where it stood before the menu changed its shape. The browser takes the place for the start of the slide once it is asked for it.
       const start = { ...placeOf(menu.current, last), slides: false }

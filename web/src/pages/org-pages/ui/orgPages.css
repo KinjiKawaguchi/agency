@@ -12,7 +12,7 @@
 .org-pages-list { position: absolute; inset: auto; width: max-content; min-width: 200px; transform-origin: top left; }
 .org-pages-list ul { margin: 0; padding: 0; list-style: none; }
 .org-pages-list a { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 12px; border-radius: var(--radius-control); color: var(--ink); font-size: var(--text-support); text-decoration: none; }
-.org-pages-list a:hover { background: color-mix(in oklch, var(--hover) 60%, transparent); }
+.org-pages-list a:hover { background: color-mix(in oklab, var(--hover) 60%, transparent); }
 .org-pages-list a[aria-current] { background: var(--accent-soft); }
 .org-pages-list a > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
 
