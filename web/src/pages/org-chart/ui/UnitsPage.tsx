@@ -17,6 +17,7 @@ import { Sidebar, SIDEBARS, useSidebar } from '@/shared/sidebar'
 import { useWhole, WholeButton } from '@/shared/whole'
 import { useStartAtTop } from './bar/useStartAtTop'
 import { SeatCircle } from './SeatCircle'
+import { WithSide } from './side/Side'
 import { INDENT } from '../model/unitModel'
 import { showsConvergence } from './convergence/access'
 import { ConvergenceShape } from './convergence/ConvergenceShape'
@@ -215,21 +216,23 @@ function Forest({ over, orgs, isNamed, named, open, tab, assignee, asked, hasCon
           ))}
         </div>
       </Sidebar>
-      <div ref={detail} className="units-detail">
-        {named === undefined || !isOpen ? (
-          <ChooseUnit />
-        ) : (
-          <>
-            {/* Not the page's own: it is there while the page is read and where it cannot be, since the list and the menu are away then. */}
-            <div className="units-tools">
-              <WholeButton isWhole={whole === 'page'} words={{ enter: words.page, leave: words.leave }} onToggle={() => toggle('page')} />
-            </div>
-            <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
-              <OpenPage org={named} open={open} tab={tab} assignee={assignee} asked={asked} />
-            </Region>
-          </>
-        )}
-      </div>
+      <WithSide>
+        <div ref={detail} className="units-detail">
+          {named === undefined || !isOpen ? (
+            <ChooseUnit />
+          ) : (
+            <>
+              {/* Not the page's own: it is there while the page is read and where it cannot be, since the list and the menu are away then. */}
+              <div className="units-tools">
+                <WholeButton isWhole={whole === 'page'} words={{ enter: words.page, leave: words.leave }} onToggle={() => toggle('page')} />
+              </div>
+              <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
+                <OpenPage org={named} open={open} tab={tab} assignee={assignee} asked={asked} />
+              </Region>
+            </>
+          )}
+        </div>
+      </WithSide>
     </div>
   )
 }

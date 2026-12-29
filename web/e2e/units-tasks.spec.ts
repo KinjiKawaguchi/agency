@@ -39,6 +39,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width: width.width, height: width.height })
       await page.goto(`/org/acme/dev?tab=tasks&theme=${theme}&lang=ja`)
       const list = page.getByRole('region', { name: 'タスク' })
+      const side = page.locator('.units-side')
       await expect(list.getByRole('button', { name: /^タスク \d+$/ })).toBeVisible()
       await expect(list.getByText('Ask for a passkey on the sign-in page')).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
@@ -67,10 +68,10 @@ for (const theme of ['light', 'dark'] as const) {
 
       await list.getByRole('button', { name: /^プロジェクト \d+$/ }).click()
       await list.getByRole('button', { name: /Sign in with a passkey/ }).click()
-      await expect(list.getByRole('meter')).toBeVisible()
+      await expect(side.getByRole('meter')).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/unit-tasks-project-detail-${theme}-${width.name}.png`, animations: 'disabled' })
-      await list.getByRole('button', { name: '‹ タスク' }).click()
+      await side.getByRole('button', { name: 'プロジェクトを閉じる' }).click()
 
       await list.getByRole('button', { name: /^タスク \d+$/ }).click()
       await list.getByRole('button', { name: 'ボード' }).click()
@@ -81,8 +82,8 @@ for (const theme of ['light', 'dark'] as const) {
       await screenshot(list.locator('.ut-tools'), { path: `${DIRECTORY}/unit-tasks-tools-board-${theme}-${width.name}.png`, animations: 'disabled' })
 
       await list.getByRole('button', { name: /app#13/ }).click()
-      await expect(list.getByRole('heading', { level: 2, name: 'Ask for a passkey on the sign-in page' })).toBeVisible()
-      await expect(list.getByRole('combobox', { name: '優先度' })).toBeVisible()
+      await expect(side.getByRole('heading', { level: 2, name: 'Ask for a passkey on the sign-in page' })).toBeVisible()
+      await expect(side.getByRole('combobox', { name: '優先度' })).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/unit-tasks-detail-${theme}-${width.name}.png`, animations: 'disabled' })
     })
