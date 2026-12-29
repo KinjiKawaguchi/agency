@@ -4,14 +4,13 @@
 
 The owner edits the org in an app as a draft, and approves it with a device; the root key stays on the root's node. Today a browser approves only aims, targets, a weekly budget made lower, taking browsers out of who may write, and ending a delegation. Every change to a team or an agent needs a device whose key the hardware keeps.
 
-## What the owner decided
+## What the rule rests on
 
-On 2026-12-25 the owner chose that **a browser may approve changes to teams and agents too**, over keeping the draft on the root's node for a phone, and over an editor in each app. The question said what this weakens: a program that runs as the same operating-system user as the browser can use the browser's key, and could then approve a team's move or a new agent.
+**A browser may approve changes to teams and agents**, a seat (a place that nobody has taken yet) added with its name and its unit, and a seat's name.
 
-The choice names teams and agents. It names no person, no device, no delegation and no setting of who may write, so those stay as they are, with two points of 2026-12-29:
+What this weakens: a program that runs as the same operating-system user as the browser can use the browser's key, and could then approve a team's move or a new agent.
 
-- **A seat**, a place that nobody has taken yet, may be added in the browser with its name and its unit, and a seat may be renamed there. Nothing else about a seat may.
-- **Delegations:** the owner chose that they too are made and changed in the browser. That rule is designed in agency#5611, with what it opens. Until it is built, a delegation needs the hardware, and the exceptions below that speak of one hold.
+So what such a program could use to get further stays with a key the hardware keeps: a person, a device, a delegation, letting browsers write to a team's agents, the text and the settings that agents work by, and the rest of a seat.
 
 ## What is signed, and who may do it
 
@@ -39,14 +38,14 @@ These stay `hardware`:
 | The draft changes | Why |
 | --- | --- |
 | A unit, a team, an agent or a seat added under an id that is not new | Removed in one version and added in the next, it would lose its settings or its place with no draft that says so |
-| A person, or a person's place; a device added, or changed beyond its label | A stolen browser key could list a better key for itself, and outlive its own removal. The owner's choice names no person |
+| A person, or a person's place; a device added, or changed beyond its label | A stolen browser key could list a better key for itself, and outlive its own removal. A person's place decides which team they are in |
 | Who decides in a team the org has: its owner named, changed or cleared; a participant that stands for a person, a seat or an external party added, changed or taken out | The team's owner decides its requests and writes to its agents |
 | Of a seat: who takes it, its unit when the org has it already (whoever takes it is a person, and comes into that unit), its removal, what it is asked about (`askAbout`) and who answers for it (`relays`); the last two on an added seat too | They decide who comes into the org, and who answers in the name of another |
 | Who may write to a team's agents, when it lets browsers write | It widens what the browser's own key may do |
 | An agent's `brief` and `runsOn`, a team's `practices` and `workingSettings` | The agents work by them, so changing them writes to agents around `talk.custody` |
 | A team on a node that runs no team of the org | It brings a new machine into the org. An agent's unit key may not do it either |
-| A delegation made or changed | It gives another key the right to sign versions (agency#5611) |
-| A weekly budget raised, given or taken away | Decided on agency#4612 |
+| A delegation made or changed | It gives another key the right to sign versions. Whether that changes is for agency#5611 |
+| A weekly budget raised, given or taken away | It sets what the agents may spend. A browser only makes a budget lower |
 | The order of a list: two entries that both versions have, the other way round | No screen says it, so no one would know what they approve |
 | `nodes`, `retiredAgents`, external parties, KPIs, the org's label and head, and any field the first table does not name, on an added entry too | The rule stays an allow-list, so a field a later release adds needs the hardware |
 
@@ -109,9 +108,10 @@ Nothing on the wire changes, so there is no capability. A client that confirms a
 - `spec/claims/ClaimLifecycle.tla` has the confirmation that is held. The pull request that builds the rule adds that approvals are on as a reason to hold it, and a break that signs it at once.
 - The model of the owner's changes in `spec/` does not read which fields a draft changes, so it does not change.
 
-## Left to the owner
+## What this rule leaves out
 
-One change stays `hardware` until the owner says otherwise, since the choice of 2026-12-25 names teams and agents: moving a person to another unit, which agency#5889 asks for on the chart.
+- Moving a person to another unit, which agency#5889 has on the chart, needs the hardware.
+- A delegation needs the hardware. Whether that changes is for agency#5611.
 
 ## Work
 
