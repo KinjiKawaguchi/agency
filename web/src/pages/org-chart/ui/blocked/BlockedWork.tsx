@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useI18n } from '@/i18n'
 import { Face } from '@/people/Face'
+import { SeatCircle } from '../SeatCircle'
 import type { BlockedRow } from './blockedOf'
 import '@/i18n/areas/unitParticipants'
 
@@ -22,7 +23,7 @@ export function BlockedWork({ rows }: { rows: readonly BlockedRow[] }) {
           return (
             // Stryker disable next-line StringLiteral: the key of a list item, which no behaviour reads.
             <li key={`${org}/${team}/${item.ref}`}>
-              <Face label={assignee} kind="agent" size="sm" title={assignee} />
+              {item.assignee === undefined ? <SeatCircle size={28} /> : <Face label={item.assignee} kind="agent" size="sm" />}
               <div>
                 <strong>{item.title}</strong>
                 <span className="muted">
