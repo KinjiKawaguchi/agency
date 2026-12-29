@@ -1,7 +1,8 @@
 //! The org's root, in words: its key, the recovery key and a recovery, the account that holds it, and what only the
 //! root sets: the sequencer key and the keys units are delegated to (agency#684).
+use super::places::unit_name;
 use super::{added, change, changed, removed, Change};
-use agency_proto::history::{ChangeSubject, HistoryChange};
+use agency_proto::history::{ChangeOutcome, ChangeSubject, HistoryChange, RootStep};
 use agency_proto::unit_keys::Delegation;
 use agency_proto::{Id, OrgDefinition};
 
@@ -11,14 +12,13 @@ pub(super) fn root_changes(
     changes: &mut Vec<Change>,
 ) {
     let (old, new) = (&before.root, &after.root);
+    let step =
+        |step: RootStep| changed(ChangeSubject::Root).with_outcome(ChangeOutcome::Root(step));
     let mut say = |fields: HistoryChange, words: String| {
         changes.push(change("root", fields, words));
     };
     if old.public_key != new.public_key {
-        say(
-            changed(ChangeSubject::Root),
-            "move the root to a new key".into(),
-        );
+        say(step(RootStep::NewKey), "move the root to a new key".into());
     }
     if old.recovery != new.recovery {
         let (fields, words) = match (&old.recovery, &new.recovery) {
@@ -35,11 +35,11 @@ pub(super) fn root_changes(
         say(fields, words.into());
     }
     if new.pending.is_some() && old.pending != new.pending {
-        say(changed(ChangeSubject::Root), "start a recovery".into());
+        say(step(RootStep::RecoveryStarted), "start a recovery".into());
     }
     if old.pending.is_some() && new.pending.is_none() && old.public_key == new.public_key {
         say(
-            changed(ChangeSubject::Root),
+            step(RootStep::RecoveryCancelled),
             "cancel the waiting recovery".into(),
         );
     }
@@ -120,18 +120,8 @@ fn key_words(one: &Delegation) -> String {
 
 /// `fields` with the unit `id` of `definition`, and its name where the definition lists it.
 pub(super) fn of_unit(fields: HistoryChange, definition: &OrgDefinition, id: &Id) -> HistoryChange {
-    let name = definition
-        .groups()
-        .find(|one| &one.id == id)
-        .map(|one| one.label.clone())
-        .or_else(|| {
-            definition
-                .teams()
-                .find(|one| &one.id == id)
-                .map(|one| one.label.clone())
-        });
     let fields = fields.with_id(id);
-    match name {
+    match unit_name(definition, id) {
         Some(name) => fields.with_name(&name),
         None => fields,
     }

@@ -2,7 +2,7 @@
 //! signed it, and what it changed. `agency audit --json` prints one `HistoryEntry` per line and
 //! `GET /api/orgs/<org>/history` answers them as `OrgHistory`; both are worked out by the same function of the
 //! node, so the two never disagree.
-use crate::org::printable;
+use crate::org::{printable, Role};
 use crate::Id;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -61,6 +61,45 @@ pub enum ChangeSubject {
     Node,
 }
 
+/// What a change of the org's root is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum RootStep {
+    /// The root moved to another key.
+    NewKey,
+    /// A recovery began, which the root key can still cancel.
+    RecoveryStarted,
+    RecoveryCancelled,
+}
+
+/// What a change made of what it is about, where one value says the whole of the sentence.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ChangeOutcome {
+    /// The weekly budget the unit has now, in whole US dollars.
+    WeeklyBudgetUsd(u32),
+    /// The name of the unit it moved to, when nothing else of it changed.
+    Unit(String),
+    /// The name of the node the team moved to; its origin where the org gives it no name, or one that could mean another
+    /// node.
+    Node(String),
+    /// What the member is now, or was added as.
+    Role(Role),
+    Root(RootStep),
+}
+
+impl ChangeOutcome {
+    pub fn unit(name: &str) -> Self {
+        Self::Unit(printable(name))
+    }
+
+    pub fn node(name: &str) -> Self {
+        Self::Node(printable(name))
+    }
+}
+
 /// One change of a version as fields: the change that the sentence of `changes` at the same place words.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -78,6 +117,13 @@ pub struct HistoryChange {
     /// The member a device is of; for the root and a unit's key, the member who holds it after the change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub member: Option<Id>,
+    /// The name of what it was put in: of something added, the unit it is in; of a device, its member; of the sentence
+    /// that places an added team, its node. As the version itself names it, made printable. Absent where it is in nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
+    /// What it became. Absent where one value does not say the whole of the change: its sentence says it then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub became: Option<ChangeOutcome>,
 }
 
 impl HistoryChange {
@@ -88,6 +134,8 @@ impl HistoryChange {
             id: None,
             name: None,
             member: None,
+            place: None,
+            became: None,
         }
     }
 
@@ -103,6 +151,16 @@ impl HistoryChange {
 
     pub fn with_member(mut self, member: Id) -> Self {
         self.member = Some(member);
+        self
+    }
+
+    pub fn with_place(mut self, name: &str) -> Self {
+        self.place = Some(printable(name));
+        self
+    }
+
+    pub fn with_outcome(mut self, became: ChangeOutcome) -> Self {
+        self.became = Some(became);
         self
     }
 }
@@ -284,6 +342,46 @@ mod tests {
             serde_json::to_value(&signer).unwrap(),
             serde_json::json!({ "key": "recovery" })
         );
+    }
+
+    #[test]
+    fn what_a_change_became_is_one_named_value_and_its_names_are_printable() {
+        let written = |became| {
+            let change = HistoryChange::new(ChangeKind::Changed, ChangeSubject::Team)
+                .with_place("Pro\nduct")
+                .with_outcome(became);
+            let value = serde_json::to_value(&change).unwrap();
+            assert_eq!(value["place"], printable("Pro\nduct"));
+            assert_eq!(
+                serde_json::from_value::<HistoryChange>(value.clone()).unwrap(),
+                change
+            );
+            value["became"].clone()
+        };
+        for (became, expected) in [
+            (
+                ChangeOutcome::WeeklyBudgetUsd(50),
+                serde_json::json!({ "weeklyBudgetUsd": 50 }),
+            ),
+            (
+                ChangeOutcome::unit("Scr\neens"),
+                serde_json::json!({ "unit": printable("Scr\neens") }),
+            ),
+            (
+                ChangeOutcome::node("La\nb"),
+                serde_json::json!({ "node": printable("La\nb") }),
+            ),
+            (
+                ChangeOutcome::Role(Role::Answerer),
+                serde_json::json!({ "role": "answerer" }),
+            ),
+            (
+                ChangeOutcome::Root(RootStep::RecoveryStarted),
+                serde_json::json!({ "root": "recoveryStarted" }),
+            ),
+        ] {
+            assert_eq!(written(became), expected);
+        }
     }
 
     #[test]

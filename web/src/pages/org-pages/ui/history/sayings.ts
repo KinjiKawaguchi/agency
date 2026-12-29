@@ -1,4 +1,4 @@
-import type { ChangeKind, ChangeSubject, HistoryChange, HistoryEntry } from '@/api/clientApi'
+import type { ChangeKind, ChangeOutcome, ChangeSubject, HistoryChange, HistoryEntry } from '@/api/clientApi'
 import type { Messages } from '@/i18n/en'
 import { signerOf } from './signer'
 
@@ -7,9 +7,11 @@ export interface Saying {
   name: string
   rest: string
   aside: string | undefined
+  /** It says all that the node's sentence says: the fields told what became of the thing. */
+  isWhole?: boolean
 }
 
-export type SayingWords = Pick<Messages['history'], 'done' | 'subjects'>
+export type SayingWords = Pick<Messages['history'], 'done' | 'subjects' | 'became'>
 
 /** What has no name of its own: its word stands for it, and a name that the node gives is the one of who holds it. */
 const NAMELESS: ReadonlySet<ChangeSubject> = new Set(['root', 'recoveryKey', 'sequencerKey', 'revokedKeys'] satisfies ChangeSubject[])
@@ -23,21 +25,62 @@ function restOf(about: ChangeSubject, kind: ChangeKind, { done }: SayingWords): 
   return (said[about] ?? done.usual)[kind]
 }
 
+/** What a team is under; what else moves is in a unit. */
+const MOVES_UNDER: ReadonlySet<ChangeSubject> = new Set(['department', 'team'] satisfies ChangeSubject[])
+const MOVES_INTO: ReadonlySet<ChangeSubject> = new Set(['agent', 'member', 'seat'] satisfies ChangeSubject[])
+
+/** An amount with its thousands apart, as both languages write it. */
+const amountOf = (usd: number): string => usd.toLocaleString('en-US')
+
+/** What became of the thing, in words. Nothing where the fields go together in a way this app does not know: the change is said as without it. */
+function becameOf(kind: ChangeKind, about: ChangeSubject, became: ChangeOutcome, words: SayingWords['became']): string | undefined {
+  if (kind === 'removed') return undefined
+  if ('weeklyBudgetUsd' in became) {
+    if (about !== 'weeklyBudget') return undefined
+    return (kind === 'added' ? words.budgetSet : words.budgetChanged)(amountOf(became.weeklyBudgetUsd))
+  }
+  if ('role' in became) {
+    if (about !== 'member') return undefined
+    if (kind === 'changed') return words.role[became.role]
+    return became.role === 'answerer' ? words.addedAsAnswerer : undefined
+  }
+  if (kind === 'added') return undefined
+  if ('root' in became) return about === 'root' ? words.root[became.root] : undefined
+  if ('node' in became) return about === 'team' && became.node !== '' ? words.movedToNode(became.node) : undefined
+  if (became.unit === '') return undefined
+  return MOVES_UNDER.has(about) ? words.movedUnder(became.unit) : MOVES_INTO.has(about) ? words.movedTo(became.unit) : undefined
+}
+
+/** The node's line on where an added team runs: it has the node for its place, and nothing became of it. */
+const nodeOf = ({ kind, about, place }: HistoryChange): string | undefined => (kind === 'changed' && about === 'team' ? firstSaid(place) : undefined)
+
+/** What a change by its fields says whole: what became of the thing, or where an added team runs. */
+function wholeOf(fields: HistoryChange, about: ChangeSubject, { became: words }: SayingWords): string | undefined {
+  if (fields.became !== undefined) return becameOf(fields.kind, about, fields.became, words)
+  const node = nodeOf(fields)
+  return node === undefined ? undefined : words.placedOnNode(node)
+}
+
 /**
  * A change by its fields. Nothing where the page cannot say it truly: a change of something that this app does not know (its name may be the name of what it is on, as a budget's is), or one with
  * no name; the node's own sentence stands there then.
  */
-export function sayingOf({ kind, about, id, name, member }: HistoryChange, names: ReadonlyMap<string, string>, words: SayingWords): Saying | undefined {
+export function sayingOf(fields: HistoryChange, names: ReadonlyMap<string, string>, words: SayingWords): Saying | undefined {
+  const { kind, about, id, name, member, place } = fields
   if (!isKnown(about, words)) return undefined
-  const rest = restOf(about, kind, words)
+  const whole = wholeOf(fields, about, words)
+  const rest = whole ?? restOf(about, kind, words)
   const holder = member === undefined ? undefined : (names.get(member) ?? member)
-  // A recovery that starts or is cancelled comes with the same fields as a new root key: only with who holds it is it known to be a change of that.
-  if (about === 'root' && firstSaid(name, member) === undefined) return undefined
-  if (NAMELESS.has(about)) return { name: words.subjects[about], rest, aside: firstSaid(name, holder) }
+  // From a node that does not say what became of it, a recovery that starts or is cancelled comes with the same fields as a new root key: only with who holds it is it known to be a change of that.
+  if (about === 'root' && whole === undefined && firstSaid(name, member) === undefined) return undefined
+  if (NAMELESS.has(about)) return { name: words.subjects[about], rest, aside: firstSaid(name, holder), ...(whole === undefined ? {} : { isWhole: true }) }
   const thing = firstSaid(name, id)
   if (thing === undefined) return undefined
-  // What has words of its own says already what it is.
-  return { name: thing, rest, aside: holder ?? (Object.hasOwn(words.done, about) ? undefined : words.subjects[about]) }
+  // What became of a thing says where it is now, or needs no place.
+  if (whole !== undefined && kind === 'changed') return { name: thing, rest, aside: undefined, isWhole: true }
+  // What it was put in, or whose it is, by the name that the version itself gives; from a node that does not give it, by the newest name of who holds it. What has words of its own says already what it is.
+  const aside = firstSaid(place, holder) ?? (Object.hasOwn(words.done, about) ? undefined : words.subjects[about])
+  return { name: thing, rest, aside, ...(whole === undefined ? {} : { isWhole: true }) }
 }
 
 /** What can be changed in more ways than `sayingOf` tells apart: another key, a new role, who may write to a team, who may read a node's funding. */
