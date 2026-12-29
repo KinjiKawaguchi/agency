@@ -5,6 +5,7 @@ import { Gauge } from '@/shared/Gauge'
 import { AimProperty } from './AimProperty'
 import { DetailShell, Property } from './DetailShell'
 import { shortTitle, StateIcon, type Project, type Task } from '@/entities/task'
+import { HolderName } from './HolderName'
 import { PriorityRow } from './PriorityRow'
 import { TaskList } from './TaskList'
 import { progressOf, tasksOfProject } from './taskModel'
@@ -60,7 +61,7 @@ export function ProjectDetail({ org, chart, unit, project, tasks, teamName, team
             <PriorityRow org={org} team={project.team} ticket={epic} isInProject={false} />
           </Property>
           <Property name={text.lead}>
-            <span className="ut-tag">{epic.assignee ?? t.unitTasks.row.unassigned}</span>
+            <HolderName org={org} team={project.team} teamName={teamName} holder={epic.assignee} />
           </Property>
           <Property name={text.team}>{teamName}</Property>
           <Property name={text.aim}>

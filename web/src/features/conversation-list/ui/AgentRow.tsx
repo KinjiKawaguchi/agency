@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { ShownAgent } from '@/api/conversationAnswers'
-import { Way, WhoCard, WhoFace } from '@/entities/participant'
+import { agentNamed, Way, WhoCard, WhoFace } from '@/entities/participant'
 import { useI18n } from '@/i18n'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { since } from '../model/since'
@@ -53,7 +53,7 @@ function RowWords({ agent, orgLabel, place, state, markId }: Omit<Props, 'onChoo
   const way = [...(orgLabel === undefined ? [] : [orgLabel]), ...(place.above ?? [] /* stand-in-ok(optional): where the chart names no unit above the team, the way starts at the team */).map((unit) => unit.label), agent.teamLabel]
   return (
     <span className="talk-words">
-      <WhoCard who={{ name: agent.label, kind: 'agent', org: agent.org, team: agent.team, teamLabel: agent.teamLabel, state, member: agent.orgAgent, talkWith: agent.talkWith }}>
+      <WhoCard who={agentNamed(agent)}>
         <span className="talk-who">
           <WhoFace who={{ name: agent.label, kind: 'agent' }} size="md" state={state} markId={markId} />
           <span className="talk-named">

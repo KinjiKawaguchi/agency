@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { holderNamed, WhoCard } from '@/entities/participant'
 import { useI18n } from '@/i18n'
 import { Face } from '@/people/Face'
 import { SeatCircle } from '../SeatCircle'
@@ -27,7 +28,15 @@ export function BlockedWork({ rows }: { rows: readonly BlockedRow[] }) {
               <div>
                 <strong>{item.title}</strong>
                 <span className="muted">
-                  <span className="mono ref">{item.ref}</span> {assignee} · {label}
+                  <span className="mono ref">{item.ref}</span>{' '}
+                  {item.assignee === undefined ? (
+                    assignee
+                  ) : (
+                    <WhoCard isPressed side="bottom" who={holderNamed(org, team, item.assignee, label)}>
+                      {item.assignee}
+                    </WhoCard>
+                  )}{' '}
+                  · {label}
                   {` · ${words.reasons[blocked.reason]} ${words.since(fmt.shortDate(blocked.since))}`}
                 </span>
               </div>

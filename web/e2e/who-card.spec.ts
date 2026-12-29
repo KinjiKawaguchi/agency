@@ -157,6 +157,36 @@ for (const one of [
   })
 }
 
+for (const one of [
+  { name: 'wide', size: WIDE, theme: 'light' },
+  { name: 'phone', size: PHONE, theme: 'dark' },
+] as const) {
+  test(`opens on who answers for a unit, at ${one.name} width in ${one.theme}`, async ({ page }) => {
+    await page.setViewportSize(one.size)
+    await page.goto(`/org/acme/app?theme=${one.theme}`)
+    await page.locator('.unit-answers').getByRole('button', { name: 'App lead' }).click()
+    const card = cardOf(page, 'App lead')
+    await settled(card)
+    await isWhole(page, card)
+    await screenshot(page, { path: `${DIRECTORY}/who-card-unit-${one.name}-${one.theme}.png`, animations: 'disabled' })
+  })
+}
+
+test('stands beside a row of the org’s tree, and a press on the row opens the page', async ({ page }) => {
+  await page.setViewportSize(WIDE)
+  await page.goto('/org/acme/app?theme=dark&lang=ja')
+  const row = page.locator('[data-person="app-lead"] .unit-person').first()
+  await row.hover()
+  const card = cardOf(page, 'App lead')
+  await settled(card)
+  await isWhole(page, card)
+  expect(overlap(await boxOf(card), await boxOf(row.getByRole('button')))).toBe(false)
+  await screenshot(page, { path: `${DIRECTORY}/who-card-tree-wide-dark.png`, animations: 'disabled' })
+  await row.click()
+  await expect(card).toBeHidden()
+  await expect(page).toHaveURL(/person=app-lead/)
+})
+
 test('opens on the name in the inbox’s list, and a press on the row still opens the request', async ({ page }) => {
   await page.setViewportSize(WIDE)
   await page.goto('/desk?theme=light')

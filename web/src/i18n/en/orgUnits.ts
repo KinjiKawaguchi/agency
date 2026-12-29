@@ -14,6 +14,8 @@ export const orgUnits = {
   level: (level: number) => `Level ${level}`,
   loading: 'Reading the units.',
   badges: { head: 'Head', also: 'Also', alsoOf: (unit: string) => `Sits in ${unit}, and is the head here too` },
+  /** The mark on a unit in the tree, and on its tab, of which a plugin's rule is not kept. */
+  brokenRule: { title: 'A rule of a plugin is not kept', label: 'A rule is not kept' },
   whole: { chart: 'Show the org chart in full screen', page: 'Show this page in full screen', leave: 'Leave full screen' },
   place: { show: (way: string) => `${way}. Show the place in the org`, title: (name: string) => `Where ${name} is in the org` },
   seat: { about: 'No one has joined here yet.', noUnit: 'It is in no unit.', notFound: { title: 'No such seat', text: 'This seat is not in the org. Someone may have joined.' } },

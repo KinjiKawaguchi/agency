@@ -69,8 +69,4 @@ export const unitPlugins: Messages['unitPlugins'] = {
       ratio: (value) => value,
     },
   },
-  mark: {
-    title: 'プラグインの決まりを守れていません',
-    label: '決まりを守れていません',
-  },
 }

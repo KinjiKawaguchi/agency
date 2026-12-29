@@ -1,4 +1,5 @@
-import type { OrgChart } from '@/api/clientApi'
+import type { ChartMember, OrgChart } from '@/api/clientApi'
+import type { ShownAgent } from '@/api/conversationAnswers'
 import type { PersonKind, PersonState } from '@/api/teamview'
 import type { Team } from '@/api/teams'
 
@@ -8,8 +9,10 @@ export interface Named {
   /** None for one that is not a person on the team, such as the board. */
   kind: PersonKind | undefined
   org: string
-  team: string
-  teamLabel: string
+  /** The team that calls them by the names below; none where a screen of the whole org names a member. */
+  team?: string | undefined
+  /** What stands on the card for where they are, until or unless the chart says it. */
+  teamLabel?: string | undefined
   /** What the screen says they are doing, for a card whose team's view says nothing of them. */
   state?: PersonState | undefined
   /** The org's own id of them, where the screen has it. */
@@ -19,6 +22,15 @@ export interface Named {
   /** The target a message to them names: the team's view gives it for each agent that takes messages. */
   talkWith?: string | undefined
 }
+
+/** An agent as the node's list of conversations names them. */
+export const agentNamed = ({ org, team, teamLabel, label, orgAgent, talkWith, state }: ShownAgent): Named => ({ name: label, kind: 'agent', org, team, teamLabel, member: orgAgent, talkWith, state })
+
+/** A member as the org's chart, or an answer about the org, names them: with the org's own id, and no team. */
+export const memberNamed = (org: string, { id, label, kind }: Pick<ChartMember, 'id' | 'label' | 'kind'>, state?: PersonState): Named => ({ name: label, kind: kind === 'agent' ? 'agent' : 'human', org, member: id, state })
+
+/** Who holds a task of a team, by the name the team's runtime has for them: a task says no more of them. */
+export const holderNamed = (org: string, team: string, holder: string, teamLabel?: string): Named => ({ name: holder, kind: undefined, org, team, teamLabel, participant: holder })
 
 /** The participant of their team that the ids name; none where the team does not list them. */
 export function participantOf({ participant, talkWith, member }: Named, team: Team | undefined): Team['view']['people'][number] | undefined {

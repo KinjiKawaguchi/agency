@@ -81,7 +81,8 @@ export function CardBody({ who, onLeave }: { who: Named; onLeave: () => void }) 
   const { t } = useI18n()
   const { kind, state, member, place, awaited, held, unread, isLoading, retry } = useCard(who)
   const agents = useTalkableAgents()
-  const agent = kind !== 'agent' ? undefined : who.talkWith !== undefined ? participantEntry(agents, who.org, who.team, who.talkWith) : member === undefined ? undefined : orgAgentEntry(agents, who.org, member)
+  const addressed = who.team === undefined || who.talkWith === undefined ? undefined : participantEntry(agents, who.org, who.team, who.talkWith)
+  const agent = kind !== 'agent' ? undefined : (addressed ?? (member === undefined ? undefined : orgAgentEntry(agents, who.org, member)))
   return (
     <div className="who-card">
       <header>
@@ -91,7 +92,7 @@ export function CardBody({ who, onLeave }: { who: Named; onLeave: () => void }) 
           {state === undefined ? null : <em data-state={state}>{t.icons.states[state]}</em>}
         </span>
       </header>
-      {place !== undefined ? <Place {...place} /> : isLoading ? null : <p>{who.teamLabel}</p>}
+      {place !== undefined ? <Place {...place} /> : isLoading || who.teamLabel === undefined ? null : <p>{who.teamLabel}</p>}
       <Awaited awaited={awaited} onLeave={onLeave} />
       {held === undefined || member === undefined ? null : <Tasks org={who.org} member={member} held={held} unread={unread} onLeave={onLeave} />}
       {isLoading ? <CardWaits /> : null}
