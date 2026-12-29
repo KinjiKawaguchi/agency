@@ -3,6 +3,7 @@ import type { ShownAgent } from '@/api/conversationAnswers'
 import { requestKey } from '@/api/teams'
 import { orgAgentEntry, participantEntry, useTalkableAgents, useTalkLink } from '@/entities/conversation/@x/participant'
 import { useI18n } from '@/i18n'
+import { useRequestLink } from '@/shared/lib/requestLink'
 import { Icon } from '@/icons/Icon'
 import { LoadNotice } from '@/shared/lib/loading'
 import { Loading } from '@/shared/Skeleton'
@@ -36,9 +37,10 @@ function Awaited({ awaited, onLeave }: { awaited: Card['awaited']; onLeave: () =
   const { t, fmt } = useI18n()
   const text = t.whoCard
   const [first, ...more] = awaited
-  const open = useSearch({ strict: false }).item
+  const search = useSearch({ strict: false })
+  const item = first === undefined ? undefined : requestKey(first.team.view, first.request)
+  const link = useRequestLink(item ?? '' /* stand-in-ok(routing): no link without a request */)
   if (first === undefined) return null
-  const item = requestKey(first.team.view, first.request)
   return (
     <div className="who-card-asks">
       <Icon name="inbox" />
@@ -47,8 +49,8 @@ function Awaited({ awaited, onLeave }: { awaited: Card['awaited']; onLeave: () =
         <b>{first.request.title}</b>
         {more.length === 0 ? null : <small>{text.moreRequests(more.length)}</small>}
       </span>
-      {item === open ? null : (
-        <Link to="/desk" search={{ item }} className={plainLook('primary')} onClick={onLeave}>
+      {item === search.item || item === search.request ? null : (
+        <Link {...link} className={plainLook('primary')} onClick={onLeave}>
           {text.reply}
         </Link>
       )}

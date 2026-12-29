@@ -24,6 +24,8 @@ import { useRichRequests } from './explanation/useRichRequests'
 import { commentDrawer } from './parts'
 import { placedPostsOf } from './places/posts'
 import { withQuote } from './quotes'
+import { ConfirmPlace } from '../decide/ConfirmPlace'
+import type { ConfirmSendProps } from '../decide/ConfirmSend'
 import { RequestDecide } from '../decide/RequestDecide'
 import { RequestHead } from './RequestHead'
 import { RequestText } from './RequestText'
@@ -86,11 +88,21 @@ function Tools({ whole, open, links, drawerId, menuId, canComment, ...box }: Too
   )
 }
 
+/** A confirmation can only stand while the request it asks about is open. */
+export function InboxItem({ confirm, ...props }: InboxItemProps & { confirm?: ConfirmSendProps | null }) {
+  return (
+    <>
+      <InboxDocument {...props} />
+      {confirm ? <ConfirmPlace {...confirm} /> : null}
+    </>
+  )
+}
+
 /**
  * One open request. What the author wrote has the room: the request's page, which fills it, or the explanation as it is read. The head over it has the two things that can be done: to comment, in a
  * drawer beside it, and to decide, in a menu. Each comment about a place of the page is a numbered pin there, and the pin and the comment lead to each other.
  */
-export function InboxItem({ me, item, draft, signing, conditions, onConditionsChange, onChange, onSend, isHeld, onReadExplanation, whole, sendPlaces, onNext, onBack }: InboxItemProps) {
+function InboxDocument({ me, item, draft, signing, conditions, onConditionsChange, onChange, onSend, isHeld, onReadExplanation, whole, sendPlaces, onNext, onBack }: InboxItemProps) {
   const { t } = useI18n()
   const { request } = item
   // Stryker disable next-line ConditionalExpression,EqualityOperator: the desk page asks the same question of the same cache for the open request before this is drawn, so the answer is there whether or not this asks

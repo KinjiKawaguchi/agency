@@ -39,7 +39,7 @@ describe('what a member needs of the viewer, on their page', () => {
     open('app-backend')
     await screen.findByRole('heading', { level: 2, name: /Backend/ })
     await waitFor(() => expect(kindLine()).toBe('Agent · Needs your answer'))
-    expect(within(head()).getByRole('link', { name: 'Waiting for your answer: “Which database should the app use in production?”' })).toHaveAttribute('href', expect.stringContaining('/desk?item='))
+    expect(within(head()).getByRole('link', { name: 'Waiting for your answer: “Which database should the app use in production?”' })).toHaveAttribute('href', expect.stringContaining('/org/acme/app?person=app-backend&request='))
     expect(head().textContent).not.toMatch(/Working/)
     expect(head().textContent).not.toMatch(/more/)
   })

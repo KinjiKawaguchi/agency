@@ -9,6 +9,7 @@ import { refusalOf } from '../model/refusalOf'
 import { writeAgain } from '../model/writeAgain'
 import { RefusalLine } from './refusal/RefusalLine'
 import { SendAgain } from './Sending'
+import { RequestMentions } from './RequestMentions'
 import { NotGone, OwnText, Said } from './Said'
 import { LaterState } from './states/LaterState'
 import './thread.css'
@@ -46,6 +47,7 @@ function OwnEntry({ entry, conversation, isAfterPause, isComing }: EntryProps<Ow
     <li className="talk-item is-mine">
       <Said who={t.talk.youWrote} isMine at={entry.at} isAfterPause={isAfterPause}>
         <OwnText text={entry.text} waiting={waitingOf(t, entry, conversation)} />
+        <RequestMentions text={entry.text} />
         {showAgain ? (
           <div className="talk-refusal">
             <NotGone state="waiting" what={t.talk.noReplyYet}>{t.chatState.noReplyWhy}</NotGone>
@@ -90,6 +92,7 @@ function AgentEntry({ entry, conversation, isAfterPause, isComing }: EntryProps<
             </Suspense>
           </BubbleContent>
         </Bubble>
+        <RequestMentions text={entry.text} />
       </Said>
     </li>
   )
