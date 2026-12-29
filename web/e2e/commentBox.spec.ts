@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { enrolBrowser, resetNode, showFirstRequest } from './helpers'
+import { enrolBrowser, resetNode, openComments, showFirstRequest } from './helpers'
 
 const SIZES = [
   { name: 'phone', width: 390, height: 844 },
   { name: 'wide', width: 900, height: 800 },
 ] as const
 
-/** Gives every request a long thread, so that the box to decide is read past. */
+/** Gives every request a long thread, so that its comments are longer than the page. */
 async function withLongThread(page: Page): Promise<void> {
   await page.route('**/api/orgs/*/teams/*/view', async (route) => {
     const response = await route.fetch()
@@ -18,23 +18,23 @@ async function withLongThread(page: Page): Promise<void> {
 }
 
 for (const size of SIZES) {
-  test(`the bar that keeps deciding in reach ends flush with the bottom of the screen, or of the main menu's bar, at ${size.name} width, whatever has been read`, async ({ page, request }) => {
+  test(`the box to comment stays at the foot of the screen, or on the main menu's bar, at ${size.name} width, whatever has been read`, async ({ page, request }) => {
     await resetNode(request)
     await enrolBrowser(page, request)
     await withLongThread(page)
     await page.setViewportSize({ width: size.width, height: size.height })
     await page.goto('/desk')
     await showFirstRequest(page)
-    const bar = page.locator('.inbox-bar')
-    // The wheel turns what is under it: the open request where it scrolls on its own (beside the list), the page elsewhere.
-    const open = await page.locator('article.inbox-item').first().boundingBox()
-    await page.mouse.move(open === null ? size.width / 2 : open.x + open.width / 2, open === null ? size.height / 2 : Math.min(open.y + open.height / 2, size.height / 2))
+    const drawer = await openComments(page)
+    const box = page.locator('.page-drawer-foot')
+    const at = (await drawer.boundingBox())!
+    await page.mouse.move(at.x + at.width / 2, at.y + 200)
     for (const distance of [1800, 600, 5000]) {
       await page.mouse.wheel(0, distance)
-      await expect(bar).toBeVisible()
-      // The bar's lower edge is the screen's, or the top of the main menu's bar where that stands at the foot (two pixels are allowed for rounding), with no page showing beneath it.
+      await expect(box).toBeVisible()
+      // The box's lower edge is the screen's, or the top of the main menu's bar where that stands at the foot (two pixels are allowed for rounding), with no page showing beneath it.
       const foot = (await page.locator('[data-slot="sidebar"]').evaluate((rail) => (getComputedStyle(rail).position === 'fixed' ? rail.getBoundingClientRect().top : null))) ?? size.height
-      await expect.poll(async () => foot - ((await bar.boundingBox())?.y ?? 0) - ((await bar.boundingBox())?.height ?? 0), { timeout: 5_000 }).toBeLessThanOrEqual(2)
+      await expect.poll(async () => Math.abs(foot - ((await box.boundingBox())?.y ?? 0) - ((await box.boundingBox())?.height ?? 0)), { timeout: 5_000 }).toBeLessThanOrEqual(2)
     }
   })
 }

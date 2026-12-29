@@ -46,6 +46,7 @@ test('a request of the runtime is answered from the browser through the node, an
   await page.getByRole('main').getByRole('option', { name: /Which database should the app use\?/ }).click()
   await expect(page.getByRole('heading', { level: 2, name: 'Which database should the app use?' })).toBeVisible()
   const paper = page.getByRole('article')
+  await page.locator('.inbox-decide > button').click()
   await paper.locator('label.inbox-option').filter({ hasText: 'Postgres' }).click()
   await paper.getByRole('button', { name: 'Reply with “Postgres”' }).click()
   // The confirmation comes before the key signs: nothing is sent until it is confirmed.

@@ -27,7 +27,7 @@ const PAGE = `<!doctype html><html><head><title>t</title></head><body>
 </body></html>`
 
 const nested = (page: Page) => page.frameLocator(FRAME).frameLocator('iframe')
-const tools = (page: Page) => page.getByRole('group', { name: 'The thread, the comments on the page and the decision' })
+const tools = (page: Page) => page.getByRole('group', { name: 'Comment and decide' })
 const about = (page: Page) => page.getByRole('combobox', { name: 'About a place of the page' })
 
 /** Presses the words of the first place: its box runs on under the menu to decide, which lies over the page's right side. */
@@ -120,12 +120,11 @@ test.describe('the places of a request’s page', () => {
     await page.goto(`/desk?item=${REQUEST}`)
     await expect(nested(page).locator('#cost-body')).toBeVisible({ timeout: 15_000 })
     await expect(nested(page).locator('#far')).not.toBeInViewport()
-    await tools(page).getByRole('button', { name: /^Thread/ }).click()
-    await page.getByRole('tab', { name: 'Comments on the page (1)' }).click()
+    await tools(page).getByRole('button', { name: 'Add a comment (1)' }).click()
     const pin = page.getByRole('button', { name: 'Comment 1: Approve' })
     // The place is out of sight: its pin is clipped away with it.
     await expect(pin).not.toBeInViewport()
-    await page.getByRole('button', { name: 'Show it in the page' }).click()
+    await page.getByRole('button', { name: '“Approve”' }).click()
     await expect(nested(page).locator('#far')).toBeInViewport()
     // The guard says where the place is now, and the app's pin stands at its top right corner, over the frame and outside it.
     await expect(pin).toBeInViewport()

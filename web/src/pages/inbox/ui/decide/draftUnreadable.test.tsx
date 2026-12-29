@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { openComments } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox, warmTalkPages } from '@/test/warmPages'
@@ -18,7 +19,7 @@ const WRONG_SHAPE = JSON.stringify([['acme:app:r-1', { text: 5, choice: null }]]
 const NOT_A_LIST = '{"not":"a list"}'
 
 const fields = [
-  { name: 'the comment box of a request', path: PROPOSAL_OPEN, field: (locale: 'en' | 'ja') => screen.findByRole('textbox', { name: locale === 'en' ? /^Comment/ : /^コメント/ }), send: () => screen.getByRole('button', { name: 'Send a comment' }) },
+  { name: 'the comment box of a request', path: PROPOSAL_OPEN, field: async (locale: 'en' | 'ja') => (await openComments()).getByRole('textbox', { name: locale === 'en' ? 'Comment' : 'コメント' }), send: () => screen.getByRole('button', { name: 'Send a comment' }) },
   { name: 'the talk composer', path: '/talk/acme/app/lead', field: (locale: 'en' | 'ja') => screen.findByRole('textbox', { name: locale === 'en' ? 'Message to Lead' : /へのメッセージ$/ }), send: () => screen.getByRole('button', { name: /^Send \(/ }) },
 ]
 

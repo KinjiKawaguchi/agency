@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { enrolBrowser, pageScrollsSideways, resetNode, screenshot } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode, screenshot, openDecide } from './helpers'
 
 // An explanation that the runtime replaces while the owner has the request open is shown before they decide: a plain note above the box asks them to read it again, and what sends waits.
 // CI keeps a screenshot of each width in both themes.
@@ -43,7 +43,7 @@ for (const width of WIDTHS) {
       await page.clock.install()
       await page.goto(`/desk?theme=${theme}&item=acme:app:${PROPOSAL_ID}`)
       await expect(page.locator('.inbox-explanation')).toBeVisible()
-      await page.getByRole('checkbox', { name: /Approve/ }).check({ force: true })
+      await (await openDecide(page)).getByRole('checkbox', { name: /Approve/ }).check({ force: true })
       const decide = page.getByRole('button', { name: 'Decide with “Approve”' })
       await expect(decide).toBeEnabled()
       // The runtime replaces the explanation; the page reads the team again at its next poll.
@@ -52,11 +52,15 @@ for (const width of WIDTHS) {
       const note = page.getByText('The explanation was rewritten. Read it again before you decide.')
       await expect(note).toBeVisible()
       await expect(page.getByText('The second agent now starts only after the release.')).toBeVisible()
+      // The menu closed under the owner; opened again, it sends nothing until the explanation is read.
+      await openDecide(page)
       await expect(decide).toBeDisabled()
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/explanation-held-${theme}-${width.name}.png`, fullPage: true, animations: 'disabled' })
+      await page.keyboard.press('Escape')
       await page.getByRole('button', { name: 'I have read it' }).click()
       await expect(note).toHaveCount(0)
+      await openDecide(page)
       await expect(decide).toBeEnabled()
     })
   }

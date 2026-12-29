@@ -18,6 +18,7 @@ extension Ja {
             case .chat: "話しかける"
             case .inbox: "インボックス"
             case .org: "組織"
+            case .orgChart: "組織図"
             case .settings: "設定"
             case .edit: "編集"
             case .remove: "外す"

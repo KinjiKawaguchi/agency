@@ -1,0 +1,12 @@
+/* The dot of a draft that waits, at the foot of the button that opens its place. The count of the comments stands at the top of the same button. */
+.draft-mark {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--space-12);
+  height: var(--space-12);
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--hold);
+  pointer-events: none;
+}

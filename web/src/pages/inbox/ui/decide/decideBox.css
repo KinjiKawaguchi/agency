@@ -13,3 +13,8 @@
   background: var(--accent-soft);
   color: var(--accent);
 }
+
+.inbox-required {
+  color: var(--destructive-text);
+  font-weight: var(--weight-heading);
+}

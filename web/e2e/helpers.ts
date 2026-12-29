@@ -71,6 +71,26 @@ export async function showFirstRequest(page: Page): Promise<void> {
   await settled(page)
 }
 
+/** Opens the menu to decide from the head of the open request, and gives the box in it. */
+export async function openDecide(page: Page): Promise<Locator> {
+  const button = page.locator('.inbox-decide > button')
+  await expect(button).toBeVisible()
+  if ((await button.getAttribute('aria-expanded')) === 'false') await button.click()
+  const box = page.locator('.inbox-decide-menu .inbox-box')
+  await expect(box).toBeVisible()
+  return box
+}
+
+/** Opens the comments from the head of the open request. */
+export async function openComments(page: Page): Promise<Locator> {
+  const button = page.locator('.request-comments > button')
+  await expect(button).toBeVisible()
+  if ((await button.getAttribute('aria-pressed')) === 'false') await button.click()
+  const drawer = page.getByRole('complementary', { name: 'Comments' })
+  await expect(drawer).toBeVisible()
+  return drawer
+}
+
 /** The group of what was handled in the inbox, unfolded: as given it is only its name and its count. */
 export async function openHandled(page: Page, name = 'Handled'): Promise<Locator> {
   const group = page.getByRole('region', { name })
@@ -230,6 +250,17 @@ export async function behindInfo(page: Page, label: string, said: Locator): Prom
 
 /** A link to the sample's proposal: the desk opens no request by itself. */
 export const PROPOSAL_AT = '/desk?item=acme:app:r-20261124-113000-c3d4'
+
+/** Gives every request a text longer than the screen. */
+export async function withLongText(page: Page): Promise<void> {
+  await page.route('**/api/orgs/*/teams/*/view', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.json()) as { view: { requests: object[] } }
+    const context = Array.from({ length: 24 }, (_, index) => `Paragraph ${index + 1} of what the author wrote, long enough to run to the right edge of the screen and under whatever stands there.`).join('\n\n')
+    const requests = body.view.requests.map((request) => ({ ...request, context }))
+    await route.fulfill({ response, json: { ...body, view: { ...body.view, requests } } })
+  })
+}
 
 /** Waits until what opening a request set in motion on the desk has come to rest, so that a position measured after it holds. */
 export async function settled(page: Page): Promise<void> {
