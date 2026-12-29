@@ -53,7 +53,9 @@ struct WhereSpeechGoes: View {
             }
         }
         .padding(12)
+        // The panel lies on `.background` as what travels in it does, so the two are one colour whatever fills the sheet behind them.
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
+        .background(.background, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Ja.Talk.VoiceConsent.picture)
         .accessibilityAddTraits(.isImage)
