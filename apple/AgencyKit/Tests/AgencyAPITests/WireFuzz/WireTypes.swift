@@ -61,6 +61,7 @@ struct WireType: Sendable {
         WireType(OrgTicketsAnswer.self, fixtures: ["client/tickets"]),
         WireType(TeamTickets.self, fixtures: ["tickets.sample"]),
         WireType(Activity.self, fixtures: ["client/activity", "activity.sample"]),
+        WireType(Timelines.self, fixtures: ["timelines.sample"]),
         WireType(ConversationList.self, fixtures: ["conversation-list.sample"]),
         WireType(ConversationAnswer.self, fixtures: ["conversation.client.sample"]),
         WireType(DecisionLog.self, fixtures: ["client/decision-log", "client/decision-log-member"]),

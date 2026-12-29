@@ -35,6 +35,7 @@ const NOT_REPORTED: Readonly<Record<string, string>> = {
   'GET /api/orgs/{org}/plugins': 'the owner’s alone, and not in the node’s table of reportable routes',
   'PUT /api/orgs/{org}/units/{unit}/plugins/{plugin}': 'the owner’s alone, and not in the node’s table of reportable routes',
   'DELETE /api/orgs/{org}/units/{unit}/plugins/{plugin}': 'the owner’s alone, and not in the node’s table of reportable routes',
+  'GET /api/orgs/{org}/kpi-sources': 'the owner’s alone, and not in the node’s table of reportable routes',
 }
 
 describe('the routes the page may name in a report', () => {

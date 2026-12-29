@@ -35,9 +35,8 @@ function Split({ access }: { access: Exclude<TalkAccess, { status: 'none' }> }) 
       </section>
       {isOpen ? (
         <section className="talk-detail">
-          <Link className="talk-back" to="/talk">
-            <span aria-hidden="true">‹ </span>
-            {t.talk.back}
+          <Link className="icon-button talk-back" to="/talk" title={t.talk.back} aria-label={t.talk.back}>
+            <Icon name="back" />
           </Link>
           {access.status === 'available' ? <Outlet /> : access.status === 'loading' ? <Loading><Skeleton kind="title" /><Skeleton /></Loading> : null}
         </section>

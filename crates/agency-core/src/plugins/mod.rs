@@ -14,6 +14,7 @@ pub mod delivery_waits;
 mod described;
 pub mod development;
 mod kpi_sources;
+mod kpi_starts;
 pub mod node_numbers;
 mod panels;
 mod readings;
@@ -26,6 +27,7 @@ pub(crate) use kpi_sources::kpi_gaps;
 pub use kpi_sources::{
     link as link_kpi, list as kpi_sources, unlink as unlink_kpi, KeptSource, KpiSources,
 };
+pub use kpi_starts::{CountedFrom, LinkStart, LinkStarts};
 pub(crate) use panels::Gap;
 pub use panels::{org_plugins, unit_plugins};
 pub use readings::{LastRead, Readings};

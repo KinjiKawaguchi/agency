@@ -206,6 +206,10 @@ mod tests {
                     "GET /api/orgs/{org}/units/{unit}/plugins".to_owned(),
                     plugins
                 ),
+                (
+                    "GET /api/orgs/{org}/units/{unit}/readings".to_owned(),
+                    numbers
+                ),
                 ("GET /api/plugins".to_owned(), plugins),
                 ("POST /api/conversations/search".to_owned(), talks),
                 (

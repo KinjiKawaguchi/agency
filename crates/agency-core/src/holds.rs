@@ -12,7 +12,7 @@ use agency_proto::holds::{HoldInput, RequestHold};
 use agency_proto::view::{AnswerWith, Request};
 use agency_proto::{EnvelopeKind, Id, Timestamp};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The longest a hold with a time lasts.
 pub const MAX_HOLD_DAYS: i64 = 366;
@@ -365,6 +365,16 @@ fn set_apart(
         held,
         ..snapshot
     }
+}
+
+/// The requests of one team that `member` holds now, whichever turn they are on.
+pub(crate) fn holding(node: &Node, member: &Id, org: &Id, team: &Id) -> Result<BTreeSet<String>> {
+    let mut all = node.store().request_holds()?;
+    let holds = all.teams.remove(&scope(member, org, team));
+    let now = node.now();
+    let holds = holds.into_iter().flatten();
+    let held = holds.filter(|(_, kept)| is_holding(&kept.hold, now));
+    Ok(held.map(|(request, _)| request).collect())
 }
 
 /// The caller's snapshot for a client that lists the held requests apart.
