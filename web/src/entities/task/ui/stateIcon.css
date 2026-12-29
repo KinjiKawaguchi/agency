@@ -1,4 +1,8 @@
 /* The marks of a task's state and priority. Apart from the tab's styles, because a person's page draws the state too. */
-.ut-icon { flex: none; color: var(--ink-2); }
-.ut-state-done { color: var(--ok); }
+/* The orange stands between the red of the highest priority and the yellow of a medium one. */
+.ut-icon { --orange: light-dark(#cf5312, #f08748); flex: none; color: var(--ink-3); }
+.ut-state-done, .ut-state-release { color: var(--ok); }
 .ut-state-inProgress { color: var(--flow); }
+.ut-priority-highest { color: var(--seal); }
+.ut-priority-high { color: var(--orange); }
+.ut-priority-medium { color: var(--hold); }

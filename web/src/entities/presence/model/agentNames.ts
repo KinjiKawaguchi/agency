@@ -35,3 +35,10 @@ export const namesOfPerson = (states: OrgStates | undefined, person: string, vie
 export function isMemberTeamFailed(states: OrgStates | undefined, team: string | undefined): boolean {
   return team !== undefined && states?.teams.some(({ ref, state }) => ref.id === team && state.status === 'failed') === true
 }
+
+/** Each name a team has for an agent (`AgentNames`), with the team apart from its org: where the record of what they plan is asked for. */
+export const placesOf = (names: ReadonlyMap<string, string>): ReadonlyArray<{ org: string; team: string; name: string }> =>
+  [...names].map(([key, name]) => {
+    const [org = '', team = ''] = key.split('/') // stand-in-ok(index): a team's key is `org/team`, which has both
+    return { org, team, name }
+  })
