@@ -52,6 +52,11 @@
   padding-block-start: var(--space-12);
 }
 
+/* A closed document keeps its summary above the chat button. Its text stays in the DOM for quoted comments to open. */
+.request-body .doc-body:not([open]) > :not(summary) {
+  display: none;
+}
+
 /* Over a page, which scrolls in a frame of its own, a title of many lines scrolls by itself. */
 .page-pane > .request-whole-title {
   flex: none;
