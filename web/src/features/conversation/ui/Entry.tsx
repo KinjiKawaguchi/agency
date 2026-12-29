@@ -93,10 +93,11 @@ function AgentEntry({ entry, conversation, isAfterPause, isComing }: EntryProps<
 
 /** What a message that waits for its agent waits for, and what comes of it when the agent does not start. */
 function waitingOf(t: Messages, message: OwnItem, conversation: ConversationAnswer): { state: 'queued' | 'unknown'; what: string; why: string } | undefined {
-  if (message.state === 'unknown') return { state: 'unknown', what: t.chatState.checking, why: t.chatState.checkingWhy }
+  if (message.state === 'unknown') return { state: 'unknown', what: t.talk.message.unknown, why: t.chatState.unknownWhy }
   if (message.state !== 'queued') return undefined
-  const what = t.chatState.queued(conversation.label)
-  return { state: 'queued', what, why: conversation.state === 'away' ? t.chatState.queuedAway : what }
+  // Queued covers both hops. Only the agent’s own state tells us it is away.
+  if (conversation.state === 'away') return { state: 'queued', what: t.chatState.queued(conversation.label), why: t.chatState.queuedAway }
+  return { state: 'queued', what: t.chatState.checking, why: t.chatState.checkingWhy(conversation.label) }
 }
 
 function hasNoReply(message: OwnItem, conversation: ConversationAnswer): boolean {

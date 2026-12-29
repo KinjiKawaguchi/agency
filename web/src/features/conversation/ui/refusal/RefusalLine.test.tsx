@@ -20,17 +20,17 @@ const NODE_WORDS = {
 
 /** What each refusal says under the message, in each language, and the one next step it has. `next`: a word button, a settings link, or none. */
 const CASES: ReadonlyArray<{ said: string; en: string; ja: string; next: { word?: string; link?: string } }> = [
-  { said: NODE_WORDS.custody, en: 'This team takes messages only from an iPhone or Mac app that keeps its key in hardware. This team’s setting does not take a browser’s key.', ja: 'このチームがメッセージを受け取るのは、鍵をハードウェアに置いた iPhone や Mac のアプリからだけです。ブラウザの鍵は、このチームの設定では受け付けません。', next: {} },
+  { said: NODE_WORDS.custody, en: 'This team takes messages only from an iPhone or Mac app that keeps its key in hardware. This team’s setting does not take a browser’s key. There is no need to remove this browser. Everything else works as before.', ja: 'このチームがメッセージを受け取るのは、鍵をハードウェアに置いた iPhone や Mac のアプリからだけです。ブラウザの鍵は、このチームの設定では受け付けません。 このブラウザの登録を解除する必要はありません。ほかの操作は、これまでどおりです。', next: {} },
   { said: NODE_WORDS.expired, en: 'It expired before the agent took it.', ja: 'エージェントが受け取る前に、期限が切れました。', next: { word: 'Write again' } },
   { said: NODE_WORDS.takesNone, en: 'This team is not taking messages now.', ja: 'このチームは、いま、メッセージを受け付けていません。', next: { word: 'Send again' } },
   { said: NODE_WORDS.ownerOnly, en: 'Only the team owner can write to this team’s agents.', ja: 'このチームのエージェントに書けるのは、既定の回答者だけです。', next: {} },
   { said: NODE_WORDS.noAgent, en: 'This agent is not taking messages now.', ja: 'このエージェントは、いま、メッセージを受け付けていません。', next: { word: 'Send again' } },
   { said: NODE_WORDS.runtime, en: 'The team’s runtime did not take it.', ja: 'チームのランタイムが受け付けませんでした。', next: { word: 'Send again' } },
   { said: `${REASON}signature`, en: 'The team’s runtime did not take it (the signature does not match).', ja: 'チームのランタイムが受け付けませんでした（署名が合いません）。', next: { word: 'Send again' } },
-  { said: `${REASON}device`, en: 'This browser is no longer registered in the organization. Register it again to send messages.', ja: 'このブラウザは、組織への登録がなくなっています。登録し直すと送れます。', next: { link: 'Register this browser again' } },
+  { said: `${REASON}device`, en: 'The team could not verify the registration of the browser or app that signed this message.', ja: '署名に使ったブラウザまたはアプリの登録を確認できませんでした。', next: { link: 'Register this browser again' } },
   { said: `${REASON}definition`, en: 'The team’s runtime did not take it (it does not match the team’s definition).', ja: 'チームのランタイムが受け付けませんでした（チームの定義と合いません）。', next: { word: 'Send again' } },
   { said: `${REASON}malformed`, en: 'The team’s runtime did not take it (the message is not in the right form).', ja: 'チームのランタイムが受け付けませんでした（メッセージの形が正しくありません）。', next: { word: 'Send again' } },
-  { said: `${REASON}custody`, en: 'This team takes messages only from an iPhone or Mac app that keeps its key in hardware. This team’s setting does not take a browser’s key.', ja: 'このチームがメッセージを受け取るのは、鍵をハードウェアに置いた iPhone や Mac のアプリからだけです。ブラウザの鍵は、このチームの設定では受け付けません。', next: {} },
+  { said: `${REASON}custody`, en: 'This team takes messages only from an iPhone or Mac app that keeps its key in hardware. This team’s setting does not take a browser’s key. There is no need to remove this browser. Everything else works as before.', ja: 'このチームがメッセージを受け取るのは、鍵をハードウェアに置いた iPhone や Mac のアプリからだけです。ブラウザの鍵は、このチームの設定では受け付けません。 このブラウザの登録を解除する必要はありません。ほかの操作は、これまでどおりです。', next: {} },
   { said: `${REASON}owner`, en: 'Only the team owner can write to this team’s agents.', ja: 'このチームのエージェントに書けるのは、既定の回答者だけです。', next: {} },
   { said: `${REASON}expired`, en: 'It expired before the agent took it.', ja: 'エージェントが受け取る前に、期限が切れました。', next: { word: 'Write again' } },
   { said: NODE_WORDS.misplaced, en: 'The team’s node did not take it.', ja: 'チームのノードが受け付けませんでした。', next: { word: 'Send again' } },

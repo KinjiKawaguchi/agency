@@ -288,8 +288,8 @@ describe('a conversation with an agent', () => {
       expect(lineOf('Refused, no reason')).toHaveTextContent('Not delivered. The team’s node did not take it.')
       expect(lineOf('Refused, with reason')).toHaveTextContent('Not delivered. The team’s node did not take it.')
       expect(document.body).not.toHaveTextContent('only the owner writes')
-      expect(lineOf('From a later release')).toHaveTextContent('Checking delivery')
-      expect(lineOf('From a later release')?.querySelector('.talk-status')).toHaveTextContent('The team’s node has not answered yet.')
+      expect(lineOf('From a later release')).toHaveTextContent('Where it is is not known')
+      expect(lineOf('From a later release')?.querySelector('.talk-status')).toHaveTextContent('This browser does not recognize the delivery state reported by the node.')
     })
 
     it('says it in Japanese, and never in the node’s words', async () => {

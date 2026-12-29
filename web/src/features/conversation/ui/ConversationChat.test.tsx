@@ -245,6 +245,7 @@ describe('a conversation read as a chat', () => {
     renderApp({ path: PATH, node: running.node, client: running.client, enrolled: true })
     const line = (await screen.findByText('Waiting one')).closest('li')
     expect(line).toHaveTextContent('Waiting for Lead')
+    expect(line).toHaveTextContent('Delivery has not been confirmed yet.')
     expect(line).not.toHaveTextContent('expires')
   })
 
@@ -254,7 +255,7 @@ describe('a conversation read as a chat', () => {
     renderApp({ path: PATH, node, client, enrolled: true })
     const waiting = (await screen.findByText('Waiting one')).closest('li') as HTMLElement
     expect(waiting.querySelector('.talk-own')).toHaveAttribute('data-waiting', 'queued')
-    expect(within(waiting).getAllByRole('button').map((mark) => mark.getAttribute('aria-label'))).toEqual(['Waiting for Lead Details'])
+    expect(within(waiting).getAllByRole('button').map((mark) => mark.getAttribute('aria-label'))).toEqual(['Checking delivery Details'])
     const taken = screen.getByText('Message 1').closest('li') as HTMLElement
     expect(taken.querySelector('.talk-own')).not.toHaveAttribute('data-waiting')
     expect(within(taken).queryByRole('button')).not.toBeInTheDocument()
