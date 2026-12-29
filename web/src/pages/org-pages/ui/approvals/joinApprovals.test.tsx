@@ -48,8 +48,9 @@ describe('who waits for the owner, on a page of their own', () => {
   ] as const)('has no row, and its address opens the members, where %s', async (_when, options) => {
     open(options)
     expect(await screen.findByRole('heading', { level: 2, name: 'Members' })).toBeInTheDocument()
+    // The rows of the menu come by themselves, before or after the page.
+    expect(await screen.findByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('link', { name: /^Join approvals/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('offers the seat someone waits for no new link', async () => {
