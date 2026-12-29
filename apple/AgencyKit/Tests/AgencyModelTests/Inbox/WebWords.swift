@@ -30,7 +30,9 @@ struct WebWords {
         let source = try String(contentsOf: url.appendingPathComponent("web/src/i18n/ja/\(name).ts"), encoding: .utf8)
         let words = try WebWords(source: source)
         guard name == "inbox" else { return words }
-        return try WebWords(inbox: words, desk: named("desk", from: file))
+        return try WebWords(inbox: words, desk: named("desk", from: file), parts: [
+            named("requestText", from: file), named("nativeInbox", from: file),
+        ])
     }
 
     init(source: String) throws {
@@ -43,15 +45,16 @@ struct WebWords {
         entries = found
     }
 
-    /// Match the inbox export, which combines the desk's shared labels with the page's own words.
-    init(inbox: WebWords, desk: WebWords) throws {
+    /// Match the native inbox export, including the frame, the list and the open request.
+    init(inbox: WebWords, desk: WebWords, parts: [WebWords]) throws {
         let prefix = "inbox."
         let shared = desk.entries.filter { $0.key.hasPrefix(prefix) }
-        guard !shared.isEmpty, !inbox.entries.isEmpty else {
+        guard !shared.isEmpty, !inbox.entries.isEmpty, !parts.isEmpty, parts.allSatisfy({ !$0.entries.isEmpty }) else {
             throw ReadError.unexpected("missing inbox words", at: 0)
         }
         let frame = shared.map { (String($0.key.dropFirst(prefix.count)), $0.value) }
-        entries = try inbox.entries.merging(frame) { _, _ in
+        let requestWords = parts.flatMap { $0.entries.map { ($0.key, $0.value) } }
+        entries = try inbox.entries.merging(frame + requestWords) { _, _ in
             throw ReadError.unexpected("duplicate inbox word", at: 0)
         }
     }

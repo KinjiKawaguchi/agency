@@ -1,3 +1,4 @@
+import '@/i18n/areas/requestText'
 import { useI18n } from '@/i18n'
 import { PlainButton } from '@/shared/ui/plain-button'
 
@@ -8,7 +9,7 @@ import { PlainButton } from '@/shared/ui/plain-button'
  */
 export function ExplanationChanged({ onRead }: { onRead: () => void }) {
   const { t } = useI18n()
-  const text = t.desk.inbox.explanation
+  const text = t.requestText.explanation
   return (
     <p className="inbox-exp-changed" role="status">
       <span>{text.changed}</span>

@@ -1,3 +1,4 @@
+import '@/i18n/areas/requestText'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useApi } from '@/api/context'
 import { pageLibraryCalls } from '@/api/calls/pageLibraries'
@@ -31,7 +32,7 @@ interface PageFrameProps {
 /** What heads the page: whose it is, and, in the main area, that it is not the app's screen. */
 function PageBand({ author, isMain }: { author: string; isMain: boolean }) {
   const { t } = useI18n()
-  const text = t.desk.inbox.explanation
+  const text = t.requestText.explanation
   if (!isMain) return <p className="inbox-exp-title">{text.page(author)}</p>
   return (
     <p className="inbox-exp-title page-band">
@@ -69,7 +70,7 @@ function useSecondsLeft(since: number, isCounting: boolean): number {
 
 function Relay({ author, html, fallback, binding, isMain = false, overlay }: PageFrameProps & { html: string }) {
   const { t } = useI18n()
-  const text = t.desk.inbox.explanation
+  const text = t.requestText.explanation
   const frame = useRef<HTMLIFrameElement>(null)
   const [attempt, setAttempt] = useState(0) // stand-in-ok(device): how many times this device has loaded the page again
   const [startedAt, setStartedAt] = useState(() => Date.now())
@@ -120,6 +121,6 @@ function Relay({ author, html, fallback, binding, isMain = false, overlay }: Pag
 /** A request's page, in its relay. A page that is replaced is drawn by a new relay: the relay takes one page once. */
 export function PageFrame({ html, ...rest }: PageFrameProps) {
   const { t } = useI18n()
-  if (html === undefined) return <PageWords author={rest.author} fallback={rest.fallback} note={t.desk.inbox.explanation.pageNotDrawn} isMain={rest.isMain} />
+  if (html === undefined) return <PageWords author={rest.author} fallback={rest.fallback} note={t.requestText.explanation.pageNotDrawn} isMain={rest.isMain} />
   return <Relay key={fingerprintOf(html + rest.fallback)} html={html} {...rest} />
 }
