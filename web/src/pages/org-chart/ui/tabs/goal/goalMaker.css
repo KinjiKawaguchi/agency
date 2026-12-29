@@ -1,0 +1,36 @@
+.goal-start { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.goal-start > header { display: grid; justify-items: center; gap: 6px; padding-top: 12px; text-align: center; }
+.goal-start > header svg { width: 36px; height: 36px; color: var(--ink-2); }
+.goal-start h2 { margin: 0; font-size: var(--text-heading); }
+
+.goal-pick, .goal-new { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; animation: goal-step var(--time-change) ease-out; }
+@keyframes goal-step { from { opacity: 0; transform: translateY(4px); } }
+.goal-pick h3, .goal-new h3 { margin: 0; font-size: var(--text-support); }
+.goal-pick h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: var(--text-support); overflow-wrap: anywhere; }
+.goal-numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+/* A number's card is the common button laid out as a card: its name over where it stands, with its course beside. */
+.goal-numbers .goal-number { display: grid; grid-template-columns: minmax(0, 1fr) 60px; align-items: end; justify-items: start; gap: 2px 12px; width: 100%; height: 100%; min-height: 72px; padding: 10px 14px; border-radius: 14px; text-align: left; white-space: normal; }
+.goal-number > span:first-child { grid-column: 1 / -1; overflow-wrap: anywhere; font-weight: 400; }
+.goal-number > b { grid-column: 1; font-size: var(--text-heading); }
+.goal-spark { grid-column: 2; width: 60px; height: 24px; fill: none; stroke: var(--series-1); stroke-width: 1.5; }
+.goal-spark path { vector-effect: non-scaling-stroke; }
+
+.goal-new-head { display: flex; align-items: center; gap: 4px; }
+.goal-new-head h3 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.goal-new small { color: var(--ink-2); font-size: var(--text-support); }
+.goal-new-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; }
+.goal-new .goal-new-fields label { display: block; margin: 0 0 8px; }
+.goal-new-fields [data-slot='input'] { display: block; box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; }
+.goal-new-fields .target-sheet-value [data-slot='input'] { flex: 1; }
+.goal-new-fields .target-sheet-value span { flex: none; }
+.goal-new p { margin: 8px 0 0; }
+.goal-new-buttons { display: flex; justify-content: flex-end; }
+.target-required::after { content: ' *'; color: var(--destructive-text); }
+
+/* Room for two columns of numbers; a narrower screen keeps the sheet's own width. */
+@media (min-width: 720px) { .target-sheet.goal-dialog { width: 640px; } }
+.goal-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+.goal-dialog .goal-dialog-head h2 { margin: 0; }
+
+@media (max-width: 719px) { .goal-new-fields { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .goal-pick, .goal-new { animation: none; } }

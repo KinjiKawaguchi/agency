@@ -115,6 +115,8 @@ pub struct MemoryRuntimeState {
     pub views_stalled: Vec<agency_proto::Id>,
     /// Whether every view fails, as with a harness that cannot be run.
     pub views_fail: bool,
+    /// Whether the view with the team's turn alone fails, as with a harness that cannot be run at that moment.
+    pub team_turn_fails: bool,
     /// A gate the next `view` waits at before it answers, as a slow harness does; that view takes it.
     pub view_gate: Option<AgentMessageGate>,
     /// A gate `message` waits at for the team named, before it takes the message, as a harness that is slow for one
@@ -405,6 +407,12 @@ impl TeamRuntime for MemoryRuntime {
 
     async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.stall_if_asked(team).await;
+        if self.0.lock().map_err(|_| poisoned())?.team_turn_fails {
+            return Err(RuntimeError {
+                status: 503,
+                message: "no view".into(),
+            });
+        }
         self.team_view(team, true)
     }
 
