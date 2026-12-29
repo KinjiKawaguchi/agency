@@ -21,7 +21,7 @@ export function validName(value: string): boolean {
   return value.trim().length > 0 && [...value].length <= 80 && printable(value) === value && !/\p{Cs}/u.test(value)
 }
 
-function useGuard(dirty: boolean) {
+export function useGuard(dirty: boolean) {
   useEffect(() => {
     if (!dirty) return
     const warn = (event: BeforeUnloadEvent) => {

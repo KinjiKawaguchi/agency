@@ -1,6 +1,12 @@
 import type { Messages } from '../en'
 
 export const teamSettings: Messages['teamSettings'] = {
+  agent: {
+    products: { 'claude-code': 'Claude Code', codex: 'Codex' },
+    levels: { low: '低', medium: '中', high: '高' },
+    title: '設定', job: '担当', edit: '担当を変える', product: '製品', model: 'モデル', effort: '推論の強さ', brief: '指示書',
+    about: '変更は、承認したあと、エージェントが次に起動したときから使われます。',
+  },
   title: (name) => `${name}の設定`,
   back: '組織図へ戻る', close: '設定を閉じる',
   basics: '基本', team: 'チーム', agents: 'エージェント', name: '名前',
