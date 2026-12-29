@@ -17,7 +17,7 @@ test.afterEach(() => {
 test('the owner approves a held change from this browser, and the root’s node signs it', async ({ page, request }) => {
   await enrolBrowser(page, request)
   await page.goto('/desk')
-  await page.getByRole('button', { name: /take the target for/ }).click()
+  await page.getByRole('option', { name: /take the target for/ }).click()
   await page.getByRole('button', { name: 'Approve here' }).click()
   const sheet = page.getByRole('dialog', { name: 'Approve this change' })
   await expect(sheet.getByText('Take a target off')).toBeVisible()
@@ -30,7 +30,7 @@ test('the owner approves a held change from this browser, and the root’s node 
 test('a device added waits for a device whose key the hardware keeps, in Japanese too', async ({ page, request }) => {
   await enrolBrowser(page, request)
   await page.goto('/desk?lang=ja')
-  await page.getByRole('button', { name: /iPhone/ }).click()
+  await page.getByRole('option', { name: /iPhone/ }).click()
   await expect(page.getByText(/鍵をハードウェアに置くブラウザやアプリが必要です/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'ここで承認する' })).toHaveCount(0)
   await screenshot(page, { path: 'e2e-screenshots/held-approval-needs-hardware-ja.png' })
