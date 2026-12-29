@@ -89,6 +89,7 @@ function entryOf(raw: unknown): HistoryEntry {
   if (signature === 'valid' && signedBy === undefined) throw new MalformedAnswer('signer of a valid signature')
   const unit = optionalText(given.unit, 'signing unit')
   const agent = optionalText(given.agent, 'signing agent')
+  const note = optionalName(given.note, 'agent note')
   return {
     version: version(given.version, 'version'),
     ...(at === undefined ? {} : { at }),
@@ -97,6 +98,7 @@ function entryOf(raw: unknown): HistoryEntry {
     ...(given.signer === undefined ? {} : { signer: signerOf(given.signer) }),
     ...(unit === undefined ? {} : { unit: printable(unit) }),
     ...(agent === undefined ? {} : { agent: printable(agent) }),
+    ...(signature === 'valid' && agent !== undefined && note ? { note } : {}),
     ...(given.follows === undefined ? {} : { follows: given.follows }),
     ...(given.comparedWith === undefined ? {} : { comparedWith: version(given.comparedWith, 'compared version') }),
     changes: given.changes.map((change) => {

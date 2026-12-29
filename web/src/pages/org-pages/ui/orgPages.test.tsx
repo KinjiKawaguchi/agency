@@ -59,7 +59,7 @@ describe('the pages under the organization in the main menu', () => {
   it('say it in Japanese', async () => {
     renderApp({ path: '/org', node: everyPage(), enrolled: true, locale: 'ja' })
     await screen.findByRole('link', { name: '組織図' })
-    await waitFor(() => expect(pagesUnder('組織')).toEqual(['組織図', 'メンバー', '組織の変更履歴', 'プラグイン', 'リカバリーキー']))
+    await waitFor(() => expect(pagesUnder('組織')).toEqual(['組織図', 'メンバー', '変更履歴', 'プラグイン', 'リカバリーキー']))
   })
 
   it('are the chart alone on a node that offers no other', async () => {
