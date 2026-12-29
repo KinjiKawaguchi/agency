@@ -59,6 +59,13 @@ describe('the words that load with the code that reads them', () => {
     expect(readFileSync(join(SRC, 'i18n/registry.ts'), 'utf8')).not.toMatch(/LAZY_AREAS/)
   })
 
+  it('leave filters and decision history out of the words of the inbox skeleton', () => {
+    expect(en.desk.inbox).not.toHaveProperty('filters')
+    expect(en.desk.inbox).not.toHaveProperty('decided')
+    expect(en.inboxPage).toHaveProperty('filters')
+    expect(en.inboxPage).toHaveProperty('decided')
+  })
+
   it('find an area from its file: a file added to areas/ is an area, with no other edit', () => {
     expect(lazyAreasOf(['core.ts', 'all.ts', 'overview.ts', 'zzNewArea.ts', 'zzNewArea.test.ts'])).toEqual(['overview', 'zzNewArea'])
     // The glob that imports them all finds the same files as the folder holds.

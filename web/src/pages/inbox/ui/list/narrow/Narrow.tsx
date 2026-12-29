@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import type { Me } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { filterCount, type Conditions } from '../../../model/conditions'
@@ -16,7 +17,7 @@ interface NarrowProps {
 /** Whose requests are listed, and in what order: two buttons at the end of the heading, each with a dot while its choice is not as given. */
 export function Narrow({ me, raisers, conditions, onChange }: NarrowProps) {
   const { t } = useI18n()
-  const text = t.desk.inbox.filters
+  const text = t.inboxPage.filters
   const count = filterCount(conditions)
   const isSorted = conditions.sort !== 'recent'
   return (
