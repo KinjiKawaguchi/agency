@@ -1,7 +1,7 @@
 // Changes held for the signature of the root key. A file of its own with no runtime import, as en/rootChanges.ts.
 import type { Messages } from '../en'
 
-export const rootChanges: Messages['desk']['rootChanges'] = {
+export const rootChanges: Messages['rootChanges'] = {
   label: '組織の鍵の署名を待っている変更',
   title: (count) => `組織の鍵の署名を待っている変更が ${count} 件あります。`,
   item: (what, org, when) => `${what}（${org}、${when}にリクエスト）`,

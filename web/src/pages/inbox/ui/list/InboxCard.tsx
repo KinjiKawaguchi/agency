@@ -11,6 +11,7 @@ import type { RequestEntry, SignEntry } from '../../model/entries'
 import { deciderOf, placeOf } from '../../model/entries'
 import { Marked } from './Marked'
 import { ViaMark } from '../ViaMark'
+import '@/i18n/areas/rootChanges'
 
 interface RequestCardProps {
   entry: RequestEntry
@@ -86,7 +87,7 @@ export function RequestCard({ entry, isSelected, isManyOrgs, query, unread, onSe
 /** A change that waits for the root key's signature: it is told with the command that signs it; its detail offers to approve it from this browser where the root's node takes approvals. */
 export function SignCard({ entry, query, isManyOrgs, isSelected, onSelect }: { entry: SignEntry; query: string; isManyOrgs: boolean; isSelected: boolean; onSelect: () => void }) {
   const { t, fmt } = useI18n()
-  const description = describeChange(entry.change, t.desk.rootChanges, useHeldNames([entry.change]))
+  const description = describeChange(entry.change, t.rootChanges, useHeldNames([entry.change]))
   return (
     <li>
       <PlainButton look="bare" className={`inbox-card inbox-sign${isSelected ? ' is-selected' : ''}`} aria-current={isSelected ? 'true' : undefined} onClick={onSelect}>

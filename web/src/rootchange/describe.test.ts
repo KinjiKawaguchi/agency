@@ -5,8 +5,8 @@ import { rootChangesOf, type HeldChange } from './changes'
 import { describeChange } from './describe'
 import { NO_NAMES, type HeldNames } from './names'
 
-const JA = ja.desk.rootChanges
-const EN = en.desk.rootChanges
+const JA = ja.rootChanges
+const EN = en.rootChanges
 const base = { id: 'c', org: 'acme', receivedAt: '2026-12-10T00:00:00Z' }
 const change = (fields: Partial<HeldChange>): HeldChange => ({ ...base, what: 'the node’s english', ...fields })
 
