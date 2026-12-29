@@ -6,6 +6,7 @@ import './orgBranch.css'
 import '@/i18n/areas/orgUnits'
 
 interface Props {
+  edit?: import('./Editable').RowEditor | undefined
   name: string
   searching: boolean
   folded: boolean
@@ -14,13 +15,12 @@ interface Props {
 }
 
 /** The organization itself folds the tree. Its state is independent of the units and a search reveals its matches until cleared. */
-export function OrgBranch({ name, searching, folded, onToggle, children }: Props) {
+export function OrgBranch({ edit, name, searching, folded, onToggle, children }: Props) {
   const { t } = useI18n()
   const expanded = searching || !folded
   const id = useId()
-  if (children.length === 0) return null
-  return (
-    <>
+  if (children.length === 0 && (!edit || searching)) return null
+  const button = (
       <PlainButton
         look="bare"
         className="org-fold"
@@ -33,6 +33,10 @@ export function OrgBranch({ name, searching, folded, onToggle, children }: Props
         <Icon name="open" />
         <span>{name}</span>
       </PlainButton>
+  )
+  return (
+    <>
+      {edit ? edit.root(button) : button}
       <div id={id} className="org-branch" inert={!expanded} aria-hidden={!expanded}>
         <div>{children}</div>
       </div>
