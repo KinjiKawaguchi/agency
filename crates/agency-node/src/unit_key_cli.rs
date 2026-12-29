@@ -6,7 +6,7 @@ use crate::unit_agent_key_cli::{unit_key_set_agent, AgentDelegationArgs};
 use crate::unit_cli::confirm;
 use agency_core::{unit_delegations, unit_take_back, Node};
 use agency_proto::unit_keys::Delegation;
-use agency_proto::PublicKey;
+use agency_proto::{Id, PublicKey};
 use anyhow::Result;
 use clap::Args;
 
@@ -62,7 +62,8 @@ pub struct UnitKeyRemove {
 }
 
 /// Pauses (or with `unit-key-resume`, lets go on) marking what a unit's key signs, on this node only and with no new
-/// version: for a key that may be lost, until it is removed or set anew
+/// version: for a key that may be lost. It stops the keys handed on from it too, and stays with the key, not the unit: a
+/// new key set for the unit is marked
 #[derive(Args)]
 pub struct UnitKeySuspend {
     #[arg(long)]
@@ -112,6 +113,7 @@ pub fn unit_key_set(node: &Node, args: UnitKeySet) -> Result<()> {
             &args.agent_options,
         );
     }
+    let (org, unit) = (id(&args.org)?, id(&args.unit)?);
     anyhow::ensure!(
         !args.agent_options.is_given(),
         "the reach, end, budget and limits are those of a delegation to an agent: name it with --agent"
@@ -123,19 +125,16 @@ pub fn unit_key_set(node: &Node, args: UnitKeySet) -> Result<()> {
         args.agents.unwrap_or_default(),
     );
     let delegation = Delegation {
-        unit: id(&args.unit)?,
+        unit: unit.clone(),
         account: id(&account)?,
         public_key,
         units,
         agents,
     };
-    let doc = unit_delegations::set_delegation(node, &id(&args.org)?, delegation)?;
+    let doc = unit_delegations::set_delegation(node, &org, delegation)?;
     report(
         format!(
-            "{} now signs the changes below unit {} of org {} with key {}",
-            account,
-            args.unit,
-            args.org,
+            "{account} now signs the changes below unit {unit} of org {org} with key {}",
             doc.body
                 .root
                 .delegations
@@ -145,6 +144,7 @@ pub fn unit_key_set(node: &Node, args: UnitKeySet) -> Result<()> {
         ),
         &doc,
     );
+    say_if_suspended(node, &org, &unit)?;
     Ok(())
 }
 
@@ -160,14 +160,30 @@ pub fn unit_key_remove(node: &Node, args: UnitKeyRemove) -> Result<()> {
     Ok(())
 }
 
+/// Says that this node marks nothing the key of `unit` signs, if a suspension kept from before stops it: the owner who
+/// names a key or resumes one is not left to learn it from the holder.
+pub(crate) fn say_if_suspended(node: &Node, org: &Id, unit: &Id) -> Result<bool> {
+    let Some(doc) = node.store().load_org(org)? else {
+        return Ok(false);
+    };
+    let Some(by) = unit_delegations::suspended_by(node, &doc.body, unit)? else {
+        return Ok(false);
+    };
+    println!(
+        "This node still marks nothing the key of unit {unit} of org {org} signs: the key of unit {by} is suspended (`agency unit-key-resume --org {org} --unit {by}` lets it again)"
+    );
+    Ok(true)
+}
+
 pub fn unit_key_suspend(node: &Node, args: UnitKeySuspend, is_suspended: bool) -> Result<()> {
-    unit_delegations::suspend(node, &id(&args.org)?, &id(&args.unit)?, is_suspended)?;
+    let (org, unit) = (id(&args.org)?, id(&args.unit)?);
+    unit_delegations::suspend(node, &org, &unit, is_suspended)?;
     if is_suspended {
         println!(
-            "This node marks nothing the key of unit {} of org {} signs, until `agency unit-key-resume`",
+            "This node marks nothing the key of unit {} of org {} signs, nor a key handed on from it, until `agency unit-key-resume`",
             args.unit, args.org
         );
-    } else {
+    } else if !say_if_suspended(node, &org, &unit)? {
         println!(
             "This node marks what the key of unit {} of org {} signs again",
             args.unit, args.org
