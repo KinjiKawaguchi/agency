@@ -4,6 +4,8 @@ import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { TALK_ICON } from '@/icons/names'
 import { orgAgentEntry, useTalkableAgents, useTalkLink } from '@/entities/conversation'
+import { plainLook } from '@/shared/ui/plain-button'
+import '@/shared/ui/theme.css'
 import '@/i18n/areas/talk'
 import './talkTo.css'
 
@@ -19,8 +21,22 @@ function TalkLink({ agent, className }: { agent: ShownAgent; className: string }
   )
 }
 
-/** "Talk to" on an org agent's card of the org chart, only when the node lists that agent of the org. */
-export function TalkToOrgAgent({ org, member, className }: { org: string; member: string; className: string }) {
+/** "Talk to" over an org agent's page: an outlined button with the icon and the word, only when the node lists that agent of the org. */
+function NamedTalkLink({ agent, className }: { agent: ShownAgent; className: string }) {
+  const { t } = useI18n()
+  const name = t.talk.talkToNamed(agent.label)
+  const link = useTalkLink(agent)
+  return (
+    <Link className={plainLook('outline', className)} {...link} title={name} aria-label={name}>
+      <Icon name={TALK_ICON} />
+      <span>{t.talk.heading}</span>
+    </Link>
+  )
+}
+
+/** "Talk to" an org agent, by the id the org gives it. `isNamed` puts the word beside the icon. */
+export function TalkToOrgAgent({ org, member, className, isNamed = false }: { org: string; member: string; className: string; isNamed?: boolean }) {
   const agent = orgAgentEntry(useTalkableAgents(), org, member)
-  return agent === undefined ? null : <TalkLink agent={agent} className={className} />
+  if (agent === undefined) return null
+  return isNamed ? <NamedTalkLink agent={agent} className={className} /> : <TalkLink agent={agent} className={className} />
 }

@@ -48,7 +48,14 @@ export function SeatPage({ org, chart, unit, seat: id }: SeatPageProps) {
   )
   return (
     <div className="unit-page">
-      <PageBar org={org} back={back} face={<SeatCircle size={36}><Icon name="person" /></SeatCircle>} title={seat.label} place={where} beside={<SeatBadge />} />
+      <PageBar
+        org={org}
+        back={back}
+        face={<SeatCircle size={36}><Icon name="person" /></SeatCircle>}
+        title={seat.label}
+        place={where}
+        beside={<SeatBadge />}
+      />
       <div className="unit-body">
         <SeatAccess key={JSON.stringify([org, id])} org={org} id={id} chart={chart} />
       </div>

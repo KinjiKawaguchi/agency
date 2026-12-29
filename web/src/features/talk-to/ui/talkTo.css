@@ -1,4 +1,4 @@
-/* "Talk to" is the icon of talking alone, so its touch target is 44 px at every width, not 32 px where there is a pointer. */
+/* "Talk to" as the icon of talking alone: its touch target is 44 px at every width, not 32 px where there is a pointer. With its word, over an agent's page, it is as any button (pages/org-chart/ui/person/person.css). */
 .icon-button.talk-to {
   min-width: 44px;
   min-height: 44px;
