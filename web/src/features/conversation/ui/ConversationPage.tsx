@@ -9,6 +9,7 @@ import { isMessageIn, type KeptMessage } from '@/outbox/entry'
 import { useOutbox, type Outbox } from '@/outbox/OutboxProvider'
 import { ChatThread } from './ChatThread'
 import { ConversationHead } from './ConversationHead'
+import { SendingProvider } from './Sending'
 import { Dock } from './Dock'
 import { LaterState } from './states/LaterState'
 import { presenceOf } from '../model/presence'
@@ -71,16 +72,18 @@ function ConversationOf({ conversation, onStale, org, team, talkWith, isInWindow
   const { isAway: isAbove, hasNew, toNewest, judge } = useFollowEnd(chat, { place, total, own, isAwaiting: conversation.isAwaitingReply, isReady: conversation.readAt !== undefined })
   return (
     <div className="talk-chat" ref={chat}>
-      {isInWindow ? null : <ConversationHead conversation={conversation} org={org} team={team} way={way} />}
-      {conversation.readAt === undefined ? (
-        // Not read from the team's node yet: it is being read, which is not "no messages".
-        <LaterState>{({ ReadingShape }) => <ReadingShape />}</LaterState>
-      ) : total === 0 ? (
-        <LaterState>{({ Nothing }) => <Nothing name={conversation.label} state={presenceOf(conversation.state)} />}</LaterState>
-      ) : (
-        <ChatThread key={place} place={{ org, team, talkWith }} conversation={conversation} kept={kept} onShownAll={judge} />
-      )}
-      <Dock org={org} team={team} talkWith={talkWith} label={conversation.label} isAway={conversation.state === 'away'} onStale={onStale} toNewest={{ isOffered: isAbove, hasNew, go: toNewest }} />
+      <SendingProvider conversation={{ org, team, talkWith, label: conversation.label, teamLabel: conversation.teamLabel, isReading: conversation.readAt === undefined }}>
+        {isInWindow ? null : <ConversationHead conversation={conversation} org={org} team={team} way={way} />}
+        {conversation.readAt === undefined ? (
+          // Not read from the team's node yet: it is being read, which is not "no messages".
+          <LaterState>{({ ReadingShape }) => <ReadingShape />}</LaterState>
+        ) : total === 0 ? (
+          <LaterState>{({ Nothing }) => <Nothing name={conversation.label} state={presenceOf(conversation.state)} />}</LaterState>
+        ) : (
+          <ChatThread key={place} place={{ org, team, talkWith }} conversation={conversation} kept={kept} onShownAll={judge} />
+        )}
+        <Dock org={org} team={team} talkWith={talkWith} label={conversation.label} isAway={conversation.state === 'away'} onStale={onStale} toNewest={{ isOffered: isAbove, hasNew, go: toNewest }} />
+      </SendingProvider>
     </div>
   )
 }
