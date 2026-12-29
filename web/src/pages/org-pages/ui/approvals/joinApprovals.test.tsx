@@ -1,9 +1,10 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
+import type { OrgMember } from '@/api/clientApi'
 import { POLL_MS } from '@/api/queries'
-import { membersOf } from '@/mock/features/members'
-import { renderApp } from '@/test/render'
+import { membersOf, WAITING_CLAIM } from '@/mock/features/members'
+import { refreshQueries, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 
 type Options = Parameters<typeof createTestNode>[0]
@@ -21,8 +22,8 @@ function open(options: Options = {}, stand: Stand = () => undefined, page: 'appr
     if (request.method === 'POST' && /claim/.test(path)) sent.push({ path, body: await request.clone().json() })
     return stand(request, path) ?? node.handle(request)
   })
-  renderApp({ path: `/org?page=${page}`, node, client, enrolled: true })
-  return { sent }
+  const { history } = renderApp({ path: `/org?page=${page}`, node, client, enrolled: true })
+  return { sent, history }
 }
 
 const card = async () => within(await screen.findByRole('listitem', { name: 'Dan (finance)' }))
@@ -67,7 +68,7 @@ describe('who waits for the owner, on a page of their own', () => {
     expect(sent).toEqual([{ path: '/api/claims/acme.dan/confirm', body: { pairingCode: '3f2a-9c01-77be' } }])
   })
 
-  it('draws the claim of a newer link as another card, so that no code changes under the button', async () => {
+  it('draws the claim of a newer link as another card, so that no code changes under the button, and leaves the first where it was', async () => {
     let code = '3f2a-9c01-77be'
     const claim = () => ({ claims: [{ id: 'acme.dan', org: 'acme', seat: 'dan', seatLabel: 'Dan (finance)', deviceLabel: 'Firefox on Windows', pairingCode: code, redeemedAt: '2026-11-20T09:00:00Z' }] })
     open({}, (_request, path) => {
@@ -79,8 +80,11 @@ describe('who waits for the owner, on a page of their own', () => {
     const first = await screen.findByRole('listitem', { name: 'Dan (finance)' })
     await userEvent.click(within(first).getByRole('button', { name: 'Approve' }))
     expect(await screen.findByText('8d14-02c7-5ab9')).toBeInTheDocument()
-    expect(first).not.toBeInTheDocument()
-    expect(screen.queryByText('This could not be sent.')).not.toBeInTheDocument()
+    expect(within(first).getByText('3f2a-9c01-77be')).toBeInTheDocument()
+    expect(within(first).getByRole('status')).toHaveTextContent('No longer waiting')
+    expect(within(first).queryByRole('button', { name: /Approve|Refuse/ })).not.toBeInTheDocument()
+    expect(first.nextElementSibling).toHaveTextContent('8d14-02c7-5ab9')
+    expect(screen.queryByText('This could not be sent')).not.toBeInTheDocument()
   })
 
   it('refuses a claim', async () => {
@@ -94,7 +98,7 @@ describe('who waits for the owner, on a page of their own', () => {
     open({ claimsHeld: true })
     await userEvent.click((await card()).getByRole('button', { name: 'Approve' }))
     const waiting = await card()
-    expect(await waiting.findByText('Waiting for the root key')).toBeInTheDocument()
+    expect(await waiting.findByText('Waits for approval on the machine that runs this node')).toBeInTheDocument()
     expect(waiting.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
     expect(waiting.getByRole('button', { name: 'Refuse' })).toBeInTheDocument()
   })
@@ -105,7 +109,7 @@ describe('who waits for the owner, on a page of their own', () => {
     open({}, (_request, path) => (path === '/api/claims' ? json(prompted('up')) : undefined))
     const waiting = await card()
     expect(waiting.getByText('Check on the Mac')).toBeInTheDocument()
-    expect(waiting.queryByText('Waiting for the root key')).not.toBeInTheDocument()
+    expect(waiting.queryByText('Waits for approval on the machine that runs this node')).not.toBeInTheDocument()
     expect(waiting.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
     expect(waiting.getByRole('button', { name: 'Refuse' })).toBeInTheDocument()
   })
@@ -113,7 +117,7 @@ describe('who waits for the owner, on a page of their own', () => {
   it('offers the approval of a held claim again where sending it raises the prompt', async () => {
     const { sent } = open({}, (_request, path) => (path === '/api/claims' ? json(prompted('ready')) : undefined))
     const waiting = await card()
-    expect(waiting.getByText('Waiting for the root key')).toBeInTheDocument()
+    expect(waiting.getByText('Waits for approval on the machine that runs this node')).toBeInTheDocument()
     await userEvent.click(waiting.getByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(sent).toEqual([{ path: '/api/claims/acme.dan/confirm', body: { pairingCode: '3f2a-9c01-77be' } }]))
   })
@@ -134,8 +138,8 @@ describe('who waits for the owner, on a page of their own', () => {
   }, 10_000)
 
   it.each([
-    ['the chart', 'Organization'],
-    ['another screen', 'Settings'],
+    ['the chart', /^Organization/],
+    ['another screen', /^Settings/],
   ])('reads the people again, once, when a claim went while the viewer was on %s and they open the members', async (_where, link) => {
     let isGone = false
     let peopleReads = 0
@@ -148,12 +152,12 @@ describe('who waits for the owner, on a page of their own', () => {
     await waitFor(() => expect(screen.queryByRole('listitem', { name: 'Dan (finance)' })).not.toBeInTheDocument())
     const before = peopleReads
     isGone = true
-    if (link === 'Settings') await userEvent.click(screen.getByRole('link', { name: 'Organization' }))
+    if (link.test('Settings')) await userEvent.click(screen.getByRole('link', { name: /^Organization/ }))
     await userEvent.click(await screen.findByRole('link', { name: 'Members' }))
     await waitFor(() => expect(peopleReads).toBe(before + 1), { timeout: 6_000 })
   }, 20_000)
 
-  it('asks for the claims once on a page that does not show them, however long it stays open', async () => {
+  it('asks for the claims once a minute on a page that does not show them, for the number in the menu, also while the node has its prompt up', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       let claimReads = 0
@@ -165,7 +169,8 @@ describe('who waits for the owner, on a page of their own', () => {
       await screen.findByRole('link', { name: /^Join approvals.*1 waiting$/ })
       await screen.findByText('#3')
       await act(() => vi.advanceTimersByTimeAsync(10 * POLL_MS))
-      expect(claimReads).toBe(1)
+      expect(claimReads).toBeGreaterThanOrEqual(5)
+      expect(claimReads).toBeLessThanOrEqual(6)
     } finally {
       vi.useRealTimers()
     }
@@ -175,7 +180,7 @@ describe('who waits for the owner, on a page of their own', () => {
     open({ claimsHeld: true }, (_request, path) => (path.endsWith('/members') ? json(membersOf('acme')) : undefined))
     await userEvent.click((await card()).getByRole('button', { name: 'Approve' }))
     expect(await (await card()).findByRole('button', { name: 'Approve' })).toBeEnabled()
-    expect((await card()).queryByText('Waiting for the root key')).not.toBeInTheDocument()
+    expect((await card()).queryByText('Waits for approval on the machine that runs this node')).not.toBeInTheDocument()
   })
 
   it('goes on saying the node holds it while the people cannot be read again', async () => {
@@ -186,7 +191,7 @@ describe('who waits for the owner, on a page of their own', () => {
     })
     await userEvent.click((await card()).getByRole('button', { name: 'Approve' }))
     await waitFor(async () => expect((await card()).getByRole('button', { name: 'Refuse' })).toBeEnabled())
-    expect((await card()).getByText('Waiting for the root key')).toBeInTheDocument()
+    expect((await card()).getByText('Waits for approval on the machine that runs this node')).toBeInTheDocument()
     expect((await card()).queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
   })
 
@@ -198,26 +203,26 @@ describe('who waits for the owner, on a page of their own', () => {
   it('knows a held confirmation from the node’s list by the seat and the key, and lists it once', async () => {
     open({}, (_request, path) => (path.endsWith('/members') ? json(heldFor('d-3f2a9c0177be')) : undefined))
     const waiting = await card()
-    expect(waiting.getByText('Waiting for the root key')).toBeInTheDocument()
+    expect(waiting.getByText('Waits for approval on the machine that runs this node')).toBeInTheDocument()
     expect(waiting.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: 'Members' }))
     expect(await screen.findByRole('list', { name: 'People' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Waiting for the root key' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Waiting for the root key' })).not.toBeInTheDocument()
   })
 
   it('does not take a confirmation held for another key of the seat as this one', async () => {
     open({}, (_request, path) => (path.endsWith('/members') ? json(heldFor('d-000000000000')) : undefined))
     const waiting = await card()
     expect(waiting.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
-    expect(waiting.queryByText('Waiting for the root key')).not.toBeInTheDocument()
+    expect(waiting.queryByText('Waits for approval on the machine that runs this node')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: 'Members' }))
-    expect(await screen.findByRole('heading', { name: 'Waiting for the root key' })).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'Waiting for the root key' })).toBeInTheDocument()
   })
 
   it('says an answer the node did not take was not sent', async () => {
     open({}, (_request, path) => (path.endsWith('/confirm') ? json({ error: 'no' }, 403) : undefined))
     await userEvent.click((await card()).getByRole('button', { name: 'Approve' }))
-    expect(await (await card()).findByRole('alert')).toHaveTextContent('This could not be sent.')
+    expect(await (await card()).findByRole('alert')).toHaveTextContent('This could not be sent')
   })
 
   it('says neither done nor failed when no answer comes, and reads what the node says', async () => {
@@ -231,7 +236,37 @@ describe('who waits for the owner, on a page of their own', () => {
     await userEvent.click(waiting.getByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(reads).toBeGreaterThan(before))
     await waitFor(async () => expect((await card()).getByRole('button', { name: 'Approve' })).toBeEnabled())
-    expect(screen.queryByText('This could not be sent.')).not.toBeInTheDocument()
+    expect(screen.queryByText('This could not be sent')).not.toBeInTheDocument()
+  })
+
+  it('blocks both answers on a replacement claim until the first answer for the seat finishes', async () => {
+    let claim = WAITING_CLAIM
+    let release: (response: Response) => void = () => undefined
+    const { sent } = open({}, (_request, path) => {
+      if (path === '/api/claims') return json({ claims: [claim] })
+      if (path.endsWith('/confirm')) return new Promise<Response>((resolve) => (release = resolve))
+      return undefined
+    })
+    await userEvent.click((await card()).getByRole('button', { name: 'Approve' }))
+    claim = { ...claim, pairingCode: '8d14-02c7-5ab9' }
+    await refreshQueries(['claims'])
+    const next = within((await screen.findByText(claim.pairingCode)).closest('li') as HTMLElement)
+    expect(next.getByRole('button', { name: 'Approve' })).toBeDisabled()
+    expect(next.getByRole('button', { name: 'Refuse' })).toBeDisabled()
+    expect(next.queryByRole('status')).toBeNull()
+    release(json({ error: 'changed' }, 409))
+    await waitFor(() => expect(next.getByRole('button', { name: 'Approve' })).toBeEnabled())
+    expect(sent).toHaveLength(1)
+  })
+
+  it.each([403, 404])('withdraws the code and both answers when a members refresh returns %s', async (status) => {
+    let refused = false
+    open({}, (_request, path) => (refused && path.endsWith('/members') ? json({ error: 'no' }, status) : undefined))
+    expect(await (await card()).findByRole('button', { name: 'Approve' })).toBeEnabled()
+    refused = true
+    await refreshQueries(['members', 'acme'])
+    await waitFor(() => expect(screen.queryByText(WAITING_CLAIM.pairingCode)).toBeNull())
+    expect(screen.queryByRole('button', { name: /^(Approve|Refuse)$/ })).toBeNull()
   })
 
   it('sends one answer for two presses', async () => {
@@ -269,13 +304,133 @@ describe('who waits for the owner, on a page of their own', () => {
   })
 })
 
+describe('the cards of the approvals', () => {
+  const EVE = { ...WAITING_CLAIM, id: 'acme.eve', seat: 'eve', seatLabel: 'Eve (sales)', pairingCode: '8d14-02c7-5ab9' }
+  /** A node where these wait, until they are answered or `leave`. */
+  const openWaiting = (waiting: readonly (typeof WAITING_CLAIM)[], joined: readonly OrgMember[] = []) => {
+    let claims = waiting
+    let hasJoined = false
+    const opened = open({}, (request, path) => {
+      if (path === '/api/claims') return json({ claims })
+      if (path === '/api/orgs/acme/members') return json({ ...membersOf('acme'), members: [...(membersOf('acme')?.members ?? []), ...(hasJoined ? joined : [])] })
+      const answered = /^\/api\/claims\/([^/]+)\/(confirm|reject)$/.exec(path)
+      if (request.method !== 'POST' || answered === null) return undefined
+      const claim = claims.find(({ id }) => id === answered[1])
+      claims = claims.filter((one) => one !== claim)
+      hasJoined = true
+      return answered[2] === 'reject' ? new Response(null, { status: 204 }) : json({ org: 'acme', seat: claim?.seat, version: 2 })
+    })
+    return { ...opened, setClaims: (now: readonly (typeof WAITING_CLAIM)[]) => (claims = now) }
+  }
+  const cardNamed = async (name: string) => within(await screen.findByRole('listitem', { name }))
+  const order = () => screen.getAllByRole('listitem', { name: /^(Dan|Eve) \(/ }).map((one) => one.getAttribute('aria-label'))
+
+  it('say what they want to join as, ask for the code, and say of which org they become a member', async () => {
+    openWaiting([WAITING_CLAIM])
+    const waiting = await card()
+    expect(waiting.getByText('Wants to join as Dan (finance)')).toBeInTheDocument()
+    expect(waiting.getByText('Does their screen show this code?')).toBeInTheDocument()
+    expect(waiting.getByText('It shows that this is the person you invited. Refuse if even one character differs.')).toBeInTheDocument()
+    expect(waiting.getByText(/^Once approved, this person is a member of Acme /)).toBeInTheDocument()
+  })
+
+  it('stay where they are when one is answered: what was pressed is no button any more, and the next one does not take its place', async () => {
+    const { sent } = openWaiting([WAITING_CLAIM, EVE])
+    const [dan, eve] = [await cardNamed('Dan (finance)'), await cardNamed('Eve (sales)')]
+    const pressed = dan.getByRole('button', { name: 'Approve' })
+    await userEvent.click(pressed)
+    expect(await dan.findByRole('status')).toHaveTextContent('Approved')
+    await waitFor(() => expect(pressed).not.toBeInTheDocument())
+    expect(dan.queryByRole('button', { name: /Approve|Refuse/ })).not.toBeInTheDocument()
+    expect(order()).toEqual(['Dan (finance)', 'Eve (sales)'])
+    expect(sent.map(({ path }) => path)).toEqual(['/api/claims/acme.dan/confirm'])
+    expect(eve.getByRole('button', { name: 'Approve' })).toBeEnabled()
+  })
+
+  it('say that one was refused, and of one that went without an answer from here only that it is gone', async () => {
+    const { setClaims } = openWaiting([WAITING_CLAIM, EVE, { ...EVE, id: 'acme.fay', seat: 'fay', seatLabel: 'Fay' }])
+    const [dan, eve] = [await cardNamed('Dan (finance)'), await cardNamed('Eve (sales)')]
+    await userEvent.click(dan.getByRole('button', { name: 'Refuse' }))
+    expect(await dan.findByRole('status')).toHaveTextContent('Refused')
+    setClaims([{ ...EVE, id: 'acme.fay', seat: 'fay', seatLabel: 'Fay' }])
+    await refreshQueries(['claims'])
+    expect(await eve.findByRole('status')).toHaveTextContent('No longer waiting')
+    expect(order()).toEqual(['Dan (finance)', 'Eve (sales)'])
+  })
+
+  it('turn a ring in the button whose answer is being sent, and in no other', async () => {
+    open({}, (_request, path) => (path.endsWith('/reject') ? new Promise<Response>(() => undefined) : undefined))
+    const waiting = await card()
+    const ringOf = (name: string) => waiting.getByRole('button', { name }).querySelector('[data-slot=spinner]')
+    expect(ringOf('Refuse')).toBeNull()
+    await userEvent.click(waiting.getByRole('button', { name: 'Refuse' }))
+    expect(ringOf('Refuse')).not.toBeNull()
+    expect(ringOf('Approve')).toBeNull()
+    expect(waiting.getByRole('button', { name: 'Approve' })).toBeDisabled()
+  })
+
+  const joiner = (device: string): OrgMember => ({ id: 'dan', label: 'Dan', role: 'member', isHosted: false, devices: [{ id: device, label: 'Firefox on Windows', keyKind: 'ed25519', addedAt: '2026-11-20T09:10:00Z' }] })
+  const rowOfDan = async () => (await screen.findByRole('button', { name: /^Dan/ })).closest('li') as HTMLElement
+
+  it('give way to the members after the last answer, at their address, where whoever was let in is lit up', async () => {
+    const { history, setClaims } = openWaiting([WAITING_CLAIM], [joiner('d-3f2a9c0177be')])
+    await userEvent.click((await card()).getByRole('button', { name: 'Approve' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Members' })).toBeInTheDocument()
+    await waitFor(async () => expect(await rowOfDan()).toHaveClass('mb-new'))
+    expect(document.querySelectorAll('.mb-new')).toHaveLength(1)
+    expect(history.location.search).toContain('page=members')
+    // Somebody else who comes now does not take the page away again.
+    setClaims([EVE])
+    await refreshQueries(['claims'])
+    expect(await screen.findByRole('link', { name: /^Join approvals.*1 waiting$/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Members' })).toBeInTheDocument()
+  })
+
+  it('light up nobody who came with another key', async () => {
+    openWaiting([WAITING_CLAIM], [joiner('d-000000000000')])
+    await userEvent.click((await card()).getByRole('button', { name: 'Refuse' }))
+    expect(await rowOfDan()).not.toHaveClass('mb-new')
+  })
+
+  it('light up nobody on the members’ own page', async () => {
+    let hasJoined = false
+    open({}, (_request, path) => {
+      if (path === '/api/claims') return json({ claims: hasJoined ? [] : [WAITING_CLAIM] })
+      return path === '/api/orgs/acme/members' && hasJoined ? json({ ...membersOf('acme'), members: [joiner('d-3f2a9c0177be')] }) : undefined
+    }, 'members')
+    await screen.findByRole('link', { name: /^Join approvals/ })
+    hasJoined = true
+    await refreshQueries(['claims'])
+    await waitFor(() => expect(screen.queryByRole('link', { name: /^Join approvals/ })).not.toBeInTheDocument())
+    expect(await rowOfDan()).not.toHaveClass('mb-new')
+  })
+
+  it('are said not to be readable where the address names their page, with the way to read them again', async () => {
+    let isDown = true
+    open({}, (_request, path) => (path === '/api/claims' && isDown ? json({ error: 'down' }, 500) : undefined))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Join approvals' }, { timeout: 5_000 })).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: 'Dan (finance)' })).not.toBeInTheDocument()
+    const retry = await screen.findByRole('button', { name: 'Read again' })
+    isDown = false
+    await userEvent.click(retry)
+    expect(await screen.findByRole('listitem', { name: 'Dan (finance)' })).toBeInTheDocument()
+  }, 15_000)
+
+  it('stay a page while the people of the org cannot be read, which is not that nobody waits', async () => {
+    open({}, (_request, path) => (path.endsWith('/members') ? json({ error: 'down' }, 500) : undefined))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Join approvals' })).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Organization, 1 waiting to join' })).toBeInTheDocument()
+  })
+})
+
 describe('a claim link, made in the seat’s row', () => {
   const ask = async (address: string) => {
     await userEvent.click(await screen.findByRole('button', { name: 'Invite Dan (finance)' }))
     const row = within(screen.getByText('Dan (finance)').closest('li') as HTMLElement)
-    expect(row.getByLabelText('Email address')).toBeRequired()
-    await userEvent.type(row.getByLabelText('Email address'), address)
-    await userEvent.click(row.getByRole('button', { name: 'Create claim link' }))
+    expect(row.getByLabelText('Their email address')).toBeRequired()
+    await userEvent.type(row.getByLabelText('Their email address'), address)
+    await userEvent.click(row.getByRole('button', { name: 'Invite' }))
     return row
   }
 
@@ -286,20 +441,22 @@ describe('a claim link, made in the seat’s row', () => {
     const row = await ask('dan@example.com')
     expect(await row.findByText('https://acme.example/claim#code=made-up-code')).toBeInTheDocument()
     expect(sent).toEqual([{ path: '/api/orgs/acme/seats/dan/claim-link', body: { email: 'dan@example.com' } }])
-    expect(row.getByText(/It is shown only now/)).toBeVisible()
+    expect(row.getByText(/It is shown only now.*once.*7 days/)).toBeVisible()
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => void written.push(text) } })
-    await user.click(row.getByRole('button', { name: 'Copy' }))
+    await user.click(row.getByRole('button', { name: 'Copy the link' }))
     expect(written).toEqual(['https://acme.example/claim#code=made-up-code'])
+    // That it was copied is said once it was.
+    expect(await row.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
   })
 
   it('does not keep the link once the form is closed', async () => {
     open({ claims: 'none' }, undefined, 'members')
     const row = await ask('dan@example.com')
     await row.findByText('https://acme.example/claim#code=made-up-code')
-    expect(row.getByRole('button', { name: 'Copy' })).toHaveFocus()
+    expect(row.getByRole('button', { name: 'Copy the link' })).toHaveFocus()
     await userEvent.click(row.getByRole('button', { name: 'Close' }))
     await userEvent.click(screen.getByRole('button', { name: 'Invite Dan (finance)' }))
-    expect(screen.getByLabelText('Email address')).toHaveValue('')
+    expect(screen.getByLabelText('Their email address')).toHaveValue('')
     expect(screen.queryByText('https://acme.example/claim#code=made-up-code')).not.toBeInTheDocument()
   })
 
@@ -308,18 +465,20 @@ describe('a claim link, made in the seat’s row', () => {
     const row = await ask('dan@example.com')
     await row.findByText('https://acme.example/claim#code=made-up-code')
     await userEvent.click(screen.getByRole('button', { name: 'Outside' }))
-    expect(screen.getByText('https://acme.example/claim#code=made-up-code')).not.toBeVisible()
+    // Folded away with its row: still there, and nobody reaches it.
+    expect(screen.getByText('https://acme.example/claim#code=made-up-code').closest('[inert]')).not.toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Agents' }))
     await userEvent.click(screen.getByRole('button', { name: 'People' }))
     await userEvent.click(screen.getByRole('button', { name: 'All' }))
+    expect(screen.getByText('https://acme.example/claim#code=made-up-code').closest('[inert]')).toBeNull()
     expect(screen.getByText('https://acme.example/claim#code=made-up-code')).toBeVisible()
   })
 
   it.each([
-    ['claimEmailIsGuest', 'That address already belongs to a guest.'],
-    ['claimEmailIsOwner', 'That address is the node owner’s.'],
-    ['invalid', 'This is not an email address.'],
-    ['conflict', 'The link could not be created.'],
+    ['claimEmailIsGuest', 'This address already belongs to a guest'],
+    ['claimEmailIsOwner', 'This is the address of the node’s administrator'],
+    ['invalid', 'This is not an email address'],
+    ['conflict', 'The claim link could not be made'],
   ])('words the refusal %s by its code', async (code, words) => {
     open({ claims: 'none' }, (_request, path) => (path.endsWith('/claim-link') ? json({ error: 'no', code }, 400) : undefined), 'members')
     const row = await ask('bob@example.com')
@@ -329,7 +488,7 @@ describe('a claim link, made in the seat’s row', () => {
   it('says nothing of an answer that did not come', async () => {
     open({ claims: 'none' }, (_request, path) => (path.endsWith('/claim-link') ? Promise.reject(new TypeError('no answer')) : undefined), 'members')
     const row = await ask('dan@example.com')
-    await waitFor(() => expect(row.getByRole('button', { name: 'Create claim link' })).toBeEnabled())
+    await waitFor(() => expect(row.getByRole('button', { name: 'Invite' })).toBeEnabled())
     expect(row.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
