@@ -25,7 +25,8 @@ async fn invite_join_replica_and_signed_decision() {
     assert!(alice
         .node
         .store()
-        .load_org(&id("acme")).unwrap()
+        .load_org(&id("acme"))
+        .unwrap()
         .unwrap()
         .body
         .member(&id("bob"))
@@ -35,7 +36,8 @@ async fn invite_join_replica_and_signed_decision() {
     let replica: Replica = bob
         .node
         .store()
-        .load_replica(&id("acme"), &id("app")).unwrap()
+        .load_replica(&id("acme"), &id("app"))
+        .unwrap()
         .unwrap();
     assert_eq!(replica.error, None);
     assert_eq!(replica.view.unwrap().requests[0].id, "r-1");
@@ -58,6 +60,24 @@ async fn invite_join_replica_and_signed_decision() {
     assert!(pending(&bob.node).unwrap().is_empty());
 }
 
+/// The CLI's way tries at once, unless an earlier answer to the request still waits in the outbox.
+#[tokio::test]
+async fn an_answer_sent_after_a_queued_one_waits_behind_it() {
+    let (mut alice, memory) = alice().await;
+    let bob = joined_bob(&alice).await;
+    common::for_bob(&alice, &memory, "r-1");
+    let bob_key = device(&bob).await;
+    alice.stop().await;
+    let first = decide_as(&bob, &bob_key, "r-1", answer("a")).await.unwrap();
+    assert!(matches!(first, Decided::Queued(_)), "{first:?}");
+    alice.start().await;
+
+    let second = decide_as(&bob, &bob_key, "r-1", answer("b")).await.unwrap();
+    let waits = "an earlier answer to the same request is still to be delivered";
+    assert_eq!(second, Decided::Queued(waits.to_owned()));
+    assert!(memory.lock().unwrap().applied.is_empty());
+}
+
 #[tokio::test]
 async fn decisions_wait_while_the_team_node_sleeps_and_arrive_after() {
     let (mut alice, memory) = alice().await;
@@ -72,7 +92,8 @@ async fn decisions_wait_while_the_team_node_sleeps_and_arrive_after() {
     let replica: Replica = bob
         .node
         .store()
-        .load_replica(&id("acme"), &id("app")).unwrap()
+        .load_replica(&id("acme"), &id("app"))
+        .unwrap()
         .unwrap_or_default();
     assert!(
         replica.error.is_some(),
@@ -126,7 +147,8 @@ async fn refuses_strangers_tampering_reused_invites_and_fake_nodes() {
     assert!(carol
         .node
         .store()
-        .load_replica(&id("acme"), &id("app")).unwrap()
+        .load_replica(&id("acme"), &id("app"))
+        .unwrap()
         .is_none());
     let mut request = http.get(format!("{}/fed/v1/teams/acme/app/view", alice.url()));
     let auth = sign_read(
@@ -196,7 +218,14 @@ async fn refuses_strangers_tampering_reused_invites_and_fake_nodes() {
         .unwrap();
     assert_eq!(response.status(), 404);
     assert_eq!(
-        alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.label,
+        alice
+            .node
+            .store()
+            .load_org(&id("acme"))
+            .unwrap()
+            .unwrap()
+            .body
+            .label,
         "Acme"
     );
 }

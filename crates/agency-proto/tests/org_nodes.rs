@@ -13,7 +13,9 @@ use agency_proto::about::Capability;
 use agency_proto::agent_unit_keys::check_agent_change;
 use agency_proto::keys::AccountKey;
 use agency_proto::org::{verify_successor, OrgDefinition, SignedOrg, Succession};
-use agency_proto::org_nodes::{check_runtime, NodeFundingReader, NodeFundingRules, OrgNode};
+use agency_proto::org_nodes::{
+    check_runtime, NodeFundingReader, NodeFundingRules, NodeProof, NodeProofMode, OrgNode,
+};
 use agency_proto::signed::{Kind, Signed};
 use common::agent_unit_key_vectors::{agent_delegated, scout_delegation};
 use common::unit_key_vectors::{delegated, unit_signed};
@@ -92,12 +94,27 @@ fn node() -> impl Strategy<Value = OrgNode> {
         "[A-Za-z][A-Za-z ]{0,15}",
         prop::option::of(prop::sample::select(vec!["scrum-harness", "codex-runner"])),
         prop::option::of(funding),
+        prop::option::of(proof()),
     )
-        .prop_map(|(origin, label, runtime, funding)| {
+        .prop_map(|(origin, label, runtime, funding, proof)| {
             OrgNode::new(origin, label)
                 .with_runtime(runtime.map(Into::into))
                 .with_funding(funding)
+                .with_proof(proof)
         })
+}
+
+/// A proof in its form, with keys that stand for nothing else in the fixtures.
+fn proof() -> impl Strategy<Value = NodeProof> {
+    let mode = prop::sample::select(vec![NodeProofMode::Warn, NodeProofMode::Require]);
+    let seeds = prop::sample::subsequence(vec![0xa1u8, 0xa2, 0xa3], 1..=2);
+    (mode, seeds).prop_map(|(mode, seeds)| {
+        let keys = seeds
+            .into_iter()
+            .map(|seed| AccountKey::from_seed([seed; 32]).public())
+            .collect();
+        NodeProof::new(mode, keys)
+    })
 }
 
 /// Nodes as a version may describe them: each origin once, and never the base's own list (so the version changes them).

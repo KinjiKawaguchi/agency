@@ -20,6 +20,19 @@ pub fn signed_read(key: &AccountKey) -> serde_json::Value {
     })
 }
 
+/// A browser's redeem of a claim link (`agency/v1/claim-redeem`), signed by the device key it sends (seed 9).
+pub fn claim_redeem(key: &AccountKey) -> serde_json::Value {
+    use agency_proto::claim::{redeem_text, ClaimInput};
+    let code = "AAECAwQFBgcICQoLDA0ODw";
+    let input = ClaimInput::signed(code, key, "Phone");
+    serde_json::json!({
+        "code": code,
+        "publicKey": input.public_key,
+        "text": String::from_utf8(redeem_text(code)).unwrap(),
+        "signature": input.signature,
+    })
+}
+
 /// An agent's call with its agent key (`agency/v1/agent-call`), as the key of seed 11 makes it: a write with a body,
 /// and a read with a query, each with the canonical JSON the key signs.
 pub fn agent_call() -> serde_json::Value {
@@ -127,10 +140,7 @@ pub fn view_tag_with_via_vector() -> serde_json::Value {
 pub fn view_tag_with_parents_vector() -> serde_json::Value {
     use agency_proto::work_parents::ParentItem;
     let sample = sample_answer();
-    let parent = |reference: &str, title: &str| ParentItem {
-        reference: reference.into(),
-        title: title.into(),
-    };
+    let parent = |reference: &str, title: &str| ParentItem::new(reference, title);
     let work = sample
         .view
         .work
@@ -144,6 +154,55 @@ pub fn view_tag_with_parents_vector() -> serde_json::Value {
                     parent("app#1", "Accounts"),
                 ],
                 effective_priority: Some(agency_proto::tickets::Priority::High),
+                ..item
+            },
+            _ => item,
+        })
+        .collect();
+    let answer = FederatedView {
+        view: agency_proto::TeamView {
+            work,
+            ..sample.view
+        },
+        ..sample
+    };
+    serde_json::json!({ "answer": answer, "tag": answer.tag() })
+}
+
+/// `view_tag_with_parents_vector` with what the board says of the parents (`ParentItem`, agency#5606): a priority of
+/// its own on the top-most only, which the nearer one and the item take as their effective priority. The vector before
+/// it stays the tag of a view whose parents have none of the keys.
+pub fn view_tag_with_parent_state_vector() -> serde_json::Value {
+    use agency_proto::tickets::Priority;
+    use agency_proto::view::WorkStatus;
+    use agency_proto::work_parents::{ChildCount, ParentItem};
+    let sample = sample_answer();
+    let parents = vec![
+        ParentItem {
+            status: Some(WorkStatus::InProgress),
+            assignee: Some("alice".into()),
+            effective_priority: Some(Priority::High),
+            children: Some(ChildCount { total: 3, done: 1 }),
+            ..ParentItem::new("app#10", "Persistent sessions")
+        },
+        ParentItem {
+            status: Some(WorkStatus::Backlog),
+            priority: Some(Priority::High),
+            effective_priority: Some(Priority::High),
+            children: Some(ChildCount { total: 1, done: 0 }),
+            ..ParentItem::new("app#1", "Accounts")
+        },
+    ];
+    let work = sample
+        .view
+        .work
+        .iter()
+        .cloned()
+        .enumerate()
+        .map(|(at, item)| match at {
+            0 => agency_proto::view::WorkItem {
+                parents: parents.clone(),
+                effective_priority: Some(Priority::High),
                 ..item
             },
             _ => item,

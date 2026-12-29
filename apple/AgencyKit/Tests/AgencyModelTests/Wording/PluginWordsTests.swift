@@ -26,6 +26,8 @@ struct PluginWordsTests {
         typealias W = Ja.Plugins
         let web = try WebWords.named("unitPlugins")
         let differences = web.mismatches([
+            ("panel.uncounted.nothingToCount", [], W.gap(.nothingToCount)), ("panel.uncounted.countedElsewhere", [], W.gap(.countedElsewhere)),
+            ("panel.uncounted.noTeamOrRepository", [], W.gap(.noTeamOrRepository)), ("panel.uncounted.sharedRepository", [], W.gap(.sharedRepository)),
             ("panel.unread", [], W.unread), ("panel.stale", ["12月6日 21:10"], W.stale(readAt: "12月6日 21:10")), ("panel.staleUndated", [], W.staleUndated),
             ("panel.reasons.timedOut", [], W.unread(because: .timedOut)), ("panel.reasons.failed", [], W.unread(because: .failed)),
             ("panel.reasons.badAnswer", [], W.unread(because: .badAnswer)), ("panel.reasons.keyMissing", [], W.unread(because: .keyMissing)),

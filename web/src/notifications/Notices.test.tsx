@@ -8,6 +8,9 @@ import { currentQueryClient, refreshQueries, renderApp } from '../test/render'
 import { createTestNode, decideAsTestDevice } from '../test/testDevice'
 import { deviceKeyOf, generateKeyPair } from '../device/deviceKey'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const askFrom = async (node: ReturnType<typeof createMockNode>, label: string) => {
   const key = await deviceKeyOf(await generateKeyPair())
@@ -26,13 +29,15 @@ describe('what is new, said in the page', () => {
     expect(await screen.findByText('Phone asks to be added as a device.')).toBeInTheDocument()
     expect(screen.getAllByText('Phone asks to be added as a device.')).toHaveLength(1)
     const entry = screen.getByRole('link', { name: 'Settings, 1 waiting to be approved' })
-    expect(within(entry).getByText('1')).toBeInTheDocument()
+    expect(within(entry.parentElement as HTMLElement).getByText('1')).toBeInTheDocument()
   })
 
   it('says nothing about a device on the devices screen, whose list shows it by itself', async () => {
     const node = createTestNode()
     renderApp({ path: '/devices', node, enrolled: true })
-    await screen.findByText('No device is waiting to be added.')
+    // This browser's row is there once the list was read: what asks after that is new.
+    await screen.findByText('this device')
+    expect(screen.queryByLabelText('Pairing code of Tablet')).not.toBeInTheDocument()
     await askFrom(node, 'Tablet')
     window.dispatchEvent(new Event('visibilitychange'))
     expect(await screen.findByLabelText('Pairing code of Tablet')).toBeInTheDocument()
@@ -52,7 +57,9 @@ describe('what is new, said in the page', () => {
   it('says nothing about a device on the settings screen either, where the browsers are listed', async () => {
     const node = createTestNode()
     renderApp({ path: '/settings?item=browsers', node, enrolled: true })
-    await screen.findByText('No device is waiting to be added.')
+    // This browser's row is there once the list was read: what asks after that is new.
+    await screen.findByText('this device')
+    expect(screen.queryByLabelText('Pairing code of Tablet')).not.toBeInTheDocument()
     await askFrom(node, 'Tablet')
     window.dispatchEvent(new Event('visibilitychange'))
     expect(await screen.findByLabelText('Pairing code of Tablet')).toBeInTheDocument()

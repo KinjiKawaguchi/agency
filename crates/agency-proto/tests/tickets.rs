@@ -289,3 +289,15 @@ fn a_ref_that_hides_or_reorders_text_is_refused_not_printed() {
         "a joiner a script needs is no hidden character"
     );
 }
+
+#[test]
+fn a_move_target_follows_an_envelope_targets_rule() {
+    for bad in ["", "acme/app#12", "app 12", &"a".repeat(121)] {
+        let tickets = changed(|tickets| tickets.without_epic[0].move_with = Some(bad.into()));
+        assert!(check(&tickets).is_err(), "{bad:?}");
+    }
+    let longest = changed(|tickets| {
+        tickets.without_epic[0].move_with = Some("a".repeat(120));
+    });
+    assert_eq!(check(&longest), Ok(()));
+}

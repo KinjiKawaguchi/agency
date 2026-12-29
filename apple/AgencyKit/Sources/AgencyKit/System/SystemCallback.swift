@@ -5,8 +5,8 @@ import Foundation
 /// The system calls back on a thread of its own: the queue of a background task, a notification's posting thread, the handler of an expiring task, the pool thread of a delegate
 /// method that is `async`. A closure written inside a main-actor type is itself main-actor isolated, and Swift 6 checks that at its entry: handed to the system as it is, the
 /// first call from another thread ends the app (agency#2227, a tap on a notification). So a callback of the system is never a closure of ours that touches the app's state: it
-/// is what this makes, a closure that belongs to no actor and moves the work to the main actor. `SystemCallbackGuardTests` fails for a registration with the system that does not
-/// go through here.
+/// is what this makes, a closure that belongs to no actor and either moves the work to the main actor or does work that needs none. `SystemCallbackGuardTests` fails for a
+/// registration with the system that does not go through here.
 public enum SystemCallback {
     /// Runs `work` on the main actor, whatever thread this is called from, and returns the task that ends with it. The primitive the others are made of.
     @discardableResult
@@ -26,6 +26,13 @@ public enum SystemCallback {
             let handoff = Handoff(value: input)
             hop { work(handoff.value) }
         }
+    }
+
+    /// A handler for a system call that gives two things, for work that needs no actor (the end of a web authentication session): `work` runs there and then, on the thread
+    /// the system called from, so that of two reports of one end the first stays first. Being `@Sendable`, the closure belongs to no actor wherever it is written, and the
+    /// compiler refuses one that reads an actor's state.
+    public static func anywhere<First, Second>(_ work: @escaping @Sendable (First, Second) -> Void) -> @Sendable (First, Second) -> Void {
+        work
     }
 
     /// Asks the system to tell `work` on the main actor each time one of `names` is posted on `center`, on whatever thread it is posted. The returned tokens are the observers.

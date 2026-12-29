@@ -15,7 +15,8 @@ use std::collections::BTreeMap;
 fn replica(bob: &Running) -> agency_core::views::Replica {
     bob.node
         .store()
-        .load_replica(&id("acme"), &id("app")).unwrap()
+        .load_replica(&id("acme"), &id("app"))
+        .unwrap()
         .expect("bob read the team")
 }
 

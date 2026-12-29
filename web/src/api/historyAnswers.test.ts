@@ -28,6 +28,14 @@ describe('reading the history answer', () => {
     expect(readHistory({ entries: [entry] }).entries[0]).not.toHaveProperty('agent')
   })
 
+  it('keeps the fields of the signer and of each change, printable, and a subject it does not know as it came', () => {
+    const read = readHistory({ entries: [{ ...entry, signer: { key: 'unit', member: bad('boX'), name: bad('BoX') }, changeDetails: [{ kind: 'removed', about: 'somethingNew', id: bad('dX'), name: '', member: 'bob' }] }] })
+    expect(read.entries[0]?.signer).toEqual({ key: 'unit', member: 'bo?', name: 'Bo?' })
+    expect(read.entries[0]?.changeDetails).toEqual([{ kind: 'removed', about: 'somethingNew', id: 'd?', name: '', member: 'bob' }])
+    expect(readHistory({ entries: [entry] }).entries[0]).not.toHaveProperty('signer')
+    expect(readHistory({ entries: [entry] }).entries[0]).not.toHaveProperty('changeDetails')
+  })
+
   it('reads a valid signature with its signer, and an invalid or unchecked one with none: the node gives the signer for a valid signature only', () => {
     expect(readHistory({ entries: [entry] }).entries[0]).toMatchObject({ signature: 'valid', signedBy: 'root key 3f9c' })
     const { signedBy: _none, ...unsigned } = entry
@@ -53,6 +61,15 @@ describe('reading the history answer', () => {
     ['a signing unit that is empty', { entries: [{ ...entry, unit: '' }] }],
     ['a signing agent that is not text', { entries: [{ ...entry, agent: 7 }] }],
     ['a `more` that is not a flag', { entries: [], more: 'yes' }],
+    ['a signer that is not an object', { entries: [{ ...entry, signer: 'root' }] }],
+    ['a signer with a key it cannot say', { entries: [{ ...entry, signer: { key: 'other' } }] }],
+    ['a signer whose member is empty', { entries: [{ ...entry, signer: { key: 'root', member: '' } }] }],
+    ['a signer whose name is not text', { entries: [{ ...entry, signer: { key: 'root', name: 7 } }] }],
+    ['change details that are not a list', { entries: [{ ...entry, changeDetails: {} }] }],
+    ['change details that do not pair with the changes', { entries: [{ ...entry, changeDetails: [] }] }],
+    ['a change of a kind it cannot say', { entries: [{ ...entry, changeDetails: [{ kind: 'moved', about: 'member' }] }] }],
+    ['a change about nothing', { entries: [{ ...entry, changeDetails: [{ kind: 'added' }] }] }],
+    ['a change whose id is not text', { entries: [{ ...entry, changeDetails: [{ kind: 'added', about: 'member', id: 7 }] }] }],
   ])('refuses the whole answer with %s', (_name, raw) => {
     expect(() => readHistory(raw)).toThrow(MalformedAnswer)
   })

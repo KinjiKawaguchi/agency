@@ -60,7 +60,7 @@ class DecisionOutboxTest {
         }, send = { reply })
         val task = async { first.submit(fixture.recent) }
         arrived.await()
-        val other = OutboxFixture()
+        val other = OutboxFixture("r-20260101-000000-ef01")
         controller(sign = { SignedDecisionMaterial(other.document, other.publicKey) }, send = { reply }).submit(other.recent)
         finish.complete(Unit); task.await()
         assertEquals(setOf(fixture.command.id, other.command.id), store.entries.map { it.commandId }.toSet())
@@ -232,6 +232,73 @@ class DecisionOutboxTest {
         assertTrue(inspected)
         fails { outbox.submit(fixture.recent.copy(tries = 2)) }
         assertEquals(1, signs)
+    }
+
+    /** A second decision on a request, with a signature of its own, over one controller that posts each document as `replies` says. */
+    private fun answering(vararg decisions: OutboxFixture, replies: (String) -> DecisionReply) = DecisionOutbox(
+        fixture.scope, fixture.session, store, { active }, { true },
+        { entry -> val of = decisions.single { it.command.id == entry.command.id }; SignedDecisionMaterial(of.document, of.publicKey) },
+        { checked -> sent = sent + checked.kept.document; replies(checked.kept.document) }, clock, dispatcher,
+    )
+
+    @Test fun anAnswerWaitsForTheOneKeptBeforeItOnItsRequestAndGoesOnceThatIsTaken() = runTest(dispatcher) {
+        val comment = OutboxFixture()
+        val decision = OutboxFixture()
+        val elsewhere = OutboxFixture("r-20260101-000000-ef01")
+        var status = 503
+        val outbox = answering(comment, decision, elsewhere) { DecisionReply(if (it == comment.document) status else 202, null) }
+        assertTrue(outbox.submit(comment.recent) is DecisionResult.Retryable)
+        val held = async { outbox.submit(decision.recent) }
+        runCurrent()
+        assertFalse(held.isCompleted)
+        assertEquals("the held one is signed and kept", 2, store.entries.size)
+        assertEquals(DecisionResult.Accepted, outbox.submit(elsewhere.recent))
+        assertEquals(listOf(comment.document, elsewhere.document), sent)
+        status = 202
+        assertEquals(DecisionResult.Accepted, outbox.submit(comment.recent.copy(tries = 2)))
+        runCurrent()
+        assertTrue("it goes as soon as the one ahead is taken", held.isCompleted)
+        assertEquals(DecisionResult.Accepted, held.await())
+        assertEquals(listOf(comment.document, elsewhere.document, comment.document, decision.document), sent)
+        assertTrue(store.entries.isEmpty())
+    }
+
+    @Test fun aRefusedAnswerHoldsNothing() = runTest(dispatcher) {
+        val comment = OutboxFixture()
+        val decision = OutboxFixture()
+        val outbox = answering(comment, decision) { DecisionReply(if (it == comment.document) 409 else 202, "closed") }
+        assertTrue(outbox.submit(comment.recent) is DecisionResult.Refused)
+        assertEquals(DecisionResult.Accepted, outbox.submit(decision.recent))
+    }
+
+    @Test fun aHeldAnswerGoesOnceTheOneAheadIsDiscardedOrTooOld() = runTest(dispatcher) {
+        for (isDiscarded in listOf(true, false)) {
+            store.entries = emptyList(); sent = emptyList(); now = fixture.at
+            val comment = OutboxFixture()
+            // Signed a little later, so that it is still in time when the one ahead is not.
+            val decision = OutboxFixture(at = fixture.at.plusSeconds(10))
+            val outbox = answering(comment, decision) { DecisionReply(if (it == comment.document) 503 else 202, null) }
+            outbox.submit(comment.recent)
+            val held = async { outbox.submit(decision.recent) }
+            runCurrent()
+            assertFalse(held.isCompleted)
+            if (isDiscarded) outbox.discard(comment.command) else now = fixture.at.plusSeconds(604801)
+            assertEquals(DecisionResult.Accepted, held.await())
+            assertEquals(listOf(comment.document, decision.document), sent)
+        }
+    }
+
+    @Test fun aHeldAnswerWhoseKeyIsNoLongerPairedEndsWithoutAProblem() = runTest(dispatcher) {
+        val comment = OutboxFixture()
+        val decision = OutboxFixture()
+        val outbox = answering(comment, decision) { DecisionReply(503, null) }
+        outbox.submit(comment.recent)
+        val held = async { outbox.submit(decision.recent) }
+        runCurrent()
+        assertEquals(2, outbox.removeUnpaired(emptyMap()).size)
+        runCurrent()
+        assertTrue(held.isCancelled)
+        assertTrue(store.entries.isEmpty())
     }
 
     private fun controller(session: String = fixture.session, storage: DecisionStore = store,

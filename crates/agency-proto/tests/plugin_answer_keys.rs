@@ -2,7 +2,7 @@
 //! gives an error or a kept answer that holds a key the node gave the command**, for `read` and for `describe`.
 //!
 //! What is generated: a key of 8 to 13 characters, `?` among them, or of 8 to 10 digits; answers built from the whole parts catalog (and a
-//! `mock`, and a part of a type the node does not know), measures, unknown members, and describes with settings and
+//! `mock`, and a part of a type the node does not know), measures, numbers, unknown members, and describes with settings and
 //! rules. Every text is made of pieces of the key: the key itself, the key with one of its characters (its `?` among
 //! them) or every `?` turned into a hidden character, its halves, `\r\n`, and short runs of letters and hidden
 //! characters. A number a `bars` part holds (an item's `value`, its `max`) is the key's own when the key is digits,
@@ -140,13 +140,26 @@ fn read(key: String) -> impl Strategy<Value = Value> {
         prop_oneof![Just("87.5".to_owned()), text(key.clone())],
     )
         .prop_map(|(id, value)| json!({ "id": id, "value": value }));
+    let number = (
+        prop_oneof![Just("open".to_owned()), text(key.clone())],
+        prop_oneof![Just("2026-11-23".to_owned()), text(key.clone())],
+        prop_oneof![
+            Just("87.5".to_owned()),
+            Just(key.clone()),
+            text(key.clone())
+        ],
+    )
+        .prop_map(
+            |(output, date, value)| json!({ "output": output, "date": date, "value": value }),
+        );
     (
         prop::collection::vec(part(key.clone()), 0..4),
         prop::collection::vec(measure, 0..3),
+        prop::collection::vec(number, 0..3),
         text(key),
     )
-        .prop_map(|(parts, measures, name)| {
-            let mut answer = json!({ "parts": parts, "measures": measures });
+        .prop_map(|(parts, measures, numbers, name)| {
+            let mut answer = json!({ "parts": parts, "measures": measures, "numbers": numbers });
             answer[name] = json!(true);
             answer
         })

@@ -7,6 +7,8 @@ use crate::error::Result;
 use crate::invites::InviteRecord;
 use crate::outbox::Parcel;
 use crate::peer_about::PeerAbout;
+use crate::releases::ReleaseBook;
+use crate::timeline::TimelineRecord;
 use crate::views::Replica;
 use crate::web_push::WebSubscription;
 use agency_proto::applied_decisions::AppliedDecision;
@@ -224,6 +226,26 @@ pub trait AppliedLog {
         at: &str,
         now: &str,
     ) -> Result<()>;
+    /// The `at` of the last decision of `op` (`setStatus` or `assign`) applied to `target` of a team, if its
+    /// record is still kept. A record that is there and cannot be read is an error, as for `last_prioritized`.
+    fn last_task_change(
+        &self,
+        org: &Id,
+        team: &Id,
+        op: &str,
+        target: &str,
+    ) -> Result<Option<String>>;
+    /// Records that a decision of `op` made at `at` was applied to `target` of a team, at `now`, dropping old
+    /// records as `record_prioritized` does.
+    fn record_task_change(
+        &self,
+        org: &Id,
+        team: &Id,
+        op: &str,
+        target: &str,
+        at: &str,
+        now: &str,
+    ) -> Result<()>;
 }
 
 pub trait OutboxStore {
@@ -379,6 +401,16 @@ pub trait AboutStore {
     fn save_peer_abouts(&self, org: &Id, abouts: &BTreeMap<String, PeerAbout>) -> Result<()>;
 }
 
+/// What this node keeps of Agency's releases (`releases`): empty when nothing is kept, and an error naming the file when
+/// what is kept cannot be read.
+pub trait ReleaseStore {
+    fn release_book(&self) -> Result<ReleaseBook>;
+    fn save_release_book(&self, book: &ReleaseBook) -> Result<()>;
+    /// When GitHub published each release, by release.
+    fn release_dates(&self) -> Result<BTreeMap<String, String>>;
+    fn save_release_dates(&self, dates: &BTreeMap<String, String>) -> Result<()>;
+}
+
 /// The accounts this node has taken a read from that names it (`read_auth`), kept in the data directory so that a
 /// restart does not forget them: once an account's node signs reads that way, this node takes no read that
 /// names no node from it.
@@ -461,6 +493,62 @@ pub trait PluginStore {
     /// act again on every open breaking.
     fn rule_breakings(&self) -> Result<crate::plugins::breakings::RuleBreakings>;
     fn save_rule_breakings(&self, record: &crate::plugins::breakings::RuleBreakings) -> Result<()>;
+    /// Which plugin output each linked KPI takes its numbers from: none when none was ever kept, and an error when
+    /// one is kept that cannot be read, which must never be written over.
+    fn kpi_sources(&self) -> Result<crate::plugins::KpiSources>;
+    fn save_kpi_sources(&self, sources: &crate::plugins::KpiSources) -> Result<()>;
+}
+
+/// The timelines of the agents of the teams this node runs (`timeline`), one record for each agent.
+pub trait TimelineStore {
+    /// None when nothing is kept of the agent, and an error when something is kept that cannot be read, which is
+    /// never written over.
+    fn timeline(&self, org: &Id, team: &Id, agent: &str) -> Result<Option<TimelineRecord>>;
+    fn save_timeline(
+        &self,
+        org: &Id,
+        team: &Id,
+        agent: &str,
+        record: &TimelineRecord,
+    ) -> Result<()>;
+    /// Takes it away; none kept is no error.
+    fn remove_timeline(&self, org: &Id, team: &Id, agent: &str) -> Result<()>;
+    /// The agents of a team something is kept of. A file that cannot be read is told of and stops nothing.
+    fn timeline_agents(&self, org: &Id, team: &Id) -> Result<TimelineAgents>;
+    /// How many agents of a team something is kept of, those of files that cannot be read among them.
+    fn timeline_count(&self, org: &Id, team: &Id) -> Result<usize>;
+    /// The teams something is kept of. An org's folder that cannot be listed is told of and stops nothing.
+    fn timeline_teams(&self) -> Result<TimelineTeams>;
+}
+
+/// The teams timelines are kept of.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TimelineTeams {
+    /// The teams that can be listed, each with its org.
+    pub teams: Vec<(Id, Id)>,
+    /// Why each of the other orgs' folders cannot be listed.
+    pub unreadable: Vec<String>,
+}
+
+/// What is kept of the agents of one team.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TimelineAgents {
+    /// The agents whose files can be read, by name.
+    pub names: Vec<String>,
+    /// Why each of the other files cannot be read.
+    pub unreadable: Vec<String>,
+}
+
+/// What people keep of their requests: the ones they have put off (`holds`), and how far they have seen the replies
+/// to those they are in talk about (`request_talk`).
+pub trait HoldStore: Send + Sync {
+    /// Every hold; the default when none is kept, and an error when the file is there and cannot be read or parsed, so
+    /// that nothing writes over it.
+    fn request_holds(&self) -> Result<crate::holds::RequestHolds>;
+    fn save_request_holds(&self, holds: &crate::holds::RequestHolds) -> Result<()>;
+    /// Every record of what was seen; the default and an error as `request_holds` has them.
+    fn request_seen(&self) -> Result<crate::request_talk::RequestsSeen>;
+    fn save_request_seen(&self, seen: &crate::request_talk::RequestsSeen) -> Result<()>;
 }
 
 pub trait Store:
@@ -480,12 +568,15 @@ pub trait Store:
     + OutcomeStore
     + ShipLedger
     + AboutStore
+    + ReleaseStore
     + BoundReaderStore
     + ClientsSeenStore
     + OwnOriginStore
     + GuestStore
     + AuditStore
     + PluginStore
+    + TimelineStore
+    + HoldStore
     + Send
     + Sync
 {
@@ -508,12 +599,15 @@ impl<
             + OutcomeStore
             + ShipLedger
             + AboutStore
+            + ReleaseStore
             + BoundReaderStore
             + ClientsSeenStore
             + OwnOriginStore
             + GuestStore
             + AuditStore
             + PluginStore
+            + TimelineStore
+            + HoldStore
             + Send
             + Sync,
     > Store for T

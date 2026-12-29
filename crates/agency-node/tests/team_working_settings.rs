@@ -62,7 +62,11 @@ fn delegate_dev_to_lead(alice: &Running) {
 /// The next version, signed by the lead's key, with `app` working with `settings`.
 fn lead_sets(alice: &Running, settings: WorkingSettings) -> SignedOrg {
     let mut next = OrgDefinition::successor_of(&current(alice), alice.node.now_text());
-    for unit in next.units_mut().iter_mut().filter(|unit| unit.id == id("app")) {
+    for unit in next
+        .units_mut()
+        .iter_mut()
+        .filter(|unit| unit.id == id("app"))
+    {
         *unit = unit.clone().with_working_settings(settings.clone());
     }
     Signed::sign_agent_unit(next, id("dev"), id("lead"), None, &lead_key()).unwrap()
@@ -80,7 +84,10 @@ async fn send(alice: &Running, doc: &SignedOrg) -> (StatusCode, serde_json::Valu
 }
 
 fn dispatch(mode: &str) -> WorkingSettings {
-    WorkingSettings::from([("dispatch".to_owned(), json!({ "mode": mode, "reviewers": 2 }))])
+    WorkingSettings::from([(
+        "dispatch".to_owned(),
+        json!({ "mode": mode, "reviewers": 2 }),
+    )])
 }
 
 #[tokio::test]
@@ -97,7 +104,11 @@ async fn a_section_the_lead_changes_reaches_the_teams_harness_with_no_command() 
 
     alice.root_keys.refuse(true);
     let (status, answer) = send(&alice, &lead_sets(&alice, dispatch("pull"))).await;
-    assert_eq!(status, StatusCode::OK, "marked without the root key: {answer}");
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "marked without the root key: {answer}"
+    );
     let version = current(&alice).body.version;
     hand_due(&alice.node).await;
     {
@@ -107,7 +118,11 @@ async fn a_section_the_lead_changes_reaches_the_teams_harness_with_no_command() 
         assert_eq!(handed.version(), version);
         assert_eq!(handed.settings.working_settings, dispatch("pull"));
     }
-    let kept = alice.node.harness_settings().of(&id("acme"), &id("app")).unwrap();
+    let kept = alice
+        .node
+        .harness_settings()
+        .of(&id("acme"), &id("app"))
+        .unwrap();
     assert_eq!((kept.version, kept.outcome), (version, Outcome::Applied));
 
     let (status, answer) = send(&alice, &lead_sets(&alice, dispatch("push"))).await;
@@ -115,7 +130,10 @@ async fn a_section_the_lead_changes_reaches_the_teams_harness_with_no_command() 
     hand_due(&alice.node).await;
     let state = memory.lock().unwrap();
     assert_eq!(state.settings_handed.len(), 3, "each change is handed");
-    assert_eq!(state.settings_handed[2].settings.working_settings, dispatch("push"));
+    assert_eq!(
+        state.settings_handed[2].settings.working_settings,
+        dispatch("push")
+    );
 }
 
 #[tokio::test]
@@ -127,7 +145,10 @@ async fn a_harness_that_does_not_list_working_settings_is_handed_none() {
     assert_eq!(status, StatusCode::OK, "{answer}");
     hand_due(&alice.node).await;
     let state = memory.lock().unwrap();
-    assert!(state.settings_handed[0].settings.working_settings.is_empty());
+    assert!(state.settings_handed[0]
+        .settings
+        .working_settings
+        .is_empty());
 }
 
 #[tokio::test]

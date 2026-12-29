@@ -1,9 +1,9 @@
 import { tabLoadersOf } from './warmPages'
 
 const VIEWS = {
-  '../units/tabs/tasks/TasksTab.tsx': 'tasks',
-  '../units/tabs/budget/BudgetTab.tsx': 'budget',
-  '../units/tabs/goal/GoalTab.tsx': 'goal',
+  '../pages/org-chart/ui/tabs/tasks/TasksTab.tsx': 'tasks',
+  '../pages/org-chart/ui/tabs/budget/BudgetTab.tsx': 'budget',
+  '../pages/org-chart/ui/tabs/goal/GoalTab.tsx': 'goal',
 }
 
 describe('the tab views a file warms', () => {

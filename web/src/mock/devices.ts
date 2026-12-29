@@ -41,6 +41,8 @@ export interface MockDevices {
   checkMessage: (org: string, team: string, signed: unknown) => Promise<Refusal | undefined>
   /** What `agency device-add` does on the node's terminal: adds the first device, after the codes were compared. */
   addFromTerminal: (pairingCode: string) => boolean
+  /** The device of `org` that signed this document under `kind`, when its signature verifies; nothing for a document that is not one, a device the org does not list, or a signature that does not verify. */
+  signerOf: (org: string, kind: SignedKind, signed: unknown) => Promise<Device | undefined>
 }
 
 const isSigned = (value: unknown): value is Signed<Record<string, unknown>> =>
@@ -158,7 +160,13 @@ export function createMockDevices(orgs: readonly string[], account: string, init
 
   const deviceIds: MockDevices['deviceIds'] = () => new Set([...devices.values()].flatMap((held) => held.map((one) => one.id)))
 
-  return { list, deviceIds, request, change, checkEnvelope, checkMessage, addFromTerminal }
+  const signerOf: MockDevices['signerOf'] = async (org, kind, signed) => {
+    if (!isSigned(signed)) return undefined
+    const signer = holder(org, signed.signer)
+    return signer !== undefined && (await verifies(signer, kind, signed)) ? signer : undefined
+  }
+
+  return { list, deviceIds, request, change, checkEnvelope, checkMessage, addFromTerminal, signerOf }
 }
 
 export type { DeviceChange }

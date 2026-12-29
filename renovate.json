@@ -62,6 +62,17 @@
       "depNameTemplate": "gradle",
       "datasourceTemplate": "custom.gradle-distributions",
       "versioningTemplate": "gradle"
+    },
+    {
+      "customType": "regex",
+      "description": "The Swift image of the Linux jobs, by tag and digest: the jobs pull it themselves, so no manager of Renovate reads it as a container.",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/apple(-optimized)?\\.yml$/"
+      ],
+      "matchStrings": [
+        "SWIFT_IMAGE: (?<depName>[^\\s:@]+):(?<currentValue>[^\\s@]+)@(?<currentDigest>sha256:[0-9a-f]{64})"
+      ],
+      "datasourceTemplate": "docker"
     }
   ],
   "customDatasources": {

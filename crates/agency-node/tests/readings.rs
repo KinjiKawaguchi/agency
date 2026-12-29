@@ -338,9 +338,15 @@ async fn when_two_passes_wrote_the_same_epic_the_first_line_counts() {
 }
 
 fn says_the_ledger_could_not_be_read(words: &str) {
-    assert!(words.contains("acme.ships.jsonl of this node could not be read"), "{words}");
+    assert!(
+        words.contains("acme.ships.jsonl of this node could not be read"),
+        "{words}"
+    );
     assert!(words.contains("line 2"), "{words}");
-    assert!(!words.contains("not a record"), "what a line holds is not in it: {words}");
+    assert!(
+        !words.contains("not a record"),
+        "what a line holds is not in it: {words}"
+    );
 }
 
 #[tokio::test]
@@ -353,7 +359,10 @@ async fn a_ledger_that_cannot_be_read_stops_the_readings_and_nothing_is_written_
     ];
     std::fs::create_dir_all(alice.data_dir().join("outcomes")).unwrap();
     std::fs::write(ledger(&alice), lines.join("\n") + "\n").unwrap();
-    set_epics(&memory, vec![epic("app#10", 3, Some("2026-11-02T10:00:00Z"))]);
+    set_epics(
+        &memory,
+        vec![epic("app#10", 3, Some("2026-11-02T10:00:00Z"))],
+    );
     let before = std::fs::read_to_string(ledger(&alice)).unwrap();
 
     let (status, answer) = body(get(&alice, READINGS).send().await.unwrap()).await;
@@ -376,5 +385,10 @@ async fn numbers_that_cannot_be_read_stop_the_readings() {
     std::fs::write(&file, "{ not a number\n").unwrap();
     let (status, answer) = body(get(&alice, READINGS).send().await.unwrap()).await;
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{answer}");
-    assert!(answer.to_string().contains("acme.jsonl of this node could not be read"), "{answer}");
+    assert!(
+        answer
+            .to_string()
+            .contains("acme.jsonl of this node could not be read"),
+        "{answer}"
+    );
 }

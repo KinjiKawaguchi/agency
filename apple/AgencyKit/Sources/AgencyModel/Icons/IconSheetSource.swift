@@ -2,7 +2,7 @@
 enum IconSheetSource {
     static let svg = ##"""
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Icon set, 36 symbols. 24 x 24 grid, line 1.5, round ends, one soft fill (13%) on the main shape.
+<!-- Icon set. 24 x 24 grid, line 1.5, round ends, one soft fill (13%) on the main shape.
      Use: <svg width="20" height="20"><use href="icons.svg#i-search"/></svg>; colour comes from currentColor. -->
 <svg xmlns="http://www.w3.org/2000/svg">
   <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -152,6 +152,122 @@ enum IconSheetSource {
   <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <title>上へ</title><desc>Up: the opposite of i-open; opens the talk window again from its pill</desc>
     <path d="M6 14.5l6-6 6 6"/>
+  </symbol>
+  <symbol id="i-display" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>表示</title><desc>Display: how the screens look, light or dark</desc>
+    <circle cx="12" cy="12" r="8"/><path fill="currentColor" fill-opacity="0.13" d="M12 4a8 8 0 0 1 0 16z"/>
+  </symbol>
+  <symbol id="i-devices" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>ブラウザとアプリ</title><desc>Browsers and apps: what signs for a person, a computer's and a phone's</desc>
+    <path d="M12.5 14.5H6.3a1.8 1.8 0 0 1-1.8-1.8V6.8A1.8 1.8 0 0 1 6.3 5h9.4a1.8 1.8 0 0 1 1.8 1.8V7"/><path d="M2.5 18h10"/><rect fill="currentColor" fill-opacity="0.13" x="15" y="9.5" width="6.5" height="10.5" rx="1.6"/>
+  </symbol>
+  <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>ホームノード</title><desc>Home node: the node a person's clients talk to</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M5 10.5V18a1.8 1.8 0 0 0 1.8 1.8h10.4A1.8 1.8 0 0 0 19 18v-7.5"/><path d="M3 12l9-8 9 8M10 19.8v-5h4v5"/>
+  </symbol>
+  <symbol id="i-people" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>メンバー</title><desc>Members: the people of an org</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="9" cy="8.5" r="3.3"/><path d="M2.8 19.5c0-3.3 2.8-5.4 6.2-5.4s6.2 2.1 6.2 5.4M15.5 5.5a3.3 3.3 0 0 1 0 6M17.8 14.6c2 .7 3.4 2.5 3.4 4.9"/>
+  </symbol>
+  <symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>変更履歴</title><desc>Change history: the versions of an org's definition, back in time</desc>
+    <path d="M4.5 8.5A8.5 8.5 0 1 1 3.5 12M4 4.5v4h4"/><path d="M12 7.5V12l3 2"/>
+  </symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>リカバリーキー</title><desc>Recovery key: a key kept under a shield</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M12 3.5l7 2.5v5.5c0 4.3-2.9 7.3-7 9-4.1-1.7-7-4.7-7-9V6z"/><circle cx="12" cy="10.5" r="1.6"/><path d="M12 12.1v3.4"/>
+  </symbol>
+  <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>説明</title><desc>About this: shows what the thing beside it is</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="12" cy="12" r="8.5"/><path d="M12 11.2v4.8M12 8v.01"/>
+  </symbol>
+  <symbol id="i-leave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>サインアウト</title><desc>Sign out: the way out of the app</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M13 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h6"/><path d="M10.5 12H20M16.5 8.5L20 12l-3.5 3.5"/>
+  </symbol>
+  <symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>開発者</title><desc>Developer: a terminal, for what developers turn on</desc>
+    <rect fill="currentColor" fill-opacity="0.13" x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5l3 2.5-3 2.5M12.5 15H17"/>
+  </symbol>
+  <symbol id="i-latency" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>レイテンシ</title><desc>Latency: a pulse between angle brackets, for the times that were measured</desc>
+    <path d="M6.5 5.5L2 12l4.5 6.5M17.5 5.5L22 12l-4.5 6.5"/><path d="M7.5 12.5h2l1.7-5 2.3 9 1.5-4h1.5"/>
+  </symbol>
+  <symbol id="i-person-add" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>招待</title><desc>Invite: a person to be let in</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="10" cy="8.3" r="3.5"/><path d="M3.5 19.5c0-3.4 2.9-5.6 6.5-5.6 1.2 0 2.3.2 3.2.7M18 14v6M15 17h6"/>
+  </symbol>
+  <symbol id="i-person-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>参加承認</title><desc>Join approval: a person who waits to be let in</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="10" cy="8.3" r="3.5"/><path d="M3.5 19.5c0-3.4 2.9-5.6 6.5-5.6 1.2 0 2.3.2 3.2.7M14.5 17.3l2.2 2.2 4.3-4.5"/>
+  </symbol>
+  <symbol id="i-joined" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>参加済み</title><desc>Joined: a member of the org</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="12" cy="12" r="8.5"/><path d="M8.3 12.3l2.5 2.5 5-5.3"/>
+  </symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>メール未設定</title><desc>Email not set: a member who cannot sign in yet</desc>
+    <rect fill="currentColor" fill-opacity="0.13" x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 6 7.5-6"/>
+  </symbol>
+  <symbol id="i-not-joined" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>未参加</title><desc>Not joined: a place that no one has taken</desc>
+    <path d="M20.2 14.2A8.5 8.5 0 0 1 14.2 20.2M9.8 20.2A8.5 8.5 0 0 1 3.8 14.2M3.8 9.8A8.5 8.5 0 0 1 9.8 3.8M14.2 3.8A8.5 8.5 0 0 1 20.2 9.8"/>
+  </symbol>
+  <symbol id="i-outside" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>外部</title><desc>Outside: someone the org asks who is not in it</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M18.5 13v4.5a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2H11"/><path d="M14.5 4.5h5v5M19.5 4.5l-8 8"/>
+  </symbol>
+  <symbol id="i-reply" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>返信が必要</title><desc>Needs a reply: a request that waits for the viewer's answer</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M4 5.5h16V16h-9l-4 3.5V16H4z"/><path d="M8.5 10.7h.01M12 10.7h.01M15.5 10.7h.01"/>
+  </symbol>
+  <symbol id="i-sign" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>署名が必要</title><desc>Needs a signature: a change that waits for the root key's signature</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M14.5 5l4 4L9 18.5l-5 1 1-5z"/><path d="M13 20h7"/>
+  </symbol>
+  <symbol id="i-stand-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>代理回答</title><desc>Answer for another: the viewer answers in the place of another member</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="9.5" cy="8.3" r="3.5"/><path d="M3 19.5c0-3.4 2.9-5.6 6.5-5.6 1 0 2 .2 2.8.5M15 17h6M18.5 14.5L21 17l-2.5 2.5"/>
+  </symbol>
+  <symbol id="i-handled" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>対応済み</title><desc>Handled: the decisions the viewer made lately</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="12" cy="12" r="8.5"/><path d="M8.3 12.3l2.5 2.5 5-5.3"/>
+  </symbol>
+  <symbol id="i-newest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>新しい順</title><desc>Newest first: the order of a list by time</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="15.5" cy="12" r="5"/><path d="M15.5 9.5V12l1.7 1.2M5.5 5v14M3 16.5L5.5 19 8 16.5"/>
+  </symbol>
+  <symbol id="i-head" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>責任者</title><desc>Head: the one who answers for a unit</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M12 4l2.4 5 5.5 0.7-4 3.8 1 5.4-4.9-2.7-4.9 2.7 1-5.4-4-3.8 5.5-0.7z"/>
+  </symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>状態</title><desc>State: what goes on in a unit now</desc>
+    <path d="M3.5 12.5h4l2.5-7 4 13 2.5-6h4"/>
+  </symbol>
+  <symbol id="i-tasks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>タスク</title><desc>Tasks: the work of a unit, as a list with ticks</desc>
+    <path d="M4 7l1.5 1.5 2.8-3M4 16l1.5 1.5 2.8-3"/><path d="M12 7h8M12 16h8"/>
+  </symbol>
+  <symbol id="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>目標</title><desc>Targets: what a unit aims at</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12v.01"/>
+  </symbol>
+  <symbol id="i-budget" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>予算</title><desc>Budget: a stack of coins</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M4.5 7c0-1.7 3.4-3 7.5-3s7.5 1.3 7.5 3-3.4 3-7.5 3-7.5-1.3-7.5-3z"/><path d="M4.5 7v5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V7M4.5 12v5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-5"/>
+  </symbol>
+  <symbol id="i-results" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>成果</title><desc>Results: what came of the work, as a line that climbs</desc>
+    <path d="M4 4v16h16M7 15l4-5 4 3 5-7"/>
+  </symbol>
+  <symbol id="i-whole" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>全画面</title><desc>Full screen: gives one part of a page the whole window</desc>
+    <path d="M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15"/>
+  </symbol>
+  <symbol id="i-unwhole" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>元の大きさ</title><desc>Usual size: the opposite of i-whole; gives the window back to the page</desc>
+    <path d="M4.5 9H9V4.5M19.5 9H15V4.5M4.5 15H9v4.5M19.5 15H15v4.5"/>
   </symbol>
 </svg>
 """##

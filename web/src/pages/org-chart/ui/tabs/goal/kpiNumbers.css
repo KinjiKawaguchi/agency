@@ -1,0 +1,16 @@
+/* The owner's controls of a KPI on the Goal tab: the one line that enters a number, and the numbers entered. */
+.unit-goal-enter { min-width: 0; }
+.unit-goal-enter-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.unit-goal-enter-line [data-slot='input'] { width: auto; min-width: 0; font-variant-numeric: tabular-nums; }
+.unit-goal-enter-line [data-slot='input'][inputmode='decimal'] { flex: 1 1 8em; }
+/* The line's two fields as they stand over a pointer, and at their right the room of its two buttons. */
+.unit-goal-enter-shape { padding-right: 80px; }
+.unit-goal-enter-shape .skeleton { flex: 0 1 10em; width: auto; height: var(--height-normal); }
+.unit-goal-enter-shape .skeleton.line { flex: 1 1 8em; }
+@media (max-width: 719px) {
+  .unit-goal-enter-shape { min-height: var(--height-large); padding-right: 104px; }
+}
+.unit-goal-problem { color: var(--seal); }
+.unit-goal-history { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.unit-goal-history li { padding: 6px 0; border-top: 1px solid var(--border); }
+.unit-goal-history li.is-replaced { color: var(--ink-3); }

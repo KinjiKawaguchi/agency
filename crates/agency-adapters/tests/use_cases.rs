@@ -206,6 +206,7 @@ async fn the_outbox_retries_only_when_the_backoff_is_due() {
         Payload {
             text: "yes".into(),
             choice: None,
+            seen: None,
         },
     )
     .await

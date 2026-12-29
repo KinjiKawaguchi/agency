@@ -45,6 +45,22 @@ const BROWSERS: ReadonlyArray<readonly [RegExp, string]> = [
   [/Safari\//, 'Safari'],
 ]
 
+/** Whose push service an address is of, by the end of its host: the services the browsers use today. */
+const PUSH_COMPANIES: ReadonlyArray<readonly [string, string]> = [
+  ['.googleapis.com', 'Google'],
+  ['.google.com', 'Google'],
+  ['.push.services.mozilla.com', 'Mozilla'],
+  ['.notify.windows.com', 'Microsoft'],
+  ['.push.apple.com', 'Apple'],
+]
+
+/** The company whose push service carries a subscription's notices, or nothing when the address is of none that is known. */
+export function pushCompany(endpoint: string): string | undefined {
+  if (!URL.canParse(endpoint)) return undefined
+  const { hostname } = new URL(endpoint)
+  return PUSH_COMPANIES.find(([end]) => hostname.endsWith(end))?.[1]
+}
+
 const SYSTEMS: ReadonlyArray<readonly [RegExp, string]> = [
   [/Android/, 'Android'],
   [/Windows/, 'Windows'],

@@ -4,7 +4,7 @@
 // `reportsTo` or a `unit` that names no one, and a count or a name that is not what it should be. The names are text from the org's own definition
 // and are made printable, so that none is drawn as the node gave it.
 import { printable } from '../shared/printable'
-import type { ChartMember, ChartTeam, ChartUnit, Custody, OrgChart } from './clientApi'
+import type { ChartMember, ChartSeat, ChartTeam, ChartUnit, Custody, OrgChart } from './clientApi'
 import { MalformedAnswer } from './malformedAnswer'
 import { readKpis, readTargets } from './orgChartGoals'
 
@@ -81,6 +81,23 @@ function memberOf(raw: unknown): ChartMember {
   }
 }
 
+function seatOf(raw: unknown): ChartSeat {
+  const given = asObject(raw)
+  const unit = optionalText(given.unit, 'seat unit')
+  return { id: text(given.id, 'seat id'), label: printable(text(given.label, 'seat label')), ...(unit === undefined ? {} : { unit }) }
+}
+
+/** The seats, when the node gives them: none given is not "no seats", so it stays left out. */
+function seatsOf(raw: unknown, memberIds: ReadonlySet<string>, unitIds: ReadonlySet<string>): ChartSeat[] | undefined {
+  if (raw === undefined) return undefined
+  if (!Array.isArray(raw)) throw new MalformedAnswer('seats')
+  const seats = raw.map(seatOf)
+  const seatIds = onlyOnce(seats.map((seat) => seat.id), 'seat')
+  if ([...seatIds].some((id) => memberIds.has(id))) throw new MalformedAnswer('seat id')
+  if (seats.some((seat) => seat.unit !== undefined && !unitIds.has(seat.unit))) throw new MalformedAnswer('seat unit')
+  return seats
+}
+
 /** Fails when two things of one list have the same id. */
 function onlyOnce(ids: readonly string[], what: string): Set<string> {
   const seen = new Set<string>()
@@ -129,5 +146,6 @@ export function readOrgChart(raw: unknown): OrgChart {
   if (head !== undefined && !memberIds.has(head)) throw new MalformedAnswer('org head')
   // The viewer is the member the reader is, and a member who is a person: the node never names an agent, so one that does is not drawn as the owner.
   if (viewer !== undefined && members.find((member) => member.id === viewer)?.kind !== 'person') throw new MalformedAnswer('viewer')
-  return { org: text(given.org, 'org'), label: printable(text(given.label, 'org label')), version: given.version, ...(shape === undefined ? {} : { shape }), ...(head === undefined ? {} : { head }), ...(viewer === undefined ? {} : { viewer }), ...(kpis === undefined || kpis.length === 0 ? {} : { kpis }), units, members }
+  const seats = seatsOf(given.seats, memberIds, unitIds)
+  return { org: text(given.org, 'org'), label: printable(text(given.label, 'org label')), version: given.version, ...(shape === undefined ? {} : { shape }), ...(head === undefined ? {} : { head }), ...(viewer === undefined ? {} : { viewer }), ...(kpis === undefined || kpis.length === 0 ? {} : { kpis }), units, members, ...(seats === undefined ? {} : { seats }) }
 }

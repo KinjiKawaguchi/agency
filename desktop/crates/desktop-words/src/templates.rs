@@ -48,14 +48,14 @@ impl Words {
     pub fn root_add_device(self, label: &str, member: &str) -> String {
         match self {
             Self::English => format!("Add device {label} for {member}"),
-            Self::Japanese => format!("{member} のブラウザやアプリ「{label}」の追加"),
+            Self::Japanese => format!("{member} のブラウザやアプリ「{label}」の登録"),
         }
     }
 
     pub fn root_remove_device(self, device: &str, member: &str) -> String {
         match self {
             Self::English => format!("Remove device {device} of {member}"),
-            Self::Japanese => format!("{member} のブラウザやアプリ {device} の取り外し"),
+            Self::Japanese => format!("{member} のブラウザやアプリ {device} の登録解除"),
         }
     }
 
@@ -101,6 +101,13 @@ impl Words {
         }
     }
 
+    pub fn page(self, author: &str) -> String {
+        match self {
+            Self::English => format!("{author}’s page"),
+            Self::Japanese => format!("{author} のページ"),
+        }
+    }
+
     pub fn comment_label(self, from: &str) -> String {
         match self {
             Self::English => format!("Comment (optional). A question goes here too. Sent without a decision, it reaches {from} and waits for a reply. Written with a decision, it is a note."),
@@ -140,6 +147,13 @@ impl Words {
         match self {
             Self::English => format!("Note: {text}"),
             Self::Japanese => format!("補足: {text}"),
+        }
+    }
+
+    pub fn team_refused(self, reason: &str) -> String {
+        match self {
+            Self::English => format!("The team’s node refused the decision: {reason}"),
+            Self::Japanese => format!("チームのノードが決定を受け付けませんでした: {reason}"),
         }
     }
 

@@ -17,6 +17,10 @@ const PATH = /^\/api\/orgs\/([^/]+)\/history$/
 const DEFAULT_LIMIT = 200
 const MOST_LIMIT = 1000
 
+/** When the last version of the sample was signed; those made after it follow it, a few hours apart, so that the days stand in order. */
+const LAST_KNOWN = Date.parse('2026-11-26T09:30:00Z')
+const HOURS_BETWEEN = 3
+
 /** The org's history of `length` versions: the sample's, then more like its kept versions, oldest first. */
 export function historyOf(length: number): readonly HistoryEntry[] {
   const known = sample.entries as readonly HistoryEntry[]
@@ -24,8 +28,8 @@ export function historyOf(length: number): readonly HistoryEntry[] {
     const version = index + 1
     const shown = known[index]
     if (shown !== undefined) return shown
-    const day = String(((index + 3) % 28) + 1).padStart(2, '0')
-    return { version, at: `2026-11-${day}T09:30:00Z`, signature: 'valid', signedBy: 'root key 3f9c-a1b2-77d0-e4c5', follows: true, changes: [`add member m${version} (Member ${version})`], isKept: true }
+    const at = new Date(LAST_KNOWN + (version - known.length) * HOURS_BETWEEN * 3_600_000).toISOString().replace('.000Z', 'Z')
+    return { version, at, signature: 'valid', signedBy: 'root key 3f9c-a1b2-77d0-e4c5', signer: { key: 'root', member: 'alice', name: 'Alice' }, follows: true, changes: [`add member m${version} (Member ${version})`], changeDetails: [{ kind: 'added', about: 'member', id: `m${version}`, name: `Member ${version}` }], isKept: true }
   })
 }
 

@@ -2,13 +2,15 @@ import react from '@vitejs/plugin-react'
 import { availableParallelism } from 'node:os'
 import { defineConfig } from 'vitest/config'
 import { maxWorkersOf } from './src/test/maxWorkers'
+import { iconSprite } from './vite/iconSprite.ts'
 
 // Kept apart from vite.config.ts so tests do not load the dev-server mock node plugin.
 /** A number from the run's id, so that every run has its own order and a rerun the same; without one (another CI), from the time. */
 const seedOfRun = (runId: string | undefined): number => (runId !== undefined && /^\d+$/.test(runId) ? Number(runId) % 1_000_000 : Date.now() % 1_000_000)
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), iconSprite()],
+  resolve: { tsconfigPaths: true },
   // The icons are one file shared with the iPhone and Android apps (design/icons), outside this folder.
   server: { fs: { allow: ['.', '../design/icons'] } },
   test: {

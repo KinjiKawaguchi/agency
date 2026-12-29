@@ -31,18 +31,30 @@ fn hosted(alice: &Running) -> HostedTeam {
 }
 
 fn people(named: &[(&str, &str)]) -> BTreeMap<String, Id> {
-    named.iter().map(|(name, one)| ((*name).to_owned(), id(one))).collect()
+    named
+        .iter()
+        .map(|(name, one)| ((*name).to_owned(), id(one)))
+        .collect()
 }
 
 /// The definition names carol the owner, alice the `finance` and the agent `lead` as `lead`: the other way round from
 /// `config.json`.
 fn name_parties(alice: &Running) {
     let named = BTreeMap::from([(id("finance"), id("alice")), (id("lead"), id("lead"))]);
-    team_parties::set(&alice.node, &id("acme"), &id("app"), Some((id("carol"), named))).unwrap();
+    team_parties::set(
+        &alice.node,
+        &id("acme"),
+        &id("app"),
+        Some((id("carol"), named)),
+    )
+    .unwrap();
 }
 
 fn status_of(alice: &Running) -> String {
-    let output = common::agency_in(&alice.data_dir()).arg("status").output().unwrap();
+    let output = common::agency_in(&alice.data_dir())
+        .arg("status")
+        .output()
+        .unwrap();
     assert!(output.status.success(), "{output:?}");
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
@@ -57,11 +69,18 @@ fn party_lines(status: &str) -> Vec<&str> {
 #[tokio::test]
 async fn a_team_the_definition_describes_is_served_from_it_alone() {
     let alice = ready().await;
-    assert_eq!(hosted(&alice).owner, id("alice"), "the node's own, while the org names none");
+    assert_eq!(
+        hosted(&alice).owner,
+        id("alice"),
+        "the node's own, while the org names none"
+    );
     name_parties(&alice);
     let team = hosted(&alice);
     assert_eq!(team.owner, id("carol"));
-    assert_eq!(team.people, people(&[("finance", "alice"), ("lead", "lead")]));
+    assert_eq!(
+        team.people,
+        people(&[("finance", "alice"), ("lead", "lead")])
+    );
     assert_eq!(team.addressee(None), &id("carol"));
     assert_eq!(team.addressee(Some("finance")), &id("alice"));
     alice
@@ -79,8 +98,16 @@ async fn a_team_the_definition_describes_is_served_from_it_alone() {
     );
     let directory = agency_core::directory::directory(&alice.node, &id("acme")).unwrap();
     let names_of = |member: &str| {
-        let found = directory.members.iter().find(|one| one.id == id(member)).unwrap();
-        found.runtime_names.iter().flat_map(|one| one.names.clone()).collect::<Vec<_>>()
+        let found = directory
+            .members
+            .iter()
+            .find(|one| one.id == id(member))
+            .unwrap();
+        found
+            .runtime_names
+            .iter()
+            .flat_map(|one| one.names.clone())
+            .collect::<Vec<_>>()
     };
     assert_eq!(names_of("carol"), ["owner"]);
     assert_eq!(names_of("alice"), ["finance"]);
@@ -95,7 +122,10 @@ async fn status_says_where_the_owner_and_participants_are_read_from() {
     );
     name_parties(&alice);
     let status = status_of(&alice);
-    assert!(status.contains("Team on this node: acme/app (owner carol)"), "{status}");
+    assert!(
+        status.contains("Team on this node: acme/app (owner carol)"),
+        "{status}"
+    );
     assert_eq!(
         party_lines(&status),
         ["  teams acme/app owner and people in config.json are not read: the org's definition names the owner carol and the participants finance=alice, lead=lead"]
@@ -107,7 +137,11 @@ async fn status_says_where_the_owner_and_participants_are_read_from() {
             config.teams[0].people = people(&[("finance", "alice"), ("lead", "lead")]);
         })
         .unwrap();
-    assert_eq!(party_lines(&status_of(&alice)), Vec::<&str>::new(), "the two agree");
+    assert_eq!(
+        party_lines(&status_of(&alice)),
+        Vec::<&str>::new(),
+        "the two agree"
+    );
 }
 
 #[tokio::test]
@@ -123,17 +157,32 @@ async fn taking_them_out_of_the_definition_gives_the_team_its_nodes_own_again() 
 #[tokio::test]
 async fn parties_the_org_does_not_have_are_refused_and_nothing_is_signed() {
     let alice = ready().await;
-    let before = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
+    let before = alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body
+        .version;
     let refused = [
         Some((id("lead"), BTreeMap::new())),
         Some((id("carol"), BTreeMap::from([(id("someone"), id("nobody"))]))),
         Some((id("carol"), BTreeMap::from([(id("owner"), id("lead"))]))),
     ];
     for parties in refused {
-        let error = team_parties::set(&alice.node, &id("acme"), &id("app"), parties.clone()).unwrap_err();
+        let error =
+            team_parties::set(&alice.node, &id("acme"), &id("app"), parties.clone()).unwrap_err();
         assert_eq!(error.kind, ErrorKind::BadRequest, "{parties:?}: {error}");
     }
-    let after = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
+    let after = alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body
+        .version;
     assert_eq!(after, before);
 }
 
@@ -142,7 +191,11 @@ async fn which_participant_the_org_has_is_judged_by_the_definitions_names() {
     use agency_core::agent_keys::{mapping_here, Mapping};
     let alice = ready().await;
     let mapping = |name: &str| mapping_here(&alice.node, &id("acme"), &id("app"), name).unwrap();
-    assert_eq!(mapping("lead"), Mapping::Unmapped, "config.json does not name it");
+    assert_eq!(
+        mapping("lead"),
+        Mapping::Unmapped,
+        "config.json does not name it"
+    );
     name_parties(&alice);
     assert_eq!(mapping("lead"), Mapping::Present(id("lead")));
     assert_eq!(mapping("finance"), Mapping::Present(id("alice")));

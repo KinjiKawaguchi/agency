@@ -10,6 +10,8 @@ export interface Growth {
   initialJsGzip: number
   /** To what loading one lazy chunk takes, for a chunk the base has too (a new chunk is held to `loadDefaultGzip` by the ceilings). */
   loadGzip: number
+  /** The same for a chunk that may for a while take more than that, by its name without the hash. */
+  loadGzipOf: Record<string, number>
 }
 
 /** What the growth is measured on, and what it is allowed to be: the allowance is the base's, so that a pull request cannot raise its own. */
@@ -45,8 +47,9 @@ export function grewTooMuch(base: Weight, head: Weight): string[] {
     const before = Object.hasOwn(base.loadGzip, name) ? base.loadGzip[name] : undefined
     // Stryker disable next-line all: without the skip the growth of a chunk the base lacks is NaN, never greater than the allowance (the type says so; this is the explicit form)
     if (before === undefined) continue
-    if (load - before > base.growth.loadGzip) {
-      found.push(`Loading the chunk ${name} grew by ${kb(load - before)} gzipped (${kb(before)} to ${kb(load)}); one pull request may add ${kb(base.growth.loadGzip)}.`)
+    const allowed = Object.hasOwn(base.growth.loadGzipOf, name) ? (base.growth.loadGzipOf[name] as number) : base.growth.loadGzip
+    if (load - before > allowed) {
+      found.push(`Loading the chunk ${name} grew by ${kb(load - before)} gzipped (${kb(before)} to ${kb(load)}); one pull request may add ${kb(allowed)}.`)
     }
   }
   return found

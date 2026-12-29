@@ -29,6 +29,8 @@ struct ShownLabelsGuardTests {
             "what a held change names: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
         "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let device: String?":
             "what a held change names: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:HeldNewKpi.public let label: String":
+            "the name of the KPI a held change adds: its reader shows it with `NodeLabel.shown` (`HeldNewKpi.init(from:)`)",
         "AgencyKit/Sources/AgencyAPI/Wire/TeamSnapshot.swift:TeamSnapshot.public let name: String":
             "a participant's name in the team's runtime (`TeamSnapshot.Party.name`): it is only matched with `PersonStatus.id` to find which participant is an org agent or person, and never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Instant.swift:Instant.public let text: String":
@@ -154,6 +156,12 @@ struct ShownLabelsGuardTests {
             "a request's page as the author wrote it: held only when the node would take it (a hidden character other than a newline, a tab and a carriage return refuses it), never drawn as text, and drawn only in the frame of its own",
         "AgencyKit/Sources/AgencyAPI/Wire/OrgConvergence.swift:ConvergenceNode.public let origin: String":
             "another node's address as the home node records it: its reader shows it with `NodeLabel.shown` (`ConvergenceText.printable`) and it names the row, never opened",
+        "AgencyKit/Sources/AgencyAPI/Wire/SeatClaims.swift:ClaimLink.public let link: String":
+            "a claim link, copied as it is: one with a hidden character is refused where it is decoded (`ClaimLink.init(from:)`), never cleaned into another address",
+        "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:HeldNewKpi.public let currency: String?":
+            "a currency's code, drawn where it is not US dollars: its reader shows it with `NodeLabel.shown` (`HeldNewKpi.init(from:)`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:HeldNewKpi.public let goodWhen: String?":
+            "which way is better, a word of the node's that the app tests for and never draws",
         "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let epic: String?":
             "the project an aim is of, somebody's text: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
         "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let replaces: String?":
@@ -164,6 +172,10 @@ struct ShownLabelsGuardTests {
             "the custodies a held change lets write, each shown: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
         "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let changes: [String]?":
             "the lines of an agent's held change, each shown: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/HeldApprovalTerms.swift:HeldApprovalTerms.public let root: String":
+            "the org's root key, which the app signs back as it came (`HeldApproval.validate` refuses what is no key): never drawn",
+        "AgencyKit/Sources/AgencyAPI/Wire/HeldApprovalTerms.swift:HeldApprovalTerms.public let afterDigest: String":
+            "the digest of the newest version, which the app signs back as it came (`HeldApproval.validate` refuses what is no digest): never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:SettingSpec.public let choices: [String]":
             "the words a choice is one of, each shown as it decodes (`SettingSpec.init(from:)` reads them as `Shown`); the node refuses a hidden character in one, so what is sent back is what was read",
         "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:Beyond.public let items: [String]":
@@ -202,6 +214,8 @@ struct ShownLabelsGuardTests {
             "the key of the option the owner chose, which the app sent: never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/OrgHistoryAnswer.swift:HistoryEntry.public let at: String?":
             "when the root signed a version, as the node wrote it: read as a time (`Timestamp.date(from:)`) and drawn only as the time it reads as",
+        "AgencyKit/Sources/AgencyAPI/Wire/Outcomes.swift:KpiSeries.public let uncounted: String?":
+            "why a plugin has no number, a word of the node's that the app tests for and never draws (`KpiCard.SourceGap`)",
         "AgencyKit/Sources/AgencyAPI/Wire/Outcomes.swift:AimReading.public let epic: String":
             "the epic's item reference as the aim names it: its reader shows it with `NodeLabel.shown` (`AimReading.init(from:)`)",
         "AgencyKit/Sources/AgencyAPI/Wire/OrgDefinition.swift:TeamAim.public let epic: String":
@@ -222,7 +236,7 @@ struct ShownLabelsGuardTests {
         "date": "a calendar day", "until": "a calendar day", "weekStart": "a calendar day", "since": "a calendar day", "shippedOn": "a calendar day", "readableFrom": "a calendar day",
         "generatedAt": "a time as the node wrote it, shown as a time", "receivedAt": "a time", "takesEffectAt": "a time",
         "publicKey": "a key", "newRootKey": "a key", "fingerprint": "a fingerprint", "signature": "a signature", "signer": "a signer's key", "token": "a push token", "writeToken": "a token the app sends",
-        "deviceId": "an id", "pairingCode": "a code the app reads out", "url": "an address the app opens or checks (`HomeNodeURL`)", "dataDir": "a path the node writes; shown only through a check of its characters",
+        "deviceId": "an id", "seat": "the member id of a seat, sent back and never drawn (the label beside it is shown)", "pairingCode": "a code the app reads out", "url": "an address the app opens or checks (`HomeNodeURL`)", "dataDir": "a path the node writes; shown only through a check of its characters",
         "command": "shown only after `PairingStore.command(in:)` refuses a control character",
         "inReplyTo": "the ids of the owner's messages a reply answers, matched and never drawn", "viewer": "a participant name that is matched, never drawn", "reader": "an account id that is matched, never drawn", "mine": "ids of requests", "waitingOnViewer": "participant names that are matched", "ruleRequests": "ids of the requests the node filed for a broken rule, matched against the requests and never drawn",
     ]

@@ -87,6 +87,7 @@ jobs:
           # The arguments that build the group's crate (kani-groups.json) and select its harnesses.
           python3 -I -B scripts/ci/kani_groups.py harness-args "$GROUP" > "$RUNNER_TEMP/arguments"
           mapfile -t arguments < "$RUNNER_TEMP/arguments"
-          # One thread for each harness of the group, and no group has more than five: the four CPUs are not shared by more solvers than they have.
-          cargo kani "${arguments[@]}" --output-format terse -j 5 | tee "$RUNNER_TEMP/kani.log"
+          # One thread for each harness of the group, and no group has more than six. The two expiry harnesses of `completion` solve in seconds, so the four CPUs are not
+          # shared by more long solvers than they are.
+          cargo kani "${arguments[@]}" --output-format terse -j 6 | tee "$RUNNER_TEMP/kani.log"
           python3 -I -B scripts/ci/kani_groups.py verified "$GROUP" < "$RUNNER_TEMP/kani.log"

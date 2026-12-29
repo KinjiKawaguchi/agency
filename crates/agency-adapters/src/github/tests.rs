@@ -44,6 +44,31 @@ impl Gh for FakeGh {
                 "2026-11-23T03:00:00Z",
             ));
         }
+        if joined.contains("releases?per_page=100") {
+            return Ok(
+                "v0.2.0\t2026-11-10T10:00:00Z\nandroid-v0.8.0\t2026-11-11T10:00:00Z\n\
+                       v0.3\t2026-11-12T10:00:00Z\nv0.1.0\t2026-11-09T10:00:00Z\nv0.4.0\t\n"
+                    .into(),
+            );
+        }
+        if joined.contains("--jq .full_name") {
+            let path = args.iter().find_map(|arg| arg.strip_prefix("repos/"));
+            let named = path.expect("a repository is asked for by its path");
+            return match named {
+                "acme/gone" => Err(GhError::Failed),
+                "acme/moved" => Ok("acme/elsewhere\n".into()),
+                _ => Ok(format!("{}\n", named.to_uppercase())),
+            };
+        }
+        if joined.contains("search/issues") {
+            return Ok("3\n".into());
+        }
+        if joined.contains("/issues?per_page=1") {
+            return match joined.contains("acme/unreadable/") {
+                true => Err(GhError::Failed),
+                false => Ok("1\n".into()),
+            };
+        }
         if joined.contains("--jq .default_branch") {
             return Ok("trunk\n".into());
         }
@@ -102,6 +127,104 @@ async fn collects_the_pull_requests_and_runs_of_every_repository() {
             ("acme/web", "abc", Verdict::Failed),
             ("acme/web", "abd", Verdict::Passed),
         ]
+    );
+}
+
+/// The calls a count of the open issues of `repos` makes, and what it answers.
+async fn counted(repos: &[&str]) -> (Vec<String>, Result<OpenIssues, DeliveryError>) {
+    let gh = Arc::new(FakeGh::new());
+    let delivery = GithubDelivery::new(gh.clone());
+    let answer = delivery.open_issues(&on_github(repos), since()).await;
+    let calls = gh.calls.lock().unwrap();
+    (calls.iter().map(|call| call.join(" ")).collect(), answer)
+}
+
+fn searches(calls: &[String]) -> Vec<&String> {
+    let is_search = |call: &&String| call.contains("search/issues");
+    calls.iter().filter(is_search).collect()
+}
+
+#[tokio::test]
+async fn fifty_repositories_are_counted_by_two_searches() {
+    let names: Vec<String> = (0..50).map(|n| format!("acme/app-{n}")).collect();
+    let repos: Vec<&str> = names.iter().map(String::as_str).collect();
+    let (calls, answer) = counted(&repos).await;
+    assert_eq!(answer.unwrap(), OpenIssues { open: 3, older: 3 });
+    let searches = searches(&calls);
+    assert_eq!(searches.len(), 2);
+    for search in searches {
+        for name in &names {
+            assert!(
+                search.contains(&format!("repo:{name} ")),
+                "{name}: {search}"
+            );
+        }
+    }
+    let asked = |part: String| calls.iter().filter(|call| call.contains(&part)).count();
+    for name in &names {
+        assert_eq!(asked(format!("repos/{name} --jq")), 1, "{name}");
+        assert_eq!(
+            asked(format!("repos/{name}/issues?per_page=1")),
+            1,
+            "{name}"
+        );
+    }
+    assert_eq!(calls.len(), 102, "and nothing else is asked");
+}
+
+#[tokio::test]
+async fn one_repository_is_asked_for_its_issues_and_searched() {
+    let (calls, answer) = counted(&["acme/app"]).await;
+    assert!(answer.is_ok());
+    assert!(
+        calls[0].contains("repos/acme/app/issues?per_page=1"),
+        "{calls:?}"
+    );
+    assert_eq!((calls.len(), searches(&calls).len()), (3, 2));
+}
+
+#[tokio::test]
+async fn a_repository_that_is_not_shown_under_its_name_is_not_left_out_of_a_count() {
+    for missing in ["acme/gone", "acme/moved"] {
+        let (calls, answer) = counted(&["acme/app", missing]).await;
+        assert!(answer.is_err(), "{missing}");
+        assert!(searches(&calls).is_empty(), "{missing}: {calls:?}");
+    }
+    for repos in [
+        &["acme/unreadable"][..],
+        &["acme/app", "acme/unreadable"][..],
+    ] {
+        let (calls, answer) = counted(repos).await;
+        assert!(answer.is_err(), "issues that cannot be read: {repos:?}");
+        assert!(searches(&calls).is_empty(), "{calls:?}");
+    }
+    let (calls, answer) = counted(&[]).await;
+    assert!(answer.is_err() && calls.is_empty(), "{calls:?}");
+}
+
+#[tokio::test]
+async fn the_releases_of_agencys_nodes_are_listed_from_its_own_repository_on_github_com() {
+    let gh = Arc::new(FakeGh::new());
+    let delivery = GithubDelivery::new(gh.clone());
+    let wait = std::time::Duration::from_secs(5);
+    let listed = delivery.releases_published_within(wait).await.unwrap();
+    let found: Vec<(&str, String)> = listed
+        .iter()
+        .map(|(release, at)| (release.as_str(), clock::format(*at)))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("0.1.0", "2026-11-09T10:00:00Z".to_owned()),
+            ("0.2.0", "2026-11-10T10:00:00Z".to_owned()),
+        ]
+    );
+    let calls = gh.calls.lock().unwrap();
+    let asked = calls[0].join(" ");
+    assert_eq!(calls.len(), 1);
+    assert!(
+        asked.starts_with("api repos/KinjiKawaguchi/agency/releases?per_page=100 "),
+        "{asked}"
     );
 }
 

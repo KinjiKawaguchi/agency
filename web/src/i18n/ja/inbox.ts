@@ -17,6 +17,12 @@ export const inbox: Messages['desk']['inbox'] = {
     sort: '並び順',
     sortRecent: '新しい投稿が上',
     sortWaiting: '待っている人が多い順',
+    withChoice: (word, choice) => `${word}：${choice}`,
+    tree: 'チームと起案者',
+    withOthers: 'ほかのメンバーの返信待ちも表示',
+    seek: '名前、チームで検索',
+    nothingFound: '見つかりません',
+    notLoaded: 'この部分を読み込めませんでした。',
   },
   applied: {
     label: 'かけている条件',
@@ -47,7 +53,7 @@ export const inbox: Messages['desk']['inbox'] = {
     revokedAgentKeyTitle: 'あとから取り消されたエージェントの鍵で起案したリクエストです。まだ答えていません。',
   },
   loading: '読み込み中です。',
-  empty: { title: 'リクエストはありません', text: 'チームから届くと、ここに表示されます。' },
+  empty: { title: 'リクエストはありません', text: 'チームから届くと、ここに表示されます。', line: '返信が必要なリクエストはありません' },
   noMatch: { title: '条件に合うリクエストはありません', text: '言葉や絞り込みを変えるか、解除してください。', clear: '条件をすべて外す' },
   failed: {
     title: 'リクエストを読み込めませんでした',
@@ -106,7 +112,6 @@ export const inbox: Messages['desk']['inbox'] = {
   sidebar: {
     hide: '一覧を隠す',
     show: '一覧を表示',
-    narrow: '検索と絞り込み',
   },
   confirm: {
     label: '送信の確認',
@@ -120,7 +125,7 @@ export const inbox: Messages['desk']['inbox'] = {
     cancel: 'やめる',
   },
   decided: {
-    title: '最近の決定',
+    title: '対応済み',
     commentOnly: 'コメントだけ',
     failed: '送信できませんでした',
     resend: '再送信',
@@ -131,6 +136,7 @@ export const inbox: Messages['desk']['inbox'] = {
     retryingNow: 'まだ送れていません。まもなく再送します。',
     refusedLead: 'ノードが決定を受け付けませんでした。',
     discardNote: '破棄すると、書いた内容つきでリクエストが一覧に戻ります。',
+    discardWordsNote: '破棄すると、書いた内容が戻ります。',
     expired: '署名から 7 日を過ぎています。破棄して、もう一度決めてください。',
     unconfirmed: '送信の結果を確認できませんでした。届いている場合があります。届いていたときは、もう一度決めても、受け付けられません。',
     signInEnded: 'サインインが切れています。サインインし直すと、この決定を送ります。',

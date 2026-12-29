@@ -72,13 +72,16 @@ pub fn of_node(url: &str) -> About {
     about
 }
 
-/// The answer to a member's signed read of `path` (`routes::about`): the same as the Client API's, and
-/// nothing else, so it does not depend on who asks once they are a member.
+/// The answer to a member's signed read of `path` (`routes::about`): what the node is, and when it first ran its
+/// latest releases; it does not depend on who asks once they are a member.
 pub fn read_about(node: &Node, org: &Id, auth: &ReadAuth, path: &str) -> Result<About> {
     let doc = crate::unseen::stored_definition(node, org);
     let definition = doc.as_ref().map(|doc| &doc.body);
     verify_read_once(node, definition, doc.is_some(), auth, "GET", path)?;
-    Ok(of_node(&node.url()))
+    Ok(About {
+        release_runs: crate::releases::told(node),
+        ..of_node(&node.url())
+    })
 }
 
 #[cfg(test)]

@@ -5,10 +5,13 @@
 use super::InboxView;
 use super::confirm::Signing;
 use crate::pair::AddThisApp;
-use agency_proto::EnvelopeId;
+use agency_proto::{Envelope, EnvelopeId, Id, Signed};
+use desktop_client::decision_log::LoggedState;
 use desktop_components::Prose;
-use desktop_decide::{Deciding, Draft, SendKind, Stage};
-use desktop_inbox::{Detail, ItemKey, Primary, RequestDetail, characters_over, utc_text};
+use desktop_decide::{Deciding, Draft, Notice, SendKind, Stage};
+use desktop_inbox::{
+    Decisions, Detail, ItemKey, Primary, RequestDetail, characters_over, utc_text,
+};
 use desktop_words::integer;
 use gpui::{App, Div, KeyBinding, SharedString, Window, actions, div, prelude::*, px};
 use gpui_component::{ActiveTheme, Disableable, Sizable, button::*, input::Input};
@@ -37,6 +40,14 @@ impl InboxView {
         is_columned: bool,
         cx: &mut Context<Self>,
     ) -> Option<Div> {
+        if detail.row.decision == Some(LoggedState::Queued) {
+            // The node has a decision of this account on its way, made here or elsewhere: there is nothing to decide.
+            return Some(
+                div()
+                    .debug_selector(|| "decide-queued".into())
+                    .child(self.words.sending()),
+            );
+        }
         let deciding = self.decisions.get(&detail.row.key)?;
         if self.sheet.is_some() && is_columned {
             // The column keeps its place behind the confirmation; the posts do not move.
@@ -54,7 +65,8 @@ impl InboxView {
             Stage::Reviewing { .. } | Stage::Held | Stage::Confirming(_) => {
                 Some(self.editable(detail, deciding, cx))
             }
-            Stage::Gone | Stage::Sent => None,
+            Stage::Gone | Stage::Sent { .. } => None,
+            Stage::Kept(document) => Some(self.kept(detail, document, cx)),
             _ => Some(
                 div()
                     .debug_selector(|| "decide-in-flight".into())
@@ -93,6 +105,14 @@ impl InboxView {
             .flex_col()
             .gap_3()
             .when(is_held, |el| el.child(self.held_note(&key, cx)))
+            .when_some(team_refusal(detail), |el, reason| {
+                el.child(
+                    div()
+                        .debug_selector(|| "decide-refused-by-team".into())
+                        .text_color(crate::colors::attention_text(cx.theme()))
+                        .child(Prose::new(self.words.team_refused(reason))),
+                )
+            })
             .when(!options.is_empty(), |el| {
                 el.child(self.options(detail, draft, cx))
             })
@@ -113,12 +133,10 @@ impl InboxView {
                         )),
                 )
             })
-            .children(self.notice_line(deciding, cx))
-            .child(match &self.signing {
-                Signing::Unavailable => self.cannot_sign(cx),
-                Signing::NotAdded => self.not_added(cx),
-                Signing::Ready(_) => self.buttons(detail, draft, is_held, cx),
-            })
+            .children(self.notice_line(&detail.row.key, deciding, cx))
+            .child(self.where_it_signs(&detail.row.key, cx, |this, cx| {
+                this.buttons(detail, draft, is_held, cx)
+            }))
     }
 
     fn options(&self, detail: &RequestDetail<'_>, draft: &Draft, cx: &mut Context<Self>) -> Div {
@@ -294,8 +312,87 @@ impl InboxView {
             )
     }
 
-    /// Why the last send made nothing, when it is to be said.
-    fn notice_line(&self, deciding: &Deciding, cx: &Context<Self>) -> Option<Div> {
+    /// A decision that is signed and has no final answer: what it says, that the node may have it, and the button that
+    /// sends the same one again, or that decides anew where it cannot be sent again. Nothing of it can be changed.
+    fn kept(
+        &self,
+        detail: &RequestDetail<'_>,
+        document: &Signed<Envelope>,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let payload = &document.body.payload;
+        // The request may have been rewritten since it was signed: an option that is gone is named by its key.
+        let chose = payload.choice.as_deref().map(|key| {
+            let option = detail
+                .request
+                .options
+                .iter()
+                .find(|option| option.key == key);
+            self.words
+                .confirm_chose(option.map_or(key, |option| option.text.as_str()))
+        });
+        let signed = div()
+            .debug_selector(|| "decide-kept".into())
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap_3()
+            .child(Prose::new(chose.unwrap_or_else(|| {
+                self.words.confirm_comment_only().to_owned()
+            })))
+            .when(!payload.text.is_empty(), |el| {
+                el.child(
+                    div()
+                        .debug_selector(|| "decide-kept-note".into())
+                        .child(Prose::new(self.words.confirm_note(&payload.text))),
+                )
+            });
+        if self.is_ended(&detail.row.key) {
+            let is_comment = self
+                .decisions
+                .get(&detail.row.key)
+                .is_some_and(Deciding::keeps_comment);
+            return signed.child(self.ended(is_comment, cx));
+        }
+        signed
+            .child(
+                div()
+                    .text_color(crate::colors::attention_text(cx.theme()))
+                    .child(Prose::new(self.words.decision_not_known())),
+            )
+            .child(self.where_it_signs(&detail.row.key, cx, |this, cx| {
+                div().child(
+                    Button::new("decide-send-again")
+                        .debug_selector(|| "decide-send-again".into())
+                        .primary()
+                        .label(this.words.kept_send_again())
+                        .on_click(cx.listener(|this, _, _, cx| this.send_again(cx))),
+                )
+            }))
+    }
+
+    /// `buttons` where this app's key can sign for the request `key`, and why there are none where it cannot.
+    fn where_it_signs(
+        &self,
+        key: &ItemKey,
+        cx: &mut Context<Self>,
+        buttons: impl FnOnce(&Self, &mut Context<Self>) -> Div,
+    ) -> Div {
+        match &self.signing {
+            Signing::Unavailable => self.cannot_sign(cx),
+            Signing::Ready(_) if self.ready_for(key).is_some() => buttons(self, cx),
+            Signing::NotAdded | Signing::Ready(_) => self.not_added(key, cx),
+        }
+    }
+
+    /// Why the last send made nothing, when it is to be said. Where the request's org does not list this app, the button that
+    /// opens the page for it stands under the reason; a box with no key has that button in the place of its own.
+    fn notice_line(
+        &self,
+        key: &ItemKey,
+        deciding: &Deciding,
+        cx: &mut Context<Self>,
+    ) -> Option<Div> {
         let Stage::Reviewing {
             notice: Some(notice),
         } = deciding.stage()
@@ -303,16 +400,39 @@ impl InboxView {
             return None;
         };
         let words = self.notice_words(*notice)?;
+        let offers_page = *notice == Notice::DeviceNotAccepted && self.ready_for(key).is_some();
         Some(
             div()
-                .debug_selector(|| "decide-notice".into())
-                .text_color(crate::colors::attention_text(cx.theme()))
-                .child(Prose::new(words)),
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap_2()
+                .child(
+                    div()
+                        .debug_selector(|| "decide-notice".into())
+                        .text_color(crate::colors::attention_text(cx.theme()))
+                        .child(Prose::new(words)),
+                )
+                .when(offers_page, |el| el.child(self.add_button(key, cx))),
         )
     }
 
-    /// The key is there and the app is not added: what to do, with the button that opens the page for it.
-    fn not_added(&self, cx: &mut Context<Self>) -> Div {
+    /// Opens the page where this app asks to be added, for the org of the request `key`.
+    fn add_button(&self, key: &ItemKey, cx: &mut Context<Self>) -> Button {
+        let refused_by = Id::parse(&key.org().org).ok();
+        Button::new("decide-add")
+            .debug_selector(|| "decide-add".into())
+            .primary()
+            .label(self.words.pairing_ask())
+            .on_click(cx.listener(move |_, _, _, cx| {
+                cx.emit(AddThisApp {
+                    refused_by: refused_by.clone(),
+                });
+            }))
+    }
+
+    /// The app is not added for the request `key`: what to do, with the button that opens the page for it.
+    fn not_added(&self, key: &ItemKey, cx: &mut Context<Self>) -> Div {
         div()
             .debug_selector(|| "decide-not-added".into())
             .flex()
@@ -324,13 +444,7 @@ impl InboxView {
             .bg(cx.theme().muted)
             .whitespace_normal()
             .child(Prose::new(self.words.pairing_entry_decide()))
-            .child(
-                Button::new("decide-add")
-                    .debug_selector(|| "decide-add".into())
-                    .primary()
-                    .label(self.words.pairing_ask())
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(AddThisApp))),
-            )
+            .child(self.add_button(key, cx))
     }
 
     fn cannot_sign(&self, cx: &Context<Self>) -> Div {
@@ -366,12 +480,12 @@ impl InboxView {
 
     /// Ctrl or Command with Enter: the primary button's send, when it could be pressed.
     pub(super) fn send_by_key(&mut self, _: &SendByKey, _: &mut Window, cx: &mut Context<Self>) {
-        let Signing::Ready(_) = self.signing else {
-            return;
-        };
         let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
             return;
         };
+        if self.ready_for(&key).is_none() {
+            return;
+        }
         let is_ready = self
             .decisions
             .get(&key)
@@ -386,6 +500,30 @@ impl InboxView {
         match self.inbox.data()?.detail(key)? {
             Detail::Request(detail) => Some(detail),
             Detail::RootChange(_) => None,
+        }
+    }
+
+    /// The words the open request's box holds.
+    fn open_words(&self) -> Option<String> {
+        let key = &self.inbox.selected()?.key;
+        let deciding = self.decisions.get(key)?;
+        Some(deciding.draft().text.clone())
+    }
+
+    /// Takes `decisions` for the boxes. Words of the open box that change other than by typing (a decision kept from
+    /// before takes it, or gives back what was set aside) are shown in the note at the next drawing.
+    pub(super) fn take_decisions(&mut self, decisions: Decisions) {
+        let before = self.open_words();
+        self.decisions = decisions;
+        self.is_note_stale |= self.open_words() != before;
+    }
+
+    /// Writes the open box's words into the note where they changed under it.
+    pub(super) fn show_box_words(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.is_note_stale) {
+            let words = self.open_words().unwrap_or_default();
+            self.note
+                .update(cx, |input, cx| input.set_value(words, window, cx));
         }
     }
 
@@ -407,11 +545,10 @@ impl InboxView {
 
     /// The person pressed a send button of the open request: the decision is prepared for the key that signs.
     pub(super) fn send(&mut self, kind: SendKind, cx: &mut Context<Self>) {
-        let Signing::Ready(ready) = self.signing.clone() else {
+        let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
             return;
         };
-        let signer = ready.signer;
-        let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
+        let Some(signer) = self.ready_for(&key).map(|ready| ready.signer.clone()) else {
             return;
         };
         let mut bytes = [0_u8; 16];
@@ -432,5 +569,13 @@ impl InboxView {
             self.confirm_send(cx);
         }
         cx.notify();
+    }
+}
+
+/// Why the team refused the account's newest decision for the request, when it did.
+fn team_refusal<'a>(detail: &'a RequestDetail<'_>) -> Option<&'a str> {
+    match &detail.row.decision {
+        Some(LoggedState::Refused { message }) => Some(message),
+        _ => None,
     }
 }

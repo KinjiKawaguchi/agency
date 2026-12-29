@@ -3,6 +3,7 @@ package agency.android.app.desk
 import agency.android.app.admission.*
 import agency.android.app.enrollment.*
 import agency.android.app.notices.NoticeTarget
+import agency.android.app.notices.lists
 import agency.android.app.decisions.*
 import agency.android.app.talk.host.*
 import agency.android.client.inbox.*
@@ -34,6 +35,8 @@ internal class HostModel(
     } }
     private var session: Session? = null
     private var operation: Job? = null
+    /** The read of the inbox under way, if any: what a read the person asks for joins. */
+    private var inboxRead: Job? = null
     private var decisionJobs: Job? = null
     private var cleanup: Job? = null
     private var retiredScopes: Set<KeyScope> = emptySet()
@@ -115,6 +118,7 @@ internal class HostModel(
                     devices = if (snapshot.me.isGuest) null else node::devices,
                     destinations = (node as? DestinationsHomeNode)?.takeUnless { snapshot.me.isGuest }?.let { it::destinations },
                     plugins = (node as? PluginsHomeNode)?.takeUnless { snapshot.me.isGuest },
+                    claims = (node as? agency.android.app.admission.SeatClaimsHomeNode)?.takeUnless { snapshot.me.isGuest },
                     metrics = (node as? MetricsHomeNode)?.takeUnless { snapshot.me.isGuest })
                 readEnrollment()
                 openDecisions(active, snapshot)
@@ -144,8 +148,8 @@ internal class HostModel(
     fun noticeTapped(target: NoticeTarget) {
         val state = current.value
         if (state.address != null || state.busy) {
-            // The job may have read the change after this screen did, so the list is read again before it is shown. A home being connected is being read already.
-            if (target == NoticeTarget.HeldChanges) refresh()
+            // The job may have read the change, or the request, after this screen did, so the list is read again before it is shown. A home being connected is being read already.
+            if (target == NoticeTarget.HeldChanges || target is NoticeTarget.Request && !state.read.lists(target)) refresh()
             tappedNotice.value = target
             return
         }
@@ -241,17 +245,44 @@ internal class HostModel(
         }
     }
 
+    /**
+     * A read the person asked for, by pulling the list down or by the button of a failed read. A read already under way is
+     * the one they get: it is not started again.
+     */
+    fun readAgain() {
+        if (session == null || current.value.isReadAsked || departure.state.value != null) return
+        current.update { it.copy(isReadAsked = true) }
+        viewModelScope.launch {
+            val running = inboxRead?.takeIf { it.isActive } ?: run {
+                state.first { !it.busy }
+                refresh()
+                inboxRead
+            }
+            running?.join()
+            current.update { it.copy(isReadAsked = false) }
+        }
+    }
+
+    /** The app is in front again: the inbox may have changed meanwhile, and an open request with it. Nothing shows the read. */
+    fun readOnReturn() {
+        refresh()
+        talk.returned()
+    }
+
     fun refresh() {
         val active = session ?: return
         if (current.value.busy || departure.state.value != null) return
-        current.update { it.copy(busy = true, problem = null, read = Reading.Loading, enrollment = Reading.Loading) }
+        // What was read stays on the screen while it is read again, and after a read that fails.
+        val kept = current.value.read.takeIf { it.snapshotSoFar() != null }
+        current.update { it.copy(busy = true, problem = null, read = kept ?: Reading.Loading,
+            readProblem = it.readProblem.takeIf { kept != null }, enrollment = if (kept == null) Reading.Loading else it.enrollment) }
         operation = viewModelScope.launch {
             try {
                 val snapshot = readAdmitted(active)
                 if (snapshot.me.account.id != active.scope.account || snapshot.me.isGuest != active.guest) throw AccountChanged()
                 val org = current.value.org?.takeIf { id -> snapshot.me.orgs.any { it.id == id } }
                     ?: snapshot.me.orgs.firstOrNull()?.id
-                current.update { it.copy(busy = false, read = inboxReading(snapshot), org = org, recoveryAddress = null) }
+                current.update { it.copy(busy = false, read = inboxReading(snapshot), readProblem = null, org = org, recoveryAddress = null) }
                 readEnrollment()
                 refreshDecisions(snapshot)
                 current.value.messages?.refresh()
@@ -259,12 +290,25 @@ internal class HostModel(
             catch (_: AccountChanged) { disconnect(); current.value = HostState(problem = HostProblem.ACCOUNT_CHANGED) }
             catch (error: Exception) {
                 current.value.decisions?.unavailable()
-                val failure = error as? NodeFailure ?: NodeFailure(Failure.TRANSPORT)
-                current.update { previous -> previous.copy(busy = false, read = inboxFailure(failure), enrollment = null,
-                    problem = hostProblem(error), recoveryAddress = active.scope.origin.takeIf {
-                        hostProblem(error) == HostProblem.KEPT_SIGN_IN || previous.recoveryAddress != null }) }
+                showReadFailure(active, error, kept)
             }
         }
+        inboxRead = operation
+    }
+
+    /** A list that stays says the failure itself; recovering a kept sign-in is drawn beside it. */
+    private fun showReadFailure(active: Session, error: Exception, kept: InboxReading?) {
+        val failure = error as? NodeFailure ?: NodeFailure(Failure.TRANSPORT)
+        val problem = hostProblem(error)
+        val stays = when (kept) {
+            null -> inboxFailure(failure)
+            is Reading.Complete -> kept.copy(refreshFailed = problem.name)
+            else -> kept
+        }
+        current.update { previous -> previous.copy(busy = false, read = stays, readProblem = problem,
+            enrollment = previous.enrollment.takeIf { kept != null },
+            problem = problem.takeIf { kept == null || it == HostProblem.KEPT_SIGN_IN },
+            recoveryAddress = active.scope.origin.takeIf { problem == HostProblem.KEPT_SIGN_IN || previous.recoveryAddress != null }) }
     }
 
     private suspend fun readAdmitted(active: Session): InboxSnapshot = withContext(io) {
@@ -315,7 +359,8 @@ internal class HostModel(
     fun selectOrg(org: String) {
         val snapshot = current.value.read.snapshotSoFar() ?: return
         if (current.value.busy || departure.state.value != null || snapshot.me.orgs.none { it.id == org }) return
-        current.update { it.copy(org = org) }
+        // The answer of the other org is not this one's.
+        current.update { it.copy(org = org, enrollment = Reading.Loading) }
         operation = viewModelScope.launch { readEnrollment() }
     }
 
@@ -344,7 +389,7 @@ internal class HostModel(
             current.update { it.copy(busy = false, enrollment = null) }
             return
         }
-        current.update { it.copy(busy = true, enrollment = Reading.Loading) }
+        current.update { it.copy(busy = true, enrollment = it.enrollment ?: Reading.Loading) }
         val read = try {
             Reading.Complete(withContext(io) { enrollment.read(active.node, active.scope, org) })
         } catch (error: CancellationException) { throw error }
@@ -357,17 +402,23 @@ internal class HostModel(
         if (entry.change != null) current.value.decisions?.session?.let {
             it.change(it.state.copy(selected = null, confirmation = null))
         }
-        current.update { it.copy(selected = entry.key, list = it.list.open(entry)) }
+        current.update { it.copy(selected = entry.key, list = it.list.open(entry), namedMissing = null) }
         openSelectedRequestToSign()
     }
 
     /** The inbox with the changes held for the owner's signature and nothing else, and no item open. */
     fun showHeldChanges() {
         current.value.decisions?.session?.let { it.change(it.state.copy(selected = null, confirmation = null)) }
-        current.update { it.copy(selected = null, askedConditions = InboxConditions(kind = InboxGroup.SIGNATURES)) }
+        current.update { it.copy(selected = null, namedMissing = null, askedConditions = InboxConditions(kind = InboxGroup.SIGNATURES)) }
     }
     fun askedConditionsShown() { current.update { it.copy(askedConditions = null) } }
-    fun back() { current.update { it.copy(selected = null, list = it.list.copy(selected = null)) } }
+    fun back() { current.update { it.copy(selected = null, list = it.list.copy(selected = null), namedMissing = null) } }
+
+    /** The inbox with no item open, saying that it does not hold the request a notice named. */
+    fun showMissing(target: NoticeTarget.Request) {
+        current.value.decisions?.session?.let { it.change(it.state.copy(selected = null, confirmation = null)) }
+        current.update { it.copy(selected = null, list = it.list.copy(selected = null), namedMissing = target) }
+    }
     fun draftChanged(draft: ItemDraft) { current.update { it.copy(drafts = it.drafts + (draft.key to draft)) } }
     fun filterTeam(key: RequestKey) {
         current.update { it.copy(selected = null, list = it.list.copy(selected = null,

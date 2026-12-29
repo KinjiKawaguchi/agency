@@ -20,7 +20,11 @@ import java.time.Instant
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-/** The decisions of this session. A decision that did not reach the node is sent again by [DecisionSession] itself; `onRetry` sends it at once. */
+/**
+ * The decisions of this session. A decision that did not reach the node is sent again by [DecisionSession] itself; `onRetry` sends it at once.
+ * Decisions that wait for the sign-in have one button at the head of their group, which reads again as a pull of the list does: the read signs
+ * in, and the decisions are then sent.
+ */
 data class RecentDecisionGroup(val entries: List<RecentDecision>, val canRetry: Boolean,
     val onRetry: (String) -> Unit, val onDiscard: (String) -> Unit)
 
@@ -30,7 +34,7 @@ data class RecentDecisionGroup(val entries: List<RecentDecision>, val canRetry: 
  */
 @Composable
 internal fun RecentDecisions(entries: List<RecentDecision>, refusedLater: List<RefusedLater>, searching: Boolean, words: InboxWords,
-    canRetry: Boolean, onRetry: (String) -> Unit, onDiscard: (String) -> Unit) {
+    canRetry: Boolean, onRetry: (String) -> Unit, onDiscard: (String) -> Unit, onSignIn: () -> Unit = {}) {
     var folded by rememberSaveable { mutableStateOf(false) }
     val refusals = refusedLater.associateBy { it.id }
     val made = entries.map { envelopeId(it.command.id) }.toSet()
@@ -46,7 +50,7 @@ internal fun RecentDecisions(entries: List<RecentDecision>, refusedLater: List<R
         entries.forEachIndexed { index, entry ->
             val signIn = isSignInPause(entry)
             val previousSignIn = index > 0 && isSignInPause(entries[index - 1])
-            RecentDecisionRow(entry, refusals[envelopeId(entry.command.id)], words, canRetry, signIn && !previousSignIn,
+            RecentDecisionRow(entry, refusals[envelopeId(entry.command.id)], words, canRetry, onSignIn.takeIf { signIn && !previousSignIn },
                 { onRetry(entry.command.id) }, { onDiscard(entry.command.id) })
         }
         elsewhere.forEach { RefusedLaterRow(it, words) }
@@ -59,7 +63,7 @@ internal fun envelopeId(commandId: String): String = commandId.replace("-", "")
 private fun isSignInPause(entry: RecentDecision): Boolean = (entry.result as? DecisionResult.Retryable)?.kind == RetryKind.SIGN_IN
 
 @Composable
-private fun RecentDecisionRow(entry: RecentDecision, refused: RefusedLater?, words: InboxWords, canRetry: Boolean, showSignIn: Boolean,
+private fun RecentDecisionRow(entry: RecentDecision, refused: RefusedLater?, words: InboxWords, canRetry: Boolean, onSignIn: (() -> Unit)?,
     onRetry: () -> Unit, onDiscard: () -> Unit) {
     val title = shownLabel(entry.item.request.title)
     OutlinedCard(Modifier.fillMaxWidth().testTag("recent:${entry.command.id}")) {
@@ -67,7 +71,7 @@ private fun RecentDecisionRow(entry: RecentDecision, refused: RefusedLater?, wor
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(entry.choiceLabel?.let { words.text("thread.chose", "choice" to it) } ?: words.text("decided.commentOnly"))
             if (entry.response.text.isNotBlank()) Text(shownText(entry.response.text))
-            if (entry.needsAttention) DecisionProblemRow(entry, title, words, canRetry, showSignIn, onRetry, onDiscard)
+            if (entry.needsAttention) DecisionProblemRow(entry, title, words, canRetry, onSignIn, onRetry, onDiscard)
             else if (refused != null) RefusedLaterLines(refused, words)
             Text(inboxTime(entry.createdAt), style = MaterialTheme.typography.bodySmall)
             Text("${shownLabel(entry.item.orgLabel)} / ${shownLabel(entry.item.teamLabel)}", style = MaterialTheme.typography.bodySmall)
@@ -96,7 +100,7 @@ private fun RefusedLaterLines(refused: RefusedLater, words: InboxWords) {
 }
 
 @Composable
-private fun DecisionProblemRow(entry: RecentDecision, title: String, words: InboxWords, canRetry: Boolean, showSignIn: Boolean,
+private fun DecisionProblemRow(entry: RecentDecision, title: String, words: InboxWords, canRetry: Boolean, onSignIn: (() -> Unit)?,
     onRetry: () -> Unit, onDiscard: () -> Unit) {
     val result = entry.result
     // A decision that did not reach the node is on its way: it is sent again by itself and says when; as in the web's tray, it can be sent
@@ -114,12 +118,16 @@ private fun DecisionProblemRow(entry: RecentDecision, title: String, words: Inbo
         DecisionResult.Expired -> words.text("decided.expired")
         is DecisionResult.Unexpected -> words.text("decided.unconfirmed")
         // A group waiting for the sign-in says it once, at its head; its other rows show their tag alone.
-        is DecisionResult.Retryable -> if (showSignIn) words.text("decided.signInEnded") else null
+        is DecisionResult.Retryable -> if (onSignIn != null) words.text("decided.signInEnded") else null
         else -> null
     }
     detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    if (result is DecisionResult.Retryable) onSignIn?.let { signIn ->
+        Button(onClick = signIn, enabled = canRetry) { Text(words.text("decided.signInAgain")) }
+    }
     if (result is DecisionResult.Refused) result.reason.text?.let { Text(shownLabel(it), style = MaterialTheme.typography.bodySmall) }
-    Text(words.text("decided.discardNote"), style = MaterialTheme.typography.bodySmall)
+    // With no option picked there were only words, and after a comment the request never left the list.
+    Text(words.text(if (entry.response.choice == null) "decided.discardWordsNote" else "decided.discardNote"), style = MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = onDiscard, modifier = Modifier.semantics {
             contentDescription = words.text("decided.discardFor", "title" to title)

@@ -70,6 +70,18 @@ async function settle(paths: ReadonlySet<string>, wanted?: string): Promise<void
   }
 }
 
+/** How long a page's code may take on a busy machine; with the two waits around it, less than a test has. */
+const CODE_MS = 12_000
+
+/** Waits until the code the page loads on demand is there; one whose code never comes is told as that, and not as a page that does not ask. */
+async function codeOf(address: string): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${address} did not load its code in ${CODE_MS} ms`)), CODE_MS)
+  })
+  await Promise.race([vi.dynamicImportSettled(), late]).finally(() => clearTimeout(timer))
+}
+
 /** The app at the address, against a node that answers the surface's path with the bytes. */
 async function render(surface: Surface, address: string, body: Body, status: number, isAsked = false): Promise<{ container: HTMLElement; paths: Set<string> }> {
   const node = createTestNode(FULL_NODE)
@@ -82,7 +94,19 @@ async function render(surface: Surface, address: string, body: Body, status: num
   })
   const { container } = renderApp({ path: address, node, client, ...(isFirstPage(address) ? { enrolled: false, keyStore: memoryKeyStore() } : { enrolled: true }) })
   await settle(paths, isAsked ? surface.path : undefined)
+  // On a busy machine the page's code alone can take the three seconds, and what comes late with it is no page that does not ask: the wait starts again once the code is there.
+  if (isAsked && !paths.has(surface.path)) {
+    await codeOf(address)
+    await settle(paths, surface.path)
+  }
   return { container, paths }
+}
+
+/** A render once the code it loads on demand is there: a unit's tab draws nothing while its code loads, which `settle` cannot tell from a page that is done. */
+async function renderWithItsCode(surface: Surface, address: string, body: Body, status: number): Promise<void> {
+  const { paths } = await render(surface, address, body, status)
+  await vi.dynamicImportSettled()
+  await settle(paths)
 }
 
 const violationsOf = (): string[] => thrown.filter((error) => !isNamedError(error)).map((error) => (error instanceof Error ? `${error.name}: ${error.message.slice(0, 160)}\n${error.stack?.split('\n').find((line) => line.includes('/src/') && !line.includes('/test/')) ?? ''}` : String(error).slice(0, 160)))
@@ -199,9 +223,9 @@ export function describeScreenFuzz(part: number, parts: number): void {
       const differences: string[] = []
       for (const address of SCREENS[surface.name] ?? []) {
         // The first render of an address loads the page's lazy parts, which a later one finds there: it is not the one to compare with.
-        await render(surface, address, write(surface.fixtures[0] ?? null), 200)
+        await renderWithItsCode(surface, address, write(surface.fixtures[0] ?? null), 200)
         cleanup()
-        await render(surface, address, `{"error":"${NODE_REASON}"}`, 503)
+        await renderWithItsCode(surface, address, `{"error":"${NODE_REASON}"}`, 503)
         const expected = wordsOf(NODE_REASON)
         cleanup()
         for (const { body, reason } of unreadable) {

@@ -94,48 +94,19 @@ struct PageAdapterTests {
     @Test("a hung page's web process is gone soon after the page ends (it is not: known)")
     func hungPageProcessEnds() async throws {
         #if os(macOS)
-        let before = PageProcesses.webContent()
         let words = Words()
         let session = try await relay { words.add($0) }
         try await wait { words.count(.ready) == 1 }
+        // The view is not kept in a local: it must be free to go when the session ends.
+        let mine = try await PageProcesses.id(.web, of: try #require(session.view))
         session.deliver(html: "<script>eval('for (;;) {}')</script>", fallback: "fallback", scripts: true)
         try await Task.sleep(for: .seconds(2))
-        let mine = PageProcesses.webContent().subtracting(before)
         PageHostWindow.hide(session.view)
         session.end()
         try await Task.sleep(for: .seconds(20))
-        let isGone = mine.isDisjoint(with: PageProcesses.webContent())
-        PageProcesses.endLeftovers(mine)
-        withKnownIssue("no public way ends the process of a page that hangs") { #expect(isGone, "web processes of the page: \(mine.sorted())") }
-        #endif
-    }
-}
-
-/// The web content processes of this machine (macOS), and the end of the ones this test started.
-enum PageProcesses {
-    static func webContent() -> Set<Int32> {
-        #if os(macOS)
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/bin/ps")
-        task.arguments = ["-axo", "pid=,command="]
-        let pipe = Pipe()
-        task.standardOutput = pipe
-        guard (try? task.run()) != nil else { return [] }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        task.waitUntilExit()
-        let lines = String(decoding: data, as: UTF8.self).split(separator: "\n").filter { $0.contains("WebKit.WebContent") }
-        return Set(lines.compactMap { $0.split(separator: " ").first.flatMap { Int32($0) } })
-        #else
-        return []
-        #endif
-    }
-
-    /// Ends the web processes that appeared while a hung page ran, by their ids, and only on CI: another test's page, or a person's browser tab, may have started one of them in the same moments, and on
-    /// a machine that is not a runner nothing here ends a process. A leftover is still recorded by the test that calls this; the processes of a test run end with it.
-    static func endLeftovers(_ mine: Set<Int32>) {
-        #if os(macOS)
-        guard ProcessInfo.processInfo.environment["CI"] == "true" else { return }
-        for pid in mine { kill(pid, SIGKILL) }
+        let isGone = !PageProcesses.isAlive(mine)
+        PageProcesses.endLeftovers([mine])
+        withKnownIssue("no public way ends the process of a page that hangs") { #expect(isGone, "the web process of the page: \(mine)") }
         #endif
     }
 }

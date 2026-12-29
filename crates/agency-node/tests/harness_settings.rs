@@ -31,10 +31,15 @@ fn plan(weekly_budget_usd: u32) -> TeamPlan {
 }
 
 #[tokio::test]
-async fn a_change_of_a_teams_settings_reaches_its_harness_and_the_node_keeps_the_version_it_applied() {
+async fn a_change_of_a_teams_settings_reaches_its_harness_and_the_node_keeps_the_version_it_applied(
+) {
     let (alice, memory) = alice().await;
-    memory.lock().unwrap().node_writes.description =
-        Some(Ok(describing(&["describe", "view", "decide", APPLY_SETTINGS_OP])));
+    memory.lock().unwrap().node_writes.description = Some(Ok(describing(&[
+        "describe",
+        "view",
+        "decide",
+        APPLY_SETTINGS_OP,
+    ])));
     let node = &alice.node;
     let held = || node.store().load_org(&id("acme")).unwrap().unwrap();
 
@@ -47,7 +52,11 @@ async fn a_change_of_a_teams_settings_reaches_its_harness_and_the_node_keeps_the
         assert_eq!(handed.version(), first);
         assert_eq!(handed.settings.owner, id("alice"));
         assert_eq!(handed.settings.plan, None);
-        assert_eq!(handed.definition.0, held(), "with the definition they come from");
+        assert_eq!(
+            handed.definition.0,
+            held(),
+            "with the definition they come from"
+        );
     }
     let kept = node.harness_settings().of(&id("acme"), &id("app")).unwrap();
     assert_eq!((kept.version, kept.outcome), (first, Outcome::Applied));
@@ -82,8 +91,12 @@ async fn a_harness_that_cannot_apply_them_says_why_and_the_node_keeps_it() {
     let (alice, memory) = alice().await;
     {
         let mut state = memory.lock().unwrap();
-        state.node_writes.description =
-            Some(Ok(describing(&["describe", "view", "decide", APPLY_SETTINGS_OP])));
+        state.node_writes.description = Some(Ok(describing(&[
+            "describe",
+            "view",
+            "decide",
+            APPLY_SETTINGS_OP,
+        ])));
         state.refuses_settings = Some(RuntimeError {
             status: 400,
             message: "the definition is not signed by the root key this harness pins".into(),
@@ -92,7 +105,11 @@ async fn a_harness_that_cannot_apply_them_says_why_and_the_node_keeps_it() {
     let lines = hand_due(&alice.node).await;
     assert_eq!(lines.len(), 1);
     assert!(lines[0].contains("acme/app"), "{lines:?}");
-    let kept = alice.node.harness_settings().of(&id("acme"), &id("app")).unwrap();
+    let kept = alice
+        .node
+        .harness_settings()
+        .of(&id("acme"), &id("app"))
+        .unwrap();
     assert_eq!(
         kept.outcome,
         Outcome::NotApplied {
@@ -113,13 +130,21 @@ async fn a_harness_that_answers_another_version_did_not_apply_the_one_handed() {
     let (alice, memory) = alice().await;
     {
         let mut state = memory.lock().unwrap();
-        state.node_writes.description =
-            Some(Ok(describing(&["describe", "view", "decide", APPLY_SETTINGS_OP])));
+        state.node_writes.description = Some(Ok(describing(&[
+            "describe",
+            "view",
+            "decide",
+            APPLY_SETTINGS_OP,
+        ])));
         state.answers_applied = Some(1);
     }
     let lines = hand_due(&alice.node).await;
     assert_eq!(lines.len(), 1, "{lines:?}");
-    let kept = alice.node.harness_settings().of(&id("acme"), &id("app")).unwrap();
+    let kept = alice
+        .node
+        .harness_settings()
+        .of(&id("acme"), &id("app"))
+        .unwrap();
     assert_eq!(
         kept.outcome,
         Outcome::NotApplied {
@@ -137,10 +162,42 @@ async fn a_harness_that_does_not_take_them_is_never_run_for_them() {
     let (alice, memory) = alice().await;
     memory.lock().unwrap().node_writes.description =
         Some(Ok(describing(&["describe", "view", "decide"])));
-    assert!(hand_due(&alice.node).await.is_empty(), "an older harness is no fault");
+    assert!(
+        hand_due(&alice.node).await.is_empty(),
+        "an older harness is no fault"
+    );
     assert!(memory.lock().unwrap().settings_handed.is_empty());
-    let kept = alice.node.harness_settings().of(&id("acme"), &id("app")).unwrap();
+    let kept = alice
+        .node
+        .harness_settings()
+        .of(&id("acme"), &id("app"))
+        .unwrap();
     assert_eq!(kept.outcome, Outcome::NotTaken);
+}
+
+#[tokio::test]
+async fn the_started_node_hands_a_teams_harness_its_settings_unasked() {
+    let (alice, memory) = alice().await;
+    memory.lock().unwrap().node_writes.description = Some(Ok(describing(&[
+        "describe",
+        "view",
+        "decide",
+        APPLY_SETTINGS_OP,
+    ])));
+
+    agency_node::background::start(
+        alice.node.clone(),
+        alice.logger(),
+        agency_node::background::Schedule::default(),
+    );
+
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        while memory.lock().unwrap().settings_handed.is_empty() {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the node hands the settings on its own");
 }
 
 /// Signs a version of acme written in units, whose team `app` works by `practices`.
@@ -162,8 +219,12 @@ async fn the_teams_practices_reach_only_a_harness_that_lists_agent_settings() {
     let (alice, memory) = alice().await;
     let node = &alice.node;
     give_app_practices(node, "One pull request for each ticket.");
-    memory.lock().unwrap().node_writes.description =
-        Some(Ok(describing(&["describe", "view", "decide", APPLY_SETTINGS_OP])));
+    memory.lock().unwrap().node_writes.description = Some(Ok(describing(&[
+        "describe",
+        "view",
+        "decide",
+        APPLY_SETTINGS_OP,
+    ])));
     hand_due(node).await;
     assert_eq!(
         memory.lock().unwrap().settings_handed[0].settings.practices,
@@ -176,7 +237,11 @@ async fn the_teams_practices_reach_only_a_harness_that_lists_agent_settings() {
     memory.lock().unwrap().node_writes.description = Some(Ok(takes));
     hand_due(node).await;
     let state = memory.lock().unwrap();
-    assert_eq!(state.settings_handed.len(), 2, "a harness that starts listing it is handed them");
+    assert_eq!(
+        state.settings_handed.len(),
+        2,
+        "a harness that starts listing it is handed them"
+    );
     assert_eq!(
         state.settings_handed[1].settings.practices.as_deref(),
         Some("One pull request for each ticket.")

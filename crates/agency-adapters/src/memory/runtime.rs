@@ -52,6 +52,11 @@ pub struct MemoryRuntimeState {
     pub create_answers_lost: u32,
     /// Whether it answers 404 to `createTicket`, like a runtime that does not list the op.
     pub cannot_create: bool,
+    /// The changes of a task's status or assignee it completed, in order: one for each envelope id. It takes
+    /// them while it reports tickets, and answers 404 like a runtime without the ops otherwise.
+    pub changed: Vec<agency_proto::ticket_change::TaskChange>,
+    /// How many of the next changes it applies whose answer is lost: it answers 503 after applying.
+    pub change_answers_lost: u32,
     /// The participant metrics it reports, with `days` set to the range asked for, and its own time zone as
     /// it is; `None` answers 404 like a runtime without `participantMetrics`. The ranges and time zones
     /// asked for are in `participant_asks`.
@@ -108,6 +113,10 @@ pub struct MemoryRuntimeState {
     pub agent_calls: Vec<(String, String)>,
     /// The teams whose view it never answers, as a harness that hangs: by team id.
     pub views_stalled: Vec<agency_proto::Id>,
+    /// Whether every view fails, as with a harness that cannot be run.
+    pub views_fail: bool,
+    /// A gate the next `view` waits at before it answers, as a slow harness does; that view takes it.
+    pub view_gate: Option<AgentMessageGate>,
     /// A gate `message` waits at for the team named, before it takes the message, as a harness that is slow for one
     /// team does; the other teams' messages pass.
     pub message_gate: Option<(agency_proto::Id, AgentMessageGate)>,
@@ -316,6 +325,12 @@ impl MemoryRuntime {
 
     fn team_view(&self, team: &HostedTeam, with_team_turn: bool) -> Result<TeamView, RuntimeError> {
         let state = self.0.lock().map_err(|_| poisoned())?;
+        if state.views_fail {
+            return Err(RuntimeError {
+                status: 503,
+                message: "no view".into(),
+            });
+        }
         let at = Timestamp::parse("2026-01-01T00:00:00Z").map_err(|error| RuntimeError {
             status: 503,
             message: error.to_string(),
@@ -369,7 +384,7 @@ impl TeamRuntime for MemoryRuntime {
     fn offer_tickets_elsewhere(
         &self,
         _team: &HostedTeam,
-        _elsewhere: Vec<agency_proto::elsewhere::TicketElsewhere>,
+        _elsewhere: agency_proto::elsewhere::HandedElsewhere,
     ) {
     }
 
@@ -380,6 +395,11 @@ impl TeamRuntime for MemoryRuntime {
 
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.stall_if_asked(team).await;
+        let gate = self.0.lock().map_err(|_| poisoned())?.view_gate.take();
+        if let Some(gate) = gate {
+            gate.entered.notify_one();
+            gate.release.notified().await;
+        }
         self.team_view(team, false)
     }
 
@@ -438,6 +458,31 @@ impl TeamRuntime for MemoryRuntime {
         state
             .moved
             .push((target.to_owned(), status, from.to_owned()));
+        Ok(())
+    }
+
+    async fn change_task(
+        &self,
+        _team: &HostedTeam,
+        change: agency_proto::ticket_change::TaskChange,
+    ) -> Result<(), RuntimeError> {
+        let mut state = self.0.lock().map_err(|_| poisoned())?;
+        let Some(Ok(tickets)) = state.tickets.as_ref() else {
+            return Err(agency_core::ports::not_offered(change.op()));
+        };
+        if state.changed.iter().any(|done| done.id() == change.id()) {
+            return Ok(());
+        }
+        let after = super::task_changes::apply(tickets, &change)?;
+        state.tickets = Some(Ok(after));
+        state.changed.push(change);
+        if state.change_answers_lost > 0 {
+            state.change_answers_lost -= 1;
+            return Err(RuntimeError {
+                status: 503,
+                message: "the answer was lost".into(),
+            });
+        }
         Ok(())
     }
 
@@ -724,10 +769,13 @@ impl TeamRuntime for MemoryRuntime {
         let waiting = match decision.kind {
             EnvelopeKind::Answer => &mut state.requests,
             EnvelopeKind::Judge => &mut state.pending,
-            EnvelopeKind::Prioritize | EnvelopeKind::CreateTicket => {
+            EnvelopeKind::Prioritize
+            | EnvelopeKind::CreateTicket
+            | EnvelopeKind::SetStatus
+            | EnvelopeKind::Assign => {
                 return Err(RuntimeError {
                     status: 400,
-                    message: "a priority or a new ticket is not a decision of `decide`".into(),
+                    message: "only an answer or a judgement is a decision of `decide`".into(),
                 })
             }
         };

@@ -15,15 +15,17 @@ import { WebPushBrowserProvider } from '../pwa/WebPushBrowserContext'
 import { WebPushRegistration } from '../pwa/WebPushRegistration'
 import type { WebPushBrowser } from '../pwa/useWebPush'
 import { OutboxProvider } from '../outbox/OutboxProvider'
-import { createTelemetry } from '../telemetry/telemetry'
+import { createTelemetry, type Telemetry } from '../telemetry/telemetry'
 import { TelemetryReporting } from '../telemetry/TelemetryReporting'
 import { ToastProvider } from '../shared/Toasts'
-import { createQueryClient } from './queryClient'
+import { createQueryClient } from '../api/queryClient'
 import { createAppRouter } from './router'
 import { IconSprite } from '../icons/IconSprite'
 
 interface AppProps {
   client?: ApiClient
+  /** What keeps how long the calls of `client` took; one of the app's own when absent. */
+  telemetry?: Telemetry
   history?: RouterHistory
   locale?: Locale
   /** Where this device's key is kept; the browser's IndexedDB when absent. */
@@ -34,8 +36,8 @@ interface AppProps {
   webPushBrowser?: WebPushBrowser
 }
 
-export function App({ client, history, locale, keyStore, queryClient: given, webPushBrowser }: AppProps) {
-  const [telemetry] = useState(createTelemetry)
+export function App({ client, telemetry: givenTelemetry, history, locale, keyStore, queryClient: given, webPushBrowser }: AppProps) {
+  const [telemetry] = useState(() => givenTelemetry ?? createTelemetry())
   const [api] = useState(() => client ?? createApiClient(undefined, undefined, { onSample: telemetry.record }))
   const [queryClient] = useState(() => given ?? createQueryClient())
   const [router] = useState(() => createAppRouter(history))

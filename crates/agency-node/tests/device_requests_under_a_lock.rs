@@ -171,12 +171,22 @@ async fn a_request_file_that_cannot_be_read_is_not_written_over() {
     let error = request_device(&alice.node, input(1)).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Internal);
     assert!(
-        error.message.starts_with("device-requests.json of this node could not be read"),
+        error
+            .message
+            .starts_with("device-requests.json of this node could not be read"),
         "{}",
         error.message
     );
     assert!(!error.message.contains("not requests"), "{}", error.message);
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ not requests", "not written over");
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "{ not requests",
+        "not written over"
+    );
     let listed = agency_core::devices::device_list(&alice.node).unwrap_err();
-    assert!(listed.message.contains("device-requests.json"), "{}", listed.message);
+    assert!(
+        listed.message.contains("device-requests.json"),
+        "{}",
+        listed.message
+    );
 }

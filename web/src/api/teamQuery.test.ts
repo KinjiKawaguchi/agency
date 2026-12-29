@@ -3,7 +3,7 @@ import { sampleTeamView } from './teamview'
 import type { TeamSnapshot } from './clientApi'
 import { ApiError, type ApiClient } from './client'
 import { POLL_MS, TEAM_FAILING_KEY, TEAM_KEY, teamQuery, type TeamResult } from './queries'
-import { createQueryClient } from '../app/queryClient'
+import { createQueryClient } from './queryClient'
 
 const snapshot: TeamSnapshot = { view: sampleTeamView, viewer: 'owner', mine: [], waitingOnViewer: [], source: { kind: 'local' } }
 

@@ -1,7 +1,7 @@
 import AgencyAPI
 import Foundation
 
-/// What the results tab of a unit's page draws (`web/src/units/tabs/results`): the org's KPI numbers over the last 90 days. The node has no numbers of a unit's own, so every
+/// What the results tab of a unit's page draws (`web/src/pages/org-chart/ui/tabs/results`): the org's KPI numbers over the last 90 days. The node has no numbers of a unit's own, so every
 /// unit's tab shows the org's, and a number is entered on the outcomes page, not here.
 public enum UnitResults {
     /// What the tab's frame holds.
@@ -54,6 +54,8 @@ public enum UnitResults {
         public let label: String
         /// "Higher is better" or "lower is better", when the node says; nothing otherwise.
         public let betterWhen: String?
+        /// Why the plugin the number comes from has none to give, in the words of a plugin's panel; nothing otherwise.
+        public let sourceGap: String?
         public let figure: Figure
         public let move: Move?
         public let trend: Trend
@@ -66,6 +68,7 @@ public enum UnitResults {
             case .lower: Ja.Outcomes.lower
             case .unknown: nil
             }
+            sourceGap = card.sourceGap.map { "\(Ja.Plugins.kind): \(Ja.Plugins.gap($0))" }
             move = Self.move(of: card, until: until)
             figure = switch card.figure {
             case .latest(let text, let day): .latest(value: text, entered: Ja.Outcomes.lastEntered(day))
@@ -86,7 +89,7 @@ public enum UnitResults {
             }
             let sentence = movement.direction == .unchanged
                 ? Ja.Outcomes.movementSame(base: base, day: day)
-                : Ja.Outcomes.movementFrom(direction, change: movement.change, base: base, day: day)
+                : Ja.Outcomes.movementFrom(direction, size: movement.size, base: base, day: day)
             let toneWord: String? = switch movement.tone {
             case .better: Ja.Outcomes.better
             case .worse: Ja.Outcomes.worse

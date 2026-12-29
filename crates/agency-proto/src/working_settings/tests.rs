@@ -92,6 +92,9 @@ fn the_limits_are_the_ones_the_protocol_states() {
     let nested = |depth: usize| (1..depth).fold(json!(1), |inner, _| json!([inner]));
     assert!(check_working_settings(&one("a", nested(8))).is_ok());
     assert!(check_working_settings(&one("a", nested(9))).is_err());
+    let keyed = |depth: usize| (1..depth).fold(json!(1), |inner, _| json!({ "in": inner }));
+    assert!(check_working_settings(&one("a", keyed(8))).is_ok());
+    assert!(check_working_settings(&one("a", keyed(9))).is_err());
 
     // `{"a":"…"}` is 8 bytes around the text.
     assert!(check_working_settings(&one("a", json!("x".repeat(16_384 - 8)))).is_ok());

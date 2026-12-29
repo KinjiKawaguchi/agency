@@ -61,8 +61,8 @@ public struct ReadingLine: Equatable, Identifiable, Sendable {
             return " (\(shown == OutcomeFormat.wholePercent(0) ? "" : ratio > 0 ? "+" : "\u{2212}")\(shown))"
         } ?? ""
         let quality: String = switch moved.tone {
-        case .better: Ja.Outcomes.better
-        case .worse: Ja.Outcomes.worse
+        case .better: Ja.Outcomes.whole(Ja.Outcomes.better)
+        case .worse: Ja.Outcomes.whole(Ja.Outcomes.worse)
         case .neutral: ""
         }
         return "\(word) \(moved.change)\(share)\(quality)"

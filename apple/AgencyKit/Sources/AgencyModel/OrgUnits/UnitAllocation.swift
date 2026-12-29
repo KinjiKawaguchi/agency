@@ -1,7 +1,7 @@
 import AgencyAPI
 import Foundation
 
-/// What a unit has given to the units directly below it (`web/src/units/tabs/budget/allocationModel.ts`): the node's `capUsd` and `givenUsd` of the unit and of each unit below, on one scale. The
+/// What a unit has given to the units directly below it (`web/src/pages/org-chart/ui/tabs/budget/allocationModel.ts`): the node's `capUsd` and `givenUsd` of the unit and of each unit below, on one scale. The
 /// node says whether more was given than the unit has (`isExceeded`), which is told and never refused; the app works out neither that nor a state.
 public struct UnitAllocation: Equatable, Sendable {
     public struct Row: Equatable, Sendable, Identifiable {

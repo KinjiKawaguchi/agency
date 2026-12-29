@@ -85,6 +85,7 @@ mod tests {
         AppliedDecision {
             id: EnvelopeId::from_bytes([1; 16]),
             applied_at: "2026-11-24T12:00:05Z".into(),
+            asked_at: None,
             kind: EnvelopeKind::Answer,
             target: "r-1".into(),
             member: Id::parse("alice").unwrap(),

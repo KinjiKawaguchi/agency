@@ -33,5 +33,6 @@ data class UnitPageReads(
     val marks: OrgMarks? = null,
     val convergence: ConvergenceReads? = null,
     val targets: UnitTargetChanges? = null,
+    val kpiAdds: agency.android.client.organization.kpis.OrgKpiAdds? = null,
     val talkCustody: TeamTalkCustody? = null,
 )

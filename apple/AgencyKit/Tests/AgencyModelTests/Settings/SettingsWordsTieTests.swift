@@ -9,13 +9,13 @@ struct SettingsWordsTieTests {
     private static func settingsPairs() -> [(key: String, args: [String], app: String)] {
         typealias W = Ja.Settings
         return [
-            ("title", [], W.title),
+            ("title", [], W.title), ("rows.account", [], W.title(of: .account)),
             ("groups.security", [], W.security), ("groups.connections", [], W.connections), ("groups.notices", [], W.notifications), ("groups.look", [], W.display), ("groups.input", [], W.input),
             ("rows.browsers", [], W.title(of: .devices)), ("rows.confirm", [], W.title(of: .confirm)), ("rows.node", [], W.title(of: .node)),
             ("rows.speed", [], W.title(of: .speed)), ("rows.recoveryKey", [], W.title(of: .recoveryKey)), ("rows.notices", [], W.title(of: .notice)), ("rows.voice", [], W.title(of: .voice)),
             ("about.browsers", [], W.lead(of: .devices)), ("about.confirm", [], W.lead(of: .confirm)), ("about.node", [], W.lead(of: .node)),
             ("about.speed", [], W.lead(of: .speed)), ("about.recoveryKey", [], W.lead(of: .recoveryKey)), ("about.notices", [], W.lead(of: .notice)), ("about.voice", [], W.lead(of: .voice)),
-            ("rows.history", [], W.title(of: .history)), ("about.history", [], W.lead(of: .history)),
+            ("rows.history", [], W.title(of: .history)),
             ("values.count", ["3"], W.devicesCount(3)), ("values.on", [], W.on), ("values.off", [], W.off), ("values.unreadable", [], W.unreadable), ("values.notMeasured", [], W.notMeasured), ("values.unavailable", [], W.unavailable),
             ("values.keyMade", [], W.RecoveryKey.value(.made)), ("values.keyNotMade", [], W.RecoveryKey.value(.notMade)), ("values.keyNotKnown", [], W.RecoveryKey.value(.notKnown)),
             ("recoveryKey.made", ["acme"], W.RecoveryKey.made("acme")), ("recoveryKey.madeOn", ["acme", "2026年12月3日"], W.RecoveryKey.madeOn("acme", "2026年12月3日")),
@@ -41,14 +41,13 @@ struct SettingsWordsTieTests {
     private static func devicePairs() -> [(key: String, args: [String], app: String)] {
         typealias W = Ja.Devices
         return [
-            ("title", [], W.title), ("intro", [], W.intro), ("thisDevice", [], W.thisDevice), ("codeLabel", [], W.codeLabel), ("added", [], W.added),
-            ("yourDevices", [], W.yourDevices), ("thisOne", [], W.thisOne), ("requests", [], W.requests), ("noRequests", [], W.noRequests),
-            ("compare", [], W.compare), ("confirm", [], W.confirm), ("nowhereToAdd", [], W.nowhereToAdd), ("addedAs", ["d-1"], W.addedAs("d-1")),
+            ("title", [], W.title), ("intro", [], W.intro), ("thisDevice", [], W.thisDevice), ("codeLabel", [], W.codeLabel),
+            ("thisOne", [], W.thisOne),
+            ("compare", [], W.compare), ("confirm", [], W.confirm), ("nowhereToAdd", [], W.nowhereToAdd),
             ("addedOn", ["Nov 1"], W.addedOn("Nov 1")), ("requestedAt", ["Nov 1"], W.requestedAt("Nov 1")), ("codeOf", ["Pixel"], W.codeOf("Pixel")),
             ("confirmed", ["Pixel"], W.confirmed("Pixel")),
             ("plan.adds", ["acme、beta"], W.Plan.adds(["acme", "beta"])), ("plan.waits", ["acme、beta"], W.Plan.waits(["acme", "beta"])),
             ("lacking.title", [], W.Lacking.title), ("lacking.lead", ["acme、beta"], W.Lacking.lead(["acme", "beta"])),
-            ("lacking.waiting", ["acme、beta"], W.Lacking.waiting(["acme", "beta"])),
             ("remove.button", [], W.Remove.button), ("remove.buttonFor", ["Pixel"], W.Remove.buttonFor("Pixel")), ("remove.title", ["Pixel"], W.Remove.title("Pixel")),
             ("remove.body", ["Pixel", "A-B"], W.Remove.body("Pixel", code: "A-B")), ("remove.fromOrgs", ["acme"], W.Remove.fromOrgs("acme")),
             ("remove.thisDevice", [], W.Remove.thisDevice), ("remove.removedThis", [], W.Remove.thisDeviceRemoved),

@@ -22,6 +22,7 @@ use agency_proto::keys::AccountKey;
 use agency_proto::org::{printable_text, verify_successor, OrgDefinition, SignedOrg, Succession};
 use agency_proto::org_units::{Agent, OrgUnit};
 use agency_proto::signed::{Kind, Signed};
+use agency_proto::team_settings::{ParticipantKind, SettingsParticipant};
 use common::agent_unit_key_vectors::{agent_delegated, scout_delegation};
 use common::unit_key_vectors::{delegated, unit_signed};
 use common::*;
@@ -372,4 +373,24 @@ fn red_4732_a_holder_that_takes_part_in_a_team_does_not_write_its_practices() {
     assert!(why.contains("practices of team night"), "{why}");
     let whole = scout_delegation().with_whole_subtree(vec![]);
     assert!(check_agent_change(&before, &after, &whole).is_err());
+}
+
+#[test]
+fn a_participant_takes_the_job_brief_and_what_runs_it_from_the_agents_entry() {
+    let mut agent = Agent::new(id("scout"), "Scout", None);
+    agent.job = Some("reads".into());
+    agent.brief = Some("Read the reports.".into());
+    agent.runs_on = Some(RunsOn::new("claude-code"));
+    let bare = SettingsParticipant::new("scout", ParticipantKind::Agent, id("scout"));
+
+    let given = bare.clone().with_settings_of(&agent);
+
+    assert_eq!(
+        (&given.job, &given.brief, &given.runs_on),
+        (&agent.job, &agent.brief, &agent.runs_on)
+    );
+    assert_eq!(
+        (given.name, given.kind, given.id),
+        (bare.name, bare.kind, bare.id)
+    );
 }

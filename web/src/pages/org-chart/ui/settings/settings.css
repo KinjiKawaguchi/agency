@@ -1,0 +1,10 @@
+/* The settings of a unit, under its head (.unit-head, a row that wraps): after all that stands in the row, over its whole width. */
+.unit-settings { order: 1; flex: 1 0 100%; min-width: 0; padding: var(--space-16); border: 1px solid var(--border); border-radius: var(--radius-panel); box-sizing: border-box; }
+.unit-settings[hidden] { display: none; }
+
+.unit-custody { align-items: flex-start; }
+.unit-custody > .part-head { align-self: stretch; }
+.unit-custody p { margin: 0; font-size: var(--text-support); line-height: var(--leading-body); overflow-wrap: anywhere; }
+.unit-custody-held { align-self: stretch; display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-2) var(--space-12); border-left: 3px solid var(--hold); }
+.unit-custody-cmd { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); padding: var(--space-8) var(--space-12); border-radius: var(--radius-panel); background: var(--raised); font-family: var(--mono); font-size: var(--text-support); overflow-x: auto; }
+.unit-custody-cmd code { white-space: nowrap; user-select: all; }

@@ -1,4 +1,4 @@
-import type { ClaimFailure } from '../src/claim/provisional'
+import type { ClaimFailure } from '../src/api/claimShapes'
 import { readFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
@@ -59,6 +59,10 @@ export function nodeOptions(query: URLSearchParams | undefined): Parameters<type
     // Changes that wait for the root key's signature, as the node tells its owner.
     ...(query?.get('rootChanges') === '1'
       ? { rootChanges: [{ id: 'c1', org: 'acme', what: 'add member carol (Carol)', kind: 'addMember', member: 'carol', label: 'Carol', receivedAt: new Date(Date.now() - 2 * 3_600_000).toISOString() }, { id: 'c2', org: 'acme', what: 'add device iPhone for bob', kind: 'addDevice', member: 'bob', label: 'iPhone', receivedAt: new Date(Date.now() - 5 * 60_000).toISOString() }] }
+      : {}),
+    // A root's node that takes approvals of its held changes from the owner's devices, holding a target taken off a unit and a device added: a browser approves the first only.
+    ...(query?.get('rootApprovals') === '1'
+      ? { rootApprovals: true, rootChanges: [{ id: 'h1', org: 'acme', what: 'take the target for "activation" off unit "app"', kind: 'clearTarget', member: 'alice', unit: 'app', kpi: 'activation', receivedAt: new Date(Date.now() - 20 * 60_000).toISOString() }, { id: 'h2', org: 'acme', what: 'add device iPhone for alice', kind: 'addDevice', member: 'alice', label: 'iPhone', device: 'd-a652124afda7', key: 'p256:BCCcMXtjeTXdPaHFT2NJXfsx+X0pPfCFcQMgWVyarLg/3eTGn8F6DHTCDMaSZi8EmJK6N6S6R9LHDNipmYY5H5s=', keyCustody: 'hardware', receivedAt: new Date(Date.now() - 5 * 60_000).toISOString() }] }
       : {}),
     // The other home nodes the node's configuration names, as it tells its owner.
     ...(query?.get('homeNodes') === '1' ? { homeNodes: [{ label: 'Work', url: 'https://work.example.com' }, { label: 'Lab (on this machine)', url: 'http://127.0.0.1:4500' }] } : {}),
@@ -135,12 +139,12 @@ const PAGE_HEADERS: Record<string, string> = {
 
 /**
  * The page that draws a request's mock (`/frame/mock.html`, docs/protocol.md, "Mocks") has a policy of its own, as it has on the real node: no network, no forms, no frames, inline styles
- * and data: images only, and a sandbox. It is the one page that is not under the page policy above, and the one that does not carry the token.
+ * and data: images and sounds only, and a sandbox. It is the one page that is not under the page policy above, and the one that does not carry the token.
  */
 const RELAY_HEADERS: Record<string, string> = {
   'content-type': 'text/html; charset=utf-8',
   'content-security-policy':
-    "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts",
+    "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; media-src data:; font-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
   'permissions-policy': 'accelerometer=(), camera=(), geolocation=(), gyroscope=(), microphone=(), payment=(), usb=()',

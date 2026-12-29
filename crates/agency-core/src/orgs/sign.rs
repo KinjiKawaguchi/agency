@@ -183,6 +183,9 @@ pub(crate) fn sign_by(node: &Node, body: OrgDefinition, sign: &RootSigner) -> Re
     let org = body.org.clone();
     // Before anything is signed: the links of every seat this version takes out or brings back end (`seat_links`).
     let previous = node.store().load_org(&org)?;
+    if let Some(previous) = &previous {
+        refuse_departed_proof_key(&previous.body, &body)?;
+    }
     crate::seat_links::end_for_changed_seats(node, previous.as_ref().map(|doc| &doc.body), &body)?;
     let signed = Signed::sign_with(Kind::Org, body, node.account(), sign)
         .map_err(|error| Error::internal(error.to_string()))?;
@@ -192,6 +195,26 @@ pub(crate) fn sign_by(node: &Node, body: OrgDefinition, sign: &RootSigner) -> Re
             format!("the root key of {org} did not sign: {why}"),
         )
     })
+}
+
+/// Refuses a version that removes a member whose account key a node's proof names (`departed_proof_key`): the proof
+/// would go on taking their key as the node's once they have left. Every version the root's node signs passes it, a
+/// take-back among them.
+pub(crate) fn refuse_departed_proof_key(
+    before: &OrgDefinition,
+    after: &OrgDefinition,
+) -> Result<()> {
+    match after.departed_proof_key(before) {
+        Some((node, _)) => Err(Error::new(
+            ErrorKind::Conflict,
+            format!(
+                "the proof of node {node} names the account key of a member this version removes: \
+                 change the proof first (agency node-proof). A take-back refused here suspends no key: \
+                 agency unit-key-suspend stops one on its own"
+            ),
+        )),
+        None => Ok(()),
+    }
 }
 
 /// The most bytes a version's definition has, as it travels (`wire::encoded_len`), when this node signs it. Another node reads at most 2 MiB of an

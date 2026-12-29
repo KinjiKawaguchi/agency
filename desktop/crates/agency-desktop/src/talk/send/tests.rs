@@ -1,10 +1,12 @@
 //! The box where the person writes to an agent: what a press does, once and in order, and what is said of each way a
 //! send can end. The key is a fake that signs for real and keeps what it was asked; the node is a fake that answers what
 //! the test says and keeps what it was sent.
+mod takeover_tests;
+
 use super::lines::{custody_line, draft_line, failure_line};
 use super::{ComposerView, Drafts, Parts, PostMessage, Sent, Sources, TalkReady, TalkSigning};
 use crate::inbox::SignInGone;
-use crate::pair::AddThisApp;
+use crate::pair::{AddThisApp, SigningLost};
 use agency_proto::{
     Id, Kind, Message, PublicKey, Signed, conversation_answers::SignedMessageInput,
 };
@@ -458,6 +460,49 @@ fn a_key_that_is_not_added_says_to_add_this_app_keeps_the_words_and_the_button_a
     assert!(box_.posted().is_empty());
 }
 
+/// The app stops signing for the org while the key is asked for a message there, or after one had no answer: nothing more is
+/// posted, neither the message the key signs after all nor the same one again, and the words are sent once the app signs again.
+#[gpui::test]
+fn a_box_that_no_longer_signs_for_its_org_posts_nothing_that_was_signed(cx: &mut TestAppContext) {
+    let mut box_ = rig(cx, vec![Err(Error::Transport), QUEUED], true, None);
+    let (ready, post) = box_.view.read_with(box_.visual, |view, _| {
+        (view.signing.clone(), view.post.clone())
+    });
+    box_.write("hello");
+    box_.view.update_in(box_.visual, |view, window, cx| {
+        view.press_send(window, cx);
+        assert!(view.sending.is_signing());
+        view.stop_asking();
+        view.set_signing(TalkSigning::NotAdded, post.clone(), cx);
+    });
+    box_.visual.run_until_parked();
+    assert!(box_.posted().is_empty());
+    assert_eq!(box_.field(), "hello");
+    let sign_again = |box_: &mut Rig<'_>| {
+        box_.view.update(box_.visual, |view, cx| {
+            view.set_signing(ready.clone(), post.clone(), cx);
+        });
+    };
+    sign_again(&mut box_);
+    box_.click("composer-send");
+    assert_eq!(box_.posted().len(), 1);
+    assert!(box_.sending().can_retry(), "the node did not answer");
+    box_.view.update_in(box_.visual, |view, window, cx| {
+        view.stop_asking();
+        view.set_signing(TalkSigning::NotAdded, post.clone(), cx);
+        view.press_send_again(window, cx);
+    });
+    box_.visual.run_until_parked();
+    assert_eq!(box_.posted().len(), 1);
+    assert!(box_.sending().can_retry(), "the signed message is kept");
+    sign_again(&mut box_);
+    box_.click("composer-send-again");
+    let posted = box_.posted();
+    assert_eq!(posted.len(), 2);
+    assert_eq!(posted[0], posted[1]);
+    assert_eq!(box_.field(), "");
+}
+
 #[gpui::test]
 fn words_that_cannot_be_sent_are_not_sent_and_say_what_is_wrong(cx: &mut TestAppContext) {
     let mut box_ = rig(cx, vec![QUEUED], true, None);
@@ -884,4 +929,117 @@ fn a_press_while_a_send_is_under_way_moves_neither_its_time_nor_its_words(cx: &m
         "the hour is counted from the send that began"
     );
     assert_eq!(sent, "first words");
+}
+
+/// What a box tells of its key when its one send ends as `answer` and `outcome` say, and the box after it.
+fn told_of_the_key(
+    cx: &mut TestAppContext,
+    outcome: Option<Outcome>,
+    answer: Result<MessageAnswer, Error>,
+) -> (Rig<'_>, Vec<SigningLost>) {
+    let mut box_ = rig(cx, vec![answer], true, None);
+    box_.key.lock().unwrap().answer = outcome;
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let (kept, view) = (told.clone(), box_.view.clone());
+    box_.visual.update(|_, cx| {
+        cx.subscribe(&view, move |_, lost: &SigningLost, _| {
+            kept.lock().unwrap().push(lost.clone());
+        })
+        .detach();
+    });
+    box_.write("hello");
+    box_.click("composer-send");
+    let told = told.lock().unwrap().clone();
+    (box_, told)
+}
+
+/// The box signs with a key again, the post as it was.
+fn mend(box_: &mut Rig<'_>) {
+    box_.view.update(box_.visual, |view, cx| {
+        let (signing, post) = (view.signing.clone(), view.post.clone());
+        view.set_signing(signing, post, cx);
+    });
+}
+
+#[gpui::test]
+fn a_key_that_signs_nothing_more_is_told_with_its_device_and_the_words_stay(
+    cx: &mut TestAppContext,
+) {
+    let (mut box_, told) = told_of_the_key(cx, Some(Outcome::KeyInvalidated), QUEUED);
+    let device = public_key().device_id();
+    assert_eq!(told, [SigningLost { device }]);
+    assert!(box_.sending().failure().is_some());
+    mend(&mut box_);
+    assert_eq!(box_.sending().failure(), None, "what stopped it is mended");
+    assert_eq!(box_.field(), "hello");
+}
+
+/// The conversation's org does not list this app, and another org of the account may: the box offers the page beside "write
+/// again", and the app is told of no loss.
+#[gpui::test]
+fn a_message_refused_for_the_app_offers_the_page_in_its_box_and_tells_no_loss(
+    cx: &mut TestAppContext,
+) {
+    let (mut box_, told) = told_of_the_key(cx, None, Ok(MessageAnswer::DeviceNotAccepted));
+    assert!(told.is_empty());
+    let pages = Arc::new(Mutex::new(Vec::new()));
+    let (kept, view) = (pages.clone(), box_.view.clone());
+    box_.visual.update(|_, cx| {
+        cx.subscribe(&view, move |_, add: &AddThisApp, _| {
+            kept.lock().unwrap().push(add.refused_by.clone());
+        })
+        .detach();
+    });
+    assert!(box_.is_drawn("composer-failure") && box_.is_drawn("composer-write-again"));
+    box_.click("composer-add");
+    let refused_by = Some(Id::parse("acme").unwrap());
+    assert_eq!(
+        *pages.lock().unwrap(),
+        [refused_by],
+        "the page is wanted for that org"
+    );
+    assert_eq!(box_.field(), "hello");
+    mend(&mut box_);
+    assert_eq!(box_.sending().failure(), None, "what stopped it is mended");
+}
+
+#[gpui::test]
+fn any_other_failure_of_a_message_offers_no_page(cx: &mut TestAppContext) {
+    for answer in [
+        Ok(MessageAnswer::Refused(None)),
+        Ok(MessageAnswer::SignInGone),
+        Err(Error::Transport),
+    ] {
+        let (mut box_, _) = told_of_the_key(cx, None, answer);
+        assert!(box_.is_drawn("composer-write-again"));
+        assert!(!box_.is_drawn("composer-add"));
+    }
+}
+
+#[gpui::test]
+fn any_other_end_of_a_send_says_nothing_of_the_key(cx: &mut TestAppContext) {
+    for (outcome, answer) in [
+        (Some(Outcome::Cancelled), QUEUED),
+        (Some(Outcome::Failed), QUEUED),
+        (None, QUEUED),
+        (None, Ok(MessageAnswer::SignInGone)),
+        (None, Err(Error::Transport)),
+    ] {
+        assert!(told_of_the_key(cx, outcome, answer).1.is_empty());
+    }
+}
+
+/// A message the node may have is sent again as it was signed, also after the app was added again.
+#[gpui::test]
+fn a_message_the_node_may_have_is_still_the_same_one_after_the_key_is_mended(
+    cx: &mut TestAppContext,
+) {
+    let (mut box_, _) = told_of_the_key(cx, None, Err(Error::Transport));
+    mend(&mut box_);
+    assert!(box_.sending().can_retry());
+    box_.click("composer-send-again");
+    let posted = box_.posted();
+    assert_eq!(posted.len(), 2);
+    assert_eq!(posted[0], posted[1]);
+    assert_eq!(box_.asked(), 1);
 }

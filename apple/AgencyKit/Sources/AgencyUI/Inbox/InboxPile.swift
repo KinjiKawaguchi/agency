@@ -24,6 +24,8 @@ struct InboxPile: View {
     var groups = InboxKindGroups.standard
     /// How many replies of a request the owner has not seen; none when nothing is kept.
     var unread: (DeskItem) -> Int = { _ in 0 }
+    /// What opens the approval of a change that waits for the root key; `nil` for one this device does not approve.
+    var approval: (RootChangeNotice.Item) -> (() -> Void)? = { _ in nil }
     /// Draws the cards without links, for renderings made outside a navigation stack.
     var isStatic = false
     /// Which part is drawn: the whole inbox, or (in a wide layout) the top that stays, or the list that scrolls under it.
@@ -38,7 +40,8 @@ struct InboxPile: View {
         items: [DeskItem], signatures: [RootChangeNotice.Item] = [], situation: Situation, now: Date, decided: [DecidedRow] = [], recentFailure: String? = nil, isSignInEnded: Bool = false, isTotalKnown: Bool = true,
         onSendAgain: @escaping (String) -> Void = { _ in }, onDiscard: @escaping (String) -> Void = { _ in }, onOpenDecided: ((String) -> Void)? = nil,
         groups: [InboxKindGroup] = InboxKindGroups.standard, unread: @escaping (DeskItem) -> Int = { _ in 0 }, filter: InboxFilter = .all, query: InboxQuery = InboxQuery(), folds: InboxFolds = InboxFolds(),
-        isFilterOpen: Bool = false, isStatic: Bool = false, part: Part = .all, selection: Binding<String?>? = nil, controller: InboxController? = nil
+        isFilterOpen: Bool = false, isStatic: Bool = false, part: Part = .all, selection: Binding<String?>? = nil, controller: InboxController? = nil,
+        approval: @escaping (RootChangeNotice.Item) -> (() -> Void)? = { _ in nil }
     ) {
         self.items = items
         self.signatures = signatures
@@ -56,6 +59,7 @@ struct InboxPile: View {
         self.isStatic = isStatic
         self.part = part
         self.selection = selection
+        self.approval = approval
         _controller = Bindable(controller ?? InboxController(filter: filter, query: query, folds: folds, isFilterOpen: isFilterOpen))
     }
 
@@ -150,7 +154,7 @@ struct InboxPile: View {
     private func section(_ section: InboxSection) -> some View {
         header(section.key, section.heading, count: section.count)
         if !isFolded(section.key) {
-            ForEach(section.signatures) { SignatureCard(item: $0, now: now, words: query.words) }
+            ForEach(section.signatures) { SignatureCard(item: $0, now: now, words: query.words, onApprove: approval($0)) }
             ForEach(section.items) { item in
                 let card = InboxCard(item: item, now: now, words: query.words, unreadReplies: unread(item), isSelected: selection?.wrappedValue == item.id)
                 Group {

@@ -11,10 +11,12 @@ import agency.android.inbox.InboxWords
 data class RequestItem(
     val key: RequestKey, val request: Request, val orgLabel: String, val teamLabel: String,
     val people: List<Person>, val viewer: String?, val accountId: String, val isMine: Boolean, val source: SnapshotSource,
+    /** The home node holds a decision on it that the team has not applied: one opened before that is not decided again. */
+    val isDecided: Boolean = false,
 ) {
     val author: String get() = name(request.from)
     val waiting: Int get() = people.count { it.id in request.blocks }
-    val canAnswer: Boolean get() = isMine && request.isOwnerTurn && request.isKnownKind &&
+    val canAnswer: Boolean get() = isMine && !isDecided && request.isOwnerTurn && request.isKnownKind &&
         request.answerWith.kind in setOf("answer", "judge") && validDecisionTarget(request.answerWith.target)
     fun name(id: String): String = shownLabel(people.firstOrNull { it.id == id }?.label ?: id)
 }
@@ -23,7 +25,8 @@ fun InboxSnapshot.requestItem(key: RequestKey): RequestItem? {
     val team = teams.firstOrNull { it.view.org == key.org && it.view.team == key.team } ?: return null
     val request = team.view.requests.firstOrNull { it.id == key.request } ?: return null
     val org = me.orgs.firstOrNull { it.id == key.org } ?: return null
-    return RequestItem(key, request, org.label, team.view.label, team.view.people, team.viewer, me.account.id, request.id in team.mine, team.source)
+    return RequestItem(key, request, org.label, team.view.label, team.view.people, team.viewer, me.account.id, request.id in team.mine, team.source,
+        queued.any { it.decides(key.org, key.team, request) })
 }
 
 /**
@@ -34,6 +37,17 @@ data class ItemDraft(val key: RequestKey, val choice: String? = null, val text: 
     val commentText: String get() = sentTextOf(text, place)
     val charactersOver: Int get() = commentText.let { (it.codePointCount(0, it.length) - MAX_DECISION_TEXT).coerceAtLeast(0) }
     fun forItem(item: RequestItem): ItemDraft = if (key == item.key) this else ItemDraft(item.key)
+    /**
+     * This draft, sent and now given back, with what was written on its request [since]: its words go in front of the newer ones, the option picked since
+     * stays, and a place is kept only where it is true of all the words.
+     */
+    fun givenBack(since: ItemDraft?): ItemDraft {
+        if (since == null) return this
+        val picked = since.choice ?: choice
+        if (since.text.isBlank()) return copy(choice = picked, place = since.place ?: place)
+        if (text.isBlank()) return since.copy(choice = picked)
+        return ItemDraft(key, picked, "$text\n\n${since.text}", place.takeIf { it == since.place })
+    }
     /** The draft after the option [optionKey] is pressed: that option chosen, or nothing chosen when it was the chosen one. */
     fun afterPress(optionKey: String): ItemDraft = copy(choice = if (choice == optionKey) null else optionKey)
 }

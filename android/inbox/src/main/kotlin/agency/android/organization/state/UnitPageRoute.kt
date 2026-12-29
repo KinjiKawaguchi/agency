@@ -54,7 +54,10 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPag
     val pluginsRead = rememberPluginsReading(plugins, chart.org, unit, language, tab == "state" || tab == "goal", reads, pluginAttempt)
     val specsRead = rememberSpecsReading(page.pluginSpecs, chart.org, unit, tab == "state", pluginAttempt, reads)
     val pluginControls = rememberPluginControls(page, chart.org, unit, language, pluginsRead, specsRead, reads) { pluginAttempt++ }
-    val targetControls = agency.android.organization.goal.rememberTargetControls(page.targets, chart.org, unit, tab == "goal", reads, onChartStale)
+    var addedKpis by remember(page.kpiAdds, chart.org) { mutableIntStateOf(0) }
+    val targetControls = agency.android.organization.goal.rememberTargetControls(page.targets, chart.org, unit, tab == "goal", reads, addedKpis, onChartStale)
+    val kpiAdds = agency.android.organization.goal.rememberKpiAddControls(page.kpiAdds, chart.org,
+        tab == "goal" && targetControls?.hasNoKpi == true, reads) { addedKpis++ }
     val isTeam = chart.units.any { it.id == unit && it.team != null }
     val talkCustody = rememberTalkCustodyControls(page.talkCustody, chart.org, unit, isTeam, tab == "state", reads, onChartStale)
     // A page opened onto the tasks keeps that tab while the tasks are read, and leaves it as any tab that goes away if they turn out not to be shown.
@@ -96,8 +99,8 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPag
         when (selected) {
             "tasks" -> UnitTasksPanel(chart, unit, taskRead, progress, reads, tasksOf) { attempt++ }
             "budget" -> UnitBudgetPanel(chart, unit, budgetRead, clock.instant()) { budgetAttempt++ }
-            "goal" -> UnitGoalPanel(chart, unit, pluginsRead, outcomesRead, numberControls, targetControls, onOpenBelow = onOpenBelow)
-            "results" -> UnitOutcomesPanel(outcomesRead) { outcomesAttempt++ }
+            "goal" -> UnitGoalPanel(chart, unit, pluginsRead, outcomesRead, numberControls, targetControls, onOpenBelow = onOpenBelow, kpiAdds = kpiAdds)
+            "results" -> UnitOutcomesPanel(chart, unit, outcomesRead) { outcomesAttempt++ }
             else -> UnitStatePanel(chart, unit, agents, flows, links, pluginsRead, pluginControls, talkCustody, onOpenMember)
         }
     }

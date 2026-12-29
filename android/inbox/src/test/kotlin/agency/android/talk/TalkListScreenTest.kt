@@ -176,6 +176,25 @@ class TalkListScreenTest {
         compose.runOnIdle { assertEquals("", state.query) }
     }
 
+    @Test fun `pulling the list down reads it again, and the head stays where it is`() {
+        var retries = 0
+        show(ready(), retry = { retries++ })
+        val head = compose.onNodeWithText("Agents").fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithTag("pull-to-read-again").performTouchInput { swipeDown() }
+        compose.waitForIdle()
+        assertEquals(1, retries)
+        assertEquals(head, compose.onNodeWithText("Agents").fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test fun `a home node that could not be reached is said in the host's words, above the rows that stay`() {
+        compose.setContent { InboxTheme {
+            TalkListScreen(ready().copy(problem = TalkProblem.UNREACHABLE), {}, {}, {}, unreachable = "The home node could not be read.")
+        } }
+        compose.onNodeWithText("The home node could not be read.").assertExists()
+        compose.onNodeWithText("This page could not be loaded.").assertDoesNotExist()
+        compose.onNodeWithText("Alice").assertExists()
+    }
+
     @Test fun `every search failure has one fixed sentence and a worded retry`() {
         var state by mutableStateOf(ready().copy(query = "needle", problem = TalkProblem.OTHER))
         var retries = 0

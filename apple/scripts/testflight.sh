@@ -13,7 +13,8 @@
 # in its Info.plist), and each upload is recorded in apple/uploads.log: time, build number, platform, version,
 # commit, and describe. A tree with uncommitted changes is built, and recorded as -dirty.
 # The packages are the versions of apple/AgencyKit/Package.resolved, and no others.
-# The archive and this project's DerivedData are deleted at the end, also after a failure.
+# The archive and this project's DerivedData are deleted at the end, also after a failure. AGENCY_SYMBOLS_DIR (an absolute path) keeps the debug symbols of an uploaded
+# build first, in a folder named by its build number.
 # The output of xcodebuild goes through hide_signing_identity, because the log of a run is public and a signing identity names the certificate's holder.
 set -euo pipefail
 
@@ -89,6 +90,18 @@ remove_derived_data() {
   done
 }
 
+# keep_symbols ARCHIVE FOLDER: the DWARF file of each binary of the archive, by the binary's name. The bundles' Info.plist stays behind: it names the bundle ID.
+keep_symbols() {
+  local file kept=no
+  mkdir -p "$2" || return 1
+  for file in "$1"/dSYMs/*.dSYM/Contents/Resources/DWARF/*; do
+    [ -f "$file" ] || continue
+    cp "$file" "$2/" || return 1
+    kept=yes
+  done
+  [ "$kept" = yes ]
+}
+
 cleanup() {
   rm -rf "$BUILD_DIR"
   remove_derived_data
@@ -104,6 +117,12 @@ AUTHENTICATION=(
   -authenticationKeyID "$ASC_KEY_ID"
   -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 )
+
+# Kept symbols can be downloaded: the paths that the build writes into them do not name the home folder of the machine that built it.
+PATH_MAP=()
+if [ -n "${AGENCY_SYMBOLS_DIR:-}" ]; then
+  PATH_MAP=("OTHER_SWIFT_FLAGS=\$(inherited) -file-prefix-map $HOME=/build" "OTHER_CFLAGS=\$(inherited) -ffile-prefix-map=$HOME=/build")
+fi
 
 ARCHIVE_AUTHENTICATION=()
 if [ "$ARCHIVE_USES_KEY" = yes ]; then
@@ -132,6 +151,7 @@ xcodebuild archive -quiet \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
   AGENCY_BUILD_COMMIT="$BUILD_COMMIT" \
   AGENCY_BUILD_DESCRIBE="$BUILD_DESCRIBE" \
+  ${PATH_MAP[@]+"${PATH_MAP[@]}"} \
   ${ARCHIVE_SIGNING[@]+"${ARCHIVE_SIGNING[@]}"} \
   ${ARCHIVE_AUTHENTICATION[@]+"${ARCHIVE_AUTHENTICATION[@]}"} 2>&1 | hide_signing_identity || die "the archive failed"
 
@@ -168,4 +188,7 @@ xcodebuild -exportArchive -quiet \
 
 printf '%s\tbuild %s\tplatform %s\tversion %s\tcommit %s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$BUILD_NUMBER" "$PLATFORM" \
   "${MARKETING_VERSION:-unknown}" "$BUILD_COMMIT" "$BUILD_DESCRIBE" >> "$APPLE_DIR/uploads.log"
+if [ -n "${AGENCY_SYMBOLS_DIR:-}" ]; then
+  keep_symbols "$BUILD_DIR/Agency.xcarchive" "$AGENCY_SYMBOLS_DIR/$BUILD_NUMBER" || die "build $BUILD_NUMBER is uploaded, but its debug symbols could not be kept"
+fi
 printf 'Done: build %s (%s) is uploaded. It shows up in TestFlight after App Store Connect has processed it.\n' "$BUILD_NUMBER" "$PLATFORM"

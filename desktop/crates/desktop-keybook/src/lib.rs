@@ -13,6 +13,11 @@
 //!   too, and on Windows the replacement is `MoveFileExW` with `MOVEFILE_WRITE_THROUGH`.
 //! - A book that cannot be read is `Failed` and never an empty book: an empty book would let the app act as if no key existed.
 //!   Only a missing file is empty. The file has a version, no field the app does not know, and a size cap.
+//!
+//! `FileKeptStore` keeps the signed envelopes with no final answer, one file for each, with the same care for who
+//! reads them.
 mod file;
+mod kept;
 
 pub use file::FileKeyBook;
+pub use kept::FileKeptStore;

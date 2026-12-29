@@ -20,9 +20,28 @@ struct RootChangeNoticeTests {
     @Test("the answer of #381 as the node writes it (the shared fixture) is worded from its kinds, in the order the node gave")
     func theNodesAnswer() throws {
         let notice = try #require(RootChangeNotice(me: Fixture.decode(Me.self, "me-root-changes")))
-        #expect(notice.items.map(\.what) == ["組織のメンバー Carol（carol）の追加", "bob のブラウザやアプリ「iPhone」の追加", "bob のブラウザやアプリ d-dbc298251c51 の取り外し"])
+        #expect(notice.items.map(\.what) == ["組織のメンバー Carol（carol）の追加", "bob のブラウザやアプリ「iPhone」の登録", "bob のブラウザやアプリ d-dbc298251c51 の登録解除"])
         #expect(notice.items.map(\.org) == ["Acme", "Acme", "Acme"])
         #expect(Fixture.decode(Me.self, "me-root-changes").rootChanges.compactMap(\.device) == ["d-a652124afda7", "d-dbc298251c51"])
+    }
+
+    @Test("a held addition of a KPI is said with its name, unit and direction in Japanese, never in the node's English")
+    func addedKpi() throws {
+        func said(_ newKpi: String) throws -> String? {
+            RootChangeNotice(me: try me([change(#","what":"the node's English","kind":"addKpi","newKpi":\#(newKpi)"#)]))?.items.first?.what
+        }
+        func kpi(_ rest: String) -> String { #"{"id":"kpi-1","label":"登録者数","kind":"product",\#(rest)}"# }
+        #expect(try said(kpi(#""unit":"count","goodWhen":"higher""#)) == "組織の KPI「登録者数」を足す（単位: 件、高いほどよい）")
+        #expect(try said(kpi(#""unit":"percent","goodWhen":"lower""#)) == "組織の KPI「登録者数」を足す（単位: %、低いほどよい）")
+        #expect(try said(kpi(#""unit":"ratio","goodWhen":"higher""#)) == "組織の KPI「登録者数」を足す（単位: 倍、高いほどよい）")
+        #expect(try said(kpi(#""unit":"seconds","goodWhen":"higher""#)) == "組織の KPI「登録者数」を足す（単位: 秒、高いほどよい）")
+        #expect(try said(kpi(#""unit":"money","currency":"USD","goodWhen":"higher""#)) == "組織の KPI「登録者数」を足す（単位: ドル、高いほどよい）")
+        #expect(try said(kpi(#""unit":"money","currency":"JPY","goodWhen":"higher""#)) == "組織の KPI「登録者数」を足す（単位: JPY、高いほどよい）")
+        let unread = [
+            "null", #""signups""#, #"{"unit":"count","goodWhen":"higher"}"#, kpi(#""goodWhen":"higher""#), kpi(#""unit":"usd","goodWhen":"higher""#),
+            kpi(#""unit":"money","goodWhen":"higher""#), kpi(#""unit":"count""#), kpi(#""unit":"count","goodWhen":"sideways""#),
+        ]
+        for newKpi in unread { #expect(try said(newKpi) == "the node's English", Comment(rawValue: newKpi)) }
     }
 
     @Test("nothing is said when nothing waits")
@@ -39,7 +58,7 @@ struct RootChangeNoticeTests {
             change(#","what":"rename device d-1 of bob to Work phone","kind":"renameDevice","member":"bob","label":"Work phone","device":"d-1""#, id: "d"),
         ])))
         #expect(notice.items.map(\.what) == [
-            "組織のメンバー Carol（carol）の追加", "bob のブラウザやアプリ「iPhone」の追加", "bob のブラウザやアプリ d-1 の取り外し",
+            "組織のメンバー Carol（carol）の追加", "bob のブラウザやアプリ「iPhone」の登録", "bob のブラウザやアプリ d-1 の登録解除",
             "bob のブラウザやアプリ d-1 の名前を「Work phone」に変える",
         ])
     }

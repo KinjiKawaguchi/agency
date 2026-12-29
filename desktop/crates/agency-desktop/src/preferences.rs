@@ -85,13 +85,6 @@ impl Preferences for File {
 const FILE_NAME: &str = "preferences.json";
 
 /// The app's own directory for this machine's person, or none where the environment names none.
-#[cfg_attr(
-    not(all(windows, feature = "windows-device-key")),
-    expect(
-        dead_code,
-        reason = "only the build with the Windows key store keeps a file of its own there yet (#2138)"
-    )
-)]
 pub fn app_directory_of_this_machine() -> Option<PathBuf> {
     app_directory_in(|name| std::env::var_os(name), cfg!(windows))
 }

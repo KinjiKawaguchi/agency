@@ -105,6 +105,7 @@
   "composer.count": "{used} / {most}",
   "composer.tooLong": "A message is at most {most} characters.",
   "composer.loading": "Loading…",
+  "loading": "Loading…",
   "conversationWith": "Conversation with {label}",
   "awayTitle": "{label} is not running",
   "waitingFor": "Waiting for a reply from {label}",

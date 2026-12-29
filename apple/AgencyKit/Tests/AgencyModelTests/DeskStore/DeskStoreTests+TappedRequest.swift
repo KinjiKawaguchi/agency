@@ -44,7 +44,7 @@ extension DeskStoreTests {
 
     /// What the desk screen does with what the router holds: it takes the request to open.
     private func take(_ router: ShellRouter, into selection: inout InboxSelection, from store: DeskStore) {
-        selection.select(router.openItemID, among: store.items)
+        if let id = router.openItemID { selection.name(id, among: store.items) }
         router.openItemID = nil
     }
 
@@ -132,6 +132,59 @@ extension DeskStoreTests {
         await reading.value
         settle(&selection, with: store)
         #expect(selection.itemID == nil && selection.stack(in: .phone).isEmpty)
+    }
+
+    @Test("a named request that is not in the inbox after every team was read is said to be gone, decided or no longer the viewer's")
+    func namedAndGoneSaysWhy() async throws {
+        try readsTwoTeams(hasRequest: false)
+        let store = makeStore()
+        var selection = InboxSelection()
+        selection.name(key, among: store.items)
+        settle(&selection, with: store)
+        #expect(selection.missingWords(isUnread: store.isReadFailing) == nil, "nothing is said before the read has ended")
+        await store.refresh()
+        settle(&selection, with: store)
+        #expect(selection.itemID == nil)
+        #expect(selection.missingWords(isUnread: store.isReadFailing) == Ja.Inbox.missing)
+        // The empty stack that follows says nothing of it; a request picked in the inbox ends it.
+        selection.follow(stack: [], in: .phone)
+        #expect(selection.missingWords(isUnread: false) == Ja.Inbox.missing)
+        selection.follow(stack: ["another"], in: .phone)
+        #expect(selection.missingWords(isUnread: false) == nil)
+    }
+
+    @Test("a named request that is not there after a read in which a team could not be read is said to be perhaps in that team")
+    func namedAndUnreadSaysWhy() async throws {
+        try readsTwoTeams(hasRequest: false)
+        let web = Teams.snapshot()
+        source.set { _, team in
+            if team == "app" { throw NodeError.http(status: 503, message: "no replica yet") }
+            return web
+        }
+        let store = makeStore()
+        var selection = InboxSelection()
+        selection.name(key, among: store.items)
+        await store.refresh()
+        settle(&selection, with: store)
+        #expect(selection.missingWords(isUnread: store.isReadFailing) == Ja.Inbox.missingUnread)
+        // The team is read and has the request: what was said no longer holds.
+        try readsTwoTeams(hasRequest: true)
+        await store.refresh()
+        settle(&selection, with: store)
+        #expect(selection.missingWords(isUnread: store.isReadFailing) == nil)
+    }
+
+    @Test("a request picked in the inbox that leaves it is let go of without a word")
+    func pickedAndGoneSaysNothing() async throws {
+        try readsTwoTeams(hasRequest: true)
+        let store = makeStore()
+        await store.refresh()
+        var selection = InboxSelection()
+        selection.select(key, among: store.items)
+        try readsTwoTeams(hasRequest: false)
+        await store.refresh()
+        settle(&selection, with: store)
+        #expect(selection.itemID == nil && selection.missingWords(isUnread: store.isReadFailing) == nil)
     }
 
     @Test("a request that was in the inbox and is decided meanwhile is let go of at once, without waiting for the read to end")

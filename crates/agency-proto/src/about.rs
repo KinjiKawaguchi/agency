@@ -38,6 +38,19 @@ pub struct Contracts {
     pub client_api: ClientApiRange,
 }
 
+/// A release a node ran, and when it first did.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReleaseRun {
+    /// `MAJOR.MINOR.PATCH`.
+    pub release: String,
+    pub first_ran_at: String,
+}
+
+/// The most releases a node says it ran: its latest.
+pub const MAX_RELEASE_RUNS: usize = 10;
+
 /// `GET /api/about` and `GET /fed/v1/orgs/<org>/about`. The federation answer never has `oldestApp`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -63,6 +76,10 @@ pub struct About {
     /// has a sign-out: a node that lists `signOut` and leaves it out has none. The federation answer never does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sign_out: Option<String>,
+    /// The latest releases the node ran, and when it first ran each. Only the federation answer carries it; a node
+    /// that leaves it out has not said, which is not that it ran none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release_runs: Option<Vec<ReleaseRun>>,
 }
 
 /// The commit a node's binary was built from.
@@ -127,6 +144,12 @@ impl About {
             || !floor
                 .into_iter()
                 .all(|(platform, version)| is_text(platform) && is_text(version))
+            || self.release_runs.iter().any(|runs| {
+                runs.len() > MAX_ENTRIES
+                    || !runs
+                        .iter()
+                        .all(|run| is_text(&run.release) && is_text(&run.first_ran_at))
+            })
         {
             return Err("sent an answer beyond the limits".into());
         }
@@ -154,6 +177,7 @@ impl About {
             oldest_app: None,
             build: None,
             sign_out: None,
+            release_runs: None,
         }
     }
 
@@ -248,7 +272,9 @@ capabilities! {
     AimChanges "aimChanges" Feature r#"The owner's app sets or takes out the aim of a project (`teams[].plan.aims`): `POST /api/orgs/<org>/teams/<team>/aims` and `POST …/aims/clear`, which the root's node holds for `agency root-sign` like a device change (see "An aim, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; an older node answers 404. It is apart from `orgAims`, which says that every node of the org reads aims in a version."#;
     AndroidAppLinks "androidAppLinks" Feature r#"The Android app's sign-in: `GET /.well-known/assetlinks.json` from `access.androidApp`, and the handoff's `via=link` for it (see "App sign-in" in protocol.md). It says the release knows them, not that the owner set `access.androidApp`: until then the file answers 404 and the link opens in the browser."#;
     AppliedDecisions "appliedDecisions" Feature r#"The lasting record of the decisions a team's node applied, for the node's owner: `GET /api/orgs/<org>/teams/<team>/applied-decisions`, the lines `agency decisions --json` prints (see "The decision record" in protocol.md)."#;
+    Assign "assign" Feature r#"A decision that sets who holds a task: the envelope kind `assign`, applied by the team's node for the team's owner through the runtime's `assign` op (see "Changing a task's status and assignee" in protocol.md). A client signs one only toward a node that lists it and only where a ticket has `assignWith`: the home node, and for a team on another node that node, which the home node answers for the client (it gives that team's tickets without `assignWith` and names the team in `assignUnavailable` of the tickets answer, while the team's node was read lately without the capability). A node does not keep one for a team on a node that lacks it."#;
     Budget "budget" Feature r#"A team's weekly budget status: `GET /api/orgs/<org>/teams/<team>/budget`."#;
+    ClaimLinkMaking "claimLinkMaking" Feature r#"The owner's app makes a seat's claim link: `POST /api/orgs/<org>/seats/<seat>/claim-link` (see "Claim link" in protocol.md). A client offers it where the org's members answer gives `canInvite`, which only a node with this route gives."#;
     ClaimLinks "claimLinks" Feature r#"A person with no node of their own redeems a seat's claim link: `GET` and `POST /api/claim` (see "Claim link" in protocol.md)."#;
     Convergence "convergence" Feature r#"Which version of each org's definition the node holds, when it took it, and each of its teams' state: `GET /fed/v1/orgs/<org>/convergence` for the org's members, and the home node's view of every node of the org for its owner, `GET /api/orgs/<org>/convergence` (see "Convergence" in protocol.md). A home node asks only the nodes that list it."#;
     ConversationSearch "conversationSearch" Feature r#"`POST /api/conversations/search` with `{ "q": <text> }` (1 to 100 characters): the list of `GET /api/conversations` with only the agents whose name, team or kept entries hold the text, each with `hit`, the newest entry that does (see "The list of conversations" in protocol.md). The text is in the body and the node never logs it. A client shows a search of messages only toward a node that lists this, and never searches the entries itself."#;
@@ -260,9 +286,11 @@ capabilities! {
     FirstDeviceApproval "firstDeviceApproval" Feature r#"A person's first device in an org approved from a hardware device they have in another org whose root key is on the same node: `POST /api/devices/first`, which the home node checks and then signs with the account key, as `agency device-add` does (see "A first device, from another org's device" under "Devices" in protocol.md). A client offers it only toward a node that lists it, and only from a device whose key is kept in hardware."#;
     FundingForecast "fundingForecast" Feature r#"The owner's forecast of where each of this node's funding sources is going: `GET /api/funding/forecast` (see "Funding forecast" in protocol.md). `agency mcp --reads-numbers` refuses to start toward a node that does not list it."#;
     FundingReads "fundingReads" Feature r#"A node's funding for the accounts its owner lists in `federation.fundingReaders`: `GET /fed/v1/orgs/<org>/funding` (see "Funding" in protocol.md). A home node asks only the nodes that list it."#;
+    HeldApprovals "heldApprovals" Feature r#"The owner signs a change the root's node holds from one of their devices: `GET /api/orgs/<org>/root-changes/<id>/approval` and `POST …/approve` (agency#2794; see "An approval of a held change" in protocol.md). It says the release takes approvals, not that the owner turned them on (`agency root-approvals`). A client offers to approve toward a node that lists it, or that gives the owner `rootApprovals` in `/api/me`, as a release from before the name does."#;
     History "history" Feature r#"An org's change history for the node's owner: `GET /api/orgs/<org>/history`, the entries of `agency audit --json`."#;
     HostedMembers "hostedMembers" SignedField r#"`people[].hostedBy`: a member with no node of its own, hosted by the root's node, with no `publicKey`."#;
     KpiChanges "kpiChanges" Feature r#"The owner's app states a new KPI of the org (`kpis[]`): `POST /api/orgs/<org>/kpis`, which the root's node holds for `agency root-sign` as it does a target (see "A KPI, from the owner's client" in protocol.md)."#;
+    KpiSources "kpiSources" Feature r#"A KPI that takes its numbers from an output of an attached plugin: `GET /api/orgs/<org>/kpi-sources` and `PUT`/`DELETE /api/orgs/<org>/kpis/<kpi>/source`, and `outputs` of each plugin in `GET /api/plugins` (see "A KPI's numbers from a plugin" in protocol.md). A client offers the link only toward a node that lists it; an older node answers 404."#;
     LoopbackSignIn "loopbackSignIn" Feature r#"The desktop app's sign-in: the handoff's `via=loopback` with a port, confirmed by the owner on a page of the node before the redirect to `http://127.0.0.1:<port>/callback` (see "App sign-in" in protocol.md). It says the release knows it, not that the owner set `access.allowLoopbackSignIn`: until then `via=loopback` answers 400, naming the setting."#;
     Members "members" Feature r#"The org's members, their devices, its open seats and its held changes, for the owner: `GET /api/orgs/<org>/members`."#;
     MessagesFromAgents "messagesFromAgents" Feature r#"Agent messages between teams (agency#1373): `POST /fed/v1/teams/<org>/<team>/agent-notices/<fromTeam>/<id>`, which the node takes only after it has read the message back from the node the definition places `fromTeam` on, and `GET /fed/v1/teams/<org>/<team>/agent-messages/<id>`, where it gives back what an agent of its own team wrote (see "Agent messages" in protocol.md). A node that does not list it answers both with the 404 of a route it does not have."#;
@@ -271,6 +299,7 @@ capabilities! {
     OrgExternals "orgExternals" SignedField r#"`externals`: people the org works with who never take a seat."#;
     OrgKpiShown "orgKpiShown" SignedField r#"`kpis[].shownToTeams`: a KPI whose latest number the node may hand to the harness of a team whose plan aims at it (see "Figures for a team's harness" in protocol.md)."#;
     OrgKpis "orgKpis" SignedField r#"`kpis`: what the org measures."#;
+    OrgNodeProof "orgNodeProof" SignedField r#"`nodes[].proof`: the keys a team's runtime takes a node's proof from, and whether it asks for one (see "The org's nodes" in protocol.md). The root's node sets it only when every node of the org lists it."#;
     OrgNodes "orgNodes" SignedField r#"The org's nodes in its definition (agency#4633): `nodes[]`, each with its `origin`, `label`, the kind of `runtime` it runs teams with, and its `funding` (`sevenDayThreshold`, and the `readers` who may read its funding, each pinned to a key's fingerprint), written by the root key alone (see "The org's nodes" in protocol.md). The root's node sets them only when every node of the org lists it."#;
     OrgPlan "orgPlan" SignedField r#"`teams[].plan` in the org definition: what the org intends for a team."#;
     OrgProgress "orgProgress" Feature r#"How the org is doing in one read, for the node's owner: `GET /api/orgs/<org>/progress` (see "Progress" in protocol.md). `agency mcp --reads-numbers` refuses to start toward a node that does not list it."#;
@@ -284,9 +313,12 @@ capabilities! {
     PushDevice "pushDevice" Feature r#"`device` in a push registration (an APNs token or a Web Push subscription), and a registration dropped with the device it names."#;
     ReadAudience "readAudience" Feature r#"A signed read that names the node it is made for: the `x-agency-audience` header and the `agency/v2/read` signed text (see "Signed reads" in protocol.md)."#;
     RecoveryNode "recoveryNode" SignedField r#"`root.pending.node`: the node where a started recovery's new root key was made, which the org's other nodes send to once the recovery is finished (see "Recovery key" in protocol.md)."#;
+    RequestHolds "requestHolds" Feature r#"A person puts off a request that waits for them: `POST` and `DELETE /api/orgs/<org>/teams/<team>/requests/<id>/hold`, and `held` in `GET /api/orgs/<org>/teams/<team>/view?holds=apart` (see "Holding a request" in protocol.md). A node without it lists every waiting request in `mine`."#;
     RequestPages "requestPages" Feature r#"`page` in a request's explanation: its main body as a whole HTML page with its CSS and scripts, and a plain-text `fallback`, which the node checks for shape and limits only (see "Request pages" in protocol.md); and `GET /api/page-libs?url=<address>`, where the home node serves the file of a library a page names, fetched once by its exact address from the three CDNs of the list and pinned to the bytes first served, so that no client reaches a library's CDN. A client draws a page only toward a node that lists it, and shows `context` (which holds the fallback when the author left it empty) otherwise."#;
+    RequestTalk "requestTalk" Feature r#"A person reads the requests they are in talk about apart from the ones that wait for them: `inTalk` in `GET /api/orgs/<org>/teams/<team>/view?talk=apart`, and `POST /api/orgs/<org>/teams/<team>/requests/<id>/seen` (see "Requests in talk" in protocol.md). A node without it lists a request the author has replied to in `mine` again."#;
     RichRequests "richRequests" Feature r#"`explanation` on a request: a summary, the background and typed parts that the apps draw (see "Rich requests" in protocol.md). The node keeps and serves it with the team's view; a client that does not list it shows `context`, which holds the same content as plain text. A part type added later, such as `mock`, needs no capability of its own: a node or an app that does not know it leaves the part out and keeps the rest, and its words are in `context`."#;
     RuleActions "ruleActions" Feature r#"The broken rule's actions `notify` (the push kind `rule`) and `request` (a request of the node's own, from the reserved name `rules`) in an attachment's `onBroken`, and `rule` in a push token's or subscription's `events` (see "When a rule breaks" in protocol.md)."#;
+    SetStatus "setStatus" Feature r#"A decision that sets a task's status: the envelope kind `setStatus`, applied by the team's node for the team's owner through the runtime's `setStatus` op (see "Changing a task's status and assignee" in protocol.md). A client signs one only toward a node that lists it and only where a ticket has `statusWith`: the home node, and for a team on another node that node, which the home node answers for the client (it gives that team's tickets without `statusWith` and names the team in `statusUnavailable` of the tickets answer, while the team's node was read lately without the capability). A node does not keep one for a team on a node that lacks it."#;
     SignOut "signOut" Feature r#"`signOut` in `GET /api/about`: where a person signs out of the node's host name, by the sign-in the node is set up with (Cloudflare Access's `/cdn-cgi/access/logout`, or the gateway's sign-out that `oidc.signOutUrl` names), and absent when it has none (see "Discovery" in protocol.md). A client draws a sign-out only where the node says one; toward a node that does not list it, it cannot tell, and draws Access's path as before."#;
     TalkCustodyChanges "talkCustodyChanges" Feature r#"The owner's app says which devices may write to a team's agents (`units[].team.talk`): `POST /api/orgs/<org>/teams/<team>/talk-custody`, which the root's node holds for `agency root-sign` as it does a target, and always when it lets browsers write (see "Who may write, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; the signing also needs `teamTalkCustody` of every node of the org."#;
     TargetChanges "targetChanges" Feature r#"The owner's app sets, changes or takes out a unit's target (`units[].targets`): `POST /api/orgs/<org>/units/<unit>/targets` and `POST …/targets/clear`, which the root's node holds for `agency root-sign` as it does an aim (see "A target, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; an older node answers 404. It is apart from `unitTargets`, which says that every node of the org reads targets in a version."#;
@@ -295,6 +327,8 @@ capabilities! {
     TeamTalkCustody "teamTalkCustody" SignedField r#"`units[].team.talk.custody`: which devices may write to a team's agents, `["hardware"]` or `["hardware", "browser"]`, set by the root key alone and read by the team's node and its harness (see "Who may write to a team's agents" in protocol.md). The root's node sets it only when every node of the org lists it."#;
     TeamWorkingSettings "teamWorkingSettings" SignedField r#"A team's working settings, in the org definition (agency#5253): `units[].team.workingSettings`, named sections, each a JSON value the team's runtime reads and the node does not read inside, written by the root key or by a key the root delegated a unit to, for the teams in its reach, and handed to a harness that lists the feature `workingSettings` in `applySettings` (see "A team's working settings" in protocol.md). The root's node sets them only when every node of the org lists it."#;
     Tickets "tickets" Feature r#"A team's tickets, for the owner's screen of all the work: `GET /api/orgs/<org>/tickets` and `GET /fed/v1/teams/<org>/<team>/tickets` (see "Tickets" in protocol.md). A node reads a team on another node only from a node that lists it."#;
+    Timeline "timeline" Feature r#"The changes of an agent's timeline, which its harness's hooks send: `POST /api/orgs/<org>/teams/<team>/agents/<name>/timeline` over loopback, or `POST /fed/v1/teams/<org>/<team>/agents/<name>/timeline` signed with the agent's key (see "Timeline" in protocol.md). A node without it answers `agency timeline send` 404."#;
+    Timelines "timelines" Feature r#"The timelines of a team's agents, for a member: `GET /api/orgs/<org>/teams/<team>/timelines` and `GET /fed/v1/teams/<org>/<team>/timelines` (see "Timeline" in protocol.md). A node without it answers both 404; a reader's node does not ask a team's node without it."#;
     UnitBudgetChanges "unitBudgetChanges" Feature r#"The owner's app sets, changes or takes away a unit's weekly budget (`units[].weeklyBudgetUsd`): `POST /api/orgs/<org>/units/<unit>/budget` and `POST …/budget/clear`, which the root's node holds for `agency root-sign` as it does a target (see "A unit's budget, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; the signing also needs `unitBudgets` of every node of the org."#;
     UnitBudgets "unitBudgets" SignedField r#"`units[].weeklyBudgetUsd`: the weekly budget of a unit that has no plan, in an org written in units (see "Org definition" in protocol.md), and how this week stands against the budgets of the units: `GET /api/orgs/<org>/budget`. The root's node sets one only when every node of the org lists it."#;
     UnitKeys "unitKeys" SignedField r#"A unit's own key: `root.delegations` (a unit, the account of the person who holds its key, the key, and quotas of units and agents) and `root.sequencer`, the key the root's node marks a unit-signed version with; the version a unit's key signs for the changes below its unit (`unit` and `sequence` beside its signature), see "A unit's own key" in protocol.md. The root's node sets a delegation or the sequencer key only when every node of the org lists it."#;
@@ -367,6 +401,9 @@ impl Capability {
         }
         if !definition.nodes.is_empty() {
             used.insert(Capability::OrgNodes);
+        }
+        if definition.nodes.iter().any(|node| node.proof.is_some()) {
+            used.insert(Capability::OrgNodeProof);
         }
         let root = &definition.root;
         let has_added = definition.units.iter().any(|one| one.added_by().is_some())
@@ -614,6 +651,9 @@ mod tests {
         ("nodes[].funding.readers", Capability::OrgNodes),
         ("nodes[].funding.readers[].member", Capability::OrgNodes),
         ("nodes[].funding.readers[].key", Capability::OrgNodes),
+        ("nodes[].proof", Capability::OrgNodeProof),
+        ("nodes[].proof.mode", Capability::OrgNodeProof),
+        ("nodes[].proof.keys", Capability::OrgNodeProof),
         ("people[].unit", Capability::UnitShape),
         ("people[].kind", Capability::UnitShape),
         ("seats[].unit", Capability::UnitShape),
@@ -776,6 +816,28 @@ mod tests {
     }
 
     #[test]
+    fn the_releases_a_node_ran_are_kept_within_the_limits_and_left_out_when_it_says_none() {
+        let with = |count: usize, release: &str| {
+            let run = ReleaseRun {
+                release: release.into(),
+                first_ran_at: "2026-11-24T12:00:00Z".into(),
+            };
+            About {
+                release_runs: Some(vec![run; count]),
+                ..About::of_release("0.3.0")
+            }
+        };
+        assert_eq!(with(MAX_ENTRIES, "0.3.0").check(), Ok(()));
+        assert!(with(MAX_ENTRIES + 1, "0.3.0").check().is_err());
+        assert!(with(1, "").check().is_err());
+        assert!(with(1, "0.3\n0").check().is_err());
+        let silent = serde_json::to_value(About::of_release("0.3.0")).unwrap();
+        assert!(silent.get("releaseRuns").is_none(), "{silent}");
+        let said = serde_json::to_value(with(1, "0.3.0")).unwrap();
+        assert_eq!(said["releaseRuns"][0]["firstRanAt"], "2026-11-24T12:00:00Z");
+    }
+
+    #[test]
     fn an_answer_is_kept_only_within_the_limits() {
         let sample = || About::of_release("0.3.0");
         assert_eq!(sample().check(), Ok(()));
@@ -820,6 +882,9 @@ mod tests {
             let mut about = sample();
             about.node = "x".repeat(MAX_TEXT);
             about.capabilities = vec!["a".into(); MAX_ENTRIES];
+            about.contracts.federation = vec![1; MAX_ENTRIES];
+            about.contracts.signed_text = vec![1; MAX_ENTRIES];
+            about.contracts.runtime = vec![1; MAX_ENTRIES];
             about
         };
         assert_eq!(at_limit().check(), Ok(()), "the limits are inclusive");

@@ -92,6 +92,28 @@ pub struct KpiSeries {
     /// The last number before the period: the baseline a movement is read from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub before: Option<Observation>,
+    /// The KPI takes its numbers from a plugin that cannot give them now: what is here was entered before.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub unread: bool,
+    /// Why its plugin has no number for this KPI to take, when nothing failed. Never set together with `unread`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncounted: Option<Uncounted>,
+}
+
+/// Why a plugin that answered has no number for a KPI.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Uncounted {
+    /// The unit holds nothing the output counts.
+    NothingToCount,
+    /// Another node counts it.
+    CountedElsewhere,
+    /// The unit has no team, or its team no repository.
+    NoTeamOrRepository,
+    /// The unit's team shares its repositories, so what is this team's cannot be told.
+    SharedRepository,
 }
 
 /// `GET /api/orgs/<org>/outcomes?days=<n>`: a series for each KPI of the definition, in its order. The days

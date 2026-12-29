@@ -13,8 +13,11 @@ export interface Lookups {
   conversations?: readonly ConversationAnswer[]
 }
 
-/** Where a notice leads: the page that shows what it is about (for one request, that request on the desk; for a participant or blocked work, the Status tab of the team's unit, the unit of the same id). */
-export type NoticeTarget = { to: '/desk'; item?: string } | { to: '/org'; org: string; unit: string } | { to: '/devices' } | { to: '/talk'; conversation?: { org: string; team: string; talkWith: string } }
+/**
+ * Where a notice leads: the page that shows what it is about (for one request, that request on the desk; for blocked work, the page of the team's unit, at the tab it
+ * opens on, the unit of the same id; for one participant who waits, their own page where the org's chart has `member`, and else their conversation).
+ */
+export type NoticeTarget = { to: '/desk'; item?: string } | { to: '/org'; org: string; unit: string } | { to: '/devices' } | { to: '/talk'; conversation?: { org: string; team: string; talkWith: string }; member?: { org: string; id: string } }
 
 export interface Notice {
   message: string
@@ -44,6 +47,13 @@ const teamOf = (lookups: Lookups, org: string, team: string): Team | undefined =
 
 const keysOf = (events: readonly NoticeEvent[], kind: NoticeEvent['kind'], prefix: string): string[] => events.filter((event) => event.kind === kind).map((event) => event.key.slice(prefix.length))
 
+/** The page of one participant who waits: the member of the chart the node says they are, and the conversation with them where their team gives one. */
+function waitingTargetOf(owner: Team | undefined, org: string, team: string, participant: string): NoticeTarget {
+  const member = owner?.agentParties.get(participant) ?? owner?.personParties.get(participant)
+  const talkWith = owner?.view.people.find((one) => one.id === participant)?.talkWith
+  return { to: '/talk', ...(talkWith === undefined ? {} : { conversation: { org, team, talkWith } }), ...(member === undefined ? {} : { member: { org, id: member } }) }
+}
+
 /**
  * What to tell the viewer about some events, in their words, in the page only: one notice for each kind (and for
  * each state of a decision), the first of a kind named, the others counted. A refused decision is an error. The
@@ -65,8 +75,11 @@ export function noticesFor(events: readonly NoticeEvent[], lookups: Lookups, t: 
   const participants = keysOf(events, 'participant', 'participant:')
   if (participants.length > 0) {
     const { org, team, item } = placeOf(participants[0] ?? '' /* stand-in-ok(index): the first of a list that is not empty */)
-    const label = teamOf(lookups, org, team)?.view.people.find((one) => one.id === item)?.label
-    found.push({ tone: 'info', target: { to: '/org', org, unit: team }, message: text.participant(participants.length, label ?? item), plain: participants.length === 1 ? text.hidden.participant : text.participant(participants.length, '') })
+    const owner = teamOf(lookups, org, team)
+    const label = owner?.view.people.find((one) => one.id === item)?.label
+    // Several who wait have no page of their own: the conversations show each of them.
+    const target: NoticeTarget = participants.length === 1 ? waitingTargetOf(owner, org, team, item) : { to: '/talk' }
+    found.push({ tone: 'info', target, message: text.participant(participants.length, label ?? item), plain: participants.length === 1 ? text.hidden.participant : text.participant(participants.length, '') })
   }
 
   const blocked = keysOf(events, 'blocked', 'blocked:')

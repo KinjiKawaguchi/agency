@@ -32,6 +32,17 @@ struct RootChangesWireTests {
         #expect(change.device == nil && change.what == nil)
     }
 
+    @Test("a new KPI is read with its hidden characters shown, and one without a name is none while the change stays")
+    func newKpi() throws {
+        func read(_ newKpi: String) throws -> RootChangeRef {
+            try #require(try me(#","rootChanges":[{"id":"c4","org":"acme","receivedAt":"2026-11-26T09:00:00Z","kind":"addKpi","newKpi":\#(newKpi)}]"#).rootChanges.first)
+        }
+        let given = try read(#"{"label":"Sign\u202Eups","unit":"money","currency":"USD","goodWhen":"higher"}"#)
+        #expect(given.newKpi == HeldNewKpi(label: "Sign?ups", unit: "money", currency: "USD", goodWhen: "higher"))
+        #expect(try read(#"{"label":"Sign-ups","unit":7,"currency":""}"#).newKpi == HeldNewKpi(label: "Sign-ups"))
+        for other in ["null", "7", "{}", #"{"label":""}"#] { #expect(try read(other).newKpi == nil, Comment(rawValue: other)) }
+    }
+
     @Test("an entry that is not a held change is left out, and the account still reads with the others")
     func lossy() throws {
         let entries = [#"{"id":"","org":"acme","what":"x","receivedAt":"t"}"#, #"{"org":"acme","what":"x","receivedAt":"t"}"#, #"7"#, #"{"id":"c3","org":"acme","receivedAt":""}"#, held]

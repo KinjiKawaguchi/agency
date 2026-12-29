@@ -1,0 +1,184 @@
+/* ── Desk: the list and the open request; see inbox/layout.css for how they sit by width ── */
+.desk-pile {
+  min-width: 0;
+}
+
+.empty {
+  padding: 28px 0;
+  color: var(--ink-3);
+}
+
+/* ── The open request: see inbox/item.css; what is kept here is shared with it ── */
+.hint {
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+.doc-body {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.doc-body summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* ── What was handled: the last group of the list ── */
+.decided-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+/* A decision reads as a row of the list: its title as a request's, the rest small. */
+.decided {
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-panel);
+}
+
+.decided-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.decided-title {
+  min-width: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-row);
+  overflow-wrap: anywhere;
+}
+
+/* A decision that answered a request opens it, read only: its title is the button. */
+.decided-open {
+  flex: 1 1 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.decided-open:hover {
+  text-decoration: underline;
+}
+
+.decided.is-open {
+  background: var(--accent-soft);
+}
+
+/* The options of an opened decision are a list to read, drawn as the options of an open request. */
+ol.inbox-options {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.decided-words {
+  margin-top: var(--space-8);
+}
+
+.decided-tag {
+  flex: none;
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  color: var(--ink-2);
+  font-size: var(--text-note);
+  font-weight: var(--weight-strong);
+}
+
+.decided-tag.tag-failed {
+  background: var(--seal-soft);
+  color: var(--seal);
+}
+
+.decided-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
+}
+
+.decided-acts [data-slot='button'] {
+  height: var(--height-normal);
+  padding-inline: var(--space-16);
+}
+
+.decided-more[data-slot='button'] {
+  width: 100%;
+}
+
+@media (max-width: 719px) {
+  .decided-acts [data-slot='button'],
+  .decided-more[data-slot='button'] {
+    height: var(--height-large);
+  }
+}
+
+.decided-answer,
+.decided-detail,
+.decided-meta {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-support);
+}
+
+.decided-answer {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.decided-detail {
+  color: var(--ink);
+}
+
+.decided-pause {
+  margin: 0 var(--space-12) var(--space-4);
+}
+
+.decided-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-8);
+  color: var(--ink-3);
+  font-size: var(--text-note);
+}
+
+.doc-cannot-sign {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 4px 0 4px 12px;
+  border-left: 3px solid var(--hold);
+  font-weight: 600;
+}
+
+.doc-cannot-sign p {
+  margin: 0;
+}
+
+.doc-cannot-sign .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.pile-for {
+  color: var(--ink-2);
+  font-weight: 600;
+}

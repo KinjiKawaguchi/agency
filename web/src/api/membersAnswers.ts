@@ -1,5 +1,5 @@
-// The members answer comes from the node and is read once, here, before a screen sees it: every list is there (the node leaves out only `held`
-// and what a member has no use for), a role and a key kind are ones the screen knows how to say, and an id or a label that is not text refuses the
+// The members answer comes from the node and is read once, here, before a screen sees it: every list is there (the node leaves out only `held`,
+// `canInvite` and what a member has no use for), a role and a key kind are ones the screen knows how to say, and an id or a label that is not text refuses the
 // whole answer, so that a screen never draws a person it cannot name. The node never sends an address or a key; nothing here reads one.
 import { printable } from '../shared/printable'
 import type { KeyKind, MemberDevice, OrgMember, OrgMembers, OrgNodeAccount, OrgParty, RootChangeRef } from './clientApi'
@@ -38,6 +38,7 @@ function memberOf(raw: unknown): OrgMember {
     label: text(given.label, 'member label'),
     role,
     ...(optionalText(given.department, 'department') as { department?: string }),
+    ...(optionalText(given.unit, 'unit') as { unit?: string }),
     isHosted: given.isHosted,
     ...(given.hasSignIn === undefined ? {} : { hasSignIn: given.hasSignIn }),
     devices: asList(given.devices, 'devices').map(deviceOf),
@@ -50,6 +51,7 @@ function partyOf(raw: unknown): OrgParty {
     id: text(given.id, 'party'),
     label: text(given.label, 'party label'),
     ...(optionalText(given.department, 'department') as { department?: string }),
+    ...(optionalText(given.unit, 'unit') as { unit?: string }),
     // What to ask a party about is the org's own words, which an earlier version of the org may hold with a character that reorders a line:
     // `labelsMadePrintable` does not reach the strings of a list, so each topic is made printable here, as the node prints it.
     askAbout: asList(given.askAbout, 'topics').map((topic) => printable(text(topic, 'topic'))),
@@ -95,6 +97,7 @@ function heldOf(raw: unknown): RootChangeRef {
 
 export function readMembers(raw: unknown): OrgMembers {
   const given = asObject(raw)
+  if (given.canInvite !== undefined && typeof given.canInvite !== 'boolean') throw new MalformedAnswer('claim link flag')
   return {
     org: text(given.org, 'org'),
     members: asList(given.members, 'members').map(memberOf),
@@ -102,5 +105,6 @@ export function readMembers(raw: unknown): OrgMembers {
     seats: asList(given.seats, 'seats').map(partyOf),
     externals: asList(given.externals, 'externals').map(partyOf),
     ...(given.held === undefined ? {} : { held: asList(given.held, 'held changes').map(heldOf) }),
+    ...(given.canInvite === undefined ? {} : { canInvite: given.canInvite }),
   }
 }

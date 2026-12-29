@@ -27,7 +27,7 @@ internal class RemovalEnvironment(
 )
 
 /**
- * The removal of a device, from the press on 「外す」 to the list read again. It prepares the confirmation (the device's pairing code and the decisions the node holds, which it counts for the
+ * The removal of a device, from the press on 「登録を解除」 to the list read again. It prepares the confirmation (the device's pairing code and the decisions the node holds, which it counts for the
  * device), and on confirmation signs and sends one change for each org that lists the device, one prompt each, through [RemovalRun]: it goes on only after the node took the change for the org
  * before, and a change is sent once. What it came to is said from the list read afterwards, never from the answers alone: nothing is shown as removed before the node stops listing the device.
  * Nothing here sends anything but the changes the person confirmed, and each is signed under a prompt of its own.

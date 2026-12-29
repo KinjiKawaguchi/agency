@@ -237,6 +237,11 @@ impl OrgDefinition {
         Self { head, ..self }
     }
 
+    /// Unit `id` as it is written, in a definition written in units, for a reader of what `units()` does not carry.
+    pub fn written_unit(&self, id: &Id) -> Option<&OrgUnit> {
+        self.units.iter().find(|one| &one.id == id)
+    }
+
     /// The targets of unit `unit` as the definition states them; none for a unit it does not have, and in a
     /// definition written with departments and teams, which has no targets.
     pub fn targets_of(&self, unit: &Id) -> &[crate::target::Target] {
@@ -290,6 +295,17 @@ impl OrgDefinition {
         } else {
             seat.department.clone()
         }
+    }
+
+    /// The unit a member is placed in, a team too, in a definition written in units; none in one written with
+    /// departments, where `department_of` says the place.
+    pub fn placed_unit_of(&self, person: &Person) -> Option<Id> {
+        self.is_in_units().then(|| self.unit_of(person)).flatten()
+    }
+
+    /// The unit a seat is placed in, as `placed_unit_of`.
+    pub fn placed_seat_unit(&self, seat: &Seat) -> Option<Id> {
+        self.is_in_units().then(|| self.seat_unit(seat)).flatten()
     }
 
     /// The department a member is shown in: the nearest unit at or above their place that is not a team

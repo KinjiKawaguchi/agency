@@ -2,7 +2,7 @@
 //! and the client's capabilities in `params._meta`, and the server answers each on its own. `agency mcp` serves both
 //! eras on one stdio: a request with the modern `_meta` is answered here, an `initialize` and what follows it as before.
 //! Only the modern era carries extensions, and the one the server offers is the skills extension, with the
-//! `request-page` skill, answered only to a request whose client says it takes it.
+//! `request-page` skill, offered only to a request whose client says it takes it; its files are read as any resource.
 use super::{error, skill, NodeCalls, Server, INSTRUCTIONS, METHOD_NOT_FOUND};
 use serde_json::{json, Map, Value};
 
@@ -132,7 +132,7 @@ impl<N: NodeCalls> Server<N> {
                 complete(id, json!({ "resources": resources }), true)
             }
             "resources/templates/list" => complete(id, json!({ "resourceTemplates": [] }), true),
-            "skills/list" | "skills/get" | "resources/read" if !takes_skills => refused(
+            "skills/list" | "skills/get" if !takes_skills => refused(
                 id,
                 MISSING_REQUIRED_CLIENT_CAPABILITY,
                 "this request needs the skills extension, which the client did not declare",
@@ -143,6 +143,8 @@ impl<N: NodeCalls> Server<N> {
                 complete(id, json!({ "skill": skill::entry() }), true)
             }
             "skills/get" => refused(id, INVALID_PARAMS, "no such skill", Value::Null),
+            // Reading asks for no extension: the files are plain resources, and a client may say it takes the skills
+            // extension only on the skills' own methods (Claude Code 2.1.358 lists the skill, then reads without it).
             "resources/read" => match skill::read(uri) {
                 Some(contents) => complete(id, json!({ "contents": contents }), true),
                 None => refused(id, INVALID_PARAMS, "no such resource", Value::Null),

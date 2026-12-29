@@ -101,6 +101,14 @@ struct DecidedRowsTests {
     // MARK: What each state says, in the web's words (#1431)
 
     private func rows(_ entries: [PendingDecision], recent: [DecisionEntry] = []) -> [DecidedRow] { DecidedRows.rows(pending: entries, recent: recent) }
+
+    @Test("a refused entry with no option picked says that discarding gives back the words, not that its request comes back to the list")
+    func discardNoteOfWords() throws {
+        var words = pending(3, choice: nil, isComment: true)
+        words.failedForTest(PendingDecision.Failure(reason: "not yours to decide", isFinal: true, status: 409))
+        let row = try #require(rows([words]).first)
+        #expect(row.details(at: base, pause: DecidedPause(isSignInEnded: false, rows: [])).last == (try said("decided.discardWordsNote")))
+    }
     private func said(_ key: String, _ args: String...) throws -> DecidedRow.Detail { .said(try #require(try WebWords.inbox().text(key, args))) }
 
     @Test("a decision that will be tried again says when, and the reason of the last try stays a bare line with no label and no count of tries")

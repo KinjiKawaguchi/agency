@@ -21,7 +21,7 @@ struct MembersSettingsSnapshotTests {
         // The page's own scroll view draws nothing in a rendering: its content is drawn as it is laid out in it.
         VStack(alignment: .leading, spacing: 2 * Theme.spacing) {
             SettingsHead(.members)
-            OrgPeopleContent(readings: readings, onOpenOrganization: {}, onTryAgain: {})
+            OrgPeopleContent(readings: readings, heldOrgs: readings.compactMap { $0.whole?.orgLabel }, onOpenOrganization: {}, onTryAgain: {})
         }
         .padding(Theme.gutter)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -35,6 +35,11 @@ struct MembersSettingsSnapshotTests {
             ("members-no-agent-count", [people("acme", label: "Acme", names: ["Alice"], agents: nil)]),
             ("members-no-people", [people("acme", label: "Acme", names: [], agents: 0)]),
             ("members-two-orgs", [people("acme", label: "Acme", names: ["Alice"], agents: 9), people("lab", label: "Lab", names: ["Alice", "Carol"], agents: 2)]),
+            ("members-long-org-name", [people("acme", label: UIFixtures.unbrokenID, names: ["Alice"], agents: 9, hosting: ["build-1"])]),
+            (
+                "members-three-orgs",
+                [people("acme", label: "Acme", names: ["Alice"], agents: 9), people("lab", label: "Lab", names: ["Alice"], agents: 2), people("works", label: "Works", names: ["Alice"], agents: 1)]
+            ),
             ("members-loading", [.loading]),
             ("members-unreadable", [.unreadable(failures: [ReadFailure(why: OrgPeopleStore.noReason)])]),
             ("members-failed", [.unreadable(failures: [ReadFailure(why: "HTTP 502")])]),

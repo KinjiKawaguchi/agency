@@ -10,6 +10,11 @@ describe('reading the members answer', () => {
     expect(readMembers(sample)).toEqual(sample)
   })
 
+  it('refuses the whole answer when whether a claim link can be made is not yes or no', () => {
+    expect(() => readMembers({ ...sample, canInvite: 'yes' })).toThrow(MalformedAnswer)
+    expect(readMembers({ ...sample, canInvite: undefined })).not.toHaveProperty('canInvite')
+  })
+
   it('reads an org in units with its accounts that only host teams apart from the people, and refuses one that is not named', () => {
     expect(readMembers(inUnits)).toEqual(inUnits)
     expect(inUnits.nodes?.length).toBeGreaterThan(0)

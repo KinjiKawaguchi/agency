@@ -25,7 +25,8 @@ fn acme(dir: &Path) -> SignedOrg {
     .unwrap()
     .node
     .store()
-    .load_org(&id("acme")).unwrap()
+    .load_org(&id("acme"))
+    .unwrap()
     .unwrap()
 }
 

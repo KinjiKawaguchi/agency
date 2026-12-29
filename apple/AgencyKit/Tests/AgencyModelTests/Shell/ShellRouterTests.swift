@@ -233,7 +233,7 @@ struct ShellRouterTests {
             #expect(!tab.title.isEmpty && !tab.symbol.isEmpty)
         }
         #expect(AppTab.allCases == [.desk, .talk, .organization, .settings])
-        #expect(AppTab.allCases.map(\.title) == ["インボックス", "会話", "組織", "設定"])
+        #expect(AppTab.allCases.map(\.title) == ["インボックス", "チャット", "組織", "設定"])
     }
 
     @Test("the settings entry is the settings: it opens on the list, closes to the inbox, and forgets the row that was open")

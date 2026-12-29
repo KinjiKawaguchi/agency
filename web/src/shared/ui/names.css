@@ -1,0 +1,113 @@
+/* What the common parts' stylesheets share: shadcn's names in the app's colours and corners, the parts' motion, and the few lines of Tailwind's reset that they need. */
+
+/* The app's dark theme: chosen in the settings, or the system's where nothing is chosen. */
+@custom-variant dark {
+  &:where([data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme='light']) *) {
+      @slot;
+    }
+  }
+}
+
+:root {
+  --background: var(--panel);
+  --foreground: var(--ink);
+  --primary: var(--accent);
+  --primary-foreground: var(--on-accent);
+  --secondary: var(--raised);
+  --secondary-foreground: var(--ink);
+  --muted: var(--hover);
+  --muted-foreground: var(--ink-2);
+  /* A deep red, apart from the vermilion of --seal, which marks what waits for a decision. */
+  --destructive: light-dark(#ba1a3c, #d12f55);
+  --destructive-foreground: #ffffff;
+  /* The same red as words on the page, light enough to read in the dark theme. */
+  --destructive-text: light-dark(#ba1a3c, #ff8098);
+  --input: var(--border-strong);
+  /* What slides over a muted ground. */
+  --thumb: light-dark(#ffffff, #464b57);
+  --ring: var(--ink);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  /* shadcn's accent is the ground under the pointer. The app's --accent is its strongest colour, which is shadcn's primary. */
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-text: var(--destructive-text);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-thumb: var(--thumb);
+  /* The app's two corners: fully round for what is pressed or typed on one line, and the panel's for what holds more. */
+  --radius-sm: var(--radius-control);
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-control);
+  --radius-xl: var(--radius-panel);
+  --default-transition-duration: var(--time-touch);
+}
+
+@theme {
+  /* The width from which the app has its menu at the side (theme/scales.test.ts holds the breakpoints). */
+  --breakpoint-md: 720px;
+
+  --animate-shake: shake var(--time-appear) ease-in-out;
+  --animate-slide: slide var(--time-appear) var(--ease-move) both;
+  --animate-close-ring: close-ring var(--time-appear) ease-out both;
+  --animate-draw-tick: draw-tick var(--time-change) calc(var(--time-tell) - var(--time-change)) ease-out both;
+
+  /* save-button.tsx says where from. */
+  @keyframes slide {
+    from {
+      transform: translateX(var(--slide-from, 0));
+    }
+  }
+
+  @keyframes close-ring {
+    from {
+      stroke-dashoffset: 0.25;
+    }
+  }
+
+  @keyframes draw-tick {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+
+  @keyframes shake {
+    25% {
+      transform: translateX(-4px);
+    }
+    50% {
+      transform: translateX(3px);
+    }
+    75% {
+      transform: translateX(-2px);
+    }
+  }
+}
+
+@layer base {
+  :where([data-slot]) {
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+
+  :where(button[data-slot]) {
+    background-color: transparent;
+  }
+}

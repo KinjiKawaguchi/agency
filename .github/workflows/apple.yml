@@ -15,16 +15,22 @@ jobs:
   apple-package:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # The image comes from Docker's official-image mirror on ECR Public, pinned by digest: hosted runners pull Docker Hub without an account, and its
-    # rate limit (429 from auth.docker.io) failed whole merge trains (agency#4721).
-    container: public.ecr.aws/docker/library/swift:6.4@sha256:59c13ac6d7906b5e6ce9a8c2173c561ff8e21b9a0da3273a4953d880b3c89b1e
+    # The image is Docker's official one, pinned by digest, taken from its mirror on ECR Public and, when that refuses, from Docker Hub: each limits the
+    # anonymous pulls a runner shares with strangers, and each failed whole merge trains on its own (agency#4721, agency#5401). renovate.json reads the line.
+    env:
+      SWIFT_IMAGE: public.ecr.aws/docker/library/swift:6.4@sha256:59c13ac6d7906b5e6ce9a8c2173c561ff8e21b9a0da3273a4953d880b3c89b1e
     defaults:
       run:
         working-directory: apple/AgencyKit
+        shell: swift-shell {0}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Start the Swift image
+        shell: bash
+        working-directory: .
+        run: bash apple/scripts/swift-container.sh start
       # The build of the package that main last made is kept, so that a pull request builds what it changed and not everything: SwiftPM takes a file with a
       # new modification time for a changed one, and a checkout stamps every file with its own time, so the manifest of main's build (apple/scripts/package-mtimes.sh)
       # gives each file that is the same as main's the time it had there. Only main saves it (the cache action does that); a pull request restores the newest.
@@ -36,7 +42,8 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           {
-            printf 'toolchain=%s\n' "$(swift --version 2>&1 | sha256sum | cut -c1-16)"
+            # A build holds the paths it was made at, so the directory is part of what it was made with: SwiftPM refuses one made elsewhere.
+            printf 'toolchain=%s\n' "$({ swift --version 2>&1; pwd; } | sha256sum | cut -c1-16)"
             printf 'package=%s\n' "$(git rev-parse HEAD:apple/AgencyKit)"
           } >> "$GITHUB_OUTPUT"
       - name: Restore the build of main
@@ -73,6 +80,11 @@ jobs:
         env:
           BUILD_STATE: ${{ steps.build.outputs.toolchain }}-${{ hashFiles('apple/AgencyKit/Package.swift', 'apple/AgencyKit/Package.resolved') }}
         run: bash ../scripts/package-mtimes.sh write . .build/package-files.tsv "$BUILD_STATE"
+      # The container writes as root, and the cache is saved by the runner's user after the last step.
+      - name: Give the build to the runner's user
+        if: always()
+        shell: bash
+        run: if [ -d .build ]; then sudo chown -R "$(id -u):$(id -g)" .build; fi
 
   # The release scripts for the iPhone app, tested against stand-ins for Apple's API and for Xcode.
   apple-scripts:

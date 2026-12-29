@@ -31,6 +31,9 @@ use vapid::Vapid;
 const TTL_SECONDS: &str = "3600";
 /// A title or a label longer than this is cut, so a message always fits the one record.
 const TEXT_CHARS: usize = 200;
+/// The most octets of the body of a unit's notice, which names changes one by one: more than the core puts in it, and
+/// what is left of the one record beside the longest title.
+const UNIT_BODY_OCTETS: usize = 900;
 
 pub struct WebPush {
     http: reqwest::Client,
@@ -116,6 +119,15 @@ impl WebPush {
 
 fn cut(text: &str) -> String {
     text.chars().take(TEXT_CHARS).collect()
+}
+
+/// `text` in at most `most` octets, cut at a character.
+fn cut_octets(text: &str, most: usize) -> String {
+    let mut end = most.min(text.len());
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text[..end].to_owned()
 }
 
 /// A reference of a request, a decision or an agent (`talkWith`) is a string a runtime chose: it travels, and builds an address and a tag in the
@@ -255,7 +267,7 @@ pub fn payload(notice: &Notice) -> Value {
             );
             (
                 crate::push_facts::unit_facts(org, unit, agent, *is_removal),
-                json!({ "title": cut(&title), "body": cut(&body) }),
+                json!({ "title": cut(&title), "body": cut_octets(&body, UNIT_BODY_OCTETS) }),
             )
         }
         NoticeKind::TeamNode {

@@ -111,6 +111,39 @@ describe('a team’s snapshot', () => {
     expect(isRefused(readTeamSnapshot, changed('client/team-snapshot-replica.json', (snapshot) => delete snapshot.source.triedAt))).toBe(true)
   })
 
+  it('takes a snapshot with or without held requests, and refuses a hold in another form', () => {
+    const file = 'client/team-snapshot-local.json'
+    const withHeld = (held: unknown) => (snapshot: Record<string, any>): void => {
+      snapshot.held = held
+    }
+    const at = '2026-01-02T00:00:00Z'
+    expect(isRefused(readTeamSnapshot, changed(file, (snapshot) => delete snapshot.held))).toBe(false)
+    expect(isRefused(readTeamSnapshot, changed(file, withHeld({ 'r-1': { at } })))).toBe(false)
+    expect(isRefused(readTeamSnapshot, changed(file, withHeld({ 'r-1': { at, until: at, claimedClient: 'web/1.0' } })))).toBe(false)
+    expect(isRefused(readTeamSnapshot, changed(file, withHeld(null)))).toBe(true)
+    expect(isRefused(readTeamSnapshot, changed(file, withHeld([])))).toBe(true)
+    expect(isRefused(readTeamSnapshot, changed(file, withHeld({ 'r-1': {} })))).toBe(true)
+    expect(isRefused(readTeamSnapshot, changed(file, withHeld({ 'r-1': { at, until: 5 } })))).toBe(true)
+    expect(isRefused(readTeamSnapshot, changed(file, withHeld({ 'r-1': { at, until: null } })))).toBe(true)
+    expect(isRefused(readTeamSnapshot, changed(file, withHeld({ 'r-1': { at, claimedClient: 5 } })))).toBe(true)
+  })
+
+  it('takes a snapshot with or without requests in talk, and refuses one in another form', () => {
+    const file = 'client/team-snapshot-local.json'
+    const withTalk = (inTalk: unknown) => (snapshot: Record<string, any>): void => {
+      snapshot.inTalk = inTalk
+    }
+    const repliedAt = '2026-01-02T00:00:00Z'
+    expect(isRefused(readTeamSnapshot, changed(file, (snapshot) => delete snapshot.inTalk))).toBe(false)
+    expect(isRefused(readTeamSnapshot, changed(file, withTalk({ 'r-1': { isUnread: false } })))).toBe(false)
+    expect(isRefused(readTeamSnapshot, changed(file, withTalk({ 'r-1': { repliedAt, isUnread: true } })))).toBe(false)
+    expect(isRefused(readTeamSnapshot, changed(file, withTalk(null)))).toBe(true)
+    expect(isRefused(readTeamSnapshot, changed(file, withTalk([])))).toBe(true)
+    expect(isRefused(readTeamSnapshot, changed(file, withTalk({ 'r-1': {} })))).toBe(true)
+    expect(isRefused(readTeamSnapshot, changed(file, withTalk({ 'r-1': { repliedAt, isUnread: 1 } })))).toBe(true)
+    expect(isRefused(readTeamSnapshot, changed(file, withTalk({ 'r-1': { repliedAt: null, isUnread: true } })))).toBe(true)
+  })
+
   it('refuses work, epics and what is waited on that are not what they should be', () => {
     const withWork = (snapshot: Record<string, any>): void => {
       snapshot.view.work = [{ ref: 'a#1', title: 'T', status: 'backlog', eta: { p50: 'x', p80: 'y', basis: 'z' } }]
@@ -350,7 +383,7 @@ describe('a call that is answered with what is not its answer', () => {
     ['budget', (api: ReturnType<typeof createApiClient>) => api.calls(budgetCalls).budget('acme', 'app')],
     ['orgDefinition', (api: ReturnType<typeof createApiClient>) => api.orgDefinition('acme')],
     ['claimState', (api: ReturnType<typeof createApiClient>) => api.calls(claimCalls).claimState()],
-    ['redeemClaim', (api: ReturnType<typeof createApiClient>) => api.calls(claimCalls).redeemClaim({ code: 'c', publicKey: 'k', label: 'l' })],
+    ['redeemClaim', (api: ReturnType<typeof createApiClient>) => api.calls(claimCalls).redeemClaim({ code: 'c', publicKey: 'k', label: 'l', signature: 's' })],
   ])('%s fails as the node not answering, a 503, and not with an error of the reader', async (_name, call) => {
     for (const body of ['{}', '[]', 'null', '"text"', '7']) {
       const failure = await call(answering(body)).then(
@@ -369,7 +402,7 @@ describe('a call that is answered with what is not its answer', () => {
       asked.push(`${request.method} ${new URL(request.url, 'http://mock.local').pathname}`)
       return Promise.resolve(new Response(JSON.stringify(state), { status: 200, headers: { 'content-type': 'application/json' } }))
     })
-    expect(await api.calls(claimCalls).redeemClaim({ code: 'c', publicKey: 'k', label: 'l' })).toEqual(state)
+    expect(await api.calls(claimCalls).redeemClaim({ code: 'c', publicKey: 'k', label: 'l', signature: 's' })).toEqual(state)
     expect(await api.calls(claimCalls).claimState()).toEqual(state)
     expect(asked).toEqual(['POST /api/claim', 'GET /api/claim'])
   })

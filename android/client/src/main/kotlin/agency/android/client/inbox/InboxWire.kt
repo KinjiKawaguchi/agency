@@ -10,7 +10,7 @@ import kotlinx.serialization.json.JsonElement
 
 /**
  * `hidesTitles`: the node keeps titles and labels off every notification (`/api/me` leaves it out, never `false`, when it does not), so a client that shows one outside the app leaves them out too.
- * `takesHeldApprovals`: the owner's session on a node that gives `rootApprovals` (an older node leaves it out, and a guest never has it), the one sign that the node takes an approval of a held change.
+ * `takesHeldApprovals`: the owner's session on a node that takes an approval of a held change: it lists `heldApprovals`, or, from before the name, gives `rootApprovals`. A guest never has it.
  * `teamNodes`: the owner's team nodes that were silent for 24 hours, on a node that gives `teamNodeNotices`; null, and never an empty list, when the node does not say, and for a guest. */
 data class Me(
     val account: Account, val orgs: List<Org>, val rootChanges: List<RootChange>, val isGuest: Boolean, val takesHeldApprovals: Boolean = false,
@@ -39,10 +39,12 @@ data class RootChange(
     @Serializable(with = LenientCount::class) val weeklyBudgetUsd: Long? = null,
     @Serializable(with = LenientTexts::class) val custody: List<String>? = null,
     @Serializable(with = LenientTexts::class) val changes: List<String>? = null,
+    /** The KPI an `addKpi` change asks for. */
+    @Serializable(with = LenientNewKpi::class) val newKpi: agency.android.client.held.HeldNewKpi? = null,
 ) {
     /** The change as it is worded from. */
     val fields: agency.android.client.held.HeldFields get() = agency.android.client.held.HeldFields(
-        kind, org, what, member, label, device, team, epic, kpi, replaces, unit, value, by, weeklyBudgetUsd, custody, changes)
+        kind, org, what, member, label, device, team, epic, kpi, replaces, unit, value, by, weeklyBudgetUsd, custody, changes, newKpi = newKpi)
 }
 
 @Serializable

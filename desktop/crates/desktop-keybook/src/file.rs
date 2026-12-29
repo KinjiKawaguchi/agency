@@ -176,7 +176,7 @@ fn write_book(dir: &Path, book: &KeyBook) -> Result<(), BookFailure> {
 }
 
 #[cfg(unix)]
-fn make_dir(dir: &Path) -> std::io::Result<()> {
+pub(crate) fn make_dir(dir: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::DirBuilderExt;
     fs::DirBuilder::new()
         .recursive(true)
@@ -185,14 +185,14 @@ fn make_dir(dir: &Path) -> std::io::Result<()> {
 }
 
 #[cfg(not(unix))]
-fn make_dir(dir: &Path) -> std::io::Result<()> {
+pub(crate) fn make_dir(dir: &Path) -> std::io::Result<()> {
     fs::create_dir_all(dir)
 }
 
 /// A file opened for writing: owner only on Unix, never one that is there already when `create_new` (a temporary name that
 /// was removed first), and an existing one is kept (the lock file).
 #[cfg(unix)]
-fn open_for_write(path: &Path, create_new: bool) -> std::io::Result<File> {
+pub(crate) fn open_for_write(path: &Path, create_new: bool) -> std::io::Result<File> {
     use std::os::unix::fs::OpenOptionsExt;
     let mut options = OpenOptions::new();
     options.write(true).mode(0o600);
@@ -205,7 +205,7 @@ fn open_for_write(path: &Path, create_new: bool) -> std::io::Result<File> {
 }
 
 #[cfg(not(unix))]
-fn open_for_write(path: &Path, create_new: bool) -> std::io::Result<File> {
+pub(crate) fn open_for_write(path: &Path, create_new: bool) -> std::io::Result<File> {
     let mut options = OpenOptions::new();
     options.write(true);
     if create_new {
@@ -218,7 +218,7 @@ fn open_for_write(path: &Path, create_new: bool) -> std::io::Result<File> {
 
 /// Puts `from` in the place of `to`: the rename, then the directory flushed, so the new name is on the disk.
 #[cfg(unix)]
-fn replace(from: &Path, to: &Path, dir: &Path) -> std::io::Result<()> {
+pub(crate) fn replace(from: &Path, to: &Path, dir: &Path) -> std::io::Result<()> {
     fs::rename(from, to)?;
     File::open(dir)?.sync_all()
 }
@@ -226,7 +226,7 @@ fn replace(from: &Path, to: &Path, dir: &Path) -> std::io::Result<()> {
 /// Puts `from` in the place of `to` in one step that is on the disk when it returns: `MoveFileExW` replaces the file and writes
 /// through. There is no directory to flush on Windows.
 #[cfg(windows)]
-fn replace(from: &Path, to: &Path, _dir: &Path) -> std::io::Result<()> {
+pub(crate) fn replace(from: &Path, to: &Path, _dir: &Path) -> std::io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::{
         MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,

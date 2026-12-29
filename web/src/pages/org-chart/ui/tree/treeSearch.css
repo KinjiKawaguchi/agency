@@ -1,0 +1,29 @@
+/* The search over the org's tree. The matches are rows with a hairline between them, as the tree's. */
+/* The field is the common input (shared/ui/plain-input.tsx), with its picture over it. */
+.unit-seek { position: relative; margin: 0 0 var(--space-8); }
+.unit-seek > .icon { position: absolute; top: 50%; left: 12px; width: 18px; height: 18px; color: var(--ink-3); transform: translateY(-50%); pointer-events: none; }
+.unit-seek > .unit-search { box-sizing: border-box; padding-left: 38px; font-family: inherit; }
+@media (max-width: 719px) { .unit-seek > .unit-search { height: 44px; } }
+.unit-found { margin: 0 0 var(--space-8); color: var(--ink-2); font-size: var(--text-body); }
+/* Empty, the status stays in the page, so that a screen reader follows it from the first letter. */
+.unit-found:empty { margin: 0; }
+.unit-hits { margin: 0 0 var(--space-8); padding: 0; list-style: none; }
+.unit-hits li { border-top: 1px solid var(--border); }
+.unit-hit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  min-height: 44px;
+  padding: 6px var(--space-8);
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.unit-hit:hover { background: var(--hover); }
+.unit-hit-words { min-width: 0; display: flex; flex-direction: column; }
+.unit-hit-name, .unit-hit-path { overflow-wrap: anywhere; }
+.unit-hit-path { color: var(--ink-2); font-size: var(--text-note); }

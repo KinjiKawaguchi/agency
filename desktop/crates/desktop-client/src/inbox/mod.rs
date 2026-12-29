@@ -1,6 +1,9 @@
 mod wire;
 
-use crate::{Error, ReadRoute, Result, printable::made_printable, transport::path_id};
+use crate::{
+    Error, ReadRoute, Result, decision_log::DecisionLog, printable::made_printable,
+    transport::path_id,
+};
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -144,6 +147,7 @@ pub struct InboxSnapshot {
     me: Me,
     teams: Vec<TeamSnapshot>,
     failed: Vec<FailedTeam>,
+    decisions: Result<DecisionLog>,
 }
 
 impl InboxSnapshot {
@@ -171,7 +175,21 @@ impl InboxSnapshot {
         {
             return Err(Error::InvalidResponse);
         }
-        Ok(Self { me, teams, failed })
+        Ok(Self {
+            me,
+            teams,
+            failed,
+            decisions: Ok(DecisionLog::default()),
+        })
+    }
+
+    /// The same snapshot with what was read of the decision log, or why it could not be.
+    pub fn with_decisions(self, decisions: Result<DecisionLog>) -> Self {
+        Self { decisions, ..self }
+    }
+
+    pub fn decisions(&self) -> &Result<DecisionLog> {
+        &self.decisions
     }
 
     /// The teams whose read failed, in the order /api/me lists them.

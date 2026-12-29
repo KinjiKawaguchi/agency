@@ -1,12 +1,13 @@
 //! Where the node keeps the owner's plugin switches and attachments (`plugins/state.json`), the last good answer of
-//! each attachment (`plugin-answers/<org>/<unit>/<plugin>.json`) and the record of broken rules (`rule-breakings.json`),
+//! each attachment (`plugin-answers/<org>/<unit>/<plugin>.json`), the record of broken rules (`rule-breakings.json`)
+//! and the KPIs that take their numbers from a plugin (`kpi-sources.json`),
 //! as `docs/data.md` lists them: business data of the owner's and what it leads to, so the directories are the
 //! account's alone (`0700`) and so are the files (`0600`).
 use crate::files::{io_error, temp_path, DataDir};
 use crate::strict_read::read_one_strict;
 use agency_core::error::Result;
 use agency_core::plugins::breakings::RuleBreakings;
-use agency_core::plugins::{AttachmentOf, KeptAnswer, PluginState};
+use agency_core::plugins::{AttachmentOf, KeptAnswer, KpiSources, PluginState};
 use agency_core::ports::PluginStore;
 use std::fs;
 use std::io::Write;
@@ -19,6 +20,8 @@ const PLUGIN_STATE: &str = "plugins/state.json";
 const PLUGIN_ANSWERS: &str = "plugin-answers";
 /// The record of broken rules: ids and times, and the node's own words of a request until its attempt is settled.
 const RULE_BREAKINGS: &str = "rule-breakings.json";
+/// Which plugin output each linked KPI takes its numbers from.
+const KPI_SOURCES: &str = "kpi-sources.json";
 
 impl DataDir {
     fn plugin_state_path(&self) -> PathBuf {
@@ -63,22 +66,11 @@ fn write_private(top: &Path, path: &Path, text: &str) -> Result<()> {
     fs::rename(&tmp, path).map_err(|error| io_error(path, error))
 }
 
-/// A file that is not there is `None`; one that is there and cannot be read or parsed is an error.
-fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<Option<T>> {
-    match fs::read_to_string(path) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(io_error(path, error)),
-        Ok(text) => serde_json::from_str(&text)
-            .map(Some)
-            .map_err(|error| io_error(path, error)),
-    }
-}
-
 impl PluginStore for DataDir {
     /// A file that is not there is none on and none attached; one that is there and cannot be read or parsed is an
     /// error, so that nothing writes over it.
     fn plugin_state(&self) -> Result<PluginState> {
-        Ok(read_json(&self.plugin_state_path())?.unwrap_or_default())
+        Ok(read_one_strict(&self.plugin_state_path())?.unwrap_or_default())
     }
 
     fn save_plugin_state(&self, state: &PluginState) -> Result<()> {
@@ -89,7 +81,7 @@ impl PluginStore for DataDir {
     }
 
     fn plugin_answer(&self, attachment: &AttachmentOf) -> Result<Option<KeptAnswer>> {
-        read_json(&self.plugin_answer_path(attachment))
+        read_one_strict(&self.plugin_answer_path(attachment))
     }
 
     fn save_plugin_answer(&self, attachment: &AttachmentOf, kept: &KeptAnswer) -> Result<()> {
@@ -119,6 +111,17 @@ impl PluginStore for DataDir {
         let path = self.root().join(RULE_BREAKINGS);
         let text =
             serde_json::to_string_pretty(record).map_err(|error| io_error(&path, error))? + "\n";
+        write_private(self.root(), &path, &text)
+    }
+
+    fn kpi_sources(&self) -> Result<KpiSources> {
+        Ok(read_one_strict(&self.root().join(KPI_SOURCES))?.unwrap_or_default())
+    }
+
+    fn save_kpi_sources(&self, sources: &KpiSources) -> Result<()> {
+        let path = self.root().join(KPI_SOURCES);
+        let text =
+            serde_json::to_string_pretty(sources).map_err(|error| io_error(&path, error))? + "\n";
         write_private(self.root(), &path, &text)
     }
 }

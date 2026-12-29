@@ -30,6 +30,9 @@ const nested = (page: Page) => page.frameLocator(FRAME).frameLocator('iframe')
 const tools = (page: Page) => page.getByRole('group', { name: 'The thread, the comments on the page and the decision' })
 const about = (page: Page) => page.getByRole('combobox', { name: 'About a place of the page' })
 
+/** Presses the words of the first place: its box runs on under the menu to decide, which lies over the page's right side. */
+const pressText = (page: Page) => nested(page).locator('#cost-body').click({ position: { x: 20, y: 8 } })
+
 /** Has the page's own script post a message to itself, as it could at any time. */
 const pageDoes = (page: Page, word: string) => nested(page).locator('body').evaluate((_, said) => window.postMessage(said, '*'), word)
 
@@ -50,7 +53,7 @@ test.describe('the places of a request’s page', () => {
     await openWords(page)
     await expect(about(page).locator('option')).toHaveText(['The whole request', 'Cost per month', 'Approve'])
     await page.getByRole('button', { name: 'Pick a place in the page' }).click()
-    await nested(page).locator('#cost-body').click()
+    await pressText(page)
     await expect(about(page)).toHaveValue('cost')
     await expect(nested(page).locator('#clicks')).toHaveText('0')
     // A press in a pick does nothing of the page's: a box in a place is not ticked by it.
@@ -59,7 +62,7 @@ test.describe('the places of a request’s page', () => {
     await expect(nested(page).locator('#check')).not.toBeChecked()
     await expect(nested(page).locator('#clicks')).toHaveText('0')
     // The pick is over: a press is the page's own again.
-    await nested(page).locator('#cost-body').click()
+    await pressText(page)
     await expect(nested(page).locator('#clicks')).toHaveText('2')
     await expect(about(page)).toHaveValue('cost')
   })
@@ -68,7 +71,7 @@ test.describe('the places of a request’s page', () => {
     await openWords(page)
     await pageDoes(page, 'self-pick')
     await page.waitForTimeout(300)
-    await nested(page).locator('#cost-body').click()
+    await pressText(page)
     await expect(nested(page).locator('#clicks')).toHaveText('2')
     await pageDoes(page, 'forge')
     await page.waitForTimeout(300)
@@ -98,7 +101,7 @@ test.describe('the places of a request’s page', () => {
     await expect(picking).toBeVisible()
     await nested(page).locator('body').press('Escape')
     await expect(picking).toBeHidden()
-    await nested(page).locator('#cost-body').click()
+    await pressText(page)
     await expect(about(page)).toHaveValue('')
     await expect(nested(page).locator('#clicks')).toHaveText('2')
   })

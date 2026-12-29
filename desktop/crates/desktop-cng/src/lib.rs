@@ -13,5 +13,5 @@ mod status;
 mod store;
 
 pub use key::{CngKey, NotCreated};
-pub use qualification::{Operator, Qualifying};
+pub use qualification::{Operator, PROVIDER_NAME, Qualifying};
 pub use store::CngStore;

@@ -8,6 +8,7 @@ from pathlib import Path
 import yaml
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
+START = 'bash apple/scripts/swift-container.sh start'
 OPTIMIZED = 'swift test -c release -Xswiftc -enable-testing'
 
 
@@ -59,12 +60,12 @@ class TheOptimizedBuildRunsAfterAPushToMain(unittest.TestCase):
         self.assertIn('apple/**', on['push']['paths'])
         self.assertIn('testdata/**', on['push']['paths'])
         self.assertIn('web/src/i18n/**', on['push']['paths'])
-        self.assertEqual(commands(load('apple-optimized.yml')['jobs']['optimized']), [OPTIMIZED])
+        self.assertEqual(commands(load('apple-optimized.yml')['jobs']['optimized']), [START, OPTIMIZED])
 
     def test_the_package_is_tested_in_the_same_container_and_directory_as_the_debug_build(self) -> None:
         optimized = load('apple-optimized.yml')['jobs']['optimized']
         debug = load('apple.yml')['jobs']['apple-package']
-        for key in ('container', 'defaults'):
+        for key in ('env', 'defaults'):
             self.assertEqual(optimized[key], debug[key])
 
     def test_a_failure_on_main_opens_an_issue_with_no_other_permission_and_a_run_of_a_branch_does_not(self) -> None:

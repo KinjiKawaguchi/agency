@@ -1,7 +1,7 @@
 import AgencyAPI
 import Foundation
 
-/// Whether the priority of a task can be decided from its detail (`web/src/units/tabs/tasks/PriorityRow.tsx`, `usePrioritySender`).
+/// Whether the priority of a task can be decided from its detail (`web/src/pages/org-chart/ui/tabs/tasks/PriorityRow.tsx`, `usePrioritySender`).
 public enum PriorityAvailability: Equatable, Sendable {
     /// The board gave the task a place for it and the node takes priorities: a choice of five.
     case choosable
@@ -36,7 +36,7 @@ extension PriorityChoice {
     }
 }
 
-/// What the priority row of a task says besides its value (`web/src/units/tabs/tasks/PriorityRow.tsx`).
+/// What the priority row of a task says besides its value (`web/src/pages/org-chart/ui/tabs/tasks/PriorityRow.tsx`).
 public enum TaskPriorityRow {
     /// The entry of the menu that clears the task's own priority, with its words: offered only for a task that has a value of its own. A task in a project then takes the project's, and
     /// says so; one in no project has none.

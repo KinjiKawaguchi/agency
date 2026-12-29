@@ -1,4 +1,4 @@
-import type { ClaimInput, ClaimState } from '../../claim/provisional'
+import type { ClaimInput, ClaimState } from '../claimShapes'
 import { at } from '../routes'
 import { checked, type Transport } from './transport'
 

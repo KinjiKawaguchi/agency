@@ -220,10 +220,11 @@ fn the_record_names_each_check_in_words_a_reader_can_search_for() {
 
 #[test]
 fn a_record_holds_the_store_checks_after_its_own_and_qualifies_only_if_all_passed() {
-    let own = Finding {
-        check: Check::PolicyAccepted,
+    let passed = |check| Finding {
+        check,
         verdict: Verdict::Passed,
     };
+    let (last, own) = Check::ALL.split_last().unwrap();
     let record = |verdict| {
         let base = Record {
             versions: Versions {
@@ -231,17 +232,17 @@ fn a_record_holds_the_store_checks_after_its_own_and_qualifies_only_if_all_passe
                 provider: "provider".into(),
             },
             public_key: "p256:key".into(),
-            checks: vec![own.clone()],
+            checks: own.iter().copied().map(passed).collect(),
         };
         base.with_checks(vec![Finding {
-            check: Check::StoreDeletesTheKey,
+            check: *last,
             verdict,
         }])
     };
-    let passed = record(Verdict::Passed);
-    let checks: Vec<Check> = passed.checks.iter().map(|finding| finding.check).collect();
-    assert_eq!(checks, [Check::PolicyAccepted, Check::StoreDeletesTheKey]);
-    assert!(passed.is_qualified());
+    let whole = record(Verdict::Passed);
+    let checks: Vec<Check> = whole.checks.iter().map(|finding| finding.check).collect();
+    assert_eq!(checks, Check::ALL);
+    assert!(whole.is_qualified());
     assert!(!record(Verdict::Failed("x".into())).is_qualified());
     assert!(!record(Verdict::NotRun).is_qualified());
 }

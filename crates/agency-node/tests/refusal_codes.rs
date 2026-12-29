@@ -134,6 +134,7 @@ async fn a_refused_decision_names_why_in_its_code() {
     let answer = Payload {
         text: String::new(),
         choice: Some("yes".into()),
+        seen: None,
     };
     let elsewhere = envelope_at(
         &alice,

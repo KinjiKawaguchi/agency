@@ -1,7 +1,7 @@
 import AgencyAPI
 import Foundation
 
-/// One unit a member is in, as the page of the member says it: its name and what they are there (`web/src/units/person/PersonPage.tsx`, `Places`).
+/// One unit a member is in, as the page of the member says it: its name and what they are there (`web/src/pages/org-chart/ui/person/PersonPage.tsx`, `Places`).
 public struct MemberPlace: Equatable, Sendable, Identifiable {
     public let unit: String
     public let label: String

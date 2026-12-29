@@ -7,12 +7,16 @@ import { ja } from '../i18n/ja'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
 import { IconSprite } from './IconSprite'
+import { fetchPageIcons } from './pageIcons'
 import { ICON_NAMES, STATE_KINDS } from './registry'
 import { ParticipantMark, StateMark } from './StateMark'
 
 const draw = (node: React.ReactNode, locale: Locale = 'en') => render(<I18nProvider initial={locale}>{node}</I18nProvider>)
 
 describe('an icon', () => {
+  // The whole sprite: the drawings of the frame, and those that come with the pages.
+  beforeAll(fetchPageIcons)
+
   it('is a picture of 20 px that points at its symbol and is hidden from a screen reader', () => {
     const { container } = draw(<Icon name="filter" />)
     const svg = container.querySelector('svg') as SVGElement

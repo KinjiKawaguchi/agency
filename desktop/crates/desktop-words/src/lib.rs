@@ -3,6 +3,7 @@
 mod ago;
 mod approval;
 mod composer;
+mod ended;
 mod labels;
 mod pairing;
 mod relative;
@@ -44,7 +45,10 @@ mod tests {
         assert_eq!(Words::English.talk_last_reply("today"), "It replied today");
         assert_eq!(Words::English.talk_agents(1), "1 agent");
         assert_eq!(Words::English.talk_agents(1234), "1,234 agents");
-        assert_eq!(Words::Japanese.talk_waiting(2), "返信を待っている会話 2 件");
+        assert_eq!(
+            Words::Japanese.talk_waiting(2),
+            "返信を待っているチャット 2 件"
+        );
         assert_eq!(
             Words::English.refusal_custody(),
             "This app’s key is not kept where this team takes it."
@@ -59,11 +63,11 @@ mod tests {
         );
         assert_eq!(
             Words::Japanese.root_add_device("Laptop", "bob"),
-            "bob のブラウザやアプリ「Laptop」の追加"
+            "bob のブラウザやアプリ「Laptop」の登録"
         );
         assert_eq!(
             Words::Japanese.root_remove_device("d-1", "bob"),
-            "bob のブラウザやアプリ d-1 の取り外し"
+            "bob のブラウザやアプリ d-1 の登録解除"
         );
         assert_eq!(
             Words::Japanese.root_unknown_change(),

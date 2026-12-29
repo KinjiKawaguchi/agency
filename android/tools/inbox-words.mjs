@@ -8,11 +8,11 @@ const keys = [
   'applied.label', 'applied.clear', 'applied.none', 'card.hitFirst', 'card.hitDocument', 'card.hitOption',
   'card.signOnRoot', 'loading', 'empty.title', 'empty.text', 'noMatch.title', 'noMatch.text', 'noMatch.clear',
   'failed.title', 'failed.retry', 'bar.close', 'bar.label', 'bar.decideOrComment', 'bar.comment', 'bar.sheet',
-  'detail.back', 'detail.onlyThisTeam', 'detail.nothingOpen', 'card.othersLineUnnamed', 'box.options', 'box.recommended',
+  'detail.back', 'detail.onlyThisTeam', 'detail.nothingOpen', 'detail.missing', 'detail.missingUnread', 'card.othersLineUnnamed', 'box.options', 'box.recommended',
   'box.replyLabel', 'box.decide', 'box.reply', 'box.comment', 'box.needOption',
   'thread.label', 'thread.you', 'thread.jumpToFirst', 'thread.foldOlder',
   'confirm.label', 'confirm.title', 'confirm.commentOnly', 'confirm.skip', 'confirm.send', 'confirm.cancel',
-  'decided.title', 'decided.commentOnly', 'decided.failed', 'decided.resend', 'decided.discard', 'decided.discardNote',
+  'decided.title', 'decided.commentOnly', 'decided.failed', 'decided.resend', 'decided.discard', 'decided.discardNote', 'decided.discardWordsNote',
   'decided.retryingNow', 'decided.refusedLead', 'decided.expired',
   'decided.unconfirmed', 'decided.signInEnded',
   'settings.title', 'settings.label', 'settings.onNote', 'settings.offNote', 'settings.hint',
@@ -41,7 +41,7 @@ const nativeTemplates = {
   en: { summary: (requests, waiting) => `Requests for you: ${requests}. Participants waiting for a reply: ${waiting}.` },
   ja: { summary: (requests, waiting) => `あなた宛てのリクエストが ${requests} 件あります。メンバー ${waiting} 人が返信を待っています。` },
 }
-// The words of an approval of a held change, which the web has none of (its owner approves at the node's terminal): the pairing code of the key a change adds and where that key is kept, in the
+// The words of an approval of a held change, which the web has none of (a browser never approves a change that adds a key): the pairing code of the key a change adds and where that key is kept, in the
 // glossary's words and the custody names the talk screen uses.
 const approvalWords = {
   en: {
@@ -52,6 +52,11 @@ const approvalWords = {
     'root.keyCode': '照合コード: {code}', 'root.keyCustody': '鍵の保管場所: {custody}',
     'root.custody.hardware': 'ハードウェア', 'root.custody.browser': 'ブラウザのプロファイル', 'root.custody.file': 'ファイル',
   },
+}
+// The button of a decision that waits for the sign-in, which the web has none of (a browser reloads the page): the iPhone app's words.
+const signInWords = {
+  en: { 'decided.signInAgain': 'Sign in again' },
+  ja: { 'decided.signInAgain': 'サインインし直す' },
 }
 // Fixed UI words follow the glossary; request content and wire identifiers are not catalogs.
 const checkEnglishWorkWords = (value, name) => assert(
@@ -71,7 +76,7 @@ for (const match of appWords.matchAll(/<(string|item)\b[^>]*>([\s\S]*?)<\/\1>/g)
 // The codes of the protocol's list (docs/protocol.md, "Reason codes"), in its order, and `unknown` for a code a newer node writes.
 const reasonCodes = ['couldNotReach', 'refused', 'notServed', 'badAnswer', 'notAsked', 'unknown']
 // The held-change sentences the web words in Japanese beyond addMember, addDevice, removeDevice and renameDevice, by the key they have in `rootChanges.held`.
-const heldKinds = ['claimSeat', 'setAim', 'changeAim', 'clearAim', 'setTarget', 'changeTarget', 'clearTarget', 'setUnitBudget', 'changeUnitBudget', 'clearUnitBudget', 'talkWithBrowsers', 'talkWithHardwareOnly', 'unitChange']
+const heldKinds = ['claimSeat', 'setAim', 'changeAim', 'clearAim', 'setTarget', 'changeTarget', 'clearTarget', 'setUnitBudget', 'changeUnitBudget', 'clearUnitBudget', 'addKpi', 'talkWithBrowsers', 'talkWithHardwareOnly', 'unitChange']
 const lookup = (root, path) => path.split('.').reduce((object, key) => object[key], root)
 for (const locale of ['en', 'ja']) {
   const { inbox: webInbox } = await import(new URL(`../../web/src/i18n/${locale}/inbox.ts`, import.meta.url))
@@ -93,12 +98,19 @@ for (const locale of ['en', 'ja']) {
     assert(template, `${locale}: review the held ${key} wording function`)
     return [`root.${key}`, template.replace(/\$\{(\w+)\}/g, '{$1}')]
   }) : []
+  // The words inside a new KPI's sentence: what it is measured in and which way is better.
+  if (locale === 'ja') {
+    const { rootChanges: { held } } = await import(new URL(`../../web/src/i18n/${locale}/rootChanges.ts`, import.meta.url))
+    heldWords.push(...Object.entries(held.kpiUnits).map(([unit, word]) => [`root.kpiUnit.${unit}`, word]),
+      ...Object.entries(held.kpiBetter).map(([way, word]) => [`root.kpiBetter.${way}`, word]))
+  }
   const refusedNoReason = desk.match(/\brefused: [^\n]+=> `([^`]+): \$\{reason\}`/)?.[1]
   assert(refusedNoReason, `${locale}: review the paper.refused wording function`)
   const entries = [
     ...rootWords,
     ...heldWords,
     ...Object.entries(approvalWords[locale]),
+    ...Object.entries(signInWords[locale]),
     ['time.unknown', time.unknown],
     ['explanation.mockBy', inbox.explanation.mock('{author}')],
     ['decided.refusedNoReason', refusedNoReason + (locale === 'ja' ? '。' : '.')],

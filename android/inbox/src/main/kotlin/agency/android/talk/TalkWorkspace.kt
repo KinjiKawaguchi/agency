@@ -18,6 +18,11 @@ fun TalkWorkspace(client: Conversations, selected: ConversationKey?, onSelect: (
     onDenied: () -> Unit, modifier: Modifier = Modifier, active: Boolean = true, refresh: Long = 0, readMarks: ReadMarkGate? = null,
     writing: @Composable (Conversation, TalkableAgent?, () -> Unit) -> ConversationWriting? = { _, _, _ -> null },
     reads: kotlin.coroutines.CoroutineContext = kotlinx.coroutines.Dispatchers.IO,
+    /** Counts the times the app came to the front again: the open conversation is then read again, unless it is being read. */
+    returns: Long = 0,
+    /** What else the host reads when the list is pulled. */
+    onListPulled: () -> Unit = {},
+    unreachable: String? = null,
 ) = key(client) {
     val scope = rememberCoroutineScope()
     val marks = readMarks ?: remember { ReadMarkGate() }
@@ -31,7 +36,7 @@ fun TalkWorkspace(client: Conversations, selected: ConversationKey?, onSelect: (
             val split = maxWidth >= 720.dp
             Row(Modifier.fillMaxSize()) {
                 if (split || selected == null) Box(if (split) Modifier.width(340.dp) else Modifier.weight(1f)) {
-                    TalkListScreen(state, list::changeQuery, list::refresh, { onSelect(it) })
+                    TalkListScreen(state, list::changeQuery, { list.readAgain(); onListPulled() }, { onSelect(it) }, unreachable = unreachable)
                 }
                 if (split) VerticalDivider()
                 if (selected != null) Box(Modifier.weight(1f)) {
@@ -41,6 +46,7 @@ fun TalkWorkspace(client: Conversations, selected: ConversationKey?, onSelect: (
                         DisposableEffect(reader) { onDispose { reader.close() } }
                         val conversation by reader.state.collectAsState()
                         OnRefresh(refresh) { reader.refresh() }
+                        OnRefresh(returns) { if (!reader.state.value.asking) reader.refresh() }
                         ConversationScreen(conversation, { onSelect(null) }, reader::refresh, reader::visible,
                             active = active, writing = conversation.conversation?.let { answer ->
                                 writing(answer, state.answer.rows?.agents?.firstOrNull { it.key == selected }, reader::refresh)

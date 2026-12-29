@@ -62,6 +62,8 @@ export const app = {
     targetMissing: 'The unit has no such target.',
     deviceKeyRevoked: 'This browser’s key was removed from an org of your account, so it cannot be added again. Make a new key for this browser and ask with that.',
     teamMovedAway: 'The team now runs on another node, so this node no longer takes decisions for it.',
+    claimEmailIsOwner: 'That address is the node owner’s.',
+    claimEmailIsGuest: 'That address already belongs to a guest.',
     signInAgain: 'Your sign-in expired. Reload to sign in again.',
     deviceNotListed: 'This browser’s key is not listed for your account in this org, so the node does not take what it signs.',
     signatureDoesNotMatch: 'The signature does not match this browser’s key, so the node did not take it.',
@@ -69,19 +71,31 @@ export const app = {
   writeFailure: (head: string, tail: string) => `${head} ${tail}`,
   signInExpired: { message: 'Your sign-in expired. Reload to sign in again.', reload: 'Reload', nothingToShow: 'Nothing can be shown until you sign in again.' },
   pageLoad: {
+    /** The Android app's words take this one too (android/tools/org-words.mjs, talk-words.mjs). */
     failed: 'This page could not be loaded.',
-    tryAgain: 'Try again',
-    newVersion: 'This page could not be loaded. A new version of Agency may have been installed, so what this tab has is out of date.',
+    partFailed: 'This part could not be loaded.',
+    unreachable: 'Cannot connect to the home node.',
+    again: 'Load again',
+    updated: 'A new version is installed.',
     reload: 'Reload',
+    reloadMayClear: 'Reloading may clear what you are typing.',
   },
 } as const
 
 export const nav = {
   label: 'Main menu',
+  fold: 'Fold the menu',
+  unfold: 'Open the menu',
+  /** The last row under an entry: it brings more of what waits there, in place. */
+  rest: (count: number) => `${count} more`,
+  fewer: 'Show fewer',
   desk: 'Inbox',
   org: 'Units',
   organization: 'Organization',
   settings: 'Settings',
+  latency: 'Latency',
+  /** The person's own menu, where their name could not be read. */
+  account: 'Account',
   tickets: 'Tasks',
   talk: 'Talk',
 } as const
@@ -106,6 +120,11 @@ export const person = {
 
 export const time = {
   justNow: 'just now',
+  /** "3 hours ago", "in 2 days": `size` is how many, and `written` the same with its digits grouped. */
+  fromNow: (size: number, written: string, unit: 'minute' | 'hour' | 'day', isPast: boolean): string => {
+    const span = `${written} ${unit}${size === 1 ? '' : 's'}`
+    return isPast ? `${span} ago` : `in ${span}`
+  },
   unknown: 'Time not known',
 } as const
 

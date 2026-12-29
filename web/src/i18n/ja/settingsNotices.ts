@@ -1,0 +1,37 @@
+// 設定の「通知」のページ。言葉はオーナーの言葉の表（docs/glossary.md）に従う。
+import type { Messages } from '../en'
+
+export const settingsNotices: Messages['settingsNotices'] = {
+  title: '通知',
+  receive: 'このブラウザで通知を受け取る',
+  more: (what) => `${what}くわしく`,
+  blocked: 'ブラウザが通知をブロックしています。',
+  allow: {
+    safari: 'Safariの「設定」から「Webサイト」の「通知」を開き、このサイトを「許可」にしてください。',
+    other: 'ブラウザの設定で、このサイトの通知を「許可」にしてください。',
+    picture: 'アドレスバーの左のアイコンを押すと小さな画面が開き、その中の「通知」をオンにするところ。',
+    press: 'アドレスバーの左のアイコンを押す',
+    turnOn: '「通知」をオンにする',
+  },
+  unsupported: 'このブラウザは、通知に対応していません。',
+  onlyOpen: 'Agencyを開いている間だけ届きます。',
+  whenClosed: 'Agencyを閉じている間も受け取る',
+  stale: '通知が届かなくなっています。',
+  staleWhy: '通知を送るためのホームノードの鍵が変わり、このブラウザに送れなくなりました。再開すると、また届きます。',
+  resume: '通知を再開する',
+  late: '最後の通知が届きませんでした。',
+  lateWhy: (when, company) => `${when}の通知を、${company}が受け付けませんでした。1日の間、自動で送り直します。何度も続くときは、一度オフにして、もう一度オンにしてください。`,
+  someCompany: 'ブラウザの開発元',
+  notOn: 'オンにできませんでした。',
+  notOff: 'オフにできませんでした。',
+  notOffStill: '通知は届き続けます。もう一度オフにしてください。',
+  because: (reason) => `ブラウザの答え: ${reason}`,
+  destinations: '通知が有効なデバイス',
+  thisBrowser: 'このブラウザ',
+  registered: (when) => `${when}に登録`,
+  stop: '通知を止める',
+  stopFor: (label) => `${label}への通知を止める`,
+  comesBack: 'そこでAgencyを開くと、また届きます。',
+  stopped: (label) => `${label}への通知を止めました。`,
+  stopFailed: '通知を止められませんでした。',
+}

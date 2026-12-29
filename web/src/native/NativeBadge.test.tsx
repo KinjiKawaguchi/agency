@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { createTestNode } from '../test/testDevice'
 import { renderApp } from '../test/render'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 type Native = { platform: string; push: null; setBadge: ReturnType<typeof vi.fn> }
 
@@ -23,7 +26,7 @@ describe('the app icon’s badge', () => {
     const native = installApp()
     renderApp()
     await waitFor(() => expect(counts(native)).toContain(3))
-    expect(screen.getByRole('link', { name: /Inbox/ })).toHaveTextContent('3')
+    expect(screen.getByRole('link', { name: /Inbox/ }).parentElement).toHaveTextContent('3')
     expect(counts(native).every((count) => count === 3)).toBe(true)
   })
 
@@ -31,7 +34,7 @@ describe('the app icon’s badge', () => {
     const native = installApp()
     const { withRequestFor } = await import('../test/views')
     renderApp({ view: withRequestFor('frontend') })
-    await screen.findByRole('heading', { level: 2, name: /Waiting for another member’s reply/ })
+    await screen.findByRole('heading', { level: 2, name: /Needs a reply/ })
     await waitFor(() => expect(counts(native).length).toBeGreaterThan(0))
     expect(new Set(counts(native))).toEqual(new Set([3]))
   })
@@ -50,7 +53,7 @@ describe('the app icon’s badge', () => {
     }
     renderApp({ node, client, enrolled: true })
     await waitFor(() => expect(counts(native)).toContain(2))
-    expect(screen.getByRole('link', { name: /Inbox/ })).toHaveTextContent('2')
+    expect(screen.getByRole('link', { name: /Inbox/ }).parentElement).toHaveTextContent('2')
     expect(counts(native).every((count) => count === 2)).toBe(true)
   })
 

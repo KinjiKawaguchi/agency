@@ -10,7 +10,8 @@ internal fun readChart(body: String): OrganizationChart {
     val chart = OrganizationChart(raw.text("org"), shownLabel(raw.text("label")), raw.count("version", 1),
         raw.optionalCount("shape", 1), raw.optionalText("head"), raw.optionalText("viewer"),
         raw.array("units").map { unit(it.obj()) }, raw.array("members").map { member(it.obj()) },
-        raw.optionalArray("kpis").map { readKpi(it.obj()) })
+        raw.optionalArray("kpis").map { readKpi(it.obj()) },
+        if ("seats" in raw) raw.array("seats").map { seat(it.obj()) } else null)
     checkLinks(chart)
     return chart
 }
@@ -71,6 +72,8 @@ private fun member(raw: JsonObject): ChartMember {
         raw.optionalText("reportsTo"), raw.array("heads").map { it.text() }, raw.optionalText("team"))
 }
 
+private fun seat(raw: JsonObject) = ChartSeat(raw.text("id"), shownLabel(raw.text("label")), raw.optionalText("unit"))
+
 private fun checkLinks(chart: OrganizationChart) {
     val units = chart.units.associateBy { it.id }
     val members = chart.members.associateBy { it.id }
@@ -88,6 +91,10 @@ private fun checkLinks(chart: OrganizationChart) {
         requireNode(member.reportsTo == null || (member.reportsTo in members && member.reportsTo != member.id))
         requireNode(member.heads.all { it in units })
         requireNode(member.team == null || units[member.team]?.team != null)
+    }
+    chart.seats?.let { seats ->
+        requireNode(seats.map { it.id }.toSet().size == seats.size)
+        requireNode(seats.all { it.unit == null || it.unit in units })
     }
     requireNode(chart.head == null || chart.head in members)
     requireNode(chart.viewer == null || members[chart.viewer]?.kind == ChartMemberKind.PERSON)

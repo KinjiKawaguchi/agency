@@ -287,7 +287,16 @@ async fn a_grant_says_where_it_takes_calls_from_when_it_is_made_and_listed() {
     }
     let add = |key: &str, from: &[&'static str]| {
         let mut args = [
-            "agent-key", "add", "--org", "acme", "--team", "app", "--as", "dev", "--key", key,
+            "agent-key",
+            "add",
+            "--org",
+            "acme",
+            "--team",
+            "app",
+            "--as",
+            "dev",
+            "--key",
+            key,
         ]
         .map(str::to_owned)
         .to_vec();
@@ -324,7 +333,10 @@ async fn a_grant_says_where_it_takes_calls_from_when_it_is_made_and_listed() {
     };
     assert_eq!(last_column(&publics[0]), "203.0.113.0/24,2001:db8::1");
     assert_eq!(last_column(&publics[1]), "anywhere");
-    assert!(printed.lines().next().unwrap().trim_end().ends_with("FROM"), "{printed}");
+    assert!(
+        printed.lines().next().unwrap().trim_end().ends_with("FROM"),
+        "{printed}"
+    );
 }
 
 /// A key that is also the key of an agent-held delegation of a unit (agency#2024): the grant's revoke does not end the
@@ -332,7 +344,8 @@ async fn a_grant_says_where_it_takes_calls_from_when_it_is_made_and_listed() {
 /// message of a node that is not the root's; `suspend_delegations_of_key` is tested on the root's node in
 /// `agent_unit_delegations`.
 #[tokio::test]
-async fn revoking_a_grant_whose_key_holds_a_delegation_says_the_delegation_goes_on_off_the_root_node() {
+async fn revoking_a_grant_whose_key_holds_a_delegation_says_the_delegation_goes_on_off_the_root_node(
+) {
     let alice = nested_org().await;
     let dir = alice.data_dir();
     let config = dir.with_file_name("node-config");
@@ -350,12 +363,28 @@ async fn revoking_a_grant_whose_key_holds_a_delegation_says_the_delegation_goes_
     .unwrap();
     let (is_granted, _, said) = agency(
         &dir,
-        &["agent-key", "add", "--org", "acme", "--team", "app", "--as", "dev", "--key", &public],
+        &[
+            "agent-key",
+            "add",
+            "--org",
+            "acme",
+            "--team",
+            "app",
+            "--as",
+            "dev",
+            "--key",
+            &public,
+        ],
     )
     .await;
     assert!(is_granted, "{said}");
     assert!(
-        alice.node.store().suspended_unit_keys(&acme()).unwrap().is_empty(),
+        alice
+            .node
+            .store()
+            .suspended_unit_keys(&acme())
+            .unwrap()
+            .is_empty(),
         "granting suspends nothing"
     );
     let (is_revoked, printed, said) =
@@ -366,7 +395,12 @@ async fn revoking_a_grant_whose_key_holds_a_delegation_says_the_delegation_goes_
         "{printed}"
     );
     assert!(
-        alice.node.store().suspended_unit_keys(&acme()).unwrap().is_empty(),
+        alice
+            .node
+            .store()
+            .suspended_unit_keys(&acme())
+            .unwrap()
+            .is_empty(),
         "a node that is not the root's marks and suspends nothing"
     );
 }

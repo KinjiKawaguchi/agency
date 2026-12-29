@@ -41,6 +41,10 @@ jobs:
           PART: ${{ matrix.part }}
         run: npm test -- --shard="${PART}/2"
       - if: steps.web.outputs.present == 'true' && matrix.part == 1
+        name: Check the borders between the folders
+        working-directory: web
+        run: npm run folders
+      - if: steps.web.outputs.present == 'true' && matrix.part == 1
         name: Build the client
         working-directory: web
         run: npm run build

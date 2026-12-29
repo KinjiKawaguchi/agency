@@ -62,6 +62,7 @@ EXAMPLES = {
     'the settings of the workflow linters': ('.github/zizmor.yml', {'workflows'}),
     'repository settings, and the settings of the agents that work in it': ('.github/advisory-checks', {'repo'}),
     'compares the generated bindings with the Rust types': ('scripts/check-bindings.sh', {'rust', 'repo'}),
+    'the format check of the Rust files': ('scripts/check-format.sh', {'rust', 'repo'}),
     'the test runner of Rust on Linux (nextest), its settings and the parts it runs in': ('scripts/ci/rust_test_parts.py', {'rust', 'repo', 'mutation-python'}),
     'the test runners of Rust (on Linux and on macOS) and web': ('scripts/ci/flaky-summary.sh', {'rust', 'web', 'repo', 'macos'}),
     'runs the Rust mutants': ('scripts/ci/mutants-in-diff.sh', {'mutation', 'mutation-client-protocol', 'repo'}),
@@ -90,13 +91,14 @@ EXAMPLES = {
     'the Rust code a model of spec/ stands for (MODEL_CODE)': ('crates/agency-adapters/src/plugin_runner/slots.rs', {'rust', 'mutation', 'proofs'}),
     'the Rust code of the rule model of spec/ (MODEL_CODE): its two legs run too': ('crates/agency-core/src/plugins/breakings/mod.rs', {'rust', 'mutation', 'proofs', 'proofs-rules'}),
     'the Swift code a model of spec/ stands for (MODEL_CODE)': ('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift', {'apple', 'apple-build', 'apple-mutants', 'proofs'}),
+    'the web code a model of spec/ stands for (MODEL_CODE)': ('web/src/outbox/entry.ts', {'web', 'mutation', 'proofs'}),
     'the desktop code a model of spec/ stands for (MODEL_CODE)': ('desktop/crates/desktop-decide/src/deciding.rs', {'desktop', 'desktop-mutants', 'proofs', 'kani'}),
     'the code the TLA+ models of the organization reads and of the admitted conversation calls stand for': ('android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt', {'android', 'proofs'}),
     'the refusals the web page, the Apple apps and the desktop app name word for word: a web test, an Apple test and a desktop test read the file': ('crates/agency-core/src/conversations/refusal.rs', {'rust', 'mutation', 'web', 'apple', 'desktop'}),
     'attributes change how every check reads the files below': ('web/.gitattributes', set(PICK.AREAS)),
     'run by the job that lints the workflows': ('scripts/test/zizmor-ignores.sh', {'workflows', 'repo'}),
     'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left': ('scripts/ci/check-clean-tree.sh', {'rust', 'web', 'e2e', 'repo', 'mutation-python'}),
-    'finds the lines no mutant is made of': ('scripts/ci/rust-items/src/main.rs', {'mutation', 'mutation-client-protocol', 'repo'}),
+    'finds the lines no mutant is made of': ('scripts/ci/rust-items/src/main.rs', {'mutation', 'mutation-client-protocol', 'repo', 'rust'}),
     'the second pass of the Rust mutants, run with the real cargo-mutants': ('scripts/test/mutants-second-pass/a/src/lib.rs.txt', {'mutation', 'repo'}),
     'code that only macOS compiles: the macOS tests run too': ('crates/agency-node/src/key_file.rs', {'rust', 'mutation', 'macos'}),
     'the Rust workspace': ('crates/agency-core/src/lib.rs', {'rust', 'mutation'}),
@@ -114,6 +116,8 @@ EXAMPLES = {
     'the icon names, which the Android words tools read through the words of the icons': ('web/src/icons/names.ts', {'web', 'mutation', 'android'}),
     'Japanese words that the iPhone tests and the word check read': ('web/src/i18n/ja/budget.ts', {'web', 'mutation', 'repo', 'apple'}),
     'words that the word check reads': ('web/src/i18n/en/budget.ts', {'web', 'mutation', 'repo'}),
+    'the load test, which a test of the script that judges its readings reads': ('web/e2e/load.spec.ts', {'e2e', 'repo'}),
+    'the limits of the load, which the script that judges its readings reads': ('web/budget/firstDeskWarmMs.json', {'web', 'repo'}),
     'the end-to-end runs': ('web/e2e/screenshots.spec.ts', {'e2e'}),
     'a test of the end-to-end workflow reads the names of the artifacts it gives': ('web/README.md', {'web', 'repo'}),
     "the icon the desktop app's own icon is compared with": ('web/public/icons/seal.svg', {'web', 'desktop'}),
@@ -143,6 +147,7 @@ EXAMPLES = {
     'the signed message retention model maps to this store': ('android/app/src/main/kotlin/agency/android/app/talk/outbox/FileMessageStore.kt', {'android', 'proofs'}),
     'the disconnect confirmation lifecycle': ('android/app/src/main/kotlin/agency/android/app/desk/DisconnectGuard.kt', {'android', 'proofs'}),
     'the voice capture lifecycle': ('android/app/src/main/kotlin/agency/android/app/talk/voice/VoiceCapture.kt', {'android', 'proofs'}),
+    'the Android code a model of spec/ stands for (MODEL_CODE)': ('android/app/src/main/kotlin/agency/android/app/decisions/DecisionOutbox.kt', {'android', 'proofs'}),
     'the Android apps': ('android/app/src/main/AndroidManifest.xml', {'android'}),
     'the packaging scripts, tested with the scripts': ('desktop/packaging/make.sh', {'desktop', 'desktop-on-windows', 'repo'}),
     "the desktop's word generator and its check; a test of the picker reads the generator for the web files it loads": ('desktop/tools/inbox-words.mjs', {'desktop', 'desktop-words', 'repo'}),
@@ -161,10 +166,11 @@ EXAMPLES = {
 
 
 def proofs_areas_of(model):
-    """The areas that run the shards of check_tla.py the configurations of a model of spec/ are in: `proofs` for the shard `others`, `proofs-rules` for the two legs of the rule model."""
+    """The areas that run the shards of check_tla.py the configurations of a model of spec/ are in: `proofs-rules` for the two legs of the rule model, `proofs` for every other shard."""
     configs = [config for directory, _, config in CHECK_TLA.MODELS if directory.split('/')[0] == model]
     assert configs, f'{model} has no configuration in MODELS of check_tla.py'
-    return {'proofs-rules' if config in CHECK_TLA.SEPARATE.values() else 'proofs' for config in configs}
+    rule_legs = {CHECK_TLA.SEPARATE[shard] for shard in ('rule-breakings', 'rule-breakings-node')}
+    return {'proofs-rules' if config in rule_legs else 'proofs' for config in configs}
 
 
 def selected(*paths):
@@ -278,9 +284,9 @@ class RulesTest(unittest.TestCase):
         self.assertIn('mutation-kotlin', selected('android/tools/gradle_retry.py'))
 
     def test_a_clients_funding_code_runs_the_check_that_no_client_holds_the_funding_cut(self):
-        for path in ('web/src/funding/projection.ts', 'web/src/units/tabs/budget/Subscriptions.tsx', 'apple/AgencyKit/Sources/AgencyModel/Funding/WindowForecast.swift',
+        for path in ('web/src/funding/projection.ts', 'web/src/pages/org-chart/ui/tabs/budget/Subscriptions.tsx', 'apple/AgencyKit/Sources/AgencyModel/Funding/WindowForecast.swift',
                      'android/inbox/src/main/kotlin/agency/android/organization/budget/FundingModel.kt', 'desktop/crates/app/src/usagewindow.rs',
-                     'web/src/units/Forecast.tsx'):
+                     'web/src/pages/org-chart/ui/Forecast.tsx'):
             with self.subTest(path):
                 self.assertIn('repo', selected(path))
         self.assertEqual(selected('web/src/funding/forecast.ts'), {'web', 'e2e', 'mutation', 'repo'})
@@ -623,6 +629,7 @@ class GlobTest(unittest.TestCase):
 
         self.assertEqual(selected('crates/agency-adapters/src/plugin_runner/limits.rs'), {'rust', 'mutation', 'e2e'}, 'the rest of the runner does not run the models')
         self.assertEqual(selected('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift'), {'apple', 'apple-build', 'apple-mutants', 'proofs'})
+        self.assertEqual(selected('apple/AgencyKit/Sources/AgencyModel/Desk/Outbox/KeptOutbox.swift'), {'apple', 'apple-build', 'apple-mutants', 'proofs'})
         self.assertEqual(selected('desktop/crates/desktop-decide/src/deciding.rs'), {'desktop', 'desktop-words', 'desktop-mutants', 'proofs', 'kani'})
 
 

@@ -1,6 +1,8 @@
 //! The production inbox list. The view holds the app-owned state, the words and the retained search input;
 //! the read runs on the background executor and is applied to the current state, never to a captured one.
 mod body;
+#[cfg(feature = "capture-fixtures")]
+mod capture;
 #[cfg(test)]
 mod column_tests;
 pub(crate) mod confirm;
@@ -10,8 +12,11 @@ mod decide;
 pub(crate) use decide::bind_keys;
 pub(crate) use item::WIDE as WIDE_VIEWPORT;
 #[cfg(test)]
-mod decide_tests;
+pub(crate) mod decide_tests;
 mod element_ids;
+mod ended;
+#[cfg(test)]
+mod ended_tests;
 mod explanation;
 #[cfg(test)]
 mod explanation_tests;
@@ -22,6 +27,10 @@ mod item_tests;
 #[cfg(test)]
 mod key_tests;
 mod linked_text;
+#[cfg(test)]
+mod orgs_tests;
+#[cfg(test)]
+mod restart_tests;
 mod rows;
 mod settings;
 #[cfg(test)]
@@ -33,14 +42,18 @@ mod sheet_tests;
 mod tests;
 mod titles;
 
+use crate::pair::SignsFor;
 use crate::preferences::{self, Preferences};
 use confirm::Signing;
 use decide::KEY_CONTEXT;
 use desktop_client::{
     ClientIdentity, DevelopmentTransport, ReadClient, Result, inbox::InboxSnapshot,
 };
-use desktop_decide::Confirmation;
-use desktop_inbox::{AccountKey, Decisions, Detail, Inbox, ItemKey, List, SignInScreen, Step};
+use desktop_decide::{Confirmation, KeptStore, Listing, NoKeptStore};
+use desktop_inbox::{
+    AccountKey, Decisions, Detail, Inbox, ItemKey, List, SignInScreen, Step, unsettled,
+};
+use desktop_keybook::FileKeptStore;
 use desktop_words::Words;
 use gpui::{
     Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, KeyDownEvent, ScrollHandle,
@@ -52,6 +65,7 @@ use gpui_component::{
     input::{InputEvent, InputState},
 };
 use sheet::Sheet;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// One read of the selected account's inbox. Each call is a new read; the view never repeats it by itself.
@@ -65,6 +79,8 @@ struct Opened {
     is_unfolded: bool,
     is_document_open: bool,
     is_copied: bool,
+    /// Whether the reason of a decision that cannot be sent again is open.
+    is_why_open: bool,
 }
 
 fn system_millis() -> i64 {
@@ -81,12 +97,20 @@ pub struct SignInGone;
 
 impl EventEmitter<SignInGone> for InboxView {}
 impl EventEmitter<crate::pair::AddThisApp> for InboxView {}
+impl EventEmitter<crate::pair::SigningLost> for InboxView {}
 
 pub struct InboxView {
     inbox: Inbox,
     /// The box of each request the person has opened, kept while the inbox is read again.
     decisions: Decisions,
     signing: Signing,
+    /// The orgs that `signing` signs for.
+    signs_for: SignsFor,
+    /// The node's list, read for the key of `signing`: a kept decision that another key signed goes again only to an org that lists
+    /// that key there. None before one is read.
+    listed: Option<Listing>,
+    /// Where the signed envelopes with no final answer are kept between runs.
+    kept_store: Arc<dyn KeptStore>,
     /// What is laid over the page, if anything.
     sheet: Option<Sheet>,
     /// Whether a confirmation comes before a decision is signed and sent, and where the person's choice is kept.
@@ -96,6 +120,8 @@ pub struct InboxView {
     is_skip_next_checked: bool,
     /// What is written in the open request's box; its text is the box's draft.
     note: Entity<InputState>,
+    /// The open box's words changed other than by typing, and the note does not show them yet.
+    is_note_stale: bool,
     words: Words,
     read: Read,
     task: Option<Task<()>>,
@@ -149,10 +175,14 @@ impl InboxView {
             inbox: Inbox::new(account),
             decisions: Decisions::default(),
             signing: Signing::Unavailable,
+            signs_for: SignsFor::default(),
+            listed: None,
             sheet: None,
             confirmation: Confirmation::Ask,
             preferences: Arc::new(preferences::InMemory::default()),
+            kept_store: Arc::new(NoKeptStore),
             is_skip_next_checked: false,
+            is_note_stale: false,
             note,
             words,
             read,
@@ -176,7 +206,11 @@ impl InboxView {
             Some(Detail::Request(detail)) => detail.decidable(),
             _ => None,
         };
-        if let Some(decidable) = decidable {
+        let is_sent = self
+            .inbox
+            .data()
+            .is_some_and(|data| self.decisions.is_ahead_of_log(key, data));
+        if let Some(decidable) = decidable.filter(|_| !is_sent) {
             self.decisions = self.decisions.opened(key, decidable);
             let text = self
                 .decisions
@@ -291,7 +325,24 @@ impl InboxView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let mut view = Self::new(account, read, words, window, cx);
+        let directory = preferences::app_directory_of_this_machine();
+        Self::signed_in_at(directory, account, read, words, window, cx)
+    }
+
+    /// The same, keeping the envelopes with no final answer below `directory`, the app's own.
+    fn signed_in_at(
+        directory: Option<PathBuf>,
+        account: AccountKey,
+        read: Read,
+        words: Words,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut view = Self::new(account.clone(), read, words, window, cx);
+        if let Some(directory) = directory {
+            let store = FileKeptStore::of(&directory.join("kept"), account.origin(), account.id());
+            view.use_kept_store(Arc::new(store));
+        }
         if let Some(file) = preferences::File::of_this_machine() {
             view.use_preferences(Arc::new(file));
         }
@@ -299,14 +350,41 @@ impl InboxView {
         view
     }
 
+    /// Keeps envelopes in `store` from now on, and begins with those it holds at the next read.
+    pub(crate) fn use_kept_store(&mut self, store: Arc<dyn KeptStore>) {
+        self.kept_store = store;
+    }
+
+    /// The signed decisions with no final answer, for the inbox that takes this one's place.
+    pub(crate) fn unresolved(&self) -> Decisions {
+        self.decisions.unresolved()
+    }
+
+    /// Begins with the kept decisions of the inbox before this one.
+    pub(crate) fn begin_with(&mut self, kept: Decisions) {
+        self.decisions = kept;
+    }
+
     /// Starts a read that supersedes any read under way. The answer is applied to the state as it is then.
     fn refresh(&mut self, cx: &mut Context<Self>) {
         let (inbox, refresh) = self.inbox.begin_refresh();
         self.inbox = inbox;
         let read = self.read.clone();
-        let answer = cx.background_executor().spawn(async move { read() });
+        let store = self.kept_store.clone();
+        let given_up = self.decisions.given_up().to_vec();
+        let now = (self.clock)();
+        let answer = cx.background_executor().spawn(async move {
+            let result = read();
+            let log = result
+                .as_ref()
+                .ok()
+                .and_then(|snapshot| snapshot.decisions().as_ref().ok());
+            let waiting = unsettled(store.as_ref(), log, now);
+            ended::forget_again(store.as_ref(), &waiting, &given_up);
+            (result, waiting)
+        });
         self.task = Some(cx.spawn(async move |this, cx| {
-            let result = answer.await;
+            let (result, waiting) = answer.await;
             this.update(cx, |this, cx| {
                 if result
                     .as_ref()
@@ -321,7 +399,8 @@ impl InboxView {
                     .inbox
                     .finish_refresh(&refresh, result, |change| titles::root_title(words, change));
                 if let Some(data) = this.inbox.data() {
-                    this.decisions = this.decisions.after_read(data);
+                    let decisions = this.decisions.restored(&waiting, data).after_read(data);
+                    this.take_decisions(decisions);
                 }
                 cx.notify();
             })
@@ -427,6 +506,7 @@ impl Render for InboxView {
         let shows_item = !is_wide && self.opened.is_shown && self.inbox.selected().is_some();
         self.settle_sheet(window);
         self.keep_focus(is_wide, shows_item, window);
+        self.show_box_words(window, cx);
         let page = div()
             .id("inbox")
             .key_context(KEY_CONTEXT)

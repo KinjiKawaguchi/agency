@@ -1,6 +1,10 @@
+mod awaited_tests;
+mod restarted_tests;
+mod signing_tests;
+
 use super::FrameView;
 use crate::inbox::{InboxView, Read, SignInGone};
-use crate::pair::{AddThisApp, Backend, PairView};
+use crate::pair::{AddThisApp, Backend, NewBackend, PairView};
 use crate::talk::{ConversationOpener, ConversationRead, TalkRead, TalkView, no_conversation};
 use desktop_client::{
     Error,
@@ -53,7 +57,7 @@ impl Backend for Still {
         screen.clone()
     }
 
-    fn into_signing(self: Box<Self>) -> Option<crate::pair::TalkSigners> {
+    fn into_signing(self: Box<Self>) -> Option<crate::pair::Signers> {
         None
     }
 
@@ -124,6 +128,18 @@ fn open_with_page(
     opener: ConversationOpener,
     has_page: bool,
 ) -> Harness<'_> {
+    let new_backend =
+        has_page.then(|| Box::new(|| Box::new(Still) as Box<dyn Backend>) as NewBackend);
+    open_with_backend(cx, result, opener, new_backend)
+}
+
+/// The same, with the page that asks with what `new_backend` makes, if there is one.
+fn open_with_backend(
+    cx: &mut TestAppContext,
+    result: impl Fn() -> Result<Option<ConversationList>, Error> + Send + Sync + 'static,
+    opener: ConversationOpener,
+    new_backend: Option<NewBackend>,
+) -> Harness<'_> {
     cx.update(gpui_component::init);
     let reads = Arc::new(AtomicUsize::new(0));
     let counted = reads.clone();
@@ -146,10 +162,10 @@ fn open_with_page(
             counted.fetch_add(1, Ordering::SeqCst);
         })
         .detach();
-        let add = has_page.then(|| {
+        let add = new_backend.map(|new_backend| {
             cx.new(|cx| {
                 PairView::new(
-                    Box::new(Still),
+                    new_backend,
                     PairingSystem::Windows,
                     Words::English,
                     window,
@@ -382,12 +398,16 @@ impl Harness<'_> {
     }
 
     fn ask_for_the_page_from_the_inbox(&mut self) {
-        self.inbox.update(self.visual, |_, cx| cx.emit(AddThisApp));
+        self.inbox.update(self.visual, |_, cx| {
+            cx.emit(AddThisApp { refused_by: None })
+        });
         self.visual.run_until_parked();
     }
 
     fn ask_for_the_page_from_talk(&mut self) {
-        self.talk.update(self.visual, |_, cx| cx.emit(AddThisApp));
+        self.talk.update(self.visual, |_, cx| {
+            cx.emit(AddThisApp { refused_by: None })
+        });
         self.visual.run_until_parked();
     }
 }

@@ -34,7 +34,7 @@ class AlwaysOnTest {
 
     private fun service(): AlwaysOnService = Robolectric.buildService(AlwaysOnService::class.java).create().get().also {
         it.every = { seconds, action -> periods += seconds; scheduled += action; AutoCloseable { closed++ } }
-        it.read = { reads++ }
+        it.read = { _, _ -> reads++; NoticeRunResult.Stopped }
     }
 
     private fun AlwaysOnService.begin() = onStartCommand(Intent(context, AlwaysOnService::class.java), 0, 1)
@@ -81,7 +81,7 @@ class AlwaysOnTest {
     @Test fun aReadThatThrowsDoesNotEndTheSchedule() {
         switchOn()
         val service = service()
-        service.read = { error("unreadable") }
+        service.read = { _, _ -> error("unreadable") }
         service.begin()
         scheduled.single()()
     }
@@ -98,7 +98,7 @@ class AlwaysOnTest {
         switchOn()
         val service = Robolectric.buildService(AlwaysOnService::class.java).create().get()
         val read = CountDownLatch(1)
-        service.read = { read.countDown() }
+        service.read = { _, _ -> read.countDown(); NoticeRunResult.Stopped }
         service.begin()
         assertTrue(read.await(5, TimeUnit.SECONDS))
         service.onDestroy()

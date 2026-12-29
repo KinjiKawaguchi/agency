@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { enrolBrowser, resetNode, screenshot, showFirstRequest } from './helpers'
+import { withStandInRecognition } from './standInRecognition'
 
 // The talk window on a real page: where it stands against the bar of the inbox's sign buttons and the page beside it, which a test without a layout cannot say. The screenshots are kept
 // with the screens' (e2e-screenshots) so that a reviewer sees the window's states.
@@ -32,6 +33,8 @@ async function start(page: Page, request: Parameters<typeof resetNode>[0], size:
   await enrolBrowser(page, request)
   await withLongThread(page)
   await keptAs(page, state)
+  // Two of these open the settings, whose first page asks the browser's speech recognition.
+  await withStandInRecognition(page)
   await page.setViewportSize(size)
   await page.goto(`/desk?theme=${theme}`)
 }
@@ -209,7 +212,7 @@ test('on a phone is a head above the bars when minimized, and opens as a sheet f
   await page.mouse.click(rowBox.x + 12, beside.y + beside.height / 2)
   await expect(page.locator('details:has(> summary:has-text("Read the document"))')).toHaveAttribute('open', '')
   await page.locator('.tw-sheet.is-minimized .tw-who').click()
-  const rail = await boxOf(page, '.rail')
+  const rail = await boxOf(page, '[data-slot="sidebar"]')
   // The sheet rises into place: it is measured once it is there.
   await expect.poll(async () => (await boxOf(page, '.tw-sheet')).y + (await boxOf(page, '.tw-sheet')).height).toBeCloseTo(rail.y, 0)
   expect((await boxOf(page, '.tw-sheet')).height).toBeCloseTo(PHONE.height * 0.76, 0)

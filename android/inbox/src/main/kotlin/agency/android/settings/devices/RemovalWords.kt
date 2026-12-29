@@ -55,7 +55,7 @@ fun queuedLines(count: QueuedCount, label: String, words: SettingsWords): List<S
 
 /** What may be done with a row of the list. */
 sealed interface RowAction {
-    /** The row has the button 「外す」. */
+    /** The row has the button 「登録を解除」. */
     data class Remove(val plan: RemovalPlan) : RowAction
     /** The row has no button, and says why. */
     data class Said(val note: String?) : RowAction

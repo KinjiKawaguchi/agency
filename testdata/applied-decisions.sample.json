@@ -3,6 +3,7 @@
     {
       "id": "00112233445566778899aabbccddeeff",
       "appliedAt": "2026-11-24T12:00:05Z",
+      "askedAt": "2026-11-24T11:40:00Z",
       "kind": "answer",
       "target": "r-1",
       "member": "alice",

@@ -9,13 +9,14 @@ use crate::label_look::{self, quoted};
 use crate::node::Node;
 use crate::orgs::amend;
 use crate::units::{
-    check_agent_label, check_agent_unit, check_head, check_unit_links, headed_by, is_party,
+    check_agent_label, check_head, check_unit_exists, check_unit_links, headed_by, is_party,
     label_of_a_person, not_found, placed, require_units,
 };
 use crate::views::runtime_view;
 use agency_proto::org::{label_ok_to_write, printable, SignedOrg};
 use agency_proto::org_units::{lift, Agent, OrgUnit};
 use agency_proto::runtime::is_reserved_name;
+use agency_proto::seat::Seat;
 use agency_proto::view::{PersonKind, PersonRole, PersonStatus, TeamView};
 use agency_proto::{Id, OrgDefinition};
 use serde::{Deserialize, Deserializer};
@@ -57,6 +58,18 @@ pub struct AgentEntry {
     pub unit: Option<Option<Id>>,
 }
 
+/// A seat to add, or to change when the org has one of this id. A new seat needs its label. What to ask it about and
+/// who answers for it are `seat-set`'s, and a change here leaves them.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SeatEntry {
+    pub id: Id,
+    #[serde(default)]
+    pub label: Option<String>,
+    #[serde(default, deserialize_with = "set_or_clear")]
+    pub unit: Option<Option<Id>>,
+}
+
 /// What to take out, after everything else is applied: so a file can move a head off an agent and remove the
 /// agent, or empty a unit and remove it, in one version.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -68,7 +81,7 @@ pub struct Removal {
     pub agents: Vec<Id>,
 }
 
-/// The changes of one version: units and agents to add or change, the org's head, and what to remove.
+/// The changes of one version: units, seats and agents to add or change, the org's head, and what to remove.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Reorganization {
@@ -76,6 +89,8 @@ pub struct Reorganization {
     pub units: Vec<UnitEntry>,
     #[serde(default)]
     pub agents: Vec<AgentEntry>,
+    #[serde(default)]
+    pub seats: Vec<SeatEntry>,
     #[serde(default, deserialize_with = "set_or_clear")]
     pub head: Option<Option<Id>>,
     #[serde(default)]
@@ -130,6 +145,35 @@ fn apply_units(body: &mut OrgDefinition, entries: &[UnitEntry]) -> Result<()> {
     Ok(())
 }
 
+fn apply_seats(body: &mut OrgDefinition, entries: &[SeatEntry]) -> Result<()> {
+    for entry in entries {
+        match body.seats.iter().position(|one| one.id == entry.id) {
+            Some(at) => {
+                let mut seat = body.seats[at].clone();
+                seat.label = entry.label.clone().unwrap_or(seat.label);
+                if let Some(unit) = &entry.unit {
+                    seat = body.seat_in(seat, unit.clone());
+                }
+                body.seats[at] = seat;
+            }
+            None => {
+                if is_party(body, &entry.id) {
+                    return Err(Error::new(
+                        ErrorKind::Conflict,
+                        "it is the id of a member, seat, external party or agent already",
+                    ))
+                    .map_err(about("seat", &entry.id));
+                }
+                let label = needs_label(entry.label.as_ref()).map_err(about("seat", &entry.id))?;
+                let seat = Seat::new(entry.id.clone(), label);
+                let seat = body.seat_in(seat, entry.unit.clone().flatten());
+                body.seats.push(seat);
+            }
+        }
+    }
+    Ok(())
+}
+
 fn apply_agents(body: &mut OrgDefinition, entries: &[AgentEntry]) -> Result<()> {
     let mut agents = body.agents().to_vec();
     for entry in entries {
@@ -161,7 +205,7 @@ fn apply_agents(body: &mut OrgDefinition, entries: &[AgentEntry]) -> Result<()> 
 }
 
 /// Every link of what the changes touched: a parent that is a unit, a head that is a person or an agent, an
-/// agent in a unit.
+/// agent or a seat in a unit.
 fn check_links(body: &OrgDefinition, change: &Reorganization) -> Result<()> {
     for entry in &change.units {
         let unit = body
@@ -179,7 +223,15 @@ fn check_links(body: &OrgDefinition, change: &Reorganization) -> Result<()> {
             .iter()
             .find(|one| one.id == entry.id)
             .and_then(|one| one.unit.clone());
-        check_agent_unit(body, &unit).map_err(about("agent", &entry.id))?;
+        check_unit_exists(body, &unit).map_err(about("agent", &entry.id))?;
+    }
+    for entry in &change.seats {
+        let unit = body
+            .seats
+            .iter()
+            .find(|one| one.id == entry.id)
+            .and_then(|one| body.seat_unit(one));
+        check_unit_exists(body, &unit).map_err(about("seat", &entry.id))?;
     }
     if let Some(Some(head)) = &change.head {
         check_head(body, head).map_err(about("the org's head", head))?;
@@ -225,7 +277,9 @@ pub fn apply(body: &mut OrgDefinition, change: &Reorganization) -> Result<()> {
     require_units(body)?;
     twice("unit", change.units.iter().map(|one| one.id.clone()))?;
     twice("agent", change.agents.iter().map(|one| one.id.clone()))?;
+    twice("seat", change.seats.iter().map(|one| one.id.clone()))?;
     apply_units(body, &change.units)?;
+    apply_seats(body, &change.seats)?;
     apply_agents(body, &change.agents)?;
     if let Some(head) = &change.head {
         *body = body.clone().with_head(head.clone());

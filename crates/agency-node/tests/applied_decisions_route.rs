@@ -29,6 +29,7 @@ fn prioritize(running: &Running, key: &AccountKey, byte: u8) -> Signed<Envelope>
         payload: Payload {
             text: String::new(),
             choice: Some("high".into()),
+            seen: None,
         },
         account: running.node.account(),
         at: running.node.now_text(),
@@ -93,6 +94,22 @@ async fn the_owner_reads_what_the_command_prints_for_the_same_team() {
         answer.get("more").is_none(),
         "more is left out when there is none"
     );
+}
+
+#[tokio::test]
+async fn a_line_says_when_the_request_it_answered_was_asked_and_a_priority_says_nothing() {
+    let (alice, _) = with_guest().await;
+    let key = device(&alice).await;
+    // When the memory runtime says each of its requests was raised.
+    let raised = "2026-01-01T00:00:00Z".to_owned();
+    accept(&alice, signed_answer(&alice, &key, "r-1", "a")).await;
+    accept(&alice, prioritize(&alice, &key, 201)).await;
+
+    let (status, answer) = read(&alice, OWNER, "").await;
+
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["entries"][0]["askedAt"], Value::String(raised));
+    assert!(answer["entries"][1].get("askedAt").is_none(), "{answer}");
 }
 
 #[tokio::test]

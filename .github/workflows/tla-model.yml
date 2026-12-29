@@ -8,10 +8,10 @@ on:
   workflow_call:
     inputs:
       # The shards to run, as a JSON array of the names of scripts/ci/check_tla.py (agency#3713). pr.yml calls this workflow twice, the rule model's two legs and the
-      # others, each when what a change reaches is picked; main.yml runs them all.
+      # others with the answer order, each when what a change reaches is picked; main.yml runs them all.
       shards:
         type: string
-        default: '["rule-breakings", "rule-breakings-node", "others"]'
+        default: '["rule-breakings", "rule-breakings-node", "answer-order", "others"]'
 
 permissions:
   contents: read
@@ -23,8 +23,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # One job for each shard of scripts/ci/check_tla.py (agency#2400): the two large configurations of the rule model each run on a runner of their own, and the others together. All of them
-  # on one 4-CPU runner took 10 to 20 minutes, since their runs of TLC shared the four CPUs, and the two large ones 11 minutes each. pr-result counts the
+  # One job for each shard of scripts/ci/check_tla.py (agency#2400): the two large configurations of the rule model and the model of the answer order each run on a runner of their
+  # own, and the others together. All of them on one 4-CPU runner took 10 to 20 minutes, since their runs of TLC shared the four CPUs, and the two large ones 11 minutes each. pr-result counts the
   # called workflow as a whole, so a failed shard fails it. The names here are pinned to the script's by scripts/test/test_check_tla.py, which also keeps the shards equal to the configurations.
   held-owner-change:
     strategy:

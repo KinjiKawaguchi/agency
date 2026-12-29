@@ -18,3 +18,14 @@ public enum NodeError: Error, Equatable, Sendable {
         status == 408 || status == 425 || status == 429 || (500...599).contains(status)
     }
 }
+
+/// A refusal whose words the app chooses by its code (`docs/protocol.md`, "Refusals"), thrown by the writes that ask for it.
+public struct CodedRefusal: Error, Equatable, Sendable {
+    public let status: Int
+    public let code: String
+
+    public init(status: Int, code: String) {
+        self.status = status
+        self.code = code
+    }
+}

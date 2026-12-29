@@ -1,0 +1,52 @@
+/* The list of agents in its groups: rows with round corners and no rule between them. The open one stands on the soft accent. */
+.talk-list { list-style: none; margin: 0; padding: 0; }
+.talk-group h2 { display: flex; align-items: center; gap: var(--space-8); margin: var(--space-16) var(--space-12) var(--space-4); font-size: var(--text-support); font-weight: var(--weight-heading); line-height: var(--leading-row); }
+.talk-group:first-child h2 { margin-top: var(--space-8); }
+.talk-group .icon { width: 18px; height: 18px; color: var(--ink-2); }
+.talk-link { box-sizing: border-box; display: flex; align-items: center; gap: var(--space-12); min-height: var(--height-large); padding: var(--space-8) var(--space-12); border-radius: var(--radius-panel); color: inherit; text-decoration: none; transition: background-color var(--time-touch); }
+.talk-link:hover, .talk-link:focus-visible { background: color-mix(in oklch, var(--hover) 60%, transparent); }
+.talk-link:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+/* The ring round the mark of a state is the ground of the row, which on the open one is the soft accent over the page. */
+.talk-link[aria-current='page'] { --participant-ground: color-mix(in oklch, var(--ink) 7%, var(--bg)); background: var(--accent-soft); }
+
+/* What a row says: the name, where the agent is, and what was last written. */
+.talk-words { display: flex; flex: 1; flex-direction: column; min-width: 0; font-size: var(--text-note); line-height: var(--leading-row); }
+.talk-name { font-size: var(--text-body); font-weight: var(--weight-strong); }
+/* One line, whether it names the team or the whole way to it: the way takes the place of the team's name when the org's chart comes, and nothing below may move. */
+.talk-team { min-width: 0; overflow: hidden; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }
+.talk-last { color: var(--ink-3); }
+.talk-awaiting { font-weight: var(--weight-strong); }
+.talk-hit { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--text-support); overflow-wrap: anywhere; }
+.talk-unread, .talk-counts li:has(.talk-dot) { position: relative; }
+.talk-unread { display: inline-flex; flex: none; align-items: center; gap: var(--space-4); font-variant-numeric: tabular-nums; color: var(--ink); }
+.talk-dot { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--seal); left: 14px; top: 13px; }
+
+/* The bar of the head stays at the top of the list where the list scrolls by itself. */
+@media (min-width: 720px) {
+  .talk-bar { position: sticky; top: 0; z-index: 2; padding-bottom: var(--space-8); background: var(--bg); }
+}
+
+/* The teams that could not be read. */
+.talk-rule.talk-missing { display: flex; flex-direction: column; gap: var(--space-2); margin: 0 var(--space-12) var(--space-16); padding: var(--space-2) 0 var(--space-2) var(--space-12); border-left: 3px solid var(--border-strong); font-size: var(--text-support); }
+.talk-missing p, .talk-missing ul { margin: 0; }
+.talk-no-match { margin: var(--space-8) var(--space-12); }
+
+/* The head of the list of agents: icon buttons to search and to choose teams, what is counted as an icon and a number, the chosen teams as chips that come off. */
+.talk-bar { display: flex; flex-direction: column; gap: var(--space-8); padding-right: var(--space-12); padding-left: var(--space-12); }
+/* The icon of the first button, not its touch target, is in line with the headings. */
+.talk-tools { display: flex; align-items: center; gap: var(--space-4); margin-left: calc(-1 * var(--space-4)); }
+.talk-tools .icon-button.is-on { color: var(--ink); background: var(--hover); }
+.talk-counts { display: flex; align-items: center; gap: var(--space-16); margin: 0 0 0 auto; padding: 0; list-style: none; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.talk-counts li { display: inline-flex; align-items: center; gap: var(--space-4); }
+.talk-seek { display: grid; align-items: center; }
+.talk-seek > * { grid-area: 1 / 1; }
+.talk-seek .icon { z-index: 1; width: 18px; height: 18px; margin-left: var(--space-12); color: var(--ink-3); pointer-events: none; }
+.talk-seek .talk-search { min-height: var(--height-large); padding-left: calc(var(--space-12) + 18px + var(--space-8)); }
+.talk-choices, .talk-applied { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.talk-choice, .talk-chip { display: inline-flex; align-items: center; gap: var(--space-4); min-height: var(--height-normal); padding: 0 var(--space-12); border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--raised); color: var(--ink); font: inherit; font-size: var(--text-body); }
+.talk-choice[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.talk-chip { border-color: transparent; background: var(--accent-soft); padding-right: var(--space-8); }
+.talk-chip .icon { width: 16px; height: 16px; }
+.talk-search-line { min-height: var(--height-small); margin: var(--space-4) var(--space-12) var(--space-8); }
+.talk-searching, .talk-search-failed { margin: 0; }
+.talk-search-failed { color: var(--hold); }

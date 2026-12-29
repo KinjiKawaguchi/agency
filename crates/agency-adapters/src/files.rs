@@ -141,6 +141,7 @@ mod outcomes;
 mod pending_roots;
 mod push;
 mod replicas;
+mod timelines;
 
 #[cfg(test)]
 mod versions_try_tests {

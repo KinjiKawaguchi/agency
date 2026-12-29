@@ -4,6 +4,7 @@ import agency.android.client.organization.changes.OrgChangeWrite
 import android.content.res.Configuration
 import agency.android.client.node.Failure
 import agency.android.client.organization.*
+import agency.android.client.organization.kpis.*
 import agency.android.client.organization.outcomes.*
 import agency.android.client.reading.Reading
 import agency.android.client.organization.targets.*
@@ -59,12 +60,13 @@ private object NoTargetChanges : UnitTargetChanges {
 }
 
 /** The owner's tab as the node answered it: every KPI of the definition, and the changes that wait for the root key. */
-@Composable private fun ShowOwnerGoal(unit: String, held: List<HeldTargetChange> = emptyList(), sheet: SheetMode? = null, chart: OrganizationChart = goalChart) {
+@Composable private fun ShowOwnerGoal(unit: String, held: List<HeldTargetChange> = emptyList(), sheet: SheetMode? = null, chart: OrganizationChart = goalChart,
+    kpiAdds: KpiAddControls? = null) {
     val scope = rememberCoroutineScope()
     val controls = remember { TargetControls(TargetChangesRead.Ready(chart.kpis, held), null, TargetActions(NoTargetChanges, "acme", unit, scope, EmptyCoroutineContext) { _, _ -> }) }
     InboxTheme {
         UnitPageFrame(chart, unit, true, {}, selectedTab = "goal", tabs = listOf("state", "tasks", "budget", "goal")) {
-            UnitGoalPanel(chart, unit, targets = controls, openedSheet = sheet)
+            UnitGoalPanel(chart, unit, targets = controls, openedSheet = sheet, kpiAdds = kpiAdds)
         }
     }
 }
@@ -155,6 +157,30 @@ annotation class DurationPreviews
 @PreviewTest @DurationPreviews @Composable fun DurationEntryTyped() = ShowDurationEntry("1h 30m", null)
 @PreviewTest @DurationPreviews @Composable fun DurationEntryRefused() = ShowDurationEntry("5400", EntryOutcome.Problem(NumberProblem.VALUE))
 
-// An org with no KPI yet, as the owner's read of the definition says it: what a KPI and a target are.
+private object NoKpiAdds : OrgKpiAdds {
+    override fun held(org: String) = HeldKpisRead.Denied
+    override fun add(org: String, kpi: NewKpi) = OrgChangeWrite.NotKnown
+}
+
+/** The owner's offer of a new KPI as the node answered it, with what waits for the root key. */
+@Composable private fun kpiAddsOf(vararg held: HeldKpi): KpiAddControls {
+    val scope = rememberCoroutineScope()
+    return remember { KpiAddControls(held.toList(), null, KpiAddActions(NoKpiAdds, "acme", scope, EmptyCoroutineContext) { _, _ -> }) }
+}
+
+private val untargetedChart = goalChart.copy(kpis = emptyList(), units = goalChart.units.map { it.copy(targets = emptyList()) })
+
+// An org with no KPI yet, as the owner's read of the definition says it: what a KPI and a target are, and the way to add the first one.
 @PreviewTest @PhonePreviews @Composable fun UnitGoalNoKpi() =
-    ShowOwnerGoal("product", chart = goalChart.copy(kpis = emptyList(), units = goalChart.units.map { it.copy(targets = emptyList()) }))
+    ShowOwnerGoal("product", chart = untargetedChart, kpiAdds = kpiAddsOf())
+
+// The sheet for a new KPI, under one that already waits for the root key.
+@PreviewTest @PhonePreviews @Composable fun UnitGoalKpiSheet() {
+    val controls = kpiAddsOf(HeldKpi("h1", "登録者数"))
+    val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
+    InboxTheme {
+        UnitPageFrame(untargetedChart, "product", true, {}, selectedTab = "goal", tabs = listOf("state", "tasks", "budget", "goal")) {
+            AddKpi(controls, words, isOpen = true)
+        }
+    }
+}

@@ -52,6 +52,10 @@ public struct InboxSelection: Equatable, Sendable {
     /// Whether the open request has been among the inbox's items. A request a tapped notification names is not, until the read that has it answers: the desk reads
     /// a team at a time, and what it shows before then is what it last read.
     private var hasBeenListed: Bool
+    /// Whether what is open was named from outside, by a notification or a link, and not picked in the inbox.
+    private var isNamed = false
+    /// The request a notification or a link named that the inbox let go of because it does not hold it: the inbox says why it did not open.
+    public private(set) var missingID: String?
 
     public init(itemID: String? = nil) {
         self.itemID = itemID
@@ -62,6 +66,20 @@ public struct InboxSelection: Equatable, Sendable {
     public mutating func select(_ id: String?, among items: [DeskItem]) {
         itemID = id
         hasBeenListed = id.map { id in items.contains { $0.id == id } } ?? false
+        isNamed = false
+        missingID = nil
+    }
+
+    /// Opens the request a notification or a link names.
+    public mutating func name(_ id: String, among items: [DeskItem]) {
+        select(id, among: items)
+        isNamed = true
+    }
+
+    /// The sentence for the named request the inbox does not hold, none when there is no such request. `isUnread` is whether a team, or the whole inbox, could not
+    /// be read, so that the request may be in what is not read.
+    public func missingWords(isUnread: Bool) -> String? {
+        missingID == nil ? nil : isUnread ? Ja.Inbox.missingUnread : Ja.Inbox.missing
     }
 
     /// Whether a request is open that is not among `items`: only a read of the desk can say whether it is the owner's.
@@ -81,6 +99,9 @@ public struct InboxSelection: Equatable, Sendable {
     /// says nothing and the open request stays.
     public mutating func follow(stack: [String], in layout: InboxLayout) {
         guard !layout.isSplit else { return }
+        // Another request on the stack is one the person picked; an empty stack that follows the letting go of a named request says nothing of it.
+        if stack.last != itemID { isNamed = false }
+        if stack.last != nil, stack.last != itemID { missingID = nil }
         itemID = stack.last
         // What the stack holds is a request the person tapped on a card: it is in the list.
         hasBeenListed = itemID != nil
@@ -95,11 +116,14 @@ public struct InboxSelection: Equatable, Sendable {
     /// Keeps what is open while it is still in the inbox, and lets go of it when it is not (decided, or no longer the owner's). A request that has not been in the inbox yet
     /// is let go of only when the read has ended without it (`isReadEnded`): while the desk is still reading, the team that has it may not have answered.
     public mutating func keep(among items: [DeskItem], isReadEnded: Bool) {
+        if let missingID, items.contains(where: { $0.id == missingID }) { self.missingID = nil }
         // A recent decision is read from the node's log, not from the inbox's items: a read of the desk does not close it.
         guard let itemID, !DecidedKey.isKey(itemID) else { return }
         if items.contains(where: { $0.id == itemID }) {
             hasBeenListed = true
         } else if hasBeenListed || isReadEnded {
+            if isNamed { missingID = itemID }
+            isNamed = false
             self.itemID = nil
             hasBeenListed = false
         }

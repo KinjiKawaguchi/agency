@@ -2,11 +2,14 @@ package agency.android.inbox
 
 import agency.android.client.held.HeldFields
 import agency.android.client.held.HeldNames
+import agency.android.client.held.HeldNewKpi
 import agency.android.client.held.HeldTarget
 import agency.android.client.held.APPROVABLE_KINDS
 import agency.android.client.held.approvalSentence
 import agency.android.client.held.canApprove
 import agency.android.client.held.describeHeldChange
+import agency.android.client.inbox.RootChange
+import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -30,10 +33,31 @@ class HeldChangeWordsTest {
     )
     private fun said(change: HeldFields, names: HeldNames? = HeldNames.NONE) = describeHeldChange(change, names, ja)
 
+    @Test fun aNewKpiIsNamedWithItsUnitAndWhichWayIsBetterNeverInTheNodesEnglish() {
+        fun added(kpi: HeldNewKpi?) = said(change("addKpi").copy(newKpi = kpi))
+        val count = HeldNewKpi("登録者数", "count", goodWhen = "higher")
+        assertEquals("組織の KPI「登録者数」を足す（単位: 件、高いほどよい）", added(count))
+        assertEquals("組織の KPI「登録者数」を足す（単位: %、低いほどよい）", added(count.copy(unit = "percent", goodWhen = "lower")))
+        assertEquals("組織の KPI「登録者数」を足す（単位: 倍、高いほどよい）", added(count.copy(unit = "ratio")))
+        assertEquals("組織の KPI「登録者数」を足す（単位: 秒、高いほどよい）", added(count.copy(unit = "seconds")))
+        assertEquals("組織の KPI「登録者数」を足す（単位: ドル、高いほどよい）", added(count.copy(unit = "money", currency = "USD")))
+        assertEquals("組織の KPI「登録者数」を足す（単位: JPY、高いほどよい）", added(count.copy(unit = "money", currency = "JPY")))
+        val unread = listOf(null, count.copy(unit = null), count.copy(unit = "usd"), count.copy(unit = "money"), count.copy(goodWhen = null), count.copy(goodWhen = "sideways"))
+        for (kpi in unread) assertEquals("$kpi", "the node's english", added(kpi))
+    }
+
+    @Test fun theNodesAnswerIsReadIntoTheNewKpi() {
+        fun read(newKpi: String) = Json.decodeFromString<RootChange>(
+            """{"id":"h","org":"acme","kind":"addKpi","what":"the node's english","receivedAt":"2026-12-23T00:00:00Z","newKpi":$newKpi}""").fields.newKpi
+        assertEquals(HeldNewKpi("登録者数", "count", goodWhen = "higher"), read("""{"id":"kpi-1","label":"登録者数","kind":"product","unit":"count","goodWhen":"higher"}"""))
+        assertEquals(HeldNewKpi("Revenue", "money", "USD"), read("""{"label":"Revenue","unit":"money","currency":"USD","goodWhen":7}"""))
+        for (other in listOf("null", "\"signups\"", "{}", """{"label":""}""")) assertNull(other, read(other))
+    }
+
     @Test fun theFourSentencesAreAsTheyWere() {
         assertEquals("組織のメンバー Carol（carol）の追加", said(change("addMember", "member" to "carol", "label" to "Carol")))
-        assertEquals("bob のブラウザやアプリ「iPhone」の追加", said(change("addDevice", "member" to "bob", "label" to "iPhone")))
-        assertEquals("bob のブラウザやアプリ d1 の取り外し", said(change("removeDevice", "member" to "bob", "device" to "d1")))
+        assertEquals("bob のブラウザやアプリ「iPhone」の登録", said(change("addDevice", "member" to "bob", "label" to "iPhone")))
+        assertEquals("bob のブラウザやアプリ d1 の登録解除", said(change("removeDevice", "member" to "bob", "device" to "d1")))
         assertEquals("bob のブラウザやアプリ d1 の名前を「Work」に変える", said(change("renameDevice", "member" to "bob", "device" to "d1", "label" to "Work")))
     }
 
@@ -135,14 +159,14 @@ class HeldChangeWordsTest {
 
     @Test fun aKeyThatTheApprovalBindsIsSaidWithItsPairingCodeAndWhereItIsKeptEachOnALineOfItsOwn() {
         val device = change("addDevice", "member" to "bob", "label" to "Phone", "key" to "KEY", "keyCode" to "7F3A-91C2-5E0D", "keyCustody" to "hardware")
-        val said = "bob のブラウザやアプリ「Phone」の追加\n照合コード: 7F3A-91C2-5E0D"
+        val said = "bob のブラウザやアプリ「Phone」の登録\n照合コード: 7F3A-91C2-5E0D"
         assertEquals("$said\n鍵の保管場所: ハードウェア", approvalSentence(device, HeldNames.NONE, ja))
         assertEquals("Add device Phone for bob\nPairing code: 7F3A-91C2-5E0D\nWhere its key is kept: hardware", approvalSentence(device, HeldNames.NONE, en))
         assertEquals("$said\n鍵の保管場所: ブラウザのプロファイル", approvalSentence(device.copy(keyCustody = "browser"), HeldNames.NONE, ja))
         assertEquals("$said\n鍵の保管場所: ファイル", approvalSentence(device.copy(keyCustody = "file"), HeldNames.NONE, ja))
         assertEquals("a device that says nothing has no custody line", said, approvalSentence(device.copy(keyCustody = null), HeldNames.NONE, ja))
         assertNull("a custody the app has no name for is not approved", approvalSentence(device.copy(keyCustody = "vault"), HeldNames.NONE, ja))
-        assertEquals("the owner's list of changes carries neither line", "bob のブラウザやアプリ「Phone」の追加", describeHeldChange(device, HeldNames.NONE, ja))
+        assertEquals("the owner's list of changes carries neither line", "bob のブラウザやアプリ「Phone」の登録", describeHeldChange(device, HeldNames.NONE, ja))
     }
 
     @Test fun aChangeThatPutsAKeyInTheOrgIsNotApprovedWithoutACodeForThatKey() {
@@ -153,7 +177,7 @@ class HeldChangeWordsTest {
         assertNull("claiming a seat is a key too", approvalSentence(change("claimSeat", "member" to "seat-1", "label" to "Phone"), HeldNames.NONE, ja))
         val claim = change("claimSeat", "member" to "seat-1", "label" to "Phone", "key" to "KEY", "keyCode" to "7F3A-91C2-5E0D")
         assertEquals("まだ参加していない人 seat-1 を、組織のメンバーにする（ブラウザやアプリ「Phone」で参加）\n照合コード: 7F3A-91C2-5E0D", approvalSentence(claim, HeldNames.NONE, ja))
-        assertEquals("a change with no key says no code", "bob のブラウザやアプリ dev-1 の取り外し", approvalSentence(change("removeDevice", "member" to "bob", "device" to "dev-1"), HeldNames.NONE, ja))
+        assertEquals("a change with no key says no code", "bob のブラウザやアプリ dev-1 の登録解除", approvalSentence(change("removeDevice", "member" to "bob", "device" to "dev-1"), HeldNames.NONE, ja))
     }
 
     @Test fun theButtonIsOfferedByTheKindAndTheSentenceAloneAndTheKeyIsRequiredWhereItIsShown() {

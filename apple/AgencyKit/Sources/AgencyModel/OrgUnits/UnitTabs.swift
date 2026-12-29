@@ -1,6 +1,6 @@
 import Foundation
 
-/// The tabs of a unit's page, in the order they are drawn (`web/src/units/unitTabs.ts`).
+/// The tabs of a unit's page, in the order they are drawn (`web/src/pages/org-chart/model/unitTabs.ts`).
 public enum UnitTab: CaseIterable, Hashable, Sendable {
     case state, tasks, budget, goal, results
 

@@ -50,6 +50,26 @@ describe('reading the org chart the node answers', () => {
     expect('viewer' in readOrgChart(answer)).toBe(false)
   })
 
+  it('reads the seats each in its place, and none given as not known, which is not the same as none', () => {
+    const chart = readOrgChart(sample)
+    expect(chart.seats?.map((seat) => [seat.id, seat.unit])).toEqual([['frank', 'app'], ['grace', undefined]])
+    const older = copy()
+    delete older.seats
+    expect('seats' in readOrgChart(older), 'not known is never an empty list').toBe(false)
+    const none = copy()
+    none.seats = []
+    expect(readOrgChart(none).seats).toEqual([])
+  })
+
+  it('refuses a seat that is in no unit of the chart, or has an id that is taken', () => {
+    const seats = (...given: Raw[]): Raw => ({ ...copy(), seats: given })
+    const seat = (id: string, unit?: string): Raw => ({ id, label: id, ...(unit === undefined ? {} : { unit }) })
+    expect(() => readOrgChart(seats(seat('new-one', 'nowhere')))).toThrow('The node’s answer has a bad seat unit')
+    expect(() => readOrgChart(seats(seat('alice')))).toThrow('The node’s answer has a bad seat id')
+    expect(() => readOrgChart(seats(seat('new-one'), seat('new-one', 'app')))).toThrow('The node’s answer has a bad seat twice')
+    expect(() => readOrgChart({ ...copy(), seats: 'none' })).toThrow('The node’s answer has a bad seats')
+  })
+
   it('refuses an answer it cannot draw, whole: a half-drawn chart would say what the org does not', () => {
     const refuse = (change: (chart: ReturnType<typeof copy>) => void, what: string): void => {
       const chart = copy()

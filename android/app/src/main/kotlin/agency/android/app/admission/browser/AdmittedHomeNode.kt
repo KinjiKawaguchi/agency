@@ -23,6 +23,8 @@ import agency.android.client.organization.Organizations
 import agency.android.app.admission.credentials.*
 import agency.android.app.enrollment.AccountChanged
 import agency.android.app.admission.HeldApprovalsHomeNode
+import agency.android.app.admission.SeatClaimsHomeNode
+import agency.android.client.organization.claims.*
 import agency.android.client.held.HeldApprovalResult
 import agency.android.client.held.HeldTermsResult
 import agency.android.client.node.*
@@ -32,7 +34,7 @@ import agency.android.client.pairing.PairingIdentity
 internal class AdmittedHomeNode(
     val lease: CredentialLease, private val lifecycle: CredentialLifecycle,
     private var account: String?,
-) : HomeNode, ConversationHomeNode, OrganizationHomeNode, NodeFactsHomeNode, PageLibrariesHomeNode, PluginsHomeNode, DestinationsHomeNode, MetricsHomeNode, DeviceChangesHomeNode, DecisionLogHomeNode, HeldApprovalsHomeNode {
+) : HomeNode, ConversationHomeNode, OrganizationHomeNode, NodeFactsHomeNode, PageLibrariesHomeNode, PluginsHomeNode, DestinationsHomeNode, MetricsHomeNode, DeviceChangesHomeNode, DecisionLogHomeNode, HeldApprovalsHomeNode, SeatClaimsHomeNode {
     private val readSession = MutableStateFlow<Any>(Any())
     override val organizationSession: StateFlow<Any> = readSession.asStateFlow()
     private val lock = Any()
@@ -145,6 +147,26 @@ internal class AdmittedHomeNode(
     override fun switchPlugin(plugin: String, on: Boolean): PluginSwitch = admittedWrite(
         send = { node -> (node as? PluginsHomeNode ?: throw NodeFailure(Failure.UPDATE_NODE)).switchPlugin(plugin, on) },
         isSignInEnd = { it is PluginSwitch.Failed && it.reason == Failure.NOT_ADMITTED }, failed = PluginSwitch::Failed, notKnown = PluginSwitch.NotKnown,
+    )
+
+    /** The claim calls belong to the admission they are made under: a list that comes after it changed is no list, and a write is sent like a switch. */
+    override val seatClaims: SeatClaims = object : SeatClaims {
+        override fun waiting(): ClaimsRead = try {
+            call { node -> organizationCall(node) { claimsOf(node).waiting() } }
+        } catch (failure: NodeFailure) { ClaimsRead.Failed(failure.reason) }
+
+        override fun makeLink(org: String, seat: String, email: String) = claimWrite { it.makeLink(org, seat, email) }
+
+        override fun confirm(claim: String, pairingCode: String) = claimWrite { it.confirm(claim, pairingCode) }
+
+        override fun reject(claim: String) = claimWrite { it.reject(claim) }
+    }
+
+    private fun claimsOf(node: HomeNode): SeatClaims = (node as? SeatClaimsHomeNode ?: throw NodeFailure(Failure.UPDATE_NODE)).seatClaims
+
+    private fun <T> claimWrite(send: (SeatClaims) -> ClaimWrite<T>): ClaimWrite<T> = admittedWrite(
+        send = { node -> send(claimsOf(node)) },
+        isSignInEnd = { it is ClaimWrite.Failed && it.reason == Failure.NOT_ADMITTED }, failed = { ClaimWrite.Failed(it) }, notKnown = ClaimWrite.NotKnown,
     )
 
     /** A signed device change is the same: the admission it was sent under, nothing sent twice, one that may have gone out is not known, a sign-in end ends the admission. */

@@ -27,11 +27,9 @@ export const desk: Messages['desk'] = {
   tray: {
     title: '送信中の決定',
     titleMessages: '送信中のメッセージ',
-    titleBoth: '送信中の決定とメッセージ',
     sending: '送信中…',
     retrying: (retry: string | null) => `まだ送れていません。${retry === null ? 'まもなく再送します。' : `次の再送は ${retry} です。`}`,
     sendAgain: '再送信',
-    sendAgainFor: (title: string) => `再送信: ${title}`,
     discard: '破棄',
     unreachable: '送れませんでした。ホームノードに届きません。',
     discardFor: (title: string) => `破棄: ${title}`,
@@ -62,7 +60,7 @@ export const desk: Messages['desk'] = {
     // タスクを作る決定: 依頼への回答ではないので、記録には頼んだ内容を書く。
     newTicket: '新しいタスク。',
     newTicketWith: (priority) => `新しいタスク、優先度「${priority}」。`,
-    unavailable: (reason) => `最近の決定を読み込めませんでした: ${reason}`,
+    unavailable: (reason) => `対応済みのリクエストを読み込めませんでした: ${reason}`,
   },
   paper: {
     noteLabelOpen: '答え',
@@ -71,11 +69,11 @@ export const desk: Messages['desk'] = {
     sendFailed: '送れませんでした。',
     refused: (reason) => `チームのノードが決定を受け付けませんでした: ${reason}`,
     cannotSign: {
-      prompt: '決めたりコメントしたりするには、このブラウザを追加してください。書いた内容は残してあります。',
-      promptIn: (org) => `このブラウザは、${org} に追加されていないか、${org} から外されています。${org} に追加すると、決めたりコメントしたりできます。書いた内容は残してあります。`,
-      asked: (org) => `このブラウザの ${org} への追加は、承認を待っています。${org} に入っている、署名に使う別のブラウザかアプリで承認すると、決めたりコメントしたりできます。書いた内容は残してあります。`,
+      prompt: '決めたりコメントしたりするには、このブラウザを登録してください。書いた内容は残してあります。',
+      promptIn: (org) => `このブラウザは、${org} に登録されていないか、${org} で登録を解除されています。${org} に登録すると、決めたりコメントしたりできます。書いた内容は残してあります。`,
+      asked: (org) => `このブラウザの ${org} への登録は、承認を待っています。${org} に入っている、署名に使う別のブラウザかアプリで承認すると、決めたりコメントしたりできます。書いた内容は残してあります。`,
       askedHow: '承認のしかた',
-      add: 'このブラウザを追加',
+      add: 'このブラウザを登録',
       unsupported: 'このブラウザでは、決定に署名する鍵を作れません。最新の Chrome、Safari、Firefox で、HTTPS で開いてください。書いた内容は残してあります。',
     },
   },

@@ -2,10 +2,23 @@
 //! key that never replaces one, and delete one the app made and refused.
 use crate::key::{CngKey, NotCreated};
 use crate::status;
-use desktop_decide::{HeldKey, KeyStore, StoreFailure};
+use desktop_decide::{HeldKey, KeyStore, QualifiedMachine, StoreFailure};
 
-/// The app's keys in the platform provider.
-pub struct CngStore;
+/// The app's keys in the platform provider. The app gets one only on a machine whose qualification is recorded.
+pub struct CngStore(());
+
+impl CngStore {
+    /// The store of the app, on a machine whose record was read.
+    pub fn on(_: QualifiedMachine) -> Self {
+        Self(())
+    }
+
+    /// The store of the qualification run, which makes the record and so has none yet. Nothing else may call it
+    /// (`tests/key_paths.rs`).
+    pub fn for_qualification() -> Self {
+        Self(())
+    }
+}
 
 fn held(key: CngKey) -> HeldKey<CngKey> {
     let facts = key.facts();

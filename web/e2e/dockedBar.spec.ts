@@ -33,7 +33,7 @@ for (const size of SIZES) {
       await page.mouse.wheel(0, distance)
       await expect(bar).toBeVisible()
       // The bar's lower edge is the screen's, or the top of the main menu's bar where that stands at the foot (two pixels are allowed for rounding), with no page showing beneath it.
-      const foot = (await page.locator('.rail').evaluate((rail) => (getComputedStyle(rail).position === 'fixed' ? rail.getBoundingClientRect().top : null))) ?? size.height
+      const foot = (await page.locator('[data-slot="sidebar"]').evaluate((rail) => (getComputedStyle(rail).position === 'fixed' ? rail.getBoundingClientRect().top : null))) ?? size.height
       await expect.poll(async () => foot - ((await bar.boundingBox())?.y ?? 0) - ((await bar.boundingBox())?.height ?? 0), { timeout: 5_000 }).toBeLessThanOrEqual(2)
     }
   })

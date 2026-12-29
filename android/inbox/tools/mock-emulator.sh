@@ -89,11 +89,16 @@ device shell am instrument -w -r \
 if grep -q 'FAILURES' "$output/discarded-runs-run.txt"; then echo 'DiscardedRunsTest failed' >&2; exit 1; fi
 discarded_count="$(sed -n 's/^OK (\([0-9][0-9]*\) test.*/\1/p' "$output/discarded-runs-run.txt" | tr -d '\r')"
 test "${discarded_count:-0}" -ge 12
+# A name sink that no control reached is said as that, apart from a row that lost its control (agency#5365).
+device shell am instrument -w -r \
+  -e class 'agency.android.inbox.item.explanation.NameSinkTest' \
+  agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/name-sink-run.txt"
+grep -q 'OK (3 tests)' "$output/name-sink-run.txt"
 # The measurement of what a page with scripts can reach (Epic #4105): it runs every attempt of the shared fixture against sinks inside the emulator, in a control and in the host
 # that ships, so it takes minutes, not the minute `device` allows. It writes its table to the captures; the test fails when the host reaches a sink, a row did not run, the control
 # reaches none, or a hit comes after its row.
 # The lookups of a name are counted by the test's own resolver (UDP port 5301 of the device): the device's port 53 is redirected to it, which takes root.
-# Where the redirect cannot be made, the control of the DNS rows reads 0 and the test says so. The link-local sink is on an address given to the loopback interface, which takes root too.
+# Where the redirect cannot be made, the control of the DNS rows reads 0 and the test says that the name sink was not reachable. The link-local sink is on an address given to the loopback interface, which takes root too.
 device root >/dev/null 2>&1 || true
 sleep 3
 timeout 20 "$sdk/platform-tools/adb" -P 4707 connect "$serial" >/dev/null 2>&1 || true

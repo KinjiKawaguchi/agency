@@ -429,6 +429,9 @@ async fn a_guest_and_a_claimant_are_refused_every_plugin_route_a_read_too() {
         (Method::DELETE, "/api/orgs/acme/units/app/plugins/uptime"),
         (Method::GET, "/api/orgs/acme/plugins"),
         (Method::GET, "/api/orgs/acme/units/app/plugins"),
+        (Method::GET, "/api/orgs/acme/kpi-sources"),
+        (Method::PUT, "/api/orgs/acme/kpis/open-work/source"),
+        (Method::DELETE, "/api/orgs/acme/kpis/open-work/source"),
     ];
     for who in [CAROL, DAN] {
         for (method, path) in &routes {

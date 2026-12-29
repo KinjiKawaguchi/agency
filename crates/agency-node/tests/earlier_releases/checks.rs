@@ -1,8 +1,9 @@
 //! What the check reads of a snapshot: everything the node keeps in a data directory, through the node's
 //! stores and its Client API, compared with what is on disk.
-use super::{counters, later_files};
+use super::{counters, later_files, release_book};
 use super::{
-    file_name, id, json_files, parse_file, recovery_start_of, sorted_entries, stem, taken_of, version_of,
+    file_name, id, json_files, parse_file, recovery_start_of, sorted_entries, stem, taken_of,
+    version_of,
 };
 use agency_adapters::files::DataDir;
 use agency_adapters::memory::{ManualClock, MemoryDelivery, MemoryRootKeys, MemoryRuntime};
@@ -44,6 +45,8 @@ const READ_BELOW: &[&str] = &[
     "orgs",
     "own-origins.json",
     "push-retries.json",
+    // read in release_book
+    "releases.json",
     "replicas",
     "runtime-releases.json",
 ];
@@ -73,7 +76,9 @@ fn check_org_chain(store: &dyn OrgStore, data: &Path, org: &Id) -> Result<Signed
                 .version_taken(org, version)
                 .ok()
                 .flatten()
-                .ok_or_else(|| format!("the note of when {org} version {version} was taken does not read"))?;
+                .ok_or_else(|| {
+                    format!("the note of when {org} version {version} was taken does not read")
+                })?;
             continue;
         }
         let version =
@@ -109,7 +114,8 @@ fn check_org_chain(store: &dyn OrgStore, data: &Path, org: &Id) -> Result<Signed
             .map_err(|error| format!("{org} version {}: {error}", pair[1].body.version))?;
     }
     let current = store
-        .load_org(org).unwrap()
+        .load_org(org)
+        .unwrap()
         .ok_or_else(|| format!("the current definition of {org} does not read"))?;
     match chain.last() {
         Some(last) if last.digest() == current.digest() => Ok(current),
@@ -293,6 +299,7 @@ pub(super) async fn read_everything(data: &Path) -> Result<usize, String> {
     check_push_state(&store, data)?;
     later_files::check(&store, data)?;
     counters::check(&store, data)?;
+    release_book::check(&store, data)?;
     let decisions = check_decisions(&store, data)?;
     check_client_api(&opened, decisions).await?;
     Ok(decisions)

@@ -65,6 +65,7 @@ pub fn directory(node: &Node, org: &Id) -> Result<Directory> {
         id: person.id.clone(),
         label: person.label.clone(),
         department: body.department_of(person),
+        unit: body.placed_unit_of(person),
         role: match person.role {
             Role::Member => "member",
             Role::Answerer => "answerer",
@@ -82,6 +83,7 @@ pub fn directory(node: &Node, org: &Id) -> Result<Directory> {
         id: seat.id.clone(),
         label: seat.label.clone(),
         department: body.seat_department(seat),
+        unit: body.placed_seat_unit(seat),
         ask_about: seat.ask_about.clone(),
         answered_by: seat.relays.clone(),
         runtime_names: names_in(&teams, &[&seat.id]),
@@ -90,6 +92,7 @@ pub fn directory(node: &Node, org: &Id) -> Result<Directory> {
         id: external.id.clone(),
         label: external.label.clone(),
         department: None,
+        unit: None,
         ask_about: external.ask_about.clone(),
         answered_by: external.relays.clone(),
         runtime_names: names_in(&teams, &[&external.id]),

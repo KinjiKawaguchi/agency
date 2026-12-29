@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 
 /**
- * A stand-in for the browser's speech recognition, which a headless browser does not have: the page starts it and the test makes it hear. It says it
+ * A stand-in for the browser's speech recognition: a headless Chromium has one, and asking it whether it is `available` ends the page. The page starts it and the test makes it hear. It says it
  * recognizes on the device, so the page asks nothing before it listens.
  */
 export async function withStandInRecognition(page: Page): Promise<void> {

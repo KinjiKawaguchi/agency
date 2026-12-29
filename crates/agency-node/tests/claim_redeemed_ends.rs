@@ -6,6 +6,7 @@ mod common;
 use agency_core::claims;
 use agency_core::seats;
 use agency_core::ErrorKind;
+use agency_proto::claim::ClaimInput;
 use agency_proto::clock::Duration;
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
@@ -44,10 +45,8 @@ async fn redeem(
 ) -> agency_core::Result<()> {
     claims::redeem(
         &alice.node,
-        code,
+        &ClaimInput::signed(code, key, "Firefox on Windows"),
         email,
-        &key.public().encoded(),
-        "Firefox on Windows",
     )
     .await
     .map(|_| ())
@@ -199,7 +198,8 @@ async fn a_claim_whose_end_falls_between_the_publish_and_the_mark_is_still_marke
     let (_, record) = alice
         .node
         .store()
-        .claims().unwrap()
+        .claims()
+        .unwrap()
         .into_iter()
         .find(|(_, record)| record.seat == id("carol"))
         .expect("carol's claim");
@@ -249,7 +249,8 @@ fn state_of_carols_claim(alice: &Running) -> claims::ClaimState {
     alice
         .node
         .store()
-        .claims().unwrap()
+        .claims()
+        .unwrap()
         .into_iter()
         .find(|(_, record)| record.seat == id("carol"))
         .expect("carol's claim")
@@ -261,7 +262,8 @@ fn has_carols_claim(alice: &Running) -> bool {
     alice
         .node
         .store()
-        .claims().unwrap()
+        .claims()
+        .unwrap()
         .into_iter()
         .any(|(_, record)| record.seat == id("carol"))
 }

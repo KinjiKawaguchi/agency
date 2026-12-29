@@ -12,6 +12,20 @@ describe('the node’s answer about the numbers', () => {
     expect(outcomes.series[2]?.points, 'an empty KPI is an empty list, never a 0').toEqual([])
   })
 
+  it('reads why a KPI has no number to take, and nothing for a reason it does not know', () => {
+    const marked = (uncounted: unknown) => {
+      const raw = clone(sampleOutcomes)
+      ;(raw.series as Array<Record<string, unknown>>)[0]!.uncounted = uncounted
+      return readOutcomes(raw).series[0]
+    }
+    expect(marked('nothingToCount')?.uncounted).toBe('nothingToCount')
+    expect(marked('countedElsewhere')?.uncounted).toBe('countedElsewhere')
+    expect(marked('noTeamOrRepository')?.uncounted).toBe('noTeamOrRepository')
+    expect(marked('sharedRepository')?.uncounted).toBe('sharedRepository')
+    expect(marked('someOtherReason')).not.toHaveProperty('uncounted')
+    expect(readOutcomes(sampleOutcomes).series[0]).not.toHaveProperty('uncounted')
+  })
+
   it('keeps a unit, a good direction, or a state it does not know as unknown, and does not fail', () => {
     const raw = clone(sampleOutcomes)
     const series = raw.series as Array<{ kpi: Record<string, unknown> }>

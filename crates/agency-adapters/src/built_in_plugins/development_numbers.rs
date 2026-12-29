@@ -105,6 +105,7 @@ impl BuiltInPlugin for DevelopmentNumbersPlugin {
                     default: None,
                 },
             ],
+            outputs: vec![],
         }
     }
 

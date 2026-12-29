@@ -10,6 +10,9 @@ use desktop_decide::{
     KeyPolicy, KeyUnderTest, Outcome, Provider, SignRequest, Versions, is_device_reference,
 };
 
+/// The provider's name in the record: the app reads the record for this one.
+pub const PROVIDER_NAME: &str = "Microsoft Platform Crypto Provider";
+
 /// The person who runs the qualification: told what to do, and asked what they saw.
 pub trait Operator {
     fn instruct(&mut self, text: &str);
@@ -62,7 +65,7 @@ impl<O: Operator> KeyUnderTest for Qualifying<O> {
     fn versions(&self) -> Versions {
         Versions {
             os: windows_version(),
-            provider: "Microsoft Platform Crypto Provider".into(),
+            provider: PROVIDER_NAME.into(),
         }
     }
 

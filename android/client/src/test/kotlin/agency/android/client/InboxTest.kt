@@ -96,4 +96,34 @@ class InboxTest {
             assertTrue(me.rootChanges.isEmpty())
         }
     }
+
+    @Test fun whatTheLogHoldsAsQueuedKeepsItsRequestOffTheList() {
+        fun entry(target: String, state: String, kind: String = "answer", team: String = "app") =
+            """{"id":"e-$target-$kind","org":"acme","team":"$team","kind":"$kind","target":"$target","text":"","decidedAt":"2026-11-24T12:00:00Z","state":{"kind":"$state"}}"""
+        fun listed(vararg entries: String) =
+            fixtureClient(decisions = """{"entries":[${entries.joinToString(",")}]}""").inbox().requests.map { it.key.request }
+        assertEquals(listOf("r-2"), listed(entry("r-1", "queued")))
+        for (state in listOf("applied", "delivered", "refused")) assertEquals(listOf("r-1", "r-2"), listed(entry("r-1", state)))
+        assertEquals("another kind answers another thing", listOf("r-1", "r-2"), listed(entry("r-1", "queued", kind = "judge")))
+        assertEquals("another team's", listOf("r-1", "r-2"), listed(entry("r-1", "queued", team = "site")))
+    }
+
+    @Test fun theLogIsReadBeforeTheTeamsSoThatWhatATeamTakesInBetweenIsStillHeldAsQueued() {
+        val asked = mutableListOf<String>()
+        fixtureClient(asked = asked::add).inbox()
+        assertTrue(asked.indexOf("/api/decisions?limit=20") in 0 until asked.indexOf("/api/orgs/acme/teams/app/view"))
+    }
+
+    @Test fun aQueuedCommentKeepsNoRequestOffTheList() {
+        val local = fixtureClient().inbox()
+        val team = local.teams.single()
+        val options = listOf(RequestOption("go", "Release", true))
+        val requests = team.view.requests.map { if (it.id == "r-1") it.copy(options = options) else it }
+        val withOptions = team.copy(view = team.view.copy(requests = requests))
+        fun queued(target: String, choice: String? = null) = QueuedSend("acme", "app", "answer", target, choice)
+        fun listed(vararg sends: QueuedSend) = InboxSnapshot(local.me, listOf(withOptions), queued = sends.toList()).requests.map { it.key.request }
+        assertEquals(listOf("r-1", "r-2"), listed(queued("r-1")))
+        assertEquals(listOf("r-2"), listed(queued("r-1", "go")))
+        assertEquals("words are the answer of a request with no options", listOf("r-1"), listed(queued("r-2")))
+    }
 }

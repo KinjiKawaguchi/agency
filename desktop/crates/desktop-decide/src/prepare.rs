@@ -75,6 +75,7 @@ pub fn prepare(
         payload: Payload {
             text: draft.text.trim().to_owned(),
             choice,
+            seen: None,
         },
         account: signer.account.clone(),
         at,

@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
+import { behindInfo, pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
 let errors: () => string[]
 
@@ -25,7 +25,7 @@ async function addThisBrowser(page: Page, request: APIRequestContext, theme: str
   await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
   await confirmInTerminal(request, (await page.getByLabel('Pairing code of this device').textContent()) ?? '')
   await page.reload()
-  await expect(page.getByText(/This device is added\./)).toBeVisible()
+  await expect(page.getByText('this device', { exact: true })).toBeVisible()
 }
 
 /** A device that asks to be added saying it keeps its key in `custody`: a request to the node with a key made here, with the page's write token. */
@@ -55,7 +55,7 @@ for (const view of VIEWS) {
     mkdirSync('e2e-screenshots', { recursive: true })
     await page.setViewportSize({ width: view.width, height: view.height })
     await page.goto(`/settings?item=browsers&theme=${view.theme}`)
-    await expect(page.getByText(/This browser says its key is kept in “browser”/)).toBeVisible()
+    await behindInfo(page, 'About this device’s key', page.getByText(/This browser says its key is kept in “browser”/))
     await screenshot(page, { path: `e2e-screenshots/devices-custody-ask-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
 
     await addThisBrowser(page, request, view.theme)
@@ -63,10 +63,12 @@ for (const view of VIEWS) {
     await otherDeviceAsks(page, 'Tablet', 'browser')
     await page.reload()
     const phone = page.getByLabel('Pairing code of Phone').locator('xpath=ancestor::li')
-    await expect(phone.getByText('This device says its key is kept in “hardware”. Agency cannot check this.')).toBeVisible()
-    await expect(phone.getByText(/Approving it here waits for the root key’s node to sign it/)).toBeVisible()
+    await expect(phone.getByText('It also needs the signature of the root key’s node.')).toBeVisible()
+    await behindInfo(page, 'Why the root key’s node has to sign too', phone.getByText(/Approving it here waits for the root key’s node to sign it/))
+    await behindInfo(page, 'About the request of Phone', phone.getByText('This device says its key is kept in “hardware”. Agency cannot check this.'))
+    // How a request reached the node is weighed before it is approved, so it is not behind the ⓘ.
     await expect(phone.getByText('How this request reached the node was not recorded.')).toBeVisible()
-    await expect(page.getByLabel('Pairing code of Tablet').locator('xpath=ancestor::li').getByText('This device says its key is kept in “browser”. Agency cannot check this.')).toBeVisible()
+    await behindInfo(page, 'About the request of Tablet', page.getByText('This device says its key is kept in “browser”. Agency cannot check this.'))
     expect(await pageScrollsSideways(page)).toBe(false)
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(view.theme)
     await screenshot(page, { path: `e2e-screenshots/devices-custody-approve-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })

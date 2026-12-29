@@ -11,7 +11,7 @@
 use crate::provider::{Outcome, Provider, SignRequest};
 use crate::qualify::{KeyPolicy, qualify};
 use agency_proto::PublicKey;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 /// The text every signature of the run is over: the same bytes each time, so that two signatures differ only in
@@ -19,7 +19,7 @@ use sha2::{Digest, Sha256};
 const TEXT: &[u8] = b"agency desktop key qualification";
 
 /// The versions the record names: the operating system and the key provider, as the machine reports them.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Versions {
     pub os: String,
     pub provider: String,
@@ -45,7 +45,7 @@ pub trait KeyUnderTest: Provider {
 }
 
 /// One thing the run checks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Check {
     PolicyAccepted,
@@ -63,8 +63,27 @@ pub enum Check {
     StoreDeletesTheKey,
 }
 
+impl Check {
+    /// Every check of a whole run, in the order it makes them.
+    pub const ALL: [Self; 13] = [
+        Self::PolicyAccepted,
+        Self::PrivateExportRefused,
+        Self::TwoSignaturesVerify,
+        Self::EachSignatureAskedPresence,
+        Self::CancellationMakesNoSignature,
+        Self::SilentAttemptMakesNoSignature,
+        Self::ReopenedKeySigns,
+        Self::KeyLossIsReported,
+        Self::StoreOpensNothingForAMissingName,
+        Self::StoreMakesAKeyThatQualifies,
+        Self::StoreReopensTheSameKey,
+        Self::StoreNeverReplacesAKey,
+        Self::StoreDeletesTheKey,
+    ];
+}
+
 /// What a check found.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "result", content = "detail", rename_all = "kebab-case")]
 pub enum Verdict {
     Passed,
@@ -74,7 +93,7 @@ pub enum Verdict {
 }
 
 /// One check and what it found.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Finding {
     pub check: Check,
     #[serde(flatten)]
@@ -82,7 +101,7 @@ pub struct Finding {
 }
 
 /// The public record of one run.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
     pub versions: Versions,
     /// The public key, as the protocol writes it.
@@ -97,11 +116,15 @@ impl Finding {
 }
 
 impl Record {
-    /// Every check passed: the provider may be reported as qualified on this machine.
+    /// Every check there is was made and passed: the provider may be reported as qualified on this machine. A record that
+    /// lacks a check qualifies nothing.
     pub fn is_qualified(&self) -> bool {
-        self.checks
-            .iter()
-            .all(|finding| finding.verdict == Verdict::Passed)
+        let is_made = |check: &Check| self.checks.iter().any(|finding| finding.check == *check);
+        Check::ALL.iter().all(is_made)
+            && self
+                .checks
+                .iter()
+                .all(|finding| finding.verdict == Verdict::Passed)
     }
 
     /// The record with the checks of another part of the run after its own: a record that holds a check that did not

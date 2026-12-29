@@ -141,7 +141,10 @@ export const expired = ({ reason: _reason, ...rest }: OutboxEntry): OutboxEntry 
  */
 export const takenMessage = ({ nextAt: _nextAt, status: _status, code: _code, reason: _reason, isUnreachable: _isUnreachable, ...rest }: KeptMessage): KeptMessage => ({ ...rest, phase: 'sending' })
 
-/** "Send again": the same envelope, at once, whatever the wait was. */
+/**
+ * "Send again": the same envelope, at once, whatever the wait was. No screen offers it for an answer that stopped: on its way again, that answer would stand
+ * ahead of a later one already under way (spec/answer-order).
+ */
 export const sendAgain = (entry: OutboxEntry): OutboxEntry => ({ ...withoutNext(entry), phase: 'sending' })
 
 /** A waiting entry is due at its time, and at once when its time is missing or is not one: it is never left waiting for nothing. */
@@ -150,13 +153,23 @@ const isDue = (entry: OutboxEntry, now: number): boolean => {
   return Number.isNaN(at) || at <= now
 }
 
-/** The entries that should be tried now: on their way and not in flight, or waiting and their time has come. */
+/**
+ * Whether an answer waits for one kept before it on the same request, so that the node gets a comment and the decision after it in the order they were written
+ * (spec/answer-order). One that stopped holds nothing: it is not sent again as it is.
+ */
+const isHeld = (entry: OutboxEntry, index: number, entries: readonly OutboxEntry[]): boolean =>
+  entry.kind === 'answer' && entries.slice(0, index).some((earlier) => earlier.kind === 'answer' && earlier.itemKey === entry.itemKey && earlier.phase !== 'failed')
+
+/** The entries that wait for nothing kept before them: the only ones that are sent, or that a timer is set for. */
+const unheld = (entries: readonly OutboxEntry[]): OutboxEntry[] => entries.filter((entry, index) => !isHeld(entry, index, entries))
+
+/** The entries that should be tried now: on their way and not in flight, or waiting and their time has come; never a held one. */
 export function dueEntries(entries: readonly OutboxEntry[], inFlight: ReadonlySet<string>, now: number): OutboxEntry[] {
-  return entries.filter((entry) => !inFlight.has(entry.id) && (entry.phase === 'sending' || (entry.phase === 'retrying' && isDue(entry, now))))
+  return unheld(entries).filter((entry) => !inFlight.has(entry.id) && (entry.phase === 'sending' || (entry.phase === 'retrying' && isDue(entry, now))))
 }
 
 /** When the earliest waiting entry is due, for the timer; nothing when none waits. */
 export function nextDueAt(entries: readonly OutboxEntry[]): number | undefined {
-  const times = entries.flatMap((entry) => (entry.phase === 'retrying' && entry.nextAt !== undefined && !Number.isNaN(Date.parse(entry.nextAt)) ? [Date.parse(entry.nextAt)] : []))
+  const times = unheld(entries).flatMap((entry) => (entry.phase === 'retrying' && entry.nextAt !== undefined && !Number.isNaN(Date.parse(entry.nextAt)) ? [Date.parse(entry.nextAt)] : []))
   return times.length === 0 ? undefined : Math.min(...times)
 }

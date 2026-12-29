@@ -12,12 +12,13 @@ shopt -s nullglob
 
 # Japanese. ホスト is allowed only as part of ホスト名 (the public host name), and in two phrases that are not
 # about a node or a machine of ours: セルフホスト (Cloudflare's "self-hosted" application type) and
-# Apple のサーバー (Apple's own servers).
+# Apple のサーバー (Apple's own servers). デバイス is allowed only in two phrases: デバイスに同期, the theme that follows
+# the machine, and 通知が有効なデバイス, the heading over the browsers and apps that get notifications.
 JAPANESE='拠点|コンピュータ|サーバ|ユーザ|ホスト|デバイス|端末|判断のお願い'
 # The names the glossary replaced (docs/glossary.md, "Do not use"): 参加者 is メンバー, AI エージェント is エージェント, ルートキー is 組織の鍵,
 # リード is リーダー, and so on. リードタイム and 席 in 離席 and 席を外す (being away) are other words, so they are blanked out first.
 # The owner's words of 2026-12-02: タスク, 子タスク and プロジェクト, where a Japanese screen or document once said チケット, 子チケット and エピック (the English names are not decided).
-JAPANESE="$JAPANESE|チケット|エピック|参加者|閲覧者|持ち主|オーナー|ルート鍵|回復用の|席|申請する人|外部の相談先|代理で答える|依頼|判断待ち|送り先|計画|週の予算|予算の状況|応答時間の予算|main が赤|全体の状況|成果の指標|AI エージェント|ルートキー|リード|チャット|秘書"
+JAPANESE="$JAPANESE|チケット|エピック|参加者|閲覧者|持ち主|オーナー|ルート鍵|回復用の|席|申請する人|外部の相談先|代理で答える|依頼|判断待ち|送り先|計画|週の予算|予算の状況|応答時間の予算|main が赤|全体の状況|成果の指標|AI エージェント|ルートキー|リード|会話|秘書"
 # English: a computer is a machine, a server is a node, a user is an account, a human, or a member; a chat is a
 # conversation, and no agent is a secretary.
 ENGLISH='(^|[^A-Za-z])(computer|server|user|host|chat|secretar(y|ie))s?([^A-Za-z]|$)'
@@ -32,7 +33,7 @@ failed=0
 
 # Prints the file's lines with comments and the allowed phrases blanked out, so line numbers still match.
 visible() {
-  sed -E 's|^[[:space:]]*//.*$||; s/ホスト名//g; s/セルフホスト//g; s/Apple のサーバー//g; s/リードタイム//g; s/離席//g; s/席を外//g' "$1"
+  sed -E 's|^[[:space:]]*//.*$||; s/ホスト名//g; s/セルフホスト//g; s/Apple のサーバー//g; s/デバイスに同期//g; s/通知が有効なデバイス//g; s/リードタイム//g; s/離席//g; s/席を外//g' "$1"
 }
 
 # Prints what an Android resource file says to a person, line numbers kept: for XML the text between the tags (a comment of one line or of several

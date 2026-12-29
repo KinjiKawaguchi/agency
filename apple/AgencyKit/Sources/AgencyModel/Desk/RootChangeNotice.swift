@@ -16,6 +16,17 @@ public struct RootChangeNotice: Equatable, Sendable {
         public let orgID: String
         /// `nil` when the node's time cannot be read.
         public let receivedAt: Date?
+        /// The least custody of a device that may approve it from an app; `nil` where none may: the root's node takes no approvals, or not of its kind.
+        public let leastCustody: Custody?
+
+        init(id: String, what: String, org: String, orgID: String, receivedAt: Date?, leastCustody: Custody? = nil) {
+            self.id = id
+            self.what = what
+            self.org = org
+            self.orgID = orgID
+            self.receivedAt = receivedAt
+            self.leastCustody = leastCustody
+        }
     }
 
     /// The command the owner runs on the root key's node. It is the app's own word, never the node's.
@@ -27,9 +38,15 @@ public struct RootChangeNotice: Equatable, Sendable {
     public let items: [Item]
 
     /// `nil` when nothing waits, so that nothing is drawn. `names` are what the app has read of the orgs: a name is the id and no present value is said where they have none.
-    public init?(me: Me, names: HeldChangeNames = .none) {
+    /// `listsHeldApprovals` is whether the node lists the capability `heldApprovals`.
+    public init?(me: Me, names: HeldChangeNames = .none, listsHeldApprovals: Bool = false) {
+        // The node says it takes approvals in `/api/me` or by the capability. A member it hosts is offered none: `/api/about` is theirs to read too.
+        let offersApprovals = me.guest == nil && (me.takesApprovals || listsHeldApprovals)
         let items = me.rootChanges.compactMap { change in
-            Self.words(of: change, names: names).map { Item(id: change.id, what: $0, org: Self.label(of: change.org, in: me.orgs), orgID: change.org, receivedAt: Timestamp.date(from: change.receivedAt)) }
+            Self.words(of: change, names: names).map { Item(
+                id: change.id, what: $0, org: Self.label(of: change.org, in: me.orgs), orgID: change.org, receivedAt: Timestamp.date(from: change.receivedAt),
+                leastCustody: offersApprovals ? HeldApprovalRules.leastCustody(for: change) : nil
+            ) }
         }
         guard !items.isEmpty else { return nil }
         self.items = items
@@ -69,6 +86,9 @@ public struct RootChangeNotice: Equatable, Sendable {
         let unit = change.unit.map { names.unit(org, $0) ?? $0 }
         func kpi(_ id: String) -> String { names.kpi(org, id) ?? id }
         switch change.kind {
+        case "addKpi":
+            guard let new = change.newKpi, let counted = measure(of: new), let better = direction(of: new) else { return nil }
+            return Ja.RootChanges.addKpi(kpi: new.label, unit: counted, better: better)
         case "claimSeat":
             guard let seat = change.member, let label = change.label else { return nil }
             return Ja.RootChanges.claimSeat(seat: seat, label: label)
@@ -101,6 +121,26 @@ public struct RootChangeNotice: Equatable, Sendable {
             return Ja.RootChanges.unitChange(agent: agent, unit: unit, changes: lines)
         default:
             return nil
+        }
+    }
+
+    /// What a new KPI is measured in: money by its currency's code, US dollars by name. None for a unit the app has no word for, and for money with no currency.
+    private static func measure(of kpi: HeldNewKpi) -> String? {
+        switch kpi.unit {
+        case "money": kpi.currency.map { $0 == "USD" ? Ja.RootChanges.kpiUSD : $0 }
+        case "percent": Ja.RootChanges.kpiPercent
+        case "count": Ja.RootChanges.kpiCount
+        case "ratio": Ja.RootChanges.kpiRatio
+        case "seconds": Ja.RootChanges.kpiSeconds
+        default: nil
+        }
+    }
+
+    private static func direction(of kpi: HeldNewKpi) -> String? {
+        switch kpi.goodWhen {
+        case "higher": Ja.RootChanges.kpiHigher
+        case "lower": Ja.RootChanges.kpiLower
+        default: nil
         }
     }
 

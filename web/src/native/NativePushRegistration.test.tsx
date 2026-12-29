@@ -3,6 +3,9 @@ import { NATIVE_PUSH_EVENT } from './push'
 import { createApiClient } from '../api/client'
 import { createMockNode } from '../mock/node'
 import { renderApp } from '../test/render'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const PUSH = { token: 'ab'.repeat(32), environment: 'sandbox', label: 'iPhone' }
 

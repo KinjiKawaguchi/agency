@@ -2,6 +2,8 @@
 // stand around the day an aim's epic shipped (docs/protocol.md, "Outcomes"). The types of the answers are generated
 // from the Rust types in `bindings/`; the ones here are what the screen works with once `outcomesAnswers.ts` has read
 // an answer: a value this client does not know (a unit, a `goodWhen`, a state) is kept as unknown and never fails the whole.
+import type { Uncounted } from '../../../bindings/Uncounted'
+
 export type { Observation } from '../../../bindings/Observation'
 
 /** What a KPI's number counts. `unknown` is a unit a newer node may add: its numbers are shown as plain numbers. */
@@ -31,6 +33,10 @@ export interface KpiSeries {
   points: NumberOnDay[]
   /** The last number before the period: the baseline a movement is read from. */
   before?: NumberOnDay
+  /** The plugin the KPI takes its numbers from cannot give them now. */
+  unread?: boolean
+  /** Why its plugin has no number to take although nothing failed. Never with `unread`. */
+  uncounted?: Uncounted
 }
 
 export interface Outcomes {

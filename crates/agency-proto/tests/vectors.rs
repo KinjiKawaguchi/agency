@@ -14,11 +14,13 @@ use common::agent_unit_key_vectors::{
 };
 use common::device_vectors::*;
 use common::held_approval_vectors::held_approval_vectors;
-use common::org_nodes_vectors::{org_with_nodes, org_with_refused_nodes};
+use common::org_nodes_vectors::{
+    org_with_node_proof, org_with_nodes, org_with_refused_node_proofs, org_with_refused_nodes,
+};
 use common::org_vectors::*;
 use common::plugin_vectors::{
-    part_tones, plugin_kept_key, plugin_malformed_known_part, plugin_rule_items,
-    plugin_translations, plugin_vectors,
+    part_tones, plugin_kept_key, plugin_malformed_known_part, plugin_numbers, plugin_rule_items,
+    plugin_translations, plugin_uncounted, plugin_uncounted_causes, plugin_unread, plugin_vectors,
 };
 use common::read_vectors::*;
 use common::root_approval_vectors::root_approval_vectors;
@@ -74,6 +76,17 @@ fn vectors_match_testdata() {
         &device_key,
     )
     .unwrap();
+    let set_status = set_status_envelope();
+    let signed_set_status = Signed::sign(
+        Kind::Envelope,
+        set_status.clone(),
+        id("laptop"),
+        &device_key,
+    )
+    .unwrap();
+    let assign = assign_envelope();
+    let signed_assign =
+        Signed::sign(Kind::Envelope, assign.clone(), id("laptop"), &device_key).unwrap();
     let message = message();
     let signed_message =
         Signed::sign(Kind::Message, message.clone(), id("laptop"), &device_key).unwrap();
@@ -95,6 +108,8 @@ fn vectors_match_testdata() {
         "commentEnvelope": { "canonical": canonical_of(&comment).unwrap(), "signer": "laptop", "signature": signed_comment.signature },
         "prioritizeEnvelope": { "canonical": canonical_of(&prioritize).unwrap(), "signer": "laptop", "signature": signed_prioritize.signature },
         "createTicketEnvelope": { "canonical": canonical_of(&create_ticket).unwrap(), "signer": "laptop", "signature": signed_create_ticket.signature },
+        "setStatusEnvelope": { "canonical": canonical_of(&set_status).unwrap(), "signer": "laptop", "signature": signed_set_status.signature },
+        "assignEnvelope": { "canonical": canonical_of(&assign).unwrap(), "signer": "laptop", "signature": signed_assign.signature },
         "canonical": canonical_cases(),
         "p256Device": p256_device(&canonical_of(&comment).unwrap()),
         "orgWithPlan": org_with_plan(&key, &org),
@@ -153,6 +168,7 @@ fn vectors_match_testdata() {
             ),
             ("rootRecoveryNode", root_recovery_node(&key, &org)),
             ("pluginRuleItems", plugin_rule_items()),
+            ("pluginNumbers", plugin_numbers()),
             ("partTones", part_tones()),
             ("pluginTranslations", plugin_translations()),
             ("deviceChangeRemove", device_change_remove()),
@@ -161,6 +177,10 @@ fn vectors_match_testdata() {
                 org_with_repeated_party_id(&key, &in_units_signed),
             ),
             ("viewTagWithParents", view_tag_with_parents_vector()),
+            (
+                "viewTagWithParentState",
+                view_tag_with_parent_state_vector(),
+            ),
             (
                 "agentUnitLimitsOptional",
                 agent_unit_limits_optional_vectors(&key, &org),
@@ -187,6 +207,14 @@ fn vectors_match_testdata() {
                 "orgWithNodesRefused",
                 org_with_refused_nodes(&key, &in_units_signed),
             ),
+            (
+                "orgWithNodeProof",
+                org_with_node_proof(&key, &in_units_signed),
+            ),
+            (
+                "orgWithNodeProofRefused",
+                org_with_refused_node_proofs(&key, &in_units_signed),
+            ),
             ("heldApproval", held_approval_vectors(&key)),
             ("orgWithSharedKpi", org_with_shared_kpi(&key, &org)),
             (
@@ -197,6 +225,10 @@ fn vectors_match_testdata() {
                 "orgWithWorkingSettingsRefused",
                 org_with_refused_working_settings(&key, &in_units_signed),
             ),
+            ("pluginUnread", plugin_unread()),
+            ("pluginUncounted", plugin_uncounted()),
+            ("pluginUncountedCauses", plugin_uncounted_causes()),
+            ("claimRedeem", claim_redeem(&device_key)),
         ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");

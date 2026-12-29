@@ -5,14 +5,16 @@ use crate::client::membership;
 use crate::config::HostedTeam;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
+use crate::org_members::reads_people;
 use crate::views::runtime_view;
 use agency_proto::org::{printable, OrgDefinition};
 use agency_proto::org_chart::{
-    ChartHolds, ChartMember, ChartMemberKind, ChartRuntimeLead, ChartTeam, ChartUnit, OrgChart,
+    ChartHolds, ChartMember, ChartMemberKind, ChartRuntimeLead, ChartSeat, ChartTeam, ChartUnit,
+    OrgChart,
 };
 use agency_proto::org_model::Unit;
 use agency_proto::view::{PersonRole, TeamView};
-use agency_proto::Id;
+use agency_proto::{Id, Person};
 use std::collections::HashMap;
 
 /// The chart of an org the node's account is a member of. A definition that gives two units one id (a department
@@ -48,6 +50,7 @@ pub async fn org_chart(node: &Node, org: &Id) -> Result<OrgChart> {
             .collect(),
         units: units_of(body, &units, &members, &views),
         members,
+        seats: seats_of(body, &person),
     };
     chart.check().map_err(|reason| {
         Error::new(
@@ -190,6 +193,21 @@ fn members_of(body: &OrgDefinition, units: &[Unit]) -> Vec<ChartMember> {
     people.chain(agents).collect()
 }
 
+/// The seats as `reader` sees them: each in its place, or nothing at all for one who does not read the org's
+/// people.
+fn seats_of(body: &OrgDefinition, reader: &Person) -> Option<Vec<ChartSeat>> {
+    reads_people(reader).then(|| {
+        body.seats
+            .iter()
+            .map(|seat| ChartSeat {
+                id: seat.id.clone(),
+                label: seat.label.clone(),
+                unit: body.seat_unit(seat),
+            })
+            .collect()
+    })
+}
+
 fn units_of(
     body: &OrgDefinition,
     units: &[Unit],
@@ -271,6 +289,10 @@ fn units_of(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use agency_proto::org::{Role, Root};
+    use agency_proto::{AccountKey, PublicKey};
+    use proptest::prelude::*;
+    use serde_json::json;
 
     fn member(id: &str, kind: ChartMemberKind) -> ChartMember {
         ChartMember {
@@ -299,5 +321,67 @@ mod tests {
             "an account the chart does not draw"
         );
         assert_eq!(viewer("helper"), None, "an agent is no account's member");
+    }
+
+    fn account_key() -> PublicKey {
+        AccountKey::from_seed([9; 32]).public()
+    }
+
+    /// An org written in units with the units `u0` to `u2` and a seat for each of `places`, in that unit or none.
+    fn org_with_seats(places: &[Option<u8>]) -> OrgDefinition {
+        let id = |raw: &str| Id::parse(raw).unwrap();
+        let empty = OrgDefinition::new(
+            id("acme"),
+            "Acme".into(),
+            Root::new(id("alice"), account_key()),
+            "2026-12-01T00:00:00Z".into(),
+        );
+        let units: Vec<_> = (0..3)
+            .map(|n| json!({ "id": format!("u{n}"), "label": format!("Unit {n}") }))
+            .collect();
+        let seats: Vec<_> = places
+            .iter()
+            .enumerate()
+            .map(|(at, unit)| {
+                let mut seat = json!({ "id": format!("s{at}"), "label": format!("Seat {at}") });
+                if let Some(unit) = unit {
+                    seat["unit"] = json!(format!("u{unit}"));
+                }
+                seat
+            })
+            .collect();
+        let mut body = serde_json::to_value(empty).unwrap();
+        body["shape"] = json!(2);
+        body["units"] = json!(units);
+        body["seats"] = json!(seats);
+        serde_json::from_value(body).unwrap()
+    }
+
+    fn reader(role: Role) -> Person {
+        let id = Id::parse("bob").unwrap();
+        let mut person = Person::new(id.clone(), "Bob", id, account_key());
+        person.role = role;
+        person
+    }
+
+    proptest! {
+        #[test]
+        fn a_reader_of_the_people_gets_each_seat_in_its_place_and_an_answerer_gets_none(
+            places in prop::collection::vec(prop::option::of(0u8..3), 0..8),
+        ) {
+            let body = org_with_seats(&places);
+            prop_assert_eq!(seats_of(&body, &reader(Role::Answerer)), None);
+            let seats = seats_of(&body, &reader(Role::Member)).unwrap();
+            let shown: Vec<_> = seats
+                .iter()
+                .map(|seat| (seat.id.to_string(), seat.unit.as_ref().map(Id::to_string)))
+                .collect();
+            let written: Vec<_> = places
+                .iter()
+                .enumerate()
+                .map(|(at, unit)| (format!("s{at}"), unit.map(|n| format!("u{n}"))))
+                .collect();
+            prop_assert_eq!(shown, written);
+        }
     }
 }

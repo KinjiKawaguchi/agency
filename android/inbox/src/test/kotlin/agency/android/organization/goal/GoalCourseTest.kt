@@ -43,6 +43,13 @@ class GoalCourseTest {
         compose.onAllNodesWithText("Whole org").assertCountEquals(2)
     }
 
+    @Test fun aGoalsKpiSaysThatItsPluginCannotBeReadWithANumberAndWithoutOne() {
+        val (withNumber, other) = sampleSeries
+        show(ready(withNumber.copy(unread = true), other.copy(points = emptyList(), before = null, unread = true)))
+        compose.onAllNodesWithText("Plugin: Cannot be read").assertCountEquals(2)
+        assertEquals("¥1,350,000", textOf("goal-value-revenue"))
+    }
+
     @Test fun theNumbersAreSaidToBeTheWholeOrgsAboveTheCardsAndTheTargetsStayWhereTheyWere() {
         show(ready(*sampleSeries))
         compose.onNodeWithTag("goal-numbers-scope").assertTextEquals("These numbers are for the whole org. Numbers for individual units are not available yet.")

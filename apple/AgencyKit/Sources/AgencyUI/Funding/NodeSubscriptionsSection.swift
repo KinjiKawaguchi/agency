@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The subscriptions of the home node, on the home node's page of the settings (`web` `NodeSubscriptions`): the heading stands from the start, the sources come when the node
+/// The subscriptions of the home node, on the home node's page of the settings: the heading stands from the start, the sources come when the node
 /// has answered, each with its weekly and five-hour windows and what the pace says.
 public struct NodeSubscriptionsSection: View {
     let store: NodeSubscriptionsStore

@@ -10,6 +10,9 @@ import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { answerOf, rootChangesOf } from './changes'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
+import { warmInbox } from '../test/warmPages'
+
+beforeAll(() => warmInbox())
 
 const AGO = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
 const WAITING = [
@@ -36,7 +39,9 @@ describe('the changes that wait for the root key’s signature, in the inbox', (
     expect(within(one).getByRole('heading', { level: 2 })).toHaveTextContent('Needs a signature2')
     const rows = within(one).getAllByRole('listitem')
     expect(rows).toHaveLength(2)
-    expect(rows[0]).toHaveTextContent(`${createFormatters('en').relative(WAITING[0]?.receivedAt ?? '', 'just now')}add member carol (Carol)`)
+    // What it changes is read first, and when it was asked ends the row.
+    expect(rows[0]?.textContent).toMatch(/^add member carol \(Carol\)/)
+    expect(rows[0]?.textContent?.endsWith(createFormatters('en').relative(WAITING[0]?.receivedAt ?? '', 'just now'))).toBe(true)
     expect(rows[1]).toHaveTextContent('add device iPhone for bob')
     expect(rows[0]).toHaveTextContent('Signed on the root key’s node: agency root-sign')
     expect(within(rows[0] as HTMLElement).getByText('agency root-sign').tagName).toBe('CODE')
@@ -51,7 +56,8 @@ describe('the changes that wait for the root key’s signature, in the inbox', (
     const group = await item()
     expect(within(group).getByRole('heading', { level: 2 })).toHaveTextContent('署名が必要2')
     // A set is worded in Japanese from its kind and fields (the unit by its id: this node's definition names none); a removal says the node's own words, as the wire carries no amount.
-    expect(within(group).getByText(/^単位「design」の週次予算を 800 米ドルにする/)).toBeInTheDocument()
+    // The words of a set are made once the org's definition is read, and the node's own words stand until then.
+    expect(await within(group).findByText(/^単位「design」の週次予算を 800 米ドルにする/)).toBeInTheDocument()
     expect(within(group).getByText(/^clear weekly budget of unit research/)).toBeInTheDocument()
   })
 
@@ -69,8 +75,8 @@ describe('the changes that wait for the root key’s signature, in the inbox', (
     renderApp({ node: createTestNode({ rootChanges: STRUCTURED }), path: '/desk', enrolled: true, locale: 'ja' })
     const rows = within(await item()).getAllByRole('listitem')
     expect(rows[0]).toHaveTextContent('メンバー Carol（carol）の追加')
-    expect(rows[1]).toHaveTextContent('bob のブラウザやアプリ「iPhone」の追加')
-    expect(rows[2]).toHaveTextContent('bob のブラウザやアプリ d-1234 の取り外し')
+    expect(rows[1]).toHaveTextContent('bob のブラウザやアプリ「iPhone」の登録')
+    expect(rows[2]).toHaveTextContent('bob のブラウザやアプリ d-1234 の登録解除')
     expect(rows[3]).toHaveTextContent('bob のブラウザやアプリ d-1234 の名前を「Kitchen tablet」に変える')
     expect(screen.queryByText(/rename device d-1234/)).not.toBeInTheDocument()
     expect(rows[0]).toHaveTextContent('組織の鍵のノードで署名します: agency root-sign')

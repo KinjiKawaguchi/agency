@@ -1,5 +1,6 @@
 import type { Messages } from '../en'
 export const unitPlugins: Messages['unitPlugins'] = {
+  title: 'プラグイン',
   from: (unit) => `${unit} に付いています`,
   attach: {
     add: '＋ プラグインを足す',
@@ -36,6 +37,12 @@ export const unitPlugins: Messages['unitPlugins'] = {
       days: (count) => `${count} 日ごと`,
     },
     unread: '読めません',
+    uncounted: {
+      nothingToCount: '数える対象がありません',
+      countedElsewhere: '別のノードで数えています',
+      noTeamOrRepository: '付いている単位に、数えるチームかリポジトリがありません',
+      sharedRepository: 'リポジトリを共有しているため、数えられません',
+    },
     stale: (when) => `${when} に読んだ内容です。いまは読めません。`,
     staleUndated: '前に読んだ内容です。いまは読めません。',
     reasons: {

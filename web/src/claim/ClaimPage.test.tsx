@@ -2,6 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { SignInExpiredError } from '../api/session'
+import { fromBase64 } from '../device/bytes'
 import { deviceKeyOf } from '../device/deviceKey'
 import { createMockNode } from '../mock/node'
 import { memoryKeyStore, renderApp } from '../test/render'
@@ -34,7 +35,7 @@ const shownCode = (element: HTMLElement): string => Array.from(element.querySele
 /** What no step of the page draws: the frame of a card, the bar and menu of the app, and the old seal beside the name. */
 function expectFlat(): void {
   expect(document.querySelector('main.claim')).not.toBeNull()
-  expect(document.querySelector('.device-card, .page, .brand-seal, .shell-body, .rail')).toBeNull()
+  expect(document.querySelector('.device-card, .page, .brand-seal, .shell-body, [data-slot="sidebar"]')).toBeNull()
   expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   expect(screen.getAllByRole('heading')).toHaveLength(1)
 }
@@ -345,6 +346,27 @@ describe('claiming a seat by link', () => {
       expect(node.claim.state()).toBeUndefined()
       expect(screen.queryByText(/needs the link you were sent/)).not.toBeInTheDocument()
       expectFlat()
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('signs the code with the key it sends, so that the node sees this browser holds it', async () => {
+    const { requests } = land()
+    await screen.findByLabelText('Pairing code of this browser')
+    const sent = JSON.parse(requests.find((one) => one.method === 'POST')?.body ?? '') as { code: string; publicKey: string; signature: string }
+    const key = await crypto.subtle.importKey('raw', fromBase64(sent.publicKey), 'Ed25519', true, ['verify'])
+    const text = new TextEncoder().encode(`agency/v1/claim-redeem\n${CODE}`)
+    expect(await crypto.subtle.verify('Ed25519', key, fromBase64(sent.signature), text)).toBe(true)
+  })
+
+  it('claims nothing when the key cannot sign', async () => {
+    const spy = vi.spyOn(crypto.subtle, 'sign').mockRejectedValue(new Error('not supported'))
+    try {
+      const { node, requests } = land()
+      expect(await screen.findByRole('alert')).toHaveTextContent('The key of this browser could not be made: not supported')
+      expect(node.claim.state()).toBeUndefined()
+      expect(requests.filter((one) => one.method === 'POST')).toEqual([])
     } finally {
       spy.mockRestore()
     }

@@ -1,5 +1,7 @@
 //! The talk page of the signed-in app: what the node says of talk for the account, and the page that shows it. The
 //! frame asks it whether talk is there and how many replies wait, and draws it when the person is on talk.
+#[cfg(feature = "capture-fixtures")]
+mod capture;
 mod conversation;
 mod list;
 mod send;
@@ -60,6 +62,7 @@ pub struct TalkView {
 
 impl EventEmitter<SignInGone> for TalkView {}
 impl EventEmitter<crate::pair::AddThisApp> for TalkView {}
+impl EventEmitter<crate::pair::SigningLost> for TalkView {}
 
 impl TalkView {
     #[cfg(test)]
@@ -166,8 +169,8 @@ impl TalkView {
             this.refresh(cx);
         });
         let gone = cx.subscribe(&view, |_, _, _: &SignInGone, cx| cx.emit(SignInGone));
-        let add = cx.subscribe(&view, |_, _, _: &crate::pair::AddThisApp, cx| {
-            cx.emit(crate::pair::AddThisApp)
+        let add = cx.subscribe(&view, |_, _, add: &crate::pair::AddThisApp, cx| {
+            cx.emit(add.clone())
         });
         self.open = Some((place, view, [back, gone, add]));
         cx.notify();

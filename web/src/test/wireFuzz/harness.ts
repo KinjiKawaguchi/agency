@@ -7,7 +7,7 @@ import type { Body } from './mutations'
 import type { Surface } from './surfaces'
 
 /** A node that has every feature the screens read, so that every path but the one under test answers with a good answer. */
-export const FULL_NODE = { chart: 'sample', tickets: true, members: true, outcomes: true, usage: true, activity: true, evaluation: true, budget: true, conversations: true, history: 5, convergence: true, metrics: 'usual', plugins: 'sample' } as const
+export const FULL_NODE = { chart: 'sample', tickets: true, members: true, claims: 'waiting', outcomes: true, usage: true, activity: true, evaluation: true, budget: true, conversations: true, history: 5, convergence: true, metrics: 'usual', plugins: 'sample' } as const
 
 /** The statuses a node may answer a read with, that a `Response` takes: the first is what a node that is well says. */
 export const STATUSES = [200, 200, 200, 200, 201, 299, 300, 301, 400, 401, 403, 404, 409, 413, 422, 429, 500, 502, 503, 504, 599]

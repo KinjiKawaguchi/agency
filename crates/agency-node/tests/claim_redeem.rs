@@ -5,7 +5,7 @@ mod common;
 
 use agency_core::claims::{self, ClaimState};
 use agency_core::{orgs, seats, ErrorKind};
-use agency_proto::claim::{ClaimProgress, ClaimStatus};
+use agency_proto::claim::{redeem_text, ClaimInput, ClaimProgress, ClaimStatus};
 use agency_proto::clock::Duration;
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
@@ -39,10 +39,8 @@ async fn redeem(
 ) -> agency_core::Result<ClaimStatus> {
     claims::redeem(
         &alice.node,
-        code,
+        &ClaimInput::signed(code, key, "Firefox on Windows"),
         email,
-        &key.public().encoded(),
-        "Firefox on Windows",
     )
     .await
 }
@@ -52,7 +50,8 @@ fn record_of(alice: &Running, code: &str) -> claims::ClaimRecord {
     alice
         .node
         .store()
-        .load_claim(&digest).unwrap()
+        .load_claim(&digest)
+        .unwrap()
         .expect("the link's record")
 }
 
@@ -88,7 +87,8 @@ async fn a_redeem_keeps_the_key_spends_the_code_and_says_where_it_stands() {
     let seats_left = alice
         .node
         .store()
-        .load_org(&id("acme")).unwrap()
+        .load_org(&id("acme"))
+        .unwrap()
         .unwrap()
         .body
         .seats
@@ -161,7 +161,14 @@ async fn a_seat_that_has_gone_and_keys_or_labels_that_cannot_be_used_refuse_and_
         (own_key.as_str(), ErrorKind::Conflict),
     ];
     for (text, kind) in bad_keys {
-        let error = claims::redeem(&alice.node, &code, CAROL, text, "Phone")
+        // The node's own key signs for itself, so that what refuses it is that the org has it.
+        let input = ClaimInput {
+            code: code.clone(),
+            public_key: text.to_owned(),
+            label: "Phone".to_owned(),
+            signature: alice.node.key().sign(&redeem_text(&code)),
+        };
+        let error = claims::redeem(&alice.node, &input, CAROL)
             .await
             .unwrap_err();
         assert_eq!(error.kind, kind, "{text:?}");
@@ -169,8 +176,8 @@ async fn a_seat_that_has_gone_and_keys_or_labels_that_cannot_be_used_refuse_and_
     }
     let long = "x".repeat(81);
     for label in ["", long.as_str(), "ph\u{202e}one", "line\nbreak"] {
-        let phone = key(0x71).public().encoded();
-        let error = claims::redeem(&alice.node, &code, CAROL, &phone, label)
+        let input = ClaimInput::signed(&code, &key(0x71), label);
+        let error = claims::redeem(&alice.node, &input, CAROL)
             .await
             .unwrap_err();
         assert_eq!(error.kind, ErrorKind::BadRequest, "{label:?}");
@@ -184,6 +191,37 @@ async fn a_seat_that_has_gone_and_keys_or_labels_that_cannot_be_used_refuse_and_
     seats::remove_seat(&alice.node, &id("acme"), &id("carol")).unwrap();
     let gone = redeem(&alice, &code, CAROL, &key(0x71)).await.unwrap_err();
     assert_eq!(gone.kind, ErrorKind::NotFound, "{gone:?}");
+}
+
+/// A device key's text is no secret: the key is taken only from a browser that signs the link's code with it.
+#[tokio::test]
+async fn a_key_the_browser_does_not_show_it_holds_is_refused_and_the_link_is_not_spent() {
+    let (alice, code) = with_a_link().await;
+    let (named, other) = (key(0x71), key(0x72));
+    let unproved = [
+        (String::new(), "no signature"),
+        (other.sign(&redeem_text(&code)), "another key's signature"),
+        (
+            named.sign(&redeem_text("another code")),
+            "a signature over another code",
+        ),
+        (
+            named.sign(code.as_bytes()),
+            "a signature of the code under no kind",
+        ),
+    ];
+    for (signature, what) in unproved {
+        let input = ClaimInput {
+            signature,
+            ..ClaimInput::signed(&code, &named, "Phone")
+        };
+        let error = claims::redeem(&alice.node, &input, CAROL)
+            .await
+            .unwrap_err();
+        assert_eq!(error.kind, ErrorKind::BadRequest, "{what}: {error:?}");
+        assert_eq!(record_of(&alice, &code).state, ClaimState::Open, "{what}");
+    }
+    redeem(&alice, &code, CAROL, &named).await.unwrap();
 }
 
 /// A link redeems the seat it was made for: removing the seat ends the links made for it, whatever the index of links
@@ -200,16 +238,26 @@ async fn a_link_ends_with_its_seat_and_does_not_reach_a_seat_added_later_under_t
     alice.node.store().save_claim(&digest, &record).unwrap();
 
     seats::remove_seat(&alice.node, &id("acme"), &id("carol")).unwrap();
-    assert!(alice.node.store().load_claim(&digest).unwrap().is_none(), "the link the index did not name");
-    assert!(alice.node.store().claims().unwrap().is_empty(), "no link of the removed seat is left");
+    assert!(
+        alice.node.store().load_claim(&digest).unwrap().is_none(),
+        "the link the index did not name"
+    );
+    assert!(
+        alice.node.store().claims().unwrap().is_empty(),
+        "no link of the removed seat is left"
+    );
 
     seats::add_seat(&alice.node, &id("acme"), seat("carol", "Carol (again)")).unwrap();
     for earlier in [&code, &other_code] {
-        let refused = redeem(&alice, earlier, CAROL, &key(0x72)).await.unwrap_err();
+        let refused = redeem(&alice, earlier, CAROL, &key(0x72))
+            .await
+            .unwrap_err();
         assert_eq!(refused.kind, ErrorKind::NotFound, "{refused:?}");
     }
     let email = "erin@example.com";
-    let refused = redeem(&alice, &other_code, email, &key(0x73)).await.unwrap_err();
+    let refused = redeem(&alice, &other_code, email, &key(0x73))
+        .await
+        .unwrap_err();
     assert_eq!(refused.kind, ErrorKind::NotFound, "{refused:?}");
 }
 
@@ -227,7 +275,12 @@ async fn removing_a_seat_leaves_the_links_of_the_other_seats() {
     seats::remove_seat(&alice.node, &id("acme"), &id("carol")).unwrap();
     assert_eq!(record_of(&alice, &dan_code).state, ClaimState::Open);
     assert_eq!(record_of(&alice, &beta_code).state, ClaimState::Open);
-    assert!(alice.node.store().load_claim(&agency_proto::invite::code_digest(&code)).unwrap().is_none());
+    assert!(alice
+        .node
+        .store()
+        .load_claim(&agency_proto::invite::code_digest(&code))
+        .unwrap()
+        .is_none());
 }
 
 #[tokio::test]

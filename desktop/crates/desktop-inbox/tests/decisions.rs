@@ -176,6 +176,34 @@ fn a_decision_signed_before_its_request_went_goes_on() {
 }
 
 #[test]
+fn only_a_signed_decision_goes_on_to_the_next_inbox_and_as_a_kept_one() {
+    let (decisions, key) = opened(&Decisions::default(), &inbox_of("one"));
+    let written_only = decisions.step(&key, |deciding| deciding.edit(written("hello")));
+    assert!(written_only.unresolved().get(&key).is_none());
+    let in_flight = signed(&decisions, &key);
+    let Stage::Signed(document) = boxed(&in_flight, &key).stage().clone() else {
+        panic!("not signed");
+    };
+    let posting = in_flight.step(&key, |deciding| deciding.sending().0);
+    for unanswered in [&in_flight, &posting, &posting.unresolved()] {
+        let next = unanswered.unresolved();
+        assert_eq!(boxed(&next, &key).stage(), &Stage::Kept(document.clone()));
+    }
+    let sent = posting.step(&key, |deciding| deciding.sent(Ok(())));
+    assert!(sent.unresolved().get(&key).is_none());
+}
+
+#[test]
+fn a_kept_decision_stays_when_its_request_is_no_longer_listed() {
+    let (decisions, key) = opened(&Decisions::default(), &inbox_of("one"));
+    let kept = signed(&decisions, &key).unresolved();
+    let after = kept.after_read(empty_inbox().data().unwrap());
+    assert!(matches!(boxed(&after, &key).stage(), Stage::Kept(_)));
+    let (again, _) = opened(&after, &inbox_of("two"));
+    assert!(matches!(boxed(&again, &key).stage(), Stage::Kept(_)));
+}
+
+#[test]
 fn a_step_of_a_request_without_a_box_changes_nothing() {
     let inbox = inbox_of("one");
     let decisions =
@@ -190,9 +218,9 @@ fn a_sent_decision_stays_while_its_request_is_listed_and_goes_when_it_is_not() {
     let sent = signed(&decisions, &key)
         .step(&key, |deciding| deciding.sending().0)
         .step(&key, |deciding| deciding.sent(Ok(())));
-    assert_eq!(boxed(&sent, &key).stage(), &Stage::Sent);
+    assert!(matches!(boxed(&sent, &key).stage(), Stage::Sent { .. }));
     let listed = sent.after_read(inbox.data().unwrap());
-    assert_eq!(boxed(&listed, &key).stage(), &Stage::Sent);
+    assert!(matches!(boxed(&listed, &key).stage(), Stage::Sent { .. }));
     assert!(
         listed
             .after_read(empty_inbox().data().unwrap())

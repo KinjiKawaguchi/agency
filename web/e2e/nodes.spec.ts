@@ -28,10 +28,10 @@ for (const width of [375, 430]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/settings?item=node')
     await expect(page.locator('.node-chip')).toHaveText('Personal')
-    await expect(page.getByRole('region', { name: 'Home nodes' }).getByRole('link', { name: 'Work' })).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Home nodes' }).getByRole('link', { name: 'Work' })).toBeVisible()
     expect(await pageScrollsSideways(page)).toBe(false)
     expect(await stickingOut(page)).toEqual([])
-    const menus = await page.locator('.mainnav').evaluateAll((all) => all.map((one) => one.scrollWidth <= one.clientWidth))
+    const menus = await page.locator('[data-slot="sidebar-menu"]').evaluateAll((all) => all.map((one) => one.scrollWidth <= one.clientWidth))
     expect(menus.every(Boolean)).toBe(true)
   })
 }
@@ -44,24 +44,29 @@ test('every request of every screen goes to this origin, and a listed node is on
   })
   // The listed node is not there; answer for it so the click can be seen to land.
   await page.route('https://work.example.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>work</title>' }))
-  for (const path of ['/desk', '/org', '/costs', '/settings?item=node']) {
+  for (const path of ['/desk', '/org', '/org/acme/product?tab=budget', '/settings?item=node']) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
   }
   expect(others).toEqual([])
-  await page.getByRole('region', { name: 'Home nodes' }).getByRole('link', { name: 'Work' }).click()
+  await page.getByRole('list', { name: 'Home nodes' }).getByRole('link', { name: 'Work' }).click()
   await expect(page).toHaveURL('https://work.example.com/')
 })
 
-test('adds a node from the form, and the name chip follows', async ({ page }) => {
+test('adds a node from the form, takes it off again, and names the one in use, which the name chip follows', async ({ page }) => {
   await page.goto('/settings?item=node')
-  const card = page.getByRole('region', { name: 'Home nodes' })
-  await card.getByLabel('Name', { exact: true }).fill('Lab')
-  await card.getByLabel('Address').fill('lab.example.org')
-  await card.getByRole('button', { name: 'Add this home node' }).click()
+  const card = page.getByRole('list', { name: 'Home nodes' })
+  await page.getByRole('button', { name: 'Add a home node' }).click()
+  await page.getByLabel('Address').fill('lab.example.org')
+  await page.getByLabel('Name (optional)').fill('Lab')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(card.getByRole('link', { name: 'Lab' })).toHaveAttribute('href', 'https://lab.example.org')
-  await card.getByRole('button', { name: 'Remove Lab from the list' }).click()
+  await card.getByRole('button', { name: 'Take Lab off the list' }).click()
   await expect(card.getByRole('link', { name: 'Lab' })).toHaveCount(0)
+  await card.getByRole('button', { name: 'Rename this home node' }).click()
+  await card.getByLabel('Name', { exact: true }).fill('Home')
+  await card.getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('.node-chip')).toHaveText('Home')
 })
 
 // The nodes the node's configuration names, next to the one the owner added by hand; kept as screenshots.
@@ -74,13 +79,13 @@ for (const view of [
     await resetNode(request, { usage: true, homeNodes: true })
     await page.setViewportSize({ width: view.width, height: view.height })
     await page.goto(`/settings?item=node&theme=${view.theme}`)
-    const card = page.getByRole('region', { name: 'Home nodes' })
+    const card = page.getByRole('list', { name: 'Home nodes' })
     await expect(card.getByRole('link', { name: 'Lab (on this machine)' })).toBeVisible()
-    // The node's two come first, then the owner's own one (from storage, its label cut at 40 characters as the page keeps it).
-    expect(await card.getByRole('listitem').evaluateAll((all) => all.map((one) => one.querySelector('a')?.textContent ?? ''))).toEqual(['Work', 'Lab (on this machine)', 'A home node with a very long name that m'])
-    await expect(card.getByText('Set in this node’s configuration')).toHaveCount(2)
-    await expect(card.getByRole('button', { name: /^Remove Work/ })).toHaveCount(0)
-    await expect(card.getByRole('button', { name: /^Remove A home node/ })).toHaveCount(1)
+    // The one in use is no link. The node's two come after it, then the owner's own one (from storage, its label cut at 40 characters as the page keeps it).
+    expect(await card.getByRole('listitem').evaluateAll((all) => all.map((one) => one.querySelector('a')?.textContent ?? ''))).toEqual(['', 'Work', 'Lab (on this machine)', 'A home node with a very long name that m'])
+    await expect(card.getByText('Node’s configuration', { exact: true })).toHaveCount(2)
+    await expect(card.getByRole('button', { name: /^Take Work/ })).toHaveCount(0)
+    await expect(card.getByRole('button', { name: /^Take A home node/ })).toHaveCount(1)
     expect(await pageScrollsSideways(page)).toBe(false)
     expect(await stickingOut(page)).toEqual([])
     await screenshot(card, { path: `e2e-screenshots/home-nodes-from-node-${view.theme}-${view.name}.png`, animations: 'disabled' })

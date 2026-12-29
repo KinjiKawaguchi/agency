@@ -13,7 +13,7 @@ use agency_core::ports::ConfigStore as _;
 use agency_proto::clock;
 use agency_proto::observation::{Observation, ObservationInput, Source};
 use agency_proto::outcome::{Currency, GoodWhen, Kpi, KpiKind, KpiUnit};
-use common::{alice, id, Running};
+use common::{alice, alice_on, id, memory_runtime, node_reading_through_the_cache, Running};
 use std::sync::{Arc, Mutex};
 
 const USAGE: &str = include_str!("../../../testdata/tokenusage.sample.json");
@@ -95,6 +95,12 @@ fn connector(kpi: &str, metric: Metric) -> Connector {
 /// and a connector for each KPI.
 async fn alice_with_connectors() -> (Running, Arc<Mutex<MemoryRuntimeState>>) {
     let (alice, memory) = alice().await;
+    connect(&alice, &memory);
+    (alice, memory)
+}
+
+/// Gives alice's node what `alice_with_connectors` has.
+fn connect(alice: &Running, memory: &Mutex<MemoryRuntimeState>) {
     let usd = KpiUnit::Money {
         currency: Currency::parse("USD").unwrap(),
     };
@@ -124,7 +130,6 @@ async fn alice_with_connectors() -> (Running, Arc<Mutex<MemoryRuntimeState>>) {
         .unwrap();
     alice.delivery.0.lock().unwrap().facts = Some(Ok(facts()));
     memory.lock().unwrap().usage = Some(serde_json::from_str(USAGE).unwrap());
-    (alice, memory)
 }
 
 fn of(alice: &Running, kpi: &str) -> Vec<Observation> {
@@ -326,10 +331,19 @@ async fn numbers_that_cannot_be_read_are_a_failure_of_the_pass_and_nothing_is_en
     let pass = write_finished_days(&alice.node).await;
     assert_eq!(pass.failures.len(), 4, "one for each connector: {pass:?}");
     for (index, failure) in pass.failures.iter().enumerate() {
-        assert!(failure.contains(&format!("outcomes.connectors[{index}]")), "{failure}");
-        assert!(failure.contains("acme.jsonl of this node could not be read"), "{failure}");
+        assert!(
+            failure.contains(&format!("outcomes.connectors[{index}]")),
+            "{failure}"
+        );
+        assert!(
+            failure.contains("acme.jsonl of this node could not be read"),
+            "{failure}"
+        );
         assert!(!failure.contains("not a number"), "{failure}");
-        assert!(failure.contains("no numbers entered this time"), "{failure}");
+        assert!(
+            failure.contains("no numbers entered this time"),
+            "{failure}"
+        );
     }
     assert!(
         alice.delivery.0.lock().unwrap().asked.is_empty(),
@@ -562,17 +576,73 @@ async fn a_day_that_ended_after_the_numbers_were_read_is_not_written_from_them()
     );
 }
 
+#[tokio::test]
+async fn a_day_the_machine_slept_through_is_not_written_from_what_was_read_the_evening_before() {
+    let (runtime, memory) = memory_runtime();
+    let node = node_reading_through_the_cache("alice", runtime).await;
+    let alice = alice_on(node, &memory);
+    connect(&alice, &memory);
+    alice.clock.set("2026-11-23T23:00:00Z");
+    write_finished_days(&alice.node).await;
+    // A feature merges before midnight, and the machine sleeps until the morning.
+    let mut later = facts();
+    later.pull_requests.push(pull_request(
+        3,
+        "feat: late",
+        "2026-11-23T23:10:00Z",
+        "2026-11-23T23:30:00Z",
+    ));
+    alice.delivery.0.lock().unwrap().facts = Some(Ok(later));
+    alice.clock.set("2026-11-24T08:00:00Z");
+    let pass = write_finished_days(&alice.node).await;
+    assert_eq!(on(&alice, "features", "2026-11-23"), None, "{pass:?}");
+    // The read that began then has seen the whole day.
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    let pass = write_finished_days(&alice.node).await;
+    let written = on(&alice, "features", "2026-11-23").map(|one| one.value);
+    assert_eq!(written, Some(2.0), "{pass:?}");
+}
+
+/// The clock moves on, past what the facts' age was told against, before the node dates the read: here the read
+/// began at 23:59:55, and the clock has passed midnight by a minute when its facts arrive. It is not dated by that
+/// later time, so the day it began on is not written from it.
+#[tokio::test]
+async fn a_read_is_not_dated_by_a_clock_that_moved_on_while_it_was_answered() {
+    let (alice, _) = alice_with_connectors().await;
+    alice.clock.set("2026-11-24T00:00:05Z");
+    {
+        let mut delivery = alice.delivery.0.lock().unwrap();
+        delivery.age = Some(std::time::Duration::from_secs(10));
+        delivery.delay = std::time::Duration::from_millis(50);
+    }
+    let (pass, ()) = tokio::join!(write_finished_days(&alice.node), async {
+        while alice.delivery.0.lock().unwrap().asked.is_empty() {
+            tokio::task::yield_now().await;
+        }
+        alice.clock.set("2026-11-24T00:01:05Z");
+    });
+    assert_eq!(on(&alice, "features", "2026-11-23"), None, "{pass:?}");
+    let before = on(&alice, "features", "2026-11-22").map(|one| one.value);
+    assert_eq!(before, Some(0.0), "the days the read saw whole are written");
+}
+
 /// The org's definition cannot be read: no number is entered, and the pass says why as a failure, which a later pass
 /// may find otherwise, never as a refusal of the setting. The node still starts.
 #[tokio::test]
 async fn no_number_is_entered_while_the_definition_cannot_be_read() {
     let (alice, _) = alice_with_connectors().await;
-    std::fs::write(alice.data_dir().join("orgs/acme.json"), "{ not a definition").unwrap();
+    std::fs::write(
+        alice.data_dir().join("orgs/acme.json"),
+        "{ not a definition",
+    )
+    .unwrap();
     let pass = write_finished_days(&alice.node).await;
     assert_eq!(pass.written, 0, "{pass:?}");
     assert!(pass.refused.is_empty(), "{pass:?}");
     assert!(
-        pass.failures.iter().any(|one| one.contains("orgs/acme.json of this node could not be read")),
+        pass.failures
+            .iter()
+            .any(|one| one.contains("orgs/acme.json of this node could not be read")),
         "{pass:?}"
     );
     assert!(check_units(&alice.node).is_ok(), "the start is not stopped");

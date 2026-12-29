@@ -1,12 +1,16 @@
 //! The page where this app asks to be added: what a press does, once, and what is said of each way the request ends. The
 //! key is a fake store's, the node a fake that answers what the test says and keeps what it was asked.
+mod ended_tests;
 mod hold_tests;
 mod release_tests;
+mod signers_tests;
 mod starting_tests;
 mod wiring_tests;
 
-use super::{Added, Back, Backend, KeyAndNode, PairView, Posts, SignInAgain};
-use crate::talk::{PostMessage, PostOpener, TalkSigning};
+use super::{
+    Added, Back, Backend, KeyAndNode, NewBackend, PairView, Posts, SignInAgain, signers::NodePosts,
+};
+use crate::talk::{PostMessage, TalkSigning};
 use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Id, PublicKey};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -27,12 +31,23 @@ use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext};
 use gpui_component::Root;
 use p256::ecdsa::SigningKey;
 use std::{
+    cell::RefCell,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::Duration,
 };
+
+/// The maker of a page that is not started again: it gives `backend`, once.
+fn only(backend: Box<dyn Backend>) -> NewBackend {
+    let once = RefCell::new(Some(backend));
+    Box::new(move || {
+        once.borrow_mut()
+            .take()
+            .expect("the page is not started again")
+    })
+}
 
 fn public_key() -> PublicKey {
     let key = SigningKey::from_slice(&[9; 32]).unwrap();
@@ -166,15 +181,34 @@ fn scope() -> KeyScope {
     KeyScope::new("https://node.example", Id::parse("alice").unwrap())
 }
 
+/// What the node says of the requests it holds open.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Requests {
+    /// Every request it was asked for.
+    #[default]
+    Held,
+    /// None: it let them go.
+    LetGo,
+    /// Nothing: the answer does not name them.
+    NotSaid,
+    /// The list cannot be read at all.
+    Unread,
+}
+
 /// What the node does: what it was asked, what it lists, and how it fails.
 #[derive(Default)]
 struct NodeState {
     asked: Vec<DeviceRequestInput>,
     ask_failure: Option<NodeFailure>,
     lists_the_key: bool,
+    /// A second org, `lab`, is there and lists the key.
+    lab_lists_the_key: bool,
+    requests: Requests,
     reads: usize,
     /// What was posted through the node's own client, as the app's talk box posts a message.
     posts: Vec<Vec<u8>>,
+    /// The requests decided through the same client, as the decide box delivers a decision.
+    decided: Vec<String>,
 }
 
 /// A node the test keeps hold of.
@@ -196,16 +230,24 @@ impl KeptFor for Node {
 }
 
 impl Posts for Node {
-    fn post_opener(self) -> PostOpener {
+    fn into_posts(self) -> NodePosts {
         let state = self.state;
-        Arc::new(move |_: &Place| {
-            let state = state.clone();
-            let post: PostMessage = Arc::new(move |body: &[u8]| {
-                state.lock().unwrap().posts.push(body.to_vec());
-                Ok(MessageAnswer::SignInGone)
-            });
-            post
-        })
+        let deciding = state.clone();
+        NodePosts {
+            messages: Arc::new(move |_: &Place| {
+                let state = state.clone();
+                let post: PostMessage = Arc::new(move |body: &[u8]| {
+                    state.lock().unwrap().posts.push(body.to_vec());
+                    Ok(MessageAnswer::SignInGone)
+                });
+                post
+            }),
+            decisions: Arc::new(move |document| {
+                let target = document.body.target.to_string();
+                deciding.lock().unwrap().decided.push(target);
+                Ok(())
+            }),
+        }
     }
 }
 
@@ -229,24 +271,32 @@ impl DeviceNode for Node {
     fn devices(&mut self) -> Result<Listing, NodeFailure> {
         let mut state = self.state.lock().unwrap();
         state.reads += 1;
+        if state.requests == Requests::Unread {
+            return Err(NodeFailure::Unreachable);
+        }
         let keys = if state.lists_the_key {
             vec![public_key()]
         } else {
             Vec::new()
         };
-        let requests = state
-            .asked
-            .iter()
-            .map(|asked| asked.public_key.clone())
-            .collect();
+        let held = state.asked.iter().map(|asked| asked.public_key.clone());
+        let requests = match state.requests {
+            Requests::Held => Some(held.collect()),
+            Requests::LetGo => Some(Vec::new()),
+            Requests::NotSaid | Requests::Unread => None,
+        };
+        let listed = |org: &str, keys: Vec<PublicKey>| ListedOrg {
+            org: Id::parse(org).unwrap(),
+            keys,
+            labels: Vec::new(),
+        };
+        let lab = state
+            .lab_lists_the_key
+            .then(|| listed("lab", vec![public_key()]));
         Ok(Listing {
-            orgs: vec![ListedOrg {
-                org: Id::parse("acme").unwrap(),
-                keys,
-                labels: Vec::new(),
-            }],
+            orgs: std::iter::once(listed("acme", keys)).chain(lab).collect(),
             node_command: None,
-            requests: Some(requests),
+            requests,
         })
     }
 }
@@ -297,7 +347,8 @@ fn open_with(cx: &mut TestAppContext, words: Words, is_replacing: bool) -> Page<
         (back.clone(), added.clone(), sign_in.clone());
     let mut view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
-        let page = cx.new(|cx| PairView::new(backend, PairingSystem::Windows, words, window, cx));
+        let page =
+            cx.new(|cx| PairView::new(only(backend), PairingSystem::Windows, words, window, cx));
         cx.subscribe(&page, move |_, _, _: &Back, _| {
             counted_back.fetch_add(1, Ordering::SeqCst);
         })
@@ -463,12 +514,10 @@ fn a_waiting_request_is_read_again_and_the_page_is_added_only_when_the_node_list
     page.node.lock().unwrap().lists_the_key = true;
     page.wait(6);
     let expected = public_key().device_id().to_string();
-    assert_eq!(
-        page.screen(),
-        Screen::Added {
-            device_id: expected
-        }
-    );
+    let Screen::Added { device_id, .. } = page.screen() else {
+        panic!("the node lists the key");
+    };
+    assert_eq!(device_id, expected);
     assert_eq!(page.added.load(Ordering::SeqCst), 1);
     assert!(page.is_drawn("pair-id"));
     let reads = page.node.lock().unwrap().reads;
@@ -847,7 +896,7 @@ fn the_signing_and_the_post_are_one_clients_and_a_key_of_another_pair_is_refused
     let signers = Box::new(backend_of(alices))
         .into_signing()
         .expect("the pair the client says");
-    assert!(matches!(signers.signing, TalkSigning::Ready(_)));
+    assert!(matches!(signers.messages, TalkSigning::Ready(_)));
     let _ = (signers.post)(&the_lead())(b"{}");
     assert_eq!(
         first.lock().unwrap().posts.len(),

@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
@@ -10,6 +10,10 @@ import { resetNode, trackErrors, screenshot } from './helpers'
 const REQUEST = 'acme:app:r-20261124-113000-c3d4'
 const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs='
 const DIRECTORY = 'e2e-screenshots'
+/** The pages of the protocol's sample of two tones: the first is `audio/mp4`, the second `audio/ogg`. */
+const TONES = (JSON.parse(readFileSync('../testdata/request-mock-audio.sample.json', 'utf8')) as { explanation: { parts: Array<{ type: string; html: string }> } }).explanation.parts
+  .filter((part) => part.type === 'mock')
+  .map((part) => part.html)
 
 let tripwire: http.Server
 let hits: string[]
@@ -110,7 +114,7 @@ test.describe('the mock of a request', () => {
     await resetNode(request, { richRequests: true })
     const relay = await page.request.get('/frame/mock.html')
     const policy = relay.headers()['content-security-policy'] ?? ''
-    expect(policy).toBe("default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts")
+    expect(policy).toBe("default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; media-src data:; font-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts")
     expect(relay.headers()['x-content-type-options']).toBe('nosniff')
     expect(relay.headers()['permissions-policy']).toContain('microphone=()')
     expect(await relay.text()).not.toContain('agency-token')
@@ -118,6 +122,29 @@ test.describe('the mock of a request', () => {
     expect(app.headers()['content-security-policy']).toContain("style-src 'self'; img-src 'self' data:")
     expect(app.headers()['content-security-policy']).not.toContain('unsafe-inline')
   })
+
+  for (const [index, type] of (['audio/mp4', 'audio/ogg'] as const).entries()) {
+    test(`plays an ${type} tone it carries when the owner presses its control, and not before`, async ({ page, request }) => {
+      await resetNode(request, { richRequests: true })
+      const refused: string[] = []
+      page.on('console', (message) => void (/Content Security Policy/.test(message.text()) && /media/.test(message.text()) && refused.push(message.text())))
+      await withMock(page, TONES[index])
+      const { nested } = await open(page)
+      const player = nested.locator('audio')
+      await expect(player).toBeVisible()
+      const played = () => player.evaluate((sound: HTMLAudioElement) => sound.played.length)
+      await page.waitForTimeout(500)
+      expect(await played()).toBe(0)
+      // The play button is the first control of the browser's own player.
+      await player.click({ position: { x: 28, y: 27 } })
+      // The test browser may come without a decoder for `audio/mp4`; there the policy letting the source through is what is seen.
+      const isDecoded = await player.evaluate((sound: HTMLAudioElement, asked) => sound.canPlayType(asked) !== '', type)
+      if (isDecoded || type === 'audio/ogg') await expect.poll(played).toBeGreaterThan(0)
+      else await expect.poll(() => player.evaluate((sound: HTMLAudioElement) => sound.error?.code)).toBe(4)
+      expect(refused).toEqual([])
+      expect(hits).toEqual([])
+    })
+  }
 
   test('is a frame of a fixed height with a scroll of its own, set by the screen and not by the mock', async ({ page, request }) => {
     await resetNode(request, { richRequests: true })

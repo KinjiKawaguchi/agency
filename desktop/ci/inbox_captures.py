@@ -44,9 +44,11 @@ def long_thread():
 
 
 def explanation():
-    """An explanation with every kind of part the app draws, in fictional words."""
+    """An explanation with a page and every kind of part the app draws, in fictional words."""
     return {
         "summary": "Make the release key now, or after the build review?",
+        "page": {"html": "<!doctype html><p>Chart</p>",
+                 "fallback": "A chart of the two ways: the build waits 0 days if the key is made now, 2 after the review."},
         "background": {
             "about": "The key that signs the desktop builds, as https://example.com/release-key says.",
             "whyNow": "The next build is due on Friday.",
@@ -71,6 +73,25 @@ def explanation():
     }
 
 
+# The states whose node holds a decision for each request: one on its way, one the team refused.
+LOGGED = {
+    "sending": {"kind": "queued", "attempts": 1, "nextAt": "2026-01-02T00:05:00Z"},
+    "teamrefused": {"kind": "refused", "message": "The request is no longer waiting."},
+}
+
+
+def decisions(state):
+    """The node's decision log: empty, but for the states of `LOGGED`."""
+    if state not in LOGGED:
+        return {"entries": []}
+    view = team(state)["view"]
+    # Words with no option picked are a comment on a request that has options, so a decision on one says which it picked.
+    return {"entries": [{"id": f"d-{request['id']}", "org": view["org"], "team": view["team"], **request["answerWith"],
+                         **({"choice": request["options"][0]["key"]} if request.get("options") else {}),
+                         "text": "Make it now", "decidedAt": "2026-01-02T00:00:00Z", "state": LOGGED[state]}
+                        for request in view["requests"]]}
+
+
 def team(state):
     body = fixture("team-snapshot-local.json")
     body["mine"] = [] if state in ("empty", "change") else ["r-1", "r-2"]
@@ -79,7 +100,7 @@ def team(state):
         request["context"] = "Make the release key now, or after the build review?"
         request["explanation"] = explanation()
         request["thread"] = []
-    elif state in ("item", "box", "confirm", "declined", "held", "rewritten"):
+    elif state in ("item", "box", "confirm", "declined", "held", "rewritten", *LOGGED):
         request["context"] = "The signing key for the release is due. Make it now, or after the review of the build?"
         request["options"] = [{"key": "make", "text": "Make it now", "isRecommended": True},
                               {"key": "wait", "text": "After the review", "isRecommended": False}]
@@ -132,6 +153,8 @@ class Node(http.server.BaseHTTPRequestHandler):
             code = 503
         elif self.path == "/api/me":
             body = me(state)
+        elif self.path == "/api/decisions?limit=200":
+            body = decisions(state)
         elif self.path == "/api/orgs/acme/teams/app/view":
             body = team(state)
         elif self.path == "/api/orgs/acme/teams/web/view" and state == "partial":
@@ -237,10 +260,9 @@ def describe_stall(app, window, log):
     log.flush()
 
 
-def launch_and_save(address, locale, theme, width, name, log, before_save, extra):
-    app = subprocess.Popen([str(BINARY), "--development-node", address, "--language", locale,
-                            "--appearance", theme, "--development-account", "alice", *extra],
-                           stdout=log, stderr=subprocess.STDOUT)
+def launch_and_save(arguments, width, name, log, before_save):
+    """Start the app with `arguments` and save its window at `width`. Says whether it drew."""
+    app = subprocess.Popen([str(BINARY), *arguments], stdout=log, stderr=subprocess.STDOUT)
     try:
         window = window_for(app)
         if not first_frame(window, OUTPUT / f"{name}.png"):
@@ -275,13 +297,19 @@ def launch_and_save(address, locale, theme, width, name, log, before_save, extra
 
 
 def capture(address, state, locale, theme, width, before_save=lambda _: None, extra=(), label=None):
-    """Capture one state; a start whose window never draws is described in its log and started again, at most
-    three times. Says whether the state was captured, so that every state is tried before the run fails."""
+    """Capture one state of the inbox that the node at `address` answers for."""
     Node.state = state
-    name = f"inbox-{label or state}-{locale}-{theme}-{width}"
+    arguments = ["--development-node", address, "--language", locale, "--appearance", theme,
+                 "--development-account", "alice", *extra]
+    return capture_start(arguments, width, f"inbox-{label or state}-{locale}-{theme}-{width}", before_save)
+
+
+def capture_start(arguments, width, name, before_save=lambda _: None):
+    """Capture one start as `name`; one whose window never draws is described in its log and started again, at most
+    three times. Says whether it was captured, so that every one is tried before the run fails."""
     with (OUTPUT / f"{name}.log").open("w") as log:
         for attempt in range(1, 4):
-            if launch_and_save(address, locale, theme, width, name, log, before_save, extra):
+            if launch_and_save(arguments, width, name, log, before_save):
                 break
             print(f"{name}: start {attempt} showed one colour for 5 s", flush=True)
         else:
@@ -421,6 +449,8 @@ def main():
                                             open_then(width, "1", "ctrl+Return"), SIGNER))
                     captured.append(capture(address, "declined", locale, theme, width,
                                             open_then(width, "1", "ctrl+Return", "Return"), SIGNER))
+                    for state in LOGGED:
+                        captured.append(capture(address, state, locale, theme, width, open_first_row(width), SIGNER))
                 # The column layout starts at 1400 px; the box beside the posts is captured at that width as well.
                 captured.append(capture(address, "box", locale, theme, 1400, open_then(1400, "1"), SIGNER))
                 for width in [1000, 1560]:

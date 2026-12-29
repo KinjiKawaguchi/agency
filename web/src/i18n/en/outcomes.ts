@@ -7,12 +7,9 @@ export const outcomes = {
   org: 'Organization',
   period: 'Period',
   days: (count: number) => `${count} days`,
-  noOrgs: 'You belong to no org yet.',
   retry: 'Try again',
   measures: 'Measures',
-  noMeasures: 'This org states no measure yet.',
   noNumbers: 'No number in this period.',
-  noNumbersAny: 'No number has been entered yet.',
   lastNumber: (value: string, date: string) => `Last number: ${value}, ${date}.`,
   lastNumberIn: (date: string) => `Last number entered: ${date}`,
   higher: 'Higher is better.',
@@ -27,7 +24,8 @@ export const outcomes = {
     better: 'better',
     worse: 'worse',
     lead: (word: string) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`,
-    from: (word: string, change: string, base: string, date: string) => `${word.charAt(0).toUpperCase()}${word.slice(1)} ${change} since ${date} (${base}).`,
+    // `change` has its sign; `size` is the same without it, for a language whose sentence says the direction in words.
+    from: (word: string, change: string, base: string, date: string, _size: string) => `${word.charAt(0).toUpperCase()}${word.slice(1)} ${change} since ${date} (${base}).`,
     same: (base: string, date: string) => `Unchanged since ${date} (${base}).`,
   },
   cost: {

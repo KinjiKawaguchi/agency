@@ -2,7 +2,7 @@ import AgencyAPI
 import Foundation
 
 extension Ja {
-    /// Conversations with agents (#808): what the screens say. The names are the glossary's: 会話, メッセージ, 返信, 話しかける. The reason of a failure is shown as the
+    /// Conversations with agents (#808): what the screens say. The names are the glossary's: チャット, メッセージ, 返信, 話しかける. The reason of a failure is shown as the
     /// node or the network gave it, never reworded.
     public enum Talk {
         /// What Face ID says it is for.
@@ -11,13 +11,13 @@ extension Ja {
         /// In the menu of a message: copies all of its words.
         public static let copyMessage = "メッセージをコピー"
         public static let title = "話しかけられるエージェント"
-        public static let menu = "会話"
+        public static let menu = "チャット"
         public static let talkTo = "話しかける"
         /// In the pane beside the list, while no conversation is open.
-        public static let choose = "会話を選んでください"
-        public static let gone = "このエージェントとの会話は、いまは開けません。"
+        public static let choose = "チャットを選んでください"
+        public static let gone = "このエージェントとのチャットは、いまは開けません。"
         public static func talkToAgent(_ label: String) -> String { "\(label)に話しかける" }
-        public static let unavailable = "このノードはエージェントとの会話に対応していません。"
+        public static let unavailable = "このノードはエージェントとのチャットに対応していません。"
         public static let empty = "メッセージを受け取るエージェントはまだありません。メッセージを受け付けるようにするのは、チームのノードの管理者で、そのノードの設定ファイルで行います。"
         public static let teamsMissing = "次のチームを読めませんでした。そのエージェントは一覧にありません:"
         /// The button that reads again the teams that could not be read, or that are shown as a copy.
@@ -29,7 +29,7 @@ extension Ja {
         public static func missing(org: String, team: String) -> String { "\(org) / \(team)" }
         /// The list's name for a screen reader, and the name of one of its rows.
         public static let list = "エージェント"
-        public static func open(_ label: String) -> String { "\(label)との会話を開く" }
+        public static func open(_ label: String) -> String { "\(label)とのチャットを開く" }
         /// When a conversation last moved, and by what: a message of the owner's, or a reply. A kind this app does not know says the time alone.
         public static func last(_ kind: LastEntry.Kind, when: String) -> String {
             switch kind {
@@ -50,7 +50,7 @@ extension Ja {
             public static let searchAgain = "もう一度読み込む"
             public static let teams = "チーム"
             public static func agents(_ shown: Int) -> String { "\(JaFormat.integer(shown)) 体" }
-            public static func waiting(_ shown: Int) -> String { "返信を待っている会話 \(JaFormat.integer(shown)) 件" }
+            public static func waiting(_ shown: Int) -> String { "返信を待っているチャット \(JaFormat.integer(shown)) 件" }
             public static let noMatch = "あてはまるエージェントはいません。"
             public static func query(_ words: String) -> String { "「\(words)」" }
             public static func removeQuery(_ words: String) -> String { "検索「\(words)」を外す" }
@@ -67,8 +67,8 @@ extension Ja {
             }
         }
 
-        public static func conversationWith(_ label: String) -> String { "\(label)との会話" }
-        public static let reading = "会話を読み取っています…"
+        public static func conversationWith(_ label: String) -> String { "\(label)とのチャット" }
+        public static let reading = "チャットを読み取っています…"
         public static let nothingWritten = "まだ何も書かれていません。"
         /// The head of the notice of an agent that is not running, and the notice under it.
         public static func awayTitle(_ label: String) -> String { "\(label)は起動していません。" }
@@ -87,7 +87,7 @@ extension Ja {
         public static let writtenAgain = "止めた返信のあとで、書き直した返信です"
         public static let held = "この返信は止めました。秘密のような文字列が入っていたためです。中身は出しません。"
         public static let noReplyYet = "返信はまだありません"
-        public static let readFailed = "会話を今は読み取れませんでした。表示しているのは最後に読み取れた内容です。"
+        public static let readFailed = "チャットを今は読み取れませんでした。表示しているのは最後に読み取れた内容です。"
 
         /// Where a message the node took is, in the glossary's words: the node's state, never the client's leg. A delivered message says nothing: it shows as written.
         public enum Message {
@@ -104,7 +104,7 @@ extension Ja {
             public static func failed(_ reason: String) -> String { "送れませんでした: \(reason)" }
             public static let unreachable = "送れませんでした。ホームノードに届きません。"
             public static let heading = "送信中のメッセージ"
-            public static let discardExplain = "破棄すると、メッセージは会話に戻り、書き直せます。"
+            public static let discardExplain = "破棄すると、メッセージはチャットに戻り、書き直せます。"
             public static let notKept = "このアプリにメッセージを残せなかったため、送っていません。もう一度お試しください。"
         }
 

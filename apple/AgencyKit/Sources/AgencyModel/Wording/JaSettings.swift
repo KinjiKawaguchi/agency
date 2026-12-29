@@ -16,9 +16,10 @@ extension Ja {
         // The rows
         public static func title(of row: SettingsRow) -> String {
             switch row {
+            case .account: "アカウント"
             case .devices: "署名に使うブラウザとアプリ"
             case .confirm: Ja.InboxItem.confirmRow
-            case .recoveryKey: "復旧の鍵"
+            case .recoveryKey: "リカバリーキー"
             case .node: "ホームノード"
             case .speed: "ノードの応答速度"
             case .members: "組織のメンバー"
@@ -29,15 +30,16 @@ extension Ja {
             }
         }
 
-        /// The sentence under the title of a screen.
+        /// The sentence under the title of a screen; the account's screen has none.
         public static func lead(of row: SettingsRow) -> String {
             switch row {
+            case .account: ""
             case .devices: "この名前のブラウザとアプリが、あなたの決定に署名できます。"
             case .confirm: "決定に署名する前に、確認の画面を出すかどうかです。"
             case .recoveryKey: "組織の鍵をなくしたときに、組織を取り戻す鍵があるかどうかです。"
             case .node: "あなた専用の窓口です。チームとのやりとりは、すべてここを通ります。"
             case .speed: "ノードが測った速さと、この画面が測った速さです。"
-            case .members: "あなたが組織の鍵を持つ組織に、だれがいるかを見ます。読むだけです。"
+            case .members: "各組織のメンバーと、まだ参加していない人を見ます。招待リンクの作成と承認は、組織の鍵を持つノードでできます。"
             case .history: "ノードが保管している組織の版を、新しい順に見ます。組織の鍵がいつ署名したか、署名が何を示したか、何を変えたかです。読むだけで、署名の判定は、この画面ではなくノードが行います。"
             case .plugins: "このノードで動かせるプラグインです。入れたものだけが動き、単位に付けられます。外しても、付けた単位と設定は残ります。"
             case .notice: "あなたを待っているリクエストを、知らせる方法です。"

@@ -53,11 +53,16 @@ public enum OutcomeFormat {
     /// `−3` with the minus sign of the web (U+2212). A change that is written as nothing in the unit (a fraction of a yen, a thousandth of a point) has no sign, because a sign would say
     /// a direction the number does not have.
     public static func change(_ change: Double, unit: Kpi.Unit) -> String {
-        let shown = switch unit {
+        let shown = changeSize(change, unit: unit)
+        return (isNothing(shown) ? "" : change > 0 ? "+" : "\u{2212}") + shown
+    }
+
+    /// How large a change is, in the unit and without its direction (`4ポイント`, `3`): for a sentence that says the direction in words.
+    public static func changeSize(_ change: Double, unit: Kpi.Unit) -> String {
+        switch unit {
         case .percent: plain(abs(change), fractionDigits: 2) + Ja.Outcomes.points
         case .money, .count, .ratio, .seconds, .unknown: value(abs(change), unit: unit)
         }
-        return (isNothing(shown) ? "" : change > 0 ? "+" : "\u{2212}") + shown
     }
 
     /// A day `YYYY-MM-DD` as it is read in Japanese: `11月20日` in the year of `reference` (the web's short date), and with its

@@ -28,8 +28,13 @@ const BROWSERS: [Custody; 2] = [Custody::Hardware, Custody::Browser];
 /// by her account key, and signs what is held with presence.
 async fn add_device(alice: &Running, key: &AccountKey, custody: Custody, by: Option<&AccountKey>) {
     let now = agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap();
-    let device = agency_proto::Device::new(key.public().device_id(), "Device".into(), key.public(), now.clone())
-        .with_custody(custody);
+    let device = agency_proto::Device::new(
+        key.public().device_id(),
+        "Device".into(),
+        key.public(),
+        now.clone(),
+    )
+    .with_custody(custody);
     let change = agency_proto::DeviceChange {
         org: id("acme"),
         account: id("alice"),
@@ -112,18 +117,31 @@ async fn send(alice: &Running, key: &AccountKey) -> Result<Accepted, ErrorKind> 
     };
     let signer = key.public().device_id();
     let signed = Signed::sign(Kind::Message, body, signer, key).unwrap();
-    accept_message(&alice.node, &id("acme"), &id("app"), signed, agency_core::unseen::Asker::Federation)
-        .await
-        .map_err(|error| error.kind)
+    accept_message(
+        &alice.node,
+        &id("acme"),
+        &id("app"),
+        signed,
+        agency_core::unseen::Asker::Federation,
+    )
+    .await
+    .map_err(|error| error.kind)
 }
 
 #[tokio::test]
 async fn a_team_switched_to_browsers_takes_a_browser_signed_message_without_a_restart() {
     let (alice, phone, browser) = ready().await;
-    assert_eq!(send(&alice, &browser).await, Err(ErrorKind::Forbidden), "hardware only at first");
+    assert_eq!(
+        send(&alice, &browser).await,
+        Err(ErrorKind::Forbidden),
+        "hardware only at first"
+    );
     let (_, chart) = call(&alice, "/api/orgs/acme/chart", OWNER, None).await;
     assert!(chart.to_string().contains("\"team\":{\"node\""), "{chart}");
-    assert!(!chart.to_string().contains("talkCustody"), "the org says nothing yet: {chart}");
+    assert!(
+        !chart.to_string().contains("talkCustody"),
+        "the org says nothing yet: {chart}"
+    );
     alice.root_keys.ask_presence(true);
     assert!(matches!(set(&alice, &BROWSERS), Ok(RootAnswer::Pending(_))));
     assert_eq!(written_by(&alice), None, "nothing changes before root-sign");
@@ -131,21 +149,33 @@ async fn a_team_switched_to_browsers_takes_a_browser_signed_message_without_a_re
     let run = sign_all(&alice).await;
     assert_eq!(run.signed.len(), 1, "{run:?}");
     assert_eq!(written_by(&alice), Some(BROWSERS.to_vec()));
-    assert_eq!(send(&alice, &browser).await, Ok(Accepted::Applied), "the same node, no restart");
+    assert_eq!(
+        send(&alice, &browser).await,
+        Ok(Accepted::Applied),
+        "the same node, no restart"
+    );
     let (status, chart) = call(&alice, "/api/orgs/acme/chart", OWNER, None).await;
     assert_eq!(status, 200, "{chart}");
     let app = chart["units"]
         .as_array()
         .and_then(|units| units.iter().find(|one| one["id"] == "app"))
         .unwrap_or_else(|| panic!("{chart}"));
-    assert_eq!(app["team"]["talkCustody"], json!(["hardware", "browser"]), "the screen reads the org's setting");
+    assert_eq!(
+        app["team"]["talkCustody"],
+        json!(["hardware", "browser"]),
+        "the screen reads the org's setting"
+    );
     let (status, list) = call(&alice, "/api/conversations", OWNER, None).await;
     assert_eq!(status, 200, "{list}");
     let lead = list["agents"]
         .as_array()
         .and_then(|agents| agents.iter().find(|one| one["talkWith"] == "lead"))
         .unwrap_or_else(|| panic!("{list}"));
-    assert_eq!(lead["takesCustody"], json!(["hardware", "browser"]), "{lead}");
+    assert_eq!(
+        lead["takesCustody"],
+        json!(["hardware", "browser"]),
+        "{lead}"
+    );
     assert_eq!(send(&alice, &phone).await, Ok(Accepted::Applied));
 }
 
@@ -165,7 +195,10 @@ async fn a_team_the_org_leaves_at_the_hardware_refuses_a_browser_whatever_this_n
         "the org says nothing, so the default: the node's own is never read (agency#2824)"
     );
     let answer = set(&alice, &[Custody::Hardware]).unwrap();
-    assert!(matches!(answer, RootAnswer::Signed(_)), "with a key that asks nothing");
+    assert!(
+        matches!(answer, RootAnswer::Signed(_)),
+        "with a key that asks nothing"
+    );
     assert_eq!(written_by(&alice), Some(vec![Custody::Hardware]));
     assert_eq!(send(&alice, &browser).await, Err(ErrorKind::Forbidden));
     assert_eq!(send(&alice, &phone).await, Ok(Accepted::Applied));
@@ -175,9 +208,15 @@ async fn a_team_the_org_leaves_at_the_hardware_refuses_a_browser_whatever_this_n
 async fn letting_browsers_write_waits_for_presence_even_where_the_root_key_asks_for_nothing() {
     let (alice, _, browser) = ready().await;
     let answer = set(&alice, &BROWSERS).unwrap();
-    assert!(matches!(answer, RootAnswer::Pending(_)), "held, never signed at once");
+    assert!(
+        matches!(answer, RootAnswer::Pending(_)),
+        "held, never signed at once"
+    );
     let run = sign_all(&alice).await;
-    assert!(run.signed.is_empty(), "not signed without presence: {run:?}");
+    assert!(
+        run.signed.is_empty(),
+        "not signed without presence: {run:?}"
+    );
     assert_eq!(written_by(&alice), None);
     assert_eq!(send(&alice, &browser).await, Err(ErrorKind::Forbidden));
     assert_eq!(held_ids(&alice).len(), 1, "it still waits for the keychain");
@@ -189,7 +228,11 @@ async fn letting_browsers_write_waits_for_presence_even_where_the_root_key_asks_
 #[tokio::test]
 async fn a_list_the_rule_refuses_and_a_setting_the_org_has_are_refused_at_once() {
     let (alice, _, _) = ready().await;
-    for wrong in [vec![], vec![Custody::Browser], vec![Custody::Hardware, Custody::File]] {
+    for wrong in [
+        vec![],
+        vec![Custody::Browser],
+        vec![Custody::Hardware, Custody::File],
+    ] {
         let error = set(&alice, &wrong).unwrap_err();
         assert_eq!(error.kind, ErrorKind::BadRequest, "{wrong:?}: {error:?}");
     }
@@ -205,7 +248,11 @@ async fn a_list_the_rule_refuses_and_a_setting_the_org_has_are_refused_at_once()
         },
     )
     .unwrap_err();
-    assert_eq!(error.kind, ErrorKind::NotFound, "a unit that is no team: {error:?}");
+    assert_eq!(
+        error.kind,
+        ErrorKind::NotFound,
+        "a unit that is no team: {error:?}"
+    );
     assert!(held_ids(&alice).is_empty());
 }
 
@@ -219,20 +266,33 @@ async fn a_team_the_org_says_nothing_of_starts_from_the_hardware_whatever_this_n
             config.teams[0] = team.with_talk_custody(BROWSERS.to_vec());
         })
         .unwrap();
-    assert_eq!(send(&alice, &browser).await, Err(ErrorKind::Forbidden), "the node's own is not read, though the org says nothing");
+    assert_eq!(
+        send(&alice, &browser).await,
+        Err(ErrorKind::Forbidden),
+        "the node's own is not read, though the org says nothing"
+    );
     let answer = set(&alice, &BROWSERS).unwrap();
-    assert!(matches!(answer, RootAnswer::Pending(_)), "adding browsers to the default needs presence, not to this node's");
+    assert!(
+        matches!(answer, RootAnswer::Pending(_)),
+        "adding browsers to the default needs presence, not to this node's"
+    );
     assert_eq!(held_ids(&alice).len(), 1);
 }
 
 fn status_of(alice: &Running) -> String {
-    let output = common::agency_in(&alice.data_dir()).arg("status").output().unwrap();
+    let output = common::agency_in(&alice.data_dir())
+        .arg("status")
+        .output()
+        .unwrap();
     assert!(output.status.success(), "{output:?}");
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
 fn talk_lines(status: &str) -> Vec<&str> {
-    status.lines().filter(|line| line.contains("talk.custody")).collect()
+    status
+        .lines()
+        .filter(|line| line.contains("talk.custody"))
+        .collect()
 }
 
 fn node_says(alice: &Running, custody: Vec<Custody>) {
@@ -249,15 +309,27 @@ fn node_says(alice: &Running, custody: Vec<Custody>) {
 async fn status_names_the_team_whose_setting_the_org_overrides_and_only_then() {
     let (alice, _, _) = ready().await;
     node_says(&alice, BROWSERS.to_vec());
-    let unread = [r#"  teams acme/app talk.custody in config.json is not read: the org's definition says ["hardware"]; take it out of config.json"#];
-    assert_eq!(talk_lines(&status_of(&alice)), unread, "the org says nothing, which is the default");
+    let unread = [
+        r#"  teams acme/app talk.custody in config.json is not read: the org's definition says ["hardware"]; take it out of config.json"#,
+    ];
+    assert_eq!(
+        talk_lines(&status_of(&alice)),
+        unread,
+        "the org says nothing, which is the default"
+    );
     set(&alice, &[Custody::Hardware]).unwrap();
     assert_eq!(
         talk_lines(&status_of(&alice)),
-        [r#"  teams acme/app talk.custody in config.json is not read: the org's definition says ["hardware"]; take it out of config.json"#]
+        [
+            r#"  teams acme/app talk.custody in config.json is not read: the org's definition says ["hardware"]; take it out of config.json"#
+        ]
     );
     node_says(&alice, vec![Custody::Hardware]);
-    assert_eq!(talk_lines(&status_of(&alice)), Vec::<&str>::new(), "the two agree");
+    assert_eq!(
+        talk_lines(&status_of(&alice)),
+        Vec::<&str>::new(),
+        "the two agree"
+    );
 }
 
 #[tokio::test]
@@ -265,10 +337,15 @@ async fn status_says_a_wrong_setting_of_the_node_is_not_read_and_turns_nothing_o
     let (alice, _, _) = ready().await;
     node_says(&alice, vec![]);
     let status = status_of(&alice);
-    assert!(!status.contains("messages to its agents are off"), "{status}");
+    assert!(
+        !status.contains("messages to its agents are off"),
+        "{status}"
+    );
     assert_eq!(
         talk_lines(&status),
-        [r#"  teams acme/app talk.custody in config.json is not read: the org's definition says ["hardware"]; take it out of config.json"#]
+        [
+            r#"  teams acme/app talk.custody in config.json is not read: the org's definition says ["hardware"]; take it out of config.json"#
+        ]
     );
 }
 
@@ -299,7 +376,13 @@ const ROUTE: &str = "/api/orgs/acme/teams/app/talk-custody";
 #[tokio::test]
 async fn the_owner_asks_over_the_route_and_sees_the_held_change_on_the_desk() {
     let (alice, _, _) = ready().await;
-    let (status, answer) = call(&alice, ROUTE, OWNER, Some(json!({ "custody": ["hardware", "browser"] }))).await;
+    let (status, answer) = call(
+        &alice,
+        ROUTE,
+        OWNER,
+        Some(json!({ "custody": ["hardware", "browser"] })),
+    )
+    .await;
     assert_eq!(status, 202, "{answer}");
     let handle = answer["pending"].as_str().unwrap().to_owned();
     let (status, me) = call(&alice, "/api/me", OWNER, None).await;
@@ -309,7 +392,10 @@ async fn the_owner_asks_over_the_route_and_sees_the_held_change_on_the_desk() {
     assert_eq!(change["kind"], "setTalkCustody");
     assert_eq!(change["team"], "app");
     assert_eq!(change["custody"], json!(["hardware", "browser"]));
-    assert_eq!(change["what"], r#"let browsers write to the agents of team "app""#);
+    assert_eq!(
+        change["what"],
+        r#"let browsers write to the agents of team "app""#
+    );
     let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let held = pending_root::waiting(&alice.node).unwrap();
     assert_eq!(
@@ -317,7 +403,13 @@ async fn the_owner_asks_over_the_route_and_sees_the_held_change_on_the_desk() {
         r#"let browsers write to the agents of team "App""#,
         "the prompt names the team by its label"
     );
-    let (status, answer) = call(&alice, ROUTE, OWNER, Some(json!({ "custody": ["hardware"] }))).await;
+    let (status, answer) = call(
+        &alice,
+        ROUTE,
+        OWNER,
+        Some(json!({ "custody": ["hardware"] })),
+    )
+    .await;
     assert_eq!(status, 200, "narrowing is signed at once: {answer}");
     assert_eq!(answer["team"], "app");
 }
@@ -330,10 +422,25 @@ async fn the_route_is_the_owners_alone_and_refuses_what_the_request_refuses() {
     assert_eq!(status, 403, "a guest: {answer}");
     assert!(!answer.to_string().contains("app"), "{answer}");
     let post = |path: &'static str, body: Value| call(&alice, path, OWNER, Some(body));
-    assert_eq!(post(ROUTE, json!({ "custody": ["hardware", "file"] })).await.0, 400);
-    assert_eq!(post(ROUTE, json!({ "custody": ["hardware"], "other": 1 })).await.0, 400);
+    assert_eq!(
+        post(ROUTE, json!({ "custody": ["hardware", "file"] }))
+            .await
+            .0,
+        400
+    );
+    assert_eq!(
+        post(ROUTE, json!({ "custody": ["hardware"], "other": 1 }))
+            .await
+            .0,
+        400
+    );
     assert_eq!(post(ROUTE, json!({ "custody": ["key"] })).await.0, 400);
-    assert_eq!(post("/api/orgs/acme/teams/nope/talk-custody", browsers).await.0, 404);
+    assert_eq!(
+        post("/api/orgs/acme/teams/nope/talk-custody", browsers)
+            .await
+            .0,
+        404
+    );
     assert!(held_ids(&alice).is_empty());
 }
 
@@ -343,6 +450,10 @@ async fn an_org_written_with_departments_has_no_talk_setting_to_ask_for() {
     let (alice, _, _) = with_guest_and_runtime().await;
     let error = set(&alice, &BROWSERS).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
-    assert!(error.message.contains("written with departments"), "{}", error.message);
+    assert!(
+        error.message.contains("written with departments"),
+        "{}",
+        error.message
+    );
     assert!(held_ids(&alice).is_empty());
 }

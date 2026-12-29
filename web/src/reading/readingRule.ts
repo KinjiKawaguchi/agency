@@ -6,8 +6,8 @@
 
 /** The hooks that give a result whose `data` is `undefined` before the answer. */
 const HOOKS = ['useQuery', 'useQueries', 'useInfiniteQuery'] as const
-/** The places that may read with the query hooks: the reading type itself, and the module that defines the app's queries. */
-export const ALLOWED = ['src/reading/', 'src/api/queries.ts'] as const
+/** The places that may read with the query hooks: the reading type itself, and the module that reads every team of the viewer. */
+export const ALLOWED = ['src/reading/', 'src/teams/useTeams.ts'] as const
 
 export interface RawRead {
   line: number

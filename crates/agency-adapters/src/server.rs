@@ -19,6 +19,7 @@ use agency_core::pending_root::join_answer;
 use agency_core::read_auth::ReadAuth;
 use agency_core::routes;
 use agency_core::tickets::hosted_tickets;
+use agency_core::timeline::serve::hosted_timelines;
 use agency_core::unseen;
 use agency_core::usage::hosted_usage;
 use agency_core::views::hosted_view;
@@ -463,6 +464,20 @@ async fn get_tickets(
     respond(&fed, &method, &uri, result.await)
 }
 
+async fn get_timelines(
+    State(fed): Shared,
+    method: Method,
+    uri: Uri,
+    Path((org, team)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let result = async {
+        let (org, team) = (parse_id(&org)?, parse_id(&team)?);
+        hosted_timelines(&fed.node, &org, &team, &read_auth(&headers)).await
+    };
+    respond(&fed, &method, &uri, result.await)
+}
+
 /// The effort of a team on this node, for a signed read by a member of its org. The signature covers the
 /// path with its `days` query.
 async fn get_effort(
@@ -661,6 +676,7 @@ pub fn router_with_log(node: Arc<Node>, refusals: RefusalLog) -> Router {
         .route("/fed/v1/teams/{org}/{team}/evaluation", get(get_evaluation))
         .route("/fed/v1/teams/{org}/{team}/effort", get(get_effort))
         .route("/fed/v1/teams/{org}/{team}/tickets", get(get_tickets))
+        .route("/fed/v1/teams/{org}/{team}/timelines", get(get_timelines))
         .route("/fed/v1/teams/{org}/{team}/envelopes", post(post_envelope))
         .route("/fed/v1/teams/{org}/{team}/messages", post(post_message))
         .route(

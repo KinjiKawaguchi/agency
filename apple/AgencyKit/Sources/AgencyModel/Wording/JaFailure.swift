@@ -24,7 +24,7 @@ extension Ja {
         /// What the Keychain's error says when the system gives no message for it (its status follows).
         public static let keychainError = "キーチェーンのエラー"
         /// A conversation that the app never asked the node for: its key is not one the node could have given.
-        public static let noSuchConversation = "この会話はありません。"
+        public static let noSuchConversation = "このチャットはありません。"
 
         /// The key of this device is locked with Face ID or Touch ID, which the system has locked after attempts that did not match: the passcode of the device turns it back on.
         /// `biometry` is "Face ID" or "Touch ID", `device` is "iPhone" or "iPad".

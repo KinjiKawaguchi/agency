@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,6 +47,22 @@ class RecentDecisionStatesTest {
         compose.onNodeWithText(failed).assertDoesNotExist()
         compose.onNodeWithContentDescription(discardFor).assertDoesNotExist()
         compose.onNodeWithText(words.text("decided.discardNote")).assertDoesNotExist()
+    }
+
+    @Test fun decisionsThatWaitForTheSignInHaveOneButtonThatSignsInAgain() {
+        var asked = 0
+        val waiting = DecisionResult.Retryable(signedAt, kind = RetryKind.SIGN_IN)
+        compose.setContent {
+            InboxTheme { RecentDecisions(listOf(row(1, waiting), row(2, waiting)), emptyList(), false, words, true, {}, {}) { asked++ } }
+        }
+        compose.onAllNodesWithText(words.text("decided.signInAgain")).assertCountEquals(1)
+        compose.onNodeWithText(words.text("decided.signInAgain")).performClick()
+        assertEquals(1, asked)
+    }
+
+    @Test fun aDecisionThatIsSentByItselfHasNoSignInButton() {
+        show(row(1, DecisionResult.Retryable(signedAt)))
+        compose.onNodeWithText(words.text("decided.signInAgain")).assertDoesNotExist()
     }
 
     @Test fun retryingLaterSaysTheTimeAsTheWebDoes() {
@@ -102,5 +119,12 @@ class RecentDecisionStatesTest {
         compose.onAllNodesWithText(words.text("decided.signInEnded")).assertCountEquals(2)
         compose.onAllNodesWithText(failed).assertCountEquals(3)
         compose.onAllNodesWithText(words.text("decided.discardNote")).assertCountEquals(3)
+    }
+
+    @Test fun aRefusedCommentSaysDiscardingGivesBackTheWordsAndNotThatItsRequestReturns() {
+        val comment = item.response(ItemDraft(item.key, "go", "Not this week"), commentOnly = true)!!
+        show(row(1, DecisionResult.Expired).let { it.copy(command = it.command.copy(response = comment)) })
+        compose.onNodeWithText(words.text("decided.discardWordsNote")).assertExists()
+        compose.onNodeWithText(words.text("decided.discardNote")).assertDoesNotExist()
     }
 }

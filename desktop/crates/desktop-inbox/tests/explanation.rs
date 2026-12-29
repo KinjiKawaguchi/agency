@@ -14,7 +14,7 @@ fn read_explanation(fields: Value) -> Option<Explanation> {
     let inbox = loaded(vec![team]);
     let key = &inbox.visible().unwrap()[0].key;
     match inbox.data().unwrap().detail(key) {
-        Some(Detail::Request(detail)) => detail.explanation,
+        Some(Detail::Request(detail)) => detail.explanation.map(|explanation| *explanation),
         other => panic!("not a request: {other:?}"),
     }
 }
@@ -70,11 +70,13 @@ fn every_kind_of_part_is_read_through_the_client_in_the_order_given() {
             {"type": "source", "text": "The vendor's list"},
             {"type": "video", "text": "not known here"},
         ],
+        "page": {"html": "<!doctype html><p>chart</p>", "fallback": "A chart:\nplan A\u{202E} costs less"},
     }}));
     assert_eq!(
         explanation,
         Some(Explanation {
             summary: Some("Pick a plan".into()),
+            page: Some("A chart:\nplan A? costs less".into()),
             background: Background {
                 about: Some("The? plan\nfor May".into()),
                 why_now: Some("The trial ends".into()),
@@ -153,6 +155,23 @@ fn a_request_without_an_explanation_or_with_nothing_to_draw_has_none() {
         Explanation::of(&summary_only).map(|explanation| explanation.summary),
         Some(Some("Pick one".into()))
     );
+}
+
+/// A request filed with a page may have nothing else to draw: its words are then all the person has to decide from.
+#[test]
+fn a_page_is_told_in_its_words_and_is_enough_to_draw() {
+    let page = |page: Value| {
+        Explanation::of(&json!({"summary": "", "background": {}, "parts": [], "page": page}))
+            .map(|explanation| explanation.page)
+    };
+    assert_eq!(
+        page(json!({"html": "<p>chart</p>", "fallback": " Plan A costs less "})),
+        Some(Some("Plan A costs less".into()))
+    );
+    assert_eq!(page(json!({"html": "<p>chart</p>", "fallback": " "})), None);
+    assert_eq!(page(json!({"html": "<p>chart</p>"})), None);
+    assert_eq!(page(json!("Plan A costs less")), None);
+    assert_eq!(page(Value::Null), None);
 }
 
 #[test]

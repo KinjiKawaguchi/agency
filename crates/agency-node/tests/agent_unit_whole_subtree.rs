@@ -66,7 +66,11 @@ fn bob_lists_all_but(alice: &Running, bob: &Running, missing: &[&str]) {
 }
 
 fn reorganized(alice: &Running, change: serde_json::Value) -> agency_core::Result<SignedOrg> {
-    reorganize::reorganize(&alice.node, &acme(), &serde_json::from_value(change).unwrap())
+    reorganize::reorganize(
+        &alice.node,
+        &acme(),
+        &serde_json::from_value(change).unwrap(),
+    )
 }
 
 /// The next version, signed by `scout`'s key, without `extra` (retired, and out of every list).
@@ -102,7 +106,10 @@ async fn the_root_adds_and_removes_below_a_whole_delegation_and_it_stays_as_it_w
         serde_json::json!({ "agents": [{ "id": "runner", "label": "Runner", "unit": "qa" }] }),
     )
     .unwrap();
-    let removed = reorganized(&alice, serde_json::json!({ "remove": { "agents": ["runner", "extra"] } }));
+    let removed = reorganized(
+        &alice,
+        serde_json::json!({ "remove": { "agents": ["runner", "extra"] } }),
+    );
     let doc = removed.unwrap();
     assert_eq!(delegation_of(&doc.body, &id("dev")), Some(&whole));
 }
@@ -110,11 +117,19 @@ async fn the_root_adds_and_removes_below_a_whole_delegation_and_it_stays_as_it_w
 #[tokio::test]
 async fn the_roots_removal_of_a_listed_agent_takes_it_out_of_the_list() {
     let (alice, _bob) = org_with_a_team_on_bob().await;
-    let listed = delegation(&alice).with_reach(vec![id("qa")], vec![id("scout"), id("extra")], vec![]);
+    let listed =
+        delegation(&alice).with_reach(vec![id("qa")], vec![id("scout"), id("extra")], vec![]);
     unit_delegations::set_agent_delegation(&alice.node, &acme(), listed).unwrap();
-    let doc = reorganized(&alice, serde_json::json!({ "remove": { "agents": ["extra"] } })).unwrap();
+    let doc = reorganized(
+        &alice,
+        serde_json::json!({ "remove": { "agents": ["extra"] } }),
+    )
+    .unwrap();
     let kept = delegation_of(&doc.body, &id("dev")).unwrap();
-    assert_eq!((&kept.units, &kept.agents), (&vec![id("qa")], &vec![id("scout")]));
+    assert_eq!(
+        (&kept.units, &kept.agents),
+        (&vec![id("qa")], &vec![id("scout")])
+    );
 }
 
 #[tokio::test]
@@ -124,7 +139,11 @@ async fn a_whole_delegation_waits_for_every_node_of_the_org_to_list_it() {
     let whole = delegation(&alice).with_whole_subtree(vec![]);
     let refused = unit_delegations::set_agent_delegation(&alice.node, &acme(), whole).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Conflict);
-    assert!(refused.message.contains("agentUnitWholeSubtree"), "{}", refused.message);
+    assert!(
+        refused.message.contains("agentUnitWholeSubtree"),
+        "{}",
+        refused.message
+    );
 }
 
 #[tokio::test]
@@ -136,7 +155,10 @@ async fn a_holders_version_that_shortens_a_list_is_marked_only_when_every_node_l
     let before = current(&alice).body.version;
     let (status, answer) = send(&alice, &holder_removes_extra(&alice)).await;
     assert_eq!(status, StatusCode::CONFLICT, "{answer}");
-    assert!(answer.to_string().contains("agentUnitWholeSubtree"), "{answer}");
+    assert!(
+        answer.to_string().contains("agentUnitWholeSubtree"),
+        "{answer}"
+    );
     assert_eq!(current(&alice).body.version, before, "nothing was marked");
     bob_lists_all_but(&alice, &bob, &[]);
     let (status, answer) = send(&alice, &holder_removes_extra(&alice)).await;
@@ -190,7 +212,11 @@ async fn a_take_back_brings_back_nothing_the_root_narrowed_and_then_removed() {
     let earlier = current(&alice).body.version;
     let narrowed = listed.with_reach(vec![], vec![id("scout")], vec![]);
     unit_delegations::set_agent_delegation(&alice.node, &acme(), narrowed).unwrap();
-    reorganized(&alice, serde_json::json!({ "remove": { "agents": ["extra"] } })).unwrap();
+    reorganized(
+        &alice,
+        serde_json::json!({ "remove": { "agents": ["extra"] } }),
+    )
+    .unwrap();
     let plan = unit_take_back::plan(&alice.node, &acme(), &id("dev"), Some(earlier)).unwrap();
     assert!(plan.lines.is_empty(), "{:?}", plan.lines);
 }

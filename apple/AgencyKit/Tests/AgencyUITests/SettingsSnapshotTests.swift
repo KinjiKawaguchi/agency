@@ -9,7 +9,7 @@ import Testing
 @MainActor
 @Suite("Settings screens", .serialized)
 struct SettingsSnapshotTests {
-    private let values = SettingsValues(deviceCount: 3, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "home.acme.example")
+    private let values = SettingsValues(deviceCount: 3, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "home.acme.example", account: .named("Alice"))
 
     private func list(selected: SettingsRow?) -> some View {
         SettingsList(groups: SettingsGroups.standard, values: values, selected: selected, open: { _ in }).padding(16)

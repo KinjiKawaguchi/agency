@@ -4,10 +4,11 @@ use crate::guests::check_email;
 use crate::node::Node;
 use crate::orgs::{is_root, load};
 use crate::pending_root::RootChange;
-use agency_proto::claim::{ClaimProgress, ClaimStatus};
+use agency_proto::claim::{proves_key, ClaimInput, ClaimProgress, ClaimStatus};
 use agency_proto::clock::{self, Duration, OffsetDateTime};
 use agency_proto::invite::{code_digest, code_from_bytes};
 use agency_proto::org::{label_ok_to_write, Device, SignedOrg};
+use agency_proto::refusal::RefusalCode;
 use agency_proto::root_change::{waiting_message, PendingRootAnswer, RootAnswer};
 use agency_proto::{Id, PublicKey, Timestamp};
 use serde::{Deserialize, Serialize};
@@ -99,8 +100,15 @@ pub struct SeatInvite {
     pub local_only: bool,
 }
 
-/// Makes the one open claim link for `seat`, replacing any earlier one for it.
+/// Makes the one open claim link for `seat`, replacing any earlier one for it. It holds the lock of the org's
+/// versions, which the command and the node that serves both see, so that two calls for one seat leave one link.
 pub fn seat_invite(node: &Node, org: &Id, seat: Id, email: &str) -> Result<SeatInvite> {
+    let _versions = crate::orgs::hold_versions(node, org)?;
+    make_link(node, org, seat, email)
+}
+
+/// `seat_invite`, for a caller that holds the lock of `org`'s versions.
+fn make_link(node: &Node, org: &Id, seat: Id, email: &str) -> Result<SeatInvite> {
     let current = load(node, org)?;
     if !is_root(node, &current) {
         return Err(Error::new(
@@ -118,16 +126,16 @@ pub fn seat_invite(node: &Node, org: &Id, seat: Id, email: &str) -> Result<SeatI
         .as_ref()
         .is_some_and(|access| access.owner_email.trim().eq_ignore_ascii_case(&email))
     {
-        return Err(Error::new(
-            ErrorKind::Conflict,
-            "that email is the node owner's",
-        ));
+        return Err(
+            Error::new(ErrorKind::Conflict, "that email is the node owner's")
+                .with_code(RefusalCode::ClaimEmailIsOwner),
+        );
     }
     if node.store().guest(&email)?.is_some() {
-        return Err(Error::new(
-            ErrorKind::Conflict,
-            "that email is already a guest",
-        ));
+        return Err(
+            Error::new(ErrorKind::Conflict, "that email is already a guest")
+                .with_code(RefusalCode::ClaimEmailIsGuest),
+        );
     }
     let code = code_from_bytes(node.random());
     let digest = code_digest(&code);
@@ -149,6 +157,19 @@ pub fn seat_invite(node: &Node, org: &Id, seat: Id, email: &str) -> Result<SeatI
         email,
         local_only,
     })
+}
+
+/// `seat_invite` for a caller that runs beside the other writers of claims, as the Client API does: under the write
+/// lock too, taken after the lock of the versions.
+pub async fn seat_invite_from_client(
+    node: &Node,
+    org: &Id,
+    seat: Id,
+    email: &str,
+) -> Result<SeatInvite> {
+    let _versions = crate::orgs::hold_versions(node, org)?;
+    let _guard = node.write_lock().lock().await;
+    make_link(node, org, seat, email)
 }
 
 fn unknown() -> Error {
@@ -176,19 +197,19 @@ fn open_claim(node: &Node, code: &str, email: &str) -> Result<(String, ClaimReco
     Ok((digest, record))
 }
 
-/// A browser redeems a claim link: `email` is the address the person signed in with (Access has verified it),
-/// `public_key` the device key the browser made, `label` what it calls itself. Refused with the same answer for a
+/// A browser redeems a claim link: `input` is the link's code, the device key the browser made, what it calls itself
+/// and the key's signature over the code, `email` the address the person signed in with (Access has verified it). Refused with the same answer for a
 /// code that is no code, unknown, or spent (404); 410 once expired; 403 for another address; 409 when the seat
 /// has gone, or the key is one the org already has or another claim holds; 400 for a key that is not a device
-/// key or a label that is not 1 to 80 characters without hidden ones. No answer holds an address, a code or a
-/// key. The code is spent here, under the write lock, so no two redeems of one link both succeed.
-pub async fn redeem(
-    node: &Node,
-    code: &str,
-    email: &str,
-    public_key: &str,
-    label: &str,
-) -> Result<ClaimStatus> {
+/// key, a signature that is not that key's over the code, or a label that is not 1 to 80 characters without hidden
+/// ones. No answer holds an address, a code or a key. The code is spent here, under the write lock, so no two redeems of one link both succeed.
+pub async fn redeem(node: &Node, input: &ClaimInput, email: &str) -> Result<ClaimStatus> {
+    let ClaimInput {
+        code,
+        public_key,
+        label,
+        signature,
+    } = input;
     // Nobody waits for the lock for a link that is not open for this address.
     open_claim(node, code, email)?;
     let _guard = node.write_lock().lock().await;
@@ -202,6 +223,12 @@ pub async fn redeem(
         .ok_or_else(|| Error::new(ErrorKind::Conflict, "that seat is not in the org any more"))?;
     let key = PublicKey::try_from(public_key.to_owned())
         .map_err(|_| Error::bad_request("the key is not an Ed25519 or P-256 device key"))?;
+    // Before anything is said of the key: a key's text is not secret, and only its holder redeems with it.
+    if !proves_key(&key, code, signature) {
+        return Err(Error::bad_request(
+            "the signature does not show that this browser holds the device key",
+        ));
+    }
     if doc.body.has_key(&key) || is_held_by_a_claim(node, &key)? {
         return Err(Error::new(
             ErrorKind::Conflict,

@@ -5,7 +5,7 @@ mod common;
 
 use agency_core::claims::{self, ClaimState};
 use agency_core::{guests, seats, ErrorKind};
-use agency_proto::claim::ClaimProgress;
+use agency_proto::claim::{ClaimInput, ClaimProgress};
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
 use common::{alice, id, Running};
@@ -30,10 +30,8 @@ async fn with_a_waiting_claim() -> (Running, String) {
     let code = link.link.split("code=").nth(1).unwrap().to_owned();
     claims::redeem(
         &alice.node,
-        &code,
+        &ClaimInput::signed(&code, &phone(), "Firefox on Windows"),
         CAROL,
-        &phone().public().encoded(),
-        "Firefox on Windows",
     )
     .await
     .unwrap();
@@ -44,7 +42,8 @@ fn version(alice: &Running) -> u64 {
     alice
         .node
         .store()
-        .load_org(&id("acme")).unwrap()
+        .load_org(&id("acme"))
+        .unwrap()
         .unwrap()
         .body
         .version
@@ -52,7 +51,13 @@ fn version(alice: &Running) -> u64 {
 
 fn state_of(alice: &Running, code: &str) -> ClaimState {
     let digest = agency_proto::invite::code_digest(code);
-    alice.node.store().load_claim(&digest).unwrap().unwrap().state
+    alice
+        .node
+        .store()
+        .load_claim(&digest)
+        .unwrap()
+        .unwrap()
+        .state
 }
 
 #[tokio::test]
@@ -98,7 +103,10 @@ async fn confirming_with_the_right_pairing_code_makes_the_member_the_guest_and_t
     );
     assert!(doc.body.seats.iter().all(|one| one.id != id("carol")));
     assert_eq!(
-        guests::admit(&alice.node, CAROL).unwrap().expect("the guest").member,
+        guests::admit(&alice.node, CAROL)
+            .unwrap()
+            .expect("the guest")
+            .member,
         id("carol")
     );
     assert!(matches!(state_of(&alice, &code), ClaimState::Confirmed(_)));
@@ -267,10 +275,8 @@ async fn a_refused_claim_is_dropped_and_the_link_stays_spent() {
     assert!(!claims::is_claimant(&alice.node, CAROL).unwrap());
     let again = claims::redeem(
         &alice.node,
-        &code,
+        &ClaimInput::signed(&code, &phone(), "Firefox"),
         CAROL,
-        &phone().public().encoded(),
-        "Firefox",
     )
     .await
     .unwrap_err();
@@ -299,7 +305,8 @@ async fn a_refused_claim_is_dropped_and_the_link_stays_spent() {
         alice
             .node
             .store()
-            .load_org(&id("acme")).unwrap()
+            .load_org(&id("acme"))
+            .unwrap()
             .unwrap()
             .body
             .seats
@@ -318,10 +325,8 @@ async fn each_seat_is_confirmed_with_its_own_pairing_code_and_no_other() {
     let tablet = AccountKey::from_seed([0x72; 32]);
     claims::redeem(
         &alice.node,
-        &dan_code,
+        &ClaimInput::signed(&dan_code, &tablet, "Safari"),
         "dan@example.com",
-        &tablet.public().encoded(),
-        "Safari",
     )
     .await
     .unwrap();

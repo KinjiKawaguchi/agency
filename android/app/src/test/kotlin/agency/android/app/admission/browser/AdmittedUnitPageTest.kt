@@ -9,6 +9,7 @@ import agency.android.client.organization.*
 import agency.android.client.organization.budget.*
 import agency.android.client.organization.convergence.*
 import agency.android.client.organization.custody.*
+import agency.android.client.organization.kpis.*
 import agency.android.client.organization.outcomes.*
 import agency.android.client.organization.plugins.*
 import agency.android.client.organization.progress.*
@@ -27,7 +28,7 @@ class AdmittedUnitPageTest {
     @Test fun everyReadOfTheCarrierIsAnAdmittedOne() {
         val page = Fixture().active.organizations().unitPage!!
         val members = UnitPageReads::class.java.declaredFields.filter { !it.isSynthetic }
-        assertEquals(14, members.size)
+        assertEquals(15, members.size)
         for (member in members) {
             member.isAccessible = true
             val read = member.get(page)
@@ -94,6 +95,8 @@ class AdmittedUnitPageTest {
         "targets.read" to { page.targets!!.read("acme", "app") },
         "targets.set" to { page.targets!!.set("acme", "app", "activation", "41.5", "2027-03-31") },
         "targets.clear" to { page.targets!!.clear("acme", "app", "activation") },
+        "kpiAdds.held" to { page.kpiAdds!!.held("acme") },
+        "kpiAdds.add" to { page.kpiAdds!!.add("acme", NewKpi("Sign-ups", NewKpiUnit.COUNT, true)) },
         "talkCustody.read" to { page.talkCustody!!.read("acme", "app") },
         "talkCustody.set" to { page.talkCustody!!.set("acme", "app", true) })
 
@@ -112,6 +115,7 @@ class AdmittedUnitPageTest {
         is ConvergenceRead.Failed -> answer.reason
         is TargetChangesRead.Failed -> answer.reason
         is OrgChangeWrite.Failed -> answer.reason
+        is HeldKpisRead.Failed -> answer.reason
         is TalkCustodyRead.Failed -> answer.reason
         else -> null
     }
@@ -161,6 +165,10 @@ class AdmittedUnitPageTest {
                         override fun set(org: String, unit: String, kpi: String, value: String, by: String): OrgChangeWrite { asked(org, unit); return written() }
                         override fun clear(org: String, unit: String, kpi: String): OrgChangeWrite { asked(org, unit); return written() }
                         private fun written(): OrgChangeWrite = reason?.let { OrgChangeWrite.Failed(it) } ?: OrgChangeWrite.Held("h")
+                    },
+                    kpiAdds = object : OrgKpiAdds {
+                        override fun held(org: String): HeldKpisRead { asked(org); return reason?.let { HeldKpisRead.Failed(it) } ?: HeldKpisRead.Denied }
+                        override fun add(org: String, kpi: NewKpi): OrgChangeWrite { asked(org); return reason?.let { OrgChangeWrite.Failed(it) } ?: OrgChangeWrite.Held("h") }
                     },
                     talkCustody = object : TeamTalkCustody {
                         override fun isOffered(org: String) = true

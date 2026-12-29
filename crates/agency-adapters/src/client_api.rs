@@ -50,6 +50,7 @@ mod funding;
 mod guests;
 mod held_approvals;
 mod history;
+mod holds;
 mod kpi_changes;
 mod members;
 mod metrics;
@@ -183,7 +184,7 @@ const ROUTES: &[Route] = &[
 ];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 30] = [
+const PARTS: [&[Route]; 31] = [
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -214,6 +215,7 @@ const PARTS: [&[Route]; 30] = [
     draft_approvals::ROUTES,
     page_libs::ROUTES,
     kpi_changes::ROUTES,
+    holds::ROUTES,
 ];
 
 /// Every route behind the guard, as declared.
@@ -283,6 +285,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(tickets::routes())
         .merge(convergence::routes())
         .merge(conversations::routes())
+        .merge(holds::routes())
         .merge(funding::routes())
         .merge(progress::routes())
         .merge(agent_tools::routes())

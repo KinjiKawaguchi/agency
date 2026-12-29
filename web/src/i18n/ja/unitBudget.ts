@@ -1,11 +1,15 @@
 import type { Messages } from '../en'
 export const unitBudget: Messages['unitBudget'] = {
   weekly: '週次予算と使った金額',
+  // The iOS and Android tabs draw the words of the split of a budget among the units below; the web draws `notGiven` and the over-given notice.
   allocation: '予算の配分',
   notSet: '未設定',
   unitCap: amount => `この単位の予算 ${amount}`,
   unitCapPercent: amount => `この単位の予算 ${amount}（100%）`,
   givenTotal: amount => `配った合計 ${amount}`,
+  notGiven: amount => `配っていない予算 ${amount}`,
+  shares: '内訳',
+  direct: name => `${name}に直接所属`,
   allocationEmpty: 'この単位の予算が決まると、下の単位への配分が、ここで見えます。',
   allocationUncapped: 'この単位の週次予算は、まだ決まっていません。棒の右端は、下の単位に配った合計です。',
   allocationWithin: (cap, given, rest) => `この単位の週次予算 ${cap} のうち、${given} を下の単位に配っています。残り ${rest}。右の % は、この単位の予算に対する割合です。`,

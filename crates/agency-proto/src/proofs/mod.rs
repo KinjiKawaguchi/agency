@@ -4,10 +4,14 @@
 #[cfg(kani)]
 mod agent_unit;
 #[cfg(kani)]
+mod claim;
+#[cfg(kani)]
 mod expiry;
 mod held_approval;
 mod message_body;
 mod messages;
+#[cfg(kani)]
+mod node_proof;
 mod root_approval;
 #[cfg(kani)]
 mod runtime_proof;

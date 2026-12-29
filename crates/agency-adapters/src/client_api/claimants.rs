@@ -122,16 +122,7 @@ async fn post_claim(
         return limited;
     }
     let result = match json_body::<ClaimInput>(&bytes, "claim") {
-        Ok(input) => {
-            agency_core::claims::redeem(
-                &api.node,
-                &input.code,
-                email,
-                &input.public_key,
-                &input.label,
-            )
-            .await
-        }
+        Ok(input) => agency_core::claims::redeem(&api.node, &input, email).await,
         Err(error) => Err(error),
     };
     // The caller is a claimant, so a 403 here (another address than the link's) follows a verified sign-in.

@@ -5,7 +5,7 @@ import { deviceKeyOf, generateKeyPair, loadOrCreateDeviceKey, type KeyStore } fr
 import { fingerprintOf, pairingCodeOf, publicKeyBytes } from './fingerprint'
 import { signChange } from './changes'
 import { removeChangeFor } from './removal'
-import { signDocument, signedText } from './signing'
+import { claimRedeemText, signDocument, signedText } from './signing'
 
 // PKCS#8 for an Ed25519 key is this prefix followed by the 32-byte seed (RFC 8410).
 const PKCS8_PREFIX = Uint8Array.from([0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20])
@@ -101,6 +101,11 @@ describe('the device key', () => {
     const signature = fromBase64(vectors.envelope.signature)
     expect(await crypto.subtle.verify('Ed25519', pair.publicKey, signature, signedText('envelope', body))).toBe(true)
     expect(await crypto.subtle.verify('Ed25519', pair.publicKey, signature, signedText('device', body))).toBe(false)
+  })
+
+  it('signs a claim’s redeem over the text the vectors hold', () => {
+    const vector = vectors.claimRedeem
+    expect(new TextDecoder().decode(claimRedeemText(vector.code))).toBe(vector.text)
   })
 
   it('verifies the P-256 device vector with WebCrypto, which uses the same raw r and s', async () => {

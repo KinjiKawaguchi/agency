@@ -78,6 +78,8 @@ internal fun UnitPageFrame(chart: OrganizationChart, unit: String, showBack: Boo
                 if (onOpenMember == null) Text(line, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else TextButton({ onOpenMember(it.id) }, contentPadding = PaddingValues(0.dp)) { Text(line) }
             }
+            // The seats placed in this unit; none where the node does not say the seats.
+            chart.seats?.filter { it.unit == unit }?.takeIf { it.isNotEmpty() }?.let { seats -> Column { seats.forEach { SeatRow(it, words) } } }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                 .semantics { contentDescription = words.text("page.tabsLabel", "name" to shownLabel(found.label)) }) {
                 tabs.forEach { tab -> PageTab(words.text("page.tabs.$tab"), selectedTab == tab) { onTab(tab) } }

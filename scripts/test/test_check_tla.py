@@ -331,6 +331,10 @@ class TheShardsOfARunInCI(unittest.TestCase):
         for config in ("RuleBreakings", "RuleBreakingsNode"):
             self.assertNotIn(config, self.configs(check_tla.OTHERS))
 
+    def test_the_model_of_the_answer_order_has_a_runner_of_its_own(self):
+        self.assertEqual(self.configs("answer-order"), ["AnswerOrder"])
+        self.assertNotIn("AnswerOrder", self.configs(check_tla.OTHERS))
+
     def test_a_configuration_that_is_not_named_is_checked_with_the_others(self):
         with mock.patch.object(check_tla, "MODELS", (*check_tla.MODELS, ("seat-links", "SeatLinks", "AnotherConfig"))):
             self.assertIn("AnotherConfig", self.configs(check_tla.OTHERS))
@@ -361,10 +365,10 @@ class TheShardsOfARunInCI(unittest.TestCase):
         self.assertIn("SHARD: ${{ matrix.shard }}", workflow)
 
     def test_a_pull_request_runs_each_shard_in_one_job_and_main_runs_them_all(self):
-        # agency#3713: pr.yml calls the workflow for the rule model's two legs and for the others; a shard in neither is never run for a pull request, a shard in both runs twice.
+        # agency#3713: pr.yml calls the workflow for the rule model's two legs and for the rest; a shard in neither is never run for a pull request, a shard in both runs twice.
         called = [json.loads(shards) for shards in re.findall(r"^\s+shards: '(\[[^']*\])'", (ROOT / ".github" / "workflows" / "pr.yml").read_text(), re.MULTILINE)]
         self.assertEqual(sorted(shard for shards in called for shard in shards), sorted(check_tla.SHARD_NAMES))
-        self.assertEqual(sorted(called, key=len), [[check_tla.OTHERS], list(check_tla.SEPARATE)])
+        self.assertEqual(sorted(called), [["answer-order", check_tla.OTHERS], ["rule-breakings", "rule-breakings-node"]])
         main = (ROOT / ".github" / "workflows" / "main.yml").read_text()
         self.assertNotRegex(main, r"shards:", "main runs every shard: the default of the workflow")
 

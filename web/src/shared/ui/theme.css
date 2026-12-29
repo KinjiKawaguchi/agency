@@ -1,0 +1,11 @@
+/*
+ * The theme of the common parts, which come from shadcn/ui (`npx shadcn add <part>`, components.json). It gives shadcn's names the app's own colours and corners (theme/tokens.css),
+ * so that a part is changed here first and in its own file only for what a variable cannot say.
+ *
+ * Two things differ from shadcn's own globals.css. The utilities are in no layer, because the app's stylesheets are in none and a rule in no layer wins over one in a layer. And
+ * Tailwind's reset is left out, because it would change every screen: the few lines of it that the parts need are in names.css, for the parts alone.
+ */
+@layer theme, base;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' source('.');
+@import './names.css';

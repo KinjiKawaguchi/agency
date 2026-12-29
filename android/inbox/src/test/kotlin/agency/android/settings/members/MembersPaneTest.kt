@@ -3,6 +3,7 @@ package agency.android.settings.members
 import agency.android.client.organization.members.*
 import agency.android.inbox.InboxTheme
 import agency.android.settings.SettingsWords
+import androidx.compose.runtime.*
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -68,6 +69,25 @@ class MembersPaneTest {
         compose.onNodeWithText("Hosted by this node · No sign-in is set yet").assertExists()
         compose.onNodeWithText("Hosted by this node · A sign-in is set").assertExists()
         compose.onAllNodesWithText("No device yet.").assertCountEquals(2)
+    }
+
+    @Test fun aSeatPlacedInAUnitIsSaidByTheUnitsNameAloneAndWhereTheNamesAreNotKnownItSaysSoAndNoPlace() {
+        val placed = OrgParty("dan", "Dan", "ops", emptyList(), emptyList(), unit = "dev")
+        var org by mutableStateOf(globex.copy(seats = listOf(placed), unitLabels = mapOf("dev" to "Development")))
+        compose.setContent { InboxTheme { MembersPane(listOf(org), emptyMap(), words, now = { now }) } }
+        compose.onNodeWithText("Development").assertExists()
+        compose.onNodeWithText("Department ops").assertDoesNotExist()
+        compose.onNodeWithText("Could not load the units.").assertDoesNotExist()
+        compose.runOnIdle { org = org.copy(unitLabels = emptyMap()) }
+        compose.onNodeWithText("Development").assertDoesNotExist()
+        compose.onNodeWithText("Department ops").assertDoesNotExist()
+        compose.onNodeWithText("Could not load the units.").assertDoesNotExist()
+        compose.runOnIdle { org = org.copy(unitLabels = null) }
+        compose.onNodeWithText("Could not load the units.").assertExists()
+        compose.onNodeWithText("Department ops").assertDoesNotExist()
+        compose.runOnIdle { org = org.copy(seats = listOf(placed.copy(unit = null))) }
+        compose.onNodeWithText("Could not load the units.").assertDoesNotExist()
+        compose.onNodeWithText("Department ops").assertExists()
     }
 
     @Test fun theSeatsAndTheExternalPartiesSayWhatToAskAndWhoAnswersAndNameThemByTheirLabels() {

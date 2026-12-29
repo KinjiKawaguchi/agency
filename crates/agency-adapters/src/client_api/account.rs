@@ -82,8 +82,8 @@ async fn get_me(State(api): Shared, Extension(admitted): Extension<Admitted>) ->
             Ok(approved) => approved,
             Err(error) => return refuse_error(&error),
         };
-        // Given to the owner even when empty: its presence is how a client knows this node takes held approvals
-        // (there is no capability for it, agency#4771).
+        // Given to the owner even when empty: a client from before the `heldApprovals` capability reads its presence as
+        // the node taking held approvals (agency#4771).
         answer.root_approvals = Some(approved);
         // Left out when it cannot be read, which says nothing of any node: the owner's desk does not wait on the list of
         // what was pushed, and the pass that sends the pushes logs the same failure.

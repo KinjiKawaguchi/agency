@@ -2,14 +2,21 @@ package agency.android.app.decisions
 
 import agency.android.app.enrollment.KeyScope
 import agency.android.app.signing.SigningContext
+import agency.android.client.inbox.RequestKey
 import agency.android.client.node.*
 import agency.android.inbox.decision.*
 import java.time.Clock
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 internal class SignedDecisionMaterial(val document: String, val publicKey: String)
+
+/** How often a held decision looks again when no record changed: the one ahead of it can stop by its age alone. */
+internal const val HELD_LOOK_AGAIN_MILLIS = 60_000L
 
 /** One controller per admitted home/account session. No timer or background sender outlives that session. */
 internal class DecisionOutbox(
@@ -24,6 +31,8 @@ internal class DecisionOutbox(
     private var discarded: Set<String> = emptySet()
     private var finished: Map<String, Pair<Int, DecisionResult>> = emptyMap()
     private var broken = false
+    /** Moves each time the kept records change, so that a decision held behind one of them looks again. */
+    private val changes = MutableStateFlow(0)
 
     suspend fun inspectDisconnect(complete: (Set<String>?) -> Unit) = gate.withLock {
         currentCoroutineContext().ensureActive()
@@ -41,7 +50,24 @@ internal class DecisionOutbox(
         entries
     }
 
-    suspend fun submit(entry: RecentDecision, signInCompleted: Boolean = false): DecisionResult = gate.withLock {
+    /**
+     * Signs and keeps the decision at once, and sends it once no answer kept before it on the same request is still on its way, so that the node gets a
+     * comment and the decision after it in the order they were written (spec/answer-order). The wait holds no other decision.
+     */
+    suspend fun submit(entry: RecentDecision, signInCompleted: Boolean = false): DecisionResult {
+        var wasHeld = false
+        while (true) {
+            val seen = changes.value
+            attempt(entry, signInCompleted, wasHeld)?.let { return it }
+            wasHeld = true
+            withTimeoutOrNull(HELD_LOOK_AGAIN_MILLIS) { changes.first { it != seen } }
+        }
+    }
+
+    /** One try; none while the decision is held behind an earlier one. */
+    private suspend fun attempt(entry: RecentDecision, signInCompleted: Boolean, wasHeld: Boolean): DecisionResult? = gate.withLock {
+        // Taken away while it waited (its key is no longer paired): the row is gone, and there is nothing to send or to tell.
+        if (wasHeld && entry.command.id in discarded) throw CancellationException()
         requireCommand(entry.command)
         val id = entry.command.id
         finished[id]?.let { (number, result) ->
@@ -54,6 +80,7 @@ internal class DecisionOutbox(
         val result = when {
             previous !is DecisionResult.Retryable -> checkNotNull(previous)
             previous.kind == RetryKind.SIGN_IN && !signInCompleted -> previous
+            isHeld(checked) -> return@withLock null
             else -> deliver(checked)
         }
         requireCurrent()
@@ -87,6 +114,11 @@ internal class DecisionOutbox(
         discarded = discarded + command.id
         finished = finished - command.id
     }
+
+    /** The records are kept in the order written. One that stopped, or grew too old, holds nothing: it is not sent again. */
+    private suspend fun isHeld(checked: CheckedDecision): Boolean = read().takeWhile { it.commandId != checked.kept.commandId }
+        .filter { RequestKey(it.view.org, it.view.team, it.view.request.id) == checked.recent.response.key }
+        .any { it.checked(scope, session, clock.instant()).recent.result is DecisionResult.Retryable }
 
     private suspend fun create(entry: RecentDecision): CheckedDecision {
         require(entry.tries == 1)
@@ -128,7 +160,10 @@ internal class DecisionOutbox(
     }
 
     private suspend fun read(): List<KeptDecision> = disk { store.read(scope) }
-    private suspend fun update(change: (List<KeptDecision>) -> List<KeptDecision>) = disk { store.update(scope, change) }
+    private suspend fun update(change: (List<KeptDecision>) -> List<KeptDecision>) {
+        disk { store.update(scope, change) }
+        changes.update { it + 1 }
+    }
 
     private suspend fun <T> disk(block: () -> T): T = try {
         requireCurrent()

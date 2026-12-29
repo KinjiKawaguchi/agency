@@ -27,6 +27,7 @@ CHECK_STEP = 'Check that the tag points at a commit on main'
 SECRETS = {'ASC_API_KEY_P8', 'ASC_API_KEY_ID', 'ASC_API_ISSUER_ID', 'APPLE_TEAM_ID', 'APPLE_BUNDLE_ID', 'APPLE_ASSOCIATED_HOST'}
 XCCONFIG_LINE = r"^printf '(DEVELOPMENT_TEAM|PRODUCT_BUNDLE_IDENTIFIER|AGENCY_ASSOCIATED_HOST) = %s\\n' \"\$APPLE_[A-Z_]+\"$"
 KEY_STEP = 'Write the signing key and the signing values'
+SYMBOLS_STEP = 'Check the symbols for secrets and name their builds'
 
 
 def install_pin() -> str:
@@ -207,6 +208,75 @@ class WhatItUploads(unittest.TestCase):
         self.assertIn('$GITHUB_STEP_SUMMARY', summary['run'])
 
 
+class WhatItKeeps(unittest.TestCase):
+    def test_each_upload_leaves_its_symbols_in_a_folder_of_its_platform(self) -> None:
+        for name, platform in (('Archive and upload the iPhone app', 'ios'), ('Archive and upload the Mac app', 'macos')):
+            self.assertEqual(step(name)['env']['AGENCY_SYMBOLS_DIR'], '${{ runner.temp }}/symbols/' + platform)
+
+    def test_the_symbols_are_kept_by_platform_and_build_number_for_as_long_as_testflight_keeps_the_build(self) -> None:
+        for name, platform in (("Keep the iPhone app's symbols", 'ios'), ("Keep the Mac app's symbols", 'macos')):
+            kept = step(name)
+            self.assertTrue(kept['uses'].startswith('actions/upload-artifact@'))
+            self.assertEqual(kept['if'], "${{ !cancelled() && steps.symbols.outputs." + platform + " != '' }}")
+            self.assertEqual(
+                kept['with'],
+                {'name': 'dsym-' + platform + '-${{ steps.symbols.outputs.' + platform + ' }}', 'path': '${{ runner.temp }}/symbols/' + platform, 'retention-days': 90, 'if-no-files-found': 'error'},
+            )
+
+    VALUES = {
+        'ASC_API_KEY_P8': '-----BEGIN PRIVATE KEY-----\nkeyline-one\nkeyline-two\n-----END PRIVATE KEY-----',
+        'ASC_API_KEY_ID': 'KEYID00001',
+        'ASC_API_ISSUER_ID': 'issuer-0001',
+        'APPLE_TEAM_ID': 'TEAM000001',
+        'APPLE_BUNDLE_ID': 'com.acme.agency',
+        'APPLE_ASSOCIATED_HOST': 'agency.acme.example',
+    }
+
+    def check_symbols(self, content: str, **values: str) -> tuple[int, str, str]:
+        """Runs the step over one kept file of the iPhone app that holds `content`; gives its status, its outputs and what it said."""
+        with tempfile.TemporaryDirectory() as folder:
+            build = Path(folder, 'symbols', 'ios', '202612250100')
+            build.mkdir(parents=True)
+            (build / 'Agency').write_bytes(b'\x00\xcf' + content.encode() + b'\x00')
+            output = Path(folder, 'output')
+            env = {'PATH': os.environ['PATH'], 'HOME': '/home/runner', 'RUNNER_TEMP': folder, 'GITHUB_OUTPUT': str(output), **self.VALUES, **values}
+            done = subprocess.run(['bash', '-c', step(SYMBOLS_STEP)['run']], env=env, capture_output=True, text=True)
+            return done.returncode, output.read_text() if output.exists() else '', done.stdout + done.stderr
+
+    def test_symbols_with_no_secret_are_named_by_the_folders_the_uploads_left(self) -> None:
+        status, output, said = self.check_symbols('a symbol -----BEGIN PRIVATE KEY-----')
+        self.assertEqual((status, output), (0, 'ios=202612250100\nmacos=\n'), said)
+
+    def test_symbols_that_hold_any_value_of_the_job_are_not_named_and_only_the_name_is_said(self) -> None:
+        held = {name: value for name, value in self.VALUES.items() if name != 'ASC_API_KEY_P8'} | {'ASC_API_KEY_P8': 'keyline-two'}
+        for name, value in held.items():
+            with self.subTest(name=name):
+                status, output, said = self.check_symbols(f'before {value} after')
+                self.assertEqual((status != 0, output), (True, ''), said)
+                self.assertIn(name, said)
+                self.assertNotIn(value, said)
+
+    def test_a_value_is_looked_for_without_the_spaces_around_it(self) -> None:
+        status, output, said = self.check_symbols('before TEAM000001 after', APPLE_TEAM_ID='  TEAM000001 \r')
+        self.assertEqual((status != 0, output), (True, ''), said)
+        self.assertIn('APPLE_TEAM_ID', said)
+
+    def test_a_value_that_is_empty_keeps_nothing(self) -> None:
+        status, output, said = self.check_symbols('a symbol', APPLE_TEAM_ID='')
+        self.assertEqual((status != 0, output), (True, ''))
+        self.assertIn('APPLE_TEAM_ID is empty', said)
+        # It stops there: an empty value is not looked for, since it would be found in every file.
+        self.assertNotIn('hold the value', said)
+
+    def test_symbols_that_name_the_home_folder_are_not_named(self) -> None:
+        status, output, said = self.check_symbols('/home/runner/work/a.swift')
+        self.assertEqual((status != 0, output), (True, ''), said)
+        self.assertIn("still name the runner's home folder", said)
+
+    def test_the_step_reads_every_value_of_the_environment(self) -> None:
+        self.assertEqual(step(SYMBOLS_STEP)['env'], {name: '${{ secrets.' + name + ' }}' for name in SECRETS})
+
+
 class WhatItKeepsSecret(unittest.TestCase):
     def test_the_secrets_are_exactly_the_six_of_the_environment(self) -> None:
         self.assertEqual(set(re.findall(r'secrets\.([A-Za-z0-9_]+)', TEXT)), SECRETS)
@@ -222,7 +292,7 @@ class WhatItKeepsSecret(unittest.TestCase):
 
     def test_the_steps_that_read_the_secrets_are_the_key_and_the_two_uploads_only(self) -> None:
         readers = [candidate['name'] for candidate in STEPS if 'secrets.' in str(candidate.get('env', ''))]
-        self.assertEqual(readers, [KEY_STEP, 'Archive and upload the iPhone app', 'Archive and upload the Mac app'])
+        self.assertEqual(readers, [KEY_STEP, 'Archive and upload the iPhone app', 'Archive and upload the Mac app', SYMBOLS_STEP])
 
     def test_each_step_reads_only_the_secrets_it_needs(self) -> None:
         def read(name: str) -> set[str]:
@@ -256,11 +326,13 @@ class WhatItKeepsSecret(unittest.TestCase):
                             # Only a line of the xcconfig (the group is redirected to the file, below), the write of the key, or the mask: never an echo or a print to the log.
                             self.assertRegex(line.strip(), XCCONFIG_LINE + r'|^printf \'%s\\n\' "\$ASC_API_KEY_P8" > "\$RUNNER_TEMP/asc/AuthKey.p8"$|^done <<< "\$ASC_API_KEY_P8"$', f'{name} appears in a line that may print it: {line.strip()}')
 
-    def test_the_key_and_the_signing_values_are_deleted_at_the_end_also_after_a_failure(self) -> None:
-        last = STEPS[-1]
-        self.assertEqual(last['if'], 'always()')
-        self.assertIn('$RUNNER_TEMP/asc', last['run'])
-        self.assertIn('apple/Local.xcconfig', last['run'])
+    def test_the_key_and_the_signing_values_are_deleted_also_after_a_failure_and_before_anything_is_kept(self) -> None:
+        delete = step('Delete the signing key and the signing values')
+        self.assertEqual(delete['if'], 'always()')
+        self.assertIn('$RUNNER_TEMP/asc', delete['run'])
+        self.assertIn('apple/Local.xcconfig', delete['run'])
+        after = [each['name'] for each in STEPS[STEPS.index(delete) + 1:]]
+        self.assertEqual(after, [SYMBOLS_STEP, "Keep the iPhone app's symbols", "Keep the Mac app's symbols"])
 
     def test_the_signing_values_go_to_the_file_the_script_reads_with_the_names_it_reads(self) -> None:
         script = step(KEY_STEP)['run']

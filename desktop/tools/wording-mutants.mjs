@@ -25,6 +25,8 @@ const cases = [
     'a changed sentence is the web\'s with one word replaced, and the web\'s word is found once'],
   ['changed-word', 'return text.replace(from, to)', 'return text',
     'a changed sentence is the web\'s with one word replaced, and the web\'s word is found once'],
+  ['changed-template', 'swapped(key, swaps[index], fn(...values))', 'fn(...values)',
+    'the talk words say what the web says, with the browser named as the app'],
   ['braces', "source.replaceAll('{', '{{').replaceAll('}', '}}')", 'source',
     'braces in a wording stay literal text in the format string'],
   ['shown-branch', "assert.equal(fn(count, slot('shown')), many(slot('shown')), `the wording branches on ${count}`)", 'void count',

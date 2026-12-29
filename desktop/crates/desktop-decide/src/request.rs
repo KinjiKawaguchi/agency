@@ -40,6 +40,21 @@ impl Draft {
             ..self.clone()
         }
     }
+
+    /// These words with what was written since behind them, and the option picked since where there is one, as a
+    /// refused comment comes back on the web.
+    pub fn followed_by(&self, since: &Self) -> Self {
+        let has_new_words = !since.text.trim().is_empty();
+        let text = match (has_new_words, self.text.trim().is_empty()) {
+            (false, _) => self.text.clone(),
+            (true, true) => since.text.clone(),
+            (true, false) => format!("{}\n\n{}", self.text, since.text),
+        };
+        Self {
+            choice: since.choice.clone().or_else(|| self.choice.clone()),
+            text,
+        }
+    }
 }
 
 /// Which of the box's buttons the person pressed.

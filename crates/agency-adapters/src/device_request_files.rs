@@ -32,12 +32,7 @@ impl DeviceRequestStore for DataDir {
     }
 
     fn taken_approvals(&self) -> Result<BTreeMap<String, String>> {
-        let path = self.root().join(TAKEN_APPROVALS);
-        match fs::read_to_string(&path) {
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
-            Err(error) => Err(io_error(&path, error)),
-            Ok(text) => serde_json::from_str(&text).map_err(|error| io_error(&path, error)),
-        }
+        Ok(read_one_strict(&self.root().join(TAKEN_APPROVALS))?.unwrap_or_default())
     }
 
     fn save_taken_approvals(&self, taken: &BTreeMap<String, String>) -> Result<()> {

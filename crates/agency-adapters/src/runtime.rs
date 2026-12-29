@@ -20,7 +20,6 @@ use agency_proto::conversation::{
     ConversationFeed, HandedDefinition, RuntimeMessage, MAX_FEED_LIMIT,
 };
 use agency_proto::create_ticket::{NewTicket, TicketCreated, CREATE_TICKET_OP};
-use agency_proto::envelope::EnvelopeKind;
 use agency_proto::figures::KpiFigure;
 use agency_proto::metrics::SeriesKind;
 use agency_proto::org::SignedOrg;
@@ -33,6 +32,7 @@ use agency_proto::runtime::{
 use agency_proto::runtime_members::RuntimeMembers;
 use agency_proto::talk_settings::TALK_SETTINGS_OP;
 use agency_proto::team_settings::{ApplySettings, SettingsApplied, APPLY_SETTINGS_OP};
+use agency_proto::ticket_change::{TaskChange, SET_STATUS_OP};
 use agency_proto::tickets::Tickets;
 use agency_proto::view::{LeftOut, Request, WorkStatus};
 use agency_proto::{
@@ -303,10 +303,9 @@ type OfferedFigures = (String, Vec<KpiFigure>);
 type OfferedNeeds = Vec<agency_proto::needs::NeedsBelow>;
 
 /// What the node offered for a team of the tickets the live sessions of the org's other teams work on.
-type OfferedElsewhere = Vec<agency_proto::elsewhere::TicketElsewhere>;
+type OfferedElsewhere = agency_proto::elsewhere::HandedElsewhere;
 
-/// What the node says with a team's `view` beyond the call itself: each part is the node's word, so a view that carries any of them
-/// carries the node's proof when the runtime asks for it.
+/// What the node says with a team's `view` beyond the call itself: each part is the node's word.
 #[derive(Default)]
 struct NodeWord {
     as_of: Option<String>,
@@ -315,10 +314,19 @@ struct NodeWord {
     elsewhere: Option<OfferedElsewhere>,
 }
 
-impl NodeWord {
-    /// Whether it says anything the node vouches for: `asOf` goes only with the figures.
-    fn is_some(&self) -> bool {
-        self.figures.is_some() || self.below.is_some() || self.elsewhere.is_some()
+/// The two members of `view` that say the tickets worked on elsewhere: the list, and, only when it was cut, how many it left out.
+fn wire_of(
+    elsewhere: Option<OfferedElsewhere>,
+) -> (
+    Option<Vec<agency_proto::elsewhere::TicketElsewhere>>,
+    Option<u32>,
+) {
+    match elsewhere {
+        Some(handed) => (
+            Some(handed.tickets),
+            (handed.left_out > 0).then_some(handed.left_out),
+        ),
+        None => (None, None),
     }
 }
 
@@ -590,7 +598,7 @@ impl Inner {
         }
         let held = self.elsewhere.lock().ok()?;
         held.get(&(team.org.clone(), team.team.clone()))
-            .filter(|elsewhere| !elsewhere.is_empty())
+            .filter(|elsewhere| !elsewhere.tickets.is_empty())
             .cloned()
     }
 
@@ -615,6 +623,7 @@ impl Inner {
                 elsewhere: self.elsewhere_for(team, &described),
             };
             let call_with = |word: NodeWord| {
+                let (tickets_elsewhere, tickets_elsewhere_left_out) = wire_of(word.elsewhere);
                 request(
                     team,
                     RuntimeCall::View {
@@ -623,21 +632,22 @@ impl Inner {
                         as_of: word.as_of,
                         figures: word.figures,
                         needs_members_below: word.below,
-                        tickets_elsewhere: word.elsewhere,
+                        tickets_elsewhere,
+                        tickets_elsewhere_left_out,
                     },
                 )
             };
-            // A view that carries figures, the teams below that need members or the tickets worked on elsewhere carries the node's
-            // proof when the runtime asks for it, since each is the node's word about what a process of the same account could
-            // otherwise make up. A view that cannot be proved is sent without them: the team's view does not wait on a number or on a list.
-            let view: TeamView = match (word.is_some(), self.prover_for(&described)) {
-                (true, Some(prover)) => match prover.input(&call_with(word)) {
+            // Every view to a runtime that asks for a proof carries one, a view with none of the node's word too: the runtime takes
+            // a list, or that there is none, from a proved call alone, so that a list that has emptied is dropped at this view. A
+            // view that cannot be proved is sent without the node's word: the team's view does not wait on a number or on a list.
+            let view: TeamView = match self.prover_for(&described) {
+                Some(prover) => match prover.input(&call_with(word)) {
                     Ok(input) => call_input_within(&team.runtime, input, timeout).await?,
                     Err(_) => {
                         call_within(&team.runtime, &call_with(NodeWord::default()), timeout).await?
                     }
                 },
-                _ => call_within(&team.runtime, &call_with(word), timeout).await?,
+                None => call_within(&team.runtime, &call_with(word), timeout).await?,
             };
             let (view, left_out) = check_view(view, &team.org, &team.team)
                 .map_err(|message| unavailable(format!("the team runtime {message}")))?;
@@ -871,14 +881,11 @@ impl TeamRuntime for CommandRuntime {
         team: &HostedTeam,
         decision: RuntimeDecision,
     ) -> Result<(), RuntimeError> {
-        if matches!(
-            decision.kind,
-            EnvelopeKind::Prioritize | EnvelopeKind::CreateTicket
-        ) {
-            // A priority and a new ticket have ops of their own; a harness reads `decide` only for answers and judgments.
+        if !decision.kind.answers_a_request() {
+            // Every other kind has an op of its own; a harness reads `decide` only for answers and judgments.
             return Err(RuntimeError {
                 status: 400,
-                message: "a priority or a new ticket is not a decision of `decide`".into(),
+                message: "only an answer or a judgement is a decision of `decide`".into(),
             });
         }
         let started = Instant::now();
@@ -1044,6 +1051,43 @@ impl TeamRuntime for CommandRuntime {
             .invalidate_and_refresh(team, tickets_run(&self.inner, team));
         self.inner
             .record_call("runtime prioritize", started, &result);
+        result
+    }
+
+    /// Called only if the runtime listed the change's op in `describe`; otherwise 404 without running the command.
+    /// The team's kept tickets and view are dropped and read again, whatever the answer, so that the tickets
+    /// answer and the work answer both show the change.
+    async fn change_task(&self, team: &HostedTeam, change: TaskChange) -> Result<(), RuntimeError> {
+        let started = Instant::now();
+        let op = change.op();
+        let result = async {
+            let described = self.inner.described(team, listing(op)).await?;
+            if !described.supports(op) {
+                return Err(agency_core::ports::not_offered(op));
+            }
+            let sent = call_changing_work::<Decided>(
+                &team.runtime,
+                &request(team, RuntimeCall::from(change)),
+                self.inner.prover_for(&described),
+            )
+            .await
+            .map(|_| ());
+            self.inner.observe(team, &sent);
+            sent
+        }
+        .await;
+        self.inner
+            .tickets
+            .invalidate_and_refresh(team, tickets_run(&self.inner, team));
+        self.inner
+            .views
+            .invalidate_and_refresh(team, view_run(&self.inner, team));
+        let call = if op == SET_STATUS_OP {
+            "runtime setStatus"
+        } else {
+            "runtime assign"
+        };
+        self.inner.record_call(call, started, &result);
         result
     }
 

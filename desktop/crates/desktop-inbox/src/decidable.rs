@@ -2,13 +2,18 @@
 //! decided from the inbox, or whose node-given names this app cannot read, gives none, and is read only.
 use crate::RequestDetail;
 use agency_proto::{EnvelopeKind, Id, view::AnswerWith};
+use desktop_client::decision_log::LoggedState;
 use desktop_decide::{Decidable, ExplanationKey};
 
 impl RequestDetail<'_> {
-    /// The request as the decide box takes it, or `None` when the viewer does not decide it here: it is answered
-    /// with an envelope the inbox never sends (a priority, a new ticket). The list holds only the requests that wait
+    /// The request as the decide box takes it, or `None` when the viewer does not decide it here: the node already
+    /// holds a decision of the account for it, or it is answered with an envelope the inbox never sends (a priority, a
+    /// new ticket). The list holds only the requests that wait
     /// for the viewer, and the read refuses an id that is not in the protocol's form, so neither is told again here.
     pub fn decidable(&self) -> Option<Decidable> {
+        if self.row.decision == Some(LoggedState::Queued) {
+            return None;
+        }
         let request = self.request;
         let kind = match request.answer_with.kind.as_str() {
             "answer" => EnvelopeKind::Answer,

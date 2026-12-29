@@ -38,6 +38,15 @@ while [ $# -gt 0 ]; do
 done
 # The archive holds the app, as the real one's does; FAKE_ARCHIVE=empty leaves it out.
 if [ "$step" = archive ] && [ "${FAKE_ARCHIVE:-}" != empty ]; then mkdir -p "$archive_path/Products/Applications/Agency.app"; fi
+# The archive holds the debug symbols of the app and of an extension, as the real one's does; FAKE_ARCHIVE=nosymbols leaves them out.
+if [ "$step" = archive ] && [ "${FAKE_ARCHIVE:-}" != nosymbols ]; then
+  for binary in Agency.app:Agency AgencyWidgets.appex:AgencyWidgets; do
+    contents="$archive_path/dSYMs/${binary%:*}.dSYM/Contents"
+    mkdir -p "$contents/Resources/DWARF"
+    printf 'dwarf of %s' "${binary#*:}" > "$contents/Resources/DWARF/${binary#*:}"
+    printf 'com.acme.agency' > "$contents/Info.plist"
+  done
+fi
 # FAKE_ARCHIVE=two leaves a second app beside it.
 if [ "$step" = archive ] && [ "${FAKE_ARCHIVE:-}" = two ]; then mkdir -p "$archive_path/Products/Applications/Other.app"; fi
 # What the export is told: the options file, on one line, so that a test reads what is in it.

@@ -713,3 +713,106 @@ async fn the_plans_line_of_people_entries_quotes_each_runtime_name_so_that_one_c
         "{line}"
     );
 }
+
+fn seats_and_units(alice: &Running) -> Vec<(String, Option<String>)> {
+    let body = current(alice).body;
+    body.seats
+        .iter()
+        .map(|seat| {
+            let unit = body.seat_unit(seat).map(|unit| unit.to_string());
+            (seat.id.to_string(), unit)
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_list_places_and_moves_seats_in_units_as_one_version() {
+    let (alice, _) = alice().await;
+    reorganize::move_to_units(&alice.node, &acme(), &Reorganization::default()).unwrap();
+    let before = current(&alice).body.version;
+    let added = change(
+        r#"{ "units": [ {"id": "board", "label": "Board"} ],
+             "seats": [ {"id": "carol", "label": "Carol", "unit": "board"},
+                        {"id": "dana", "label": "Dana"} ] }"#,
+    );
+    let doc = reorganize::reorganize(&alice.node, &acme(), &added).unwrap();
+    assert_eq!(doc.body.version, before + 1);
+    let placed = |id: &str, unit: Option<&str>| (id.to_owned(), unit.map(str::to_owned));
+    assert_eq!(
+        seats_and_units(&alice),
+        [placed("carol", Some("board")), placed("dana", None)]
+    );
+    let moved =
+        change(r#"{ "seats": [ {"id": "carol", "unit": null}, {"id": "dana", "unit": "app"} ] }"#);
+    reorganize::reorganize(&alice.node, &acme(), &moved).unwrap();
+    assert_eq!(
+        seats_and_units(&alice),
+        [placed("carol", None), placed("dana", Some("app"))]
+    );
+    let renamed = change(r#"{ "seats": [ {"id": "dana", "label": "Dana F."} ] }"#);
+    let doc = reorganize::reorganize(&alice.node, &acme(), &renamed).unwrap();
+    assert_eq!(doc.body.seats[1].label, "Dana F.");
+    assert_eq!(
+        seats_and_units(&alice),
+        [placed("carol", None), placed("dana", Some("app"))],
+        "a change with no unit leaves the seat where it is"
+    );
+}
+
+#[tokio::test]
+async fn a_list_with_a_seat_the_org_cannot_hold_writes_nothing() {
+    let (alice, _) = alice().await;
+    reorganize::move_to_units(&alice.node, &acme(), &Reorganization::default()).unwrap();
+    let setup = change(r#"{ "units": [ {"id": "board", "label": "Board"} ] }"#);
+    reorganize::reorganize(&alice.node, &acme(), &setup).unwrap();
+    let before = current(&alice).digest();
+    let cases = [
+        (
+            r#"{ "seats": [ {"id": "carol", "label": "Carol", "unit": "nowhere"} ] }"#,
+            ["seat carol", "nowhere"],
+        ),
+        (
+            r#"{ "seats": [ {"id": "carol", "unit": "board"} ] }"#,
+            ["seat carol", "label"],
+        ),
+        (
+            r#"{ "seats": [ {"id": "alice", "label": "Alice", "unit": "board"} ] }"#,
+            ["seat alice", "already"],
+        ),
+        (
+            r#"{ "seats": [ {"id": "carol", "label": "Carol"}, {"id": "carol", "label": "Carol"} ] }"#,
+            ["seat carol", "twice"],
+        ),
+        (
+            r#"{ "seats": [ {"id": "carol", "label": "Carol", "unit": "board"} ],
+                 "remove": { "units": ["board"] } }"#,
+            ["unit board", "seat carol"],
+        ),
+    ];
+    for (file, told) in cases {
+        let error = reorganize::reorganize(&alice.node, &acme(), &change(file)).unwrap_err();
+        assert!(
+            told.iter().all(|one| error.message.contains(one)),
+            "{file}: {}",
+            error.message
+        );
+        assert_eq!(current(&alice).digest(), before, "{file}");
+    }
+}
+
+#[test]
+fn a_file_of_seats_is_shown_with_where_each_goes_and_counted() {
+    let file = change(
+        r#"{ "seats": [ {"id": "carol", "label": "Carol", "unit": "board"},
+                        {"id": "dana", "unit": null}, {"id": "erin", "label": "Erin"} ] }"#,
+    );
+    assert_eq!(
+        agency_core::change_plan::describe(&file, None),
+        [
+            r#"Seat carol: add or change, label "Carol", in unit board"#,
+            "Seat dana: add or change, in no unit",
+            r#"Seat erin: add or change, label "Erin""#,
+            "Summary: 0 unit(s), 0 agent(s) and 3 seat(s) added or changed, the org's head left alone, 0 removed, 0 warning(s).",
+        ]
+    );
+}

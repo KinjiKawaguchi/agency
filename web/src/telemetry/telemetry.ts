@@ -1,6 +1,6 @@
 // What the page keeps of how long its calls took, and when it reports it: every minute while it is shown, and when it is hidden or closed
 // (so that the last minute is not lost). Only the owner's page reports: a hosted member's page keeps nothing.
-import type { Sample } from './samples'
+import type { Sample } from '../api/samples'
 import { createSampleQueue } from './samples'
 import { isReportable } from './reportable'
 import { createReporter, REPORT_EVERY_MS, type Reporter } from './reporter'

@@ -9,7 +9,8 @@
 //! - one read at a time for a thing: a question that finds it under way waits for it.
 //!
 //! Nothing is written to disk, and a failed read is never kept.
-use agency_core::ports::{DeliveryError, STILL_BEING_READ};
+use super::read_at::ReadAt;
+use agency_core::ports::{Clock, DeliveryError, STILL_BEING_READ};
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -20,7 +21,7 @@ use tokio::sync::watch;
 type Outcome<T> = Option<Result<Arc<T>, String>>;
 
 struct Slot<T> {
-    kept: Mutex<Option<(Instant, Arc<T>)>>,
+    kept: Mutex<Option<(ReadAt, Arc<T>)>>,
     flight: Mutex<Option<watch::Receiver<Outcome<T>>>>,
 }
 
@@ -43,14 +44,16 @@ const MOST_SLOTS: usize = 512;
 pub(super) struct Memo<T> {
     fresh_for: Duration,
     stale_for: Duration,
+    clock: Arc<dyn Clock>,
     slots: Mutex<HashMap<String, Arc<Slot<T>>>>,
 }
 
 impl<T: Send + Sync + 'static> Memo<T> {
-    pub(super) fn new(fresh_for: Duration, stale_for: Duration) -> Self {
+    pub(super) fn new(fresh_for: Duration, stale_for: Duration, clock: Arc<dyn Clock>) -> Self {
         Self {
             fresh_for,
             stale_for,
+            clock,
             slots: Mutex::default(),
         }
     }
@@ -62,7 +65,7 @@ impl<T: Send + Sync + 'static> Memo<T> {
             slots.retain(|_, slot| {
                 let young = locked(&slot.kept)
                     .as_ref()
-                    .is_some_and(|(at, _)| at.elapsed() < stale_for);
+                    .is_some_and(|(at, _)| at.age(&*self.clock) < stale_for);
                 let reading = locked(&slot.flight)
                     .as_ref()
                     .is_some_and(|rx| rx.borrow().is_none());
@@ -73,7 +76,7 @@ impl<T: Send + Sync + 'static> Memo<T> {
     }
 
     /// Starts `read` unless a read is under way, and returns what waits for its outcome.
-    fn start<F>(slot: &Arc<Slot<T>>, read: F) -> watch::Receiver<Outcome<T>>
+    fn start<F>(&self, slot: &Arc<Slot<T>>, read: F) -> watch::Receiver<Outcome<T>>
     where
         F: Future<Output = Result<T, DeliveryError>> + Send + 'static,
     {
@@ -83,11 +86,11 @@ impl<T: Send + Sync + 'static> Memo<T> {
         }
         let (tell, receiver) = watch::channel(None);
         *flight = Some(receiver.clone());
-        let slot = slot.clone();
+        let (slot, at) = (slot.clone(), ReadAt::now(&*self.clock));
         tokio::spawn(async move {
             let outcome = read.await.map(|value| {
                 let value = Arc::new(value);
-                *locked(&slot.kept) = Some((Instant::now(), value.clone()));
+                *locked(&slot.kept) = Some((at, value.clone()));
                 value
             });
             let _ = tell.send(Some(outcome.map_err(|error| error.0)));
@@ -111,16 +114,16 @@ impl<T: Send + Sync + 'static> Memo<T> {
         let slot = self.slot(key);
         let kept = locked(&slot.kept).clone();
         if let Some((at, value)) = kept {
-            let age = at.elapsed();
+            let age = at.age(&*self.clock);
             if age < self.fresh_for {
                 return Ok(value);
             }
             if age < self.stale_for {
-                Self::start(&slot, read());
+                self.start(&slot, read());
                 return Ok(value);
             }
         }
-        let mut outcome = Self::start(&slot, read());
+        let mut outcome = self.start(&slot, read());
         let left = deadline.saturating_duration_since(Instant::now());
         let finished = tokio::time::timeout(left, outcome.wait_for(Option::is_some)).await;
         let result = match &finished {

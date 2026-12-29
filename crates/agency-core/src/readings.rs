@@ -130,7 +130,7 @@ fn ready(
         before: Some(before.1.clone()),
         after: Some(after.1.clone()),
         change: Some(change),
-        change_ratio: (before.1.value != 0.0).then(|| change / before.1.value),
+        change_ratio: (before.1.value != 0.0).then_some(change / before.1.value),
         overlapping: between.iter().map(|other| other.epic.to_owned()).collect(),
         ..refusal(aim, Some(ship_day), ReadingState::Ready)
     }

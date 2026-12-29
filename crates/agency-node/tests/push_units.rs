@@ -65,7 +65,8 @@ fn add(name: &'static str) -> impl FnOnce(&mut OrgDefinition) {
     move |body| {
         let mut agents = body.agents().to_vec();
         agents.push(
-            Agent::new(id(name), name.to_uppercase(), Some(id("dev"))).with_added_by(Some(id("scout"))),
+            Agent::new(id(name), name.to_uppercase(), Some(id("dev")))
+                .with_added_by(Some(id("scout"))),
         );
         *body = body.clone().with_agents(agents);
     }
@@ -77,7 +78,10 @@ fn remove(name: &'static str) -> impl FnOnce(&mut OrgDefinition) {
         agents.retain(|one| one.id != id(name));
         let mut retired = body.retired_agents().to_vec();
         retired.push(id(name));
-        *body = body.clone().with_agents(agents).with_retired_agents(retired);
+        *body = body
+            .clone()
+            .with_agents(agents)
+            .with_retired_agents(retired);
     }
 }
 
@@ -106,7 +110,8 @@ fn hide_titles(running: &Running) {
 }
 
 #[tokio::test]
-async fn the_first_version_of_a_unit_in_an_hour_is_told_in_the_nodes_words_and_to_the_token_that_wants_it() {
+async fn the_first_version_of_a_unit_in_an_hour_is_told_in_the_nodes_words_and_to_the_token_that_wants_it(
+) {
     let alice = ready().await;
     agent_version(&alice, add("w1")).await;
     notify_waiting(&alice.node).await.unwrap();
@@ -147,13 +152,31 @@ async fn later_versions_of_the_same_hour_are_not_told_but_a_removal_and_the_next
     alice.clock.advance(Duration::minutes(10));
     agent_version(&alice, add("w2")).await;
     notify_waiting(&alice.node).await.unwrap();
-    assert_eq!(units_sent(&alice).len(), 1, "a second change of the hour is in the history only");
+    assert_eq!(
+        units_sent(&alice).len(),
+        1,
+        "a second change of the hour is in the history only"
+    );
     alice.clock.advance(Duration::minutes(10));
     agent_version(&alice, remove("w1")).await;
     notify_waiting(&alice.node).await.unwrap();
     let told = units_sent(&alice);
-    assert_eq!(told.len(), 2, "a removal is told apart from the changes of its hour");
-    assert!(matches!(told[1].1, NoticeKind::Unit { is_removal: true, .. }), "{:?}", told[1]);
+    assert_eq!(
+        told.len(),
+        2,
+        "a removal is told apart from the changes of its hour"
+    );
+    assert!(
+        matches!(
+            told[1].1,
+            NoticeKind::Unit {
+                is_removal: true,
+                ..
+            }
+        ),
+        "{:?}",
+        told[1]
+    );
     alice.clock.advance(Duration::hours(1));
     agent_version(&alice, add("w3")).await;
     notify_waiting(&alice.node).await.unwrap();
@@ -161,17 +184,24 @@ async fn later_versions_of_the_same_hour_are_not_told_but_a_removal_and_the_next
 }
 
 #[tokio::test]
-async fn a_version_the_root_signed_is_not_told_and_what_was_there_before_the_first_pass_is_not_news() {
+async fn a_version_the_root_signed_is_not_told_and_what_was_there_before_the_first_pass_is_not_news(
+) {
     let alice = delegated_with(10, 2, 5).await;
     agent_version(&alice, add("w1")).await;
     register(&alice, TOKEN_A, Some(json!(["unit"]))).await;
     notify_waiting(&alice.node).await.unwrap();
     notify_waiting(&alice.node).await.unwrap();
-    assert!(units_sent(&alice).is_empty(), "an old version is recorded, not told");
+    assert!(
+        units_sent(&alice).is_empty(),
+        "an old version is recorded, not told"
+    );
     alice.clock.advance(Duration::hours(2));
     agency_core::unit_delegations::set_sequencer_key(&alice.node, &id("acme")).unwrap();
     notify_waiting(&alice.node).await.unwrap();
-    assert!(units_sent(&alice).is_empty(), "the root's own version is no agent's");
+    assert!(
+        units_sent(&alice).is_empty(),
+        "the root's own version is no agent's"
+    );
 }
 
 #[tokio::test]
@@ -181,10 +211,16 @@ async fn a_node_that_hides_titles_tells_who_and_where_and_not_what() {
     agent_version(&alice, add("w1")).await;
     notify_waiting(&alice.node).await.unwrap();
     let told = units_sent(&alice);
-    let NoticeKind::Unit { label, what, unit, .. } = &told[0].1 else {
+    let NoticeKind::Unit {
+        label, what, unit, ..
+    } = &told[0].1
+    else {
         unreachable!()
     };
-    assert_eq!((unit.as_str(), label.clone(), what.clone()), ("dev", None, None));
+    assert_eq!(
+        (unit.as_str(), label.clone(), what.clone()),
+        ("dev", None, None)
+    );
 }
 
 #[tokio::test]
@@ -194,7 +230,11 @@ async fn an_agents_version_that_is_not_the_newest_is_told_too() {
     agency_core::unit_delegations::set_sequencer_key(&alice.node, &id("acme")).unwrap();
     agency_core::unit_delegations::set_sequencer_key(&alice.node, &id("acme")).unwrap();
     notify_waiting(&alice.node).await.unwrap();
-    assert_eq!(units_sent(&alice).len(), 1, "the root's later versions do not hide it");
+    assert_eq!(
+        units_sent(&alice).len(),
+        1,
+        "the root's later versions do not hide it"
+    );
 }
 
 #[tokio::test]
@@ -214,7 +254,10 @@ async fn a_node_that_never_told_of_agents_versions_records_those_there_and_tells
     alice.node.store().save_notified(&before).unwrap();
     notify_waiting(&alice.node).await.unwrap();
     notify_waiting(&alice.node).await.unwrap();
-    assert!(units_sent(&alice).is_empty(), "the version that was there is recorded, never told");
+    assert!(
+        units_sent(&alice).is_empty(),
+        "the version that was there is recorded, never told"
+    );
     alice.clock.advance(Duration::hours(2));
     agent_version(&alice, add("w2")).await;
     notify_waiting(&alice.node).await.unwrap();
@@ -228,7 +271,11 @@ async fn two_versions_of_one_hour_that_are_found_together_are_told_once() {
     alice.clock.advance(Duration::minutes(5));
     agent_version(&alice, add("w2")).await;
     notify_waiting(&alice.node).await.unwrap();
-    assert_eq!(units_sent(&alice).len(), 1, "one notice for the unit's hour, though two versions were new");
+    assert_eq!(
+        units_sent(&alice).len(),
+        1,
+        "one notice for the unit's hour, though two versions were new"
+    );
 }
 
 #[tokio::test]
@@ -239,5 +286,8 @@ async fn an_agents_version_older_than_a_day_is_never_news() {
     agent_version(&alice, add("w1")).await;
     alice.clock.advance(Duration::hours(25));
     notify_waiting(&alice.node).await.unwrap();
-    assert!(units_sent(&alice).is_empty(), "a version of 25 hours ago is for the history, not a push");
+    assert!(
+        units_sent(&alice).is_empty(),
+        "a version of 25 hours ago is for the history, not a push"
+    );
 }

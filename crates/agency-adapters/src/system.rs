@@ -56,29 +56,6 @@ impl Clock for SystemClock {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_operating_system_gives_fresh_random_bytes() {
-        let (first, second) = (OsRandom.bytes16(), OsRandom.bytes16());
-        assert_ne!(first, second, "two draws are never the same");
-        assert_ne!(first, [0u8; 16], "a draw is not all zeros");
-    }
-
-    #[test]
-    fn reads_the_offset_date_prints() {
-        let hours = |h: i8, m: i8| UtcOffset::from_hms(h, m, 0).unwrap();
-        assert_eq!(parse_offset("+0900"), Some(hours(9, 0)));
-        assert_eq!(parse_offset("-0330"), Some(hours(-3, -30)));
-        assert_eq!(parse_offset("+0000"), Some(UtcOffset::UTC));
-        for bad in ["", "0900", "+09", "+09:00", "+09000", "+abcd", "UTC"] {
-            assert_eq!(parse_offset(bad), None, "{bad:?}");
-        }
-    }
-}
-
 pub struct OsRandom;
 
 impl Random for OsRandom {
@@ -114,5 +91,28 @@ impl OutboxWake {
     /// Returns when the bell rings, or after `at_most`, whichever is first.
     pub async fn wait(&self, at_most: std::time::Duration) {
         let _ = tokio::time::timeout(at_most, self.0.notified()).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_operating_system_gives_fresh_random_bytes() {
+        let (first, second) = (OsRandom.bytes16(), OsRandom.bytes16());
+        assert_ne!(first, second, "two draws are never the same");
+        assert_ne!(first, [0u8; 16], "a draw is not all zeros");
+    }
+
+    #[test]
+    fn reads_the_offset_date_prints() {
+        let hours = |h: i8, m: i8| UtcOffset::from_hms(h, m, 0).unwrap();
+        assert_eq!(parse_offset("+0900"), Some(hours(9, 0)));
+        assert_eq!(parse_offset("-0330"), Some(hours(-3, -30)));
+        assert_eq!(parse_offset("+0000"), Some(UtcOffset::UTC));
+        for bad in ["", "0900", "+09", "+09:00", "+09000", "+abcd", "UTC"] {
+            assert_eq!(parse_offset(bad), None, "{bad:?}");
+        }
     }
 }

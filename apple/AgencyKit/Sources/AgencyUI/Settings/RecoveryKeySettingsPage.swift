@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The screen of the row 復旧の鍵: what the node says of each org's recovery key, and the command that makes it or replaces it. No button makes the key, and its 24 words are never here:
+/// The screen of the row リカバリーキー: what the node says of each org's recovery key, and the command that makes it or replaces it. No button makes the key, and its 24 words are never here:
 /// they appear only on the screen where the command runs.
 public struct RecoveryKeySettingsPage: View {
     private let store: OrgRecoveryKeysStore?

@@ -139,4 +139,32 @@ class RequestItemTest {
             assertNull(other.response(draft))
         }
     }
+
+    @Test fun wordsGivenBackKeepAPlaceOnlyWhereItIsTrueOfAllOfThem() {
+        val key = fixtureItem().key
+        val costs = agency.android.client.inbox.places.Place("costs", "Costs")
+        val dates = agency.android.client.inbox.places.Place("dates", "Dates")
+        fun draft(text: String, place: agency.android.client.inbox.places.Place? = null, choice: String? = null) = ItemDraft(key, choice, text, place)
+        assertEquals(draft("old", costs, "go"), draft("old", costs, "go").givenBack(null))
+        assertEquals(draft("old", costs, "wait"), draft("old", costs, "go").givenBack(draft(" ", choice = "wait")))
+        assertEquals(draft("old", dates, "go"), draft("old", costs, "go").givenBack(draft("", dates)))
+        assertEquals(draft("new", dates, "go"), draft("", costs, "go").givenBack(draft("new", dates)))
+        assertEquals(draft("old\n\nnew", costs), draft("old", costs).givenBack(draft("new", costs)))
+        assertEquals(draft("old\n\nnew"), draft("old", costs).givenBack(draft("new", dates)))
+        assertEquals(draft("old\n\nnew"), draft("old").givenBack(draft("new", dates)))
+        assertEquals(draft("old\n\nnew"), draft("old", costs).givenBack(draft("new")))
+    }
+
+    @Test fun anOpenRequestWithADecisionHeldAtTheNodeIsNotAnsweredAgain() {
+        val snapshot = fixtureInbox()
+        val team = snapshot.teams.single { it.view.org == "acme" && it.view.team == "app" }
+        val requests = team.view.requests.map { if (it.id == "r-1") it.copy(options = listOf(RequestOption("go", "Release", true))) else it }
+        val withOptions = snapshot.copy(teams = listOf(team.copy(view = team.view.copy(requests = requests))))
+        fun open(choice: String?, isHeld: Boolean = true) = withOptions
+            .copy(queued = if (isHeld) listOf(QueuedSend("acme", "app", "answer", "r-1", choice)) else emptyList())
+            .requestItem(RequestKey("acme", "app", "r-1"))!!
+        assertTrue(open(null, isHeld = false).canAnswer)
+        assertFalse(open("go").canAnswer)
+        assertTrue("a comment decides nothing", open(null).canAnswer)
+    }
 }

@@ -51,7 +51,7 @@ PR_INPUTS_OF = {'area-desktop-on-windows': {'os': 'windows-2025'}}
 
 
 # The shards of check_tla.py each job of pr.yml that calls the TLA+ workflow runs (agency#3713).
-SHARDS_OF = {'area-proofs-tla': ['others'], 'area-proofs-tla-rules': ['rule-breakings', 'rule-breakings-node']}
+SHARDS_OF = {'area-proofs-tla': ['answer-order', 'others'], 'area-proofs-tla-rules': ['rule-breakings', 'rule-breakings-node']}
 
 
 # What a job of pr-advisory.yml gives the workflow it calls: the Rust mutants run no shards for a pull request (agency#3083).

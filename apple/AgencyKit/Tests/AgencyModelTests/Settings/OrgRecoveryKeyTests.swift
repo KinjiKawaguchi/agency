@@ -85,10 +85,10 @@ struct OrgRecoveryKeyTests {
     @Test("a made key says when it was made when the node said, and a key that is not made or not known says so")
     func sentences() {
         let day = Date(timeIntervalSince1970: 1_796_299_200)
-        #expect(Ja.Settings.RecoveryKey.sentence(for: OrgRecoveryKey(org: "a", orgLabel: "Acme", state: .made)) == "Acme の復旧の鍵があります。")
-        #expect(Ja.Settings.RecoveryKey.sentence(for: OrgRecoveryKey(org: "a", orgLabel: "Acme", state: .made, madeAt: day)).hasPrefix("Acme の復旧の鍵があります。20"))
-        #expect(Ja.Settings.RecoveryKey.sentence(for: OrgRecoveryKey(org: "a", orgLabel: "Acme", state: .notMade)) == "Acme の復旧の鍵はまだありません。")
-        #expect(Ja.Settings.RecoveryKey.sentence(for: OrgRecoveryKey(org: "a", orgLabel: "Acme", state: .notKnown)) == "このノードは、Acme の復旧の鍵があるかどうかを答えませんでした。")
+        #expect(Ja.Settings.RecoveryKey.sentence(for: OrgRecoveryKey(org: "a", orgLabel: "Acme", state: .made)) == "Acme のリカバリーキーがあります。")
+        #expect(Ja.Settings.RecoveryKey.sentence(for: OrgRecoveryKey(org: "a", orgLabel: "Acme", state: .made, madeAt: day)).hasPrefix("Acme のリカバリーキーがあります。20"))
+        #expect(Ja.Settings.RecoveryKey.sentence(for: OrgRecoveryKey(org: "a", orgLabel: "Acme", state: .notMade)) == "Acme のリカバリーキーはまだありません。")
+        #expect(Ja.Settings.RecoveryKey.sentence(for: OrgRecoveryKey(org: "a", orgLabel: "Acme", state: .notKnown)) == "このノードは、Acme のリカバリーキーがあるかどうかを答えませんでした。")
     }
 
     // MARK: The row

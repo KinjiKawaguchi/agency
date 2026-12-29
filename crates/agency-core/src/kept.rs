@@ -6,7 +6,7 @@
 use crate::decisions::{accept_envelope_for, Answered, DecisionNote, DecisionRecord};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
-use crate::outbox::{Outcome, Parcel, ParcelBody};
+use crate::outbox::{numbered, Outcome, Parcel, ParcelBody};
 use crate::signed_decisions::{check_signed, remote_answered};
 use agency_proto::{Envelope, EnvelopeId, Id, Signed};
 
@@ -62,6 +62,7 @@ pub fn keep_signed(
         ParcelBody::Envelope(Box::new(signed)),
         &node.now_text(),
     );
+    let parcel = numbered(node, parcel).map_err(|_| could_not_keep())?;
     node.store()
         .put_parcel(&parcel)
         .map_err(|_| could_not_keep())?;

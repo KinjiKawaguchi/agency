@@ -4,6 +4,7 @@
 mod common;
 
 use agency_core::{claims, seats};
+use agency_proto::claim::ClaimInput;
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
 use common::access::{access_token, access_token_with_header, behind_access, PUBLIC_HOST};
@@ -31,7 +32,7 @@ fn redeem(running: &Running, code: &str) -> RequestBuilder {
     reqwest::Client::new()
         .post(format!("{}/api/claim", running.url()))
         .header("x-agency-token", TOKEN)
-        .json(&json!({ "code": code, "publicKey": phone().public().encoded(), "label": "Firefox on Windows" }))
+        .json(&ClaimInput::signed(code, &phone(), "Firefox on Windows"))
 }
 
 /// `redeem` as it comes through the tunnel with `headers`.

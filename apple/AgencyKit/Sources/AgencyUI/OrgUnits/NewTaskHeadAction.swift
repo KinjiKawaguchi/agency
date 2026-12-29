@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The action of a unit page's head that asks for a task (a plus in a circle), on every tab of the page (`web/src/units/tabs/tasks/NewTaskHeadAction.tsx`): it is drawn once the owner's
+/// The action of a unit page's head that asks for a task (a plus in a circle), on every tab of the page (`web/src/pages/org-chart/ui/tabs/tasks/NewTaskHeadAction.tsx`): it is drawn once the owner's
 /// tickets of the org are read and only where the node lists the capability `createTicket`, this device can sign, and a team of the unit gave a place for a ticket. Nothing stands in its
 /// place before that.
 struct NewTaskHeadAction: View {
@@ -56,7 +56,7 @@ struct NewTaskHeadAction: View {
 }
 
 /// Asks for a new task: its title (required, at most 200 characters, counted as the node counts them), the project it goes under (the projects of the team that gave a place, and
-/// 「プロジェクトなし」 where the team gave one), a priority if the owner wants one, and the team when the unit has more than one (`web/src/units/tabs/tasks/NewTaskSheet.tsx`).
+/// 「プロジェクトなし」 where the team gave one), a priority if the owner wants one, and the team when the unit has more than one (`web/src/pages/org-chart/ui/tabs/tasks/NewTaskSheet.tsx`).
 /// The request is signed (Face ID) and kept on the device, and the sheet closes at once: what could not be sent is told where decisions are. What was asked and why it failed come from
 /// the head action, which owns the sending; the sheet owns only what the owner has typed and picked.
 struct NewTaskSheet: View {

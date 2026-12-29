@@ -7,6 +7,8 @@ import SwiftUI
 public struct DeskScreen: View {
     private let store: DeskStore
     private let pairing: PairingStore?
+    /// Approves the changes that wait for the root key from this device; `nil` when it has no key.
+    private let approvals: HeldApprovalStore?
     private let notice: String?
     private let onSignInAgain: () -> Void
     /// What the box to decide needs to take its note by voice; `nil` offers no mic.
@@ -23,16 +25,18 @@ public struct DeskScreen: View {
 
     /// - Parameters:
     ///   - pairing: whether this phone is added, and how to get it added; `nil` when this phone has no key.
+    ///   - approvals: approving a change that waits for the root key from this device; `nil` when it has no key.
     ///   - notice: something the app has to say above the desk, such as why there is no key.
     ///   - openItemID: a request to open (from a notification); the screen opens it and sets this back to `nil`.
     ///   - onSignInAgain: runs the Access sign-in again, when the session has ended.
     public init(
-        store: DeskStore, pairing: PairingStore?, notice: String? = nil, openItemID: Binding<String?>,
+        store: DeskStore, pairing: PairingStore?, approvals: HeldApprovalStore? = nil, notice: String? = nil, openItemID: Binding<String?>,
         voice: VoiceKit? = nil, onSignInAgain: @escaping () -> Void
     ) {
         self.voice = voice
         self.store = store
         self.pairing = pairing
+        self.approvals = approvals
         self.notice = notice
         _openItemID = openItemID
         self.onSignInAgain = onSignInAgain
@@ -70,11 +74,12 @@ public struct DeskScreen: View {
         }
         .environment(\.typing, typing)
         .background { keys }
+        .heldApprovalSheet(approvals)
         .haptic(trigger: decisionsKept) { _, _ in .success }
         .haptic(trigger: pairing?.status) { HapticMoment.phoneAdded(from: $0, to: $1) }
         .onChange(of: openItemID, initial: true) { _, id in
             guard let id else { return }
-            open.select(id, among: store.items)
+            open.name(id, among: store.items)
             openItemID = nil
         }
         // A request a notification names may be newer than what the desk last read: the desk is read again, when that is not already under way.
@@ -200,6 +205,9 @@ public struct DeskScreen: View {
     /// What is said above the list: a started recovery, why there is no key, the way to add this phone, and the failures.
     @ViewBuilder
     private var aboveTheList: some View {
+        if let words = open.missingWords(isUnread: store.isReadFailing) {
+            Text(words).font(.subheadline).wrapping().notice(.secondary)
+        }
         banners
     }
 
@@ -209,8 +217,15 @@ public struct DeskScreen: View {
             situation: store.situation, now: Date(), decided: store.decidedRows, recentFailure: store.recentFailure, isSignInEnded: store.outbox.needsSignIn,
             isTotalKnown: store.teamFailures.isEmpty, onSendAgain: { id in Task { await store.outbox.sendAgain(id) } }, onDiscard: { id in store.discardDecision(id) },
             onOpenDecided: { id in open.select(DecidedKey.key(of: id), among: store.items) },
-            unread: { store.seen.unread(for: $0) }, part: part, selection: part == .all ? nil : openBinding, controller: inbox
+            unread: { store.seen.unread(for: $0) }, part: part, selection: part == .all ? nil : openBinding, controller: inbox,
+            approval: approval(of:)
         )
+    }
+
+    /// What opens the approval of a change: none until this device is added, or where it does not approve the change.
+    private func approval(of item: RootChangeNotice.Item) -> (() -> Void)? {
+        guard let approvals, pairing?.isReady == true, approvals.offers(item) else { return nil }
+        return { Task { await approvals.open(item) } }
     }
 
     private var openBinding: Binding<String?> { Binding(get: { open.itemID }, set: { open.select($0, among: store.items) }) }

@@ -33,7 +33,10 @@ fn break_invite(alice: &Running, link: &str) -> PathBuf {
 fn says_it_could_not_be_read(error: &agency_core::Error) {
     assert_eq!(error.kind, ErrorKind::Internal, "{error:?}");
     assert!(error.message.contains("could not be read"), "{error:?}");
-    assert!(!error.message.contains("not an invite"), "what it holds is not in it: {error:?}");
+    assert!(
+        !error.message.contains("not an invite"),
+        "what it holds is not in it: {error:?}"
+    );
 }
 
 #[tokio::test]
@@ -45,9 +48,20 @@ async fn a_join_with_an_invite_that_cannot_be_read_fails_and_changes_nothing() {
     let bob = node("bob", memory_runtime().0).await;
 
     let refused = join(&bob.node, &link, |_| true).await.unwrap_err();
-    assert!(refused.to_string().contains("could not be read"), "the reason, not an unknown code: {refused}");
-    assert_eq!(alice.node.store().load_org(&acme()).unwrap().unwrap(), before, "no one was added");
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), BROKEN, "the invite was not written over");
+    assert!(
+        refused.to_string().contains("could not be read"),
+        "the reason, not an unknown code: {refused}"
+    );
+    assert_eq!(
+        alice.node.store().load_org(&acme()).unwrap().unwrap(),
+        before,
+        "no one was added"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        BROKEN,
+        "the invite was not written over"
+    );
 }
 
 #[tokio::test]
@@ -55,8 +69,14 @@ async fn the_definition_read_with_an_invite_code_fails_while_that_invite_cannot_
     let (alice, _) = alice().await;
     let link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
     break_invite(&alice, &link);
-    let error = orgs::read_definition(&alice.node, &acme(), Some(&code_of(&link)), &Default::default(), "/")
-        .unwrap_err();
+    let error = orgs::read_definition(
+        &alice.node,
+        &acme(),
+        Some(&code_of(&link)),
+        &Default::default(),
+        "/",
+    )
+    .unwrap_err();
     says_it_could_not_be_read(&error);
 }
 
@@ -68,12 +88,28 @@ async fn the_owners_list_and_a_withdrawal_fail_while_one_invite_cannot_be_read()
     let path = break_invite(&alice, &link);
 
     says_it_could_not_be_read(&open_invites(&alice.node, &acme()).unwrap_err());
-    says_it_could_not_be_read(&withdraw_invite(&alice.node, &acme(), &code_of(&link)).await.unwrap_err());
+    says_it_could_not_be_read(
+        &withdraw_invite(&alice.node, &acme(), &code_of(&link))
+            .await
+            .unwrap_err(),
+    );
     let by_id = code_digest(&code_of(&kept))[..12].to_owned();
-    says_it_could_not_be_read(&withdraw_invite(&alice.node, &acme(), &by_id).await.unwrap_err());
+    says_it_could_not_be_read(
+        &withdraw_invite(&alice.node, &acme(), &by_id)
+            .await
+            .unwrap_err(),
+    );
     assert_eq!(std::fs::read_to_string(&path).unwrap(), BROKEN);
-    let record = alice.node.store().load_invite(&code_digest(&code_of(&kept))).unwrap().unwrap();
-    assert!(!record.withdrawn, "nothing was withdrawn by its id while the list was not whole");
+    let record = alice
+        .node
+        .store()
+        .load_invite(&code_digest(&code_of(&kept)))
+        .unwrap()
+        .unwrap();
+    assert!(
+        !record.withdrawn,
+        "nothing was withdrawn by its id while the list was not whole"
+    );
 }
 
 /// A signing run takes every held change: one whose invite cannot be read stops the whole run, so that it is neither
@@ -88,23 +124,45 @@ async fn a_signing_run_stops_and_keeps_every_held_join_while_one_invite_cannot_b
     let carol = node("carol", memory_runtime().0).await;
     join(&bob.node, &link, |_| true).await.unwrap();
     join(&carol.node, &other, |_| true).await.unwrap();
-    let held: Vec<String> = pending_root::waiting(&alice.node).unwrap().into_iter().map(|one| one.id).collect();
+    let held: Vec<String> = pending_root::waiting(&alice.node)
+        .unwrap()
+        .into_iter()
+        .map(|one| one.id)
+        .collect();
     assert_eq!(held.len(), 2);
     let path = break_invite(&alice, &link);
     let before = alice.node.store().load_org(&acme()).unwrap().unwrap();
 
-    let error = pending_root::sign_held(&alice.node, &acme(), &held).await.unwrap_err();
+    let error = pending_root::sign_held(&alice.node, &acme(), &held)
+        .await
+        .unwrap_err();
     says_it_could_not_be_read(&error);
-    assert_eq!(pending_root::waiting(&alice.node).unwrap().len(), 2, "both joins are still held, none dropped");
-    assert_eq!(alice.node.store().load_org(&acme()).unwrap().unwrap(), before, "nothing was signed, carol's join neither");
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), BROKEN, "the invite was not given back over it");
+    assert_eq!(
+        pending_root::waiting(&alice.node).unwrap().len(),
+        2,
+        "both joins are still held, none dropped"
+    );
+    assert_eq!(
+        alice.node.store().load_org(&acme()).unwrap().unwrap(),
+        before,
+        "nothing was signed, carol's join neither"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        BROKEN,
+        "the invite was not given back over it"
+    );
     let bobs = pending_root::waiting(&alice.node)
         .unwrap()
         .into_iter()
         .find(|one| request_code(one) == code_of(&link))
         .unwrap();
     says_it_could_not_be_read(&pending_root::refuse(&alice.node, &bobs.id).unwrap_err());
-    assert_eq!(pending_root::waiting(&alice.node).unwrap().len(), 2, "a refusal does not drop it either");
+    assert_eq!(
+        pending_root::waiting(&alice.node).unwrap().len(),
+        2,
+        "a refusal does not drop it either"
+    );
 }
 
 fn request_code(held: &pending_root::PendingRootChange) -> String {
@@ -128,7 +186,17 @@ fn agency(dir: &std::path::Path, args: &[&str]) -> (bool, String, String) {
 fn the_command_that_lists_the_invites_fails_while_one_cannot_be_read() {
     let root = tempfile::TempDir::new().unwrap();
     let dir = root.path().join("node");
-    let init = ["init", "--account", "alice", "--label", "alice", "--url", "http://127.0.0.1:1", "--listen", "127.0.0.1:1"];
+    let init = [
+        "init",
+        "--account",
+        "alice",
+        "--label",
+        "alice",
+        "--url",
+        "http://127.0.0.1:1",
+        "--listen",
+        "127.0.0.1:1",
+    ];
     assert!(agency(&dir, &init).0);
     assert!(agency(&dir, &["org-create", "--org", "acme", "--label", "Acme"]).0);
     let (ok, link, error) = agency(&dir, &["invite", "--org", "acme"]);
@@ -139,6 +207,12 @@ fn the_command_that_lists_the_invites_fails_while_one_cannot_be_read() {
 
     let (ok, said, error) = agency(&dir, &["invites", "--org", "acme"]);
     assert!(!ok, "{said}");
-    assert!(error.contains(&name) && error.contains("could not be read"), "{error}");
-    assert!(!said.contains("  ends "), "no shorter list is printed: {said}");
+    assert!(
+        error.contains(&name) && error.contains("could not be read"),
+        "{error}"
+    );
+    assert!(
+        !said.contains("  ends "),
+        "no shorter list is printed: {said}"
+    );
 }

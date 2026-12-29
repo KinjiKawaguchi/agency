@@ -166,7 +166,11 @@ fn place_web_elsewhere(alice: &Running) {
 }
 
 fn own_copy(alice: &Running) -> Vec<agency_core::conversations::ConversationRecord> {
-    alice.node.store().conversation(&id("acme"), &id("web")).unwrap()
+    alice
+        .node
+        .store()
+        .conversation(&id("acme"), &id("web"))
+        .unwrap()
 }
 
 #[tokio::test]
@@ -377,9 +381,8 @@ async fn a_copy_whose_parcel_cannot_be_written_is_taken_back_and_the_others_stay
         .join(format!("outbox/{}.json", next.body.id.as_str()));
     std::fs::create_dir(agency_adapters::files::temp_path(&parcel)).unwrap();
 
-    let refused =
-        agency_core::conversations::keep_message(&alice.node, &acme, &web, next.clone())
-            .unwrap_err();
+    let refused = agency_core::conversations::keep_message(&alice.node, &acme, &web, next.clone())
+        .unwrap_err();
 
     assert_eq!(refused.kind, agency_core::error::ErrorKind::Unavailable);
     let kept = own_copy(&alice);
@@ -432,7 +435,11 @@ async fn at_most_thirty_messages_wait_for_one_team() {
 
 /// The conversation of acme/app as this node keeps it: for a team that runs here, the team's own record.
 fn here(alice: &Running) -> Vec<agency_core::conversations::ConversationRecord> {
-    alice.node.store().conversation(&id("acme"), &id("app")).unwrap()
+    alice
+        .node
+        .store()
+        .conversation(&id("acme"), &id("app"))
+        .unwrap()
 }
 
 #[tokio::test]
@@ -594,7 +601,10 @@ async fn a_text_over_the_limit_or_with_a_control_character_is_refused_and_nothin
     deliver_due(&alice.node).await.unwrap();
     assert!(memory.lock().unwrap().messages.is_empty());
     let longest = written(&alice, &phone, "app", &"あ".repeat(4000));
-    assert_eq!(send(&alice, MESSAGES, &longest).await.0, StatusCode::ACCEPTED);
+    assert_eq!(
+        send(&alice, MESSAGES, &longest).await.0,
+        StatusCode::ACCEPTED
+    );
 }
 
 /// A message's id is one no other parcel of the outbox has: a message under the id of a waiting parcel of another kind
@@ -661,9 +671,8 @@ async fn a_message_under_the_id_of_a_waiting_parcel_of_another_kind_is_a_conflic
     assert_eq!(status, StatusCode::CONFLICT, "{answer}");
     let waiting = alice.node.store().pending_parcels().unwrap();
     assert!(
-        waiting
-            .iter()
-            .any(|parcel| parcel.id == other.id && matches!(parcel.body, agency_core::outbox::ParcelBody::Org(_))),
+        waiting.iter().any(|parcel| parcel.id == other.id
+            && matches!(parcel.body, agency_core::outbox::ParcelBody::Org(_))),
         "{waiting:?}"
     );
 }

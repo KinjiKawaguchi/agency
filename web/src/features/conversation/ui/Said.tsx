@@ -1,0 +1,88 @@
+import type { ReactNode } from 'react'
+import { useI18n } from '@/i18n'
+import { Bubble, BubbleContent } from '@/shared/ui/bubble'
+import { Info } from '@/shared/ui/info'
+import { Marker, MarkerContent } from '@/shared/ui/marker'
+import { Message, MessageContent } from '@/shared/ui/message'
+import './thread.css'
+import '@/i18n/areas/talk'
+
+interface SaidProps {
+  who: string
+  isMine: boolean
+  at: string
+  /** The entry was written after a pause: its time stands over it. */
+  isAfterPause: boolean
+  note?: string | undefined
+  children: ReactNode
+}
+
+/** What one entry says, at the side of whoever wrote it. Who that is and when are said to a screen reader; the eye has the side, and the time after a pause. */
+export function Said({ who, isMine, at, isAfterPause, note, children }: SaidProps) {
+  const { fmt } = useI18n()
+  const time = <time className="talk-time" dateTime={at}>{fmt.dateTime(at)}</time>
+  return (
+    <>
+      {isAfterPause ? (
+        <Marker className="talk-pause">
+          <MarkerContent>{time}</MarkerContent>
+        </Marker>
+      ) : null}
+      <Message align={isMine ? 'end' : 'start'}>
+        <MessageContent className="talk-body">
+          <div className={note === undefined ? 'talk-h sr-only' : 'talk-h'}>
+            <span className="talk-who sr-only">{who}</span> {isAfterPause ? null : <span className="sr-only">{time}</span>}
+            {note === undefined ? null : <span className="muted talk-note">{note}</span>}
+          </div>
+          {children}
+        </MessageContent>
+      </Message>
+    </>
+  )
+}
+
+interface OwnTextProps {
+  text: string
+  /** The message is not taken yet: what it waits for in a few words, and the whole of it. */
+  waiting?: { state: 'queued' | 'sending'; what: string; why: string } | undefined
+}
+
+/** The words of a message of the owner's. They are paler until the message is taken, and the ⓘ beside them says what it waits for. */
+export function OwnText({ text, waiting }: OwnTextProps) {
+  const { t } = useI18n()
+  return (
+    <div className="talk-own" data-waiting={waiting?.state}>
+      <Bubble variant="secondary">
+        <BubbleContent className="talk-text">{text}</BubbleContent>
+      </Bubble>
+      {waiting === undefined ? null : (
+        <span className="talk-own-mark">
+          <Info label={t.talk.more(waiting.what)}>
+            <span className={`talk-status is-${waiting.state}`}>{waiting.why}</span>
+          </Info>
+        </span>
+      )}
+    </div>
+  )
+}
+
+interface NotGoneProps {
+  state: 'expired' | 'refused' | 'failed'
+  /** What happened, in a few words. */
+  what: string
+  /** Why. It is behind the ⓘ at the end of the line, which is the line's one mark. */
+  children: ReactNode
+}
+
+/** The line under a message that did not go or did not arrive. */
+export function NotGone({ state, what, children }: NotGoneProps) {
+  const { t } = useI18n()
+  return (
+    <p className={`talk-status is-${state}`}>
+      <strong>{what}</strong>
+      <Info label={t.talk.more(what.trim())} isTrouble>
+        {children}
+      </Info>
+    </p>
+  )
+}

@@ -49,7 +49,10 @@ fn says_it_could_not_be_read(error: &agency_core::Error, name: &str) {
     assert_eq!(error.kind, agency_core::ErrorKind::Internal, "{error:?}");
     assert!(error.message.contains(name), "names the file: {error:?}");
     assert!(error.message.contains("could not be read"), "{error:?}");
-    assert!(!error.message.contains("not a list"), "what it holds is not in it: {error:?}");
+    assert!(
+        !error.message.contains("not a list"),
+        "what it holds is not in it: {error:?}"
+    );
 }
 
 fn sent(alice: &Running) -> usize {
@@ -57,9 +60,16 @@ fn sent(alice: &Running) -> usize {
     state.sent.len() + state.sent_web.len()
 }
 
-async fn call(alice: &Running, method: reqwest::Method, path: &str, input: Option<Value>) -> (u16, Value) {
+async fn call(
+    alice: &Running,
+    method: reqwest::Method,
+    path: &str,
+    input: Option<Value>,
+) -> (u16, Value) {
     let url = format!("{}{path}", alice.url());
-    let mut request = reqwest::Client::new().request(method, url).header("x-agency-token", TOKEN);
+    let mut request = reqwest::Client::new()
+        .request(method, url)
+        .header("x-agency-token", TOKEN);
     if let Some(input) = input {
         request = request.json(&input);
     }
@@ -83,12 +93,28 @@ async fn with_a_request_to_send() -> (Running, Memory) {
         public_key: "BPublic".into(),
         key_id: "key-one".into(),
     });
-    let (status, answer) = call(&alice, reqwest::Method::POST, "/api/push/tokens", Some(token_input())).await;
+    let (status, answer) = call(
+        &alice,
+        reqwest::Method::POST,
+        "/api/push/tokens",
+        Some(token_input()),
+    )
+    .await;
     assert_eq!(status, 200, "{answer}");
-    let (status, answer) = call(&alice, reqwest::Method::POST, "/api/push/subscriptions", Some(browser_input())).await;
+    let (status, answer) = call(
+        &alice,
+        reqwest::Method::POST,
+        "/api/push/subscriptions",
+        Some(browser_input()),
+    )
+    .await;
     assert_eq!(status, 200, "{answer}");
     notify_waiting(&alice.node).await.unwrap();
-    memory.lock().unwrap().requests.push(("r-2".into(), "Deploy".into()));
+    memory
+        .lock()
+        .unwrap()
+        .requests
+        .push(("r-2".into(), "Deploy".into()));
     (alice, memory)
 }
 
@@ -106,7 +132,10 @@ async fn a_pass_sends_nothing_while(name: &str) {
 
     mended(&alice, name, before);
     notify_waiting(&alice.node).await.unwrap();
-    assert!(sent(&alice) > sent_before, "the request is sent once {name} reads");
+    assert!(
+        sent(&alice) > sent_before,
+        "the request is sent once {name} reads"
+    );
 }
 
 #[tokio::test]
@@ -157,20 +186,38 @@ async fn each_route_fails_while(name: &str, path: &str, input: Value, one: &str)
     for (method, path, input) in requests {
         let (status, answer) = call(&alice, method.clone(), &path, input).await;
         assert_eq!(status, 500, "{method} {path}: {answer}");
-        assert!(answer.to_string().contains(name), "{method} {path} names the file: {answer}");
-        assert!(is_kept(&alice, name), "{method} {path} did not write over {name}");
+        assert!(
+            answer.to_string().contains(name),
+            "{method} {path} names the file: {answer}"
+        );
+        assert!(
+            is_kept(&alice, name),
+            "{method} {path} did not write over {name}"
+        );
     }
 }
 
 #[tokio::test]
 async fn the_routes_of_the_push_tokens_fail_while_the_tokens_cannot_be_read() {
-    each_route_fails_while("push-tokens.json", "/api/push/tokens", token_input(), TOKEN_HEX).await;
+    each_route_fails_while(
+        "push-tokens.json",
+        "/api/push/tokens",
+        token_input(),
+        TOKEN_HEX,
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn the_routes_of_the_subscriptions_fail_while_the_subscriptions_cannot_be_read() {
     let one = "0".repeat(16);
-    each_route_fails_while("web-push-subscriptions.json", "/api/push/subscriptions", browser_input(), &one).await;
+    each_route_fails_while(
+        "web-push-subscriptions.json",
+        "/api/push/subscriptions",
+        browser_input(),
+        &one,
+    )
+    .await;
 }
 
 fn acme() -> Id {
@@ -183,9 +230,14 @@ fn acme() -> Id {
 async fn a_hosted_member_is_not_removed_while_the_push_registrations_cannot_be_read() {
     for name in ["push-tokens.json", "web-push-subscriptions.json"] {
         let (alice, _) = with_guest().await;
-        let (status, answer) =
-            common::guests::call(&alice, reqwest::Method::POST, "/api/push/tokens", CAROL, Some(token_input()))
-                .await;
+        let (status, answer) = common::guests::call(
+            &alice,
+            reqwest::Method::POST,
+            "/api/push/tokens",
+            CAROL,
+            Some(token_input()),
+        )
+        .await;
         assert_eq!(status, 200, "{answer}");
         alice
             .node
@@ -196,7 +248,11 @@ async fn a_hosted_member_is_not_removed_while_the_push_registrations_cannot_be_r
 
         let error = remove_member(&alice.node, &acme(), &id("carol")).unwrap_err();
         says_it_could_not_be_read(&error, name);
-        assert_eq!(alice.node.store().load_org(&acme()).unwrap().unwrap(), version, "{name}: no version was signed");
+        assert_eq!(
+            alice.node.store().load_org(&acme()).unwrap().unwrap(),
+            version,
+            "{name}: no version was signed"
+        );
         assert!(is_kept(&alice, name));
     }
 }

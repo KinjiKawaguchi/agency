@@ -2,7 +2,7 @@
 //! version number: it checks the version as every node will, marks it with the org's sequencer key, and sends it out
 //! as it sends its own. The mark never asks for presence and never touches the root key.
 use crate::capabilities::{check_before_signing, check_before_signing_with};
-use crate::change_words::every_change;
+use crate::change_words::every_change_leading_first;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::orgs::{
@@ -136,7 +136,7 @@ fn judge(node: &Node, org: &Id, current: &SignedOrg, doc: &SignedOrg) -> Result<
     Ok(Judged {
         unit,
         removals,
-        changes: is_for_the_owner.then(|| every_change(&current.body, &doc.body)),
+        changes: is_for_the_owner.then(|| every_change_leading_first(&current.body, &doc.body)),
     })
 }
 

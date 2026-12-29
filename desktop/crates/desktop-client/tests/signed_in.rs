@@ -31,6 +31,7 @@ fn node() -> Server {
             "/api/about" => ABOUT,
             "/api/me" => ME,
             support::TEAM_PATH => LOCAL,
+            "/api/decisions?limit=200" => r#"{"entries":[]}"#,
             _ => panic!("unexpected read"),
         };
         response(200, body.as_bytes())
@@ -45,7 +46,7 @@ fn every_read_carries_the_token_and_both_identity_headers() {
         .unwrap();
     assert_eq!(inbox.requests().count(), 2);
     let requests = server.finish();
-    assert_eq!(requests.len(), 3);
+    assert_eq!(requests.len(), 4);
     for request in requests {
         let lower = request.to_ascii_lowercase();
         assert!(

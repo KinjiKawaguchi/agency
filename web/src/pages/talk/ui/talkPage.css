@@ -1,0 +1,21 @@
+/* The list has the page until a conversation is open, and then stands beside it; a phone shows the conversation alone. Each pane is its own column, flat. */
+.talk-split { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 32px; align-items: start; min-width: 0; }
+.talk-split[data-open] .talk-list-pane { display: none; }
+.talk-detail { min-width: 0; display: flex; flex-direction: column; min-height: 100%; }
+@media (min-width: 720px) {
+  .talk-split[data-open] { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); }
+  .talk-split[data-open] .talk-list-pane { display: block; }
+  .talk-back { display: none; }
+  /* Side by side, the list and the open conversation each scroll by themselves, in a page as tall as the screen that does not scroll: the search and the filters stay at the top
+     of the list, and the box to write at the foot of the conversation. */
+  body:has(main.page .talk-split) .shell-body { display: flex; flex-direction: column; height: 100dvh; }
+  body:has(main.page .talk-split) .shell-body > main.page { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; padding-bottom: 0; }
+  .talk-split { min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .talk-list-pane, .talk-detail { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  /* With the page to itself, the list keeps a width that is easy to read, in the middle. */
+  .talk-list-pane { padding: 0 max(0px, calc((100% - 744px) / 2)) 1.5rem; }
+}
+.talk-back { align-self: flex-start; }
+/* The heading starts where the words of the rows' groups do. */
+.talk-title { display: flex; align-items: center; gap: var(--space-8); min-height: var(--height-normal); padding: 0 var(--space-12); margin-bottom: var(--space-8); font-size: var(--text-heading); font-weight: var(--weight-heading); line-height: var(--leading-heading); }
+.talk-title .icon { width: 24px; height: 24px; }

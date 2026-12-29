@@ -4,6 +4,7 @@
 extension RouteTemplates {
     /// The routes a client may name, in the order of `testdata/route-templates.json`.
     public static let all: [String] = [
+        "DELETE /api/orgs/{org}/teams/{team}/requests/{id}/hold",
         "DELETE /api/push/subscriptions/{id}",
         "DELETE /api/push/tokens/{token}",
         "GET /api/about",
@@ -35,6 +36,7 @@ extension RouteTemplates {
         "GET /api/orgs/{org}/teams/{team}/activity",
         "GET /api/orgs/{org}/teams/{team}/budget",
         "GET /api/orgs/{org}/teams/{team}/conversations/{target}",
+        "GET /api/orgs/{org}/teams/{team}/timelines",
         "GET /api/orgs/{org}/teams/{team}/usage",
         "GET /api/orgs/{org}/teams/{team}/view",
         "GET /api/orgs/{org}/tickets",
@@ -54,9 +56,12 @@ extension RouteTemplates {
         "POST /api/orgs/{org}/kpis",
         "POST /api/orgs/{org}/outcomes/observations",
         "POST /api/orgs/{org}/root-changes/{id}/approve",
+        "POST /api/orgs/{org}/seats/{seat}/claim-link",
         "POST /api/orgs/{org}/teams/{team}/conversations/{target}/read",
         "POST /api/orgs/{org}/teams/{team}/envelopes",
         "POST /api/orgs/{org}/teams/{team}/messages",
+        "POST /api/orgs/{org}/teams/{team}/requests/{id}/hold",
+        "POST /api/orgs/{org}/teams/{team}/requests/{id}/seen",
         "POST /api/orgs/{org}/teams/{team}/talk-custody",
         "POST /api/orgs/{org}/units/{unit}/budget",
         "POST /api/orgs/{org}/units/{unit}/budget/clear",

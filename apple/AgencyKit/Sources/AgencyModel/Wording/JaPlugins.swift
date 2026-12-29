@@ -16,6 +16,17 @@ extension Ja {
         /// In place of the answer of a panel that cannot be read for a reason this release does not know, and of the whole region when it could not be read.
         public static let unread = "読めません"
 
+        /// Why the plugin a KPI takes its numbers from has none to give.
+        public static func gap(_ gap: KpiCard.SourceGap) -> String {
+            switch gap {
+            case .unread: unread
+            case .nothingToCount: "数える対象がありません"
+            case .countedElsewhere: "別のノードで数えています"
+            case .noTeamOrRepository: "付いている単位に、数えるチームかリポジトリがありません"
+            case .sharedRepository: "リポジトリを共有しているため、数えられません"
+            }
+        }
+
         /// Above the last good answer of a panel that cannot be read now.
         public static func stale(readAt: String) -> String { "\(readAt) に読んだ内容です。いまは読めません。" }
         public static let staleUndated = "前に読んだ内容です。いまは読めません。"

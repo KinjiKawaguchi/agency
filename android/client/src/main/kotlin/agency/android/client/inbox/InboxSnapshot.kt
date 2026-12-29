@@ -13,8 +13,11 @@ data class InboxRequest(val key: RequestKey, val orgLabel: String, val teamLabel
     val group: InboxGroup get() = InboxGroup.REQUESTS
 }
 
-/** `refusedLater`: what the team's nodes refused after the home node took it, read with the inbox ([RefusedLater]). */
-data class InboxSnapshot(val me: Me, val teams: List<TeamSnapshot>, val refusedLater: List<RefusedLater> = emptyList()) {
+/**
+ * `refusedLater`: what the team's nodes refused after the home node took it ([RefusedLater]). `queued`: what the home node took and the team has not applied yet
+ * ([QueuedSend]). Both are read from the node's decision log with the inbox.
+ */
+data class InboxSnapshot(val me: Me, val teams: List<TeamSnapshot>, val refusedLater: List<RefusedLater> = emptyList(), val queued: List<QueuedSend> = emptyList()) {
     init {
         requireNode(me.orgs.map { it.id }.distinct().size == me.orgs.size)
         val expected = me.orgs.flatMap { org -> org.teams.map { org.id to it.id } }
@@ -28,10 +31,12 @@ data class InboxSnapshot(val me: Me, val teams: List<TeamSnapshot>, val refusedL
         }
     }
 
-    /** Only the node says which requests and people wait for the viewer. */
+    /** Only the node says which requests and people wait for the viewer; one whose decision is still on its way is not decided again. */
     val requests: List<InboxRequest> get() = teams.flatMap { team ->
         val org = me.orgs.single { it.id == team.view.org }
-        team.view.requests.filter { it.id in team.mine && it.isOwnerTurn }.map {
+        team.view.requests.filter { request ->
+            request.id in team.mine && request.isOwnerTurn && queued.none { it.decides(org.id, team.view.team, request) }
+        }.map {
             InboxRequest(RequestKey(org.id, team.view.team, it.id), org.label, team.view.label, it)
         }
     }

@@ -1,7 +1,7 @@
 import AgencyAPI
 import Foundation
 
-/// What the owner types as a unit's weekly budget, and what the sheet says of it (`web/src/units/tabs/budget/budgetChanges.ts`, `budgetHint.ts`): whole US dollars, and where the amount stands
+/// What the owner types as a unit's weekly budget, and what the sheet says of it (`web/src/pages/org-chart/ui/tabs/budget/budgetChanges.ts`, `budgetHint.ts`): whole US dollars, and where the amount stands
 /// against what the unit above has to give. The node decides what it takes (the most, a unit with a plan, a budget that is already the one set); the app only says what cannot be one.
 public enum UnitBudgetDraft {
     /// The whole dollars a draft says: digits and nothing else. The empty draft is not 0, and a sign, a fraction, an exponent or a digit of another script is not a whole-dollar input.

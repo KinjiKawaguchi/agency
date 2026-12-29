@@ -19,6 +19,7 @@ struct AboutTests {
         #expect(About.Capability.deviceCustody.rawValue == "deviceCustody")
         #expect(About.Capability.richRequests.rawValue == "richRequests")
         #expect(try decode(#"{"capabilities":["richRequests"]}"#).has(.richRequests))
+        #expect(try decode(#"{"capabilities":["heldApprovals"]}"#).has(.heldApprovals))
     }
 
     @Test("a node that lists more than 64 capabilities is read, and the name past the 64th is found")

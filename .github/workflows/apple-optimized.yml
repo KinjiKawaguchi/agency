@@ -30,17 +30,23 @@ concurrency:
 jobs:
   optimized:
     runs-on: ubuntu-latest
-    # The image comes from Docker's official-image mirror on ECR Public, pinned by digest: hosted runners pull Docker Hub without an account, and its
-    # rate limit (429 from auth.docker.io) failed whole merge trains (agency#4721).
-    container: public.ecr.aws/docker/library/swift:6.4@sha256:59c13ac6d7906b5e6ce9a8c2173c561ff8e21b9a0da3273a4953d880b3c89b1e
+    # The image is Docker's official one, pinned by digest, taken from its mirror on ECR Public and, when that refuses, from Docker Hub: each limits the
+    # anonymous pulls a runner shares with strangers, and each failed whole merge trains on its own (agency#4721, agency#5401). renovate.json reads the line.
+    env:
+      SWIFT_IMAGE: public.ecr.aws/docker/library/swift:6.4@sha256:59c13ac6d7906b5e6ce9a8c2173c561ff8e21b9a0da3273a4953d880b3c89b1e
     timeout-minutes: 30
     defaults:
       run:
         working-directory: apple/AgencyKit
+        shell: swift-shell {0}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Start the Swift image
+        shell: bash
+        working-directory: .
+        run: bash apple/scripts/swift-container.sh start
       - run: swift test -c release -Xswiftc -enable-testing
 
   # The same command on a Mac, with the SDKs of Xcode 27 (GitHub's image `xcode-27`): what only the Apple compiler sees, in the optimizer's build (agency#1486). Each night and by

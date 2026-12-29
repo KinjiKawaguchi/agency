@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
+import { withStandInRecognition } from './standInRecognition'
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [
@@ -23,6 +24,7 @@ test.afterEach(() => {
 for (const theme of ['light', 'dark'] as const) {
   for (const viewport of VIEWPORTS) {
     test(`a member the node hosts has their decisions and their devices, in ${theme} at ${viewport.name} width`, async ({ page }) => {
+      await withStandInRecognition(page)
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       await page.goto(`/desk?theme=${theme}`)
       const menu = page.getByRole('navigation', { name: 'Main menu' })
@@ -34,7 +36,7 @@ for (const theme of ['light', 'dark'] as const) {
       await screenshot(page, { path: `${DIRECTORY}/guest-desk-${theme}-${viewport.name}.png`, animations: 'disabled' })
       await menu.getByRole('link', { name: /^Settings/ }).click()
       await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
-      await expect(page.getByRole('heading', { name: /Home nodes/ })).toHaveCount(0)
+      await expect(page.getByRole('list', { name: /Home nodes/ })).toHaveCount(0)
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/guest-devices-${theme}-${viewport.name}.png`, animations: 'disabled' })
     })
@@ -46,7 +48,7 @@ test('a page of the ownerâ€™s is not opened for a guest, and none of the ownerâ€
   page.on('response', (response) => {
     if (response.status() === 403) refused.push(new URL(response.url()).pathname)
   })
-  await page.goto('/costs')
+  await page.goto('/org')
   await expect(page).toHaveURL(/\/desk$/)
   await expect(page.getByText('Add a second frontend agent').first()).toBeVisible()
   expect(refused).toEqual([])

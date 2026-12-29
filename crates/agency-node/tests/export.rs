@@ -233,7 +233,9 @@ async fn an_export_of_a_decision_log_that_cannot_be_read_fails_and_writes_nothin
     let dir = tempfile::tempdir().unwrap();
     let to = dir.path().join("export");
 
-    let error = export_to(&alice.node, &id("acme"), &to).unwrap_err().to_string();
+    let error = export_to(&alice.node, &id("acme"), &to)
+        .unwrap_err()
+        .to_string();
 
     assert!(error.contains("decisions.json"), "{error}");
     assert!(!to.exists(), "no export without its decisions");
@@ -329,7 +331,10 @@ async fn a_history_with_a_version_that_cannot_be_read_is_not_exported_even_when_
 
         let error = export_to(&alice.node, &id("acme"), &dir.path().join("out")).unwrap_err();
 
-        assert!(error.to_string().contains("could not be read"), "{version}: {error}");
+        assert!(
+            error.to_string().contains("could not be read"),
+            "{version}: {error}"
+        );
         assert!(!dir.path().join("out").exists(), "{version}");
     }
 }
@@ -350,7 +355,8 @@ async fn a_current_definition_that_is_not_the_last_version_kept_is_not_exported(
     let last = alice
         .node
         .store()
-        .load_org(&id("acme")).unwrap()
+        .load_org(&id("acme"))
+        .unwrap()
         .unwrap()
         .body
         .version;
@@ -387,7 +393,8 @@ async fn a_rotation_is_named_and_the_chain_still_verifies() {
     let first_root = alice
         .node
         .store()
-        .load_org(&id("acme")).unwrap()
+        .load_org(&id("acme"))
+        .unwrap()
         .unwrap()
         .body
         .root

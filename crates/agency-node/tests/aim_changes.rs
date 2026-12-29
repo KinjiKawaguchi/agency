@@ -60,7 +60,13 @@ async fn alice_with_a_plan() -> Running {
 }
 
 fn body(alice: &Running) -> agency_proto::OrgDefinition {
-    alice.node.store().load_org(&id("acme")).unwrap().unwrap().body
+    alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body
 }
 
 fn aims_of(alice: &Running) -> Vec<(String, String)> {
@@ -480,7 +486,8 @@ async fn aim_changes_have_a_limit_of_their_own_and_leave_the_other_held_changes_
     // A change of another kind is held first: it takes nothing from the places for aims.
     let first = agency_proto::AccountKey::from_seed([0x3f; 32]);
     agency_core::devices::add_device_kept(&alice.node, "Phone first", &first.public(), None, None)
-        .await.unwrap();
+        .await
+        .unwrap();
     assert_eq!(held_ids(&alice).len(), 1);
     for n in 0..MOST_HELD_AIMS_PER_ORG {
         pending(
@@ -518,7 +525,8 @@ async fn aim_changes_have_a_limit_of_their_own_and_leave_the_other_held_changes_
             None,
             None,
         )
-        .await.unwrap();
+        .await
+        .unwrap();
         assert_eq!(
             held_ids(&alice).len(),
             MOST_HELD_AIMS_PER_ORG + usize::from(n) + 2,

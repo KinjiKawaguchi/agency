@@ -1,0 +1,29 @@
+/* Approving a held change from this browser: under the command, a line, a failure when there is one, and the button. */
+.held-approval {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--border);
+}
+
+.held-approval-failed {
+  color: var(--seal);
+}
+
+/* The fields of the change in the sheet: a name and its value on a line, the value as it came. */
+.held-approval-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.held-approval-fields dt {
+  color: var(--ink-3);
+}
+
+.held-approval-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

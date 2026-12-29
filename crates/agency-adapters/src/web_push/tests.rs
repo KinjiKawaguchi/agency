@@ -445,6 +445,15 @@ async fn the_client_connects_through_no_proxy_it_is_given() {
     );
 }
 
+/// A body is cut to the octets a message holds, at a character.
+#[test]
+fn a_long_body_is_cut_at_a_character() {
+    assert_eq!(cut_octets("abc", 900), "abc");
+    assert_eq!(cut_octets("\u{3042}\u{3044}", 6), "\u{3042}\u{3044}");
+    assert_eq!(cut_octets("\u{3042}\u{3044}", 5), "\u{3042}");
+    assert_eq!(cut_octets("\u{3042}\u{3044}", 2), "");
+}
+
 #[test]
 fn keys_are_checked_to_be_a_browsers() {
     let browser = Browser::new();

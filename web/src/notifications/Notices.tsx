@@ -1,7 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { useApi } from '../api/context'
-import { decisionsQuery, devicesQuery, useTeamStates } from '../api/queries'
+import { decisionsQuery, devicesQuery } from '../api/queries'
+import { useTeamStates } from '../teams/useTeams'
 import { enrollmentOf } from '../device/enrollment'
 import { useDeviceKey } from '../device/useDeviceKey'
 import { useI18n } from '../i18n'
@@ -9,8 +11,8 @@ import { completeOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
 import { useToast } from '../shared/Toasts'
 import { advance, START, type EngineState } from './engine'
-import { navigationOf, shouldTellOs, showOsNotice } from './osNotice'
-import { useOsNotices } from './osChoice'
+import { navigationOf, readChartOf, shouldTellOs, showOsNotice } from './osNotice'
+import { useIsOsNoticeOn } from './osChoice'
 import { noticesFor, type NoticeTarget } from './present'
 import { conversationOnScreen, conversationReadingOf, decisionStatesOf, deviceKeysOf, teamReadings } from './readings'
 import { sentDecisionIds } from './sent'
@@ -28,7 +30,8 @@ export function Notices() {
   const api = useApi()
   const key = useDeviceKey()
   const navigate = useNavigate()
-  const { isOn } = useOsNotices()
+  const queryClient = useQueryClient()
+  const isOn = useIsOsNoticeOn()
   const { orgs, me } = useTeamStates({ inBackground: isOn })
   // What the notices are made of is what was read: a read that has not answered, or failed, gives the engine nothing to compare.
   const devices = completeOf(useRead({ ...devicesQuery(api), refetchIntervalInBackground: isOn }))
@@ -54,7 +57,7 @@ export function Notices() {
       path === '/settings'
     // A title leaves the page for the operating system's notification centre and lock screen only when the node, which has answered, does not hide titles: nothing is shown on a guess.
     const isTitleShown = me !== undefined && me.hidesTitles !== true
-    const open = (target: NoticeTarget): void => void navigate(navigationOf(target))
+    const open = (target: NoticeTarget): void => void navigate(navigationOf(target, readChartOf(queryClient)))
     for (const notice of noticesFor(next.events, { teams, devices, decisions, conversations: read }, t, { onDevices: isDevicesScreen, onConversation: onScreen })) {
       toast(notice.message, notice.tone)
       if (tellOs) showOsNotice(notice, t.app.name, open, { isTitleShown })

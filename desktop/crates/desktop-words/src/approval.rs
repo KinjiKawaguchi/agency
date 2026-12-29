@@ -20,7 +20,7 @@ impl Words {
                 "Compare the code above with the one the approving device shows. If one character differs, do not approve it: someone may have put another key in its place."
             }
             Self::Japanese => {
-                "どちらの画面のコードも同じか確かめてください。1 文字でも違えば承認しないでください。違うコードを承認すると、知らないブラウザやアプリを追加してしまいます。"
+                "どちらの画面のコードも同じか確かめてください。1 文字でも違えば承認しないでください。違うコードを承認すると、知らないブラウザやアプリを登録してしまいます。"
             }
         }
     }

@@ -3,6 +3,8 @@
 # (the pull_request event, action_required) of each release branch's newest commit is approved, a run that is not held is left alone, a run of
 # another repository or of another commit is never approved, a branch that is not a release branch is not touched, and one failure does not keep
 # the others from being tried (the job fails at the end). The release branches are the open pull requests of this repository that the stand-in lists.
+# The branch of the component `agency` is approved only when web/src/perf/judging.ts says `judge` both in its newest commit and on main, and web-load.yml has passed for the
+# web client that main has.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 workflow=.github/workflows/release-please.yml
@@ -26,6 +28,11 @@ cat > "$work/bin/gh" <<'GH'
 # api repos/o/r/git/ref/heads/<branch> --jq .object.sha: the newest commit, "sha-<branch>" (none for a branch in FAKE_NO_REF).
 # api repos/o/r/actions/workflows/<file>/runs?...: the file runs/<branch>.json of the test for pr.yml, as the API answers, after FAKE_LATE calls;
 # no run for another file (main.yml runs on no pull request).
+# api -H <accept> repos/o/r/contents/web/src/perf/judging.ts?ref=<sha or main>: the file judging.ts of the test (judging-main.ts for main), as it is;
+# a failure when there is none.
+# api repos/o/r/contents/?ref=<sha or main> --jq ...: the tree of web/ there, the file web-<ref> of the test; contents/design?ref=<...>: icons-<ref>. A failure when there is none.
+# api --paginate repos/o/r/actions/workflows/web-load.yml/runs?...: the file load-runs.json of the test; a failure when there is none.
+# api --paginate repos/o/r/actions/runs/<id>/jobs?...: the file load-jobs-<id>.json of the test; a failure when there is none.
 # api -X POST repos/o/r/actions/runs/<id>/approve: noted; fails for an id in FAKE_FAIL.
 [ "$1" = api ] || { echo "gh stand-in: unexpected $*" >&2; exit 64; }
 case "$*" in
@@ -33,6 +40,14 @@ case "$*" in
   *"-X POST "*"/approve") echo "$*" >> "$FAKE_LOG"
     id="${*%/approve}"; id="${id##*/}"
     case " ${FAKE_FAIL:-} " in *" $id "*) echo "gh: HTTP 403" >&2; exit 1 ;; esac ;;
+  *"/contents/web/src/perf/judging.ts?ref="*) echo "$*" >> "$FAKE_LOG"
+    file="$FAKE_DIR/judging.ts"
+    case "$*" in *"?ref=main") file="$FAKE_DIR/judging-main.ts" ;; esac
+    if [ -f "$file" ]; then cat "$file"; else echo "gh: HTTP 404" >&2; exit 1; fi ;;
+  *"/contents/?ref="*) cat "$FAKE_DIR/web-${2##*ref=}" ;;
+  *"/contents/design?ref="*) cat "$FAKE_DIR/icons-${2##*ref=}" ;;
+  *"/actions/workflows/web-load.yml/runs?"*) echo "$*" >> "$FAKE_LOG"; cat "$FAKE_DIR/load-runs.json" ;;
+  *"/actions/runs/"*"/jobs?"*) id="${3#*/actions/runs/}"; cat "$FAKE_DIR/load-jobs-${id%%/*}.json" ;;
   *"/git/ref/heads/"*) branch="${2##*/}"
     case " ${FAKE_NO_REF:-} " in *" $branch "*) echo "gh: HTTP 404" >&2; exit 1 ;; esac
     echo "sha-$branch" ;;
@@ -87,6 +102,37 @@ runs_of() {
   printf '{"workflow_runs":[%s]}' "${list//@SHA@/sha-$branch}" > "$work/runs/$branch.json"
 }
 held() { entry "$1" completed action_required 2026-12-02T12:00:00Z "${@:2}"; }
+# judging <line>...: what web/src/perf/judging.ts holds, on the branch and on main.
+judging() { printf '%s\n' "$@" | tee "$work/judging.ts" > "$work/judging-main.ts"; }
+judge="export const JUDGING: Judging = 'judge'"
+judging "$judge"
+# load_runs <id>:<sha>[:<event>[:<branch>[:<repository>]]]...: the runs of web-load.yml.
+load_runs() {
+  local list="" one id sha event branch repo
+  for one in "$@"; do
+    IFS=: read -r id sha event branch repo <<< "$one"
+    list="$list${list:+,}{\"id\":$id,\"head_sha\":\"$sha\",\"event\":\"${event:-workflow_dispatch}\",\"head_branch\":\"${branch:-main}\",\"head_repository\":{\"full_name\":\"${repo:-o/r}\"}}"
+  done
+  printf '{"workflow_runs":[%s]}' "$list" > "$work/load-runs.json"
+}
+# load_jobs <id> <attempt>:<conclusion|null>...: the `judge` jobs of a run, beside a job of another name that failed.
+load_jobs() {
+  local id="$1" list='{"name":"reading (7)","run_attempt":1,"conclusion":"failure"}' one conclusion
+  shift
+  for one in "$@"; do
+    conclusion="\"${one#*:}\""
+    [ "${one#*:}" = null ] && conclusion=null
+    list="$list,{\"name\":\"judge\",\"run_attempt\":${one%%:*},\"conclusion\":$conclusion}"
+  done
+  printf '{"jobs":[%s]}' "$list" > "$work/load-jobs-$id.json"
+}
+# client <sha or main> <tree of web/> [<tree of design/icons/>]
+client() { echo "$2" > "$work/web-$1"; echo "${3:-icons}" > "$work/icons-$1"; }
+client main web-now
+client now web-now
+client before web-before
+load_runs 71:now
+load_jobs 71 1:success
 runs_of "$node" "$(held 11)"
 runs_of "$desktop" "$(held 22)"
 run "$node" "$desktop"
@@ -154,6 +200,82 @@ runs_of "$node" "$(held 11)"
 run "$node"
 { [ "$status" -eq 0 ] && grep -q "actions/workflows/pr.yml/runs?branch=$node&event=pull_request&head_sha=sha-$node" "$work/log"; } || fail "the run of pr.yml is looked for by the branch, the event and the commit: $status $(cat "$work/log")"
 ! grep -q "workflows/main.yml" "$work/log" || fail "a run of main.yml is waited for: $(cat "$work/log")"
+
+# The release of the component `agency` is approved only when the web's limits are judged at the commit that is approved. The other components are not
+# held to it: the desktop's held run is approved in each of these rows.
+runs_of "$desktop" "$(held 22)"
+run "$node"
+grep -q "contents/web/src/perf/judging.ts?ref=sha-$node" "$work/log" || fail "judging.ts is read at the branch's newest commit: $(cat "$work/log")"
+grep -q "contents/web/src/perf/judging.ts?ref=main" "$work/log" || fail "judging.ts is read on main: $(cat "$work/log")"
+grep -q "actions/runs/11/approve" "$work/log" || fail "judge: the run is not approved: $status $output"
+run "$desktop"
+! grep -q "judging.ts" "$work/log" || fail "judging.ts is read for another component: $(cat "$work/log")"
+not_judged() { # <what>: with judging.ts as it is now, the agency run is not approved, the job says why, and the desktop's is approved
+  run "$node" "$desktop"
+  { [ "$status" -ne 0 ] && ! grep -q "actions/runs/11/approve" "$work/log" && grep -q "actions/runs/22/approve" "$work/log"; } || fail "$1: the agency run is approved, or the desktop's is not: $status $(cat "$work/log")"
+  case "$output" in *web/src/perf/judging.ts*"#5782"*) ;; *) fail "$1: the output does not name the file and #5782: $output" ;; esac
+}
+judging "export const JUDGING: Judging = 'record'"
+not_judged record
+judging "// $judge" "export const JUDGING: Judging = 'record'"
+not_judged "judge only in a comment"
+judging "export type Judging = 'judge' | 'record'"
+not_judged "no constant"
+record="export const JUDGING: Judging = 'record'"
+judging "$judge"
+echo "$record" > "$work/judging-main.ts"
+not_judged "record on main only"
+judging "$judge"
+echo "$record" > "$work/judging.ts"
+not_judged "record on the branch only"
+judging "$judge"
+rm "$work/judging-main.ts"
+not_judged "a file that cannot be read on main"
+judging "$judge"
+rm "$work/judging.ts"
+not_judged "a file that cannot be read on the branch"
+
+# It is approved only when web-load.yml passed for the web client that main has now, on a first attempt, and never failed for it.
+judging "$judge"
+load() { # <approved|held> <what>: with the runs of web-load.yml as they are now
+  run "$node" "$desktop"
+  grep -q "actions/runs/22/approve" "$work/log" || fail "$2: the desktop's run is not approved: $(cat "$work/log")"
+  if [ "$1" = approved ]; then
+    { [ "$status" -eq 0 ] && grep -q "actions/runs/11/approve" "$work/log"; } || fail "$2: the agency run is not approved: $status $output"
+  else
+    { [ "$status" -ne 0 ] && ! grep -q "actions/runs/11/approve" "$work/log"; } || fail "$2: the agency run is approved: $status $(cat "$work/log")"
+    case "$output" in *web-load.yml*"#5782"*) ;; *) fail "$2: the output does not name the workflow and #5782: $output" ;; esac
+  fi
+}
+load approved "a load that passed"
+grep -q "workflows/web-load.yml/runs?branch=main&event=workflow_dispatch" "$work/log" || fail "the runs of web-load.yml on main are looked for: $(cat "$work/log")"
+run "$desktop"
+! grep -q "web-load.yml" "$work/log" || fail "the load is read for another component: $(cat "$work/log")"
+load_jobs 71 1:failure; load held "a load that failed"
+load_jobs 71 1:skipped; load held "a run that judged nothing"
+load_jobs 71 1:null; load held "a run that is still judging"
+load_jobs 71 1:cancelled; load held "a judge that was cancelled"
+load_jobs 71 1:failure 2:success; load held "a load that passed when it was started again"
+load_jobs 71 1:skipped 2:success; load held "a load that passed only on the second attempt"
+load_jobs 71 1:success; load_jobs 72 1:failure
+load_runs 71:now 72:now; load held "a client that passed in one run and failed in another"
+load_jobs 72 1:skipped; load approved "a client that passed after a run that judged nothing"
+load_jobs 72 1:failure
+load_runs 71:now 72:before; load approved "a client that passed after an earlier one failed"
+load_runs 71:before; load held "a load that passed for an earlier client"
+client before web-now icons-before
+load_runs 71:before; load held "a load that passed with other icons"
+load_runs; load held "no run at all"
+load_runs 71:now:push; load held "a run of another event"
+load_runs 71:now:workflow_dispatch:feat; load held "a run of another branch"
+load_runs 71:now:workflow_dispatch:main:fork/r; load held "a run of another repository"
+load_runs 71:now 73:gone; load held "a run whose client cannot be read"
+load_runs 71:now 74:now; load held "a run whose jobs cannot be read"
+rm "$work/load-runs.json"; load held "the runs cannot be read"
+load_runs 71:now
+rm "$work/web-main"; load held "the client of main cannot be read"
+client main web-now
+load approved "everything as at the start"
 
 [ "$failures" -eq 0 ] && echo "release checks job: ok"
 exit "$failures"

@@ -27,6 +27,7 @@ crates/agency-adapters Port adapters: data directory, HTTP in and out, team runt
 crates/agency-node     Wiring and the `agency` CLI
 docs/protocol.md       The protocol specification
 docs/glossary.md       The terms, in English and Japanese
+docs/private-units.md  The design of units shown to part of the org only (not built yet)
 testdata/vectors.json  Language-independent test vectors (a key from a fixed seed, canonical JSON, a signature)
 ```
 
@@ -44,7 +45,10 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md). Who is trusted for wh
 cargo build --release
 cargo test
 cargo clippy --all-targets
+scripts/check-format.sh
 ```
+
+`scripts/check-format.sh` is the format check that CI runs; `scripts/check-format.sh --fix` formats the files. Run it beside `cargo fmt`, which does not reach a Rust file that only a macro declares, such as the test files of agency-node.
 
 ## Usage
 

@@ -34,7 +34,8 @@ fn version(running: &Running) -> u64 {
     running
         .node
         .store()
-        .load_org(&id("beta")).unwrap()
+        .load_org(&id("beta"))
+        .unwrap()
         .unwrap()
         .body
         .version
@@ -86,7 +87,8 @@ async fn member_nodes_that_missed_versions_take_the_one_that_places_their_teams(
         let replica = alice
             .node
             .store()
-            .load_replica(&id("beta"), &id(&format!("t{index}"))).unwrap()
+            .load_replica(&id("beta"), &id(&format!("t{index}")))
+            .unwrap()
             .unwrap();
         assert!(replica.error.is_none(), "t{index}: {:?}", replica.error);
         assert!(replica.view.is_some(), "t{index} was read");
@@ -290,7 +292,9 @@ async fn a_team_node_that_serves_an_old_definition_is_no_end_of_what_a_member_no
     assert_eq!(version(&current), version(&alice));
     // Signed reads made in one second are refused as copies, and a clock moved alone makes reads come from the future.
     for running in [&alice, &stale, &current, &carol] {
-        running.clock.advance(agency_proto::clock::Duration::seconds(5));
+        running
+            .clock
+            .advance(agency_proto::clock::Duration::seconds(5));
     }
 
     refresh(&carol.node).await.unwrap();
@@ -314,7 +318,11 @@ async fn a_team_node_that_does_not_answer_is_no_end_of_what_a_member_node_learns
     })
     .unwrap();
     refresh(&carol.node).await.unwrap();
-    assert_eq!(version(&carol), version(&alice), "it knows where the team is");
+    assert_eq!(
+        version(&carol),
+        version(&alice),
+        "it knows where the team is"
+    );
     orgs::amend(&alice.node, &id("beta"), |body| {
         body.label = "Beta 2".into();
         Ok(())
@@ -322,7 +330,9 @@ async fn a_team_node_that_does_not_answer_is_no_end_of_what_a_member_node_learns
     .unwrap();
     away.stop().await;
     for running in [&alice, &carol] {
-        running.clock.advance(agency_proto::clock::Duration::seconds(5));
+        running
+            .clock
+            .advance(agency_proto::clock::Duration::seconds(5));
     }
 
     refresh(&carol.node).await.unwrap();

@@ -5,7 +5,7 @@
 use std::path::Path;
 
 /// The sources that may name `head`, and why none of them decides authority.
-const MAY_NAME_A_HEAD: [(&str, &str); 32] = [
+const MAY_NAME_A_HEAD: [(&str, &str); 37] = [
     (
         "crates/agency-node/src/mcp/org_changes.rs",
         "change_org's schema names a unit's head as a field of the change, and refuses a change of the org's head before signing; who may sign comes from the root's delegation, which the root's node checks, never from who heads a unit",
@@ -71,6 +71,10 @@ const MAY_NAME_A_HEAD: [(&str, &str); 32] = [
         "the chart a screen draws: who heads a unit, and whom one reports to",
     ),
     (
+        "crates/agency-proto/src/org_chart/tests.rs",
+        "the chart's tests",
+    ),
+    (
         "crates/agency-proto/src/about.rs",
         "the field guard names the path departments[].head",
     ),
@@ -113,6 +117,22 @@ const MAY_NAME_A_HEAD: [(&str, &str); 32] = [
     (
         "crates/agency-core/src/change_words.rs",
         "the history's words: a version that names another head",
+    ),
+    (
+        "crates/agency-core/src/change_words/unnamed.rs",
+        "lists a head among the fields that have words, so that a change of one is said as what it is; it compares two versions and decides nothing",
+    ),
+    (
+        "crates/agency-core/src/change_words/tests.rs",
+        "tests of the words for a version that names another head",
+    ),
+    (
+        "crates/agency-core/src/change_words/complete_tests.rs",
+        "tests that a change of a head is said",
+    ),
+    (
+        "crates/agency-core/src/change_words/property_tests.rs",
+        "tests that a change of a head keeps its words beside other changes",
     ),
     (
         "crates/agency-core/src/members.rs",

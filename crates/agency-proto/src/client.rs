@@ -56,16 +56,16 @@ pub struct Me {
     pub root_changes: Option<Vec<crate::root_change::RootChangeRef>>,
     /// The held changes the root's node signed on an approval from one of the owner's devices in the last
     /// `PENDING_ROOT_DAYS`, oldest first, so that each of the owner's devices sees what another one approved. Given only
-    /// to the owner, and always to the owner by a node that takes approvals of held changes (`[]` when none): a client
-    /// learns from its presence that the node takes them, since no capability says it (agency#4771). An older node leaves
-    /// it out.
+    /// to the owner, and always to the owner by a node that takes approvals of held changes (`[]` when none). Such a node
+    /// lists the capability `heldApprovals`; one from before the name is known to take them only by this list's presence
+    /// (agency#4771). An older node leaves it out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub root_approvals: Option<Vec<crate::held_approval::HeldApprovalUsed>>,
     /// The nodes of the owner's teams that the push kind `teamNode` tells of now, for a client that reads the node
     /// instead of being pushed to. Given only to the owner, and always to the owner by a node that can say them (`[]`
-    /// when there are none): a client learns from its presence that the node offers it, since no capability says it
-    /// (agency#4771). An older node leaves it out, and so does one that cannot read what it keeps of them.
+    /// when there are none): a client learns from its presence that the node offers it. An older node leaves it out, and
+    /// so does one that cannot read what it keeps of them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub team_node_notices: Option<Vec<crate::team_node_notice::TeamNodeNotice>>,
@@ -304,6 +304,23 @@ pub struct TeamSnapshot {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<String>>", optional)]
     pub rule_requests: Vec<String>,
+    /// The requests the viewer has put off, by id, which are then left out of `mine` (see "Holding a request" in
+    /// docs/protocol.md). Only when the client asks for them apart; left out when there is none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(
+        as = "Option<std::collections::BTreeMap<String, crate::holds::RequestHold>>",
+        optional
+    )]
+    pub held: BTreeMap<String, crate::holds::RequestHold>,
+    /// The requests the viewer is in talk about, by id, which are then left out of `mine`; those on the team's turn are
+    /// in the view's requests too (see "Requests in talk" in docs/protocol.md). Only when the client asks for them
+    /// apart; left out when there is none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(
+        as = "Option<std::collections::BTreeMap<String, crate::request_talk::RequestInTalk>>",
+        optional
+    )]
+    pub in_talk: BTreeMap<String, crate::request_talk::RequestInTalk>,
     pub source: SnapshotSource,
 }
 

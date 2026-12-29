@@ -123,6 +123,7 @@ fn description() -> impl Strategy<Value = Description> {
         version: None,
         settings,
         rules: rules.into_iter().map(rule).collect(),
+        outputs: vec![],
     })
 }
 

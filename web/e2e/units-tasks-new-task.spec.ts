@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors, screenshot, openHandled } from './helpers'
 
 // The sheet that asks for a new task in the states a reviewer looks at: nothing typed (the button disabled), a title past 200 characters (the counter and its line), a unit of two
 // teams (the project choices change with the team), and each of the two refusals told where decisions are, with the way to discard it (a refusal is not sent again).
@@ -54,7 +54,7 @@ async function withTwoTeams(page: Page): Promise<void> {
 async function openSheet(page: Page, theme: 'light' | 'dark', width: (typeof WIDTHS)[number]): Promise<void> {
   await page.setViewportSize({ width: width.width, height: width.height })
   await page.goto(`/org/acme/dev?tab=tasks&theme=${theme}&lang=ja`)
-  await page.getByRole('button', { name: '新しいタスク' }).click()
+  await page.getByRole('button', { name: 'タスクを追加' }).click()
   await expect(page.getByRole('dialog', { name: '新しいタスク' })).toBeVisible()
 }
 
@@ -102,7 +102,7 @@ for (const theme of ['light', 'dark'] as const) {
         await sheet.getByLabel('題').fill('サインインのリンクを直す')
         await sheet.getByRole('button', { name: '作る' }).click()
         await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: /インボックス/ }).click()
-        const failed = page.getByRole('region', { name: '最近の決定' }).locator('li.decided.is-kept.is-failed')
+        const failed = (await openHandled(page, '対応済み')).locator('li.decided.is-kept.is-failed')
         await expect(failed.getByText(sentence)).toBeVisible()
         // A refusal will not change by trying again: only discarding is offered.
         await expect(failed.getByRole('button', { name: /再送信/ })).toHaveCount(0)

@@ -103,11 +103,16 @@ class HostNoticeTapTest {
         }
     }
 
-    @Test fun aTapOnARequestThatIsGoneOpensNothingAndIsNotKept() {
+    @Test fun aTapOnARequestThatIsGoneOpensNothingAndSaysWhyUntilAnotherIsOpened() {
+        val why = "This request is not in the inbox. It was decided, or it no longer waits for your answer."
         val model = connected()
         compose.runOnIdle { model.noticeTapped(NoticeTarget.Request(request.org, request.team, "gone")) }
         until { model.noticeTarget.value == null }
+        compose.waitForText(why)
         compose.runOnIdle { assertNull(model.state.value.selected) }
+        compose.onNodeWithText("Make a key?").performClick()
+        until { model.state.value.selected != null }
+        compose.onNodeWithText(why).assertDoesNotExist()
     }
 
     @Test fun aTapOnTheDevicesOpensTheDevicesRowOfTheSettings() {

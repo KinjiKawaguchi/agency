@@ -2,7 +2,7 @@
 // several on a busy one, inside whatever wait the test is making. A test file that draws such a page imports it in a `beforeAll` instead, where the time belongs to the hook and no
 // wait of a test counts it.
 
-const TAB_VIEWS = import.meta.glob('../units/tabs/*/*Tab.tsx')
+const TAB_VIEWS = import.meta.glob('../pages/org-chart/ui/tabs/*/*Tab.tsx')
 
 /**
  * The loaders of the tab views a file draws, by the name of the tab's directory (`tasks`); every loader when it names none. Each tab view brings its own tree of files, and a file that
@@ -12,13 +12,28 @@ export function tabLoadersOf<Loader>(views: Readonly<Record<string, Loader>>, ta
   return Object.entries(views).filter(([path]) => tabs === undefined || tabs.some((tab) => path.includes(`/tabs/${tab}/`))).map(([, load]) => load)
 }
 
-/** The unit page and what it draws on demand: the held tasks of a person, and the views of the tabs the file draws (all of them when it names none).
+/** The unit page and what it draws on demand: the page of a person and the tasks they hold, the page of a seat, the levels of a place, and the views of the tabs the file draws (all of them when it names none).
  * Called in a function, `beforeAll(() => warmUnitPages())`: given as it is, vitest hands the hook its suite as `tabs`, and reads the parameter as a fixture. */
 export async function warmUnitPages(tabs?: readonly string[]): Promise<void> {
-  await Promise.all([import('../units/UnitsPage'), import('../units/person/HeldTasks'), ...tabLoadersOf(TAB_VIEWS, tabs).map((load) => load())])
+  const taskParts = tabs === undefined || tabs.includes('tasks') ? [import('../pages/org-chart/ui/tabs/tasks/parts').then((parts) => parts.loadTaskParts())] : []
+  const goalParts = tabs === undefined || tabs.includes('goal') ? [import('../pages/org-chart/ui/tabs/goal/parts').then((parts) => parts.kpiNumbers.load())] : []
+  await Promise.all([import('../pages/org-chart/ui/UnitsPage'), import('../pages/org-chart/ui/person/PersonPage'), import('../pages/org-chart/ui/person/HeldTasks'), import('../pages/org-chart/ui/SeatPage'), import('../pages/org-chart/ui/place/PlaceLevels'), ...tabLoadersOf(TAB_VIEWS, tabs).map((load) => load()), ...taskParts, ...goalParts])
 }
 
-/** The talk page and a conversation. */
+/** What the talk page and a conversation draw. The page's index gives its pages lazily, so it is their parts that are imported here. */
 export async function warmTalkPages(): Promise<void> {
-  await Promise.all([import('../talk/TalkPage'), import('../talk/ConversationPage')])
+  await Promise.all([import('@/features/conversation-list'), import('@/features/conversation')])
+}
+
+const INBOX_CONTROLS = import.meta.glob<{ controls: { load: () => Promise<unknown> } }>('../pages/inbox/ui/list/controls/controls.ts')
+
+/** The inbox, with the controls over its list. A file that draws the app at `/desk`, where it opens when no path is given, warms it. */
+export async function warmInbox(): Promise<void> {
+  await (await import('../pages/inbox')).fetchInbox()
+  await Promise.all(Object.values(INBOX_CONTROLS).map(async (open) => (await open()).controls.load()))
+}
+
+/** The settings, for a file that opens them in the app. */
+export async function warmSettings(): Promise<void> {
+  await import('../pages/settings/ui/SettingsPage')
 }

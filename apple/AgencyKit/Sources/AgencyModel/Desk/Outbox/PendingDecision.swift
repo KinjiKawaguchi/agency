@@ -95,6 +95,10 @@ public struct PendingDecision: Codable, Equatable, Identifiable, Sendable, KeptI
     /// Whether it waits for the owner to act on a refusal.
     /// A comment leaves its request open: only a decision keeps the request off the pile.
     public var isDecision: Bool { !isComment }
+    /// A comment and a decision of a request are its answers; a priority and a new task answer none.
+    public var answeredID: String? {
+        kind == DecisionEnvelope.Kind.answer.rawValue || kind == DecisionEnvelope.Kind.judge.rawValue ? itemID : nil
+    }
     public var isFinallyRefused: Bool { failure?.isFinal == true }
 
     /// Whether it stopped for its age.

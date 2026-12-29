@@ -61,5 +61,6 @@ pub fn description() -> Description {
                 default: Some(target(SEVEN_DAYS)),
             },
         ],
+        outputs: vec![],
     }
 }

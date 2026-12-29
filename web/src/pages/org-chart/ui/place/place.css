@@ -1,0 +1,16 @@
+/* The line that names a place in the org, and the place it opens (PlaceLine.tsx); its levels have their own styles (placeLevels.css). */
+.place-line { display: flex; gap: var(--space-4); max-width: calc(100% + 16px); min-height: 24px; align-items: center; margin: 0 -8px; padding: 0 var(--space-8); border: 0; border-radius: var(--radius-control); background: none; color: var(--ink-2); font: inherit; font-size: var(--text-support); text-align: left; cursor: pointer; }
+.place-line:hover, .place-line[aria-expanded='true'] { background: var(--hover); color: var(--ink); }
+/* Where there is no room the names above are cut, each by itself, and the marks between them stay; the nearest unit's name is the last to go. */
+.place-above { display: flex; flex: 0 1 auto; gap: var(--space-4); min-width: 0; overflow: hidden; }
+.place-name, .place-end { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-name { flex: 0 1 auto; min-width: 2ch; }
+.place-mark { flex: none; }
+.place-end { flex: none; max-width: 100%; }
+
+.place-card { position: fixed; inset: auto; box-sizing: border-box; width: max-content; min-width: 160px; max-width: min(360px, calc(100vw - 16px)); margin: 0; padding: var(--space-12) var(--space-16); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--bg); box-shadow: var(--shadow-float); color: var(--ink); opacity: 0; transition: opacity var(--time-change) var(--ease-move), display var(--time-change) allow-discrete, overlay var(--time-change) allow-discrete; }
+.place-card:popover-open { opacity: 1; }
+@starting-style { .place-card:popover-open { opacity: 0; } }
+
+@media (max-width: 719px) { .place-line { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .place-card { transition: none; } }

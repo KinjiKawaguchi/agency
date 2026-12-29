@@ -1,6 +1,7 @@
 use super::AppView;
 use crate::{
     frame::FrameView,
+    inbox::{SignInGone, decide_tests::kept_decisions},
     signin::{Bridge, SignInView, fake::Fake},
 };
 use desktop_client::{NodeOrigin, signin::TokenKey};
@@ -114,6 +115,61 @@ fn a_kept_token_starts_the_inbox_and_no_sign_in(cx: &mut TestAppContext) {
         thread::sleep(Duration::from_millis(10));
     }
     panic!("no screen was shown");
+}
+
+/// The app signed in with its kept token, and the frame it shows.
+fn signed_in(
+    cx: &mut TestAppContext,
+) -> (Entity<AppView>, Entity<FrameView>, &mut VisualTestContext) {
+    let (app, visual) = setup_within(
+        cx,
+        Fake::keeping(ORIGIN, "alice", TOKEN),
+        Duration::from_millis(100),
+    );
+    let frame = |visual: &mut VisualTestContext| {
+        app.read_with(visual, |app, _| app.shown.clone())
+            .and_then(|shown| shown.downcast::<FrameView>().ok())
+    };
+    assert!(until(visual, |visual| frame(visual).is_some()));
+    let frame = frame(visual).unwrap();
+    (app, frame, visual)
+}
+
+#[gpui::test]
+fn a_frame_that_finds_the_sign_in_gone_leads_to_an_expired_sign_in(cx: &mut TestAppContext) {
+    let (_, frame, visual) = signed_in(cx);
+    frame.update(visual, |_, cx| cx.emit(SignInGone));
+    assert!(until(visual, shows("signin-expired")));
+}
+
+/// An app whose sign-in ended with a decision still unanswered, then signed in as `account`: whether the new inbox has
+/// the decision. Each case has an app of its own: the background reads of one would hold up the start of the next.
+fn is_carried_to(cx: &mut TestAppContext, account: &str) -> bool {
+    let (app, frame, visual) = signed_in(cx);
+    let kept = kept_decisions(visual);
+    let inbox = frame.read_with(visual, |frame, _| frame.inbox().clone());
+    inbox.update(visual, |view, _| view.begin_with(kept));
+    frame.update(visual, |_, cx| cx.emit(SignInGone));
+    assert!(until(visual, shows("signin-expired")));
+    let key = TokenKey::new(&NodeOrigin::new(ORIGIN).unwrap(), account).unwrap();
+    visual.update(|window, cx| app.update(cx, |app, cx| app.show_inbox(&key, window, cx)));
+    let next = app
+        .read_with(visual, |app, _| app.shown.clone())
+        .and_then(|shown| shown.downcast::<FrameView>().ok())
+        .unwrap();
+    next.read_with(visual, |frame, cx| {
+        !frame.inbox().read(cx).unresolved().is_empty()
+    })
+}
+
+#[gpui::test]
+fn a_kept_decision_goes_on_to_the_next_inbox_of_its_account(cx: &mut TestAppContext) {
+    assert!(is_carried_to(cx, "alice"));
+}
+
+#[gpui::test]
+fn a_kept_decision_does_not_go_to_another_accounts_inbox(cx: &mut TestAppContext) {
+    assert!(!is_carried_to(cx, "bob"));
 }
 
 #[gpui::test]

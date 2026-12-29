@@ -12,7 +12,7 @@ public struct TeamReading: Equatable, Sendable {
     }
 }
 
-/// The spend of a unit as the teams' budget reads give it (`web/src/units/tabs/budget/budgetModel.ts`): the teams of the unit and of every unit below it, each asked for its own week's
+/// The spend of a unit as the teams' budget reads give it (`web/src/pages/org-chart/ui/tabs/budget/budgetModel.ts`): the teams of the unit and of every unit below it, each asked for its own week's
 /// spend. A team whose usage could not be read has a spend that is not known, never a 0, and the amounts of different weeks are never added.
 public struct UnitSpend: Equatable, Sendable {
     /// The sum of the spend of the teams that were read whole; `nil` when none was, or when the weeks differ.

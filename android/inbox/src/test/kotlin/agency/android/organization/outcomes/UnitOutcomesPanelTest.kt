@@ -1,15 +1,26 @@
 package agency.android.organization.outcomes
 
 import agency.android.client.node.Failure
+import agency.android.client.organization.*
 import agency.android.client.organization.outcomes.KpiSeries
 import agency.android.client.organization.outcomes.OutcomesRead
 import agency.android.client.reading.Reading
+import agency.android.client.organization.outcomes.Uncounted
 import agency.android.inbox.InboxTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import java.text.Normalizer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -18,6 +29,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The Results tab draws what the node gave for the org's KPIs and nothing it was not given: no number of its own, and no 0 for a day with none. */
 @RunWith(RobolectricTestRunner::class)
@@ -25,7 +37,13 @@ import org.robolectric.annotation.Config
 class UnitOutcomesPanelTest {
     @get:Rule val compose = createComposeRule()
     private var retried = 0
-    private fun show(reading: OutcomesReading) = compose.setContent { InboxTheme { UnitOutcomesPanel(reading) { retried++ } } }
+    // A unit with a target for each of the sample KPIs, so that each has its card.
+    private val kpis = listOf("revenue", "activation", "lead-time", "balance").map { ChartKpi(it, it, KpiUnit.COUNT, null) }
+    private fun chartWith(targeted: List<ChartKpi>, known: List<ChartKpi> = kpis) = OrganizationChart("acme", "Acme", 1, 2, null, null,
+        listOf(ChartUnit("app", "App", null, null, null, ChartHolds(0, 0), null, null, targeted.map { ChartTarget(it.id, "45", "2027-01-31") })),
+        emptyList(), known)
+    private fun show(reading: OutcomesReading, chart: OrganizationChart = chartWith(kpis)) =
+        compose.setContent { InboxTheme { UnitOutcomesPanel(chart, "app", reading) { retried++ } } }
     private fun ready(vararg series: KpiSeries) =
         Reading.Complete(OutcomesRead.Ready(outcomes(*series))) as OutcomesReading
     private fun textOf(tag: String) = Normalizer.normalize(
@@ -44,12 +62,49 @@ class UnitOutcomesPanelTest {
         compose.onNodeWithText("Lower is better.").assertExists()
     }
 
+    @Test fun aKpiWhosePluginCannotBeReadSaysSoAndKeepsItsNumber() {
+        show(ready(*sampleSeries.mapIndexed { at, one -> if (at == 0) one.copy(unread = true) else one }.toTypedArray()))
+        compose.onAllNodesWithText("Plugin: Cannot be read").assertCountEquals(1)
+        assertEquals("¥1,350,000", textOf("outcome-value-revenue"))
+    }
+
+    @Test fun aKpiWhosePluginHasNoNumberToGiveSaysWhy() {
+        val first = sampleSeries.first()
+        show(ready(*Uncounted.entries.mapIndexed { at, why -> first.copy(kpi = first.kpi.copy(id = kpis[at].id), uncounted = why) }.toTypedArray()))
+        for (words in listOf("Nothing to count", "Counted on another node", "Its unit has no team or repository to count",
+            "Not counted, the repository is shared")) compose.onAllNodesWithText("Plugin: $words").assertCountEquals(1)
+    }
+
     @Test fun aNumberIsReadAsMovedFromItsBaselineAndCalledBetterOrWorse() {
         show(ready(*sampleSeries))
         assertEquals("rose +¥150,000 since Oct 31 (¥1,200,000).", textOf("outcome-move-revenue").removeSuffix(" better"))
         assertTrue(textOf("outcome-move-revenue").endsWith("better"))
         assertTrue(textOf("outcome-move-activation").startsWith("fell −3.5 points since Nov 10 (45%)."))
         assertTrue(textOf("outcome-move-activation").endsWith("worse"))
+    }
+
+    // The word says the direction, so the change has no sign, and no space stands beside a particle.
+    @Test @Config(qualifiers = "ja-w390dp-h844dp") fun theMovementIsOneJapaneseSentence() {
+        show(ready(*sampleSeries))
+        assertEquals("10月31日の¥1,200,000から¥150,000上がった。 良\u2060い\u2060方", textOf("outcome-move-revenue"))
+        assertEquals("11月10日の45%から3.5ポイント下がった。 悪\u2060い\u2060方", textOf("outcome-move-activation"))
+    }
+
+    // The good-or-bad word moves to the next line whole, wherever the width makes the line run out.
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "ja-w390dp-h844dp") fun theGoodOrBadWordIsNeverSplitBetweenTwoLines() {
+        var width by mutableIntStateOf(390)
+        compose.setContent { InboxTheme { Box(Modifier.width(width.dp)) { UnitOutcomesPanel(chartWith(kpis), "app", ready(*sampleSeries)) {} } } }
+        for (next in 390 downTo 200) {
+            width = next
+            compose.waitForIdle()
+            listOf("revenue" to "良い方", "activation" to "悪い方").forEach { (kpi, word) ->
+                val layouts = mutableListOf<TextLayoutResult>()
+                compose.onNodeWithTag("outcome-move-$kpi").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                val layout = layouts.single()
+                val shown = layout.layoutInput.text.text
+                assertEquals("$word at $next dp", layout.getLineForOffset(shown.indexOf(word.first())), layout.getLineForOffset(shown.indexOf(word.last())))
+            }
+        }
     }
 
     @Test fun aKpiWithNoNumberAndNoBaselineSaysSoAndDrawsNothingForIt() {
@@ -113,6 +168,27 @@ class UnitOutcomesPanelTest {
         compose.onNodeWithTag("outcomes-loading").assertExists()
         compose.onNodeWithText("KPIs").assertExists()
         compose.onNodeWithTag("outcome-value-revenue").assertDoesNotExist()
+    }
+
+    @Test fun onlyTheKpisTheUnitHasATargetForHaveACardWhichSaysTheTarget() {
+        show(ready(*sampleSeries), chartWith(kpis.filter { it.id == "activation" }))
+        compose.onNodeWithTag("outcome-target-activation").assertTextEquals("Target 45, by Jan 31, 2027")
+        compose.onNodeWithTag("outcome-activation").assertExists()
+        compose.onNodeWithTag("outcome-revenue").assertDoesNotExist()
+        compose.onNodeWithTag("outcomes-no-target").assertDoesNotExist()
+    }
+
+    @Test fun aUnitWithNoTargetSaysSoWithoutWaitingForTheNumbers() {
+        show(Reading.Loading, chartWith(emptyList()))
+        compose.onNodeWithText("This unit has no target yet").assertExists()
+        compose.onNodeWithTag("outcomes-loading").assertDoesNotExist()
+        compose.onNodeWithText("KPIs").assertDoesNotExist()
+    }
+
+    @Test fun anOrgWithNoKpiIsNotToldToSetATarget() {
+        show(Reading.Loading, chartWith(emptyList(), known = emptyList()))
+        compose.onNodeWithTag("outcomes-empty").assertExists()
+        compose.onNodeWithTag("outcomes-no-target").assertDoesNotExist()
     }
 
     @Test fun aFailedReadSaysSoAndCanBeReadAgainWithNoNodeText() {

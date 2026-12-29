@@ -1,0 +1,106 @@
+/* What only the list itself draws, never its skeleton: what is in force, files that did not come, and the numbers of the folded list. It comes with the list, so it does not weigh on every page. */
+/* The files of the search, or of a menu, did not come: said where they would be. */
+.inbox-not-loaded {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--height-normal);
+  color: var(--ink-2);
+  font-size: var(--text-support);
+}
+
+.inbox-applied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+}
+
+.inbox-achip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  max-width: 100%;
+  min-height: var(--height-small);
+  padding: 0 var(--space-8) 0 var(--space-12);
+  border: none;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--flow) 14%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-note);
+  animation: inbox-come var(--time-change) var(--ease-move);
+}
+
+.inbox-achip:hover {
+  background: color-mix(in srgb, var(--flow) 24%, transparent);
+}
+
+.inbox-achip .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.inbox-achip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inbox-results {
+  flex-basis: 100%;
+  color: var(--ink-2);
+  font-size: var(--text-support);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inbox-achip {
+    animation: none;
+  }
+}
+
+@media (max-width: 719px) {
+  .inbox-achip {
+    min-height: var(--height-normal);
+  }
+}
+
+/* The list folded: a column of numbers, the open one filled. */
+.inbox-numbers {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-8);
+  margin: var(--space-4) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inbox-number {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--height-normal);
+  height: var(--height-normal);
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-support);
+  font-weight: var(--weight-heading);
+}
+
+.inbox-number[aria-current='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.inbox-number .inbox-new-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+}

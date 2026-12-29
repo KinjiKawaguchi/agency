@@ -37,6 +37,8 @@ final class AccessSignInFlow: NSObject {
     private let associatedHosts: [String]
     private let tokens: AccessTokenStore
     private var session: ASWebAuthenticationSession?
+    /// Runs when a sign-in has made a new token, whoever asked for the sign-in.
+    var didSignIn: (@MainActor () async -> Void)?
     /// One sign-in at a time: the launch asks for one and a tap, or a read the node refused, may ask for another before it ends.
     private let flight = OneAtATime<Outcome>()
 
@@ -63,6 +65,7 @@ final class AccessSignInFlow: NSObject {
             let client = NodeClient(transport: URLSessionTransport(homeNode: homeNode), accessToken: { nil }, clientIdentity: ClientIdentity.current())
             let jwt = try await exchange.redeem(code: code, using: client)
             tokens.save(try AccessHandoff.token(fromJWT: jwt, host: exchange.host, now: Date()))
+            await didSignIn?()
             return .signedIn
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
             return .canceled
@@ -94,13 +97,14 @@ final class AccessSignInFlow: NSObject {
         return try await withCheckedThrowingContinuation { continuation in
             // The completion handler and a `start()` that answers `false` can both report the same failure; the continuation takes the first.
             let once = ResumeOnce(continuation)
-            let session = ASWebAuthenticationSession(url: startURL, callback: callback) { url, error in
+            // The system calls the handler on a thread that is not the main one, so it must not be a closure of this main-actor type.
+            let session = ASWebAuthenticationSession(url: startURL, callback: callback, completionHandler: SystemCallback.anywhere { url, error in
                 if let url {
                     once.resume(returning: url)
                 } else {
                     once.resume(throwing: error ?? SignInExchangeError.notTheCallback)
                 }
-            }
+            })
             session.presentationContextProvider = self
             self.session = session
             if !session.start() {

@@ -121,6 +121,11 @@ jobs:
   # token may approve a run (it has actions: write); contents: read is for the branch's newest commit. The job approves only a run of that file, of
   # the pull_request event, on the branch of a release pull request of this repository (a fork's pull request is never listed), for the commit the branch has
   # now: the code it runs is the release branch's, which release-please and the lock job write, as for any pull request of the repository.
+  # For the release pull request of the component `agency`, the run is approved only when web/src/perf/judging.ts says `judge` both in that commit
+  # and on main: while it says `record`, nothing holds the web client to its limits (docs/releasing.md, step 7). Main is read too because
+  # release-please leaves the branch as it is when its changelog does not change, and what is released is the branch merged into main.
+  # The time the client takes to draw is judged by web-load.yml, started by hand: its `judge` job must have passed for the web client that main has now, on the
+  # first attempt of a run, and must not have failed for it.
   checks:
     needs: [release-please, cargo-lock]
     # `cargo-lock` has nothing to do (it is skipped) unless release-please changed a branch, so a status function lets this job run after a skipped one.
@@ -145,6 +150,26 @@ jobs:
             gh api "repos/$GH_REPO/actions/workflows/$3/runs?branch=$1&event=pull_request&head_sha=$2" \
               | jq -r --arg sha "$2" '[.workflow_runs[] | select(.head_repository.full_name == env.GH_REPO and .event == "pull_request" and .head_sha == $sha)] | sort_by(.created_at) | last // empty | "\(.id) \(.status) \(.conclusion)"'
           }
+          # What the web client is built from, at a commit: the trees of web/ and of design/icons/.
+          client_at() {
+            local web icons
+            web="$(gh api "repos/$GH_REPO/contents/?ref=$1" --jq '.[] | select(.name == "web") | .sha')" && icons="$(gh api "repos/$GH_REPO/contents/design?ref=$1" --jq '.[] | select(.name == "icons") | .sha')" || return 1
+            [ -n "$web" ] && [ -n "$icons" ] && echo "$web $icons"
+          }
+          # The attempt and the result of each `judge` job of web-load.yml for the client that main has now; one that was skipped has judged nothing.
+          loads_judged() {
+            local client answer runs jobs id head of_head
+            client="$(client_at main)" || return 1
+            answer="$(gh api --paginate "repos/$GH_REPO/actions/workflows/web-load.yml/runs?branch=main&event=workflow_dispatch&per_page=100")" || return 1
+            runs="$(jq -r '.workflow_runs[] | select(.event == "workflow_dispatch" and .head_branch == "main" and .head_repository.full_name == env.GH_REPO) | "\(.id) \(.head_sha)"' <<< "$answer")" || return 1
+            while read -r id head; do
+              [ -n "$id" ] || continue
+              of_head="$(client_at "$head")" || return 1
+              [ "$of_head" = "$client" ] || continue
+              jobs="$(gh api --paginate "repos/$GH_REPO/actions/runs/$id/jobs?filter=all&per_page=100")" || return 1
+              jq -r '.jobs[] | select(.name == "judge" and .conclusion != "skipped") | "\(.run_attempt) \(.conclusion)"' <<< "$jobs" || return 1
+            done <<< "$runs"
+          }
           # Every branch is tried, and the job fails at the end if any could not be: one that fails does not leave the others held.
           failed=0
           for branch in $branches; do
@@ -154,6 +179,19 @@ jobs:
               continue
             fi
             sha="$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --jq .object.sha)" || { echo "could not read the newest commit of $branch" >&2; failed=1; continue; }
+            # Only the whole line that says `judge` lets the run be approved: `record`, another spelling or no constant at all do not.
+            if [ "$branch" = release-please--branches--main--components--agency ]; then
+              for ref in "$sha" main; do
+                judging="$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GH_REPO/contents/web/src/perf/judging.ts?ref=$ref")" || { echo "could not read web/src/perf/judging.ts at $ref, so no run of $branch is approved (#5782)" >&2; failed=1; continue 2; }
+                grep -qxF "export const JUDGING: Judging = 'judge'" <<< "$judging" || { echo "web/src/perf/judging.ts at $ref does not say judge, so no run of $branch is approved (#5782)" >&2; failed=1; continue 2; }
+              done
+              judged="$(loads_judged)" || { echo "could not read what web-load.yml said of the web client on main, so no run of $branch is approved (#5782)" >&2; failed=1; continue; }
+              if ! grep -qxF '1 success' <<< "$judged" || grep -qvE '^[0-9]+ success$' <<< "$judged"; then
+                echo "web-load.yml has not passed for the web client on main, or has failed for it, so no run of $branch is approved (#5782)" >&2
+                failed=1
+                continue
+              fi
+            fi
             for workflow in pr.yml; do
               # The run of that commit is made within seconds of the push; wait for it.
               run=""

@@ -361,7 +361,10 @@ async fn a_delegation_with_no_limits_is_marked_past_any_rate_and_its_removals_ar
         StatusCode::OK,
         "40 removals in one version, in the hour of 40 versions: {answer}"
     );
-    assert!(pending_root::waiting(&alice.node).unwrap().is_empty(), "nothing is held");
+    assert!(
+        pending_root::waiting(&alice.node).unwrap().is_empty(),
+        "nothing is held"
+    );
 }
 
 #[tokio::test]
@@ -408,6 +411,14 @@ async fn the_history_names_the_agent_its_key_and_what_it_was_asked() {
         Some("scout")
     );
     assert_eq!(last.note.as_deref(), Some("staffing"));
+    assert_eq!(
+        last.signer,
+        Some(agency_proto::history::HistorySigner {
+            key: agency_proto::history::SignerKey::Agent,
+            member: None,
+            name: Some("Scout".into()),
+        })
+    );
     let first = &page.entries[0];
     assert!(first.unit.is_none() && first.agent.is_none() && first.note.is_none());
     assert!(
@@ -618,14 +629,18 @@ async fn a_version_is_not_marked_while_the_marks_that_count_its_rates_cannot_be_
 }
 
 #[tokio::test]
-async fn a_version_for_the_owner_is_not_held_while_the_marks_that_count_the_hours_removals_cannot_be_read() {
+async fn a_version_for_the_owner_is_not_held_while_the_marks_that_count_the_hours_removals_cannot_be_read(
+) {
     let alice = delegated(5).await;
     break_file(&alice, MARKS);
 
     let (status, answer) = send(&alice, &signed_by(&alice, &agent_key(), add_carol)).await;
 
     assert!(status.is_server_error(), "{status}: {answer}");
-    assert!(pending_root::waiting(&alice.node).unwrap().is_empty(), "nothing is held");
+    assert!(
+        pending_root::waiting(&alice.node).unwrap().is_empty(),
+        "nothing is held"
+    );
 }
 
 #[tokio::test]
@@ -643,6 +658,9 @@ async fn the_owner_signs_no_held_version_while_the_suspended_keys_cannot_be_read
 
     let run = pending_root::sign_held(&alice.node, &acme(), &ids).await;
 
-    assert!(run.map_or(true, |run| run.signed.is_empty()), "nothing was signed");
+    assert!(
+        run.map_or(true, |run| run.signed.is_empty()),
+        "nothing was signed"
+    );
     assert_eq!(current(&alice).body.version, before);
 }

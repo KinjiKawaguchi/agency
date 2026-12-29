@@ -2,6 +2,7 @@
 //! as many times as the person asks for, and the words leave the field only when the node took the message.
 use super::{ComposerView, Sent, TalkReady, TalkSigning};
 use crate::inbox::SignInGone;
+use crate::pair::SigningLost;
 use agency_proto::EnvelopeId;
 use desktop_client::{Error, talk::MessageAnswer};
 use desktop_decide::{
@@ -74,6 +75,7 @@ impl ComposerView {
         // Only a send that begins has a time and words of its own: a press while another is under way changes neither.
         self.started = started;
         self.sent_words = draft.text().to_owned();
+        self.signing_device = Some(ready.signer.device.clone());
         match prepare_message(&target, draft.text(), &ready.signer, (id, at)) {
             Ok(prepared) => self.ask(&ready, prepared, window, cx),
             Err(_) => self.sending = self.sending.unsigned(Unsigned::ProviderFailed),
@@ -105,6 +107,14 @@ impl ComposerView {
         }));
     }
 
+    /// The signature that the key is asked for, if it is, is not waited for: the message is not posted, and its words stay.
+    pub(in crate::talk) fn stop_asking(&mut self) {
+        if self.sending.is_signing() {
+            self.task = None;
+            self.sending = self.sending.unsigned(Unsigned::Declined);
+        }
+    }
+
     /// The key answered: a signature that verifies is kept as the bytes to post; any other answer is no message.
     fn signed(
         &mut self,
@@ -121,13 +131,34 @@ impl ComposerView {
                 self.sending = next;
                 self.run(effect, window, cx);
             }
-            Err(no_document) => self.sending = self.sending.unsigned(unsigned_of(no_document)),
+            Err(no_document) => {
+                if no_document == NoDocument::KeyInvalidated {
+                    self.tell_signing_lost(cx);
+                }
+                self.sending = self.sending.unsigned(unsigned_of(no_document));
+            }
         }
         cx.notify();
     }
 
-    /// The person asked for the same message again, as it was signed: the key is not asked.
+    /// Whether the message of the last send may go again: the app signs for the org, and the key that signed the message is the
+    /// one it signs with, or one that the org lists. A list that was not read says neither.
+    pub(super) fn may_send_again(&self) -> bool {
+        match &self.signing {
+            TalkSigning::Ready(ready) => {
+                self.signing_device.as_ref() == Some(&ready.signer.device)
+                    || self.is_signer_listed == Some(true)
+            }
+            TalkSigning::NotAdded | TalkSigning::Unavailable => false,
+        }
+    }
+
+    /// The person asked for the same message again, as it was signed: the key is not asked. An org that no longer lists the key
+    /// that signed it gets nothing, and the message stays in the box.
     pub(super) fn press_send_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.may_send_again() {
+            return;
+        }
         let (next, effect) = self.sending.retry(self.age_seconds());
         self.sending = next;
         self.run(effect, window, cx);
@@ -137,6 +168,7 @@ impl ComposerView {
     /// The person gives the failed send up: the words stay in the field, and the next send is a new message.
     pub(super) fn write_again(&mut self, cx: &mut Context<Self>) {
         self.sending = self.sending.write_again().0;
+        self.is_why_open = false;
         cx.notify();
     }
 
@@ -189,9 +221,17 @@ impl ComposerView {
                 cx.emit(Sent);
             }
             PostAnswer::Failed(Unposted::SignInGone) => cx.emit(SignInGone),
+            // An org that does not list this app is a matter of this box alone, which offers the page (`buttons`).
             PostAnswer::Failed(_) => {}
         }
         cx.notify();
+    }
+
+    /// The key of this send signs nothing more: the app offers the page that adds it.
+    fn tell_signing_lost(&self, cx: &mut Context<Self>) {
+        if let Some(device) = self.signing_device.clone() {
+            cx.emit(SigningLost { device });
+        }
     }
 }
 

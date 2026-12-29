@@ -47,6 +47,7 @@ final class NativeSession {
     /// How fast the home node answers, for the settings' row of the node's speed.
     let nodeSpeed: NodeSpeedStore
     let orgPeople: OrgPeopleStore
+    let seatClaims: SeatClaimsStore
     let recoveryKeys: OrgRecoveryKeysStore
     let orgHistory: OrgHistoryStore
     let pluginsSettings: PluginsSettingsStore
@@ -57,6 +58,8 @@ final class NativeSession {
     let unitPage: UnitPageKit
     /// The agents the owner may talk to, read from the same client; offered only once the node has let the owner read them.
     let talk: TalkStore
+    /// Approves a change that waits for the root key with this phone's key; `nil` when this phone has no key.
+    let heldApprovals: HeldApprovalStore?
     /// The messages to agents signed on this phone that the node has not taken yet.
     let messageOutbox: MessageOutbox
     /// Signs a message with this phone's key; `nil` when this phone has no key, and a conversation then only reads.
@@ -147,6 +150,18 @@ final class NativeSession {
             confirmation: DecisionConfirmation(storage: DecisionConfirmationDefaults()),
             heldNames: client
         )
+        let inbox = desk
+        heldApprovals = signer.map { signer in
+            HeldApprovalStore(approver: HeldApprovalSender(poster: client, signer: signer)) {
+                await cache.invalidate()
+                await inbox.refresh()
+            }
+        }
+        // Whoever signed in now may be another account: nothing read for the one before is kept to be said again.
+        signIn.didSignIn = { [weak cache, weak desk] in
+            await cache?.invalidate()
+            desk?.signedIn()
+        }
         let telemetry = ClientTelemetry(sender: client, standing: { [desk] in desk.standing })
         tap.telemetry = telemetry
         self.telemetry = telemetry
@@ -157,6 +172,7 @@ final class NativeSession {
         nodeSubscriptions = NodeSubscriptionsStore(source: client)
         nodeSpeed = NodeSpeedStore(source: client)
         orgPeople = OrgPeopleStore(source: client)
+        seatClaims = SeatClaimsStore(source: client, people: orgPeople)
         recoveryKeys = OrgRecoveryKeysStore(source: client)
         orgHistory = OrgHistoryStore(source: client)
         pluginsSettings = PluginsSettingsStore(source: client)
@@ -167,7 +183,8 @@ final class NativeSession {
             budgets: UnitBudgetKit(budgets: UnitBudgetsStore(source: client), spend: TeamSpendStore(source: client), funding: OrgFundingStore(source: client), change: UnitBudgetChangeStore(source: client)),
             plugins: UnitPluginsStore(source: client),
             activity: ActivityStreamStore(source: client, options: .recentActivity),
-            convergence: ConvergenceStore(source: client)
+            convergence: ConvergenceStore(source: client),
+            talkCustody: TalkCustodyStore(source: client)
         )
         talk = TalkStore(source: client, search: client)
         messageOutbox = MessageOutbox(storage: FileMessageOutboxStorage(host: homeNode.host), submitter: client)

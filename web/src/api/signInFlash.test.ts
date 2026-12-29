@@ -117,9 +117,22 @@ describe('a notice that the sign-in expired is not shown for a moment', () => {
 
   it('asks the node once, however many calls failed at the same time', async () => {
     let sessionCalls = 0
+    let sent = 0
+    // The answer to the question is held until all four calls are out, so that each of them fails while it is being
+    // asked: `devices` loads its reader before it sends, which takes as long as the machine makes it.
+    let release = (): void => {}
+    const allOut = new Promise<void>((resolve) => {
+      release = resolve
+    })
     const client = createApiClient(
       (request) => {
-        if (isProbe(request)) sessionCalls += 1
+        if (isProbe(request)) {
+          sessionCalls += 1
+          return allOut.then(() => signedOut(request))
+        }
+        sent += 1
+        // A task later, so that the call sent last has failed and joined the asking.
+        if (sent === 4) setTimeout(release, 0)
         return signedOut(request)
       },
       AWAY,

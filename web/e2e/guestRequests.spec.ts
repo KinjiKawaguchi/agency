@@ -1,5 +1,6 @@
 import { expect, test, type Request } from '@playwright/test'
 import { decisionsTaken, enrolBrowser, resetNode, trackErrors } from './helpers'
+import { withStandInRecognition } from './standInRecognition'
 
 // A member the node hosts (a guest of it) may ask the node for their own decisions and their own devices, and nothing else: every other
 // route is the owner's and the node answers it 403 (#201). This follows every request the browser makes while the guest goes through
@@ -21,7 +22,7 @@ const ALLOWED: ReadonlyArray<readonly [method: string, path: RegExp]> = [
 ]
 
 /** Every page of the app that is the owner's, by the path a person could type or a link could lead to. */
-const OWNER_PAGES = ['/', '/overview', '/people', '/org', '/members', '/history', '/costs', '/evaluation', '/outcomes', '/live'] as const
+const OWNER_PAGES = ['/', '/org', '/talk'] as const
 
 const isApi = (request: Request): boolean => new URL(request.url()).pathname.startsWith('/api/')
 
@@ -65,6 +66,7 @@ test('every page of the owner’s leads a guest to the desk, and no request of t
 })
 
 test('a guest decides a request and moves on, and every request is one of their own', async ({ page, request }) => {
+  await withStandInRecognition(page)
   await enrolBrowser(page, request)
   await page.goto('/desk')
   const paper = page.getByRole('article')

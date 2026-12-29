@@ -5,10 +5,14 @@ import agency.android.client.node.Failure
 /**
  * The fields the unit tree and the targets draw. Unknown counts and roles remain absent. `kpis` lists the KPIs that a target of the
  * chart names; the node leaves it out when no unit has a target, and a node older than the field leaves it out always.
+ * `seats` are the places no one has taken, in the definition's order: `null` when the node does not say them to this reader, which is not the same as there being none.
  */
 data class OrganizationChart(val org: String, val label: String, val version: Long, val shape: Long?,
     val head: String?, val viewer: String?, val units: List<ChartUnit>, val members: List<ChartMember>,
-    val kpis: List<ChartKpi> = emptyList())
+    val kpis: List<ChartKpi> = emptyList(), val seats: List<ChartSeat>? = null)
+
+/** A place that has a name and that no one has taken yet: no member. [unit] is the unit it is placed in; none for one placed in no unit. */
+data class ChartSeat(val id: String, val label: String, val unit: String?)
 
 /** `targets` are the unit's own, in the definition's order; absent when it has none. */
 data class ChartUnit(val id: String, val label: String, val parent: String?, val head: String?,

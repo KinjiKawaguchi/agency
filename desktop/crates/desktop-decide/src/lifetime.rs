@@ -144,6 +144,16 @@ pub fn open_device_key<S: KeyStore>(
     scope: &KeyScope,
 ) -> Result<DeviceKey<S::Key>, Unavailable> {
     let record = book.find(scope).ok_or(Unavailable::NothingKept)?;
+    open_kept(store, record, scope)
+}
+
+/// The key of `scope` that `record` keeps, opened under the same rules whether it is the pair's or one that a new one replaced
+/// (`open_old_key`).
+pub(crate) fn open_kept<S: KeyStore>(
+    store: &mut S,
+    record: &KeyRecord,
+    scope: &KeyScope,
+) -> Result<DeviceKey<S::Key>, Unavailable> {
     let held = store
         .open(record.reference())
         .map_err(|failure| match failure {

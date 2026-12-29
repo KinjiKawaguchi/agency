@@ -1,5 +1,6 @@
 //! A claim link is spent once, whatever else is waiting for the node's write lock: a redeem checks the link
 //! before the lock, and again under it, because another redeem may have spent the link while it waited.
+//! A link asked from a client is made under the same lock.
 use agency_adapters::files::DataDir;
 use agency_adapters::funding::UsageFiles;
 use agency_adapters::memory::{CountingRandom, ManualClock, MemoryRuntime, NoNotifier};
@@ -8,6 +9,7 @@ use agency_core::claims::{self, ClaimState, Redemption};
 use agency_core::config::{Account, NodeConfig};
 use agency_core::ports::{ConfigStore, WriteLock};
 use agency_core::{orgs, seats, ErrorKind, Node, Ports};
+use agency_proto::claim::ClaimInput;
 use agency_proto::seat::Seat;
 use agency_proto::{AccountKey, Id};
 use async_trait::async_trait;
@@ -128,27 +130,21 @@ async fn a_link_spent_while_a_redeem_waited_for_the_lock_is_not_spent_again() {
     );
 
     let queued = alice.clone();
-    let key = second.public().encoded();
-    let answer =
-        answered_after_a_change(
-            &alice,
-            {
-                let code = code.clone();
-                async move {
-                    claims::redeem(&queued.node, &code, "carol@example.com", &key, "Phone").await
-                }
-            },
-            |fixture| {
-                let mut record = fixture.node.store().load_claim(&digest).unwrap().unwrap();
-                record.state = ClaimState::Redeemed(Redemption {
-                    public_key: first.public(),
-                    label: "Laptop".into(),
-                    redeemed_at: fixture.node.now_text(),
-                });
-                fixture.node.store().save_claim(&digest, &record).unwrap();
-            },
-        )
-        .await;
+    let input = ClaimInput::signed(&code, &second, "Phone");
+    let answer = answered_after_a_change(
+        &alice,
+        async move { claims::redeem(&queued.node, &input, "carol@example.com").await },
+        |fixture| {
+            let mut record = fixture.node.store().load_claim(&digest).unwrap().unwrap();
+            record.state = ClaimState::Redeemed(Redemption {
+                public_key: first.public(),
+                label: "Laptop".into(),
+                redeemed_at: fixture.node.now_text(),
+            });
+            fixture.node.store().save_claim(&digest, &record).unwrap();
+        },
+    )
+    .await;
 
     assert_eq!(
         answer.unwrap_err().kind,
@@ -169,4 +165,50 @@ async fn a_link_spent_while_a_redeem_waited_for_the_lock_is_not_spent_again() {
         AccountKey::from_seed([0x71; 32]).public(),
         "the first key is the one kept"
     );
+}
+
+/// Two calls for one seat must leave one open link, so a client's call makes it only under the lock.
+#[tokio::test]
+async fn a_link_asked_from_a_client_is_made_under_the_write_lock() {
+    let alice = Arc::new(node_of("alice"));
+    orgs::create(&alice.node, id("acme"), "Acme".into()).unwrap();
+    seats::add_seat(&alice.node, &id("acme"), carol_seat()).unwrap();
+    let queued = alice.clone();
+
+    let made = answered_after_a_change(
+        &alice,
+        async move {
+            let email = "carol@example.com";
+            claims::seat_invite_from_client(&queued.node, &id("acme"), id("carol"), email).await
+        },
+        |fixture| {
+            assert!(
+                fixture.node.store().claims().unwrap().is_empty(),
+                "no link while another writer holds the lock"
+            );
+        },
+    )
+    .await;
+
+    assert!(made.is_ok(), "{made:?}");
+    assert_eq!(alice.node.store().claims().unwrap().len(), 1);
+}
+
+/// The write lock is one process's own, so the command and the node that serves meet on the lock of the org's
+/// versions.
+#[test]
+fn a_link_waits_for_whoever_holds_the_orgs_versions() {
+    let alice = Arc::new(node_of("alice"));
+    orgs::create(&alice.node, id("acme"), "Acme".into()).unwrap();
+    seats::add_seat(&alice.node, &id("acme"), carol_seat()).unwrap();
+    let held = alice.node.store().lock_versions(&id("acme"), true).unwrap();
+    let asking = alice.clone();
+    let made = std::thread::spawn(move || {
+        let seat = id("carol");
+        claims::seat_invite(&asking.node, &id("acme"), seat, "carol@example.com").map(|_| ())
+    });
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(!made.is_finished(), "it waits");
+    drop(held);
+    made.join().unwrap().unwrap();
 }

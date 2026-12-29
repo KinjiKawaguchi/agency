@@ -13,6 +13,7 @@ use agency_proto::org::{SignedOrg, Versions};
 use agency_proto::public_address::names_a_local_place;
 use agency_proto::root_change::{PendingRootAnswer, RootAnswer};
 use agency_proto::tickets::Tickets;
+use agency_proto::timeline::Timelines;
 use agency_proto::{DeviceChange, Envelope, JoinRequest, Signed, TokenUsage};
 use async_trait::async_trait;
 use serde::de::DeserializeOwned;
@@ -281,6 +282,15 @@ impl Peers for HttpPeers {
         path: &str,
         auth: &ReadAuth,
     ) -> Result<TokenUsage, PeerError> {
+        self.get_signed(node, path, auth).await
+    }
+
+    async fn get_timelines(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<Timelines, PeerError> {
         self.get_signed(node, path, auth).await
     }
 

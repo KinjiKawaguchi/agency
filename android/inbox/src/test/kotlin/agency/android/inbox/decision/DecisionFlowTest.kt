@@ -214,4 +214,29 @@ class DecisionFlowTest {
         assertNotNull("characters, not UTF-16 units", item.response(emoji))
         assertNull(item.response(emoji.copy(text = emoji.text + "\uD83D\uDE00")))
     }
+
+    @Test fun aCommentLeavesItsRequestListedAndItsWordsLeaveTheComposer() {
+        val comment = flow(false).request(item, item.response(draft, commentOnly = true)!!, true).state
+        assertFalse(comment.hasDecided(item))
+        assertTrue(comment.drafts.isEmpty())
+        assertTrue(send().state.hasDecided(item))
+        val judged = item.copy(request = item.request.copy(answerWith = AnswerWith("judge", "p-1")))
+        val words = ItemDraft(judged.key, text = "No, because of the dates")
+        val judgement = DecisionFlow(scope, confirmBefore = false).open(judged).edit(judged, words)
+            .request(judged, judged.response(words, commentOnly = true)!!, true).state
+        assertTrue("a judgement in words is a judgement", judgement.hasDecided(judged))
+        val open = item.copy(request = item.request.copy(options = emptyList(), kind = "question"))
+        val answered = DecisionFlow(scope, confirmBefore = false).open(open).edit(open, ItemDraft(open.key, text = "Friday"))
+            .request(open, open.response(ItemDraft(open.key, text = "Friday"))!!, true).state
+        assertTrue("words are the answer of a request with no options", answered.hasDecided(open))
+    }
+
+    @Test fun aDiscardedCommentGoesInFrontOfWhatWasWrittenSince() {
+        val sent = flow(false).request(item, item.response(draft, commentOnly = true)!!, true)
+        val attempt = sent.attempt!!
+        val failed = sent.state.complete(attempt, DecisionResult.Unexpected())
+        assertEquals(draft, failed.discard(attempt.command.id).draft(item))
+        val written = failed.open(item).edit(item, ItemDraft(item.key, "wait", "and more"))
+        assertEquals(ItemDraft(item.key, "wait", "${draft.text}\n\nand more"), written.discard(attempt.command.id).draft(item))
+    }
 }

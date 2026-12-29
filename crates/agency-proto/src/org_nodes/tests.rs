@@ -143,3 +143,20 @@ fn the_json_of_a_node_leaves_out_what_the_org_does_not_say() {
         .get("nodes")
         .is_none());
 }
+
+#[test]
+fn a_readers_key_is_32_lowercase_hex_digits_and_nothing_else() {
+    let read_by = |key: String| {
+        let reader = NodeFundingReader::new(id("bob"), key);
+        node().with_funding(Some(NodeFundingRules::new().with_readers(vec![reader])))
+    };
+    assert_eq!(check_node(&read_by("0123456789abcdef".repeat(2))), Ok(()));
+    for bad in [
+        "g".repeat(32),
+        "A".repeat(32),
+        "a".repeat(31),
+        "a".repeat(33),
+    ] {
+        assert!(check_node(&read_by(bad.clone())).is_err(), "{bad}");
+    }
+}

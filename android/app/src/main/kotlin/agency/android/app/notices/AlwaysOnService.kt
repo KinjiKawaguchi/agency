@@ -1,6 +1,9 @@
 package agency.android.app.notices
 
 import agency.android.app.MainActivity
+import agency.android.app.admission.credentials.CredentialStore
+import agency.android.app.admission.credentials.androidCredentialStore
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -29,13 +32,15 @@ private fun everyOnAThread(seconds: Long, action: () -> Unit): AutoCloseable {
 
 /**
  * The always-connected mode: while it is on, the same run as the periodic job, every [ALWAYS_ON_PERIOD_SECONDS], with the standing notification Android asks of a service
- * that runs while the app is closed. It holds no wake lock, so a sleeping phone reads later, and it keeps no sign-in: each run reads the kept one, which a locked phone
- * cannot.
+ * that runs while the app is closed. It holds no wake lock, so a sleeping phone reads later. While it runs it holds the sign-in in memory ([HeldSignIn]), so that it reads
+ * also while the phone is locked.
  */
 class AlwaysOnService : Service() {
     private var reads: AutoCloseable? = null
+    private var signIn: HeldSignIn? = null
     internal var every: (Long, () -> Unit) -> AutoCloseable = ::everyOnAThread
-    internal var read: (Context) -> Unit = ::runNotices
+    internal var kept: (Context) -> CredentialStore = ::androidCredentialStore
+    internal var read: (Context, CredentialStore) -> NoticeRunResult = ::runNotices
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -46,14 +51,26 @@ class AlwaysOnService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        // A run that throws would end the schedule, and the standing notification would say the app is connected when nothing reads.
-        if (reads == null) reads = every(ALWAYS_ON_PERIOD_SECONDS) { runCatching { read(applicationContext) } }
+        if (reads == null) reads = readWith(heldSignIn().also { signIn = it })
         return START_STICKY
     }
 
     override fun onDestroy() {
         reads?.close()
         reads = null
+        // A run already under way may still be reading: the sign-in is ended, not only forgotten, so that the run cannot hold it again.
+        signIn?.end()
+        signIn = null
+    }
+
+    private fun heldSignIn(): HeldSignIn {
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        return HeldSignIn(kept(applicationContext)) { keyguard.isDeviceLocked }
+    }
+
+    // A run that throws would end the schedule, and the standing notification would say the app is connected when nothing reads.
+    private fun readWith(signIn: HeldSignIn): AutoCloseable = every(ALWAYS_ON_PERIOD_SECONDS) {
+        runCatching { if (read(applicationContext, signIn) == NoticeRunResult.Refused) signIn.forget() }
     }
 
     private fun showStanding() {

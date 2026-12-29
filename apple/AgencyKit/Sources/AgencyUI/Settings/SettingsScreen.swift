@@ -93,10 +93,12 @@ struct SettingsList: View {
         VStack(alignment: .leading, spacing: 2 * Theme.spacing) {
             ForEach(groups) { group in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(group.heading).font(.footnote.weight(.bold)).foregroundStyle(.secondary).padding(.leading, Theme.rowInset).accessibilityAddTraits(.isHeader)
+                    if let heading = group.heading {
+                        Text(heading).font(.footnote.weight(.bold)).foregroundStyle(.secondary).padding(.leading, Theme.rowInset).accessibilityAddTraits(.isHeader)
+                    }
                     VStack(spacing: 0) {
                         ForEach(group.rows, id: \.self) { row in
-                            SettingsRowView(row: row, value: values.text(of: row), isWaiting: values.isWaiting(for: row), isSelected: row == selected) { open(row) }
+                            SettingsRowView(row: row, face: values.face(of: row), value: values.text(of: row), isWaiting: values.isWaiting(for: row), isSelected: row == selected) { open(row) }
                         }
                     }
                 }
@@ -110,6 +112,8 @@ struct SettingsList: View {
 /// One row of the list: its title, what it says now, and that it opens.
 struct SettingsRowView: View {
     let row: SettingsRow
+    /// The name whose face stands before the title: a mark beside the words, which say whose it is.
+    var face: String?
     let value: String?
     /// The value is still to come from the node: a bar stands where it will be, and the row's words stay.
     var isWaiting = false
@@ -119,6 +123,7 @@ struct SettingsRowView: View {
     var body: some View {
         Button(action: onOpen) {
             HStack(spacing: 10) {
+                if let face { Face(label: face, kind: .human, size: .small) }
                 Text(Ja.Settings.title(of: row)).font(.body).multilineTextAlignment(.leading).wrapping()
                 if let value {
                     Text(value).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
@@ -159,7 +164,8 @@ public struct SettingsHead: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if !isStacked { Text(Ja.Settings.title(of: row)).font(.title2.bold()).wrapping() }
-            Text(Ja.Settings.lead(of: row)).font(.subheadline).foregroundStyle(.secondary).wrapping()
+            let lead = Ja.Settings.lead(of: row)
+            if !lead.isEmpty { Text(lead).font(.subheadline).foregroundStyle(.secondary).wrapping() }
         }
     }
 }

@@ -1,33 +1,22 @@
 import AgencyAPI
 import Foundation
 
-/// What the decision log says is still on its way: the requests an entry that the node holds as `queued` answers, which must not come back to the pile before the team has applied them.
+/// What the decision log says is still on its way: the requests answered by an entry that the node holds as `queued`, which must not come back to the pile before the team has applied them.
 public enum QueuedDecisions {
-    /// A comment is no decision, so a log entry with no choice leaves its request on the pile, but only for a request that has options: the log cannot tell such an entry from the
-    /// answer to a request with none (also an answer with no choice), and that one decides it. A request the teams do not list any more is settled already, and counts.
     public static func itemIDs(in recent: [DecisionEntry], among teams: [Team]) -> Set<String> {
-        var ids = Set<String>()
-        var withOptions: Set<String>?
-        for entry in recent {
-            guard case .queued = entry.state else { continue }
-            let key = DeskItem.key(org: entry.org, team: entry.team, request: entry.target)
-            if entry.isComment {
-                let commentable = withOptions ?? requestsWithOptions(in: teams)
-                withOptions = commentable
-                if commentable.contains(key) { continue }
-            }
-            ids.insert(key)
-        }
-        return ids
+        Set(teams.flatMap { team in
+            team.view.requests
+                .filter { request in recent.contains { decides($0, request, of: team.view) } }
+                .map { DeskItem.key(org: team.view.org, team: team.view.team, request: $0.id) }
+        })
     }
 
-    private static func requestsWithOptions(in teams: [Team]) -> Set<String> {
-        var keys = Set<String>()
-        for team in teams {
-            for request in team.view.requests where !request.options.isEmpty {
-                keys.insert(DeskItem.key(org: team.view.org, team: team.view.team, request: request.id))
-            }
-        }
-        return keys
+    /// An entry answers the request whose `answerWith` has its kind and target: the target of a judgement is a work item, not the request's id.
+    /// A comment is no decision, so an `answer` with no choice leaves a request that has options on the pile, as the node has it: the same entry on a
+    /// request with none decides it, and a `judge` in words is a judgement.
+    private static func decides(_ entry: DecisionEntry, _ request: Request, of view: TeamView) -> Bool {
+        guard case .queued = entry.state, entry.org == view.org, entry.team == view.team,
+              request.answerWith == AnswerWith(kind: entry.kind, target: entry.target) else { return false }
+        return !(entry.kind == .answer && entry.isComment && !request.options.isEmpty)
     }
 }

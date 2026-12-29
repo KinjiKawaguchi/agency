@@ -2,6 +2,7 @@ package agency.android.app.desk
 
 import agency.android.shell.*
 import agency.android.app.notices.NoticeOpening
+import agency.android.app.notices.missingRequestKey
 import agency.android.app.settings.HostSettings
 import agency.android.app.settings.devices.DEVICES_ROW
 import agency.android.app.R
@@ -28,6 +29,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 
 @Composable
 internal fun HostScreen(model: HostModel) {
@@ -60,11 +63,13 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
         chosen = entry
     }
     BackHandler(enabled = selected == AppEntry.ORGANIZATION || selected == AppEntry.SETTINGS) { select(AppEntry.INBOX) }
+    ReadsOnReturn(model::readOnReturn)
     OpensTappedNotice(state, model, talk.denied) { opening ->
         when (opening) {
             is NoticeOpening.Request -> { select(AppEntry.INBOX); model.open(opening.entry) }
             is NoticeOpening.Conversation -> { model.openTalk(opening.key); chosen = AppEntry.INBOX }
             NoticeOpening.Inbox -> select(AppEntry.INBOX)
+            is NoticeOpening.Missing -> { select(AppEntry.INBOX); model.showMissing(opening.target) }
             NoticeOpening.Devices -> { model.talk.hide(); chosen = AppEntry.SETTINGS; settingsRow = DEVICES_ROW }
             NoticeOpening.HeldChanges -> { select(AppEntry.INBOX); model.showHeldChanges() }
             else -> Unit
@@ -72,12 +77,8 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
     }
     AppShell(selected, entries, interactive, ::select) {
         Column {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                 TextButton(onClick = { model.departure.request() }, enabled = interactive) { Text(stringResource(R.string.change_node)) }
-                if (selected == AppEntry.INBOX || selected == AppEntry.TALK) {
-                    TextButton(onClick = { if (selected == AppEntry.TALK) model.refreshTalk() else model.refresh() },
-                        enabled = !state.busy && interactive) { Text(stringResource(R.string.read_again)) }
-                }
             }
             when (selected) {
                 AppEntry.INBOX -> ConnectedInbox(state, model, interactive, Modifier.weight(1f))
@@ -103,8 +104,9 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
         entry.team?.let { snapshot.requestItem(RequestKey(entry.org, it, request.id)) }
     }
     val decisions = state.decisions
-    // An approval is offered only toward a node that gives the owner `rootApprovals`, and only for a change the app words from its fields.
-    val approval = decisions?.heldApproval?.takeIf { snapshot?.me?.takesHeldApprovals == true }?.let { controller ->
+    // An approval is offered only to the owner toward a node that takes approvals, and only for a change the app words from its fields.
+    // Nor is one offered on what a failed read left standing.
+    val approval = decisions?.heldApproval?.takeIf { snapshot?.me?.takesHeldApprovals == true && state.readProblem == null }?.let { controller ->
         val orgs = snapshot?.me?.orgs.orEmpty()
         heldApprovalUi(controller, heldNames, words.held, { org -> orgs.firstOrNull { it.id == org }?.label?.let(::shownLabel) ?: org }, model::refresh)
     }
@@ -117,25 +119,36 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
     }
     // The answer field of a request speaks as talk's composer does: the same microphone, recognition and settings.
     val voice = remember(interactive) { inboxVoice(interactive) }
+    val rereading = InboxRereading(state.isReadAsked, state.readProblem?.let { stringResource(problemWords(it)) })
     CompositionLocalProvider(LocalPageLibraries provides state.pageLibraries, LocalFieldVoice provides voice) { Column(modifier) {
         if (snapshot != null) PairingCard(state.enrollment, snapshot.me.orgs, state.org, state.busy || !interactive,
             model::selectOrg, model::requestDevice, model::refresh)
         if (state.recoveryAddress != null) CredentialRecovery(state, model, interactive)
         else state.problem?.let { ProblemText(it) }
+        missingRequestKey(state.namedMissing, state.read)?.let {
+            Text(words.text(it), Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        }
         if (decisions != null) {
-            DecisionInboxScreen(decisions.session, DecisionInboxRead(decisions.session.state.scope, state.read),
-                ready = !state.busy && interactive, onRetry = model::refresh, onRootChange = model::open,
+            DecisionInboxScreen(decisions.session, DecisionInboxRead(decisions.session.state.scope, state.read, rereading),
+                ready = !state.busy && interactive, onRetry = model::readAgain, onRootChange = model::open,
                 modifier = Modifier.weight(1f), canSign = { it.org in decisions.readyOrgs },
                 extraSelection = rootSelection, onRequestOpen = model::back, heldNames = heldNames,
                 asked = state.askedConditions, onAskedShown = model::askedConditionsShown, initialList = state.list)
         } else InboxLayoutScreen(hasSelection = entry != null, modifier = Modifier.weight(1f), list = { layout ->
-            InboxScreen(state.read, state.list, model::listChanged, model::refresh, model::open, showExcerpt = layout.isSplit, heldNames = heldNames,
-                asked = state.askedConditions, onAskedShown = model::askedConditionsShown)
+            InboxScreen(state.read, state.list, model::listChanged, model::readAgain, model::open, showExcerpt = layout.isSplit, heldNames = heldNames,
+                asked = state.askedConditions, onAskedShown = model::askedConditionsShown, rereading = rereading)
         }, item = { layout ->
+            // Where the list is beside it, the list says the failure; an item alone on the screen says it itself.
+            val failure: @Composable () -> Unit = {
+                rereading.failure?.takeIf { !layout.isSplit }?.let { ReadFailureNotice(it, words.text("failed.retry"), model::readAgain) }
+            }
             if (item != null) InboxItemScreen(item, state.drafts[item.key] ?: ItemDraft(item.key), canSend = false,
                 onDraftChange = model::draftChanged, onRespond = {}, onBack = model::back,
-                onTeam = { model.filterTeam(item.key) }, onRetry = model::refresh, layout = layout)
-            else if (entry?.change != null) RootChangeScreen(entry, model::back, approval)
+                onTeam = { model.filterTeam(item.key) }, onRetry = model::readAgain, layout = layout, afterHeader = failure)
+            else if (entry?.change != null) Column {
+                failure()
+                RootChangeScreen(entry, model::back, approval)
+            }
         })
     } }
 }
@@ -143,30 +156,44 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
 private fun inboxVoice(interactive: Boolean): @Composable (SpokenField) -> FieldVoice? =
     { field -> rememberFieldVoice(field, observed = null, visible = { interactive }) }
 
+private fun problemWords(problem: HostProblem): Int = when (problem) {
+    HostProblem.ADDRESS -> R.string.problem_address
+    HostProblem.SIGN_IN -> R.string.problem_sign_in
+    HostProblem.KEPT_SIGN_IN -> R.string.problem_kept_sign_in
+    HostProblem.CONNECTION -> R.string.problem_connection
+    HostProblem.UPDATE_APP -> R.string.problem_update_app
+    HostProblem.UPDATE_NODE -> R.string.problem_update_node
+    HostProblem.HARDWARE -> R.string.problem_hardware
+    HostProblem.ENROLLMENT -> R.string.problem_enrollment
+    HostProblem.ACCOUNT_CHANGED -> R.string.problem_account
+    HostProblem.DECISION_NOT_KEPT -> R.string.problem_decision_not_kept
+    HostProblem.TALK_DISCARD -> R.string.problem_talk_discard
+    HostProblem.SAVED_DECISIONS -> R.string.problem_saved_decisions
+    HostProblem.LABEL -> R.string.problem_label
+}
+
 @Composable
 internal fun ProblemText(problem: HostProblem) {
-    val message = when (problem) {
-        HostProblem.ADDRESS -> R.string.problem_address
-        HostProblem.SIGN_IN -> R.string.problem_sign_in
-        HostProblem.KEPT_SIGN_IN -> R.string.problem_kept_sign_in
-        HostProblem.CONNECTION -> R.string.problem_connection
-        HostProblem.UPDATE_APP -> R.string.problem_update_app
-        HostProblem.UPDATE_NODE -> R.string.problem_update_node
-        HostProblem.HARDWARE -> R.string.problem_hardware
-        HostProblem.ENROLLMENT -> R.string.problem_enrollment
-        HostProblem.ACCOUNT_CHANGED -> R.string.problem_account
-        HostProblem.DECISION_NOT_KEPT -> R.string.problem_decision_not_kept
-        HostProblem.TALK_DISCARD -> R.string.problem_talk_discard
-        HostProblem.SAVED_DECISIONS -> R.string.problem_saved_decisions
-        HostProblem.LABEL -> R.string.problem_label
-    }
     val discard = problem == HostProblem.TALK_DISCARD
-    Text(stringResource(message),
+    Text(stringResource(problemWords(problem)),
         modifier = if (discard) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
         color = if (discard) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
 }
 
-/** What 「この端末を追加」 in the settings does (agency#2478): the inbox's pairing card is on that org, and the inbox is what is shown. */
+/** Reads once each time the app comes to the front again after it was away from it, and not when it is first shown. */
+@Composable
+internal fun ReadsOnReturn(read: () -> Unit) {
+    var wasAway by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { wasAway = true }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (wasAway) {
+            wasAway = false
+            read()
+        }
+    }
+}
+
+/** What 「この端末を登録」 in the settings does (agency#2478): the inbox's pairing card is on that org, and the inbox is what is shown. */
 internal fun addThisAppTo(model: HostModel, select: (AppEntry) -> Unit): (String) -> Unit = { org ->
     model.selectOrg(org)
     select(AppEntry.INBOX)

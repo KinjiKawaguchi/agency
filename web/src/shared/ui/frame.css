@@ -1,0 +1,9 @@
+/*
+ * The common parts that the frame of every page draws. They are few, so that a page's first load does not carry the looks of the parts that a screen brings with itself (theme.css).
+ * That stylesheet holds these looks too, in the order Tailwind gives them, so it may come after this one.
+ */
+@layer theme, base;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' source(none);
+@import './names.css';
+@source './sidebar.tsx';

@@ -207,5 +207,8 @@ async fn a_team_of_another_org_on_this_node_does_not_name_the_member() {
     let before = current(&alice).body.version;
 
     remove_member(&alice.node, &acme(), &id("bob")).unwrap();
-    assert!(current(&alice).body.version > before, "the removal was signed");
+    assert!(
+        current(&alice).body.version > before,
+        "the removal was signed"
+    );
 }

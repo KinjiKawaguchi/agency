@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useApi } from '../api/context'
 import { useI18n } from '../i18n'
-import { forgetKeptFiles } from '../pwa/register'
+import { forgetKeptFiles } from './forgetKeptFiles'
 
 const ExpiredContext = createContext(false)
 

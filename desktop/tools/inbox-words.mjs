@@ -23,7 +23,7 @@ const labels = {
   you: 'thread.you', jump_to_first: 'thread.jumpToFirst', fold_older: 'thread.foldOlder',
   background: 'explanation.background', about: 'explanation.about', why_now: 'explanation.whyNow',
   if_nobody_decides: 'explanation.ifNobodyDecides', terms: 'explanation.terms',
-  mock_not_drawn: 'explanation.mockNotDrawn', source: 'explanation.source', recommended: 'explanation.recommended',
+  page_not_drawn: 'explanation.pageNotDrawn', mock_not_drawn: 'explanation.mockNotDrawn', source: 'explanation.source', recommended: 'explanation.recommended',
   done: 'explanation.done', to_do: 'explanation.todo',
   // The sign-in screen says these as the web does (its own sentences go in `signin.rs`).
   sign_in_unreachable: 'app.unreachable', sign_in_busy: 'app.writeBusy', sign_in_not_accepted: 'app.writeNotAccepted',
@@ -37,7 +37,9 @@ const labels = {
   explanation_changed: 'explanation.changed', explanation_read: 'explanation.changedRead',
   item_missing: 'detail.missing', refused_lead: 'decided.refusedLead',   sending: 'desk.tray.sending', note_label_open: 'desk.paper.noteLabelOpen', option_recommended: 'box.recommended',
   // What is said of a decision the node did not take: the web's head, then what happened.
-  send_failed: 'desk.paper.sendFailed', could_not_answer: 'app.couldNotAnswer',
+  send_failed: 'desk.paper.sendFailed',
+  // The button of a kept decision.
+  kept_send_again: 'decided.resend',
   // The setting that turns the confirmation back on, and the button that opens it.
   settings_button: 'nav.settings', settings_title: 'desk.inbox.settings.title', settings_label: 'desk.inbox.settings.label',
   settings_on_note: 'desk.inbox.settings.onNote', settings_off_note: 'desk.inbox.settings.offNote',
@@ -46,6 +48,8 @@ const labels = {
 // key): the web's own sentence is the source, and a change that finds its part not exactly once fails.
 const changed = {
   confirm_hint: ['confirm.hint', [[['this browser', 'this app']], [['このブラウザ', 'このアプリ']]]],
+  // Without the web's last sentence: a kept decision is sent again, not decided again.
+  decision_not_known: ['decided.unconfirmed', [[[' If it did, deciding again is refused.', '']], [['届いていたときは、もう一度決めても、受け付けられません。', '']]]],
 }
 // A web function of the key that sends, given the desktop app's key (it has no Command key): the sentence is fixed when the words are generated.
 const keyed = { box_keys: ['box.keys', 'Ctrl'] }
@@ -60,10 +64,12 @@ const templates = {
   root_rename_device: ['rootChanges.renameDevice', ['device', '&str'], ['label', '&str'], ['member', '&str']],
   from: ['detail.from', ['name', '&str'], ['when', '&str']], chose: ['thread.chose', ['choice', '&str']],
   read_document: ['thread.readDocument', ['characters', '&str']],
-  caution: ['explanation.caution', ['author', '&str']], mock: ['explanation.mock', ['author', '&str']],
+  caution: ['explanation.caution', ['author', '&str']], mock: ['explanation.mock', ['author', '&str']], page: ['explanation.page', ['author', '&str']],
   comment_label: ['box.commentLabel', ['from', '&str']], decide_with: ['box.decideWith', ['option', '&str']],
   reply_with: ['box.replyWith', ['option', '&str']], over_limit: ['box.overLimit', ['most', '&str'], ['over', '&str']],
   confirm_chose: ['confirm.chose', ['choice', '&str']], confirm_note: ['confirm.note', ['text', '&str']],
+  // What is said of a decision the node's log holds as refused by the team.
+  team_refused: ['desk.paper.refused', ['reason', '&str']],
 }
 const counts = { posts: 'card.posts', new_replies: 'card.newReplies', blocked: 'detail.blocked', show_older: 'thread.showOlder' }
 // How long ago, in the browser's words: the web says these with Intl.RelativeTimeFormat
@@ -109,7 +115,11 @@ const talkTemplates = {
   talk_remove_team: ['talk.head.removeTeam', ['label', '&str']], refusal_runtime_because: ['talkRefusal.runtimeBecause', ['reason', '&str']],
   composer_field: ['talk.composer.field', ['label', '&str']], composer_placeholder: ['talk.composer.placeholder', ['label', '&str']],
   composer_send_with: ['talk.composer.sendWith', ['key', '&str']], composer_count: ['talk.composer.count', ['used', '&str'], ['most', '&str']],
-  composer_too_long: ['talk.composer.tooLong', ['most', '&str']], composer_cannot_add_in: ['talk.composer.cannotAddIn', ['org', '&str']],
+  composer_too_long: ['talk.composer.tooLong', ['most', '&str']],
+}
+// A web function whose wording names the browser: the same swaps as `talkChanged`, in what the function says.
+const talkChangedTemplates = {
+  composer_cannot_add_in: ['talk.composer.cannotAddIn', [[], [['このブラウザは', 'このアプリは']]], ['org', '&str']],
 }
 // A web function that says one of several things by its first value: each thing is its own method, with that value fixed.
 const talkFixed = {
@@ -210,17 +220,18 @@ const labelledArm = fn => {
   return `if count != 1 { ${rustFormat(many, [['count', 'usize']], { except: ([count]) => count === 1 })} } else { ${one} }`
 }
 
+/** `text` with each swap made: the web's word is there once, so that a changed web wording is looked at again. */
+const swapped = (key, swaps, text) => swaps.reduce((text, [from, to]) => {
+  assert.equal(text.split(from).length, 2, `the web's ${key} does not hold ${from} exactly once`)
+  return text.replace(from, to)
+}, text)
+
 /** The methods the tables of one set of words say, for the English and Japanese wording given in that order. */
 const wordsOf = (tables, inboxes) => {
   const statics = Object.entries(tables.labels).map(([name, key]) =>
     method(name, '', "&'static str", inboxes.map(inbox => rustLiteral(found(inbox, key)))))
   const swaps = Object.entries(tables.changed).map(([name, [key, swaps]]) =>
-    method(name, '', "&'static str", inboxes.map((inbox, index) => {
-      return rustLiteral(swaps[index].reduce((text, [from, to]) => {
-        assert.equal(text.split(from).length, 2, `the web's ${key} does not hold ${from} exactly once`)
-        return text.replace(from, to)
-      }, found(inbox, key)))
-    })))
+    method(name, '', "&'static str", inboxes.map((inbox, index) => rustLiteral(swapped(key, swaps[index], found(inbox, key))))))
   const keyedWords = Object.entries(tables.keyed).map(([name, [key, sendKey]]) =>
     method(name, '', "&'static str", inboxes.map(inbox => {
       const fn = found(inbox, key)
@@ -230,6 +241,11 @@ const wordsOf = (tables, inboxes) => {
   const formats = Object.entries(tables.templates).map(([name, [key, ...parameters]]) =>
     method(name, parameters.map(([arg, type]) => `, ${arg}: ${type}`).join(''), 'String',
       inboxes.map(inbox => rustFormat(found(inbox, key), parameters))))
+  const changedFormats = Object.entries(tables.changedTemplates ?? {}).map(([name, [key, swaps, ...parameters]]) =>
+    method(name, parameters.map(([arg, type]) => `, ${arg}: ${type}`).join(''), 'String', inboxes.map((inbox, index) => {
+      const fn = found(inbox, key)
+      return rustFormat((...values) => swapped(key, swaps[index], fn(...values)), parameters)
+    })))
   const plurals = Object.entries(tables.counts).map(([name, key]) =>
     method(name, ', count: usize', 'String', inboxes.map(inbox => countArm(found(inbox, key)))))
   const fixed = Object.entries(tables.fixed).map(([name, [key, first, ...parameters]]) =>
@@ -241,14 +257,14 @@ const wordsOf = (tables, inboxes) => {
     method(name, ', count: usize', 'String', inboxes.map(inbox => shownArm(found(inbox, key)))))
   const labelled = Object.entries(tables.labelled ?? {}).map(([name, key]) =>
     method(name, ', count: usize, label: &str', 'String', inboxes.map(inbox => labelledArm(found(inbox, key)))))
-  return { static: [...statics, ...swaps, ...keyedWords], formatted: [...formats, ...plurals, ...fixed, ...shown, ...labelled] }
+  return { static: [...statics, ...swaps, ...keyedWords], formatted: [...formats, ...changedFormats, ...plurals, ...fixed, ...shown, ...labelled] }
 }
 
 /** The generated files, keyed by name, for the English and Japanese inbox wording given in that order. */
 export const generate = inboxes => {
   assert.equal(inboxes.length, variants.length)
   const inbox = wordsOf({ labels, changed, keyed, templates, counts, fixed: {}, shown: {} }, inboxes)
-  const talk = wordsOf({ labels: talkLabels, changed: talkChanged, keyed: {}, templates: talkTemplates, counts: {}, fixed: talkFixed, shown: talkShown, labelled: talkLabelled }, inboxes)
+  const talk = wordsOf({ labels: talkLabels, changed: talkChanged, keyed: {}, templates: talkTemplates, changedTemplates: talkChangedTemplates, counts: {}, fixed: talkFixed, shown: talkShown, labelled: talkLabelled }, inboxes)
   const times = Object.entries(relatives).map(([name, unit]) =>
     method(name, ', count: usize', 'String', locales.map(locale => relativeArm(locale, unit))))
   return {

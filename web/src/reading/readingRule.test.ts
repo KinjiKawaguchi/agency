@@ -103,18 +103,18 @@ describe('where it does not apply', () => {
   const source = "import { useQuery } from '@tanstack/react-query'"
 
   it('is exactly these two places: a wider list is a skip, and a change of it shows in this test', () => {
-    expect([...ALLOWED]).toEqual(['src/reading/', 'src/api/queries.ts'])
+    expect([...ALLOWED]).toEqual(['src/reading/', 'src/teams/useTeams.ts'])
   })
 
-  it('the reading type itself and the module of the app’s queries', () => {
+  it('the reading type itself and the module that reads every team', () => {
     expect(problemsOf(source, 'src/reading/useRead.ts')).toEqual([])
     expect(problemsOf(source, 'src/reading/anything/deeper.ts')).toEqual([])
-    expect(problemsOf(source, 'src/api/queries.ts')).toEqual([])
+    expect(problemsOf(source, 'src/teams/useTeams.ts')).toEqual([])
   })
 
   it('no other module of the folders around them', () => {
-    expect(problemsOf(source, 'src/api/queries.tsx')).toHaveLength(1)
-    expect(problemsOf(source, 'src/api/queriesOther.ts')).toHaveLength(1)
+    expect(problemsOf(source, 'src/teams/useTeams.tsx')).toHaveLength(1)
+    expect(problemsOf(source, 'src/teams/useTeamsOther.ts')).toHaveLength(1)
     expect(problemsOf(source, 'src/readings/useRead.ts')).toHaveLength(1)
   })
 })

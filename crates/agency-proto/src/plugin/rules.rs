@@ -149,6 +149,12 @@ mod tests {
             parts: vec![],
             translations: None,
             measures: vec![Measure::new(Id::parse("high").unwrap(), value(measure))],
+            numbers: vec![],
+            unread: vec![],
+            nothing_to_count: vec![],
+            counted_elsewhere: vec![],
+            no_team_or_repository: vec![],
+            shared_repository: vec![],
         }
     }
 
@@ -225,6 +231,12 @@ mod tests {
             parts: vec![],
             translations: None,
             measures: vec![],
+            numbers: vec![],
+            unread: vec![],
+            nothing_to_count: vec![],
+            counted_elsewhere: vec![],
+            no_team_or_repository: vec![],
+            shared_repository: vec![],
         };
         assert_eq!(
             evaluate(&at_most, Some(&value("0")), Some(&other)),

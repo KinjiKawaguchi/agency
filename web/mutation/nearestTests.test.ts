@@ -22,6 +22,11 @@ describe('the tests that stand nearest to a changed file', () => {
     expect(testsFor(['src/shared/Gauge.tsx'], sources)).toEqual({ testFiles: ['src/shared/Gauge.test.tsx'], untested: [] })
   })
 
+  it('follows an import that names its file from `src/`', () => {
+    const aliased = { ...sources, 'src/shared/Gauge.test.tsx': 'import { Gauge } from "@/shared/Gauge"' }
+    expect(testsFor(['src/shared/Gauge.tsx'], aliased).testFiles).toEqual(['src/shared/Gauge.test.tsx'])
+  })
+
   it('goes outward one importer at a time when no test imports the file, and stops at the first distance that holds a test', () => {
     expect(testsFor(['src/desk/Part.tsx'], sources).testFiles).toEqual(['src/desk/Row.test.tsx'])
     const farther = { ...sources, 'src/desk/Row.test.tsx': 'nothing', 'src/desk/Page.tsx': "import { Row } from './Row'", 'src/desk/Page.test.tsx': "import { Page } from './Page'" }

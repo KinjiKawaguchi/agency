@@ -11,16 +11,14 @@
         reason = "a build opens the page only with a key store it may sign with (`wiring`), and no release has one yet (#2138)"
     )
 )]
-use crate::talk::{PostMessage, PostOpener, TalkReady, TalkSigning};
-use agency_proto::PublicKey;
-use desktop_client::{ReadTransport, WriteTransport, signin::KeptFor};
+use agency_proto::{Id, PublicKey};
+use desktop_client::signin::KeptFor;
 use desktop_components::Prose;
 use desktop_decide::{
-    BookStore, DeviceKey, DeviceNode, Hold, KeyStore, RawKey, replace_device_key,
+    Awaited, BookStore, DeviceKey, DeviceNode, Hold, KeyScope, KeyStore, Listing, RawKey,
+    open_old_key, replace_device_key,
 };
-use desktop_pairing::HttpDeviceNode;
 use desktop_pairing::{Failure, NameProblem, Screen, name_problem};
-use desktop_talk::Place;
 use desktop_words::{PairingSystem, Words};
 use gpui::{Context, Entity, EventEmitter, Subscription, Task, Window, div, prelude::*, px};
 use gpui_component::{
@@ -28,14 +26,24 @@ use gpui_component::{
     button::*,
     input::{Input, InputEvent, InputState},
 };
+use starting::NodeOf;
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 mod approval;
+#[cfg(feature = "capture-fixtures")]
+pub(crate) mod capture;
+mod ended;
+mod signers;
 pub(crate) mod starting;
 #[cfg(test)]
 mod tests;
 pub(crate) mod wiring;
+
+#[cfg(test)]
+pub(crate) use signers::NodePosts;
+pub use signers::{Posts, Signers, SignsFor};
 
 /// How long the page waits before it reads the node's list again while a request waits to be approved.
 const READ_EVERY: Duration = Duration::from_secs(5);
@@ -47,51 +55,25 @@ pub trait Backend: Send {
     fn ask(&mut self, screen: &Screen, name: &str) -> Screen;
     /// Reads the node's list for a request that waits.
     fn read(&mut self, screen: &Screen) -> Screen;
-    /// Gives the key up to sign with, once the app is added: the key moves into the signing state, and the post goes
+    /// Gives the key up to sign with, once the app is added: the key moves into the signing state, and the posts go
     /// through the node's own client, which says the pair the key signs for. Consumes the backend, so nothing of the key
     /// stays behind. Only a page that says it is added calls it (`PairView::take_signing`).
-    #[cfg_attr(
-        all(windows, feature = "windows-device-key", not(test)),
-        expect(
-            dead_code,
-            reason = "the app takes the key for signing only once the page says it is added, the next step of #2138"
-        )
-    )]
-    fn into_signing(self: Box<Self>) -> Option<TalkSigners>;
+    fn into_signing(self: Box<Self>) -> Option<Signers>;
     /// Makes the app a new key, in place of the one the node said was removed, and holds it from then on: the old key is
     /// dropped in the same step and never signs again. Only a backend whose own last request for its pair ended in the
     /// node saying the key was removed makes one; any other, and one that could not, leaves everything as it was and says
     /// `false`.
     fn replace_key(&mut self) -> bool;
+    /// What signs with the old key, for the orgs that `screen`'s list says list it and not the key that waits; none where there is
+    /// no such key, or it does not open, and from a backend that keeps no old keys.
+    fn old_signing(&mut self, _screen: &Screen) -> Option<Signers> {
+        None
+    }
 }
 
-/// What the app writes to agents with, once the app is added: the key's signing state and the post of the client that
-/// the key's pair came from. They are made together, from one node, so the signer of a message and the client that posts
-/// it are one sign-in's.
-#[cfg_attr(
-    all(windows, feature = "windows-device-key", not(test)),
-    expect(
-        dead_code,
-        reason = "the app takes the key for signing only once the page says it is added, the next step of #2138"
-    )
-)]
-pub struct TalkSigners {
-    pub signing: TalkSigning,
-    pub post: PostOpener,
-}
-
-/// A node whose own client posts what the key signs, and which gives its client up for that.
-pub trait Posts {
-    /// The post of the node's client, for the place of each conversation. Consumes the node.
-    #[cfg_attr(
-        all(windows, feature = "windows-device-key", not(test)),
-        expect(
-            dead_code,
-            reason = "the app takes the key for signing only once the page says it is added, the next step of #2138"
-        )
-    )]
-    fn post_opener(self) -> PostOpener;
-}
+/// Makes the page a backend: at its start, and each time it starts again after its key was given up. Making one opens and
+/// asks nothing.
+pub type NewBackend = Box<dyn Fn() -> Box<dyn Backend>>;
 
 /// The app's own key and the node of its sign-in, as pairing sees them: the key is borrowed for each step.
 pub struct KeyAndNode<K, N> {
@@ -100,15 +82,42 @@ pub struct KeyAndNode<K, N> {
     /// The public key of the key that signed the request the node last answered with "removed": set only from the key this
     /// backend holds, never from what the node said, and cleared by any other answer.
     refused: Option<PublicKey>,
-    replacement: Option<Replacement<K>>,
+    kept: Option<Box<dyn KeptKeys<K>>>,
+    /// Makes the node of the sign-in once more: the one an old key signs through, while `node` goes on asking.
+    node_of: Option<NodeOf<N>>,
     /// The pair's hold, taken before the key was opened or made and kept for as long as this backend lives, so that a run
     /// that forgets pending keys finds the pair held while a page may ask with the key, an ask is in flight, or a request
     /// of this key is yet to be read.
     hold: Option<Hold>,
 }
 
-/// What makes the new key of a pair: given the public key that was refused, the key that takes its place, or `None`.
-type Replacement<K> = Box<dyn FnMut(&PublicKey) -> Option<DeviceKey<K>> + Send>;
+/// The keys of one pair, as the platform's store and the book keep them.
+trait KeptKeys<K>: Send {
+    /// The new key that takes the place of the one that was refused, whose public key is `removed`.
+    fn replace(&mut self, removed: &PublicKey) -> Option<DeviceKey<K>>;
+    /// The old key that `listing` says is still in use.
+    fn old(&mut self, listing: &Listing) -> Option<DeviceKey<K>>;
+}
+
+struct StoreAndBook<S, B> {
+    store: S,
+    books: B,
+    scope: KeyScope,
+}
+
+impl<S, B> KeptKeys<S::Key> for StoreAndBook<S, B>
+where
+    S: KeyStore + Send,
+    B: BookStore + Send,
+{
+    fn replace(&mut self, removed: &PublicKey) -> Option<DeviceKey<S::Key>> {
+        replace_device_key(&mut self.store, &mut self.books, &self.scope, removed).ok()
+    }
+
+    fn old(&mut self, listing: &Listing) -> Option<DeviceKey<S::Key>> {
+        open_old_key(&mut self.store, &mut self.books, &self.scope, listing)
+    }
+}
 
 impl<K, N> KeyAndNode<K, N> {
     pub fn new(key: DeviceKey<K>, node: N) -> Self {
@@ -116,7 +125,8 @@ impl<K, N> KeyAndNode<K, N> {
             key,
             node,
             refused: None,
-            replacement: None,
+            kept: None,
+            node_of: None,
             hold: None,
         }
     }
@@ -129,16 +139,25 @@ impl<K, N> KeyAndNode<K, N> {
         self
     }
 
-    /// The backend that makes a new key through `store`, kept in `books`, for the pair of its key.
+    /// The backend that signs with an old key through a node of its own, which `node_of` makes.
     #[must_use]
-    pub fn replacing<S, B>(mut self, mut store: S, mut books: B) -> Self
+    pub fn signing_through(mut self, node_of: NodeOf<N>) -> Self {
+        self.node_of = Some(node_of);
+        self
+    }
+
+    /// The backend that makes a new key through `store`, kept in `books`, for the pair of its key, and opens an old one there.
+    #[must_use]
+    pub fn replacing<S, B>(mut self, store: S, books: B) -> Self
     where
         S: KeyStore<Key = K> + Send + 'static,
         B: BookStore + Send + 'static,
     {
         let scope = self.key.scope().clone();
-        self.replacement = Some(Box::new(move |removed| {
-            replace_device_key(&mut store, &mut books, &scope, removed).ok()
+        self.kept = Some(Box::new(StoreAndBook {
+            store,
+            books,
+            scope,
         }));
         self
     }
@@ -174,11 +193,10 @@ where
     }
 
     fn replace_key(&mut self) -> bool {
-        let (Some(removed), Some(replacement)) = (self.refused.as_ref(), self.replacement.as_mut())
-        else {
+        let (Some(removed), Some(kept)) = (self.refused.as_ref(), self.kept.as_mut()) else {
             return false;
         };
-        let Some(new) = replacement(removed) else {
+        let Some(new) = kept.replace(removed) else {
             return false;
         };
         // The old key is dropped by this assignment: it can sign nothing again, and what was refused is no longer asked about.
@@ -187,39 +205,47 @@ where
         true
     }
 
-    fn into_signing(self: Box<Self>) -> Option<TalkSigners> {
+    fn into_signing(self: Box<Self>) -> Option<Signers> {
         let Self { key, node, .. } = *self;
-        // The pair is the node's (`KeptFor`), and a key of another pair is refused.
-        let ready = TalkReady::of(key, &node).ok()?;
-        Some(TalkSigners {
-            signing: TalkSigning::Ready(Box::new(ready)),
-            post: node.post_opener(),
-        })
+        Signers::of(key, node)
     }
-}
 
-impl<T> Posts for HttpDeviceNode<T>
-where
-    T: ReadTransport + WriteTransport + Send + Sync + 'static,
-{
-    fn post_opener(self) -> PostOpener {
-        let client = Arc::new(self.into_client());
-        Arc::new(move |place: &Place| {
-            let (client, org, team) = (client.clone(), place.org.clone(), place.team.clone());
-            let post: PostMessage =
-                Arc::new(move |body: &[u8]| client.post_message(&org, &team, body));
-            post
-        })
+    fn old_signing(&mut self, screen: &Screen) -> Option<Signers> {
+        let key = self.kept.as_mut()?.old(screen.listing()?)?;
+        let node = self.node_of.as_mut()?()?;
+        Signers::of(key, node)
     }
 }
 
 /// The person pressed the button of a notice that says the app is not added: the page where it asks to be added is wanted.
-pub struct AddThisApp;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AddThisApp {
+    /// The org of the box, when it does not take the device the app signs with: the one the page is wanted for. None is meant
+    /// by it where the app signs with no key.
+    pub refused_by: Option<Id>,
+}
+
+/// The key of `device` signs nothing more: the key store no longer gives it. The boxes that signed with it offer the page
+/// that adds the app. An org that does not take the device is not this: the key still signs for the others.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SigningLost {
+    pub device: Id,
+}
+
+/// The app signs with the old key `device` for the orgs that list it, which are `orgs`, while the page's new key waits: told at
+/// each read of the node's list. What signs is given once (`PairView::take_old_signing`), where the boxes sign with no key.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OldKeyInUse {
+    pub device: Id,
+    pub orgs: BTreeSet<Id>,
+    /// The list that was read.
+    pub listing: Listing,
+}
 
 /// The person went back to where they came from.
 pub struct Back;
 
-/// The node lists the app's key: it is added.
+/// The node lists the app's key in the orgs the page waited for: it is added.
 pub struct Added;
 
 /// The sign-in is gone and the person asked to sign in again.
@@ -228,13 +254,20 @@ pub struct SignInAgain;
 pub struct PairView {
     words: Words,
     screen: Screen,
+    /// The orgs a request of this page waits for, as the page was last wanted.
+    awaited: Awaited,
     input: Entity<InputState>,
-    /// The key and the node: the page's steps lock it, and `take_signing` takes it out for good.
+    new_backend: NewBackend,
+    /// The key and the node: the page's steps lock it, and `take_signing` takes it out. `start_again` puts a new one in.
     backend: Arc<Mutex<Option<Box<dyn Backend>>>>,
+    /// What signs with the old key, until the app takes it.
+    old_signing: Option<Signers>,
     /// A step waits on the node.
     is_working: bool,
     /// The explanation of how the request gets approved is open, under the code.
     is_approval_open: bool,
+    /// The reason why the request ended is open, under its line.
+    is_why_open: bool,
     /// The person asked for a new key and the app has not answered yet.
     is_making_key: bool,
     /// The new key could not be made: the old one is as it was.
@@ -245,13 +278,14 @@ pub struct PairView {
 
 impl EventEmitter<Back> for PairView {}
 impl EventEmitter<Added> for PairView {}
+impl EventEmitter<OldKeyInUse> for PairView {}
 impl EventEmitter<SignInAgain> for PairView {}
 
 impl PairView {
-    /// The page for the app on `system`, asking with `backend`. The name starts as the system's, which the person may
-    /// change.
+    /// The page for the app on `system`, asking with what `new_backend` makes. The name starts as the system's, which the
+    /// person may change.
     pub fn new(
-        backend: Box<dyn Backend>,
+        new_backend: NewBackend,
         system: PairingSystem,
         words: Words,
         window: &mut Window,
@@ -264,13 +298,18 @@ impl PairView {
                 cx.notify();
             }
         });
+        let backend = Arc::new(Mutex::new(Some(new_backend())));
         Self {
             words,
             screen: Screen::start(first),
+            awaited: Awaited::default(),
             input,
-            backend: Arc::new(Mutex::new(Some(backend))),
+            new_backend,
+            backend,
+            old_signing: None,
             is_working: false,
             is_approval_open: false,
+            is_why_open: false,
             is_making_key: false,
             is_new_key_failed: false,
             task: None,
@@ -280,14 +319,7 @@ impl PairView {
 
     /// The key and the node, handed to the app for signing: only once the node lists the key, and once. The page keeps
     /// nothing of the key afterwards (its backend is empty), so a later step asks nothing.
-    #[cfg_attr(
-        all(windows, feature = "windows-device-key", not(test)),
-        expect(
-            dead_code,
-            reason = "the app takes the key for signing only once the page says it is added, the next step of #2138"
-        )
-    )]
-    pub fn take_signing(&mut self) -> Option<TalkSigners> {
+    pub fn take_signing(&mut self) -> Option<Signers> {
         let Screen::Added { .. } = self.screen else {
             return None;
         };
@@ -295,6 +327,47 @@ impl PairView {
         // started) leaves the key where it is, and the app asks again.
         let backend = self.backend.try_lock().ok()?.take()?;
         backend.into_signing()
+    }
+
+    /// The node's list that said the key is added; none while it is not.
+    pub fn added_listing(&self) -> Option<&Listing> {
+        match &self.screen {
+            Screen::Added { listing, .. } => Some(listing),
+            Screen::Waiting { .. } | Screen::Ended { .. } | Screen::NotAdded { .. } => None,
+        }
+    }
+
+    /// What signs with the old key, handed to the app once, when a read found one that is still in use.
+    pub fn take_old_signing(&mut self) -> Option<Signers> {
+        self.old_signing.take()
+    }
+
+    /// The person wants the page, to be added in the orgs of `awaited`. One that has said the app is added has no key to ask
+    /// with, so it starts again as a new page does, with a backend of its own: the next press opens the kept key, or finds it
+    /// lost or removed and offers a new one. A page that waits asks again with the same key, so that a key an org has removed
+    /// since is found, and waits for `awaited` from now on; a read under way is dropped, since it would answer for the orgs
+    /// awaited before. One whose request ended drops its read for the same reason and starts it anew for `awaited`, but asks only
+    /// at a press. A page that asks, for the first time or again, goes on as it is, and what it asked for waits for
+    /// `awaited`: two asks at a time could leave the page with the answer of one and its backend with that of the other.
+    pub fn start_again(&mut self, awaited: Awaited, cx: &mut Context<Self>) {
+        self.awaited = awaited;
+        match self.screen {
+            Screen::Added { .. } => {
+                let name = self.name(cx);
+                self.backend = Arc::new(Mutex::new(Some((self.new_backend)())));
+                self.screen = Screen::start(&name);
+                cx.notify();
+            }
+            Screen::Waiting { .. } if !self.is_working => {
+                let name = self.name(cx);
+                self.ask(Screen::start(&name), name, cx);
+            }
+            Screen::Ended { .. } if !self.is_working => {
+                self.screen = self.screen.clone().awaiting(&self.awaited);
+                self.wait_and_read(cx);
+            }
+            Screen::Waiting { .. } | Screen::Ended { .. } | Screen::NotAdded { .. } => {}
+        }
     }
 
     /// Whether the page still holds a key.
@@ -328,36 +401,82 @@ impl PairView {
     /// The person pressed the button: a request is asked for, unless the name is a problem or a step waits.
     fn press_ask(&mut self, cx: &mut Context<Self>) {
         let name = self.name(cx);
-        let Screen::NotAdded { .. } = self.screen else {
-            return;
+        let screen = match &self.screen {
+            Screen::NotAdded { .. } => self.screen.clone(),
+            // Asked again as a first request is, with the key the backend holds.
+            Screen::Ended { .. } => Screen::start(&name),
+            Screen::Waiting { .. } | Screen::Added { .. } => return,
         };
         if self.is_working || self.is_making_key || name_problem(&name).is_some() {
             return;
         }
+        self.ask(screen, name, cx);
+    }
+
+    /// Asks from `screen` under `name`, off the window's thread, and goes on from what came of it.
+    fn ask(&mut self, screen: Screen, name: String, cx: &mut Context<Self>) {
         self.is_working = true;
-        let (backend, screen) = (self.backend.clone(), self.screen.clone());
+        let backend = self.backend.clone();
+        let signs_with_none = self.signs_with_none();
         let next = cx.background_executor().spawn(async move {
             match backend.lock().as_deref_mut() {
-                Ok(Some(backend)) => backend.ask(&screen, &name),
+                Ok(Some(backend)) => {
+                    let answer = backend.ask(&screen, &name);
+                    with_old_signing(backend.as_mut(), answer, signs_with_none)
+                }
                 // Taken out for signing, or poisoned: nothing is asked.
-                Ok(None) | Err(_) => screen,
+                Ok(None) | Err(_) => (screen, None),
             }
         });
         self.task = Some(cx.spawn(async move |this, cx| {
-            let screen = next.await;
-            this.update(cx, |this, cx| this.stepped(screen, cx)).ok();
+            let (answer, old_signing) = next.await;
+            this.update(cx, |this, cx| {
+                let screen = this.screen.clone().after_asking(answer);
+                this.stepped(screen, old_signing, cx);
+            })
+            .ok();
         }));
         cx.notify();
     }
 
-    /// A step ended: the screen is what it said, and a request that waits is read again after a while.
-    fn stepped(&mut self, screen: Screen, cx: &mut Context<Self>) {
+    /// Whether the app signs with no key while this page's waits, so that an old one is looked for.
+    fn signs_with_none(&self) -> bool {
+        self.awaited.signing().is_none()
+    }
+
+    /// The app signs with the old key from now on, and the page's key takes its place once no org is lost by it. An app that
+    /// signs by now keeps the key it has.
+    fn keep_old_signing(&mut self, old_signing: Signers) {
+        if let (true, Some(device)) = (self.signs_with_none(), old_signing.device()) {
+            self.awaited = Awaited::Replacing {
+                signing: device.clone(),
+            };
+            self.old_signing = Some(old_signing);
+        }
+    }
+
+    /// A step ended: the screen is what it said, and the list is read again after a while where a request waits or ended. An old key
+    /// that the step found in use signs until the app is added, for the orgs that list it.
+    fn stepped(&mut self, screen: Screen, old_signing: Option<Signers>, cx: &mut Context<Self>) {
+        if let Some(old_signing) = old_signing {
+            self.keep_old_signing(old_signing);
+        }
         self.is_working = false;
         self.is_approval_open = self.is_approval_open && matches!(screen, Screen::Waiting { .. });
+        self.is_why_open = self.is_why_open && matches!(screen, Screen::Ended { .. });
         let was_added = matches!(self.screen, Screen::Added { .. });
-        self.screen = screen;
+        self.screen = screen.awaiting(&self.awaited);
+        if let (Some((device, orgs)), Some(listing)) =
+            (self.screen.old_key(), self.screen.listing().cloned())
+        {
+            cx.emit(OldKeyInUse {
+                device,
+                orgs,
+                listing,
+            });
+        }
         match self.screen {
-            Screen::Waiting { .. } => self.wait_and_read(cx),
+            Screen::Waiting { .. } | Screen::Ended { .. } => self.wait_and_read(cx),
             Screen::Added { .. } if !was_added => {
                 self.task = None;
                 cx.emit(Added);
@@ -412,17 +531,22 @@ impl PairView {
 
     fn wait_and_read(&mut self, cx: &mut Context<Self>) {
         let (backend, screen) = (self.backend.clone(), self.screen.clone());
+        let signs_with_none = self.signs_with_none();
         let timer = cx.background_executor().timer(READ_EVERY);
         let read = cx.background_executor().spawn(async move {
             timer.await;
             match backend.lock().as_deref_mut() {
-                Ok(Some(backend)) => backend.read(&screen),
-                Ok(None) | Err(_) => screen,
+                Ok(Some(backend)) => {
+                    let answer = backend.read(&screen);
+                    with_old_signing(backend.as_mut(), answer, signs_with_none)
+                }
+                Ok(None) | Err(_) => (screen, None),
             }
         });
         self.task = Some(cx.spawn(async move |this, cx| {
-            let screen = read.await;
-            this.update(cx, |this, cx| this.stepped(screen, cx)).ok();
+            let (screen, old_signing) = read.await;
+            this.update(cx, |this, cx| this.stepped(screen, old_signing, cx))
+                .ok();
         }));
     }
 
@@ -443,6 +567,7 @@ impl PairView {
             },
             Screen::NotAdded { failure: None, .. } => words.pairing_not_added(),
             Screen::Waiting { .. } => words.pairing_waiting(),
+            Screen::Ended { .. } => words.pairing_request_ended(),
             Screen::Added { .. } => words.pairing_added(),
         }
     }
@@ -543,9 +668,22 @@ impl PairView {
                     .disabled(self.is_working || name_problem(name).is_some())
                     .on_click(cx.listener(|this, _, _, cx| this.press_ask(cx))),
             ),
+            Screen::Ended { .. } => Some(self.ask_again_button(cx)),
             Screen::Waiting { .. } | Screen::Added { .. } => None,
         }
     }
+}
+
+/// What a step of `backend` came to, with what signs with the old key where the app `signs_with_none`.
+fn with_old_signing(
+    backend: &mut dyn Backend,
+    answer: Screen,
+    signs_with_none: bool,
+) -> (Screen, Option<Signers>) {
+    let old_signing = signs_with_none
+        .then(|| backend.old_signing(&answer))
+        .flatten();
+    (answer, old_signing)
 }
 
 impl Render for PairView {
@@ -626,7 +764,8 @@ impl Render for PairView {
                 .when(self.is_approval_open, |fields| {
                     fields.child(self.approval_block(cx))
                 }),
-            Screen::Added { device_id } => div()
+            Screen::Ended { .. } => self.why_block(cx),
+            Screen::Added { device_id, .. } => div()
                 .debug_selector(|| "pair-id".into())
                 .text_sm()
                 .text_color(muted)
@@ -650,12 +789,7 @@ impl Render for PairView {
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(Back))),
             )
             .child(div().text_xl().child(words.pairing_ask()))
-            .child(
-                div()
-                    .debug_selector(|| "pair-state".into())
-                    .max_w(px(560.))
-                    .child(Prose::new(self.state_line())),
-            )
+            .child(self.state_block(cx))
             .child(fields)
             .child(
                 div()

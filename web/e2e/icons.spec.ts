@@ -1,11 +1,11 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import { ICON_NAMES, NOT_ADOPTED, STATE_KINDS } from '../src/icons/names'
 import { resetNode, trackErrors, screenshot } from './helpers'
 
-// The icon set is one sprite in the page and one drawing for each icon (design/icons). These specs run it in a real browser, under the page's policy, and keep a catalog of the 32 icons and the
-// three state marks in light and dark, at the size a control draws them, as the screenshot a reviewer looks at.
+// The icon set is one sprite in the page and one drawing for each icon (design/icons). These specs run it in a real browser, under the page's policy, and keep a catalog of the icons and the
+// state marks in light and dark, at the size a control draws them, as the screenshot a reviewer looks at.
 const DIRECTORY = 'e2e-screenshots'
-const NAMES = ['search', 'filter', 'sort', 'add', 'close', 'back', 'open', 'more', 'send', 'mic', 'chat', 'inbox', 'org', 'settings', 'edit', 'remove', 'refresh', 'copy', 'link', 'bell', 'check', 'lock', 'person', 'agent', 'clock', 'plug', 'key', 'key-revoked', 'dock', 'float', 'minimize', 'up']
 
 let errors: () => string[]
 
@@ -17,13 +17,14 @@ test.afterEach(() => {
   expect(errors()).toEqual([])
 })
 
-test('the page holds the sprite once, with the 32 icons and 3 state marks, and nothing that is not adopted', async ({ page, request }) => {
+test('the page holds the sprite once, with every icon and state mark, and nothing that is not adopted', async ({ page, request }) => {
   await resetNode(request, {})
   await page.goto('/desk')
   await expect(page.locator('svg.icon-sprite')).toHaveCount(1)
-  expect(await page.locator('svg.icon-sprite symbol').count()).toBe(35)
-  for (const name of NAMES) await expect(page.locator(`svg.icon-sprite symbol#i-${name}`)).toHaveCount(1)
-  for (const name of ['seal', 'comment', 'resend', 'discard']) await expect(page.locator(`svg.icon-sprite symbol#i-${name}`)).toHaveCount(0)
+  // The drawings of the pages' icons come in a file of their own, beside the page.
+  await expect(page.locator('svg.icon-sprite symbol')).toHaveCount(ICON_NAMES.length + STATE_KINDS.length)
+  for (const name of ICON_NAMES) await expect(page.locator(`svg.icon-sprite symbol#i-${name}`)).toHaveCount(1)
+  for (const name of NOT_ADOPTED) await expect(page.locator(`svg.icon-sprite symbol#i-${name}`)).toHaveCount(0)
   await expect(page.locator('svg.icon-sprite')).toHaveAttribute('aria-hidden', 'true')
 })
 
@@ -32,7 +33,7 @@ for (const theme of ['light', 'dark'] as const) {
     await resetNode(request, {})
     await page.setViewportSize({ width: 900, height: 420 })
     await page.goto(`/desk?theme=${theme}`)
-    await expect(page.locator('svg.icon-sprite')).toHaveCount(1)
+    await expect(page.locator('svg.icon-sprite symbol')).toHaveCount(ICON_NAMES.length + STATE_KINDS.length)
     // A catalog in the page, made of what the components make: an icon, an icon button, a state mark and a person or an agent with theirs.
     const sizes = await page.evaluate((names) => {
       const host = document.createElement('div')
@@ -54,7 +55,7 @@ for (const theme of ['light', 'dark'] as const) {
         const box = (svg as SVGGraphicsElement).getBoundingClientRect()
         return { width: Math.round(box.width), height: Math.round(box.height) }
       })
-    }, NAMES)
+    }, ICON_NAMES)
     expect(sizes.every((size) => size.width === 20 && size.height === 20)).toBe(true)
     // Every drawing has something to draw: a stroke or a fill that the browser painted (its instance has a box).
     const empty = await page.evaluate(() => Array.from(document.querySelectorAll('#catalog button svg.icon')).filter((svg) => (svg.querySelector('use') as SVGUseElement).getBBox().width === 0).length)

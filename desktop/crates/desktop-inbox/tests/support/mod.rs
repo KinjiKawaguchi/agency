@@ -71,9 +71,15 @@ pub fn me_for(teams: &[Value]) -> Value {
 }
 
 pub fn read(me: Value, teams: Vec<Value>) -> Result<InboxSnapshot> {
+    read_with_log(me, teams, Ok(json!({"entries": []})))
+}
+
+/// The same read, from a node whose decision log answers as `log` says.
+pub fn read_with_log(me: Value, teams: Vec<Value>, log: Result<Value>) -> Result<InboxSnapshot> {
     struct Fixtures {
         me: Value,
         teams: Vec<Value>,
+        log: Result<Value>,
     }
     impl ReadTransport for Fixtures {
         fn get(&self, route: &ReadRoute, _: &ClientIdentity) -> Result<ReadResponse> {
@@ -87,6 +93,7 @@ pub fn read(me: Value, teams: Vec<Value>) -> Result<InboxSnapshot> {
                     .find(|t| t["view"]["org"] == *org && t["view"]["team"] == *team)
                     .cloned()
                     .ok_or(desktop_client::Error::Transport)?,
+                ReadRoute::Decisions => self.log.clone()?,
                 ReadRoute::Conversations | ReadRoute::Conversation { .. } | ReadRoute::Devices => {
                     return Err(desktop_client::Error::Transport);
                 }
@@ -98,7 +105,7 @@ pub fn read(me: Value, teams: Vec<Value>) -> Result<InboxSnapshot> {
         }
     }
     ReadClient::new(
-        Fixtures { me, teams },
+        Fixtures { me, teams, log },
         ClientIdentity::current("0.1.0", None).unwrap(),
     )
     .inbox()

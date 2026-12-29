@@ -133,7 +133,7 @@ screen refreshes expiry at that deadline. It checks again when Send again is
 pressed, including after the app resumes. Expiry does not sign again: discard and
 a fresh owner action create a new command. The host must also check the retained
 envelope's expiry immediately before network submission; its signature and
-durable storage remain the host's responsibility. Recent decisions share the
+durable storage remain the host's responsibility. What was handled shares the
 list conditions; failures remain visible as on the web. An accepted request can
 return when the node lists it with a new post; pending and failed decisions still
 hide it. Text exceeding 4,000 Unicode code points cannot be submitted.

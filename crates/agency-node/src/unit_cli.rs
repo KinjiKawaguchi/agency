@@ -27,13 +27,13 @@ pub struct OrgShape {
     yes: bool,
 }
 
-/// Applies the changes in a JSON file to an org written in units, as one version (on the root key's node): units
-/// and agents to add or change, the org's head, and what to remove. One change the org refuses writes nothing
+/// Applies the changes in a JSON file to an org written in units, as one version (on the root key's node): units,
+/// seats and agents to add or change, the org's head, and what to remove. One change the org refuses writes nothing
 #[derive(Args)]
 pub struct OrgApply {
     #[arg(long)]
     org: String,
-    /// The file: {"units": [{"id", "label", "parent", "head"}], "agents": [{"id", "label", "unit"}], "head": "id", "remove": {"units": [], "agents": []}}
+    /// The file: {"units": [{"id", "label", "parent", "head"}], "agents": [{"id", "label", "unit"}], "seats": [{"id", "label", "unit"}], "head": "id", "remove": {"units": [], "agents": []}}
     #[arg(long)]
     file: std::path::PathBuf,
     /// Signs without asking

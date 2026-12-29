@@ -7,6 +7,7 @@
 // room, looked at when a release is made, so that no feature has to move it.
 
 import type { Growth } from './growth.ts'
+import { failing, type Judging } from './judging.ts'
 
 export interface Asset {
   /** The file name under dist/assets, with its hash. */
@@ -29,13 +30,13 @@ export interface Budget {
   /** What loading a chunk takes when a screen asks for it (the chunk and the lazy chunks it imports, not the script every page has), by its name without the hash; `loadDefaultGzip` for one that is not named. */
   loadGzip: Record<string, number>
   loadDefaultGzip: number
-  /** A ceiling for all the script of the client, initial and lazy, in gzip bytes. It has room on purpose: a screen's own limit is what holds its weight. */
+  /** What all the script of the client, initial and lazy, weighed when it was last written down, in gzip bytes. A record and no limit: nobody loads all of it, and a screen's own limit is what holds its weight. */
   totalJsGzip: number
   /** What one pull request may add to the weight, against the base it is made on (check-growth.ts). The base's number is the one that holds. */
   growth: Growth
 }
 
-/** The text of each file of `web/budget/`, by its path under that folder: `initialJsGzip.json`, `chunks/Markdown.json`. */
+/** The text of each file of `web/budget/`, by its path under that folder: `initialJsGzip.json`, `chunks/Markdown.json`, `growth/Markdown.json`. */
 export type BudgetFiles = Readonly<Record<string, string>>
 
 /**
@@ -52,13 +53,13 @@ const SCALAR_LIMITS = [
 ] as const
 
 /** The limits of the load test (e2e/load.spec.ts reads them itself): not of the weight, so the weighing does not need them, but each is a whole number when it is there. */
-const LOAD_TEST_LIMITS = ['firstDeskColdPercentOfReference', 'firstDeskWarmPercentOfReference'] as const
+const LOAD_TEST_LIMITS = ['firstDeskColdPercentOfReference', 'firstDeskWarmMs'] as const
 
 /** Limits that a base of a pull request may hold in its own `web/budget/` and this script does not read: the base is weighed with the scripts of the pull request (growth-against-base.sh). */
-const BASE_ONLY_LIMITS = ['firstDeskColdMs', 'firstDeskWarmMs'] as const
+const BASE_ONLY_LIMITS = ['firstDeskColdMs', 'firstDeskWarmPercentOfReference'] as const
 
 function limitOf(path: string, text: string): number {
-  const refusal = new Error(`web/budget/${path}: a limit is one whole number of bytes above zero (for the load test, a percent).`)
+  const refusal = new Error(`web/budget/${path}: a limit is one whole number of bytes above zero (for the load test, a percent or milliseconds).`)
   let value: unknown
   try {
     value = JSON.parse(text)
@@ -74,14 +75,17 @@ function limitOf(path: string, text: string): number {
 export function budgetFromFiles(files: BudgetFiles): Budget {
   const scalars = new Map<string, number>()
   const chunks: [string, number][] = []
+  const growths: [string, number][] = []
   for (const [path, text] of Object.entries(files)) {
     const chunk = /^chunks\/([A-Za-z0-9_-]+)\.json$/.exec(path)
+    const growth = /^growth\/([A-Za-z0-9_-]+)\.json$/.exec(path)
     const scalar = /^([A-Za-z]+)\.json$/.exec(path)
     if (chunk !== null) chunks.push([chunk[1] as string, limitOf(path, text)])
+    else if (growth !== null) growths.push([growth[1] as string, limitOf(path, text)])
     else if (scalar !== null && (SCALAR_LIMITS as readonly string[]).includes(scalar[1] as string)) scalars.set(scalar[1] as string, limitOf(path, text))
     else if (scalar !== null && (LOAD_TEST_LIMITS as readonly string[]).includes(scalar[1] as string)) limitOf(path, text)
     else if (scalar !== null && (BASE_ONLY_LIMITS as readonly string[]).includes(scalar[1] as string)) continue
-    else throw new Error(`web/budget/${path} is not a limit: a limit is web/budget/<name>.json for ${SCALAR_LIMITS.join(', ')}, or web/budget/chunks/<chunk name>.json; and ${LOAD_TEST_LIMITS.join(', ')} for the load test.`)
+    else throw new Error(`web/budget/${path} is not a limit: a limit is web/budget/<name>.json for ${SCALAR_LIMITS.join(', ')}, or web/budget/chunks/<chunk name>.json, or web/budget/growth/<chunk name>.json; and ${LOAD_TEST_LIMITS.join(', ')} for the load test.`)
   }
   const limit = (name: (typeof SCALAR_LIMITS)[number]): number => {
     const found = scalars.get(name)
@@ -94,7 +98,7 @@ export function budgetFromFiles(files: BudgetFiles): Budget {
     loadGzip: Object.fromEntries(chunks),
     loadDefaultGzip: limit('loadDefaultGzip'),
     totalJsGzip: limit('totalJsGzip'),
-    growth: { initialJsGzip: limit('growthInitialJsGzip'), loadGzip: limit('growthLoadGzip') },
+    growth: { initialJsGzip: limit('growthInitialJsGzip'), loadGzip: limit('growthLoadGzip'), loadGzipOf: Object.fromEntries(growths) },
   }
 }
 
@@ -160,10 +164,8 @@ export function overBudget(assets: readonly Asset[], budget: Budget): string[] {
   const found: string[] = []
   const initialJs = sum(assets.filter((one) => one.kind === 'js' && one.isInitial), (one) => one.gzip)
   const initialCss = sum(assets.filter((one) => one.kind === 'css' && one.isInitial), (one) => one.gzip)
-  const totalJs = sum(assets.filter((one) => one.kind === 'js'), (one) => one.gzip)
   if (initialJs > budget.initialJsGzip) found.push(`The script every page loads is ${kb(initialJs)} gzipped; the budget is ${kb(budget.initialJsGzip)}.`)
   if (initialCss > budget.initialCssGzip) found.push(`The style every page loads is ${kb(initialCss)} gzipped; the budget is ${kb(budget.initialCssGzip)}.`)
-  if (totalJs > budget.totalJsGzip) found.push(`All the script is ${kb(totalJs)} gzipped; the budget is ${kb(budget.totalJsGzip)}.`)
   const byFile = new Map(assets.map((one) => [one.file, one]))
   for (const one of assets.filter((asset) => !asset.isInitial && asset.kind === 'js')) {
     const name = chunkName(one.file)
@@ -178,20 +180,24 @@ export function overBudget(assets: readonly Asset[], budget: Budget): string[] {
   return found
 }
 
+/** What all the script weighs, beside the number on record. It is told by every build and fails none. */
+export const allTheScript = (assets: readonly Asset[], budget: Budget): string =>
+  `All the script is ${kb(sum(assets.filter((one) => one.kind === 'js'), (one) => one.gzip))} gzipped (${kb(budget.totalJsGzip)} on record in web/budget/totalJsGzip.json; not judged).`
+
 /** The limits for a chunk that the build does not have, one sentence for each: a chunk that was renamed or taken out leaves its file behind. */
 export function unusedLimits(assets: readonly Asset[], budget: Budget): string[] {
   const built = new Set(assets.filter((one) => one.kind === 'js' && !one.isInitial).map((one) => chunkName(one.file)))
-  return Object.keys(budget.loadGzip)
-    .filter((name) => !built.has(name))
-    .map((name) => `The budget has a limit for the chunk ${name}, and the build has no such chunk: take web/budget/chunks/${name}.json out, or name the chunk it is now.`)
+  const files = [...Object.keys(budget.loadGzip).map((name) => ['chunks', name] as const), ...Object.keys(budget.growth.loadGzipOf).map((name) => ['growth', name] as const)]
+  return files
+    .filter(([, name]) => !built.has(name))
+    .map(([folder, name]) => `The budget has a limit for the chunk ${name}, and the build has no such chunk: take web/budget/${folder}/${name}.json out, or name the chunk it is now.`)
 }
 
-/** Everything that keeps the build from meeting its budget: what is over a limit, then the limits that name no chunk. */
-export const budgetProblems = (assets: readonly Asset[], budget: Budget): string[] => [...overBudget(assets, budget), ...unusedLimits(assets, budget)]
+/** Everything that fails the build: what is over a limit, while the limits are judged, then the limits that name no chunk, always. */
+export const budgetProblems = (assets: readonly Asset[], budget: Budget, judging: Judging): string[] => [...failing(overBudget(assets, budget), judging), ...unusedLimits(assets, budget)]
 
 const MIN_ROOM = 2000
 const NEAR_ROOM = 1000
-const TOTAL_SHARE = 0.9
 
 /**
  * The ceiling for something that weighs `measured` now and grew by `growth` over the days measured: room for as much growth again, and at least 2 kB, rounded up
@@ -201,7 +207,7 @@ export const ceilingOf = (measured: number, growth: number): number => Math.ceil
 
 /**
  * One sentence for each ceiling that a release should look at: the script every page loads, the style, a lazy chunk (against its own limit, or the default) with less than
- * 1 kB of room left, and all the script past 90% of its ceiling. None for a client with room everywhere. A ceiling that is met is raised in a pull request of its own that
+ * 1 kB of room left. None for a client with room everywhere. A ceiling that is met is raised in a pull request of its own that
  * says what grew (docs/releasing.md, step 7).
  */
 export function ceilingNotes(assets: readonly Asset[], budget: Budget): string[] {
@@ -216,7 +222,5 @@ export function ceilingNotes(assets: readonly Asset[], budget: Budget): string[]
     const name = chunkName(one.file)
     near(`Loading the chunk ${name}`, loadOf(one, byFile).gzip, Object.hasOwn(budget.loadGzip, name) ? (budget.loadGzip[name] as number) : budget.loadDefaultGzip)
   }
-  const total = sum(assets.filter((one) => one.kind === 'js'), (one) => one.gzip)
-  if (total > budget.totalJsGzip * TOTAL_SHARE) notes.push(`All the script is ${Math.round((total / budget.totalJsGzip) * 100)}% of its ceiling (${kb(total)} of ${kb(budget.totalJsGzip)}).`)
   return notes
 }
