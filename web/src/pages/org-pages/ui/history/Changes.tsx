@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useI18n } from '@/i18n'
 import { Button } from '@/shared/ui/button'
 import { thingOf, type ChangeLine } from './historyLines'
-import { KindIcon, useOwnWords } from './kinds'
+import { KindIcon } from '../kind/KindIcon'
+import { useOwnWords } from './kinds'
 import '@/i18n/areas/history'
 
 /** How many changes of one entry are shown before the rest is asked for. */

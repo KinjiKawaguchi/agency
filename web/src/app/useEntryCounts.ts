@@ -9,7 +9,7 @@ import { useRead } from '../reading/useRead'
 import { talkEntryCount, useTalkAccess } from '@/entities/conversation'
 import { countOfWaiting, type NavCount } from '../shared/lib/navCount'
 
-export interface EntryCounts {
+export interface ReadCounts {
   /** The requests waiting for the viewer: the count of the inbox. */
   inbox: NavCount
   /** The browsers and apps waiting for this one to approve them: the count of the settings. */
@@ -20,8 +20,8 @@ export interface EntryCounts {
 
 const NONE: NavCount = { status: 'known', count: 0 }
 
-/** The counts the entries of the main menu carry. Only these three have one. */
-export function useEntryCounts(): EntryCounts {
+/** The counts of the main menu that are read with the page itself. The organization's comes later (`JoinCount`). */
+export function useEntryCounts(): ReadCounts {
   const waiting = useWaiting()
   const api = useApi()
   const key = useDeviceKey()

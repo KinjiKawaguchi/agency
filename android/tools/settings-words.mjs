@@ -15,11 +15,12 @@ for (const language of ['en', 'ja']) {
   const { members } = await import(new URL(`../../web/src/i18n/${language}/members.ts`, import.meta.url))
   const { history } = await import(new URL(`../../web/src/i18n/${language}/history.ts`, import.meta.url))
   const { time, app } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
-  const { notices } = await import(new URL(`../../web/src/i18n/${language}/notices.ts`, import.meta.url))
+  const { destinations } = await import(new URL(`../../web/src/i18n/${language}/notices.ts`, import.meta.url))
   const { settingsPlugins: plugins } = await import(new URL(`../../web/src/i18n/${language}/settingsPlugins.ts`, import.meta.url))
   const { inbox } = await import(new URL(`../../web/src/i18n/${language}/inbox.ts`, import.meta.url))
   const { devicesPage } = await import(new URL(`../../web/src/i18n/${language}/devicesPage.ts`, import.meta.url))
-  const remove = devicesPage.remove
+  const { deviceRemoval } = await import(new URL(`../../web/src/i18n/${language}/deviceRemoval.ts`, import.meta.url))
+  const remove = { ...devicesPage.remove, ...deviceRemoval }
   // The web's word for this browser is 「この端末」 on Android (xweg, the owner's answer); the rest of the sentence is the web's.
   const thisDevice = text => language === 'ja' ? text.replaceAll('このブラウザ', 'この端末') : text.replaceAll('this browser', 'this device')
   // What the owner agreed in the pictures of the removal (t945, lhja) and of the node's speed row (xweg) and the web does not say: Japanese as drawn. The English is a plain rendering of the
@@ -123,18 +124,9 @@ for (const language of ['en', 'ja']) {
     'members.org': members.org,
     'members.heading': members.members,
     'members.none': members.noMembers,
-    'members.hosted': members.hosted,
-    'members.device': members.device('{label}', '{kind}', '{added}'),
-    'members.keyKinds.ed25519': members.keyKinds.ed25519,
-    'members.keyKinds.p256': members.keyKinds.p256,
-    'members.department': members.department('{id}'),
-    'members.askAbout': members.askAbout('{topics}'),
-    'members.noTopics': members.noTopics,
-    'members.answeredBy': members.answeredBy('{names}'),
-    'members.ownerAnswers': members.ownerAnswers,
     // The claim link and the waiting claims (agency#5552): the web's words.
-    ...Object.fromEntries(['code', 'reject', 'failed', 'unread', 'onMac'].map(key => [`members.claims.${key}`, members.claims[key]])),
-    ...Object.fromEntries(['make', 'email', 'copy', 'failed', 'emailInvalid', 'localOnly'].map(key => [`members.link.${key}`, members.link[key]])),
+    ...Object.fromEntries(['reject', 'unread', 'onMac'].map(key => [`members.claims.${key}`, members.claims[key]])),
+    'members.link.localOnly': members.link.localOnly,
     'rows.history': words.rows.history,
     'history.signedBy': history.signedBy('{key}'),
     'history.noChanges': history.noChanges,
@@ -159,16 +151,15 @@ for (const language of ['en', 'ja']) {
     'plugins.switchFailed.unreachable': plugins.switchFailed.unreachable,
     'plugins.switchFailed.couldNotAnswer': plugins.switchFailed.couldNotAnswer,
     'plugins.attachHint': plugins.attachHint,
-    'notices.title': notices.destinations.title,
-    'notices.none': notices.destinations.none,
-    'notices.kinds.browser': notices.destinations.kinds.browser,
-    'notices.kinds.app': notices.destinations.kinds.app,
-    'notices.registered': notices.destinations.registered('{when}'),
+    'notices.title': destinations.title,
+    'notices.none': destinations.none,
+    'notices.kinds.browser': destinations.kinds.browser,
+    'notices.kinds.app': destinations.kinds.app,
+    'notices.registered': destinations.registered('{when}'),
     // The node's refusals of an address, in the web's words.
     'members.link.emailIsOwner': app.writeRefusal.claimEmailIsOwner,
     'members.link.emailIsGuest': app.writeRefusal.claimEmailIsGuest,
     'members.held': members.held,
-    'members.heldAt': members.heldAt('{what}', '{when}'),
     // The list of the browsers and apps and their removal (agency#3635 row 10, the owner's answers to t945, lhja and xweg): the web's words, with 「この端末」 (xweg) where the web says this browser.
     // Counts are said exactly or as a floor ("以上"), which the web's sentence chooses by a flag: each is made both ways.
     'devices.addedOn': devicesPage.addedOn('{when}'),

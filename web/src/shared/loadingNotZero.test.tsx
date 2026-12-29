@@ -31,7 +31,7 @@ describe('a screen before the node has answered', () => {
     expect(document.title).toBe('Agency')
     await release()
     await waitFor(() => expect(waiting(main)).toMatch(/Inbox\d+/))
-    expect(main.querySelector('.skeleton-count')).toBeNull()
+    await waitFor(() => expect(main.querySelector('.skeleton-count')).toBeNull())
     expect(document.title).toMatch(/^\(\d+\) /)
   })
 

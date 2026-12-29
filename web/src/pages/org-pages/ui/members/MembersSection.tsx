@@ -2,29 +2,37 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import { useApi } from '@/api/context'
 import { failureText } from '@/api/failure'
+import { orgChartQuery } from '@/api/lazyQueries/chart'
 import { membersQuery, waitingClaimsQuery } from '@/api/lazyQueries/members'
 import { meQuery } from '@/api/queries'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { StateMark } from '@/icons/StateMark'
 import { completeOf, errorOf } from '@/reading/reading'
 import { isNotTheOwner } from '@/reading/useOwnerAccess'
 import { useRead } from '@/reading/useRead'
+import { useReadParts } from '@/reading/useReadParts'
 import { OrgFilter } from '@/shared/OrgFilter'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { useOrgScope } from '@/shared/useOrgScope'
+import { AlertMark } from '@/shared/ui/alert-mark'
 import { Button } from '@/shared/ui/button'
 import { Choice } from '@/shared/ui/choice'
-import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { useTeams } from '@/teams/useTeams'
+import { Filters } from '../find/Filters'
 import { Find } from '../find/Find'
 import { AgentsList } from './AgentsList'
-import { HeldChanges } from './HeldChanges'
+import { statesIn, type AgentFilter, type AgentState } from './agentStates'
+import { lazyPage } from '@/shared/lib/lazyPage'
 import type { KeepOrg } from './PartyRow'
 import { PeopleList } from './PeopleList'
-import { StandingIcon, STANDINGS, type StandingFilter } from './standing'
+import { StandingIcon, standingsIn, type Standing, type StandingFilter } from './standing'
 import type { MembersAccess } from './useMembersAccess'
 import './members.css'
 import '@/i18n/areas/members'
 import '@/i18n/areas/settingsScreen'
+
+const HeldChanges = lazyPage(() => import('./HeldChanges').then(({ HeldChanges }) => ({ default: HeldChanges })), () => <Loading quiet><Skeleton kind="short" /></Loading>)
 
 interface SectionProps {
   /** What the owner's read of the org's members has shown so far: the page reads it, for its row in the menu and for this. */
@@ -39,6 +47,8 @@ interface Looked {
   kind: Kind
   words: string
   filter: StandingFilter
+  /** The one for the agents. */
+  state: AgentFilter
 }
 
 /** The orgs with an invitation open in a row, one entry for each: they stay on the page while the filter leaves them out, since the link in such a row is shown only once. */
@@ -59,18 +69,26 @@ export function MembersSection({ access, org }: SectionProps) {
   const api = useApi()
   const me = completeOf(useRead(meQuery(api)))
   const scope = useOrgScope(me, 'members', access.status === 'available' ? access.orgs : [], org)
-  const [looked, setLooked] = useState<Looked>({ kind: 'people', words: '', filter: 'all' })
+  const [asked, setAsked] = useState<Looked>({ kind: 'people', words: '', filter: 'all', state: 'all' })
+  const standings = standingsIn(useReadParts(scope.shown.map((id) => membersQuery(api, id))).flatMap(({ reading }) => completeOf(reading) ?? [] /* stand-in-ok(optional): an org that is not read has no one to filter yet */))
+  // The charts are asked for once the agents are looked at.
+  const charts = useReadParts((asked.kind === 'agents' ? scope.shown : []).map((id) => orgChartQuery(api, id)))
+  const states = statesIn(charts.flatMap(({ reading }) => completeOf(reading) ?? [] /* stand-in-ok(optional): an org whose chart is not read has no agent to filter yet */), useTeams().teams)
+  // A filter that nobody fits any more is not offered, and everyone is listed until somebody fits it again.
+  const looked: Looked = { ...asked, filter: standings.some((one) => one === asked.filter) ? asked.filter : 'all', state: states.some((one) => one === asked.state) ? asked.state : 'all' }
   const { kept, keep } = useKeptOrgs()
   if (access.status === 'loading') return <Loading><Skeleton kind="short" /></Loading>
   if (access.status === 'unknown') return <p className="empty" role="alert">{failureText(t, access.error)}</p>
   if (access.status === 'none') return <p className="empty">{text.unavailable}</p>
   const drawn = scope.options.filter(({ id }) => scope.shown.includes(id) || kept.includes(id))
   return (
-    <>
+    <div className="org-list">
       <OrgFilter orgs={scope.options} chosen={scope.pressed} label={text.org} onChoose={scope.choose} />
-      <Choice<Kind> label={text.kind} options={[{ value: 'people', word: text.members }, { value: 'agents', word: text.agents }]} value={looked.kind} onChange={(kind) => setLooked({ ...looked, kind })} />
-      <Find through={text.through} words={looked.words} onWords={(words) => setLooked({ ...looked, words })}>
-        {looked.kind === 'people' ? <StandingFilters filter={looked.filter} onFilter={(filter) => setLooked({ ...looked, filter })} /> : null}
+      <div className="mb-kinds">
+        <Choice<Kind> label={text.kind} options={[{ value: 'people', word: text.members }, { value: 'agents', word: text.agents }]} value={looked.kind} onChange={(kind) => setAsked({ ...asked, kind })} />
+      </div>
+      <Find through={text.through} words={looked.words} onWords={(words) => setAsked({ ...asked, words })}>
+        {looked.kind === 'people' ? <StandingFilters offered={standings} filter={looked.filter} onFilter={(filter) => setAsked({ ...asked, filter })} /> : states.length === 0 ? null : <StateFilters offered={states} filter={looked.state} onFilter={(state) => setAsked({ ...asked, state })} />}
       </Find>
       {drawn.map(({ id }) => (
         <section key={id} hidden={!scope.shown.includes(id)} aria-label={scope.shown.length > 1 ? scope.labelOf(id) : undefined}>
@@ -82,36 +100,40 @@ export function MembersSection({ access, org }: SectionProps) {
           ) : null}
           {/* The people stay behind the agents: a link just made in a row is not lost. */}
           <div hidden={looked.kind !== 'people'}>
-            <PeopleOf org={id} looked={looked} onKeep={keep} />
+            <PeopleOf org={id} orgLabel={scope.labelOf(id)} looked={looked} onKeep={keep} />
           </div>
-          {looked.kind === 'agents' && scope.shown.includes(id) ? <AgentsList org={id} words={looked.words} /> : null}
+          {looked.kind === 'agents' && scope.shown.includes(id) ? <AgentsList org={id} words={looked.words} filter={looked.state} /> : null}
         </section>
       ))}
-    </>
+    </div>
   )
 }
 
-const FILTERS: readonly StandingFilter[] = ['all', ...STANDINGS]
+interface FiltersProps<One extends string> {
+  /** Those that somebody fits. */
+  offered: readonly One[]
+  filter: One | 'all'
+  onFilter: (filter: One | 'all') => void
+}
 
-function StandingFilters({ filter, onFilter }: { filter: StandingFilter; onFilter: (filter: StandingFilter) => void }) {
+function StandingFilters({ offered, filter, onFilter }: FiltersProps<Standing>) {
   const text = useI18n().t.members
-  const choose = (pressed: readonly string[]) => {
-    const next = FILTERS.find((one) => one === pressed[0])
-    if (next !== undefined) onFilter(next)
-  }
-  return (
-    <ToggleGroup className="find-filters" aria-label={text.standing} variant="outline" size="sm" value={[filter]} onValueChange={choose}>
-      {FILTERS.map((one) => (
-        <ToggleGroupItem key={one} value={one}>
-          {one === 'all' ? null : <StandingIcon standing={one} />}
-          {one === 'all' ? text.all : text.standings[one]}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  )
+  const filters = offered.map((one) => ({ value: one, word: text.standings[one], icon: <StandingIcon standing={one} /> }))
+  return <Filters<StandingFilter> label={text.standing} filters={[{ value: 'all', word: text.all }, ...filters]} filter={filter} onFilter={onFilter} />
 }
 
-function PeopleOf({ org, looked, onKeep }: { org: string; looked: Looked; onKeep: KeepOrg }) {
+function StateFilters({ offered, filter, onFilter }: FiltersProps<AgentState>) {
+  const { members: text, icons } = useI18n().t
+  const mark = (state: AgentState) => (
+    <span className="mb-state" aria-hidden="true">
+      <StateMark kind={state} />
+    </span>
+  )
+  const filters = offered.map((one) => ({ value: one, word: icons.states[one], icon: mark(one) }))
+  return <Filters<AgentFilter> label={text.state} filters={[{ value: 'all', word: text.all }, ...filters]} filter={filter} onFilter={onFilter} />
+}
+
+function PeopleOf({ org, orgLabel, looked, onKeep }: { org: string; orgLabel: string; looked: Looked; onKeep: KeepOrg }) {
   const { t } = useI18n()
   const api = useApi()
   const members = useRead(membersQuery(api, org))
@@ -125,8 +147,11 @@ function PeopleOf({ org, looked, onKeep }: { org: string; looked: Looked; onKeep
   return (
     <>
       {isUnread ? (
-        <p className="empty" role="alert">
-          {t.members.claims.unread}{' '}
+        <p className="mb-unread" role="alert">
+          <span className="mb-wrong">
+            <AlertMark />
+            {t.members.claims.unread}
+          </span>
           <Button variant="outline" size="sm" onClick={() => void queries.invalidateQueries({ queryKey: ['claims'] })}>
             {t.settingsScreen.failed.retry}
           </Button>
@@ -134,7 +159,7 @@ function PeopleOf({ org, looked, onKeep }: { org: string; looked: Looked; onKeep
       ) : null}
       {/* A list that has not been read offers no new link, since a new link would end a claim someone may be waiting on. */}
       <PeopleList members={members.value} claims={waiting} words={looked.words} filter={looked.filter} onKeep={onKeep} />
-      <HeldChanges members={members.value} claims={waiting} />
+      {members.value.held?.length ? <HeldChanges members={members.value} orgLabel={orgLabel} claims={waiting} /> : null}
     </>
   )
 }

@@ -79,6 +79,15 @@ describe('what the inbox waits for before it is drawn', () => {
     expect([...packages]).toContain('react')
   })
 
+  it('loads the request controls with the inbox and keeps the skeleton in the first stylesheet', () => {
+    const frame = firstLoad(join(SRC, 'main.tsx'))
+    expect(frame).toContain(join(SRC, 'pages/inbox/ui/frame.css'))
+    for (const item of ['pages/inbox/ui/request/item.css', 'pages/inbox/ui/desk.css']) {
+      expect(frame).not.toContain(join(SRC, item))
+      expect(files).toContain(item)
+    }
+  })
+
   it('does not hold the controls, nor what their two menus show', () => {
     const after = ['pages/inbox/ui/list/controls/InboxControls.ts', 'pages/inbox/ui/list/controls/SearchAndKinds.tsx', 'pages/inbox/ui/list/narrow/Narrow.tsx', 'pages/inbox/ui/list/narrow/FilterTree.tsx', 'pages/inbox/ui/list/narrow/SortChoice.tsx', 'pages/inbox/ui/list/narrow/pick.css', 'shared/ui/pick-tree.tsx', 'shared/ui/pick-tree.css', 'shared/ui/checkbox.tsx', 'shared/ui/radio-group.tsx']
     expect(files.filter((file) => after.includes(file))).toEqual([])
@@ -201,6 +210,17 @@ describe('what the talk window holds', () => {
     const loaded = [...firstLoad(join(SRC, 'widgets/talk-window/ui/TalkWindow.tsx'))].map((file) => relative(SRC, file))
     expect(loaded).toContain('shared/ui/hover-card.tsx')
     expect(loaded.filter((file) => /^(entities\/(presence|participant\/ui\/card)\/|shared\/ui\/hover-card-content)/.test(file))).toEqual([])
+  })
+})
+
+describe('what the settings wait for before they are drawn', () => {
+  it('is not the question before a device is removed, nor the words that only it says', () => {
+    const loaded = [...firstLoad(join(SRC, 'pages/settings/ui/SettingsPage.tsx'))].map((file) => relative(SRC, file))
+    const asked = ['pages/settings/ui/signers/RemoveConfirmation.tsx', 'pages/settings/ui/signers/QueuedDecisions.tsx', 'i18n/areas/deviceRemoval.ts', 'i18n/en/deviceRemoval.ts', 'i18n/ja/deviceRemoval.ts']
+    expect(loaded.filter((file) => asked.includes(file))).toEqual([])
+    // The walk reaches the row that the question is asked from, and the question brings its words.
+    expect(loaded).toEqual(expect.arrayContaining(['pages/settings/ui/signers/RemoveDevice.tsx', 'i18n/areas/devicesPage.ts']))
+    expect([...firstLoad(join(SRC, asked[0] ?? ''))].map((file) => relative(SRC, file))).toEqual(expect.arrayContaining(asked))
   })
 })
 

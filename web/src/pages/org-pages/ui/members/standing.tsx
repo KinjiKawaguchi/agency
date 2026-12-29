@@ -1,4 +1,4 @@
-import type { OrgMember } from '@/api/clientApi'
+import type { OrgMember, OrgMembers } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import type { IconName } from '@/icons/names'
@@ -18,6 +18,19 @@ export const standingOf = (member: OrgMember): Standing => (member.isHosted && m
 /** Whoever has no address yet has joined too. */
 export const isOf = (standing: Standing, filter: StandingFilter): boolean => filter === 'all' || standing === filter || (filter === 'joined' && standing === 'noAddress')
 
+/** The standings that someone has in one of these orgs, in the order they are always said in: a filter for one that nobody has would empty the list. */
+export function standingsIn(orgs: readonly OrgMembers[]): readonly Standing[] {
+  const had = new Set<Standing>(
+    orgs.flatMap(({ members, seats, externals }): Standing[] => [
+      ...(members.length === 0 ? [] : (['joined'] as const)),
+      ...members.map(standingOf),
+      ...(seats.length === 0 ? [] : (['notJoined'] as const)),
+      ...(externals.length === 0 ? [] : (['outside'] as const)),
+    ]),
+  )
+  return STANDINGS.filter((standing) => had.has(standing))
+}
+
 export const StandingIcon = ({ standing }: { standing: Standing }) => (
   <span className="mb-standing" data-standing={standing}>
     <Icon name={ICONS[standing]} />
@@ -27,7 +40,7 @@ export const StandingIcon = ({ standing }: { standing: Standing }) => (
 export function StandingBadge({ standing }: { standing: Standing }) {
   const { t } = useI18n()
   return (
-    <Badge variant="outline">
+    <Badge variant="outline" className={standing === 'noAddress' ? 'mb-to-do' : undefined}>
       <StandingIcon standing={standing} />
       {t.members.standings[standing]}
     </Badge>

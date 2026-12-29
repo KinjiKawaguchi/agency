@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { en } from './en'
+import { ja } from './ja'
 
 // The words of an area that a page brings with it (see registry.ts) are loaded by the files that read them, so a file that reads one has to import it:
 // a file that does not would show the area when another page has loaded it, and fail when it has not.
@@ -36,6 +37,13 @@ const takesWhole = (text: string): boolean => new RegExp(String.raw`import\s+\{[
 const reads = (text: string, area: string): boolean => new RegExp(`\\b(?:t|text|words|messages)\\.${area}\\b`).test(text)
 
 describe('the words that load with the code that reads them', () => {
+  it('keeps Android destination labels out of the browser’s notification catalog', () => {
+    for (const words of [en, ja]) {
+      expect(words.notices).not.toHaveProperty('destinations')
+      expect(words.settingsNotices.destinations).toBeTruthy()
+    }
+  })
+
   it('are imported by every file that reads them', () => {
     const missing = sources(SRC).flatMap((file) => {
       const text = readFileSync(file, 'utf8')
