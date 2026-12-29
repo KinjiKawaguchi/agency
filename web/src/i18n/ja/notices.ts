@@ -1,4 +1,5 @@
 // The notices the app gives of what is new (requests, participants, blocked work, devices, decisions), and where they are sent.
+import type { destinations as english } from '../en/notices'
 import type { Messages } from '../en'
 
 export const notices: Messages['notices'] = {
@@ -33,27 +34,29 @@ export const notices: Messages['notices'] = {
   requestsUnread: 'あなたの返事を待っているリクエストは、まだ読めません。',
   newRepliesUnread: '新しい返信の数は、まだ読めません。',
   newRepliesJoin: '、',
-  destinations: {
-    title: '通知の送信先',
-    lead: 'このノードが通知を送るブラウザとアプリの一覧です。ブラウザやアプリの登録を解除すると、そこへの通知は自動で止まります。どのブラウザやアプリにも紐づかない通知の登録は、ここで止めるか、そのブラウザやアプリで通知をオフにするまで残ります。',
-    thisBrowser: 'このブラウザ',
-    turnOffHere: 'このブラウザの通知をオフにする',
-    loading: 'ノードに問い合わせています…',
-    failed: (reason) => `通知の送信先を読めませんでした: ${reason}`,
-    none: 'このノードは、どこにも通知を送っていません。',
-    kinds: { browser: 'ブラウザ', app: 'iPhone / Mac のアプリ' },
-    registered: (when) => `${when}に登録`,
-    tiedTo: (label) => `${label} に紐づいています。`,
-    tiedToNone: 'どのブラウザやアプリにも紐づいていません。止めるまで残ります。',
-    tiedToGone: (id) => `すでに登録を解除されたブラウザやアプリ(${id})に紐づいています。`,
-    stopFor: (label) => `${label}への通知を止める`,
-    stop: '通知を止める',
-    confirmTitle: (label) => `${label}への通知を止めますか?`,
-    confirmBody: (label, when) => `${label}(${when}に通知を登録)は、このノードからの通知を受け取らなくなります。そのブラウザやアプリで通知がオンのまま Agency をまた開くと、通知はまた自動で登録されます。止め続けるには、そちらで通知をオフにするか、この画面でそのブラウザやアプリの署名の登録を解除してください。`,
-    confirm: '通知を止める',
-    cancel: 'キャンセル',
-    stopping: '止めています…',
-    stopped: (label) => `${label}への通知を止めました。`,
-    stopFailed: '通知を止められませんでした。',
-  },
+}
+
+// Android reads these labels from the source. The web renders its own settingsNotices.
+export const destinations: typeof english = {
+  title: '通知の送信先',
+  lead: 'このノードが通知を送るブラウザとアプリの一覧です。ブラウザやアプリの登録を解除すると、そこへの通知は自動で止まります。どのブラウザやアプリにも紐づかない通知の登録は、ここで止めるか、そのブラウザやアプリで通知をオフにするまで残ります。',
+  thisBrowser: 'このブラウザ',
+  turnOffHere: 'このブラウザの通知をオフにする',
+  loading: 'ノードに問い合わせています…',
+  failed: (reason) => `通知の送信先を読めませんでした: ${reason}`,
+  none: 'このノードは、どこにも通知を送っていません。',
+  kinds: { browser: 'ブラウザ', app: 'iPhone / Mac のアプリ' },
+  registered: (when) => `${when}に登録`,
+  tiedTo: (label) => `${label} に紐づいています。`,
+  tiedToNone: 'どのブラウザやアプリにも紐づいていません。止めるまで残ります。',
+  tiedToGone: (id) => `すでに登録を解除されたブラウザやアプリ(${id})に紐づいています。`,
+  stopFor: (label) => `${label}への通知を止める`,
+  stop: '通知を止める',
+  confirmTitle: (label) => `${label}への通知を止めますか?`,
+  confirmBody: (label, when) => `${label}(${when}に通知を登録)は、このノードからの通知を受け取らなくなります。そのブラウザやアプリで通知がオンのまま Agency をまた開くと、通知はまた自動で登録されます。止め続けるには、そちらで通知をオフにするか、この画面でそのブラウザやアプリの署名の登録を解除してください。`,
+  confirm: '通知を止める',
+  cancel: 'キャンセル',
+  stopping: '止めています…',
+  stopped: (label) => `${label}への通知を止めました。`,
+  stopFailed: '通知を止められませんでした。',
 }
