@@ -20,12 +20,12 @@
   [data-whole='list'] .unit-tree { max-height: calc(100dvh - 192px); }
   [data-whole='list']:has(.shell-top) .unit-tree { max-height: calc(100dvh - 226px); }
   /* The page keeps a line that can be read. */
-  [data-whole='page'] .units-split[data-open] > .units-detail { border-left: 0; }
+  [data-whole='page'] .units-split[data-open] > .units-main { border-left: 0; }
   [data-whole='page'] :is(.unit-body, .units-detail > .person-page) { max-width: 1080px; }
   /* Out of sight and out of reach, with its size: the list and the tree keep their places, which a part that is not laid out loses. */
   [data-whole='page'] #units-list { position: absolute; inset: 0 auto 0 0; visibility: hidden; }
-  [data-whole='list'][data-whole] .units-split > .units-detail { display: none; }
+  [data-whole='list'][data-whole] .units-split > .units-main { display: none; }
 }
 
 [data-whole-moves] #units-list { view-transition-name: units-list; }
-[data-whole-moves] .units-detail { view-transition-name: units-detail; }
+[data-whole-moves] .units-main { view-transition-name: units-detail; }

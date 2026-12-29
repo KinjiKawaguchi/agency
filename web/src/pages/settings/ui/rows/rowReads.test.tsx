@@ -53,9 +53,9 @@ describe('the browsers row', () => {
   it('opens with the failure and a way to read again, then shows the browsers once the list is read', async () => {
     let isDown = true
     show(createTestNode(), (request) => (isDevices(request) && isDown ? failure(503) : undefined), <Detail context={context} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not be read.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The node could not answer just now. Try again in a moment.')
     isDown = false
-    await userEvent.click(screen.getByRole('button', { name: 'Read again' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Load again' }))
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 })
@@ -90,13 +90,13 @@ describe('the home node row', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     hung.unmount()
     show(createTestNode(), (request) => (isMe(request) ? failure(503) : undefined), <Detail context={context} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not be read.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The node could not answer just now. Try again in a moment.')
   })
 
   it('reads again what failed, and shows the node’s facts once it answers', async () => {
     let isDown = true
     show(createTestNode(), (request) => (isMe(request) && isDown ? failure(503) : undefined), <Detail context={context} />)
-    const readAgain = await screen.findByRole('button', { name: 'Read again' })
+    const readAgain = await screen.findByRole('button', { name: 'Load again' })
     isDown = false
     await userEvent.click(readAgain)
     expect(await screen.findByText('In use')).toBeInTheDocument()

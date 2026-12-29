@@ -6,7 +6,7 @@ extension Ja {
     public enum Pairing {
         public static let waitingHeading = "このアプリの登録を待っています"
         public static let codeCaption = "照合コード"
-        public static let compare = "どちらの画面のコードも同じか確かめてください。1 文字でも違えば承認しないでください。違うコードを承認すると、知らないブラウザやアプリを登録してしまいます。"
+        public static let compare = "1文字でも違うときは、承認しないでください。知らないブラウザやアプリが登録されてしまいます。"
         public static let autoUpdate = "承認されると、この画面は自動で切り替わります。"
         public static let checkNow = "今すぐ調べる"
         /// Said once, in the inbox, when the app that was waiting has been added.
@@ -14,8 +14,8 @@ extension Ja {
 
         /// Approve it from a device the person already has, named by its label.
         public static func fromDevices(_ labels: [String]) -> String {
-            let places = labels.count == 1 ? labels[0] : labels.joined(separator: "、") + " のどれか"
-            return "\(places)で Agency を開き、「設定」の「署名に使うブラウザとアプリ」で、このコードのリクエストを承認してください。"
+            let places = labels.joined(separator: "」か「")
+            return "「\(places)」で設定の「署名に使うブラウザとアプリ」を開き、次のコードと同じなら承認します。"
         }
 
         /// The account has no device yet: the node's machine approves the first one.

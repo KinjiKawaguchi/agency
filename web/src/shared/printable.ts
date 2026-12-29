@@ -20,6 +20,9 @@ export const printable = (text: string): string => text.replace(HIDDEN, markUnle
 // a line the way the rest of the set can: the same set, without U+0009, U+000A, and U+000D.
 const HIDDEN_IN_TEXT = hiddenSet(String.raw`\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u061C\u180E\u200B\u200E\u200F\u2028-\u202E\u2060-\u206F\uFEFF\uFFF9-\uFFFB\u{E0001}\u{E0020}-\u{E007F}`)
 
+/* Keep the printable sequences intact, including emoji flags, line feeds and tabs. */
+export const withoutHidden = (text: string): string => text.replace(HIDDEN_IN_TEXT, '$1').replace(/[\r\p{Cs}]/gu, '')
+
 /** A text with each hidden character as `?`, its line breaks and tabs kept. */
 export const printableText = (text: string): string => text.replace(HIDDEN_IN_TEXT, markUnlessKept)
 

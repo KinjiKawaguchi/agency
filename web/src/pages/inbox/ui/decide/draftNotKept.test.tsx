@@ -32,14 +32,15 @@ describe.each([
 ])('a draft that cannot be kept, in $name', ({ path, field, send }) => {
   const open = () => renderApp({ path, node: createTestNode({ conversations: true }), enrolled: true })
 
-  it('says so under the field while it holds text and the last write failed, and not while it is empty', async () => {
+  it('says so by the field while it holds text and the last write failed, and not while it is empty', async () => {
     const storage = storageThatFails()
     open()
     const box = await field()
     expect(screen.queryByText(NOT_KEPT_EN)).not.toBeInTheDocument()
     fireEvent.change(box, { target: { value: 'Start next week.' } })
     const line = await screen.findByText(NOT_KEPT_EN)
-    expect(line).toHaveAttribute('role', 'status')
+    if (path === PROPOSAL_OPEN) expect(line).toHaveAttribute('role', 'status')
+    else expect(line.closest('[role="status"]')).toHaveTextContent('Closing this tab will lose your draft')
     fireEvent.change(box, { target: { value: '' } })
     await waitFor(() => expect(screen.queryByText(NOT_KEPT_EN)).not.toBeInTheDocument())
     storage.restore()
@@ -73,7 +74,9 @@ describe.each([
     renderApp({ path, node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
     const box = path === PROPOSAL_OPEN ? (await openComments()).getByRole('textbox', { name: 'コメント' }) : await screen.findByRole('textbox', { name: /へのメッセージ$/ })
     fireEvent.change(box, { target: { value: 'はい' } })
-    expect(await screen.findByText(NOT_KEPT_JA)).toHaveAttribute('role', 'status')
+    const line = await screen.findByText(NOT_KEPT_JA)
+    if (path === PROPOSAL_OPEN) expect(line).toHaveAttribute('role', 'status')
+    else expect(line.closest('[role="status"]')).toHaveTextContent('タブを閉じると下書きが消えます')
     storage.restore()
   })
 })

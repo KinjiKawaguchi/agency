@@ -55,7 +55,7 @@ const supportsGroups = ({ capabilities }: About): boolean => capabilities.includ
 async function requestGroups(client: QueryClient, api: ApiClient): Promise<boolean> {
   const viewer = client.getQueryData(meQuery(api).queryKey)
   if (viewer === undefined) return false
-  if (viewer.guest !== undefined) return 'supportsRequestGroups' in viewer && viewer.supportsRequestGroups === true
+  if (viewer.guest !== undefined) return viewer.supportsRequestGroups === true
   return supportsGroups(await client.fetchQuery(aboutQuery(api)))
 }
 

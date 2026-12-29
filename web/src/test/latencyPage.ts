@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { createMockNode } from '../mock/node'
 import { renderApp } from './render'
@@ -24,4 +25,8 @@ export const READS = 'Answers of the home node'
 
 /** A group's line: a button that opens what is behind it. */
 export const line = (scope: ReturnType<typeof within>, name: string): HTMLElement => scope.getByRole('button', { name: new RegExp(`^${name}`) })
-export const linesIn = (scope: ReturnType<typeof within>): string[] => scope.getAllByRole('button', { expanded: false }).flatMap((one: HTMLElement) => one.querySelector('.latency-name > span')?.textContent ?? [])
+/** Opens a group's line; the first of the page is open already. */
+export async function openLine(scope: ReturnType<typeof within>, name: string): Promise<void> {
+  if (line(scope, name).getAttribute('aria-expanded') !== 'true') await userEvent.click(line(scope, name))
+}
+export const linesIn = (scope: ReturnType<typeof within>): string[] => scope.getAllByRole('button').flatMap((one: HTMLElement) => one.querySelector('.latency-name > span')?.textContent ?? [])

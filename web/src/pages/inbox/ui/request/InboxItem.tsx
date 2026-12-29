@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import '@/i18n/areas/openRequest'
 import { lazy, Suspense, type Ref } from 'react'
 import type { Me } from '@/api/clientApi'
@@ -111,7 +112,7 @@ export function InboxItem({ me, item, draft, signing, conditions, onConditionsCh
   const links = hasPage ? pageLinks : undefined
   const author = item.drafter?.label ?? printable(request.from)
   const canComment = canDecide(item) && actionsOf(item, draft).hasComment
-  const text = t.desk.inbox
+  const text = t.inboxPage
   const commentOn = (words: string): void => {
     onChange({ text: withQuote(t.openRequest.quoted(words), draft.text) })
     open.startComment()

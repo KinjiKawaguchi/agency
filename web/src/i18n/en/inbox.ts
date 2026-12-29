@@ -1,16 +1,8 @@
 // The inbox: the one list of what waits for the viewer, and the request that is open. Its words are the owner's table (docs/glossary.md, "Requests and decisions").
-// The Apple apps' strings follow this file and `ja/inbox.ts`.
-export const inbox = {
-  title: 'Inbox',
-  search: 'Search requests',
-  /** What the search field itself says it looks in. */
-  searchHint: 'Requests, names, teams',
-  filter: 'Filter',
-  kindsLabel: 'Kind',
-  /** What the list is sorted into. Every request (a proposal, a question, a pending decision, a kind this client does not know) is "Needs a reply". */
-  kinds: { all: 'All', request: 'Needs a reply', sign: 'Needs a signature' },
-  /** The same two kinds as the buttons over the list name them, short. */
-  chips: { request: 'Reply', sign: 'Sign' },
+// Native readers and the open inbox use the same catalog, including the labels shared with other screens in desk.ts.
+import { desk } from './desk.ts'
+
+const inboxDetails = {
   others: 'Waiting for another member’s reply',
   filters: {
     places: 'Organizations and teams (any number)',
@@ -40,23 +32,6 @@ export const inbox = {
     // Said when some team could not be read, so that the whole is not known.
     matching: (shown: number) => (shown === 1 ? '1 request matches.' : `${shown} requests match.`),
   },
-  card: {
-    from: (name: string) => `From ${name}`,
-    waiting: (count: number) => (count === 1 ? '1 participant is waiting' : `${count} participants are waiting`),
-    posts: (count: number) => (count === 1 ? '1 post' : `${count} posts`),
-    newReplies: (count: number) => (count === 1 ? '1 new reply' : `${count} new replies`),
-    hit: (who: string) => `${who}: `,
-    hitFirst: 'First explanation: ',
-    hitDocument: 'Document: ',
-    hitOption: 'Option: ',
-    signOnRoot: 'Signed on the root key’s node',
-    waits: (count: number) => (count === 1 ? '1 participant waits' : `${count} participants wait`),
-    waitsStop: (count: number) => (count === 1 ? 'The work of 1 participant is stopped until you decide' : `The work of ${count} participants is stopped until you decide`),
-    waitsFor: (who: string) => `Waiting for ${who}`,
-    standIn: (label: string) => `Answer for ${label}`,
-    othersLine: (who: string) => `Waiting for ${who}’s reply. You can read it, but not answer it.`,
-    othersLineUnnamed: 'Waiting for another member’s reply. You can read it, but not answer it.',
-  },
   /**
    * The mark of a request raised with an agent key (`Request.via`, as the team's node says): the same in the list and on the open request, a key and the words, never the key or a
    * colour alone. A value the screen does not know is marked as `agent-key`; a request with no `via` has no mark. The title is the mark's hover word, and the open request also shows it as a line.
@@ -67,8 +42,6 @@ export const inbox = {
     agentKeyTitle: 'Raised by an agent with its own key, from another machine than the node.',
     revokedAgentKeyTitle: 'Raised with an agent key that has been revoked since. The request is still open.',
   },
-  /** What a screen reader is told while the teams are read. */
-  loading: 'Reading the requests.',
   empty: { title: 'No requests', text: 'New ones from your teams appear here.', line: 'No request needs your reply.' },
   noMatch: { title: 'No request matches', text: 'Change the words or the filters, or remove them.', clear: 'Remove all conditions' },
   failed: {
@@ -94,59 +67,6 @@ export const inbox = {
     signHere: 'To sign them together, run this on the root key’s node:',
     copy: 'Copy',
     copied: 'Copied.',
-  },
-  box: {
-    options: 'Options',
-    recommended: 'The author’s recommendation',
-    replyLabel: 'Reply (you may write without choosing)',
-    commentLabel: (from: string) => `Comment (optional). A question goes here too. Sent without a decision, it reaches ${from} and waits for a reply. Written with a decision, it is a note.`,
-    decide: 'Decide',
-    reply: 'Reply',
-    decideWith: (option: string) => `Decide with “${option}”`,
-    replyWith: (option: string) => `Reply with “${option}”`,
-    comment: 'Send a comment',
-    needOption: 'To decide, choose an option.',
-    noteWithDecision: 'Comment (optional), sent with the decision',
-    /** Under what is written, while there is any: words reach the team's agents, so the team's node takes them only from a browser or app it lets write to its agents (agency#3526). */
-    wordsCustody: 'Words reach the team’s agents, so the team takes them only from a browser or app it lets write to its agents. A choice alone is taken from any of yours.',
-    overLimit: (most: string, over: string) => `A comment is at most ${most} characters. It is over by ${over}.`,
-    keys: (key: string) => `Choose an option with a number key, and send with ${key} + Enter.`,
-    /** A button's title: what it does, and the keys that do it from the box of words. */
-    withSendKey: (action: string, key: string) => `${action} (${key} Enter)`,
-  },
-  bar: {
-    label: 'Decide or comment',
-    decideOrComment: 'Decide or comment',
-    comment: 'Comment',
-    sheet: 'Decide',
-    close: 'Close',
-  },
-  thread: {
-    /** The place of a request's page a post is about, above its words. */
-    aboutPlace: (heading: string) => `About “${heading}”`,
-    label: 'The explanation and the replies, newest first',
-    you: 'You',
-    writing: 'Writing a reply…',
-    jumpToFirst: 'To the first explanation ↓',
-    showOlder: (count: number) => `Show ${count} older`,
-    foldOlder: 'Fold the older posts',
-    chose: (choice: string) => `chose “${choice}”`,
-    readDocument: (characters: string) => `Read the document (about ${characters} characters)`,
-  },
-  sidebar: {
-    hide: 'Hide the list',
-    show: 'Show the list',
-  },
-  confirm: {
-    label: 'Confirm sending',
-    title: 'Send this?',
-    commentOnly: 'Only a comment is sent.',
-    chose: (choice: string) => `You chose “${choice}”.`,
-    note: (text: string) => `Note: ${text}`,
-    hint: 'It is signed in this browser, then sent to the team’s node. It cannot be taken back once signed. This is asked every time you decide, until you choose below not to be asked again.',
-    skip: 'Do not ask again (you can turn it back on in the settings)',
-    send: 'Sign and send',
-    cancel: 'Cancel',
   },
   decided: {
     title: 'Handled',
@@ -178,44 +98,12 @@ export const inbox = {
     unreadable: (reason: string) => `This decision could not be loaded: ${reason}`,
     missing: 'This decision is not in the log any more: the node keeps the last 500.',
   },
-  /** The setting that says whether a confirmation comes before deciding, as the Android app says it (`android/tools/settings-words.mjs`). The web's own words are in `settingsLook.confirm`. */
-  settings: {
-    title: 'Confirm before deciding',
-    on: 'Ask',
-    off: 'Do not ask',
-    label: 'Ask for a confirmation before deciding',
-    onNote: 'Pressing Decide shows a confirmation.',
-    offNote: 'Pressing Decide signs and sends at once, except after you have read a changed explanation: then the confirmation is asked anyway.',
-    hint: 'It cannot be taken back once signed. Choosing “Do not ask again (you can turn it back on in the settings)” in the confirmation turns this off.',
-  },
-  explanation: {
-    background: 'Background',
-    about: 'What it is about',
-    whyNow: 'Why now',
-    ifNobodyDecides: 'If nobody decides',
-    terms: 'Words',
-    caution: (author: string) => `${author}’s caution`,
-    mock: (author: string) => `${author}’s mock`,
-    mockDrawing: 'Drawing the mock…',
-    mockNotDrawn: 'The mock could not be drawn here. What it shows:',
-    page: (author: string) => `${author}’s page`,
-    /** The band over a request's page: the page is the author's, and not a screen of the app. */
-    pageNotApp: 'Not the app’s screen',
-    pageDrawing: 'Drawing the page…',
-    pageNotDrawn: 'The page could not be drawn here. What it says:',
-    pageEnded: 'The page stopped answering and was closed. What it says:',
-    pageMoved: 'The page tried to move its frame and was closed. What it says:',
-    pageSlow: 'The page did not finish drawing in time and was closed. What it says:',
-    pageLoadAgain: 'Load it again',
-    pageLoadAgainIn: (seconds: number) => `You can load it again in ${seconds} s`,
-    source: 'Source',
-    recommended: 'The author’s pick',
-    effectBetter: 'The author sees this as better.',
-    effectWorse: 'The author sees this as worse.',
-    deltaTo: 'to',
-    done: '(done)',
-    todo: '(to do)',
-    changed: 'The explanation was rewritten. Read it again before you decide.',
-    changedRead: 'I have read it',
-  },
+}
+
+export const inbox = { ...desk.inbox, ...inboxDetails }
+
+declare module '../words' {
+  interface EnglishWords {
+    inboxPage: typeof inbox
+  }
 }

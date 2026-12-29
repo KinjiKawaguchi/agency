@@ -1,0 +1,124 @@
+{
+  "view": {
+    "org": "acme",
+    "team": "app",
+    "label": "App",
+    "generatedAt": "2026-12-01T12:00:00Z",
+    "people": [],
+    "requests": [
+      {
+        "id": "r-1",
+        "kind": "proposal",
+        "title": "Choose a date",
+        "createdAt": "2026-12-01T10:00:00Z",
+        "context": "",
+        "from": "lead",
+        "options": [
+          {
+            "key": "a",
+            "text": "Today",
+            "isRecommended": true
+          },
+          {
+            "key": "b",
+            "text": "Tomorrow",
+            "isRecommended": false
+          }
+        ],
+        "blocks": [],
+        "answerWith": {
+          "kind": "answer",
+          "target": "r-1"
+        }
+      },
+      {
+        "id": "r-2",
+        "kind": "proposal",
+        "title": "Choose a date",
+        "createdAt": "2026-12-01T10:00:00Z",
+        "context": "",
+        "from": "lead",
+        "options": [
+          {
+            "key": "a",
+            "text": "Today",
+            "isRecommended": true
+          },
+          {
+            "key": "b",
+            "text": "Tomorrow",
+            "isRecommended": false
+          }
+        ],
+        "blocks": [],
+        "answerWith": {
+          "kind": "answer",
+          "target": "r-2"
+        }
+      },
+      {
+        "id": "r-3",
+        "kind": "proposal",
+        "title": "Choose a date",
+        "createdAt": "2026-12-01T10:00:00Z",
+        "context": "",
+        "from": "lead",
+        "options": [
+          {
+            "key": "a",
+            "text": "Today",
+            "isRecommended": true
+          },
+          {
+            "key": "b",
+            "text": "Tomorrow",
+            "isRecommended": false
+          }
+        ],
+        "blocks": [],
+        "answerWith": {
+          "kind": "answer",
+          "target": "r-3"
+        },
+        "thread": [
+          {
+            "from": "owner",
+            "by": "member",
+            "at": "2026-12-01T10:30:00Z",
+            "text": "Which time?"
+          },
+          {
+            "from": "lead",
+            "at": "2026-12-01T11:00:00Z",
+            "text": "At noon."
+          }
+        ]
+      }
+    ],
+    "work": [],
+    "epics": []
+  },
+  "viewer": "owner",
+  "mine": [
+    "r-1"
+  ],
+  "changed": [
+    "r-1"
+  ],
+  "held": {
+    "r-2": {
+      "at": "2026-12-01T11:30:00Z",
+      "until": "2026-12-01T14:30:00Z"
+    }
+  },
+  "inTalk": {
+    "r-3": {
+      "repliedAt": "2026-12-01T11:00:00Z",
+      "isUnread": true
+    }
+  },
+  "source": {
+    "kind": "local"
+  },
+  "waitingOnViewer": []
+}

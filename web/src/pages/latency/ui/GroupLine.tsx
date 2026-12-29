@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useState, type ComponentProps, type ComponentType } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useState, type ComponentProps, type ComponentType } from 'react'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { Fold } from '@/shared/ui/fold'
@@ -6,15 +6,14 @@ import { askAgain } from '@/shared/lib/loading'
 import { groupName } from '../model/groupName'
 import type { KindGroup } from '../model/kinds'
 import { verdictOf, type Bound } from '../model/latency'
-import { hasHours, trendFor } from '../model/trend'
 import { lengthOf, useTimes } from './useTimes'
-import type { HourTrend as Trend } from './HourTrend'
+import type { GroupTrend as Trend } from './HourTrend'
 import { VerdictMark } from './VerdictMark'
 import '@/i18n/areas/latency'
 import '@/i18n/areas/metrics'
 
 /** Fetched when a group is first opened. One that cannot be fetched is left out: the numbers and the calls beside it are all there. */
-const HourTrend = lazy<ComponentType<ComponentProps<typeof Trend>>>(() => askAgain(() => import('./HourTrend')).then((one) => ({ default: one.HourTrend }), () => ({ default: () => null })))
+const GroupTrend = lazy<ComponentType<ComponentProps<typeof Trend>>>(() => askAgain(() => import('./HourTrend')).then((one) => ({ default: one.GroupTrend }), () => ({ default: () => null })))
 
 /** A 95% as a bar against its limit: what is past the limit is red. The number beside it says the same. */
 function Bar({ value, limitMs, isOver, most }: { value: number; limitMs: number | undefined; isOver: boolean; most: number }) {
@@ -40,16 +39,20 @@ interface GroupLineProps {
   most: number
   /** The hours the node gives; none for a period it gives only as a whole. */
   hours: readonly number[]
+  isOpen: boolean
+  onToggle: () => void
 }
 
 /** One group: its 95% against the limit, and, opened, its hours and each of its calls. */
-export function GroupLine({ group, limitMs, most, hours }: GroupLineProps) {
+export function GroupLine({ group, limitMs, most, hours, isOpen, onToggle }: GroupLineProps) {
   const { t, fmt } = useI18n()
   const text = t.latency
   const { time } = useTimes()
-  const [isOpen, setOpen] = useState(false)
   // What is inside is drawn once it was asked for, and stays, so that it can fold away.
-  const [wasOpened, setWasOpened] = useState(false)
+  const [wasOpened, setWasOpened] = useState(isOpen)
+  useEffect(() => {
+    if (isOpen) setWasOpened(true)
+  }, [isOpen])
   const name = groupName(t.metrics.groups.names, group.key)
   const said = (value: Bound | undefined): string => (value === undefined ? '' : time(value))
   const more = [
@@ -58,13 +61,9 @@ export function GroupLine({ group, limitMs, most, hours }: GroupLineProps) {
     [text.count, fmt.integer(group.count)],
     [text.errors, fmt.integer(group.errors)],
   ] as const
-  const toggle = (): void => {
-    setWasOpened(true)
-    setOpen(!isOpen)
-  }
   return (
     <li>
-      <button type="button" className="latency-row" aria-expanded={isOpen} onClick={toggle}>
+      <button type="button" className="latency-row" aria-expanded={isOpen} onClick={onToggle}>
         <span className="latency-name">
           <span>{name}</span> <VerdictMark verdict={group.mark?.verdict} calls={group.mark?.calls} />
         </span>{' '}
@@ -83,7 +82,7 @@ export function GroupLine({ group, limitMs, most, hours }: GroupLineProps) {
           <Icon name="back" />
         </span>
       </button>
-      <Fold isOpen={isOpen}>{wasOpened ? <Detail name={name} group={group} limitMs={limitMs} hours={hours} more={more} /> : null}</Fold>
+      <Fold isOpen={isOpen}>{isOpen || wasOpened ? <Detail name={name} group={group} limitMs={limitMs} hours={hours} more={more} /> : null}</Fold>
     </li>
   )
 }
@@ -92,7 +91,6 @@ function Detail({ name, group, limitMs, hours, more }: Pick<GroupLineProps, 'gro
   const { t, fmt } = useI18n()
   const text = t.latency
   const { time } = useTimes()
-  const { points, isExact } = trendFor(group.series, hours)
   return (
     <div className="latency-detail">
       <dl>
@@ -108,11 +106,11 @@ function Detail({ name, group, limitMs, hours, more }: Pick<GroupLineProps, 'gro
           <Icon name="clock" />
           {text.onlyShort}
         </p>
-      ) : hasHours(points) ? (
+      ) : (
         <Suspense fallback={<div className="latency-coming" />}>
-          <HourTrend key={hours.length} name={name} points={points} limitMs={limitMs} isExact={isExact} />
+          <GroupTrend key={hours.length} name={name} series={group.series} hours={hours} limitMs={limitMs} />
         </Suspense>
-      ) : null}
+      )}
       <ul className="latency-routes" aria-label={text.routes(name)}>
         {group.routes.map((route) => (
           <li key={route.key}>

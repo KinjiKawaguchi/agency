@@ -20,9 +20,9 @@ export const settingsNotices = {
   staleWhy: 'The home node’s key for sending notifications was changed, so it can no longer send to this browser. Resume them, and they come again.',
   resume: 'Resume notifications',
   late: 'The last notification did not arrive.',
-  lateWhy: (when: string, company: string) => `${company} did not take the one of ${when}. It is sent again by itself for a day. If this keeps happening, turn them off and on again.`,
+  lateWhy: (when: string, company: string) => `The notification service run by ${company} did not accept the notification from ${when}. It is sent again by itself for a day. If this keeps happening, turn them off and on again.`,
   /** Stands for the company where the browser's push service is not a known one. */
-  someCompany: 'The browser’s maker',
+  someCompany: 'the browser’s maker',
   notOn: 'Could not turn them on.',
   notOff: 'Could not turn them off.',
   notOffStill: 'They still come. Turn them off once more.',

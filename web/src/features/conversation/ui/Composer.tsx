@@ -1,64 +1,44 @@
-import { useCallback, useEffect, useState, type KeyboardEvent } from 'react'
+import '@/i18n/areas/chatState'
+import { useCallback, useEffect, useState } from 'react'
 import { SignInExpiredError } from '@/api/session'
 import { writeFailureText } from '@/api/writeFailure'
-import { CannotSignError, useSigningState } from '@/device/useDecide'
+import { CannotSignError } from '@/device/useDecide'
 import { MAX_MESSAGE_CHARACTERS, messageTextProblem } from '@/device/messageText'
-import { useSignMessage } from '@/device/useSignMessage'
-import { draftOf, withDraft, withoutDraft, DraftStorageNote, DraftStorageProvider, useStoredDrafts } from '@/entities/draft'
+import { draftOf, withDraft, withoutDraft, useStoredDrafts, type DraftStorage } from '@/entities/draft'
 import { useI18n } from '@/i18n'
 import { IconButton } from '@/icons/IconButton'
-import { isMessageIn, messageKey } from '@/outbox/entry'
+import { isMessageIn } from '@/outbox/entry'
 import { useOutbox } from '@/outbox/OutboxProvider'
+import { withoutHidden } from '@/shared/printable'
 import { isSendKey, sendKeyOf } from '@/shared/sendKey'
-import { useToast } from '@/shared/Toasts'
-import { Info } from '@/shared/ui/info'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { Textarea } from '@/shared/ui/textarea'
+import { useSpokenCursor } from '@/shared/voice'
 import { CannotSignNote } from './CannotSignNote'
+import { Microphone, useDictation, VoiceNotice } from './ComposerVoice'
+import { DockNotice, SignIn } from './DockNotice'
+import { CustodyNotice } from './states/CustodyNotice'
+import { useMessageSending } from './Sending'
 import { onWriteAgain } from '../model/writeAgain'
-import FieldMic from '@/entities/voice-field'
-import { stopListening, useSpokenCursor } from '@/shared/voice'
 import './dock.css'
 import '@/i18n/areas/talk'
 
 interface Props {
   org: string
   team: string
-  /** The agent's `talkWith`, as the node gave it. */
   talkWith: string
-  /** The agent's label, as the owner sees it. */
   label: string
 }
 
-/** From this many characters on, the box says how many it holds of the most a message may: below it, nothing (the last 400 of the 4,000). */
-const COUNT_FROM = 3_600
-
-/** What a draft of a conversation is filed under, which no request's draft is. */
-const draftKey = (org: string, team: string, talkWith: string): string => `talk:${org}:${team}:${talkWith}`
-
-/**
- * Where the owner writes to an agent. The words are kept as a draft on the device (a reload keeps them), trimmed and checked as the node and the harness check
- * them before anything is signed, and signed by this device when the owner sends: Cmd or Ctrl and Enter, or the button. A plain Enter is a line break, and an Enter
- * that confirms a Japanese conversion (a key event inside a composition) never sends. What is signed is kept in the outbox until the node has it; a message that is
- * discarded comes back to the field.
- */
-export function Composer({ org, team, talkWith, label }: Props) {
-  const { t, fmt } = useI18n()
-  const words = t.talk.composer
+function useDraft({ org, team, talkWith }: Props) {
+  const key = `talk:${org}:${team}:${talkWith}`
   const outbox = useOutbox()
-  const toast = useToast()
-  const sign = useSignMessage()
-  const signing = useSigningState(org)
-  const key = draftKey(org, team, talkWith)
-  const [drafts, setDrafts, draftStorage] = useStoredDrafts()
-  const [isSigning, setIsSigning] = useState(false)
+  const [drafts, setDrafts, storage] = useStoredDrafts()
   const text = draftOf(drafts, key).text
-  // What was spoken goes into the field where the cursor is, as plain text: the same draft the owner types into, checked as typed words are, and sent only by the owner.
-  // This composer is not remounted when the page shows another agent's conversation: listening stops with the conversation it was started in.
-  const voice = useSpokenCursor(text, key)
-  const [heard, setHeard] = useState('') // stand-in-ok(device): what this browser's recognizer still guesses at, nothing before it listens
-  const field = voice.ref
-  // Words that come back to the field, in front of what is there: a message the owner gives up before the node took it (what was signed, not a copy of it), and the words
-  // of a message the node holds as expired or refused, which the owner sends again as a new message.
+  const cursor = useSpokenCursor(text, key)
+  const field = cursor.ref
+  const change = (value: string) => setDrafts((now) => withDraft(now, key, { text: value }))
+  const clearSent = () => setDrafts((now) => draftOf(now, key).text === text ? withoutDraft(now, key) : now)
   const putBack = useCallback(
     (words: string) => {
       setDrafts((now) => {
@@ -85,107 +65,105 @@ export function Composer({ org, team, talkWith, label }: Props) {
     [org, team, talkWith, putBack],
   )
 
-  const trimmed = text.trim()
-  const problem = messageTextProblem(text)
-  const used = [...trimmed].length
-  const canSend = problem === null && !isSigning && signing === 'ready'
+  return { key, text, change, clearSent, storage, cursor }
+}
 
-  const send = async (): Promise<void> => {
-    if (!canSend) return
-    // What is still being listened to is dropped, not sent: the owner sends what is in the field.
-    stopListening()
-    setIsSigning(true)
-    try {
-      const signed = await sign({ org, team, to: talkWith, text: trimmed })
-      // Signed and kept: the words leave the field at once, and the outbox sends them, as many times as it takes.
-      outbox.enqueue({
-        kind: 'message',
-        id: signed.body.id,
-        org,
-        team,
-        itemKey: messageKey(org, team, signed.body.id),
-        itemTitle: words.messageTo(label),
-        text: signed.body.text,
-        draft: { text: signed.body.text, choice: null },
-        signed,
-        talkWith,
-        agentLabel: label,
-        createdAt: new Date().toISOString(),
-        attempts: 0,
-        phase: 'sending',
-      })
-      setDrafts((now) => withoutDraft(now, key))
-    } catch (failure) {
-      toast(failureOfSigning(t, failure), 'error')
-    } finally {
-      setIsSigning(false)
-      field.current?.focus()
-    }
+type Draft = ReturnType<typeof useDraft>
+
+function DraftNotice({ text, storage }: { text: string; storage: DraftStorage }) {
+  const { t } = useI18n()
+  if (text !== '' && !storage.isKept) return <DockNotice isTrouble role="status" what={t.chatState.draft} why={t.desk.draftNotKept} />
+  if (text === '' && storage.isUnreadable) return <DockNotice isTrouble role="status" what={t.chatState.unreadable} why={t.desk.draftUnreadable} />
+  return null
+}
+
+function SigningNotice({ org, retry }: { org: string; retry: () => void }) {
+  const { t } = useI18n()
+  const { signing, failed, isPaused, canSign } = useMessageSending()
+  if (isPaused || failed?.error instanceof SignInExpiredError) {
+    return <DockNotice what={t.chatState.signedOut} why={t.app.signInExpired.message} isTrouble><SignIn /></DockNotice>
   }
-
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-    if (isSendKey(event.nativeEvent)) {
-      event.preventDefault()
-      void send()
-    }
+  if (signing !== 'ready' || failed?.error instanceof CannotSignError) {
+    return <CannotSignNote signing={failed?.error instanceof CannotSignError ? failed.error.reason : signing} org={org} />
   }
-
+  if (!failed) return null
+  const why = writeFailureText(t, t.talk.composer.notSent, failed.error)
   return (
-    <form className="talk-composer" onSubmit={(event) => { event.preventDefault(); void send() }}>
-      <CannotSignNote signing={signing} org={org} />
-      {heard === '' ? null : (
-        <p className="talk-interim" aria-live="polite">
-          {heard}
-        </p>
-      )}
-      <div className="talk-composer-row">
-        <Textarea
-          ref={field}
-          className="talk-field"
-          aria-label={words.field(label)}
-          placeholder={words.placeholder(label)}
-          rows={1}
-          value={text}
-          onChange={(event) => {
-            voice.onTyped(event.target.selectionStart)
-            setDrafts((now) => withDraft(now, key, { text: event.target.value }))
-          }}
-          onSelect={voice.onSelect}
-          onKeyDown={onKeyDown}
-          aria-invalid={problem === 'tooLong' || problem === 'hidden'}
-          aria-describedby="talk-composer-note"
-        />
-        <FieldMic
-          place={key}
-          onWords={(spoken, language) => {
-            const placed = voice.put(spoken, language)
-            setDrafts((now) => withDraft(now, key, { text: placed }))
-          }}
-          onInterim={setHeard}
-        />
-        <IconButton icon="send" type="submit" className="talk-send" label={isSigning ? words.sending : words.sendWith(sendKeyOf())} disabled={!canSend} aria-busy={isSigning} />
-      </div>
-      <div className="talk-composer-note" id="talk-composer-note">
-        {used < COUNT_FROM ? null : <span className={`muted talk-count${problem === 'tooLong' ? ' is-over' : ''}`}>{words.count(fmt.integer(used), fmt.integer(MAX_MESSAGE_CHARACTERS))}</span>}
-        {problem === 'tooLong' ? <span className="talk-problem" role="alert">{words.tooLong(fmt.integer(MAX_MESSAGE_CHARACTERS))}</span> : null}
-        {problem === 'hidden' ? (
-          <span className="talk-problem" role="alert">
-            {words.hiddenLead}{' '}
-            <Info label={t.talk.more(words.hiddenLead)} isTrouble>
-              {words.hidden}
-            </Info>
-          </span>
-        ) : null}
-      </div>
-      <DraftStorageProvider value={draftStorage}>
-        <DraftStorageNote hasText={text !== ''} />
-      </DraftStorageProvider>
-    </form>
+    <DockNotice what={t.chatState.signature} why={why} isTrouble>
+      <PlainButton look="outline" disabled={!canSign} onClick={retry}>{t.chatState.sendAgain}</PlainButton>
+    </DockNotice>
   )
 }
 
-function failureOfSigning(t: ReturnType<typeof useI18n>['t'], failure: unknown): string {
-  if (failure instanceof SignInExpiredError) return t.app.signInExpired.message
-  if (failure instanceof CannotSignError) return failure.reason === 'unsupported' ? t.talk.composer.cannotUnsupported : t.talk.composer.cannotAdd
-  return writeFailureText(t, t.talk.composer.notSent, failure)
+function TextNotice({ draft }: { draft: Draft }) {
+  const { t, fmt } = useI18n()
+  const problem = messageTextProblem(draft.text)
+  const words = t.talk.composer
+  if (problem === 'tooLong') {
+    const over = [...draft.text.trim()].length - MAX_MESSAGE_CHARACTERS
+    return <DockNotice what={t.chatState.shorter(fmt.integer(over))} why={words.tooLong(fmt.integer(MAX_MESSAGE_CHARACTERS))} isTrouble />
+  }
+  if (problem !== 'hidden') return null
+  return (
+    <DockNotice what={t.chatState.hidden} why={words.hidden} isTrouble>
+      <PlainButton look="outline" onClick={() => draft.change(withoutHidden(draft.text))}>{t.chatState.remove}</PlainButton>
+    </DockNotice>
+  )
+}
+
+export function Composer(props: Props) {
+  const draft = useDraft(props)
+  const { note, teamLabel } = useMessageSending()
+  return (
+    <>
+      {note === undefined ? null : <CustodyNotice note={note} team={teamLabel} />}
+      {note === undefined || note.kind === 'generic' ? <Writing key={draft.key} draft={draft} {...props} /> : null}
+    </>
+  )
+}
+
+function Writing({ org, label, draft }: Props & { draft: Draft }) {
+  const { t, fmt } = useI18n()
+  const { text, cursor, change, clearSent, storage } = draft
+  const { canSign, isSigning, failed, send } = useMessageSending()
+  const dictation = useDictation(draft.key, (words, language) => change(cursor.put(words, language)))
+  const words = t.talk.composer
+  const remaining = MAX_MESSAGE_CHARACTERS - [...text.trim()].length
+  const problem = messageTextProblem(text)
+  const [editing, setEditing] = useState(false)
+  // Only preview a guess while the keyboard is away. Focusing restores the editable draft before typing.
+  const shown = editing ? text : cursor.preview(dictation.voice.interim, dictation.language)
+  const submit = async () => {
+    if (await send({ text, fromDraft: true })) clearSent()
+    cursor.ref.current?.focus()
+  }
+  const retry = () => failed?.attempt.fromDraft === false ? void send(failed.attempt) : void submit()
+  return (
+    <form className="talk-composer" onSubmit={(event) => { event.preventDefault(); void submit() }}>
+      <SigningNotice org={org} retry={retry} />
+      <VoiceNotice {...dictation} />
+      <DraftNotice text={text} storage={storage} />
+      <div id="talk-composer-note" className="talk-composer-note"><TextNotice draft={draft} /></div>
+      <div className="talk-composer-row">
+        <Textarea
+          ref={cursor.ref}
+          className="talk-field"
+          aria-label={words.field(label)}
+          placeholder={dictation.voice.state === 'listening' ? t.chatState.speak : words.field(label)}
+          rows={1}
+          value={shown}
+          onFocus={() => setEditing(true)}
+          onBlur={() => setEditing(false)}
+          onChange={(event) => { cursor.onTyped(event.target.selectionStart); change(event.target.value) }}
+          onSelect={cursor.onSelect}
+          onKeyDown={(event) => { if (isSendKey(event.nativeEvent)) { event.preventDefault(); void submit() } }}
+          aria-invalid={problem === 'tooLong' || problem === 'hidden'}
+          aria-describedby="talk-composer-note"
+        />
+        <Microphone {...dictation} />
+        <IconButton icon="send" type="submit" className="talk-send" label={isSigning ? words.sending : words.sendWith(sendKeyOf())} disabled={!canSign || problem !== null} aria-busy={isSigning} />
+      </div>
+      {remaining >= 0 && remaining <= 400 ? <span className="muted talk-count">{t.chatState.left(fmt.integer(remaining))}</span> : null}
+    </form>
+  )
 }

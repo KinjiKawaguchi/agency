@@ -5,7 +5,7 @@ export const ICON_NAMES = [
   'search', 'filter', 'sort', 'add', 'close', 'back', 'open', 'more', 'send', 'mic', 'chat', 'inbox', 'org', 'org-chart', 'settings',
   'edit', 'remove', 'refresh', 'copy', 'link', 'bell', 'check', 'lock', 'person', 'agent', 'clock', 'plug', 'key', 'key-revoked',
   'dock', 'float', 'minimize', 'up',
-  'display', 'devices', 'home', 'people', 'history', 'shield', 'info', 'leave', 'code', 'latency',
+  'display', 'devices', 'home', 'people', 'history', 'shield', 'info', 'leave', 'code', 'latency', 'quota', 'browser',
   'person-add', 'person-check', 'joined', 'mail', 'not-joined', 'outside',
   'reply', 'sign', 'stand-in', 'handled', 'newest',
   'head',

@@ -1,32 +1,47 @@
-/* The settings: a list of pages, and the one that is open. One screen at a time on a phone; side by side from 720px, unless the main menu lists the pages. */
-.settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+/*
+ * The settings: a list of pages, and the one that is open. One screen at a time on a phone; side by side from 720px, unless the main menu lists the pages. The screen has the
+ * whole room beside the main menu, and the list and the page each have edges of their own.
+ */
+main.page:has(> .settings) { max-width: none; padding: 0; }
+.settings { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .settings-list { min-width: 0; }
 .settings-list > header { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
 .settings-list h1 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--text-heading); line-height: var(--leading-heading); }
 .settings-list h1 > .icon { flex: none; width: 24px; height: 24px; }
-.settings > .open-page { max-width: 800px; }
+
+/* The parts of a page stand apart by one space, and its name by a little less. */
+.settings > .open-page { --apart: 32px; box-sizing: border-box; width: 100%; gap: var(--apart); }
+.settings > .open-page > header { margin: 0 0 -8px; }
+/* A part that is folded away takes its space with it. */
+.settings > .open-page > [inert] { margin-top: calc(-1 * var(--apart)); }
 
 .settings[data-screen='list'] > .open-page,
 .settings[data-screen='detail'] > .settings-list { display: none; }
 
-.settings-back { align-self: flex-start; margin: -8px 0 -4px -4px; }
+@media (max-width: 719px) {
+  main.page:has(> .settings) { padding: 0 var(--gutter) 88px; }
+  .settings-list { padding-top: 8px; }
+  .settings-list .page-row { min-height: 48px; font-size: var(--text-title); }
+  .settings > .open-page { --apart: 24px; }
+  .settings-back { align-self: flex-start; margin: 0 0 calc(-1 * var(--apart)) -4px; font-size: var(--text-title); }
+}
 
 @media (min-width: 720px) {
+  .settings > .open-page { max-width: 720px; padding: 24px clamp(24px, 4vw, 56px) 96px; }
+  .settings[data-in-menu] > .open-page { max-width: 800px; padding-inline: clamp(24px, 5vw, 72px); }
   /* The entry of the main menu says the name already, so it is only read aloud here. */
   .settings-list > header { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .settings:not([data-in-menu]) { grid-template-columns: 296px minmax(0, 1fr); gap: 32px; }
+  .settings:not([data-in-menu]) { grid-template-columns: 296px minmax(0, 1fr); }
   .settings:not([data-in-menu]) > .settings-list {
     position: sticky;
-    top: 16px;
-    /* What scrolls also cuts: room for the focus outline of what stands at the edge. */
-    margin-left: -4px;
-    padding: 4px 12px 4px 4px;
-    border-right: 1px solid var(--border);
-    height: calc(100dvh - 32px);
+    top: 0;
+    box-sizing: border-box;
+    height: 100dvh;
+    padding: 16px 12px;
     overflow-y: auto;
     overscroll-behavior: contain;
+    border-right: 1px solid var(--border);
   }
-  .settings[data-in-menu] { gap: 0; }
 }
 /* Under the picture of the confirmation: when it is asked although it is off. */
 .settings-except { display: block; margin-top: 10px; color: var(--ink-2); }

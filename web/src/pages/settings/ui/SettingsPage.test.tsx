@@ -225,9 +225,9 @@ describe('a page whose reading is not there yet, or failed', () => {
     const { client, release } = heldNode(node, ['/api/devices'])
     renderApp({ path: '/settings?item=browsers', node, client, enrolled: true })
     const article = await screen.findByRole('article')
-    expect(await within(article).findByRole('heading', { level: 3, name: 'Added devices' })).toBeInTheDocument()
+    await waitFor(() => expect(within(article).getByRole('heading', { level: 3, name: 'Added devices' })).toBeInTheDocument())
     expect(article.querySelector('.skeleton')).not.toBeNull()
-    expect(screen.queryByText('Could not be read.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     release()
     await waitFor(() => expect(article.querySelector('.skeleton')).toBeNull())
   })
@@ -243,12 +243,12 @@ describe('a page whose reading is not there yet, or failed', () => {
     })
     renderApp({ path: '/settings?item=browsers', node, client, enrolled: true })
     const alert = await screen.findByRole('alert', {}, { timeout: 4000 })
-    expect(alert).toHaveTextContent('Could not be read.')
+    expect(alert).toHaveTextContent('The node could not answer just now. Try again in a moment.')
     // The alert found first can be gone from the page by now (the page draws it again as its reads end), and a click on a button that is no longer on the page does nothing:
     // wait until no read is left, and click the alert that is there.
     await waitFor(() => expect(currentQueryClient().isFetching()).toBe(0))
     isFailing = false
-    await user.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Read again' }))
+    await user.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Load again' }))
     expect(await screen.findByLabelText('Pairing code of this device')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })

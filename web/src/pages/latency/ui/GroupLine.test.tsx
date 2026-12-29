@@ -1,12 +1,12 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { kind, line, open, openChanged, READS } from '@/test/latencyPage'
+import { kind, line, open, openChanged, openLine, READS } from '@/test/latencyPage'
 
 /** Opens a group's line and gives its hours. */
 async function hoursOf(name: string, options: Parameters<typeof open>[0] = { metrics: 'usual' }, of = READS) {
   open(options)
   const scope = await kind(of)
-  await userEvent.click(line(scope, name))
+  await openLine(scope, name)
   return scope.findByRole('slider', { name: `95% of each hour of ${name}` })
 }
 const said = (slider: HTMLElement): string => slider.getAttribute('aria-valuetext') ?? ''
@@ -15,9 +15,9 @@ describe('a group that is opened', () => {
   it('lists its calls and says which of them is over the limit', async () => {
     open({ metrics: 'slow' })
     const reads = await kind(READS)
-    expect(reads.queryByRole('list', { name: '95% of each call of Teams' })).not.toBeInTheDocument()
-    await userEvent.click(line(reads, 'Teams'))
-    expect(line(reads, 'Teams')).toHaveAttribute('aria-expanded', 'true')
+    expect(reads.queryByRole('list', { name: '95% of each call of Inbox' })).not.toBeInTheDocument()
+    await userEvent.click(line(reads, 'Inbox'))
+    expect(reads.getByRole('list', { name: '95% of each call of Inbox' })).toBeInTheDocument()
     const [call] = within(reads.getByRole('list', { name: '95% of each call of Teams' })).getAllByRole('listitem')
     expect(call).toHaveTextContent('GET /api/orgs/{org}/teams/{team}/view')
     expect(within(call!).getByRole('img', { name: 'Over the limit' })).toBeInTheDocument()
@@ -26,8 +26,8 @@ describe('a group that is opened', () => {
   it('says how many errors a call had, and nothing of a call that had none', async () => {
     openChanged({ metrics: 'usual' }, (answer) => ({ ...answer, series: answer.series.map((one) => (one.name === 'GET /api/orgs/{org}/teams/{team}/view' && one.isInNodeRead === true && one.status === '2xx' ? { ...one, errors: 12 } : { ...one, errors: 0 })) }))
     const reads = await kind(READS)
-    await userEvent.click(line(reads, 'Teams'))
-    await userEvent.click(line(reads, 'Inbox'))
+    await openLine(reads, 'Teams')
+    await openLine(reads, 'Inbox')
     const calls = (group: string) => within(reads.getByRole('list', { name: `95% of each call of ${group}` })).getAllByRole('listitem')
     expect(calls('Teams').filter((call) => /Errors/.test(call.textContent ?? '')).map((call) => call.querySelector('small')?.textContent)).toEqual(['Errors 12'])
     for (const call of calls('Inbox')) expect(call).not.toHaveTextContent('Errors')
@@ -38,6 +38,24 @@ describe('a group that is opened', () => {
     const calls = await kind('Calls the home node makes')
     await userEvent.click(line(calls, 'Other nodes'))
     expect(calls.getByText('peer get_view (node-b.example)')).toBeInTheDocument()
+  })
+
+  it('is the first of the page at the start, and no other', async () => {
+    open({ metrics: 'usual' })
+    await kind(READS)
+    const opened = () => screen.getAllByRole('button', { expanded: true }).flatMap((one) => one.querySelector('.latency-name > span')?.textContent ?? [])
+    expect(opened()).toEqual(['Inbox'])
+    await userEvent.click(line(await kind(READS), 'Inbox'))
+    expect(opened()).toEqual([])
+  })
+
+  it('stays open in another period, with the others that were opened', async () => {
+    open({ metrics: 'usual' })
+    await openLine(await kind(READS), 'Teams')
+    await userEvent.click(screen.getByRole('button', { name: '30 days' }))
+    const reads = await kind(READS)
+    await waitFor(() => expect(line(reads, 'Teams')).toHaveAttribute('aria-expanded', 'true'))
+    expect(line(reads, 'Inbox')).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('folds again', async () => {
@@ -53,7 +71,6 @@ describe('a group that is opened', () => {
     await kind(READS)
     await userEvent.click(screen.getByRole('button', { name: '30 days' }))
     const reads = await kind(READS)
-    await userEvent.click(line(reads, 'Teams'))
     expect(reads.getByText('The hours are there for up to 7 days.')).toBeInTheDocument()
     expect(reads.queryByRole('slider')).not.toBeInTheDocument()
   })

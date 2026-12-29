@@ -1,6 +1,41 @@
-.kind-mark { display: inline-flex; flex: none; }
-.kind-mark > .icon { width: 16px; height: 16px; }
 .kind-mark[data-kind='added'] { color: var(--ok); }
 .kind-mark[data-kind='changed'] { color: var(--flow); }
 .kind-mark[data-kind='removed'] { color: var(--destructive-text); }
 .find-filters button[aria-pressed='true'] .kind-mark { color: inherit; }
+
+/* All three marks share a horizontal stroke. The added mark crosses it, and a change ends it in an arrow. */
+.kind-mark {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, color-mix(in srgb, currentColor 14%, transparent) 85%, transparent 95%);
+}
+
+.kind-mark::before,
+.kind-mark:not([data-kind='removed'])::after {
+  position: absolute;
+  content: '';
+}
+
+.kind-mark::before,
+.kind-mark[data-kind='added']::after {
+  width: 8px;
+  height: 1.5px;
+  border-radius: var(--radius-control);
+  background: currentColor;
+}
+
+.kind-mark[data-kind='added']::after { rotate: 90deg; }
+.kind-mark[data-kind='changed']::after {
+  right: 4px;
+  box-sizing: border-box;
+  width: 5px;
+  height: 5px;
+  border-top: 1.5px solid;
+  border-right: 1.5px solid;
+  rotate: 45deg;
+}

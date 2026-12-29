@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n'
+import { Command } from '@/shared/ui/command'
 import { Info } from '@/shared/ui/info'
 import { Trouble } from '../parts/Trouble'
 import '@/i18n/areas/settingsNotices'
@@ -8,6 +9,7 @@ import '@/i18n/areas/settingsNotices'
 export interface NoteWords {
   what: string
   more?: string
+  command?: string
   isTrouble?: boolean
 }
 
@@ -27,7 +29,12 @@ export function Note({ note, role }: { note: NoteWords; role?: 'status' }): Reac
   return (
     <p className="signers-note" role={role}>
       {note.what}
-      {note.more === undefined ? null : <Info label={t.settingsNotices.more(note.what)}>{note.more}</Info>}
+      {note.more === undefined ? null : (
+        <Info label={t.settingsNotices.more(note.what)}>
+          {note.more}
+          {note.command === undefined ? null : <Command>{note.command}</Command>}
+        </Info>
+      )}
     </p>
   )
 }
