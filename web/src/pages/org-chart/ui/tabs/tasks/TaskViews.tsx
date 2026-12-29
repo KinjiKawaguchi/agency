@@ -5,12 +5,13 @@ import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { StateIcon } from '@/entities/task'
 import { TASK_VIEWS, type TaskView } from './taskModel'
 import { TaskViewWord } from './TaskViewWord'
+import type { ViewChoices } from './periodModel'
 import type { StateChoice } from './treeModel'
 import '@/shared/ui/theme.css'
 import '@/i18n/areas/unitTasks'
 
 /** How the tab shows its tasks: one row of views, one of them on. */
-export function ViewSwitch({ view, onView }: { view: TaskView; onView: (view: TaskView) => void }) {
+export function ViewSwitch({ view, onView, choices }: { view: TaskView; onView: (view: TaskView) => void; choices?: ViewChoices }) {
   const { t } = useI18n()
   return (
     <ToggleGroup
@@ -22,10 +23,10 @@ export function ViewSwitch({ view, onView }: { view: TaskView; onView: (view: Ta
         if (next !== undefined) onView(next as TaskView)
       }}
     >
-      {TASK_VIEWS.map((one) => (
+      {(choices?.views ?? TASK_VIEWS).map((one) => (
         // On a narrow screen the row scrolls, and the one at its edge is cut: chosen, it comes in whole.
         <ToggleGroupItem key={one} value={one} onClick={(event) => event.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}>
-          <TaskViewWord view={one} />
+          <TaskViewWord view={one} tracker={choices?.tracker} />
         </ToggleGroupItem>
       ))}
     </ToggleGroup>

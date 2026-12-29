@@ -31,6 +31,44 @@ test.afterEach(() => {
   expect(errors()).toEqual([])
 })
 
+for (const lang of ['ja', 'en'] as const) {
+  for (const theme of ['light', 'dark'] as const) {
+    for (const { width, height, name } of WIDTHS.filter(({ name }) => name !== 'wide')) {
+      test(`opens groups and nested tasks with the keyboard in ${lang} and ${theme} at ${name} width`, async ({ page, request }) => {
+        await resetNode(request, { tickets: true, chart: 'sample', activity: true, createTicket: true })
+        await page.route(/\/api\/orgs\/[^/]+\/chart$/, (route) => route.fulfill({ json: CHART }))
+        await page.route(/\/api\/orgs\/[^/]+\/tickets$/, (route) => route.fulfill({ json: sampleTickets }))
+        await page.setViewportSize({ width, height })
+        await page.goto(`/org/acme/dev?tab=tasks&theme=${theme}&lang=${lang}`)
+        const group = page.locator('.ut-views')
+        const capture = async (view: string) => {
+          expect(await pageScrollsSideways(page)).toBe(false)
+          if (name === 'phone') await group.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+          await screenshot(page, { path: `${DIRECTORY}/unit-${view}-${lang}-${theme}-${name}.png`, animations: 'disabled' })
+        }
+        await expect(page.locator('.ut-under .ut-under .ut-blocked')).toBeVisible()
+        const milestones = group.getByRole('button', { name: lang === 'ja' ? 'マイルストーン' : 'Milestones' })
+        await expect(milestones).toBeVisible()
+        await capture('tree')
+        await milestones.focus()
+        await page.keyboard.press('Enter')
+        await expect(page.getByRole('region', { name: 'Version 1.0' })).toBeVisible()
+        await capture('milestones')
+        await page.keyboard.press('ArrowRight')
+        await page.keyboard.press('Space')
+        const iteration = page.getByRole('region', { name: 'Iteration 13' })
+        await expect(iteration.locator('.ut-blocked')).toBeVisible()
+        await capture('iterations')
+        await iteration.getByRole('button', { name: /Explain passkeys/ }).focus()
+        await page.keyboard.press('Enter')
+        await expect(page.getByRole('heading', { name: /Explain passkeys/ })).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(iteration.getByRole('button', { name: /Explain passkeys/ })).toBeFocused()
+      })
+    }
+  }
+}
+
 for (const theme of ['light', 'dark'] as const) {
   for (const width of WIDTHS) {
     test(`draws the tasks, the projects, the board and the details of a unit in ${theme} at ${width.name} width`, async ({ page, request }) => {
@@ -176,7 +214,10 @@ test('brings the last view fully into the phone row and keeps the task button in
   await expect(tree).toHaveAttribute('aria-pressed', 'true')
   expect(await views.evaluate((row) => row.scrollWidth)).toBeGreaterThan(await views.evaluate((row) => row.clientWidth))
   await tree.focus()
-  for (let step = 0; step < 3; step++) await page.keyboard.press('ArrowRight')
+  for (const name of ['ボード', 'プロジェクト', 'マイルストーン', 'イテレーション', '一覧']) {
+    await page.keyboard.press('ArrowRight')
+    await expect(views.getByRole('button', { name, exact: true })).toBeFocused()
+  }
   await expect(list).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(list).toHaveAttribute('aria-pressed', 'true')
