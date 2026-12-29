@@ -4,6 +4,7 @@ import { PlainButton } from '@/shared/ui/plain-button'
 import { DetailShell, Property, type WaysOut } from './DetailShell'
 import { StateIcon, type Project, type Task } from '@/entities/task'
 import { HolderName } from './HolderName'
+import { BlockedMark } from './BlockedMark'
 import { PriorityRow } from './PriorityRow'
 import { eventsOf, isNotReported, useTeamEvents } from './useTaskEvents'
 import '@/i18n/areas/unitTasks'
@@ -33,6 +34,7 @@ export function TaskDetail({ org, task, project, teamName, onOpenProject, ways }
         <>
           <Property name={text.state}>
             <StateIcon state={ticket.status} /> {t.unitTasks.states[ticket.status]}
+            <BlockedMark ticket={ticket} />
           </Property>
           <Property name={text.priority}>
             <PriorityRow org={org} team={task.team} ticket={ticket} isInProject={task.project !== undefined} />
