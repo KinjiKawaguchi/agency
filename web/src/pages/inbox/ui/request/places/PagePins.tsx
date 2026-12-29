@@ -3,7 +3,7 @@ import { useI18n } from '@/i18n'
 import { printable } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
 import type { PlaceBox } from '@/entities/explanation'
-import type { PlacedPost } from './PlacesComments'
+import type { PlacedPost } from './posts'
 
 interface PagePinsProps {
   posts: readonly PlacedPost[]

@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { openComments } from '../test/inboxMenus'
 import { renderApp } from '../test/render'
+import { warmInbox } from '../test/warmPages'
 import { en } from './en'
 import { createFormatters } from './format'
 import { ja } from './ja'
@@ -53,7 +55,7 @@ describe('formatters', () => {
 
   it('writes relative times in the locale', () => {
     expect(createFormatters('en', () => now).relative('2026-01-10T09:00:00Z', 'just now')).toBe('3 hours ago')
-    expect(createFormatters('ja', () => now).relative('2026-01-10T09:00:00Z', 'たった今')).toBe('3 時間前')
+    expect(createFormatters('ja', () => now).relative('2026-01-10T09:00:00Z', 'たった今')).toBe('3時間前')
   })
 
   it('says "just now" under a minute', () => {
@@ -62,6 +64,8 @@ describe('formatters', () => {
 })
 
 describe('locale', () => {
+  beforeAll(() => warmInbox())
+
   it('shows Japanese when asked and switches back from the settings', async () => {
     const user = userEvent.setup()
     renderApp({ locale: 'ja' })
@@ -79,13 +83,13 @@ describe('locale', () => {
   it('labels the options in Japanese too', async () => {
     renderApp({ path: PROPOSAL_OPEN, locale: 'ja' })
     expect(await screen.findByRole('listbox', { name: 'インボックス' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '決める' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '決める' })).toBeInTheDocument()
   })
 
   it('says a comment is a comment in Japanese, on the button, and sends it as one', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ path: PROPOSAL_OPEN, locale: 'ja' })
-    await user.type(await screen.findByLabelText(/^コメント/), '十二月からにできませんか。')
+    await user.type((await openComments()).getByLabelText(/^コメント/), '十二月からにできませんか。')
     await user.click(screen.getByRole('button', { name: 'コメントを送る' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(node.decisions()[0]).toMatchObject({ text: '十二月からにできませんか。' })

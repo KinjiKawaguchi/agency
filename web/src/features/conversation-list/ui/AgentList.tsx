@@ -52,12 +52,9 @@ export function AgentList({ access, title, end, onChoose, placeOf = NO_PLACE, Fi
   return (
     <>
       <ListHead title={title} end={end}>
-        {answer === undefined || isEmpty ? null : (
-          <>
-            <Counts shown={shown} unread={totalUnread(answer)} />
-            {Filter === undefined ? null : <Filter agents={answer.agents} orgs={orgs} placeOf={placeOf} chosen={chosen} onChange={choose} />}
-          </>
-        )}
+        {answer === undefined || isEmpty ? null : <Counts shown={shown} unread={totalUnread(answer)} />}
+        {/* A list that could not be read keeps the button in its place. */}
+        {Filter === undefined || access.status === 'loading' || isEmpty ? null : <Filter agents={agents} orgs={orgs} placeOf={placeOf} chosen={chosen} onChange={choose} />}
       </ListHead>
       {isEmpty ? null : <SearchField value={query} onChange={setQuery} isNodeSearch={isNodeSearch} />}
       <ListBody access={access} shown={shown} search={search} query={query} isNodeSearch={isNodeSearch} chosen={chosen} onChange={choose} markOf={markOf} placeOf={placeOf} onChoose={onChoose} />

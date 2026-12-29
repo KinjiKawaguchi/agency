@@ -13,7 +13,6 @@ export const whoCard = {
   moreRequests: (count: number) => `+${count} more`,
   reply: 'Reply',
   tasks: 'Assigned tasks',
-  noProject: 'No project',
   unread: (teams: readonly string[]) => `${teams.join(', ')} could not be read, so the tasks there are not known.`,
   failed: 'Could not be read',
   again: 'Read again',

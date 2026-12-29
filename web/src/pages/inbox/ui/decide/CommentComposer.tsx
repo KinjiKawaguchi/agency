@@ -1,15 +1,16 @@
 import '@/i18n/areas/pagePlaces'
 import { useEffect, type KeyboardEvent } from 'react'
 import type { SigningState } from '@/device/useDecide'
-import { charactersOver } from '@/device/messageText'
+import { charactersOver, MAX_MESSAGE_CHARACTERS } from '@/device/messageText'
 import { useI18n } from '@/i18n'
 import { printable } from '@/shared/printable'
 import { isSendKey, sendKeyOf } from '@/shared/sendKey'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { Textarea } from '@/shared/ui/textarea'
-import type { Draft } from '@/entities/draft'
+import { type Draft, DraftStorageNote } from '@/entities/draft'
 import type { DeskItem } from '@/entities/request'
 import { actionsOf } from './actions'
+import { CannotSign } from './CannotSign'
 import { sentTextOf } from '../../model/placedComment'
 import { useInboxVoice } from './useInboxVoice'
 
@@ -27,12 +28,16 @@ interface CommentComposerProps {
 
 /**
  * The box to comment at the foot of the drawer: the draft's words (the same words as the box to decide), the place they are about when one is chosen, and Send a comment. A comment decides nothing;
- * it is sent as the box to decide sends one, signed on this device. Drawn only where a comment can be sent: a request that asks for a decision among options, on a device that can sign.
+ * it is signed on this device. Drawn only where a comment can be sent: a request that asks for a decision among options. A device that cannot sign keeps the words, and is told why in the place of the button.
  * Cmd or Ctrl and Enter in the box sends the comment as its button does, and only when the button would: it never decides, whatever option is picked. A plain Enter is a
  * line break, and an Enter that confirms an IME conversion never sends.
  */
-export function CommentComposer({ item, draft, signing, isHeld, onChange, onSend, id, isFocused = false }: CommentComposerProps) {
-  const { t } = useI18n()
+export function CommentComposer(props: CommentComposerProps) {
+  return actionsOf(props.item, props.draft).hasComment ? <Composer {...props} /> : null
+}
+
+function Composer({ item, draft, signing, isHeld, onChange, onSend, id, isFocused = false }: CommentComposerProps) {
+  const { t, fmt } = useI18n()
   const words = t.pagePlaces
   const box = t.desk.inbox.box
   // Talk's voice: what is heard goes into the words for the owner to read and send. Sending stops it first, on the desk.
@@ -42,9 +47,12 @@ export function CommentComposer({ item, draft, signing, isHeld, onChange, onSend
     if (isFocused) field.current?.focus()
   }, [isFocused, draft.place?.id])
   const actions = actionsOf(item, draft)
-  if (!actions.hasComment || signing === 'not-added' || signing === 'unsupported') return null
-  const isOver = charactersOver(sentTextOf(draft)) > 0
-  const canSend = !isHeld && actions.isCommentReady
+  const over = charactersOver(sentTextOf(draft))
+  const overId = `${id}-over`
+  const reachesId = `${id}-reaches`
+  const author = item.drafter?.label ?? printable(item.request.from)
+  const canSign = signing !== 'not-added' && signing !== 'unsupported'
+  const canSend = canSign && !isHeld && actions.isCommentReady
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (!isSendKey(event.nativeEvent)) return
     // The key is this box's, sent or not: the desk's keys must not read it as the box to decide's.
@@ -61,17 +69,21 @@ export function CommentComposer({ item, draft, signing, isHeld, onChange, onSend
           </PlainButton>
         </p>
       )}
+      <label className="inbox-note-label" htmlFor={id}>
+        {words.commentLabel}
+      </label>
+      <p id={reachesId} className="hint">
+        {words.commentReaches(author)}
+      </p>
       <div className="page-composer-row">
-        <label className="sr-only" htmlFor={id}>
-          {words.commentLabel}
-        </label>
         <Textarea
           id={id}
           ref={field}
           className="inbox-note"
           rows={2}
           value={draft.text}
-          aria-invalid={isOver}
+          aria-invalid={over > 0}
+          aria-describedby={over > 0 ? `${reachesId} ${overId}` : reachesId}
           onChange={(event) => {
             voice.onTyped(event.target.selectionStart)
             onChange({ text: event.target.value })
@@ -80,11 +92,21 @@ export function CommentComposer({ item, draft, signing, isHeld, onChange, onSend
           onKeyDown={onKeyDown}
         />
         {voice.mic}
-        <PlainButton look="primary" title={box.withSendKey(box.comment, sendKeyOf())} disabled={!canSend} onClick={() => onSend(true)}>
-          {box.comment}
-        </PlainButton>
+        {canSign ? (
+          <PlainButton look="primary" title={box.withSendKey(box.comment, sendKeyOf())} disabled={!canSend} onClick={() => onSend(true)}>
+            {box.comment}
+          </PlainButton>
+        ) : null}
       </div>
       {voice.interim}
+      <DraftStorageNote hasText={draft.text !== ''} />
+      {draft.text === '' ? null : <p className="hint">{box.wordsCustody}</p>}
+      {over > 0 ? (
+        <p id={overId} className="hint is-over" role="status">
+          {box.overLimit(fmt.integer(MAX_MESSAGE_CHARACTERS), fmt.integer(over))}
+        </p>
+      ) : null}
+      {canSign ? null : <CannotSign signing={signing} org={item.view.org} />}
     </div>
   )
 }

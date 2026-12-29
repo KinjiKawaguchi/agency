@@ -1,0 +1,22 @@
+/* The place of the comments while their files did not come: as the comments stand, at the right of the request, and over it on a phone. */
+.comments-missing {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-8);
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.comments-missing > button {
+  align-self: flex-end;
+}
+
+@media (max-width: 719px) {
+  .comments-missing {
+    position: fixed;
+    inset: 0 0 var(--tabbar-h) 0;
+    z-index: 22;
+    border: 0;
+  }
+}

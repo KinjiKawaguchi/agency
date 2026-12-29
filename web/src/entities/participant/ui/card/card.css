@@ -33,19 +33,11 @@
 
 .who-card section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .who-card h3 { display: flex; justify-content: space-between; margin: 0; color: var(--ink-2); font-size: var(--text-note); font-weight: var(--weight-strong); }
-.who-card h4 { margin: var(--space-4) 0 0; color: var(--ink-3); font-size: var(--text-note); font-weight: var(--weight-normal); }
 .who-card-count { color: var(--ink-3); font-weight: var(--weight-normal); font-variant-numeric: tabular-nums; }
-.who-card-project ul { margin: 0; padding: 0; list-style: none; }
-.who-card-project li { display: flex; align-items: center; gap: var(--space-8); min-height: 28px; font-size: var(--text-support); }
-.who-card-project li a { min-width: 0; color: inherit; overflow-wrap: anywhere; }
-.who-card-project li a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .who-card .load-failed { padding: 0; }
 /* On a card taller than the window the ways on stay in sight. */
 .who-card > footer { position: sticky; bottom: calc(var(--space-16) * -1); display: flex; gap: var(--space-8); margin: calc(var(--space-4) * -1) calc(var(--space-16) * -1) calc(var(--space-16) * -1); padding: var(--space-8) var(--space-16) var(--space-16); background: var(--bg); }
-
-/* A finger needs more room than a pointer: the levels keep their height, as their lines are drawn by it. */
-@media (pointer: coarse) { .who-card-project li { min-height: 44px; } }
 /* Three lines while something of it is on its way. */
 .who-card-waits { display: grid; gap: var(--space-12); padding: var(--space-4) 0; }
 .who-card-waits i { width: 62%; }

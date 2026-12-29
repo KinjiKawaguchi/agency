@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
-import { handled } from '@/test/inboxMenus'
+import { handled, openDecide } from '@/test/inboxMenus'
 import { currentQueryClient, renderApp } from '@/test/render'
 import { createTestNode, decideAsTestDevice } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
@@ -50,7 +50,7 @@ describe('recently decided', () => {
     renderApp({ path: PROPOSAL_OPEN, earlierDecisions: false })
     await screen.findByRole('article')
     expect(screen.queryByRole('region', { name: 'Handled' })).not.toBeInTheDocument()
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await waitFor(async () => expect((await recent()).getAllByRole('listitem')).toHaveLength(1))
     const [added] = (await recent()).getAllByRole('listitem')
@@ -62,7 +62,7 @@ describe('recently decided', () => {
   it('shows a decision the node queued as any other: nothing of the wait', async () => {
     const user = userEvent.setup()
     renderApp({ path: PROPOSAL_OPEN, earlierDecisions: false, outcome: 'queued' })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await waitFor(async () => expect((await recent()).getAllByRole('listitem')).toHaveLength(1))
     await new Promise((resolve) => setTimeout(resolve, 150))
@@ -144,7 +144,7 @@ describe('recently decided', () => {
   it('opens a decision made here with the request it answered and the option chosen', async () => {
     const user = userEvent.setup()
     renderApp({ path: PROPOSAL_OPEN, earlierDecisions: false })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     const open = await waitFor(async () => (await recent()).getByRole('button', { name: /^Add a second frontend agent/ }))
     await user.click(open)

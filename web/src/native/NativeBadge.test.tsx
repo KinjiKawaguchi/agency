@@ -1,5 +1,6 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { openDecide } from '@/test/inboxMenus'
 import { createApiClient } from '../api/client'
 import { createTestNode } from '../test/testDevice'
 import { renderApp } from '../test/render'
@@ -62,7 +63,7 @@ describe('the app icon’s badge', () => {
     const user = userEvent.setup()
     const native = installApp()
     renderApp({ path: PROPOSAL_OPEN })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await waitFor(() => expect(counts(native).at(-1)).toBe(2), { timeout: 5000 })
   })

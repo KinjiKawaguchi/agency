@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient, SIGN_IN_AGAIN } from '../api/client'
 import type { createMockNode } from '../mock/node'
-import { handledNow } from '@/test/inboxMenus'
+import { handledNow, openDecide } from '@/test/inboxMenus'
 import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { ENVELOPE_MAX_AGE_SECONDS } from './expiry'
@@ -43,7 +43,7 @@ function clientWith(node: ReturnType<typeof createMockNode>, answer: (attempt: n
 }
 
 async function approve(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+  await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
   await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
 }
 
