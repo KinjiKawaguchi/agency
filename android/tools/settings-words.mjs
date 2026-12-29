@@ -15,7 +15,7 @@ for (const language of ['en', 'ja']) {
   const { members } = await import(new URL(`../../web/src/i18n/${language}/members.ts`, import.meta.url))
   const { history } = await import(new URL(`../../web/src/i18n/${language}/history.ts`, import.meta.url))
   const { time, app } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
-  const { notices } = await import(new URL(`../../web/src/i18n/${language}/notices.ts`, import.meta.url))
+  const { destinations } = await import(new URL(`../../web/src/i18n/${language}/notices.ts`, import.meta.url))
   const { settingsPlugins: plugins } = await import(new URL(`../../web/src/i18n/${language}/settingsPlugins.ts`, import.meta.url))
   const { inbox } = await import(new URL(`../../web/src/i18n/${language}/inbox.ts`, import.meta.url))
   const { devicesPage } = await import(new URL(`../../web/src/i18n/${language}/devicesPage.ts`, import.meta.url))
@@ -150,11 +150,11 @@ for (const language of ['en', 'ja']) {
     'plugins.switchFailed.unreachable': plugins.switchFailed.unreachable,
     'plugins.switchFailed.couldNotAnswer': plugins.switchFailed.couldNotAnswer,
     'plugins.attachHint': plugins.attachHint,
-    'notices.title': notices.destinations.title,
-    'notices.none': notices.destinations.none,
-    'notices.kinds.browser': notices.destinations.kinds.browser,
-    'notices.kinds.app': notices.destinations.kinds.app,
-    'notices.registered': notices.destinations.registered('{when}'),
+    'notices.title': destinations.title,
+    'notices.none': destinations.none,
+    'notices.kinds.browser': destinations.kinds.browser,
+    'notices.kinds.app': destinations.kinds.app,
+    'notices.registered': destinations.registered('{when}'),
     // The node's refusals of an address, in the web's words.
     'members.link.emailIsOwner': app.writeRefusal.claimEmailIsOwner,
     'members.link.emailIsGuest': app.writeRefusal.claimEmailIsGuest,
