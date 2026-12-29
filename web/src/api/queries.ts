@@ -8,7 +8,15 @@ export const POLL_MS = 30_000
 /** How often the device list is read while a screen that shows a device waiting is open. A hidden tab does not poll. */
 export const DEVICES_LIVE_MS = 4_000
 
-export const meQuery = (api: ApiClient) => queryOptions({ queryKey: ['me'], queryFn: () => api.me(), refetchInterval: POLL_MS })
+/** For how long the first answer of the viewer's read serves the screens that are opened while the page loads. */
+const LOADING_MS = 5_000
+
+/**
+ * The viewer. The first answer is asked for before the app is drawn (app/readAhead.ts) and serves every screen of that load; after a later one each screen that is opened reads the viewer
+ * anew, since that is where a change that waits for a signature is seen.
+ */
+export const meQuery = (api: ApiClient) =>
+  queryOptions({ queryKey: ['me'], queryFn: () => api.me(), refetchInterval: POLL_MS, staleTime: (query) => (query.state.dataUpdateCount <= 1 ? LOADING_MS : 0) })
 
 export const TEAM_KEY = ['team'] as const
 

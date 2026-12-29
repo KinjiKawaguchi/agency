@@ -1,8 +1,10 @@
 //! The requests a person is in talk about (docs/protocol.md, "Requests in talk"): one they have commented on and that
 //! nobody has decided since, whichever turn it is on. The list is read from the requests' threads. What the node keeps
 //! is how far the person has seen the team's replies (`request-seen.json`), which is their own: nothing of it is sent
-//! to another node.
-use crate::client::relayed_for;
+//! to another node. Of a team on another node, the requests on the team's turn are asked of that node (`refreshed`),
+//! which answers them to the reader they are (`hosted_talk`).
+use crate::client::{relayed_for, remote_relayed_for};
+use crate::config::HostedTeam;
 use crate::error::{Error, Result};
 use crate::guests::Caller;
 use crate::node::Node;
@@ -11,10 +13,18 @@ use agency_proto::client::TeamSnapshot;
 use agency_proto::clock;
 use agency_proto::org::OrgDefinition;
 use agency_proto::request_talk::{RequestInTalk, SeenInput};
-use agency_proto::view::{Request, TeamView};
+use agency_proto::view::{AnswersFor, Request, TeamView};
 use agency_proto::{Id, Timestamp};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+
+mod elsewhere;
+mod served;
+pub(crate) use elsewhere::refreshed;
+pub use served::hosted_talk;
+
+/// The most records of one team that are kept for one person.
+pub const MAX_SEEN: usize = 200;
 
 /// `request-seen.json`: for each person and team (`<member>/<org>/<team>`), how far they have seen the thread of each
 /// request, by id.
@@ -59,29 +69,61 @@ fn talk_of(request: &Request, member: &Id, seen: Option<&Timestamp>) -> Option<R
     })
 }
 
-/// A team on this node with the requests of both turns, read for one person: only their `own` are ever answered.
-struct WholeView<'a> {
+/// A team with the requests of both turns, read for one person: only their `own` are ever answered.
+struct WholeView {
     definition: OrgDefinition,
     member: Id,
-    hosted: &'a crate::config::HostedTeam,
     view: TeamView,
+    /// The ids of the requests that are the person's to decide, on either turn.
+    own: Vec<String>,
+    source: Source,
 }
 
-impl WholeView<'_> {
-    fn reader(&self) -> Reader<'_> {
-        Reader::Hosted {
-            hosted: self.hosted,
-            person: &self.member,
-            definition: &self.definition,
+/// Where the team runs, with what its labels of the parties a request is addressed to are read from.
+enum Source {
+    Here(Box<HostedTeam>),
+    /// Another node, with the seats and parties it says the person answers for.
+    Elsewhere(Vec<AnswersFor>),
+}
+
+impl WholeView {
+    fn here(definition: OrgDefinition, hosted: HostedTeam, member: Id, view: TeamView) -> Self {
+        let reader = Reader::Hosted {
+            hosted: &hosted,
+            person: &member,
+            definition: &definition,
+        };
+        let own = mine(&view, &reader);
+        WholeView {
+            definition,
+            member,
+            view,
+            own,
+            source: Source::Here(Box::new(hosted)),
         }
     }
 
-    /// The requests that are the person's to decide, on either turn.
-    fn own(&self) -> Vec<&Request> {
-        let ids = mine(&self.view, &self.reader());
+    fn own(&self) -> impl Iterator<Item = &Request> {
         let requests = self.view.requests.iter();
-        requests.filter(|one| ids.contains(&one.id)).collect()
+        requests.filter(|one| self.own.contains(&one.id))
     }
+
+    fn relayed_for(&self, ids: &[String]) -> BTreeMap<String, String> {
+        match &self.source {
+            Source::Here(hosted) => relayed_for(&self.definition, hosted, &self.view, ids),
+            Source::Elsewhere(answers_for) => {
+                remote_relayed_for(&self.definition, answers_for, &self.member, &self.view, ids)
+            }
+        }
+    }
+}
+
+/// `view` with those of `talk` that it does not list.
+fn with_talk(mut view: TeamView, talk: &[Request]) -> TeamView {
+    let is_listed = |one: &Request| view.requests.iter().any(|other| other.id == one.id);
+    let added: Vec<Request> = talk.iter().filter(|one| !is_listed(one)).cloned().collect();
+    view.requests.extend(added);
+    view
 }
 
 fn scope(member: &Id, org: &Id, team: &Id) -> String {
@@ -120,27 +162,32 @@ pub(crate) fn forget(node: &Node, is_gone: &impl Fn(&str, &str, &str) -> bool) -
     node.store().save_request_seen(&all)
 }
 
-/// `snapshot`, of a team on this node, with the requests the person is in talk about moved from `mine` to `inTalk` and
-/// those on the team's turn added to the view. A request listed in `held` stays there. A team on another node is
-/// answered as it is: its node gives no request on its own turn.
+/// `snapshot` with the requests the person is in talk about moved from `mine` to `inTalk` and those on the team's turn
+/// added to the view. With `is_holds_apart` a request the person holds is not among them, whichever turn it is on.
 pub async fn apart(
     node: &Node,
     caller: &Caller,
     org: &Id,
     team: &Id,
     snapshot: TeamSnapshot,
+    is_holds_apart: bool,
 ) -> Result<TeamSnapshot> {
-    let Some(hosted) = node.hosted(org, team) else {
+    let Some(whole) = whole_view(node, caller, org, team).await? else {
         return Ok(snapshot);
     };
-    let whole = whole_view(node, caller, org, &hosted).await?;
     let scope = scope(&whole.member, org, team);
-    drop_closed(node, &scope, &whole.view)?;
+    // Of a team elsewhere the records are dropped where it is read (`refreshed`), which knows what the read had.
+    if matches!(whole.source, Source::Here(_)) {
+        drop_closed(node, &scope, &whole.view)?;
+    }
     let seen = node.store().request_seen()?.teams.remove(&scope);
+    let held = match is_holds_apart {
+        true => crate::holds::holding(node, &whole.member, org, team)?,
+        false => BTreeSet::new(),
+    };
     let in_talk: BTreeMap<String, RequestInTalk> = whole
         .own()
-        .into_iter()
-        .filter(|one| !snapshot.held.contains_key(&one.id))
+        .filter(|one| !held.contains(&one.id))
         .filter_map(|one| {
             let seen = seen.as_ref().and_then(|of_team| of_team.get(&one.id));
             Some((one.id.clone(), talk_of(one, &whole.member, seen)?))
@@ -163,7 +210,7 @@ fn set_apart(
         .filter(|one| ids.contains(&one.id) && !listed.iter().any(|other| other.id == one.id))
         .cloned()
         .collect();
-    let relayed = relayed_for(&whole.definition, whole.hosted, &whole.view, &ids);
+    let relayed = whole.relayed_for(&ids);
     snapshot.view.requests.extend(added);
     snapshot.relayed_for.extend(relayed);
     snapshot.mine.retain(|id| !in_talk.contains_key(id));
@@ -173,20 +220,32 @@ fn set_apart(
     }
 }
 
-async fn whole_view<'a>(
+/// The team read for the caller, or `None` while there is no replica of a team on another node to read the talk from.
+/// Only this node's own account reads such a team: the read of it refuses a guest before this.
+async fn whole_view(
     node: &Node,
     caller: &Caller,
     org: &Id,
-    hosted: &'a crate::config::HostedTeam,
-) -> Result<WholeView<'a>> {
+    team: &Id,
+) -> Result<Option<WholeView>> {
     let (doc, person) = crate::client::membership_of(node, caller, org)?;
-    let view = runtime_view_with_team_turn(node, hosted).await?;
-    Ok(WholeView {
+    if let Some(hosted) = node.hosted(org, team) {
+        let view = runtime_view_with_team_turn(node, &hosted).await?;
+        return Ok(Some(WholeView::here(doc.body, hosted, person.id, view)));
+    }
+    let replica = node.store().load_replica(org, team)?.unwrap_or_default();
+    let Some(view) = &replica.view else {
+        return Ok(None);
+    };
+    let view = with_talk(view.clone(), &replica.talk);
+    let own = mine(&view, &Reader::of_replica(&replica));
+    Ok(Some(WholeView {
         definition: doc.body,
         member: person.id,
-        hosted,
         view,
-    })
+        own,
+        source: Source::Elsewhere(replica.answers_for),
+    }))
 }
 
 /// Records that the caller has seen the thread of `request` up to `input.up_to`, or to its newest message when that is
@@ -203,10 +262,11 @@ pub async fn mark_seen(
     let not_in_talk = || Error::not_found("no such request is in talk");
     // Refused here as a read of the team would refuse the caller.
     crate::holds::snapshot_of(node, caller, org, team).await?;
-    let hosted = node.hosted(org, team).ok_or_else(not_in_talk)?;
-    let whole = whole_view(node, caller, org, &hosted).await?;
-    let found = whole.own().into_iter().find(|one| one.id == request);
-    let found = found
+    let whole = whole_view(node, caller, org, team).await?;
+    let whole = whole.ok_or_else(not_in_talk)?;
+    let found = whole
+        .own()
+        .find(|one| one.id == request)
         .filter(|one| talk_of(one, &whole.member, None).is_some())
         .ok_or_else(not_in_talk)?;
     let newest = found.thread.as_deref().and_then(|thread| thread.last());
@@ -240,7 +300,23 @@ fn keep(
         return Ok(());
     };
     of_team.insert(request.to_owned(), next);
+    within_bound(of_team);
     node.store().save_request_seen(&all)
+}
+
+/// Drops the records with the oldest marks while there are more than `MAX_SEEN`: a team's node that never lets this
+/// one see that a request closed does not make it keep more.
+fn within_bound(of_team: &mut BTreeMap<String, Timestamp>) {
+    while of_team.len() > MAX_SEEN {
+        let oldest = of_team
+            .iter()
+            .min_by_key(|(_, up_to)| clock::parse(up_to.as_str()))
+            .map(|(request, _)| request.clone());
+        let Some(oldest) = oldest else {
+            return;
+        };
+        of_team.remove(&oldest);
+    }
 }
 
 #[cfg(test)]

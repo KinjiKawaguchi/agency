@@ -5,8 +5,6 @@ export const pagePlaces = {
   /** The header's two buttons: the drawer of the thread and the comments, and the menu to decide. Their words are their names, for the icon says nothing alone. */
   openDrawer: (messages: number, comments: number) => `Thread (${messages}) and comments on the page (${comments})`,
   drawer: 'The thread and the comments on the page',
-  decideMenu: 'Decide',
-  replyMenu: 'Reply',
   pin: (number: number, heading: string) => `Comment ${number}: ${heading}`,
   commentLabel: 'Comment',
   commentAbout: (heading: string) => `About “${heading}”`,

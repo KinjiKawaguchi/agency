@@ -48,6 +48,11 @@ pub fn view(org: &Id, team: &Id) -> String {
     format!("/fed/v1/teams/{org}/{team}/view")
 }
 
+/// The requests on a team's turn that the reader is in talk about.
+pub fn requests_in_talk(org: &Id, team: &Id) -> String {
+    format!("/fed/v1/teams/{org}/{team}/requests-in-talk")
+}
+
 pub fn envelopes(org: &Id, team: &Id) -> String {
     format!("/fed/v1/teams/{org}/{team}/envelopes")
 }

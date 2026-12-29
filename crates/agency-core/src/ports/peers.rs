@@ -6,6 +6,7 @@ use agency_proto::activity::Activity;
 use agency_proto::effort::Effort;
 use agency_proto::evaluation::Evaluation;
 use agency_proto::org::{SignedOrg, Versions};
+use agency_proto::request_talk::RequestsInTalk;
 use agency_proto::root_change::RootAnswer;
 use agency_proto::tickets::Tickets;
 use agency_proto::timeline::Timelines;
@@ -105,6 +106,13 @@ pub trait Peers: Send + Sync {
         path: &str,
         auth: &ReadAuth,
     ) -> Result<agency_proto::conversation::ConversationFeed, PeerError>;
+    /// The requests on a team's turn that the reader is in talk about, from the node it runs on.
+    async fn get_requests_in_talk(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<RequestsInTalk, PeerError>;
     /// A team's delivery evaluation, from the node it runs on.
     async fn get_evaluation(
         &self,

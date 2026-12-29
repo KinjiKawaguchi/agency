@@ -1,0 +1,15 @@
+/* The box to decide, loaded with it. What opens under the chosen option is set in under the option it belongs to. */
+.inbox-chosen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12) var(--space-12);
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  background: var(--hover);
+}
+
+.inbox-rec.is-page {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

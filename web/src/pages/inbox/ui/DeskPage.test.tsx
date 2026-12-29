@@ -339,7 +339,7 @@ describe('decision desk', () => {
     await screen.findAllByText(/Waiting for Frontend’s reply/)
     await user.keyboard('{Meta>}{Enter}{/Meta}')
     await new Promise((resolve) => setTimeout(resolve, 100))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
   it('keeps a decision the node refused among the recent decisions, and discarding it gives back the request and what was chosen', async () => {
