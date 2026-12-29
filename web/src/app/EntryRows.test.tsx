@@ -2,11 +2,14 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { I18nProvider } from '../i18n'
 import listSample from '../../../testdata/conversation-list.sample.json' with { type: 'json' }
+import { createApiClient } from '../api/client'
+import { flakyNode } from '../test/flakyNode'
 import { heldNode } from '../test/heldNode'
-import { renderApp } from '../test/render'
+import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { PHONE } from './MainNav'
 import EntryRows from './EntryRows'
+import { linesOf } from './entryRoom'
 import type { EntryRow } from './useEntryRows'
 import { SidebarProvider } from '../shared/ui/sidebar'
 import { playPopovers } from '../test/popovers'
@@ -152,6 +155,73 @@ describe('what waits under the entries of the main menu', () => {
       const { main } = await drawHeld()
       expect(room(main)?.children).toHaveLength(3)
     })
+
+    it('is never more than the rows can take', async () => {
+      localStorage.setItem('agency.menu.lines.desk', '9')
+      const { main } = await drawHeld()
+      expect(room(main)?.children).toHaveLength(7)
+    })
+
+    it('stays for the visit under the rows that are there while a team cannot be read, and the next holds what they took', async () => {
+      localStorage.setItem('agency.menu.lines.desk', '5')
+      const { client } = flakyNode([{ match: '/teams/site/view' }])
+      renderApp({ path: '/org', client, enrolled: true })
+      const main = await menu()
+      const list = await within(main).findByRole('list', { name: /^Inbox, .*cannot be read/ }, { timeout: 8000 })
+      expect(list.children.length).toBeLessThan(5)
+      expect(list.children.length + (room(main)?.children.length ?? 0)).toBe(5)
+      expect(localStorage.getItem('agency.menu.lines.desk')).toBe(String(list.children.length))
+    })
+
+    it('stays whole while no team can be read', async () => {
+      localStorage.setItem('agency.menu.lines.desk', '2')
+      const { client } = flakyNode([{ match: '/view' }])
+      renderApp({ path: '/org', client, enrolled: true })
+      const main = await menu()
+      await within(main).findByRole('link', { name: /^Inbox, .*cannot be read/ }, { timeout: 8000 })
+      expect(room(main)?.children).toHaveLength(2)
+    })
+
+    it('does not come back when a later read fails, once every part was read', async () => {
+      localStorage.setItem('agency.menu.lines.desk', '5')
+      const node = createTestNode()
+      let isDown = false
+      const down = () => new Response(JSON.stringify({ error: 'down' }), { status: 503, headers: { 'content-type': 'application/json' } })
+      const client = createApiClient(async (request) => (isDown && new URL(request.url, 'http://mock.local').pathname === '/api/me' ? down() : node.handle(request)))
+      renderApp({ path: '/org', node, client, enrolled: true })
+      const main = await menu()
+      const list = await within(main).findByRole('list', { name: /^Inbox, \d+ waiting/ })
+      const lines = list.children.length
+      expect(lines).toBeLessThan(5)
+      expect(room(main)).toBeNull()
+      isDown = true
+      await refreshQueries(['me'])
+      const later = await within(main).findByRole('list', { name: /^Inbox, .*cannot be read/ })
+      expect(later.children).toHaveLength(lines)
+      expect(room(main)).toBeNull()
+    })
+
+    it('is not held at every visit for a team that no node runs', async () => {
+      localStorage.setItem('agency.menu.lines.desk', '5')
+      const visit = async () => {
+        const { client } = flakyNode([{ match: '/teams/site/view', status: 404 }])
+        const { unmount } = renderApp({ path: '/org', client, enrolled: true })
+        const main = await menu()
+        await within(main).findByRole('list', { name: /^Inbox, .*cannot be read/ }, { timeout: 8000 })
+        const lines = room(main)?.children.length
+        unmount()
+        return lines
+      }
+      await visit()
+      expect(await visit()).toBeUndefined()
+    })
+
+    it('counts no line for a conversation that is open with nothing new', async () => {
+      renderApp({ path: '/talk/acme/app/lead', node: talkNode({ unreadCounts: { 'swe-1': 2 } }), enrolled: true })
+      const list = await within(await menu()).findByRole('list', { name: 'Talk, 2 new replies' })
+      expect(within(list).getAllByRole('link')).toHaveLength(2)
+      await waitFor(() => expect(localStorage.getItem('agency.menu.lines.talk')).toBe('1'))
+    })
   })
 
   it('has no rows in the bar of a phone', async () => {
@@ -203,46 +273,46 @@ describe('the last row under an entry', () => {
   const draw = (count: number, open?: number) => render(drawing(count, open))
   const links = () => screen.getAllByRole('link').length
 
-  it('is not there for three rows or fewer', () => {
-    draw(3)
-    expect(links()).toBe(3)
+  // The room under an entry is held by this count, so it is asked of the rows as they are drawn.
+  it.each([[0], [2], [5], [6], [6, 5], [7, 1], [7, 5], [8, 6], [14, 13]])('takes the lines that the room counts: %i rows, the open one at %s', (count, open?: number) => {
+    const { container } = draw(count, open)
+    expect(linesOf(rowsOf(count, open))).toBe(container.querySelectorAll('li').length)
+  })
+
+  it('is not there for five rows or fewer', () => {
+    draw(5)
+    expect(links()).toBe(5)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('shows the open row wherever it stands, and counts only what is left out', () => {
-    draw(6, 4)
-    expect(screen.getAllByRole('link').map((link) => link.textContent?.trim())).toEqual(['Row 0', 'Row 1', 'Row 2', 'Row 4'])
-    expect(screen.getByRole('link', { current: 'page' })).toHaveTextContent('Row 4')
+    draw(8, 6)
+    expect(screen.getAllByRole('link').map((link) => link.textContent?.trim())).toEqual(['Row 0', 'Row 1', 'Row 2', 'Row 3', 'Row 4', 'Row 6'])
+    expect(screen.getByRole('link', { current: 'page' })).toHaveTextContent('Row 6')
     expect(screen.getByRole('button', { name: '2 more' })).toBeInTheDocument()
   })
 
-  it('is not there when the open row is the only one beyond the first three', () => {
-    draw(4, 3)
-    expect(links()).toBe(4)
+  it('is not there when the open row is the only one beyond the first five', () => {
+    draw(6, 5)
+    expect(links()).toBe(6)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('goes when the unfolded rows are down to what is shown anyway', async () => {
-    const { rerender } = draw(12)
-    await userEvent.click(screen.getByRole('button', { name: '9 more' }))
-    rerender(drawing(5))
-    expect(screen.getByRole('button', { name: 'Show fewer' })).toBeInTheDocument()
-    rerender(drawing(4, 3))
+  it('brings all the rest at one press, goes with it, and leaves the keyboard on the first row it brought', async () => {
+    draw(20)
+    expect(links()).toBe(5)
+    await userEvent.click(screen.getByRole('button', { name: '15 more' }))
+    expect(links()).toBe(20)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    rerender(drawing(2))
-    expect(links()).toBe(2)
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Row 5' })).toHaveFocus()
   })
 
-  it('brings ten more at a press, says how many are left, and takes them back once all are there', async () => {
-    draw(15)
-    expect(links()).toBe(3)
-    await userEvent.click(screen.getByRole('button', { name: '12 more' }))
-    expect(links()).toBe(13)
-    await userEvent.click(screen.getByRole('button', { name: '2 more' }))
-    expect(links()).toBe(15)
-    await userEvent.click(screen.getByRole('button', { name: 'Show fewer' }))
-    expect(links()).toBe(3)
-    expect(screen.getByRole('button', { name: '12 more' })).toHaveAttribute('aria-expanded', 'false')
+  it('takes no focus when rows come by themselves after that press', async () => {
+    const { rerender } = draw(8)
+    await userEvent.click(screen.getByRole('button', { name: '3 more' }))
+    screen.getByRole('link', { name: 'Row 0' }).focus()
+    rerender(drawing(9))
+    expect(links()).toBe(9)
+    expect(screen.getByRole('link', { name: 'Row 0' })).toHaveFocus()
   })
 })
