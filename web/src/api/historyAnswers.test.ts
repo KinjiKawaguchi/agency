@@ -42,11 +42,44 @@ describe('reading the history answer', () => {
     expect(readHistory({ entries: [entry] }).entries[0]).not.toHaveProperty('changeDetails')
   })
 
+  const changeWith = (more: object) => readHistory({ entries: [{ ...entry, changeDetails: [{ kind: 'changed', about: 'team', id: 'app', name: 'App', ...more }] }] }).entries[0]?.changeDetails?.[0]
+
+  it('keeps where something was put and what it became, printable', () => {
+    expect(changeWith({ place: bad('ProX') })).toEqual({ kind: 'changed', about: 'team', id: 'app', name: 'App', place: 'Pro?' })
+    for (const became of [{ weeklyBudgetUsd: 0 }, { weeklyBudgetUsd: 50 }, { role: 'answerer' }, { role: 'member' }, { root: 'newKey' }, { root: 'recoveryStarted' }, { root: 'recoveryCancelled' }]) expect(changeWith({ became })?.became).toEqual(became)
+    expect(changeWith({ became: { unit: bad('ScreensX') } })?.became).toEqual({ unit: 'Screens?' })
+    expect(changeWith({ became: { node: bad('LabX') } })?.became).toEqual({ node: 'Lab?' })
+  })
+
+  it('reads a change as without what it became where the node gives none, or a word that came after this app', () => {
+    for (const more of [{}, { became: {} }, { became: { colour: 'red' } }, { became: { role: 'observer' } }, { became: { root: 'split' } }]) {
+      expect(changeWith(more)).toEqual({ kind: 'changed', about: 'team', id: 'app', name: 'App' })
+    }
+  })
+
   it('reads a valid signature with its signer, and an invalid or unchecked one with none: the node gives the signer for a valid signature only', () => {
     expect(readHistory({ entries: [entry] }).entries[0]).toMatchObject({ signature: 'valid', signedBy: 'root key 3f9c' })
     const { signedBy: _none, ...unsigned } = entry
     const read = readHistory({ entries: [{ ...unsigned, signature: 'invalid' }, { ...unsigned, version: 2, signature: 'notChecked' }, { version: 3, changes: [], isKept: false }] })
     expect(read.entries.map((one) => [one.signature, one.signedBy])).toEqual([['invalid', undefined], ['notChecked', undefined], [undefined, undefined]])
+  })
+
+  it.each([
+    ['place that is not text', { place: 7 }],
+    ['outcome that is null', { became: null }],
+    ['outcome that is a list', { became: [] }],
+    ['outcome that is text', { became: 'more' }],
+    ['pair of outcomes', { became: { node: 'Lab', unit: 'Docs' } }],
+    ['known and unknown outcome together', { became: { role: 'member', colour: 'red' } }],
+    ['budget that is text', { became: { weeklyBudgetUsd: '50' } }],
+    ['budget under nothing', { became: { weeklyBudgetUsd: -1 } }],
+    ['budget that is no whole number', { became: { weeklyBudgetUsd: 1.5 } }],
+    ['unit that is not text', { became: { unit: 7 } }],
+    ['node that is not text', { became: { node: null } }],
+    ['role that is not text', { became: { role: 1 } }],
+    ['step of the root that is not text', { became: { root: {} } }],
+  ] as const)('refuses a change with a %s', (_what, more) => {
+    expect(() => changeWith(more)).toThrow(MalformedAnswer)
   })
 
   it.each([

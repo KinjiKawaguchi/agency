@@ -1,4 +1,4 @@
-import type { TeamSnapshot, SnapshotSource } from './clientApi'
+import type { RequestHold, RequestInTalk, TeamSnapshot, SnapshotSource } from './clientApi'
 import type { TeamView } from './teamview'
 
 /** A team as the app uses it: what the team reported, and who the viewer is in it. */
@@ -9,6 +9,12 @@ export interface Team {
   source: SnapshotSource
   /** Ids of the requests that are the viewer's to decide: the node's rule (docs/protocol.md, "Requests"), never worked out here. */
   mine: ReadonlySet<string>
+  /** The viewer's requests that they put off, which are not in `mine`. */
+  held?: ReadonlyMap<string, RequestHold>
+  changed?: ReadonlySet<string>
+  hasGroups?: boolean
+  /** The viewer's requests that they are in talk about, which are not in `mine`. */
+  inTalk?: ReadonlyMap<string, RequestInTalk>
   /** The ids of the team's people who wait on the viewer: the node's rule, never worked out here. */
   waitingOnViewer: ReadonlySet<string>
   /** For each request addressed to a seat or an external party that the viewer answers for: the label of whom it is for (the node's `relayedFor`). */
@@ -19,11 +25,15 @@ export interface Team {
   personParties: ReadonlyMap<string, string>
 }
 
-export const toTeam = (snapshot: TeamSnapshot): Team => ({
+export const toTeam = (snapshot: TeamSnapshot, hasGroups = false): Team => ({
   view: snapshot.view,
   viewer: snapshot.viewer,
   source: snapshot.source,
   mine: new Set(snapshot.mine),
+  ...(hasGroups ? { hasGroups } : {}),
+  ...(hasGroups && 'changed' in snapshot && Array.isArray(snapshot.changed) && snapshot.changed.every((id) => typeof id === 'string') ? { changed: new Set<string>(snapshot.changed) } : {}),
+  ...(!hasGroups || snapshot.held === undefined ? {} : { held: new Map(Object.entries(snapshot.held)) }),
+  ...(!hasGroups || snapshot.inTalk === undefined ? {} : { inTalk: new Map(Object.entries(snapshot.inTalk)) }),
   waitingOnViewer: new Set(snapshot.waitingOnViewer ?? [] /* stand-in-ok(optional): the node leaves the list out when it is empty, in an answer that has come */),
   // A label with nothing in it is no one to say a request is for.
   // stand-in-ok(optional): the node leaves the list out when no participant is an agent of the org, and for a guest, in an answer that has come.

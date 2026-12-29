@@ -15,6 +15,9 @@ import { CommentModeButton } from './CommentModeButton'
 import { CannotSignLine, CannotSignMeanwhile } from '../decide/CannotSignLine'
 import { CommentsButton } from './CommentsButton'
 import { CommentsMissing } from './CommentsMissing'
+import { PutOff } from '../put-off/Offer'
+import { useMarkSeen } from '../put-off/useMarkSeen'
+import { HeldCard } from './HeldCard'
 import type { Conditions } from '../../model/conditions'
 import { hasPageIn } from './explanation/hasPage'
 import { useRichRequests } from './explanation/useRichRequests'
@@ -49,6 +52,8 @@ export interface InboxItemProps {
   whole: Whole
   /** Told what the request has in view of what the key that sends would send. */
   sendPlaces: Ref<SendPlaces>
+  /** Opens the next request that waits, from one that was put off; none where none waits. */
+  onNext: (() => void) | undefined
   /** Goes back to the list, where the list and the open request are not side by side (a phone). */
   onBack?: (() => void) | undefined
 }
@@ -73,6 +78,7 @@ function Tools({ whole, open, links, drawerId, menuId, canComment, ...box }: Too
   return (
     <>
       <WholeButton isWhole={whole.whole === 'page'} words={{ enter: text.whole, leave: text.leaveWhole }} className="request-icon is-quiet" onToggle={() => whole.toggle('page')} />
+      <PutOff item={item} look="head" />
       {canComment && links?.canPickInPage === true ? <CommentModeButton isOn={open.isCommentMode} onPress={open.toggleCommentMode} /> : null}
       <CommentsButton count={count} canComment={canComment} isDrawn={open.isDrawn} hasDraft={draftPlaceOf(item, box.draft) === 'comments'} drawerId={drawerId} onPress={() => open.setDrawn(!open.isDrawn)} />
       {canDecide(item) ? <RequestDecide id={menuId} {...box} isOpen={open.isDeciding} onOpenChange={open.setDeciding} links={links} /> : null}
@@ -84,7 +90,7 @@ function Tools({ whole, open, links, drawerId, menuId, canComment, ...box }: Too
  * One open request. What the author wrote has the room: the request's page, which fills it, or the explanation as it is read. The head over it has the two things that can be done: to comment, in a
  * drawer beside it, and to decide, in a menu. Each comment about a place of the page is a numbered pin there, and the pin and the comment lead to each other.
  */
-export function InboxItem({ me, item, draft, signing, conditions, onConditionsChange, onChange, onSend, isHeld, onReadExplanation, whole, sendPlaces, onBack }: InboxItemProps) {
+export function InboxItem({ me, item, draft, signing, conditions, onConditionsChange, onChange, onSend, isHeld, onReadExplanation, whole, sendPlaces, onNext, onBack }: InboxItemProps) {
   const { t } = useI18n()
   const { request } = item
   // Stryker disable next-line ConditionalExpression,EqualityOperator: the desk page asks the same question of the same cache for the open request before this is drawn, so the answer is there whether or not this asks
@@ -95,6 +101,7 @@ export function InboxItem({ me, item, draft, signing, conditions, onConditionsCh
   const bodyId = `item-text-${item.key}`
   const open = useOpenRequest(onChange)
   const { pageLinks, isDrawn, setDrawn, marked, setMarked } = open
+  useMarkSeen(item, isDrawn)
   const menuId = `item-decide-${item.key}`
   // The menu lies over the comments on a phone: it goes, so that what the next press sends is seen.
   const openComments = (): void => {
@@ -111,6 +118,12 @@ export function InboxItem({ me, item, draft, signing, conditions, onConditionsCh
     open.startComment()
   }
   const wholeTitle = useWholeTitle(request.title)
+  const over = (
+    <>
+      {item.held === undefined ? null : <HeldCard item={item} held={item.held} onNext={onNext} />}
+      {wholeTitle.line}
+    </>
+  )
   const placed = hasPage ? placedPostsOf(item, me.account.id) : []
   return (
     <article className="inbox-item is-request" aria-labelledby={titleId}>
@@ -126,13 +139,13 @@ export function InboxItem({ me, item, draft, signing, conditions, onConditionsCh
         ) : null}
         {hasPage ? (
           <div className="page-pane">
-            {wholeTitle.line}
+            {over}
             <Suspense fallback={<p className="muted page-drawing">{text.explanation.pageDrawing}</p>}>
               <PageMain request={request} author={author} binding={pageLinks.binding} posts={placed} boxes={pageLinks.boxes} marked={marked} onMark={setMarked} onPin={open.openComment} />
             </Suspense>
           </div>
         ) : (
-          <RequestText id={bodyId} request={request} author={author} title={wholeTitle.line} onComment={canComment ? commentOn : undefined} />
+          <RequestText id={bodyId} request={request} author={author} title={over} onComment={canComment ? commentOn : undefined} />
         )}
       </div>
       <Sidebar sidebar={open.sidebar} id={`${drawerId}-side`} folded={null} hasOwnHide>

@@ -2,6 +2,7 @@
 export const unitTasks = {
   what: 'the tasks',
   loading: 'Reading the tasks.',
+  // The next three are the phone apps' words for their switch.
   switchLabel: 'Tasks or projects',
   tasks: (count: string) => `Tasks ${count}`,
   projects: (count: string) => `Projects ${count}`,
@@ -45,7 +46,7 @@ export const unitTasks = {
   empty: { title: 'This unit has no tasks', text: 'Tasks appear here once a team’s board has them.' },
   noTasks: 'No tasks',
   noTeam: { title: 'This unit has no team', text: 'Once the unit has a team, the tasks on its board will appear here.' },
-  view: { label: 'View', tree: 'Tree', list: 'List', board: 'Board' },
+  view: { label: 'View', tree: 'Tree', list: 'List', board: 'Board', projects: 'Projects' },
   showDone: 'Show the done column too',
   board: { label: 'Board of tasks', more: (rest: string) => `${rest} more` },
   detail: {

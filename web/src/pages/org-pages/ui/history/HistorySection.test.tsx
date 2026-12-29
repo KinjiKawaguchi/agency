@@ -315,7 +315,7 @@ describe('the owner’s history, on a page of the organization', () => {
     expect(await screen.findByText('#3')).toBeInTheDocument()
     expect(screen.getByText('#2の記録がありません')).toBeInTheDocument()
     expect(screen.getByText('署名を確かめられません')).toBeInTheDocument()
-    expect([...document.querySelectorAll('.hs-change')].map((line) => line.textContent)).toEqual(['Bobを追加組織のメンバー', 'Laptopを追加bob', 'Acmeを作成'])
+    expect([...document.querySelectorAll('.hs-change')].map((line) => line.textContent)).toEqual(['Bobを追加組織のメンバー', 'Laptopを追加bob', 'Appの週次予算を50ドルに設定', 'Acmeを作成'])
     expect(document.body.textContent).not.toContain('版')
   })
 })

@@ -18,7 +18,7 @@ import time
 WAITS = (10, 30)
 TRANSIENT = re.compile(
     r"Error reading Zip content|checksum failed for|Connection reset|Read timed out|Connect timed out|Premature end of|Unexpected end of (?:ZLIB|file)|"
-    r"Remote host terminated the handshake|SSLException",
+    r"Premature EOF\b|Remote host terminated the handshake|SSLException",
     re.IGNORECASE,
 )
 

@@ -39,7 +39,7 @@ function OneChange({ change: { said, fields }, own }: { change: ChangeLine; own:
   const { kinds } = useI18n().t.history
   if (fields === undefined) return <li lang="en">{said}</li>
   const saying = own.sayingOf(fields)
-  const more = moreOf(said, fields)
+  const more = saying?.isWhole === true ? undefined : moreOf(said, fields)
   return (
     <li className="hs-change">
       <KindIcon kind={fields.kind} label={kinds[fields.kind]} />

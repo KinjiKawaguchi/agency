@@ -198,5 +198,15 @@
         ""
       ]
     ]
+  },
+  {
+    "invariant": "NoClientAloneWhereItIsHeld",
+    "break": "a client's confirmation is signed at once while the org takes approvals from the owner's devices (`confirm_from_client` asks `must_hold` alone)",
+    "edits": [
+      [
+        "MustHold == holds \\in {\"presence\", \"approvals\"}",
+        "MustHold == holds = \"presence\""
+      ]
+    ]
   }
 ]
