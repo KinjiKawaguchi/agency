@@ -46,7 +46,7 @@ export const unitTasks: Messages['unitTasks'] = {
   empty: { title: 'このチームには、タスクがありません', text: 'ボードにタスクができると、ここに並びます。' },
   noTasks: 'タスクはありません',
   noTeam: { title: 'このチームには、エージェントのチームがありません', text: 'エージェントのチームができると、そのボードのタスクが、ここに並びます。' },
-  view: { label: '表示', tree: 'ツリー', list: '一覧', board: 'ボード' },
+  view: { label: '表示', tree: 'ツリー', list: '一覧', board: 'ボード', projects: 'プロジェクト' },
   showDone: '完了の列も出す',
   board: { label: 'タスクのボード', more: (rest) => `ほか ${rest} 件` },
   detail: {
