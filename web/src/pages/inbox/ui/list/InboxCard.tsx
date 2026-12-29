@@ -10,6 +10,8 @@ import { CardOf } from '../CardOf'
 import { hitOf, type Hit } from '../../model/conditions'
 import type { RequestEntry, SignEntry } from '../../model/entries'
 import { deciderOf, namedIn, placeOf } from '../../model/entries'
+import { PutOff } from '../put-off/Offer'
+import type { ReactNode } from 'react'
 import { Marked } from './Marked'
 import { ViaMark } from '../ViaMark'
 import '@/i18n/areas/rootChanges'
@@ -17,6 +19,7 @@ import '@/i18n/areas/inboxPage'
 
 interface RequestCardProps {
   entry: RequestEntry
+  status?: ReactNode
   isSelected: boolean
   isManyOrgs: boolean
   query: string
@@ -54,38 +57,43 @@ function Waits({ entry }: { entry: RequestEntry }) {
 }
 
 /** A request of the list: the face of who raised it, its title, their name and team, and what has to be known before it is opened. */
-export function RequestCard({ entry, isSelected, isManyOrgs, query, unread, onSelect }: RequestCardProps) {
+export function RequestCard({ entry, status, isSelected, isManyOrgs, query, unread, onSelect }: RequestCardProps) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox.card
-  const { request, relayedFor, drafter } = entry.item
+  const { request, relayedFor, drafter, held, inTalk } = entry.item
+  const hasReply = inTalk === undefined && unread > 0
   const hit = hitOf(entry, query, (name) => personOf(entry.item.view, name)?.label ?? printable(name))
   return (
-    <PlainButton look="bare" className={`inbox-card${isSelected ? ' is-selected' : ''}${entry.isMine ? '' : ' is-quiet'}`} role="option" aria-selected={isSelected} onClick={onSelect}>
-      <WhoFace who={{ name: entry.raisedBy, kind: drafter?.kind }} size="md" />
-      <span className="inbox-card-words">
-        <span className="inbox-title">
-          {unread > 0 ? <span className="inbox-new-dot" aria-hidden="true" /> : null}
-          <Marked text={request.title} query={query} />
+    <div className="inbox-request-row">
+      <PlainButton look="bare" className={`inbox-card${isSelected ? ' is-selected' : ''}${entry.isMine && !held && !inTalk ? '' : ' is-quiet'}`} role="option" aria-selected={isSelected} onClick={onSelect}>
+        <WhoFace who={{ name: entry.raisedBy, kind: drafter?.kind }} size="md" />
+        <span className="inbox-card-words">
+          <span className="inbox-title">
+            {hasReply ? <span className="inbox-new-dot" aria-hidden="true" /> : null}
+            <Marked text={request.title} query={query} />
+          </span>
+          {hit === undefined ? null : <HitLine hit={hit} query={query} />}
+          <span className="inbox-sub">
+            <CardOf who={namedIn(entry.item.view, drafter)}>
+              <WhoName name={<Marked text={entry.raisedBy} query={query} />} team={<Marked text={placeOf(entry, isManyOrgs)} query={query} />} />
+            </CardOf>
+            {relayedFor === undefined ? null : (
+              <span className="inbox-stand-in">
+                <Icon name="stand-in" />
+                <span>{text.standIn(relayedFor)}</span>
+              </span>
+            )}
+            <Waits entry={entry} />
+            {entry.posts > 1 ? <span>{text.posts(entry.posts)}</span> : null}
+            {status}
+            {hasReply ? <span className="inbox-new-text">{text.newReplies(unread)}</span> : null}
+            <ViaMark request={request} />
+          </span>
         </span>
-        {hit === undefined ? null : <HitLine hit={hit} query={query} />}
-        <span className="inbox-sub">
-          <CardOf who={namedIn(entry.item.view, drafter)}>
-            <WhoName name={<Marked text={entry.raisedBy} query={query} />} team={<Marked text={placeOf(entry, isManyOrgs)} query={query} />} />
-          </CardOf>
-          {relayedFor === undefined ? null : (
-            <span className="inbox-stand-in">
-              <Icon name="stand-in" />
-              <span>{text.standIn(relayedFor)}</span>
-            </span>
-          )}
-          <Waits entry={entry} />
-          {entry.posts > 1 ? <span>{text.posts(entry.posts)}</span> : null}
-          {unread > 0 ? <span className="inbox-new-text">{text.newReplies(unread)}</span> : null}
-          <ViaMark request={request} />
-        </span>
-      </span>
-      <span className="inbox-when">{fmt.relative(entry.lastAt, t.time.justNow)}</span>
-    </PlainButton>
+        <span className="inbox-when">{fmt.relative(entry.lastAt, t.time.justNow)}</span>
+      </PlainButton>
+      <PutOff item={entry.item} look="row" />
+    </div>
   )
 }
 
