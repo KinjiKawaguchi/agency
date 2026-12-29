@@ -9,7 +9,7 @@ test.use({ serviceWorkers: 'block', colorScheme: 'light' })
 
 const VIEWPORTS = [
   { width: 1280, height: 420 },
-  { width: 390, height: 500 },
+  { width: 390, height: 400 },
 ]
 /** A little over the time between two reads of a team. */
 const NEXT_READ = 31_000

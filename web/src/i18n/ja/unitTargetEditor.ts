@@ -19,6 +19,6 @@ export const unitTargetEditor: Messages['unitTargetEditor'] = {
   waitingUnknown: '目標の変更が、組織の鍵の署名を待っています。',
   stays: value => `署名されるまで、今の ${value} のままです。`,
   staysUnset: '署名されるまで、今は目標がありません。',
-  inInbox: 'インボックスの「署名が必要」に出ています。',
+  inInbox: 'インボックスに出ています。',
   notChanged: '目標は変更されませんでした。',
 }

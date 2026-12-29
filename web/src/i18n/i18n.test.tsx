@@ -66,7 +66,7 @@ describe('locale', () => {
     const user = userEvent.setup()
     renderApp({ locale: 'ja' })
     expect(await screen.findByRole('region', { name: 'インボックス' })).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { level: 2, name: /返信が必要/ })).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: '種類' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('インボックス')
     expect(document.documentElement.lang).toBe('ja')
     await user.click(screen.getByRole('link', { name: /^設定/ }))
@@ -78,8 +78,7 @@ describe('locale', () => {
 
   it('labels the options in Japanese too', async () => {
     renderApp({ path: PROPOSAL_OPEN, locale: 'ja' })
-    const group = within((await screen.findByRole('heading', { level: 2, name: /返信が必要/ })).closest('section') as HTMLElement)
-    expect(group.getByRole('listbox', { name: '返信が必要' })).toBeInTheDocument()
+    expect(await screen.findByRole('listbox', { name: 'インボックス' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '決める' })).toBeInTheDocument()
   })
 

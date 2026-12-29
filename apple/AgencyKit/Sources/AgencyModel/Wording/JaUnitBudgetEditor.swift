@@ -20,7 +20,7 @@ extension Ja {
         public static let removing = "週次予算を外す変更が、組織の鍵の署名を待っています。"
         public static func stays(_ amount: String) -> String { "署名されるまで、今の \(amount) のままです。" }
         public static let staysUnset = "署名されるまで、このチームの週次予算は決まっていません。"
-        public static let inInbox = "インボックスの「署名が必要」に出ています。"
+        public static let inInbox = "インボックスに出ています。"
         public static let busy = "ノードがいま、受け取れません。少し待って、もう一度送ってください。"
         public static let heldOverAllocation = "署名されると、配った分が、このチームの予算を超えます"
         public static func heldOverAllocationDetail(_ given: String, _ cap: String) -> String { "下のチームの予算の合計 \(given)、署名後のこのチームの予算 \(cap)。" }

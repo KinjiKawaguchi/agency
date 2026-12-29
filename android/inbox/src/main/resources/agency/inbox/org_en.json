@@ -75,7 +75,7 @@
   "goal.edit.durationHint": "such as 2d, 1.5h, 45m",
   "goal.edit.waitingUnknown": "A change of a target waits for the root key's signature.",
   "goal.edit.staysUnset": "Until it is signed, this unit has no target for this KPI.",
-  "goal.edit.inInbox": "It is listed under Needs a signature in the inbox.",
+  "goal.edit.inInbox": "It is listed in the inbox.",
   "goal.edit.notChanged": "The target was not changed.",
   "goal.edit.sheetTitle": "{unit}: target",
   "goal.edit.waitingSetting": "A change of the target for {kpi} to {value} by {date} waits for the root key's signature.",
