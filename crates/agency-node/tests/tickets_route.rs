@@ -115,8 +115,26 @@ async fn a_guest_and_another_sign_in_are_refused_and_told_nothing_of_the_tickets
         let (status, answer) = read(&alice, email).await;
         assert_eq!(status, 403, "{email}: {answer}");
         assert!(!answer.to_string().contains("passkey"), "{email}: {answer}");
+        for said in SAID {
+            assert!(!answer.to_string().contains(said), "{email}: {answer}");
+        }
+    }
+    let (_, answer) = read(&alice, OWNER).await;
+    for said in SAID {
+        assert!(answer.to_string().contains(said), "the owner: {answer}");
     }
 }
+
+/// What the sample says in each field that tells how the tickets are gathered, and in `blocked`.
+const SAID: [&str; 7] = [
+    "Version 1.0",
+    "Iteration 12",
+    "github",
+    r#""parent":"app#13""#,
+    "waitingOnPrevious",
+    r#""milestone":"acme/app/2""#,
+    r#""iteration":"acme/3/it-13""#,
+];
 
 #[tokio::test]
 async fn an_org_this_node_does_not_have_is_not_found() {
