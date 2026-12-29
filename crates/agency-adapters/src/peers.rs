@@ -11,6 +11,7 @@ use agency_proto::effort::Effort;
 use agency_proto::evaluation::Evaluation;
 use agency_proto::org::{SignedOrg, Versions};
 use agency_proto::public_address::names_a_local_place;
+use agency_proto::request_talk::RequestsInTalk;
 use agency_proto::root_change::{PendingRootAnswer, RootAnswer};
 use agency_proto::tickets::Tickets;
 use agency_proto::timeline::Timelines;
@@ -331,6 +332,15 @@ impl Peers for HttpPeers {
         path: &str,
         auth: &ReadAuth,
     ) -> Result<agency_core::convergence::PeerConvergence, PeerError> {
+        self.get_signed(node, path, auth).await
+    }
+
+    async fn get_requests_in_talk(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<RequestsInTalk, PeerError> {
         self.get_signed(node, path, auth).await
     }
 
