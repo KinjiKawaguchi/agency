@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { StepOptions } from '@/shared/lib/steps'
 import { useMediaQuery } from '@/shared/useMediaQuery'
 import { setConfirmBefore, shouldConfirm, useConfirmBefore } from '@/features/confirm-before'
-import { placeOf, requestEntryOf } from '../model/entries'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { writeFailureText } from '@/api/writeFailure'
 import { CannotSignError, useSignDecision, useSigningState } from '@/device/useDecide'
@@ -313,7 +312,6 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
         <ConfirmPlace
           item={current}
           draft={isConfirmingComment ? { ...draftOf(drafts, current.key), choice: null } : draftOf(drafts, current.key)}
-          place={placeOf(requestEntryOf(me, current), me.orgs.length > 1)}
           onCancel={() => setConfirming(null)}
           onSend={(skipNext) => {
             setConfirming(null)

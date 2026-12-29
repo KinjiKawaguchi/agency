@@ -150,8 +150,8 @@ describe('decision desk', () => {
     expect(screen.queryByText(/waiting for a reply: \d/)).not.toBeInTheDocument()
     const paper = screen.getByRole('article')
     expect(within(paper).getByRole('heading', { level: 2 })).toHaveTextContent(PROPOSAL)
-    // The head names the author first; the first post names them too.
-    expect(within(paper).getAllByRole('button', { name: 'Lead' })[0]?.closest('.request-from')).toHaveTextContent(/^From Lead/)
+    expect(paper.querySelector('.request-meta')).toHaveTextContent(/Lead.*App/)
+    expect(within(paper.querySelector('.request-meta') as HTMLElement).getByRole('button', { name: 'Lead' })).toBeInTheDocument()
   })
 
   it('marks a recent decision that is open as the open one in the list', async () => {
@@ -193,7 +193,7 @@ describe('decision desk', () => {
     const user = userEvent.setup()
     const { node } = renderApp({ path: PROPOSAL_OPEN })
     // The decision needs an option; the words alone go as a comment, from the comments.
-    expect((await openDecide()).queryByRole('button', { name: /^Decide/ })).toBeNull()
+    expect((await openDecide()).getByRole('button', { name: 'Decide' })).toBeDisabled()
     await user.type((await openComments()).getByRole('textbox', { name: 'Comment' }), 'Can we start in December instead?')
     await user.click(screen.getByRole('button', { name: 'Send a comment' }))
 
@@ -233,11 +233,10 @@ describe('decision desk', () => {
     expect(pending.getByRole('button', { name: 'Decide' })).toBeEnabled()
   })
 
-  it('names the box above it, not only inside it', async () => {
+  it('names the box of a comment apart from what the empty box says, and tells whom it reaches', async () => {
     renderApp({ path: PROPOSAL_OPEN })
     const box = (await openComments()).getByRole('textbox', { name: 'Comment' })
-    const label = document.querySelector(`label[for="${box.id}"]`)
-    expect(label).toHaveTextContent(/^Comment$/)
+    expect(box).toHaveAttribute('placeholder', 'Comment to Lead')
     expect(box).toHaveAccessibleDescription('Sent without a decision, it reaches Lead and waits for a reply.')
   })
 
@@ -314,10 +313,9 @@ describe('decision desk', () => {
   it('refuses to send an empty answer', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ path: PROPOSAL_OPEN })
-    // Nothing is picked or written: there is no button that sends, and the options are marked as what cannot be left out.
+    // Nothing is picked or written: the button that decides cannot be pressed.
     const box = await openDecide()
-    expect(box.queryByRole('button', { name: /^Decide/ })).toBeNull()
-    expect(box.getByText('Required')).toBeInTheDocument()
+    expect(box.getByRole('button', { name: 'Decide' })).toBeDisabled()
     await user.keyboard('{Meta>}{Enter}{/Meta}')
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(node.decisions()).toEqual([])
@@ -456,6 +454,6 @@ describe('decision desk', () => {
     const user = userEvent.setup()
     renderApp()
     await user.click(await screen.findByRole('option', { name: new RegExp(PENDING) }))
-    expect(screen.getByRole('article')).toHaveTextContent('From board')
+    expect(screen.getByRole('article').querySelector('.request-from')).toHaveTextContent(/^board$/)
   })
 })

@@ -3,7 +3,7 @@ import type { Messages } from '../en'
 
 export const pagePlaces: Messages['pagePlaces'] = {
   drawer: 'コメント',
-  noComments: 'コメントはまだありません',
+  noComments: 'まだコメントはありません',
   pin: (number, heading) => `コメント ${number}: ${heading}`,
   commentLabel: 'コメント',
   commentReaches: (from) => `決めずに送ると、${from} に届き、返信を待ちます。`,
