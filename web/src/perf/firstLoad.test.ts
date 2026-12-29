@@ -116,6 +116,12 @@ describe('what the script every page loads holds', () => {
     expect([...packages]).toContain('react')
   })
 
+  it('keeps push registration in the frame and loads the subscription controls with settings', () => {
+    expect(loaded).toContain('pwa/WebPushRegistration.tsx')
+    expect(loaded).not.toContain('pwa/useWebPush.ts')
+    expect(firstLoad(join(SRC, 'pages/settings/ui/SettingsPage.tsx'))).toContain(join(SRC, 'pwa/useWebPush.ts'))
+  })
+
   it('leaves the unit budget calls and rendering in the lazy tab', () => {
     expect(loaded.filter(file => file.startsWith('pages/org-chart/ui/tabs/budget/'))).toEqual([])
   })
