@@ -7,7 +7,8 @@ import { orgChartQuery } from '@/api/lazyQueries/chart'
 import { isInUnits } from '@/api/orgChartAnswers'
 import { aboutQuery, TEAM_KEY } from '@/api/queries'
 import { tasksOnHandOf, type LineageNode } from '@/entities/task/@x/participant'
-import { awaitedBy, membershipsOf, namesOfAgent, namesOfPerson, readAgents, readPersons, type AgentNames } from '@/entities/presence/@x/participant'
+import { useAgentPlan, type AgentPlanReading } from '@/entities/timeline/@x/participant'
+import { awaitedBy, membershipsOf, namesOfAgent, namesOfPerson, placesOf, readAgents, readPersons, type AgentNames } from '@/entities/presence/@x/participant'
 import { completeOf } from '@/reading/reading'
 import { readAgain } from '@/reading/readAgain'
 import { useCapability } from '@/reading/useCapability'
@@ -29,6 +30,8 @@ export interface Card {
   place: { chart: OrgChart; member: ChartMember } | undefined
   /** The requests of theirs that wait for the viewer's own answer. */
   awaited: ReadonlyArray<{ team: Team; request: TeamRequest }>
+  /** What an agent plans and does; none for a person, nor for an agent whose teams are not all known, as one of them may hold a plan. */
+  plan: AgentPlanReading | undefined
   /** The tasks they have on hand, as a tree; not known before the teams have answered. */
   tasks: readonly LineageNode[] | undefined
   /** The teams that could not be read, by name: what they hold there is not known. */
@@ -50,7 +53,7 @@ const teamIn = (states: OrgStates | undefined, team: string | undefined) => stat
 const namesIn = (team: Team | undefined, participant: string | undefined): AgentNames | undefined =>
   team === undefined || participant === undefined ? undefined : { status: 'known', names: new Map([[teamKey(team), participant]]), unread: [] }
 
-/** What the card of someone shows, read while the card is open and with the reads that the pages have: the teams' views and the org's chart. */
+/** What the card of someone shows, read while the card is open and with the reads that the pages have: the teams' views, the org's chart and the record of what an agent plans. */
 export function useCard(who: Named): Card {
   const api = useApi()
   const queryClient = useQueryClient()
@@ -70,6 +73,10 @@ export function useCard(who: Named): Card {
   const identity = member === undefined ? namesIn(team, participant?.id) : kind === 'agent' ? namesOfAgent(states, member) : namesOfPerson(states, member, chart?.viewer)
   const names = identity?.status === 'known' ? identity.names : NO_NAMES
   const memberships = membershipsOf(states, names)
+  const reading = useAgentPlan(kind === 'agent' ? placesOf(names) : [])
+  // With no plan in the teams that were read, a team that was not read may hold one: it is not said that there is none.
+  const isPlanUnknown = names.size === 0 || (identity?.status === 'known' && identity.unread.length > 0 && reading.status === 'ready' && reading.plans.length === 0)
+  const plan = kind !== 'agent' || isPlanUnknown ? undefined : reading
   // Where the screen names no participant, what the teams of the org say of them, as their own page does.
   const theirs = memberships.map(({ team: one }) => one)
   const said = member === undefined ? undefined : (kind === 'agent' ? readAgents(theirs, who.org) : readPersons(theirs, who.org, chart?.viewer)).get(member)?.state
@@ -82,9 +89,10 @@ export function useCard(who: Named): Card {
     member,
     place: chart === undefined || onChart === undefined ? undefined : { chart, member: onChart },
     awaited: awaitedBy(memberships),
+    plan,
     tasks: identity?.status === 'known' ? tasksOnHandOf(memberships) : undefined,
     unread: identity?.status === 'known' ? identity.unread : [],
-    isLoading: me === undefined || standing?.status === 'loading' || charts.status === 'loading' || chartRead.isLoading || identity?.status === 'loading',
+    isLoading: me === undefined || standing?.status === 'loading' || charts.status === 'loading' || chartRead.isLoading || identity?.status === 'loading' || plan?.status === 'loading',
     retry: hasFailed
       ? () => {
           for (const { queryKey } of [aboutQuery(api), orgChartQuery(api, who.org)]) void readAgain(queryClient, queryKey)
