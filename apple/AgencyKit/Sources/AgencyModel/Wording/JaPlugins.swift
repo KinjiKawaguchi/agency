@@ -22,7 +22,7 @@ extension Ja {
             case .unread: unread
             case .nothingToCount: "数える対象がありません"
             case .countedElsewhere: "別のノードで数えています"
-            case .noTeamOrRepository: "付いている単位に、数えるチームかリポジトリがありません"
+            case .noTeamOrRepository: "付いているチームに、数える対象のエージェントのチームもリポジトリもありません"
             case .sharedRepository: "リポジトリを共有しているため、数えられません"
             }
         }
@@ -63,7 +63,7 @@ extension Ja {
 
         public static let add = "＋ プラグインを足す"
         public static let addTitle = "プラグインを足す"
-        public static func addIn(_ unit: String) -> String { "\(unit) に付けます。下の単位にも出ます。" }
+        public static func addIn(_ unit: String) -> String { "\(unit) に付けます。下のチームにも出ます。" }
         public static func taken(_ name: String) -> String { "\(name)（付いています）" }
         public static let confirmAdd = "足す"
         public static let cancel = "やめる"
@@ -77,11 +77,11 @@ extension Ja {
         public static func settingsTitle(_ name: String) -> String { "\(name)の設定" }
         public static let intervalLabel = "読む間隔"
         public static let onBrokenLabel = "決まりを守れないとき"
-        public static let markOption = "組織の木で、単位に印を付ける"
+        public static let markOption = "組織の木で、チームに印を付ける"
         public static let notifyOption = "通知する"
         public static let requestOption = "インボックスにリクエストを出す"
         /// Under the switches, where the request is offered: who sees it and what they see.
-        public static let requestNote = "リクエストはチームのビューに入り、チームのエージェントとチームを読むノードが見ます。見えるのは、単位が決まりを守れていないことといつからかだけで、どの決まりかと数字は見えません。"
+        public static let requestNote = "リクエストはエージェントのチームのビューに入り、そのチームのエージェントと、そのビューを読むノードが見ます。見えるのは、組織のチームが決まりを守れていないことといつからかだけで、どの決まりかと数字は見えません。"
         public static let save = "保存する"
         public static let saveFailed = "プラグインの設定を保存できませんでした。"
         /// What was being done, then what happened.
@@ -91,7 +91,7 @@ extension Ja {
 
         public static let rulesTitle = "守る決まり"
         /// Under the title of a unit that has no KPI target: what it keeps to is the rules of its plugins.
-        public static let rulesScope = "この単位の目標は、数字を伸ばすことではなく、プラグインの決まりを守り続けることです。"
+        public static let rulesScope = "このチームの目標は、数字を伸ばすことではなく、プラグインの決まりを守り続けることです。"
         public static let kept = "守れています"
         public static let broken = "守れていません"
         public static let noLimit = "決めていません"

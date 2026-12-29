@@ -2,7 +2,7 @@ import type { Messages } from '../en'
 
 export const unitParticipants: Messages['unitParticipants'] = {
   title: 'メンバー',
-  none: 'この単位のチームに、メンバーの記載はありません。',
+  none: 'このチームに、メンバーの記載はありません。',
   lanes: { 'needs-you': 'あなたの返信待ち', working: '作業中', waiting: '待ち', idle: '待機中', away: '離席' },
   since: (time) => `${time} から`,
   blocked: {

@@ -246,7 +246,7 @@ describe('the aim of a project in Japanese', () => {
     expect(above.getByText('Unit appには、この KPI の目標がありません。')).toBeInTheDocument()
     cleanup()
     const own = await aimOf({ aims: { app: [{ epic: 'app#10', kpi: 'revenue' }] } }, { locale: 'ja', page: 'app' })
-    expect(await own.findByText('この KPI の、この単位の目標は、まだありません。')).toBeInTheDocument()
+    expect(await own.findByText('この KPI の、このチームの目標は、まだありません。')).toBeInTheDocument()
   })
 
   it('says that there is no aim, and that it could not be read with a way to read it again (#1896)', async () => {

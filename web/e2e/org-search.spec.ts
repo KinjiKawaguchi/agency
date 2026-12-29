@@ -22,7 +22,7 @@ async function openOrg(page: Page, path: string): Promise<void> {
 
 const CASES = [
   { locale: 'en', theme: 'light', field: 'Search units and participants', none: /Nothing found/, viewport: { name: 'wide', width: 1440, height: 1000 } },
-  { locale: 'ja', theme: 'dark', field: '単位やメンバーを検索', none: /見つかりません/, viewport: { name: 'phone', width: 390, height: 844 } },
+  { locale: 'ja', theme: 'dark', field: '名前、チーム', none: /見つかりません/, viewport: { name: 'phone', width: 390, height: 844 } },
 ] as const
 
 for (const one of CASES) {
@@ -63,7 +63,7 @@ test('comes back to the tree where it was scrolled once the words are cleared, a
   await resetNode(request, { chart: 'sample' })
   await page.setViewportSize({ width: 1440, height: 700 })
   await openOrg(page, '/org/acme?lang=ja')
-  const field = page.getByRole('searchbox', { name: '単位やメンバーを検索' })
+  const field = page.getByRole('searchbox', { name: '名前、チーム' })
   const tree = page.locator('.unit-tree')
   await tree.evaluate((node) => node.scrollTo({ top: 300 }))
   await field.focus()
