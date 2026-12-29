@@ -125,7 +125,7 @@ describe('the page of a unit', () => {
     const user = userEvent.setup()
     const { history } = open('/org/acme/dev')
     await tabs()
-    await user.click(screen.getByRole('link', { name: '‹ Units' }))
+    await user.click(screen.getByRole('link', { name: 'Units' }))
     await waitFor(() => expect(history.location.pathname).toBe('/org/acme'))
     expect(screen.getByText('Choose a unit.')).toBeInTheDocument()
   })

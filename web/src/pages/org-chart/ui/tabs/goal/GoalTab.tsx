@@ -108,8 +108,7 @@ export default function GoalTab(props: TabProps) {
         <GoalStart key={unit} org={org} unit={unit} kpis={changes.choices} numbers={numbers} onComplete={changes.completed} />
       </Suspense>
     ) : isKeptByRules && changes.choices.length === 0 ? null : (
-      <Part key="targets" title={t.unitGoal.title} icon="target" end={changes.choices.length === 0 ? null : <AddGoal key={unit} org={org} unit={unit} kpis={changes.choices} numbers={numbers} onComplete={changes.completed} isOpen={addingTo === unit} onOpen={() => setAddingTo(unit)} onClose={() => setAddingTo(undefined)} />}>
-        {isKeptByRules ? null : <p className="muted unit-goal-scope">{t.unitGoal.scope}</p>}
+      <Part key="targets" title={t.unitGoal.title} icon="target" about={isKeptByRules ? undefined : <>{t.unitGoal.scope}{goals.some((goal) => goal.above !== undefined) ? <> <span>{t.unitGoal.aboutAbove}</span></> : null}</>} end={changes.choices.length === 0 ? null : <AddGoal key={unit} org={org} unit={unit} kpis={changes.choices} numbers={numbers} onComplete={changes.completed} isOpen={addingTo === unit} onOpen={() => setAddingTo(unit)} onClose={() => setAddingTo(undefined)} />}>
         {goals.length === 0 && rules.length === 0 && plugins.status !== 'loading' ? <NoTargets /> : null}
         {goals.length === 0 ? null : <Goals org={org} goals={goals} numbers={numbers} of={cardUnit} editOf={editOf} />}
       </Part>
@@ -151,7 +150,6 @@ function Goals({ org, goals, numbers, of, editOf }: { org: string; goals: readon
       {numbers.state === 'failed' || of.standing.state === 'failed' ? <p className="muted" role="status">{t.unitGoal.numbersUnread}</p> : null}
       {numbers.state === 'ready' && of.standing.state === 'none' ? <p className="muted unit-goal-scope">{t.unitResults.scope}</p> : null}
       <div className="unit-goal-list">{goals.map((goal) => <GoalCard key={goal.kpi.id} org={org} goal={goal} numbers={numbers} of={of} edit={editOf(goal)} />)}</div>
-      {goals.some((goal) => goal.above !== undefined) ? <p className="muted unit-goal-scope">{t.unitGoal.aboutAbove}</p> : null}
     </>
   )
 }

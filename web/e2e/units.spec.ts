@@ -188,7 +188,21 @@ const placeLine = (page: Page) =>
     marks: [...line.querySelectorAll('.place-mark')].filter((mark) => mark.getBoundingClientRect().width > 0).length,
   }))
 
-for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+for (const [what, path] of [['a unit', '/org/acme/app'], ['a seat', '/org/acme/app?seat=frank']] as const) {
+  test(`on a phone the line under the name of ${what} is cut where the bar has no room, and names the whole way when it is pressed`, async ({ page, request }) => {
+    await resetNode(request, { chart: 'sample' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(path)
+    await expect(page.locator('.unit-head .place-line')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    expect(await page.locator('.unit-head .place-end').evaluate((name) => name.scrollWidth <= name.clientWidth)).toBe(true)
+    expect(await pageScrollsSideways(page)).toBe(false)
+    await page.locator('.unit-head .place-line').click()
+    await expect(page.getByRole('dialog', { name: /^Where / }).getByRole('listitem').first()).toHaveText('Acme')
+  })
+}
+
+for (const size of [{ width: 1280, height: 800 }]) {
   for (const [what, path] of [['a unit', '/org/acme/app'], ['a seat', '/org/acme/app?seat=frank']] as const) {
     test(`the line under the name of ${what} has the units above it in full, with the marks between them, at ${size.width} px`, async ({ page, request }) => {
       await resetNode(request, { chart: 'sample' })

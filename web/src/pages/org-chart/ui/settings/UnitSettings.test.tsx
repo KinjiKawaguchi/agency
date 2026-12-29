@@ -94,6 +94,21 @@ describe('who may write to a team’s agents, in the settings of its unit', () =
     expect(screen.getByRole('button', { name: 'ブラウザからも書けるようにする' })).toBeInTheDocument()
   })
 
+  it('are brought into sight as they are opened, since the gear stays while the page scrolls, and not as they are closed', async () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    try {
+      show({ custody: ['hardware'] })
+      await openSettings()
+      expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' })
+      expect(scrollIntoView.mock.contexts[0]).toHaveClass('unit-settings')
+      await openSettings()
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+
   it('shows a change already held on the owner’s desk with only its command, and the button again once it is signed', async () => {
     const user = userEvent.setup()
     const writeText = vi.fn(async () => undefined)

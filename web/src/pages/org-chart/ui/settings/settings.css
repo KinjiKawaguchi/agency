@@ -1,5 +1,5 @@
-/* The settings of a unit, under its head (.unit-head, a row that wraps): after all that stands in the row, over its whole width. */
-.unit-settings { order: 1; flex: 1 0 100%; min-width: 0; padding: var(--space-16); border: 1px solid var(--border); border-radius: var(--radius-panel); box-sizing: border-box; }
+/* The settings of a unit, first under its bar. */
+.unit-settings { min-width: 0; padding: var(--space-16); border: 1px solid var(--border); border-radius: var(--radius-panel); box-sizing: border-box; }
 .unit-settings[hidden] { display: none; }
 
 .unit-custody { align-items: flex-start; }
