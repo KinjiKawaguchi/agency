@@ -7,7 +7,8 @@
 //! release adds is said like any other:
 //! - an object is followed key by key: `units[app].label: "App" → "Mobile app"`;
 //! - a list whose entries all have an `id`, unique in it, is followed entry by entry under that id
-//!   (`people[bob]: add {...}`, `agents[scout]: remove {...}`);
+//!   (`people[bob]: add {...}`, `agents[scout]: remove {...}`), and one line says their order when the entries both
+//!   versions have stand in another one (`units: order ["a","b"] → ["b","a"]`);
 //! - any other value that differs is said whole, before and after, as canonical JSON.
 //!
 //! A key or an id with anything but letters, digits, `-` and `_` is written as a JSON string, so that none reads as more of
@@ -96,6 +97,23 @@ fn entries(
             lines,
         );
     }
+    let (was, is) = (shared(before, after), shared(after, before));
+    if was != is {
+        lines.push(line(&format!(
+            "{path}: order {} → {}",
+            text(&was),
+            text(&is)
+        )));
+    }
+}
+
+/// The ids of `list` that `other` has too, in the order of `list`.
+fn shared(list: &[(String, &Value)], other: &[(String, &Value)]) -> Value {
+    let ids = list
+        .iter()
+        .filter(|(id, _)| find(other, id).is_some())
+        .map(|(id, _)| Value::String(id.clone()));
+    Value::Array(ids.collect())
 }
 
 /// The entry of `list` under `id`.

@@ -22,6 +22,7 @@ use crate::held_approvals::{check_rank, signable_org, MOST_APPROVALS_PER_MINUTE}
 use crate::node::Node;
 use agency_proto::clock;
 use agency_proto::org::{Custody, SignedOrg};
+use agency_proto::org_units::check_shape_change;
 use agency_proto::root_approval::{
     approval_custody_needed, check_root_approval, draft_digest, draft_words, words_digest,
     DraftApproval, DraftApprovalTerms, DraftApproved, DraftBase, HeldDraft, APPROVAL_SKEW_SECONDS,
@@ -128,9 +129,9 @@ async fn approve_draft(node: &Node, org: &Id, input: &DraftApproval) -> Result<D
             Ok(())
         },
         |doc| {
-            // What signing changes in a body (a waiting recovery dropped, a delegation's reach left naming what the version
-            // removes) is refused by `weigh` already; this keeps the version the device approved, whatever a later release
-            // makes signing change.
+            // The version is the draft the device approved, byte for byte. `weigh` refuses what signing would change in a
+            // body (a recovery in either version, a delegation's reach naming what the draft removes), so no draft that
+            // gets here differs; this holds the promise should signing come to change more.
             if draft_digest(&doc.body).as_ref() != Some(&weighed.draft) {
                 return Err(Error::new(
                     ErrorKind::Conflict,
@@ -180,7 +181,10 @@ fn weigh(node: &Node, current: &SignedOrg, draft: &OrgDefinition) -> Result<Weig
         ));
     }
     check_draft_time(node, current, draft)?;
-    draft.validate().map_err(Error::bad_request)?;
+    // What signing would refuse is refused here, by the same functions, before a device approves it.
+    crate::orgs::refuse_next_version(node, &current.body, draft)?;
+    crate::orgs::refuse_to_sign(node, draft)?;
+    check_shape_change(&current.body, draft).map_err(Error::bad_request)?;
     let words = draft_words(&current.body, draft);
     if words.is_empty() {
         return Err(Error::bad_request("the draft changes nothing"));

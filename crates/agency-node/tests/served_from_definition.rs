@@ -10,7 +10,7 @@ use agency_core::{orgs, team_parties, teams};
 use agency_proto::clock::Duration;
 use agency_proto::org::TeamPlace;
 use common::guests::with_guest_and_runtime;
-use common::{get, id, put_org_in_units, Running};
+use common::{amend_in_units, get, id, put_org_in_units, Running};
 use serde_json::json;
 use std::collections::BTreeMap;
 
@@ -309,13 +309,9 @@ async fn a_home_org_that_cannot_be_read_runs_no_team_with_the_default_runtime() 
     let origin = agency_proto::client::home_node_origin(&alice.node.config().url).unwrap();
     let entry = agency_proto::org_nodes::OrgNode::new(origin, "Alice's")
         .with_runtime(Some("scrum-harness".to_owned()));
-    orgs::amend(&alice.node, &id("base"), |body| {
-        *body = agency_proto::org_units::lift(body)
-            .map_err(agency_core::Error::bad_request)?
-            .with_nodes(vec![entry]);
-        Ok(())
-    })
-    .unwrap();
+    amend_in_units(&alice.node, "base", |body| {
+        *body = body.clone().with_nodes(vec![entry]);
+    });
     alice
         .node
         .update_config(|config| config.home_org = Some(id("base")))

@@ -66,6 +66,26 @@ fn a_list_of_entries_with_ids_is_followed_by_id_and_any_other_list_is_said_whole
 }
 
 #[test]
+fn entries_that_change_places_are_said_and_an_entry_put_between_others_moves_none() {
+    let before = json!({ "units": [{ "id": "a" }, { "id": "b" }] });
+    let after = json!({ "units": [{ "id": "b" }, { "id": "a" }] });
+    assert_eq!(
+        words(&before, &after),
+        [r#"units: order ["a","b"] → ["b","a"]"#]
+    );
+    let more = json!({ "units": [{ "id": "a" }, { "id": "c" }, { "id": "b" }] });
+    assert_eq!(words(&before, &more), [r#"units[c]: add {"id":"c"}"#]);
+    let moved = json!({ "units": [{ "id": "c" }, { "id": "b" }, { "id": "a" }] });
+    assert_eq!(
+        words(&before, &moved),
+        [
+            r#"units[c]: add {"id":"c"}"#,
+            r#"units: order ["a","b"] → ["b","a"]"#,
+        ]
+    );
+}
+
+#[test]
 fn a_key_or_an_id_that_could_read_as_more_of_the_path_is_quoted_and_hidden_characters_are_marks() {
     let before = json!({ "units": [{ "id": "a].label: \"x" }] });
     let after = json!({ "units": [] });
@@ -93,12 +113,15 @@ fn value() -> impl Strategy<Value = Value> {
             prop::collection::vec(inner.clone(), 0..4).prop_map(Value::Array),
             prop::collection::btree_map("[a-c]{1,2}", inner.clone(), 0..4)
                 .prop_map(|map| Value::Object(map.into_iter().collect())),
-            prop::collection::btree_map("[a-c]{1,2}", inner, 0..4).prop_map(|map| {
-                let entries = map
-                    .into_iter()
-                    .map(|(id, value)| json!({ "id": id, "v": value }));
-                Value::Array(entries.collect())
-            }),
+            prop::collection::btree_map("[a-c]{1,2}", inner, 0..4)
+                .prop_map(|map| {
+                    let entries = map
+                        .into_iter()
+                        .map(|(id, value)| json!({ "id": id, "v": value }));
+                    entries.collect::<Vec<Value>>()
+                })
+                .prop_shuffle()
+                .prop_map(Value::Array),
         ]
     })
 }

@@ -7,8 +7,10 @@ mod common;
 
 use agency_core::draft_approvals::{self, SpentDraftApproval};
 use agency_core::held_approvals;
+use agency_core::unit_delegations;
 use agency_core::ErrorKind;
 use agency_proto::root_approval::{words_digest, DraftApproval, DraftApprovalTerms, RootApproval};
+use agency_proto::unit_keys::Delegation;
 use agency_proto::{AccountKey, Custody, Kind, OrgDefinition, Signed, Timestamp};
 use common::access::{access_token, PUBLIC_HOST};
 use common::guests::with_guest_and_runtime;
@@ -63,10 +65,9 @@ async fn add_device(alice: &Running, key: &AccountKey, custody: Custody, by: Opt
     alice.root_keys.ask_presence(false);
 }
 
-/// Alice's node behind Access, the root of acme written in units with her team `app` and a weekly budget of 500 on
-/// `product`, with a phone (hardware), a browser and a laptop (a file key) of hers listed, approvals turned on, and a
-/// root key that asks for no presence.
-async fn ready() -> (Running, AccountKey, AccountKey, AccountKey) {
+/// Alice's node behind Access, the root of acme written with teams, with a phone (hardware), a browser and a laptop (a
+/// file key) of hers listed.
+async fn listed() -> (Running, AccountKey, AccountKey, AccountKey) {
     let (alice, _, _) = with_guest_and_runtime().await;
     let (phone, browser, laptop) = (
         AccountKey::generate(),
@@ -76,13 +77,33 @@ async fn ready() -> (Running, AccountKey, AccountKey, AccountKey) {
     add_device(&alice, &phone, Custody::Hardware, None).await;
     add_device(&alice, &browser, Custody::Browser, Some(&phone)).await;
     add_device(&alice, &laptop, Custody::File, Some(&phone)).await;
+    (alice, phone, browser, laptop)
+}
+
+/// Writes acme in units, with alice's team `app` under `product` and a weekly budget of 500 there.
+fn put_in_units(alice: &Running) {
     let units = json!([
         { "id": "product", "label": "Product", "head": "alice", "weeklyBudgetUsd": 500 },
         { "id": "app", "label": "App", "parent": "product", "team": { "node": alice.url() } },
     ]);
-    put_org_in_units(&alice, units, json!([]), &[("alice", "product")], "product");
+    put_org_in_units(alice, units, json!([]), &[("alice", "product")], "product");
+}
+
+/// `listed`, with the org in units, approvals turned on, and a root key that asks for no presence.
+async fn ready() -> (Running, AccountKey, AccountKey, AccountKey) {
+    let (alice, phone, browser, laptop) = listed().await;
+    put_in_units(&alice);
     held_approvals::set(&alice.node, &id("acme"), true).unwrap();
     (alice, phone, browser, laptop)
+}
+
+/// `body` numbered and linked as the next version after the newest, made now.
+fn as_next(alice: &Running, mut body: OrgDefinition) -> OrgDefinition {
+    let next = OrgDefinition::successor_of(&newest(alice), alice.node.now_text());
+    body.version = next.version;
+    body.prev = next.prev;
+    body.at = next.at;
+    body
 }
 
 fn newest(alice: &Running) -> agency_proto::org::SignedOrg {
@@ -438,4 +459,118 @@ async fn no_draft_is_taken_while_a_recovery_of_the_root_waits() {
     let error = approve(&alice, &next, &phone).await.unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
     assert_eq!(newest(&alice), signed, "nothing signed");
+}
+
+/// A node that refuses one version refuses each that follows it, so a draft whose shape no other node takes is refused
+/// before a device approves it: departments and teams after units.
+#[tokio::test]
+async fn a_draft_that_leaves_the_units_is_refused() {
+    let (alice, phone, _, _) = listed().await;
+    let flat = newest(&alice).body;
+    put_in_units(&alice);
+    held_approvals::set(&alice.node, &id("acme"), true).unwrap();
+    let before = newest(&alice);
+    let back = as_next(&alice, flat);
+    let error = draft_approvals::terms(&alice.node, &id("acme"), &back).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::BadRequest, "{error:?}");
+    let error = approve(&alice, &renamed(&alice), &phone).await;
+    assert!(error.is_ok(), "a draft in units is signed: {error:?}");
+    assert!(agency_proto::org::verify_successor(&before, &newest(&alice)).is_ok());
+}
+
+/// The version that moves an org to units changes nothing else: a draft that does is refused, and the move alone is
+/// signed as a version every node takes.
+#[tokio::test]
+async fn a_draft_moves_an_org_to_units_and_changes_nothing_else_with_it() {
+    let (alice, phone, _, _) = listed().await;
+    held_approvals::set(&alice.node, &id("acme"), true).unwrap();
+    let before = newest(&alice);
+    let lifted = as_next(&alice, agency_proto::org_units::lift(&before.body).unwrap());
+    let mut more = lifted.clone();
+    more.label = "Acme Inc".into();
+    let error = draft_approvals::terms(&alice.node, &id("acme"), &more).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::BadRequest, "{error:?}");
+    approve(&alice, &lifted, &phone).await.unwrap();
+    assert!(agency_proto::org::verify_successor(&before, &newest(&alice)).is_ok());
+}
+
+/// Whatever writes it, the root's node publishes only a version the other nodes take after the one they hold.
+#[tokio::test]
+async fn a_version_that_does_not_follow_the_newest_is_never_published() {
+    let (alice, _, _, _) = ready().await;
+    let before = newest(&alice);
+    let error = agency_core::orgs::amend(&alice.node, &id("acme"), |body| {
+        body.version += 1;
+        Ok(())
+    })
+    .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
+    assert_eq!(newest(&alice), before, "nothing published");
+}
+
+/// What signing would refuse, the terms refuse, so that no device is asked to approve it: a label with a character that
+/// hides how it reads, and a unit that is delegated taken out.
+#[tokio::test]
+async fn what_signing_would_refuse_is_refused_before_a_device_approves_it() {
+    let (alice, _, _, _) = ready().await;
+    let hidden = draft(&alice, |body| {
+        body["units"][1]["label"] = json!("Mobile\u{202e} app")
+    });
+    let error = draft_approvals::terms(&alice.node, &id("acme"), &hidden).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::BadRequest, "{error:?}");
+    unit_delegations::set_sequencer_key(&alice.node, &id("acme")).unwrap();
+    let delegation = Delegation {
+        unit: id("app"),
+        account: id("alice"),
+        public_key: AccountKey::generate().public(),
+        units: 4,
+        agents: 4,
+    };
+    unit_delegations::set_delegation(&alice.node, &id("acme"), delegation).unwrap();
+    let removed = draft(&alice, |body| {
+        body["units"].as_array_mut().unwrap().remove(1);
+    });
+    let error = draft_approvals::terms(&alice.node, &id("acme"), &removed).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
+    assert!(error.message.contains("unit-key-remove"), "{error:?}");
+}
+
+/// Six approvals of an org's drafts are looked at in a minute, whatever they come to; a seventh is not.
+#[tokio::test]
+async fn a_seventh_approval_of_a_draft_in_a_minute_is_not_looked_at() {
+    let (alice, phone, _, _) = ready().await;
+    let next = renamed(&alice);
+    let terms = draft_approvals::terms(&alice.node, &id("acme"), &next).unwrap();
+    let approval = signed(approval_of(&terms, &phone, &alice), &phone);
+    let other = budget_to(&alice, 300);
+    for _ in 0..6 {
+        let error = send(&alice, &other, approval.clone()).await.unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Unauthorized, "{error:?}");
+    }
+    let error = send(&alice, &next, approval).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::TooMany, "{error:?}");
+}
+
+/// A spent approval is kept until it could no longer be taken for its time, the clocks' skew of a minute included, and
+/// leaves the file when the next one is written.
+#[tokio::test]
+async fn a_spent_approval_leaves_the_file_once_its_time_is_past() {
+    let (alice, phone, _, _) = ready().await;
+    let now = agency_proto::clock::parse(&alice.node.now_text()).unwrap();
+    let ended = |seconds: i64| SpentDraftApproval {
+        org: id("acme"),
+        device: phone.public().device_id(),
+        version: 1,
+        ends: agency_proto::clock::format(now - agency_proto::clock::Duration::seconds(seconds)),
+    };
+    let kept = [("old", ended(120)), ("within-the-skew", ended(30))]
+        .into_iter()
+        .map(|(once, one)| (once.to_owned(), one))
+        .collect();
+    alice.node.store().save_draft_approvals(&kept).unwrap();
+    approve(&alice, &renamed(&alice), &phone).await.unwrap();
+    let left = alice.node.store().draft_approvals().unwrap();
+    assert!(!left.contains_key("old"), "{left:?}");
+    assert!(left.contains_key("within-the-skew"), "{left:?}");
+    assert_eq!(left.len(), 2, "and the one just spent: {left:?}");
 }

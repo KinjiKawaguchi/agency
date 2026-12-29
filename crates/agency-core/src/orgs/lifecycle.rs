@@ -8,7 +8,7 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::push_devices::keep_org;
 use agency_proto::agent_unit_keys::without_removed;
-use agency_proto::org::{Root, SignedOrg, TeamPlace};
+use agency_proto::org::{verify_root_successor, Root, SignedOrg, TeamPlace};
 use agency_proto::{Id, OrgDefinition, Person};
 
 /// Creates an org with this node's account as its root key and only member.
@@ -152,14 +152,31 @@ pub(crate) fn amend_with_held(
     edit(&mut body)?;
     // What the edit removes leaves the reach of every agent-held delegation that names it, in the same version.
     let body = without_removed(&current.body, body);
-    crate::unit_delegations::refuse_removing_delegated(&body)?;
-    capabilities::check_before_signing(node, &current.body, &body)?;
+    refuse_next_version(node, &current.body, &body)?;
     let doc = sign(node, body)?;
+    // What this node publishes, every node of the org takes: a node that refuses one version refuses each that follows it.
+    verify_root_successor(&current, &doc).map_err(|why| {
+        Error::new(
+            ErrorKind::Conflict,
+            format!("other nodes would not take this version, so nothing was published: {why}"),
+        )
+    })?;
     before_publish(&doc)?;
     publish(node, &doc)?;
     forget_cancelled_root(node, &current, &doc);
     forget_removed(node, &current.body, &doc.body)?;
     Ok(doc)
+}
+
+/// What this node refuses of a next version of `current` before it is signed, for what it does to the org's
+/// delegations and nodes: it takes out what a delegation names, or uses what a node of the org cannot read.
+pub(crate) fn refuse_next_version(
+    node: &Node,
+    current: &OrgDefinition,
+    next: &OrgDefinition,
+) -> Result<()> {
+    crate::unit_delegations::refuse_removing_delegated(next)?;
+    capabilities::check_before_signing(node, current, next)
 }
 
 pub fn add_team(node: &Node, org: &Id, team: TeamPlace) -> Result<SignedOrg> {
