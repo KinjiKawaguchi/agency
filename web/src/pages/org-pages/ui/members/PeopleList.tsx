@@ -38,7 +38,7 @@ export function PeopleList({ members, claims, words, filter, onKeep }: Props) {
   const everyone: readonly Listed[] = [
     ...members.members.map((member): Listed => {
       const place = placeOf(member)
-      return { key: `member-${member.id}`, standing: standingOf(member), label: member.label, place, row: <MemberRow member={member} place={place} /> }
+      return { key: `member-${member.id}`, standing: standingOf(member), label: member.label, place, row: <MemberRow org={members.org} member={member} place={place} /> }
     }),
     ...members.seats.map((seat): Listed => {
       const place = placeOf(seat)

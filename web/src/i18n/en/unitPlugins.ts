@@ -1,4 +1,4 @@
-// A unit's plugins on the org screen: the rules to keep on the 目標 tab and the mark in the tree. Its Japanese follows the owner's mock v28 and docs/glossary.md; the four states of a rule and
+// A unit's plugins on the org screen: the rules to keep on the 目標 tab. Its Japanese follows the owner's mock v28 and docs/glossary.md; the four states of a rule and
 // its figures are the proposal that is on the owner's table, and the wording of a rule that is kept follows it.
 export const unitPlugins = {
   /** The part of a unit's page that holds its plugins. */
@@ -84,10 +84,6 @@ export const unitPlugins = {
       seconds: (value: string) => `${value} s`,
       ratio: (value: string) => value,
     },
-  },
-  mark: {
-    title: 'A rule of a plugin is not kept',
-    label: 'A rule is not kept',
   },
 } as const
 

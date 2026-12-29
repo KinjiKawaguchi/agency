@@ -149,7 +149,7 @@ for (const language of ['en', 'ja']) {
     'plugins.rules.beyond.label': plugins.rules.beyond.label, 'plugins.rules.beyond.separator': plugins.rules.beyond.separator,
     ...counted('plugins.rules.beyond.count', count => plugins.rules.beyond.count(count)),
     ...Object.fromEntries(['count', 'percent', 'seconds', 'ratio'].map(key => [`plugins.rules.value.${key}`, plugins.rules.value[key]('{value}')])),
-    'plugins.mark.title': plugins.mark.title, 'plugins.mark.label': plugins.mark.label,
+    'plugins.mark.title': words.brokenRule.title, 'plugins.mark.label': words.brokenRule.label,
     'plugins.kind': plugins.panel.kind, 'plugins.unread': plugins.panel.unread, 'plugins.from': plugins.from('{unit}'),
     ...Object.fromEntries(['nothingToCount', 'countedElsewhere', 'noTeamOrRepository', 'sharedRepository']
       .map(key => [`plugins.uncounted.${key}`, plugins.panel.uncounted[key]])),

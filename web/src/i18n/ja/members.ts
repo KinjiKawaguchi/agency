@@ -20,6 +20,7 @@ export const members: Messages['members'] = {
   noDevices: 'まだブラウザもアプリもありません。',
   device: (label, kind, added) => `${label}(${kind}、${added}に登録)`,
   keyKinds: { ed25519: 'ブラウザや CLI の鍵', p256: '電話・アプリの鍵' },
+  units: 'チーム',
   department: (id) => `部署 ${id}`,
   about: (name) => `${name}の説明`,
   askAbout: (topics) => `質問すること: ${topics}`,

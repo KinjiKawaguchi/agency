@@ -1,3 +1,2 @@
-export { heldBy, type Held } from '../model/heldBy'
-export { shortTitle } from '../model/items'
-export { StateIcon } from '../ui/icons'
+export { ownIn, tasksOnHandOf, type LineageNode } from '../model/lineage'
+export { Lineage } from '../ui/Lineage'

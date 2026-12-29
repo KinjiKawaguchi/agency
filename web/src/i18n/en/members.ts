@@ -21,6 +21,7 @@ export const members = {
   noDevices: 'No browser or app yet.',
   device: (label: string, kind: string, added: string) => `${label}, ${kind}, added ${added}`,
   keyKinds: { ed25519: 'browser or CLI key', p256: 'phone or app key' },
+  units: 'the units',
   department: (id: string) => `Department ${id}`,
   about: (name: string) => `About ${name}`,
   askAbout: (topics: string) => `Ask about: ${topics}`,
