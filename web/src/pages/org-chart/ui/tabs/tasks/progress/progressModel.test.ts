@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ProjectsProgress } from '../../../../../../../../bindings/ProjectsProgress'
 import type { ShownEpic, ShownTicket } from '@/api/ticketsAnswers'
-import { keyOf, type Project } from '../taskModel'
+import { keyOf, type Project } from '@/entities/task'
 import type { ReadProjectsProgress } from './projectsProgressAnswers'
 import { isInPicked, progressRows, spansOf, STALLED_HOURS, taskBarOf, windowSum, type ProgressRow } from './progressModel'
 

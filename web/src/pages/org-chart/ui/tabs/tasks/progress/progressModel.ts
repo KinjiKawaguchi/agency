@@ -2,7 +2,8 @@
 // projects of the tickets by team and item reference. Nothing here counts progress; the node did (docs/protocol.md, "Progress by project").
 import type { ShownPriority } from '@/api/ticketsAnswers'
 import type { ReadProjectsProgress } from './projectsProgressAnswers'
-import { keyOf, progressOf, projectRows, shortTitle, type Project } from '../taskModel'
+import { keyOf, shortTitle, type Project } from '@/entities/task'
+import { progressOf, projectRows } from '../taskModel'
 
 /**
  * How long a project may go without a progress item before its row says so (the amber time and ring). The node gives the windows but not this: it is

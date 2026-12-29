@@ -1,7 +1,7 @@
 import { useI18n } from '@/i18n'
 import { PlainButton } from '@/shared/ui/plain-button'
-import { PriorityIcon, StateIcon } from './icons'
-import { BOARD_MOST, columnsOf, type StateGroup, type Task } from './taskModel'
+import { PriorityIcon, StateIcon, type Task } from '@/entities/task'
+import { BOARD_MOST, columnsOf, type StateGroup } from './taskModel'
 import '@/i18n/areas/unitTasks'
 
 interface BoardProps {

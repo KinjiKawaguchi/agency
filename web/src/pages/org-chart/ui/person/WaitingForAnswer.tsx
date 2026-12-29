@@ -1,8 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { requestKey } from '@/api/teams'
 import { useI18n } from '@/i18n'
-import type { MemberInTeam } from './presence'
-import { awaitedBy } from './presence'
+import { awaitedBy, type MemberInTeam } from '@/entities/presence'
 import '@/i18n/areas/unitParticipants'
 
 /** When the member waits for the viewer's answer: the title of the request that holds them up, a link to it in the inbox, and how many more there are. */
