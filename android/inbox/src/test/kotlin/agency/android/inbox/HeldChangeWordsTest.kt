@@ -74,7 +74,7 @@ class HeldChangeWordsTest {
 
     @Test fun theIdStandsWhereTheOrgGivesNoName() {
         assertEquals("チーム「app」の方針で、プロジェクト「P-12」の狙いを KPI「signups」にする", said(change("setAim", "team" to "app", "epic" to "P-12", "kpi" to "signups")))
-        assertEquals("単位「other」から、KPI「x」の目標を外す", said(change("clearTarget", "unit" to "other", "kpi" to "x"), names))
+        assertEquals("チーム「other」から、KPI「x」の目標を外す", said(change("clearTarget", "unit" to "other", "kpi" to "x"), names))
         assertNull("the same id is another unit in another org", HeldNames(units = mapOf("lab/web" to "Lab Web")).unit("acme", "web"))
     }
 
@@ -86,19 +86,19 @@ class HeldChangeWordsTest {
 
     @Test fun aTargetWithThePresentOneOnlyWhenTheOrgHoldsIt() {
         val set = change("setTarget", "unit" to "web", "kpi" to "signups", "value" to "500", "by" to "2026-12-31")
-        assertEquals("単位「web」の KPI「signups」の目標を、2026-12-31 までに 500 にする", said(set))
-        assertEquals("単位「Web」の KPI「Sign-ups」の目標を、2026-12-01 までに 300 から、2026-12-31 までに 500 に変える", said(set, names))
-        assertEquals("単位「Web」の KPI「Revenue」の目標を、2026-12-31 までに 500 にする", said(set.copy(kpi = "revenue"), names))
-        assertEquals("単位「Web」から、KPI「Sign-ups」の目標を外す", said(change("clearTarget", "unit" to "web", "kpi" to "signups"), names))
+        assertEquals("チーム「web」の KPI「signups」の目標を、2026-12-31 までに 500 にする", said(set))
+        assertEquals("チーム「Web」の KPI「Sign-ups」の目標を、2026-12-01 までに 300 から、2026-12-31 までに 500 に変える", said(set, names))
+        assertEquals("チーム「Web」の KPI「Revenue」の目標を、2026-12-31 までに 500 にする", said(set.copy(kpi = "revenue"), names))
+        assertEquals("チーム「Web」から、KPI「Sign-ups」の目標を外す", said(change("clearTarget", "unit" to "web", "kpi" to "signups"), names))
     }
 
     @Test fun aBudgetWithThePresentOneOnlyWhenTheOrgHoldsItAndOneTakenAwayOnlyWithItsAmount() {
         val set = change("setUnitBudget", "unit" to "web", "weeklyBudgetUsd" to 500L)
-        assertEquals("単位「web」の週次予算を 500 米ドルにする", said(set))
-        assertEquals("単位「Web」の週次予算を、300 米ドルから 500 米ドルに変える", said(set, names))
-        assertEquals("単位「web」の週次予算を 0 米ドルにする", said(set.copy(weeklyBudgetUsd = 0)))
+        assertEquals("チーム「web」の週次予算を 500 米ドルにする", said(set))
+        assertEquals("チーム「Web」の週次予算を、300 米ドルから 500 米ドルに変える", said(set, names))
+        assertEquals("チーム「web」の週次予算を 0 米ドルにする", said(set.copy(weeklyBudgetUsd = 0)))
         val clear = change("clearUnitBudget", "unit" to "web")
-        assertEquals("単位「Web」の週次予算（300 米ドル）を取り除く", said(clear, names))
+        assertEquals("チーム「Web」の週次予算（300 米ドル）を取り除く", said(clear, names))
         assertEquals("the node's english", said(clear))
         assertEquals("the node's english", said(clear.copy(unit = "other"), names))
     }
@@ -111,7 +111,7 @@ class HeldChangeWordsTest {
     }
 
     @Test fun anAgentsChangeIsAJapaneseFrameWithTheNodesEnglishLinesAfterItUnchanged() {
-        assertEquals("エージェント bot-1 が単位「Web」で変えた内容への署名: add member erin (Erin); remove device d2 of bob",
+        assertEquals("エージェント bot-1 がチーム「Web」で変えた内容への署名: add member erin (Erin); remove device d2 of bob",
             said(change("unitChange", "member" to "bot-1", "unit" to "web", "changes" to listOf("add member erin (Erin)", "remove device d2 of bob")), names))
     }
 

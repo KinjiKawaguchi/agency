@@ -178,14 +178,17 @@ pub(super) fn parts(day: &DayNumbers, issues: Issues, language: Language) -> Vec
 /// The panel of a unit whose numbers are not this node's to give.
 pub(super) fn unread_parts(read: &DeliveryDays, language: Language) -> Vec<Part> {
     let (english, japanese) = match read {
-        DeliveryDays::NoTeam => ("This unit has no team.", "この単位にチームはありません。"),
+        DeliveryDays::NoTeam => (
+            "This unit has no team.",
+            "このチームに、エージェントのチームはありません。",
+        ),
         DeliveryDays::OnAnotherNode => (
             "This unit's team runs on another node.",
-            "この単位のチームは別のノードで動いています。",
+            "このチームのエージェントのチームは、別のノードで動いています。",
         ),
         DeliveryDays::Read(_) | DeliveryDays::NotRead(_) => (
             "No repository is set for this unit's team.",
-            "この単位のチームにはリポジトリが設定されていません。",
+            "このチームのエージェントのチームには、リポジトリが設定されていません。",
         ),
     };
     vec![text(english, japanese, language)]

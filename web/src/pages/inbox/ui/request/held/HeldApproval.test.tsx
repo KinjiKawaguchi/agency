@@ -27,7 +27,7 @@ async function opened({ change = CLEAR_TARGET, rootApprovals = true, deviceCusto
   renderApp({ node, client, path: '/desk', enrolled: true, locale })
   const user = userEvent.setup()
   await user.click(await screen.findByRole('button', { name: /agency root-sign/ }))
-  await screen.findByRole('heading', { level: 2, name: locale === 'ja' ? /KPI|単位/ : /take the target|Add device/ })
+  await screen.findByRole('heading', { level: 2, name: locale === 'ja' ? /KPI|チーム/ : /take the target|Add device/ })
   return { node, user }
 }
 
@@ -93,7 +93,7 @@ describe('approving a held change from this browser', () => {
     const { user } = await opened({ locale: 'ja' })
     await user.click(await screen.findByRole('button', { name: 'ここで承認する' }))
     const sheet = await screen.findByRole('dialog', { name: 'この変更を承認する' })
-    expect(sheet).toHaveTextContent('単位「app」から、KPI「activation」の目標を外す')
+    expect(sheet).toHaveTextContent('チーム「app」から、KPI「activation」の目標を外す')
     expect(sheet).toHaveTextContent('変更目標を外す')
     await user.click(within(sheet).getByRole('button', { name: '承認する' }))
     expect(await screen.findByText('組織の鍵を持つノードが、変更を Acme のバージョン 3 として署名しました。')).toBeInTheDocument()

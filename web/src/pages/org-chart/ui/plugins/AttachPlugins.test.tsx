@@ -122,7 +122,7 @@ describe('the add sheet', () => {
   it('says it in Japanese', () => {
     open({ locale: 'ja' })
     expect(screen.getByRole('dialog', { name: 'プラグインを足す' })).toBeInTheDocument()
-    expect(screen.getByText('App に付けます。下の単位にも出ます。')).toBeInTheDocument()
+    expect(screen.getByText('App に付けます。下のチームにも出ます。')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /B（付いています）/ })).toBeDisabled()
     expect(screen.getByRole('button', { name: '足す' })).toBeInTheDocument()
     expect(screen.getByText(/^このノードにまだないプラグインは、ここでは足せません。ノードのマシンで config\.json の「plugins」に書き足し/)).toBeInTheDocument()

@@ -76,7 +76,7 @@ export const nav: Messages['nav'] = {
   rest: (count) => `ほか ${count} 件`,
   fewer: '少なくする',
   desk: 'インボックス',
-  org: '単位',
+  org: 'チーム',
   organization: '組織',
   settings: '設定',
   latency: 'レイテンシ',
