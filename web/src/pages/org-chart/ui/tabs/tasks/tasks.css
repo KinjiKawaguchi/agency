@@ -1,7 +1,6 @@
 /* The タスク tab of a unit's page: rows and cards stand apart by space, the one under the pointer and the one that is open by a light ground, never a line. */
 .ut { display: flex; flex-direction: column; gap: var(--space-16); min-width: 0; }
 .ut-main { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; }
-.ut-main[hidden] { display: none; }
 .ut-switch { flex-wrap: wrap; }
 /* The switch while its counts are read, in the place and the size it will have. */
 .ut-reading { display: flex; gap: var(--space-8); }
@@ -77,9 +76,12 @@
 
 .ut-skeleton-row { padding: var(--space-12); }
 
-@media (max-width: 719px) {
+/* A row in a phone's width, which a detail beside the list has too. */
+@container (max-width: 480px) {
   .ut-row { flex-wrap: wrap; }
   .ut-title { flex-basis: 100%; white-space: normal; order: 5; }
+}
+@media (max-width: 719px) {
   .ut-project { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .ut-project-head { display: none; }
 }
@@ -106,16 +108,21 @@
 .ut-card-team { font-size: var(--text-note); color: var(--ink-3); }
 .ut-card-more { margin: 0; padding: var(--space-8) var(--space-4); font-size: var(--text-note); }
 
-/* The detail of a task or a project: a screen over the list or the board, the text on the left and the properties in a column on the right (under the text when narrow). */
 .ut { container-type: inline-size; }
-.ut-detail { display: flex; flex-direction: column; gap: var(--space-16); min-width: 0; }
-.ut-back { align-self: flex-start; }
-.ut-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-32); align-items: start; }
-.ut-detail-body { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; }
-.ut-detail-body h2 { margin: 0; font-size: var(--text-heading); line-height: var(--leading-heading); overflow-wrap: anywhere; }
+/* The detail of a task or a project, beside the list or the board: its head stays while the rest scrolls under it. */
+.ut-detail { min-width: 0; container-type: inline-size; }
+.ut-detail-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: var(--space-12); min-height: 60px; padding: 0 var(--space-12) 0 20px; background: var(--bg); }
+.ut-detail-head > .ut-back { flex: 0 1 auto; min-width: 0; min-height: 32px; overflow: hidden; padding: 0; border: 0; background: none; color: var(--ink-2); font-size: var(--text-support); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ut-detail-head > .ut-back:hover { color: var(--ink); }
+.ut-detail-head > .ut-ref { overflow: hidden; font-family: inherit; font-size: var(--text-support); color: var(--ink-2); text-overflow: ellipsis; }
+.ut-detail-head > .ut-close { margin-left: auto; }
+.ut-detail-body { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-24); padding: 0 20px var(--space-48); animation: ut-comes var(--time-change) var(--ease-move); }
+@keyframes ut-comes { from { opacity: 0; transform: translateY(6px); } }
+.ut-detail-body h2 { margin: 0 0 calc(var(--space-8) * -1); font-size: var(--text-title); line-height: var(--leading-row); overflow-wrap: anywhere; }
 .ut-detail-body p { margin: 0; }
-.ut-detail-props dl { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 0 var(--space-12); margin: 0; font-size: var(--text-body); }
-.ut-detail-props dt { padding: var(--space-8) 0; color: var(--ink-2); line-height: var(--leading-row); }
+.ut-detail-body > .muted { font-size: var(--text-support); }
+.ut-detail-props dl { display: grid; grid-template-columns: 104px minmax(0, 1fr); margin: 0; font-size: var(--text-body); }
+.ut-detail-props dt { padding: var(--space-8) 0; color: var(--ink-2); font-size: var(--text-support); line-height: var(--leading-row); }
 .ut-detail-props dd { margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; min-height: 36px; overflow-wrap: anywhere; }
 .ut-aims { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .ut-aims li, .ut-aim-failed { display: grid; gap: 2px; }
@@ -125,7 +132,7 @@
 /* A property's value is a flex row: a bar that stands in for one takes the row, or it has no width to draw in. */
 .ut-detail-props dd > [aria-busy='true'] { flex: 1 1 auto; }
 .ut-link { border: none; background: none; padding: 0; color: var(--ink); font: inherit; text-decoration: underline; cursor: pointer; text-align: left; }
-.ut-events h3 { margin: var(--space-12) 0 var(--space-8); font-size: var(--text-body); }
+.ut-events h3 { margin: 0 0 var(--space-8); font-size: var(--text-support); }
 .ut-events ul { list-style: none; margin: 0; padding: 0; }
 /* What happened, along a line of dots, the newest at the top. */
 .ut-events li { position: relative; padding: 0 0 var(--space-12) 18px; font-size: var(--text-body); line-height: var(--leading-row); }
@@ -133,9 +140,6 @@
 .ut-events li:not(:last-child)::after { content: ''; position: absolute; top: 18px; bottom: -4px; left: 5px; border-left: 1px solid var(--border-strong); }
 .ut-events time { color: var(--ink-2); font-size: var(--text-note); }
 .ut-tally { color: var(--ink-2); font-size: var(--text-body); }
-@container (min-width: 700px) {
-  .ut-detail-grid { grid-template-columns: minmax(0, 1fr) 260px; }
-}
 
 .ut-tools { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 10px 16px; }
 .ut-layout { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; margin-left: auto; gap: 8px 16px; }
@@ -163,4 +167,4 @@
 .ut-project-progress .gauge > i { background: var(--ink-3); opacity: 0.55; }
 
 @media (max-width: 719px) { .ut-group-head, .ut-more { min-height: 44px; } }
-@media (prefers-reduced-motion: reduce) { .ut-group-head, .ut-group-head > .icon, .ut-row, .ut-card { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ut-detail-body { animation: none; } .ut-group-head, .ut-group-head > .icon, .ut-row, .ut-card { transition: none; } }

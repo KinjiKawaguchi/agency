@@ -1,7 +1,7 @@
 import { useI18n } from '@/i18n'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { PlainButton } from '@/shared/ui/plain-button'
-import { DetailShell, Property } from './DetailShell'
+import { DetailShell, Property, type WaysOut } from './DetailShell'
 import { StateIcon, type Project, type Task } from '@/entities/task'
 import { HolderName } from './HolderName'
 import { PriorityRow } from './PriorityRow'
@@ -16,28 +16,19 @@ interface DetailProps {
   /** The name of the team that answers for the task, as the unit shows it. */
   teamName: string
   onOpenProject: (key: string) => void
-  /** What the way back is called: the tab, or the project the task was opened from. */
-  backTo: string
-  onClose: () => void
+  ways: WaysOut
 }
 
 /** What the board gives of a task: it never reads the text of the issue, which is on the board. The text says so, and what happened to the task lately. */
-export function TaskDetail({ org, task, project, teamName, backTo, onOpenProject, onClose }: DetailProps) {
+export function TaskDetail({ org, task, project, teamName, onOpenProject, ways }: DetailProps) {
   const { t } = useI18n()
   const text = t.unitTasks.detail
   const { ticket } = task
   return (
     <DetailShell
-      onClose={onClose}
-      backTo={backTo}
-      body={
-        <>
-          <p className="ut-ref">{ticket.ref}</p>
-          <h2>{ticket.title}</h2>
-          <p className="muted">{text.textOnBoard}</p>
-          <TaskEvents org={org} team={task.team} reference={ticket.ref} />
-        </>
-      }
+      ways={ways}
+      reference={ticket.ref}
+      title={ticket.title}
       properties={
         <>
           <Property name={text.state}>
@@ -63,7 +54,10 @@ export function TaskDetail({ org, task, project, teamName, backTo, onOpenProject
           <Property name={text.pullRequests}>{ticket.pullRequests.length === 0 ? text.noPullRequests : <OpenPullRequests count={ticket.pullRequests.length} />}</Property>
         </>
       }
-    />
+    >
+      <p className="muted">{text.textOnBoard}</p>
+      <TaskEvents org={org} team={task.team} reference={ticket.ref} />
+    </DetailShell>
   )
 }
 

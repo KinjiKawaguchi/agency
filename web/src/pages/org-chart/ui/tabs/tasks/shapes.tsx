@@ -3,8 +3,8 @@ import type { ShownStatus } from '@/api/ticketsAnswers'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { Loading, Skeleton } from '@/shared/Skeleton'
-import { PlainButton } from '@/shared/ui/plain-button'
 import { StateIcon } from '@/entities/task'
+import { DetailHead, type WaysOut } from './DetailShell'
 import type { Filters } from './taskModel'
 import type { TasksOrProjects } from './TaskViews'
 import '@/i18n/areas/unitTasks'
@@ -92,28 +92,21 @@ export function RowsShape({ rows }: { rows: number }) {
 }
 
 export const DETAIL_SHAPE = (
-  <Loading>
-    <div className="ut-detail-grid">
-      <div className="ut-detail-body">
-        <Skeleton kind="title" />
-        <Skeleton />
-      </div>
-      <div className="ut-detail-props">
-        <Skeleton />
-        <Skeleton />
-      </div>
-    </div>
-  </Loading>
+  <div className="ut-detail-body">
+    <Loading>
+      <Skeleton kind="title" />
+      <Skeleton />
+      <Skeleton />
+      <Skeleton kind="short" />
+    </Loading>
+  </div>
 )
 
-/** A detail that is not here yet, with its way back: the person is never held on a screen whose files did not come. */
-export function DetailWaiting({ backTo, onClose, children }: { backTo: string; onClose: () => void; children: ReactNode }) {
-  const { t } = useI18n()
+/** A detail that is not here yet, with its ways out: the person is never held on a screen whose files did not come. */
+export function DetailWaiting({ ways, children }: { ways: WaysOut; children: ReactNode }) {
   return (
     <div className="ut-detail">
-      <PlainButton look="outline" className="ut-back" onClick={onClose}>
-        {t.unitTasks.detail.backTo(backTo)}
-      </PlainButton>
+      <DetailHead {...ways} />
       {children}
     </div>
   )

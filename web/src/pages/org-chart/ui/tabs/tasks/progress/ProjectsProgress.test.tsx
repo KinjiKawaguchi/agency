@@ -38,7 +38,8 @@ async function showProjects(options: Parameters<typeof createTestNode>[0], progr
   await userEvent.setup().click(screen.getByRole('button', { name: /^(Projects|プロジェクト) 1$/ }))
 }
 
-const bars = () => screen.findByRole('region', { name: 'Progress of each project in the last 24 hours' })
+const BARS = 'Progress of each project in the last 24 hours'
+const bars = () => screen.findByRole('region', { name: BARS })
 
 afterEach(cleanup)
 
@@ -83,8 +84,10 @@ describe('the progress of each project on the tasks tab', () => {
     const user = userEvent.setup()
     await showProjects({ projectProgress: true, projectDoneWindows: true })
     await user.click(within(await bars()).getByRole('button', { name: 'Open Sign in with a passkey' }))
-    expect(await screen.findByRole('button', { name: /^Back/ })).toBeInTheDocument()
-    const region = await bars()
+    // It opens beside the list, whose bars stay.
+    const beside = within(await screen.findByRole('region', { name: 'Sign in with a passkey' }))
+    expect(beside.getByRole('button', { name: 'Close the project' })).toBeInTheDocument()
+    const region = await beside.findByRole('region', { name: BARS })
     expect(region.querySelector('.pp-ramp')).toBeInTheDocument()
     expect(within(region).getByText('1 project')).toBeInTheDocument()
     expect(within(region).getByRole('group', { name: 'Sign in with a passkey: 1 of 3 tasks done, 1 of them in the last 24 hours' })).toBeInTheDocument()

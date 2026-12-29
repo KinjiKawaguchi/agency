@@ -49,7 +49,9 @@ export const unitTasks = {
   showDone: 'Show the done column too',
   board: { label: 'Board of tasks', more: (rest: string) => `${rest} more` },
   detail: {
-    back: 'Tasks',
+    back: 'Tasks', // The phone apps' way back, where a task is a screen of its own.
+    closeTask: 'Close the task',
+    closeProject: 'Close the project',
     backTo: (where: string) => `‹ ${where}`,
     textOnBoard: 'Its text is on the board (a GitHub issue).',
     activity: 'Activity',
