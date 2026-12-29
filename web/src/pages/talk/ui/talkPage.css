@@ -22,9 +22,12 @@ html:has(.talk-detail) { scroll-padding-top: calc(var(--height-large) + var(--sp
 }
 /* On a phone the way back to the list stands at the start of the head's row, and stays in sight with it. It is there before the conversation is read, and where it cannot be: it has the row to itself then. */
 @media (max-width: 719px) {
-  .talk-detail > .talk-back { position: sticky; top: 0; z-index: calc(var(--layer-header) + 1); align-self: flex-start; margin-left: calc(-1 * var(--space-12)); }
+  .talk-detail > .talk-back { position: sticky; top: 0; z-index: calc(var(--layer-header) + 1); align-self: flex-start; margin-left: calc(-1 * var(--space-12)); translate: 0 var(--space-8); }
   .talk-detail:has(.talk-head) > .talk-back { margin-bottom: calc(-1 * var(--height-large)); }
-  .talk-detail .talk-head { padding-left: calc(var(--height-large) - var(--space-8)); }
+  .talk-detail .talk-head { margin-inline: calc(-1 * var(--space-16)); padding: 0 var(--space-8) 0 calc(var(--height-large) + var(--space-8)); }
+  /* The rows of the list reach nearer the edges than a page's text does, and the head of a chat stands at the top across the whole width. */
+  body:has(main.page .talk-split) .shell-body > main.page { padding: var(--space-8) var(--space-4) 96px; }
+  body:has(main.page .talk-split[data-open]) .shell-body > main.page { padding: 0 var(--space-16); }
 }
 /* The button that gives the chat the whole window stands at the end of the head's row, and stays in sight with it. */
 @media (min-width: 720px) {

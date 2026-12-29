@@ -15,8 +15,6 @@ import '@/i18n/areas/chatState'
 
 const PHONE = '(max-width: 719px)'
 
-const PHONE = '(max-width: 719px)'
-
 /**
  * The talk screen: the agents one can talk to, newest conversation first. The list has the page while no conversation is open, and moves to the side of the one that is
  * opened (a phone then shows the conversation alone). The space of both is kept while the list is read or cannot be.

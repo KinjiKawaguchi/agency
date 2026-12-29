@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { failureText } from '@/api/failure'
+import { chatFailureText } from '@/api/failure'
 import { WhoFace } from '@/entities/participant'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
@@ -67,7 +67,7 @@ export function NotThere({ isInWindow }: { isInWindow: boolean }) {
 export function ReadFailed({ error, onAgain }: { error: Error; onAgain: () => void }) {
   const { t } = useI18n()
   return (
-    <LoadNotice line={failureText(t, error)}>
+    <LoadNotice line={chatFailureText(t, error)}>
       <PlainButton look="outline" onClick={onAgain}>{t.chatState.readAgain}</PlainButton>
     </LoadNotice>
   )

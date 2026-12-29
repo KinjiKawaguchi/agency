@@ -313,6 +313,13 @@ describe('the list beside the open conversation', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('says the home node cannot be reached of a list it gave no answer for, and keeps the button of the filter', async () => {
+    const { node, client } = answering(() => Promise.reject(new TypeError('Failed to fetch')))
+    renderApp({ path: '/talk', node, client, enrolled: true })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot connect to the home node.')
+    expect(screen.getByRole('button', { name: /^Filter/ })).toBeInTheDocument()
+  })
+
   it('says that what the node can do could not be read as a failure in the list pane, with the button to read it again', async () => {
     const user = userEvent.setup()
     let isDown = true
