@@ -4,7 +4,7 @@ import { askAgain } from '../shared/lib/loading'
 import { SidebarMenuSubRoom } from '../shared/ui/sidebar'
 import type { NavCount } from '../shared/lib/navCount'
 import { keepLines, linesOf } from './entryRoom'
-import { lastAtOf, openItems } from '../entities/request'
+import { isWaiting, lastAtOf, openItems } from '../entities/request'
 import { compareNewestFirst } from '../i18n/instant'
 import { useCapability } from '../reading/useCapability'
 import { useTalkAccess } from '@/entities/conversation'
@@ -100,7 +100,7 @@ function useInboxRows({ pathname, search }: Place): readonly EntryRow[] | undefi
   const { teams, isLoading } = useTeams()
   if (isLoading) return undefined
   return openItems(teams)
-    .filter((item) => item.isMine)
+    .filter(isWaiting)
     .toSorted((a, b) => compareNewestFirst(lastAtOf(a.request), lastAtOf(b.request)))
     .map(({ key, request }) => ({
       key,

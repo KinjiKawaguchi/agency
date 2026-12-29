@@ -1,4 +1,5 @@
-import { queryOptions } from '@tanstack/react-query'
+import { queryOptions, type QueryClient } from '@tanstack/react-query'
+import type { About } from './clientApi'
 import { ApiError, type ApiClient } from './client'
 import { isRetryable, RETRY_DELAYS_MS, withRetry } from './retry'
 import { toTeam, type Team } from './teams'
@@ -48,6 +49,16 @@ export const TEAM_FAILING_KEY = ['team-failing'] as const
  */
 export const FAILING_FROM = 3
 
+const supportsGroups = ({ capabilities }: About): boolean => capabilities.includes('requestHolds') && capabilities.includes('requestTalk')
+
+// Only the owner's pages discover capabilities from /about. The guest already has the answer from /me.
+async function requestGroups(client: QueryClient, api: ApiClient): Promise<boolean> {
+  const viewer = client.getQueryData(meQuery(api).queryKey)
+  if (viewer === undefined) return false
+  if (viewer.guest !== undefined) return viewer.supportsRequestGroups === true
+  return supportsGroups(await client.fetchQuery(aboutQuery(api)))
+}
+
 /**
  * One read of a team's view. A retryable failure (the node answers 503 while the view is not ready) is
  * tried again with backoff, and the query stays pending meanwhile: it is loading, not failed. When the
@@ -60,11 +71,12 @@ export const teamQuery = (api: ApiClient, org: string, team: string) =>
     queryFn: async ({ client, queryKey, signal, meta }): Promise<TeamResult> => {
       try {
         const failing = [...TEAM_FAILING_KEY, org, team]
-        const snapshot = await withRetry(() => api.teamSnapshot(org, team), retryDelaysOf(meta), signal, (attempt, failure) => {
+        const isApart = await requestGroups(client, api).catch(() => false)
+        const snapshot = await withRetry(() => (isApart ? api.teamSnapshot(org, team, true) : api.teamSnapshot(org, team)), retryDelaysOf(meta), signal, (attempt, failure) => {
           if (attempt >= FAILING_FROM) client.setQueryData(failing, { error: failure instanceof Error ? failure : new Error(String(failure)) })
         })
         client.setQueryData(failing, { error: null })
-        return { status: 'ready', team: toTeam(snapshot) }
+        return { status: 'ready', team: toTeam(snapshot, isApart) }
       } catch (error) {
         if (signal.aborted) throw error
         const previous = client.getQueryData<TeamResult>(queryKey)
