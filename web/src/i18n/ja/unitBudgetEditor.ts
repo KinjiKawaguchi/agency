@@ -17,7 +17,7 @@ export const unitBudgetEditor: Messages['unitBudgetEditor'] = {
   budgetRemoving: '週次予算を外す変更が、組織の鍵の署名を待っています。',
   budgetStays: amount => `署名されるまで、今の ${amount} のままです。`,
   budgetStaysUnset: '署名されるまで、このチームの週次予算は決まっていません。',
-  budgetInInbox: 'インボックスの「署名が必要」に出ています。',
+  budgetInInbox: 'インボックスに出ています。',
   budgetBusy: 'ノードがいま、受け取れません。少し待って、もう一度送ってください。',
   heldOverAllocation: '署名されると、配った分が、このチームの予算を超えます',
   heldOverAllocationDetail: (given, cap) => `下のチームの予算の合計 ${given}、署名後のこのチームの予算 ${cap}。`,

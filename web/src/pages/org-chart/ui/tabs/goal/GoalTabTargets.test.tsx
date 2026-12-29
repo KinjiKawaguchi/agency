@@ -28,7 +28,7 @@ const openTab = (options: TargetNodeOptions) => {
   return target
 }
 const HELD = /A change of the target for Activation to 45% by Mar 31, 2027 waits for the root key's signature\. Until it is signed, the target stays 41\.5%\./
-const IN_INBOX = 'It is listed under Needs a signature in the inbox.'
+const IN_INBOX = 'It is listed in the inbox.'
 const waitingLines = () => screen.queryAllByRole('status').filter((one) => /waits for the root key's signature|組織の鍵の署名を待っています/.test(one.textContent ?? ''))
 /** The window comes back, which reads again what the page keeps (the identity is read every 30 seconds otherwise). */
 const comeBack = async () => {
@@ -670,7 +670,7 @@ describe('the words', () => {
     await edit.user.click(edit.dialog.getByRole('button', { name: '目標を外す' }))
     const waiting = await waitingLine()
     expect(waiting).toHaveTextContent('組織の鍵の署名を待っています')
-    expect(waiting).toHaveTextContent('インボックスの「署名が必要」に出ています。')
+    expect(waiting).toHaveTextContent('インボックスに出ています。')
     expect(document.body.textContent).not.toContain('ゴール')
     expect(target.writes).toHaveLength(1)
   })

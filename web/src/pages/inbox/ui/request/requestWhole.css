@@ -1,0 +1,13 @@
+/* The open request over the whole window (shared/whole): the list steps aside with the main menu. The desk is as tall as what the notice and the name of the home node leave it (layout.css). */
+@media (min-width: 720px) {
+  .desk { position: relative; }
+
+  /* Out of sight and out of reach, with its size: the list keeps its place, which a part that is not laid out loses. */
+  [data-whole] .desk:has(> .is-request) > :not(.is-request) { position: absolute; inset-block: 0; left: 0; visibility: hidden; }
+
+  /* What is read keeps a line that can be read. */
+  [data-whole] .request-body { width: 100%; box-sizing: border-box; margin-inline: auto; }
+}
+
+[data-whole-moves] .desk > :not(.is-request) { view-transition-name: desk-list; }
+[data-whole-moves] .desk > .is-request { view-transition-name: desk-request; }

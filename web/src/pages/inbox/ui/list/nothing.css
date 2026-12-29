@@ -31,16 +31,6 @@
   stroke-linejoin: round;
 }
 
-/* A notice is a thin left rule in its colour: the list that could not be read. */
-.inbox-failed {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-8);
-  padding: var(--space-4) 0 var(--space-4) var(--space-12);
-  border-left: 3px solid var(--hold);
-}
-
 .inbox-nothing [data-slot='button'],
 .inbox-failed [data-slot='button'] {
   height: var(--height-normal);

@@ -12,6 +12,7 @@ import { placedOf } from '../../model/placedComment'
 import { CardOf } from '../CardOf'
 import { FirstPost } from './FirstPost'
 import { commentId, type PlacedPost } from './places/posts'
+import { PostText, type QuotedBody } from './PostText'
 import type { Place } from '@/shared/lib/placeId'
 
 /** The words of the page a post is about, quoted: by the heading of its place in the page as it is now, else by the heading its line names. They lead to the place, where the page can be asked to show it. */
@@ -49,6 +50,8 @@ interface FeedProps {
   places?: readonly Place[] | undefined
   /** Shows a place in the page; none when the page cannot be asked (its scripts do not run). */
   onShow?: ((place: string) => void) | undefined
+  /** The request's own text, whose words a post may quote. */
+  quotedBody?: QuotedBody | undefined
   /** The request's page is drawn beside the posts, so the first post leaves it out. */
   isPageApart?: boolean
   /** Whether the first explanation is the last of the list; without it the list is what was said after it. */
@@ -62,7 +65,7 @@ interface FeedProps {
 const NONE_PLACED: readonly PlacedPost[] = []
 
 /** The posts of a request, the newest first (a post is the reader's own when its `by` is the reader's account id, their member id in every org), with the first explanation last as the first post: what the author wrote at the start, then every reply and comment above it. */
-export function Feed({ item, viewerId, places, onShow, isPageApart = false, hasFirst = true, placed = NONE_PLACED, marked, onMark }: FeedProps) {
+export function Feed({ item, viewerId, places, onShow, quotedBody, isPageApart = false, hasFirst = true, placed = NONE_PLACED, marked, onMark }: FeedProps) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox.thread
   const [isOpen, setIsOpen] = useState(false)
@@ -121,7 +124,7 @@ export function Feed({ item, viewerId, places, onShow, isPageApart = false, hasF
               <span>{fmt.relative(message.at, t.time.justNow)}</span>
             </span>
             {place === undefined ? null : <AboutPlace place={place} places={places} onShow={onShow} />}
-            {body === '' ? null : <span className="inbox-post-text">{body}</span>}
+            {body === '' ? null : <PostText text={body} from={place === undefined ? quotedBody : undefined} />}
           </li>
         )
       })}
