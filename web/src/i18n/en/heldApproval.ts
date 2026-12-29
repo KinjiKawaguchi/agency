@@ -9,6 +9,7 @@ export const heldApproval = {
   offer: 'This browser can approve this change: it signs an approval of exactly this change, and the root’s node then signs the change with the root key.',
   reading: 'Reading the change from the root’s node…',
   notAdded: 'This browser is not added to this organization, so it cannot approve the change here.',
+  notFromHere: 'This change cannot be approved from this browser.',
   needsHardware: 'Approving this change needs a device whose key the hardware keeps: approve it from the iPhone or Android app.',
   sheetTitle: 'Approve this change',
   sheetLead: 'You approve this change exactly as the root’s node holds it:',

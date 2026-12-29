@@ -2,10 +2,11 @@
 use crate::label_fold::fold;
 use crate::org::{label_ok_to_write, OrgDefinition};
 
-/// Whether `label`, written for the agent, seat or external party `id`, may be written by an agent's key: printable,
+/// Whether `label`, written for the agent, seat or external party `id`, may be written by an agent's key, or approved with
+/// a browser's (`root_approval`): printable,
 /// one line, at most 80 characters, with a letter in it, and not equal after folding to the id or label of a person, a
 /// seat, an external party or an agent other than `id` itself, nor to a reserved word.
-pub(super) fn is_label_ok(definition: &OrgDefinition, id: &crate::ids::Id, label: &str) -> bool {
+pub(crate) fn is_label_ok(definition: &OrgDefinition, id: &crate::ids::Id, label: &str) -> bool {
     if !label_ok_to_write(label) {
         return false;
     }

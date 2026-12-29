@@ -15,8 +15,8 @@ use agency_proto::root_approval::DraftApprovalTerms;
 use agency_proto::unit_keys::Delegation;
 use agency_proto::{AccountKey, Custody, Kind, OrgDefinition, Signed};
 use common::drafts::*;
-use common::id;
-use serde_json::json;
+use common::{id, Running, TOKEN};
+use serde_json::{json, Value};
 
 /// The ticket's case, over the routes: the owner renames a team in the app, reads the node's words for it, and the phone
 /// approves it; the node signs exactly the draft as the next version, with no presence prompt.
@@ -28,7 +28,7 @@ async fn the_phone_approves_a_draft_over_the_routes_and_the_node_signs_exactly_i
     let (status, terms) = call(&alice, "/api/orgs/acme/draft", &json!(next)).await;
     assert_eq!(status, 200, "{terms}");
     let terms: DraftApprovalTerms = serde_json::from_value(terms).unwrap();
-    assert_eq!(terms.custody, Custody::Hardware);
+    assert_eq!(terms.custody, Custody::Browser);
     assert_eq!(terms.after, before);
     assert_eq!(terms.words, [r#"units[app].label: "App" → "Mobile app""#]);
     let approval = signed(approval_of(&terms, &phone, &alice), &phone);
@@ -59,6 +59,45 @@ async fn the_phone_approves_a_draft_over_the_routes_and_the_node_signs_exactly_i
     assert!(log.contains(&said), "{log}");
 }
 
+/// Posts `body` as it is, whatever it holds.
+async fn call_with_bytes(running: &Running, path: &str, body: Vec<u8>) -> (u16, Value) {
+    let request = reqwest::Client::new().post(format!("{}{path}", running.url()));
+    answer(
+        request
+            .header("x-agency-token", TOKEN)
+            .header("content-type", "application/json")
+            .body(body),
+    )
+    .await
+}
+
+/// A draft is a whole version, so a body holds the largest version the root's node signs and 16 KiB around it, on both
+/// routes; one byte more is not read.
+#[tokio::test]
+async fn a_body_as_large_as_the_largest_version_and_its_approval_is_read_and_a_larger_one_is_not() {
+    let (alice, phone, _, _) = ready().await;
+    let most = agency_core::orgs::MAX_VERSION_BYTES + 16 * 1024;
+    let padded = |body: &Value, size: usize| {
+        let mut bytes = serde_json::to_vec(body).unwrap();
+        bytes.resize(size, b' ');
+        bytes
+    };
+    let next = json!(renamed(&alice));
+    let path = "/api/orgs/acme/draft";
+    let (status, _) = call_with_bytes(&alice, path, padded(&next, most + 1)).await;
+    assert_eq!(status, 413);
+    let (status, terms) = call_with_bytes(&alice, path, padded(&next, most)).await;
+    assert_eq!(status, 200, "{terms}");
+    let terms: DraftApprovalTerms = serde_json::from_value(terms).unwrap();
+    let approval = signed(approval_of(&terms, &phone, &alice), &phone);
+    let body = json!({ "draft": next, "approval": approval });
+    let path = "/api/orgs/acme/draft/approve";
+    let (status, _) = call_with_bytes(&alice, path, padded(&body, most + 1)).await;
+    assert_eq!(status, 413);
+    let (status, answer) = call_with_bytes(&alice, path, padded(&body, most)).await;
+    assert_eq!(status, 200, "{answer}");
+}
+
 /// What a client can do with nothing but the routes: it reads the newest version as it was signed, in units, edits that
 /// JSON and names its digest, and the node takes the draft and words only what was edited. Refused while approvals are off.
 #[tokio::test]
@@ -87,7 +126,8 @@ async fn a_client_makes_a_draft_from_what_the_base_route_gives_it() {
     assert_eq!(status, 409, "{refused}");
 }
 
-/// A browser approves what the table lets it (a budget made lower), and nothing it does not (a label); a file key
+/// A browser approves what the table lets it (a budget made lower), and nothing it does not (a team's
+/// practices); a file key
 /// approves nothing.
 #[tokio::test]
 async fn a_browser_approves_only_what_the_draft_lets_a_browser_and_a_file_key_nothing() {
@@ -98,10 +138,11 @@ async fn a_browser_approves_only_what_the_draft_lets_a_browser_and_a_file_key_no
     let error = approve(&alice, &lower, &laptop).await.unwrap_err();
     assert_eq!(error.kind, ErrorKind::Forbidden, "a file key: {error:?}");
     let before = newest(&alice).body.version;
-    let error = approve(&alice, &renamed(&alice), &browser)
-        .await
-        .unwrap_err();
-    assert_eq!(error.kind, ErrorKind::Forbidden, "a label: {error:?}");
+    let practices = draft(&alice, |body| {
+        body["units"][1]["team"]["practices"] = json!("Be brief")
+    });
+    let error = approve(&alice, &practices, &browser).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Forbidden, "practices: {error:?}");
     assert_eq!(
         error.message,
         "this change is approved only from a device whose key is kept as hardware"

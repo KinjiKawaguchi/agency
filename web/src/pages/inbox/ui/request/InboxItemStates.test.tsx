@@ -34,6 +34,7 @@ function open(item: DeskItem, change: { draft?: Draft; isHeld?: boolean; onSend?
           <ToastProvider>
           <InboxItem
             sendPlaces={null}
+            onNext={undefined}
             me={ME}
             item={item}
             draft={change.draft ?? EMPTY_DRAFT}
@@ -54,6 +55,14 @@ function open(item: DeskItem, change: { draft?: Draft; isHeld?: boolean; onSend?
 }
 
 describe('an open request', () => {
+  it('waits for the team to reply before offering to decide a request in talk', () => {
+    const item = itemFor(PROPOSAL)
+    render(open({ ...item, inTalk: { isUnread: false }, request: { ...item.request, waiting: 'team' } }))
+    expect(screen.getByText('Waiting for a reply')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Decide' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Put off' })).toBeNull()
+  })
+
   it('is named by its title', () => {
     render(open(itemFor(PROPOSAL)))
     expect(screen.getByRole('article', { name: PROPOSAL })).toBeInTheDocument()

@@ -22,6 +22,14 @@ export const unitTasks: Messages['unitTasks'] = {
     applied: 'かけている条件',
     clearAll: 'すべて外す',
   },
+  period: {
+    names: { milestones: 'マイルストーン', iterations: 'イテレーション', versions: 'バージョン', sprints: 'スプリント', cycles: 'サイクル' },
+    none: { milestones: 'マイルストーンなし', iterations: 'イテレーションなし', versions: 'バージョンなし', sprints: 'スプリントなし', cycles: 'サイクルなし' },
+    overdue: (days: string) => `期限を${days}日過ぎています`,
+    left: (days: string) => `あと${days}日`,
+    by: (day: string) => `${day}まで`,
+    range: (start: string, end: string) => `${start}〜${end}`,
+  },
   states: { backlog: 'バックログ', next: '次にやる', inProgress: '作業中', release: 'リリース待ち', done: '完了', unknown: 'このページが知らない状態' },
   priorities: { highest: '最優先', high: '高', medium: '中', low: '低', deferred: '後回し', none: 'なし' },
   priorityOf: (name) => `優先度 ${name}`,
@@ -46,7 +54,7 @@ export const unitTasks: Messages['unitTasks'] = {
   empty: { title: 'このチームには、タスクがありません', text: 'ボードにタスクができると、ここに並びます。' },
   noTasks: 'タスクはありません',
   noTeam: { title: 'このチームには、エージェントのチームがありません', text: 'エージェントのチームができると、そのボードのタスクが、ここに並びます。' },
-  view: { label: '表示', tree: 'ツリー', list: '一覧', board: 'ボード' },
+  view: { label: '表示', tree: 'ツリー', list: '一覧', board: 'ボード', projects: 'プロジェクト' },
   showDone: '完了の列も出す',
   board: { label: 'タスクのボード', more: (rest) => `ほか ${rest} 件` },
   detail: {

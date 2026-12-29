@@ -3,6 +3,7 @@ import type { Messages } from '../en'
 
 export const orgUnits: Messages['orgUnits'] = {
   title: 'チーム',
+  edit: { open: '組織を変更', short: '組織を変更', finish: '変更を終える', done: '終える' },
   personHeader: {
     back: (unit) => `‹ ${unit}`,
     kinds: { agent: 'エージェント', person: '人' },

@@ -48,7 +48,7 @@ export function RequestDecide({ id, item, draft, signing, isHeld, isOpen, onOpen
     picked.current = draft.choice
   }, [draft.choice, onOpenChange])
   return (
-    <DecideMenu id={id} isQuestion={isRepliedTo(item.request.kind)} isOpen={isOpen} hasDraft={draftPlaceOf(item, draft) === 'menu'} onOpenChange={onOpenChange} isEscapeTaken={links?.isPicking === true} onApproach={warmBox}>
+    <DecideMenu id={id} label={isRepliedTo(item.request.kind) ? t.desk.inbox.box.reply : t.desk.inbox.box.decide} isOpen={isOpen} hasDraft={draftPlaceOf(item, draft) === 'menu'} onOpenChange={onOpenChange} isEscapeTaken={links?.isPicking === true} onApproach={warmBox}>
       <OnDemandPart
         source={decideBox}
         shape={<p className="muted" role="status">{t.app.loading}</p>}

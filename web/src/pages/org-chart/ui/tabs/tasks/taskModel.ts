@@ -4,6 +4,10 @@ import type { ShownPriority, ShownStatus, TeamTickets } from '@/api/ticketsAnswe
 import { keysOf, levelOf, shortTitle, type Copies, type Project, type Task } from '@/entities/task'
 import { progressOf } from './order'
 
+/** Views every source offers, including a board that says nothing about dates. */
+export const TASK_VIEWS = ['tree', 'board', 'projects', 'list'] as const
+export type TaskView = (typeof TASK_VIEWS)[number] | 'milestones' | 'iterations'
+
 /** The states a task is grouped by, in the order the tab lists them: what is being worked on first, what is finished last. */
 export const STATE_ORDER: readonly ShownStatus[] = ['inProgress', 'release', 'next', 'backlog', 'done', 'unknown']
 
@@ -112,9 +116,6 @@ export const pageOf = (total: number, shown: number): { visible: number; rest: n
   const rest = total - visible
   return { visible, rest, next: Math.min(PAGE, rest) }
 }
-
-/** The count on the "tasks" switch: the tasks of the unit that are not done, whatever the filters. */
-export const openCount = (tasks: readonly Task[]): number => tasks.filter(({ ticket }) => ticket.status !== 'done').length
 
 export { progressOf }
 

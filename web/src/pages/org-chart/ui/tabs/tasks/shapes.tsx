@@ -5,17 +5,17 @@ import { Icon } from '@/icons/Icon'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { StateIcon } from '@/entities/task'
 import { DetailHead, type WaysOut } from './DetailShell'
-import type { Filters } from './taskModel'
-import type { TasksOrProjects } from './TaskViews'
+import { TASK_VIEWS, type Filters, type TaskView } from './taskModel'
+import { TaskViewWord } from './TaskViewWord'
+import type { ViewChoices } from './periodModel'
 import '@/i18n/areas/unitTasks'
 
 // The shapes that stand where the parts of the tab will be, in their sizes, so that nothing moves when they come. A control's words are written in its
 // shape: they are what gives it its width, and they are the client's own or the node's answer.
 
 interface ToolsShapeProps {
-  view: TasksOrProjects
-  tasks: string
-  projects: string
+  choices: ViewChoices
+  view: TaskView
   filters: Filters
   /** The states of the tree's own row; none where the tree is not shown. */
   states: readonly ShownStatus[] | undefined
@@ -38,13 +38,24 @@ export function AssigneeChip({ assignee, children }: { assignee: string; childre
   )
 }
 
-export function ToolsShape({ view, tasks, projects, filters, states, add }: ToolsShapeProps) {
+/** The row of views before it can be pressed: its words are the client's own, so they stand from the start. */
+export const ViewsShape = ({ view, choices }: { view: TaskView; choices?: ViewChoices }) => (
+  <div className="ut-views">
+    {(choices?.views ?? TASK_VIEWS).map((one) => (
+      <span key={one} data-on={one === view ? '' : undefined}>
+        <TaskViewWord view={one} tracker={choices?.tracker} />
+      </span>
+    ))}
+  </div>
+)
+
+export function ToolsShape({ choices, view, filters, states, add }: ToolsShapeProps) {
   const { t } = useI18n()
   return (
     <>
-      <div className="ut-reading ut-switch">
-        <span><Icon name="tasks" />{tasks}</span>
-        <span><Icon name="target" />{projects}</span>
+      <div className="ut-top">
+        <ViewsShape view={view} choices={choices} />
+        {add}
       </div>
       <div className="ut-tools">
         <div className="ut-filters">
@@ -54,28 +65,18 @@ export function ToolsShape({ view, tasks, projects, filters, states, add }: Tool
             <Icon name="close" />
           </AssigneeChip>
         </div>
-        {view === 'tasks' ? (
-          <div className="ut-layout">
-            <div className="ut-wait-group">
-              <span>{t.unitTasks.view.tree}</span>
-              <span>{t.unitTasks.view.list}</span>
-              <span>{t.unitTasks.view.board}</span>
-            </div>
+        {states === undefined ? null : (
+          <div className="ut-states ut-wait-group">
+            <span>{t.unitTasks.allStates}</span>
+            {states.map((state) => (
+              <span key={state}>
+                <StateIcon state={state} decorative />
+                {t.unitTasks.states[state]}
+              </span>
+            ))}
           </div>
-        ) : null}
-        {add}
+        )}
       </div>
-      {states === undefined ? null : (
-        <div className="ut-states ut-wait-group">
-          <span>{t.unitTasks.allStates}</span>
-          {states.map((state) => (
-            <span key={state}>
-              <StateIcon state={state} decorative />
-              {t.unitTasks.states[state]}
-            </span>
-          ))}
-        </div>
-      )}
     </>
   )
 }

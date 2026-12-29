@@ -96,7 +96,7 @@ async function aimOf(definition: Definition, { chart = CHART, locale = 'en', pag
       <TasksView chart={chart} unit={page} answer={readTickets(sample)} />
     </TabProviders>,
   )
-  await user.click(screen.getByRole('button', { name: locale === 'en' ? 'Projects 1' : 'プロジェクト 1' }))
+  await user.click(screen.getByRole('button', { name: locale === 'en' ? 'Projects' : 'プロジェクト' }))
   await user.click(screen.getByRole('button', { name: /Sign in with a passkey/ }))
   const properties = screen.getByRole('complementary', { name: locale === 'en' ? 'Properties' : '性質' })
   // A property is a name (`dt`) and what it says (`dd`) beside it.

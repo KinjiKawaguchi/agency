@@ -212,7 +212,7 @@ describe('the request that is open', () => {
     const { errors, stop } = listenForErrors()
     const node = createTestNode({ rootChanges: [CHANGE] })
     renderApp({ path: '/desk?item=sign%3Ac1', node, enrolled: true })
-    expect(await screen.findByRole('heading', { level: 2, name: 'Add member Carol (carol)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Add Carol to the organization' })).toBeInTheDocument()
     await user.keyboard('1')
     await user.keyboard('{Meta>}{Enter}{/Meta}')
     await new Promise((resolve) => setTimeout(resolve, 100))
@@ -331,7 +331,7 @@ describe('what a change of the viewer or of the window does to the page', () => 
     expect(await screen.findByText(/This request is not in the inbox/)).toBeInTheDocument()
     isHeld = true
     await refreshQueries(['me'])
-    expect(await screen.findByRole('heading', { level: 2, name: 'Add member Carol (carol)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Add Carol to the organization' })).toBeInTheDocument()
   })
 
   it('opens a request as a step of the history when the window has become a phone since the page was drawn', async () => {
@@ -363,7 +363,7 @@ describe('what a change of the viewer or of the window does to the page', () => 
     const user = userEvent.setup()
     const node = createTestNode({ rootChanges: [{ ...CHANGE, receivedAt: '2999-01-01T00:00:00Z' }] })
     renderApp({ path: '/desk?item=sign%3Ac1', node, enrolled: true })
-    const sign = () => screen.getByRole('option', { name: /Add member Carol/ })
+    const sign = () => screen.getByRole('option', { name: /Add Carol to/ })
     const rows = () => screen.getAllByRole('option')
     await waitFor(() => expect(rows()).toHaveLength(4))
     expect(rows()[0]).toBe(sign())
@@ -382,10 +382,10 @@ describe('what a change of the viewer or of the window does to the page', () => 
     await decideAsTestDevice(api, { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: QUESTION_TARGET }, title: QUESTION, text: 'x' })
     await decideAsTestDevice(api, { org: 'acme', team: 'app', answerWith: { kind: 'judge', target: 'app#14' }, title: PENDING, text: 'x' })
     renderApp({ path: '/desk?item=sign%3Ac1', node, enrolled: true })
-    expect(await screen.findByRole('heading', { level: 2, name: 'Add member Carol (carol)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Add Carol to the organization' })).toBeInTheDocument()
     await user.keyboard('jk')
     await new Promise((resolve) => setTimeout(resolve, 100))
-    expect(screen.getByRole('heading', { level: 2, name: 'Add member Carol (carol)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Add Carol to the organization' })).toBeInTheDocument()
   })
 
   it('shows nothing in the place of the open request on the list screen of a phone while another team is still being read', async () => {

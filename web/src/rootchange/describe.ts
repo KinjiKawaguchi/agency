@@ -16,6 +16,11 @@ export function describeChange(change: HeldChange, text: Words, names: HeldNames
   return pageWordsOf(change, text, names) ?? change.what ?? text.unknownChange
 }
 
+/** What a change is called where its card says the rest: a new member by their name, any other change by what it does. */
+export function titleOfChange(change: HeldChange, text: Words, names: HeldNames = NO_NAMES): string {
+  return change.kind === 'addMember' && change.label !== undefined ? text.addMemberTitle(printable(change.label)) : describeChange(change, text, names)
+}
+
 /** What a change does in the page's own words, from its kind and fields alone; nothing where the page would say the node's words. */
 export function pageWordsOf(change: HeldChange, text: Words, names: HeldNames = NO_NAMES): string | undefined {
   const { kind, member, label, device } = change

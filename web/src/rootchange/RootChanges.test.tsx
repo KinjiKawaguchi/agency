@@ -68,7 +68,7 @@ describe('the changes that wait for the root key’s signature, in the inbox', (
   it('words each change from its kind and fields, in the page’s language, and not from the node’s English', async () => {
     renderApp({ node: createTestNode({ rootChanges: STRUCTURED }), path: '/desk', enrolled: true })
     const rows = (await rowsWaiting()).toReversed()
-    expect(rows[0]).toHaveTextContent('Add member Carol (carol)')
+    expect(rows[0]).toHaveTextContent('Add Carol to the organization')
     expect(rows[1]).toHaveTextContent('Add device iPhone for bob')
     expect(rows[2]).toHaveTextContent('Remove device d-1234 of bob')
     expect(rows[3]).toHaveTextContent('Rename device d-1234 of bob to Kitchen tablet')
@@ -78,7 +78,7 @@ describe('the changes that wait for the root key’s signature, in the inbox', (
   it('words them in Japanese too, with the glossary’s words', async () => {
     renderApp({ node: createTestNode({ rootChanges: STRUCTURED }), path: '/desk', enrolled: true, locale: 'ja' })
     const rows = (await rowsWaiting()).toReversed()
-    expect(rows[0]).toHaveTextContent('メンバー Carol（carol）の追加')
+    expect(rows[0]).toHaveTextContent('Carolさんを組織に追加する')
     expect(rows[1]).toHaveTextContent('bob のブラウザやアプリ「iPhone」の登録')
     expect(rows[2]).toHaveTextContent('bob のブラウザやアプリ d-1234 の登録解除')
     expect(rows[3]).toHaveTextContent('bob のブラウザやアプリ d-1234 の名前を「Kitchen tablet」に変える')
@@ -112,7 +112,7 @@ describe('the changes that wait for the root key’s signature, in the inbox', (
     renderApp({ node: createTestNode({ rootChanges: bare }), path: '/desk', enrolled: true })
     const rows = (await rowsWaiting()).toReversed()
     expect(rows).toHaveLength(2)
-    expect(rows[0]).toHaveTextContent('Add member Carol (carol)')
+    expect(rows[0]).toHaveTextContent('Add Carol to the organization')
     expect(rows[1]).toHaveTextContent('A change this page cannot describe')
   })
 

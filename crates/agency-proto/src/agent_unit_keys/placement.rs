@@ -11,6 +11,14 @@ pub(crate) fn is_outside_the_org(node: &str, org: &[String]) -> bool {
     home_node_origin(node).is_none_or(|origin| !org.contains(&origin))
 }
 
+/// The origins of the nodes that run a team of `definition`: the nodes of the org.
+pub(crate) fn org_origins(definition: &OrgDefinition) -> Vec<String> {
+    definition
+        .teams()
+        .filter_map(|team| home_node_origin(&team.node))
+        .collect()
+}
+
 /// Marks `verdict` arming for each team of `after` whose node's origin (`home_node_origin`, as an envelope's origin is) is not
 /// the origin of a team of `before`. The nodes of the org are those of `before` alone: a node a team left, or one that only a
 /// held version names, is outside it. An origin that cannot be normalized is never an org node. A team taken away arms
@@ -21,10 +29,7 @@ pub(super) fn check_team_nodes(
     after: &OrgDefinition,
     verdict: &mut Verdict,
 ) {
-    let org: Vec<String> = before
-        .teams()
-        .filter_map(|team| home_node_origin(&team.node))
-        .collect();
+    let org = org_origins(before);
     for team in after.teams() {
         if is_outside_the_org(&team.node, &org) {
             verdict
@@ -43,10 +48,17 @@ pub(super) fn check_team_proofs(
     after: &OrgDefinition,
     verdict: &mut Verdict,
 ) {
-    for team in before.teams() {
-        let asked = before.team_proof(&team.id);
-        if asked.is_some() && after.team_proof(&team.id) != asked {
-            verdict.arming.push(Arming::TeamProof(team.id));
-        }
-    }
+    let armed = teams_out_of_their_proof(before, after).map(Arming::TeamProof);
+    verdict.arming.extend(armed);
+}
+
+/// The teams of `before` that are asked for a node's proof and are not asked for the same one in `after`.
+pub(crate) fn teams_out_of_their_proof<'a>(
+    before: &'a OrgDefinition,
+    after: &'a OrgDefinition,
+) -> impl Iterator<Item = crate::ids::Id> + 'a {
+    before.teams().map(|team| team.id).filter(|team| {
+        let asked = before.team_proof(team);
+        asked.is_some() && after.team_proof(team) != asked
+    })
 }

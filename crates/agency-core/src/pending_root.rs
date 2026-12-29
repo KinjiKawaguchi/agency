@@ -128,7 +128,30 @@ impl PendingRootChange {
         printable(&self.raw_what())
     }
 
-    /// How the presence prompt and the terminal name it: `what`, and the pairing code of the key it adds or removes:
+    /// `what`, said over `current`, the version it would be signed after: a claimed seat's label and the unit the person
+    /// comes into are read from it, so that one renamed while the change waited is named as it is now.
+    pub fn what_in(&self, current: &OrgDefinition) -> String {
+        let RootChange::ClaimSeat { seat, device, .. } = &self.change else {
+            return self.what();
+        };
+        let Some(place) = seat_words(current, seat) else {
+            return self.what();
+        };
+        printable(&format!(
+            "host {place}, with device {} ({})",
+            device.label, device.id
+        ))
+    }
+
+    /// `as_ref_for_desk`, with its words said over `current` (`what_in`).
+    pub fn as_ref_in(&self, current: &OrgDefinition) -> RootChangeRef {
+        RootChangeRef {
+            what: self.what_in(current),
+            ..self.as_ref_for_desk()
+        }
+    }
+
+    /// How the presence prompt and the terminal name it: `what_in`, and the pairing code of the key it adds or removes:
     /// a joiner's account key, a device's key, the key of a seat's claiming device. A label and an account are the
     /// requester's words, and two devices can share a label, so the owner compares the code with what the other side
     /// shows: "approve this key", not "approve something called iPhone". A removed device's key is looked up in
@@ -160,10 +183,13 @@ impl PendingRootChange {
         }
         match (custody, code) {
             (Some(custody), Some(code)) => {
-                format!("{} ({custody} key, pairing code {code})", self.what())
+                format!(
+                    "{} ({custody} key, pairing code {code})",
+                    self.what_in(current)
+                )
             }
-            (None, Some(code)) => format!("{} (pairing code {code})", self.what()),
-            (_, None) => self.what(),
+            (None, Some(code)) => format!("{} (pairing code {code})", self.what_in(current)),
+            (_, None) => self.what_in(current),
         }
     }
 
@@ -308,6 +334,22 @@ impl PendingRootChange {
 }
 
 use agency_proto::org::printable;
+
+/// What hosting `seat` makes of it, over `current`: the seat, and the unit whoever takes it comes into. `None` when the
+/// seat is not in the org any more.
+pub(crate) fn seat_words(current: &OrgDefinition, seat: &Id) -> Option<String> {
+    let listed = current.seats.iter().find(|one| &one.id == seat)?;
+    let unit = current.seat_unit(listed).map(|id| {
+        let label = current.units().find(|one| one.id == id);
+        let label = label.map_or_else(String::new, |one| format!(" ({})", one.label));
+        format!(" of {id}{label}")
+    });
+    Some(format!(
+        "seat {seat} ({}) as a member{}",
+        listed.label,
+        unit.unwrap_or_default()
+    ))
+}
 
 /// `PendingRootChange::notice_id` of the change whose handle is `handle`.
 pub(crate) fn notice_id_of(handle: &str) -> String {

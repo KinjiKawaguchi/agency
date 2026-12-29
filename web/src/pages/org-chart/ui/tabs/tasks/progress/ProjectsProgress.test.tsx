@@ -35,7 +35,7 @@ async function showProjects(options: Parameters<typeof createTestNode>[0], progr
       <TasksView chart={chart} unit="top" answer={answer} />
     </TabProviders>,
   )
-  await userEvent.setup().click(screen.getByRole('button', { name: /^(Projects|プロジェクト) 1$/ }))
+  await userEvent.setup().click(screen.getByRole('button', { name: /^(Projects|プロジェクト)$/ }))
 }
 
 const BARS = 'Progress of each project in the last 24 hours'
