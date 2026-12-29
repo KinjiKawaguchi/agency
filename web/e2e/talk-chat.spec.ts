@@ -164,7 +164,7 @@ test('keeps the way back to the list in the row of the head on a phone, before t
   await back.click()
   await expect(page.getByRole('list', { name: 'Agents' })).toBeVisible()
 
-  // While the conversation is read there is no head: the way back is where it will be with one.
+  // While the conversation is read, the head is there from what the list says of the agent: the way back stands in its row and stays.
   let letThrough = (): void => undefined
   const held = new Promise<void>((resolve) => (letThrough = resolve))
   await page.route('**/api/orgs/acme/teams/app/conversations/lead', async (route) => {
@@ -175,10 +175,11 @@ test('keeps the way back to the list in the row of the head on a phone, before t
   // It stands above the page, and comes by a read of its own.
   await expect(page.locator('.device-notice')).toBeVisible()
   await expect(back).toBeVisible()
-  await expect(page.locator('.talk-head')).toHaveCount(0)
+  await expect(page.locator('.talk-head')).toBeVisible()
+  await expect(page.locator('.talk-thread')).toHaveCount(0)
   const before = await place()
   letThrough()
-  await expect(page.locator('.talk-head')).toBeVisible()
+  await expect(page.locator('.talk-thread')).toBeVisible()
   expect(await place()).toEqual(before)
   // One row for both, with nothing scrolled.
   const stood = await headOf(page)
