@@ -1,7 +1,8 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import sample from '../../../../../testdata/conversation.client.sample.json' with { type: 'json' }
 import { MAX_MESSAGE_CHARACTERS } from '@/device/messageText'
+import { stopListening } from '@/shared/voice'
 import { FakeRecognition, installRecognition } from '@/test/fakeRecognition'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
@@ -284,43 +285,164 @@ describe('speaking a message into the composer', () => {
       expect(history.location.pathname).toBe(PATH)
     })
 
-    it.each([['unavailable' as const], [undefined]])('asks for consent in place, and listens to nothing, when the browser sends the audio away and nothing was agreed to (on the device: %s)', async (onDevice) => {
+    const question = () => screen.findByRole('alertdialog', { name: 'Send your speech to Apple?' })
+    const agree = async (user: ReturnType<typeof userEvent.setup>): Promise<void> => user.click(within(await question()).getByRole('button', { name: 'Agree and turn on' }))
+    /** What another tab does: it writes, and this one hears of it. */
+    const chooseElsewhere = (settings: object): void =>
+      act(() => {
+        choose(settings)
+        window.dispatchEvent(new StorageEvent('storage'))
+      })
+
+    it.each([['unavailable' as const], [undefined]])('asks in place, and listens to nothing, when the browser sends the audio away and nothing was agreed to (on the device: %s)', async (onDevice) => {
       uninstall = installRecognition(onDevice === undefined ? {} : { onDevice })
       const user = userEvent.setup()
       const { history } = renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
-      await field()
       await user.click(await speakButton())
-      const ask = await screen.findByRole('dialog', { name: 'Use voice input?' })
-      expect(ask).toHaveTextContent('sends your audio to its provider')
-      expect(history.location.pathname).toBe(PATH)
+      await question()
       expect(FakeRecognition.all).toHaveLength(0)
-      await user.click(screen.getByRole('button', { name: 'Allow and speak' }))
-      await waitFor(() => expect(FakeRecognition.all).toHaveLength(1))
+      expect(history.location.pathname).toBe(PATH)
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      await act(async () => {})
+      expect(FakeRecognition.all).toHaveLength(0)
+      expect(window.localStorage.getItem('agency.voice')).toBeNull()
+      expect(micNow()).toHaveAttribute('aria-pressed', 'false')
     })
 
-    it('listens, with the audio sent away, once the owner agreed to that for the language, and asks again for the other language', async () => {
+    it('listens once the owner agreed, and does not ask again, in another language either', async () => {
+      uninstall = installRecognition({})
+      const user = userEvent.setup()
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      await user.click(await speakButton())
+      await agree(user)
+      await waitFor(() => expect(FakeRecognition.all).toHaveLength(1))
+      expect(last().isStarted).toBe(true)
+      expect(last().processLocally).toBeUndefined()
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      await user.click(micNow())
+      chooseElsewhere({ isOff: false, language: 'ja-JP', maySend: true })
+      expect((await listen(user)).lang).toBe('ja-JP')
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+
+    it('asks again where an agreement was kept by language', async () => {
       uninstall = installRecognition({})
       choose({ isOff: false, language: 'en-US', agreedToSend: ['en-US'] })
       const user = userEvent.setup()
-      const { history } = renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      await user.click(await speakButton())
+      await question()
+      expect(FakeRecognition.all).toHaveLength(0)
+      expect(window.localStorage.getItem('agency.voice')).not.toContain('agreedToSend')
+    })
+
+    it.each([['kept on the device', 'available' as const], ['sent away', undefined]])('stops what listens when voice is turned off, with the audio %s', async (_where, onDevice) => {
+      uninstall = installRecognition(onDevice === undefined ? {} : { onDevice })
+      choose({ isOff: false, maySend: true })
+      const user = userEvent.setup()
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       const recognition = await listen(user)
-      expect(recognition.processLocally).toBeUndefined()
-      await user.click(micNow())
-      expect(history.location.pathname).toBe(PATH)
-      // Another language is another recognition and may go elsewhere: the agreement was for the first.
-      act(() => {
-        choose({ isOff: false, language: 'ja-JP', agreedToSend: ['en-US'] })
-        window.dispatchEvent(new StorageEvent('storage'))
+      chooseElsewhere({ isOff: true, maySend: false })
+      expect(recognition.isAborted).toBe(true)
+    })
+
+    it('stops what listens when only the agreement is gone, and the audio is sent away', async () => {
+      uninstall = installRecognition({})
+      choose({ isOff: false, maySend: true })
+      const user = userEvent.setup()
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      const recognition = await listen(user)
+      chooseElsewhere({ isOff: false, maySend: false })
+      expect(recognition.isAborted).toBe(true)
+    })
+
+    describe('while the browser has not yet said where it recognizes', () => {
+      /** The browser answers when the test says so. */
+      const answers: Array<(is: string) => void> = []
+      beforeEach(() => {
+        answers.length = 0
+        uninstall = installRecognition({})
+        FakeRecognition.available = () => new Promise((resolve) => answers.push(resolve))
       })
+      const answer = (is: string): Promise<void> => act(async () => answers.at(-1)?.(is))
+
+      it('starts nothing after a press when voice is turned off meanwhile, nor when it is turned on again', async () => {
+        choose({ isOff: false, maySend: true })
+        const user = userEvent.setup()
+        renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+        await user.click(await speakButton())
+        expect(answers).toHaveLength(1)
+        chooseElsewhere({ isOff: true, maySend: false })
+        chooseElsewhere({ isOff: false, maySend: true })
+        await answer('available')
+        expect(FakeRecognition.all).toHaveLength(0)
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      })
+
+      // The choices are written with no word to this tab: what counts is how they stand as it would start.
+      it.each([
+        ['voice is off', { isOff: true, maySend: false }],
+        ['the agreement is gone', { isOff: false, maySend: false }],
+      ])('looks once more after the agreement, and does not start when %s by then', async (_what, by) => {
+        const user = userEvent.setup()
+        renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+        await user.click(await speakButton())
+        await answer('unavailable')
+        await agree(user)
+        await waitFor(() => expect(answers).toHaveLength(2))
+        choose(by)
+        await answer('unavailable')
+        expect(FakeRecognition.all).toHaveLength(0)
+      })
+
+      it.each([
+        ['a message is sent', () => stopListening()],
+        ['the page is left', (away: () => void) => away()],
+      ])('does not start after the agreement when %s by then', async (_what, happen) => {
+        const user = userEvent.setup()
+        const { unmount } = renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+        await user.click(await speakButton())
+        await answer('unavailable')
+        await agree(user)
+        await waitFor(() => expect(answers).toHaveLength(2))
+        act(() => happen(unmount))
+        await answer('unavailable')
+        expect(FakeRecognition.all).toHaveLength(0)
+      })
+    })
+
+    it('takes the question away, and agrees to nothing, when voice is turned off elsewhere or a message is sent', async () => {
+      uninstall = installRecognition({})
+      const user = userEvent.setup()
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      await user.click(await speakButton())
+      await question()
+      act(() => stopListening())
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
       await user.click(micNow())
-      expect(await screen.findByRole('dialog', { name: 'Use voice input?' })).toHaveTextContent('日本語')
-      await user.click(screen.getByRole('button', { name: 'Cancel' }))
-      expect(FakeRecognition.all).toHaveLength(1)
+      await question()
+      chooseElsewhere({ isOff: true, maySend: false })
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      expect(FakeRecognition.all).toHaveLength(0)
+    })
+
+    it('leaves voice off when it was turned off with no word to this tab and the question is agreed to', async () => {
+      uninstall = installRecognition({})
+      const user = userEvent.setup()
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      await user.click(await speakButton())
+      await question()
+      choose({ isOff: true, maySend: false })
+      await agree(user)
+      await act(async () => {})
+      expect(FakeRecognition.all).toHaveLength(0)
+      expect(JSON.parse(window.localStorage.getItem('agency.voice') ?? 'null')).toEqual({ isOff: true, maySend: false })
     })
 
     it('draws the microphone with voice off, and pressing it opens the voice row of the settings and listens to nothing', async () => {
       uninstall = installRecognition({ onDevice: 'available' })
-      choose({ isOff: true, language: undefined, agreedToSend: [] })
+      choose({ isOff: true, language: undefined, maySend: false })
       const user = userEvent.setup()
       const { history } = renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       await field()
@@ -336,14 +458,14 @@ describe('speaking a message into the composer', () => {
 
     it('says in Japanese why the microphone opens the settings when voice is off', async () => {
       uninstall = installRecognition({ onDevice: 'available' })
-      choose({ isOff: true, language: undefined, agreedToSend: [] })
+      choose({ isOff: true, language: undefined, maySend: false })
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
       expect(await screen.findByRole('button', { name: '声で入力はオフです。設定を開きます' })).toBeInTheDocument()
     })
 
     it('keeps the language the owner picked, over the page’s', async () => {
       uninstall = installRecognition({ onDevice: 'available' })
-      choose({ isOff: false, language: 'ja-JP', agreedToSend: [] })
+      choose({ isOff: false, language: 'ja-JP', maySend: false })
       const user = userEvent.setup()
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       await field()
@@ -356,7 +478,7 @@ describe('speaking a message into the composer', () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       const recognition = await listen(user)
       act(() => {
-        choose({ isOff: false, language: 'ja-JP', agreedToSend: [] })
+        choose({ isOff: false, language: 'ja-JP', maySend: false })
         window.dispatchEvent(new StorageEvent('storage'))
       })
       await waitFor(() => expect(recognition.isAborted).toBe(true))

@@ -68,12 +68,12 @@ type Known = { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }
 
 /**
  * Gives the page a recognition, and says whether the page is a secure context; returns what puts the page back as it was. `onDevice` says what the stand-in
- * answers when asked whether it recognizes on the device (nothing, for a browser that cannot say).
+ * answers when asked whether it recognizes on the device (nothing, for a browser that cannot say), or the languages it does so for.
  */
-export function installRecognition(options: { isSecure?: boolean; onDevice?: 'available' | 'unavailable'; prefixed?: boolean } = {}): () => void {
+export function installRecognition(options: { isSecure?: boolean; onDevice?: 'available' | 'unavailable' | readonly string[]; prefixed?: boolean } = {}): () => void {
   const win = window as unknown as Known
   FakeRecognition.all = []
-  FakeRecognition.available = options.onDevice === undefined ? undefined : async () => options.onDevice
+  FakeRecognition.available = options.onDevice === undefined ? undefined : async ({ langs }) => (typeof options.onDevice === 'string' ? options.onDevice : langs.every((one) => options.onDevice?.includes(one)) ? 'available' : 'unavailable')
   win[options.prefixed === true ? 'webkitSpeechRecognition' : 'SpeechRecognition'] = FakeRecognition
   Object.defineProperty(window, 'isSecureContext', { value: options.isSecure ?? true, configurable: true })
   return () => {

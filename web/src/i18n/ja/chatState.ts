@@ -40,11 +40,6 @@ export const chatState: Messages['chatState'] = {
   speak: '話してください',
   speakAgain: 'もう一度話す',
   changeLanguage: '言語を変える',
-  languages: { 'ja-JP': '日本語', 'en-US': 'English' },
-  ask: '声で入力しますか？',
-  speech: 'このブラウザは、音声を文字にするためにブラウザの提供元に音声を送ります。Agencyには音声を送りません。文字は送信前に編集できます。',
-  agree: '許可して話す',
-  cancel: 'キャンセル',
   problems: {
     blocked: 'マイクが許可されていません',
     network: '音声認識に接続できません',
