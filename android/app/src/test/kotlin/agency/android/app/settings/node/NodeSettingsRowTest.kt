@@ -28,24 +28,37 @@ class NodeSettingsRowTest {
     private var version: () -> String = { "0.8.0" }
     private val facts = NodeFactsHomeNode { asked++; version() }
 
+    private var changed = 0
+
+    private fun rowOf(host: HostState) = nodeSettingsRow(host, words) { changed++ }
+
     private fun valueOf(read: InboxReading) =
-        nodeSettingsRow(HostState(address = "https://node.example", nodeFacts = facts, read = read), words)!!.value
+        rowOf(HostState(address = "https://node.example", nodeFacts = facts, read = read))!!.value
 
     private fun show(host: HostState) = compose.setContent {
         InboxTheme {
-            val row = nodeSettingsRow(host, words)
+            val row = rowOf(host)
             SettingsScreen(listOfNotNull(row?.let { SettingsSection(SettingsGroup.CONNECTIONS, listOf(it)) }), words, true)
         }
     }
 
-    @Test fun aGuestOrANodeThatCannotSayItsVersionHasNoRow() {
-        assertNull(nodeSettingsRow(HostState(address = "https://node.example", nodeFacts = null), words))
-        assertNull(nodeSettingsRow(HostState(address = null, nodeFacts = facts), words))
-        assertNull(nodeSettingsRow(HostState(address = "not an origin", nodeFacts = facts), words))
+    @Test fun thereIsNoRowOnlyWhereNothingIsConnected() {
+        assertNull(rowOf(HostState(address = null, nodeFacts = facts)))
+        assertNotNull(rowOf(HostState(address = "https://node.example", nodeFacts = null)))
+        assertNotNull(rowOf(HostState(address = "not an origin", nodeFacts = facts)))
+    }
+
+    @Test fun aNodeThatIsNotAskedForItsVersionStillHasTheWayToAnotherNode() {
+        show(HostState(address = "https://node.example", nodeFacts = null))
+        compose.onNodeWithText("Home node").performClick()
+        compose.onNodeWithText("Version").assertDoesNotExist()
+        compose.onNodeWithText("Change home node").performClick()
+        assertEquals(1, changed)
+        assertEquals(0, asked)
     }
 
     @Test fun theRowIsNamedAndSaysWhatItIsForAndTheValueFollowsTheInboxRead() {
-        val row = nodeSettingsRow(HostState(address = "https://node.example", nodeFacts = facts), words)!!
+        val row = rowOf(HostState(address = "https://node.example", nodeFacts = facts))!!
         assertEquals("node", row.id)
         assertEquals("Home node", row.title)
         assertEquals("Your own gateway. Everything with the team goes through it.", row.about)

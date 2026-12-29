@@ -114,7 +114,9 @@ def tells_while_always_connected(device: Device, state: notices_node.State, rest
 
 def tells_nothing_after_a_disconnect(device: Device, state: notices_node.State) -> None:
     device.reopen()
-    device.press("the button that changes the node", text(CHANGE_NODE))
+    device.press("the settings tab", text("Settings"))
+    device.tap(device.scroll_to("the home node's row", text("Home node")))
+    device.tap(device.scroll_to("the button that changes the node", text(CHANGE_NODE)))
     # This app keeps nothing it has yet to send, so it leaves without asking.
     device.wait_for("the screen with no node", text("Home node address"))
     wait("the job to be cancelled", lambda: not device.jobs())

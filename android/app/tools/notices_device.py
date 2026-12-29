@@ -131,7 +131,8 @@ class Device:
         self.connected()
 
     def connected(self) -> None:
-        self.wait_for("the connected screen", text("Change home node"))
+        # The menu's last entry: it stands on every screen of a connected app and on none before.
+        self.wait_for("the connected screen", text("Settings"))
 
     def close(self) -> None:
         """Ends the app's process as the system does for memory, which keeps its scheduled job."""
