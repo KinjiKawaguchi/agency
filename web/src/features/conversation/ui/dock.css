@@ -1,5 +1,7 @@
 /* The foot of a conversation: what there is to know before writing, a line each, and the box to write. */
 .talk-dock { position: sticky; bottom: var(--tabbar-h); z-index: 2; display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-12) 0 var(--space-8); background: var(--bg); }
+/* The box that is held while the chat is not there stands at the foot too, though nothing above it fills the page. */
+.talk-dock[inert] { margin-top: auto; }
 
 .talk-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4) var(--space-12); padding: 0 var(--space-4) 0 var(--space-12); color: var(--ink-2); font-size: var(--text-support); line-height: var(--leading-row); animation: talk-come var(--time-change) var(--ease-move); }
 .talk-notice-line { display: inline-flex; align-items: center; gap: var(--space-4); min-width: 0; }
