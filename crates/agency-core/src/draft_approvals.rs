@@ -24,6 +24,7 @@ use crate::draft_presence::{self, draft_org, Asker, DraftPrompt, Way};
 use crate::error::{Error, ErrorKind, Result};
 use crate::held_approvals::{check_rank, MOST_APPROVALS_PER_MINUTE};
 use crate::node::Node;
+use crate::orgs::VersionsHeld;
 use crate::ports::AllowedSigner;
 use agency_proto::clock;
 use agency_proto::org::{Custody, SignedOrg};
@@ -162,21 +163,34 @@ async fn approve_draft(
         );
         return Ok(Approved::Asked(Box::new(prompt)));
     }
-    let doc = crate::orgs::amend_with_held(
-        node,
-        org,
-        &versions,
-        |body| becomes(body, &input.draft),
-        |doc| {
-            check_unchanged(&doc.body, &weighed)?;
-            node.store().save_draft_approvals(&spent)
-        },
-    )?;
-    note_signed(node, org, doc.body.version, &device);
+    let version = sign_at_once(node, &versions, input, &weighed, &spent)?;
+    note_signed(node, org, version, &device);
     Ok(Approved::Signed(DraftApproved {
         org: org.clone(),
-        version: doc.body.version,
+        version,
     }))
+}
+
+/// Signs the draft with a root key that asks for nothing, and writes `spent`, which holds its approval, before the version
+/// is published.
+fn sign_at_once(
+    node: &Node,
+    versions: &VersionsHeld,
+    input: &DraftApproval,
+    weighed: &Weighed,
+    spent: &BTreeMap<String, SpentDraftApproval>,
+) -> Result<u64> {
+    let doc = crate::orgs::amend_with_held(
+        node,
+        &input.draft.org,
+        versions,
+        |body| becomes(body, &input.draft),
+        |doc| {
+            check_unchanged(&doc.body, weighed)?;
+            node.store().save_draft_approvals(spent)
+        },
+    )?;
+    Ok(doc.body.version)
 }
 
 /// Takes the place of the prompt for an approved draft, and writes `spent`, which holds its approval, before anything is
