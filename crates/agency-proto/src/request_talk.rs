@@ -1,5 +1,6 @@
 //! A request the person is in talk about (docs/protocol.md, "Requests in talk"): their home node reads it from the
 //! request's thread, and keeps how far the person has seen the team's replies.
+use crate::view::Request;
 use crate::Timestamp;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -23,6 +24,13 @@ pub struct RequestInTalk {
 pub struct SeenInput {
     /// The `at` of the newest message of the thread the person was shown.
     pub up_to: Timestamp,
+}
+
+/// What a team's node answers `GET /fed/v1/teams/<org>/<team>/requests-in-talk` with: requests on the team's turn,
+/// as a view gives them.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct RequestsInTalk {
+    pub requests: Vec<Request>,
 }
 
 #[cfg(test)]

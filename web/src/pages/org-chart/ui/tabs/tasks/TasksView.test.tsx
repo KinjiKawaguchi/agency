@@ -560,8 +560,8 @@ describe('in Japanese', () => {
     show(oneTeam, 'top', { ...answer, teams: [], unavailable: [{ team: 'app', reason: 'the team’s node did not answer', code: 'refused' }] }, 'ja')
     expect(screen.getByText('Unit app を読めませんでした。チームのノードがエラーを返しました。')).toBeInTheDocument()
     show(chartOf(unit('lone')), 'lone', answer, 'ja')
-    expect(screen.getByText('この単位には、チームがありません')).toBeInTheDocument()
-    expect(screen.getByText('チームができると、そのボードのタスクが、ここに並びます。')).toBeInTheDocument()
+    expect(screen.getByText('このチームには、エージェントのチームがありません')).toBeInTheDocument()
+    expect(screen.getByText('エージェントのチームができると、そのボードのタスクが、ここに並びます。')).toBeInTheDocument()
   })
 })
 

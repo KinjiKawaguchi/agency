@@ -70,76 +70,6 @@
   margin: 0;
 }
 
-/* A round button of one icon: its name is its label and its title. */
-.icon-button.page-icon {
-  position: relative;
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: 50%;
-  background: var(--panel);
-  color: var(--ink);
-}
-
-.icon-button.page-icon:hover {
-  background: var(--hover);
-}
-
-.icon-button.page-icon[aria-pressed='true'],
-.icon-button.page-icon.is-main {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.icon-button.page-icon.is-quiet,
-.page-back {
-  width: 34px;
-  height: 34px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--ink-2);
-}
-
-.icon-button.page-icon:focus-visible {
-  outline: 2px solid var(--flow);
-  outline-offset: 2px;
-}
-
-/* Decide's menu, under its button. */
-.page-decide {
-  position: relative;
-}
-
-.page-decide-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 25;
-  width: min(400px, calc(100vw - 32px));
-  max-height: min(70dvh, 640px);
-  padding: 14px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--border-strong);
-  border-radius: 16px;
-  background: var(--panel);
-  box-shadow: 0 8px 28px rgb(0 0 0 / 0.26);
-}
-
-.page-decide-menu .inbox-box {
-  border: none;
-  padding: 0;
-}
-
-.page-decide-menu .inbox-others {
-  margin: 0;
-}
-
 /* The page fills the pane, square and edge to edge: only its band says whose it is. */
 .page-pane {
   display: flex;
@@ -151,110 +81,6 @@
 
 .page-pane > .page-drawing {
   margin: 16px;
-}
-
-.inbox-exp-page.is-main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0;
-  min-height: 0;
-}
-
-.page-band {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  justify-content: space-between;
-  padding: 6px 14px;
-  border-bottom: 1px solid var(--border);
-  background: var(--raised);
-  color: var(--ink-2);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.inbox-exp-page.is-main .page-words {
-  margin: 0;
-  padding: 16px;
-  overflow-y: auto;
-}
-
-.page-frame-box {
-  position: relative;
-}
-
-.inbox-exp-page.is-main .page-frame-box {
-  flex: 1;
-  min-height: 0;
-}
-
-.inbox-exp-mock.is-main {
-  height: 100%;
-  border: 0;
-  border-radius: 0;
-}
-
-/* The pins: the app's layer over the frame, clipped to it. Only the pins take a press: everything else of the page is the page's. */
-.page-pins {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.page-pin,
-.page-pin-number {
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border-radius: 50% 50% 50% 4px;
-  background: var(--ok);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.page-pin {
-  position: absolute;
-  border: 2px solid var(--panel);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
-  pointer-events: auto;
-  transition: scale 0.12s;
-}
-
-.page-pin.is-mine,
-.page-comment.is-mine .page-pin-number {
-  background: var(--flow);
-}
-
-.page-pin.is-marked {
-  scale: 1.25;
-}
-
-.page-pin:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-
-/* The drawer: a column at the right of the page, as tall as the request, as wide as its sidebar was left. */
-.page-drawer {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  width: auto;
-  min-height: 0;
-  border-left: 1px solid var(--border);
-  background: var(--panel);
-}
-
-.page-drawer-head {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  padding: 10px 10px 6px 14px;
 }
 
 .page-drawer-tabs {
@@ -279,21 +105,6 @@
 .page-drawer-tabs button[aria-selected='true'] {
   border-bottom-color: var(--accent);
   color: var(--ink);
-}
-
-.page-drawer-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-  padding: 6px 14px 12px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.page-empty {
-  margin: 0;
 }
 
 .page-comments {
@@ -329,10 +140,21 @@
 }
 
 .page-pin-number {
+  display: grid;
   flex: none;
+  place-items: center;
   width: 22px;
   height: 22px;
-  font-size: 11.5px;
+  border-radius: 50% 50% 50% 4px;
+  background: var(--ok);
+  color: #fff;
+  font-size: var(--text-note);
+  font-weight: var(--weight-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.page-comment.is-mine .page-pin-number {
+  background: var(--flow);
 }
 
 .page-comment-show {
@@ -346,67 +168,11 @@
   text-decoration: underline;
 }
 
-/* The box to comment, at the foot of the drawer. */
-.page-composer {
-  display: flex;
+/* The box to comment stands at the foot of the drawer by itself. */
+.page-drawer > .page-composer {
   flex: none;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: var(--space-8) var(--space-16) calc(var(--space-8) + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
-}
-
-.page-composer-place {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0;
-  padding: 4px 4px 4px 10px;
-  border-left: 3px solid var(--flow);
-  font-size: 13px;
-}
-
-.page-composer-row {
-  display: flex;
-  gap: 8px;
-  align-items: flex-end;
-}
-
-.page-composer textarea {
-  flex: 1;
-  min-width: 0;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: 14px;
-  background: var(--bg);
-  color: var(--ink);
-  font: inherit;
-  resize: none;
-}
-
-.inbox-rec.is-page {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.inbox-place-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.inbox-place-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.inbox-place-row select {
-  flex: 1 1 200px;
-  min-width: 0;
-  min-height: 40px;
 }
 
 /* A phone: the request is a screen of its own, the page fills it under the header, and the drawer and Decide's menu cover the page above the bar of the entries. */
@@ -431,33 +197,4 @@
   .page-head-act {
     gap: 4px;
   }
-
-  .page-drawer {
-    position: fixed;
-    inset: 0 0 var(--tabbar-h) 0;
-    z-index: 22;
-    width: auto;
-    border: 0;
-  }
-
-  .page-decide-menu {
-    position: fixed;
-    top: auto;
-    right: 10px;
-    bottom: calc(var(--tabbar-h) + 12px);
-    left: 10px;
-    width: auto;
-    z-index: 35;
-  }
-}
-
-/* What opens under the option chosen in the menu to decide: the words sent with the decision and Decide with it, set in under the option it belongs to. */
-.inbox-chosen {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 14px 14px;
-  border-bottom: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
-  background: var(--hover);
 }

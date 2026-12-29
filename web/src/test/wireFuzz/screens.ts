@@ -38,6 +38,7 @@ export const NOT_SHOWN: Readonly<Record<string, string>> = {
   projectsProgress: 'drawn once the Projects button of the Tasks tab is pressed, which an address does not say: `ProjectsProgress.test.tsx` and `projectsProgressAnswers.test.ts` drive it',
   unitPlugins: 'no screen draws a unit’s plugin panels yet (the data layer of agency#3446 comes first): `unitPluginsAnswers.test.ts` drives the reader',
   orgPlugins: 'no screen draws the org’s plugin marks yet (the data layer of agency#3447 comes first): `unitPluginsAnswers.test.ts` drives the reader',
+  kpiSources: 'read once the numbers of a new target are offered, which takes a node that lists `targetChanges` (the mock node does not): `GoalTabTargets.test.tsx` drives it, and the answer fuzz the reader',
   usage: 'no screen draws a team’s token use now (the owner took it off the budget tab, agency#3523): `usageAnswers` and the call tests drive the reader',
   heldApprovalTerms: 'read once the Approve here button of a held change is pressed, which an address does not say: `HeldApproval.test.tsx` drives it against the mock node, and `terms.property.test.ts` the reader',
   vapidKey: 'read only by Web Push when the browser offers it, which jsdom does not: `webPush.test.ts` and the notices tests drive it with a stand-in browser',

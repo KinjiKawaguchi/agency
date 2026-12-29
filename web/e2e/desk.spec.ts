@@ -105,7 +105,10 @@ test('answers a pending decision in free text', async ({ page, request }) => {
 test('warns when a team’s data is a stale copy', async ({ page, request }) => {
   await resetNode(request, { siteError: 'connection refused' })
   await page.goto('/desk')
-  await expect(page.getByText(/Showing a copy of this team from .*connection refused/)).toBeVisible()
+  const line = page.locator('.teams-unread')
+  await expect(line).toContainText('could not be read')
+  await line.locator('[data-slot="info"]').click()
+  await expect(page.getByText('Its node could not be reached: connection refused')).toBeVisible()
 })
 
 test('asks before it signs: a confirmation says what is sent, can be cancelled, and is turned off by "do not ask again", which the settings turn back on', async ({ page, request }) => {
@@ -116,15 +119,15 @@ test('asks before it signs: a confirmation says what is sent, can be cancelled, 
   const paper = page.getByRole('article')
   await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
-  const sheet = page.getByRole('dialog', { name: 'Send this?' })
+  const sheet = page.getByRole('alertdialog', { name: 'Send this?' })
   await expect(sheet).toContainText(PROPOSAL)
   await expect(sheet).toContainText('You chose “Approve”.')
   await sheet.getByRole('button', { name: 'Cancel' }).click()
   await expect(sheet).toHaveCount(0)
   expect(await acceptedEnvelopes(request)).toBe(0)
   await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
-  await page.getByRole('dialog', { name: 'Send this?' }).getByRole('checkbox', { name: /Do not ask again/ }).check()
-  await page.getByRole('dialog', { name: 'Send this?' }).getByRole('button', { name: 'Sign and send' }).click()
+  await page.getByRole('alertdialog', { name: 'Send this?' }).getByRole('checkbox', { name: /Do not ask again/ }).check()
+  await page.getByRole('alertdialog', { name: 'Send this?' }).getByRole('button', { name: 'Sign and send' }).click()
   await decisionsTaken(page, request)
   expect(await page.evaluate(() => window.localStorage.getItem('agency.inbox.confirmBefore'))).toBe('off')
   // The settings hold the same value, and turn it back on.

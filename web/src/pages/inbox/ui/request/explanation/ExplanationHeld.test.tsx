@@ -103,7 +103,7 @@ describe('an explanation that was replaced after the owner opened the request', 
     await screen.findByText(CHANGED)
     await user.keyboard('{Meta>}{Enter}{/Meta}')
     expect(node.decisions()).toHaveLength(0)
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
   it('lets the owner send once they have read it, and asks first even when the confirmation is off, only that once', async () => {
@@ -113,13 +113,13 @@ describe('an explanation that was replaced after the owner opened the request', 
     expect(screen.queryByText(CHANGED)).toBeNull()
     expect(decide()).toBeEnabled()
     await user.click(decide())
-    const sheet = await screen.findByRole('dialog', { name: 'Send this?' })
+    const sheet = await screen.findByRole('alertdialog', { name: 'Send this?' })
     expect(node.decisions()).toHaveLength(0)
     // Cancelled: what is asked is the owner's setting again, which is off here, so the next press sends.
     await user.click(within(sheet).getByRole('button', { name: 'Cancel' }))
     await user.click(decide())
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
   it('sends nothing from the keyboard while that confirmation is open: only its button signs', async () => {
@@ -127,7 +127,7 @@ describe('an explanation that was replaced after the owner opened the request', 
     await replaceBy('Decide this instead.')
     await user.click(await screen.findByRole('button', { name: 'I have read it' }))
     await user.click(decide())
-    const sheet = await screen.findByRole('dialog', { name: 'Send this?' })
+    const sheet = await screen.findByRole('alertdialog', { name: 'Send this?' })
     await user.keyboard('{Meta>}{Enter}{/Meta}')
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(node.decisions()).toHaveLength(0)
@@ -142,7 +142,7 @@ describe('an explanation that was replaced after the owner opened the request', 
     await replaceBy('Decide this instead.')
     await user.click(await screen.findByRole('button', { name: 'I have read it' }))
     await user.click(screen.getByRole('button', { name: 'Send a comment' }))
-    const sheet = await screen.findByRole('dialog', { name: 'Send this?' })
+    const sheet = await screen.findByRole('alertdialog', { name: 'Send this?' })
     expect(sheet).toHaveTextContent('Only a comment is sent.')
     await user.click(within(sheet).getByRole('button', { name: 'Sign and send' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
@@ -153,9 +153,9 @@ describe('an explanation that was replaced after the owner opened the request', 
   it('does not sign on what was confirmed under an explanation that was replaced meanwhile: the confirmation closes and the note is what is left', async () => {
     const { user, node, replaceBy } = await openWithAnOptionPicked(true)
     await user.click(decide())
-    await screen.findByRole('dialog', { name: 'Send this?' })
+    await screen.findByRole('alertdialog', { name: 'Send this?' })
     await replaceBy('Decide this instead.')
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
     expect(await screen.findByText(CHANGED)).toBeVisible()
     expect(node.decisions()).toHaveLength(0)
   })

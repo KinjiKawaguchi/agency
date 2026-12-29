@@ -1,0 +1,122 @@
+/* The comments of the open request: a column at its right, as tall as the request and as wide as its sidebar was left; on a phone it covers the request. */
+.page-drawer {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.page-drawer-head {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-8) var(--space-8) var(--space-8) var(--space-16);
+}
+
+.page-drawer-head h3 {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  margin: 0;
+  font-size: var(--text-title);
+}
+
+.page-drawer-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-height: 0;
+  padding: 0 var(--space-16) var(--space-12);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.page-drawer .inbox-post:first-child {
+  border-top: 0;
+}
+
+.page-drawer .inbox-post.is-marked {
+  border-radius: var(--radius-control);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 6px var(--accent-soft);
+}
+
+.page-empty {
+  display: grid;
+  gap: var(--space-8);
+  justify-items: center;
+  padding: var(--space-24) 0;
+  color: var(--ink-2);
+  font-size: var(--text-support);
+  text-align: center;
+}
+
+.page-empty p {
+  margin: 0;
+}
+
+.page-drawer-foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-16) calc(var(--space-12) + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+}
+
+/* The box to comment. */
+.page-composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.page-composer-place {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding-left: var(--space-8);
+  border-left: 2px solid var(--border-strong);
+  font-size: var(--text-support);
+}
+
+.page-composer-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  align-items: flex-end;
+}
+
+.page-composer-row > .inbox-note[data-slot='textarea'] {
+  flex: 1 1 180px;
+  min-height: calc(2lh + 2 * var(--space-8));
+}
+
+.page-composer-row > [data-slot='button'] {
+  height: var(--height-normal);
+  padding-inline: var(--space-16);
+}
+
+.page-composer-row > [data-slot='button']:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+@media (max-width: 719px) {
+  .page-composer [data-slot='button'],
+  .inbox-fold [data-slot='button'] {
+    height: var(--height-large);
+  }
+
+  .page-drawer {
+    position: fixed;
+    inset: 0 0 var(--tabbar-h) 0;
+    z-index: 22;
+    border: 0;
+  }
+}

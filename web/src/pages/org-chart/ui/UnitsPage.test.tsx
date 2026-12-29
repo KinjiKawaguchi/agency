@@ -57,9 +57,9 @@ describe('the units page', () => {
 
   it('says the same in Japanese, with the owner’s words', async () => {
     renderApp({ path: '/org', locale: 'ja', node: createTestNode({ chart: 'sample' }), enrolled: true })
-    expect(await screen.findByRole('group', { name: '単位の木' })).toBeInTheDocument()
-    expect(screen.getByText(/^単位 \d+ つ、メンバー \d+ 人$/)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: '単位' })).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: 'チームの木' })).toBeInTheDocument()
+    expect(screen.getByText(/^チーム \d+ つ、メンバー \d+ 人$/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'チーム' })).toBeInTheDocument()
   })
 })
 

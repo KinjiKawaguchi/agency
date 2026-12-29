@@ -158,7 +158,7 @@ it('says the same in Japanese, with the year of the deadline and the upper unit�
   const activation = await card('Activation')
   expect(await activation.findByText('組織全体'), 'the number says whose it is').toBeInTheDocument()
   expect(activation.getByText('目標 41.5%（2027年3月31日まで）')).toBeInTheDocument()
-  expect(activation.getByText('上の単位（Product）の目標: 50%（2027年6月30日まで）')).toBeInTheDocument()
+  expect(activation.getByText('上のチーム（Product）の目標: 50%（2027年6月30日まで）')).toBeInTheDocument()
 })
 
 describe('the readings', () => {
@@ -246,7 +246,7 @@ describe('the readings', () => {
 
   it('say that no team has an aim in the owner’s Japanese', async () => {
     open('labs', { outcomes: true }, 'ja')
-    expect(await screen.findByText('この単位のどのチームにも、まだ狙いがないため、読み取る対象がありません。', undefined, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByText('このチームのエージェントのチームには、まだどこにも狙いがないため、読み取る対象がありません。', undefined, { timeout: 5000 })).toBeInTheDocument()
   })
 })
 

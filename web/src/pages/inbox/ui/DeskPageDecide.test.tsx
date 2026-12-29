@@ -179,7 +179,7 @@ describe('the confirmation before a decision is sent', () => {
     renderApp({ confirmBefore: true, moreOrgs: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
-    expect(await screen.findByRole('dialog')).toHaveTextContent(/Acme \/ App/)
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(/Acme \/ App/)
   })
 
   it('names the team alone when the viewer belongs to one org', async () => {
@@ -187,7 +187,7 @@ describe('the confirmation before a decision is sent', () => {
     renderApp({ confirmBefore: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('alertdialog')
     expect(dialog.querySelector('.inbox-summary-box .small')).toHaveTextContent(/^App$/)
   })
 
@@ -205,7 +205,7 @@ describe('the confirmation before a decision is sent', () => {
       await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
       await user.click(await screen.findByRole('button', { name: 'Sign and send' }))
       expect(await screen.findByText(/Could not send/)).toBeInTheDocument()
-      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.queryByRole('alertdialog')).toBeNull()
     } finally {
       vi.useRealTimers()
     }

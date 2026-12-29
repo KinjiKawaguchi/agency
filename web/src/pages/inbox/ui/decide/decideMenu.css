@@ -1,0 +1,51 @@
+/* Decide's menu, under its button in the head of the open request; at the foot of a phone's screen. */
+.inbox-decide {
+  position: relative;
+}
+
+.inbox-decide-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 25;
+  width: min(400px, calc(100vw - 32px));
+  max-height: min(70dvh, 640px);
+  padding: var(--space-12);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  outline: none;
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+  transform-origin: top right;
+  transition: opacity var(--time-change), scale var(--time-change) var(--ease-move);
+}
+
+@starting-style {
+  .inbox-decide-menu {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+.inbox-decide-menu .inbox-box {
+  border: none;
+  padding: 0;
+}
+
+@media (max-width: 719px) {
+  .inbox-decide-menu {
+    position: fixed;
+    inset: auto 10px calc(var(--tabbar-h) + 12px);
+    z-index: 35;
+    width: auto;
+    transform-origin: bottom;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inbox-decide-menu {
+    transition: none;
+  }
+}

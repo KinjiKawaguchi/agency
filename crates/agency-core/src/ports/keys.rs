@@ -37,6 +37,65 @@ impl UnitMark {
     }
 }
 
+/// A suspension the root's node keeps: it marks no version of `public_key` for `unit`. One with no key, which releases
+/// before the key was kept wrote, is of whatever key the unit has.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "StoredSuspension", into = "StoredSuspension")]
+pub struct SuspendedKey {
+    pub unit: Id,
+    pub public_key: Option<PublicKey>,
+}
+
+impl SuspendedKey {
+    pub fn new(unit: Id, public_key: PublicKey) -> Self {
+        Self {
+            unit,
+            public_key: Some(public_key),
+        }
+    }
+
+    /// Whether this suspends `key` as the key of `unit`.
+    pub fn is_of(&self, unit: &Id, key: &PublicKey) -> bool {
+        &self.unit == unit && self.public_key.as_ref().is_none_or(|one| one == key)
+    }
+}
+
+/// `SuspendedKey` as the file holds it: the unit's id alone, or the unit and the key.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+enum StoredSuspension {
+    AnyKey(Id),
+    Key {
+        unit: Id,
+        #[serde(rename = "publicKey")]
+        public_key: PublicKey,
+    },
+}
+
+impl From<StoredSuspension> for SuspendedKey {
+    fn from(stored: StoredSuspension) -> Self {
+        match stored {
+            StoredSuspension::AnyKey(unit) => Self {
+                unit,
+                public_key: None,
+            },
+            StoredSuspension::Key { unit, public_key } => Self::new(unit, public_key),
+        }
+    }
+}
+
+impl From<SuspendedKey> for StoredSuspension {
+    fn from(kept: SuspendedKey) -> Self {
+        match kept.public_key {
+            None => Self::AnyKey(kept.unit),
+            Some(public_key) => Self::Key {
+                unit: kept.unit,
+                public_key,
+            },
+        }
+    }
+}
+
 pub trait SequencerKeys: Send + Sync {
     /// Makes a new sequencer key for `org`, keeps it, and answers its public key.
     fn create(&self, org: &Id) -> std::result::Result<PublicKey, String>;

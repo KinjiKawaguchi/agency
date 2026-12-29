@@ -2,10 +2,14 @@
 .talk-split { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 32px; align-items: start; min-width: 0; }
 .talk-split[data-open] .talk-list-pane { display: none; }
 .talk-detail { min-width: 0; display: flex; flex-direction: column; min-height: 100%; }
+/* The head of the conversation stays at the top of what scrolls, which is the page on a phone and the pane on a wide screen: an entry that is gone to, or takes the focus, stands below it. */
+/* Two rules, not a list: where a rule of .talk-detail stands before the list, the build drops the page from it. */
+html:has(.talk-detail) { scroll-padding-top: calc(var(--height-large) + var(--space-12)); }
+.talk-detail { scroll-padding-top: calc(var(--height-large) + var(--space-12)); }
 @media (min-width: 720px) {
   .talk-split[data-open] { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); }
   .talk-split[data-open] .talk-list-pane { display: block; }
-  .talk-back { display: none; }
+  .talk-detail > .talk-back { display: none; }
   /* Side by side, the list and the open conversation each scroll by themselves, in a page as tall as the screen that does not scroll: the search and the filters stay at the top
      of the list, and the box to write at the foot of the conversation. */
   body:has(main.page .talk-split) .shell-body { display: flex; flex-direction: column; height: 100dvh; }
@@ -15,7 +19,12 @@
   /* With the page to itself, the list keeps a width that is easy to read, in the middle. */
   .talk-list-pane { padding: 0 max(0px, calc((100% - 744px) / 2)) 1.5rem; }
 }
-.talk-back { align-self: flex-start; }
+/* On a phone the way back to the list stands at the start of the head's row, and stays in sight with it. It is there before the conversation is read, and where it cannot be: it has the row to itself then. */
+@media (max-width: 719px) {
+  .talk-detail > .talk-back { position: sticky; top: 0; z-index: calc(var(--layer-header) + 1); align-self: flex-start; margin-left: calc(-1 * var(--space-12)); }
+  .talk-detail:has(.talk-head) > .talk-back { margin-bottom: calc(-1 * var(--height-large)); }
+  .talk-detail .talk-head { padding-left: calc(var(--height-large) - var(--space-8)); }
+}
 /* The heading starts where the words of the rows' groups do. */
 .talk-title { display: flex; align-items: center; gap: var(--space-8); min-height: var(--height-normal); padding: 0 var(--space-12); margin-bottom: var(--space-8); font-size: var(--text-heading); font-weight: var(--weight-heading); line-height: var(--leading-heading); }
 .talk-title .icon { width: 24px; height: 24px; }

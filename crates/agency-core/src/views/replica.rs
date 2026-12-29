@@ -51,6 +51,10 @@ pub struct Replica {
     /// lists `viewUnchanged` so that it answers `304` while nothing changed. Left out when the node gave none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tag: Option<String>,
+    /// The requests on the team's turn that this node's account is in talk about, from a team's node that lists
+    /// `peerRequestTalk`; no view of another node holds them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub talk: Vec<agency_proto::view::Request>,
 }
 
 fn is_zero(count: &u32) -> bool {

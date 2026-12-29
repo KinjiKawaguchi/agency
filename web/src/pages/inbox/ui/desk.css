@@ -171,6 +171,11 @@ ol.inbox-options {
   margin: 0;
 }
 
+.doc-cannot-sign > a {
+  height: var(--height-normal);
+  padding-inline: var(--space-16);
+}
+
 .doc-cannot-sign .btn {
   display: inline-flex;
   align-items: center;

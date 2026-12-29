@@ -3,7 +3,7 @@ import { useI18n } from '@/i18n'
 import { useReserveBottom } from '@/shared/reservedBottom'
 import type { Draft } from '@/entities/draft'
 import type { DeskItem } from '@/entities/request'
-import { actionsOf } from './DecideBox'
+import { actionsOf } from './actions'
 
 interface DecideBarProps {
   item: DeskItem

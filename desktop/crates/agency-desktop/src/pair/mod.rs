@@ -550,9 +550,9 @@ impl PairView {
         }));
     }
 
-    fn state_line(&self) -> &'static str {
+    pub(crate) fn state_line(&self) -> String {
         let words = self.words;
-        match &self.screen {
+        let line = match &self.screen {
             Screen::NotAdded {
                 failure: Some(failure),
                 ..
@@ -566,10 +566,15 @@ impl PairView {
                 Failure::PairInUse => words.pairing_key_in_use(),
             },
             Screen::NotAdded { failure: None, .. } => words.pairing_not_added(),
-            Screen::Waiting { .. } => words.pairing_waiting(),
+            Screen::Waiting { .. } => {
+                let orgs = self.screen.awaited_orgs();
+                let names: Vec<String> = orgs.iter().map(ToString::to_string).collect();
+                return words.pairing_waiting_for(&names);
+            }
             Screen::Ended { .. } => words.pairing_request_ended(),
             Screen::Added { .. } => words.pairing_added(),
-        }
+        };
+        line.to_owned()
     }
 
     /// Whether the page offers a new key: the node said the app's key was removed, or the key kept is gone or refused.

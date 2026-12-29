@@ -124,7 +124,7 @@ it('keeps each KPI currency instead of converting it to dollars', async () => {
 
 it.each(['en', 'ja'] as const)('shows only the specified empty state when the org has no KPIs (%s)', async (locale) => {
   show(() => Promise.resolve(json(answer([]))), locale)
-  const title = locale === 'en' ? 'This unit has no results yet' : 'この単位の成果は、まだありません'
+  const title = locale === 'en' ? 'This unit has no results yet' : 'このチームの成果は、まだありません'
   expect(await screen.findByText(title)).toBeInTheDocument()
   expect(screen.getAllByRole('heading')).toHaveLength(1)
   expect(document.querySelector('.unit-goal-scope')).toBeNull()
@@ -192,7 +192,7 @@ it('removes one org numbers while the next org is still loading', async () => {
 it('uses the approved Japanese scope sentence and the mock missing-number words', async () => {
   show(undefined, 'ja')
   await kpi()
-  expect(screen.getByText('組織全体の数字です。単位ごとの数字は、まだありません。')).toHaveClass('muted', 'unit-goal-scope')
+  expect(screen.getByText('組織全体の数字です。チームごとの数字は、まだありません。')).toHaveClass('muted', 'unit-goal-scope')
   expect(screen.getByText('数字は、まだ入っていません。')).toBeInTheDocument()
 })
 
