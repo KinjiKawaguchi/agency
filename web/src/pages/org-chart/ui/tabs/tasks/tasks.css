@@ -6,6 +6,7 @@
 .ut-views { display: flex; flex-wrap: nowrap; gap: var(--space-2); min-width: 0; padding: var(--space-2); overflow-x: auto; border-radius: var(--radius-control); background: var(--hover); scrollbar-width: none; }
 .ut-views > * { display: inline-flex; flex: none; align-items: center; gap: 6px; box-sizing: border-box; height: var(--height-small); padding: 0 14px 0 10px; border-radius: var(--radius-control); background: none; color: var(--ink-2); font-size: var(--text-support); font-weight: 500; white-space: nowrap; transition: background-color var(--time-change) var(--ease-move), color var(--time-change); }
 .ut-views > :hover { color: var(--ink); }
+.ut-views:has(> :nth-child(6)) > * { padding-inline: 6px; }
 .ut-views > [aria-pressed='true'], .ut-views > [data-on] { background: var(--panel); box-shadow: 0 0 0 1px var(--border); color: var(--ink); }
 .ut-views > :focus-visible { outline-offset: -2px; }
 .ut-views > * > .icon { width: 18px; height: 18px; }
@@ -51,7 +52,10 @@
 /* The tree: a project is faint and its tasks stand under it on lines that join them to it; a task is in ink. */
 .ut-tree, .ut-branches, .ut-under { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .ut-branches { gap: var(--space-8); }
-.ut-under > li { position: relative; padding-left: var(--space-24); }
+/* At any depth keep room for the title. Only the tree scrolls when the branches no longer fit. */
+.ut-tree { overflow-x: auto; }
+.ut-under > li { position: relative; padding-left: var(--space-24); min-width: 16em; }
+.ut-node:focus-visible { outline-offset: -2px; }
 .ut-under > li::before { content: ''; position: absolute; top: 0; left: var(--space-16); box-sizing: border-box; width: var(--space-8); height: 20px; border: 0 solid var(--border-strong); border-width: 0 0 2px 2px; border-bottom-left-radius: var(--space-8); }
 .ut-under > li:not(:last-child)::after { content: ''; position: absolute; top: 0; bottom: 0; left: var(--space-16); border-left: 2px solid var(--border-strong); }
 .ut-node { display: flex; align-items: center; gap: var(--space-8); width: 100%; min-height: 36px; padding: var(--space-4) var(--space-12); border: none; border-radius: var(--radius-panel); background: none; color: var(--ink); font: inherit; font-size: var(--text-body); font-weight: var(--weight-strong); text-align: left; cursor: pointer; transition: background-color var(--time-touch); }

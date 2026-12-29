@@ -41,6 +41,35 @@ const titles = (): string[] => [...document.querySelectorAll('.ut-node-title')].
 const states = () => within(screen.getByRole('group', { name: 'State' }))
 
 describe('the tree of a unit’s tasks', () => {
+  it('keeps the parents of a matching task in order, even when they follow it in the answer', async () => {
+    const user = userEvent.setup()
+    const children = [
+      { ...ticket('leaf', 'next'), parent: 'branch' },
+      { ...ticket('branch', 'done'), parent: 'trunk' },
+      ticket('unrelated', 'done'),
+      ticket('trunk', 'backlog'),
+    ]
+    show(withTickets([{ ref: 'project', children }], []))
+    await user.click(states().getByRole('button', { name: 'Next' }))
+    expect(titles()).toEqual(['project', 'trunk', 'branch', 'leaf'])
+    expect(screen.getByRole('button', { name: /branch/ })).toHaveClass('ut-parent')
+    const leaf = screen.getByRole('button', { name: /leaf/ })
+    expect(leaf.closest('.ut-under .ut-under .ut-under')).not.toBeNull()
+    leaf.focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('heading', { name: 'leaf' })).toBeVisible()
+  })
+
+  it('shows every task once when a parent is absent or leads back to its child', () => {
+    const children = [
+      { ...ticket('one', 'next'), parent: 'two' },
+      { ...ticket('two', 'next'), parent: 'one' },
+      { ...ticket('three', 'next'), parent: 'absent' },
+    ]
+    show(withTickets([{ ref: 'project', children }], []))
+    expect(titles().toSorted()).toEqual(['one', 'project', 'three', 'two'])
+  })
+
   it('is what the tab opens on, with each task under its project', () => {
     show()
     expect(screen.getByRole('button', { name: 'Tree' })).toHaveAttribute('aria-pressed', 'true')

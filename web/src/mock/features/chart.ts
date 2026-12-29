@@ -1,3 +1,4 @@
+import type { DraftBase } from '../../../../bindings/DraftBase.ts'
 import sample from '../../../../testdata/orgchart.sample.json' with { type: 'json' }
 import type { ChartMember, ChartUnit, OrgChart } from '../../api/clientApi.ts'
 import { failure, json, type MockFeature } from './feature.ts'
@@ -18,7 +19,7 @@ export interface ChartOptions {
  */
 export type ChartMode = 'sample' | 'large' | 'partial' | 'shape1' | 'shape3' | 'noShape' | 'goals'
 
-const PATH = /^\/api\/orgs\/([^/]+)\/chart$/
+const PATH = /^\/api\/orgs\/([^/]+)\/(chart|draft)$/
 
 /** An org of `departments` departments, each with `teams` teams of `agents` agents and a lead, worked out as the node works a chart out: who reports to whom, what each unit holds and what waits in it. */
 export function largeChart(departments = 5, teams = 4, agents = 4): OrgChart {
@@ -134,6 +135,26 @@ export function chartOf(org: string, which: ChartMode): OrgChart | undefined {
   return which === 'noShape' ? unsaid : { ...unsaid, shape: which === 'shape1' ? 1 : which === 'shape3' ? 3 : 2 }
 }
 
+// Synthetic data for the mock node only. A real chart omits parts of the definition and cannot supply a base.
+function sampleBase(chart: OrgChart): DraftBase {
+  const body = (item: { id: string; label: string; unit?: string }) =>
+    ({ id: item.id, label: item.label, ...(item.unit === undefined ? {} : { unit: item.unit }) })
+  return {
+    digest: 'a'.repeat(64),
+    definition: {
+      org: chart.org, label: chart.label, shape: 2, version: chart.version, at: '2026-01-01T00:00:00Z',
+      prev: null, revoked: [], departments: [], teams: [], root: { account: 'root', publicKey: 'sample' },
+      units: chart.units.map(({ id, label, parent, head, team }) => ({
+        id, label, ...(parent === undefined ? {} : { parent }), ...(head === undefined ? {} : { head }),
+        ...(team === undefined ? {} : { team: { node: team.node } }),
+      })),
+      people: chart.members.filter((one) => one.kind === 'person').map((one) => ({ ...body(one), role: 'member', department: null, account: one.id })),
+      agents: chart.members.filter((one) => one.kind === 'agent').map(body),
+      ...(chart.seats === undefined ? {} : { seats: chart.seats.map(body) }),
+    },
+  }
+}
+
 export const chartFeature: MockFeature<ChartOptions, ChartOptions> = {
   capability: 'orgChart',
   select: ({ chart }) =>
@@ -145,7 +166,7 @@ export const chartFeature: MockFeature<ChartOptions, ChartOptions> = {
           const org = matched[1] ?? ''
           if (chart === 'partial' && org === 'club') return failure(403, 'The node does not give the chart of this org to this viewer.')
           const answer = chartOf(org, chart)
-          return answer === undefined ? failure(404, 'No such organization.') : json(answer)
+          return answer === undefined ? failure(404, 'No such organization.') : json(matched[2] === 'draft' ? sampleBase(answer) : answer)
         },
   isOwnerRoute: (pathname) => PATH.test(pathname),
   fromQuery: (query) => {

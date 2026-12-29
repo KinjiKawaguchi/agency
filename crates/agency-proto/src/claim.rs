@@ -166,6 +166,26 @@ pub struct ClaimLink {
     pub local_only: bool,
 }
 
+/// The owner's view of an open seat's invitation. A used link waits for confirmation until its own deadline.
+/// An ended invitation omits the deadline when the recorded time cannot be read.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "state", rename_all = "camelCase")]
+#[ts(export)]
+pub enum ClaimLinkStatus {
+    None,
+    Waiting {
+        until: Timestamp,
+    },
+    Used {
+        until: Timestamp,
+    },
+    Ended {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        until: Option<Timestamp>,
+    },
+}
+
 /// The answer to a confirm: the seat is now a member the node hosts, in this version of the org's definition.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

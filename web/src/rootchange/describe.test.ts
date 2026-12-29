@@ -2,7 +2,7 @@ import { en } from '../i18n/en'
 import { ja } from '../i18n/ja'
 import type { Me } from '../api/clientApi'
 import { rootChangesOf, type HeldChange } from './changes'
-import { describeChange } from './describe'
+import { describeChange, titleOfChange } from './describe'
 import { NO_NAMES, type HeldNames } from './names'
 
 const JA = ja.rootChanges
@@ -136,5 +136,18 @@ describe('what a held change says in Japanese, from its kind and fields (agency#
     expect(EN.held).toBeUndefined()
     expect(describeChange(change({ kind: 'addMember', member: 'carol', label: 'Carol' }), EN)).toBe('Add member Carol (carol)')
     expect(describeChange(change({ kind: 'setTarget', unit: 'web', kpi: 'signups', value: '5', by: '2026-12-31' }), EN, NAMES)).toBe('the node’s english')
+  })
+})
+
+describe('what a held change is called where its card says the rest', () => {
+  it('names a new member alone, and calls any other change by what it does', () => {
+    const joins = change({ kind: 'addMember', member: 'carol', label: 'Carol' })
+    expect(titleOfChange(joins, JA)).toBe('Carolさんを組織に追加する')
+    expect(titleOfChange(joins, EN)).toBe('Add Carol to the organization')
+    expect(titleOfChange({ ...joins, label: 'Ca\u202Erol' }, EN)).not.toContain('\u202E')
+    expect(titleOfChange(change({ kind: 'addMember', member: 'carol' }), EN)).toBe('the node’s english')
+    for (const other of [change({ kind: 'addDevice', member: 'bob', label: 'iPhone' }), change({ kind: 'clearTarget', unit: 'web', kpi: 'signups' }), change({ kind: 'rotateMoon' })]) {
+      expect(titleOfChange(other, JA, NAMES)).toBe(describeChange(other, JA, NAMES))
+    }
   })
 })

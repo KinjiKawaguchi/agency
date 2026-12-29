@@ -238,8 +238,7 @@ button.inbox-card.is-selected {
   color: inherit;
 }
 
-/* The team's tag, and the mark of a request raised with an agent key in the same shape: muted, a revoked key's too, since it says how the request came and nothing of whether it is true. */
-.inbox-tag,
+/* The mark of a request raised with an agent key: muted, a revoked key's too, since it says how the request came and nothing of whether it is true. */
 .inbox-via {
   padding: 0 var(--space-8);
   border: 1px solid var(--border-strong);
@@ -247,10 +246,6 @@ button.inbox-card.is-selected {
   color: var(--ink-2);
   font-size: var(--text-note);
   line-height: var(--leading-body);
-}
-
-.inbox-tag:empty {
-  display: none;
 }
 
 .inbox-via {

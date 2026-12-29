@@ -16,6 +16,9 @@ use serde::{Deserialize, Serialize};
 
 #[cfg(test)]
 mod address_properties;
+mod link_status;
+
+pub use link_status::link_status;
 
 /// How long a link lives: unredeemed, from when it was made; redeemed and not confirmed, from when it was redeemed.
 pub const CLAIM_DAYS: i64 = 7;

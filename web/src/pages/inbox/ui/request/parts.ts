@@ -4,4 +4,5 @@ import { onDemand } from '@/shared/lib/loading'
 
 export const openRequest = onDemand(async () => (await import('./InboxItem')).InboxItem)
 export const commentDrawer = onDemand(async () => (await import('./besideParts')).CommentDrawer)
+export const signDetail = onDemand(async () => (await import('./SignDetail')).SignDetail)
 export const decidedDetail = onDemand(async () => (await import('./besideParts')).DecidedDetail)
