@@ -34,7 +34,7 @@ for (const locale of ['ja', 'en'] as const) for (const theme of ['light', 'dark'
     await page.goto(`/org/acme/design?tab=budget&lang=${locale}&theme=${theme}`)
     await expect(page.locator('.budget-over')).toHaveText(locale === 'ja'
       ? ['予算を $30 超えています', '配った予算の合計が、$20 多くなっています']
-      : ['$30 over budget', 'The budgets given out add up to $20 too much'])
+      : ['$30 over budget', 'Team budgets exceed the limit by $20'])
     const heights = await page.locator('.budget-over').evaluateAll(lines => lines.map(line => line.getBoundingClientRect().height))
     for (const height of heights) expect(height).toBeLessThan(24)
     expect(await pageScrollsSideways(page)).toBe(false)
