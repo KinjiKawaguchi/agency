@@ -175,3 +175,49 @@
   justify-content: center;
   padding: 0;
 }
+
+.desk-pile {
+  min-width: 0;
+}
+
+/* Empty states and hints are also used outside the inbox. */
+.empty {
+  padding: var(--space-24) 0;
+  color: var(--ink-3);
+}
+
+.hint {
+  color: var(--ink-3);
+  font-size: var(--text-note);
+}
+
+/* The open item's skeleton uses the same spacing as the request and decision. */
+.inbox-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  min-width: 0;
+  padding: var(--space-24);
+}
+
+.inbox-item-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
+  align-items: center;
+}
+
+/* The box to decide is a hairline above and space, no frame. */
+.inbox-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12) 0 0;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 719px) {
+  .inbox-item {
+    padding: var(--space-16) var(--space-16) var(--space-24);
+  }
+}

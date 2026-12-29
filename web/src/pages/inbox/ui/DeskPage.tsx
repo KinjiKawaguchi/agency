@@ -41,6 +41,7 @@ import { useWhole } from '@/shared/whole'
 import { useDeskKeys } from './useDeskKeys'
 import { stopListening } from '@/shared/voice'
 import { OnDemandPart } from '@/shared/lib/loading'
+import './request/item.css'
 import './desk.css'
 import './layout.css'
 
