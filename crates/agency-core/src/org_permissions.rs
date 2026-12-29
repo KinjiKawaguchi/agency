@@ -1,5 +1,6 @@
 //! Display of one org subject's authority. Only the writer ever takes a decision.
 mod agent;
+mod change;
 mod person;
 
 use crate::agent_keys::AgentKeyGrant;
@@ -91,6 +92,7 @@ pub async fn permissions(
         .buffered(views::READS_AT_ONCE)
         .collect::<Vec<_>>()
         .await;
+    let change = change::group(node, &doc, &who, now);
     if readable(node, org)? != doc {
         return Err(Error::new(
             ErrorKind::Conflict,
@@ -104,7 +106,7 @@ pub async fn permissions(
         id: id.clone(),
         as_of: Timestamp::parse(&clock::format(now))
             .map_err(|_| Error::internal("invalid time"))?,
-        groups: groups(answers),
+        groups: groups(answers, change),
     })
 }
 
@@ -114,8 +116,8 @@ struct Lines {
     work: Vec<PermissionLine>,
 }
 
-fn groups(answers: Vec<Lines>) -> Vec<PermissionGroup> {
-    use PermissionGroupId::{Change, Org, See, Work};
+fn groups(answers: Vec<Lines>, change: PermissionGroup) -> Vec<PermissionGroup> {
+    use PermissionGroupId::{Org, See, Work};
     let mut all = Lines::default();
     for answer in answers {
         all.see.extend(answer.see);
@@ -125,18 +127,18 @@ fn groups(answers: Vec<Lines>) -> Vec<PermissionGroup> {
         PermissionGroup {
             id: See,
             lines: all.see,
+            units: None,
         },
         PermissionGroup {
             id: Work,
             lines: all.work,
+            units: None,
         },
-        PermissionGroup {
-            id: Change,
-            lines: vec![],
-        },
+        change,
         PermissionGroup {
             id: Org,
             lines: vec![],
+            units: None,
         },
     ]
 }
@@ -155,13 +157,24 @@ impl Team<'_> {
         rule: PermissionRule,
         allowed: bool,
     ) -> PermissionLine {
+        self.targeted(action, rule, allowed, None, None)
+    }
+
+    fn targeted(
+        &self,
+        action: PermissionAction,
+        rule: PermissionRule,
+        allowed: bool,
+        party: Option<Id>,
+        custody: Option<agency_proto::Custody>,
+    ) -> PermissionLine {
         PermissionLine {
             action,
             rule,
-            scope: PermissionScope {
+            scope: PermissionScope::Team {
                 team: self.hosted.team.clone(),
-                party: None,
-                custody: None,
+                party,
+                custody,
             },
             level: PermissionLevel::of(allowed),
         }

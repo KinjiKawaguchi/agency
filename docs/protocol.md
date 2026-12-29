@@ -323,19 +323,20 @@ answer (409). The reply is `no-store`.
 
 ```
 OrgPermissions  { org, version, kind: "person" | "agent", id, asOf, groups: PermissionGroup[] }
-PermissionGroup { id: "see" | "work" | "change" | "org", lines: PermissionLine[] }
-PermissionLine  { action, scope: { team, party?, custody? }, rule, level: "can" | "cannot" | "needsApproval" }
+PermissionGroup { id: "see" | "work" | "change" | "org", lines: PermissionLine[], units?: PermissionUnit[] }
+PermissionLine  { action, scope, rule, level: "can" | "cannot" | "needsApproval" }
 ```
 
 `id` names the member or agent in the signed definition, `version` its
 version number, `asOf` the UTC time the read began. The four groups come
-in the order above. Only `see` and `work` have lines. Neither has an
-approval path. A missing line or empty group says nothing. Ignore unknown
+in the order above. Only `change` has an approval path. The `org` group
+is empty. A missing line or empty group says nothing. Ignore unknown
 lines or levels. The node splits an action by scope. `can` and `cannot`
 say whether the corresponding authority check passes for a valid call
 in that scope. Possession of a key is never implied.
 
-Each scope is on a team served here. The offers are the ones the node's
+In `see` and `work` each scope is `{team, party?, custody?}` on a team
+served here. The offers are the ones the node's
 runtime port gives the decision handlers, which may be served from memory
 during a refresh. No replica stands in for the team's runtime. Missing or
 ambiguous evidence leaves that scope out. Every actual call still checks
@@ -353,9 +354,69 @@ capacity and board. Even an unchanged org version can give a new answer.
 | work | `moveTicket` | `unitDelegation` for an agent moving tickets with a `moveWith` target. |
 | work | `answerRequest`, `prioritize`, `assign` for an agent | `memberDevice` because an agent signs no decision. An agent may follow up in its own thread. |
 
-Agent lines require a live grant and an unambiguous participant of the
+Agent lines in these two groups require a live grant and an unambiguous participant of the
 team, with the same org id as for a ticket move. An actual call must
 still match the grant, caller restrictions, time, signature and audience.
+
+### Changes a key can authorize
+
+Only the person whose account matches the root on this node gets
+`inviteMember` with `rootNode` and `{org}`. This covers issuing an
+invitation. It says nothing about access to the root signing key.
+
+Other change lines are for a valid version signed at `asOf` by a key
+delegated in this definition. The signer must match the person's
+account or the agent id and the public key must verify the signature.
+An agent tool grant, team ownership and heading a unit confer no such
+authority. There is no test of private key possession. The sequencer
+store must report that it holds the named key. Only the writer tests
+readability, which can load key material. A valid signed version, the
+current chain, valid labels and ids, enough space, compatible peers and
+the checks on the exact before and after definitions remain necessary.
+
+A scope `{unit}` identifies the delegation. If the node refuses the
+key for every such version, the only line for that unit is
+`signUnitVersion` with `cannot` and one of `requestLimit`,
+`unitSuspended`, `pendingRecovery` or `delegationExpired`. The last request
+in an hour is free of that count exactly one hour later. Suspension
+and expiry apply up the chain. Signing exactly at the end is in time.
+No answer is inferred from unreadable state.
+
+For active keys the optional `units` array on the change group gives
+each unit's scope once. A person's entry names `unit`, `departments`,
+`teams`, `agents`, `unitQuota` and `agentQuota`. The latter two bound
+the total units below and agents in the subtree after the change.
+`editSubtree` covers department and agent edits within those quotas
+and moving existing team units within the subtree. It excludes removing
+a unit with a budget or target, changing budgets or targets, changing
+team settings and naming a head from outside.
+
+An agent's entry names `unit`, `wholeSubtree`, the actual `units` below
+in reach and the `agents` in reach except the holder. Both lists
+include what the holder and the holders below added. Named reach and
+whole subtree are distinct even when the lists agree. `additionalUnits`
+and `additionalAgents` give the holder's remaining additions without
+removals. `until`, `perHour`, `perDay`, `removalsPerVersion` and
+`removalsPerHour` are the terms of the delegation, null for no limit.
+The end cannot outlast the parent. A mark exactly one hour or day old
+still counts against the corresponding limit.
+
+| Action | Scope on an otherwise valid version |
+| --- | --- |
+| `changeDelegatedUnit` | Neither kind of unit key can rename the delegated unit or change its head. |
+| `editWithinReach` | Agent key, no removals and no arming. Covers agent and subunit edits, targets and open seats. Keep the holder, the owner's places, team parties, talk settings and the practices of the holder's own teams. |
+| `setWeeklyBudget`, `exceedBudgetLimit` | Only where the agent can reach a unit below. For a budget edit alone, compare the resulting subtree total with `weeklyBudgetLimitUsd`, the greater of `weeklyBudgetTotalUsd` and `weeklyBudgetCeilingUsd`. A raise beyond that limit is refused. |
+| `removeWithinReach` | Agent key, only standalone removals from `removableAgents` and `removableSeats`. At most `retirementSlots` agents. Scope `{unit, minimum, maximum}` gives the inclusive range for the total count in the version. Excludes heads, holders, named participants, seats with relays and changes requiring list pruning. |
+| `armUnitChange` | Agent key, a version the verifier classifies as arming, even with removals. This includes adding a member to the definition, adding or changing a device in reach, setting a delegation below, placing a team on a new origin and certain proof changes. Pruning removed ids alone does not arm. An invitation or a member's own device registration is a different operation. |
+
+`agentUnitKey` and `personUnitKey` name the kind of delegation.
+`budgetLimit` and `markLimit` identify refusals. `arming` and
+`removalLimit` require the owner to sign (`needsApproval`). A held
+version spends no mark. The read only offers a hold when the stored
+count for that signer and org, including expired entries, leaves room.
+It never releases an invite or removes a record. No line covers an
+unspecified mixed edit, removing a member, manipulating external parties
+or overriding a protected field. Never combine the lines to decide an edit.
 
 ## Members, devices, and open seats
 

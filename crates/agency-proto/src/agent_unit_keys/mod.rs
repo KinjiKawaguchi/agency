@@ -19,7 +19,10 @@ use crate::org::{OrgDefinition, SignedOrg};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-pub use change::{check_agent_change, unit_in_reach, Arming, Verdict};
+pub use change::{
+    added_agents, added_units, budget_limit, budget_total, check_agent_change, editable_ids,
+    unit_in_reach, Arming, Verdict,
+};
 #[cfg(kani)]
 pub(crate) use placement::is_outside_the_org;
 pub use restore::taken_back;
@@ -249,7 +252,17 @@ pub fn verdict(current: &SignedOrg, next: &SignedOrg) -> Result<(Id, Verdict), S
     if next.note.as_deref().is_some_and(|note| !note_ok(note)) {
         return Err("a note is printable, on one line, and at most 200 characters".into());
     }
-    let at = clock::parse(&next.body.at);
+    check_term(now, delegation, clock::parse(&next.body.at))?;
+    let verdict = check_agent_change(now, &next.body, delegation)?;
+    Ok((unit, verdict))
+}
+
+/// A version signed exactly at a delegation's end is still in time.
+pub fn check_term(
+    now: &OrgDefinition,
+    delegation: &AgentDelegation,
+    at: Option<clock::OffsetDateTime>,
+) -> Result<(), String> {
     let mut current_delegation = Some(delegation);
     while let Some(one) = current_delegation {
         let is_before_the_end = match one.until.as_deref().map(clock::parse) {
@@ -267,8 +280,7 @@ pub fn verdict(current: &SignedOrg, next: &SignedOrg) -> Result<(Id, Verdict), S
             .as_ref()
             .and_then(|above| delegation_of(now, above));
     }
-    let verdict = check_agent_change(now, &next.body, delegation)?;
-    Ok((unit, verdict))
+    Ok(())
 }
 
 /// The same as `verdict`, for a version that is taken as it is: one that is arming is refused here, since only the

@@ -3,7 +3,6 @@ import type { Custody } from "./Custody.js";
 import type { Id } from "./Id.js";
 
 /**
- * A team's offered targets only. A party identifies a seat or external party.
- * Custody distinguishes writing text from picking an option.
+ * A team, a delegated unit, a range of removals in one version, or the org itself.
  */
-export type PermissionScope = { team: Id, party?: Id, custody?: Custody, };
+export type PermissionScope = { team: Id, party?: Id, custody?: Custody, } | { unit: Id, minimum: number, maximum: number, } | { unit: Id, } | { org: Id, };
