@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react'
+import '@/i18n/areas/chatState'
+import { lazy, Suspense, useState } from 'react'
 import type { ConversationAnswer, ShownItem } from '@/api/conversationAnswers'
 import { useI18n } from '@/i18n'
 import type { Messages } from '@/i18n/en'
@@ -7,7 +8,8 @@ import { askAgain } from '@/shared/lib/loading'
 import { refusalOf } from '../model/refusalOf'
 import { writeAgain } from '../model/writeAgain'
 import { RefusalLine } from './refusal/RefusalLine'
-import { OwnText, Said } from './Said'
+import { SendAgain } from './Sending'
+import { NotGone, OwnText, Said } from './Said'
 import { LaterState } from './states/LaterState'
 import './thread.css'
 import '@/i18n/areas/talk'
@@ -28,25 +30,35 @@ interface EntryProps<Item extends ShownItem = ShownItem> {
 
 /** An entry of the conversation as the node holds it: the owner's message, the agent's reply, or a reply held back. */
 export function Entry({ entry, isComing = false, ...rest }: EntryProps) {
-  if (entry.kind === 'message') return <OwnEntry entry={entry} {...rest} />
+  if (entry.kind === 'message') return <OwnEntry entry={entry} isComing={isComing} {...rest} />
   return <AgentEntry entry={entry} isComing={isComing} {...rest} />
 }
 
 type OwnItem = Extract<ShownItem, { kind: 'message' }>
 
-function OwnEntry({ entry, conversation, isAfterPause }: EntryProps<OwnItem>) {
+function OwnEntry({ entry, conversation, isAfterPause, isComing }: EntryProps<OwnItem>) {
   const { t } = useI18n()
-  const line = lineOf(t, entry, conversation)
+  const { state } = entry
+  const failed = state === 'expired' || state === 'refused'
+  const [wasFailed] = useState(!isComing && failed)
+  const showAgain = hasNoReply(entry, conversation)
   return (
     <li className="talk-item is-mine">
       <Said who={t.talk.youWrote} isMine at={entry.at} isAfterPause={isAfterPause}>
         <OwnText text={entry.text} waiting={waitingOf(t, entry, conversation)} />
-        {line === undefined ? null : <p className={`talk-status is-${entry.state}`}>{line}</p>}
-        {entry.state === 'expired' || entry.state === 'refused' ? (
+        {showAgain ? (
+          <div className="talk-refusal">
+            <NotGone state="waiting" what={t.talk.noReplyYet}>{t.chatState.noReplyWhy}</NotGone>
+            <SendAgain text={entry.text} />
+          </div>
+        ) : null}
+        {failed ? (
           // The line stays as the record of what happened; an expired message's words go back into the box as a new message.
           <RefusalLine
-            state={entry.state}
-            refusal={entry.state === 'expired' ? { kind: 'expired' } : refusalOf(entry.reason)}
+            announce={!wasFailed}
+            state={state}
+            text={entry.text}
+            refusal={state === 'expired' ? { kind: 'expired' } : refusalOf(entry.reason)}
             onWriteAgain={() => writeAgain({ org: conversation.org, team: conversation.team, talkWith: conversation.talkWith, text: entry.text })}
           />
         ) : null}
@@ -84,22 +96,16 @@ function AgentEntry({ entry, conversation, isAfterPause, isComing }: EntryProps<
 }
 
 /** What a message that waits for its agent waits for, and what comes of it when the agent does not start. */
-function waitingOf(t: Messages, message: OwnItem, conversation: ConversationAnswer): { state: 'queued'; what: string; why: string } | undefined {
+function waitingOf(t: Messages, message: OwnItem, conversation: ConversationAnswer): { state: 'queued' | 'unknown'; what: string; why: string } | undefined {
+  if (message.state === 'unknown') return { state: 'unknown', what: t.talk.message.unknown, why: t.chatState.unknownWhy }
   if (message.state !== 'queued') return undefined
-  const words = t.talk.message
-  const what = words.queued(conversation.label)
-  return { state: 'queued', what, why: conversation.state === 'away' ? words.queuedAway(conversation.label) : what }
+  // Queued covers both hops. Only the agent’s own state tells us it is away.
+  if (conversation.state === 'away') return { state: 'queued', what: t.chatState.queued(conversation.label), why: t.chatState.queuedAway }
+  return { state: 'queued', what: t.chatState.checking, why: t.chatState.checkingWhy(conversation.label) }
 }
 
-/**
- * What the line under a message of the owner's says, in the glossary's words: nothing for a delivered one (it shows as written, as every message does at once), "no reply yet"
- * for a delivered one that has waited a day, and that it is not known where one of another state is. One that waits says so in its own mark, and one that did not arrive
- * has a line of its own (`RefusalLine`).
- */
-function lineOf(t: Messages, message: OwnItem, conversation: ConversationAnswer): string | undefined {
-  if (message.state === 'unknown') return t.talk.message.unknown
-  if (message.state !== 'delivered') return undefined
+function hasNoReply(message: OwnItem, conversation: ConversationAnswer): boolean {
+  if (message.state !== 'delivered') return false
   const isAnswered = conversation.entries.some((entry) => entry.kind !== 'message' && entry.inReplyTo.includes(message.id))
-  const hasWaitedADay = Date.now() - Date.parse(message.at) > NO_REPLY_AFTER_MS
-  return isAnswered || !hasWaitedADay ? undefined : t.talk.noReplyYet
+  return !isAnswered && Date.now() - Date.parse(message.at) >= NO_REPLY_AFTER_MS
 }

@@ -10,6 +10,7 @@ export interface SpokenCursor {
   /** For the field's `onChange`: where the cursor is after what was typed. */
   onTyped: (cursor: number) => void
   /** The field's text with `spoken` put in where the cursor is, as plain text; the cursor goes after it. */
+  preview: (spoken: string, language: VoiceLanguage) => string
   put: (spoken: string, language: VoiceLanguage) => string
 }
 
@@ -44,5 +45,6 @@ export function useSpokenCursor(text: string, place: string): SpokenCursor {
     cursorAfterWords.current = placed.cursor
     return placed.text
   }, [])
-  return { ref, onSelect, onTyped, put }
+  const preview = (spoken: string, language: VoiceLanguage) => spokenInto(text, cursor.current, spoken, language).text
+  return { ref, onSelect, onTyped, put, preview }
 }

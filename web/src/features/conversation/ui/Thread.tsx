@@ -5,6 +5,7 @@ import type { KeptMessage } from '@/outbox/entry'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { isAfterPause } from '../model/pauses'
 import { Entry } from './Entry'
+import { useMessageSending } from './Sending'
 import { LaterState } from './states/LaterState'
 import { KeptEntry } from './KeptEntry'
 import './thread.css'
@@ -32,8 +33,9 @@ export function Thread({ conversation, kept, isAllShown, onShowAll, onEnd }: Pro
   // How many are folded is settled when the thread is first drawn: dropping the oldest one shown as a new one comes would move what is being read.
   const [foldedAtFirst] = useState(() => Math.max(0, total - SHOWN_AT_FIRST))
   const hidden = isAllShown ? 0 : Math.min(foldedAtFirst, total)
-  // What was not there when the thread was first drawn comes in with a fade.
-  const [atFirst] = useState(() => new Set(conversation.entries.map((entry) => entry.id)))
+  const { sentBeforeRead } = useMessageSending()
+  const [atFirst] = useState(() => new Set(conversation.entries.map((entry) => entry.id).filter((id) => !sentBeforeRead?.has(id))))
+  const [keptAtFirst] = useState(() => new Set(kept.map((entry) => entry.id).filter((id) => !sentBeforeRead?.has(id))))
   const shownKept = kept.slice(Math.max(0, kept.length - (total - hidden)))
   const shownEntries = conversation.entries.slice(Math.max(0, conversation.entries.length - (total - hidden - shownKept.length)))
   const times = [...shownEntries.map((entry) => entry.at), ...shownKept.map((entry) => entry.createdAt)]
@@ -56,7 +58,7 @@ export function Thread({ conversation, kept, isAllShown, onShowAll, onEnd }: Pro
           <Entry key={entry.id} entry={entry} conversation={conversation} isAfterPause={startsAt(index)} isComing={!atFirst.has(entry.id)} />
         ))}
         {shownKept.map((entry, index) => (
-          <KeptEntry key={entry.id} entry={entry} isAfterPause={startsAt(shownEntries.length + index)} />
+          <KeptEntry key={entry.id} entry={entry} isComing={!keptAtFirst.has(entry.id)} isAfterPause={startsAt(shownEntries.length + index)} />
         ))}
         <li ref={onEnd} className="talk-end" aria-hidden="true" />
       </ol>

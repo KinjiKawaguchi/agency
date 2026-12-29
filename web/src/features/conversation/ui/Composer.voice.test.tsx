@@ -105,30 +105,29 @@ describe('speaking a message into the composer', () => {
       expect(box).toHaveValue('お願いビルドを確認して')
     })
 
-    it('shows what it still guesses at apart from the field, and never keeps it in the draft', async () => {
+    it('shows what it still guesses at in the field, and never keeps it in the draft', async () => {
       const user = userEvent.setup()
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       await listen(user)
       hear(guess('check the bui'))
-      expect(document.querySelector('.talk-interim')).toHaveTextContent('check the bui')
-      expect(await field()).toHaveValue('')
+      expect(await field()).toHaveValue('check the bui')
+      expect(document.querySelectorAll('.talk-bars i')).toHaveLength(5)
       expect(window.sessionStorage.getItem('agency.drafts') ?? '').not.toContain('bui')
       hear(final('check the build'))
       expect(document.querySelector('.talk-interim')).toBeNull()
       expect(await field()).toHaveValue('check the build')
     })
 
-    it('adds only the words that are new when the browser sends every result of the session again, and shows a result still guessed at apart', async () => {
+    it('adds only the words that are new when the browser sends every result of the session again, and previews a result still guessed at', async () => {
       const user = userEvent.setup()
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       await listen(user)
       hear(final('Please check'))
       hear(final('the build'))
       expect(await field()).toHaveValue('Please check the build')
-      // The second result is not final yet: it is the guess, apart from the field, and the first is not put in again.
+      // The second result previews in place without inserting the first one again.
       hear(guess('and tell'))
-      expect(await field()).toHaveValue('Please check the build')
-      expect(document.querySelector('.talk-interim')).toHaveTextContent('and tell')
+      expect(await field()).toHaveValue('Please check the build and tell')
       hear(final('and tell me'))
       expect(await field()).toHaveValue('Please check the build and tell me')
       expect(document.querySelector('.talk-interim')).toBeNull()
@@ -285,18 +284,21 @@ describe('speaking a message into the composer', () => {
       expect(history.location.pathname).toBe(PATH)
     })
 
-    it.each([['unavailable' as const], [undefined]])('opens the voice row of the settings, and listens to nothing, when the browser sends the audio away and nothing was agreed to (on the device: %s)', async (onDevice) => {
+    it.each([['unavailable' as const], [undefined]])('asks for consent in place, and listens to nothing, when the browser sends the audio away and nothing was agreed to (on the device: %s)', async (onDevice) => {
       uninstall = installRecognition(onDevice === undefined ? {} : { onDevice })
       const user = userEvent.setup()
       const { history } = renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       await field()
       await user.click(await speakButton())
-      await waitFor(() => expect(history.location.pathname).toBe('/settings'))
-      expect(history.location.search).toContain('item=look')
+      const ask = await screen.findByRole('dialog', { name: 'Use voice input?' })
+      expect(ask).toHaveTextContent('sends your audio to its provider')
+      expect(history.location.pathname).toBe(PATH)
       expect(FakeRecognition.all).toHaveLength(0)
+      await user.click(screen.getByRole('button', { name: 'Allow and speak' }))
+      await waitFor(() => expect(FakeRecognition.all).toHaveLength(1))
     })
 
-    it('listens, with the audio sent away, once the owner agreed to that for the language, and opens the settings again for the other language', async () => {
+    it('listens, with the audio sent away, once the owner agreed to that for the language, and asks again for the other language', async () => {
       uninstall = installRecognition({})
       choose({ isOff: false, language: 'en-US', agreedToSend: ['en-US'] })
       const user = userEvent.setup()
@@ -311,7 +313,8 @@ describe('speaking a message into the composer', () => {
         window.dispatchEvent(new StorageEvent('storage'))
       })
       await user.click(micNow())
-      await waitFor(() => expect(history.location.pathname).toBe('/settings'))
+      expect(await screen.findByRole('dialog', { name: 'Use voice input?' })).toHaveTextContent('日本語')
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
       expect(FakeRecognition.all).toHaveLength(1)
     })
 
