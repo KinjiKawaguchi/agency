@@ -7,7 +7,6 @@ import { treeOf } from '../../model/unitModel'
 import { PlaceLine } from '../place/PlaceLine'
 import './person.css'
 import '@/i18n/areas/orgUnits'
-import '@/i18n/areas/unitPerson'
 
 interface Props {
   org: string
@@ -19,7 +18,7 @@ interface Props {
 /** The page of a person or an agent while its files come: the way back and the head, which the chart already tells, stand where the page has them, and what is read for the page is bars. */
 export function PersonPageShape({ org, chart, unit, member: id }: Props) {
   const { t } = useI18n()
-  const text = t.unitPerson
+  const text = t.orgUnits.personHeader
   const member = chart.members.find((one) => one.id === id)
   const back = chart.units.find((one) => one.id === unit)
   return (
