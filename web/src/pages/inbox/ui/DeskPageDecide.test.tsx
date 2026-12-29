@@ -376,6 +376,21 @@ describe('what a change of the viewer or of the window does to the page', () => 
     expect(history.location.state).toMatchObject({ agencyOpenedFromList: true })
   })
 
+  it('is reached with j and k from the requests and left again, as they stand in one list', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode({ rootChanges: [{ ...CHANGE, receivedAt: '2999-01-01T00:00:00Z' }] })
+    renderApp({ path: '/desk?item=sign%3Ac1', node, enrolled: true })
+    const sign = () => screen.getByRole('option', { name: /Add member Carol/ })
+    const rows = () => screen.getAllByRole('option')
+    await waitFor(() => expect(rows()).toHaveLength(4))
+    expect(rows()[0]).toBe(sign())
+    await user.keyboard('j')
+    await waitFor(() => expect(rows()[1]).toHaveAttribute('aria-selected', 'true'))
+    expect(sign()).toHaveAttribute('aria-selected', 'false')
+    await user.keyboard('k')
+    await waitFor(() => expect(sign()).toHaveAttribute('aria-selected', 'true'))
+  })
+
   it('keeps the change to sign open when j is pressed and no request is left to move to', async () => {
     const user = userEvent.setup()
     const node = createTestNode({ rootChanges: [CHANGE] })
