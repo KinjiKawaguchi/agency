@@ -797,6 +797,31 @@ A team's node answers for its own team only, and the root's node takes none of i
 
 **From the owner's app.** `POST /api/orgs/<org>/seats/<seat>/claim-link` with the body `ClaimLinkInput { email }` (an unknown field is 400) makes the same link by the same rules, and answers `ClaimLink { link, email, localOnly }`: the link, the address as the node keeps it, and whether the link opens on the node's own machine only. The link's code is in this answer and nowhere else. It is the owner's alone and a write like any other (the write token), made under the node's write lock, so that two calls for one seat leave one link. A node without the org's root key answers 403, a seat that is not open 404, the node owner's address 409 `claimEmailIsOwner`, a guest's 409 `claimEmailIsGuest`. On a node with no sign-in a direct local request is the owner's, so a process on the node's machine can make a link this way, as it can with the command; a node with a sign-in refuses a local request here. A link admits nobody until the owner confirms the claim. The capability is `claimLinkMaking`.
 
+**Reading a seat's invitation (proposal).** The feature `claimLinkStatus` in `GET /api/about` offers `GET /api/orgs/<org>/seats/<seat>/claim-link-status`. The read requires no write token. It signs nothing, changes no record or definition, raises no prompt and never makes, renews or ends a link, redeems it or confirms a claim.
+
+The only fields of a `200` answer are `state` and, where shown, `until` (a UTC `Timestamp`). Use the node's clock once. The deadline itself is excluded.
+
+| Record of this org and open seat | `state` | `until` |
+| --- | --- | --- |
+| None, including after rejection | `none` | Absent |
+| Open and redeemable | `waiting` | The stored expiry, seven days after creation |
+| Redeemed and awaiting confirmation, even if held | `used` | Seven days after redemption, independent of the original expiry |
+| The applicable deadline has passed or been reached | `ended` | That deadline, omitted if the time cannot be parsed |
+
+An unreadable time counts as ended. A replacement leaves only the new record. Once the seat becomes a member it fails the seat check, even before confirmation is marked. A seat added back starts with `none`.
+
+**Checks for this read, in order.**
+
+1. Keep the usual host and sign-in verification. Require the owner as for link creation. Direct local access qualifies only when permitted and no sign-in is configured. On this read alone, give every other verified identity the missing-seat `404` before looking up guests, claimants, orgs or links. A local caller on a node with sign-in gets that same refusal. Check `HEAD` identically.
+2. Reject malformed ids, a query or a body with `400`. Take the same locks as for link creation, versions first. Check the current org, the root key as for `canInvite` and the seat in that definition before reading claims. An absent org, a node without that key and an absent seat all give the same `404` with one fixed body.
+3. Read all claims and match both ids. A failed definition or claim read, duplicate matches or a confirmed record for an open seat give a generic `500`, never `none`.
+
+All replies carry `Cache-Control: no-store`. Even the owner needs only the state and deadline to decide whether to make another link. No reply discloses an address, whether it is known elsewhere, a link, code, digest, pairing code or device details.
+
+An older client ignores the feature. Without it, omit the status and skip the read. Neither absence nor failure means `none`. Only an explicit action using the separate `claimLinkMaking` feature creates a link and returns it once.
+
+**Tests for the proposal.** In `claims_api`, compare refusals for missing targets, a non-root node, guests, claimants, unrelated sign-ins and local callers with sign-in configured. Check malformed requests, both allowed owner paths and exact response fields. Cover failures and duplicate records in `claims_read_fail`, and replacement, removal, confirmation and return in `claims_end_with_the_seat`. Check both deadlines just before and at the boundary, rejection, held claims and unchanged records after repeated reads. Test older clients and nodes separately.
+
 **Redeeming the link.** The person opens the link, signs in to Access with the address it was made for, and their browser makes a device key (Ed25519 or P-256, as every device key) and redeems the code with it: the code, the key as text, a label of 1 to 80 characters for the browser (`label_ok_to_write`: nothing that hides or reorders text), and the key's signature over the code (the kind line `agency/v1/claim-redeem`, then the code as it is sent), which shows that the sender holds the key: a key's text is no secret. The node checks, in this order, and keeps nothing until all hold:
 
 - a code that no link has, and one that is spent, are the same answer: 404, with the same words (so the answer does not say which). A code is spent by a redeem, once, under the node's write lock, so two redeems of one link at once make one claim;
