@@ -13,6 +13,18 @@ interface Said {
   yesterday: string
 }
 
+const made = new Map<string, Intl.DateTimeFormat>()
+
+/** Each format is made once for a locale: making one takes a slow device some milliseconds, and every row asks. */
+function formatOf(locale: Locale, kind: 'weekday' | 'day'): Intl.DateTimeFormat {
+  const key = `${locale} ${kind}`
+  const kept = made.get(key)
+  if (kept !== undefined) return kept
+  const format = new Intl.DateTimeFormat(locale, kind === 'weekday' ? { weekday: 'long' } : { month: 'short', day: 'numeric' })
+  made.set(key, format)
+  return format
+}
+
 const midnight = (moment: number): number => new Date(moment).setHours(0, 0, 0, 0)
 
 /** How many midnights of the viewer's clock lie between two moments (a day made shorter or longer by the clock change is still one). */
@@ -28,7 +40,7 @@ export function since(iso: string, { fmt, locale, justNow, yesterday }: Said, no
   const days = daysBetween(moment, now)
   if (days === 0) return fmt.relative(iso, justNow)
   if (days === 1) return yesterday
-  if (days > 1 && days < WEEK_DAYS) return new Date(moment).toLocaleDateString(locale, { weekday: 'long' })
+  if (days > 1 && days < WEEK_DAYS) return formatOf(locale, 'weekday').format(moment)
   if (new Date(moment).getFullYear() !== new Date(now).getFullYear()) return fmt.dayWithYear(iso)
-  return new Date(moment).toLocaleDateString(locale, { month: 'short', day: 'numeric' })
+  return formatOf(locale, 'day').format(moment)
 }

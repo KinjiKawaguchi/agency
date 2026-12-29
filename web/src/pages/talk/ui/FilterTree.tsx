@@ -25,5 +25,5 @@ export function FilterTree({ agents, orgs, placeOf, chosen, onChange }: FilterPr
       under: node.under.map((one) => branchOf(one, isUnderChosen || keys.has(node.key))),
     }
   }
-  return <PickTree branches={top.map((node) => branchOf(node, false))} label={words.treeSearch} search={words.treeHint} none={words.treeNone} />
+  return <PickTree branches={top.map((node) => branchOf(node, false))} label={words.tree} search={words.treeHint} none={words.treeNone} />
 }

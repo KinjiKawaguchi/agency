@@ -29,17 +29,16 @@ export function agentsNamed(agents: readonly ShownAgent[], query: string): reado
  * The agents the search and the choices leave. With the node's search the words are the node's to match, and until it answers the rows stay as they were (`last`); a node that does
  * not search keeps the names-and-teams filter on this side.
  */
-export function shownOf({ agents, search, isNodeSearch, query, last, keptTo }: {
+export function matchedOf({ agents, search, isNodeSearch, query, last }: {
   agents: readonly ShownAgent[]
   search: NodeSearch
   isNodeSearch: boolean
   query: string
   last: readonly ShownAgent[] | undefined
-  keptTo: (agents: readonly ShownAgent[]) => readonly ShownAgent[]
 }): readonly ShownAgent[] {
-  if (!isNodeSearch) return keptTo(agentsNamed(agents, query))
-  if (search.status === 'found') return keptTo(search.answer.agents)
-  return keptTo(search.status === 'off' ? agents : last ?? agents)
+  if (!isNodeSearch) return agentsNamed(agents, query)
+  if (search.status === 'found') return search.answer.agents
+  return search.status === 'off' ? agents : last ?? agents
 }
 
 /** How many agents, and how many of them wait for a reply: numbers the node gave about the agents it listed. */

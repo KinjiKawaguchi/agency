@@ -257,21 +257,22 @@ button.tw-who:focus-visible {
   background: var(--panel);
 }
 
-.tw-body .talk-bar {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  padding: 0.5rem 0;
+.tw-body .talk-seek {
   background: var(--panel);
 }
 
 /* The rows reach into the window's own space at the sides, so that their words are in line with the head. */
 .tw-body .talk-list {
   --participant-ground: var(--panel);
-  margin: 0 -12px;
 }
 
-.tw-body :is(.talk-rule.talk-missing, .talk-search-line, .talk-no-match) {
+/* What has a space of its own at the sides reaches into the window's, so that its words are in line with the head. */
+.tw-body :is(.talk-list-head, .talk-chips, .talk-loading-row, .talk-list, .talk-no-match) {
+  margin-right: -12px;
+  margin-left: -12px;
+}
+
+.tw-body :is(.talk-rule.talk-missing, .talk-trouble) {
   margin-right: 0;
   margin-left: 0;
 }

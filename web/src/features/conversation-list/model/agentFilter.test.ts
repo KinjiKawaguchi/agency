@@ -1,5 +1,5 @@
 import type { ShownAgent } from '@/api/conversationAnswers'
-import { agentsIn, agentsNamed, choicesInForce, countsOf, shownOf } from './agentFilter'
+import { agentsIn, agentsNamed, choicesInForce, countsOf, matchedOf } from './agentFilter'
 import { agentKey, orgKey, unitKey, type Choice, type PlaceOf } from './place'
 
 const agent = (label: string, team: string, over: Partial<ShownAgent> = {}): ShownAgent => ({
@@ -67,20 +67,19 @@ describe('the agents the choices take in', () => {
 })
 
 describe('the rows of the list', () => {
-  const keptTo = (list: readonly ShownAgent[]) => agentsIn(list, [unit('acme', 'app')])
-  const asked = { agents, isNodeSearch: true, query: 'x', last: undefined, keptTo }
+  const asked = { agents, isNodeSearch: true, query: 'x', last: undefined }
 
-  it('are what the node found, kept to the choices', () => {
-    expect(names(shownOf({ ...asked, search: { status: 'found', answer: { agents: [agents[1]!, agents[2]!], unavailable: [] } } }))).toEqual(['SWE 1'])
+  it('are what the node found, whatever this side would match', () => {
+    expect(names(matchedOf({ ...asked, search: { status: 'found', answer: { agents: [agents[1]!, agents[2]!], unavailable: [] } } }))).toEqual(names([agents[1]!, agents[2]!]))
   })
 
   it('stay as they were until the node answers', () => {
-    expect(names(shownOf({ ...asked, search: { status: 'searching' }, last: [agents[0]!] }))).toEqual(['Lead'])
-    expect(names(shownOf({ ...asked, search: { status: 'searching' } }))).toEqual(['Lead', 'SWE 1'])
+    expect(names(matchedOf({ ...asked, search: { status: 'searching' }, last: [agents[0]!] }))).toEqual(['Lead'])
+    expect(names(matchedOf({ ...asked, search: { status: 'searching' } }))).toEqual(names(agents))
   })
 
   it('are matched by name and team where the node does not search', () => {
-    expect(names(shownOf({ ...asked, isNodeSearch: false, query: 'swe', search: { status: 'unsupported' } }))).toEqual(['SWE 1'])
+    expect(names(matchedOf({ ...asked, isNodeSearch: false, query: 'swe', search: { status: 'unsupported' } }))).toEqual(['SWE 1'])
   })
 })
 

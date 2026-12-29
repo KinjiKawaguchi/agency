@@ -15,7 +15,7 @@
 .talk-name { overflow: hidden; font-weight: var(--weight-strong); text-overflow: ellipsis; white-space: nowrap; }
 /* One line: the way takes the place of the team's name when the org's chart comes, and nothing below may move. */
 .talk-under { display: flex; gap: 10px; min-width: 0; color: var(--ink-2); font-size: var(--text-note); }
-.talk-also { flex: none; }
+.talk-also { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .talk-hit { margin: -2px 0 0 50px; overflow: hidden; color: var(--ink-2); font-size: var(--text-support); text-overflow: ellipsis; white-space: nowrap; }
 .talk-ago { flex: none; color: var(--ink-3); font-size: var(--text-note); }
 .talk-unread { display: inline-grid; flex: none; place-items: center; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--radius-control); background: var(--seal); color: var(--on-seal); font-size: var(--text-note); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
@@ -26,6 +26,12 @@
 .talk-counts { display: flex; align-items: center; gap: var(--space-16); margin: 0 var(--space-4) 0 0; padding: 0; list-style: none; color: var(--ink-2); font-size: var(--text-support); font-variant-numeric: tabular-nums; }
 .talk-counts li { position: relative; display: inline-flex; align-items: center; gap: var(--space-4); }
 .talk-dot { position: absolute; top: 2px; left: 14px; width: 7px; height: 7px; border-radius: 50%; background: var(--seal); }
+@media (max-width: 719px) {
+  .talk-list-head { flex-wrap: wrap; }
+  .talk-list-head > :first-child:not(.talk-list-head-end) { margin-right: auto; }
+  .talk-list-head-end { display: contents; }
+  .talk-counts { order: 1; width: 100%; }
+}
 
 /* The search stays at the top where the list scrolls by itself. */
 .talk-seek { position: sticky; top: 0; z-index: 2; display: grid; align-items: center; padding: var(--space-8) 0; background: var(--bg); }
@@ -34,7 +40,7 @@
 .talk-seek .talk-search { padding-left: 38px; }
 
 /* What the list is kept to, one chip each, on one line that scrolls sideways. */
-.talk-chips { display: flex; gap: 6px; overflow-x: auto; padding: 0 var(--space-12) var(--space-8); scrollbar-width: none; }
+.talk-chips { display: flex; flex: none; gap: 6px; overflow-x: auto; padding: 0 var(--space-12) var(--space-8); scrollbar-width: none; }
 .talk-chip { display: inline-flex; flex: none; align-items: center; gap: var(--space-4); min-height: 28px; padding: 0 var(--space-8) 0 10px; border: 0; border-radius: var(--radius-control); background: color-mix(in srgb, var(--flow) 14%, transparent); color: var(--ink); font: inherit; font-size: var(--text-note); white-space: nowrap; cursor: pointer; }
 .talk-chip:hover { background: color-mix(in srgb, var(--flow) 24%, transparent); }
 .talk-chip .icon { width: 14px; height: 14px; }

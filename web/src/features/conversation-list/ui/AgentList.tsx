@@ -1,7 +1,7 @@
 import { useRef, useState, type ComponentType, type ReactNode } from 'react'
 import type { ShownAgent } from '@/api/conversationAnswers'
 import { useTalkCapabilities, type TalkAccess } from '@/entities/conversation'
-import { shownOf, totalUnread } from '../model/agentFilter'
+import { matchedOf, totalUnread } from '../model/agentFilter'
 import { NO_PLACE, type PlaceOf } from '../model/place'
 import { useKeptTo } from '../model/useKeptTo'
 import { useNodeSearch } from '../model/useNodeSearch'
@@ -44,8 +44,9 @@ export function AgentList({ access, title, end, onChoose, placeOf = NO_PLACE, Fi
   // What the rows were before a search that has not answered (or failed): they stay, and are not emptied for it.
   const lastRows = useRef<readonly ShownAgent[] | undefined>(undefined)
   const isNodeSearch = canSearch && search.status !== 'unsupported'
-  const shown = shownOf({ agents, search, isNodeSearch, query, last: lastRows.current, keptTo })
-  if (answer !== undefined && (search.status === 'found' || search.status === 'off')) lastRows.current = shown
+  const matched = matchedOf({ agents, search, isNodeSearch, query, last: lastRows.current })
+  const shown = keptTo(matched)
+  if (answer !== undefined && (search.status === 'found' || search.status === 'off')) lastRows.current = matched
   const isEmpty = answer !== undefined && answer.agents.length === 0
   return (
     <>
