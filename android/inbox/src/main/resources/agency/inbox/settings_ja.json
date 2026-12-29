@@ -137,7 +137,7 @@
   "devices.remove.authTitle": "ブラウザやアプリの登録を解除します",
   "devices.remove.authSubtitle": "{org}({position} / {total})",
   "devices.remove.authDescription": "{label}(照合コード {code})の登録を解除します。二度と署名できません。",
-  "account.changeHome": "ホームノードを変更",
+  "node.changeHome": "ホームノードを変更",
   "devices.requests.title": "登録の申し出",
   "devices.requests.lead": "新しいブラウザやアプリを登録したいという申し出は、インボックスに届きます。",
   "devices.requests.open": "インボックスで確かめる",

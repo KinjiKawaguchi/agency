@@ -67,7 +67,7 @@ internal fun settingsSections(
     onOpenOrganization: (() -> Unit)? = null,
 ): List<SettingsSection> = listOf(
     SettingsSection(SettingsGroup.SECURITY, securityRows(devicesSettingsRow(reads.devices, words, removal, orgNamesOf(state), onOpenInbox, onAddToOrg), confirmSettingsRow(state.decisions?.session, words), recoveryKeySettingsRow(reads.recoveryKeys, words))),
-    SettingsSection(SettingsGroup.CONNECTIONS, listOfNotNull(accountSettingsRow(state, words, onChangeHome), nodeSettingsRow(state, words), speedSettingsRow(reads.speed, state, words, locale))),
+    SettingsSection(SettingsGroup.CONNECTIONS, listOfNotNull(accountSettingsRow(state, words), nodeSettingsRow(state, words, onChangeHome), speedSettingsRow(reads.speed, state, words, locale))),
     SettingsSection(SettingsGroup.ORG, listOfNotNull(membersSettingsRow(reads.members, words, heldNames, onOpenOrganization, reads.claims), historySettingsRow(reads.history, words), pluginsSettingsRow(reads.plugins, reads.unitLoader, words))),
     SettingsSection(SettingsGroup.NOTICES, listOfNotNull(appNotices, noticesSettingsRow(reads.destinations, words))),
     SettingsSection(SettingsGroup.INPUT, listOf(voice)),
