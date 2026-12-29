@@ -105,20 +105,16 @@ pub(super) async fn deliver(
     notify(node, origin, message).await
 }
 
-/// Keeps it as `queued`, within the sender's rate, and in the copy for the root.
-async fn keep(node: &Node, message: &MessageFromAgent, agent_key: Option<&str>) -> Result<()> {
-    let _guard = node.write_lock().lock().await;
-    let now = node.now();
-    let kept: Vec<SentRecord> = node
-        .store()
-        .agent_messages_sent(&message.org)?
-        .into_iter()
-        .filter(|record| is_kept(&record.message.at, now))
-        .collect();
+pub(crate) fn check_rate(
+    kept: &[SentRecord],
+    team: &Id,
+    sender: &str,
+    now: agency_proto::clock::OffsetDateTime,
+) -> Result<()> {
     let recent = kept
         .iter()
-        .filter(|record| record.message.from_team == message.from_team)
-        .filter(|record| record.message.from == message.from)
+        .filter(|record| &record.message.from_team == team)
+        .filter(|record| record.message.from == sender)
         .filter(|record| is_within(&record.message.at, now, Duration::minutes(10)))
         .count();
     if recent >= SENT_PER_TEN_MINUTES {
@@ -129,6 +125,20 @@ async fn keep(node: &Node, message: &MessageFromAgent, agent_key: Option<&str>) 
             ),
         ));
     }
+    Ok(())
+}
+
+/// Keeps it as `queued`, within the sender's rate, and in the copy for the root.
+async fn keep(node: &Node, message: &MessageFromAgent, agent_key: Option<&str>) -> Result<()> {
+    let _guard = node.write_lock().lock().await;
+    let now = node.now();
+    let kept: Vec<SentRecord> = node
+        .store()
+        .agent_messages_sent(&message.org)?
+        .into_iter()
+        .filter(|record| is_kept(&record.message.at, now))
+        .collect();
+    check_rate(&kept, &message.from_team, &message.from, now)?;
     let record = SentRecord {
         message: message.clone(),
         state: SentState::Queued,

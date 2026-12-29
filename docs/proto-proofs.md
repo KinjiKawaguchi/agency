@@ -26,6 +26,12 @@ checks #1740 names, not a proof of the whole protocol:
 | The definition names as a node's proof keys one or two keys, none twice and none that stands for something else in it (agency#5153) | `a_proofs_keys_are_taken_exactly_when_they_are_one_or_two_distinct_and_unreserved` |
 | A claim link's redeem takes the device key it names only with that key's signature over the link's code, under its own kind line | `a_redeem_proves_its_key_only_with_that_keys_signature_over_its_code` |
 
+The display of permissions has a separate exhaustive unit test,
+`only_a_pass_is_shown_as_can_and_neither_result_offers_approval`. It runs
+`PermissionLevel::of` over both possible booleans for seeing and working.
+This checks the translation to `can` or `cannot`. The integration tests
+check scopes, omissions and agreement with the handlers.
+
 ## Properties
 
 | Harness | Symbolic inputs | Assertion |

@@ -55,6 +55,7 @@ mod holds;
 mod kpi_changes;
 mod members;
 mod metrics;
+mod org_permissions;
 mod orgs;
 mod outcomes;
 mod owners;
@@ -197,6 +198,7 @@ const PARTS: [&[Route]; 32] = [
     outcomes::ROUTES,
     members::ROUTES,
     chart::ROUTES,
+    org_permissions::ROUTES,
     metrics::ROUTES,
     telemetry::ROUTES,
     diagnostics::ROUTES,
@@ -280,6 +282,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(outcomes::routes())
         .merge(members::routes())
         .merge(chart::routes())
+        .merge(org_permissions::routes())
         .merge(metrics::routes())
         .merge(telemetry::routes())
         .merge(diagnostics::routes())
