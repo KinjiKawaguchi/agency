@@ -182,7 +182,9 @@ Kani's stubs replace expensive dependencies, not the acceptance gates:
   leaked, not dropped: their drop runs loops over every list of the definition, which decide nothing. Which device
   names which key, that the lookup is asked under the root's account, and that a revoked key refuses are in the proof.
 - Which custody a draft needs (`approval_custody_needed`) is a rule over two whole bodies, held by the unit tests of
-  each row of its table, each line checked by a mutant; the node compares it with the custody of the device the check
+  each row of its table, each line checked by a mutant, and by two property tests over generated versions
+  (`root_approval/browser_properties.rs`): what a browser approves keeps what a second, plain statement of the rule says,
+  and a run of three approvals reaches nothing that one would refuse; the node compares it with the custody of the device the check
   answers.
 - The held-approval harnesses use the same replacements, and `held_approval::held_change_digest` answers `c`: the
   canonical text of a held change's fields and its SHA-256 are pinned by the unit tests of `held_approval`
