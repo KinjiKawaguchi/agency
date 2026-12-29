@@ -5,7 +5,7 @@ use crate::client::membership;
 use crate::delivery::Period;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
-use crate::plugins::{kpi_gaps, Gap};
+use crate::plugins::{kpi_gaps, Gap, KeptSource};
 use agency_proto::clock::{CalendarDate, Month};
 use agency_proto::observation::{
     valid_history_limit, KpiSeries, Observation, ObservationInput, Outcomes, Source,
@@ -84,7 +84,7 @@ pub(crate) fn effective(observations: Vec<Observation>) -> BTreeMap<(Id, String)
 /// Enters one number: the org must list the KPI and the node's account be a member, the number and its
 /// note well formed, the day reasonable, and the KPI below its limit. The node sets the time and the member.
 pub async fn record(node: &Node, org: &Id, input: ObservationInput) -> Result<Observation> {
-    let written = record_inner(node, org, input, false).await?;
+    let written = record_inner(node, org, input, Days::Any).await?;
     written.ok_or_else(|| Error::internal("a number was not entered"))
 }
 
@@ -96,14 +96,33 @@ pub async fn record_new(
     org: &Id,
     input: ObservationInput,
 ) -> Result<Option<Observation>> {
-    record_inner(node, org, input, true).await
+    record_inner(node, org, input, Days::Empty).await
+}
+
+/// `record_new`, for a number read through a link: also entered only while the KPI is still linked as `link` says,
+/// looked up under the same lock, so that a link moved meanwhile takes no number of the attachment it was moved from.
+pub async fn record_linked(
+    node: &Node,
+    org: &Id,
+    input: ObservationInput,
+    link: &KeptSource,
+) -> Result<Option<Observation>> {
+    record_inner(node, org, input, Days::EmptyWhileLinked(link)).await
+}
+
+/// Which day a number may be entered for.
+#[derive(Clone, Copy)]
+enum Days<'a> {
+    Any,
+    Empty,
+    EmptyWhileLinked(&'a KeptSource),
 }
 
 async fn record_inner(
     node: &Node,
     org: &Id,
     input: ObservationInput,
-    is_only_for_an_empty_day: bool,
+    days: Days<'_>,
 ) -> Result<Option<Observation>> {
     input.check().map_err(Error::bad_request)?;
     let (doc, person) = membership(node, org)?;
@@ -112,13 +131,18 @@ async fn record_inner(
     }
     check_date(node, &input.date)?;
     let _guard = node.write_lock().lock().await;
+    if let Days::EmptyWhileLinked(link) = days {
+        if node.store().kpi_sources()?.link_of(org, &input.kpi) != Some(link) {
+            return Ok(None);
+        }
+    }
     let own: Vec<Observation> = node
         .store()
         .observations(org)?
         .into_iter()
         .filter(|one| one.kpi == input.kpi)
         .collect();
-    if is_only_for_an_empty_day && own.iter().any(|one| one.date == input.date) {
+    if !matches!(days, Days::Any) && own.iter().any(|one| one.date == input.date) {
         return Ok(None);
     }
     if own.len() >= MAX_OBSERVATIONS {
