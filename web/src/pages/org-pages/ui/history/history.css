@@ -15,7 +15,7 @@
 
 .hs-head { display: flex; align-items: flex-start; gap: var(--space-8); margin: 0; padding-top: var(--space-4); font-size: var(--text-support); overflow-wrap: anywhere; }
 .hs-head [data-slot='info'], .hs-trouble [data-slot='info'], .hs-gap [data-slot='info'] { display: inline-grid; vertical-align: middle; }
-.hs-signer > b { font-weight: var(--weight-strong); }
+.hs-signer b { font-weight: var(--weight-strong); }
 .hs-key { display: block; padding-top: var(--space-4); overflow-wrap: anywhere; }
 .hs-unknown { color: var(--ink-2); }
 .hs-when { display: flex; flex: none; gap: var(--space-8); margin-left: auto; color: var(--ink-3); font-size: var(--text-note); font-variant-numeric: tabular-nums; }

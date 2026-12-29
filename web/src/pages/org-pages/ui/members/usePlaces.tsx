@@ -8,7 +8,6 @@ import { completeOf, errorOf, type Reading } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
 import { Skeleton } from '@/shared/Skeleton'
 import '@/i18n/areas/members'
-import '@/i18n/areas/orgUnits'
 
 /** Where someone is in the org: what stands under their name, and its words once they are known, to be looked for. */
 export interface Place {
@@ -45,7 +44,7 @@ export function ChartUnread({ chart }: { chart: Reading<OrgChart> }) {
   if (chart.status !== 'unreadable') return null
   return (
     <p className="empty" role="alert">
-      {t.loading.failed(t.orgUnits.what, failureText(t, errorOf(chart.failures)))}
+      {t.loading.failed(t.members.units, failureText(t, errorOf(chart.failures)))}
     </p>
   )
 }

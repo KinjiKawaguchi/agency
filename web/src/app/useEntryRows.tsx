@@ -5,6 +5,7 @@ import { compareNewestFirst } from '../i18n/instant'
 import { useCapability } from '../reading/useCapability'
 import { useTalkAccess } from '@/entities/conversation'
 import { useTeams } from '../teams/useTeams'
+import type { ShownAgent } from '@/api/conversationAnswers'
 
 /** One thing that waits under an entry of the main menu, and the link that opens it. */
 export interface EntryRow {
@@ -16,6 +17,8 @@ export interface EntryRow {
   title: string
   link: ReactElement<Record<string, unknown>>
   isOpen: boolean
+  /** The agent of a conversation, for their card. */
+  agent?: ShownAgent
   /** The new replies of a conversation, as the node counts them. */
   unread?: number
 }
@@ -57,12 +60,13 @@ function useTalkRows({ pathname }: Place): readonly EntryRow[] | undefined {
   const marks = useCapability('conversationUnread', { enabled: access.status === 'available' })
   if (access.status === 'loading' || (access.status === 'available' && marks.status === 'loading')) return undefined
   if (access.status !== 'available' || marks.status !== 'complete' || !marks.value) return []
-  const rows = access.list.agents.flatMap(({ org, team, teamLabel, talkWith, label, unread }) => {
+  const rows = access.list.agents.flatMap((agent) => {
+    const { org, team, teamLabel, talkWith, label, unread } = agent
     const isOpen = pathname === `/talk/${[org, team, talkWith].map(encodeURIComponent).join('/')}`
     const hasUnread = unread !== undefined && unread > 0
     if (!hasUnread && !isOpen) return []
     const link = <Link to="/talk/$org/$team/$talkWith" params={{ org, team, talkWith }} />
-    return [{ teamLabel, row: { key: `${org}/${team}/${talkWith}`, name: label, title: `${label} · ${teamLabel}`, link, isOpen, ...(hasUnread ? { unread } : {}) } }]
+    return [{ teamLabel, row: { key: `${org}/${team}/${talkWith}`, name: label, title: `${label} · ${teamLabel}`, link, isOpen, agent, ...(hasUnread ? { unread } : {}) } }]
   })
   // Two teams may each have an agent of one name: those rows say the team too.
   return rows.map(({ teamLabel, row }) => (rows.some((other) => other.row !== row && other.row.name === row.name) ? { ...row, team: teamLabel } : row))

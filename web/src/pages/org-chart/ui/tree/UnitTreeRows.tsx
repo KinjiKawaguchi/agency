@@ -7,12 +7,12 @@ import { PlainButton } from '@/shared/ui/plain-button'
 import { HeadBadge, SeatBadge } from '../badges'
 import { SeatCircle } from '../SeatCircle'
 import { PAGE, type Row, type UnitTree } from '../../model/unitModel'
+import { memberNamed, WhoCard } from '@/entities/participant'
 import type { AgentStates } from '@/entities/presence'
 import '@/shared/ui/theme.css'
 import '../units.css'
 import '@/i18n/areas/orgUnits'
 import '@/i18n/areas/talk'
-import '@/i18n/areas/unitPlugins'
 
 /** From this level on, a row says its level, since the steps no longer say it (the tree slides left as it is read). */
 const SAYS_LEVEL_FROM = 4
@@ -21,6 +21,7 @@ type RowOf<Kind extends Row['kind']> = Extract<Row, { kind: Kind }>
 
 /** What the rows of one tree share: what is open, and what a press on a row does. */
 export interface RowActions {
+  org: string
   tree: UnitTree
   selected: string | undefined
   openedPerson: string | undefined
@@ -84,7 +85,7 @@ function UnitRow({ row, lines, actions }: { row: RowOf<'unit'>; lines: readonly 
       )}
       <PlainButton look="bare" className="unit-node" aria-current={actions.selected === row.id ? 'true' : undefined} title={unit.label} onClick={() => actions.onSelect(row.id)}>
         <span className="unit-name">{unit.label}</span>
-        {actions.marked?.has(row.id) === true ? <span className="unit-mark" role="img" title={t.unitPlugins.mark.title} aria-label={t.unitPlugins.mark.label}>!</span> : null}
+        {actions.marked?.has(row.id) === true ? <span className="unit-mark" role="img" title={t.orgUnits.brokenRule.title} aria-label={t.orgUnits.brokenRule.label}>!</span> : null}
         {row.depth >= SAYS_LEVEL_FROM ? <span className="unit-level">{text.level(row.depth + 1)}</span> : null}
       </PlainButton>
     </RowFrame>
@@ -96,16 +97,20 @@ function PersonRow({ row, lines, actions }: { row: RowOf<'person'>; lines: reado
   const isAgent = member.kind === 'agent'
   // stand-in-ok(routing): the unit a row of the tree is under, for the layout to read back; a person the org put in no unit is under none.
   const underUnit = row.unit ?? ''
+  const state = isAgent ? actions.agentStates.states.get(member.id) : undefined
   return (
     <RowFrame depth={row.depth} lines={lines} unit={underUnit} marks={{ 'data-person': member.id }}>
       <span className="unit-fold" />
-      <span className="unit-person">
-        <Face label={member.label} kind={isAgent ? 'agent' : 'human'} size="sm" />
-        {isAgent ? <AgentDot state={actions.agentStates.states.get(member.id)} isLoading={actions.agentStates.isLoading} /> : null}
-        <PlainButton look="bare" className="unit-name unit-person-name" aria-current={actions.openedPerson === member.id ? 'true' : undefined} onClick={() => actions.onOpenPerson(member.id, row.unit)}>
-          {member.label}
-        </PlainButton>
-        {role === undefined ? null : <HeadBadge isAlso={isCopy} sitsIn={sitsIn?.label} />}
+      {/* The button of the name is stretched over all of this, and the card stands beside it. */}
+      <span className="unit-person" data-hover-card-name="">
+        <WhoCard who={memberNamed(actions.org, member, state)}>
+          <Face label={member.label} kind={isAgent ? 'agent' : 'human'} size="sm" />
+          {isAgent ? <AgentDot state={state} isLoading={actions.agentStates.isLoading} /> : null}
+          <PlainButton look="bare" className="unit-name unit-person-name" aria-current={actions.openedPerson === member.id ? 'true' : undefined} onClick={() => actions.onOpenPerson(member.id, row.unit)}>
+            {member.label}
+          </PlainButton>
+          {role === undefined ? null : <HeadBadge isAlso={isCopy} sitsIn={sitsIn?.label} />}
+        </WhoCard>
       </span>
       {isAgent ? actions.talkTo(member.id) : null}
     </RowFrame>

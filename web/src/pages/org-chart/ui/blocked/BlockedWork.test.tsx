@@ -21,7 +21,8 @@ describe('the blocked work of a unit', () => {
     show([blocked('app#1', { assignee: 'backend', blocked: { reason: 'external', since: '2026-12-01' } }), blocked('app#2', {}, 'Web')])
     expect(screen.getByRole('list', { name: 'Blocked work' })).toBeInTheDocument()
     expect(screen.getByText('Title app#1')).toBeInTheDocument()
-    expect(screen.getByText(/backend · App · Waiting on an outside party since Dec 1/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'backend' })).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(screen.getByText(/· App · Waiting on an outside party since Dec 1/)).toBeInTheDocument()
     expect(screen.getByText(/Unassigned · Web · Needs a decision since Dec 1/)).toBeInTheDocument()
   })
 

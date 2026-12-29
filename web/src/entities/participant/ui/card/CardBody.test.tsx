@@ -6,10 +6,10 @@ import { createApiClient } from '@/api/client'
 import { playPopovers } from '@/test/popovers'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
-import { warmInbox, warmTalkPages } from '@/test/warmPages'
+import { warmInbox, warmTalkPages, warmUnitPages } from '@/test/warmPages'
 
 beforeAll(async () => {
-  await Promise.all([warmInbox(), warmTalkPages(), import('./OpenCard')])
+  await Promise.all([warmInbox(), warmTalkPages(), warmUnitPages(['tasks']), import('./OpenCard')])
 })
 beforeEach(() => playPopovers())
 
@@ -30,7 +30,7 @@ const tickets = {
 
 /** An app over a node of which some answers are replaced, and what it was asked for. */
 function show(path: string, answers: Readonly<Record<string, () => Response>> = {}) {
-  const node = createTestNode({ conversations: true, chart: 'sample', tickets: true })
+  const node = createTestNode({ conversations: true, chart: 'sample', tickets: true, members: true, history: 3 })
   const asked: string[] = []
   const client = createApiClient(async (request) => {
     const { pathname } = new URL(request.url, 'http://mock.local')
@@ -40,11 +40,13 @@ function show(path: string, answers: Readonly<Record<string, () => Response>> = 
     if (pathname === '/api/conversations') return json({ ...listSample, agents })
     if (pathname === TICKETS) return json(tickets)
     if (pathname !== VIEW) return node.handle(request)
-    const snapshot = (await (await node.handle(request)).json()) as { view: { people: ReadonlyArray<{ id: string }> } }
+    const snapshot = (await (await node.handle(request)).json()) as { view: { people: ReadonlyArray<{ id: string; kind: string }> } }
     const { view } = snapshot
     // What a message to the agent names, by which the heading of a conversation finds them in the team.
     const people = view.people.map((one) => (one.id === 'lead' ? { ...one, talkWith: 'lead' } : one))
-    return json({ ...snapshot, view: { ...view, people }, agentParties: [{ name: 'lead', id: 'app-lead' }, { name: 'backend', id: 'dev-lead' }] })
+    // A person of the org on the team, by a name that is only the team's.
+    const alice = people.filter(({ id }) => id === 'lead').map((one) => ({ ...one, id: 'al', label: 'Al', kind: 'human', state: 'working', talkWith: undefined }))
+    return json({ ...snapshot, view: { ...view, people: [...people, ...alice] }, personParties: [{ name: 'al', id: 'alice' }], agentParties: [{ name: 'lead', id: 'app-lead' }, { name: 'backend', id: 'dev-lead' }] })
   })
   return { ...renderApp({ path, node, client, enrolled: true }), asked }
 }
@@ -107,6 +109,47 @@ describe('the card of an agent', () => {
     fireEvent.click(card.getByRole('button', { name: 'Read again' }))
     expect(await card.findByRole('heading', { name: /Assigned tasks/ })).toBeInTheDocument()
     expect(card.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('the card on the pages of the organization', () => {
+  it('opens on a row of the tree, with the state that the teams tell, and a press on the row still opens their page', async () => {
+    const { history } = show('/org/acme')
+    const name = await screen.findByRole('button', { name: 'App lead' })
+    rest(name)
+    const card = await cardOf('App lead')
+    expect(await card.findByText('Working', { selector: 'em' })).toBeInTheDocument()
+    expect(card.getByRole('link', { name: 'Talk' })).toHaveAttribute('href', '/talk/acme/app/lead')
+    await userEvent.click(name)
+    expect(history.location.search).toContain('person=app-lead')
+  })
+
+  it('opens at a press on who answers for a unit, who has a state as on their own page and no conversation as a person', async () => {
+    show('/org/acme/product')
+    await userEvent.click(within(await screen.findByRole('group', { name: 'Head: Alice' })).getByRole('button', { name: 'Alice' }))
+    const card = await cardOf('Alice')
+    expect(await card.findByRole('list', { name: 'Place in the organization' })).toBeInTheDocument()
+    expect(card.getByText('Working', { selector: 'em' })).toBeInTheDocument()
+    expect(card.queryByRole('link', { name: 'Talk' })).not.toBeInTheDocument()
+  })
+
+  it('finds who holds an open task by the name their team has for them', async () => {
+    show('/org/acme/app?tab=tasks&task=app%2Fapp%2313&heldBy=app-lead')
+    await userEvent.click(await screen.findByRole('button', { name: 'lead' }))
+    const card = await cardOf('lead')
+    expect(await card.findByRole('link', { name: 'See in the org' })).toHaveAttribute('href', '/org/acme/app?person=app-lead')
+  })
+
+  it('opens on a member and on the one who signed a change', async () => {
+    const { unmount } = show('/org?page=members')
+    rest((await screen.findByText('Carol')).closest('.mb-who') as Element)
+    expect(await cardOf('Carol')).toBeDefined()
+    unmount()
+    show('/org?page=history')
+    // The button of the account has the viewer's name too.
+    const [signer] = await screen.findAllByText('Alice', { selector: '.hs-signer b' })
+    await userEvent.click(signer as HTMLElement)
+    expect(await (await cardOf('Alice')).findByRole('link', { name: 'See in the org' })).toHaveAttribute('href', '/org/acme/product?person=alice')
   })
 })
 

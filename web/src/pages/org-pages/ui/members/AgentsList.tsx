@@ -1,4 +1,5 @@
 import { failureText } from '@/api/failure'
+import { memberNamed, WhoCard } from '@/entities/participant'
 import { useI18n } from '@/i18n'
 import { Face } from '@/people/Face'
 import { errorOf } from '@/reading/reading'
@@ -21,14 +22,16 @@ export function AgentsList({ org, words }: { org: string; words: string }) {
   if (shown.length === 0) return <NotFound />
   return (
     <ul className="mb-list" aria-label={t.members.agents}>
-      {shown.map(({ id, label, place }) => (
+      {shown.map(({ id, label, kind, place }) => (
         <li key={id}>
           <div className="mb-row">
-            <Face label={label} kind="agent" />
-            <span className="mb-who">
-              <b>{label}</b>
-              {place.shown === undefined ? null : <span className="mb-place">{place.shown}</span>}
-            </span>
+            <WhoCard isPressed side="bottom" className="mb-agent" who={memberNamed(org, { id, label, kind })}>
+              <Face label={label} kind="agent" />
+              <span className="mb-who">
+                <b>{label}</b>
+                {place.shown === undefined ? null : <span className="mb-place">{place.shown}</span>}
+              </span>
+            </WhoCard>
           </div>
         </li>
       ))}

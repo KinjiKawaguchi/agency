@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { I18nProvider } from '../i18n'
 import listSample from '../../../testdata/conversation-list.sample.json' with { type: 'json' }
@@ -9,6 +9,7 @@ import { PHONE } from './MainNav'
 import EntryRows from './EntryRows'
 import type { EntryRow } from './useEntryRows'
 import { SidebarProvider } from '../shared/ui/sidebar'
+import { playPopovers } from '../test/popovers'
 import { warmInbox } from '../test/warmPages'
 
 beforeAll(() => warmInbox())
@@ -28,6 +29,20 @@ function stubPhone(): void {
 afterEach(() => {
   Reflect.deleteProperty(window, 'matchMedia')
   localStorage.clear()
+})
+
+describe('the card of an agent under talk', () => {
+  it('opens for a pointer that rests on the row, and there is none on a request under the inbox', async () => {
+    playPopovers()
+    renderApp({ path: '/org', node: talkNode({ unreadCounts: { 'swe-1': 2 } }), enrolled: true })
+    const main = await menu()
+    const talk = await within(main).findByRole('list', { name: /^Talk/ })
+    const [row] = within(talk).getAllByRole('link')
+    fireEvent.pointerEnter(row?.querySelector('.nav-row-name span') as Element, { pointerType: 'mouse' })
+    expect(await screen.findByRole('dialog', { name: 'SWE 1' })).toBeInTheDocument()
+    const inbox = await within(main).findByRole('list', { name: /^Inbox/ })
+    expect(inbox.querySelector('.nav-row-name .contents')).toBeNull()
+  })
 })
 
 describe('what waits under the entries of the main menu', () => {
