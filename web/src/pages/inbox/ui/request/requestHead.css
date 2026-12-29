@@ -1,0 +1,48 @@
+/* A round button of one icon: its name is its label and its title. */
+.icon-button.request-icon {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--height-normal);
+  height: var(--height-normal);
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.icon-button.request-icon:hover {
+  background: var(--hover);
+}
+
+.icon-button.request-icon[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.icon-button.request-icon.is-main {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.icon-button.request-icon.is-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.icon-button.request-icon:focus-visible {
+  outline: 2px solid var(--flow);
+  outline-offset: 2px;
+}
+
+@media (max-width: 719px) {
+  .icon-button.request-icon {
+    width: var(--height-large);
+    height: var(--height-large);
+  }
+}

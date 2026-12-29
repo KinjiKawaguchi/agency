@@ -3,7 +3,7 @@ import type { Me } from '@/api/clientApi'
 import { sampleTeamView, type RequestKind } from '@/api/teamview'
 import { teamOf } from '@/test/views'
 import { openItems, type DeskItem } from '@/entities/request'
-import { actionsOf } from '../ui/decide/DecideBox'
+import { actionsOf } from '../ui/decide/actions'
 import { requestEntryOf } from './entries'
 import { isRepliedTo } from './kinds'
 

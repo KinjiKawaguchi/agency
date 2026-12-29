@@ -1,15 +1,13 @@
-import { Suspense, lazy, useState } from 'react'
+import { useState } from 'react'
 import { useI18n } from '@/i18n'
 import { personOf } from '@/people/viewer'
 import { printable } from '@/shared/printable'
+import { PlainButton } from '@/shared/ui/plain-button'
 import type { TeamView } from '@/api/teamview'
 import type { DeskItem } from '@/entities/request'
-import { FirstPostBody } from './explanation/FirstPostBody'
+import { FirstPost } from './FirstPost'
 import { placedOf } from '../../model/placedComment'
 import type { Place } from '@/shared/lib/placeId'
-
-/** The Markdown renderer is large and only needed once a document body is opened. */
-const Markdown = lazy(() => import('@/markdown/Markdown').then((module) => ({ default: module.Markdown })))
 
 /** A post's words, and the place of the page they are about: by its heading in the page as it is now, else by the heading its line names. */
 function PostText({ text, places }: { text: string; places: readonly Place[] | undefined }) {
@@ -50,9 +48,9 @@ export function Feed({ item, viewerId, places, isPageApart = false }: { item: Fe
     <ol className="inbox-thread" aria-label={text.label}>
       {messages.length > SHOWN ? (
         <li className="inbox-fold">
-          <button type="button" className="btn quiet" onClick={jumpToFirst}>
+          <PlainButton look="ghost" onClick={jumpToFirst}>
             {text.jumpToFirst}
-          </button>
+          </PlainButton>
         </li>
       ) : null}
       {shown.map((message, index) => (
@@ -67,15 +65,15 @@ export function Feed({ item, viewerId, places, isPageApart = false }: { item: Fe
       ))}
       {hidden > 0 ? (
         <li className="inbox-fold">
-          <button type="button" className="btn" onClick={() => setIsOpen(true)}>
+          <PlainButton look="outline" onClick={() => setIsOpen(true)}>
             {text.showOlder(hidden)}
-          </button>
+          </PlainButton>
         </li>
       ) : isOpen && messages.length > SHOWN ? (
         <li className="inbox-fold">
-          <button type="button" className="btn" onClick={() => setIsOpen(false)}>
+          <PlainButton look="outline" onClick={() => setIsOpen(false)}>
             {text.foldOlder}
-          </button>
+          </PlainButton>
         </li>
       ) : null}
       <li className="inbox-post is-first" id={firstId}>
@@ -83,15 +81,7 @@ export function Feed({ item, viewerId, places, isPageApart = false }: { item: Fe
           <b>{raisedBy}</b>
           <span>{fmt.relative(request.createdAt, t.time.justNow)}</span>
         </span>
-        <FirstPostBody request={request} author={raisedBy} isPageApart={isPageApart} />
-        {request.document === undefined ? null : (
-          <details className="doc-body">
-            <summary>{text.readDocument(fmt.integer(request.document.length))}</summary>
-            <Suspense fallback={<p className="muted">{t.app.loading}</p>}>
-              <Markdown source={request.document} />
-            </Suspense>
-          </details>
-        )}
+        <FirstPost request={request} author={raisedBy} isPageApart={isPageApart} />
       </li>
     </ol>
   )

@@ -1,17 +1,18 @@
 import { Fragment, type ReactNode } from 'react'
-import { useHasAskedToBeAdded, type SigningState } from '@/device/useDecide'
+import type { SigningState } from '@/device/useDecide'
 import { useI18n } from '@/i18n'
 import { charactersOver, MAX_MESSAGE_CHARACTERS } from '@/device/messageText'
 import { printable } from '@/shared/printable'
 import { sendKeyOf } from '@/shared/sendKey'
-import { Link } from '@tanstack/react-router'
+import { PlainButton } from '@/shared/ui/plain-button'
+import { Textarea } from '@/shared/ui/textarea'
 import { choiceAfterPress, type Draft, DraftStorageNote } from '@/entities/draft'
 import type { DeskItem } from '@/entities/request'
 import { sentTextOf } from '../../model/placedComment'
-import { isRepliedTo } from '../../model/kinds'
-import { MISSING_ORGS_ID } from '@/device/missingOrgs'
-import { useOrgLabel } from '@/device/orgLabel'
+import { actionsOf } from './actions'
+import { CannotSign } from './CannotSign'
 import { useInboxVoice } from './useInboxVoice'
+import './decideBox.css'
 
 interface DecideBoxProps {
   item: DeskItem
@@ -34,45 +35,6 @@ interface DecideBoxProps {
    * box is the options first: the words and Decide open under the option chosen, and close when it is taken back.
    */
   isCommentInThread?: boolean
-}
-
-/** What the buttons of the box offer for a request, from its kind and what the viewer has picked and written. */
-export function actionsOf(item: DeskItem, draft: Draft): { primary: 'decide' | 'reply'; isPrimaryReady: boolean; hasComment: boolean; isCommentReady: boolean; keySends: 'primary' | 'comment' } {
-  const hasOptions = item.request.options.length > 0
-  const isQuestion = isRepliedTo(item.request.kind)
-  // What is written goes to the node as one text, with a decision or alone, the line of its place included: past the node's limit it cannot be sent either way.
-  const over = charactersOver(sentTextOf(draft))
-  const hasText = draft.text.trim() !== '' && over === 0
-  const hasChoice = draft.choice !== null
-  return {
-    primary: isQuestion ? 'reply' : 'decide',
-    // A decision on a request with options needs one picked; a reply is a pick or words; a request with no options is answered with words.
-    isPrimaryReady: over === 0 && (isQuestion ? hasChoice || hasText : hasOptions ? hasChoice : hasText),
-    // A comment decides nothing: it is a second way to send what was written, on a request that has options and asks for a decision.
-    hasComment: !isQuestion && hasOptions,
-    isCommentReady: hasText,
-    // What Cmd or Ctrl and Enter sends, as the button that says so would: words with no option picked, where a comment can be sent, are a comment; anything else is the
-    // main button's. Each sends only when its button is ready.
-    keySends: !isQuestion && hasOptions && !hasChoice ? 'comment' : 'primary',
-  }
-}
-
-function CannotSign({ signing, org }: { signing: 'not-added' | 'unsupported'; org: string }) {
-  const { t } = useI18n()
-  const words = t.desk.paper.cannotSign
-  const labelOf = useOrgLabel()
-  const hasAsked = useHasAskedToBeAdded()
-  const sentence = signing === 'unsupported' ? words.unsupported : hasAsked ? words.asked(labelOf(org)) : words.promptIn(labelOf(org))
-  return (
-    <div className="doc-cannot-sign" role="status">
-      <p>{sentence}</p>
-      {signing === 'not-added' ? (
-        <Link className="btn primary" to="/settings" search={{ item: 'browsers' }} hash={MISSING_ORGS_ID}>
-          {hasAsked ? words.askedHow : words.add}
-        </Link>
-      ) : null}
-    </div>
-  )
 }
 
 /** The options of a request, each a toggle: pressing the chosen one again takes the choice back. What is chosen may open more under it (`underChosen`). */
@@ -119,10 +81,11 @@ function Words({ draft, itemKey, label, id, onChange }: { draft: Draft; itemKey:
         {label}
       </label>
       <div className="inbox-note-row">
-        <textarea
+        <Textarea
           id={id}
           ref={voice.ref}
           className="inbox-note"
+          rows={3}
           value={draft.text}
           aria-invalid={over > 0}
           aria-describedby={over > 0 ? overId : undefined}
@@ -178,13 +141,13 @@ function WholeBox({ item, draft, signing, onChange, onSend, idPrefix, isHeld = f
       ) : (
         <>
           <div className="inbox-actions">
-            <button className="btn primary" type="button" title={actions.keySends === 'primary' ? text.withSendKey(primaryText, sendKeyOf()) : undefined} disabled={isHeld || !actions.isPrimaryReady} onClick={() => onSend(false)}>
+            <PlainButton look="primary" title={actions.keySends === 'primary' ? text.withSendKey(primaryText, sendKeyOf()) : undefined} disabled={isHeld || !actions.isPrimaryReady} onClick={() => onSend(false)}>
               {primaryText}
-            </button>
+            </PlainButton>
             {actions.hasComment ? (
-              <button className="btn" type="button" title={actions.keySends === 'comment' ? text.withSendKey(text.comment, sendKeyOf()) : undefined} disabled={isHeld || !actions.isCommentReady} onClick={() => onSend(true)}>
+              <PlainButton look="outline" title={actions.keySends === 'comment' ? text.withSendKey(text.comment, sendKeyOf()) : undefined} disabled={isHeld || !actions.isCommentReady} onClick={() => onSend(true)}>
                 {text.comment}
-              </button>
+              </PlainButton>
             ) : null}
           </div>
           {!isQuestion && options.length > 0 && draft.choice === null ? <p className="hint">{text.needOption}</p> : null}
@@ -209,9 +172,9 @@ function ChoiceFirstBox({ item, draft, signing, onChange, onSend, idPrefix, isHe
         <Words draft={draft} itemKey={item.key} id={`${idPrefix}note-${item.key}`} onChange={onChange} label={text.noteWithDecision} />
         {canSign ? (
           <div className="inbox-actions">
-            <button className="btn primary" type="button" title={text.withSendKey(text.decideWith(chosen.text), sendKeyOf())} disabled={isHeld || !actions.isPrimaryReady} onClick={() => onSend(false)}>
+            <PlainButton look="primary" title={text.withSendKey(text.decideWith(chosen.text), sendKeyOf())} disabled={isHeld || !actions.isPrimaryReady} onClick={() => onSend(false)}>
               {text.decideWith(chosen.text)}
-            </button>
+            </PlainButton>
           </div>
         ) : (
           <CannotSign signing={signing} org={item.view.org} />
