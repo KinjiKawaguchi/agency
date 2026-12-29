@@ -1,3 +1,4 @@
+export { Asks, Place } from './ui/pageParts'
 export { Way } from './ui/Way'
 export { WhoCard } from './ui/WhoCard'
 export { WhoFace, WhoName, type Who } from './ui/Participant'

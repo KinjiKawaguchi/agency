@@ -1,0 +1,111 @@
+import { mkdirSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
+import { pageScrollsSideways, resetNode, screenshot, trackErrors } from './helpers'
+
+const DIRECTORY = 'e2e-screenshots'
+
+/** The team's view says its agent at work, `lead`, is this agent of the org, and the node lists a conversation with it: the bar then holds all it can. */
+async function atWorkWithAChat(page: Page, id: string, label: string): Promise<void> {
+  await page.route('**/api/orgs/acme/teams/*/view', async (route) => {
+    const view = await (await route.fetch()).json()
+    await route.fulfill({ json: { ...view, agentParties: [{ name: 'lead', id }] } })
+  })
+  const agent = { org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label, isAwaitingReply: false, orgAgent: id }
+  await page.route('**/api/conversations', (route) => route.fulfill({ json: { agents: [agent], unavailable: [] } }))
+}
+
+/** The pairs of parts of the bar that lie over each other. What is cut at the edge of its line counts only as far as it is drawn. */
+function overlaps(page: Page): Promise<string[]> {
+  return page.locator('.unit-head').evaluate((head) => {
+    const drawn = [...head.children].filter((part) => part.getBoundingClientRect().width > 0)
+    const found: string[] = []
+    drawn.forEach((left, index) => {
+      const next = drawn[index + 1]
+      if (next !== undefined && left.getBoundingClientRect().right > next.getBoundingClientRect().left + 0.5) found.push(`${left.className} over ${next.className}`)
+    })
+    return found
+  })
+}
+
+/** Whether the words of their state are drawn whole, not cut at the edge of the line under the name. */
+function isStateWhole(page: Page): Promise<boolean> {
+  return page.locator('.person-where').evaluate((line) => {
+    const state = line.querySelector('.person-state')
+    return state !== null && state.getBoundingClientRect().right <= line.getBoundingClientRect().right + 0.5
+  })
+}
+
+const CASES = [
+  { who: 'an agent that heads its unit', path: '/org/acme/app?person=app-lead', id: 'app-lead', label: 'App lead' },
+  { who: 'an agent that heads another unit too', path: '/org/acme/dev?person=dev-lead', id: 'dev-lead', label: 'Development lead' },
+] as const
+
+test('the head badge follows the name even when the path below it is longer', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', conversations: true, activity: true })
+  await atWorkWithAChat(page, 'app-lead', 'App lead')
+  await page.goto('/org/acme/app?person=app-lead&lang=en')
+  const bar = page.locator('.unit-head')
+  const badge = bar.locator('.unit-badge')
+  await expect(badge).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    const name = await bar.locator('h2').evaluate((heading) => {
+      const range = document.createRange()
+      range.selectNodeContents(heading)
+      const { right, top, height } = range.getBoundingClientRect()
+      return { right, middle: top + height / 2 }
+    })
+    const mark = await badge.evaluate((element) => {
+      const { left, top, height } = element.getBoundingClientRect()
+      return { left, middle: top + height / 2 }
+    })
+    expect(mark.left - name.right).toBeGreaterThanOrEqual(0)
+    expect(mark.left - name.right).toBeLessThanOrEqual(11)
+    expect(Math.abs(mark.middle - name.middle)).toBeLessThan(3)
+  }
+})
+
+test('a long name gives way before the badge and the chat button on a phone', async ({ page, request }) => {
+  const label = 'Application development and operations lead'
+  await resetNode(request, { chart: 'sample', conversations: true, activity: true })
+  await atWorkWithAChat(page, 'app-lead', label)
+  await page.route('**/api/orgs/acme/chart', async (route) => {
+    const chart = await (await route.fetch()).json()
+    const members = chart.members.map((member: { id: string }) => member.id === 'app-lead' ? { ...member, label } : member)
+    await route.fulfill({ json: { ...chart, members } })
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/org/acme/app?person=app-lead&lang=ja')
+  const bar = page.locator('.unit-head')
+  await expect(bar.locator('.person-talk')).toBeVisible()
+  const name = bar.getByRole('heading', { name: label })
+  await expect(name).toHaveAttribute('title', label)
+  expect(await name.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+  const badge = bar.locator('.unit-badge')
+  await expect(badge).toBeVisible()
+  expect(await badge.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  expect(await overlaps(page)).toEqual([])
+  expect(await pageScrollsSideways(page)).toBe(false)
+})
+
+for (const one of CASES) {
+  for (const locale of ['en', 'ja'] as const) {
+    test(`nothing in the bar lies over anything else on a phone, for ${one.who} that is at work and has a chat, in ${locale}`, async ({ page, request }) => {
+      mkdirSync(DIRECTORY, { recursive: true })
+      const errors = trackErrors(page)
+      await resetNode(request, { chart: 'sample', conversations: true, activity: true })
+      await atWorkWithAChat(page, one.id, one.label)
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto(`${one.path}&lang=${locale}`)
+      await expect(page.locator('.person-state[data-state="working"]')).toBeVisible()
+      await expect(page.locator('.person-talk')).toBeVisible()
+      await expect(page.locator('.person-also')).toBeHidden()
+      expect(await overlaps(page)).toEqual([])
+      expect(await isStateWhole(page)).toBe(true)
+      expect(await pageScrollsSideways(page)).toBe(false)
+      await screenshot(page, { path: `${DIRECTORY}/person-bar-${one.id}-${locale}.png`, animations: 'disabled' })
+      expect(errors()).toEqual([])
+    })
+  }
+}

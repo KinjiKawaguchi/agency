@@ -1,0 +1,19 @@
+/* The branch of the org (Place.tsx): each level under the last, and a line from the level it is in. */
+.who-place { margin: 0; padding: 0; list-style: none; font-size: var(--text-support); line-height: var(--leading-row); }
+.who-place li { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-height: 26px; padding-left: calc(var(--depth) * 22px); color: var(--ink-2); }
+.who-place li:not(:first-child)::before { content: ''; position: absolute; top: calc(-2px - var(--up) * 26px); left: calc((var(--depth) - 1) * 22px + 7px); box-sizing: border-box; width: 11px; height: calc(16px + var(--up) * 26px); border: solid var(--border-strong); border-width: 0 0 1px 1px; border-bottom-left-radius: 8px; }
+.who-place li[aria-current] { color: var(--ink); }
+/* The line to their own place is drawn over the ones that only pass by it. */
+.who-place li[aria-current]::before { z-index: 1; border-color: var(--ink); }
+.who-place-name { display: inline-flex; align-items: center; gap: var(--space-8); min-width: 0; }
+.who-place-name > :is(b, span:not(.face)) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who-place-name > .icon { flex: none; width: 16px; height: 16px; }
+.who-place-name > b { font-weight: var(--weight-strong); }
+/* A level they stand in, where it leads to its page: it looks as the others do until it is pointed at. */
+a.who-place-name { color: inherit; }
+a.who-place-name:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.who-place small { flex: none; color: var(--ink-3); font-size: var(--text-note); }
+.who-place-left { margin-left: calc(var(--space-4) * -1); padding: 0 var(--space-8); border-radius: var(--radius-control); color: var(--ink-3); font-size: var(--text-note); }
+.who-place-left:hover { background: var(--hover); color: var(--ink); }
+.who-place-mates { display: inline-flex; flex: none; align-items: center; gap: var(--space-4); }
+.who-place-mates > .face { opacity: 0.65; }

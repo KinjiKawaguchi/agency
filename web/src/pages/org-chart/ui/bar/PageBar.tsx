@@ -11,9 +11,11 @@ interface PageBarProps {
   face?: ReactNode
   /** The name of what is open. None where it is not in the org. */
   title?: string | undefined
+  /** On the same line as the name, independent of the width of the place below it. */
+  titleBadge?: ReactNode
   /** Where that is in the org, under the name. */
   place?: ReactNode
-  /** What stands right after the name. */
+  /** What stands beside both lines of the title. */
   beside?: ReactNode
   /** What stands at the end, before the button that the screen lays over the bar's own end (UnitsPage.tsx). */
   end?: ReactNode
@@ -22,7 +24,7 @@ interface PageBarProps {
 }
 
 /** The bar over the page of what is open on the chart. It stays in sight while the page scrolls under it. */
-export const PageBar = ({ org, back, face, title, place, beside, end, children }: PageBarProps) => (
+export const PageBar = ({ org, back, face, title, titleBadge, place, beside, end, children }: PageBarProps) => (
   <div className="unit-top">
     <header className="unit-head">
       <Link className="icon-button unit-back" to="/org/{-$org}/{-$unit}" params={{ org, unit: back.unit }} title={back.label} aria-label={back.label}>
@@ -30,7 +32,12 @@ export const PageBar = ({ org, back, face, title, place, beside, end, children }
       </Link>
       {face}
       <div className="unit-title">
-        {title === undefined ? null : <h2 title={title}>{title}</h2>}
+        {title === undefined ? null : (
+          <div className="unit-name-line">
+            <h2 title={title}>{title}</h2>
+            {titleBadge}
+          </div>
+        )}
         {place}
       </div>
       {beside}

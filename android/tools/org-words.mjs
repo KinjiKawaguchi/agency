@@ -26,6 +26,7 @@ for (const language of ['en', 'ja']) {
   const { funding } = await import(new URL(`../../web/src/i18n/${language}/funding.ts`, import.meta.url))
   const { costs } = await import(new URL(`../../web/src/i18n/${language}/costs.ts`, import.meta.url))
   const { unitPerson: person } = await import(new URL(`../../web/src/i18n/${language}/unitPerson.ts`, import.meta.url))
+  const { whoCard: card } = await import(new URL(`../../web/src/i18n/${language}/whoCard.ts`, import.meta.url))
   const { unitPlugins: plugins } = await import(new URL(`../../web/src/i18n/${language}/unitPlugins.ts`, import.meta.url))
   const { unitTargetEditor: editor } = await import(new URL(`../../web/src/i18n/${language}/unitTargetEditor.ts`, import.meta.url))
   const { teamTalk } = await import(new URL(`../../web/src/i18n/${language}/teamTalk.ts`, import.meta.url))
@@ -160,7 +161,9 @@ for (const language of ['en', 'ja']) {
     ...Object.fromEntries(['title', 'decides', 'signs', 'reads', 'orgChanges', 'none', 'holdsNoKey', 'ownTeam', 'addressedToThem', 'rootKeyHere']
       .map(key => [`person.permissions.${key}`, person.permissions[key]])),
     'person.permissions.line': person.permissions.line('{label}', '{value}'),
-    ...Object.fromEntries(['title', 'main', 'also', 'head'].map(key => [`person.where.${key}`, person.where[key]])),
+    'person.where.title': person.where.title,
+    // What one is in a unit, which the web says on the card of a name and in the branch of a member's page.
+    ...Object.fromEntries(['main', 'also', 'head'].map(key => [`person.where.${key}`, card[key]])),
     ...Object.fromEntries(['title', 'titleYou', 'live', 'unreadable', 'human', 'teamFailed'].map(key => [`person.now.${key}`, person.now[key]])),
     ...Object.fromEntries(['title', 'empty', 'noTeam'].map(key => [`person.recent.${key}`, person.recent[key]])),
     'person.recent.unread': person.recent.unread(['{teams}']),

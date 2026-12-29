@@ -1,13 +1,23 @@
-/* The page of a person or an agent: who they are, then its parts one under the other (shared/part.css), told apart by space. */
-.person-page { display: flex; flex-direction: column; gap: var(--space-32); min-width: 0; }
-.person-page > .unit-back { margin-bottom: calc(var(--space-24) * -1); }
-.person-page p { margin: 0; overflow-wrap: anywhere; }
+/* The page of a person or an agent: the bar over it, as a unit's page has (bar/bar.css), then its parts one under the other (shared/part.css), told apart by space. */
+.person-body p { margin: 0; overflow-wrap: anywhere; }
 
-.person-head { display: flex; gap: var(--space-16); align-items: flex-start; }
-.person-head-text { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; }
-.person-head h2 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-12); font-size: var(--text-heading); line-height: var(--leading-heading); overflow-wrap: anywhere; }
-.person-head p { font-size: var(--text-body); }
+/* Under the name: where they are, the other units they head, and what they are doing. One line under the name. Where there is no room the units above are cut first, and what still has none is cut at the edge, so that nothing lies over what stands beside the name. The padding leaves the place line its own room around it. */
+.person-where { display: flex; align-items: center; gap: var(--space-8); min-width: 0; margin-inline: calc(var(--space-8) * -1); padding-inline: var(--space-8); overflow-x: clip; color: var(--ink-2); font-size: var(--text-note); white-space: nowrap; }
+.person-where > :not(.place-line) { flex: none; }
+.person-where > .place-line { min-width: 0; }
+/* The units they head besides stand under "where they are" too. */
+@media (max-width: 719px) { .person-also { display: none; } }
+.person-state[data-state='working'] { color: var(--flow); }
+/* "Talk to" with its word is as low as a button where there is a pointer. It is 44 px across where a finger presses it, and where the bar has no room for the word and the icon is all there is. */
 .person-talk { flex: none; }
+/* The line under the name gives way, never the button: what holds it is not made narrower than it. */
+.unit-head-end:has(> .person-talk) { flex-shrink: 0; }
+.person-talk > .icon { width: 16px; height: 16px; }
+@media (pointer: coarse) { .person-talk { min-width: 44px; min-height: 44px; } }
+@container (max-width: 420px) {
+  .person-talk { min-width: 44px; min-height: 44px; }
+  .person-talk > span { display: none; }
+}
 
 .person-sub { margin: 0; color: var(--ink-2); font-size: var(--text-support); font-weight: var(--weight-strong); line-height: var(--leading-row); }
 .person-recent { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }

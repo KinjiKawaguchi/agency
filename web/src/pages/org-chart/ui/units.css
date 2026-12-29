@@ -41,15 +41,12 @@
   main.page:has(.units-split[data-open]) > :not(.units-page) { margin-inline: var(--gutter); }
 }
 /* What has no bar (a page that is read, was not read, or is not chosen) has the room that a page has under one. */
-.units-detail > :not(.unit-page, .person-page, .units-tools) { margin: var(--space-24); }
-.units-detail > .person-page { box-sizing: border-box; width: 100%; max-width: 816px; margin-inline: auto; padding: var(--space-24) var(--space-24) 64px; }
-@media (max-width: 719px) { .units-detail > .person-page { padding: var(--space-16) var(--space-16) 48px; } }
+.units-detail > :not(.unit-page, .units-tools) { margin: var(--space-24); }
 
 .units-page .empty > .icon { display: block; width: 28px; height: 28px; margin-bottom: var(--space-8); }
 .unit-not-loaded { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); font-size: var(--text-body); }
 
 .unit-page { display: flex; flex-direction: column; min-width: 0; }
-.person-page > .unit-back { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); }
 .unit-seat-where { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); }
 .unit-seat-where a { text-decoration: underline; text-underline-offset: 3px; }
 
@@ -176,9 +173,8 @@
 .unit-badge[title] { position: relative; z-index: 1; }
 .unit-talk { flex: none; margin-right: var(--space-4); }
 
-/* Wide, the list is beside the page, so the page needs no way back to it, and the rows are as low as a pointer needs. */
+/* Wide, the rows are as low as a pointer needs. */
 @media (min-width: 720px) {
-  .person-page > .unit-back { display: none; }
   .unit-row, .unit-node { min-height: 36px; }
   .unit-person { min-height: 34px; }
 }

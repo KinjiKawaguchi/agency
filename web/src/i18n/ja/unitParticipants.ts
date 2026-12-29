@@ -14,7 +14,5 @@ export const unitParticipants: Messages['unitParticipants'] = {
   },
   person: {
     states: { 'needs-you': 'あなたの返信待ち', waiting: '待ち' },
-    waitingForAnswer: (title) => `あなたの返事を待っています: 「${title}」`,
-    moreRequests: (count) => `ほか ${count} 件`,
   },
 }
