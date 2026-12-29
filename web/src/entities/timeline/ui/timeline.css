@@ -1,0 +1,79 @@
+/* An agent's timeline. Colour says only a step's state: --tl-state is the colour its mark and its line share. */
+.tl { min-width: 0; margin-inline: -6px; --tl-doing: light-dark(var(--series-1), var(--flow)); }
+.tl ul { list-style: none; margin: 0; padding: 0; position: relative; }
+.tl + .tl { margin-top: 16px; }
+/* The list stands out by a row's padding, so that the marks line up with the heading; what is not a row keeps to the heading's edge. */
+.tl > p { padding-inline: 6px; }
+.tl li { position: relative; --tl-state: var(--border-strong); }
+.tl li[data-kind='doing'], .tl li[data-kind='unchanged'] { --tl-state: var(--tl-doing); }
+.tl li[data-kind='waiting'], .tl li[data-kind='blocked'] { --tl-state: var(--hold); }
+.tl li[data-kind='done'] { --tl-state: var(--ok); }
+.tl li[data-kind='paused'] { --tl-state: var(--ink-3); }
+
+.tl-head { position: relative; display: flex; align-items: flex-start; gap: 8px; width: 100%; min-height: 36px; padding: 7px 6px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font: inherit; font-size: 14px; line-height: 22px; text-align: start; }
+button.tl-head { cursor: pointer; }
+@media (hover: hover) { button.tl-head:hover { background: var(--hover); } }
+.tl li:not([data-kind='todo'], [data-kind='done'], [data-kind='dropped']) > .tl-head { color: var(--ink); }
+.tl li:not([data-kind='todo'], [data-kind='done'], [data-kind='dropped']) > .tl-head .tl-title { font-weight: 600; }
+
+.tl-mark { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--ink-3); }
+.tl-mark svg { display: block; width: 18px; height: 18px; overflow: visible; }
+.tl li:not([data-kind='todo'], [data-kind='dropped']) > .tl-head .tl-mark { color: var(--tl-state); }
+
+.tl-words { flex: 1; min-width: 0; }
+.tl-title, .tl-line, .tl-note { display: block; overflow-wrap: anywhere; }
+.tl-withheld { color: var(--ink-3); }
+.tl-line, .tl-note { font-size: 13px; line-height: 20px; color: var(--ink-2); }
+.tl li:is([data-kind='blocked'], [data-kind='waiting'])[data-branches='false'] > .tl-head .tl-line { color: var(--hold); }
+.tl-took { flex: none; font-size: 12px; font-weight: 400; color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tl-chevron { flex: none; display: flex; align-items: center; height: 22px; opacity: 0.6; transition: transform var(--time-change); }
+.tl-chevron .icon { width: 16px; height: 16px; }
+.tl li[data-open='false'] > .tl-head .tl-chevron { transform: rotate(-90deg); }
+.tl-request { display: block; min-height: 36px; margin-left: 32px; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* The line: solid from a done step, dashes that run to the next from the one being done, dots ahead. */
+.tl li::after,
+.tl li[data-branches='true'][data-open='true'] > .tl-head::after { content: ''; position: absolute; left: 14px; width: 2px; top: 29px; bottom: -7px; background: repeating-linear-gradient(var(--border-strong) 0 2px, transparent 2px 7px); }
+.tl li[data-branches='true'][data-open='true'] > .tl-head::after { bottom: 0; }
+.tl li:last-child::after { display: none; }
+.tl li:not(:last-child) > .tl-branch > ul > li:last-child::after { display: block; bottom: 0; }
+.tl li[data-kind='done']::after,
+.tl li[data-kind='done'][data-branches='true'][data-open='true'] > .tl-head::after { background: var(--tl-state); }
+.tl li:is([data-kind='doing'], [data-kind='unchanged'])::after,
+.tl li:is([data-kind='doing'], [data-kind='unchanged'])[data-branches='true'][data-open='true'] > .tl-head::after { background: repeating-linear-gradient(var(--tl-state) 0 6px, transparent 6px 12px) 0 0 / 2px 12px; }
+.tl li[data-kind='doing']::after,
+.tl li[data-kind='doing'][data-branches='true'][data-open='true'] > .tl-head::after { animation: tl-flow 0.9s linear infinite; }
+
+/* The steps a step is made of: they branch off its line and join it again. */
+.tl-branch { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--time-appear) var(--ease-move); }
+.tl li[data-open='true'] > .tl-branch { grid-template-rows: 1fr; }
+.tl-branch > ul { overflow: hidden; visibility: hidden; transition: visibility var(--time-appear); padding-left: 26px; }
+.tl li[data-open='true'] > .tl-branch > ul { visibility: visible; }
+.tl-branch > ul::before { content: ''; position: absolute; left: 14px; top: 0; width: 15px; height: 19px; border: solid var(--tl-state); border-width: 0 0 2px 2px; border-bottom-left-radius: 11px; }
+.tl li[data-branches='true'][data-open='true']:not(:last-child) > .tl-branch > ul { padding-bottom: 14px; }
+.tl li:not(:last-child) > .tl-branch > ul::after { content: ''; position: absolute; left: 14px; bottom: 0; width: 28px; height: 14px; border: dotted var(--border-strong); border-width: 0 2px 2px 0; border-bottom-right-radius: 11px; }
+.tl li[data-kind='done']:not(:last-child) > .tl-branch > ul::after { border-style: solid; border-color: var(--tl-state); }
+.tl li[data-kind='todo'] > .tl-branch > ul::before { border-style: dotted; }
+
+/* A mark comes in when its state is reached; after that, what moves is what is being done. */
+.tl .tl-pop { transform-origin: 9px 9px; animation: tl-pop 0.4s ease-out; }
+.tl .tl-tick { stroke-dasharray: 12; animation: tl-tick 0.4s 0.1s ease-out backwards; }
+.tl li[data-kind='doing'] > .tl-head .tl-spin { transform-origin: 9px 9px; animation: tl-spin 1.1s linear infinite; }
+.tl li[data-kind='doing'] > .tl-head .tl-core { transform-origin: 9px 9px; animation: tl-core 1.6s ease-in-out infinite; }
+.tl li[data-kind='doing'][data-branches='false'] > .tl-head .tl-line { background: linear-gradient(90deg, var(--ink-2) 35%, var(--tl-doing) 50%, var(--ink-2) 65%) 0 0 / 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: tl-shine 2.2s linear infinite; }
+@keyframes tl-pop { from { transform: scale(0.6); } 60% { transform: scale(1.15); } }
+@keyframes tl-tick { from { stroke-dashoffset: 12; } }
+@keyframes tl-flow { to { background-position: 0 12px; } }
+@keyframes tl-spin { to { transform: rotate(360deg); } }
+@keyframes tl-core { 50% { transform: scale(0.55); opacity: 0.6; } }
+@keyframes tl-shine { from { background-position: 110% 0; } to { background-position: -110% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .tl *, .tl *::before, .tl *::after { animation: none !important; transition: none !important; }
+  .tl li[data-kind='doing'][data-branches='false'] > .tl-head .tl-line { background: none; color: var(--ink-2); }
+}
+
+.tl-loading { display: grid; gap: 10px; }
+
+.tl-failed { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px; color: var(--ink-2); }
+.tl-failed svg { flex: none; width: 18px; height: 18px; color: var(--hold); }
+.tl-empty, .tl-loose { margin: 8px 0; font-size: 14px; color: var(--ink-3); }
