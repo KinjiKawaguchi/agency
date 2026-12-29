@@ -15,9 +15,10 @@
   font-size: var(--text-title);
 }
 
+/* Nothing waits: a still picture, set a little lower than the other notices. */
 .inbox-nothing.is-done {
-  padding-block: var(--space-48);
-  animation: inbox-come var(--time-appear) var(--ease-move);
+  gap: var(--space-12);
+  padding-block: 56px var(--space-48);
 }
 
 .inbox-nothing.is-done svg {
@@ -62,11 +63,5 @@
   .inbox-nothing [data-slot='button'],
   .inbox-failed [data-slot='button'] {
     height: var(--height-large);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .inbox-nothing.is-done {
-    animation: none;
   }
 }

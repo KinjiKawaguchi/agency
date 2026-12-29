@@ -413,15 +413,27 @@ describe('the button that folds the list', () => {
   })
 })
 
+describe('the row of the viewer’s own request that others wait for', () => {
+  it('says how many wait, under the pointer that their work stands, and is not told quietly', async () => {
+    await show({ items: itemsOf().filter((item) => item.request.title === QUESTION) })
+    const row = screen.getByRole('option')
+    const waits = row.querySelector('.inbox-waiting.is-mine')
+    expect(waits).toHaveTextContent('1 participant waits')
+    expect(waits).toHaveAttribute('title', 'The work of 1 participant is stopped until you decide')
+    expect(row).not.toHaveClass('is-quiet')
+  })
+})
+
 describe('the row of a request that waits for another member', () => {
   it('says whose reply it waits for, and not how many participants wait', async () => {
     const items = itemsOf()
     const pending = items.find((item) => item.request.title === PENDING) as DeskItem
     await show({ items: [pending] })
     const row = screen.getByRole('option')
-    expect(row).toHaveTextContent(/Waiting for .+ reply\. You can read it, but not answer it\./)
+    expect(row).toHaveTextContent(/Waiting for Frontend/)
+    expect(row).toHaveClass('is-quiet')
     expect(row.querySelector('.inbox-waiting.is-mine')).toBeNull()
-    expect(row).not.toHaveTextContent(/waiting$|participants? (is|are) waiting/)
+    expect(row).not.toHaveTextContent(/waiting$|participants? waits?/)
   })
 })
 
