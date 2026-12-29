@@ -40,7 +40,6 @@ export const orgUnits: Messages['orgUnits'] = {
     notFound: { title: 'この単位はありません', text: '組織にこの単位がありません。' },
     choose: '単位を選んでください。',
     settings: (name) => `${name}の設定`,
-    blockedMissing: '次のチームを読めませんでした。止まっている仕事はここにありません:',
     tabs: { state: '状態', tasks: 'タスク', budget: '予算', goal: '目標', results: '成果' },
   },
 }
