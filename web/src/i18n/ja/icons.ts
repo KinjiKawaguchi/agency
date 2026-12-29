@@ -10,6 +10,7 @@ export const icons: Messages['icons'] = {
     sort: '並べ替え',
     add: '追加',
     close: '閉じる',
+    undo: '取り消す',
     back: '戻る',
     open: '開く',
     more: 'そのほか',

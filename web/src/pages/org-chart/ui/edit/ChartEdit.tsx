@@ -9,6 +9,7 @@ import { useApi } from '@/api/context'
 import { draftCalls } from '@/api/calls/orgDraft'
 import { writeFailureText } from '@/api/writeFailure'
 import { useI18n } from '@/i18n'
+import { onDemand, OnDemandPart } from '@/shared/lib/loading'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { DecideSheet } from '@/shared/sheet'
@@ -18,21 +19,24 @@ import { editRows, DraftBar, newPlace } from './Rows'
 import '@/i18n/areas/chartEdit'
 import './chartEdit.css'
 
-type Props = { org: string; chart: OrgChart; leave: () => void; children: DrawTree }
+const review = onDemand(() => import('./Review'))
 
-function Session({ base: initial, org, chart, leave, children }: Props & { base: DraftBase }) {
+type Props = { canWait: boolean; org: string; chart: OrgChart; leave: () => void; children: DrawTree }
+
+function Session({ base: initial, canWait, org, chart, leave, children }: Props & { base: DraftBase }) {
   const { t } = useI18n()
   const words = t.chartEdit
-  const [base] = useState(initial)
+  const [base, replace] = useState(initial)
+  const [checking, check] = useState(false)
   const draft = useLocalDraft(base)
   const [leaving, setLeaving] = useState(false)
   const dirty = draft.changes.length > 0
-  const stale = chart.org !== org || chart.version !== base.definition.version || initial.digest !== base.digest || chart.shape !== 2
+  const stale = chart.org !== org || chart.version !== base.definition.version || (initial.definition.version >= base.definition.version && initial.digest !== base.digest) || chart.shape !== 2
   const blocker = useBlocker({
     disabled: !dirty,
     enableBeforeUnload: dirty,
     withResolver: true,
-    shouldBlockFn: ({ next, current }) => current.routeId !== next.routeId || Boolean((next.search as { page?: string }).page),
+    shouldBlockFn: ({ next, current }) => checking || current.routeId !== next.routeId || Boolean((next.search as { page?: string }).page),
   })
   const cancel = () => blocker.status === 'blocked' ? blocker.reset() : setLeaving(false)
   const discard = () => {
@@ -48,8 +52,12 @@ function Session({ base: initial, org, chart, leave, children }: Props & { base:
         newPlace: (agent, unit) => newPlace(draft, agent, unit),
         replacedHead: (unit) => draft.changes.some((change) => change.kind === 'setHead' && change.id === unit),
       })}
-      <DraftBar />
-      {leaving || blocker.status === 'blocked' ? createPortal(
+      <DraftBar check={() => check(true)} />
+      {checking && <OnDemandPart source={review} shape={<Loading><Skeleton kind="short" /></Loading>}
+        around={(notice) => <>{notice}<PlainButton look="ghost" onClick={() => check(false)}>{words.keep}</PlainButton></>}>
+        {({ Review }) => <Review canWait={canWait} stale={stale} close={() => check(false)} done={leave} replace={replace} />}
+      </OnDemandPart>}
+      {!checking && (leaving || blocker.status === 'blocked') ? createPortal(
         <DecideSheet title={words.discardTitle} onClose={cancel} hasCloseWord={false}>
           <p>{words.unsaved}</p>
           <div className="chart-confirm">
@@ -65,13 +73,13 @@ function Session({ base: initial, org, chart, leave, children }: Props & { base:
 /** Pin one base until the editor closes. A refresh of the chart must never silently rebase work in progress. */
 export function ChartEdit(props: Props) {
   const { t } = useI18n()
-  const { org, children, leave } = props
+  const { org, children, leave, canWait } = props
   const api = useApi()
   // stand-in-ok(index): pressing Try again asks for a fresh base
   const [attempt, retry] = useState(0)
   const { reading, failure } = useReadDetail({
-    queryKey: ['chart-draft-base', org, attempt],
-    queryFn: ({ signal }) => api.calls(draftCalls).draftBase(org, signal),
+    queryKey: ['chart-draft-base', org, attempt, canWait],
+    queryFn: ({ signal }) => api.calls(draftCalls).draftBase(org, signal, canWait),
     retry: false, staleTime: 'static', gcTime: 0,
   })
   const data = completeOf(reading)

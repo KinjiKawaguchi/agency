@@ -40,5 +40,5 @@
 @media (max-width:719px) {
   .chart-edit:has(.chart-short) > span:first-of-type { display:none; }
   .chart-edit > .chart-short { display:inline; }
-  .units-list:has(> .org-head) > .units-of-org:only-of-type:not(:has(.units-org-name)) > .chart-edit { top:4px; right:8px; }
+  .units-list:has(> .org-head) > .units-of-org:only-of-type:not(:has(.units-org-name)) > .chart-edit { top:calc(4px + var(--chart-head-shift, 0px)); right:8px; }
 }
