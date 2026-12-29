@@ -7,6 +7,7 @@ import { createTestNode } from '@/test/testDevice'
 import { FROM_RELAY, FROM_RELAY_ABOUT } from '@/entities/explanation'
 import { FakeRecognition, installRecognition } from '@/test/fakeRecognition'
 import { warmInbox } from '@/test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -41,7 +42,7 @@ const say = (data: string): void => act(() => void window.dispatchEvent(new Mess
 async function open(view: TeamView = withPage()) {
   const node = createTestNode({ richRequests: true, view })
   const listening = watchForRelayListener()
-  renderApp({ node, path: '/desk', enrolled: true })
+  renderApp({ node, path: PROPOSAL_OPEN, enrolled: true })
   await screen.findByRole('heading', { level: 2, name: PROPOSAL })
   await screen.findByTitle('Lead’s page')
   await listening()
@@ -346,7 +347,7 @@ describe('the drawer of a request’s page, as a sidebar', () => {
     await user.keyboard('{ArrowLeft}')
     expect(JSON.parse(window.localStorage.getItem('agency.sidebar.drawer') ?? '{}')).toEqual({ hidden: false, width: 386 })
     cleanup()
-    renderApp({ node, path: '/desk', enrolled: true })
+    renderApp({ node, path: PROPOSAL_OPEN, enrolled: true })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     expect(await screen.findByRole('separator', { name: 'Width of the thread and the comments' })).toHaveAttribute('aria-valuenow', '386')
     expect(screen.getByRole('complementary', { name: 'The thread and the comments on the page' })).toBeVisible()

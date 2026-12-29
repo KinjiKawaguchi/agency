@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox, warmTalkPages } from '@/test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -17,12 +18,12 @@ const WRONG_SHAPE = JSON.stringify([['acme:app:r-1', { text: 5, choice: null }]]
 const NOT_A_LIST = '{"not":"a list"}'
 
 const fields = [
-  { name: 'the comment box of a request', path: undefined, field: (locale: 'en' | 'ja') => screen.findByRole('textbox', { name: locale === 'en' ? /^Comment/ : /^コメント/ }), send: () => screen.getByRole('button', { name: 'Send a comment' }) },
+  { name: 'the comment box of a request', path: PROPOSAL_OPEN, field: (locale: 'en' | 'ja') => screen.findByRole('textbox', { name: locale === 'en' ? /^Comment/ : /^コメント/ }), send: () => screen.getByRole('button', { name: 'Send a comment' }) },
   { name: 'the talk composer', path: '/talk/acme/app/lead', field: (locale: 'en' | 'ja') => screen.findByRole('textbox', { name: locale === 'en' ? 'Message to Lead' : /へのメッセージ$/ }), send: () => screen.getByRole('button', { name: /^Send \(/ }) },
 ]
 
 describe.each(fields)('a stored draft that cannot be read, in $name', ({ path, field, send }) => {
-  const open = (locale: 'en' | 'ja' = 'en') => renderApp({ ...(path === undefined ? {} : { path }), node: createTestNode({ conversations: true }), enrolled: true, locale })
+  const open = (locale: 'en' | 'ja' = 'en') => renderApp({ path, node: createTestNode({ conversations: true }), enrolled: true, locale })
 
   it.each([['an unparseable value', NOT_JSON], ['an entry of the wrong shape', WRONG_SHAPE], ['a value that is not a list', NOT_A_LIST]])('says so under the empty field for %s, and leaves the stored value as it is', async (_name, stored) => {
     window.sessionStorage.setItem(DRAFTS_KEY, stored)

@@ -4,6 +4,7 @@ import { FakeRecognition, installRecognition } from '@/test/fakeRecognition'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -34,7 +35,7 @@ describe('speaking into the box to decide', () => {
   afterEach(() => uninstall())
 
   it('draws no microphone in a browser that has no speech recognition', async () => {
-    renderApp({ node: createTestNode(), path: '/desk', enrolled: true })
+    renderApp({ node: createTestNode(), path: PROPOSAL_OPEN, enrolled: true })
     await field()
     expect(screen.queryByRole('button', { name: 'Voice input' })).not.toBeInTheDocument()
   })
@@ -43,7 +44,7 @@ describe('speaking into the box to decide', () => {
     uninstall = installRecognition({ onDevice: 'available' })
     const user = userEvent.setup()
     const node = createTestNode()
-    renderApp({ node, path: '/desk', enrolled: true })
+    renderApp({ node, path: PROPOSAL_OPEN, enrolled: true })
     await user.type(await field(), 'Ship it Friday')
     await user.keyboard(`{Home}${'{ArrowRight}'.repeat(7)}`)
     await listen(user)
@@ -61,7 +62,7 @@ describe('speaking into the box to decide', () => {
   it('stops listening when Decide is pressed, so that the confirmation says back the words the field held and they are the ones signed', async () => {
     uninstall = installRecognition({ onDevice: 'available' })
     const user = userEvent.setup()
-    const { node } = renderApp({ confirmBefore: true })
+    const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.type(await field(), 'Fine.')
     const listening = await listen(user)
@@ -79,7 +80,7 @@ describe('speaking into the box to decide', () => {
   it('stops listening when the keys send', async () => {
     uninstall = installRecognition({ onDevice: 'available' })
     const user = userEvent.setup()
-    renderApp({ confirmBefore: true })
+    renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     const listening = await listen(user)
     await user.keyboard('{Control>}{Enter}{/Control}')

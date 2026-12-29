@@ -68,6 +68,7 @@ export async function showFirstRequest(page: Page): Promise<void> {
   await expect(page.locator('.inbox').getByRole('option').first()).toBeVisible()
   if (!(await article.isVisible())) await page.locator('.inbox').getByRole('option').first().click()
   await expect(article).toBeVisible()
+  await settled(page)
 }
 
 /** The group of what was handled in the inbox, unfolded: as given it is only its name and its count. */
@@ -225,4 +226,14 @@ export async function behindInfo(page: Page, label: string, said: Locator): Prom
   await expect(said).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(said).toBeHidden()
+}
+
+/** A link to the sample's proposal: the desk opens no request by itself. */
+export const PROPOSAL_AT = '/desk?item=acme:app:r-20261124-113000-c3d4'
+
+/** Waits until what opening a request set in motion on the desk has come to rest, so that a position measured after it holds. */
+export async function settled(page: Page): Promise<void> {
+  await page.locator('.desk').evaluate(async (desk) => {
+    await Promise.all(desk.getAnimations({ subtree: true }).filter((one) => one.effect?.getComputedTiming().iterations !== Infinity).map((one) => one.finished))
+  })
 }

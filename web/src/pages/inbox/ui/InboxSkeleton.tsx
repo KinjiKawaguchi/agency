@@ -75,11 +75,12 @@ function GroupShape({ label, cards }: { label: string; cards: ReadonlyArray<{ ti
   )
 }
 
-/** The list as this browser left it: folded to its column of numbers, or as wide as it was. A phone has the list as a screen of its own, which does not fold. */
-function useListShape() {
+/** The list as this browser left it: folded to its column of numbers, or as wide as it was. With no request open the list is the page, as it is on a phone, and it does not fold there. */
+function useListShape(isNoneOpen: boolean) {
   const list = useSidebar(SIDEBARS.inbox)
   const isPhone = useMediaQuery(PHONE)
-  return { isPhone, isFolded: list.isHidden && !isPhone, width: list.width }
+  const isAlone = isPhone || isNoneOpen
+  return { isPhone, isAlone, isFolded: list.isHidden && !isAlone, width: list.width }
 }
 
 /**
@@ -88,10 +89,10 @@ function useListShape() {
  * count is drawn that was not given. It also stands while the page itself is fetched, so it is in the first script. It is silent where the open request's shape
  * beside it says that the requests are read.
  */
-export function InboxSkeleton({ isSilent = false }: { isSilent?: boolean }) {
+export function InboxSkeleton({ isSilent = false, isNoneOpen }: { isSilent?: boolean; isNoneOpen: boolean }) {
   const { t } = useI18n()
   const text = t.desk.inbox
-  const { isPhone, isFolded } = useListShape()
+  const { isAlone, isFolded } = useListShape(isNoneOpen)
   return (
     <div role={isSilent ? undefined : 'status'} aria-busy="true">
       {isSilent ? null : <span className="sr-only">{text.loading}</span>}
@@ -110,7 +111,7 @@ export function InboxSkeleton({ isSilent = false }: { isSilent?: boolean }) {
               {text.title}
             </h1>
             <NarrowShape />
-            {isPhone ? null : <IconButton icon="dock" label={text.sidebar.hide} disabled />}
+            {isAlone ? null : <IconButton icon="dock" label={text.sidebar.hide} disabled />}
           </header>
           <div className="inbox-top">
             <SearchShape />
@@ -125,18 +126,19 @@ export function InboxSkeleton({ isSilent = false }: { isSilent?: boolean }) {
 }
 
 /**
- * The inbox's whole page before the viewer is known, or while its files come: the list as wide as it was left and the open request beside it, or on a phone the one
- * of them that the address opens.
+ * The inbox's whole page before the viewer is known, or while its files come: the list alone where the address names no request; where it names one, the list as wide as
+ * it was left and the request beside it, or on a phone the request alone.
  */
 export function InboxPageSkeleton({ selected }: { selected: string | undefined }) {
-  const { isPhone, isFolded, width } = useListShape()
-  const hasList = !isPhone || selected === undefined
-  const hasItem = !isPhone || selected !== undefined
+  const isNoneOpen = selected === undefined
+  const { isPhone, isAlone, isFolded, width } = useListShape(isNoneOpen)
+  const hasList = !isPhone || isNoneOpen
+  const hasItem = !isNoneOpen
   return (
-    <div className="desk" data-screen={isPhone ? (hasList ? 'list' : 'detail') : undefined} data-list={isFolded ? 'hidden' : undefined}>
+    <div className="desk" data-screen={isPhone ? (hasList ? 'list' : 'detail') : isNoneOpen ? 'alone' : undefined} data-list={isFolded ? 'hidden' : undefined} data-still={isNoneOpen ? undefined : ''}>
       {hasList ? (
-        <div className="desk-pile" style={isPhone || isFolded ? undefined : { width }}>
-          <InboxSkeleton isSilent={hasItem} />
+        <div className="desk-pile" style={isAlone || isFolded ? undefined : { width }}>
+          <InboxSkeleton isSilent={hasItem} isNoneOpen={isNoneOpen} />
         </div>
       ) : null}
       {hasItem ? <InboxItemSkeleton /> : null}

@@ -3,25 +3,26 @@ import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
 import { choiceAfterPress, draftFromKept, draftOf, isDraft, loadDrafts, readStoredDrafts, saveDrafts, withDraft, withoutDraft, type Drafts } from './drafts'
 import { warmInbox } from '@/test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
 describe('drafts', () => {
   it('survive a reload of the page, so signing in again does not cost what was written', async () => {
     const user = userEvent.setup()
-    const first = renderApp()
+    const first = renderApp({ path: PROPOSAL_OPEN })
     await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Not this quarter.')
     first.unmount()
 
-    renderApp()
+    renderApp({ path: PROPOSAL_OPEN })
     expect(await screen.findByRole('textbox', { name: /^Comment/ })).toHaveValue('Not this quarter.')
     expect(screen.getByRole('checkbox', { name: /Reject/ })).toBeChecked()
   })
 
   it('are forgotten once sent', async () => {
     const user = userEvent.setup()
-    const first = renderApp()
+    const first = renderApp({ path: PROPOSAL_OPEN })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Go.')
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
@@ -29,7 +30,7 @@ describe('drafts', () => {
     await waitFor(() => expect(draftOf(loadDrafts(), 'acme:app:r-20261124-113000-c3d4')).toEqual({ text: '', choice: null }))
     first.unmount()
 
-    renderApp()
+    renderApp({ path: PROPOSAL_OPEN })
     // The proposal is gone from the pile and the next request is open, with nothing written in it.
     expect(await screen.findByRole('textbox', { name: /^Your answer|^Comment/ })).toHaveValue('')
   })
@@ -59,7 +60,7 @@ describe('drafts', () => {
 
   it('are ignored when what is stored is not drafts', async () => {
     window.sessionStorage.setItem('agency.drafts', '{"not":"a list"}')
-    renderApp()
+    renderApp({ path: PROPOSAL_OPEN })
     expect(await screen.findByRole('textbox', { name: /^Comment/ })).toHaveValue('')
   })
 })

@@ -6,6 +6,7 @@ import { watchForRelayListener } from '@/test/pageRelay'
 import { createTestNode } from '@/test/testDevice'
 import { FROM_RELAY, FROM_RELAY_ABOUT } from '@/entities/explanation'
 import { warmInbox } from '@/test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -32,7 +33,7 @@ const tools = () => within(screen.getByRole('group', { name: 'The thread, the co
 
 async function open() {
   const listening = watchForRelayListener()
-  renderApp({ node: createTestNode({ richRequests: true, view }), path: '/desk', enrolled: true })
+  renderApp({ node: createTestNode({ richRequests: true, view }), path: PROPOSAL_OPEN, enrolled: true })
   await screen.findByTitle('Lead’s page')
   await listening()
   const toRelay = vi.spyOn(frameOf().contentWindow as Window, 'postMessage').mockImplementation(() => undefined)
@@ -84,7 +85,7 @@ describe('a place picked in the page', () => {
     const thread = [{ from: 'alice', by: 'alice', text: '[place #cost: Cost per month]\nToo high.', at: '2026-12-10T09:00:00Z' }]
     const withThread: TeamView = { ...view, requests: view.requests.map((request) => (request.title === PROPOSAL ? { ...request, thread } : request)) }
     const listening = watchForRelayListener()
-    renderApp({ node: createTestNode({ richRequests: true, view: withThread }), path: '/desk', enrolled: true })
+    renderApp({ node: createTestNode({ richRequests: true, view: withThread }), path: PROPOSAL_OPEN, enrolled: true })
     await screen.findByTitle('Lead’s page')
     await listening()
     const toRelay = vi.spyOn(frameOf().contentWindow as Window, 'postMessage').mockImplementation(() => undefined)
@@ -111,7 +112,7 @@ describe('the pins of the comments', () => {
 
   async function openWithPins() {
     const listening = watchForRelayListener()
-    renderApp({ node: createTestNode({ richRequests: true, view: withThread }), path: '/desk', enrolled: true })
+    renderApp({ node: createTestNode({ richRequests: true, view: withThread }), path: PROPOSAL_OPEN, enrolled: true })
     await screen.findByTitle('Lead’s page')
     await listening()
     const toRelay = vi.spyOn(frameOf().contentWindow as Window, 'postMessage').mockImplementation(() => undefined)

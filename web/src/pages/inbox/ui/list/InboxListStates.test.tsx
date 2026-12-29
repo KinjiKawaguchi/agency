@@ -581,7 +581,7 @@ describe('the list in place of the requests before any is read', () => {
     <QueryClientProvider client={createQueryClient([0, 0])}>
       <ApiProvider client={clientOf([])}>
         <I18nProvider initial="en">
-          <InboxUnread error={error} onRetry={() => undefined} />
+          <InboxUnread isNoneOpen={false} error={error} onRetry={() => undefined} />
         </I18nProvider>
       </ApiProvider>
     </QueryClientProvider>

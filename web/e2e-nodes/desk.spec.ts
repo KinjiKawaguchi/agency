@@ -43,6 +43,7 @@ test('a request of the runtime is answered from the browser through the node, an
   await expectThisDeviceAdded(page)
 
   await page.goto(`${node.url}/desk`)
+  await page.getByRole('main').getByRole('option', { name: /Which database should the app use\?/ }).click()
   await expect(page.getByRole('heading', { level: 2, name: 'Which database should the app use?' })).toBeVisible()
   const paper = page.getByRole('article')
   await paper.locator('label.inbox-option').filter({ hasText: 'Postgres' }).click()
