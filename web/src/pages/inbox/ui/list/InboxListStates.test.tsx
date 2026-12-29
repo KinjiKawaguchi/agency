@@ -426,14 +426,19 @@ describe('the row of the viewer’s own request that others wait for', () => {
 
 describe('the row of a request that waits for another member', () => {
   it('says whose reply it waits for, and not how many participants wait', async () => {
-    const items = itemsOf()
-    const pending = items.find((item) => item.request.title === PENDING) as DeskItem
-    await show({ items: [pending] })
+    const pending = itemsOf().find((item) => item.request.title === PENDING) as DeskItem
+    await show({ items: [{ ...pending, request: { ...pending.request, to: 'Frontend' } }] })
     const row = screen.getByRole('option')
     expect(row).toHaveTextContent(/Waiting for Frontend/)
     expect(row).toHaveClass('is-quiet')
     expect(row.querySelector('.inbox-waiting.is-mine')).toBeNull()
     expect(row).not.toHaveTextContent(/waiting$|participants? waits?/)
+  })
+
+  it('says another member where the node names nobody', async () => {
+    const pending = itemsOf().find((item) => item.request.title === PENDING) as DeskItem
+    await show({ items: [pending] })
+    expect(screen.getByRole('option')).toHaveTextContent('Waiting for another member’s reply')
   })
 })
 
