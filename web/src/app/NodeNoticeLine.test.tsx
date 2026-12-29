@@ -9,6 +9,9 @@ import { warmInbox } from '../test/warmPages'
 
 beforeAll(() => warmInbox())
 
+/** A page that says nothing of the teams by itself, so that the line at the top is what says it. */
+const ELSEWHERE = '/devices'
+
 const source = (file: string): string => readFileSync(join(process.cwd(), 'src', file), 'utf8')
 const strip = (): HTMLElement => {
   const found = document.querySelector<HTMLElement>('.node-notice')
@@ -40,8 +43,8 @@ describe('the strip at the top of the pane', () => {
   })
 
   it('says a copy, with the time, when the refresh of a team shown as a replica failed', async () => {
-    renderApp({ siteError: 'The team’s node did not answer.' })
-    await waitFor(() => expect(strip()).toHaveTextContent(/^A copy from /))
+    renderApp({ path: ELSEWHERE, siteError: 'The team’s node did not answer.' })
+    await waitFor(() => expect(strip()).toHaveTextContent(/^As read at /))
     expect(strip().querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
     expect(strip().querySelector('use')).toHaveAttribute('href', '#i-copy')
   })
@@ -59,22 +62,22 @@ describe('the strip at the top of the pane', () => {
       { hostname: () => 'agency.example.test', isOnline: () => true },
       { confirmAfterMs: 0 },
     )
-    renderApp({ client, node })
+    renderApp({ path: ELSEWHERE, client, node })
     await waitFor(() => expect(strip()).toHaveTextContent('Not read yet'))
     expect(strip().querySelector('use')).toHaveAttribute('href', '#i-clock')
   })
 
   it('says it in Japanese', async () => {
-    renderApp({ locale: 'ja', siteError: 'The team’s node did not answer.' })
-    await waitFor(() => expect(strip()).toHaveTextContent(/に読んだ写し$/))
+    renderApp({ path: ELSEWHERE, locale: 'ja', siteError: 'The team’s node did not answer.' })
+    await waitFor(() => expect(strip()).toHaveTextContent(/に読んだ内容$/))
   })
 
   it('keeps its element and class whether it says something or not', async () => {
-    renderApp({ siteError: 'The team’s node did not answer.' })
+    renderApp({ path: ELSEWHERE, siteError: 'The team’s node did not answer.' })
     await waitFor(() => expect(document.querySelector('.node-notice')).not.toBeNull())
     const before = strip()
     const classBefore = before.className
-    await waitFor(() => expect(strip()).toHaveTextContent(/^A copy from /))
+    await waitFor(() => expect(strip()).toHaveTextContent(/^As read at /))
     expect(strip()).toBe(before)
     expect(strip().className).toBe(classBefore)
   })
@@ -88,7 +91,7 @@ describe('the strip at the top of the pane', () => {
   it('says the node cannot be reached once the tries have failed, and keeps saying it until a read works', async () => {
     const { client, state } = clientOfNode()
     state.isDown = true
-    renderApp({ client })
+    renderApp({ path: ELSEWHERE, client })
     await waitFor(() => expect(strip()).toHaveTextContent('The node cannot be reached'))
     expect(strip().querySelector('use')).toHaveAttribute('href', '#i-plug')
     await refreshQueries()
@@ -107,7 +110,7 @@ describe('the strip at the top of the pane', () => {
       page,
       { confirmAfterMs: 0 },
     )
-    renderApp({ client })
+    renderApp({ path: ELSEWHERE, client })
     await waitFor(() => expect(strip()).toHaveTextContent('The node cannot be reached'))
     isHeld = true
     void currentQueryClient().refetchQueries({ type: 'active' })
@@ -130,6 +133,36 @@ describe('the strip at the top of the pane', () => {
     renderApp({ client, node })
     await screen.findByRole('button', { name: 'Reload' })
     expect(strip()).toBeEmptyDOMElement()
+  })
+})
+
+describe('the strip on a page that says the same by itself', () => {
+  it('is quiet about a copy while the list’s own line says which teams could not be read', async () => {
+    renderApp({ siteError: 'The team’s node did not answer.' })
+    expect(await screen.findByText(/^The requests of .+ could not be read$/)).toBeInTheDocument()
+    await waitFor(() => expect(strip()).toBeEmptyDOMElement())
+  })
+
+  it('is quiet while the list says, with its button, that the node cannot be reached, so that it is said once', async () => {
+    const { client, state } = clientOfNode()
+    state.isDown = true
+    renderApp({ client, retryDelays: [5, 5, 5, 5, 5] })
+    expect(await screen.findByRole('alert')).toHaveTextContent('The node cannot be reached')
+    await waitFor(() => expect(strip()).toBeEmptyDOMElement())
+    expect(screen.getAllByText(/The node cannot be reached/)).toHaveLength(1)
+  })
+
+  it('says it once, in the list, when the node goes away after a first read and the requests stay', async () => {
+    const { client, state } = clientOfNode()
+    renderApp({ client, retryDelays: [5, 5, 5, 5, 5] })
+    await waitFor(() => expect(currentQueryClient().getQueryData([...TEAM_KEY, 'acme', 'site'])).toMatchObject({ status: 'ready' }))
+    const rows = (await screen.findAllByRole('option')).length
+    state.isDown = true
+    await refreshQueries()
+    expect(await screen.findByRole('alert')).toHaveTextContent('The node cannot be reached')
+    await waitFor(() => expect(strip()).toBeEmptyDOMElement())
+    expect(screen.getAllByText(/The node cannot be reached/)).toHaveLength(1)
+    expect(screen.getAllByRole('option')).toHaveLength(rows)
   })
 })
 

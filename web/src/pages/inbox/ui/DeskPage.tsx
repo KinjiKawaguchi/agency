@@ -13,7 +13,7 @@ import { behaviorOf } from '@/outbox/kinds'
 import { useOutbox } from '@/outbox/OutboxProvider'
 import { useI18n } from '@/i18n'
 import { RecoveryNotice } from '@/recovery/RecoveryNotice'
-import { ReplicaNotice } from '@/shared/ReplicaNotice'
+import { hasReplicaNotice } from '@/shared/replicaNotice'
 import { useToast } from '@/shared/Toasts'
 import { choiceAfterPress, draftFromKept, givenBack, draftOf, withDraft, withoutDraft, type Draft, DraftStorageProvider, useStoredDrafts } from '@/entities/draft'
 import { canDecide, openItems, resolveSelection, stepKey, stepSelection, type DeskItem } from '@/entities/request'
@@ -242,18 +242,16 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   // Before the viewer is known the page keeps the frame it stood in while its files came, so that nothing moves; a failure to read them is said in its place.
   const unread = error ?? failing
   if (me === undefined) return unread === null ? <InboxPageSkeleton selected={requested} /> : <InboxUnread error={unread} onRetry={retry} />
+  const copies = teams.flatMap(({ view, source }) => (hasReplicaNotice(source) ? [{ org: view.org, team: view.team, label: view.label, source }] : []))
   const pile = (
     <div className="desk-pile">
-      {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? (decidedId === undefined ? selectedKey : requested))} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} onRetry={retry} fold={isPhone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
+      {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? (decidedId === undefined ? selectedKey : requested))} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} copies={copies} isSeen={!isPhone || requested === undefined} onRetry={retry} fold={isPhone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
     </div>
   )
 
   return (
     <DraftStorageProvider value={draftStorage}>
       <RecoveryNotice me={me} />
-      {teams.map((team) => (
-        <ReplicaNotice key={`${team.view.org}/${team.view.team}`} source={team.source} />
-      ))}
       <div className="desk" data-screen={isPhone ? (requested === undefined ? 'list' : 'detail') : undefined} data-list={isListHidden ? 'hidden' : undefined}>
         <Sidebar sidebar={list} id="desk-list" folded={pile} hasOwnHide>
           {pile}

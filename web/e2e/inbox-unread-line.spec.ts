@@ -1,0 +1,90 @@
+import { expect, test, type Page } from '@playwright/test'
+import { resetNode } from './helpers'
+
+// The line about the teams that could not be read comes at a later read and goes at a later one. What a person is reading stays where it is: the open request, and the rows of a list
+// that has been scrolled past where the line stands.
+
+// The service worker would answer the reads itself, past what changes them here.
+test.use({ serviceWorkers: 'block', colorScheme: 'light' })
+
+const VIEWPORTS = [
+  { width: 1280, height: 420 },
+  { width: 390, height: 500 },
+]
+/** A little over the time between two reads of a team. */
+const NEXT_READ = 31_000
+
+/** The replica team of the mock, answered from then on as a copy that could not be refreshed, or as it is. */
+async function changeSite(page: Page) {
+  const state = { isFailing: false }
+  await page.route('**/api/orgs/acme/teams/site/view', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.json()) as { source: Record<string, unknown> }
+    const source = state.isFailing ? { ...body.source, error: 'connection refused', errorCode: 'couldNotReach' } : body.source
+    await route.fulfill({ response, json: { ...body, source } })
+  })
+  return state
+}
+
+/** Scrolls what the element scrolls in, so that the element stands at the top of the window and what was above it is out of sight. */
+const scrollToRow = (page: Page) =>
+  page.locator('.inbox').getByRole('option').last().evaluate((row) => row.scrollIntoView({ block: 'start' }))
+
+for (const viewport of VIEWPORTS) {
+  test(`moves no row of a scrolled list when the line comes and goes, at ${viewport.width}px`, async ({ page, request }) => {
+    await resetNode(request)
+    await page.setViewportSize(viewport)
+    const site = await changeSite(page)
+    await page.clock.install()
+    await page.goto('/desk')
+    const row = page.locator('.inbox').getByRole('option').last()
+    await expect(row).toBeVisible()
+    await expect(page.locator('.device-notice')).toBeVisible()
+    await scrollToRow(page)
+    // What stands right over the line is out of sight, so the list is past where the line comes.
+    await expect(page.locator('.inbox-top')).not.toBeInViewport()
+    const before = (await row.boundingBox())!.y
+    // The browser holds the rows where they are by moving what is scrolled, in whole pixels: less than one is no movement.
+    const moved = async () => Math.abs((await row.boundingBox())!.y - before)
+    const line = page.locator('.teams-unread')
+
+    site.isFailing = true
+    await page.clock.fastForward(NEXT_READ)
+    await expect(line).toHaveCount(1)
+    await expect(line).not.toBeInViewport()
+    expect(await moved()).toBeLessThan(1)
+
+    site.isFailing = false
+    await page.clock.fastForward(NEXT_READ)
+    await expect(line).toHaveCount(0)
+    expect(await moved()).toBeLessThan(1)
+  })
+
+  test(`does not move the open request when the line comes and goes, at ${viewport.width}px`, async ({ page, request }) => {
+    await resetNode(request)
+    await page.setViewportSize(viewport)
+    const site = await changeSite(page)
+    await page.clock.install()
+    await page.goto('/desk')
+    await page.locator('.inbox').getByRole('option').first().click()
+    const open = page.getByRole('article')
+    await expect(open).toBeVisible()
+    await expect(page.locator('.device-notice')).toBeVisible()
+    // Read some way into the request: on a phone the whole page scrolls, and the line at the top of the page comes above what is out of sight.
+    await page.mouse.move(viewport.width - 40, viewport.height - 80)
+    await page.mouse.wheel(0, 160)
+    await page.clock.runFor(1000)
+    const before = await open.boundingBox()
+
+    site.isFailing = true
+    await page.clock.fastForward(NEXT_READ)
+    await expect(page.locator('.teams-unread, .node-notice:not(:empty)')).not.toHaveCount(0)
+    expect(await open.boundingBox()).toEqual(before)
+
+    site.isFailing = false
+    await page.clock.fastForward(NEXT_READ)
+    await expect(page.locator('.teams-unread')).toHaveCount(0)
+    await expect(page.locator('.node-notice:not(:empty)')).toHaveCount(0)
+    expect(await open.boundingBox()).toEqual(before)
+  })
+}

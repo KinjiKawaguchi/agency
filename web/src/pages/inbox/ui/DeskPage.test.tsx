@@ -362,12 +362,13 @@ describe('decision desk', () => {
 
   it('warns when a team’s data is a copy that could not be refreshed', async () => {
     renderApp({ siteError: 'connection refused' })
-    expect(await screen.findByText(/Showing a copy of this team from .*Its node could not be reached: connection refused/)).toBeInTheDocument()
+    expect(await screen.findByText(/^The requests of .+ could not be read$/)).toBeInTheDocument()
+    expect(screen.getByText('Its node could not be reached: connection refused')).toBeInTheDocument()
   })
 
   it('says a copy that could not be refreshed in the web’s words when the node gave a code, and not the node’s', async () => {
     renderApp({ siteError: 'connection refused', siteErrorCode: 'refused' })
-    expect(await screen.findByText(/Showing a copy of this team from .*The team’s node answered with an error\.$/)).toBeInTheDocument()
+    expect(await screen.findByText('The team’s node answered with an error.')).toBeInTheDocument()
     expect(screen.queryByText(/connection refused/)).not.toBeInTheDocument()
   })
 
@@ -381,7 +382,7 @@ describe('decision desk', () => {
       return new Response(JSON.stringify(notServed), { status: 200, headers: { 'content-type': 'application/json' } })
     })
     renderApp({ node, client })
-    expect(await screen.findByText(/Showing a copy of this team from .*The team’s node does not offer what was asked\.$/)).toBeInTheDocument()
+    expect(await screen.findByText('The team’s node does not offer what was asked.')).toBeInTheDocument()
     await inbox()
     expect(screen.queryByRole('checkbox', { name: /Approve/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Decide/ })).not.toBeInTheDocument()
@@ -391,7 +392,7 @@ describe('decision desk', () => {
   it('says nothing about a copy that was refreshed fine', async () => {
     renderApp()
     await screen.findByRole('article')
-    expect(screen.queryByText(/Showing a copy/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/could not be read/)).not.toBeInTheDocument()
   })
 
   it('takes a queued decision as the node having it', async () => {
