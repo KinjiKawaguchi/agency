@@ -23,7 +23,7 @@ use common::plugin_vectors::{
     plugin_translations, plugin_uncounted, plugin_uncounted_causes, plugin_unread, plugin_vectors,
 };
 use common::read_vectors::*;
-use common::root_approval_vectors::root_approval_vectors;
+use common::root_approval_vectors::{draft_code_vector, root_approval_vectors};
 use common::unit_key_vectors::unit_keys_vectors;
 use common::weak_key_vectors::weak_keys_vectors;
 use common::working_settings_vectors::{
@@ -190,6 +190,7 @@ fn vectors_match_testdata() {
                 org_with_refused_team_participants(&key, &in_units_signed),
             ),
             ("rootApproval", root_approval_vectors(&key)),
+            ("draftCode", draft_code_vector(&key)),
             (
                 "agentUnitWholeSubtree",
                 agent_unit_whole_subtree_vectors(&key, &org),

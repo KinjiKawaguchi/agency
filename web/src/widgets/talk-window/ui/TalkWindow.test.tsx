@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
+import { openComments, openDecide } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { FIRST, parseState, serializeState, type WindowState } from '../model/windowState'
@@ -178,13 +179,13 @@ describe('what the window keeps', () => {
     keep(OPEN_LEAD)
     const first = renderApp({ path: PROPOSAL_OPEN, node: nodeWith(), enrolled: true })
     const field = await within(await frame()).findByRole('textbox', { name: 'Message to Lead' })
-    await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Reject/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Not this quarter.')
     await user.type(field, 'one more thing')
-    await user.type(screen.getByRole('textbox', { name: /^Comment/ }), ' Later.')
+    await user.type((await openDecide()).getByRole('textbox', { name: /^Comment/ }), ' Later.')
     first.unmount()
     renderApp({ path: PROPOSAL_OPEN, node: nodeWith(), enrolled: true })
-    expect(await screen.findByRole('textbox', { name: /^Comment/ })).toHaveValue('Not this quarter. Later.')
+    expect((await openDecide()).getByRole('textbox', { name: /^Comment/ })).toHaveValue('Not this quarter. Later.')
     expect(await within(await frame()).findByRole('textbox', { name: 'Message to Lead' })).toHaveValue('one more thing')
   })
 
@@ -385,7 +386,7 @@ describe('the states of the window', () => {
 })
 
 describe('"Talk to" on another page', () => {
-  const agentOf = { org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'App lead', orgAgent: 'app-lead', isAwaitingReply: false }
+  const agentOf = { org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'App lead', orgAgent: 'app-lead', isAwaitingReply: false, takesCustody: ['hardware', 'browser', 'file'] }
   const orgNode = () => nodeWith({ chart: 'sample', conversationAnswers: { list: { agents: [agentOf], unavailable: [] } } })
 
   it('opens the conversation in the window and leaves the page where it is', async () => {
@@ -581,64 +582,34 @@ describe('making the window bigger or smaller', () => {
   })
 })
 
-describe('the bar of the inbox’s sign buttons', () => {
-  const watchers: Array<{ callback: IntersectionObserverCallback; target: Element | undefined }> = []
-
-  function stubIntersectionObserver(): void {
-    watchers.length = 0
-    class Stub {
-      private readonly watcher: (typeof watchers)[number]
-      constructor(callback: IntersectionObserverCallback) {
-        this.watcher = { callback, target: undefined }
-        watchers.push(this.watcher)
-      }
-      observe(target: Element): void {
-        this.watcher.target = target
-      }
-      disconnect(): void {}
-      unobserve(): void {}
-      takeRecords(): IntersectionObserverEntry[] {
-        return []
-      }
-    }
-    Object.defineProperty(window, 'IntersectionObserver', { value: Stub, configurable: true })
-  }
-
-  const setBoxInView = (isInView: boolean): void => {
-    for (const { callback, target } of watchers) if (target?.classList.contains('inbox-act')) act(() => callback([{ isIntersecting: isInView, intersectionRatio: isInView ? 1 : 0, target } as IntersectionObserverEntry], {} as IntersectionObserver))
-  }
-
-  /** A bar is as high as the layout makes it, which a test has no layout for: it is 56 px. */
-  const barIs56 = (): void => {
+describe('the inbox’s box to comment', () => {
+  /** The box is as high as the layout makes it, which a test has no layout for: it is 56 px. */
+  const boxIs56 = (): void => {
     const real = HTMLElement.prototype.getBoundingClientRect
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains('inbox-bar') ? ({ height: 56, width: 400, top: 0, left: 0, right: 400, bottom: 56, x: 0, y: 0, toJSON: () => ({}) } as DOMRect) : real.call(this)
+      return this.classList.contains('page-drawer-foot') ? ({ height: 56, width: 400, top: 0, left: 0, right: 400, bottom: 56, x: 0, y: 0, toJSON: () => ({}) } as DOMRect) : real.call(this)
     })
   }
 
-  it('is kept above while it is drawn, and the window goes back to where it was moved to when the bar goes', async () => {
-    stubIntersectionObserver()
-    barIs56()
+  it('is kept above while it is drawn, and the window goes back to where it was moved to when the comments close', async () => {
+    boxIs56()
     keep(OPEN_LEAD)
     renderApp({ path: PROPOSAL_OPEN, node: nodeWith(), enrolled: true })
     await screen.findByRole('heading', { level: 2, name: 'Add a second frontend agent' })
     const window = await frame()
     expect(window.style.bottom).toBe('16px')
-    setBoxInView(false)
-    await screen.findByRole('group', { name: 'Decide or comment' })
+    await openComments()
     await waitFor(() => expect(window.style.bottom).toBe('68px'))
-    setBoxInView(true)
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Comments' })).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(window.style.bottom).toBe('16px'))
   })
 
-  it('cannot be moved onto the bar, and the window is no taller than the room above it', async () => {
-    stubIntersectionObserver()
-    barIs56()
+  it('cannot be moved onto the box, and the window is no taller than the room above it', async () => {
+    boxIs56()
     keep(OPEN_LEAD)
     renderApp({ path: PROPOSAL_OPEN, node: nodeWith(), enrolled: true })
     await screen.findByRole('heading', { level: 2, name: 'Add a second frontend agent' })
-    setBoxInView(false)
-    await screen.findByRole('group', { name: 'Decide or comment' })
+    await openComments()
     const grip = (await frame()).querySelector('.tw-head') as HTMLElement
     fireEvent.pointerDown(grip, { button: 0, clientX: 600, clientY: 400, pointerId: 1 })
     fireEvent.pointerMove(grip, { clientX: 600, clientY: 9000, pointerId: 1 })
@@ -648,15 +619,13 @@ describe('the bar of the inbox’s sign buttons', () => {
   })
 
   it('is kept above by the tab too', async () => {
-    stubIntersectionObserver()
-    barIs56()
+    boxIs56()
     keep({ ...OPEN_LEAD, presence: 'closed' })
     renderApp({ path: PROPOSAL_OPEN, node: nodeWith(), enrolled: true })
     await screen.findByRole('heading', { level: 2, name: 'Add a second frontend agent' })
     const pill = await tab()
     expect(pill.style.bottom).toBe('calc(var(--tabbar-h) + 16px)')
-    setBoxInView(false)
-    await screen.findByRole('group', { name: 'Decide or comment' })
+    await openComments()
     await waitFor(() => expect(pill.style.bottom).toBe('calc(var(--tabbar-h) + 68px)'))
   })
 })

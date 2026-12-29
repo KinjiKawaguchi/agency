@@ -1,0 +1,105 @@
+/* The open request: its head over what the author wrote, which has the room, and the comments beside it. Each scrolls by itself; the request does not. */
+.desk > .inbox-item.is-request {
+  display: flex;
+  flex-direction: row;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
+.request-mid {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.request-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.request-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  box-sizing: border-box;
+  max-width: 880px;
+  margin-inline: auto;
+  /* Under the last line there is room for the button of the chat, which floats at the foot of the page. */
+  padding: var(--space-24) var(--space-24) calc(var(--height-large) + var(--space-32));
+  font-size: var(--text-read);
+  line-height: var(--leading-read);
+}
+
+/* The whole title where the head cuts it: the first line over the text, which follows it closely. */
+.request-whole-title {
+  box-sizing: border-box;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 20px var(--space-24) 0;
+  font-size: var(--text-read);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-read);
+  overflow-wrap: anywhere;
+}
+
+.request-whole-title + .request-body {
+  padding-block-start: var(--space-12);
+}
+
+/* A closed document keeps its summary above the chat button. Its text stays in the DOM for quoted comments to open. */
+.request-body .doc-body:not([open]) > :not(summary) {
+  display: none;
+}
+
+/* Over a page, which scrolls in a frame of its own, a title of many lines scrolls by itself. */
+.page-pane > .request-whole-title {
+  flex: none;
+  max-width: none;
+  max-height: 40%;
+  margin: 0;
+  padding-block: var(--space-12);
+  overflow-y: auto;
+}
+
+.page-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.page-pane > .page-drawing {
+  margin: var(--space-16) var(--space-16);
+}
+
+/* A phone: the request is a screen of its own above the bar of the entries. */
+@media (max-width: 719px) {
+  .desk > .inbox-item.is-request {
+    flex-direction: column;
+    height: calc(100dvh - var(--tabbar-h));
+  }
+
+  .request-body {
+    padding-block-start: 20px;
+    padding-inline: var(--space-16);
+  }
+
+  .request-whole-title {
+    padding-inline: var(--space-16);
+  }
+
+  .request-whole-title + .request-body {
+    padding-block-start: var(--space-12);
+  }
+
+  /* A page scrolls in a frame of its own, so the room for the button of the chat is under the frame. */
+  .page-pane {
+    padding-bottom: calc(var(--height-large) + var(--space-16));
+  }
+}

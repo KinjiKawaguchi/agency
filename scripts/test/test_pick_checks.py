@@ -424,6 +424,17 @@ class RulesTest(unittest.TestCase):
             with self.subTest(path):
                 self.assertNotIn('desktop-mutants', selected(path))
 
+    def test_the_device_removal_words_check_the_android_settings_in_both_languages(self):
+        for locale in ('en', 'ja'):
+            with self.subTest(locale=locale):
+                self.assertIn('android', selected(f'web/src/i18n/{locale}/deviceRemoval.ts'))
+
+    def test_the_inbox_exports_the_request_words_to_the_same_clients(self):
+        for locale in ('en', 'ja'):
+            with self.subTest(locale=locale):
+                self.assertEqual(selected(f'web/src/i18n/{locale}/requestText.ts'),
+                                 selected(f'web/src/i18n/{locale}/inbox.ts'))
+
     def test_the_web_words_the_desktop_generates_from_run_only_its_word_check(self):
         for path in PICK.DESKTOP_WORDS + ('web/src/i18n/format.ts',):
             with self.subTest(path):

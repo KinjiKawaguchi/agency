@@ -8,7 +8,7 @@ export const sidebars = {
   names: {
     inbox: 'the list',
     units: 'the tree of units',
-    drawer: 'the thread and the comments',
+    drawer: 'the comments',
     talk: 'Talk',
   },
 } as const

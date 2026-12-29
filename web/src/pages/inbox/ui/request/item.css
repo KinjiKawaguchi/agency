@@ -1,23 +1,7 @@
-/* What is open beside the list (a request, a change to sign, a decision made): its head, the box to decide, and the posts newest first. */
-.inbox-item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-16);
-  min-width: 0;
-  padding: var(--space-24) var(--space-24) var(--space-24);
-}
-
 .inbox-item-head h2 {
   margin: var(--space-4) 0 var(--space-4);
   font-size: var(--text-heading);
   line-height: var(--leading-heading);
-}
-
-.inbox-item-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-8);
-  align-items: center;
 }
 
 .inbox-kind {
@@ -49,20 +33,6 @@
   margin: 0;
   color: var(--ink-3);
   font-size: var(--text-support);
-}
-
-/* What the mark of an agent key means, under the tags: as far from them as the title is. */
-.inbox-item-tags + .inbox-item-meta {
-  margin-top: var(--space-4);
-}
-
-/* The box to decide is a hairline above and space, no frame. */
-.inbox-box {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  padding: var(--space-12) 0 0;
-  border-top: 1px solid var(--border);
 }
 
 .inbox-options {
@@ -150,35 +120,57 @@
   font-size: var(--text-support);
 }
 
-/* A name, the mark of what cannot be left out, and what there is to know of it. */
-.inbox-label-row {
-  display: flex;
-  gap: var(--space-4);
-  align-items: center;
-}
-
-/* The edge and the ground of the common field of several lines, which has neither. It is as tall as its rows say, and whoever writes can drag it taller. */
+/* The edge of the common field of several lines, which has none. It is as tall as what is written, up to a part of the window; where a browser cannot do that, whoever writes can drag it taller. */
 .inbox-note[data-slot='textarea'] {
   box-sizing: border-box;
-  field-sizing: fixed;
   flex: 1;
-  min-height: calc(3lh + 2 * var(--space-8));
-  padding: var(--space-8) var(--space-12);
+  min-height: 42px;
+  max-height: 40dvh;
+  padding: 9px var(--space-12);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-panel);
-  background: var(--raised);
-  resize: vertical;
+  background: none;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+@supports not (field-sizing: content) {
+  .inbox-note[data-slot='textarea'] {
+    min-height: calc(2lh + 2 * var(--space-8));
+    resize: vertical;
+  }
 }
 
 .inbox-note[data-slot='textarea'][aria-invalid='true'] {
   border-color: var(--destructive-text);
 }
 
-/* The words and talk's microphone beside them, at the foot of the field as in talk's composer. */
+/* The words, and talk's microphone in the same box, at its foot. */
 .inbox-note-row {
+  position: relative;
   display: flex;
-  gap: var(--space-4);
-  align-items: flex-end;
+}
+
+/* In the middle of the field's one line, and with its last line where there are more. */
+.inbox-note-row > .icon-button {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+}
+
+@media (max-width: 719px) {
+  .inbox-note-row > .icon-button {
+    right: 1px;
+    bottom: 1px;
+  }
+}
+
+.inbox-note[data-slot='textarea']::placeholder {
+  color: var(--ink-2);
+}
+
+.inbox-note-row:has(> .icon-button) > .inbox-note {
+  padding-right: var(--space-48);
 }
 
 .inbox-actions {
@@ -260,6 +252,11 @@
   white-space: pre-line;
 }
 
+.inbox-paragraphs {
+  display: grid;
+  gap: 1em;
+}
+
 .inbox-fold {
   display: flex;
   justify-content: center;
@@ -288,12 +285,6 @@
   white-space: nowrap;
 }
 
-@media (max-width: 719px) {
-  .inbox-item {
-    padding: var(--space-16) var(--space-16) var(--space-24);
-  }
-}
-
 .inbox-summary-box {
   display: flex;
   flex-direction: column;
@@ -310,19 +301,26 @@
 .inbox-skip {
   display: flex;
   gap: var(--space-8);
-  align-items: flex-start;
-  min-height: var(--height-large);
+  align-items: center;
+  margin-top: calc(-1 * var(--space-12));
   color: var(--ink-2);
-  font-size: var(--text-body);
+  font-size: var(--text-support);
   cursor: pointer;
 }
 
 .inbox-skip input {
   flex: none;
-  width: 20px;
-  height: 20px;
-  margin-top: var(--space-2);
+  width: 16px;
+  height: 16px;
   accent-color: var(--accent);
+}
+
+@media (max-width: 719px) {
+  /* As tall as a finger needs, over the space around it: the line stands where it does in a wide window. */
+  .inbox-skip {
+    min-height: var(--height-large);
+    margin-block: -23px -11px;
+  }
 }
 
 /* The note that the explanation was replaced: a thin rule at its side in the colors of the text, one button, and nothing of an alert. */
@@ -339,14 +337,21 @@
   font-size: var(--text-body);
 }
 
-/* The place of the page a post is about, above its words. */
+/* The words of the page a post is about, quoted; pressed, they lead to the place. */
 .inbox-post-place {
-  display: inline-block;
-  margin-bottom: var(--space-4);
-  padding: 0 var(--space-8);
-  border-radius: var(--radius-control);
-  background: var(--raised);
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--ink-2);
+  font: inherit;
   font-size: var(--text-support);
-  font-weight: var(--weight-strong);
+  text-align: left;
+}
+
+button.inbox-post-place {
+  color: var(--flow);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

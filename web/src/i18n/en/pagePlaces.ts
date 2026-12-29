@@ -1,15 +1,14 @@
-// An open request with a page (docs/glossary.md, "Place", "Page's recommendation"): the page takes the main area, and its header holds the thread, the comments on the page's places and the box to
-// decide. What the page recommends is told as the page's, apart from the app's own controls, and decides nothing. Loaded with the page's layout, which only a request with a page loads.
+// The comments of an open request, and what they say of the places of its page (docs/glossary.md, "Place", "Page's recommendation"). What the page recommends is told as the page's, apart from the app's own controls, and decides nothing. Loaded with the comments and the box to decide.
 export const pagePlaces = {
-  tools: 'The thread, the comments on the page and the decision',
-  /** The header's two buttons: the drawer of the thread and the comments, and the menu to decide. Their words are their names, for the icon says nothing alone. */
-  openDrawer: (messages: number, comments: number) => `Thread (${messages}) and comments on the page (${comments})`,
-  drawer: 'The thread and the comments on the page',
+  drawer: 'Comments',
+  noComments: 'No comments yet',
   pin: (number: number, heading: string) => `Comment ${number}: ${heading}`,
   commentLabel: 'Comment',
+  /** Under the name of the field: who a comment reaches. The same sentence is in the name of the apps' field (`box.commentLabel`), where one field is for both. */
+  commentReaches: (from: string) => `Sent without a decision, it reaches ${from} and waits for a reply.`,
   commentAbout: (heading: string) => `About “${heading}”`,
   dropPlace: 'Not about a place',
-  thread: (count: number) => (count === 0 ? 'Thread' : `Thread (${count})`),
+  /** This and `none` are drawn by the Android app, which lists the comments on the page apart (android/tools/inbox-words.mjs). */
   comments: (count: number) => (count === 0 ? 'Comments on the page' : `Comments on the page (${count})`),
   close: 'Close',
   placeLabel: 'About a place of the page',

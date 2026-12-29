@@ -4,11 +4,12 @@ import Foundation
 /// The same drawings are the web's and Android's; here they are drawn from the same data, never from SF Symbols.
 public enum IconName: String, CaseIterable, Sendable {
     case search, filter, sort, add, close, back, open, more, send, mic, chat, inbox, org, settings
+    case orgChart = "org-chart"
     case edit, remove, refresh, copy, link, bell, check, lock, person, agent, clock, plug
     case key
     case keyRevoked = "key-revoked"
     case dock, float, minimize, up
-    case display, devices, home, people, history, shield, info, leave, code, latency
+    case display, devices, home, people, history, shield, info, leave, code, latency, quota, browser
     case personAdd = "person-add"
     case personCheck = "person-check"
     case joined, mail
@@ -19,7 +20,7 @@ public enum IconName: String, CaseIterable, Sendable {
     case handled, newest
     case head
     case activity, tasks, target, budget, results, timeline
-    case whole, unwhole
+    case whole, unwhole, point
     case seal, comment, resend, discard
 
     /// The id of the symbol in the sheet.

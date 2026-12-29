@@ -1,26 +1,22 @@
-import type { ChangeKind, ChangeSubject } from '@/api/clientApi'
+import { useMemo } from 'react'
+import type { HistoryEntry } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
-import { Icon } from '@/icons/Icon'
-import type { IconName } from '@/icons/names'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
+import { KindIcon } from '../kind/KindIcon'
 import type { KindFilter, OwnWords } from './historyLines'
+import { namesIn, sayingOf } from './sayings'
 import '@/i18n/areas/history'
 
-const ICONS = { added: 'add', changed: 'edit', removed: 'remove' } as const satisfies Record<ChangeKind, IconName>
 const FILTERS: readonly KindFilter[] = ['all', 'added', 'changed', 'removed']
 
-/** The words the page itself says of an entry. A subject this app does not know has none: the node's sentence then says it alone. */
-export function useOwnWords(): OwnWords {
-  const { subjects, usedRecovery } = useI18n().t.history
-  return { subjectOf: (about) => (Object.hasOwn(subjects, about) ? subjects[about as ChangeSubject] : undefined), recovery: usedRecovery }
+/** The words the page itself says of the entries of a history. */
+export function useOwnWords(entries: readonly HistoryEntry[]): OwnWords {
+  const words = useI18n().t.history
+  return useMemo(() => {
+    const names = namesIn(entries)
+    return { sayingOf: (fields) => sayingOf(fields, names, words), recovery: words.usedRecovery }
+  }, [entries, words])
 }
-
-/** What was done, by a shape and a colour. `label` says it where no word stands beside it. */
-export const KindIcon = ({ kind, label }: { kind: ChangeKind; label?: string }) => (
-  <span className="hs-kind" data-kind={kind} {...(label === undefined ? {} : { role: 'img', 'aria-label': label })}>
-    <Icon name={ICONS[kind]} />
-  </span>
-)
 
 export function KindFilters({ kind, onKind }: { kind: KindFilter; onKind: (kind: KindFilter) => void }) {
   const text = useI18n().t.history

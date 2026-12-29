@@ -88,8 +88,7 @@ export function ReadingsSection({ readings, kpis, teamLabels, none, isTold }: Se
   const { t } = useI18n()
   const text = t.outcomes.readings
   return (
-    <Part className="unit-goal-readings" title={text.title} icon="check">
-      <p className="muted unit-goal-scope">{text.lead}</p>
+    <Part className="unit-goal-readings" title={text.title} icon="check" about={text.lead}>
       {readings === undefined ? (
         <Loading quiet>
           <Skeleton kind="box" />

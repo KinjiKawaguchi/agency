@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { createMockNode } from '../mock/node'
-import { handled } from '@/test/inboxMenus'
+import { handled, openComments, openDecide } from '@/test/inboxMenus'
 import { memoryKeyStore, renderApp } from '../test/render'
 import { settledDeviceKey } from './useDeviceKey'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
@@ -22,7 +22,7 @@ async function enrol(node: ReturnType<typeof createMockNode>, keyStore: ReturnTy
 }
 
 async function approve(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+  await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
   await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
   await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
 }
@@ -52,7 +52,7 @@ describe('deciding with the device key', () => {
     const keyStore = memoryKeyStore()
     await enrol(node, keyStore)
     renderApp({ path: PROPOSAL_OPEN, node, keyStore })
-    await user.type(await screen.findByLabelText(/^Comment/), 'Can we start in December instead?')
+    await user.type((await openComments()).getByRole('textbox', { name: 'Comment' }), 'Can we start in December instead?')
     await user.click(screen.getByRole('button', { name: 'Send a comment' }))
     await waitFor(() => expect(node.envelopes()).toHaveLength(1))
     const [signed] = node.envelopes()
@@ -67,7 +67,7 @@ describe('deciding with the device key', () => {
     const keyStore = memoryKeyStore()
     await enrol(node, keyStore)
     renderApp({ path: PROPOSAL_OPEN, node, keyStore })
-    await screen.findByRole('checkbox', { name: /Approve/ })
+    await openDecide()
     node.restart()
     await approve(user)
     await waitFor(() => expect(node.envelopes()).toHaveLength(1))
@@ -89,7 +89,7 @@ describe('deciding with the device key', () => {
     const user = userEvent.setup()
     const node = createMockNode()
     renderApp({ path: PROPOSAL_OPEN, node, enrolled: false })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
     const prompt = await screen.findByText(ADD_IN_ORG)
     expect(prompt.closest('.doc-cannot-sign')?.querySelector('a')).toHaveAttribute('href', '/settings?item=browsers#add-to-orgs')
@@ -102,7 +102,7 @@ describe('deciding with the device key', () => {
     const user = userEvent.setup()
     const node = createMockNode()
     renderApp({ path: PROPOSAL_OPEN, node, enrolled: false })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await screen.findByText(ADD_IN_ORG)
     await user.keyboard('{Meta>}{Enter}{/Meta}')
     // The toast of the refused send says it without an org; the box keeps naming the one that lacks the key.
@@ -117,7 +117,7 @@ describe('deciding with the device key', () => {
     const node = createMockNode()
     const keyStore = memoryKeyStore()
     renderApp({ path: PROPOSAL_OPEN, node, keyStore })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await screen.findByText(ADD_IN_ORG)
     await enrol(node, keyStore)
     window.dispatchEvent(new Event('visibilitychange'))
@@ -130,10 +130,10 @@ describe('deciding with the device key', () => {
     try {
       renderApp({ path: PROPOSAL_OPEN, node: createMockNode(), enrolled: false })
       const user = userEvent.setup()
+      await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
       const prompt = await screen.findByText(/This browser cannot make the key that signs decisions\./, { selector: '.doc-cannot-sign p' })
       expect(prompt.closest('.doc-cannot-sign')?.querySelector('a')).toBeNull()
       // The shortcut says the same thing, not that the device should be added.
-      await user.click(screen.getByRole('checkbox', { name: /Approve/ }))
       await user.keyboard('{Meta>}{Enter}{/Meta}')
       expect(await screen.findAllByText(/This browser cannot make the key that signs decisions\./)).toHaveLength(2)
     } finally {

@@ -1,7 +1,7 @@
 import { lazyPage } from '@/shared/lib/lazyPage'
 import { useHistoryAccess } from '../history/useHistoryAccess'
 import { ReadFailed, useOwnerOffer, useReadAgain, type PageRow, type RowContext } from '@/widgets/page-rows'
-import '@/i18n/areas/settingsScreen'
+import '@/i18n/areas/orgPages'
 
 /** The history is fetched when the page is opened: the code of the org's pages is the part every page shares. */
 const HistorySection = lazyPage(() => import('../history/HistorySection').then((section) => ({ default: section.HistorySection })))
@@ -17,8 +17,7 @@ function Detail({ context }: { context: RowContext }) {
 export const historyRow: PageRow = {
   id: 'history',
   icon: 'history',
-  title: (t) => t.settingsScreen.rows.history,
-  about: (t) => t.settingsScreen.about.history,
+  title: (t) => t.orgPages.history,
   useOffer: (context) => useOwnerOffer(context, useHistoryAccess()),
   Detail,
 }

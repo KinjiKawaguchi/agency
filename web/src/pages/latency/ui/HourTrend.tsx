@@ -1,9 +1,9 @@
 import { useId, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { BUCKET_BOUNDS_MS } from '@/api/metricsApi'
+import { BUCKET_BOUNDS_MS, type LatencySeries } from '@/api/metricsApi'
 import { useI18n } from '@/i18n'
 import { Info } from '@/shared/ui/info'
 import { verdictOf, type Bound, type Verdict } from '../model/latency'
-import type { HourPoint } from '../model/trend'
+import { hasHours, trendFor, type HourPoint } from '../model/trend'
 import { lengthOf, useTimes } from './useTimes'
 import { VerdictMark } from './VerdictMark'
 import '@/i18n/areas/latency'
@@ -35,6 +35,19 @@ const KEYS: Readonly<Record<string, (at: number, last: number) => number>> = {
   End: (_, last) => last,
 }
 
+interface GroupTrendProps {
+  name: string
+  series: readonly LatencySeries[]
+  hours: readonly number[]
+  limitMs: number | undefined
+}
+
+/** Combine the buckets only for a chart that can be drawn. */
+export function GroupTrend({ name, series, hours, limitMs }: GroupTrendProps) {
+  const { points, isExact } = trendFor(series, hours)
+  return hasHours(points) ? <HourTrend name={name} points={points} limitMs={limitMs} isExact={isExact} /> : null
+}
+
 interface HourTrendProps {
   name: string
   points: readonly HourPoint[]
@@ -47,7 +60,7 @@ interface HourTrendProps {
 export function HourTrend({ name, points, limitMs, isExact }: HourTrendProps) {
   const { t, fmt } = useI18n()
   const text = t.latency
-  const { ms, time } = useTimes()
+  const { ms, time, hour: hourOf } = useTimes()
   const clip = useId()
   const [at, setAt] = useState<number>()
   const last = points.length - 1
@@ -63,7 +76,7 @@ export function HourTrend({ name, points, limitMs, isExact }: HourTrendProps) {
     const found = value === undefined || limitMs === undefined ? undefined : verdictOf(value, limitMs)?.kind
     return found === 'over' && !isExact ? 'undetermined' : found
   }
-  const hour = (point: HourPoint): string => fmt.dateTime(new Date(point.at).toISOString())
+  const hour = (point: HourPoint): string => hourOf(point.at)
   const read = (point: HourPoint): string => {
     const value = boundOf(point)
     if (value === undefined) return text.hour([hour(point), text.noCalls])

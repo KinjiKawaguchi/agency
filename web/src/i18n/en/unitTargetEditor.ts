@@ -18,7 +18,7 @@ export const unitTargetEditor = {
   waitingUnknown: 'A change of a target waits for the root key\'s signature.',
   stays: (value: string) => `Until it is signed, the target stays ${value}.`,
   staysUnset: 'Until it is signed, this unit has no target for this KPI.',
-  inInbox: 'It is listed under Needs a signature in the inbox.',
+  inInbox: 'It is listed in the inbox.',
   notChanged: 'The target was not changed.',
 }
 

@@ -36,6 +36,8 @@ export const unitTasks: Messages['unitTasks'] = {
     pullRequest: (number) => `PR ${number}`,
     unassigned: '担当なし',
     heldBy: (name) => `担当: ${name}`,
+    blocked: 'ブロック中',
+    under: (done, total) => `子タスク ${total}件のうち${done}件が完了`,
   },
   list: (state) => `${state}のタスク`,
   projectHeads: { project: 'プロジェクト', owner: '優先度・責任者', done: '完了したタスク' },
@@ -49,6 +51,8 @@ export const unitTasks: Messages['unitTasks'] = {
   board: { label: 'タスクのボード', more: (rest) => `ほか ${rest} 件` },
   detail: {
     back: 'タスク',
+    closeTask: 'タスクを閉じる',
+    closeProject: 'プロジェクトを閉じる',
     backTo: (where) => `‹ ${where}`,
     textOnBoard: '本文は、ボード（GitHub の issue）にあります。',
     activity: '動き',

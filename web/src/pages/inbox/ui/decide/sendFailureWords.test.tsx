@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
+import { openDecide } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
@@ -17,7 +18,7 @@ async function decideWhileNodeAnswers(status: number) {
   const node = createTestNode()
   const client = createApiClient(async (request) => (isDevices(request) ? new Response(JSON.stringify({ error: PROBE }), { status }) : node.handle(request)))
   renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
-  await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
+  await user.click((await openDecide()).getByRole('checkbox', { name: /Reject/ }))
   await user.click(screen.getByRole('button', { name: /^Decide with/ }))
 }
 

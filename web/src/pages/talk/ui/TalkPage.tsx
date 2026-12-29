@@ -6,10 +6,12 @@ import { Loading, Skeleton } from '@/shared/Skeleton'
 import { AgentList } from '@/features/conversation-list'
 import { useTalkAccess, type TalkAccess } from '@/entities/conversation'
 import { useMediaQuery } from '@/shared/useMediaQuery'
+import { useWhole, WholeButton } from '@/shared/whole'
 import { usePlaceOf } from '../model/useWayOf'
 import { Narrow } from './Narrow'
 import './talkPage.css'
 import '@/i18n/areas/talk'
+import '@/i18n/areas/chatState'
 
 const PHONE = '(max-width: 719px)'
 
@@ -28,6 +30,7 @@ function Split({ access, account }: { access: Exclude<TalkAccess, { status: 'non
   const { t } = useI18n()
   const isOpen = useParams({ strict: false }).talkWith !== undefined
   const isPhone = useMediaQuery(PHONE)
+  const { whole, toggle } = useWhole(isOpen)
   const placeOf = usePlaceOf(access.status === 'available' ? access.list.agents : undefined)
   const title = (
     <h1 className="talk-title">
@@ -46,6 +49,7 @@ function Split({ access, account }: { access: Exclude<TalkAccess, { status: 'non
           <Link className="icon-button talk-back" to="/talk" title={t.talk.back} aria-label={t.talk.back}>
             <Icon name="back" />
           </Link>
+          <WholeButton className="talk-whole" isWhole={whole === 'page'} words={t.chatState.whole} onToggle={() => toggle('page')} />
           {access.status === 'available' ? <Outlet /> : access.status === 'loading' ? <Loading><Skeleton kind="title" /><Skeleton /></Loading> : null}
         </section>
       ) : null}

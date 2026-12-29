@@ -12,7 +12,6 @@ export const whoCard: Messages['whoCard'] = {
   moreRequests: (count) => `ほか${count}件`,
   reply: '返信する',
   tasks: '担当タスク',
-  noProject: 'プロジェクトなし',
   unread: (teams) => `${teams.join('、')} を読めませんでした。そこのタスクは分かりません。`,
   failed: '読み込めませんでした',
   again: 'もう一度読み込む',

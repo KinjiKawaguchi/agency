@@ -35,6 +35,8 @@ export const unitTasks = {
     pullRequest: (number: number) => `PR ${number}`,
     unassigned: 'No assignee',
     heldBy: (name: string) => `Held by ${name}`,
+    blocked: 'Blocked',
+    under: (done: string, total: string) => `${done} of ${total} tasks under it done`,
   },
   list: (state: string) => `Tasks that are ${state.toLowerCase()}`,
   projectHeads: { project: 'Project', owner: 'Priority, lead', done: 'Tasks done' },
@@ -47,7 +49,9 @@ export const unitTasks = {
   showDone: 'Show the done column too',
   board: { label: 'Board of tasks', more: (rest: string) => `${rest} more` },
   detail: {
-    back: 'Tasks',
+    back: 'Tasks', // The phone apps' way back, where a task is a screen of its own.
+    closeTask: 'Close the task',
+    closeProject: 'Close the project',
     backTo: (where: string) => `‹ ${where}`,
     textOnBoard: 'Its text is on the board (a GitHub issue).',
     activity: 'Activity',

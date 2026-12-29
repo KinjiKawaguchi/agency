@@ -46,10 +46,20 @@ describe('the pages under the organization in the main menu', () => {
     await waitFor(() => expect(pagesUnder('Organization')).toEqual(['Org chart', 'Members', 'History', 'Plugins', 'Recovery key']))
   })
 
+  it('have an icon each, and the chart’s is not the one of the entry over them', async () => {
+    renderApp({ path: '/org', node: everyPage(), enrolled: true })
+    await screen.findByRole('link', { name: 'Org chart' })
+    await waitFor(() => expect(pagesUnder('Organization')).toHaveLength(5))
+    const iconOf = (link: HTMLElement) => link.querySelector('use')?.getAttribute('href')
+    const icons = within(screen.getByRole('list', { name: 'Organization' })).getAllByRole('link').map(iconOf)
+    expect(icons[0]).toBe('#i-org-chart')
+    expect(new Set([...icons, iconOf(screen.getByRole('link', { name: 'Organization' }))]).size).toBe(6)
+  })
+
   it('say it in Japanese', async () => {
     renderApp({ path: '/org', node: everyPage(), enrolled: true, locale: 'ja' })
     await screen.findByRole('link', { name: '組織図' })
-    await waitFor(() => expect(pagesUnder('組織')).toEqual(['組織図', 'メンバー', '組織の変更履歴', 'プラグイン', 'リカバリーキー']))
+    await waitFor(() => expect(pagesUnder('組織')).toEqual(['組織図', 'メンバー', '変更履歴', 'プラグイン', 'リカバリーキー']))
   })
 
   it('are the chart alone on a node that offers no other', async () => {

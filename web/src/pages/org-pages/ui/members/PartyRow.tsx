@@ -7,7 +7,7 @@ import { Fold } from '@/shared/ui/fold'
 import { Info } from '@/shared/ui/info'
 import { InviteForm } from './InviteForm'
 import { StandingBadge } from './standing'
-import type { Place } from './usePlaces'
+import { PlaceLine, type Place } from './usePlaces'
 import '@/i18n/areas/members'
 
 interface PartyRowProps {
@@ -28,11 +28,11 @@ function PartyLine({ party, place, standing, names }: PartyRowProps) {
       </span>
       <span className="mb-who">
         <b>{party.label}</b>
-        {place.shown === undefined ? null : <span className="mb-place">{place.shown}</span>}
+        <PlaceLine place={place} />
       </span>
       <Info label={text.about(party.label)}>
-        <span className="mb-asks">{party.askAbout.length === 0 ? text.noTopics : text.askAbout(party.askAbout.join(', '))}</span>
-        <span className="mb-asks">{party.answeredBy.length === 0 ? text.ownerAnswers : text.answeredBy(party.answeredBy.map((id) => names.get(id) ?? id).join(', '))}</span>
+        <b className="mb-asks">{party.askAbout.length === 0 ? text.noTopics : text.askAbout(party.askAbout)}</b>
+        <span className="mb-asks">{(standing === 'outside' ? text.answers.outside : text.answers.seat)(party.label, party.answeredBy.length === 0 ? text.owner : text.names(party.answeredBy.map((id) => names.get(id) ?? id)))}</span>
       </Info>
       <StandingBadge standing={standing} />
     </>

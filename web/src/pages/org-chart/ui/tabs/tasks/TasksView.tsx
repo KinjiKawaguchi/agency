@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { OrgChart } from '@/api/clientApi'
 import type { OrgTicketsAnswer } from '@/api/ticketsAnswers'
 import { useI18n } from '@/i18n'
@@ -8,6 +8,8 @@ import { knownReasonCode } from '@/shared/reasonCode'
 import { OnDemandPart } from '@/shared/lib/loading'
 import { PlainButton } from '@/shared/ui/plain-button'
 import type { OpeningTask } from '..'
+import { Side } from '../../side/Side'
+import type { WaysOut } from './DetailShell'
 import { NEW_TICKET_PRIORITIES } from './createTicket'
 import { teamsOfUnit, treeOf } from '../../../model/unitModel'
 import { answerOfUnit, tasksOfUnit, type MissingTeam } from '../../../model/unitTasks'
@@ -76,8 +78,17 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
   // An address names a task by the team it asks for, which may be any team that lists it: the row is the one the tab draws for it.
   const openingKey = opening === undefined ? undefined : taskKeyOf(tasks, opening.task)
   const [selected, setSelected] = useState<string | undefined>(openingKey)
-  // What is open over the list or the board, the way back kept: a task opened from a project goes back to the project.
+  // What is open beside the list or the board, the way back kept: a task opened from a project goes back to the project.
   const [trail, setTrail] = useState<readonly Opened[]>(openingKey === undefined ? [] : [{ kind: 'task', key: openingKey }])
+  // The next unit's page opens with nothing beside it.
+  const [unitShown, setUnitShown] = useState(unit)
+  if (unitShown !== unit) {
+    setUnitShown(unit)
+    setTrail([])
+  }
+  const list = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLElement>(null)
+  const close = useCallback(() => setTrail([]), [])
   const label = (team: string): string => chart.units.find((one) => one.id === team)?.label ?? team
   // The detail names every team that lists an item; a row names the last of them in the unit's order, the one nearest the item (a team under the
   // unit reads a part of the board that the unit's own team may read whole), so that the tag leaves the title its room.
@@ -118,9 +129,14 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
   }, [view, tasks, listedProjects, filters.assignee])
   const opened = trail.at(-1)
   const open = (item: Opened, from: 'list' | 'detail'): void => {
+    if (from === 'list') opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
     setSelected(item.key)
     setTrail((was) => (from === 'detail' ? [...was, item] : [item]))
   }
+  // Safari gives a pressed button no keyboard, and an address presses none: the row that is marked then stands for it.
+  useLayoutEffect(() => {
+    if (opened !== undefined) opener.current ??= list.current?.querySelector<HTMLElement>("button[aria-current='true'], [aria-current='true'] button") ?? null
+  }, [opened])
   // The first detail of a trail that was asked for by another page goes back to that page, and not to the list.
   const isAsked = opening !== undefined && trail.length === 1 && trail[0]?.key === openingKey
   const back = (): void => (isAsked ? opening.back.go() : setTrail((was) => was.slice(0, -1)))
@@ -149,13 +165,15 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
     )
   const taskOpened = opened?.kind === 'task' ? tasks.find((one) => one.key === opened.key) : undefined
   const projectOpened = opened?.kind === 'project' ? projects.find((one) => one.key === opened.key) : undefined
-  // The way back is named for where it goes: the tab, the project a task was opened from, or the task a project was opened from.
+  // The way back is named for where it goes: the page that asked for a task, the project a task was opened from, or the task a project was opened from. The list is beside what is open, so nothing leads back to it.
   const previous = trail.at(-2)
   const previousTask = previous?.kind === 'task' ? tasks.find((one) => one.key === previous.key) : undefined
-  const backTo = isAsked ? opening.back.label : previous?.kind === 'project' ? t.unitTasks.detail.project : previousTask === undefined ? t.unitTasks.detail.back : previousTask.ticket.ref
+  const backTo = isAsked ? opening.back.label : previous?.kind === 'project' ? t.unitTasks.detail.project : previousTask?.ticket.ref
+  const ways: WaysOut = { back: backTo === undefined ? undefined : { label: backTo, go: back }, closeLabel: taskOpened === undefined ? t.unitTasks.detail.closeProject : t.unitTasks.detail.closeTask, onClose: close }
+  const openTitle = taskOpened?.ticket.title ?? (projectOpened === undefined ? undefined : shortTitle(projectOpened.epic.title))
   return (
     <div className="ut">
-      <div className="ut-main" hidden={taskOpened !== undefined || projectOpened !== undefined}>
+      <div ref={list} className="ut-main">
         {missing.length === 0 ? null : (
           <div className="ut-missing" role="status">
             <p>{t.unitTasks.teamsMissing}</p>
@@ -233,39 +251,41 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
         )}
       </div>
       {isAsking && creatable.length > 0 ? <AddTaskSheet chart={chart} org={answer.org} creatable={creatable} onClose={() => setIsAsking(false)} /> : null}
-      {taskOpened === undefined ? null : (
-        <OnDemandPart source={taskDetail} shape={DETAIL_SHAPE} around={(standing) => <DetailWaiting backTo={backTo} onClose={back}>{standing}</DetailWaiting>}>
-          {({ TaskDetail }) => (
-            <TaskDetail
-              org={answer.org}
-              task={taskOpened}
-              project={taskOpened.project === undefined ? undefined : projects.find((one) => one.key === taskOpened.project?.key)}
-              teamName={names(taskOpened.teams)}
-              backTo={backTo}
-              onOpenProject={(key) => open({ kind: 'project', key }, 'detail')}
-              onClose={back}
-            />
+      {openTitle === undefined ? null : (
+        <Side label={openTitle} opener={opener} onClose={close}>
+          {taskOpened === undefined ? null : (
+            <OnDemandPart source={taskDetail} shape={DETAIL_SHAPE} around={(standing) => <DetailWaiting ways={ways}>{standing}</DetailWaiting>}>
+              {({ TaskDetail }) => (
+                <TaskDetail
+                  org={answer.org}
+                  task={taskOpened}
+                  project={taskOpened.project === undefined ? undefined : projects.find((one) => one.key === taskOpened.project?.key)}
+                  teamName={names(taskOpened.teams)}
+                  onOpenProject={(key) => open({ kind: 'project', key }, 'detail')}
+                  ways={ways}
+                />
+              )}
+            </OnDemandPart>
           )}
-        </OnDemandPart>
-      )}
-      {projectOpened === undefined ? null : (
-        <OnDemandPart source={projectDetail} shape={DETAIL_SHAPE} around={(standing) => <DetailWaiting backTo={backTo} onClose={back}>{standing}</DetailWaiting>}>
-          {({ ProjectDetail }) => (
-            <ProjectDetail
-              org={answer.org}
-              chart={chart}
-              unit={unit}
-              project={projectOpened}
-              tasks={tasks}
-              teamName={names(projectOpened.teams)}
-              teamNameOf={teamName}
-              selected={selected}
-              backTo={backTo}
-              onOpenTask={(key) => open({ kind: 'task', key }, 'detail')}
-              onClose={back}
-            />
+          {projectOpened === undefined ? null : (
+            <OnDemandPart source={projectDetail} shape={DETAIL_SHAPE} around={(standing) => <DetailWaiting ways={ways}>{standing}</DetailWaiting>}>
+              {({ ProjectDetail }) => (
+                <ProjectDetail
+                  org={answer.org}
+                  chart={chart}
+                  unit={unit}
+                  project={projectOpened}
+                  tasks={tasks}
+                  teamName={names(projectOpened.teams)}
+                  teamNameOf={teamName}
+                  selected={selected}
+                  onOpenTask={(key) => open({ kind: 'task', key }, 'detail')}
+                  ways={ways}
+                />
+              )}
+            </OnDemandPart>
           )}
-        </OnDemandPart>
+        </Side>
       )}
     </div>
   )

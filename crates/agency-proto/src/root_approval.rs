@@ -22,11 +22,15 @@ mod custody;
 mod draft;
 mod exceptions;
 mod past;
+mod presence;
 mod words;
 pub use browser_rows::asks_the_past;
 pub use custody::{approval_custody_needed, NeverApproved};
 pub use draft::{DraftApproval, DraftApprovalTerms, DraftApproved, DraftBase};
 pub use past::OrgPast;
+pub use presence::{
+    draft_code, draft_words_by_custody, DraftAsked, DraftAskedState, DraftPresence,
+};
 pub use words::draft_words;
 
 /// The longest an approval lives: from `at` to `ends`, checked on the node's clock.

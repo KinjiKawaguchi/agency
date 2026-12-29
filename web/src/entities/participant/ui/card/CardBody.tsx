@@ -11,6 +11,7 @@ import type { Named } from '../../model/named'
 import { useCard, type Card } from '../../model/useCard'
 import { WhoFace } from '../Participant'
 import { Place } from './Place'
+import { Plan } from './Plan'
 import { Tasks } from './Tasks'
 import '@/shared/ui/theme.css'
 import './card.css'
@@ -79,7 +80,9 @@ function Chat({ agent, onLeave }: { agent: ShownAgent; onLeave: () => void }) {
 /** The card of an agent or a person: the same wherever their name stands. Each part is there once it is known, and not at all where the node does not give it. */
 export function CardBody({ who, onLeave }: { who: Named; onLeave: () => void }) {
   const { t } = useI18n()
-  const { kind, state, member, place, awaited, held, unread, isLoading, retry } = useCard(who)
+  const { kind, state, member, place, awaited, plan, tasks, unread, isLoading, retry } = useCard(who)
+  // What stands above them is still to come: the tasks wait for it, so that none moves under the pointer.
+  const isPlanAwaited = plan?.status === 'loading'
   const agents = useTalkableAgents()
   const addressed = who.team === undefined || who.talkWith === undefined ? undefined : participantEntry(agents, who.org, who.team, who.talkWith)
   const agent = kind !== 'agent' ? undefined : (addressed ?? (member === undefined ? undefined : orgAgentEntry(agents, who.org, member)))
@@ -94,7 +97,8 @@ export function CardBody({ who, onLeave }: { who: Named; onLeave: () => void }) 
       </header>
       {place !== undefined ? <Place {...place} /> : isLoading || who.teamLabel === undefined ? null : <p>{who.teamLabel}</p>}
       <Awaited awaited={awaited} onLeave={onLeave} />
-      {held === undefined || member === undefined ? null : <Tasks org={who.org} member={member} held={held} unread={unread} onLeave={onLeave} />}
+      {plan === undefined ? null : <Plan reading={plan} onLeave={onLeave} />}
+      {tasks === undefined || isPlanAwaited ? null : <Tasks tasks={tasks} unread={unread} />}
       {isLoading ? <CardWaits /> : null}
       {retry === undefined ? null : (
         <LoadNotice line={t.whoCard.failed}>

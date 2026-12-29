@@ -4,12 +4,13 @@
 mod common;
 
 use agency_core::claims::{self, ClientConfirmation};
+use agency_core::draft_presence::Asker;
 use agency_core::invites::{invite_for_seat, open_invites, withdraw_invite};
 use agency_core::{draft_approvals, held_approvals, pending_root, ErrorKind};
 use agency_proto::claim::ClaimInput;
 use agency_proto::held_approval::{held_change_digest, HeldApproval};
 use agency_proto::{AccountKey, Custody, Kind, OrgDefinition, Role, Signed, Timestamp};
-use common::approvals::{approve, draft, listed, newest, once};
+use common::drafts::{approve, draft, listed, newest, once};
 use common::{id, put_org_in_units, Running};
 use serde_json::{json, Value};
 
@@ -37,7 +38,7 @@ fn add(list: &'static str, entry: Value) -> impl FnOnce(&mut Value) {
 }
 
 fn custody_of(alice: &Running, draft: &OrgDefinition) -> Custody {
-    draft_approvals::terms(&alice.node, &id("acme"), draft)
+    draft_approvals::terms(&alice.node, &id("acme"), draft, Asker::default())
         .unwrap()
         .custody
 }

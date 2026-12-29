@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
-import { handled, openMenu } from '@/test/inboxMenus'
+import { handled, openDecide, openMenu } from '@/test/inboxMenus'
 import { refreshQueries, renderApp } from '@/test/render'
 import { createTestNode, decideAsTestDevice } from '@/test/testDevice'
 import { pile } from '@/test/pile'
@@ -54,7 +54,7 @@ describe('what the desk sends of a decision', () => {
   it('signs the option picked with its own label, not the first option’s', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ path: PROPOSAL_OPEN })
-    await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Reject/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Reject”' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(node.decisions()[0]).toMatchObject({ choice: 'reject', choiceLabel: 'Reject' })
@@ -64,7 +64,7 @@ describe('what the desk sends of a decision', () => {
     const user = userEvent.setup()
     const node = createTestNode()
     renderApp({ path: PROPOSAL_OPEN, node, enrolled: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Reject/ }))
     await decideAsTestDevice(createApiClient((request) => node.handle(request)), { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: PROPOSAL, text: 'x' })
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     const recent = await handled()
@@ -75,7 +75,7 @@ describe('what the desk sends of a decision', () => {
   it('signs a decision once when the button is pressed twice before the first is signed', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ path: PROPOSAL_OPEN })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     const decide = screen.getByRole('button', { name: 'Decide with “Approve”' })
     fireEvent.click(decide)
     fireEvent.click(decide)
@@ -92,7 +92,7 @@ describe('what the desk sends of a decision', () => {
       isDown && new URL(request.url, 'http://mock.local').pathname === '/api/devices' ? new Response(JSON.stringify({ error: 'down' }), { status: 503, headers: { 'content-type': 'application/json' } }) : node.handle(request),
     )
     renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Reject/ }))
     // The list of devices the signature needs was read a moment ago; once it is older than the page keeps it, the signature reads it again.
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(Date.now() + 60_000)
@@ -101,7 +101,7 @@ describe('what the desk sends of a decision', () => {
       await user.click(screen.getByRole('button', { name: 'Decide with “Reject”' }))
       expect(await screen.findByText(/Could not send/)).toBeInTheDocument()
       expect(node.decisions()).toEqual([])
-      expect(screen.getByRole('checkbox', { name: /Reject/ })).toBeChecked()
+      expect((await openDecide()).getByRole('checkbox', { name: /Reject/ })).toBeChecked()
       isDown = false
       await user.click(screen.getByRole('button', { name: 'Decide with “Reject”' }))
       await waitFor(() => expect(node.decisions()).toHaveLength(1))
@@ -116,15 +116,16 @@ describe('what the desk sends of a decision', () => {
     await screen.findByRole('article')
     await user.keyboard('j')
     expect(await screen.findByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()
-    await user.type(screen.getByLabelText(/^Reply \(/), 'Postgres.')
-    await user.click(screen.getByRole('button', { name: 'Reply' }))
+    const box = await openDecide(QUESTION)
+    await user.type(box.getByRole('textbox', { name: /^Reply \(/ }), 'Postgres.')
+    await user.click(box.getByRole('button', { name: 'Reply' }))
     expect(await screen.findByRole('heading', { level: 2, name: PENDING })).toBeInTheDocument()
   })
 
   it('opens the next request when the one sent was not the last', async () => {
     const user = userEvent.setup()
     renderApp({ path: PROPOSAL_OPEN })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     expect(await screen.findByRole('heading', { level: 2, name: PENDING })).toBeInTheDocument()
     expect(pile.queryByText(PROPOSAL)).toBeNull()
@@ -143,7 +144,7 @@ describe('the keys of the desk', () => {
     expect(errors).toEqual([])
     expect(screen.getByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.queryAllByRole('checkbox', { checked: true })).toHaveLength(0)
+    expect((await openDecide()).queryAllByRole('checkbox', { checked: true })).toHaveLength(0)
   })
 
   it('do nothing while a recent decision is open in place of a request', async () => {
@@ -167,8 +168,9 @@ describe('the desk when only one request is left', () => {
     await decideAsTestDevice(api, { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: QUESTION_TARGET }, title: QUESTION, text: 'x' })
     renderApp({ path: '/desk', node, enrolled: true })
     await user.click(await screen.findByRole('option', { name: (name) => name.includes(PENDING) }))
-    await user.type(await screen.findByRole('textbox', { name: 'Your answer' }), 'Drop it.')
-    await user.click(screen.getByRole('button', { name: 'Decide' }))
+    const box = await openDecide(PENDING)
+    await user.type(box.getByRole('textbox', { name: 'Your answer' }), 'Drop it.')
+    await user.click(box.getByRole('button', { name: 'Decide' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(3))
     await waitFor(() => expect(pile.queryByText(PENDING)).toBeNull())
     expect(screen.queryByText(/This request is not in the inbox/)).toBeNull()
@@ -176,23 +178,6 @@ describe('the desk when only one request is left', () => {
 })
 
 describe('the confirmation before a decision is sent', () => {
-  it('says the org of the request too for someone who belongs to more than one, and the team alone for one org', async () => {
-    const user = userEvent.setup()
-    renderApp({ path: PROPOSAL_OPEN, confirmBefore: true, moreOrgs: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
-    await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent(/Acme \/ App/)
-  })
-
-  it('names the team alone when the viewer belongs to one org', async () => {
-    const user = userEvent.setup()
-    renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
-    await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
-    const dialog = await screen.findByRole('alertdialog')
-    expect(dialog.querySelector('.inbox-summary-box .small')).toHaveTextContent(/^App$/)
-  })
-
   it('closes when it sends, also when the decision could not be signed, so that the failure is not hidden behind it', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
@@ -200,12 +185,12 @@ describe('the confirmation before a decision is sent', () => {
       new URL(request.url, 'http://mock.local').pathname === '/api/devices' ? new Response(JSON.stringify({ error: 'down' }), { status: 503, headers: { 'content-type': 'application/json' } }) : node.handle(request),
     )
     renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true, confirmBefore: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(Date.now() + 60_000)
     try {
       await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
-      await user.click(await screen.findByRole('button', { name: 'Sign and send' }))
+      await user.click(await screen.findByRole('button', { name: 'Decide' }))
       expect(await screen.findByText(/Could not send/)).toBeInTheDocument()
       expect(screen.queryByRole('alertdialog')).toBeNull()
     } finally {
@@ -266,7 +251,7 @@ describe('a phone', () => {
     stubMatchMedia([PHONE])
     const { node } = renderApp()
     await user.click(await screen.findByRole('option', { name: new RegExp(PROPOSAL) }))
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide(PROPOSAL)).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(await screen.findByRole('option', { name: new RegExp(QUESTION) })).toBeInTheDocument()
@@ -372,6 +357,21 @@ describe('what a change of the viewer or of the window does to the page', () => 
     })
     await user.click(await screen.findByRole('option', { name: new RegExp(QUESTION) }))
     expect(history.location.state).toMatchObject({ agencyOpenedFromList: true })
+  })
+
+  it('is reached with j and k from the requests and left again, as they stand in one list', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode({ rootChanges: [{ ...CHANGE, receivedAt: '2999-01-01T00:00:00Z' }] })
+    renderApp({ path: '/desk?item=sign%3Ac1', node, enrolled: true })
+    const sign = () => screen.getByRole('option', { name: /Add member Carol/ })
+    const rows = () => screen.getAllByRole('option')
+    await waitFor(() => expect(rows()).toHaveLength(4))
+    expect(rows()[0]).toBe(sign())
+    await user.keyboard('j')
+    await waitFor(() => expect(rows()[1]).toHaveAttribute('aria-selected', 'true'))
+    expect(sign()).toHaveAttribute('aria-selected', 'false')
+    await user.keyboard('k')
+    await waitFor(() => expect(sign()).toHaveAttribute('aria-selected', 'true'))
   })
 
   it('keeps the change to sign open when j is pressed and no request is left to move to', async () => {

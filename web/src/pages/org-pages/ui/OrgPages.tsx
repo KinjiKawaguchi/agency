@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { MenuPages, OpenPage, type MenuPagesProps } from '@/widgets/page-rows'
+import { useEndOfApprovals, WhoWaited } from './approvals/useEndOfApprovals'
 import { useOrgPages } from './useOrgPages'
 import { usePageSwitch } from './usePageSwitch'
 import '@/i18n/areas/core'
@@ -19,7 +20,8 @@ interface OrgPagesProps {
 /** One page of the organization: its people, those who wait to join, the history of its definition, its plugins or its recovery key. */
 export function OrgPages({ page, org, children }: OrgPagesProps) {
   const { t } = useI18n()
-  const { pages, marks, open, context } = useOrgPages(page, org)
+  const { pages, marks, open, context, claims } = useOrgPages(page, org)
+  const waited = useEndOfApprovals({ page, org, open: typeof open === 'string' ? open : open.id, claims })
   const { name, list } = usePageSwitch(pages, marks)
   if (open === 'chart') return children
   return (
@@ -31,10 +33,10 @@ export function OrgPages({ page, org, children }: OrgPagesProps) {
           <Skeleton />
         </Loading>
       ) : (
-        <>
+        <WhoWaited value={waited}>
           <OpenPage key={open.id} row={open} context={context} heading={name} />
           {list}
-        </>
+        </WhoWaited>
       )}
     </section>
   )

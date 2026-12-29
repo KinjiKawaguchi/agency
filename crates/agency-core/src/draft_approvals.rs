@@ -5,8 +5,9 @@
 //! key once it took the approval (`approve`). The root key stays on this node.
 //!
 //! The node decides, under the lock of the org's versions and the write lock, at the moment it signs:
-//! - the owner turned approvals on for the org at this node's terminal (`agency root-approvals`), and the root key signs
-//!   without asking for presence (as for a held change, `held_approvals`);
+//! - how the root key signs (`draft_presence::draft_org`): one that asks for nothing, where the owner turned approvals on
+//!   for the org at this node's terminal (`agency root-approvals`), signs at once; one that asks for the owner's presence
+//!   on this node's screen signs once the owner allows it there; any other signs no draft;
 //! - the draft is the next version after the newest, of this org, with no recovery waiting, changes something, and is no
 //!   change a device never approves (the root's account or keys);
 //! - the approval names this org, root, account and newest version, the digest of the draft sent and of this node's
@@ -15,17 +16,23 @@
 //!
 //! The approval is spent, by its `once` and never by its signature, once the version is signed and before it is
 //! published, under the same locks (`draft-approvals.json`). It binds the newest version too, so once the version is out
-//! no copy of it matches the newest again: either alone keeps it to one version. The version signed is the draft, byte
+//! no copy of it matches the newest again: either alone keeps it to one version. For a key that asks for presence it is
+//! spent before the prompt goes up, so that one approval raises one prompt, and everything but the spending is checked
+//! again once the owner allowed it (`sign_allowed`). The version signed is the draft, byte
 //! for byte: anything signing would change in it refuses the approval and publishes nothing.
+use crate::draft_presence::{self, draft_org, Asker, DraftPrompt, Way};
 use crate::error::{Error, ErrorKind, Result};
-use crate::held_approvals::{check_rank, signable_org, MOST_APPROVALS_PER_MINUTE};
+use crate::held_approvals::{check_rank, MOST_APPROVALS_PER_MINUTE};
 use crate::node::Node;
+use crate::orgs::VersionsHeld;
+use crate::ports::AllowedSigner;
 use agency_proto::clock;
 use agency_proto::org::{Custody, SignedOrg};
 use agency_proto::org_units::check_shape_change;
 use agency_proto::root_approval::{
-    approval_custody_needed, check_root_approval, draft_digest, draft_words, words_digest,
-    DraftApproval, DraftApprovalTerms, DraftApproved, DraftBase, HeldDraft, APPROVAL_SKEW_SECONDS,
+    approval_custody_needed, check_root_approval, draft_digest, draft_words,
+    draft_words_by_custody, words_digest, DraftApproval, DraftApprovalTerms, DraftApproved,
+    DraftBase, HeldDraft, OrgPast, APPROVAL_SKEW_SECONDS,
 };
 use agency_proto::{Id, OrgDefinition};
 use serde::{Deserialize, Serialize};
@@ -50,21 +57,28 @@ struct Weighed {
     draft: String,
     words: Vec<String>,
     custody: Custody,
+    past: OrgPast,
 }
 
 /// What a client makes a draft of `org` from: the newest version as it was signed. Refused where no draft would be taken
-/// for the org's settings (approvals off, no root key here, a root key that asks for presence), before anyone edits one.
-pub fn base(node: &Node, org: &Id) -> Result<DraftBase> {
-    let current = signable_org(node, org)?;
+/// for the org's settings (approvals off, no root key here, a root key this node cannot ask for), before anyone edits one.
+pub fn base(node: &Node, org: &Id, asker: Asker) -> Result<DraftBase> {
+    let (current, way) = draft_org(node, org, asker)?;
     Ok(DraftBase {
+        presence: draft_presence::presence(node, &current, way),
         digest: current.digest(),
         definition: current.body,
     })
 }
 
 /// What a client reads before a device approves `draft` as the next version of `org`.
-pub fn terms(node: &Node, org: &Id, draft: &OrgDefinition) -> Result<DraftApprovalTerms> {
-    let current = signable_org(node, org)?;
+pub fn terms(
+    node: &Node,
+    org: &Id,
+    draft: &OrgDefinition,
+    asker: Asker,
+) -> Result<DraftApprovalTerms> {
+    let (current, way) = draft_org(node, org, asker)?;
     let weighed = weigh(node, &current, draft)?;
     Ok(DraftApprovalTerms {
         org: org.clone(),
@@ -75,12 +89,27 @@ pub fn terms(node: &Node, org: &Id, draft: &OrgDefinition) -> Result<DraftApprov
         draft: weighed.draft,
         words: weighed.words,
         custody: weighed.custody,
+        presence: draft_presence::presence(node, &current, way),
     })
 }
 
-/// Takes an approval of a draft of `org` and signs the draft on it, as the next version. A refusal is written to the
-/// journal with its reason and the approving device's id, never with its bytes.
-pub async fn approve(node: &Node, org: &Id, input: &DraftApproval) -> Result<DraftApproved> {
+/// What an approval the node took came to.
+pub enum Approved {
+    /// The draft is signed.
+    Signed(DraftApproved),
+    /// The owner is to be asked for the root key on this node's screen (`draft_presence::answer`, then `settle`).
+    Asked(Box<DraftPrompt>),
+}
+
+/// Takes an approval of a draft of `org` and signs the draft on it, as the next version, or takes the place of the prompt
+/// that asks the owner for the root key first. A refusal is written to the journal with its reason and the approving
+/// device's id, never with its bytes.
+pub async fn approve(
+    node: &Node,
+    org: &Id,
+    input: &DraftApproval,
+    asker: Asker,
+) -> Result<Approved> {
     let device = &input.approval.signer;
     if !node.take_approval(org, MOST_APPROVALS_PER_MINUTE) {
         let error = Error::new(
@@ -90,17 +119,22 @@ pub async fn approve(node: &Node, org: &Id, input: &DraftApproval) -> Result<Dra
         note_refused(node, org, device, &error);
         return Err(error);
     }
-    let answer = approve_draft(node, org, input).await;
+    let answer = approve_draft(node, org, input, asker).await;
     if let Err(error) = &answer {
         note_refused(node, org, device, error);
     }
     answer
 }
 
-async fn approve_draft(node: &Node, org: &Id, input: &DraftApproval) -> Result<DraftApproved> {
+async fn approve_draft(
+    node: &Node,
+    org: &Id,
+    input: &DraftApproval,
+    asker: Asker,
+) -> Result<Approved> {
     let versions = crate::orgs::hold_versions(node, org)?;
     let _guard = node.write_lock().lock().await;
-    let current = signable_org(node, org)?;
+    let (current, way) = draft_org(node, org, asker)?;
     let weighed = weigh(node, &current, &input.draft)?;
     let approval = &input.approval.body;
     let mut spent = live_spent(node)?;
@@ -110,57 +144,159 @@ async fn approve_draft(node: &Node, org: &Id, input: &DraftApproval) -> Result<D
             "this approval was used already",
         ));
     }
+    let device = approving_device(node, &current, &weighed, input)?;
+    spent.insert(
+        approval.once.clone(),
+        SpentDraftApproval {
+            org: org.clone(),
+            device: device.clone(),
+            version: input.draft.version,
+            ends: approval.ends.as_str().to_owned(),
+        },
+    );
+    if way == Way::OnScreen {
+        let prompt = ask(node, &current, input, &weighed, &spent)?;
+        note(
+            node,
+            &format!(
+                "asks the owner on the screen for a draft of {org} that device {device} approved"
+            ),
+        );
+        return Ok(Approved::Asked(Box::new(prompt)));
+    }
+    let version = sign_at_once(node, &versions, input, &weighed, &spent)?;
+    note_signed(node, org, version, &device);
+    Ok(Approved::Signed(DraftApproved {
+        org: org.clone(),
+        version,
+    }))
+}
+
+/// Signs the draft with a root key that asks for nothing, and writes `spent`, which holds its approval, before the version
+/// is published.
+fn sign_at_once(
+    node: &Node,
+    versions: &VersionsHeld,
+    input: &DraftApproval,
+    weighed: &Weighed,
+    spent: &BTreeMap<String, SpentDraftApproval>,
+) -> Result<u64> {
+    let doc = crate::orgs::amend_with_held(
+        node,
+        &input.draft.org,
+        versions,
+        |body| becomes(body, &input.draft),
+        |doc| {
+            check_unchanged(&doc.body, weighed)?;
+            node.store().save_draft_approvals(spent)
+        },
+    )?;
+    Ok(doc.body.version)
+}
+
+/// Takes the place of the prompt for an approved draft, and writes `spent`, which holds its approval, before anything is
+/// on the screen: whatever happens from here, the approval raises no other prompt.
+fn ask(
+    node: &Node,
+    current: &SignedOrg,
+    input: &DraftApproval,
+    weighed: &Weighed,
+    spent: &BTreeMap<String, SpentDraftApproval>,
+) -> Result<DraftPrompt> {
+    let lines = draft_words_by_custody(&current.body, &input.draft, &weighed.past)
+        .map_err(|why| Error::new(ErrorKind::Forbidden, why.to_string()))?;
+    let prompt = draft_presence::raise(node, current, input, &weighed.draft, lines)?;
+    if let Err(error) = node.store().save_draft_approvals(spent) {
+        prompt.take_back();
+        return Err(error);
+    }
+    Ok(DraftPrompt::new(node, prompt, input, &weighed.draft))
+}
+
+/// Signs the draft of `input` with what the owner allowed at the prompt that named it, and answers its version. The
+/// approval was spent before the prompt went up; everything else is checked again, against the version that is the newest
+/// now. The draft and the approval bind that version by its digest, so its root key is the one the owner was asked for.
+pub(crate) async fn sign_allowed(
+    node: &Node,
+    input: &DraftApproval,
+    signer: AllowedSigner,
+) -> Result<u64> {
+    let org = &input.draft.org;
+    let answer = sign_draft(node, org, input, signer).await;
+    if let Err(error) = &answer {
+        note_refused(node, org, &input.approval.signer, error);
+    }
+    answer
+}
+
+async fn sign_draft(
+    node: &Node,
+    org: &Id,
+    input: &DraftApproval,
+    signer: AllowedSigner,
+) -> Result<u64> {
+    let versions = crate::orgs::hold_versions(node, org)?;
+    let _guard = node.write_lock().lock().await;
+    let asker = Asker {
+        waits: true,
+        is_owners_sign_in: true,
+    };
+    let (current, way) = draft_org(node, org, asker)?;
+    if way != Way::OnScreen {
+        return Err(Error::new(
+            ErrorKind::Conflict,
+            "the root key asks for no presence any more: approve the draft again",
+        ));
+    }
+    let weighed = weigh(node, &current, &input.draft)?;
+    let device = approving_device(node, &current, &weighed, input)?;
+    let doc = crate::orgs::amend_signed_by(
+        node,
+        org,
+        &versions,
+        |body| becomes(body, &input.draft),
+        |body| crate::orgs::sign_by(node, body, &*signer),
+        |doc| check_unchanged(&doc.body, &weighed),
+    )?;
+    note_signed(node, org, doc.body.version, &device);
+    Ok(doc.body.version)
+}
+
+/// `weigh` took the draft as the next version after the newest, under the same locks `amend_with_held` reads it in.
+fn becomes(body: &mut OrgDefinition, draft: &OrgDefinition) -> Result<()> {
+    *body = draft.clone();
+    Ok(())
+}
+
+/// The device whose approval of the weighed draft the node takes now, with the custody the draft needs.
+fn approving_device(
+    node: &Node,
+    current: &SignedOrg,
+    weighed: &Weighed,
+    input: &DraftApproval,
+) -> Result<Id> {
     let words = words_digest(&weighed.words);
     let held = HeldDraft {
         draft: &weighed.draft,
         words: &words,
     };
-    let device = check_root_approval(&current, held, &input.approval, node.now())
+    let device = check_root_approval(current, held, &input.approval, node.now())
         .map_err(|why| Error::new(ErrorKind::Unauthorized, why))?;
     check_rank(device.custody(), weighed.custody)?;
-    let device = device.id.clone();
-    let doc = crate::orgs::amend_with_held(
-        node,
-        org,
-        &versions,
-        // `weigh` took the draft as the next version after the newest, under the same locks `amend_with_held` reads it in.
-        |body| {
-            *body = input.draft.clone();
-            Ok(())
-        },
-        |doc| {
-            // The version is the draft the device approved, byte for byte. `weigh` refuses what signing would change in a
-            // body (a recovery in either version, a delegation's reach naming what the draft removes), so no draft that
-            // gets here differs; this holds the promise should signing come to change more.
-            if draft_digest(&doc.body).as_ref() != Some(&weighed.draft) {
-                return Err(Error::new(
-                    ErrorKind::Conflict,
-                    "signing would change the draft the device approved, so nothing was signed: draft it again",
-                ));
-            }
-            spent.insert(
-                approval.once.clone(),
-                SpentDraftApproval {
-                    org: org.clone(),
-                    device: device.clone(),
-                    version: doc.body.version,
-                    ends: approval.ends.as_str().to_owned(),
-                },
-            );
-            node.store().save_draft_approvals(&spent)
-        },
-    )?;
-    node.journal().info(
-        EVENT,
-        &format!(
-            "signed a draft of {org} as version {} on the approval of device {device}",
-            doc.body.version
-        ),
-    );
-    Ok(DraftApproved {
-        org: org.clone(),
-        version: doc.body.version,
-    })
+    Ok(device.id.clone())
+}
+
+/// The version is the draft the device approved, byte for byte. `weigh` refuses what signing would change in a body (a
+/// recovery in either version, a delegation's reach naming what the draft removes), so no draft that gets here differs;
+/// this holds the promise should signing come to change more.
+fn check_unchanged(signed: &OrgDefinition, weighed: &Weighed) -> Result<()> {
+    if draft_digest(signed).as_ref() == Some(&weighed.draft) {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorKind::Conflict,
+        "signing would change the draft the device approved, so nothing was signed: draft it again",
+    ))
 }
 
 /// Weighs `draft` against `current`, the newest version: its digest, this node's words for the difference, and the least
@@ -198,6 +334,7 @@ fn weigh(node: &Node, current: &SignedOrg, draft: &OrgDefinition) -> Result<Weig
         draft,
         words,
         custody,
+        past,
     })
 }
 
@@ -246,6 +383,28 @@ fn note_refused(node: &Node, org: &Id, device: &Id, error: &Error) {
         &format!(
             "refused an approval of a draft of {org} from device {device}: {}",
             error.message
+        ),
+    );
+}
+
+fn note(node: &Node, words: &str) {
+    node.journal().info(EVENT, words);
+}
+
+fn note_signed(node: &Node, org: &Id, version: u64, device: &Id) {
+    note(
+        node,
+        &format!("signed a draft of {org} as version {version} on the approval of device {device}"),
+    );
+}
+
+/// Writes that the owner did not allow an approved draft at the prompt.
+pub(crate) fn note_not_allowed(node: &Node, input: &DraftApproval, why: &str) {
+    note(
+        node,
+        &format!(
+            "signed nothing on the approval of a draft of {} from device {}: {why}",
+            input.draft.org, input.approval.signer
         ),
     );
 }

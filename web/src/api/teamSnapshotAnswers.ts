@@ -122,6 +122,7 @@ const snapshot = obj<TeamSnapshot>({
   view,
   viewer: maybe(text),
   mine: list(text),
+  changed: maybe(list(text)),
   waitingOnViewer: list(text),
   relayedFor: maybe(dict(text)),
   agentParties: maybe(list(obj({ name: text, id: text }))),

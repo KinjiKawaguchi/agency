@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { openComments } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox, warmTalkPages } from '@/test/warmPages'
@@ -8,7 +9,7 @@ beforeAll(() => warmInbox())
 
 beforeAll(warmTalkPages)
 
-// All the drafts of a tab sit under one key. A value there that cannot be read (not one that is missing) is said under an empty field, quietly: the stored value is left as it is until the
+// All the drafts of a tab sit under one key. A value there that cannot be read (not one that is missing) is said by an empty field, quietly: the stored value is left as it is until the
 // person writes, and the first write that works replaces it and takes the line away. Typing and sending are never held back.
 const UNREADABLE_EN = 'The draft kept in this browser could not be read. Writing a new one replaces it.'
 const UNREADABLE_JA = 'このブラウザに残した下書きを読めませんでした。新しく書くと、置き換わります。'
@@ -18,19 +19,20 @@ const WRONG_SHAPE = JSON.stringify([['acme:app:r-1', { text: 5, choice: null }]]
 const NOT_A_LIST = '{"not":"a list"}'
 
 const fields = [
-  { name: 'the comment box of a request', path: PROPOSAL_OPEN, field: (locale: 'en' | 'ja') => screen.findByRole('textbox', { name: locale === 'en' ? /^Comment/ : /^コメント/ }), send: () => screen.getByRole('button', { name: 'Send a comment' }) },
+  { name: 'the comment box of a request', path: PROPOSAL_OPEN, field: async (locale: 'en' | 'ja') => (await openComments()).getByRole('textbox', { name: locale === 'en' ? 'Comment' : 'コメント' }), send: () => screen.getByRole('button', { name: 'Send a comment' }) },
   { name: 'the talk composer', path: '/talk/acme/app/lead', field: (locale: 'en' | 'ja') => screen.findByRole('textbox', { name: locale === 'en' ? 'Message to Lead' : /へのメッセージ$/ }), send: () => screen.getByRole('button', { name: /^Send \(/ }) },
 ]
 
 describe.each(fields)('a stored draft that cannot be read, in $name', ({ path, field, send }) => {
   const open = (locale: 'en' | 'ja' = 'en') => renderApp({ path, node: createTestNode({ conversations: true }), enrolled: true, locale })
 
-  it.each([['an unparseable value', NOT_JSON], ['an entry of the wrong shape', WRONG_SHAPE], ['a value that is not a list', NOT_A_LIST]])('says so under the empty field for %s, and leaves the stored value as it is', async (_name, stored) => {
+  it.each([['an unparseable value', NOT_JSON], ['an entry of the wrong shape', WRONG_SHAPE], ['a value that is not a list', NOT_A_LIST]])('says so by the empty field for %s, and leaves the stored value as it is', async (_name, stored) => {
     window.sessionStorage.setItem(DRAFTS_KEY, stored)
     open()
     const box = await field('en')
     const line = await screen.findByText(UNREADABLE_EN)
-    expect(line).toHaveAttribute('role', 'status')
+    if (path === PROPOSAL_OPEN) expect(line).toHaveAttribute('role', 'status')
+    else expect(line.closest('[role="status"]')).toHaveTextContent('Could not load your last draft')
     expect(box).toHaveValue('')
     expect(window.sessionStorage.getItem(DRAFTS_KEY)).toBe(stored)
   })
@@ -87,6 +89,8 @@ describe.each(fields)('a stored draft that cannot be read, in $name', ({ path, f
     window.sessionStorage.setItem(DRAFTS_KEY, NOT_JSON)
     open('ja')
     await field('ja')
-    expect(await screen.findByText(UNREADABLE_JA)).toHaveAttribute('role', 'status')
+    const line = await screen.findByText(UNREADABLE_JA)
+    if (path === PROPOSAL_OPEN) expect(line).toHaveAttribute('role', 'status')
+    else expect(line.closest('[role="status"]')).toHaveTextContent('前の下書きを読み込めませんでした')
   })
 })

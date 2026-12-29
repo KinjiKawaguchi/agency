@@ -13,6 +13,9 @@ const held = vi.hoisted(() => ({ source: undefined as unknown, loads: [] as Arra
 const source = () => held.source as OnDemand<Parts>
 vi.mock('./ui/list/controls/controls', () => ({ controls: { now: () => source().now(), load: () => source().load() } }))
 
+// The files of an open request are fetched ahead in idle time too, which is in useRequestAhead.test.tsx: here only those of the controls wait for it.
+vi.mock('./ui/request/useRequestAhead', () => ({ useRequestAhead: () => undefined }))
+
 let parts: Parts
 beforeAll(async () => {
   await fetchInbox()

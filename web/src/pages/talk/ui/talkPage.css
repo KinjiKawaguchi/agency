@@ -4,17 +4,19 @@
 .talk-detail { min-width: 0; display: flex; flex-direction: column; min-height: 100%; }
 /* The head of the conversation stays at the top of what scrolls, which is the page on a phone and the pane on a wide screen: an entry that is gone to, or takes the focus, stands below it. */
 /* Two rules, not a list: where a rule of .talk-detail stands before the list, the build drops the page from it. */
-html:has(.talk-detail) { scroll-padding-top: calc(var(--height-large) + var(--space-12)); }
-.talk-detail { scroll-padding-top: calc(var(--height-large) + var(--space-12)); }
+html:has(.talk-detail) { scroll-padding-top: calc(var(--talk-head) + var(--space-12)); }
+.talk-detail { scroll-padding-top: calc(var(--talk-head) + var(--space-12)); }
 @media (min-width: 720px) {
   .talk-split[data-open] { grid-template-columns: 296px minmax(0, 1fr); }
-  .talk-split[data-open] .talk-list-pane { display: block; padding-right: var(--space-12); border-right: 1px solid var(--border); }
-  .talk-split[data-open] .talk-detail { padding-left: var(--space-24); }
+  .talk-split[data-open] .talk-list-pane { display: block; padding: 0 12px 24px; border-right: 1px solid var(--border); }
+  .talk-split[data-open] .talk-list-head { margin-top: 16px; }
+  .talk-split[data-open] .talk-head { padding-left: 24px; }
+  .talk-detail .talk-chat > :where(:not(.talk-head)) { padding-inline: 24px; }
   .talk-detail > .talk-back { display: none; }
   /* Side by side, the list and the open conversation each scroll by themselves, in a page as tall as the screen that does not scroll: the search and the filters stay at the top
      of the list, and the box to write at the foot of the conversation. */
   body:has(main.page .talk-split) .shell-body { display: flex; flex-direction: column; height: 100dvh; }
-  body:has(main.page .talk-split) .shell-body > main.page { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; padding-bottom: 0; }
+  body:has(main.page .talk-split) .shell-body > main.page { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; padding: 0; }
   .talk-split { min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
   .talk-list-pane, .talk-detail { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   /* With the page to itself, the list keeps a width that is easy to read, in the middle. */
@@ -22,9 +24,22 @@ html:has(.talk-detail) { scroll-padding-top: calc(var(--height-large) + var(--sp
 }
 /* On a phone the way back to the list stands at the start of the head's row, and stays in sight with it. It is there before the conversation is read, and where it cannot be: it has the row to itself then. */
 @media (max-width: 719px) {
-  .talk-detail > .talk-back { position: sticky; top: 0; z-index: calc(var(--layer-header) + 1); align-self: flex-start; margin-left: calc(-1 * var(--space-12)); }
+  html:has(main.page .talk-split[data-open]) { scrollbar-gutter: auto; }
+  .talk-detail :is(.talk-back, .talk-head .icon-button) .icon { width: 16px; height: 16px; }
+  .talk-detail > .talk-back { position: sticky; top: 0; z-index: calc(var(--layer-header) + 1); align-self: flex-start; margin-left: calc(-1 * var(--space-12)); translate: 0 var(--space-8); }
   .talk-detail:has(.talk-head) > .talk-back { margin-bottom: calc(-1 * var(--height-large)); }
-  .talk-detail .talk-head { padding-left: calc(var(--height-large) - var(--space-8)); }
+  .talk-detail .talk-head { margin-inline: calc(-1 * var(--space-16)); padding: 0 var(--space-8) 0 calc(var(--height-large) + var(--space-8)); }
+  /* The rows of the list reach nearer the edges than a page's text does, and the head of a chat stands at the top across the whole width. */
+  body:has(main.page .talk-split) .shell-body > main.page { padding: var(--space-8) var(--space-4) 96px; }
+  body:has(main.page .talk-split[data-open]) .shell-body > main.page { padding: 0 var(--space-16); }
+}
+/* The button that gives the chat the whole window stands at the end of the head's row, and stays in sight with it. */
+@media (min-width: 720px) {
+  .talk-detail > .talk-whole.icon-button { position: sticky; top: 0; z-index: calc(var(--layer-header) + 1); align-self: flex-end; height: 40px; margin-bottom: -40px; translate: 0 10px; }
+  .talk-detail .talk-head { padding-right: 48px; }
+  [data-whole] .talk-split[data-open] { grid-template-columns: minmax(0, 1fr); }
+  [data-whole] .talk-split[data-open] .talk-list-pane { display: none; }
+  [data-whole] .talk-split[data-open] .talk-detail { padding-left: 0; }
 }
 /* The heading starts its row, where the words of the rows' groups do. */
 .talk-title { display: flex; align-items: center; gap: 10px; margin: 0; font-size: var(--text-heading); font-weight: var(--weight-heading); line-height: var(--leading-heading); }

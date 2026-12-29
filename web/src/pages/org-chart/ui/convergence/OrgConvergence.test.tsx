@@ -25,6 +25,9 @@ function open({ options = { chart: 'sample', convergence: true }, answer, locale
   return asked
 }
 
+// It comes after the page: its import counts in no wait of a test.
+beforeAll(async () => void (await import('./OrgConvergence')))
+
 describe('the versions of the org’s definition under the org’s tree', () => {
   it('draws the newest and each node in the node’s order: this node up to date, the late one in red, and why the others are not known', async () => {
     open()

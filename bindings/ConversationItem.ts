@@ -10,7 +10,12 @@ export type ConversationItem = { "kind": "message", id: EnvelopeId, at: Timestam
 /**
  * Why it was refused, as the node words it: never the runtime's own text.
  */
-reason?: string, } | { "kind": "reply", id: string, at: Timestamp, text: string, inReplyTo: Array<EnvelopeId>, 
+reason?: string, 
+/**
+ * Why sending it again would change nothing, as things are now: `agentGone` (`RefusalCode`) on a refused message
+ * whose agent has left the org. A text, as `Refusal::code` is. Left out for every other message.
+ */
+code?: string, } | { "kind": "reply", id: string, at: Timestamp, text: string, inReplyTo: Array<EnvelopeId>, 
 /**
  * Written again after a held answer to one of its messages (agency#1544, RED-118): the agent knew its first
  * answer was held, so the owner reads this one with that in mind. Left out when false.

@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { ApiProvider } from '@/api/context'
@@ -8,13 +8,14 @@ import { sampleTeamView } from '@/api/teamview'
 import { createQueryClient } from '@/api/queryClient'
 import { ToastProvider } from '@/shared/Toasts'
 import { I18nProvider } from '@/i18n'
+import { openDecide } from '@/test/inboxMenus'
 import { teamOf } from '@/test/views'
 import { EMPTY_DRAFT, type Draft } from '@/entities/draft'
 import { openItems, type DeskItem } from '@/entities/request'
 import { NO_CONDITIONS } from '../../model/conditions'
 import { InboxItem } from './InboxItem'
 
-// One open request drawn on its own, with what the page gives it: the title that names it, the line for a request that waits for someone else, and the box that opens over the posts.
+// One open request drawn on its own, with what the page gives it: the title that names it, the line for a request that waits for someone else, and the menu to decide.
 
 const PROPOSAL = 'Add a second frontend agent'
 const PENDING = 'Drop support for the old export format?'
@@ -22,36 +23,6 @@ const PENDING = 'Drop support for the old export format?'
 const ME = { account: { id: 'owner', label: 'Alice', fingerprint: 'a1b2c3d4e5f6' }, orgs: [], funding: [] } as unknown as Me
 
 const itemFor = (title: string): DeskItem => openItems([teamOf(sampleTeamView)]).find((item) => item.request.title === title) as DeskItem
-
-type Watcher = { callback: IntersectionObserverCallback; target: Element | undefined }
-const watchers: Watcher[] = []
-
-/** A browser that says, when the test tells it to, that the box to decide is out of view. */
-function stubIntersectionObserver(): void {
-  watchers.length = 0
-  class Stub {
-    private readonly watcher: Watcher
-    constructor(callback: IntersectionObserverCallback) {
-      this.watcher = { callback, target: undefined }
-      watchers.push(this.watcher)
-    }
-    observe(target: Element): void {
-      this.watcher.target = target
-    }
-    disconnect(): void {}
-    unobserve(): void {}
-    takeRecords(): IntersectionObserverEntry[] {
-      return []
-    }
-  }
-  Object.defineProperty(window, 'IntersectionObserver', { value: Stub, configurable: true })
-}
-
-const setBoxInView = (isInView: boolean): void => {
-  for (const { callback, target } of watchers) if (target?.classList.contains('inbox-act')) act(() => callback([{ isIntersecting: isInView, intersectionRatio: isInView ? 1 : 0, target } as IntersectionObserverEntry], {} as IntersectionObserver))
-}
-
-afterEach(() => Reflect.deleteProperty(window, 'IntersectionObserver'))
 
 const client = createApiClient(() => new Promise<Response>(() => undefined))
 
@@ -62,6 +33,7 @@ function open(item: DeskItem, change: { draft?: Draft; isHeld?: boolean; onSend?
         <I18nProvider initial="en">
           <ToastProvider>
           <InboxItem
+            sendPlaces={null}
             me={ME}
             item={item}
             draft={change.draft ?? EMPTY_DRAFT}
@@ -72,6 +44,7 @@ function open(item: DeskItem, change: { draft?: Draft; isHeld?: boolean; onSend?
             onSend={change.onSend ?? (() => undefined)}
             isHeld={change.isHeld ?? false}
             onReadExplanation={() => undefined}
+            whole={{ whole: undefined, toggle: () => undefined, leave: () => undefined }}
           />
           </ToastProvider>
         </I18nProvider>
@@ -86,74 +59,73 @@ describe('an open request', () => {
     expect(screen.getByRole('article', { name: PROPOSAL })).toBeInTheDocument()
   })
 
-  it('has the box to decide when it waits for the viewer, and not the line of who it waits for', () => {
+  it('has the button to decide when it waits for the viewer, and not the line of who it waits for', () => {
     render(open(itemFor(PROPOSAL)))
-    expect(document.querySelector('.inbox-act')).not.toBeNull()
-    expect(document.querySelector('.inbox-others')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Decide' })).toHaveAttribute('aria-expanded', 'false')
+    expect(document.querySelector('.request-line')).toBeNull()
   })
 
-  it('says whom a request waits for when it waits for someone else, and has no box to decide', () => {
+  it('says whom a request waits for when it waits for someone else, and has no button to decide', () => {
     const item = { ...itemFor(PENDING), isMine: false, decider: { ...(itemFor(PROPOSAL).decider as NonNullable<DeskItem['decider']>), label: 'Dana' } }
     render(open(item))
-    expect(document.querySelector('.inbox-others')).toHaveTextContent('Waiting for Dana’s reply. You can read it, but not answer it.')
-    expect(document.querySelector('.inbox-act')).toBeNull()
+    expect(document.querySelector('.request-line')).toHaveTextContent(/^Waiting for Dana’s reply$/)
+    expect(screen.queryByRole('button', { name: 'Decide' })).toBeNull()
   })
 
   it('says that it waits for another member when no one is named', () => {
     const pending = itemFor(PENDING)
     const item: DeskItem = { ...pending, isMine: false, decider: undefined, request: { ...pending.request, to: undefined } }
     render(open(item))
-    expect(document.querySelector('.inbox-others')).toHaveTextContent('Waiting for another member’s reply. You can read it, but not answer it.')
+    expect(document.querySelector('.request-line')).toHaveTextContent(/^Waiting for another member’s reply$/)
   })
 })
 
-describe('the box that opens over the posts', () => {
+describe('the menu to decide', () => {
   const picked: Draft = { text: '', choice: 'approve' }
 
-  it('opens from the bar, decides with what is picked, and closes as it sends', async () => {
-    stubIntersectionObserver()
+  it('opens from the head with the focus in it, decides with what is picked, and closes as it sends', async () => {
     const user = userEvent.setup()
     const sent: boolean[] = []
     render(open(itemFor(PROPOSAL), { draft: picked, onSend: (asComment) => void sent.push(asComment) }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    setBoxInView(false)
-    await user.click(within(await screen.findByRole('group', { name: 'Decide or comment' })).getByRole('button', { name: 'Comment' }))
-    const sheet = await screen.findByRole('dialog')
-    await user.click(within(sheet).getByRole('button', { name: 'Decide with “Approve”' }))
+    const box = await openDecide()
+    expect(screen.getByRole('dialog', { name: 'Decide' })).toHaveFocus()
+    await user.click(box.getByRole('button', { name: 'Decide with “Approve”' }))
     expect(sent).toEqual([false])
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('closes as a comment is sent from it', async () => {
-    stubIntersectionObserver()
+  it('closes by Escape, which gives the focus back to its button, and by a press outside it', async () => {
     const user = userEvent.setup()
-    const sent: boolean[] = []
-    render(open(itemFor(PROPOSAL), { draft: { text: 'A note.', choice: null }, onSend: (asComment) => void sent.push(asComment) }))
-    setBoxInView(false)
-    await user.click(await screen.findByRole('button', { name: 'Decide or comment' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Send a comment' }))
-    expect(sent).toEqual([true])
+    render(open(itemFor(PROPOSAL)))
+    await openDecide()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Decide' })).toHaveFocus()
+    await openDecide()
+    await user.click(screen.getByRole('heading', { level: 2 }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('stays open while the request is rewritten under it, and closes when its explanation is replaced', async () => {
-    stubIntersectionObserver()
-    const user = userEvent.setup()
+  it('opens when an option is picked with its number, and not when one is taken back', async () => {
     const item = itemFor(PROPOSAL)
     const view = render(open(item, { draft: picked }))
-    setBoxInView(false)
-    await user.click(within(await screen.findByRole('group', { name: 'Decide or comment' })).getByRole('button', { name: 'Comment' }))
-    await screen.findByRole('dialog')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    view.rerender(open(item))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    view.rerender(open(item, { draft: picked }))
+    expect(await screen.findByRole('dialog', { name: 'Decide' })).toBeInTheDocument()
+  })
+
+  it('stays open while what is written changes, and closes when the explanation is replaced', async () => {
+    const item = itemFor(PROPOSAL)
+    const view = render(open(item, { draft: picked }))
+    await openDecide()
     view.rerender(open(item, { draft: { text: 'more', choice: 'approve' } }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     view.rerender(open(item, { draft: picked, isHeld: true }))
     expect(screen.queryByRole('dialog')).toBeNull()
-  })
-
-  it('is not offered for a request that waits for someone else', () => {
-    stubIntersectionObserver()
-    render(open({ ...itemFor(PENDING), isMine: false }))
-    setBoxInView(false)
-    expect(screen.queryByRole('group', { name: 'Decide or comment' })).toBeNull()
+    // Opened again, it sends nothing until the explanation is read.
+    expect((await openDecide()).getByRole('button', { name: 'Decide with “Approve”' })).toBeDisabled()
   })
 })

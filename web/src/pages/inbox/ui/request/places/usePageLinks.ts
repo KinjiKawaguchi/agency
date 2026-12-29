@@ -1,24 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { PageBinding, PageCommand, PageNews, PagePhase, Place, PlaceBox } from '@/entities/explanation'
+import type { PageCommand, PageNews, PagePhase, Place, PlaceBox } from '@/entities/explanation'
+import type { PageLinks } from '../../../model/pageLinks'
 
 // What the open request's header knows of its page and asks of it. The page's frame tells it (through `binding`) the places the relay listed, the option the page recommends, a place the owner
 // picked in the page, and whether the page runs its scripts; the header asks the frame to start or stop a pick and to show a place. Nothing here goes into the page but those commands.
-
-export interface PageLinks {
-  /** The places of the page, as the relay listed them; none until it has. */
-  places: readonly Place[] | undefined
-  /** Where the listed places are drawn in the page's frame, as the relay last said; none until it has, and none while the page does not run its scripts. */
-  boxes: readonly PlaceBox[] | undefined
-  /** The key the page said it recommends, as it said it: who shows it checks it against the request's options. */
-  recommended: string | undefined
-  /** Whether a place can be picked in the page itself: only while it runs its scripts, which is when the guard that takes the press is there. */
-  canPickInPage: boolean
-  isPicking: boolean
-  pick: () => void
-  stopPicking: () => void
-  show: (place: string) => void
-  binding: PageBinding
-}
 
 /** The links between the open request's header and its page. `onPicked` is told a place the owner pressed in the page, once the relay names it as one of the page's places. */
 export function usePageLinks(onPicked: (place: Place) => void): PageLinks {
@@ -66,10 +51,13 @@ export function usePageLinks(onPicked: (place: Place) => void): PageLinks {
   useEffect(() => {
     if (!isPicking) return
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') stopPicking()
+      if (event.key !== 'Escape') return
+      // The key ends the pick and nothing else: what else closes at it (the whole window) stays.
+      event.preventDefault()
+      stopPicking()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [isPicking, stopPicking])
   const show = useCallback((place: string) => control.current?.({ kind: 'show', place }), [])
   const binding = useMemo(() => ({ onNews, onPhase, control }), [onNews, onPhase])

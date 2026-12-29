@@ -46,12 +46,12 @@ describe('a request raised with an agent key, in the inbox (#1853)', () => {
     expect(within(card(PENDING)).queryByText(/Agent key/)).not.toBeInTheDocument()
 
     expect(within(openRequest()).getByText('Agent key')).toBeInTheDocument()
-    expect(within(openRequest()).getByText('Raised by an agent with its own key, from another machine than the node.')).toBeInTheDocument()
+    expect(within(openRequest()).getByText('Raised by an agent with its own key, from another machine than the node.').closest('[data-slot="info-content"]')).toBeNull()
 
     await user.click(card(QUESTION))
     await screen.findByRole('heading', { level: 2, name: QUESTION })
     expect(within(openRequest()).getByText('Agent key (revoked)')).toBeInTheDocument()
-    expect(within(openRequest()).getByText('Raised with an agent key that has been revoked since. The request is still open.')).toBeInTheDocument()
+    expect(within(openRequest()).getByText('Raised with an agent key that has been revoked since. The request is still open.').closest('[data-slot="info-content"]')).toBeNull()
 
     await user.click(card(PENDING))
     await screen.findByRole('heading', { level: 2, name: PENDING })
@@ -63,7 +63,7 @@ describe('a request raised with an agent key, in the inbox (#1853)', () => {
     renderApp({ path: PROPOSAL_OPEN, node: createTestNode({ view: viewWith({ [PROPOSAL]: 'agent-key-of-a-later-release' }) }) })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     expect(within(card(PROPOSAL)).getByText('Agent key')).toBeInTheDocument()
-    expect(within(openRequest()).getByText('Raised by an agent with its own key, from another machine than the node.')).toBeInTheDocument()
+    expect(within(openRequest()).getByText('Raised by an agent with its own key, from another machine than the node.').closest('[data-slot="info-content"]')).toBeNull()
     expect(screen.queryByText(/revoked/)).not.toBeInTheDocument()
   })
 

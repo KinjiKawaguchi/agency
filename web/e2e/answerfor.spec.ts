@@ -27,7 +27,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.goto(`/desk?theme=${theme}`)
       await expect(page.getByRole('option', { name: /Add a second frontend agent/ }).getByText('Answer for Erin (outside counsel)')).toBeVisible()
       await page.getByRole('option', { name: /Add a second frontend agent/ }).click()
-      await expect(page.getByRole('heading', { level: 2, name: 'Add a second frontend agent' }).locator('..').getByText('Answer for Erin (outside counsel)')).toBeVisible()
+      await expect(page.getByRole('article').getByText('You answer for Erin (outside counsel)')).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/answerfor-${theme}-${viewport.name}.png`, animations: 'disabled' })
     })

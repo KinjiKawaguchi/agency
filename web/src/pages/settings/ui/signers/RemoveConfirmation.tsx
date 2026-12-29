@@ -23,6 +23,7 @@ import { useToast } from '@/shared/Toasts'
 import type { ConfirmDialog } from '@/shared/ui/confirm-dialog'
 import { withoutRepeats, type NoteWords } from './Note'
 import { QueuedDecisions } from './QueuedDecisions'
+import '@/i18n/areas/deviceRemoval'
 import '@/i18n/areas/devicesPage'
 import '@/i18n/areas/settingsSigners'
 
@@ -96,7 +97,9 @@ export interface RemoveConfirmationProps {
 /** What is asked before a device is removed, and what removes it: this browser signs a change for each org that lists the device, and the node is asked what became of the ones it did not answer. */
 export function RemoveConfirmation({ device, plan, ownKey, isOpen, onDone, onCancel, Dialog }: RemoveConfirmationProps) {
   const { t } = useI18n()
-  const words = t.devicesPage.remove
+  const words = t.deviceRemoval
+  // The row that the question is asked from says these two as well.
+  const row = t.devicesPage.remove
   const short = t.settingsSigners
   const api = useApi()
   const queryClient = useQueryClient()
@@ -129,7 +132,7 @@ export function RemoveConfirmation({ device, plan, ownKey, isOpen, onDone, onCan
         if (fresh.isThisDevice) await replaceKey()
         return { waiting: [], removedFrom: [], stillIn: [] }
       }
-      if (!isRemovable(fresh)) throw new Error(fresh.lastIn.length > 0 ? words.last(device.label, fresh.lastIn.join(', ')) : words.stillIn(fresh.unsignedIn.join(', ')))
+      if (!isRemovable(fresh)) throw new Error(fresh.lastIn.length > 0 ? row.last(device.label, fresh.lastIn.join(', ')) : row.stillIn(fresh.unsignedIn.join(', ')))
       const steps = await removalSteps(fresh.signedIn, {
         sign: (org, deviceId, signerId) => signChange(ownKey, signerId, removeChangeFor(org, viewer.account.id, deviceId, new Date())),
         submit: (change) => api.calls(deviceChangeCalls).submitDeviceChange(change),
@@ -151,7 +154,7 @@ export function RemoveConfirmation({ device, plan, ownKey, isOpen, onDone, onCan
       return { waiting, removedFrom: outcome.removedFrom, stillIn: [...fresh.unsignedIn] }
     },
     onSuccess: ({ waiting, removedFrom, stillIn }) => {
-      const left = stillIn.length > 0 ? [{ what: short.stillIn(stillIn.join(', ')), more: words.stillIn(stillIn.join(', ')) }] : []
+      const left = stillIn.length > 0 ? [{ what: short.stillIn(stillIn.join(', ')), more: row.stillIn(stillIn.join(', ')) }] : []
       // Where the device is removed and where it is still listed (this browser cannot sign there, or the removal there is not done) are said apart: "can never sign again" is said only of the orgs it left.
       if (waiting.length === 0) toast(stillIn.length > 0 ? words.removedFrom(device.label, removedFrom.join(', ')) : plan.isThisDevice ? words.removedThis : words.removed(device.label))
       else if (removedFrom.length > 0) toast(words.removedFrom(device.label, removedFrom.join(', ')))
@@ -179,7 +182,7 @@ export function RemoveConfirmation({ device, plan, ownKey, isOpen, onDone, onCan
         {pairingCode === undefined ? null : <p>{words.body(device.label, pairingCode)}</p>}
         {plan.orgs.length > 1 ? <p>{words.fromOrgs(plan.orgs.map((one) => one.org).join(', '))}</p> : null}
         {plan.isThisDevice ? <p>{words.thisDevice}</p> : null}
-        {plan.unsignedIn.length > 0 ? <p>{words.stillIn(plan.unsignedIn.join(', '))}</p> : null}
+        {plan.unsignedIn.length > 0 ? <p>{row.stillIn(plan.unsignedIn.join(', '))}</p> : null}
         {queued === undefined ? null : <QueuedDecisions count={queuedCount(queued.entries, plan.orgs)} isThisDevice={plan.isThisDevice} label={device.label} />}
       </div>
     </Dialog>

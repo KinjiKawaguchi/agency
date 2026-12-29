@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { openComments, openDecide } from '@/test/inboxMenus'
 import { FakeRecognition, installRecognition } from '@/test/fakeRecognition'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
@@ -11,7 +12,7 @@ beforeAll(() => warmInbox())
 // The inbox's words speak as talk's composer does (agency#4662): the same microphone and words, where the browser recognizes speech, and what is heard goes
 // into the field for the owner to read and send, never sent by itself.
 
-const field = () => screen.findByRole('textbox', { name: /^Comment \(optional\)/ })
+const field = () => screen.findByRole('textbox', { name: /^Comment/ })
 const mic = () => screen.findByRole('button', { name: 'Voice input' })
 const last = (): FakeRecognition => {
   const one = FakeRecognition.all.at(-1)
@@ -26,7 +27,7 @@ async function listen(user: ReturnType<typeof userEvent.setup>): Promise<FakeRec
   return last()
 }
 
-describe('speaking into the box to decide', () => {
+describe('speaking into the words of a request', () => {
   let uninstall = (): void => undefined
   beforeEach(() => {
     window.sessionStorage.clear()
@@ -36,6 +37,7 @@ describe('speaking into the box to decide', () => {
 
   it('draws no microphone in a browser that has no speech recognition', async () => {
     renderApp({ node: createTestNode(), path: PROPOSAL_OPEN, enrolled: true })
+    await openComments()
     await field()
     expect(screen.queryByRole('button', { name: 'Voice input' })).not.toBeInTheDocument()
   })
@@ -45,6 +47,7 @@ describe('speaking into the box to decide', () => {
     const user = userEvent.setup()
     const node = createTestNode()
     renderApp({ node, path: PROPOSAL_OPEN, enrolled: true })
+    await openComments()
     await user.type(await field(), 'Ship it Friday')
     await user.keyboard(`{Home}${'{ArrowRight}'.repeat(7)}`)
     await listen(user)
@@ -58,21 +61,21 @@ describe('speaking into the box to decide', () => {
     expect(node.envelopes()).toHaveLength(0)
   })
 
-  // While the confirmation says back what is about to be signed, the box stays on the page: a voice still listening would change the words under it.
+  // The confirmation says back what is about to be signed: a voice still listening would change the words under it.
   it('stops listening when Decide is pressed, so that the confirmation says back the words the field held and they are the ones signed', async () => {
     uninstall = installRecognition({ onDevice: 'available' })
     const user = userEvent.setup()
     const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.type(await field(), 'Fine.')
     const listening = await listen(user)
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
-    const sheet = await screen.findByRole('alertdialog', { name: 'Send this?' })
+    const sheet = await screen.findByRole('alertdialog', { name: 'Decide on “Approve”?' })
     expect(listening.isAborted).toBe(true)
     hear(' And more.')
-    expect(sheet).toHaveTextContent('Note: Fine.')
+    expect(sheet.querySelector('.confirm-note')).toHaveTextContent(/^Fine\.$/)
     expect(sheet).not.toHaveTextContent('And more.')
-    await user.click(within(sheet).getByRole('button', { name: 'Sign and send' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Decide' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(node.decisions()[0]).toMatchObject({ choice: 'approve', text: 'Fine.' })
   })
@@ -81,10 +84,10 @@ describe('speaking into the box to decide', () => {
     uninstall = installRecognition({ onDevice: 'available' })
     const user = userEvent.setup()
     renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     const listening = await listen(user)
     await user.keyboard('{Control>}{Enter}{/Control}')
-    await screen.findByRole('alertdialog', { name: 'Send this?' })
+    await screen.findByRole('alertdialog', { name: 'Decide on “Approve”?' })
     expect(listening.isAborted).toBe(true)
   })
 })

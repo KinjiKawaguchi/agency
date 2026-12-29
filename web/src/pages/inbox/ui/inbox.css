@@ -55,14 +55,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Where a group's heading will be, as tall as it is, before the group is known. */
-.inbox-group-shape {
-  display: flex;
-  align-items: center;
-  height: var(--height-small);
-  margin: var(--space-8) var(--space-12) var(--space-2);
-}
-
 .inbox-rows {
   animation: inbox-come var(--time-change) var(--ease-move);
 }
@@ -103,6 +95,10 @@ button.inbox-card.is-selected {
   width: 36px;
   height: 36px;
   border-radius: 50%;
+}
+
+.skeleton.inbox-face-shape {
+  border-radius: 28%;
 }
 
 .inbox-sign-mark {
@@ -265,16 +261,6 @@ button.inbox-card.is-selected {
   background: var(--raised);
 }
 
-.inbox-signs {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.inbox-sign code {
-  font-family: var(--mono);
-}
-
 .inbox-card-shape {
   pointer-events: none;
 }
@@ -305,11 +291,6 @@ button.inbox-card.is-selected {
 
   .inbox-group-head button {
     min-height: var(--height-large);
-  }
-
-  .inbox-group-shape {
-    height: var(--height-large);
-    margin-inline: var(--space-16);
   }
 }
 

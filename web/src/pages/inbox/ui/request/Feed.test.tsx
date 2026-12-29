@@ -30,27 +30,28 @@ function itemOf(thread: Thread | undefined, change: Partial<FeedItem> = {}): Fee
 
 const post = (text: string, change: Partial<Thread[number]> = {}): Thread[number] => ({ from: 'alice', text, at: '2026-11-24T10:00:00Z', ...change })
 
-/** `count` posts, the first the oldest: "post 1" is at the bottom of the newest-first list. */
+/** `count` posts, the first the oldest: "post 1" is at the top of the list. */
 const posts = (count: number): Thread => Array.from({ length: count }, (_, index) => post(`post ${index + 1}`, { at: `2026-11-24T10:${String(index).padStart(2, '0')}:00Z` }))
 
-const shown = (item: FeedItem, extra: { places?: Parameters<typeof Feed>[0]['places']; isPageApart?: boolean; viewerId?: string } = {}) => (
+const shown = (item: FeedItem, extra: Partial<Omit<Parameters<typeof Feed>[0], 'item'>> = {}) => (
   <I18nProvider initial="en">
-    <Feed item={item} viewerId={extra.viewerId ?? 'owner'} {...(extra.places === undefined ? {} : { places: extra.places })} {...(extra.isPageApart === undefined ? {} : { isPageApart: extra.isPageApart })} />
+    <Feed item={item} viewerId="owner" {...extra} />
   </I18nProvider>
 )
 
-const list = () => screen.getByRole('list', { name: 'The explanation and the replies, newest first' })
+const list = () => screen.getByRole('list', { name: 'The explanation and the replies, oldest first' })
 const postTexts = () => within(list()).queryAllByText(/^post \d+$/).map((element) => element.textContent)
 
 describe('whose card the name of a post gets', () => {
   it('is that of the member the post gives, and not of whoever the team calls by the same name', () => {
     render(shown(itemOf([post('decided', { from: 'backend', by: 'bob' }), post('written', { from: 'backend' })])))
     const cards = within(list()).getAllByTestId('card')
-    // The newest first, and the first post last.
-    expect(cards[0]).toHaveAttribute('data-participant', 'backend')
-    expect(cards[0]).not.toHaveAttribute('data-member')
+    // The first post's, then theirs, the oldest first.
+    expect(cards).toHaveLength(3)
     expect(cards[1]).toHaveAttribute('data-member', 'bob')
     expect(cards[1]).not.toHaveAttribute('data-participant')
+    expect(cards[2]).toHaveAttribute('data-participant', 'backend')
+    expect(cards[2]).not.toHaveAttribute('data-member')
   })
 })
 
@@ -59,32 +60,33 @@ describe('the place a post is about', () => {
 
   it('is the heading of the page as it is now, when the page still has the place', () => {
     render(shown(itemOf([post(text)]), { places: [{ id: 'p-0', heading: 'Other' }, { id: 'p-1', heading: 'New heading' }] }))
-    expect(screen.getByText('About “New heading”')).toBeInTheDocument()
+    expect(screen.getByText('“New heading”')).toBeInTheDocument()
     expect(screen.getByText('Looks fine.')).toBeInTheDocument()
   })
 
   it('is the heading the line names when the page no longer has the place, or the page is not known', () => {
     const view = render(shown(itemOf([post(text)]), { places: [{ id: 'p-0', heading: 'Other' }] }))
-    expect(screen.getByText('About “Old heading”')).toBeInTheDocument()
+    expect(screen.getByText('“Old heading”')).toBeInTheDocument()
     view.rerender(shown(itemOf([post(text)])))
-    expect(screen.getByText('About “Old heading”')).toBeInTheDocument()
+    expect(screen.getByText('“Old heading”')).toBeInTheDocument()
   })
 
   it('is not said of a post with no place line, and a place with no words says only the place', () => {
     const view = render(shown(itemOf([post('Plain words.')])))
-    expect(screen.queryByText(/^About/)).toBeNull()
+    expect(list().querySelector('.inbox-post-place')).toBeNull()
     expect(screen.getByText('Plain words.')).toBeInTheDocument()
     view.rerender(shown(itemOf([post('[place #p-1: Old heading]\n')])))
-    expect(screen.getByText('About “Old heading”')).toBeInTheDocument()
+    expect(screen.getByText('“Old heading”')).toBeInTheDocument()
     expect(list().querySelector('.inbox-post-text')).toBeNull()
   })
 })
 
 describe('the posts of a request', () => {
-  it('are listed newest first, then the first post, raised by the drafter or else by the one it is from', () => {
+  it('are listed oldest first, under the first post, raised by the drafter or else by the one it is from', () => {
     const view = render(shown(itemOf(posts(3))))
-    expect(postTexts()).toEqual(['post 3', 'post 2', 'post 1'])
+    expect(postTexts()).toEqual(['post 1', 'post 2', 'post 3'])
     const first = list().querySelector('.is-first') as HTMLElement
+    expect(list().firstElementChild).toBe(first)
     expect(first.id).toBe('first-post-acme:app:r-1')
     expect(within(first).getByTestId('first-body')).toHaveAttribute('data-author', proposal().from)
     view.rerender(shown(itemOf(posts(1), { drafter: { label: 'Dana' } as FeedItem['drafter'] })))
@@ -143,11 +145,48 @@ describe('the posts of a request', () => {
   })
 })
 
+describe('the posts about a place of the page', () => {
+  const placed = (index: number, number: number) => ({ key: `k-${index}`, index, number, place: { id: 'p-1', heading: 'Cost' }, isMine: false })
+  const about = (text: string, at: string) => post(`[place #p-1: Cost]\n${text}`, { at })
+
+  it('lead to the place by their quoted words, where the page can be asked to show it, and only while it has the place', async () => {
+    const user = userEvent.setup()
+    const onShow = vi.fn()
+    const item = itemOf([about('too high', '2026-11-24T10:00:00Z')])
+    const view = render(shown(item, { places: [{ id: 'p-1', heading: 'Cost' }], onShow }))
+    await user.click(screen.getByRole('button', { name: '“Cost”' }))
+    expect(onShow).toHaveBeenCalledWith('p-1')
+    view.rerender(shown(item, { places: [], onShow }))
+    expect(screen.queryByRole('button', { name: '“Cost”' })).toBeNull()
+    expect(screen.getByText('Not a place of the page as it is now')).toBeInTheDocument()
+  })
+
+  it('have the id of their pin, are marked with it, and unfold the older ones when theirs is among them', () => {
+    const thread = [about('the oldest', '2026-11-24T09:00:00Z'), ...posts(7)]
+    const view = render(shown(itemOf(thread), { hasFirst: false, placed: [placed(0, 1)] }))
+    expect(screen.queryByText('the oldest')).toBeNull()
+    view.rerender(shown(itemOf(thread), { hasFirst: false, placed: [placed(0, 1)], marked: 'k-0' }))
+    const row = screen.getByText('the oldest').closest('li') as HTMLElement
+    expect(row.id).toBe('page-comment-1')
+    expect(row).toHaveClass('is-marked')
+    expect(document.querySelectorAll('.is-marked')).toHaveLength(1)
+  })
+
+  it('stand without the explanation where it is read beside them, in the same order', () => {
+    render(shown(itemOf(posts(8)), { hasFirst: false }))
+    const comments = screen.getByRole('list', { name: 'Comments, oldest first' })
+    expect(comments.querySelector('.is-first')).toBeNull()
+    expect(screen.queryByTestId('first-body')).toBeNull()
+    expect(comments.lastElementChild).toHaveTextContent(/post 8$/)
+  })
+})
+
 describe('the older posts', () => {
-  it('show the newest six, and the rest on request, which can be folded again', async () => {
+  it('are behind a button over the newest six, and can be folded again', async () => {
     const user = userEvent.setup()
     render(shown(itemOf(posts(8))))
-    expect(postTexts()).toEqual(['post 8', 'post 7', 'post 6', 'post 5', 'post 4', 'post 3'])
+    expect(postTexts()).toEqual(['post 3', 'post 4', 'post 5', 'post 6', 'post 7', 'post 8'])
+    expect(screen.getByRole('button', { name: 'Show 2 older' }).closest('li')?.nextElementSibling).toHaveTextContent(/post 3$/)
     await user.click(screen.getByRole('button', { name: 'Show 2 older' }))
     expect(postTexts()).toHaveLength(8)
     expect(screen.queryByRole('button', { name: /^Show/ })).toBeNull()
@@ -166,62 +205,9 @@ describe('the older posts', () => {
     expect(screen.queryByRole('button', { name: /^Show/ })).toBeNull()
   })
 
-  it('have no button at all with six posts, and the one that jumps to the first post only with more', () => {
-    const view = render(shown(itemOf(posts(6))))
+  it('have no button at all with six posts', () => {
+    render(shown(itemOf(posts(6))))
     expect(screen.queryByRole('button')).toBeNull()
-    view.rerender(shown(itemOf(posts(7))))
-    expect(screen.getByRole('button', { name: 'To the first explanation ↓' })).toBeInTheDocument()
-  })
-})
-
-describe('the button to the first explanation', () => {
-  const scroll = vi.fn()
-  const matchMedia = (isReduced: boolean) =>
-    Object.defineProperty(window, 'matchMedia', {
-      value: (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' && isReduced, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }),
-      configurable: true,
-    })
-
-  beforeEach(() => {
-    scroll.mockReset()
-    Object.defineProperty(Element.prototype, 'scrollIntoView', { value: scroll, configurable: true, writable: true })
-  })
-  afterEach(() => {
-    Reflect.deleteProperty(window, 'matchMedia')
-    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
-  })
-
-  it('scrolls the first post into view, smoothly', async () => {
-    const user = userEvent.setup()
-    matchMedia(false)
-    render(shown(itemOf(posts(8))))
-    await user.click(screen.getByRole('button', { name: 'To the first explanation ↓' }))
-    expect(scroll).toHaveBeenCalledTimes(1)
-    expect(scroll).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
-    expect(scroll.mock.contexts[0]).toBe(list().querySelector('.is-first'))
-  })
-
-  it('does not animate for someone who asked for less motion', async () => {
-    const user = userEvent.setup()
-    matchMedia(true)
-    render(shown(itemOf(posts(8))))
-    await user.click(screen.getByRole('button', { name: 'To the first explanation ↓' }))
-    expect(scroll).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' })
-  })
-
-  it('scrolls smoothly in a browser that cannot say what motion is wanted', async () => {
-    const user = userEvent.setup()
-    render(shown(itemOf(posts(8))))
-    await user.click(screen.getByRole('button', { name: 'To the first explanation ↓' }))
-    expect(scroll).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
-  })
-
-  it('does nothing in a browser that cannot scroll an element into view', async () => {
-    const user = userEvent.setup()
-    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
-    render(shown(itemOf(posts(8))))
-    await user.click(screen.getByRole('button', { name: 'To the first explanation ↓' }))
-    expect(scroll).not.toHaveBeenCalled()
   })
 })
 

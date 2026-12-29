@@ -30,7 +30,7 @@ function TeamRow({ plugin, team, isManyOrgs }: { plugin: ShownPlugin; team: Team
   return (
     <li>
       <Link className="plugin-team" to="/org/{-$org}/{-$unit}" params={{ org: team.org, unit: team.unit }}>
-        <Icon name="org" />
+        <Icon name="org-chart" />
         <span>
           <UnitName org={team.org} unit={team.unit} withOrg={isManyOrgs} />
         </span>

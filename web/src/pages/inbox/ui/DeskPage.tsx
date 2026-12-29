@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { StepOptions } from '@/shared/lib/steps'
 import { useMediaQuery } from '@/shared/useMediaQuery'
 import { setConfirmBefore, shouldConfirm, useConfirmBefore } from '@/features/confirm-before'
-import { placeOf, requestEntryOf } from '../model/entries'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { writeFailureText } from '@/api/writeFailure'
 import { CannotSignError, useSignDecision, useSigningState } from '@/device/useDecide'
@@ -19,11 +18,12 @@ import { choiceAfterPress, draftFromKept, givenBack, draftOf, withDraft, without
 import { canDecide, openItems, stepKey, stepSelection, type DeskItem } from '@/entities/request'
 import { actionsOf } from './decide/actions'
 import { ConfirmPlace } from './decide/ConfirmPlace'
-import { decidedDetail } from './request/parts'
+import { decidedDetail, openRequest } from './request/parts'
+import type { SendPlaces } from './request/useSendPlaces'
 import { explanationKey } from './request/explanation/explanationKey'
 import { useExplanationWatch } from './request/explanation/useExplanationWatch'
 import { useRichRequests } from './request/explanation/useRichRequests'
-import { InboxItem } from './request/InboxItem'
+import { useRequestAhead } from './request/useRequestAhead'
 import { sentTextOf } from '../model/placedComment'
 import { SignDetail } from './request/SignDetail'
 import { NO_CONDITIONS, type Conditions } from '../model/conditions'
@@ -36,9 +36,11 @@ import { decidedIdOf } from '../model/decided'
 import { InboxList, InboxUnread } from './list/InboxList'
 import { asGiven } from '@/shared/printable'
 import { Sidebar, SIDEBARS, useSidebar } from '@/shared/sidebar'
+import { useWhole } from '@/shared/whole'
 import { useDeskKeys } from './useDeskKeys'
 import { stopListening } from '@/shared/voice'
 import { OnDemandPart } from '@/shared/lib/loading'
+import './request/item.css'
 import './desk.css'
 import './layout.css'
 
@@ -100,6 +102,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   // Nothing is opened by itself: the list has the page until a request is picked. On a phone the two are screens of their own; wider, the picked one stands beside the list.
   const isPhone = useMediaQuery(PHONE)
   const isListAlone = requested === undefined
+  useRequestAhead(!isListAlone)
   // What the address named as the page opened stands where it is: motion is for what a person opens after that.
   const [openedWith, setOpenedWith] = useState(requested)
   if (openedWith !== undefined && openedWith !== requested) setOpenedWith(undefined)
@@ -205,12 +208,14 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     setConfirming({ key: item.key, asComment })
   }
 
+  // What the open request has in view of what the key would send: only a key pressed reads it.
+  const sendPlaces = useRef<SendPlaces>(null)
   useDeskKeys({
     onMove: (step) => {
       // The confirmation holds the keys: the request it is about stays the open one.
       if (confirming !== null) return
       // Stryker disable next-line ConditionalExpression,EqualityOperator,ArrowFunction: the list tells its order as soon as it has drawn, so the items' own order stands in only for a key pressed before that
-      const next = stepKey(order.current.length > 0 ? order.current : offered.map((item) => item.key), current?.key, step)
+      const next = stepKey(order.current.length > 0 ? order.current : offered.map((item) => item.key), requested, step)
       // From the list alone the keys open a request as a press does: by a step that going back undoes.
       if (next !== undefined) onSelect(next, { isStep: isListAlone })
     },
@@ -218,6 +223,8 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
       // The confirmation says back what is about to be signed: a number key under it does not change it.
       if (confirming !== null) return
       if (current === undefined || !canDecide(current)) return
+      // A request whose files are still on their way shows no options, so a number chooses none of them.
+      if (sendPlaces.current === null) return
       const option = current.request.options[position - 1]
       if (option === undefined) return
       setDrafts((now) => withDraft(now, current.key, { choice: choiceAfterPress(draftOf(now, current.key).choice, option.key) }))
@@ -227,10 +234,15 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
       // The key sends what the box's button that names it sends, and only when that button could.
       const actions = actionsOf(current, draftOf(drafts, current.key))
       const asComment = actions.keySends === 'comment'
-      if (asComment ? actions.isCommentReady : actions.isPrimaryReady) requestSend(current, asComment)
+      if (!(asComment ? actions.isCommentReady : actions.isPrimaryReady)) return
+      // What is not in view is not sent: the press opens the place that holds it, and the next one sends. While the explanation is held nothing sends, and nothing opens over the note that says so.
+      if (!watching.isHeld && sendPlaces.current?.bringIntoView(asComment) !== true) return
+      requestSend(current, asComment)
     },
   })
 
+  // The open request can have the whole window, which it keeps as the next one opens in its place.
+  const whole = useWhole(current !== undefined)
   const list = useSidebar(SIDEBARS.inbox)
   // The list is hidden only beside an open request: alone it is the page, and on a phone it is a screen of its own.
   const isListHidden = list.isHidden && !isPhone && !isListAlone
@@ -240,7 +252,17 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   const openPlace = isListAlone ? null : isLoading ? <InboxItemSkeleton /> : <MissingRequest isUnread={unreadTeams.length > 0} onBack={isPhone ? () => onSelect(undefined) : undefined} />
   // Before the viewer is known the page keeps the frame it stood in while its files came, so that nothing moves; a failure to read them is said in its place.
   const unread = error ?? failing
-  if (me === undefined) return unread === null ? <InboxPageSkeleton selected={requested} /> : <InboxUnread error={unread} onRetry={retry} isNoneOpen={isListAlone} />
+  if (me === undefined) {
+    if (unread === null) return <InboxPageSkeleton selected={requested} />
+    // With no viewer known there is nothing to open: the failure has the page, as the list would.
+    return (
+      <div className="desk" data-screen={isPhone ? 'list' : 'alone'}>
+        <div className="desk-pile">
+          <InboxUnread error={unread} onRetry={retry} isNoneOpen />
+        </div>
+      </div>
+    )
+  }
   const copies = teams.flatMap(({ view, source }) => (hasReplicaNotice(source) ? [{ org: view.org, team: view.team, label: view.label, source }] : []))
   const pile = (
     <div className="desk-pile">
@@ -258,33 +280,38 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
         {selectedSign !== undefined ? (
           <SignDetail key={selectedSign.key} me={me} entry={selectedSign} />
         ) : decidedId !== undefined ? (
-          <OnDemandPart source={decidedDetail} shape={<InboxItemSkeleton />}>
+          <OnDemandPart key="decided" source={decidedDetail} shape={<InboxItemSkeleton />}>
             {(DecidedDetail) => <DecidedDetail key={decidedId} me={me} id={decidedId} views={teams.map((team) => team.view)} onBack={isPhone ? () => onSelect(undefined) : undefined} />}
           </OnDemandPart>
         ) : current === undefined ? (
           openPlace
         ) : (
-          <InboxItem
-            key={current.key}
-            me={me}
-            item={current}
-            draft={draftOf(drafts, current.key)}
-            signing={signing}
-            conditions={conditions}
-            onConditionsChange={setConditions}
-            onChange={(change: Partial<Draft>) => setDrafts((now) => withDraft(now, current.key, change))}
-            onSend={(asComment) => requestSend(current, asComment)}
-            isHeld={watching.isHeld}
-            onReadExplanation={watching.read}
-            onBack={isPhone ? () => onSelect(undefined) : undefined}
-          />
+          <OnDemandPart key="request" source={openRequest} shape={<InboxItemSkeleton />}>
+            {(InboxItem) => (
+              <InboxItem
+                key={current.key}
+                me={me}
+                item={current}
+                draft={draftOf(drafts, current.key)}
+                signing={signing}
+                conditions={conditions}
+                onConditionsChange={setConditions}
+                onChange={(change: Partial<Draft>) => setDrafts((now) => withDraft(now, current.key, change))}
+                onSend={(asComment) => requestSend(current, asComment)}
+                isHeld={watching.isHeld}
+                onReadExplanation={watching.read}
+                whole={whole}
+                sendPlaces={sendPlaces}
+                onBack={isPhone ? () => onSelect(undefined) : undefined}
+              />
+            )}
+          </OnDemandPart>
         )}
       </div>
       {confirming === null || current === undefined ? null : (
         <ConfirmPlace
           item={current}
           draft={isConfirmingComment ? { ...draftOf(drafts, current.key), choice: null } : draftOf(drafts, current.key)}
-          place={placeOf(requestEntryOf(me, current), me.orgs.length > 1)}
           onCancel={() => setConfirming(null)}
           onSend={(skipNext) => {
             setConfirming(null)

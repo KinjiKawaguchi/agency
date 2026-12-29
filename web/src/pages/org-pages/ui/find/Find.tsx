@@ -33,7 +33,7 @@ export function Find({ through, words, onWords, children }: FindProps) {
 export function NotFound() {
   const { t } = useI18n()
   return (
-    <p className="empty" role="status">
+    <p className="find-none" role="status">
       {t.orgPages.find.none}
     </p>
   )

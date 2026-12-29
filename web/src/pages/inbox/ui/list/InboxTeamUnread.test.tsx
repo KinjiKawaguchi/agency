@@ -88,9 +88,11 @@ describe('the inbox with a team the node cannot read', () => {
   it('says the list could not be read, once, when no team could be read', async () => {
     const { node, client } = teamsDown(/./)
     renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: QUICK })
-    // The list is drawn once every read has ended (before, its skeleton shows a button to filter that is turned off): it is there that the failure must be said.
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Filter' })).toBeEnabled())
+    // The list is drawn once every read has ended, and it is there that the failure must be said. With nothing read there is nothing to narrow.
+    expect(await screen.findByText(LIST_FAILED, {}, { timeout: 2000 })).toBeInTheDocument()
     expect(screen.getAllByText(LIST_FAILED)).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Filter' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
     expect(document.querySelector('.teams-unread')).toBeNull()
     expect(screen.queryByText('No request needs your reply.')).not.toBeInTheDocument()
   })
