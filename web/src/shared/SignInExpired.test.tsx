@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
-import { handled } from '@/test/inboxMenus'
+import { handled, openDecide } from '@/test/inboxMenus'
 import { createTestNode } from '../test/testDevice'
 import { loadOutbox } from '../outbox/storage'
 import { renderApp } from '../test/render'
@@ -59,7 +59,7 @@ describe('an expired sign-in', () => {
     const user = userEvent.setup()
     const { client, state, node } = clientWithSignIn()
     renderApp({ path: PROPOSAL_OPEN, client, node, enrolled: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
     state.isExpired = true
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))

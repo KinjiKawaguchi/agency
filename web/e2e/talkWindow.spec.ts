@@ -1,19 +1,21 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { enrolBrowser, resetNode, screenshot, showFirstRequest } from './helpers'
+import { enrolBrowser, resetNode, screenshot, showFirstRequest, openComments } from './helpers'
 import { withStandInRecognition } from './standInRecognition'
 
-// The talk window on a real page: where it stands against the bar of the inbox's sign buttons and the page beside it, which a test without a layout cannot say. The screenshots are kept
+// The talk window on a real page: where it stands against the inbox's box to comment and the page beside it, which a test without a layout cannot say. The screenshots are kept
 // with the screens' (e2e-screenshots) so that a reviewer sees the window's states.
 const DIRECTORY = 'e2e-screenshots'
 const KEY = 'agency.talk.window.alice'
 const LEAD = { org: 'acme', team: 'app', talkWith: 'lead' }
 const WIDE = { width: 1280, height: 800 }
+/** Where a comment is written, at the foot of the comments. */
+const FOOT = '.page-drawer-foot'
 const PHONE = { width: 390, height: 844 }
 
 test.beforeAll(() => mkdirSync(DIRECTORY, { recursive: true }))
 
-/** Gives every request a long thread, so that the box to decide is read past and the bar that keeps deciding in reach is drawn. */
+/** Gives every request a long thread, so that its comments are longer than the page. */
 async function withLongThread(page: Page): Promise<void> {
   await page.route('**/api/orgs/*/teams/*/view', async (route) => {
     const response = await route.fetch()
@@ -39,13 +41,11 @@ async function start(page: Page, request: Parameters<typeof resetNode>[0], size:
   await page.goto(`/desk?theme=${theme}`)
 }
 
-/** Reads past the box to decide, so that the bar of the sign buttons is drawn at the foot of the page. */
-async function readPastTheBox(page: Page): Promise<void> {
+/** Opens the comments of the first request, whose box to write one stands at the foot of the page. */
+async function openCommentBox(page: Page): Promise<void> {
   await showFirstRequest(page)
-  const open = await page.locator('article.inbox-item').first().boundingBox()
-  await page.mouse.move(open === null ? 300 : open.x + open.width / 2, open === null ? 300 : Math.min(open.y + open.height / 2, 300))
-  await page.mouse.wheel(0, 1800)
-  await expect(page.locator('.inbox-bar')).toBeVisible()
+  await openComments(page)
+  await expect(page.locator(FOOT)).toBeVisible()
 }
 
 const boxOf = async (page: Page, selector: string) => {
@@ -54,23 +54,23 @@ const boxOf = async (page: Page, selector: string) => {
   return box as NonNullable<typeof box>
 }
 
-test('floats over the page above the bar of the sign buttons, and cannot be dragged onto it', async ({ page, request }) => {
+test('floats over the page above the box to comment, and cannot be dragged onto it', async ({ page, request }) => {
   await start(page, request, WIDE, { layout: 'floating', presence: 'open', place: LEAD, position: null })
   await expect(page.locator('.tw-window')).toBeVisible()
-  await readPastTheBox(page)
-  await expect.poll(async () => (await boxOf(page, '.inbox-bar')).y - ((await boxOf(page, '.tw-window')).y + (await boxOf(page, '.tw-window')).height)).toBeGreaterThanOrEqual(0)
+  await openCommentBox(page)
+  await expect.poll(async () => (await boxOf(page, FOOT)).y - ((await boxOf(page, '.tw-window')).y + (await boxOf(page, '.tw-window')).height)).toBeGreaterThanOrEqual(0)
   await screenshot(page, { path: `${DIRECTORY}/talk-window-floating-light-desktop.png`, animations: 'disabled' })
-  // Let go as low as the screen goes: it stays above the bar.
+  // Let go as low as the screen goes: it stays above the box.
   const head = await boxOf(page, '.tw-head')
   await page.mouse.move(head.x + head.width / 2, head.y + 8)
   await page.mouse.down()
   await page.mouse.move(head.x + head.width / 2, WIDE.height - 2, { steps: 6 })
   await page.mouse.up()
-  const bar = await boxOf(page, '.inbox-bar')
+  const foot = await boxOf(page, FOOT)
   const window = await boxOf(page, '.tw-window')
-  expect(window.y + window.height).toBeLessThanOrEqual(bar.y)
-  // The sign buttons are all there to be pressed: nothing of the window is on them.
-  for (const button of await page.locator('.inbox-bar button').all()) {
+  expect(window.y + window.height).toBeLessThanOrEqual(foot.y)
+  // The buttons of the box are all there to be pressed: nothing of the window is on them.
+  for (const button of await page.locator(`${FOOT} button`).all()) {
     const at = await button.boundingBox()
     expect(at).not.toBeNull()
     expect((at as NonNullable<typeof at>).y).toBeGreaterThanOrEqual(window.y + window.height)
@@ -192,19 +192,24 @@ test('docks when its head is let go at the right edge, showing where it goes whi
   await expect(page.locator('html')).not.toHaveAttribute('data-talk-docked', '')
 })
 
-test('on a phone is a head above the bars when minimized, and opens as a sheet from below, 76% high, over the bar of the entries', async ({ page, request }) => {
+test('on a phone is a head above the box to comment and the bar of the entries when minimized, and opens as a sheet from below, 76% high, over the bar of the entries', async ({ page, request }) => {
   await start(page, request, PHONE, { layout: 'floating', presence: 'minimized', place: LEAD, position: null })
-  await readPastTheBox(page)
-  const pill = await boxOf(page, '.tw-sheet.is-minimized')
-  const bar = await boxOf(page, '.inbox-bar')
-  expect(pill.y + pill.height).toBeLessThanOrEqual(bar.y)
+  await openCommentBox(page)
+  const over = await boxOf(page, '.tw-sheet.is-minimized')
+  const foot = await boxOf(page, FOOT)
+  expect(over.y + over.height).toBeLessThanOrEqual(foot.y)
   await screenshot(page, { path: `${DIRECTORY}/talk-window-minimized-light-phone.png`, animations: 'disabled' })
+  await page.getByRole('complementary', { name: 'Comments' }).getByRole('button', { name: 'Close' }).click()
+  await expect.poll(async () => (await boxOf(page, '.tw-sheet.is-minimized')).y).toBeGreaterThan(over.y)
+  const pill = await boxOf(page, '.tw-sheet.is-minimized')
+  // What is written is made long enough to be read past, whatever the sample's length.
+  await page.locator('.request-body').evaluate((body) => (body as HTMLElement).style.setProperty('padding-block', '900px'))
   // The tab may stand over the end of a row of the page: the part of the row that is not under it still takes a tap.
   const row = page.locator('summary', { hasText: 'Read the document' })
   await row.scrollIntoViewIfNeeded()
   // The row is brought level with the head, so that its end is under it.
   const level = await boxOf(page, 'summary:has-text("Read the document")')
-  await page.evaluate((by) => window.scrollBy(0, by), level.y + level.height / 2 - (pill.y + pill.height / 2))
+  await page.evaluate((by) => document.querySelector('.request-scroll')?.scrollBy(0, by), level.y + level.height / 2 - (pill.y + pill.height / 2))
   const rowBox = await boxOf(page, 'summary:has-text("Read the document")')
   const covered = await page.evaluate(([x, y]) => document.elementFromPoint(x as number, y as number)?.closest('.tw-sheet') !== null, [pill.x + 4, rowBox.y + rowBox.height / 2])
   expect(covered).toBe(true)

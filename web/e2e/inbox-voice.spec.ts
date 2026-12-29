@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { acceptedEnvelopes, decisionsTaken, enrolBrowser, pageScrollsSideways, resetNode, screenshot, stickingOut, trackErrors } from './helpers'
+import { acceptedEnvelopes, decisionsTaken, enrolBrowser, pageScrollsSideways, resetNode, screenshot, stickingOut, trackErrors, openDecide, openComments } from './helpers'
 import { hearInPage, withStandInRecognition } from './standInRecognition'
 
 // The inbox's words take talk's voice (agency#4662): the same microphone where the browser recognizes speech, what is heard goes into the box for the owner to
@@ -33,7 +33,7 @@ for (const theme of ['light', 'dark'] as const) {
       await enrolBrowser(page, request)
       await page.goto(`/desk?theme=${theme}&item=acme:app:${PROPOSAL_ID}`)
       const paper = page.getByRole('article')
-      await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+      await (await openDecide(page)).locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
       const field = paper.getByRole('textbox', { name: /^Comment/ })
       await field.fill('Start')
       const mic = paper.getByRole('button', { name: 'Voice input' })
@@ -64,6 +64,6 @@ test('draws no microphone in the inbox in a browser that has no speech recogniti
     Reflect.deleteProperty(window, 'webkitSpeechRecognition')
   })
   await page.goto(`/desk?item=acme:app:${PROPOSAL_ID}`)
-  await expect(page.getByRole('article').getByRole('textbox', { name: /^Comment/ })).toBeVisible()
+  await expect((await openComments(page)).getByRole('textbox', { name: 'Comment' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0)
 })

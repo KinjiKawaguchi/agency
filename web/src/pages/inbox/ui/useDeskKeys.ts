@@ -35,7 +35,8 @@ export function useDeskKeys(actions: DeskKeyActions): void {
       if (event.defaultPrevented) return
       if (isSendKey(event)) {
         event.preventDefault()
-        latest.current.onSend()
+        // A key held down repeats itself: that is no second press.
+        if (!event.repeat) latest.current.onSend()
         return
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return

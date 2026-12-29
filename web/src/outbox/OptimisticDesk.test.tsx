@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { loadDrafts, draftOf } from '@/entities/draft'
 import type { createMockNode } from '../mock/node'
-import { handledNow } from '@/test/inboxMenus'
+import { handledNow, openDecide } from '@/test/inboxMenus'
 import { pile } from '../test/pile'
 import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
@@ -47,7 +47,7 @@ function clientWith(node: ReturnType<typeof createMockNode>, answer: (attempt: n
 }
 
 async function approve(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+  await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
   await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
 }
 
@@ -121,7 +121,7 @@ describe('deciding without waiting for the node', () => {
     const node = createTestNode()
     const { client } = clientWith(node, () => json(409, { error: 'the team’s node refused: That request is not open.' }))
     renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Reject/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Not now.')
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await waitFor(() => expect(failedRow()).toBeDefined())
@@ -143,7 +143,7 @@ describe('deciding without waiting for the node', () => {
     expect(loadOutbox()).toEqual([])
     expect(await pile.findByText(PROPOSAL)).toBeInTheDocument()
     await user.click(await pile.findByText(PROPOSAL))
-    expect(await screen.findByRole('checkbox', { name: /Reject/ })).toBeChecked()
+    expect((await openDecide()).getByRole('checkbox', { name: /Reject/ })).toBeChecked()
     expect(screen.getByRole('textbox', { name: /^Comment/ })).toHaveValue('Not now.')
     expect(node.decisions()).toHaveLength(0)
   })
@@ -221,7 +221,7 @@ describe('deciding without waiting for the node', () => {
     const node = createTestNode()
     const { client } = clientWith(node, () => Promise.reject(new TypeError('Failed to fetch')))
     renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Go.')
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await waitFor(() => expect(loadOutbox()).toHaveLength(1))
@@ -231,7 +231,7 @@ describe('deciding without waiting for the node', () => {
   it('signs once when the button is pressed twice, and holds up nothing while it is signed', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ path: PROPOSAL_OPEN, node: createTestNode(), enrolled: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     const decide = screen.getByRole('button', { name: 'Decide with “Approve”' })
     // Nothing is greyed or re-worded for the moment of signing.
     expect(decide).toBeEnabled()
@@ -285,8 +285,9 @@ describe('deciding without waiting for the node', () => {
     renderApp({ node, enrolled: true })
     await user.click(await pile.findByText(PENDING))
     expect(await screen.findByRole('heading', { level: 2, name: PENDING })).toBeInTheDocument()
-    await user.type(screen.getByRole('textbox', { name: 'Your answer' }), 'Drop it.')
-    await user.click(screen.getByRole('button', { name: 'Decide' }))
+    const box = await openDecide(PENDING)
+    await user.type(box.getByRole('textbox', { name: 'Your answer' }), 'Drop it.')
+    await user.click(box.getByRole('button', { name: 'Decide' }))
     expect(await screen.findByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()
   })
 

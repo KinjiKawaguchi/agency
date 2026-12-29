@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { openComments } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
@@ -26,7 +27,7 @@ function storageThatFails() {
 afterEach(() => vi.restoreAllMocks())
 
 describe.each([
-  { name: 'the comment box of a request', path: PROPOSAL_OPEN, field: () => screen.findByRole('textbox', { name: /^Comment/ }), send: () => screen.getByRole('button', { name: 'Send a comment' }) },
+  { name: 'the comment box of a request', path: PROPOSAL_OPEN, field: async () => (await openComments()).getByRole('textbox', { name: 'Comment' }), send: () => screen.getByRole('button', { name: 'Send a comment' }) },
   { name: 'the talk composer', path: '/talk/acme/app/lead', field: () => screen.findByRole('textbox', { name: 'Message to Lead' }), send: () => screen.getByRole('button', { name: /^Send \(/ }) },
 ])('a draft that cannot be kept, in $name', ({ path, field, send }) => {
   const open = () => renderApp({ path, node: createTestNode({ conversations: true }), enrolled: true })
@@ -70,7 +71,7 @@ describe.each([
   it('says it in Japanese', async () => {
     const storage = storageThatFails()
     renderApp({ path, node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
-    const box = await screen.findByRole('textbox', { name: path === PROPOSAL_OPEN ? /^コメント/ : /へのメッセージ$/ })
+    const box = path === PROPOSAL_OPEN ? (await openComments()).getByRole('textbox', { name: 'コメント' }) : await screen.findByRole('textbox', { name: /へのメッセージ$/ })
     fireEvent.change(box, { target: { value: 'はい' } })
     expect(await screen.findByText(NOT_KEPT_JA)).toHaveAttribute('role', 'status')
     storage.restore()

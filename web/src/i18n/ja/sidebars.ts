@@ -9,7 +9,7 @@ export const sidebars: Messages['sidebars'] = {
   names: {
     inbox: '一覧',
     units: 'チームの木',
-    drawer: 'スレッドとコメント',
+    drawer: 'コメント',
     talk: 'チャット',
   },
 }
