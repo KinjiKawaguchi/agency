@@ -5,12 +5,10 @@ import type { Messages } from '../en'
 export const inbox: Messages['desk']['inbox'] = {
   title: 'インボックス',
   search: 'リクエストを検索',
-  /** What the search field itself says it looks in. */
   searchHint: 'リクエスト、名前、チーム',
   filter: '絞り込み',
   kindsLabel: '種類',
   kinds: { all: 'すべて', request: '返信が必要', sign: '署名が必要' },
-  /** The same two kinds as the buttons over the list name them, short. */
   chips: { request: '返信', sign: '署名' },
   others: 'ほかのメンバーの返信待ち',
   filters: {
