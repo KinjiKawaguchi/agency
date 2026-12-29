@@ -79,7 +79,7 @@ function Chat({ agent, onLeave }: { agent: ShownAgent; onLeave: () => void }) {
 /** The card of an agent or a person: the same wherever their name stands. Each part is there once it is known, and not at all where the node does not give it. */
 export function CardBody({ who, onLeave }: { who: Named; onLeave: () => void }) {
   const { t } = useI18n()
-  const { kind, state, member, place, awaited, held, unread, isLoading, retry } = useCard(who)
+  const { kind, state, member, place, awaited, tasks, unread, isLoading, retry } = useCard(who)
   const agents = useTalkableAgents()
   const addressed = who.team === undefined || who.talkWith === undefined ? undefined : participantEntry(agents, who.org, who.team, who.talkWith)
   const agent = kind !== 'agent' ? undefined : (addressed ?? (member === undefined ? undefined : orgAgentEntry(agents, who.org, member)))
@@ -94,7 +94,7 @@ export function CardBody({ who, onLeave }: { who: Named; onLeave: () => void }) 
       </header>
       {place !== undefined ? <Place {...place} /> : isLoading || who.teamLabel === undefined ? null : <p>{who.teamLabel}</p>}
       <Awaited awaited={awaited} onLeave={onLeave} />
-      {held === undefined || member === undefined ? null : <Tasks org={who.org} member={member} held={held} unread={unread} onLeave={onLeave} />}
+      {tasks === undefined ? null : <Tasks tasks={tasks} unread={unread} />}
       {isLoading ? <CardWaits /> : null}
       {retry === undefined ? null : (
         <LoadNotice line={t.whoCard.failed}>

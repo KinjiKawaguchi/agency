@@ -35,6 +35,8 @@ export const unitTasks = {
     pullRequest: (number: number) => `PR ${number}`,
     unassigned: 'No assignee',
     heldBy: (name: string) => `Held by ${name}`,
+    blocked: 'Blocked',
+    under: (done: string, total: string) => `${done} of ${total} tasks under it done`,
   },
   list: (state: string) => `Tasks that are ${state.toLowerCase()}`,
   projectHeads: { project: 'Project', owner: 'Priority, lead', done: 'Tasks done' },
