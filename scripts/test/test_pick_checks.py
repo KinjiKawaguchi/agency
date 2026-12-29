@@ -429,6 +429,12 @@ class RulesTest(unittest.TestCase):
             with self.subTest(locale=locale):
                 self.assertIn('android', selected(f'web/src/i18n/{locale}/deviceRemoval.ts'))
 
+    def test_the_member_page_reads_role_words_from_the_participant_card(self):
+        for locale in ('en', 'ja'):
+            with self.subTest(locale=locale):
+                self.assertEqual(selected(f'web/src/i18n/{locale}/whoCard.ts'),
+                                 selected(f'web/src/i18n/{locale}/unitPerson.ts'))
+
     def test_the_inbox_exports_the_request_words_to_the_same_clients(self):
         for locale in ('en', 'ja'):
             with self.subTest(locale=locale):
