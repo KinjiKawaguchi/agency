@@ -195,6 +195,17 @@ describe('what the talk window holds', () => {
   })
 })
 
+describe('what the settings wait for before they are drawn', () => {
+  it('is not the question before a device is removed, nor the words that only it says', () => {
+    const loaded = [...firstLoad(join(SRC, 'pages/settings/ui/SettingsPage.tsx'))].map((file) => relative(SRC, file))
+    const asked = ['pages/settings/ui/signers/RemoveConfirmation.tsx', 'pages/settings/ui/signers/QueuedDecisions.tsx', 'i18n/areas/deviceRemoval.ts', 'i18n/en/deviceRemoval.ts', 'i18n/ja/deviceRemoval.ts']
+    expect(loaded.filter((file) => asked.includes(file))).toEqual([])
+    // The walk reaches the row that the question is asked from, and the question brings its words.
+    expect(loaded).toEqual(expect.arrayContaining(['pages/settings/ui/signers/RemoveDevice.tsx', 'i18n/areas/devicesPage.ts']))
+    expect([...firstLoad(join(SRC, asked[0] ?? ''))].map((file) => relative(SRC, file))).toEqual(expect.arrayContaining(asked))
+  })
+})
+
 describe('what a unit’s goal tab, its budget tab and the sheet of a new task wait for before they are drawn', () => {
   it.each(['goal/GoalTab.tsx', 'budget/BudgetTab.tsx', 'tasks/NewTaskSheet.tsx'])('is none of the packages that the common parts are built on: %s', (entry) => {
     const loaded = [...firstLoad(join(SRC, 'pages/org-chart/ui/tabs', entry))].filter((file) => /\.tsx?$/.test(file))

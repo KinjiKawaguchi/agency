@@ -19,7 +19,8 @@ for (const language of ['en', 'ja']) {
   const { settingsPlugins: plugins } = await import(new URL(`../../web/src/i18n/${language}/settingsPlugins.ts`, import.meta.url))
   const { inbox } = await import(new URL(`../../web/src/i18n/${language}/inbox.ts`, import.meta.url))
   const { devicesPage } = await import(new URL(`../../web/src/i18n/${language}/devicesPage.ts`, import.meta.url))
-  const remove = devicesPage.remove
+  const { deviceRemoval } = await import(new URL(`../../web/src/i18n/${language}/deviceRemoval.ts`, import.meta.url))
+  const remove = { ...devicesPage.remove, ...deviceRemoval }
   // The web's word for this browser is 「この端末」 on Android (xweg, the owner's answer); the rest of the sentence is the web's.
   const thisDevice = text => language === 'ja' ? text.replaceAll('このブラウザ', 'この端末') : text.replaceAll('this browser', 'this device')
   // What the owner agreed in the pictures of the removal (t945, lhja) and of the node's speed row (xweg) and the web does not say: Japanese as drawn. The English is a plain rendering of the
