@@ -21,7 +21,7 @@ struct SettingsWordsTieTests {
             ("recoveryKey.made", ["acme"], W.RecoveryKey.made("acme")), ("recoveryKey.madeOn", ["acme", "2026年12月3日"], W.RecoveryKey.madeOn("acme", "2026年12月3日")),
             ("recoveryKey.notMade", ["acme"], W.RecoveryKey.notMade("acme")), ("recoveryKey.notKnown", ["acme"], W.RecoveryKey.notKnown("acme")),
             ("recoveryKey.toMake", [], W.RecoveryKey.toMake), ("recoveryKey.toReplace", [], W.RecoveryKey.toReplace), ("recoveryKey.words", [], W.RecoveryKey.words),
-            ("voice.use", [], W.Voice.use), ("voice.language", [], W.Voice.language), ("voice.agree", [], W.Voice.agree), ("voice.agreed", [], W.Voice.agreed),
+            ("voice.use", [], W.Voice.use), ("voice.language", [], W.Voice.language),
         ]
     }
 

@@ -4,8 +4,8 @@ import AgencyModel
 import AgencyProtocol
 import SwiftUI
 
-/// The platform's speech recognizer and what the owner chose about voice (the voice row of the settings changes it), which the app gives the composer, and what the microphone does when voice is off or has no
-/// agreement yet: it shows the voice row of the settings. Voice only writes the draft.
+/// The platform's speech recognizer and what the owner chose about voice (the voice row of the settings changes it), which the app gives the composer, and what the microphone does while voice is switched
+/// off: it shows the voice row of the settings. Voice only writes the draft.
 public struct VoiceKit: Sendable {
     public let input: any SpeechInput
     public let settings: VoiceSettingsStore
