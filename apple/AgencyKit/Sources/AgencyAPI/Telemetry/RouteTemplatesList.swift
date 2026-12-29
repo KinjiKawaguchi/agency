@@ -34,6 +34,7 @@ extension RouteTemplates {
         "GET /api/orgs/{org}/progress",
         "GET /api/orgs/{org}/progress/projects",
         "GET /api/orgs/{org}/root-changes/{id}/approval",
+        "GET /api/orgs/{org}/seats/{seat}/claim-link-status",
         "GET /api/orgs/{org}/teams/{team}/activity",
         "GET /api/orgs/{org}/teams/{team}/budget",
         "GET /api/orgs/{org}/teams/{team}/conversations/{target}",
