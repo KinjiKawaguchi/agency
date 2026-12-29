@@ -20,6 +20,9 @@ export interface ConversationsOptions {
   unreadCounts?: Readonly<Record<string, number>>
 }
 
+// A writable team for the mock browser. Tests of restricted teams supply their own list.
+const writable = { ...list, agents: list.agents.map((agent) => ({ ...agent, takesCustody: ['hardware', 'browser', 'file'] })) }
+
 const LIST_PATH = '/api/conversations'
 const SEND_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/messages$/
 const ONE_PATH = /^\/api\/orgs\/([^/]+)\/teams\/([^/]+)\/conversations\/([^/]+)$/
@@ -43,7 +46,7 @@ export const conversationsFeature: MockFeature<ConversationsOptions, Pick<Conver
     // What the node keeps of the read marks: the replies not read, for each agent, which a mark moves forward only.
     const unread = new Map<string, number>(Object.entries(options.unreadCounts ?? {}))
     const listed = (): unknown => {
-      const given = (options.conversationAnswers?.list ?? list) as { agents: Array<Record<string, unknown>> }
+      const given = (options.conversationAnswers?.list ?? writable) as { agents: Array<Record<string, unknown>> }
       return options.conversationUnread === true ? { ...given, agents: given.agents.map((one) => ({ ...one, unread: unread.get(String(one.talkWith)) ?? 0 })) } : given
     }
     return async (request, url) => {

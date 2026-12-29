@@ -1,9 +1,14 @@
+import '@/i18n/areas/chatState'
 import { useI18n } from '@/i18n'
-import { Composer } from './Composer'
+import { onDemand, OnDemandPart } from '@/shared/lib/loading'
 import { DockNotice } from './DockNotice'
 import { LaterState } from './states/LaterState'
 import './dock.css'
 import '@/i18n/areas/talk'
+
+// Start loading the microphone and writing controls with the conversation, independently of its read states.
+const writing = onDemand(() => import('./Composer').then((module) => module.Composer))
+void writing.load().catch(() => undefined)
 
 interface Props {
   org: string
@@ -24,9 +29,8 @@ export function Dock({ org, team, talkWith, label, isAway, onStale, toNewest }: 
     <div className="talk-dock">
       {toNewest.isOffered ? <LaterState>{({ ToNewest }) => <ToNewest hasNew={toNewest.hasNew} onPress={toNewest.go} />}</LaterState> : null}
       {onStale === undefined ? null : <LaterState>{({ StaleLine }) => <StaleLine onAgain={onStale} />}</LaterState>}
-      {isAway ? <DockNotice what={t.talk.awayTitle(label)} why={t.talk.away} className="talk-away" /> : null}
-      <LaterState>{({ CustodyNotice }) => <CustodyNotice org={org} team={team} talkWith={talkWith} />}</LaterState>
-      <Composer org={org} team={team} talkWith={talkWith} label={label} />
+      {isAway ? <DockNotice what={t.chatState.awayTitle(label)} why={t.chatState.away} className="talk-away" /> : null}
+      <OnDemandPart source={writing} shape={null}>{(Composer) => <Composer org={org} team={team} talkWith={talkWith} label={label} />}</OnDemandPart>
     </div>
   )
 }
