@@ -6,12 +6,12 @@ import type { Me, UnitBudgets } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { meQuery } from '@/api/queries'
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
 import { completeOf } from '@/reading/reading'
 import { useReadDetail } from '@/reading/useRead'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { Button } from '@/shared/ui/button'
 import type { BudgetControls } from './BudgetActions'
-import { RemoveBudget } from './RemoveBudget'
 import { BudgetExceeded, exceededBudgets, type ExceededBudget } from './BudgetExceeded'
 import type { BudgetChangeAnswer } from './budgetChanges'
 
@@ -45,20 +45,21 @@ export default function OwnerBudgetActions({ children, ...props }: TabProps & { 
     }
   }
   const money = (amount: number) => `$${fmt.integer(amount)}`
-  const notices = held !== undefined && held.length > 0 ? held.map(one => ({ id: one.id, value: one.kind === 'clearUnitBudget' ? 'clear' as const : one.weeklyBudgetUsd }))
+  const waits = held !== undefined && held.length > 0 ? held.map(one => ({ id: one.id, value: one.kind === 'clearUnitBudget' ? 'clear' as const : one.weeklyBudgetUsd }))
     : waiting && receipt !== undefined ? [{ id: 'received', value: receipt.value }] : []
-  const heading = <div className="budget-actions">
-    {notices.map(one => <div className="budget-waiting budget-notice" role="status" key={one.id}>
+  const notices = <>
+    {waits.map(one => <div className="budget-waiting budget-notice" role="status" key={one.id}>
       <p>{one.value === 'clear' ? t.unitBudgetEditor.budgetRemoving : one.value === undefined ? t.unitBudgetEditor.waitingSignature : t.unitBudgetEditor.budgetSetting(money(one.value))}{locale === 'ja' ? '' : ' '}{cap === undefined ? t.unitBudgetEditor.budgetStaysUnset : t.unitBudgetEditor.budgetStays(money(cap))}</p>
       <p>{t.unitBudgetEditor.budgetInInbox}</p>
     </div>)}
     {receipt !== undefined && (waiting || receipt.answer.kind === 'changed') ? <BudgetExceeded rows={receipt.exceeded} held={receipt.answer.kind === 'held'} /> : null}
-    <Button variant="outline" size="lg" onClick={() => setOpen(true)} disabled={waiting}>{cap === undefined ? t.unitBudgetEditor.setBudget : t.unitBudgetEditor.editBudget}</Button>
-  </div>
-  const remove = cap === undefined ? null : <RemoveBudget org={props.org} unit={props.unit} isWaiting={waiting} onComplete={completed} />
+  </>
+  const change = <Button variant="outline" size="sm" className="budget-change" onClick={() => setOpen(true)} disabled={waiting}>
+    {cap === undefined ? t.unitBudgetEditor.setBudget : <><Icon name="edit" />{t.unitBudgetEditor.editBudget}</>}
+  </Button>
   return <>
-    {children({ heading, remove })}
-    {open ? <Suspense fallback={<Loading><Skeleton kind="short" /></Loading>}><BudgetSheet {...props} onClose={() => setOpen(false)} onComplete={completed} /></Suspense> : null}
+    {children({ notices, change })}
+    {open ? <Suspense fallback={<Loading><Skeleton kind="short" /></Loading>}><BudgetSheet {...props} isWaiting={waiting} onClose={() => setOpen(false)} onComplete={completed} /></Suspense> : null}
   </>
 }
 
