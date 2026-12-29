@@ -77,7 +77,7 @@ describe('an open request with a page', () => {
     expect(drawerButton()).toHaveAttribute('aria-pressed', 'true')
     const first = await waitFor(() => {
       const post = document.querySelector<HTMLElement>('.page-drawer .inbox-post.is-first')
-      if (post === null || post.querySelector('.inbox-explanation') === null) throw new Error('The comments do not end with the rest of the explanation yet.')
+      if (post === null || post.querySelector('.inbox-explanation') === null) throw new Error('The comments do not begin with the rest of the explanation yet.')
       return post
     })
     // The first post has the rest of the explanation and leaves the page out: it is drawn once, in the main pane.
@@ -109,27 +109,27 @@ describe('an open request with a page', () => {
     expect(screen.queryByRole('group', { name: 'Options' })).toBeNull()
   })
 
-  it('has the options first in its menu, and the words and Decide open under the option chosen and close when it is taken back', async () => {
+  it('has the options first in its menu, and the words open under them once one is chosen and close when it is taken back', async () => {
     const user = userEvent.setup()
     await open()
     const menu = await openDecide()
     expect(menu.getByRole('group', { name: 'Options' })).toBeVisible()
     expect(menu.queryByRole('textbox')).toBeNull()
-    expect(menu.queryByRole('button', { name: /^Decide/ })).toBeNull()
+    expect(menu.getByRole('button', { name: 'Decide' })).toBeDisabled()
     expect(menu.queryByRole('button', { name: 'Send a comment' })).toBeNull()
 
     const approve = menu.getByRole('checkbox', { name: /Approve/ })
     await user.click(approve)
     const words = menu.getByRole('textbox', { name: /^Comment/ })
-    // What opens is under the option chosen, in the options' group.
-    expect(approve.closest('label')?.nextElementSibling).toContainElement(words)
+    // What opens is under all of the options.
+    expect(approve.closest('.inbox-options')?.nextElementSibling).toContainElement(words)
     expect(menu.getByRole('button', { name: 'Decide with “Approve”' })).toBeEnabled()
     expect(menu.queryByRole('button', { name: 'Send a comment' })).toBeNull()
 
     await user.click(approve)
     expect(approve).not.toBeChecked()
     expect(menu.queryByRole('textbox')).toBeNull()
-    expect(menu.queryByRole('button', { name: /^Decide/ })).toBeNull()
+    expect(menu.getByRole('button', { name: 'Decide' })).toBeDisabled()
   })
 
   it('sends the words with the decision, about a place with the place’s line first in the signed text', async () => {
@@ -269,10 +269,10 @@ describe('an open request with a page', () => {
     const approve = screen.getByRole('checkbox', { name: /Approve/ })
     expect(approve).not.toBeChecked()
     expect(within(approve.closest('label') as HTMLElement).getByText('The page recommends')).toBeVisible()
-    expect((await openDecide()).queryByRole('button', { name: /^Decide/ })).toBeNull()
+    expect((await openDecide()).getByRole('button', { name: 'Decide' })).toBeDisabled()
   })
 
-  it('heads a comment about a place with the words of that place only, says when the page no longer has it, and ends the list with the rest of the explanation', async () => {
+  it('heads a comment about a place with the words of that place only, says when the page no longer has it, and begins the list with the rest of the explanation', async () => {
     const thread = [
       { from: 'alice', by: 'alice', text: '[place #cost: Cost per month]\nToo high.', at: '2026-12-10T09:00:00Z' },
       { from: 'lead', text: 'Lowered it to one week.', at: '2026-12-10T10:00:00Z' },
@@ -282,11 +282,11 @@ describe('an open request with a page', () => {
     expect(drawerButton()).toHaveAccessibleName('Add a comment (3)')
     const drawer = await openComments()
     const posts = [...document.querySelectorAll<HTMLElement>('.page-drawer .inbox-post')]
-    expect(posts.map((post) => post.querySelector('.inbox-post-place')?.firstChild?.textContent)).toEqual(['“An old section”', undefined, '“Cost per month”', undefined])
-    expect(posts[3]).toHaveClass('is-first')
-    expect(within(posts[0] as HTMLElement).getByText('Not a place of the page as it is now')).toBeInTheDocument()
-    expect(within(posts[2] as HTMLElement).queryByText('Not a place of the page as it is now')).toBeNull()
-    expect(within(posts[2] as HTMLElement).getByText('Too high.')).toBeVisible()
+    expect(posts.map((post) => post.querySelector('.inbox-post-place')?.firstChild?.textContent)).toEqual([undefined, '“Cost per month”', undefined, '“An old section”'])
+    expect(posts[0]).toHaveClass('is-first')
+    expect(within(posts[3] as HTMLElement).getByText('Not a place of the page as it is now')).toBeInTheDocument()
+    expect(within(posts[1] as HTMLElement).queryByText('Not a place of the page as it is now')).toBeNull()
+    expect(within(posts[1] as HTMLElement).getByText('Too high.')).toBeVisible()
     // The page is drawn without its scripts here, so the words lead nowhere: they are no button.
     expect(drawer.queryByRole('button', { name: /Cost per month/ })).toBeNull()
     expect(screen.queryByText(/\[place #/)).toBeNull()
@@ -330,17 +330,17 @@ describe('the comments of a request, as a sidebar', () => {
     expect(screen.queryByRole('separator', { name: 'Width of the comments' })).toBeNull()
     await user.click(drawerButton())
     const edge = screen.getByRole('separator', { name: 'Width of the comments' })
-    expect(edge).toHaveAttribute('aria-valuenow', '370')
+    expect(edge).toHaveAttribute('aria-valuenow', '320')
     edge.focus()
     await user.keyboard('{ArrowLeft}')
-    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.drawer') ?? '{}')).toEqual({ hidden: false, width: 386 })
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.drawer') ?? '{}')).toEqual({ hidden: false, width: 336 })
     cleanup()
     renderApp({ node, path: PROPOSAL_OPEN, enrolled: true })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
-    expect(await screen.findByRole('separator', { name: 'Width of the comments' })).toHaveAttribute('aria-valuenow', '386')
+    expect(await screen.findByRole('separator', { name: 'Width of the comments' })).toHaveAttribute('aria-valuenow', '336')
     expect(await screen.findByRole('complementary', { name: 'Comments' })).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('complementary', { name: 'Comments' })).toBeNull()
-    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.drawer') ?? '{}')).toEqual({ hidden: true, width: 386 })
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.drawer') ?? '{}')).toEqual({ hidden: true, width: 336 })
   })
 })

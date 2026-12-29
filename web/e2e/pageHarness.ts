@@ -144,12 +144,15 @@ export const CONTROL_CANNOT_SHOW: Readonly<Record<string, string>> = {
 /** The frame the app draws a request's page in, by its title: the page's author is `Lead` in the sample node. */
 export const FRAME = 'iframe[title="Lead’s page"]'
 
-/** Gives the open request a page, as a node that lists `richRequests` would. */
-export async function withPage(page: Page, html: string, fallback = 'The page says: choose the first.'): Promise<void> {
+/** Gives the open request a page, as a node that lists `richRequests` would, and another title where one is given. */
+export async function withPage(page: Page, html: string, fallback = 'The page says: choose the first.', title?: string): Promise<void> {
   await page.route('**/api/orgs/*/teams/*/view', async (route) => {
     const response = await route.fetch()
-    const body = (await response.json()) as { view: { requests: Array<{ id: string; explanation?: Record<string, unknown> }> } }
-    for (const request of body.view.requests) if (request.explanation !== undefined) request.explanation['page'] = { html, fallback }
+    const body = (await response.json()) as { view: { requests: Array<{ id: string; title: string; explanation?: Record<string, unknown> }> } }
+    for (const request of body.view.requests) {
+      if (request.explanation !== undefined) request.explanation['page'] = { html, fallback }
+      if (title !== undefined) request.title = title
+    }
     await route.fulfill({ response, json: body })
   })
 }
