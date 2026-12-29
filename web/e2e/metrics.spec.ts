@@ -81,7 +81,12 @@ for (const [theme, width, height] of [...SIZES, ['light', 320, 700] as const]) {
     await page.setViewportSize({ width, height })
     await page.goto(`/latency?theme=${theme}`)
     const reads = page.getByRole('region', { name: READS })
-    await reads.getByRole('button', { name: /^Teams/ }).click()
+    const teams = reads.getByRole('button', { name: /^Teams/ })
+    // The slowest group comes first in this fixture, so its hours are open on arrival.
+    await expect(teams).toHaveAttribute('aria-expanded', 'true')
+    await teams.click()
+    await expect(teams).toHaveAttribute('aria-expanded', 'false')
+    await teams.click()
     const hours = reads.getByRole('slider', { name: '95% of each hour of Teams' })
     await expect(hours).toBeVisible()
     await inWideFont(page)

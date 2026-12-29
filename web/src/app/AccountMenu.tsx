@@ -1,18 +1,21 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import type { Funding, UsageWindow } from '../api/clientApi'
 import { useApi } from '../api/context'
 import { meQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { Icon } from '../icons/Icon'
+import { readAgain } from '../reading/readAgain'
+import { errorOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
 import { Fold } from '../shared/ui/fold'
 import { Popover } from '../shared/ui/popover'
+import { ReadFailed } from '../shared/ui/read-failed'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { useSignOut } from '../signout/useSignOut'
 import { inOrder } from './limits'
 import '../i18n/areas/accountMenu'
 import '../i18n/areas/claim'
-import '../i18n/areas/unitBudget'
 import '../shared/ui/theme.css'
 import './accountMenu.css'
 
@@ -80,21 +83,25 @@ function Plans({ sources }: { sources: readonly Funding[] }) {
 function Limits() {
   const { t } = useI18n()
   const me = useRead(meQuery(useApi()))
+  const queries = useQueryClient()
   if (me.status === 'complete' && me.value.funding.length === 0) return null
   return (
     <section className="account-limits">
       <h2>
-        <Icon name="clock" />
+        <Icon name="quota" />
         {t.accountMenu.limits}
       </h2>
       {me.status === 'complete' ? (
         <Plans sources={me.value.funding} />
       ) : me.status === 'unreadable' ? (
-        <p className="account-quiet">{t.unitBudget.unavailable}</p>
+        <ReadFailed error={errorOf(me.failures)} onRetry={() => void readAgain(queries, ['me'])} />
       ) : (
         <Loading quiet>
-          <Skeleton kind="line" />
-          <Skeleton kind="short" />
+          <div className="account-waiting">
+            <Skeleton />
+            <Skeleton />
+            <Skeleton />
+          </div>
         </Loading>
       )}
     </section>

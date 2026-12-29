@@ -50,6 +50,13 @@ test("the person's face at the head of the settings opens the same menu under it
   const face = page.getByRole('button', { name: 'Alice', exact: true })
   const menu = page.getByRole('dialog', { name: 'Alice' })
   await face.click()
+  const period = menu.getByText('5 hours', { exact: true }).first()
+  await expect(period).toBeVisible()
+  expect(await period.evaluate((label) => {
+    const range = document.createRange()
+    range.selectNodeContents(label)
+    return range.getClientRects().length
+  })).toBe(1)
   await expect(menu.getByRole('link', { name: 'Sign out' })).toBeVisible()
   await expect
     .poll(async () => {

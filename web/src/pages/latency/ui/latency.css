@@ -1,7 +1,9 @@
 /* The page of the latency: each kind is a list of groups on one scale. Its lines fold their columns by their own width. */
-.latency { display: grid; gap: 28px; max-width: 880px; }
-.latency > .page-title { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 22px; }
-.latency > .page-title > .icon { flex: none; width: 24px; height: 24px; }
+main.page:has(> .latency) { max-width: none; padding: 24px clamp(24px, 5vw, 72px) 96px; }
+.latency { display: grid; gap: 32px; max-width: 656px; }
+.latency > .page-title { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 -8px; font-size: var(--text-heading); line-height: var(--leading-heading); }
+.latency > .page-title > .icon { flex: none; width: 24px; height: 24px; margin-top: 2px; }
+@media (max-width: 719px) { main.page:has(> .latency) { padding: 10px var(--gutter) 88px; } .latency { gap: 24px; } }
 .latency-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .latency-top p, .latency-top p > [role='status'] { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; }
 .latency-top .icon { width: 18px; height: 18px; }
@@ -9,8 +11,7 @@
 
 .latency-kind { container-type: inline-size; min-width: 0; }
 .latency-kind ul { margin: 0; padding: 0; list-style: none; }
-/* A time past the last step ("over 30,000 ms") is the widest a column holds, in a font wider than most, and the name of the browsers and apps the widest name. */
-.latency-kind > header, .latency-row { display: grid; grid-template-columns: 188px minmax(60px, 1fr) 130px 122px 122px 52px 44px 16px; align-items: center; gap: 0 10px; }
+.latency-kind > header, .latency-row { display: grid; grid-template-columns: 11em minmax(60px, 1fr) 70px 68px 68px 58px 44px 16px; align-items: center; gap: 0 10px; }
 .latency-kind > header { min-height: 32px; color: var(--ink-3); font-size: 12px; text-align: right; }
 .latency-kind > header > div { grid-column: 1 / 3; display: flex; align-items: center; gap: 4px 8px; white-space: nowrap; }
 .latency-kind h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink); font-size: 14px; font-weight: 700; text-wrap: nowrap; }
@@ -61,7 +62,7 @@
 .latency-routes small { flex: none; color: var(--ink-2); font-size: 12px; }
 .latency-routes code { flex: 1; min-width: 0; overflow: hidden; color: var(--ink-2); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 
-@container (max-width: 839px) {
+@container (max-width: 619px) {
   .latency-kind > header { display: flex; }
   .latency-kind > header > div { flex: 1; flex-wrap: wrap; min-width: 0; }
   .latency-kind > header small { margin-left: auto; }
@@ -78,11 +79,11 @@
 @media (prefers-reduced-motion: reduce) { .latency-bar > span, .latency-chevron, .latency-row::before { transition: none; } }
 
 .latency-mark[data-over] { background: var(--seal); color: var(--on-seal); }
-.latency-goal { display: grid; grid-template-columns: 188px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; min-height: 44px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.latency-goal { display: grid; grid-template-columns: 11em minmax(0, 1fr) auto; align-items: center; gap: 0 10px; min-height: 44px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .latency-goal > b { font-weight: 500; }
 .latency-goal > span:not([data-slot]) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
 .latency-goal small { color: var(--ink-2); font-size: 13px; }
-@container (max-width: 839px) {
+@container (max-width: 619px) {
   .latency-goal { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 0; }
   .latency-goal > span:not([data-slot]) { grid-area: 2 / 1 / auto / -1; }
 }

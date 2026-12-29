@@ -7,14 +7,14 @@ import type { Messages } from '@/i18n/en'
 import { isOsNoticeOn, useOsNotices } from '@/notifications/osChoice'
 import type { WebPushControl } from '@/pwa/useWebPush'
 import { Button } from '@/shared/ui/button'
+import { browserHere } from '@/shared/lib/browserHere'
 import { SwitchRow } from '@/shared/ui/switch-row'
-import { ReadFailed } from '@/widgets/page-rows'
+import { ReadFailed, WaitingRows } from '@/widgets/page-rows'
 import { Fold, Nested, Section } from '../parts/Section'
 import { Trouble } from '../parts/Trouble'
-import { WaitingRows } from '../parts/WaitingRows'
 import { browserNotices, hasPush, type ClosedRemark, type Remark } from './browserNotices'
 import { setWantsWhenClosed, wantsWhenClosed } from './closedChoice'
-import { HowToAllow } from './HowToAllow'
+import { LoadedHowToAllow } from './LoadedHowToAllow'
 import '@/i18n/areas/settingsNotices'
 
 /** Why it could not be changed: the node's failures in the app's words, and what the browser itself refused as the browser says it. */
@@ -24,8 +24,8 @@ function Said({ remark }: { remark: Remark }) {
   const text = useI18n().t.settingsNotices
   if (remark !== 'blocked') return text[remark]
   return (
-    <Trouble what={text.blocked}>
-      <HowToAllow />
+    <Trouble what={text.blocked} isWide={browserHere() !== 'safari' && browserHere() !== 'other'}>
+      <LoadedHowToAllow />
     </Trouble>
   )
 }

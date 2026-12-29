@@ -32,9 +32,18 @@
 
 .account-plan h3 {
   margin: 0;
-  color: var(--ink-2);
   font-size: var(--text-support);
-  font-weight: 500;
+  font-weight: var(--weight-strong);
+}
+
+.account-waiting {
+  display: grid;
+  gap: 38px;
+  padding: 19px 0;
+}
+
+.account-waiting > .skeleton {
+  width: 8em;
 }
 
 .account-quiet {
@@ -45,11 +54,16 @@
 
 .account-window {
   display: grid;
-  grid-template-columns: 4em minmax(0, 1fr) 3em;
+  grid-template-columns: 3.5em minmax(0, 1fr) 3em;
   align-items: center;
   gap: 0 10px;
   padding: 5px 0;
   font-size: var(--text-support);
+}
+
+/* Keep the longer English period labels on one line and the bars aligned. */
+.account-window:lang(en) {
+  grid-template-columns: 4em minmax(0, 1fr) 3em;
 }
 
 .account-meter {
@@ -64,6 +78,14 @@
   height: 100%;
   border-radius: 3px;
   background: var(--ink);
+  transform-origin: left;
+  animation: account-grow var(--time-tell) var(--ease-move);
+}
+
+@keyframes account-grow {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 .account-window[data-short] .account-meter > span {
@@ -111,8 +133,9 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-height: 36px;
+  margin-top: 4px;
   padding: 0 10px;
   border-radius: var(--radius-control);
   color: var(--destructive-text);

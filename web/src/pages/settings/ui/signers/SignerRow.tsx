@@ -21,7 +21,7 @@ export function SignerRow({ device, list, ownKey, keeping }: { device: Device; l
   const isHere = device.publicKey === ownKey.publicKey
   const { where } = t.deviceCustody
   return (
-    <li className="signers-row">
+    <div className="signers-row">
       <div className="signers-name">
         <b>{device.label}</b>
         {isHere ? <Badge variant="secondary">{t.devicesPage.thisOne}</Badge> : null}
@@ -44,6 +44,6 @@ export function SignerRow({ device, list, ownKey, keeping }: { device: Device; l
       </div>
       <RenameDevice device={device} list={list} ownKey={ownKey} />
       <RemoveDevice device={device} list={list} ownKey={ownKey} />
-    </li>
+    </div>
   )
 }
