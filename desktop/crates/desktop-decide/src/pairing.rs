@@ -78,8 +78,8 @@ pub struct ApprovalOrg {
     pub devices: Vec<String>,
 }
 
-/// Where a person approves the request, as the node's list says it: the orgs that do not list the key yet, and the command
-/// the node gave for approving on its machine, when it gave one. It tells the person what to do and decides nothing: "added"
+/// Where a person approves the request, as the node's list says it: the orgs it waits for, or each that does not list the key
+/// yet where any of several would do, and the command the node gave for approving on its machine, when it gave one. It tells the person what to do and decides nothing: "added"
 /// is decided on the keys alone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Approval {
@@ -88,13 +88,16 @@ pub struct Approval {
 }
 
 impl Approval {
-    /// The orgs of `listing` that do not list `public`, with the labels of the devices each lists, and the node's command.
-    fn of(listing: &Listing, public: &PublicKey) -> Self {
+    /// The orgs of `listing` that do not list `public` and that `awaited` names, or all of them where it names none, with the
+    /// labels of the devices each lists, and the node's command.
+    fn of(listing: &Listing, public: &PublicKey, awaited: &Awaited) -> Self {
+        let named = awaited.open_orgs(listing, public);
         Self {
             orgs: listing
                 .orgs
                 .iter()
                 .filter(|org| !org.keys.contains(public))
+                .filter(|org| named.is_empty() || named.contains(&org.org))
                 .map(|org| ApprovalOrg {
                     org: org.org.clone(),
                     devices: org.labels.clone(),
@@ -221,8 +224,6 @@ pub struct Pairing {
     public: PublicKey,
     awaited: Awaited,
     stage: PairingStage,
-    /// Where the request is approved, as the last read of the node's list said; none until a list has been read.
-    approval: Option<Approval>,
     /// The node's list as it was last read; none until one has been.
     listing: Option<Listing>,
 }
@@ -267,15 +268,11 @@ impl Pairing {
         // The list is read at once for where to approve; a list that cannot be read leaves that unsaid, and "added" is
         // decided on a later read.
         let listing = node.devices().ok();
-        let approval = listing
-            .as_ref()
-            .map(|listing| Approval::of(listing, key.public()));
         Ok(Self {
             scope: key.scope().clone(),
             public: key.public().clone(),
             awaited: Awaited::AnyOrg,
             stage: PairingStage::Waiting,
-            approval,
             listing,
         })
     }
@@ -289,7 +286,6 @@ impl Pairing {
             public,
             awaited: Awaited::AnyOrg,
             stage: PairingStage::Ended,
-            approval: None,
             listing: None,
         }
     }
@@ -301,7 +297,6 @@ impl Pairing {
     pub fn waiting_for_captures(scope: KeyScope, public: PublicKey, listing: Listing) -> Self {
         Self {
             scope,
-            approval: Some(Approval::of(&listing, &public)),
             public,
             awaited: Awaited::AnyOrg,
             stage: PairingStage::Waiting,
@@ -319,9 +314,10 @@ impl Pairing {
         self.public.device_id()
     }
 
-    /// Where the request is approved, once a list has been read.
-    pub fn approval(&self) -> Option<&Approval> {
-        self.approval.as_ref()
+    /// Where the request is approved, as the node's list was last read; none until a list has been read.
+    pub fn approval(&self) -> Option<Approval> {
+        let listing = self.listing.as_ref()?;
+        Some(Approval::of(listing, &self.public, &self.awaited))
     }
 
     /// The node's list as it was last read, once one has been.
@@ -395,7 +391,6 @@ impl Pairing {
         };
         Ok(Self {
             stage,
-            approval: Some(Approval::of(&list, &self.public)),
             listing: Some(list),
             ..self.clone()
         })

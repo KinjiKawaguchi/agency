@@ -34,14 +34,18 @@ impl PairView {
         }
     }
 
-    /// The page while its request waits for the orgs of `awaited`.
+    /// The page while its request waits for the orgs of `awaited`, with the explanation of how it is approved open or closed.
     pub(crate) fn show_waiting(
         &mut self,
         waiting: Screen,
         awaited: Awaited,
+        is_how_open: bool,
         cx: &mut Context<Self>,
     ) {
         self.awaited = awaited;
         self.stepped(waiting, None, cx);
+        if is_how_open {
+            self.press_how(cx);
+        }
     }
 }
