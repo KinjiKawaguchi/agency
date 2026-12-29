@@ -15,8 +15,8 @@ use agency_proto::root_approval::DraftApprovalTerms;
 use agency_proto::unit_keys::Delegation;
 use agency_proto::{AccountKey, Custody, Kind, OrgDefinition, Signed};
 use common::drafts::*;
-use common::id;
-use serde_json::json;
+use common::{id, Running, TOKEN};
+use serde_json::{json, Value};
 
 /// The ticket's case, over the routes: the owner renames a team in the app, reads the node's words for it, and the phone
 /// approves it; the node signs exactly the draft as the next version, with no presence prompt.
@@ -57,6 +57,45 @@ async fn the_phone_approves_a_draft_over_the_routes_and_the_node_signs_exactly_i
         phone.public().device_id()
     );
     assert!(log.contains(&said), "{log}");
+}
+
+/// Posts `body` as it is, whatever it holds.
+async fn call_with_bytes(running: &Running, path: &str, body: Vec<u8>) -> (u16, Value) {
+    let request = reqwest::Client::new().post(format!("{}{path}", running.url()));
+    answer(
+        request
+            .header("x-agency-token", TOKEN)
+            .header("content-type", "application/json")
+            .body(body),
+    )
+    .await
+}
+
+/// A draft is a whole version, so a body holds the largest version the root's node signs and 16 KiB around it, on both
+/// routes; one byte more is not read.
+#[tokio::test]
+async fn a_body_as_large_as_the_largest_version_and_its_approval_is_read_and_a_larger_one_is_not() {
+    let (alice, phone, _, _) = ready().await;
+    let most = agency_core::orgs::MAX_VERSION_BYTES + 16 * 1024;
+    let padded = |body: &Value, size: usize| {
+        let mut bytes = serde_json::to_vec(body).unwrap();
+        bytes.resize(size, b' ');
+        bytes
+    };
+    let next = json!(renamed(&alice));
+    let path = "/api/orgs/acme/draft";
+    let (status, _) = call_with_bytes(&alice, path, padded(&next, most + 1)).await;
+    assert_eq!(status, 413);
+    let (status, terms) = call_with_bytes(&alice, path, padded(&next, most)).await;
+    assert_eq!(status, 200, "{terms}");
+    let terms: DraftApprovalTerms = serde_json::from_value(terms).unwrap();
+    let approval = signed(approval_of(&terms, &phone, &alice), &phone);
+    let body = json!({ "draft": next, "approval": approval });
+    let path = "/api/orgs/acme/draft/approve";
+    let (status, _) = call_with_bytes(&alice, path, padded(&body, most + 1)).await;
+    assert_eq!(status, 413);
+    let (status, answer) = call_with_bytes(&alice, path, padded(&body, most)).await;
+    assert_eq!(status, 200, "{answer}");
 }
 
 /// What a client can do with nothing but the routes: it reads the newest version as it was signed, in units, edits that
