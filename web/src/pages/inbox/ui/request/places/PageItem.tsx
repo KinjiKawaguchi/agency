@@ -6,15 +6,17 @@ import { printable } from '@/shared/printable'
 import { Sidebar } from '@/shared/sidebar'
 import { canDecide } from '@/entities/request'
 import { DecideBox } from '../../decide/DecideBox'
+import { DecideMenu } from '../../decide/DecideMenu'
+import '../requestHead.css'
 import { deciderOf, requestEntryOf } from '../../../model/entries'
 import { Feed } from '../Feed'
 import type { InboxItemProps } from '../InboxItem'
 import { CommentComposer } from '../../decide/CommentComposer'
-import { DecideMenu } from '../../decide/DecideMenu'
 import { PageDrawer } from './PageDrawer'
 import { PageHead } from './PageHead'
 import { placedPostsOf, PlacesComments } from './PlacesComments'
 import type { Place } from '@/entities/explanation'
+import { askAgain } from '@/shared/lib/loading'
 import { PlacePicker } from './PlacePicker'
 import { useDrawer } from './useDrawer'
 import { usePageLinks } from './usePageLinks'
@@ -22,7 +24,7 @@ import { isRepliedTo } from '../../../model/kinds'
 import './places.css'
 
 /** The page and what joins it to its header are loaded when a request with a page is opened. */
-const PageMain = lazy(() => import('./PageMain'))
+const PageMain = lazy(() => askAgain(() => import('./PageMain')))
 
 /**
  * An open request with a page (the owner's mock v3 of 12/15): the page fills the main pane under one header bar, which has the title, who raised it and when, and two buttons: the drawer of the thread
@@ -93,7 +95,7 @@ export default function PageItem({ me, item, draft, signing, onChange, onSend, i
     <article className="inbox-item is-page" aria-labelledby={titleId} data-drawer={drawer.tab ?? undefined}>
       <div className="page-mid">
         <PageHead item={item} titleId={titleId} author={raisedBy} isHeld={isHeld} onReadExplanation={onReadExplanation} onBack={onBack}>
-          <IconButton icon="chat" className="page-icon" label={words.openDrawer(threadCount, posts.length)} aria-pressed={drawer.tab !== null} aria-controls={drawerId} onClick={toggleDrawer} />
+          <IconButton icon="chat" className="request-icon" label={words.openDrawer(threadCount, posts.length)} aria-pressed={drawer.tab !== null} aria-controls={drawerId} onClick={toggleDrawer} />
           <DecideMenu id={`item-decide-${item.key}`} isQuestion={isQuestion} isOpen={isDeciding} onOpenChange={decideMenu} isEscapeTaken={isPicking}>
             {canDecide(item) ? (
               <DecideBox

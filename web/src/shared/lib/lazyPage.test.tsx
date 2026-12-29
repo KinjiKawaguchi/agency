@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { Component, type ReactElement, type ReactNode } from 'react'
 import { I18nProvider } from '../../i18n'
 import { lazyPage, loadOnce } from './lazyPage'
@@ -82,6 +82,31 @@ describe('a load that is asked for once', () => {
 describe('a page that cannot be fetched', () => {
   beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => undefined))
   afterEach(() => vi.restoreAllMocks())
+
+  it('is asked for again by itself, with its skeleton in its place and no word of it', async () => {
+    const load = vi.fn<() => Promise<{ default: typeof Greeting }>>().mockRejectedValueOnce(new Error('gone')).mockRejectedValueOnce(new Error('gone')).mockResolvedValue({ default: Greeting })
+    draw(lazyPage(load))
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2))
+    expect(screen.getByText('Loading…')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(await screen.findByText('Hello, Alice')).toBeInTheDocument()
+    expect(load).toHaveBeenCalledTimes(3)
+  })
+
+  it('is not asked for again once it is left, and is fetched anew when it is opened again', async () => {
+    const load = vi.fn<() => Promise<{ default: typeof Greeting }>>().mockRejectedValueOnce(new Error('gone')).mockResolvedValue({ default: Greeting })
+    const Page = lazyPage(load)
+    const first = draw(Page)
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(1))
+    first.unmount()
+    // Past the first wait.
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(load).toHaveBeenCalledTimes(1)
+    draw(Page)
+    expect(await screen.findByText('Hello, Alice')).toBeInTheDocument()
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
 
   it('does not take a page that failed to draw for one that failed to come: it goes up to whoever catches it', async () => {
     class Catcher extends Component<{ children: ReactNode }, { message: string | null }> {

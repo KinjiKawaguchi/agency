@@ -5,9 +5,11 @@ import { charactersOver } from '@/device/messageText'
 import { useI18n } from '@/i18n'
 import { printable } from '@/shared/printable'
 import { isSendKey, sendKeyOf } from '@/shared/sendKey'
+import { PlainButton } from '@/shared/ui/plain-button'
+import { Textarea } from '@/shared/ui/textarea'
 import type { Draft } from '@/entities/draft'
 import type { DeskItem } from '@/entities/request'
-import { actionsOf } from './DecideBox'
+import { actionsOf } from './actions'
 import { sentTextOf } from '../../model/placedComment'
 import { useInboxVoice } from './useInboxVoice'
 
@@ -54,18 +56,19 @@ export function CommentComposer({ item, draft, signing, isHeld, onChange, onSend
       {draft.place === undefined ? null : (
         <p className="page-composer-place">
           <span>{words.commentAbout(printable(draft.place.heading))}</span>
-          <button type="button" className="btn quiet" onClick={() => onChange({ place: undefined })}>
+          <PlainButton look="ghost" onClick={() => onChange({ place: undefined })}>
             {words.dropPlace}
-          </button>
+          </PlainButton>
         </p>
       )}
       <div className="page-composer-row">
         <label className="sr-only" htmlFor={id}>
           {words.commentLabel}
         </label>
-        <textarea
+        <Textarea
           id={id}
           ref={field}
+          className="inbox-note"
           rows={2}
           value={draft.text}
           aria-invalid={isOver}
@@ -77,9 +80,9 @@ export function CommentComposer({ item, draft, signing, isHeld, onChange, onSend
           onKeyDown={onKeyDown}
         />
         {voice.mic}
-        <button type="button" className="btn primary" title={box.withSendKey(box.comment, sendKeyOf())} disabled={!canSend} onClick={() => onSend(true)}>
+        <PlainButton look="primary" title={box.withSendKey(box.comment, sendKeyOf())} disabled={!canSend} onClick={() => onSend(true)}>
           {box.comment}
-        </button>
+        </PlainButton>
       </div>
       {voice.interim}
     </div>

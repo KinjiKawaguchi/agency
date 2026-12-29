@@ -18,6 +18,7 @@ import { headStateOf, membershipsOf, urgentPresence } from './presence'
 import { WaitingForAnswer } from './WaitingForAnswer'
 import { Part } from '@/shared/Part'
 import { Loading, Skeleton } from '@/shared/Skeleton'
+import { askAgain } from '@/shared/lib/loading'
 import './person.css'
 import '@/i18n/areas/orgUnits'
 import '@/i18n/areas/unitPerson'
@@ -35,9 +36,9 @@ interface Props {
 }
 
 /** The tasks an agent holds are read with the tickets, which only an agent's page needs, so their code is loaded when one is shown. */
-const HeldTasks = lazy(() => import('./HeldTasks').then((module) => ({ default: module.HeldTasks })))
+const HeldTasks = lazy(() => askAgain(() => import('./HeldTasks')).then((module) => ({ default: module.HeldTasks })))
 /** An agent's timeline reads the node and draws its rows, which a person's page never does. */
-const PlanPart = lazy(() => import('./PlanPart').then((module) => ({ default: module.PlanPart })))
+const PlanPart = lazy(() => askAgain(() => import('./PlanPart')).then((module) => ({ default: module.PlanPart })))
 
 /** The names an agent has in no team: the page of an agent no team names reads no events. */
 const NO_NAMES: ReadonlyMap<string, string> = new Map()

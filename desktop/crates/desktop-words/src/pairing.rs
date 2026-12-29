@@ -103,7 +103,30 @@ impl Words {
         }
     }
 
-    /// Said while the request waits for a person to approve it.
+    /// Said while the request waits to be approved in `orgs`; `pairing_waiting` where none is named.
+    pub fn pairing_waiting_for(self, orgs: &[String]) -> String {
+        let Some((last, others)) = orgs.split_last() else {
+            return self.pairing_waiting().to_owned();
+        };
+        match self {
+            Self::English => {
+                let named = if others.is_empty() {
+                    last.clone()
+                } else {
+                    format!("{} and {last}", others.join(", "))
+                };
+                format!(
+                    "Waiting to be added to {named}. This screen updates by itself once it is approved."
+                )
+            }
+            Self::Japanese => format!(
+                "{} への追加を待っています。承認されると、この画面は自動で切り替わります。",
+                orgs.join("、")
+            ),
+        }
+    }
+
+    /// Said while the request waits for a person to approve it, and no org in particular is waited for.
     pub const fn pairing_waiting(self) -> &'static str {
         match self {
             Self::English => {
@@ -384,6 +407,7 @@ mod tests {
             words.pairing_asking().to_owned(),
             words.pairing_not_added().to_owned(),
             words.pairing_waiting().to_owned(),
+            words.pairing_waiting_for(&["acme".to_owned()]),
             words.pairing_request_ended().to_owned(),
             words.pairing_ask_again().to_owned(),
             words.pairing_request_ended_why().to_owned(),
@@ -434,6 +458,32 @@ mod tests {
                 .iter()
                 .all(|text| !text.is_ascii())
         );
+    }
+
+    #[test]
+    fn the_wait_names_each_org_and_none_where_none_is_known() {
+        let orgs = ["acme", "lab", "club"].map(str::to_owned);
+        for (count, english, japanese) in [
+            (1, "acme", "acme"),
+            (2, "acme and lab", "acme、lab"),
+            (3, "acme, lab and club", "acme、lab、club"),
+        ] {
+            assert_eq!(
+                Words::English.pairing_waiting_for(&orgs[..count]),
+                format!(
+                    "Waiting to be added to {english}. This screen updates by itself once it is approved."
+                )
+            );
+            assert_eq!(
+                Words::Japanese.pairing_waiting_for(&orgs[..count]),
+                format!(
+                    "{japanese} への追加を待っています。承認されると、この画面は自動で切り替わります。"
+                )
+            );
+        }
+        for words in [Words::English, Words::Japanese] {
+            assert_eq!(words.pairing_waiting_for(&[]), words.pairing_waiting());
+        }
     }
 
     /// The web says "this browser" where the app says "this app": no sentence of the app's screen calls the app a browser (the

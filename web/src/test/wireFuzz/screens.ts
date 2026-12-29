@@ -24,6 +24,7 @@ export const SCREENS: Readonly<Record<string, readonly string[]>> = {
   orgConvergence: ['/org/acme/app'],
   outcomes: ['/org/acme/product?tab=goal'],
   readings: ['/org/acme/app?tab=goal'],
+  unitReadings: ['/org/acme/product?tab=goal'],
   pushSubscriptions: ['/settings?item=notices'],
   pushTokens: ['/settings?item=notices'],
   plugins: ['/org?page=plugins'],

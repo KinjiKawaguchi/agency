@@ -22,7 +22,7 @@ export const unitPerson: Messages['unitPerson'] = {
       teamsUnread: (teams) => `${teams.join('、')} は、まだ読めません。そこで待っているリクエストは分かりません。`,
     },
   },
-  recent: { title: '最近の動き', empty: '直近 6 時間の動きは、ありません。', noTeam: '所属の単位の下に、動きを知らせるチームがありません。',
+  recent: { title: '最近の動き', empty: '直近 6 時間の動きは、ありません。', noTeam: '所属するチームの下に、動きを知らせるエージェントのチームがありません。',
     unread: (teams) => `${teams.join('、')} を読めませんでした。最近の動きは分かりません。`,
   },
   held: {

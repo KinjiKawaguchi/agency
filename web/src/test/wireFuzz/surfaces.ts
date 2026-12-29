@@ -24,6 +24,7 @@ import { usageCalls } from '../../api/calls/usage'
 import { at } from '../../api/routes'
 import { convergenceAt } from '../../mock/features/convergence'
 import { projectsProgressAt } from '../../mock/features/projectProgress'
+import { unitReadingsAt } from '../../mock/features/unitReadings'
 import { readProjectsProgress } from '../../pages/org-chart/ui/tabs/tasks/progress/projectsProgressAnswers'
 import { fundingFor } from '../../pages/org-chart/ui/tabs/budget/funding'
 import { readFunding } from '../../pages/org-chart/ui/tabs/budget/fundingAnswers'
@@ -115,6 +116,7 @@ export const SURFACES: readonly Surface[] = [
   { name: 'waitingClaims', path: '/api/claims', fixtures: [{ claims: [WAITING_CLAIM] } as unknown as Node], run: (api) => api.calls(seatClaimsCalls).waitingClaims() },
   { name: 'outcomes', path: `/api/orgs/${ORG}/outcomes`, fixtures: [read('outcomes.sample.json')], run: (api) => api.calls(outcomesCalls).outcomes(ORG, 30) },
   { name: 'readings', path: `/api/orgs/${ORG}/outcomes/readings`, fixtures: [read('readings.sample.json')], run: (api) => api.calls(outcomesCalls).readings(ORG) },
+  { name: 'unitReadings', path: `/api/orgs/${ORG}/units/product/readings`, fixtures: [unitReadingsAt(ORG, 'product') as unknown as Node], run: (api) => api.calls(outcomesCalls).unitReadings(ORG, 'product') },
   { name: 'orgTickets', path: `/api/orgs/${ORG}/tickets`, fixtures: [read('client/tickets.json')], run: (api) => api.calls(ticketsCalls).orgTickets(ORG) },
   { name: 'metrics', path: '/api/metrics', fixtures: [read('metrics.sample.json')], run: (api) => api.calls(metricsCalls).metrics(7) },
 ]

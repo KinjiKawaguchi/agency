@@ -33,7 +33,7 @@ struct VoiceSnapshotTests {
     }
 
     private func voice(_ recognizer: Recognizer, language: SpeechLanguage = .japanese) -> VoiceInputStore {
-        VoiceInputStore(input: recognizer, settings: VoiceSettingsStore(input: recognizer, preferences: MemorySpeechPreferences(language: language, accepted: [.japanese, .english])), canListen: { true }, write: { _, _ in })
+        VoiceInputStore(input: recognizer, settings: VoiceSettingsStore(input: recognizer, preferences: MemorySpeechPreferences(language: language, acceptsServers: true)), canListen: { true }, write: { _, _ in })
     }
 
     private func expectFits(_ result: Snapshot.Result, _ name: String, sourceLocation: SourceLocation = #_sourceLocation) {

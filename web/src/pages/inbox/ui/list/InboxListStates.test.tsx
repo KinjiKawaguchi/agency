@@ -16,6 +16,7 @@ import { openItems, type DeskItem } from '@/entities/request'
 import { openMenu } from '@/test/inboxMenus'
 import { controls } from './controls/controls'
 import { filterTree } from './narrow/menus'
+import type { TroubledTeam } from '@/shared/TeamsUnread'
 
 beforeAll(() => Promise.all([controls.load(), filterTree.load()]))
 
@@ -62,9 +63,12 @@ interface Shown {
   isLoading?: boolean
   error?: Error | null
   unreadTeams?: readonly UnreadTeam[]
+  copies?: readonly TroubledTeam[]
   fold?: { isFolded: boolean; onFold: (isFolded: boolean) => void }
   log?: readonly DecisionEntry[]
 }
+
+const copyOf = (label: string, fetchedAt?: string): TroubledTeam => ({ org: 'acme', team: label.toLowerCase(), label, source: { kind: 'replica', triedAt: '2026-11-27T02:00:00Z', errorCode: 'couldNotReach', ...(fetchedAt === undefined ? {} : { fetchedAt }) } })
 
 function spies() {
   const selected: string[] = []
@@ -101,6 +105,8 @@ function list(shown: Shown, seen = spies()) {
               isLoading={shown.isLoading ?? false}
               error={shown.error ?? null}
               unreadTeams={shown.unreadTeams ?? []}
+              copies={shown.copies ?? []}
+              isSeen
               onRetry={() => void seen.retried.push(1)}
               fold={shown.fold}
             />
@@ -276,6 +282,16 @@ describe('what narrows the list', () => {
     expect(resultsText()).toBe('1 request matches.')
   })
 
+  it('says how many match, and not out of how many, while a team is a copy that was never read', async () => {
+    await show({ conditions: { query: 'database' }, copies: [copyOf('Notebook')] })
+    expect(resultsText()).toBe('1 request matches.')
+  })
+
+  it('says how many match, and out of how many, while a team is a copy of an earlier read', async () => {
+    await show({ conditions: { query: 'database' }, copies: [copyOf('Notebook', '2026-11-27T01:00:00Z')] })
+    expect(resultsText()).toMatch(/^1 of \d+ requests match/)
+  })
+
   it('says how many match for the kind alone, though the kind has no chip', async () => {
     await show({ me: meOf([acme], [CHANGE]), conditions: { kind: 'sign', hasOthers: false } })
     expect(resultsText()).toBe('1 of 3 requests match.')
@@ -315,15 +331,23 @@ describe('what the list says when there is nothing to list', () => {
   it('does not say it when a team could not be read, as that team may hold requests, and names it', async () => {
     await show({ ...nobody, unreadTeams: [failureOf('Notebook')] })
     expect(screen.queryByText(EMPTY)).toBeNull()
-    expect(screen.getByText('Notebook')).toBeInTheDocument()
+    expect(screen.getByText('The requests of Notebook could not be read')).toBeInTheDocument()
+  })
+
+  it('does not say it when a team is a copy that was never read, and says it when the copy was read', async () => {
+    const never = await show({ ...nobody, copies: [copyOf('Notebook')] })
+    expect(screen.queryByText(EMPTY)).toBeNull()
+    never.view.unmount()
+    await show({ ...nobody, copies: [copyOf('Notebook', '2026-11-27T01:00:00Z')] })
+    expect(screen.getByText(EMPTY)).toBeInTheDocument()
   })
 
   it('names the org of a team that could not be read when the viewer belongs to more than one, by its label or else by its id', async () => {
     const view = await show({ me: meOf([acme, lab]), unreadTeams: [failureOf('Notebook')] })
-    expect(screen.getByText('Lab / Notebook')).toBeInTheDocument()
+    expect(screen.getByText('The requests of Lab / Notebook could not be read')).toBeInTheDocument()
     view.view.unmount()
     await show({ me: meOf([acme, lab]), unreadTeams: [{ ...failureOf('Notebook'), org: 'ghost' }] })
-    expect(screen.getByText('ghost / Notebook')).toBeInTheDocument()
+    expect(screen.getByText('The requests of ghost / Notebook could not be read')).toBeInTheDocument()
   })
 
   it('says that nothing matches, not that nothing waits, when conditions narrow the list', async () => {
@@ -413,15 +437,32 @@ describe('the button that folds the list', () => {
   })
 })
 
+describe('the row of the viewer’s own request that others wait for', () => {
+  it('says how many wait, under the pointer that their work stands, and is not told quietly', async () => {
+    await show({ items: itemsOf().filter((item) => item.request.title === QUESTION) })
+    const row = screen.getByRole('option')
+    const waits = row.querySelector('.inbox-waiting.is-mine')
+    expect(waits).toHaveTextContent('1 participant waits')
+    expect(waits).toHaveAttribute('title', 'The work of 1 participant is stopped until you decide')
+    expect(row).not.toHaveClass('is-quiet')
+  })
+})
+
 describe('the row of a request that waits for another member', () => {
   it('says whose reply it waits for, and not how many participants wait', async () => {
-    const items = itemsOf()
-    const pending = items.find((item) => item.request.title === PENDING) as DeskItem
-    await show({ items: [pending] })
+    const pending = itemsOf().find((item) => item.request.title === PENDING) as DeskItem
+    await show({ items: [{ ...pending, request: { ...pending.request, to: 'Frontend' } }] })
     const row = screen.getByRole('option')
-    expect(row).toHaveTextContent(/Waiting for .+ reply\. You can read it, but not answer it\./)
+    expect(row).toHaveTextContent(/Waiting for Frontend/)
+    expect(row).toHaveClass('is-quiet')
     expect(row.querySelector('.inbox-waiting.is-mine')).toBeNull()
-    expect(row).not.toHaveTextContent(/waiting$|participants? (is|are) waiting/)
+    expect(row).not.toHaveTextContent(/waiting$|participants? waits?/)
+  })
+
+  it('says another member where the node names nobody', async () => {
+    const pending = itemsOf().find((item) => item.request.title === PENDING) as DeskItem
+    await show({ items: [pending] })
+    expect(screen.getByRole('option')).toHaveTextContent('Waiting for another member’s reply')
   })
 })
 

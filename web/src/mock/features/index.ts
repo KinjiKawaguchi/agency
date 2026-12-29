@@ -18,6 +18,7 @@ import { listedFeature } from './listed.ts'
 import { progressFeature } from './progress.ts'
 import { pushTokensFeature } from './pushTokens.ts'
 import { telemetryFeature } from './telemetry.ts'
+import { unitReadingsFeature } from './unitReadings.ts'
 import { webPushFeature } from './webPush.ts'
 import { ticketsFeature } from './tickets.ts'
 import { timelinesFeature } from './timelines.ts'
@@ -43,7 +44,7 @@ const conversationSearchFeature = listedFeature('conversationSearch', 'conversat
 const conversationUnreadFeature = listedFeature('conversationUnread', 'conversationUnread')
 
 /** The features, each with what it says of itself. */
-const FEATURES = [activityFeature, budgetFeature, chartFeature, convergenceFeature, conversationsFeature, conversationSearchFeature, conversationUnreadFeature, createTicketFeature, deviceRenameFeature, evaluationFeature, historyFeature, kpiSourcesFeature, membersFeature, outcomesFeature, pluginsFeature, prioritizeFeature, progressFeature, projectDoneWindowsFeature, projectProgressFeature, pushDeviceFeature, pushTokensFeature, richRequestsFeature, teamNodeNoticesFeature, telemetryFeature, ticketsFeature, timelinesFeature, unitNoticesFeature, ruleActionsFeature, usageFeature, webPushFeature] as const
+const FEATURES = [activityFeature, budgetFeature, chartFeature, convergenceFeature, conversationsFeature, conversationSearchFeature, conversationUnreadFeature, createTicketFeature, deviceRenameFeature, evaluationFeature, historyFeature, kpiSourcesFeature, membersFeature, outcomesFeature, pluginsFeature, prioritizeFeature, progressFeature, projectDoneWindowsFeature, projectProgressFeature, pushDeviceFeature, pushTokensFeature, richRequestsFeature, teamNodeNoticesFeature, telemetryFeature, ticketsFeature, timelinesFeature, unitNoticesFeature, unitReadingsFeature, ruleActionsFeature, usageFeature, webPushFeature] as const
 
 /** The options of every feature, as one object type (each module declares its own). */
 type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never

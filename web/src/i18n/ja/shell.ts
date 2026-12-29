@@ -4,12 +4,6 @@ import type { Messages } from '../en'
 export const app: Messages['app'] = {
   name: 'Agency',
   loading: '読み込み中…',
-  replica: {
-    staleCopy: (when, reason) => `このチームは ${when} に読んだ写しを表示しています。チームのノードに接続できません: ${reason}`,
-    neverRead: (reason) => `このチームのノードはまだ読めていません: ${reason}`,
-    staleCopyFor: (when, cause) => `このチームは ${when} に読んだ写しを表示しています。${cause}`,
-    neverReadFor: (cause) => `このチームは、まだ読めていません。${cause}`,
-  },
   reasonCodes: {
     couldNotReach: 'このノードは、チームのノードから答えを得られませんでした。',
     refused: 'チームのノードがエラーを返しました。',
@@ -19,7 +13,7 @@ export const app: Messages['app'] = {
     unknown: '理由は分かりません。',
   },
   notice: {
-    copy: (when: string) => `${when} に読んだ写し`,
+    copy: (when: string) => `${when} に読んだ内容`,
     unread: 'まだ読めていません',
     offline: 'ノードに接続できません',
   },
@@ -82,7 +76,7 @@ export const nav: Messages['nav'] = {
   rest: (count) => `ほか ${count} 件`,
   fewer: '少なくする',
   desk: 'インボックス',
-  org: '単位',
+  org: 'チーム',
   organization: '組織',
   settings: '設定',
   latency: 'レイテンシ',

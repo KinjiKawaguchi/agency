@@ -18,7 +18,7 @@ class AccountSettingsRowTest {
     private val voice = SettingsRow("voice", "Voice", null, null) {}
 
     @Test fun theRowIsNamedWithTheWebsWordAndItsValueIsTheNameTheNodeGave() {
-        val row = accountSettingsRow(HostState(read = inboxReading(snapshot())), words) {}!!
+        val row = accountSettingsRow(HostState(read = inboxReading(snapshot())), words)!!
         assertEquals("account", row.id)
         assertEquals("Account", row.title)
         assertNull("the web says nothing of this row beside its name", row.about)
@@ -26,11 +26,11 @@ class AccountSettingsRowTest {
     }
 
     @Test fun thereIsNoRowUntilTheReadIsWholeAndNoneForAGuest() {
-        assertNull(accountSettingsRow(HostState(read = Reading.Loading), words) {})
-        assertNull(accountSettingsRow(HostState(read = Reading.Unreadable(emptyList())), words) {})
-        assertNull("a read in part does not say a name", accountSettingsRow(HostState(read = Reading.Partial(snapshot(), emptyList())), words) {})
+        assertNull(accountSettingsRow(HostState(read = Reading.Loading), words))
+        assertNull(accountSettingsRow(HostState(read = Reading.Unreadable(emptyList())), words))
+        assertNull("a read in part does not say a name", accountSettingsRow(HostState(read = Reading.Partial(snapshot(), emptyList())), words))
         val guest = snapshot().let { InboxSnapshot(it.me.copy(isGuest = true), it.teams) }
-        assertNull(accountSettingsRow(HostState(read = inboxReading(guest)), words) {})
+        assertNull(accountSettingsRow(HostState(read = inboxReading(guest)), words))
     }
 
     @Test fun theRowIsTheFirstOfTheConnectionsGroupWhenThereIsOne() {

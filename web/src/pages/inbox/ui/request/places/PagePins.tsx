@@ -1,6 +1,7 @@
 import '@/i18n/areas/pagePlaces'
 import { useI18n } from '@/i18n'
 import { printable } from '@/shared/printable'
+import { PlainButton } from '@/shared/ui/plain-button'
 import type { PlaceBox } from '@/entities/explanation'
 import type { PlacedPost } from './PlacesComments'
 
@@ -38,9 +39,9 @@ export function PagePins({ posts, boxes, marked, onMark, onOpen }: PagePinsProps
   return (
     <div className="page-pins">
       {pins.map(({ post, left, top }) => (
-        <button
+        <PlainButton
           key={post.key}
-          type="button"
+          look="bare"
           className={`page-pin${post.isMine ? ' is-mine' : ''}${marked === post.key ? ' is-marked' : ''}`}
           style={{ left: Math.round(left), top: Math.round(top), width: PIN, height: PIN }}
           aria-label={t.pagePlaces.pin(post.number, printable(post.place.heading))}
@@ -50,7 +51,7 @@ export function PagePins({ posts, boxes, marked, onMark, onOpen }: PagePinsProps
           onClick={() => onOpen(post.key)}
         >
           {post.number}
-        </button>
+        </PlainButton>
       ))}
     </div>
   )

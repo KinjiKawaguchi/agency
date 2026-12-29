@@ -372,6 +372,10 @@ const IN_USE: u8 = 3;
 
 /// The stage of a request for the key `own`, after acme refused the app that signs with `IN_USE`, once the node lists `orgs`.
 fn stage_after_acme_refused(own: u8, orgs: &[(&str, Vec<u8>)]) -> PairingStage {
+    after_acme_refused(own, orgs).stage()
+}
+
+fn after_acme_refused(own: u8, orgs: &[(&str, Vec<u8>)]) -> Pairing {
     let mut node = FakeNode::new(here());
     let pairing = waiting(&mut node, own).awaiting(Awaited::RefusedBy {
         org: id("acme"),
@@ -380,7 +384,84 @@ fn stage_after_acme_refused(own: u8, orgs: &[(&str, Vec<u8>)]) -> PairingStage {
     for (org, bytes) in orgs {
         node = node.listing(org, bytes);
     }
-    pairing.checked(&mut node).unwrap().stage()
+    pairing.checked(&mut node).unwrap()
+}
+
+#[test]
+fn a_pairing_names_the_orgs_it_waits_for_and_no_other() {
+    let ids = |names: &[&str]| -> Vec<Id> { names.iter().map(|name| id(name)).collect() };
+    for (own, orgs, named) in [
+        // acme refused the app, which lab takes on: lab is not named, whatever its place in the list.
+        (
+            IN_USE,
+            vec![("lab", vec![IN_USE]), ("acme", vec![])],
+            vec!["acme"],
+        ),
+        (
+            IN_USE,
+            vec![("acme", vec![9]), ("club", vec![9])],
+            vec!["acme"],
+        ),
+        // An org that the list does not have is waited for all the same.
+        (IN_USE, vec![("lab", vec![IN_USE])], vec!["acme"]),
+        // A new key is waited for wherever the old one signs.
+        (
+            7,
+            vec![("lab", vec![IN_USE]), ("acme", vec![]), ("club", vec![9])],
+            vec!["acme", "lab"],
+        ),
+        (
+            7,
+            vec![("acme", vec![7]), ("lab", vec![IN_USE])],
+            vec!["lab"],
+        ),
+        (
+            7,
+            vec![("acme", vec![IN_USE]), ("lab", vec![7])],
+            vec!["acme"],
+        ),
+        (7, vec![("acme", vec![7]), ("lab", vec![9])], vec![]),
+    ] {
+        let pairing = after_acme_refused(own, &orgs);
+        assert_eq!(pairing.awaited_orgs(), ids(&named), "{own} {orgs:?}");
+    }
+    for (orgs, named) in [
+        (vec![("acme", vec![7]), ("lab", vec![IN_USE])], vec!["lab"]),
+        (
+            vec![("acme", vec![IN_USE]), ("lab", vec![IN_USE])],
+            vec!["acme", "lab"],
+        ),
+    ] {
+        assert_eq!(
+            replacing_after(&orgs).awaited_orgs(),
+            ids(&named),
+            "{orgs:?}"
+        );
+    }
+}
+
+/// An app that signs with no key is added by the first org that lists it: one org is named, several are not, since each of
+/// them would do.
+#[test]
+fn a_pairing_that_any_org_would_do_for_names_the_only_one() {
+    for (orgs, named) in [
+        (vec![], vec![]),
+        (vec!["acme"], vec![id("acme")]),
+        (vec!["acme", "lab"], vec![]),
+    ] {
+        let mut node = FakeNode::new(here());
+        for org in &orgs {
+            node = node.listing(org, &[9]);
+        }
+        assert_eq!(waiting(&mut node, 7).awaited_orgs(), named, "{orgs:?}");
+    }
+    let mut node = FakeNode::new(here()).listing("acme", &[7]);
+    let listed = waiting(&mut node, 7);
+    assert_eq!(listed.stage(), PairingStage::Waiting);
+    assert!(
+        listed.awaited_orgs().is_empty(),
+        "acme lists the key already"
+    );
 }
 
 #[test]
@@ -531,8 +612,11 @@ proptest! {
         };
         let (before, after) = (signs_for(IN_USE), signs_for(own));
         let expected = after.contains(&"acme") && before.iter().all(|org| after.contains(org));
-        let is_added = stage_after_acme_refused(own, &orgs) == PairingStage::Added;
-        prop_assert_eq!(is_added, expected);
+        let read = after_acme_refused(own, &orgs);
+        prop_assert_eq!(read.stage() == PairingStage::Added, expected);
+        let named = read.awaited_orgs();
+        prop_assert_eq!(named.is_empty(), expected);
+        prop_assert!(named.iter().all(|org| !after.contains(&org.as_str())));
     }
 
     /// While the new key waits, the old one signs for exactly the orgs that list it; the new one takes its place exactly when an

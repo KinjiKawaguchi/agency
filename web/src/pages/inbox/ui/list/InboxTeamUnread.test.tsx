@@ -11,7 +11,7 @@ beforeAll(() => Promise.all([warmInbox(), filterTree.load()]))
 
 const PROPOSAL = 'Add a second frontend agent'
 const LIST_FAILED = 'Requests could not be read'
-const TEAM_FAILED = /^Could not load this team: /
+const ONE_FAILED = 'The requests of Site could not be read'
 
 /** A node whose views of the teams matched by `fails` answer 503 (no replica) at every read while `isDown()` says so; the other teams answer. */
 function teamsDown(fails: RegExp, isDown: () => boolean = () => true) {
@@ -29,7 +29,7 @@ function teamsDown(fails: RegExp, isDown: () => boolean = () => true) {
 /** The waits of the page between tries of a failed read, short enough for a test. */
 const QUICK = [5, 5, 5, 5, 5]
 
-const teamLine = (name: string) => screen.getByText(name, { selector: '.inbox-unread-team b' }).closest('.inbox-unread-team') as HTMLElement
+const teamLine = (name: string) => screen.getByText(`The requests of ${name} could not be read`).closest('.teams-unread') as HTMLElement
 
 describe('the inbox with a team the node cannot read', () => {
   it('lists the requests of the teams it read, and says by name the one it could not, in its place and not as the failure of the list', async () => {
@@ -37,10 +37,10 @@ describe('the inbox with a team the node cannot read', () => {
     renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: QUICK })
     expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
     const line = await waitFor(() => teamLine('Site'))
-    expect(within(line).getByText(TEAM_FAILED)).toBeInTheDocument()
-    expect(within(line).getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(within(line).getByText(ONE_FAILED)).toBeInTheDocument()
+    expect(within(line).getByRole('button', { name: 'Read again' })).toBeInTheDocument()
     expect(screen.queryByText(LIST_FAILED)).not.toBeInTheDocument()
-    expect(document.querySelectorAll('.inbox-unread-team')).toHaveLength(1)
+    expect(document.querySelectorAll('.teams-unread')).toHaveLength(1)
   })
 
   it('still says a team it could not read when the filters chose another team', async () => {
@@ -50,8 +50,7 @@ describe('the inbox with a team the node cannot read', () => {
     await screen.findByRole('option', { name: new RegExp(PROPOSAL) })
     await user.click(openMenu('Filter').getByRole('checkbox', { name: 'App' }))
     expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
-    const line = await waitFor(() => teamLine('Site'))
-    expect(within(line).getByText(TEAM_FAILED)).toBeInTheDocument()
+    expect(await waitFor(() => teamLine('Site'))).toBeInTheDocument()
   })
 
   it('counts what matches of the teams it read, without a total that would claim to be of all of them', async () => {
@@ -80,10 +79,10 @@ describe('the inbox with a team the node cannot read', () => {
     const line = await waitFor(() => teamLine('App'))
     expect(screen.queryByRole('option', { name: new RegExp(PROPOSAL) })).not.toBeInTheDocument()
     isDown = false
-    await user.click(within(line).getByRole('button', { name: 'Try again' }))
+    await user.click(within(line).getByRole('button', { name: 'Read again' }))
     expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
     // Once every team is read, nothing of the failure is left, not even an empty band above the list.
-    await waitFor(() => expect(document.querySelector('.inbox-unread-teams')).toBeNull())
+    await waitFor(() => expect(document.querySelector('.teams-unread')).toBeNull())
   })
 
   it('says the list could not be read, once, when no team could be read', async () => {
@@ -92,7 +91,7 @@ describe('the inbox with a team the node cannot read', () => {
     // The list is drawn once every read has ended (before, its skeleton shows a button to filter that is turned off): it is there that the failure must be said.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Filter' })).toBeEnabled())
     expect(screen.getAllByText(LIST_FAILED)).toHaveLength(1)
-    expect(document.querySelector('.inbox-unread-team')).toBeNull()
+    expect(document.querySelector('.teams-unread')).toBeNull()
     expect(screen.queryByText('No request needs your reply.')).not.toBeInTheDocument()
   })
 })

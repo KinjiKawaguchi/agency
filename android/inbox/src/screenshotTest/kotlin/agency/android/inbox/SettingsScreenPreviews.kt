@@ -79,19 +79,19 @@ fun SettingsVoiceRowOpen() = Frame {
 
 private fun nodeRow(version: Reading<String, Nothing>) =
     SettingsRow("node", "ホームノード", words.text("about.node"), Reading.Complete(words.text("values.connected"))) {
-        agency.android.settings.node.NodeFactsPane("node.example", version, Reading.Complete(words.text("values.connected")), words)
+        agency.android.settings.node.NodeFactsPane("node.example", version, Reading.Complete(words.text("values.connected")), words, {})
     }
 
 private fun accountRow(name: Reading<String, Nothing>) =
-    SettingsRow("account", "アカウント", null, name) { agency.android.settings.account.AccountPane(name, words, {}) }
+    SettingsRow("account", "アカウント", null, name) { agency.android.settings.account.AccountPane(name, words) }
 
-/** The account's row open: the name the home node gives it, and the way to change the home node. */
+/** The account's row open: the name the home node gives it. */
 @PreviewTest @SettingsScreenPreviews @Composable
 fun SettingsAccountRowOpen() = Frame {
     SettingsDetail(accountRow(Reading.Complete("alice")), words, {}, Modifier.widthIn(max = 460.dp))
 }
 
-/** The home node's row open: where it is, its version and whether it answers. */
+/** The home node's row open: where it is, its version, whether it answers, and the way to another home node. */
 @PreviewTest @SettingsScreenPreviews @Composable
 fun SettingsNodeRowOpen() = Frame {
     SettingsDetail(nodeRow(Reading.Complete("0.8.0")), words, {}, Modifier.widthIn(max = 460.dp))

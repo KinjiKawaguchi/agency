@@ -10,6 +10,8 @@ let asked: number
 let shift: number
 let stood: string[]
 let last: number
+// The theme's classes are not read here, and a list without them counts as a row: the side menu's direction is said by itself.
+let direction: HTMLStyleElement
 
 const frame = (): void =>
   act(() => {
@@ -24,6 +26,9 @@ beforeEach(() => {
   shift = 0
   stood = []
   last = 0
+  direction = document.createElement('style')
+  direction.textContent = '[data-slot=sidebar-menu] { flex-direction: column; }'
+  document.head.append(direction)
   vi.stubGlobal('requestAnimationFrame', (work: () => void) => {
     last += 1
     frames.set(last, work)
@@ -38,6 +43,7 @@ beforeEach(() => {
   })
 })
 afterEach(() => {
+  direction.remove()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -92,6 +98,25 @@ describe('the mark behind the open entry', () => {
     frame()
     expect(stood).toEqual(['7px'])
     expect(mark()).toHaveStyle({ top: '87px' })
+    expect(mark()).toHaveAttribute('data-slides', 'true')
+  })
+
+  it.each([
+    ['a bar', '', 'row'],
+    ['a side menu', 'row', ''],
+  ])('stands at its place at once when the menu turns into %s, and slides there again after that', (_shape, before, after) => {
+    const { rerender } = render(<Menu open="one" />)
+    const menu = document.querySelector<HTMLElement>('[data-slot=sidebar-menu]')
+    if (menu === null) throw new Error('no menu')
+    menu.style.flexDirection = before
+    frame()
+    menu.style.flexDirection = after
+    rerender(<Menu open="three" />)
+    frame()
+    expect(mark()).toHaveStyle({ top: '80px' })
+    expect(mark()).not.toHaveAttribute('data-slides')
+    rerender(<Menu open="one" />)
+    frame()
     expect(mark()).toHaveAttribute('data-slides', 'true')
   })
 

@@ -1,9 +1,10 @@
 import { Suspense, lazy } from 'react'
 import type { TeamRequest } from '@/api/teamview'
+import { askAgain } from '@/shared/lib/loading'
 import { useRichRequests } from './useRichRequests'
 
 /** The reading and drawing of an explanation is loaded when a request that has one is opened. */
-const RichBody = lazy(() => import('./RichBody'))
+const RichBody = lazy(() => askAgain(() => import('./RichBody')))
 
 interface FirstPostBodyProps {
   request: TeamRequest

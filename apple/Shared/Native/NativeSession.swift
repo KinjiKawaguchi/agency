@@ -67,7 +67,7 @@ final class NativeSession {
     /// Where what was written to an agent and not sent is kept.
     let talkDrafts: any TalkDraftStorage
     /// What the owner chose about voice input: the one the voice row of the settings changes and the composer's microphone reads.
-    let voice = VoiceSettingsStore(input: PlatformSpeechInput.shared, preferences: SpeechPreferencesDefaults())
+    let voice = VoiceSettingsStore(input: PlatformSpeechInput.shared, preferences: StoredSpeechPreferences(values: SpeechPreferencesDefaults()))
     /// What the app observed of its calls to this home node, for the node to show beside its own timing.
     let telemetry: ClientTelemetry
     /// What MetricKit says of this app's crashes and hangs, kept until this home node has taken it, and sent to it alone.

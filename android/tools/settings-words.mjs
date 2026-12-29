@@ -33,8 +33,8 @@ for (const language of ['en', 'ja']) {
     'devices.remove.authTitle': 'ブラウザやアプリの登録を解除します',
     'devices.remove.authSubtitle': '{org}({position} / {total})',
     'devices.remove.authDescription': '{label}(照合コード {code})の登録を解除します。二度と署名できません。',
-    // The account row's way out: the words of the question it opens (「ホームノードを変更しますか？」), since the app has no sign-out to end and a word that promised one would mislead.
-    'account.changeHome': 'ホームノードを変更',
+    // The home node row's way out: the words of the question it opens (「ホームノードを変更しますか？」), since the app has no sign-out to end and a word that promised one would mislead.
+    'node.changeHome': 'ホームノードを変更',
     'devices.requests.title': '登録の申し出',
     'devices.requests.lead': '新しいブラウザやアプリを登録したいという申し出は、インボックスに届きます。',
     'devices.requests.open': 'インボックスで確かめる',
@@ -57,7 +57,7 @@ for (const language of ['en', 'ja']) {
     'members.agents': 'エージェント',
     'members.agentsCount': '{count} 体',
     'members.agentsPointer': '組織の画面で見る',
-    'members.unitsUnread': '単位を読み込めませんでした。',
+    'members.unitsUnread': 'チームを読み込めませんでした。',
     'members.nodes': 'ノード',
     'members.runsTeamsOnly': 'チームを動かすだけ',
     'appNotices.always': '常時接続',
@@ -71,7 +71,7 @@ for (const language of ['en', 'ja']) {
     'devices.remove.authTitle': 'Removing a browser or app',
     'devices.remove.authSubtitle': '{org} ({position} / {total})',
     'devices.remove.authDescription': '{label} (pairing code {code}) is removed. It can never sign again.',
-    'account.changeHome': 'Change home node',
+    'node.changeHome': 'Change home node',
     'devices.requests.title': 'Requests to add',
     'devices.requests.lead': 'A request to add a new browser or app reaches your inbox.',
     'devices.requests.open': 'Check in the inbox',
