@@ -7,7 +7,7 @@ use super::client_reads::of_conversation;
 use super::{ConversationRecord, RecordEntry};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
-use agency_proto::{clock, Id};
+use agency_proto::{clock, Id, Timestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -50,7 +50,7 @@ pub fn begin_reads(node: &Node) -> Result<()> {
     })
 }
 
-/// The agent's replies, held ones included, that the account has not read in one conversation.
+/// The number of the agent's replies that the account has not read in one conversation (`new_replies`).
 pub(super) fn unread_of(
     reads: &ConversationReads,
     org: &Id,
@@ -58,13 +58,31 @@ pub(super) fn unread_of(
     talk_with: &str,
     theirs: &[&ConversationRecord],
 ) -> u32 {
+    count(&new_replies(reads, org, team, talk_with, theirs))
+}
+
+/// The number of `replies`, as the wire counts them.
+pub(super) fn count(replies: &[&ConversationRecord]) -> u32 {
+    u32::try_from(replies.len()).unwrap_or(u32::MAX)
+}
+
+/// The agent's replies, held ones included, that the account has not read in one conversation, in its order. An entry
+/// whose time cannot be read is in no answer, so it is not one of them.
+pub(super) fn new_replies<'a>(
+    reads: &ConversationReads,
+    org: &Id,
+    team: &Id,
+    talk_with: &str,
+    theirs: &[&'a ConversationRecord],
+) -> Vec<&'a ConversationRecord> {
     let mark = reads.marks.get(&key(org, team, talk_with));
     let since = clock::parse(&reads.since);
-    let is_new = |record: &&&ConversationRecord| {
-        if !matches!(
+    let is_new = |record: &&ConversationRecord| {
+        let is_reply = matches!(
             record.entry,
             RecordEntry::Reply { .. } | RecordEntry::Held { .. }
-        ) {
+        );
+        if !is_reply || Timestamp::parse(&record.at).is_err() {
             return false;
         }
         match mark {
@@ -74,7 +92,7 @@ pub(super) fn unread_of(
                 .is_none_or(|(taken, since)| taken > since),
         }
     };
-    u32::try_from(theirs.iter().filter(is_new).count()).unwrap_or(u32::MAX)
+    theirs.iter().copied().filter(is_new).collect()
 }
 
 pub(super) fn id_of(entry: &RecordEntry) -> &str {
