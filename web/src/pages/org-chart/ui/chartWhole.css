@@ -6,6 +6,8 @@
   /* The room of the button, which stands at the end of the first line of either part. */
   .units-list .units-count, .units-list .units-org-name { padding-right: 40px; }
   .units-detail :is(.unit-head, .person-head) { padding-right: 40px; }
+  /* The settings stand under that line, so they are as wide as what is under them. */
+  .units-detail .unit-settings { flex-basis: calc(100% + 40px); margin-right: -40px; }
 
   [data-whole] .org-head { display: none; }
   [data-whole] .page:has(.units-page) { max-width: none; padding-block: var(--space-24); }

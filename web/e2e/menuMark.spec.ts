@@ -76,3 +76,24 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     }
   })
 }
+
+test('the mark is at its place at once when the window goes straight from a wide one to a phone’s and back, as the side menu turns into a bar', async ({ page, request }) => {
+  await resetNode(request, { members: true })
+  // On this page the mark of the side menu stands at a row under the entry, which a phone's bar does not have.
+  await page.goto('/org?page=members')
+  await expect(page.locator('[data-slot=sidebar-menu-sub-button][data-active]')).toBeVisible()
+  await page.evaluate(() => {
+    const slides: string[] = []
+    ;(window as unknown as { __slides: string[] }).__slides = slides
+    document.addEventListener('transitionrun', (event) => {
+      if (event.target instanceof Element && event.target.matches('[data-slot=sidebar-menu-mark]')) slides.push(event.propertyName)
+    })
+  })
+  for (const width of [600, 1280]) {
+    await page.setViewportSize({ width, height: 700 })
+    await page.waitForTimeout(500)
+    if (width === 600) expect(await page.evaluate(() => (window as unknown as { __slides: string[] }).__slides), `at ${width} px`).toEqual([])
+    const [mark, entry] = await Promise.all([page.locator('[data-slot=sidebar-menu-mark]').boundingBox(), page.locator('[data-slot=sidebar-menu] [data-active]').last().boundingBox()])
+    expect(mark?.x).toBeCloseTo(entry?.x ?? -1, 0)
+  }
+})
