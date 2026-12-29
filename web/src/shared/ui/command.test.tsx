@@ -29,6 +29,11 @@ describe('a command to copy', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
+  it('says what its button copies where that is no command, and takes the keyboard where it is asked to', () => {
+    render(<I18nProvider initial="en"><Command copy="Copy the link" autoFocus>{COMMAND}</Command></I18nProvider>)
+    expect(screen.getByRole('button', { name: 'Copy the link' })).toHaveFocus()
+  })
+
   it.each([
     ['refuses it', () => withClipboard(() => Promise.reject(new Error('no')))],
     ['has none', () => undefined],
