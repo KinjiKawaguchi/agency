@@ -4,7 +4,7 @@
 use super::past::OrgPast;
 use crate::agent_unit_keys::placement::{is_outside_the_org, org_origins};
 use crate::ids::Id;
-use crate::org::{Custody, OrgDefinition};
+use crate::org::OrgDefinition;
 use crate::org_units::{Agent, OrgUnit, UnitTeam};
 use crate::seat::Seat;
 use std::collections::HashSet;
@@ -29,23 +29,19 @@ pub(super) fn with_rows(
         past,
         origins: &origins,
     };
-    let moved = OrgDefinition {
-        units: rows.units(),
-        agents: rows.agents(),
-        seats: rows.seats(),
-        ..newest.clone()
-    };
+    let mut moved = newest.clone();
+    moved.units = rows.units();
+    moved.agents = rows.agents();
+    moved.seats = rows.seats();
     let (units, agents, seats) = (
         ids(&newest.units, |one| &one.id),
         ids(&newest.agents, |one| &one.id),
         ids(&newest.seats, |one| &one.id),
     );
-    let kept = OrgDefinition {
-        units: only(&draft.units, |one| units.contains(&one.id)),
-        agents: only(&draft.agents, |one| agents.contains(&one.id)),
-        seats: only(&draft.seats, |one| seats.contains(&one.id)),
-        ..draft.clone()
-    };
+    let mut kept = draft.clone();
+    kept.units.retain(|one| units.contains(&one.id));
+    kept.agents.retain(|one| agents.contains(&one.id));
+    kept.seats.retain(|one| seats.contains(&one.id));
     Some((moved, kept))
 }
 
@@ -66,10 +62,6 @@ pub fn asks_the_past(newest: &OrgDefinition, draft: &OrgDefinition) -> bool {
 
 fn ids<T>(entries: &[T], id: impl Fn(&T) -> &Id) -> HashSet<&Id> {
     entries.iter().map(id).collect()
-}
-
-fn only<T: Clone>(entries: &[T], keeps: impl Fn(&T) -> bool) -> Vec<T> {
-    entries.iter().filter(|one| keeps(one)).cloned().collect()
 }
 
 /// Whether each unit, agent and seat that `draft` adds has an id no version had, and no field but those a browser writes.
@@ -108,15 +100,11 @@ fn is_plain_unit(unit: &OrgUnit, origins: &[String]) -> bool {
             .is_none_or(|team| is_plain_team(team, origins))
 }
 
-/// Whether an added team runs on a node of the org and has no field but that node, its owner and participants, and what a
-/// browser sets on any team (that the hardware only writes to its agents).
+/// Whether an added team runs on a node of the org and has no field but that node, its owner and participants, and who
+/// may write to its agents, which `lets_browsers_write` judges on every team.
 fn is_plain_team(team: &UnitTeam, origins: &[String]) -> bool {
-    let talk = team
-        .talk
-        .clone()
-        .filter(|talk| talk.custody == [Custody::Hardware]);
     let plain = UnitTeam {
-        talk,
+        talk: team.talk.clone(),
         owner: team.owner.clone(),
         participants: team.participants.clone(),
         ..bare_team(&team.node)
@@ -245,17 +233,12 @@ impl Rows<'_> {
 
     /// Every seat of the newest version, with the label the draft gives it: no browser takes a seat away.
     fn seats(&self) -> Vec<Seat> {
-        let label = |seat: &Seat| {
-            let after = self.draft.seats.iter().find(|one| one.id == seat.id);
-            after.map_or_else(|| seat.label.clone(), |after| after.label.clone())
-        };
-        self.newest
-            .seats
-            .iter()
-            .map(|seat| Seat {
-                label: label(seat),
-                ..seat.clone()
-            })
-            .collect()
+        let mut seats = self.newest.seats.clone();
+        for seat in &mut seats {
+            if let Some(after) = self.draft.seats.iter().find(|one| one.id == seat.id) {
+                seat.label.clone_from(&after.label);
+            }
+        }
+        seats
     }
 }

@@ -5,7 +5,7 @@
 use std::path::Path;
 
 /// The sources that may name `head`, and why none of them decides authority.
-const MAY_NAME_A_HEAD: [(&str, &str); 37] = [
+const MAY_NAME_A_HEAD: [(&str, &str); 40] = [
     (
         "crates/agency-node/src/mcp/org_changes.rs",
         "change_org's schema names a unit's head as a field of the change, and refuses a change of the org's head before signing; who may sign comes from the root's delegation, which the root's node checks, never from who heads a unit",
@@ -57,6 +57,18 @@ const MAY_NAME_A_HEAD: [(&str, &str); 37] = [
     (
         "crates/agency-proto/src/agent_unit_keys/change.rs",
         "an agent's key may head a unit only by a member of its subtree, and never changes where the owner is named a head; the key comes from the root's delegation, never from who heads the unit",
+    ),
+    (
+        "crates/agency-proto/src/root_approval/browser_rows.rs",
+        "a browser's approval may change who heads a unit, as a field of the unit; who may approve comes from the device's key custody, never from who heads the unit",
+    ),
+    (
+        "crates/agency-proto/src/root_approval/browser_tests.rs",
+        "the tests of what a browser approves: a head changed, on a unit and on the org",
+    ),
+    (
+        "crates/agency-proto/src/root_approval/browser_properties.rs",
+        "the property tests of what a browser approves: a generated change of a unit's head",
     ),
     (
         "crates/agency-proto/src/org_units.rs",
