@@ -150,7 +150,8 @@ describe('decision desk', () => {
     expect(screen.queryByText(/waiting for a reply: \d/)).not.toBeInTheDocument()
     const paper = screen.getByRole('article')
     expect(within(paper).getByRole('heading', { level: 2 })).toHaveTextContent(PROPOSAL)
-    expect(within(paper).getByText(/^From Lead/)).toBeInTheDocument()
+    // The head names the author first; the first post names them too.
+    expect(within(paper).getAllByRole('button', { name: 'Lead' })[0]?.closest('p')).toHaveTextContent(/^From Lead/)
   })
 
   it('marks a recent decision that is open as the open one in the list', async () => {

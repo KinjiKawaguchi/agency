@@ -181,6 +181,18 @@ describe('what the talk window holds', () => {
     expect([...firstLoad(join(SRC, 'widgets/talk-window/ui/TalkWindow.tsx'))]).not.toContain(chart)
     expect([...firstLoad(join(SRC, 'pages/talk/ui/TalkPage.tsx'))]).toContain(chart)
   })
+
+  it('is not the list to choose a conversation from, which comes when it is asked for', () => {
+    const list = join(SRC, 'features/conversation-list/ui/AgentList.tsx')
+    expect([...firstLoad(join(SRC, 'widgets/talk-window/ui/TalkWindow.tsx'))]).not.toContain(list)
+    expect([...firstLoad(join(SRC, 'pages/talk/ui/TalkPage.tsx'))]).toContain(list)
+  })
+
+  it('is not the card beside a name, nor what the teams say of whom it is about: they come with the first name that is pointed at', () => {
+    const loaded = [...firstLoad(join(SRC, 'widgets/talk-window/ui/TalkWindow.tsx'))].map((file) => relative(SRC, file))
+    expect(loaded).toContain('shared/ui/hover-card.tsx')
+    expect(loaded.filter((file) => /^(entities\/(presence|participant\/ui\/card)\/|shared\/ui\/hover-card-content)/.test(file))).toEqual([])
+  })
 })
 
 describe('what a unit’s goal tab, its budget tab and the sheet of a new task wait for before they are drawn', () => {

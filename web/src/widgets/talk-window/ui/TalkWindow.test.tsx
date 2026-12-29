@@ -168,7 +168,7 @@ describe('what the window keeps', () => {
     renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
     await user.type(await within(await frame()).findByRole('textbox', { name: 'Message to Lead' }), 'one more thing')
     await user.click(screen.getByRole('button', { name: 'Minimize' }))
-    await user.click(await screen.findByRole('button', { name: /^Lead/ }))
+    await user.click(await screen.findByRole('button', { name: 'Lead Team App' }))
     expect(await within(await frame()).findByRole('textbox', { name: 'Message to Lead' })).toHaveValue('one more thing')
   })
 
