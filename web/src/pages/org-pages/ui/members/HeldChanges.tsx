@@ -7,6 +7,7 @@ import { useHeldNames } from '@/rootchange/useHeldNames'
 import { Info } from '@/shared/ui/info'
 import { isConfirmationOf } from '../approvals/claimRules'
 import '@/i18n/areas/members'
+import '@/i18n/areas/rootChanges'
 
 /** The changes that wait for the root key, while there are any. A confirmation that a waiting claim's card says is not said again. */
 export function HeldChanges({ members, claims }: { members: OrgMembers; claims: readonly WaitingClaim[] | undefined }) {
@@ -29,7 +30,7 @@ export function HeldChanges({ members, claims }: { members: OrgMembers; claims: 
       <ul>
         {listed.map((change) => (
           // A claim names its seat by id; the seat is on this page by its name.
-          <li key={change.id}>{text.heldAt(describeChange(change.kind === 'claimSeat' ? { ...change, member: seatName(change.member) } : change, t.desk.rootChanges, names), fmt.relative(change.receivedAt, t.time.justNow))}</li>
+          <li key={change.id}>{text.heldAt(describeChange(change.kind === 'claimSeat' ? { ...change, member: seatName(change.member) } : change, t.rootChanges, names), fmt.relative(change.receivedAt, t.time.justNow))}</li>
         ))}
       </ul>
     </section>
