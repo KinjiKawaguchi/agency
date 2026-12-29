@@ -302,6 +302,7 @@ capabilities! {
     OrgKpis "orgKpis" SignedField r#"`kpis`: what the org measures."#;
     OrgNodeProof "orgNodeProof" SignedField r#"`nodes[].proof`: the keys a team's runtime takes a node's proof from, and whether it asks for one (see "The org's nodes" in protocol.md). The root's node sets it only when every node of the org lists it."#;
     OrgNodes "orgNodes" SignedField r#"The org's nodes in its definition (agency#4633): `nodes[]`, each with its `origin`, `label`, the kind of `runtime` it runs teams with, and its `funding` (`sevenDayThreshold`, and the `readers` who may read its funding, each pinned to a key's fingerprint), written by the root key alone (see "The org's nodes" in protocol.md). The root's node sets them only when every node of the org lists it."#;
+    OrgPermissions "orgPermissions" Feature r#"What one member or agent may do, for display on the org owner's page: `GET /api/orgs/<org>/permissions/<kind>/<id>`."#;
     OrgPlan "orgPlan" SignedField r#"`teams[].plan` in the org definition: what the org intends for a team."#;
     OrgProgress "orgProgress" Feature r#"How the org is doing in one read, for the node's owner: `GET /api/orgs/<org>/progress` (see "Progress" in protocol.md). `agency mcp --reads-numbers` refuses to start toward a node that does not list it."#;
     OrgRecovery "orgRecovery" SignedField r#"`root.recovery` and `root.pending`: the org's recovery key, and a recovery that was started and waits."#;

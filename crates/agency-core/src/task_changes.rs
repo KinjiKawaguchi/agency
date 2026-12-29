@@ -73,7 +73,7 @@ fn change_of(
 
 /// Only the team's owner changes a task from the app: not another member, not a guest, and not the org's root.
 /// Whoever is refused is told the same words, which say nothing of the task.
-fn check_owner(hosted: &HostedTeam, person: &Id) -> Result<()> {
+pub(crate) fn check_owner(hosted: &HostedTeam, person: &Id) -> Result<()> {
     if &hosted.owner == person {
         return Ok(());
     }
