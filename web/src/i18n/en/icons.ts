@@ -65,6 +65,7 @@ export const icons = {
     timeline: 'Timeline',
     whole: 'Full screen',
     unwhole: 'Usual size',
+    point: 'Comment mode',
   },
   states: { working: 'Working', idle: 'Idle', away: 'Not running' },
 } as const

@@ -51,10 +51,13 @@ export function usePageLinks(onPicked: (place: Place) => void): PageLinks {
   useEffect(() => {
     if (!isPicking) return
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') stopPicking()
+      if (event.key !== 'Escape') return
+      // The key ends the pick and nothing else: what else closes at it (the whole window) stays.
+      event.preventDefault()
+      stopPicking()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [isPicking, stopPicking])
   const show = useCallback((place: string) => control.current?.({ kind: 'show', place }), [])
   const binding = useMemo(() => ({ onNews, onPhase, control }), [onNews, onPhase])

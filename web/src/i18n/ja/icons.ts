@@ -67,6 +67,7 @@ export const icons: Messages['icons'] = {
     timeline: 'タイムライン',
     whole: '全画面',
     unwhole: '元の大きさ',
+    point: 'コメントモード',
   },
   states: { working: '作業中', idle: '待機中', away: '起動していません' },
 }

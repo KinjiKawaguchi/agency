@@ -44,6 +44,7 @@ function open(item: DeskItem, change: { draft?: Draft; isHeld?: boolean; onSend?
             onSend={change.onSend ?? (() => undefined)}
             isHeld={change.isHeld ?? false}
             onReadExplanation={() => undefined}
+            whole={{ whole: undefined, toggle: () => undefined, leave: () => undefined }}
           />
           </ToastProvider>
         </I18nProvider>

@@ -4,11 +4,21 @@ import type { Place } from '@/entities/explanation'
 import type { SidebarControl } from '@/shared/sidebar'
 import { useDrawer } from './places/useDrawer'
 import { usePageLinks } from './places/usePageLinks'
+import { showWords } from './quotes'
 import type { PageLinks } from '../../model/pageLinks'
 
-interface OpenRequest {
+interface CommentStart {
   /** What the head knows of the request's page and asks of it. */
   pageLinks: PageLinks
+  /** How many times a comment was started from what it is about; each takes the focus to the box. */
+  focusAsked: number
+  startComment: () => void
+  /** Whether the next press in the page chooses what a comment is about, asked for from the head. */
+  isCommentMode: boolean
+  toggleCommentMode: () => void
+}
+
+interface OpenRequest extends CommentStart {
   sidebar: SidebarControl
   isDrawn: boolean
   setDrawn: (isDrawn: boolean) => void
@@ -20,31 +30,51 @@ interface OpenRequest {
   /** Opens the comments on the one whose pin was pressed. */
   openComment: (comment: string) => void
   showPlace: (place: string) => void
-  /** A place was picked in the page: the box to write takes the focus. */
-  hasPicked: boolean
+  /** Brings words of the request's own text into view. */
+  showWordsOf: (bodyId: string, words: string) => void
 }
 
-/** What is open of a request (its comments, the menu to decide), and how the places of its page lead to it. */
-export function useOpenRequest(onChange: (change: Partial<Draft>) => void): OpenRequest {
-  const { isOpen: isDrawn, set: setDrawn, sidebar, isPhone } = useDrawer()
-  const [isDeciding, setIsDeciding] = useState(false)
-  const [marked, setMarked] = useState<string | undefined>(undefined)
-  const [hasPicked, setHasPicked] = useState(false)
+/** How a comment starts from what it is about: a place pressed in the page, or words chosen in the text. */
+function useCommentStart(onChange: (change: Partial<Draft>) => void, { isOpen: isDrawn, set: setDrawn, isPhone }: ReturnType<typeof useDrawer>, isDeciding: boolean): CommentStart {
+  // stand-in-ok(device): how many times this page was asked for the box to write, before any
+  const [focusAsked, setFocusAsked] = useState(0)
+  const [isModeAsked, setIsModeAsked] = useState(false)
+  const startComment = useCallback(() => {
+    setFocusAsked((count) => count + 1)
+    setDrawn(true)
+  }, [setDrawn])
   // A place pressed in the page is what the next words are about: the comments open with the box to write one, unless the menu to decide asked for it.
   const onPicked = useCallback(
     (place: Place) => {
       onChange({ place })
-      setHasPicked(true)
-      if (!isDeciding) setDrawn(true)
+      if (!isDeciding || isModeAsked) startComment()
     },
-    [onChange, isDeciding, setDrawn],
+    [onChange, isDeciding, isModeAsked, startComment],
   )
   const pageLinks = usePageLinks(onPicked)
-  const { isPicking, stopPicking } = pageLinks
-  // A pick ends when what asked for it closes.
+  const { isPicking, pick, stopPicking } = pageLinks
+  if (isModeAsked && !isPicking) setIsModeAsked(false)
+  // A pick ends when what asked for it closes. The comment mode was asked for from the head, which stays.
   useEffect(() => {
-    if (!isDrawn && !isDeciding && isPicking) stopPicking()
-  }, [isDrawn, isDeciding, isPicking, stopPicking])
+    if (!isDrawn && !isDeciding && isPicking && !isModeAsked) stopPicking()
+  }, [isDrawn, isDeciding, isPicking, isModeAsked, stopPicking])
+  const toggleCommentMode = (): void => {
+    if (isPicking) return stopPicking()
+    // Where the comments cover the page, they go, so that its parts can be pressed.
+    if (isPhone) setDrawn(false)
+    setIsModeAsked(true)
+    pick()
+  }
+  return { pageLinks, focusAsked, startComment, isCommentMode: isModeAsked && isPicking, toggleCommentMode }
+}
+
+/** What is open of a request (its comments, the menu to decide), and how what a comment is about and the comment lead to each other. */
+export function useOpenRequest(onChange: (change: Partial<Draft>) => void): OpenRequest {
+  const drawer = useDrawer()
+  const { isOpen: isDrawn, set: setDrawn, sidebar, isPhone } = drawer
+  const [isDeciding, setIsDeciding] = useState(false)
+  const [marked, setMarked] = useState<string | undefined>(undefined)
+  const start = useCommentStart(onChange, drawer, isDeciding)
   // On a phone the comments and the menu both cover the page: one is open at a time.
   const setDeciding = useCallback(
     (isOpen: boolean) => {
@@ -60,10 +90,14 @@ export function useOpenRequest(onChange: (change: Partial<Draft>) => void): Open
     },
     [setDrawn],
   )
-  // Where the comments cover the page, they go, so that the place can be seen.
+  // Where the comments cover the request, they go, so that what they are about can be seen.
   const showPlace = (place: string): void => {
     if (isPhone) setDrawn(false)
-    pageLinks.show(place)
+    start.pageLinks.show(place)
   }
-  return { pageLinks, sidebar, isDrawn, setDrawn, isDeciding, setDeciding, marked, setMarked, openComment, showPlace, hasPicked }
+  const showWordsOf = (bodyId: string, words: string): void => {
+    if (isPhone) setDrawn(false)
+    showWords(document.getElementById(bodyId), words)
+  }
+  return { ...start, sidebar, isDrawn, setDrawn, isDeciding, setDeciding, marked, setMarked, openComment, showPlace, showWordsOf }
 }

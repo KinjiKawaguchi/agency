@@ -10,7 +10,7 @@ export const ICON_NAMES = [
   'reply', 'sign', 'stand-in', 'handled', 'newest',
   'head',
   'activity', 'tasks', 'target', 'budget', 'results', 'timeline',
-  'whole', 'unwhole',
+  'whole', 'unwhole', 'point',
 ] as const
 export type IconName = (typeof ICON_NAMES)[number]
 

@@ -37,6 +37,7 @@ import { decidedIdOf } from '../model/decided'
 import { InboxList, InboxUnread } from './list/InboxList'
 import { asGiven } from '@/shared/printable'
 import { Sidebar, SIDEBARS, useSidebar } from '@/shared/sidebar'
+import { useWhole } from '@/shared/whole'
 import { useDeskKeys } from './useDeskKeys'
 import { stopListening } from '@/shared/voice'
 import { OnDemandPart } from '@/shared/lib/loading'
@@ -240,6 +241,8 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     },
   })
 
+  // The open request can have the whole window, which it keeps as the next one opens in its place.
+  const whole = useWhole(current !== undefined)
   const list = useSidebar(SIDEBARS.inbox)
   // The list is hidden only beside an open request: alone it is the page, and on a phone it is a screen of its own.
   const isListHidden = list.isHidden && !isPhone && !isListAlone
@@ -287,6 +290,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
                 onSend={(asComment) => requestSend(current, asComment)}
                 isHeld={watching.isHeld}
                 onReadExplanation={watching.read}
+                whole={whole}
                 sendPlaces={sendPlaces}
                 onBack={isPhone ? () => onSelect(undefined) : undefined}
               />
