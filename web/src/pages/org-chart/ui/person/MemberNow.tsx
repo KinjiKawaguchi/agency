@@ -47,6 +47,7 @@ export function MemberNow({ org, chart, member, reading, isTeamFailed, isStateAw
         </Part>
       ) : null}
       <Part title={isViewer ? text.now.titleYou : text.now.title} icon="activity" className="person-now" end={hasEvents ? <Live /> : undefined}>
+        {reading === undefined || reading.note === '' ? null : <p className="muted">{reading.note}</p>}
         {reading === undefined && !isStateAwaited ? <Nothing icon={isAgent ? 'agent' : 'person'}>{unknownState(text, isTeamFailed, isAgent)}</Nothing> : null}
         {hasEvents ? <RecentActivity org={org} chart={chart} member={member} reading={reading} /> : null}
       </Part>

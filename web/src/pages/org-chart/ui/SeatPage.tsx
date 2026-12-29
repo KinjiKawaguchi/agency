@@ -44,7 +44,14 @@ export function SeatPage({ org, chart, unit, seat: id }: SeatPageProps) {
   const place = way.at(-1)
   return (
     <div className="unit-page">
-      <PageBar org={org} back={back} face={<SeatCircle size={36} />} title={seat.label} place={<PlaceLine org={chart.label} way={way.map((one) => one.label)} name={seat.label} />} beside={<SeatBadge />} />
+      <PageBar
+        org={org}
+        back={back}
+        face={<SeatCircle size={36}><Icon name="person" /></SeatCircle>}
+        title={seat.label}
+        place={<PlaceLine org={chart.label} way={way.map((one) => one.label)} name={seat.label} />}
+        beside={<SeatBadge />}
+      />
       <div className="unit-body">
         <p className="muted">{text.about}</p>
         <section className="unit-seat-where" aria-label={t.unitPerson.where.title}>

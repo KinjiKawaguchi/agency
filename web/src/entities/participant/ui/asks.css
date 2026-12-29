@@ -1,0 +1,6 @@
+/* What waits for the viewer's answer (Asks.tsx). */
+.who-card-asks { display: flex; align-items: center; gap: var(--space-12); padding: var(--space-12); border-radius: var(--radius-panel); background: var(--seal-soft); line-height: var(--leading-row); }
+.who-card-asks > .icon { flex: none; width: 20px; height: 20px; color: var(--seal); }
+.who-card-asks > span { display: grid; flex: 1; min-width: 0; }
+.who-card-asks b { font-size: var(--text-body); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+.who-card-asks small { color: var(--ink-2); font-size: var(--text-note); }
