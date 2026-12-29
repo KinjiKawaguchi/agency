@@ -1,5 +1,5 @@
 import type { OrgChart } from '@/api/clientApi'
-import { Place } from '@/entities/participant'
+import { Place } from './pageParts'
 import { useI18n } from '@/i18n'
 import { Part } from '@/shared/Part'
 import '@/i18n/areas/unitPerson'

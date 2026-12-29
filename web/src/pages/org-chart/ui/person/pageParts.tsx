@@ -1,9 +1,9 @@
 import type { ChartMember, OrgChart } from '@/api/clientApi'
 import { lazyPage } from '@/shared/lib/lazyPage'
 import { Loading, Skeleton } from '@/shared/Skeleton'
-import { placeRowsOf } from '../model/placeRows'
+import { loadAsks, loadPlace, placeRowsOf } from '@/entities/participant'
 
-// The card's parts that a page draws by itself. They are given late: what only names someone, as the talk window does, takes none of the card with it.
+// Only this page prepares the placeholders. A name in the inbox needs no chart rows.
 
 /** The height of a row of the branch (card/place.css, which comes with the branch itself). */
 const PLACE_ROW = { display: 'grid', alignContent: 'center', height: 26 } as const
@@ -19,7 +19,7 @@ const PlaceWaits = ({ chart, member }: { chart: OrgChart; member: ChartMember })
   </Loading>
 )
 
-export const Place = lazyPage(() => import('./card/Place').then((module) => ({ default: module.Place })), PlaceWaits)
+export const Place = lazyPage(loadPlace, PlaceWaits)
 
 /** Nothing stands in for it: whether anything waits is told with it. */
-export const Asks = lazyPage(() => import('./Asks').then((module) => ({ default: module.Asks })), () => null)
+export const Asks = lazyPage(loadAsks, () => null)
