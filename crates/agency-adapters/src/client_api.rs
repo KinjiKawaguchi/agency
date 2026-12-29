@@ -55,6 +55,7 @@ mod holds;
 mod kpi_changes;
 mod members;
 mod metrics;
+mod org_permissions;
 mod orgs;
 mod outcomes;
 mod owners;
@@ -185,7 +186,7 @@ const ROUTES: &[Route] = &[
 ];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 32] = [
+const PARTS: &[&[Route]] = &[
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -197,6 +198,7 @@ const PARTS: [&[Route]; 32] = [
     outcomes::ROUTES,
     members::ROUTES,
     chart::ROUTES,
+    org_permissions::ROUTES,
     metrics::ROUTES,
     telemetry::ROUTES,
     diagnostics::ROUTES,
@@ -222,7 +224,7 @@ const PARTS: [&[Route]; 32] = [
 
 /// Every route behind the guard, as declared.
 pub(super) fn declared() -> impl Iterator<Item = &'static Route> {
-    PARTS.into_iter().flatten()
+    PARTS.iter().copied().flatten()
 }
 
 /// The routes a claimant may reach, by method and path, for the tests.
@@ -280,6 +282,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(outcomes::routes())
         .merge(members::routes())
         .merge(chart::routes())
+        .merge(org_permissions::routes())
         .merge(metrics::routes())
         .merge(telemetry::routes())
         .merge(diagnostics::routes())
