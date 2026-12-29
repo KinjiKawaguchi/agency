@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { Input } from '@/shared/ui/input'
@@ -14,7 +15,7 @@ export interface SearchAndKindsProps {
 /** The search over the list, and the kinds of request it can be narrowed to. */
 export function SearchAndKinds({ conditions, onChange }: SearchAndKindsProps) {
   const { t } = useI18n()
-  const text = t.desk.inbox
+  const text = t.inboxPage
   return (
     <>
       <div className="inbox-search">

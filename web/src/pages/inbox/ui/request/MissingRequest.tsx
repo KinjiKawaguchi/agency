@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import { useI18n } from '@/i18n'
 
 interface Props {
@@ -10,7 +11,7 @@ interface Props {
 /** What the open request's place says when the request a link or a notification names is not on the desk: that it is not, and why it may not be. */
 export function MissingRequest({ isUnread, onBack }: Props) {
   const { t } = useI18n()
-  const text = t.desk.inbox.detail
+  const text = t.inboxPage.detail
   return (
     <article className="inbox-item">
       {onBack === undefined ? null : (
