@@ -8,7 +8,7 @@ import { ticketsQuery } from '@/api/lazyQueries/tickets'
 import { isInUnits } from '@/api/orgChartAnswers'
 import { aboutQuery, TEAM_KEY } from '@/api/queries'
 import { heldBy, type Held } from '@/entities/task/@x/participant'
-import { awaitedBy, membershipsOf, namesOfAgent, namesOfPerson } from '@/entities/presence/@x/participant'
+import { awaitedBy, membershipsOf, namesOfAgent, namesOfPerson, readAgents, readPersons } from '@/entities/presence/@x/participant'
 import { guestOf } from '@/guest/provisional'
 import { completeOf } from '@/reading/reading'
 import { readAgain } from '@/reading/readAgain'
@@ -45,7 +45,7 @@ function standingOf<T>({ reading, failure }: ReadDetail<T>, isAsked: boolean) {
   return { value: completeOf(reading), isLoading: reading.status === 'loading', hasFailed: reading.status === 'unreadable' }
 }
 
-const teamIn = (states: OrgStates | undefined, team: string) => states?.teams.find(({ ref }) => ref.id === team)?.state
+const teamIn = (states: OrgStates | undefined, team: string | undefined) => states?.teams.find(({ ref }) => ref.id === team)?.state
 
 /** What the card of someone shows, read while the card is open and with the reads that the pages have: the teams' views, the org's chart and the owner's tasks. */
 export function useCard(who: Named): Card {
@@ -71,7 +71,11 @@ export function useCard(who: Named): Card {
   const identity = member === undefined ? undefined : kind === 'agent' ? namesOfAgent(states, member) : namesOfPerson(states, member, chart?.viewer)
   const names = identity?.status === 'known' ? identity.names : NO_NAMES
   const held = ticketsRead.value === undefined || identity?.status !== 'known' ? undefined : heldBy(ticketsRead.value, names)
-  const state = participant?.state ?? who.state
+  const memberships = membershipsOf(states, names)
+  // Where the screen names no participant, what the teams of the org say of them, as their own page does.
+  const theirs = memberships.map(({ team: one }) => one)
+  const said = member === undefined ? undefined : (kind === 'agent' ? readAgents(theirs, who.org) : readPersons(theirs, who.org, chart?.viewer)).get(member)?.state
+  const state = participant?.state ?? who.state ?? said
   const labelOf = (id: string): string => states?.teams.find(({ ref }) => ref.id === id)?.ref.label ?? id
 
   const hasFailed = [charts, tickets].some(({ status }) => status === 'unreadable') || chartRead.hasFailed || ticketsRead.hasFailed || standing?.status === 'failed'
@@ -80,7 +84,7 @@ export function useCard(who: Named): Card {
     state: state === 'unknown' ? undefined : state,
     member,
     place: chart === undefined || onChart === undefined ? undefined : { chart, member: onChart },
-    awaited: awaitedBy(membershipsOf(states, names)),
+    awaited: awaitedBy(memberships),
     held,
     unread: held === undefined || identity?.status !== 'known' ? [] : [...new Set([...held.unread.map(labelOf), ...identity.unread])],
     isLoading: me === undefined || standing?.status === 'loading' || [charts, tickets].some(({ status }) => status === 'loading') || chartRead.isLoading || ticketsRead.isLoading || (hasTickets && identity?.status === 'loading'),
