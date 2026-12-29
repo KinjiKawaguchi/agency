@@ -40,3 +40,27 @@ for (const theme of ['light', 'dark'] as const) {
     })
   }
 }
+
+for (const viewport of VIEWPORTS) {
+  test(`holds the room of the form while its files come, so that the devices under it stay where they are, at ${viewport.name} width`, async ({ page, request }) => {
+    let release = (): void => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route(/\/assets\/RenameForm-[^/]*\.js$/, async (route) => {
+      await held
+      await route.continue()
+    })
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    await enrolBrowser(page, request)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/settings?item=browsers')
+    const row = page.locator('.signers-row', { has: page.getByRole('button', { name: 'Rename Work laptop' }) })
+    await page.getByRole('button', { name: 'Rename Work laptop' }).click()
+    await expect(row.getByRole('status')).toBeVisible()
+    const before = await row.boundingBox()
+    release()
+    await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused()
+    expect((await row.boundingBox())?.height).toBeCloseTo(before?.height ?? 0, 0)
+  })
+}
