@@ -24,86 +24,168 @@ use std::collections::BTreeSet;
 /// The fields every next version changes, which no line says.
 const SUCCESSION: [&str; 3] = ["version", "prev", "at"];
 
+/// One step of the way to a field in a body's JSON.
+#[derive(Clone, Debug)]
+enum Step {
+    Key(String),
+    /// The entry of a list under this `id`.
+    Entry(String),
+}
+
+/// Where a difference is: as a line says it, and as the steps that lead there.
+#[derive(Clone, Default)]
+struct Place {
+    text: String,
+    steps: Vec<Step>,
+}
+
+impl Place {
+    fn key(&self, key: &str) -> Self {
+        let text = if self.text.is_empty() {
+            name(key)
+        } else {
+            format!("{}.{}", self.text, name(key))
+        };
+        self.with(text, Step::Key(key.to_owned()))
+    }
+
+    fn entry(&self, id: &str) -> Self {
+        let text = format!("{}[{}]", self.text, name(id));
+        self.with(text, Step::Entry(id.to_owned()))
+    }
+
+    fn with(&self, text: String, step: Step) -> Self {
+        let steps = self.steps.iter().cloned().chain([step]).collect();
+        Self { text, steps }
+    }
+}
+
+/// One field a draft changes: the line that says it, and the change itself, so that it can be weighed alone.
+pub(super) struct Difference {
+    pub line: String,
+    edit: Edit,
+}
+
+enum Edit {
+    Put(Vec<Step>, Value),
+    Remove(Vec<Step>),
+    /// The entries of a list change places, or the bodies cannot be read: never made alone.
+    Whole,
+}
+
+impl Difference {
+    /// `newest` with this change and no other, or `None` when it makes no body alone.
+    pub(super) fn alone(&self, newest: &OrgDefinition) -> Option<OrgDefinition> {
+        let mut body = serde_json::to_value(newest).ok()?;
+        match &self.edit {
+            Edit::Put(steps, value) => put(&mut body, steps, Some(value))?,
+            Edit::Remove(steps) => put(&mut body, steps, None)?,
+            Edit::Whole => return None,
+        }
+        serde_json::from_value(body).ok()
+    }
+}
+
+/// Sets what `steps` lead to in `body` to `value`, or takes it out for `None`.
+fn put(body: &mut Value, steps: &[Step], value: Option<&Value>) -> Option<()> {
+    let (last, way) = steps.split_last()?;
+    let holder = way.iter().try_fold(body, |at, step| match step {
+        Step::Key(key) => at.as_object_mut()?.get_mut(key),
+        Step::Entry(id) => at.as_array_mut()?.iter_mut().find(|one| has_id(one, id)),
+    })?;
+    match (last, value) {
+        (Step::Key(key), Some(value)) => {
+            holder.as_object_mut()?.insert(key.clone(), value.clone());
+        }
+        (Step::Key(key), None) => {
+            holder.as_object_mut()?.remove(key);
+        }
+        (Step::Entry(id), value) => {
+            let list = holder.as_array_mut()?;
+            list.retain(|one| !has_id(one, id));
+            list.extend(value.cloned());
+        }
+    }
+    Some(())
+}
+
+fn has_id(entry: &Value, id: &str) -> bool {
+    entry.get("id").and_then(Value::as_str) == Some(id)
+}
+
 /// Every field `draft` changes from `newest`, one to a line, in the order of the bodies' keys and the lists' ids. Empty
 /// only when the two bodies are equal but for `SUCCESSION`.
 pub fn draft_words(newest: &OrgDefinition, draft: &OrgDefinition) -> Vec<String> {
+    differences(newest, draft)
+        .into_iter()
+        .map(|one| one.line)
+        .collect()
+}
+
+/// What `draft_words` says, each line with its change.
+pub(super) fn differences(newest: &OrgDefinition, draft: &OrgDefinition) -> Vec<Difference> {
     let (Ok(Value::Object(mut before)), Ok(Value::Object(mut after))) =
         (serde_json::to_value(newest), serde_json::to_value(draft))
     else {
-        return vec!["change something that cannot be read".to_owned()];
+        return vec![Difference {
+            line: "change something that cannot be read".to_owned(),
+            edit: Edit::Whole,
+        }];
     };
     for key in SUCCESSION {
         before.remove(key);
         after.remove(key);
     }
-    let mut lines = vec![];
-    objects("", &before, &after, &mut lines);
-    lines
+    let mut found = vec![];
+    objects(&Place::default(), &before, &after, &mut found);
+    found
 }
 
-/// The lines of the differences from `before` to `after`, two JSON values at `path`.
-fn value_words(path: &str, before: &Value, after: &Value, lines: &mut Vec<String>) {
+/// The differences from `before` to `after`, two JSON values at `place`.
+fn values(place: &Place, before: &Value, after: &Value, found: &mut Vec<Difference>) {
     if before == after {
         return;
     }
     match (before, after) {
-        (Value::Object(before), Value::Object(after)) => objects(path, before, after, lines),
-        (Value::Array(before), Value::Array(after)) => match (by_id(before), by_id(after)) {
-            (Some(before), Some(after)) => entries(path, &before, &after, lines),
-            _ => lines.push(changed(
-                path,
-                &Value::Array(before.clone()),
-                &Value::Array(after.clone()),
-            )),
+        (Value::Object(before), Value::Object(after)) => objects(place, before, after, found),
+        (Value::Array(was), Value::Array(is)) => match (by_id(was), by_id(is)) {
+            (Some(was), Some(is)) => entries(place, &was, &is, found),
+            _ => found.push(changed(place, before, after)),
         },
-        _ => lines.push(changed(path, before, after)),
+        _ => found.push(changed(place, before, after)),
     }
 }
 
 fn objects(
-    path: &str,
+    place: &Place,
     before: &Map<String, Value>,
     after: &Map<String, Value>,
-    lines: &mut Vec<String>,
+    found: &mut Vec<Difference>,
 ) {
     let keys: BTreeSet<&String> = before.keys().chain(after.keys()).collect();
     for key in keys {
-        let at = if path.is_empty() {
-            name(key)
-        } else {
-            format!("{path}.{}", name(key))
-        };
-        side_by_side(
-            &at,
-            before.get(key.as_str()),
-            after.get(key.as_str()),
-            lines,
-        );
+        let (was, is) = (before.get(key.as_str()), after.get(key.as_str()));
+        side_by_side(&place.key(key), was, is, found);
     }
 }
 
 fn entries(
-    path: &str,
+    place: &Place,
     before: &[(String, &Value)],
     after: &[(String, &Value)],
-    lines: &mut Vec<String>,
+    found: &mut Vec<Difference>,
 ) {
     let ids: BTreeSet<&String> = before.iter().chain(after).map(|(id, _)| id).collect();
     for id in ids {
-        side_by_side(
-            &format!("{path}[{}]", name(id)),
-            find(before, id),
-            find(after, id),
-            lines,
-        );
+        side_by_side(&place.entry(id), find(before, id), find(after, id), found);
     }
     let (was, is) = (shared(before, after), shared(after, before));
     if was != is {
-        lines.push(line(&format!(
-            "{path}: order {} → {}",
-            text(&was),
-            text(&is)
-        )));
+        let words = format!("{}: order {} → {}", place.text, text(&was), text(&is));
+        found.push(Difference {
+            line: printable(&words),
+            edit: Edit::Whole,
+        });
     }
 }
 
@@ -124,17 +206,27 @@ fn find<'a>(list: &[(String, &'a Value)], id: &str) -> Option<&'a Value> {
 }
 
 fn side_by_side(
-    path: &str,
+    place: &Place,
     before: Option<&Value>,
     after: Option<&Value>,
-    lines: &mut Vec<String>,
+    found: &mut Vec<Difference>,
 ) {
-    match (before, after) {
-        (Some(before), Some(after)) => value_words(path, before, after, lines),
-        (None, Some(after)) => lines.push(line(&format!("{path}: add {}", text(after)))),
-        (Some(before), None) => lines.push(line(&format!("{path}: remove {}", text(before)))),
-        (None, None) => {}
-    }
+    let (words, edit) = match (before, after) {
+        (Some(before), Some(after)) => return values(place, before, after, found),
+        (None, Some(after)) => (
+            format!("add {}", text(after)),
+            Edit::Put(place.steps.clone(), after.clone()),
+        ),
+        (Some(before), None) => (
+            format!("remove {}", text(before)),
+            Edit::Remove(place.steps.clone()),
+        ),
+        (None, None) => return,
+    };
+    found.push(Difference {
+        line: printable(&format!("{}: {words}", place.text)),
+        edit,
+    });
 }
 
 /// The entries of a list under their ids, when every entry is an object with a string `id` and no id comes twice.
@@ -165,17 +257,17 @@ fn name(raw: &str) -> String {
     }
 }
 
-fn changed(path: &str, before: &Value, after: &Value) -> String {
-    line(&format!("{path}: {} → {}", text(before), text(after)))
+fn changed(place: &Place, before: &Value, after: &Value) -> Difference {
+    let words = format!("{}: {} → {}", place.text, text(before), text(after));
+    Difference {
+        line: printable(&words),
+        edit: Edit::Put(place.steps.clone(), after.clone()),
+    }
 }
 
 /// A value as canonical JSON.
 fn text(value: &Value) -> String {
     canonical_of(value).unwrap_or_else(|_| value.to_string())
-}
-
-fn line(words: &str) -> String {
-    printable(words)
 }
 
 #[cfg(test)]
