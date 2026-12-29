@@ -18,6 +18,8 @@ export interface NodeOptions extends AskedOfFeatures {
   homeNodes?: boolean
   /** The org's recovery was started and waits, as the node says it. */
   recovery?: boolean
+  /** What the node says of the recovery key of its orgs: that there is none, or nothing (`absent`). Otherwise each has one. */
+  recoveryKey?: 'none' | 'absent'
   /** Two changes wait for the root key's signature, as the node tells its owner. */
   rootChanges?: boolean
   /** The root's node takes approvals from the owner's devices, and holds a target taken off a unit and a device added. */
@@ -45,6 +47,7 @@ export async function resetNode(request: APIRequestContext, options: NodeOptions
   if (options.metrics !== undefined) query.set('metrics', options.metrics)
   if (options.homeNodes === true) query.set('homeNodes', '1')
   if (options.recovery === true) query.set('recovery', '1')
+  if (options.recoveryKey !== undefined) query.set('recoveryKey', options.recoveryKey)
   if (options.rootChanges === true) query.set('rootChanges', '1')
   if (options.rootApprovals === true) query.set('rootApprovals', '1')
   if (options.pendingRoot === true) query.set('pendingRoot', '1')
