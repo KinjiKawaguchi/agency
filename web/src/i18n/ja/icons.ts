@@ -18,6 +18,7 @@ export const icons: Messages['icons'] = {
     [TALK_ICON]: '話しかける',
     inbox: 'インボックス',
     org: '組織',
+    'org-chart': '組織図',
     settings: '設定',
     edit: '編集',
     remove: '外す',
