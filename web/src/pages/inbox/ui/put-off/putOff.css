@@ -1,0 +1,13 @@
+/* The menu that says until when a request is put off. */
+.put-off-menu[data-slot='popover'] {
+  box-sizing: border-box;
+  width: 240px;
+  padding: 6px;
+  overflow: visible;
+}
+
+.put-off-shape {
+  display: grid;
+  gap: 22px;
+  padding: 11px var(--space-8);
+}

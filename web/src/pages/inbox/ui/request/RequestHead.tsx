@@ -1,3 +1,4 @@
+import '@/i18n/areas/putOff'
 import '@/i18n/areas/openRequest'
 import type { ReactNode } from 'react'
 import type { Me } from '@/api/clientApi'
@@ -76,7 +77,7 @@ function WhoAnswers({ item }: Pick<RequestHeadProps, 'item'>) {
       {canDecide(item) ? null : (
         <p className="request-line is-others">
           <Icon name="clock" />
-          {decider === undefined ? text.waitsForOther : text.waitsFor(decider)}
+          {item.inTalk ? t.putOff.waiting : decider === undefined ? text.waitsForOther : text.waitsFor(decider)}
         </p>
       )}
     </>

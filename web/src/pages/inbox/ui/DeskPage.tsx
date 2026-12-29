@@ -15,7 +15,7 @@ import { RecoveryNotice } from '@/recovery/RecoveryNotice'
 import { hasReplicaNotice } from '@/shared/replicaNotice'
 import { useToast } from '@/shared/Toasts'
 import { choiceAfterPress, draftFromKept, givenBack, draftOf, withDraft, withoutDraft, type Draft, DraftStorageProvider, useStoredDrafts } from '@/entities/draft'
-import { canDecide, openItems, stepKey, stepSelection, type DeskItem } from '@/entities/request'
+import { canDecide, isWaiting, openItems, stepKey, stepSelection, type DeskItem } from '@/entities/request'
 import { actionsOf } from './decide/actions'
 import { ConfirmPlace } from './decide/ConfirmPlace'
 import { decidedDetail, openRequest } from './request/parts'
@@ -118,7 +118,9 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
 
   const items = useMemo(() => openItems(teams), [teams])
   // Where the keys and a decision go on to: only what the list shows as given or by the filter. A request that a link names is looked up among all of them.
-  const offered = useMemo(() => items.filter((item) => item.isMine || conditions.hasOthers), [items, conditions.hasOthers])
+  const offered = useMemo(() => items.filter((item) => isWaiting(item) || (!item.isMine && conditions.hasOthers)), [items, conditions.hasOthers])
+  // Where a request that was put off leads on to: the first that waits, never one that was put off too or is in talk.
+  const nextWaiting = offered.find((item) => isWaiting(item) && item.key !== requested)
   const signs = useMemo(() => (me === undefined ? NO_SIGNS : rootChangesOf(me).map((change) => signEntryOf(me, change))), [me])
   // A change that waits for the root key's signature may be the open one: it is opened by its key, which no request has.
   const selectedSign = signs.find((entry) => entry.key === requested)
@@ -302,6 +304,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
                 onReadExplanation={watching.read}
                 whole={whole}
                 sendPlaces={sendPlaces}
+                onNext={nextWaiting === undefined ? undefined : () => onSelect(nextWaiting.key)}
                 onBack={isPhone ? () => onSelect(undefined) : undefined}
               />
             )}

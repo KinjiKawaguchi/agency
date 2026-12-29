@@ -55,11 +55,11 @@ describe('what is asked before the app is drawn', () => {
     expect(asked).toEqual(['/api/me'])
   })
 
-  it('is then the log of decisions and each team that the answer lists, the log first', async () => {
+  it('reads the decision log and checks capabilities once before asking each team for its groups', async () => {
     const { asked, client } = nodeWith()
     await readAhead(client, createQueryClient([]))
-    await waitFor(() => expect(asked).toHaveLength(4))
-    expect(asked).toEqual(['/api/me', '/api/decisions', APP, SITE])
+    await waitFor(() => expect(asked).toHaveLength(5))
+    expect(asked).toEqual(['/api/me', '/api/decisions', '/api/about', APP, SITE])
   })
 
   it('is nothing more when the viewer could not be read, and no failure is left without a hearer', async () => {

@@ -9,8 +9,8 @@ import { rootChangesOf } from '@/rootchange/changes'
 import { describeChange } from '@/rootchange/describe'
 import { useHeldNames } from '@/rootchange/useHeldNames'
 import { Loading, Skeleton } from '@/shared/Skeleton'
-import { LoadNotice, useOnDemand, whenIdle } from '@/shared/lib/loading'
-import type { DeskItem } from '@/entities/request'
+import { LoadNotice, LoadFailed, useOnDemand, whenIdle } from '@/shared/lib/loading'
+import { isWaiting, type DeskItem } from '@/entities/request'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { RecentDecisions } from './RecentDecisions'
 import { isNarrowed, matchesRequest, matchesSign, needleOf, NO_CONDITIONS, sortedEntries, type Conditions } from '../../model/conditions'
@@ -28,6 +28,7 @@ import '@/shared/ui/theme.css'
 import './list.css'
 import './nothing.css'
 import '@/i18n/areas/rootChanges'
+import { groups } from './groups'
 
 interface InboxListProps {
   me: Me
@@ -55,7 +56,7 @@ interface InboxListProps {
   fold?: { isFolded: boolean; onFold: (isFolded: boolean) => void } | undefined
 }
 
-type FoldKey = 'handled' | 'others'
+type FoldKey = 'handled' | 'others' | 'talk' | 'held'
 
 /** Conditions narrow the list and nothing meets them: what to do about it, and the way to take them all off. */
 function NothingMatches({ onClear }: { onClear: () => void }) {
@@ -147,7 +148,7 @@ function FoldedList({ entries, selected, onSelect, onUnfold }: { entries: Readon
 export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, isLoading, error, unreadTeams, copies, isSeen, onRetry, fold }: InboxListProps) {
   const { t } = useI18n()
   const text = t.desk.inbox
-  const [folded, setFolded] = useState<Readonly<Partial<Record<FoldKey, boolean>>>>({})
+  const [folded, setFolded] = useState<Readonly<Partial<Record<FoldKey, boolean>>>>({ talk: true, held: true })
   const isManyOrgs = me.orgs.length > 1
   const inOrg = (one: TroubledTeam): TroubledTeam => (isManyOrgs ? { ...one, label: `${me.orgs.find((org) => org.id === one.org)?.label ?? one.org} / ${one.label}` } : one)
   const troubled = [...unreadTeams.map(({ org, team, label, failure }) => ({ org, team, label, error: failure.error })), ...copies].map(inOrg)
@@ -166,23 +167,30 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   const needle = needleOf(conditions.query)
   const visible = sortedEntries(requests.filter((entry) => matchesRequest(entry, conditions)), conditions.sort)
   const visibleSigns = signs.filter((entry) => matchesSign(entry, describeChange(entry.change, t.rootChanges, names), conditions))
-  const visibleMine = visible.filter((entry) => entry.isMine)
+  const visibleMine = visible.filter(({ item }) => isWaiting(item))
+  const inTalk = visible.filter(({ item }) => item.inTalk !== undefined)
+  const held = visible.filter(({ item }) => item.held !== undefined)
   const others = conditions.hasOthers ? visible.filter((entry) => !entry.isMine) : []
   const ownCount = visibleMine.length + visibleSigns.length
   // With nothing read there is nothing to search or narrow: the failure has the list.
   const isListLost = error !== null && requests.length === 0 && signs.length === 0
   // What the list shows, out of what it would show with no other condition: what waits for another member is in both only while it is listed.
-  const shownCount = ownCount + others.length
+  const shownCount = ownCount + inTalk.length + held.length + others.length
   const allCount = requests.filter((entry) => entry.isMine || conditions.hasOthers).length + signs.length
   // Whoever raised only requests that are not listed would leave the list empty when chosen.
   const raisers = useMemo(() => raisersOf(requests.filter((entry) => entry.isMine || conditions.hasOthers)), [requests, conditions.hasOthers])
-  const isFolded = (key: FoldKey): boolean => folded[key] === true && needle === ''
+  const isFolded = (key: FoldKey) => folded[key] === true && needle === ''
+  const isGrouped = inTalk.length > 0 || held.length > 0 || visibleMine.some(({ item }) => item.hasChanged)
+  const { ask: askGroups, part: labels, failures } = useOnDemand(groups)
+  useEffect(() => {
+    if (isGrouped) askGroups()
+  }, [isGrouped, askGroups])
   const toggle = (key: FoldKey) => () => setFolded((now) => ({ ...now, [key]: now[key] !== true }))
   const card = (entry: InboxEntry) =>
     entry.type === 'sign' ? (
       <SignCard key={entry.key} entry={entry} isSelected={entry.key === selected} query={conditions.query} isManyOrgs={isManyOrgs} onSelect={() => onSelect(entry.key)} />
     ) : (
-      <RequestCard key={entry.key} entry={entry} isSelected={entry.key === selected} isManyOrgs={isManyOrgs} query={conditions.query} unread={unreadOf(entry, seen)} onSelect={() => onSelect(entry.key)} />
+      <RequestCard status={labels && <labels.RequestStatus item={entry.item} />} key={entry.key} entry={entry} isSelected={entry.key === selected} isManyOrgs={isManyOrgs} query={conditions.query} unread={unreadOf(entry, seen)} onSelect={() => onSelect(entry.key)} />
     )
   const rows = (list: readonly InboxEntry[], label: string) => (
     <div className="inbox-rows" role="listbox" aria-label={label}>
@@ -196,10 +204,10 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   // The keys are told when the order changes, which `orderId` (their joined text) says; `onOrder` is a state setter and `orderKeys` is made anew at each draw.
   useEffect(() => onOrder(orderKeys), [orderId])
   if (fold?.isFolded === true) {
-    const numbered = [...waiting, ...others].map((entry) =>
+    const numbered = [...waiting, ...inTalk, ...held, ...others].map((entry) =>
       entry.type === 'sign'
         ? { key: entry.key, title: describeChange(entry.change, t.rootChanges, names), isUnread: false }
-        : { key: entry.key, title: entry.item.request.title, isUnread: unreadOf(entry, seen) > 0 },
+        : { key: entry.key, title: entry.item.request.title, isUnread: entry.item.inTalk?.isUnread ?? unreadOf(entry, seen) > 0 },
     )
     return <FoldedList entries={numbered} selected={selected} onSelect={onSelect} onUnfold={() => fold.onFold(false)} />
   }
@@ -234,6 +242,11 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
           <Skeleton kind="box" />
         </Loading>
       ) : null}
+      {!isGrouped ? null : labels ? (
+        <labels.RequestGroups inTalk={inTalk} held={held} selected={selected} isLoading={isLoading} isFolded={isFolded} toggle={toggle} rows={rows} />
+      ) : failures ? (
+        <LoadFailed isPart failures={failures} onTryAgain={askGroups} waiting={<Skeleton kind="line" />} />
+      ) : <Skeleton kind="line" />}
       {others.length === 0 ? null : (
         <section>
           <GroupHead mark={<Icon name="person" />} label={text.others} count={others.length} isFolded={isFolded('others')} onToggle={toggle('others')} />
