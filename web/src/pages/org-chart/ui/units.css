@@ -25,6 +25,11 @@
   .units-split > .units-main { flex: 1 0 calc(100% - var(--list-w)); min-width: 0; }
   .units-list, .units-detail { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   .units-list { --chart-edge: max(12px, (100% - 744px) / 2); padding: var(--space-16) var(--chart-edge) var(--space-24); }
+  /* A page switch is 44px high where the static heading is 36px. Keep their centers level with the other pages. */
+  .units-list:has(> .org-head > .org-page-name) { padding-top: var(--space-12); }
+  /* A notice over the chart already leaves room for its heading. */
+  .units-page:not(:first-child) .units-list { padding-top: 0; }
+  .units-page:not(:first-child) .units-whole.whole-button { top: 0; }
   /* At its end a tree hands the wheel to the list, which holds the trees of the other organizations. */
   .units-list .unit-tree { overscroll-behavior: auto; }
   /* The tree of the only org fills the list under the search, to the window's end: the two read as one list, with the search at its top. */
