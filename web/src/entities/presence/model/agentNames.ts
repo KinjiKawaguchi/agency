@@ -1,7 +1,7 @@
 import type { OrgStates } from '@/teams/useTeams'
 import type { Team } from '@/api/teams'
-import { readAgents, type AgentReading } from '../../model/useAgentStates'
-import { readPersons } from '../../model/usePersonStates'
+import { readAgents, type AgentReading } from './useAgentStates'
+import { readPersons } from './usePersonStates'
 
 /**
  * What the teams of an org say of how they name one agent: still being read (a team of the org has not answered, so the agent may be named there), or known, with the names

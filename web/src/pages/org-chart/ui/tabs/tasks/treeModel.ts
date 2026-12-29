@@ -1,7 +1,8 @@
 // The tree of a unit's tasks: each project with its tasks under it, and the tasks in no project beside them. The node gives the order; the tree only puts what is finished
 // after what is not, among the tasks under one project and among the rows at the top.
 import type { ShownStatus } from '@/api/ticketsAnswers'
-import { isFinished, tasksOfProject, type Project, type Task } from './taskModel'
+import { isFinished, tasksOfProject } from './taskModel'
+import type { Project, Task } from '@/entities/task'
 
 export type Root =
   | { kind: 'project'; key: string; project: Project; tasks: readonly Task[] }
