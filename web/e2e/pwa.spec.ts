@@ -86,8 +86,16 @@ test('forgets the built files it kept when it is told the viewer signed out', as
   await page.reload()
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
   expect(await page.evaluate(async () => (await caches.keys()).includes('agency-assets-1'))).toBe(true)
+  // Files that no page asks for. One that a page asks for after the word is kept anew, so the store itself may be there again.
+  const files = ['/assets/kept-before.js', '/assets/kept-before.css', '/icons/kept-before.png']
+  const keptFiles = () => page.evaluate(async (paths) => (await Promise.all(paths.map((path) => caches.match(path)))).filter((kept) => kept !== undefined).length, files)
+  await page.evaluate(async (paths) => {
+    const store = await caches.open('agency-assets-1')
+    for (const path of paths) await store.put(path, new Response('kept'))
+  }, files)
+  expect(await keptFiles()).toBe(files.length)
   // Told that the viewer signed out, the worker deletes them.
   await page.evaluate(() => navigator.serviceWorker.controller?.postMessage({ type: 'signed-out' }))
-  await expect.poll(() => page.evaluate(async () => (await caches.keys()).includes('agency-assets-1'))).toBe(false)
+  await expect.poll(keptFiles).toBe(0)
   expect(request).toBeDefined()
 })
