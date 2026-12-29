@@ -4,6 +4,9 @@ import { openMenu } from '@/test/inboxMenus'
 import { NarrowMenu } from './NarrowMenu'
 import { onDemand } from '@/shared/lib/loading'
 
+// How often files are asked for again by themselves is in askAgain.test.ts: here each load is one try.
+vi.mock('@/shared/lib/loading/askAgain', () => ({ askAgain: (load: () => Promise<unknown>) => load() }))
+
 const Shown = () => <p>What the menu shows</p>
 
 /** A menu whose files come, or do not, when the test says so: each load is one more of `loads`. */

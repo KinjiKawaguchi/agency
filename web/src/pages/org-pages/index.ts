@@ -1,5 +1,6 @@
 import { lazy, type ComponentType } from 'react'
 import { lazyPage } from '@/shared/lib/lazyPage'
+import { askAgain } from '@/shared/lib/loading'
 import type { MenuPagesProps } from '@/widgets/page-rows'
 
 /** The pages of the organization beside its chart, by the name the address gives them (`/org?page=<id>`). */
@@ -16,7 +17,7 @@ export const OrgPages = lazyPage(() => import('./ui/OrgPages').then((pages) => (
 const nothing = () => ({ default: () => null })
 
 /** The way to the other pages, over the chart. */
-export const OrgHead = lazy(() => import('./ui/OrgPages').then((pages) => ({ default: pages.OrgHead })).catch(nothing))
+export const OrgHead = lazy(() => askAgain(() => import('./ui/OrgPages')).then((pages) => ({ default: pages.OrgHead })).catch(nothing))
 
 /** The pages under the entry of the main menu. */
-export const OrgMenu = lazy<ComponentType<MenuPagesProps>>(() => import('./ui/OrgPages').then((pages) => ({ default: pages.OrgMenu })).catch(nothing))
+export const OrgMenu = lazy<ComponentType<MenuPagesProps>>(() => askAgain(() => import('./ui/OrgPages')).then((pages) => ({ default: pages.OrgMenu })).catch(nothing))

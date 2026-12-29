@@ -12,12 +12,12 @@ vi.mock('./pageDrawings', () => {
 })
 
 describe('the file of the drawings of the pages', () => {
-  it('is asked for once more where a request drops, and by whoever asks next where both do', async () => {
-    file.drops = 2
+  it('is asked for again by itself where a request drops, and by whoever asks next where every try did', async () => {
+    file.drops = 3
     await expect(fetchPageIcons()).rejects.toThrow()
     expect(pageDrawings()).toBe('')
 
-    file.drops = 1
+    file.drops = 2
     await fetchPageIcons()
     expect(pageDrawings()).toBe(DRAWING)
     expect(file.drops).toBe(0)

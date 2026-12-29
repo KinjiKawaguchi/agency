@@ -2,6 +2,7 @@ import { Fragment, lazy, Suspense, useState, type ComponentProps, type Component
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { Fold } from '@/shared/ui/fold'
+import { askAgain } from '@/shared/lib/loading'
 import { groupName } from '../model/groupName'
 import type { KindGroup } from '../model/kinds'
 import { verdictOf, type Bound } from '../model/latency'
@@ -13,7 +14,7 @@ import '@/i18n/areas/latency'
 import '@/i18n/areas/metrics'
 
 /** Fetched when a group is first opened. One that cannot be fetched is left out: the numbers and the calls beside it are all there. */
-const HourTrend = lazy<ComponentType<ComponentProps<typeof Trend>>>(() => import('./HourTrend').then((one) => ({ default: one.HourTrend }), () => ({ default: () => null })))
+const HourTrend = lazy<ComponentType<ComponentProps<typeof Trend>>>(() => askAgain(() => import('./HourTrend')).then((one) => ({ default: one.HourTrend }), () => ({ default: () => null })))
 
 /** A 95% as a bar against its limit: what is past the limit is red. The number beside it says the same. */
 function Bar({ value, limitMs, isOver, most }: { value: number; limitMs: number | undefined; isOver: boolean; most: number }) {
