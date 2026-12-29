@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { ConversationAnswer } from '@/api/conversationAnswers'
-import { Way, WhoFace } from '@/entities/participant'
+import { Way, WhoCard, WhoFace } from '@/entities/participant'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { presenceOf } from '../model/presence'
@@ -21,13 +21,20 @@ export function ConversationHead({ conversation, org, team, way }: Props) {
   const state = presenceOf(conversation.state)
   return (
     <header className="talk-head">
-      <WhoFace who={{ name: conversation.label, kind: 'agent' }} size="md" state={state} />
-      <div className="talk-head-text">
-        <h1>{conversation.label}</h1>
-        <span className="talk-facts">
-          {state === undefined ? null : <span className="talk-state">{t.talk.states[state]}</span>}
-          {way === undefined ? <span className="talk-place" title={t.talk.team(conversation.teamLabel)}>{t.talk.team(conversation.teamLabel)}</span> : <Way way={way} />}
-        </span>
+      {/* The button of the name is stretched over all of this, and the card stands under it. */}
+      <div className="talk-head-who" data-hover-card-name="">
+        <WhoFace who={{ name: conversation.label, kind: 'agent' }} size="md" state={state} />
+        <div className="talk-head-text">
+          <h1>
+            <WhoCard isPressed side="bottom" who={{ name: conversation.label, kind: 'agent', org, team, teamLabel: conversation.teamLabel, state, talkWith: conversation.talkWith }}>
+              {conversation.label}
+            </WhoCard>
+          </h1>
+          <span className="talk-facts">
+            {state === undefined ? null : <span className="talk-state">{t.talk.states[state]}</span>}
+            {way === undefined ? <span className="talk-place" title={t.talk.team(conversation.teamLabel)}>{t.talk.team(conversation.teamLabel)}</span> : <Way way={way} />}
+          </span>
+        </div>
       </div>
       <Link className="icon-button" to="/org/{-$org}/{-$unit}" params={{ org, unit: team }} title={t.talk.seeInOrg} aria-label={t.talk.seeInOrg}>
         <Icon name="org" />
