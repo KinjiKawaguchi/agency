@@ -10,9 +10,7 @@ import { useOutbox, type Outbox } from '@/outbox/OutboxProvider'
 import { ConversationHead } from './ConversationHead'
 import { Dock } from './Dock'
 import { LaterState } from './states/LaterState'
-import { ReadingShape } from './ReadingShape'
 import { Thread } from './Thread'
-import { Unread } from './Unread'
 import { presenceOf } from '../model/presence'
 import { readInterval } from '../model/readInterval'
 import { useFollowEnd } from '../model/useFollowEnd'
@@ -41,7 +39,8 @@ export function ConversationPage({ isInWindow = false, ...props }: PageProps) {
   const read = useRead({ ...options, refetchInterval: (query) => readInterval(query.state.data?.isAwaitingReply) })
   const readAgain = (): void => void queryClient.refetchQueries({ queryKey: options.queryKey })
   if (read.status !== 'complete') {
-    return <Unread {...props} isInWindow={isInWindow} error={read.status === 'unreadable' ? errorOf(read.failures) : undefined} onAgain={readAgain} />
+    const error = read.status === 'unreadable' ? errorOf(read.failures) : undefined
+    return <LaterState>{({ Unread }) => <Unread {...props} isInWindow={isInWindow} error={error} onAgain={readAgain} />}</LaterState>
   }
   // What was read stays on the screen when a later read fails, and says so.
   return <ConversationOf conversation={read.value} onStale={read.refreshFailed === undefined ? undefined : readAgain} isInWindow={isInWindow} {...props} />
@@ -83,7 +82,7 @@ function ConversationOf({ conversation, onStale, org, team, talkWith, isInWindow
       {isInWindow ? null : <ConversationHead conversation={conversation} org={org} team={team} way={way} />}
       {conversation.readAt === undefined ? (
         // Not read from the team's node yet: it is being read, which is not "no messages".
-        <ReadingShape />
+        <LaterState>{({ ReadingShape }) => <ReadingShape />}</LaterState>
       ) : total === 0 ? (
         <LaterState>{({ Nothing }) => <Nothing name={conversation.label} state={presenceOf(conversation.state)} />}</LaterState>
       ) : (

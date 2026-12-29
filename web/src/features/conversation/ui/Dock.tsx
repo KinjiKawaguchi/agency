@@ -1,6 +1,5 @@
 import { useI18n } from '@/i18n'
 import { Composer } from './Composer'
-import { CustodyNotice } from './CustodyNotice'
 import { DockNotice } from './DockNotice'
 import { LaterState } from './states/LaterState'
 import './dock.css'
@@ -26,7 +25,7 @@ export function Dock({ org, team, talkWith, label, isAway, onStale, toNewest }: 
       {toNewest.isOffered ? <LaterState>{({ ToNewest }) => <ToNewest hasNew={toNewest.hasNew} onPress={toNewest.go} />}</LaterState> : null}
       {onStale === undefined ? null : <LaterState>{({ StaleLine }) => <StaleLine onAgain={onStale} />}</LaterState>}
       {isAway ? <DockNotice what={t.talk.awayTitle(label)} why={t.talk.away} className="talk-away" /> : null}
-      <CustodyNotice org={org} team={team} talkWith={talkWith} />
+      <LaterState>{({ CustodyNotice }) => <CustodyNotice org={org} team={team} talkWith={talkWith} />}</LaterState>
       <Composer org={org} team={team} talkWith={talkWith} label={label} />
     </div>
   )

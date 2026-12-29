@@ -1,9 +1,9 @@
 import { participantEntry, useTalkableAgents } from '@/entities/conversation'
 import { ApiError } from '@/api/errors'
-import { Composer } from './Composer'
-import { ConversationHead } from './ConversationHead'
+import { Composer } from '../Composer'
+import { ConversationHead } from '../ConversationHead'
 import { ReadingShape } from './ReadingShape'
-import { LaterState } from './states/LaterState'
+import { NotThere, ReadFailed } from './states'
 
 interface Props {
   org: string
@@ -22,11 +22,11 @@ interface Props {
  */
 export function Unread({ org, team, talkWith, isInWindow, way, error, onAgain }: Props) {
   const agent = participantEntry(useTalkableAgents(), org, team, talkWith)
-  if (error instanceof ApiError && error.status === 404) return <LaterState>{({ NotThere }) => <NotThere isInWindow={isInWindow} />}</LaterState>
+  if (error instanceof ApiError && error.status === 404) return <NotThere isInWindow={isInWindow} />
   return (
     <div className="talk-chat">
       {isInWindow || agent === undefined ? null : <ConversationHead conversation={agent} org={org} team={team} way={way} />}
-      {error === undefined ? <ReadingShape /> : <LaterState>{({ ReadFailed }) => <ReadFailed error={error} onAgain={onAgain} />}</LaterState>}
+      {error === undefined ? <ReadingShape /> : <ReadFailed error={error} onAgain={onAgain} />}
       {agent === undefined ? null : (
         <div className="talk-dock" inert>
           <Composer org={org} team={team} talkWith={talkWith} label={agent.label} />
