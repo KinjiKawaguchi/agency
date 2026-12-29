@@ -12,24 +12,6 @@
   padding-right: env(safe-area-inset-right, 0px);
 }
 
-/* The seal of the claim page's heading. The frame draws no mark, only the name. */
-.brand-seal {
-  position: relative;
-  width: 16px;
-  height: 16px;
-  border: 2.5px solid var(--seal);
-  border-radius: 50%;
-  transform: rotate(-9deg);
-}
-
-.brand-seal::after {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  border-radius: 50%;
-  background: var(--seal);
-}
-
 /* The face stands on the icons' line, and is a little wider than they are. */
 [data-slot='sidebar-footer'] .face {
   width: 24px;
@@ -126,11 +108,6 @@
 
 .shell-top-row:empty {
   display: none;
-}
-
-.page-soon {
-  padding: 48px 0;
-  color: var(--ink-3);
 }
 
 @media (max-width: 719px) {
