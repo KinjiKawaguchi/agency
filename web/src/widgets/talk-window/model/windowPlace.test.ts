@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { DOCK_ZONE, EDGE, LEAST_HEIGHT, LEAST_WIDTH, MOST_WIDTH, OVER_BAR, WINDOW_HEIGHT, WINDOW_WIDTH, floatedFrom, isInDockZone, lowestBottom, placed, resizedFrom, type Edges } from './windowPlace'
 
-const SCREEN = { width: 1280, height: 800 }
+const SCREEN = { width: 1280, height: 900 }
 
 describe('where the window is drawn', () => {
   it('is at the bottom right, at the size it is drawn, where it was never moved', () => {
@@ -34,11 +34,12 @@ describe('where the window is drawn', () => {
     const short = { width: 1280, height: 480 }
     expect(placed(null, null, short, 56).height).toBe(short.height - (56 + OVER_BAR) - EDGE)
     expect(placed(null, null, short, 56).height).toBeLessThan(WINDOW_HEIGHT)
-    expect(placed(null, null, { width: 1280, height: 300 }, 56).height).toBe(LEAST_HEIGHT)
+    expect(placed(null, null, { width: 1280, height: 404 }, 56).height).toBe(LEAST_HEIGHT)
+    expect(placed(null, null, { width: 1280, height: 300 }, 56)).toMatchObject({ height: 216, bottom: 68 })
   })
 
   it('stays whole on a screen narrower than it', () => {
-    const narrow = { width: 300, height: 800 }
+    const narrow = { width: 300, height: 900 }
     const at = placed({ right: 50, bottom: 50 }, null, narrow, 0)
     expect(at.width).toBe(narrow.width - 2 * EDGE)
     expect(at.right).toBeLessThanOrEqual(narrow.width - at.width)
@@ -58,7 +59,7 @@ describe('the size it was made', () => {
   })
 
   it('is no taller than the room above the bar, and goes back to the size it was made when the bar goes', () => {
-    const made = { width: 400, height: 790 }
+    const made = { width: 400, height: 890 }
     expect(placed(null, made, SCREEN, 56).height).toBe(SCREEN.height - (56 + OVER_BAR) - EDGE)
     expect(placed(null, made, SCREEN, 0).height).toBe(SCREEN.height - 2 * EDGE)
     expect(placed(null, { width: 400, height: 500 }, SCREEN, 0).height).toBe(500)
