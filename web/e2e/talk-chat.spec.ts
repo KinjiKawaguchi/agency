@@ -102,7 +102,7 @@ const headOf = (page: Page) =>
       shouldBeAt: getComputedStyle(detail).overflowY === 'auto' ? detail.getBoundingClientRect().top : 0,
       ground: getComputedStyle(head).backgroundColor,
       behind: [...document.querySelectorAll('.talk-thread > .talk-item')].filter((one) => one.getBoundingClientRect().top < box.bottom && one.getBoundingClientRect().bottom > box.top).length,
-      isAloneOnItsFace: met.every((one) => one?.closest('.talk-head, .talk-back') != null),
+      isAloneOnItsFace: met.every((one) => one?.closest('.talk-head, .talk-back, .talk-whole') != null),
     }
   })
 
@@ -154,7 +154,8 @@ test('keeps the way back to the list in the row of the head on a phone, before t
   }
   const head = await headOf(page)
   const at = await place()
-  expect(at.y).toBeCloseTo(head.top, 0)
+  // In the middle of the head's height.
+  expect(at.y + at.height / 2).toBeCloseTo((head.top + head.bottom) / 2, 0)
   expect(at.height).toBe(44)
   // It is beside the face, and not over it.
   const face = await page.locator('.talk-head > :first-child').boundingBox()
@@ -180,5 +181,6 @@ test('keeps the way back to the list in the row of the head on a phone, before t
   await expect(page.locator('.talk-head')).toBeVisible()
   expect(await place()).toEqual(before)
   // One row for both, with nothing scrolled.
-  expect((await headOf(page)).top).toBeCloseTo(before.y, 0)
+  const stood = await headOf(page)
+  expect((stood.top + stood.bottom) / 2).toBeCloseTo(before.y + before.height / 2, 0)
 })

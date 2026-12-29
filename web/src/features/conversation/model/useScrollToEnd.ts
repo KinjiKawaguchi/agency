@@ -31,7 +31,7 @@ export function toEnd(content: HTMLElement | null, isGliding = false): void {
  * presses a key themselves: what is drawn late must not leave the newest entry below the fold. The first time it is there at once, and after that it glides. `shouldFollow`
  * is asked at each moment, and where it says no the conversation stays where the owner reads it. `of` names whose content it is: another one is first shown at once.
  */
-export function useScrollToEnd(moment: unknown, isReady: boolean, content: RefObject<HTMLElement | null>, shouldFollow: () => boolean = () => true, of = ''): void {
+export function useScrollToEnd(moment: unknown, isReady: boolean, content: RefObject<HTMLElement | null>, shouldFollow: () => boolean, of: string): void {
   const stoodFor = useRef<string | undefined>(undefined)
   useEffect(() => {
     if (!isReady || !shouldFollow()) return
