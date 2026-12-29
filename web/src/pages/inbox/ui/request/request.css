@@ -67,6 +67,31 @@
   overflow-y: auto;
 }
 
+/* What came of what was sent stands over what it was about. */
+.request-body.has-card {
+  gap: var(--space-24);
+  padding-block-start: 20px;
+}
+
+/* A change to sign is said and shown, not read: its lines are as the rest of the app's. */
+.request-body.is-change {
+  gap: var(--space-16);
+  padding-block-start: 20px;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.request-body.is-change p {
+  margin: 0;
+}
+
+.change-command {
+  display: grid;
+  gap: var(--space-8);
+  color: var(--ink-2);
+  font-size: var(--text-support);
+}
+
 .page-pane {
   display: flex;
   flex: 1;

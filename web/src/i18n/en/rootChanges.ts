@@ -9,6 +9,8 @@ export const rootChanges = {
   item: (what: string, org: string, when: string) => `${what} (${org}, asked ${when})`,
   unknownChange: 'A change this page cannot describe',
   addMember: (label: string, member: string) => `Add member ${label} (${member})`,
+  /** The same as a title, where the member's id is said beside it. */
+  addMemberTitle: (label: string) => `Add ${label} to the organization`,
   addDevice: (label: string, member: string) => `Add device ${label} for ${member}`,
   removeDevice: (device: string, member: string) => `Remove device ${device} of ${member}`,
   renameDevice: (device: string, label: string, member: string) => `Rename device ${device} of ${member} to ${label}`,

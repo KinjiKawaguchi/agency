@@ -7,7 +7,7 @@ import type { UnreadTeam } from '@/teams/useTeams'
 import { failureText } from '@/api/failure'
 import { useI18n } from '@/i18n'
 import { rootChangesOf } from '@/rootchange/changes'
-import { describeChange } from '@/rootchange/describe'
+import { describeChange, titleOfChange } from '@/rootchange/describe'
 import { useHeldNames } from '@/rootchange/useHeldNames'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { LoadNotice, LoadFailed, useOnDemand, whenIdle } from '@/shared/lib/loading'
@@ -167,7 +167,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   const seen = useSeen(requests, selected, !isLoading)
   const needle = needleOf(conditions.query)
   const visible = sortedEntries(requests.filter((entry) => matchesRequest(entry, conditions)), conditions.sort)
-  const visibleSigns = signs.filter((entry) => matchesSign(entry, describeChange(entry.change, t.rootChanges, names), conditions))
+  const visibleSigns = signs.filter((entry) => matchesSign(entry, `${titleOfChange(entry.change, t.rootChanges, names)}\n${describeChange(entry.change, t.rootChanges, names)}`, conditions))
   const visibleMine = visible.filter(({ item }) => isWaiting(item))
   const inTalk = visible.filter(({ item }) => item.inTalk !== undefined)
   const held = visible.filter(({ item }) => item.held !== undefined)
@@ -207,7 +207,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   if (fold?.isFolded === true) {
     const numbered = [...waiting, ...inTalk, ...held, ...others].map((entry) =>
       entry.type === 'sign'
-        ? { key: entry.key, title: describeChange(entry.change, t.rootChanges, names), isUnread: false }
+        ? { key: entry.key, title: titleOfChange(entry.change, t.rootChanges, names), isUnread: false }
         : { key: entry.key, title: entry.item.request.title, isUnread: entry.item.inTalk?.isUnread ?? unreadOf(entry, seen) > 0 },
     )
     return <FoldedList entries={numbered} selected={selected} onSelect={onSelect} onUnfold={() => fold.onFold(false)} />

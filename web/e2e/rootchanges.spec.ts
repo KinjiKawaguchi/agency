@@ -27,7 +27,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.goto(`/desk?theme=${theme}`)
       const rows = page.locator('.inbox').getByRole('option').filter({ hasText: 'Signed on the root key’s node' })
       await expect(rows).toHaveCount(2)
-      await expect(rows.filter({ hasText: 'Add member Carol (carol)' })).toHaveCount(1)
+      await expect(rows.filter({ hasText: 'Add Carol to the organization' })).toHaveCount(1)
       await expect(rows.first()).not.toContainText('agency root-sign')
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/rootchanges-${theme}-${viewport.name}.png`, animations: 'disabled' })

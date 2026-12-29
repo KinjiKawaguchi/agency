@@ -27,14 +27,18 @@ export async function warmTalkPages(): Promise<void> {
 
 const INBOX_CONTROLS = import.meta.glob<{ controls: { load: () => Promise<unknown> } }>('../pages/inbox/ui/list/controls/controls.ts')
 
-const OPEN_REQUEST = import.meta.glob<{ openRequest: { load: () => Promise<unknown> } }>('../pages/inbox/ui/request/parts.ts')
+type Part = { load: () => Promise<unknown> }
+const OPEN_REQUEST = import.meta.glob<{ openRequest: Part; decidedDetail: Part; signDetail: Part }>('../pages/inbox/ui/request/parts.ts')
 
-/** The inbox, with the controls over its list and an open request. A file that draws the app at `/desk`, where it opens when no path is given, warms it. */
+/** The inbox, with the controls over its list and what opens beside it: a request, a decision made, a change to sign. A file that draws the app at `/desk`, where it opens when no path is given, warms it. */
 export async function warmInbox(): Promise<void> {
   await (await import('../pages/inbox')).fetchInbox()
   await Promise.all([
     ...Object.values(INBOX_CONTROLS).map(async (open) => (await open()).controls.load()),
-    ...Object.values(OPEN_REQUEST).map(async (open) => (await open()).openRequest.load()),
+    ...Object.values(OPEN_REQUEST).map(async (open) => {
+      const { openRequest, decidedDetail, signDetail } = await open()
+      await Promise.all([openRequest.load(), decidedDetail.load(), signDetail.load()])
+    }),
   ])
 }
 
