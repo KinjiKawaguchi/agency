@@ -14,6 +14,10 @@ function sentence(t: Messages['orgDraft'], org: OrgDefinition, edit: OrgChange):
   const unit = (id?: string) => id === undefined ? printable(org.label) : named(entry(org.units, id))
   const member = (id: string) => named(org.people.find((one) => one.id === id) ?? entry(org.agents, id))
   switch (edit.kind) {
+    case 'setAgentJob': {
+      const agent = entry(org.agents, edit.id)
+      return t.job(named(agent), agent.job === undefined ? undefined : printable(agent.job), edit.job)
+    }
     case 'renameTeam':
     case 'setTeamNode':
     case 'removeBrowserAccess':
@@ -41,6 +45,7 @@ function sentence(t: Messages['orgDraft'], org: OrgDefinition, edit: OrgChange):
 }
 
 const marks: Record<OrgChange['kind'], DraftRow['mark']> = {
+  setAgentJob: 'changed',
   addTeam: 'added', addAgent: 'added', addSeat: 'added', renameSeat: 'changed', setHead: 'changed',
   moveTeam: 'moved', moveAgent: 'moved', takeOut: 'crossedOut',
   renameTeam: 'changed', setTeamNode: 'changed', removeBrowserAccess: 'changed',

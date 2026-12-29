@@ -3,6 +3,8 @@ import type { TeamSetting } from './settings'
 
 export type OrgChange =
   | TeamSetting
+  /** Omit job to return the choice to the team's node. */
+  | { kind: 'setAgentJob'; id: string; job?: string }
   /** An entry on the chart only. No runtime, owner or participants are assigned to a new unit. */
   | { kind: 'addTeam'; id: string; label: string; parent?: string }
   /** Assign a runtime name only when supplied explicitly. */
