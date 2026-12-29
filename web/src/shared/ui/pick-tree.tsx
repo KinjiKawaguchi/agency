@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Icon } from '@/icons/Icon'
 import { Checkbox } from '@/shared/ui/checkbox'
-import { Input } from '@/shared/ui/input'
+import { PlainInput } from '@/shared/ui/plain-input'
 import './pick-tree.css'
 
 /** One line of the tree: an org, a team, a person or an agent, with the lines under it. */
@@ -66,7 +66,7 @@ export function PickTree({ branches, label, search, none }: { branches: readonly
     <>
       <div className="pick-search">
         <Icon name="search" />
-        <Input type="search" value={words} aria-label={search} placeholder={search} autoComplete="off" onChange={(event) => setWords(event.target.value)} />
+        <PlainInput type="search" value={words} aria-label={search} placeholder={search} autoComplete="off" onChange={(event) => setWords(event.target.value)} />
       </div>
       {shown.length === 0 ? (
         <p className="pick-none" role="status">
