@@ -294,7 +294,7 @@ describe('a unit with nothing to show', () => {
 describe('in Japanese', () => {
   it('says the states, the priorities and the views with the owner’s words', () => {
     show(oneTeam, 'top', answer, 'ja')
-    expect(within(screen.getByRole('group', { name: '表示' })).getAllByRole('button').map((button) => button.textContent)).toEqual(['ツリー', 'ボード', 'プロジェクト', '一覧'])
+    expect(within(screen.getByRole('group', { name: '表示' })).getAllByRole('button').map((button) => button.textContent)).toEqual(['ツリー', 'ボード', 'プロジェクト', 'マイルストーン', 'イテレーション', '一覧'])
     expect(headsOf()).toEqual(['作業中、1', '次にやる、1', 'バックログ、2', '完了、1'])
     expect(screen.getAllByRole('img', { name: '優先度 高' }).length).toBeGreaterThan(0)
     expect(screen.getAllByText('担当なし', { selector: '.ut-tag' }).length).toBeGreaterThan(0)
