@@ -140,11 +140,11 @@ describe('a link to a request that is not on the desk', () => {
 })
 
 describe('decision desk', () => {
-  it('names the list, counts each group in its heading with no sentence of the totals, and opens the newest decision first', async () => {
+  it('names the list, says no sentence of the totals, and opens the newest decision first', async () => {
     renderApp({ path: PROPOSAL_OPEN })
-    // The groups' counts settle when every team has loaded: the three requests for the viewer are in them, and no sentence says the totals again.
+    // The list settles when every team has loaded: the three requests for the viewer are in it, and no sentence says the totals again.
     const list = await screen.findByRole('region', { name: 'Inbox' })
-    await waitFor(() => expect(Array.from(list.querySelectorAll('.inbox-group-head')).filter((head) => /^(Needs a reply|Needs a signature)/.test(head.textContent?.replace(/^\W+/, '') ?? '')).reduce((sum, head) => sum + Number(head.querySelector('.count')?.textContent), 0)).toBe(3))
+    await waitFor(() => expect(within(within(list).getByRole('listbox', { name: 'Inbox' })).getAllByRole('option')).toHaveLength(3))
     expect(screen.getByRole('heading', { level: 1, name: 'Inbox' })).toBeInTheDocument()
     expect(screen.queryByText(/^Requests for you/)).not.toBeInTheDocument()
     expect(screen.queryByText(/waiting for a reply: \d/)).not.toBeInTheDocument()
@@ -167,9 +167,12 @@ describe('decision desk', () => {
     renderApp({ view: withRequestFor('frontend') })
     const list = await inbox()
     const headings = () => list.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
-    expect(headings()).toEqual(['Needs a reply3', 'Handled4Could not be sent'])
+    const waiting = () => within(list.getByRole('listbox', { name: 'Inbox' })).getAllByRole('option')
+    expect(headings()).toEqual(['Handled4Could not be sent'])
+    expect(waiting()).toHaveLength(3)
     await showOthers()
-    expect(headings()).toEqual(['Needs a reply3', 'Waiting for another member’s reply1', 'Handled4Could not be sent'])
+    expect(headings()).toEqual(['Waiting for another member’s reply1', 'Handled4Could not be sent'])
+    expect(waiting()).toHaveLength(3)
   })
 
   it('sends the chosen option and the note with the request’s own answer target, and opens the next document at once', async () => {
@@ -394,7 +397,7 @@ describe('decision desk', () => {
     await inbox()
     expect(screen.queryByRole('checkbox', { name: /Approve/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Decide/ })).not.toBeInTheDocument()
-    expect((await inbox()).queryByRole('heading', { level: 2, name: /^(Needs a reply)/ })).not.toBeInTheDocument()
+    expect((await inbox()).queryByRole('listbox')).not.toBeInTheDocument()
   })
 
   it('says nothing about a copy that was refreshed fine', async () => {

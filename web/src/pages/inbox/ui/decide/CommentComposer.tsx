@@ -22,8 +22,8 @@ interface CommentComposerProps {
   onChange: (change: Partial<Draft>) => void
   onSend: (asComment: boolean) => void
   id: string
-  /** Takes the focus when it is drawn: after a place was picked in the page. */
-  isFocused?: boolean | undefined
+  /** How many times it was asked for by what a comment is about (a place picked in the page, words chosen in the text); each takes the focus to it. */
+  focusAsked?: number
 }
 
 /**
@@ -36,7 +36,7 @@ export function CommentComposer(props: CommentComposerProps) {
   return actionsOf(props.item, props.draft).hasComment ? <Composer {...props} /> : null
 }
 
-function Composer({ item, draft, signing, isHeld, onChange, onSend, id, isFocused = false }: CommentComposerProps) {
+function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsked }: CommentComposerProps) {
   const { t, fmt } = useI18n()
   const words = t.pagePlaces
   const box = t.desk.inbox.box
@@ -44,8 +44,12 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, isFocuse
   const voice = useInboxVoice(draft.text, item.key, (spoken) => onChange({ text: spoken }))
   const field = voice.ref
   useEffect(() => {
-    if (isFocused) field.current?.focus()
-  }, [isFocused, draft.place?.id])
+    const box = field.current
+    if (focusAsked === undefined || focusAsked === 0 || box === null) return
+    box.focus()
+    // What is written goes on after what is there.
+    box.setSelectionRange(box.value.length, box.value.length)
+  }, [focusAsked, field])
   const actions = actionsOf(item, draft)
   const over = charactersOver(sentTextOf(draft))
   const overId = `${id}-over`

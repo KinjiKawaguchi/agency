@@ -3,6 +3,7 @@ import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { SeatBadge } from './badges'
+import { PageBar } from './bar/PageBar'
 import { PlaceLine } from './place/PlaceLine'
 import { SeatCircle } from './SeatCircle'
 import { treeOf } from '../model/unitModel'
@@ -24,19 +25,17 @@ export function SeatPage({ org, chart, unit, seat: id }: SeatPageProps) {
   const text = t.orgUnits.seat
   const seat = chart.seats?.find((one) => one.id === id)
   const from = chart.units.find((one) => one.id === unit)
-  const back = (
-    <Link className="unit-back" to="/org/{-$org}/{-$unit}" params={{ org, unit: from?.id }}>
-      {t.unitPerson.back(from?.label ?? t.orgUnits.page.back)}
-    </Link>
-  )
+  const back = { unit: from?.id, label: from?.label ?? t.orgUnits.page.back }
   if (seat === undefined) {
     return (
       <div className="unit-page">
-        {back}
-        <div className="empty">
-          <Icon name="person" />
-          <strong>{text.notFound.title}</strong>
-          <p className="muted">{text.notFound.text}</p>
+        <PageBar org={org} back={back} />
+        <div className="unit-body">
+          <div className="empty">
+            <Icon name="person" />
+            <strong>{text.notFound.title}</strong>
+            <p className="muted">{text.notFound.text}</p>
+          </div>
         </div>
       </div>
     )
@@ -45,26 +44,20 @@ export function SeatPage({ org, chart, unit, seat: id }: SeatPageProps) {
   const place = way.at(-1)
   return (
     <div className="unit-page">
-      {back}
-      <header className="unit-head">
-        <SeatCircle size={46} />
-        <div className="unit-title">
-          <h2>{seat.label}</h2>
-          <PlaceLine org={chart.label} way={way.map((one) => one.label)} name={seat.label} />
-        </div>
-        <SeatBadge />
-      </header>
-      <p className="muted">{text.about}</p>
-      <section className="unit-seat-where" aria-label={t.unitPerson.where.title}>
-        <h3>{t.unitPerson.where.title}</h3>
-        {place === undefined ? (
-          <p className="muted">{text.noUnit}</p>
-        ) : (
-          <Link to="/org/{-$org}/{-$unit}" params={{ org, unit: place.id }}>
-            {place.label}
-          </Link>
-        )}
-      </section>
+      <PageBar org={org} back={back} face={<SeatCircle size={36} />} title={seat.label} place={<PlaceLine org={chart.label} way={way.map((one) => one.label)} name={seat.label} />} beside={<SeatBadge />} />
+      <div className="unit-body">
+        <p className="muted">{text.about}</p>
+        <section className="unit-seat-where" aria-label={t.unitPerson.where.title}>
+          <h3>{t.unitPerson.where.title}</h3>
+          {place === undefined ? (
+            <p className="muted">{text.noUnit}</p>
+          ) : (
+            <Link to="/org/{-$org}/{-$unit}" params={{ org, unit: place.id }}>
+              {place.label}
+            </Link>
+          )}
+        </section>
+      </div>
     </div>
   )
 }

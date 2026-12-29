@@ -1,0 +1,56 @@
+/* The bar over the page of what is open on the chart (PageBar.tsx): it stays at the top of what scrolls, which is the page on a phone and the pane on a wide screen. */
+.unit-top { position: sticky; top: 0; z-index: var(--layer-header); background: var(--bg); container-type: inline-size; }
+.unit-head { display: flex; align-items: center; gap: var(--space-12); box-sizing: border-box; min-height: 60px; padding: 0 var(--space-16) 0 var(--space-24); border-bottom: 1px solid var(--border); }
+/* The name gives way before what stands after it does, down to a third of the bar. */
+.unit-title { flex: 0 1 auto; min-width: 33%; }
+.unit-title h2 { margin: 0; overflow: hidden; font-size: 18px; line-height: var(--leading-heading); text-overflow: ellipsis; white-space: nowrap; }
+.unit-head-end { display: flex; flex: 0 1 auto; align-items: center; gap: var(--space-12); min-width: 0; margin-left: auto; }
+.unit-head-end > .icon-button { flex: none; }
+.unit-answers { display: flex; align-items: center; gap: var(--space-8); min-width: 0; margin: 0; font-size: var(--text-support); }
+.unit-answerer { display: inline-flex; align-items: center; gap: var(--space-8); min-width: 0; }
+/* The gear's place beside the name, held before the gear's own script is here so that nothing moves when it comes. */
+.unit-gear { display: flex; flex: none; align-items: center; justify-content: center; width: 32px; }
+.unit-gear:has(> .unit-gear-none) { display: none; }
+
+.unit-tabbar { display: flex; align-items: center; gap: var(--space-8); padding: 6px var(--space-16) 0; border-bottom: 1px solid var(--border); }
+/* Where the tabs have no room for all, they scroll by themselves. The line under the open one lies over the bar's own. */
+.unit-tabs { display: flex; flex: 1 1 auto; gap: var(--space-4); min-width: 0; margin-bottom: -1px; overflow-x: auto; scrollbar-width: none; }
+.unit-tabs a { position: relative; display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 40px; padding: 0 var(--space-12); color: var(--ink-2); font-size: var(--text-support); font-weight: 500; outline-offset: -2px; transition: color var(--time-touch); }
+.unit-tabs a:hover { color: var(--ink); }
+.unit-tabs a > .icon { width: 18px; height: 18px; }
+.unit-tabs a[aria-current='page'] { color: var(--ink); font-weight: var(--weight-strong); }
+.unit-tabs a::after { content: ''; position: absolute; right: var(--space-12); bottom: 0; left: var(--space-12); height: 2px; border-radius: 2px; background: var(--ink); opacity: 0; scale: 0.3 1; transition: opacity var(--time-change), scale var(--time-change) var(--ease-move); }
+.unit-tabs a[aria-current='page']::after { opacity: 1; scale: 1; }
+.unit-tabs .unit-broken { width: 16px; height: 16px; color: var(--destructive-text); }
+.unit-tabs .unit-broken > .icon { display: block; width: 100%; height: 100%; }
+.unit-actions { display: flex; align-items: center; flex: none; }
+.unit-actions:empty { display: none; }
+.unit-tabs-reading { min-height: 40px; align-items: center; padding: 0 var(--space-12); }
+.unit-tabs-reading .skeleton { width: 40%; height: 14px; }
+
+/* What scrolls under the bar. */
+.unit-body { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-32); width: 100%; max-width: 816px; margin-inline: auto; padding: var(--space-24) var(--space-24) 64px; transition: max-width var(--time-appear) var(--ease-move); }
+.unit-frame { min-width: 0; min-height: 120px; animation: unit-comes var(--time-change) var(--ease-move); }
+@keyframes unit-comes { from { opacity: 0; transform: translateY(4px); } }
+/* What is gone to, or takes the focus, stands below the bar and the tabs. Two rules, not a list: where a rule of .units-detail stands before the list, the build drops the page from it. */
+html:has(.unit-top) { scroll-padding-top: 120px; }
+.units-detail:has(.unit-top) { scroll-padding-top: 120px; }
+
+@media (min-width: 720px) { .unit-back.icon-button { display: none; } }
+@media (max-width: 719px) {
+  .unit-head { padding: 0 var(--space-8) 0 var(--space-4); }
+  .unit-back.icon-button { margin-right: calc(var(--space-8) * -1); }
+  .unit-gear { width: 44px; }
+  /* As low as its words, so that the bar stays as high as a bar; a finger has the room around it. */
+  .unit-title .place-line { position: relative; min-height: 24px; }
+  .unit-title .place-line::after { content: ''; position: absolute; inset: -16px 0 -4px; }
+  .unit-tabbar { padding-inline: var(--space-4); }
+  .unit-tabs a { min-height: 44px; }
+  .unit-body { padding: var(--space-16) var(--space-16) 48px; }
+}
+/* The bar has no room for the word, and the name beside it says who answers. */
+@container (max-width: 420px) { .unit-answers .unit-badge { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .unit-frame { animation: none; }
+  .unit-body, .unit-tabs a, .unit-tabs a::after { transition: none; }
+}

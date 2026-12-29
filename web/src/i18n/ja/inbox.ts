@@ -5,9 +5,11 @@ import type { Messages } from '../en'
 export const inbox: Messages['desk']['inbox'] = {
   title: 'インボックス',
   search: 'リクエストを検索',
+  searchHint: 'リクエスト、名前、チーム',
   filter: '絞り込み',
   kindsLabel: '種類',
   kinds: { all: 'すべて', request: '返信が必要', sign: '署名が必要' },
+  chips: { request: '返信', sign: '署名' },
   others: 'ほかのメンバーの返信待ち',
   filters: {
     places: '組織・チーム（いくつでも）',

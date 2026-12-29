@@ -3,10 +3,14 @@
 export const inbox = {
   title: 'Inbox',
   search: 'Search requests',
+  /** What the search field itself says it looks in. */
+  searchHint: 'Requests, names, teams',
   filter: 'Filter',
   kindsLabel: 'Kind',
   /** What the list is sorted into. Every request (a proposal, a question, a pending decision, a kind this client does not know) is "Needs a reply". */
   kinds: { all: 'All', request: 'Needs a reply', sign: 'Needs a signature' },
+  /** The same two kinds as the buttons over the list name them, short. */
+  chips: { request: 'Reply', sign: 'Sign' },
   others: 'Waiting for another member’s reply',
   filters: {
     places: 'Organizations and teams (any number)',

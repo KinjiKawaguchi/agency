@@ -8,8 +8,6 @@
 :root:has(.org-page) { scrollbar-gutter: stable; }
 
 /* The name of the open page, which opens the other pages where the main menu does not show them. */
-/* The chart has a frame of its own, and its name stands at the height of the other pages' names: going from one to the other moves nothing under the finger. */
-.org-head { margin: -20px 0 24px; }
 .org-page-name { margin: -8px; }
 .org-head > .org-page-name { margin-block: 0; }
 .org-page-word { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
@@ -34,13 +32,11 @@
 
 @media (max-width: 719px) {
   .org-page { margin-top: -24px; }
-  .org-head { margin: -24px 0 28px; }
   .org-page > .open-page > header { min-height: 44px; }
 }
 
-/* Under a notice they begin where its room ends, and do not reach up into it. */
-.org-page:not(:first-child),
-.org-head:not(:first-child) { margin-top: 0; }
+/* Under a notice the page begins where its room ends. */
+.org-page:not(:first-child) { margin-top: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .org-page-name > .icon { transition: none; }

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useId, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
@@ -38,11 +38,16 @@ interface UnitSettingsProps extends TabProps {
   gearSlot: HTMLElement | null
 }
 
-/** The settings of a unit: a gear beside its name that opens them under its head. For a viewer who can change none of them there is no gear, and nothing says there is more. */
+/** The settings of a unit: a gear beside its name that opens them under its bar. For a viewer who can change none of them there is no gear, and nothing says there is more. */
 export default function UnitSettings({ gearSlot, ...props }: UnitSettingsProps) {
   const { t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
   const id = useId()
+  const panel = useRef<HTMLDivElement>(null)
+  // The bar stays while the page scrolls, so they may be opened from far below their place.
+  useEffect(() => {
+    if (isOpen) panel.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [isOpen])
   const may = useMayChangeTalk(props)
   const label = props.chart.units.find((one) => one.id === props.unit)?.label
   // A viewer with no gear gives its place back (units.css).
@@ -51,7 +56,7 @@ export default function UnitSettings({ gearSlot, ...props }: UnitSettingsProps) 
   return (
     <>
       {gearSlot === null ? null : createPortal(gear, gearSlot)}
-      <div id={id} className="unit-settings" hidden={!isOpen}>
+      <div ref={panel} id={id} className="unit-settings" hidden={!isOpen}>
         {isOpen ? (
           <Suspense fallback={<Loading><Skeleton kind="short" /></Loading>}>
             <OwnerTalkCustody {...props} />

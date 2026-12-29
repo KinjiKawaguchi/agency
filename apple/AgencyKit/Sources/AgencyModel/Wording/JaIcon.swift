@@ -68,6 +68,7 @@ extension Ja {
             case .timeline: "タイムライン"
             case .whole: "全画面"
             case .unwhole: "元の大きさ"
+            case .point: "コメントモード"
             case .seal: "決める"
             case .comment: "コメントする"
             case .resend: "再送信"

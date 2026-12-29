@@ -116,6 +116,50 @@ describe('a place picked in the page', () => {
   })
 })
 
+describe('the comment mode', () => {
+  const mode = () => tools().getByRole('button', { name: 'Comment mode' })
+
+  it('is asked for from the head with nothing open, and the part that is pressed opens the comments on it', async () => {
+    const user = userEvent.setup()
+    const { sent } = await open()
+    await user.click(mode())
+    expect(sent().at(-1)).toEqual({ kind: 'pick' })
+    expect(mode()).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Press the part of the page your comment is about. Escape stops.')).toHaveAttribute('role', 'status')
+    say(`${FROM_RELAY_ABOUT.picked}cost`)
+    const field = await screen.findByRole('textbox', { name: 'Comment' })
+    expect(field).toHaveFocus()
+    expect(screen.getByRole('combobox', { name: 'About a place of the page' })).toHaveValue('cost')
+    expect(mode()).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('takes the menu to decide away, and its part goes to the comments', async () => {
+    const user = userEvent.setup()
+    await open()
+    await openWords(user)
+    await user.click(mode())
+    expect(document.querySelector('.inbox-decide-menu')).toBeNull()
+    expect(mode()).toHaveAttribute('aria-pressed', 'true')
+    say(`${FROM_RELAY_ABOUT.picked}cost`)
+    expect(await screen.findByRole('textbox', { name: 'Comment' })).toHaveFocus()
+  })
+
+  it('stops at its button and at Escape, which leaves the whole window as it is', async () => {
+    const user = userEvent.setup()
+    const { sent } = await open()
+    await user.click(tools().getByRole('button', { name: 'Show this request in full screen' }))
+    await user.click(mode())
+    await user.click(mode())
+    expect(sent().at(-1)).toEqual({ kind: 'pick-end' })
+    await user.click(mode())
+    await user.keyboard('{Escape}')
+    expect(mode()).toHaveAttribute('aria-pressed', 'false')
+    expect(document.documentElement.dataset.whole).toBe('page')
+    await user.keyboard('{Escape}')
+    expect(document.documentElement.dataset.whole).toBeUndefined()
+  })
+})
+
 describe('the pins of the comments', () => {
   const thread = [
     { from: 'alice', by: 'alice', text: '[place #cost: Cost per month]\nToo high.', at: '2026-12-10T09:00:00Z' },

@@ -37,7 +37,7 @@ export function SearchShape() {
   return (
     <div className="inbox-search" aria-hidden="true">
       <Icon name="search" />
-      <span className="inbox-search-shape">{text.search}</span>
+      <span className="inbox-search-shape">{text.searchHint}</span>
     </div>
   )
 }
@@ -49,31 +49,18 @@ export function KindsShape() {
       <span>{text.kinds.all}</span>
       <span>
         <Icon name="reply" />
-        {text.kinds.request}
+        {text.chips.request}
       </span>
       <span>
         <Icon name="sign" />
-        {text.kinds.sign}
+        {text.chips.sign}
       </span>
     </div>
   )
 }
 
-/** A group of the list: its heading and its rows, which stand one under another with no space between. */
-function GroupShape({ label, cards }: { label: string; cards: ReadonlyArray<{ title: string; by: string }> }) {
-  return (
-    <section>
-      <div className="inbox-group-shape">
-        <Bar width={label} />
-      </div>
-      <div className="inbox-rows">
-        {cards.map((card) => (
-          <CardShape key={card.title} title={card.title} by={card.by} />
-        ))}
-      </div>
-    </section>
-  )
-}
+/** The rows of the shape: how wide each title is. */
+const TITLE_WIDTHS = ['62%', '48%', '56%', '40%']
 
 /** The list as this browser left it: folded to its column of numbers, or as wide as it was. With no request open the list is the page, as it is on a phone, and it does not fold there. */
 function useListShape(isNoneOpen: boolean) {
@@ -84,8 +71,8 @@ function useListShape(isNoneOpen: boolean) {
 }
 
 /**
- * What stands where the inbox's list will be while the teams are read: the words the page knows stay, and each value the node has not given is a bar. The shape
- * is the real one (the heading with its buttons, the search, the kinds, a group's heading, the rows), so that nothing moves when the list takes its place, and no
+ * What stands where the inbox's list will be while the teams are read: the words the page knows stay, and each row the node has not given is a face and two bars.
+ * The controls (the buttons of the heading, the search, the kinds) keep the room of the real ones, so that nothing moves when the list takes its place, and no
  * count is drawn that was not given. It also stands while the page itself is fetched, so it is in the first script. It is silent where the open request's shape
  * beside it says that the requests are read.
  */
@@ -117,8 +104,13 @@ export function InboxSkeleton({ isSilent = false, isNoneOpen }: { isSilent?: boo
             <SearchShape />
             <KindsShape />
           </div>
-          <GroupShape label="30%" cards={[{ title: '88%', by: '58%' }, { title: '70%', by: '46%' }]} />
-          <GroupShape label="22%" cards={[{ title: '94%', by: '52%' }]} />
+          <section>
+            <div className="inbox-rows">
+              {TITLE_WIDTHS.map((width) => (
+                <CardShape key={width} title={width} by="30%" />
+              ))}
+            </div>
+          </section>
         </div>
       )}
     </div>

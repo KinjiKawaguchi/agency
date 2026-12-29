@@ -366,11 +366,30 @@ describe('a part of the chart page over the whole window', () => {
     const { unmount } = await open('/org/acme/dev')
     await user.click(await screen.findByRole('button', { name: 'Show this page in full screen' }))
     expect(whole()).toBe('page')
-    await user.click(await screen.findByRole('link', { name: '‹ Units' }))
+    await user.click(await screen.findByRole('link', { name: 'Units' }))
     await waitFor(() => expect(whole()).toBeUndefined())
     await user.click(screen.getByRole('button', { name: 'Show the org chart in full screen' }))
     expect(whole()).toBe('list')
     unmount()
+    expect(whole()).toBeUndefined()
+  })
+
+  it('can be left while the page is read, and where the page cannot be read', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode({ chart: 'sample' })
+    const client = createApiClient(async (request) => {
+      if (!new URL(request.url, 'http://mock.local').pathname.endsWith('/chart')) return node.handle(request)
+      return new Response(JSON.stringify({ error: 'The node is unavailable.' }), { status: 503, headers: { 'content-type': 'application/json' } })
+    })
+    renderApp({ path: '/org/acme/dev', node, client, enrolled: true })
+    const button = await screen.findByRole('button', { name: 'Show this page in full screen' })
+    expect(screen.queryByRole('heading', { level: 2, name: 'Development' })).toBeNull()
+    await user.click(button)
+    expect(whole()).toBe('page')
+    await waitFor(() => expect(document.querySelector('.units-detail [role="alert"]')).not.toBeNull())
+    // The same button through it all, so that the keyboard stays on it.
+    expect(screen.getByRole('button', { name: 'Leave full screen' })).toBe(button)
+    await user.click(button)
     expect(whole()).toBeUndefined()
   })
 
