@@ -3,7 +3,7 @@ import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { Gauge } from '@/shared/Gauge'
 import { AimProperty } from './AimProperty'
-import { DetailShell, Property } from './DetailShell'
+import { DetailShell, Property, type WaysOut } from './DetailShell'
 import { shortTitle, StateIcon, type Project, type Task } from '@/entities/task'
 import { HolderName } from './HolderName'
 import { PriorityRow } from './PriorityRow'
@@ -25,13 +25,11 @@ interface ProjectDetailProps {
   teamNameOf: ((teams: readonly string[]) => string) | undefined
   selected: string | undefined
   onOpenTask: (key: string) => void
-  /** What the way back is called: the tab, or the project the task was opened from. */
-  backTo: string
-  onClose: () => void
+  ways: WaysOut
 }
 
 /** The detail of a project: how far it is, the tasks of it by state, and its properties, what it aims at among them. */
-export function ProjectDetail({ org, chart, unit, project, tasks, teamName, teamNameOf, selected, backTo, onOpenTask, onClose }: ProjectDetailProps) {
+export function ProjectDetail({ org, chart, unit, project, tasks, teamName, teamNameOf, selected, onOpenTask, ways }: ProjectDetailProps) {
   const { t, fmt } = useI18n()
   const text = t.unitTasks.detail
   const { epic } = project
@@ -40,18 +38,9 @@ export function ProjectDetail({ org, chart, unit, project, tasks, teamName, team
   const own = tasksOfProject(tasks, project.key)
   return (
     <DetailShell
-      onClose={onClose}
-      backTo={backTo}
-      body={
-        <>
-          <p className="ut-ref">{epic.ref}</p>
-          <h2>{title}</h2>
-          <p className="muted">{text.textOnBoard}</p>
-          <ProjectsWithProgress org={org} projects={[project]} teams={[project.team]} teamName={teamNameOf} selected={undefined} onSelect={() => { }} detail fallback={<div className="ut-project-progress"><Gauge label={text.progress(fmt.integer(done), fmt.integer(total))} value={done} end={total} startLabel="0" endLabel={text.progressEnd(fmt.integer(total))} /></div>} />
-          <p className="ut-tally">{text.tally(fmt.integer(done), fmt.integer(total - done))}</p>
-          {own.length === 0 ? <p className="muted">{text.noTasks}</p> : <TaskList tasks={own} teamName={teamNameOf} selected={selected} onSelect={onOpenTask} />}
-        </>
-      }
+      ways={ways}
+      reference={epic.ref}
+      title={title}
       properties={
         <>
           <Property name={text.state}>
@@ -69,6 +58,11 @@ export function ProjectDetail({ org, chart, unit, project, tasks, teamName, team
           </Property>
         </>
       }
-    />
+    >
+      <p className="muted">{text.textOnBoard}</p>
+      <ProjectsWithProgress org={org} projects={[project]} teams={[project.team]} teamName={teamNameOf} selected={undefined} onSelect={() => { }} detail fallback={<div className="ut-project-progress"><Gauge label={text.progress(fmt.integer(done), fmt.integer(total))} value={done} end={total} startLabel="0" endLabel={text.progressEnd(fmt.integer(total))} /></div>} />
+      <p className="ut-tally">{text.tally(fmt.integer(done), fmt.integer(total - done))}</p>
+      {own.length === 0 ? <p className="muted">{text.noTasks}</p> : <TaskList tasks={own} teamName={teamNameOf} selected={selected} onSelect={onOpenTask} />}
+    </DetailShell>
   )
 }

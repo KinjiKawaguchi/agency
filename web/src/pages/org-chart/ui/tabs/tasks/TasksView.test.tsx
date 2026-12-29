@@ -115,8 +115,8 @@ describe('the tasks of a unit', () => {
     const [first] = rowsOf(section('Tasks that are in progress'))
     await user.click(first as HTMLElement)
     expect(screen.getByRole('heading', { level: 2, name: 'Ask for a passkey on the sign-in page' })).toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: 'Tasks or projects' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '‹ Tasks' }))
+    expect(screen.getByRole('group', { name: 'Tasks or projects' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close the task' }))
     const [again] = rowsOf(section('Tasks that are in progress'))
     expect(again).toHaveAttribute('aria-current', 'true')
     expect(rowsOf(section('Tasks that are next'))[0]).not.toHaveAttribute('aria-current')
@@ -222,7 +222,7 @@ describe('a board that several teams of the unit read', () => {
     expect(screen.queryByText('Team Unit dev and Unit mobile')).not.toBeInTheDocument()
     await user.click(working)
     expect(screen.getByText('Unit dev and Unit mobile')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /‹/ }))
+    await user.click(screen.getByRole('button', { name: 'Close the task' }))
     await user.click(screen.getByRole('button', { name: 'Projects 1' }))
     expect(projectRowsShown()).toHaveLength(1)
   })
@@ -631,7 +631,7 @@ describe('the board', () => {
     expect(within(columnOf('Tasks that are next')).queryAllByRole('button')).toHaveLength(0)
     await user.click(itemsOf(columnOf('Tasks that are in progress'))[0] as HTMLElement)
     expect(screen.getByRole('heading', { level: 2, name: 'Ask for a passkey on the sign-in page' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '‹ Tasks' }))
+    await user.click(screen.getByRole('button', { name: 'Close the task' }))
     expect(board()).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove Assignee bob' })).toBeInTheDocument()
   })
@@ -679,7 +679,7 @@ describe('the detail of a task', () => {
     expect(props.getByText('Deferred')).toBeInTheDocument()
     expect(props.queryByText('Points')).not.toBeInTheDocument()
     expect(props.getByText('No assignee')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '‹ Tasks' }))
+    await user.click(screen.getByRole('button', { name: 'Close the task' }))
     await user.click(rowsOf(section('Tasks that are next'))[0] as HTMLElement)
     props = within(screen.getByRole('complementary', { name: 'Properties' }))
     expect(props.getByText('Points')).toBeInTheDocument()
@@ -745,7 +745,7 @@ describe('the detail of a task', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Sign in with a passkey' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '‹ app#13' }))
     expect(screen.getByRole('heading', { level: 2, name: 'Ask for a passkey on the sign-in page' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '‹ Tasks' }))
+    await user.click(screen.getByRole('button', { name: 'Close the task' }))
     expect(screen.getByRole('group', { name: 'Tasks or projects' })).toBeInTheDocument()
   })
 
@@ -756,7 +756,7 @@ describe('the detail of a task', () => {
     expect(screen.getByText('本文は、ボード（GitHub の issue）にあります。')).toBeInTheDocument()
     expect(await screen.findByText('直近 6 時間の動きは、ありません。')).toBeInTheDocument()
     expect(within(screen.getByRole('complementary', { name: '性質' })).getByText('1 件が開いています')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '‹ タスク' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'タスクを閉じる' })).toBeInTheDocument()
   })
 })
 
@@ -771,9 +771,9 @@ describe('the detail of a project', () => {
 
   it('shows how far it is: a gauge that shows its whole, and the tally of what is done and what is left', async () => {
     await opened()
-    expect(screen.getByRole('meter', { name: '1 of 3 tasks done' })).toHaveAttribute('aria-valuemax', '3')
-    expect(screen.getByText('3 tasks (100%)')).toBeInTheDocument()
-    expect(screen.getByText('1 done, 2 left')).toBeInTheDocument()
+    expect(detail().getByRole('meter', { name: '1 of 3 tasks done' })).toHaveAttribute('aria-valuemax', '3')
+    expect(detail().getByText('3 tasks (100%)')).toBeInTheDocument()
+    expect(detail().getByText('1 done, 2 left')).toBeInTheDocument()
   })
 
   it('lists its tasks by state, the finished ones folded, and opens one of them, with the way back naming the project', async () => {

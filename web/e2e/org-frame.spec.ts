@@ -42,6 +42,45 @@ test('on a phone the bar stays at the top while the page scrolls under it, with 
   await expect(page.locator('.units-detail')).toBeHidden()
 })
 
+// Beside the page where the two have room, over its end where they have not, and over all of it on a phone.
+for (const [size, viewport, isBeside] of [
+  ['full', { width: 1720, height: 900 }, true],
+  ['wide', { width: 1280, height: 800 }, true],
+  ['narrow', { width: 1152, height: 800 }, false],
+  ['phone', { width: 390, height: 844 }, false],
+] as const) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`a task opens beside the list and Escape closes it, in ${theme} at ${size} width`, async ({ page, request }) => {
+      await resetNode(request, { tickets: true, chart: 'sample', activity: true })
+      await enrolBrowser(page, request)
+      await page.setViewportSize(viewport)
+      await page.goto(`/org/acme/app?tab=tasks&theme=${theme}`)
+      const row = page.getByRole('region', { name: 'Tasks', exact: true }).getByRole('button', { name: /Ask for a passkey on the sign-in page/ })
+      await row.click()
+      const side = page.locator('.units-side')
+      await expect(side.getByRole('heading', { level: 2, name: 'Ask for a passkey on the sign-in page' })).toBeVisible()
+      // The slide has come to its end.
+      await expect.poll(() => side.evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0)
+      const box = (await side.boundingBox())!
+      // The phone reserves a scrollbar gutter even when there is nothing to scroll.
+      const pageWidth = await page.evaluate(() => document.documentElement.getBoundingClientRect().width)
+      expect(box.x + box.width).toBeCloseTo(pageWidth, 0)
+      const detail = (await page.locator('.units-detail').boundingBox())!
+      expect(detail.x + detail.width <= box.x + 1).toBe(isBeside)
+      if (size === 'phone') {
+        expect(box.x).toBeCloseTo(0, 0)
+        await expect(row).toBeHidden()
+      } else expect(box.width).toBe(isBeside ? 360 : 380)
+      expect(await pageScrollsSideways(page)).toBe(false)
+      await screenshot(page, { path: `${DIRECTORY}/org-frame-task-${theme}-${size}.png`, animations: 'disabled' })
+      await page.keyboard.press('Escape')
+      await expect(side).toBeHidden()
+      await expect(row).toBeVisible()
+      await expect(row).toBeFocused()
+    })
+  }
+}
+
 for (const [size, viewport] of [['wide', { width: 1280, height: 800 }], ['full', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]] as const) {
   for (const theme of ['light', 'dark'] as const) {
     test(`the page of a team in ${theme} at ${size} width`, async ({ page, request }) => {
