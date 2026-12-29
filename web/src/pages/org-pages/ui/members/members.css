@@ -1,13 +1,21 @@
 /* The people and the agents of an org, one row each. */
-.mb-org-name, .mb-held-head > h3 { display: flex; align-items: center; gap: var(--space-8); margin: var(--space-16) 0 var(--space-8); font-size: var(--text-title); }
-.mb-org-name > .icon, .mb-held-head > h3 > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
-.mb-list, .mb-details, .mb-held > ul { margin: 0; padding: 0; list-style: none; }
-:is(div, button).mb-row { display: flex; align-items: center; gap: var(--space-12); box-sizing: border-box; width: 100%; min-width: 0; min-height: 52px; padding: var(--space-8); border: 0; border-radius: var(--radius-panel); background: none; color: var(--ink); font: inherit; font-size: var(--text-body); text-align: left; }
+.mb-org-name { display: flex; align-items: center; gap: var(--space-8); margin: var(--space-16) var(--space-12) var(--space-8); font-size: var(--text-title); }
+.mb-org-name > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
+.mb-kinds { padding-inline: var(--space-12); }
+.mb-list, .mb-details, .mb-held { margin: 0; padding: 0; list-style: none; }
+:is(div, button).mb-row { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-width: 0; min-height: 52px; padding: var(--space-8) var(--space-12); border: 0; border-radius: var(--radius-row); background: none; color: var(--ink); font: inherit; font-size: var(--text-body); text-align: left; }
+/* The search stays over the list: a row that the keyboard reaches stops under it. */
+.mb-list :is(button, input) { scroll-margin-top: 64px; }
 button.mb-row { cursor: pointer; transition: background-color var(--time-touch); }
+/* What folds round a row cuts what lies outside it. */
+button.mb-row:focus-visible { outline-offset: -2px; }
 button.mb-row:hover { background: color-mix(in oklab, var(--hover) 60%, transparent); }
-.mb-agent { display: flex; align-items: center; gap: var(--space-12); }
+/* The whole row opens the card: it is shaded as the other rows are, with nothing round it. */
+.mb-agent:is(:hover, [aria-expanded='true']) { box-shadow: none; }
 .mb-who { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.mb-place { color: var(--ink-2); font-size: var(--text-support); }
+.mb-who > b { font-weight: var(--weight-strong); }
+.mb-place { display: flex; gap: 10px; min-width: 0; color: var(--ink-2); font-size: var(--text-note); }
+.mb-place > :not(.participant-way) { flex: none; }
 .mb-turn { display: inline-flex; flex: none; color: var(--ink-3); transition: rotate var(--time-change) var(--ease-move); }
 .mb-turn > .icon { width: 16px; height: 16px; }
 [aria-expanded='true'] > .mb-turn { rotate: 180deg; }
@@ -20,30 +28,48 @@ button.mb-row:hover { background: color-mix(in oklab, var(--hover) 60%, transpar
 .mb-standing[data-standing='joined'] { color: var(--ok); }
 .mb-standing[data-standing='noAddress'] { color: var(--hold); }
 .mb-standing[data-standing='outside'] { color: var(--flow); }
+.mb-to-do { border-color: transparent; background: color-mix(in srgb, var(--hold) 14%, transparent); color: var(--hold); }
 .find-filters button[aria-pressed='true'] .mb-standing { color: inherit; }
 
-/* What opens under a row hangs from its face. */
-.mb-details, .mb-invite { margin: 0 0 var(--space-8) 26px; padding: var(--space-4) var(--space-8) var(--space-4) 30px; border-left: 1px solid var(--border); font-size: var(--text-support); }
-.mb-details > li { display: flex; align-items: center; gap: var(--space-8); min-height: 32px; color: var(--ink-2); overflow-wrap: anywhere; }
-.mb-details .icon { flex: none; width: 18px; height: 18px; }
-.mb-invite { display: grid; justify-items: start; gap: var(--space-12); }
+/* What an agent is doing, in its filter: as large as at a face, and blue at work as there. */
+.mb-state { display: inline-flex; margin: 0 -2px; }
+.mb-state > .state-mark { width: 20px; height: 20px; }
+.mb-state > .is-working { color: var(--flow); }
+
+/* What opens under a row hangs from its face: a line leads down from it, and a round corner to each one below. */
+.mb-details { margin: 0 0 var(--space-8) 29px; padding: 0 var(--space-12) 0 33px; font-size: var(--text-support); }
+.mb-details > li { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: 36px; overflow-wrap: anywhere; }
+.mb-details > li::before { position: absolute; top: -8px; left: -33px; width: 20px; height: 26px; border: solid var(--border); border-width: 0 0 1px 1px; border-bottom-left-radius: 8px; content: ''; }
+.mb-details > li:not(:last-child)::after { position: absolute; top: 10px; bottom: 0; left: -33px; border-left: 1px solid var(--border); content: ''; }
+.mb-details .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
+.mb-device { min-width: 0; }
+.mb-added { margin-left: auto; color: var(--ink-2); font-size: var(--text-note); }
+.mb-invite { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 6px; margin: 0 0 var(--space-8) 29px; padding: var(--space-4) var(--space-12) var(--space-4) 33px; color: var(--ink-2); font-size: var(--text-support); }
 .mb-invite p { margin: 0; }
+.mb-invite > .command { max-width: 100%; }
+.mb-invite.mb-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
 /* It takes the keyboard only while the link is made, and is no control. */
-form.mb-invite:focus-visible { outline: none; }
-.mb-required::after { content: '*'; color: var(--destructive-text); }
-.mb-send { display: flex; align-items: center; gap: var(--space-8); color: var(--ink-2); }
-.mb-link { font-family: var(--mono); overflow-wrap: anywhere; user-select: all; }
+.mb-form:focus-visible { outline: none; }
+.mb-form > input { flex: 1 1 200px; min-width: 0; max-width: 340px; }
+.mb-wrong { display: flex; align-items: center; gap: 6px; color: var(--destructive-text); }
+.mb-wrong > .icon { flex: none; width: 16px; height: 16px; }
+.mb-form > .mb-wrong { flex-basis: 100%; }
+.mb-unread { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin: 0; padding: var(--space-8) var(--space-12); font-size: var(--text-body); }
 .mb-asks { display: block; }
+b.mb-asks { font-weight: var(--weight-strong); }
 
-.mb-held { position: relative; margin-top: var(--space-24); }
-.mb-held-head { display: flex; align-items: center; gap: var(--space-8); margin: var(--space-16) 0 var(--space-8); }
-.mb-held-head > h3 { margin: 0; }
-.mb-held > ul > li { padding: var(--space-4) 0; font-size: var(--text-body); overflow-wrap: anywhere; }
+/* Whoever was just let in comes down into the list, on green for a moment. */
+.mb-new { border-radius: var(--radius-row); animation: mb-new 1.8s var(--ease-move); }
+@keyframes mb-new { from { opacity: 0; transform: translateY(-16px); background: var(--ok-soft); } 25% { opacity: 1; transform: none; background: var(--ok-soft); } }
+@keyframes mb-lit { from, 25% { background: var(--ok-soft); } }
 
-@media (max-width: 719px) {
-  .mb-details, .mb-invite { margin-left: var(--space-24); padding-left: var(--space-16); }
-}
+/* What waits for the root key, one line each. */
+.mb-held { padding: var(--space-8) var(--space-12); }
+.mb-held > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-8); min-height: 36px; color: var(--ink-2); font-size: var(--text-support); }
+.mb-change { min-width: 0; overflow-wrap: anywhere; }
+.mb-waits { margin-left: auto; }
 
 @media (prefers-reduced-motion: reduce) {
   button.mb-row, .mb-turn { transition: none; }
+  .mb-new { animation-name: mb-lit; }
 }

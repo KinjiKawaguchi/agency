@@ -6,14 +6,14 @@ import { Icon } from '@/icons/Icon'
 import { Face } from '@/people/Face'
 import { Badge } from '@/shared/ui/badge'
 import { Fold } from '@/shared/ui/fold'
-import { Info } from '@/shared/ui/info'
 import { PlainButton } from '@/shared/ui/plain-button'
+import { MemberDetails } from './MemberDetails'
 import { StandingBadge, standingOf } from './standing'
-import type { Place } from './usePlaces'
+import { PlaceLine, type Place } from './usePlaces'
 import '@/i18n/areas/members'
 
-/** One member of the org. Pressed, it opens in its place what they sign with, and what this node says of their sign-in. */
-export function MemberRow({ org, member, place }: { org: string; member: OrgMember; place: Place }) {
+/** One member of the org. Pressed, it opens in its place what they sign with. */
+export function MemberRow({ org, member, place, isViewer }: { org: string; member: OrgMember; place: Place; /** Whether the chart says that this is who looks at it. */ isViewer: boolean }) {
   const text = useI18n().t.members
   const [isOpen, setOpen] = useState(false)
   const more = useId()
@@ -25,9 +25,10 @@ export function MemberRow({ org, member, place }: { org: string; member: OrgMemb
           <Face label={member.label} kind="human" />
           <span className="mb-who">
             <b>{member.label}</b>
-            {place.shown === undefined ? null : <span className="mb-place">{place.shown}</span>}
+            <PlaceLine place={place} />
           </span>
         </WhoCard>
+        {isViewer ? <Badge variant="secondary">{text.you}</Badge> : null}
         {member.role === 'answerer' ? <Badge variant="outline">{text.answersOnly}</Badge> : null}
         {standing === 'joined' ? null : <StandingBadge standing={standing} />}
         <span className="mb-turn">
@@ -36,34 +37,9 @@ export function MemberRow({ org, member, place }: { org: string; member: OrgMemb
       </PlainButton>
       <div id={more}>
         <Fold isOpen={isOpen}>
-          <MemberDetails member={member} />
+          <MemberDetails member={member} isViewer={isViewer} />
         </Fold>
       </div>
     </>
-  )
-}
-
-function MemberDetails({ member }: { member: OrgMember }) {
-  const { t, fmt } = useI18n()
-  const text = t.members
-  return (
-    <ul className="mb-details">
-      {member.isHosted ? <li>{text.hosted}</li> : null}
-      {member.hasSignIn === undefined ? null : member.hasSignIn ? (
-        <li>{text.signIn.set}</li>
-      ) : (
-        <li>
-          {text.signIn.unset}
-          <Info label={text.signIn.about}>{text.signIn.why}</Info>
-        </li>
-      )}
-      {member.devices.length === 0 ? <li>{text.noDevices}</li> : null}
-      {member.devices.map((device) => (
-        <li key={device.id}>
-          <Icon name="devices" />
-          <span>{text.device(device.label, text.keyKinds[device.keyKind], fmt.relative(device.addedAt, t.time.justNow))}</span>
-        </li>
-      ))}
-    </ul>
   )
 }

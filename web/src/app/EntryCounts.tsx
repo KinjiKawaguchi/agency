@@ -1,12 +1,28 @@
-import { createContext, use, type ReactNode } from 'react'
+import { createContext, Suspense, use, useState, type ReactNode } from 'react'
 import type { Messages } from '../i18n/en'
-import { useEntryCounts, type EntryCounts } from './useEntryCounts'
+import type { NavCount } from '../shared/lib/navCount'
+import { useEntryCounts, type ReadCounts } from './useEntryCounts'
+import { JoinCount } from '../pages/org-pages'
+
+export interface EntryCounts extends ReadCounts {
+  /** The people who wait to join an org of the viewer's: the count of the organization. */
+  joins: NavCount
+}
 
 const Counts = createContext<EntryCounts | undefined>(undefined)
 
 /** The counts of the entries, read once for the main menu and for the pages that say one of them again. */
 export function EntryCountsProvider({ children }: { children: ReactNode }) {
-  return <Counts value={useEntryCounts()}>{children}</Counts>
+  const counts = useEntryCounts()
+  const [joins, setJoins] = useState<NavCount>({ status: 'loading' })
+  return (
+    <Counts value={{ ...counts, joins }}>
+      {children}
+      <Suspense fallback={null}>
+        <JoinCount onCount={setJoins} />
+      </Suspense>
+    </Counts>
+  )
 }
 
 /** The counts as they were read for the whole frame. */

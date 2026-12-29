@@ -1,16 +1,25 @@
 /* The people who wait to be let in: a card each, with the code to compare. */
-.approvals-org { display: flex; align-items: center; gap: var(--space-8); margin: var(--space-16) 0 var(--space-8); font-size: var(--text-title); }
+.approvals-org { display: flex; align-items: center; gap: var(--space-8); margin: var(--space-16) var(--space-12) var(--space-8); font-size: var(--text-title); }
 .approvals-org > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
 .claims { display: grid; gap: var(--space-12); margin: 0; padding: 0; list-style: none; }
 .claim { display: grid; gap: var(--space-16); padding: var(--space-16); border-radius: var(--radius-panel); background: var(--raised); }
 .claim p { margin: 0; }
-.claim-name { display: flex; align-items: center; gap: var(--space-12); min-width: 0; font-size: var(--text-title); }
-.claim-name > b { min-width: 0; overflow-wrap: anywhere; }
+.claim-name { display: flex; align-items: center; gap: 14px; min-width: 0; font-size: var(--text-body); }
+.claim-who { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.claim-who > b { font-weight: var(--weight-strong); }
+.claim-place { min-width: 0; color: var(--ink-2); font-size: var(--text-note); }
 .claim-face { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 36px; height: 36px; border: 1.5px dashed var(--border-strong); border-radius: 50%; color: var(--ink-3); }
-.claim-code { display: grid; gap: var(--space-4); }
-.claim-code > p, .claim-waits { display: flex; align-items: center; gap: var(--space-8); color: var(--ink-2); font-size: var(--text-support); }
-.claim-code > p > span, .claim-waits > span { min-width: 0; overflow-wrap: anywhere; }
-.claim-code > strong { font-family: var(--mono); font-size: var(--text-heading); font-weight: var(--weight-strong); line-height: var(--leading-heading); letter-spacing: 0.04em; overflow-wrap: anywhere; }
-.claim-code .icon, .claim-waits > .icon { flex: none; width: 18px; height: 18px; }
-.claim-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
-.claim-failure { color: var(--seal); font-size: var(--text-support); }
+.claim-code > p { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-2); font-size: var(--text-support); }
+.claim-code > .claim-device { gap: 6px; margin-top: var(--space-4); }
+.claim-device > span { min-width: 0; overflow-wrap: anywhere; }
+.claim-code > strong { display: block; font-family: var(--mono); font-size: var(--text-heading); font-weight: var(--weight-strong); line-height: var(--leading-heading); letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.claim-device > .icon, .claim-waits > .icon { flex: none; width: 18px; height: 18px; }
+/* As high without its buttons as with them: a card that was answered moves none of the others. */
+.claim-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-height: var(--height-normal); }
+.claim-waits { display: inline-flex; align-items: center; gap: var(--space-8); min-height: var(--height-normal); margin-right: var(--space-8); font-size: var(--text-support); }
+.claim-failure { display: inline-flex; align-items: center; gap: 6px; padding-left: var(--space-4); color: var(--destructive-text); font-size: var(--text-support); }
+.claim-failure > .icon { flex: none; width: 16px; height: 16px; }
+
+@media (max-width: 719px) {
+  .claims { margin-inline: var(--space-8); }
+}

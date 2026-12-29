@@ -49,6 +49,7 @@ const definitionOf = (aims: Aims) => ({
   org: 'acme',
   label: 'Acme',
   version: 7,
+  people: [],
   kpis: KPIS,
   teams: Object.entries(aims).map(([id, held]) => ({
     id,
@@ -199,7 +200,7 @@ describe('the aim of a project before and without an answer', () => {
   })
 
   it('says the aim could not be read when the node answers a definition that is not one, as it does for a node that could not answer (agency#2308)', async () => {
-    for (const raw of [{}, { teams: 'none' }, { teams: [{ id: 'app', plan: { allocation: {}, aims: 3 } }] }, { teams: [], kpis: 'none' }, null, 'text']) {
+    for (const raw of [{}, { people: [], teams: 'none' }, { people: [], teams: [{ id: 'app', plan: { allocation: {}, aims: 3 } }] }, { people: [], teams: [], kpis: 'none' }, null, 'text']) {
       const aim = await aimOf({ raw })
       expect(await aim.findByRole('alert')).toHaveTextContent(FAILED)
       expect(aim.queryByText(NONE)).not.toBeInTheDocument()
