@@ -24,7 +24,8 @@ export function useTalkAccess(options: { pollMs?: number } = {}): TalkAccess {
   const isGuest = viewer !== undefined && guestOf(viewer) !== undefined
   // A member the node hosts is never asked anything of it here, what it says of itself included: nothing below is enabled for them.
   const about = useRead({ ...aboutQuery(api), enabled: viewer !== undefined && !isGuest })
-  const hasConversations = completeOf(about)?.capabilities.includes('agentMessages') === true
+  // A disabled query can still return a cached answer read by another part of the page.
+  const hasConversations = viewer !== undefined && !isGuest && completeOf(about)?.capabilities.includes('agentMessages') === true
   const list = useRead({ ...conversationsQuery(api), enabled: hasConversations, ...(options.pollMs === undefined ? {} : { refetchInterval: options.pollMs }) })
   if (me.status === 'unreadable') return { status: 'unknown', error: errorOf(me.failures) }
   if (isGuest) return { status: 'none' }

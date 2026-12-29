@@ -104,3 +104,57 @@
   top: -2px;
   right: -2px;
 }
+
+.inbox-request-row {
+  position: relative;
+}
+
+.inbox-request-row > .put-off-row {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: var(--ink-2);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--time-touch);
+}
+
+.inbox-request-row > .put-off-row .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.inbox-request-row > .put-off-row:is(:focus-visible, [aria-expanded='true']) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.inbox-request-row:has(.put-off-row:is(:focus-visible, [aria-expanded='true'])) .inbox-when {
+  visibility: hidden;
+}
+
+@media (hover: hover) {
+  .inbox-request-row:hover > .put-off-row {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .inbox-request-row:has(.put-off-row):hover .inbox-when {
+    visibility: hidden;
+  }
+}
+
+.inbox-replied {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+
+.inbox-replied::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--flow);
+}

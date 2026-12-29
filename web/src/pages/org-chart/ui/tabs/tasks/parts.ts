@@ -5,7 +5,8 @@ export const tools = onDemand(() => import('./TasksTools'))
 export const taskDetail = onDemand(() => import('./TaskDetail'))
 export const projectDetail = onDemand(() => import('./ProjectDetail'))
 export const taskBoard = onDemand(() => import('./TaskBoard'))
+export const taskPeriods = onDemand(() => import('./TaskPeriods'))
 export const projectsProgress = onDemand(() => import('./progress/ProjectsProgress'))
 
 /** Every part at once, for a test that draws the tab as it stands once its files are here. */
-export const loadTaskParts = () => Promise.all([tools, taskDetail, projectDetail, taskBoard, projectsProgress].map((part) => part.load()))
+export const loadTaskParts = () => Promise.all([tools, taskDetail, projectDetail, taskBoard, taskPeriods, projectsProgress].map((part) => part.load()))

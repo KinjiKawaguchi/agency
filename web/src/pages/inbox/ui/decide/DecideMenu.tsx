@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, type ReactNode } from 'react'
-import { useI18n } from '@/i18n'
 import { IconButton } from '@/icons/IconButton'
 import { DraftMark } from './DraftMark'
 import './decideMenu.css'
 
 interface DecideMenuProps {
   id: string
-  /** Whether the request asks a question: the button is Reply, not Decide. */
-  isQuestion: boolean
+  /** What is done from here, which is the button's name and the menu's: to decide, to reply, to approve. */
+  label: string
   isOpen: boolean
   /** Whether something picked or written in the box waits to be sent: the button says it while the menu is closed. */
   hasDraft: boolean
@@ -16,7 +15,7 @@ interface DecideMenuProps {
   isEscapeTaken: boolean
   /** The pointer or the focus came to the button: what the menu holds can be loaded before it is pressed. */
   onApproach: () => void
-  /** What the menu holds: the box to decide. */
+  /** What the menu holds: the box to decide, or what is approved. */
   children: ReactNode
 }
 
@@ -27,10 +26,7 @@ const takeFocus = (menu: HTMLElement | null): void => menu?.focus({ preventScrol
  * Decide in the head of the open request: a button with the check, and the menu it opens under it. The menu is the app's own; it holds the box to decide as it is
  * everywhere, so what is signed and how is the box's. A press outside the menu or Escape closes it (but an Escape that ends a pick in the page).
  */
-export function DecideMenu({ id, isQuestion, isOpen, hasDraft, onOpenChange, isEscapeTaken, onApproach, children }: DecideMenuProps) {
-  const { t } = useI18n()
-  const words = t.desk.inbox.box
-  const label = isQuestion ? words.reply : words.decide
+export function DecideMenu({ id, label, isOpen, hasDraft, onOpenChange, isEscapeTaken, onApproach, children }: DecideMenuProps) {
   const wrap = useRef<HTMLDivElement>(null)
   const waitsId = hasDraft && !isOpen ? `${id}-draft` : undefined
   const giveFocusBack = useCallback(() => wrap.current?.querySelector('button')?.focus(), [])

@@ -1,8 +1,8 @@
 # A browser approves changes to teams and agents: the design
 
-**Not built yet.** This is the rule for which changes of an org's teams and agents the owner may approve with a browser's key (agency#4220). [protocol.md](protocol.md), "An approval from the owner's device", describes what a node does today, and the table below moves there in the pull request that builds it.
+This is why a browser's key may approve the changes of an org's teams, agents and seats that it may (agency#4220), and what it may not. [protocol.md](protocol.md), "An approval from the owner's device", specifies what a node does. The screens are not built yet.
 
-The owner edits the org in an app as a draft, and approves it with a device; the root key stays on the root's node. Today a browser approves only aims, targets, a weekly budget made lower, taking browsers out of who may write, and ending a delegation. Every change to a team or an agent needs a device whose key the hardware keeps.
+The owner edits the org in an app as a draft, and approves it with a device; the root key stays on the root's node. Before this rule a browser approved only aims, targets, a weekly budget made lower, taking browsers out of who may write, and ending a delegation, and every change to a team or an agent needed a device whose key the hardware keeps.
 
 ## What the rule rests on
 
@@ -20,16 +20,18 @@ Nothing new is signed. The device signs the same `Signed<RootApproval>`, over th
 
 In an org written in units, `browser` or better is enough when every difference between the newest version and the draft is in the first table, and none of the exceptions below holds. Units, teams, agents and seats are compared by id.
 
-| The draft changes | Today | Proposed |
+| The draft changes | Before | With this rule |
 | --- | --- | --- |
 | A unit or a team the org has: removed, relabeled, moved under another unit; its head | `hardware` | `browser` |
 | The node a team runs on, when that node already runs a team of the org in the newest version | `hardware` | `browser` |
 | The participants of a team the org has, where a participant stands for an agent | `hardware` | `browser` |
 | An agent the org has: removed, relabeled, moved to another unit; its `job` | `hardware` | `browser` |
-| A unit or a team added under a new id, with no field but `id`, `label`, `parent`, `head`, `team.node`, `team.owner` and `team.participants` | `hardware` | `browser` |
+| A unit or a team added under a new id, with no field but `id`, `label`, `parent`, `head`, `team.node`, `team.owner` and `team.participants`, and what a browser sets on any unit already: `targets`, and `team.talk` for the hardware only | `hardware` | `browser` |
 | An agent added under a new id, with no field but `id`, `label`, `unit` and `job` | `hardware` | `browser` |
 | The label of a seat the org has | `hardware` | `browser` |
 | A seat added under a new id, with no field but `id`, `label` and `unit` | `hardware` | `browser` |
+
+The targets and the `talk` of an added unit are there for the sake of a run: a browser could add the unit in one version and set them in the next, so one approval of both is no wider.
 
 **A new id** is one that no version of the org, the newest among them, had for a unit, a team, an agent, a person, a seat (one that was taken too) or an external party. The kind does not matter: a seat added under the id of an agent that left would be what the agent's old records and participant names point to. A version that the root's node did not keep, or cannot read, counts as one that had it. A unit the org has that is given a team has a team added: it needs the hardware when an earlier version ran a team there, and its owner and participants are those of a team the org has.
 
@@ -49,9 +51,9 @@ These stay `hardware`:
 | The order of a list: two entries that both versions have, the other way round | No screen says it, so no one would know what they approve |
 | `nodes`, `retiredAgents`, external parties, KPIs, the org's label and head, and any field the first table does not name, on an added entry too | The rule stays an allow-list, so a field a later release adds needs the hardware |
 
-A change of the root's account or keys is still approved by no device. The changes a browser approves today, and the rule for removing or renaming a device, stay as they are. An org written with departments and teams is judged as it is today.
+A change of the root's account or keys is still approved by no device. The changes a browser approved before, and the rule for removing or renaming a device, stay as they are. An org written with departments and teams has none of these rows.
 
-**An agent's `job`** is in the first table on one condition: the pull request that builds the rule writes into [protocol.md](protocol.md) that a runtime shows a `job` as data about an agent, and never puts it into what an agent is started with or told to do. Without that sentence a `job` needs the hardware.
+**An agent's `job`** is in the first table on one condition, which [protocol.md](protocol.md) states ("An agent's settings and a team's practices"): a runtime shows a `job` as data about an agent, and never puts it into what an agent is started with or told to do. Without that rule a `job` would need the hardware.
 
 ## Changes that would do by a move what the table refuses
 
@@ -73,9 +75,9 @@ The root's node works the custody out itself, from the newest version it keeps, 
 
 Which seats have an open link (a claim link or a join invite that names the seat) or a waiting claim is handed over in the same way, read under the lock of the org's versions and the node's write lock as the version is made, so that no link is made between the check and the signature.
 
-**Confirming who takes a seat.** A browser may add a seat, so the confirmation is what keeps a browser's key from bringing a person in. Today a client's confirmation is held for the owner only where the root key asks for presence or a passphrase (`must_hold`), and is signed at once where it does not. A draft is approved only on a node of the second kind (`signable_org` refuses the first). So the pull request that builds the rule also changes this: **while approvals are on for the org, a confirmation that comes from a client is held too**, as the change `claimSeat`, which a device approves only with a key the hardware keeps, or the owner signs with `agency root-sign`. The terminal's `agency claim-confirm` signs at once, as today. The words of a held confirmation, and of the root key's prompt, name the unit that the person comes into. They are made from the version it will be signed over, not from the one at which it was held, so a unit renamed meanwhile is named as it is now.
+**Confirming who takes a seat.** A browser may add a seat, so the confirmation is what keeps a browser's key from bringing a person in. A root key that asks for presence or a passphrase holds a client's confirmation for the owner (`must_hold`), but a draft is approved only where the key asks for neither (`signable_org`), and there it would be signed at once. So **while approvals are on for the org, a confirmation that comes from a client is held too**, as the change `claimSeat`, which a device approves only with a key the hardware keeps, or the owner signs with `agency root-sign`. The terminal's `agency claim-confirm` signs at once. The words of a held confirmation, and of the root key's prompt, name the unit that the person comes into. They are made from the version it will be signed over, not from the one at which it was held, so a unit renamed meanwhile is named as it is now.
 
-A **held change** is asked the same rule over the version it would sign, and the higher of that and its own table counts, so no held change needs less than it does today: `addMember`, `claimSeat` and `addDevice` stay `hardware` by their table.
+A **held change** is asked the same rule over the version it would sign, and the higher of that and its own table counts, so no held change needs less than its own table says: `addMember`, `claimSeat` and `addDevice` stay `hardware` by their table.
 
 ## What this does not stop
 
@@ -93,7 +95,7 @@ Every version is in the org's history with the node's words, the approval is lim
 
 ## Compatibility
 
-Nothing on the wire changes, so there is no capability. A client that confirms a claim is answered `202` with a handle in one more case, which it reads today from a node whose root key asks for presence. Only the root's node reads the rule. A client already reads the custody a draft needs from the node's answer (`DraftApprovalTerms`): with an earlier node, a browser is told `hardware` and offers no approval; an earlier client on a later node is told `browser`.
+Nothing on the wire changes, so there is no capability. A client that confirms a claim is answered `202` with a handle in one more case, as it is by a node whose root key asks for presence. Only the root's node reads the rule. A client already reads the custody a draft needs from the node's answer (`DraftApprovalTerms`): with an earlier node, a browser is told `hardware` and offers no approval; an earlier client on a later node is told `browser`.
 
 ## Property and proof
 
@@ -105,7 +107,7 @@ Nothing on the wire changes, so there is no capability. A client that confirms a
 - **A test for each row** of both tables and for each of the seven exceptions. Each deciding line is broken by hand, and a test must fail.
 - **One test of the whole way**, on a node with approvals on: a seat approved in a browser, its link, its claim, a client's confirmation that is held and that a browser's key cannot approve, and the approval by a key the hardware keeps. Beside it: with approvals off the same confirmation is signed at once, and the words of a held one have the unit's new name when the unit was renamed while it waited.
 - **A rename refused for each of the two kinds of link**, a claim link and a join invite that names the seat.
-- `spec/claims/ClaimLifecycle.tla` has the confirmation that is held. The pull request that builds the rule adds that approvals are on as a reason to hold it, and a break that signs it at once.
+- `spec/claims/ClaimLifecycle.tla` has the confirmation that is held. That approvals are on is a reason to hold it, and a break signs it at once.
 - The model of the owner's changes in `spec/` does not read which fields a draft changes, so it does not change.
 
 ## What this rule leaves out
@@ -113,9 +115,6 @@ Nothing on the wire changes, so there is no capability. A client that confirms a
 - Moving a person to another unit, which agency#5889 has on the chart, needs the hardware.
 - A delegation needs the hardware. Whether that changes is for agency#5611.
 
-## Work
+## The screens
 
-1. This document, read before any code.
-2. The routes that take a draft and sign it on an approval (agency#5289), which do not depend on it.
-3. The rule in `approval_custody_needed` and the held confirmation of a claim, with their proofs, the table of `protocol.md` and its sentence on what a runtime does with a `job`, and the glossary's entry of "Approve a draft".
-4. The screens: the settings of a team (agency#5890) and the change on the chart (agency#5889). A screen says before the approval when a draft needs a device whose key the hardware keeps, by the custody the node answered.
+The settings of a team (agency#5890) and the change on the chart (agency#5889) build on this rule. A screen says before the approval when a draft needs a device whose key the hardware keeps, by the custody the node answered.

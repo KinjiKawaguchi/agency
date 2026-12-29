@@ -35,7 +35,7 @@ export interface CoreCalls {
   me: () => Promise<Me>
   /** What the node says about itself: the capabilities a client checks before it relies on something newer than the first release. */
   about: () => Promise<About>
-  teamSnapshot: (org: string, team: string) => Promise<TeamSnapshot>
+  teamSnapshot: (org: string, team: string, isApart?: boolean) => Promise<TeamSnapshot>
   orgDefinition: (org: string) => Promise<OrgDefinition>
   /** The account's recent decisions, newest first. */
   decisions: (limit: number) => Promise<DecisionLog>
@@ -252,7 +252,7 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
     },
     me: async () => checked(readMe)(await get<unknown>(at('GET /api/me'))),
     about: async () => checked(readAbout)(await get<unknown>(at('GET /api/about'))),
-    teamSnapshot: async (org, team) => checked(readTeamSnapshot)(await get<unknown>(at('GET /api/orgs/{org}/teams/{team}/view', { org, team }))),
+    teamSnapshot: async (org, team, isApart = false) => checked(readTeamSnapshot)(await get<unknown>(at('GET /api/orgs/{org}/teams/{team}/view', { org, team }, isApart ? { holds: 'apart', talk: 'apart' } : {}))),
     // Read by the evaluation and by a project's aim, not by every page: the reader is fetched with them.
     orgDefinition: async (org) => checked((await import('./orgDefinitionAnswers')).readOrgDefinition)(await get<unknown>(at('GET /api/orgs/{org}', { org }))),
     decisions: async (limit) => checked(readDecisionLog)(await get<unknown>(at('GET /api/decisions', {}, { limit }))),
