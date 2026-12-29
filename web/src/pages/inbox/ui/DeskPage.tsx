@@ -18,14 +18,13 @@ import { choiceAfterPress, draftFromKept, givenBack, draftOf, withDraft, without
 import { canDecide, isWaiting, openItems, stepKey, stepSelection, type DeskItem } from '@/entities/request'
 import { actionsOf } from './decide/actions'
 import { ConfirmPlace } from './decide/ConfirmPlace'
-import { decidedDetail, openRequest } from './request/parts'
+import { decidedDetail, openRequest, signDetail } from './request/parts'
 import type { SendPlaces } from './request/useSendPlaces'
 import { explanationKey } from './request/explanation/explanationKey'
 import { useExplanationWatch } from './request/explanation/useExplanationWatch'
 import { useRichRequests } from './request/explanation/useRichRequests'
 import { useRequestAhead } from './request/useRequestAhead'
 import { sentTextOf } from '../model/placedComment'
-import { SignDetail } from './request/SignDetail'
 import { NO_CONDITIONS, type Conditions } from '../model/conditions'
 import { useOrgChoice } from '@/shared/orgChoice'
 import { signEntryOf, type SignEntry } from '../model/entries'
@@ -243,8 +242,8 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     },
   })
 
-  // The open request can have the whole window, which it keeps as the next one opens in its place.
-  const whole = useWhole(current !== undefined)
+  // What is open can have the whole window, which it keeps as the next one opens in its place.
+  const whole = useWhole(current !== undefined || selectedSign !== undefined || decidedId !== undefined)
   const list = useSidebar(SIDEBARS.inbox)
   // The list is hidden only beside an open request: alone it is the page, and on a phone it is a screen of its own.
   const isListHidden = list.isHidden && !isPhone && !isListAlone
@@ -280,10 +279,12 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
           {pile}
         </Sidebar>
         {selectedSign !== undefined ? (
-          <SignDetail key={selectedSign.key} me={me} entry={selectedSign} />
+          <OnDemandPart key="sign" source={signDetail} shape={<InboxItemSkeleton />}>
+            {(SignDetail) => <SignDetail key={selectedSign.key} me={me} entry={selectedSign} whole={whole} onBack={isPhone ? () => onSelect(undefined) : undefined} />}
+          </OnDemandPart>
         ) : decidedId !== undefined ? (
           <OnDemandPart key="decided" source={decidedDetail} shape={<InboxItemSkeleton />}>
-            {(DecidedDetail) => <DecidedDetail key={decidedId} me={me} id={decidedId} views={teams.map((team) => team.view)} onBack={isPhone ? () => onSelect(undefined) : undefined} />}
+            {(DecidedDetail) => <DecidedDetail key={decidedId} me={me} id={decidedId} views={teams.map((team) => team.view)} whole={whole} onBack={isPhone ? () => onSelect(undefined) : undefined} />}
           </OnDemandPart>
         ) : current === undefined ? (
           openPlace

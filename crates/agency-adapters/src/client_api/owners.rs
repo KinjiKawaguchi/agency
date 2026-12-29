@@ -200,6 +200,10 @@ mod tests {
                     "only the node's owner approves a change held for the root key"
                 ),
                 (
+                    "GET /api/orgs/{org}/seats/{seat}/claim-link-status".to_owned(),
+                    "invitation status not found"
+                ),
+                (
                     "GET /api/orgs/{org}/teams/{team}/agents/{name}/agent-messages".to_owned(),
                     tools
                 ),

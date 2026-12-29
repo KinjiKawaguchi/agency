@@ -52,7 +52,7 @@ async fn every_owner_route_refuses_a_guest_and_a_claimant_and_lets_the_owner_in(
         for email in [CAROL, DAVE] {
             assert_eq!(
                 status_of(&alice, method, &path, email).await,
-                403,
+                common::claims::refused_status(method, pattern),
                 "{email}: {method} {path}"
             );
         }

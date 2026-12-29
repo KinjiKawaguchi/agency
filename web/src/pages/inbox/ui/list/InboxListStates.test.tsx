@@ -28,7 +28,7 @@ const PENDING = 'Drop support for the old export format?'
 
 const CHANGE = { id: 'c1', org: 'acme', kind: 'addMember', member: 'carol', label: 'Carol', what: 'add member carol (Carol)', receivedAt: '2026-11-24T10:00:00Z' }
 const EMPTY = 'No request needs your reply.'
-const SIGN_TITLE = 'Add member Carol (carol)'
+const SIGN_TITLE = 'Add Carol to the organization'
 
 const acme = { id: 'acme', label: 'Acme', isRoot: true, teams: [{ id: 'app', label: 'Kitchen', location: 'local' as const, viewer: 'owner' }] }
 const lab = { id: 'lab', label: 'Lab', isRoot: false, teams: [{ id: 'notebook', label: 'Notebook', location: 'local' as const, viewer: 'owner' }] }
@@ -133,7 +133,7 @@ const cardTitles = (): Array<string | null | undefined> => screen.queryAllByRole
 /** The one list of what waits for the viewer. */
 const waitingList = (): HTMLElement | null => screen.queryByRole('listbox', { name: 'Inbox' })
 const waitingRows = (): HTMLElement[] => within(waitingList() as HTMLElement).getAllByRole('option')
-const signRow = (): HTMLElement => screen.getByRole('option', { name: /Add member Carol/ })
+const signRow = (): HTMLElement => screen.getByRole('option', { name: /Add Carol to/ })
 const changeAt = (receivedAt: string) => ({ ...CHANGE, receivedAt })
 const results = (): HTMLElement | null => document.querySelector('.inbox-results')
 const resultsText = (): string | null | undefined => results()?.textContent

@@ -5,8 +5,10 @@ import { tools } from './parts'
 import { AssigneeChip, ToolsShape } from './shapes'
 import { NO_FILTERS, type Filters, type TaskView } from './taskModel'
 import type { StateChoice } from './treeModel'
+import type { ViewChoices } from './periodModel'
 
 interface HeadProps {
+  choices: ViewChoices
   view: TaskView
   onView: (view: TaskView) => void
   filters: Filters
@@ -25,16 +27,16 @@ interface HeadProps {
  * tree its states, the board its finished column). The list does not wait for it: its files are asked for once the list is painted, and its shape holds its
  * place until then.
  */
-export function TasksHead({ view, onView, filters, onFilters, assignees, projects, showDone, onShowDone, stateRow, add }: HeadProps) {
+export function TasksHead({ choices, view, onView, filters, onFilters, assignees, projects, showDone, onShowDone, stateRow, add }: HeadProps) {
   const { part, failures, ask } = useOnDemand(tools)
   const isHeld = part === undefined && failures === 0
   useEffect(() => (isHeld ? whenIdle(ask) : undefined), [isHeld, ask])
   if (part === undefined) {
-    if (failures === 0) return <ToolsShape view={view} states={stateRow?.states} filters={filters} add={add} />
+    if (failures === 0) return <ToolsShape choices={choices} view={view} states={stateRow?.states} filters={filters} add={add} />
     // The row did not come. What an address narrows the list to stays written, so that it is not taken for all of it, and the one button that asks for a task stays.
     return (
       <>
-        <LoadFailed isPart failures={failures} onTryAgain={ask} waiting={<ToolsShape view={view} states={stateRow?.states} filters={NO_FILTERS} add={null} />} />
+        <LoadFailed isPart failures={failures} onTryAgain={ask} waiting={<ToolsShape choices={choices} view={view} states={stateRow?.states} filters={NO_FILTERS} add={null} />} />
         <div className="ut-tools">
           <AssigneeChip assignee={filters.assignee} />
           {add}
@@ -45,7 +47,7 @@ export function TasksHead({ view, onView, filters, onFilters, assignees, project
   return (
     <>
       <div className="ut-top">
-        <part.ViewSwitch view={view} onView={onView} />
+        <part.ViewSwitch choices={choices} view={view} onView={onView} />
         {add}
       </div>
       <div className="ut-tools">

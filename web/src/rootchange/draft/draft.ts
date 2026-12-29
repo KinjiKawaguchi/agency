@@ -4,6 +4,7 @@ import { apply } from './apply'
 import { withoutChange, type DraftFacts, type OrgChange, type OrgDraft } from './change'
 import { row } from './rows'
 import { hardwareHint } from './hardware'
+import { checkNode } from './settings'
 
 function advance(current: OrgDraft, change: OrgChange, facts: DraftFacts): OrgDraft {
   const before = current.definition
@@ -24,7 +25,10 @@ export function draftOrg(base: DraftBase, changes: readonly OrgChange[], at: str
   if (!Number.isSafeInteger(definition.version + 1) || !Number.isFinite(Date.parse(at)) || Date.parse(at) < Date.parse(definition.at)) {
     throw new Error('Invalid draft version or time')
   }
-  const draft = changes.reduce<OrgDraft>((current, change) => advance(current, change, facts), { definition, rows: [] })
+  const draft = changes.reduce<OrgDraft>((current, change) => {
+    checkNode(definition, change)
+    return advance(current, change, facts)
+  }, { definition, rows: [] })
   return { ...draft, definition: { ...draft.definition, version: definition.version + 1, prev: base.digest, at } }
 }
 
@@ -39,6 +43,7 @@ export function undoChange(base: DraftBase, changes: readonly OrgChange[], index
   let draft: OrgDraft = { definition: base.definition, rows: [] }
   for (const change of remaining) {
     try {
+      checkNode(base.definition, change)
       draft = advance(draft, change, facts)
     } catch (cause) {
       return { ok: false, changes, conflict: change, cause }
