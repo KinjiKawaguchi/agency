@@ -1,6 +1,6 @@
 //! Who a request is let in as (docs/protocol.md, "Who is let in"): the direct local request, the owner's
 //! sign-in, a guest, or a claimant, and what each may write. `guard` runs before every route behind it.
-use super::api_version;
+use super::{api_version, claim_link_status};
 use super::{
     claimants, guests, header_text, owners, refuse, Admitted, ClientApi, Shared, TOKEN_HEADER,
 };
@@ -65,6 +65,7 @@ async fn admit(
     api: &ClientApi,
     peer: SocketAddr,
     headers: &HeaderMap,
+    asks_status: bool,
 ) -> Result<Admitted, (StatusCode, &'static str)> {
     let host = header_text(headers, header::HOST).unwrap_or("");
     let is_public = api
@@ -85,11 +86,22 @@ async fn admit(
             (true, true) if !api.node.config().local_clients => {
                 Err((StatusCode::FORBIDDEN, "this node admits no local clients"))
             }
+            (true, true) if asks_status && api.node.config().has_sign_in() => {
+                Err((StatusCode::NOT_FOUND, claim_link_status::MISSING))
+            }
             (true, true) => Ok(Admitted::Local),
             (true, false) => Err((StatusCode::MISDIRECTED_REQUEST, "wrong host")),
             (false, _) => Err((StatusCode::FORBIDDEN, "the Client API is local only")),
         };
     }
+    admit_sign_in(api, headers, asks_status).await
+}
+
+async fn admit_sign_in(
+    api: &ClientApi,
+    headers: &HeaderMap,
+    asks_status: bool,
+) -> Result<Admitted, (StatusCode, &'static str)> {
     let access = api
         .access
         .as_ref()
@@ -98,6 +110,8 @@ async fn admit(
         // Only a known identity is admitted: the owner's email, which always wins, or a current guest's.
         // Any other sign-in, one without an email included, is refused.
         Ok(identity) if is_owner(api, &identity) => Ok(Admitted::Access(identity)),
+        // Do not disclose whether this sign-in is known, even when a guest or claim record is unreadable.
+        Ok(_) if asks_status => Err((StatusCode::NOT_FOUND, claim_link_status::MISSING)),
         Ok(identity) => {
             let admitted = match identity.email.as_deref() {
                 Some(email) => admitted_as_other(api, email).map_err(|error| {
@@ -329,7 +343,8 @@ pub(super) async fn guard(
     mut request: Request,
     next: Next,
 ) -> Response {
-    let admitted = match admit(&api, peer, request.headers()).await {
+    let asks_status = claim_link_status::asks_status(&request);
+    let admitted = match admit(&api, peer, request.headers(), asks_status).await {
         Ok(admitted) => admitted,
         Err((StatusCode::UNAUTHORIZED, message)) => return sign_in_again(&api, message),
         Err((StatusCode::SERVICE_UNAVAILABLE, NO_KEYS)) => {
