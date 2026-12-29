@@ -79,10 +79,12 @@ interface SectionProps {
   teamLabels: ReadonlyMap<string, string>
   /** What is said when none of the teams shown has an aim: of the org, or of a unit. */
   none: string
+  /** The work that is said elsewhere on the screen: it has no row here, and the rows that overlap it still name it. */
+  isTold?: ((reading: Reading) => boolean) | undefined
 }
 
 /** The readings of the teams given, by team, in the order of the plan. With no aims, `none` is said. */
-export function ReadingsSection({ readings, kpis, teamLabels, none }: SectionProps) {
+export function ReadingsSection({ readings, kpis, teamLabels, none, isTold }: SectionProps) {
   const { t } = useI18n()
   const text = t.outcomes.readings
   return (
@@ -93,24 +95,25 @@ export function ReadingsSection({ readings, kpis, teamLabels, none }: SectionPro
           <Skeleton kind="box" />
         </Loading>
       ) : (
-        <Teams readings={readings} kpis={kpis} teamLabels={teamLabels} none={none} />
+        <Teams readings={readings} kpis={kpis} teamLabels={teamLabels} none={none} isTold={isTold} />
       )}
     </Part>
   )
 }
 
 /** The teams of an answer, each with its readings; drawn once the node has answered. */
-function Teams({ readings, kpis, teamLabels, none }: SectionProps & { readings: Readings }) {
+function Teams({ readings, kpis, teamLabels, none, isTold }: SectionProps & { readings: Readings }) {
   const { t } = useI18n()
   const text = t.outcomes.readings
   const titles = new Map(readings.readings.map((one) => [one.epic, one.epicTitle ?? one.epic]))
-  const teams = [...new Set(readings.readings.map((one) => one.team))]
+  const rows = isTold === undefined ? readings.readings : readings.readings.filter((one) => !isTold(one))
+  const teams = [...new Set(rows.map((one) => one.team))]
   if (teams.length === 0) return <p className="muted">{none}</p>
   return teams.map((team) => (
     <section key={team} className="unit-goal-team">
       <h4>{text.team(teamLabels.get(team) ?? team)}</h4>
       <ul className="unit-goal-reading-list">
-        {readings.readings
+        {rows
           .filter((one) => one.team === team)
           .map((one) => (
             <ReadingRow key={`${one.epic}/${one.kpi}`} reading={one} kpi={kpis.find((kpi) => kpi.id === one.kpi)} titleOf={(epic) => titles.get(epic) ?? epic} />
