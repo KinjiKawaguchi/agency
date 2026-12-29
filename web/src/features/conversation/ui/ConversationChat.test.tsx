@@ -291,7 +291,7 @@ describe('a conversation read as a chat', () => {
     const dock = document.querySelector('.talk-dock') as HTMLElement
     expect(dock).not.toBeNull()
     expect(thread.compareDocumentPosition(dock) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(within(dock).getByRole('textbox', { name: 'Message to Lead' })).toHaveAttribute('placeholder', 'Message to Lead')
+    expect(await within(dock).findByRole('textbox', { name: 'Message to Lead' })).toHaveAttribute('placeholder', 'Message to Lead')
   })
 
   it('names the agent in the head, and links to the org screen of its team', async () => {
