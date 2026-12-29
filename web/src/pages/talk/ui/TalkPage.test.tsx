@@ -324,7 +324,9 @@ describe('the list beside the open conversation', () => {
     expect(screen.queryByRole('list', { name: 'Conversation with Lead' })).not.toBeInTheDocument()
     isDown = false
     await user.click(within(alert).getByRole('button', { name: 'Read again' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
+    // The head stands before the conversation is read and is drawn anew with it: it is looked for once the thread is there.
+    await screen.findByRole('list', { name: 'Conversation with Lead' })
+    expect(screen.getByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
     expect(await screen.findByRole('list', { name: 'Agents' })).toBeInTheDocument()
   })
 
@@ -375,6 +377,17 @@ describe('the list beside the open conversation', () => {
     renderApp({ path: '/talk/acme/app/lead', node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
     await screen.findByRole('heading', { level: 1, name: 'Lead' })
     expect(document.querySelector('.talk-back')).toHaveAccessibleName('チャット')
+  })
+
+  it('gives the open chat the whole window from a button in its row, and gives it back at Escape', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/talk/acme/app/lead', node: createTestNode({ conversations: true }), enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Lead' })
+    await user.click(screen.getByRole('button', { name: 'Fill the window' }))
+    expect(document.documentElement.dataset.whole).toBe('page')
+    expect(screen.getByRole('button', { name: 'Back to size' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(document.documentElement.dataset.whole).toBeUndefined()
   })
 
   it('says it in Japanese: the teams that could not be read, in the family’s one word', async () => {

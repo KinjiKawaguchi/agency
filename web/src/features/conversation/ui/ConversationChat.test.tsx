@@ -124,7 +124,7 @@ describe('a conversation read as a chat', () => {
   it('says it waits for the agent’s reply, only while the node says a reply is awaited', async () => {
     const waiting = answering(() => ({ ...sample, isAwaitingReply: true, entries: written(1) }))
     const { unmount } = renderApp({ path: PATH, node: waiting.node, client: waiting.client, enrolled: true })
-    expect(await screen.findByText('Waiting for a reply from Lead')).toBeInTheDocument()
+    expect(await screen.findByText('Waiting for a reply')).toBeInTheDocument()
     unmount()
     const quiet = answering(() => ({ ...sample, isAwaitingReply: false, entries: written(1) }))
     renderApp({ path: PATH, node: quiet.node, client: quiet.client, enrolled: true })

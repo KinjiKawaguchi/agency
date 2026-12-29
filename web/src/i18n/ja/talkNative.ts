@@ -1,6 +1,6 @@
 import type { talkNative as english } from '../en/talkNative'
 
-// What the chat lists of the iPhone, Android and desktop apps say and the web's list does not. Their tools and tests read this file beside talk.ts; no screen of the web loads it.
+// What the chats of the iPhone, Android and desktop apps say and the web's do not. Their tools and tests read this file beside talk.ts; no screen of the web loads it.
 export const talkNative: typeof english = {
   awaitingReply: '返信待ち',
   head: {
@@ -15,4 +15,9 @@ export const talkNative: typeof english = {
   },
   last: (kind: 'message' | 'reply' | 'held' | 'unknown', when: string) => (kind === 'message' ? `${when}に送信` : kind === 'unknown' ? when : `${when}に返信`),
   noConversation: 'まだ何も書かれていません',
+  nothingWritten: 'まだ何も書かれていません。',
+  waitingFor: (label: string) => `${label}の返信を待っています`,
+  held: 'この返信は止めました。秘密のような文字列が入っていたためです。中身は出しません。',
+  notFound: 'このエージェントとのチャットはありません。チームがもう受け付けていない可能性があります。',
+  readFailed: 'チャットを今は読み取れませんでした。表示しているのは最後に読み取れた内容です。',
 }

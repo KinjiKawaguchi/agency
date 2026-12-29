@@ -26,6 +26,14 @@ html:has(.talk-detail) { scroll-padding-top: calc(var(--height-large) + var(--sp
   .talk-detail:has(.talk-head) > .talk-back { margin-bottom: calc(-1 * var(--height-large)); }
   .talk-detail .talk-head { padding-left: calc(var(--height-large) - var(--space-8)); }
 }
+/* The button that gives the chat the whole window stands at the end of the head's row, and stays in sight with it. */
+@media (min-width: 720px) {
+  .talk-detail > .talk-whole.icon-button { position: sticky; top: 0; z-index: calc(var(--layer-header) + 1); align-self: flex-end; height: 40px; margin-bottom: -40px; translate: 0 10px; }
+  .talk-detail .talk-head { padding-right: 48px; }
+  [data-whole] .talk-split[data-open] { grid-template-columns: minmax(0, 1fr); }
+  [data-whole] .talk-split[data-open] .talk-list-pane { display: none; }
+  [data-whole] .talk-split[data-open] .talk-detail { padding-left: 0; }
+}
 /* The heading starts its row, where the words of the rows' groups do. */
 .talk-title { display: flex; align-items: center; gap: 10px; margin: 0; font-size: var(--text-heading); font-weight: var(--weight-heading); line-height: var(--leading-heading); }
 .talk-title .icon { width: 24px; height: 24px; }

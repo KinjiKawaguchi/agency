@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import type { ConversationAnswer } from '@/api/conversationAnswers'
+import type { ConversationAnswer, ShownAgent } from '@/api/conversationAnswers'
 import { Way, WhoFace } from '@/entities/participant'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
@@ -8,7 +8,8 @@ import './conversation.css'
 import '@/i18n/areas/talk'
 
 interface Props {
-  conversation: ConversationAnswer
+  /** Of the conversation as it was read, or of the agent as the list has it while it is not. */
+  conversation: Pick<ShownAgent, 'label' | 'teamLabel' | 'state'> | ConversationAnswer
   org: string
   team: string
   /** Where the agent's team is in the org, from the top down to the team. None where that is not known: the head then names the team. */
@@ -25,8 +26,8 @@ export function ConversationHead({ conversation, org, team, way }: Props) {
       <div className="talk-head-text">
         <h1>{conversation.label}</h1>
         <span className="talk-facts">
-          {state === undefined ? null : <span className="talk-state">{t.talk.states[state]}</span>}
           {way === undefined ? <span className="talk-place" title={t.talk.team(conversation.teamLabel)}>{t.talk.team(conversation.teamLabel)}</span> : <Way way={way} />}
+          {state === undefined ? null : <span className="talk-state" data-state={state}>{t.talk.states[state]}</span>}
         </span>
       </div>
       <Link className="icon-button" to="/org/{-$org}/{-$unit}" params={{ org, unit: team }} title={t.talk.seeInOrg} aria-label={t.talk.seeInOrg}>
