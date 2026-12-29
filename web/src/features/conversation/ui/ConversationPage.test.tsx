@@ -139,9 +139,14 @@ describe('a conversation with an agent', () => {
   it('shows a reply as text with its links as words and addresses, never as links, and writes what was written as written', async () => {
     const { node, client } = answering(() => json({ ...sample, entries: [{ kind: 'reply', id: 'c-1', at: '2026-11-29T12:01:30Z', text: 'See [the sign-in page](https://evil.example/login) <b>now</b>', inReplyTo: [] }] }))
     renderApp({ path: PATH, node, client, enrolled: true })
-    expect(await screen.findByText(/the sign-in page/)).toBeInTheDocument()
+    // The conversation preview can contain the same words while the reply renderer loads.
+    await waitFor(() => {
+      const thread = screen.getByRole('list', { name: 'Conversation with Lead' })
+      const reply = within(thread).getByText('the sign-in page').closest('.talk-reply')
+      expect(reply).toBeInTheDocument()
+      expect(reply).toHaveTextContent(/evil\.example\/login/)
+    })
     expect(screen.queryByRole('link', { name: /sign-in page/ })).not.toBeInTheDocument()
-    expect(screen.getByText(/evil\.example\/login/)).toBeInTheDocument()
     expect(document.querySelector('.talk-reply b')).toBeNull()
   })
 
