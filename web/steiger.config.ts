@@ -14,4 +14,9 @@ export default defineConfig([
     files: ['./src/entities/timeline/**'],
     rules: { 'fsd/insignificant-slice': 'off' },
   },
+  {
+    // The organization's page uses these, and so does the card on a name (`entities/participant`), through `@x`: a use that the rule does not count.
+    files: ['./src/entities/presence/**', './src/entities/task/**'],
+    rules: { 'fsd/insignificant-slice': 'off' },
+  },
 ])

@@ -4,8 +4,7 @@ import { useI18n } from '@/i18n'
 import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select'
 import { sourceOf } from './order'
 import { usePrioritySender } from './usePrioritySender'
-import { PriorityIcon } from './icons'
-import { priorityWord } from './priorityWord'
+import { PriorityIcon, priorityWord } from '@/entities/task'
 import '@/i18n/areas/unitTasks'
 
 /** The five priorities the owner picks from in the detail; clearing the task's own value is offered beside them when it has one. */

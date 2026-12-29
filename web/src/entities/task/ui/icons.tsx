@@ -1,7 +1,7 @@
 import type { ShownPriority, ShownStatus } from '@/api/ticketsAnswers'
 import { useI18n } from '@/i18n'
-import { priorityWord } from './priorityWord'
-import { levelOf } from './taskModel'
+import { priorityWord } from '../model/priorityWord'
+import { levelOf } from '../model/items'
 import '@/i18n/areas/unitTasks'
 import './stateIcon.css'
 

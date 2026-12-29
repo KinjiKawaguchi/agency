@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { PlainButton } from '@/shared/ui/plain-button'
-import { PriorityIcon, StateIcon } from './icons'
-import { groupsOf, pageOf, PAGE, type StateGroup, type Task } from './taskModel'
+import { PriorityIcon, StateIcon, type Task } from '@/entities/task'
+import { groupsOf, pageOf, PAGE, type StateGroup } from './taskModel'
 import '@/i18n/areas/unitTasks'
 
 interface ListProps {

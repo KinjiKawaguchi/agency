@@ -1,10 +1,10 @@
 // The timeline of an agent's page. The teams name the agent, so it waits for them to answer; an agent no team names has no record to ask for, and the part is
 // not there, which the other parts of the page already say.
+import type { AgentNames } from '@/entities/presence'
 import { PlanBody, PlanProgress, useAgentPlan, type AgentPlace } from '@/entities/timeline'
 import { useI18n } from '@/i18n'
 import '@/i18n/areas/timeline'
 import { Part } from '@/shared/Part'
-import type { AgentNames } from './agentNames'
 
 const placesOf = (names: ReadonlyMap<string, string>): readonly AgentPlace[] =>
   [...names].map(([key, name]) => {

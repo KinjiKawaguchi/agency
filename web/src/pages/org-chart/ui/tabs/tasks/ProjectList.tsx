@@ -1,8 +1,8 @@
 import { Gauge } from '@/shared/Gauge'
 import { useI18n } from '@/i18n'
 import { PlainButton } from '@/shared/ui/plain-button'
-import { PriorityIcon, StateIcon } from './icons'
-import { progressOf, projectRows, shortTitle, type Project } from './taskModel'
+import { PriorityIcon, shortTitle, StateIcon, type Project } from '@/entities/task'
+import { progressOf, projectRows } from './taskModel'
 import '@/i18n/areas/unitTasks'
 
 /** The projects of the unit by state and then priority, each with how many of its tasks are done, as a gauge that shows its whole. */

@@ -1,5 +1,5 @@
 import type { OrgTicketsAnswer } from '@/api/ticketsAnswers'
-import { itemsOf, type Task } from '../tabs/tasks/taskModel'
+import { itemsOf, type Task } from './items'
 
 /** The states a member's tasks are listed in, in this order. Every other state is not held in the sense of the page (the backlog is only counted). */
 const HELD_STATES = ['inProgress', 'release', 'next'] as const
