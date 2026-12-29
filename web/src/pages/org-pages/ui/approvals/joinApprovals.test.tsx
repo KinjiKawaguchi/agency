@@ -410,7 +410,7 @@ describe('the cards of the approvals', () => {
     open({}, (_request, path) => (path === '/api/claims' && isDown ? json({ error: 'down' }, 500) : undefined))
     expect(await screen.findByRole('heading', { level: 2, name: 'Join approvals' }, { timeout: 5_000 })).toBeInTheDocument()
     expect(screen.queryByRole('listitem', { name: 'Dan (finance)' })).not.toBeInTheDocument()
-    const retry = await screen.findByRole('button', { name: 'Read again' })
+    const retry = await screen.findByRole('button', { name: 'Load again' })
     isDown = false
     await userEvent.click(retry)
     expect(await screen.findByRole('listitem', { name: 'Dan (finance)' })).toBeInTheDocument()

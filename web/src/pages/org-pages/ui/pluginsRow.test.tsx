@@ -158,11 +158,11 @@ describe('the plugins page of the organization', () => {
     const { client } = counted(node, (path) => (isBroken && path === '/api/plugins' ? unreadable.clone() : undefined))
     renderApp({ path: '/org?page=plugins', node, client, enrolled: true })
     const failed = await screen.findByRole('alert', {}, { timeout: 10_000 })
-    expect(failed).toHaveTextContent('Could not be read.')
+    expect(failed).toHaveTextContent('The node could not answer just now. Try again in a moment.')
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
     expect(screen.queryByText('Uptime')).not.toBeInTheDocument()
     isBroken = false
-    await user.click(within(failed).getByRole('button', { name: 'Read again' }))
+    await user.click(within(failed).getByRole('button', { name: 'Load again' }))
     await screen.findByRole('switch', { name: 'Uptime' })
     expect(switchOf('Dependency alerts')).toBeInTheDocument()
   })
@@ -252,7 +252,7 @@ describe('the plugins page of the organization', () => {
     const button = await screen.findByRole('switch', { name: 'Dependency alerts' })
     isDown = true
     await user.click(button)
-    expect(await screen.findByText('Could not be read.')).toBeInTheDocument()
+    expect(await screen.findByText('The node could not answer just now. Try again in a moment.')).toBeInTheDocument()
     expect(asked.filter((call) => call === 'GET /api/plugins').length).toBeGreaterThanOrEqual(2)
     expect(screen.queryByText(/Could not switch it/)).not.toBeInTheDocument()
     expect(screen.queryByText('Uptime')).not.toBeInTheDocument()
@@ -265,11 +265,11 @@ describe('the plugins page of the organization', () => {
     const { client, asked } = counted(node, (path) => (isDown && path === '/api/plugins' ? new Response(JSON.stringify({ error: 'down' }), { status: 503, headers: { 'content-type': 'application/json' } }) : undefined))
     renderApp({ path: '/org?page=plugins', node, client, enrolled: true })
     const failed = await screen.findByRole('alert', {}, { timeout: 10_000 })
-    expect(failed).toHaveTextContent('Could not be read.')
+    expect(failed).toHaveTextContent('The node could not answer just now. Try again in a moment.')
     expect(failed).not.toHaveTextContent('down')
     isDown = false
     const before = asked.length
-    await user.click(within(failed).getByRole('button', { name: 'Read again' }))
+    await user.click(within(failed).getByRole('button', { name: 'Load again' }))
     await screen.findByRole('switch', { name: 'Uptime' })
     expect(asked.slice(before).filter((call) => call.startsWith('GET ')).every((call) => call === 'GET /api/plugins' || call.startsWith('GET /api/orgs/'))).toBe(true)
   })

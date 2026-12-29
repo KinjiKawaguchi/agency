@@ -28,7 +28,7 @@ async function pressWhileWriting() {
   const app = renderApp({ path: '/settings?item=node', enrolled: true })
   const list = within(await screen.findByRole('list', { name: 'Home nodes' }))
   await user.click(list.getByRole('button', { name: 'Rename this home node' }))
-  await user.type(list.getByLabelText('Name'), 'Personal')
+  await user.type(await list.findByLabelText('Name'), 'Personal')
   await user.click(await screen.findByRole('button', { name: 'Alice' }))
   return { user, list, history: app.history }
 }

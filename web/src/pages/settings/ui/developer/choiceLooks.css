@@ -1,2 +1,2 @@
-[data-slot='radio-group'].choice-looks { grid-template-columns: repeat(auto-fill, minmax(min(248px, 100%), 1fr)); gap: var(--space-8) var(--space-16); }
+[data-slot='radio-group'].choice-looks { grid-template-columns: repeat(auto-fill, minmax(min(216px, 100%), 1fr)); gap: var(--space-8) var(--space-16); }
 .choice-looks > label { position: relative; display: flex; align-items: center; gap: var(--space-12); min-height: var(--height-large); cursor: pointer; }

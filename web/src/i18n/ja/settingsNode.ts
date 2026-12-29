@@ -23,5 +23,8 @@ export const settingsNode: Messages['settingsNode'] = {
     'not-an-address': 'アドレスではありません。https://agency.example.com の形で入力してください。',
     'needs-https': 'httpsから始まるアドレスを入力してください。httpは、このマシンのノードでだけ使えます。',
     'has-credentials': '名前やパスワードを含めずに入力してください。',
+    own: 'いま開いているホームノードです。',
+    'from-node': 'このホームノードは、すでに一覧にあります。',
+    full: '一覧がいっぱいです。追加するには、どれかを一覧から外してください。',
   },
 }
