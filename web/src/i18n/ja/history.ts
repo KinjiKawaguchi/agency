@@ -35,6 +35,17 @@ export const history: Messages['history'] = {
     revokedKeys: { added: 'の失効を取り消し', changed: 'を変更', removed: 'を失効' },
     weeklyBudget: { added: 'の週次予算を設定', changed: 'の週次予算を変更', removed: 'の週次予算を削除' },
   },
+  became: {
+    budgetSet: (usd) => `の週次予算を${usd}ドルに設定`,
+    budgetChanged: (usd) => `の週次予算を${usd}ドルに変更`,
+    movedUnder: (unit) => `を「${unit}」の下に移動`,
+    movedTo: (unit) => `を「${unit}」に移動`,
+    movedToNode: (node) => `をノード「${node}」に移動`,
+    placedOnNode: (node) => `をノード「${node}」に配置`,
+    addedAsAnswerer: 'を「回答のみ」として追加',
+    role: { answerer: 'を「回答のみ」に変更', member: 'の「回答のみ」を解除' },
+    root: { newKey: 'を新しい鍵に変更', recoveryStarted: 'の復旧を開始', recoveryCancelled: 'の復旧を取り消し' },
+  },
   subjects: {
     org: '組織',
     root: '組織の鍵',

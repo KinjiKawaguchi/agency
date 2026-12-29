@@ -3,6 +3,7 @@ import { at } from '../routes'
 import { checked, type Transport } from './transport'
 
 export type { ChangeKind } from '../../../../bindings/ChangeKind'
+export type { ChangeOutcome } from '../../../../bindings/ChangeOutcome'
 export type { ChangeSubject } from '../../../../bindings/ChangeSubject'
 export type { HistoryChange } from '../../../../bindings/HistoryChange'
 export type { HistoryEntry } from '../../../../bindings/HistoryEntry'
