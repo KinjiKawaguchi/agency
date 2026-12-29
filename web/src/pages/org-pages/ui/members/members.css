@@ -44,16 +44,9 @@ button.mb-row:hover { background: color-mix(in oklab, var(--hover) 60%, transpar
 .mb-details .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
 .mb-device { min-width: 0; }
 .mb-added { margin-left: auto; color: var(--ink-2); font-size: var(--text-note); }
-.mb-invite { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 6px; margin: 0 0 var(--space-8) 29px; padding: var(--space-4) var(--space-12) var(--space-4) 33px; color: var(--ink-2); font-size: var(--text-support); }
-.mb-invite p { margin: 0; }
-.mb-invite > .command { max-width: 100%; }
-.mb-invite.mb-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
-/* It takes the keyboard only while the link is made, and is no control. */
-.mb-form:focus-visible { outline: none; }
-.mb-form > input { flex: 1 1 200px; min-width: 0; max-width: 340px; }
+.mb-invite { margin: 0 0 var(--space-8) 29px; padding: var(--space-4) var(--space-12) var(--space-4) 33px; }
 .mb-wrong { display: flex; align-items: center; gap: 6px; color: var(--destructive-text); }
 .mb-wrong > .icon { flex: none; width: 16px; height: 16px; }
-.mb-form > .mb-wrong { flex-basis: 100%; }
 .mb-unread { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin: 0; padding: var(--space-8) var(--space-12); font-size: var(--text-body); }
 .mb-asks { display: block; }
 b.mb-asks { font-weight: var(--weight-strong); }

@@ -5,10 +5,13 @@ import { Icon } from '@/icons/Icon'
 import { Button } from '@/shared/ui/button'
 import { Fold } from '@/shared/ui/fold'
 import { Info } from '@/shared/ui/info'
-import { InviteForm } from './InviteForm'
+import { lazyPage } from '@/shared/lib/lazyPage'
+import { Skeleton } from '@/shared/Skeleton'
 import { StandingBadge } from './standing'
 import { PlaceLine, type Place } from './usePlaces'
 import '@/i18n/areas/members'
+
+const InviteForm = lazyPage(() => import('@/features/invite-seat').then((module) => ({ default: module.InviteForm })), () => <Skeleton kind="short" />)
 
 interface PartyRowProps {
   party: OrgParty

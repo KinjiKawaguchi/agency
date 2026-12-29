@@ -10,6 +10,8 @@
 .units-wait > .skeleton.box { flex: none; width: 28px; height: 28px; border-radius: 50%; }
 .units-wait > .skeleton.short { width: 40%; }
 .seat-circle { flex: none; box-sizing: border-box; border: 1px dashed var(--ink-3); border-radius: 50%; }
+.unit-head > .seat-circle { display: grid; place-items: center; color: var(--ink-3); border: 1.5px dashed var(--border-strong); }
+.unit-head > .seat-circle > .icon { width: 20px; height: 20px; }
 .units-split { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .units-split[data-open] .units-list { display: none; }
 .units-split:not([data-open]) > .units-main { display: none; }
@@ -63,8 +65,6 @@
 
 .unit-page { display: flex; flex-direction: column; min-width: 0; }
 .person-page > .unit-back { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); }
-.unit-seat-where { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); }
-.unit-seat-where a { text-decoration: underline; text-underline-offset: 3px; }
 
 /* The tree scrolls inside its own frame, so that the units stacked on top stay on top. */
 .unit-tree {

@@ -114,6 +114,12 @@ export const SURFACES: readonly Surface[] = [
   { name: 'orgConvergence', path: `/api/orgs/${ORG}/convergence`, fixtures: [convergenceAt(ORG, new Date('2026-12-07T12:00:00Z')) as unknown as Node], run: (api) => api.calls(convergenceCalls).orgConvergence(ORG) },
   { name: 'orgMembers', path: `/api/orgs/${ORG}/members`, fixtures: [read('client/org-members.json'), read('client/org-members-in-units.json')], run: (api) => api.calls(membersCalls).orgMembers(ORG) },
   { name: 'waitingClaims', path: '/api/claims', fixtures: [{ claims: [WAITING_CLAIM] } as unknown as Node], run: (api) => api.calls(seatClaimsCalls).waitingClaims() },
+  {
+    name: 'claimLinkStatus',
+    path: `/api/orgs/${ORG}/seats/${WAITING_CLAIM.seat}/claim-link-status`,
+    fixtures: [{ state: 'none' }, { state: 'waiting', until: '2027-01-05T09:00:00Z' }, { state: 'used', until: '2027-01-07T09:00:00Z' }, { state: 'ended' }, { state: 'ended', until: '2026-12-01T12:00:00Z' }],
+    run: (api) => api.calls(seatClaimsCalls).claimLinkStatus(ORG, WAITING_CLAIM.seat),
+  },
   { name: 'outcomes', path: `/api/orgs/${ORG}/outcomes`, fixtures: [read('outcomes.sample.json')], run: (api) => api.calls(outcomesCalls).outcomes(ORG, 30) },
   { name: 'readings', path: `/api/orgs/${ORG}/outcomes/readings`, fixtures: [read('readings.sample.json')], run: (api) => api.calls(outcomesCalls).readings(ORG) },
   { name: 'unitReadings', path: `/api/orgs/${ORG}/units/product/readings`, fixtures: [unitReadingsAt(ORG, 'product') as unknown as Node], run: (api) => api.calls(outcomesCalls).unitReadings(ORG, 'product') },
