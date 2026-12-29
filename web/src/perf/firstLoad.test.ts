@@ -131,6 +131,11 @@ describe('what the script every page loads holds', () => {
     expect(firstLoad(join(SRC, 'pages/settings/ui/SettingsPage.tsx'))).toContain(join(SRC, 'pwa/useWebPush.ts'))
   })
 
+  it('can announce blocked work without loading the participants and work catalog', () => {
+    expect(loaded).toContain('notifications/present.ts')
+    expect(loaded.filter(file => /^i18n\/(areas|en|ja)\/people\.ts$/.test(file))).toEqual([])
+  })
+
   it('leaves the unit budget calls and rendering in the lazy tab', () => {
     expect(loaded.filter(file => file.startsWith('pages/org-chart/ui/tabs/budget/'))).toEqual([])
   })
