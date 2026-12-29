@@ -7,7 +7,7 @@ import { useScrollToEnd } from './useScrollToEnd'
 
 function Chat({ overflow }: { overflow: CSSProperties['overflowY'] }) {
   const content = useRef<HTMLDivElement>(null)
-  useScrollToEnd(1, true, content)
+  useScrollToEnd(1, true, content, () => true, 'chat')
   return (
     <div data-testid="pane" style={{ overflowY: overflow }}>
       <div>

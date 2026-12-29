@@ -30,6 +30,11 @@
   background: var(--bg);
 }
 
+/* A line that takes the focus by keyboard comes out from under the search that stays on top. */
+.narrow-menu .pick input {
+  scroll-margin-block: calc(var(--height-normal) + var(--space-16)) var(--space-8);
+}
+
 .pick,
 .pick ul {
   margin: 0;

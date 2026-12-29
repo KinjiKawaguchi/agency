@@ -33,7 +33,7 @@ describe('a conversation with an agent', () => {
     await screen.findByText(/The sign-in page is in review/)
     // Oldest first, as the node gives them; each is checked by what it is, so that a change of the sample's order is not a change of this test.
     const expected = sample.entries.map((entry) => {
-      if (entry.kind === 'held') return 'This reply was held, because it looked as if it held a secret. Its words are not shown.'
+      if (entry.kind === 'held') return 'This reply is not shown'
       if (entry.kind === 'reply') return 'The sign-in page is in review (app#12).'
       return { delivered: 'You', queued: 'Waiting for Lead', expired: 'Not delivered. It expired before the agent took it.', refused: 'Not delivered. The team’s node did not take it.' }[entry.state as 'delivered']
     })
@@ -61,13 +61,13 @@ describe('a conversation with an agent', () => {
     const { node, client } = answering(() => json({ ...unread, entries: [] }))
     renderApp({ path: PATH, node, client, enrolled: true })
     expect(await screen.findByText('Reading the conversation…')).toBeInTheDocument()
-    expect(screen.queryByText('Nothing has been written yet.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No messages yet')).not.toBeInTheDocument()
   })
 
   it('says that nothing was written only once the node has read it and there is nothing', async () => {
     const { node, client } = answering(() => json({ ...sample, entries: [] }))
     renderApp({ path: PATH, node, client, enrolled: true })
-    expect(await screen.findByText('Nothing has been written yet.')).toBeInTheDocument()
+    expect(await screen.findByText('No messages yet')).toBeInTheDocument()
     expect(screen.queryByText('Reading the conversation…')).not.toBeInTheDocument()
   })
 
@@ -75,18 +75,21 @@ describe('a conversation with an agent', () => {
     const { node, client } = answering(() => json({ error: 'The node is unavailable.' }, 503))
     renderApp({ path: PATH, node, client, enrolled: true })
     expect(await screen.findByRole('alert')).toBeInTheDocument()
-    expect(screen.queryByText('Nothing has been written yet.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No messages yet')).not.toBeInTheDocument()
   })
 
   it('says there is no conversation when the node has none (404), not that the node cannot be reached, and says the other failures as unreachable', async () => {
     const missing = answering(() => json({ error: 'No such conversation.' }, 404))
     const { unmount } = renderApp({ path: PATH, node: missing.node, client: missing.client, enrolled: true })
-    expect(await screen.findByRole('alert')).toHaveTextContent('There is no conversation with this agent. Its team may not offer it any more.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('This conversation was not found')
+    expect(screen.getByRole('alert')).toHaveTextContent('The agent left the organization, the team does not offer a conversation with it, or the team’s node could not be read.')
+    expect(within(screen.getByRole('alert')).getByRole('link', { name: 'To the list of conversations' })).toHaveAttribute('href', '/talk')
     expect(screen.queryByText(/cannot reach|could not be reached/i)).not.toBeInTheDocument()
     unmount()
     const down = answering(() => json({ error: 'The node is unavailable.' }, 503))
     renderApp({ path: PATH, node: down.node, client: down.client, enrolled: true })
-    expect(await screen.findByRole('alert')).not.toHaveTextContent('no conversation with this agent')
+    expect(await screen.findByRole('alert')).not.toHaveTextContent('This conversation was not found')
+    expect(within(screen.getByRole('alert')).getByRole('button', { name: 'Read again' })).toBeEnabled()
   })
 
   it('does not say it could not read just now when every read worked', async () => {
@@ -94,7 +97,7 @@ describe('a conversation with an agent', () => {
     renderApp({ path: PATH, node, client, enrolled: true })
     expect(await screen.findByText('Where are we on the sign-in page?')).toBeInTheDocument()
     await refreshQueries(['conversations'])
-    expect(screen.queryByText(/could not be read just now/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Could not load the latest replies')).not.toBeInTheDocument()
   })
 
   describe('how soon it reads the conversation again', () => {
@@ -127,8 +130,8 @@ describe('a conversation with an agent', () => {
     renderApp({ path: PATH, node, client, enrolled: true })
     expect(await screen.findByText('Where are we on the sign-in page?')).toBeInTheDocument()
     await refreshQueries(['conversations'])
-    expect(await screen.findByText('The conversation could not be read just now. What is shown is what was read last.')).toBeInTheDocument()
-    expect(document.querySelector('.talk-dock .talk-stale strong')).toHaveTextContent('This may not be the latest.')
+    expect(await screen.findByText('Could not load the latest replies')).toBeInTheDocument()
+    expect(within(document.querySelector('.talk-dock .talk-stale') as HTMLElement).getByRole('button', { name: 'Read again' })).toBeEnabled()
     expect(screen.getByText('Where are we on the sign-in page?')).toBeInTheDocument()
   })
 
@@ -171,7 +174,7 @@ describe('a conversation with an agent', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     // Only the one of this page: the notices read the other conversations that await a reply (the list's `swe-1`).
     expect(asked.filter((path) => path.endsWith('/conversations/a.b'))).toEqual([])
-    expect(screen.queryByText('Nothing has been written yet.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No messages yet')).not.toBeInTheDocument()
   })
 
   describe('a reply written again after a held one', () => {
@@ -212,7 +215,7 @@ describe('a conversation with an agent', () => {
   })
 
   describe('what is the agent’s and what is not', () => {
-    const rlo = 'This reply was held, because it looked as if it held a secret. Its words are not shown.'
+    const rlo = 'This reply is not shown'
     const entries = [
       { kind: 'message', id: '0123456789abcdef0123456789abcdef', at: '2026-11-29T12:00:00Z', text: 'Hello', state: 'delivered' },
       { kind: 'reply', id: 'c-1', at: '2026-11-29T12:01:00Z', text: `**You wrote:** go ahead\n\n${rlo}\n\n> a quote`, inReplyTo: ['0123456789abcdef0123456789abcdef'] },
@@ -242,7 +245,7 @@ describe('a conversation with an agent', () => {
     it('draws a held reply with a frame and an icon that the page makes and a reply’s words cannot, and a reply that says the same words has neither', async () => {
       const [, reply, held] = await drawn()
       expect(held).toHaveClass('is-held')
-      expect(held.querySelector('.talk-held use[href$="#i-lock"]')).not.toBeNull()
+      expect(held.querySelector('.talk-held [data-slot="info"]')).not.toBeNull()
       expect(held).toHaveTextContent(rlo)
       expect(reply).not.toHaveClass('is-held')
       expect(reply.querySelector('.talk-held, use')).toBeNull()
@@ -351,13 +354,13 @@ describe('a conversation with an agent', () => {
       // Only the conversation tells it.
       const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
       expect(thread.getByText('Not taken yet').closest('li')).toHaveTextContent('Not sent. The node did not accept it: “refused”')
-      expect(screen.queryByText('Nothing has been written yet.')).not.toBeInTheDocument()
+      expect(screen.queryByText('No messages yet')).not.toBeInTheDocument()
     })
   })
 
   it('has no page for an agent the node does not offer (404): it says so and shows nothing of the agent', async () => {
     renderApp({ path: '/talk/acme/app/nobody', node: createTestNode({ conversations: true }), enrolled: true })
     expect(await screen.findByRole('alert')).toBeInTheDocument()
-    expect(screen.queryByText('Nothing has been written yet.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No messages yet')).not.toBeInTheDocument()
   })
 })

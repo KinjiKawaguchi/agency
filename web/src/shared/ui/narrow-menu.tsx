@@ -9,13 +9,15 @@ import './narrow-menu.css'
 const WIDTH = 320
 const GAP = 8
 const EDGE = 8
+/** The most a menu takes of the height of the window: a longer one scrolls inside. */
+const HEIGHT = 440
 
 /** Where the menu stands in the window: under its button, their right edges in line, and never past an edge. */
 export function placeUnder(button: { right: number; bottom: number }, windowWidth: number): CSSProperties {
   const width = Math.min(WIDTH, windowWidth - 2 * EDGE)
   const left = Math.max(EDGE, Math.min(button.right - width, windowWidth - width - EDGE))
   const top = button.bottom + GAP
-  return { inset: `${top}px auto auto ${left}px`, maxHeight: `calc(100dvh - ${top + EDGE}px)` }
+  return { inset: `${top}px auto auto ${left}px`, maxHeight: `min(${HEIGHT}px, calc(100dvh - ${top + EDGE}px))` }
 }
 
 const Waiting = () => (
