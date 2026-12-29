@@ -1,4 +1,5 @@
 import '@/i18n/areas/openRequest'
+import '@/i18n/areas/requestParts'
 import '@/i18n/areas/pagePlaces'
 import { useEffect, useState } from 'react'
 import { useI18n } from '@/i18n'
@@ -54,7 +55,7 @@ interface FeedProps {
   quotedBody?: QuotedBody | undefined
   /** The request's page is drawn beside the posts, so the first post leaves it out. */
   isPageApart?: boolean
-  /** Whether the first explanation is the last of the list; without it the list is what was said after it. */
+  /** Whether the list begins with the first explanation; without it the list is what was said after it. */
   hasFirst?: boolean
   /** The posts about a place, whose pins stand on the page; the one marked is drawn so, and its pin with it. */
   placed?: readonly PlacedPost[]
@@ -64,16 +65,15 @@ interface FeedProps {
 
 const NONE_PLACED: readonly PlacedPost[] = []
 
-/** The posts of a request, the newest first (a post is the reader's own when its `by` is the reader's account id, their member id in every org), with the first explanation last as the first post: what the author wrote at the start, then every reply and comment above it. */
+/** The posts of a request, the oldest first (a post is the reader's own when its `by` is the reader's account id, their member id in every org), after the first explanation: what the author wrote at the start, then every reply and comment under it. */
 export function Feed({ item, viewerId, places, onShow, quotedBody, isPageApart = false, hasFirst = true, placed = NONE_PLACED, marked, onMark }: FeedProps) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox.thread
   const [isOpen, setIsOpen] = useState(false)
   const { request } = item
-  const messages = (request.thread ?? [] /* stand-in-ok(optional): the node leaves the thread out when a request has none, in an answer that has come */).toReversed()
-  const shown = isOpen ? messages : messages.slice(0, SHOWN)
-  const hidden = messages.length - shown.length
-  const firstId = `first-post-${item.key}`
+  const messages = request.thread ?? [] /* stand-in-ok(optional): the node leaves the thread out when a request has none, in an answer that has come */
+  const hidden = isOpen ? 0 : Math.max(0, messages.length - SHOWN)
+  const shown = messages.slice(hidden)
   const whoIs = (from: string) => (item.view === undefined ? undefined : personOf(item.view, from))
   const nameOf = (from: string): string => whoIs(from)?.label ?? printable(from)
   const raisedBy = item.drafter?.label ?? printable(request.from)
@@ -88,27 +88,40 @@ export function Feed({ item, viewerId, places, onShow, quotedBody, isPageApart =
     // jsdom draws nothing and has no scrolling: there the comment is only marked.
     document.getElementById(commentId(markedNumber))?.scrollIntoView?.({ block: 'nearest' })
   }, [markedNumber, isOpen])
-  const jumpToFirst = (): void => {
-    // Stryker disable next-line OptionalChaining: the first post is drawn in the same list as the button that asks for it, so it is always found; a browser without `scrollIntoView` or `matchMedia` is left alone, which Feed.test.tsx tries
-    document.getElementById(firstId)?.scrollIntoView?.({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true ? 'auto' : 'smooth', block: 'start' })
-  }
   return (
-    <ol className="inbox-thread" aria-label={hasFirst ? text.label : t.openRequest.commentsLabel}>
-      {hasFirst && messages.length > SHOWN ? (
+    <ol className="inbox-thread" aria-label={hasFirst ? t.requestParts.thread : t.requestParts.commentsLabel}>
+      {hasFirst ? (
+        <li className="inbox-post is-first" id={`first-post-${item.key}`}>
+          <span className="inbox-who">
+            <CardOf isPressed who={namedIn(item.view, item.drafter)}>
+              <b>{raisedBy}</b>
+            </CardOf>
+            <span>{fmt.relative(request.createdAt, t.time.justNow)}</span>
+          </span>
+          <FirstPost request={request} author={raisedBy} isPageApart={isPageApart} />
+        </li>
+      ) : null}
+      {hidden > 0 ? (
         <li className="inbox-fold">
-          <PlainButton look="ghost" onClick={jumpToFirst}>
-            {text.jumpToFirst}
+          <PlainButton look="outline" onClick={() => setIsOpen(true)}>
+            {text.showOlder(hidden)}
+          </PlainButton>
+        </li>
+      ) : isOpen && messages.length > SHOWN ? (
+        <li className="inbox-fold">
+          <PlainButton look="outline" onClick={() => setIsOpen(false)}>
+            {text.foldOlder}
           </PlainButton>
         </li>
       ) : null}
       {shown.map((message, index) => {
         const { place, body } = placedOf(message.text)
-        const pinned = placed.find((post) => post.index === messages.length - 1 - index)
+        const pinned = placed.find((post) => post.index === hidden + index)
         return (
           <li
-            key={`${index}-${message.at}-${message.from /* shown-ok(key): the key of a row, never drawn */}`}
+            key={`${hidden + index}-${message.at}-${message.from /* shown-ok(key): the key of a row, never drawn */}`}
             id={pinned === undefined ? undefined : commentId(pinned.number)}
-            className={`inbox-post${message.by === undefined ? '' : ' is-owner'}${pinned !== undefined && pinned.key === marked ? ' is-marked' : ''}`}
+            className={`inbox-post${message.by === undefined ? '' : ' is-owner'}${message.by === viewerId ? ' is-mine' : ''}${pinned !== undefined && pinned.key === marked ? ' is-marked' : ''}`}
             onPointerEnter={pinned === undefined ? undefined : () => onMark?.(pinned.key)}
             onPointerLeave={pinned === undefined ? undefined : () => onMark?.(undefined)}
           >
@@ -128,30 +141,6 @@ export function Feed({ item, viewerId, places, onShow, quotedBody, isPageApart =
           </li>
         )
       })}
-      {hidden > 0 ? (
-        <li className="inbox-fold">
-          <PlainButton look="outline" onClick={() => setIsOpen(true)}>
-            {text.showOlder(hidden)}
-          </PlainButton>
-        </li>
-      ) : isOpen && messages.length > SHOWN ? (
-        <li className="inbox-fold">
-          <PlainButton look="outline" onClick={() => setIsOpen(false)}>
-            {text.foldOlder}
-          </PlainButton>
-        </li>
-      ) : null}
-      {hasFirst ? (
-        <li className="inbox-post is-first" id={firstId}>
-          <span className="inbox-who">
-            <CardOf isPressed who={namedIn(item.view, item.drafter)}>
-              <b>{raisedBy}</b>
-            </CardOf>
-            <span>{fmt.relative(request.createdAt, t.time.justNow)}</span>
-          </span>
-          <FirstPost request={request} author={raisedBy} isPageApart={isPageApart} />
-        </li>
-      ) : null}
     </ol>
   )
 }

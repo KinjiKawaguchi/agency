@@ -1,4 +1,4 @@
-// The words of an open request's own parts: the buttons of its head, and what its comments and its box to decide say beside the words the apps share (inbox.ts). Loaded by the files that read them.
+// The words of an open request's own parts: the buttons of its head and the lines under it. Loaded by the files that read them.
 export const openRequest = {
   /** What the buttons of the head are for. */
   tools: 'Comment and decide',
@@ -12,14 +12,15 @@ export const openRequest = {
   commentModeIsOn: 'Press the part of the page your comment is about. Escape stops.',
   /** Of the button whose place holds a draft, while that place is closed. */
   draftWaits: 'What you chose or wrote here is not sent yet.',
-  /** The mark of a field that has to be filled in. */
-  required: 'Required',
-  about: 'About deciding',
+  /** Under the head: whom the answer is given for, and why it came to the reader; and whose answer the request waits for. */
+  insteadOf: (label: string) => `You answer for ${label}`,
+  aboutInsteadOf: 'About answering for someone',
+  whyInsteadOf: (label: string) => `${label} does not answer in Agency, so this came to you, who answers for them.`,
+  waitsFor: (who: string) => `Waiting for ${who}’s reply`,
+  waitsForOther: 'Waiting for another member’s reply',
   /** The words a post is about, above its own. */
   quoted: (words: string) => `“${words}”`,
   showWords: 'Show these words in the request',
-  /** The posts without the explanation, which is read beside them. */
-  commentsLabel: 'Comments, newest first',
 } as const
 
 // This file's area of the catalog, added to the type of the whole of it where it is written.

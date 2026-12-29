@@ -60,6 +60,9 @@ export const app = {
     signInAgain: 'Your sign-in expired. Reload to sign in again.',
     deviceNotListed: 'This browser’s key is not listed for your account in this org, so the node does not take what it signs.',
     signatureDoesNotMatch: 'The signature does not match this browser’s key, so the node did not take it.',
+    rootKeyAtTerminal: 'The root key is asked for at a terminal only: change the org there, with the agency commands.',
+    promptUp: 'Answer the other prompt on the root key’s machine first.',
+    promptPaused: 'The root key’s machine asks for nothing for a while. Try again later.',
   } satisfies Record<KnownRefusalCode, string>,
   writeFailure: (head: string, tail: string) => `${head} ${tail}`,
   signInExpired: { message: 'Your sign-in expired. Reload to sign in again.', reload: 'Reload', nothingToShow: 'Nothing can be shown until you sign in again.' },
@@ -79,9 +82,8 @@ export const nav = {
   label: 'Main menu',
   fold: 'Fold the menu',
   unfold: 'Open the menu',
-  /** The last row under an entry: it brings more of what waits there, in place. */
+  /** The last row under an entry: it brings the rest of what waits there, in place. */
   rest: (count: number) => `${count} more`,
-  fewer: 'Show fewer',
   desk: 'Inbox',
   org: 'Units',
   organization: 'Organization',

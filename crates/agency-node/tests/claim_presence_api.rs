@@ -224,7 +224,7 @@ async fn a_local_confirm_never_raises_the_prompt() {
 }
 
 #[tokio::test]
-async fn the_pause_after_a_no_is_the_seats_so_a_new_claim_of_it_waits_too() {
+async fn the_pause_after_a_no_is_the_orgs_so_a_new_claim_waits_too() {
     let alice = with_a_key_that_prompts().await;
     alice.root_keys.refuse(true);
     assert_eq!(confirm(&alice).await.0, 202);

@@ -25,6 +25,7 @@ import { RequestHead } from './RequestHead'
 import { RequestText } from './RequestText'
 import type { PageLinks } from '../../model/pageLinks'
 import { useOpenRequest } from './useOpenRequest'
+import { useWholeTitle } from './useWholeTitle'
 import { useSendPlaces, type SendPlaces } from './useSendPlaces'
 import './item.css'
 import './request.css'
@@ -108,11 +109,12 @@ export function InboxItem({ me, item, draft, signing, conditions, onConditionsCh
     onChange({ text: withQuote(t.openRequest.quoted(words), draft.text) })
     open.startComment()
   }
+  const wholeTitle = useWholeTitle(request.title)
   const placed = hasPage ? placedPostsOf(item, me.account.id) : []
   return (
     <article className="inbox-item is-request" aria-labelledby={titleId}>
       <div className="request-mid">
-        <RequestHead me={me} item={item} titleId={titleId} conditions={conditions} onConditionsChange={onConditionsChange} isHeld={isHeld} onReadExplanation={onReadExplanation} onBack={onBack}>
+        <RequestHead me={me} item={item} titleId={titleId} titleRef={wholeTitle.heading} conditions={conditions} onConditionsChange={onConditionsChange} isHeld={isHeld} onReadExplanation={onReadExplanation} onBack={onBack}>
           <Tools item={item} draft={draft} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} whole={whole} open={open} links={links} drawerId={drawerId} menuId={menuId} canComment={canComment} />
         </RequestHead>
         <CannotSignLine item={item} draft={draft} signing={signing} isDeciding={open.isDeciding} isDrawn={open.isDrawn} />
@@ -123,12 +125,13 @@ export function InboxItem({ me, item, draft, signing, conditions, onConditionsCh
         ) : null}
         {hasPage ? (
           <div className="page-pane">
+            {wholeTitle.line}
             <Suspense fallback={<p className="muted page-drawing">{text.explanation.pageDrawing}</p>}>
               <PageMain request={request} author={author} binding={pageLinks.binding} posts={placed} boxes={pageLinks.boxes} marked={marked} onMark={setMarked} onPin={open.openComment} />
             </Suspense>
           </div>
         ) : (
-          <RequestText id={bodyId} request={request} author={author} onComment={canComment ? commentOn : undefined} />
+          <RequestText id={bodyId} request={request} author={author} title={wholeTitle.line} onComment={canComment ? commentOn : undefined} />
         )}
       </div>
       <Sidebar sidebar={open.sidebar} id={`${drawerId}-side`} folded={null} hasOwnHide>

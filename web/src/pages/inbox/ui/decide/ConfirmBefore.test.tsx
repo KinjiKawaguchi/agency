@@ -1,6 +1,9 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ja } from '@/i18n/ja'
+import { requestParts } from '@/i18n/en/requestParts'
+import { settingsLook } from '@/i18n/en/settingsLook'
+import { requestParts as jaRequestParts } from '@/i18n/ja/requestParts'
+import { settingsLook as jaSettingsLook } from '@/i18n/ja/settingsLook'
 import { openComments, openDecide } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { warmInbox } from '@/test/warmPages'
@@ -12,7 +15,7 @@ const PROPOSAL = 'Add a second frontend agent'
 const PENDING = 'Drop support for the old export format?'
 const QUESTION = 'Which database should the app use in production?'
 
-const dialog = () => screen.findByRole('alertdialog', { name: 'Send this?' })
+const dialog = (name = 'Decide on “Approve”?') => screen.findByRole('alertdialog', { name })
 
 describe('the confirmation before deciding', () => {
   it('says back what is about to be signed, and sends it only when it is confirmed', async () => {
@@ -22,16 +25,15 @@ describe('the confirmation before deciding', () => {
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     const sheet = await dialog()
-    expect(sheet).toHaveTextContent(PROPOSAL)
-    expect(sheet).toHaveTextContent('App')
-    expect(sheet).toHaveTextContent('You chose “Approve”.')
-    expect(sheet).toHaveTextContent('Note: Start next week.')
-    // What is signed, where, and that it is final stand in sight.
-    expect(within(sheet).getByText(/^It is signed in this browser, then sent to the team’s node\. It cannot be taken back once signed\./).closest('[data-slot="info-content"]')).toBeNull()
+    expect(within(sheet).getByText('Start next week.')).toHaveClass('confirm-note')
+    // That it is final stands in sight; who signs and where it goes is behind the info beside it.
+    expect(within(sheet).getByText('This cannot be undone.').closest('[data-slot="info-content"]')).toBeNull()
+    expect(within(sheet).getByRole('button', { name: 'About sending' })).toBeInTheDocument()
+    expect(within(sheet).getByText(/^This browser signs it and sends it to the team’s node\./).closest('[data-slot="info-content"]')).not.toBeNull()
     expect(node.decisions()).toHaveLength(0)
     // Red is for what takes something away.
-    expect(within(sheet).getByRole('button', { name: 'Sign and send' })).not.toHaveClass('bg-destructive')
-    await user.click(within(sheet).getByRole('button', { name: 'Sign and send' }))
+    expect(within(sheet).getByRole('button', { name: 'Decide' })).not.toHaveClass('bg-destructive')
+    await user.click(within(sheet).getByRole('button', { name: 'Decide' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(node.decisions()[0]).toMatchObject({ choice: 'approve', text: 'Start next week.' })
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
@@ -45,8 +47,8 @@ describe('the confirmation before deciding', () => {
     const sheet = await dialog()
     await user.keyboard('1')
     await user.keyboard('2')
-    expect(sheet).toHaveTextContent('You chose “Approve”.')
-    await user.click(within(sheet).getByRole('button', { name: 'Sign and send' }))
+    expect(sheet).toHaveAccessibleName('Decide on “Approve”?')
+    await user.click(within(sheet).getByRole('button', { name: 'Decide' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(node.decisions()[0]).toMatchObject({ choice: 'approve' })
   })
@@ -56,9 +58,8 @@ describe('the confirmation before deciding', () => {
     renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
-    const sheet = await dialog()
+    await dialog()
     await user.keyboard('j')
-    expect(sheet).toHaveTextContent(PROPOSAL)
     expect(screen.getByRole('heading', { level: 2, name: PROPOSAL, hidden: true })).toBeInTheDocument()
     expect(document.querySelector('.inbox-item h2')).toHaveTextContent(PROPOSAL)
   })
@@ -68,7 +69,7 @@ describe('the confirmation before deciding', () => {
     renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
-    const send = within(await dialog()).getByRole('button', { name: 'Sign and send' })
+    const send = within(await dialog()).getByRole('button', { name: 'Decide' })
     await waitFor(() => expect(send).toHaveFocus())
   })
 
@@ -96,7 +97,7 @@ describe('the confirmation before deciding', () => {
     const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
-    fireEvent.mouseDown(within(await dialog()).getByText('You chose “Approve”.'))
+    fireEvent.mouseDown(within(await dialog()).getByText('This cannot be undone.'))
     expect(screen.getByRole('alertdialog')).toBeInTheDocument()
     fireEvent.mouseDown(document.body)
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
@@ -109,15 +110,15 @@ describe('the confirmation before deciding', () => {
     const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
-    await user.click(within(await dialog()).getByRole('button', { name: 'Sign and send' }))
+    await user.click(within(await dialog()).getByRole('button', { name: 'Decide' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     // The next request asks again: the first was not turned off.
     await user.click(await screen.findByRole('option', { name: new RegExp(QUESTION) }))
     await user.click((await openDecide(QUESTION)).getByRole('checkbox', { name: /SQLite/ }))
     await user.click(screen.getByRole('button', { name: 'Reply with “SQLite”' }))
-    const sheet = await dialog()
-    await user.click(within(sheet).getByRole('checkbox', { name: /Do not ask again/ }))
-    await user.click(within(sheet).getByRole('button', { name: 'Sign and send' }))
+    const sheet = await dialog('Reply with “SQLite”?')
+    await user.click(within(sheet).getByRole('checkbox', { name: 'Don’t ask next time' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Reply' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(2))
     expect(window.localStorage.getItem('agency.inbox.confirmBefore')).toBe('off')
     // Now a decision is signed and sent when the button is pressed.
@@ -137,14 +138,16 @@ describe('the confirmation before deciding', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
-  it('says only a comment is sent when a question is replied to with words alone', async () => {
+  it('asks whether to send the words, when a question is replied to with words alone', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ confirmBefore: true })
     await user.click(await screen.findByRole('option', { name: new RegExp(QUESTION) }))
     const box = await openDecide(QUESTION)
     await user.type(box.getByRole('textbox', { name: /^Reply/ }), 'It depends on the budget.')
     await user.click(box.getByRole('button', { name: 'Reply' }))
-    expect(await dialog()).toHaveTextContent('Only a comment is sent.')
+    const sheet = await dialog('Send this?')
+    expect(within(sheet).getByText('It depends on the budget.')).toBeInTheDocument()
+    expect(within(sheet).getByRole('button', { name: 'Reply' })).toBeInTheDocument()
     expect(node.decisions()).toHaveLength(0)
   })
 
@@ -153,7 +156,7 @@ describe('the confirmation before deciding', () => {
     const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.click((await openDecide()).getByRole('checkbox', { name: /Reject/ }))
     await user.keyboard('{Meta>}{Enter}{/Meta}')
-    await dialog()
+    await dialog('Decide on “Reject”?')
     expect(node.decisions()).toHaveLength(0)
   })
 
@@ -168,20 +171,19 @@ describe('the confirmation before deciding', () => {
     expect(window.localStorage.getItem('agency.inbox.confirmBefore')).toBeNull()
   })
 
-  it('says it is asked every time until the choice below is made, and that choice sits below the sentence', async () => {
+  it('has no quote where nothing was written, and says where the question is turned back on', async () => {
     const user = userEvent.setup()
     renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     const sheet = await dialog()
-    const sentence = within(sheet).getByText(/This is asked every time you decide, until you choose below not to be asked again\./)
-    expect(sheet).not.toHaveTextContent('first time')
-    const skip = within(sheet).getByRole('checkbox', { name: /Do not ask again/ })
-    expect(sentence.compareDocumentPosition(skip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(sheet.querySelector('.confirm-note')).toBeNull()
+    expect(within(sheet).getByRole('checkbox', { name: 'Don’t ask next time' })).not.toBeChecked()
+    expect(within(sheet).getByText(/“Confirm before sending” in the settings turns it back on\.$/)).toBeInTheDocument()
   })
 
-  it('says the same in Japanese: every time, until the choice below is made', () => {
-    expect(ja.desk.inbox.confirm.hint).toContain('この確認は、下で表示しないことを選ぶまで、決めるたびに出ます。')
-    expect(ja.desk.inbox.confirm.hint).not.toContain('最初の 1 回')
+  it('names the switch of the settings as the settings do, in both languages', () => {
+    expect(requestParts.howSent).toContain(`“${settingsLook.confirm.label}”`)
+    expect(jaRequestParts.howSent).toContain(`「${jaSettingsLook.confirm.label}」`)
   })
 })

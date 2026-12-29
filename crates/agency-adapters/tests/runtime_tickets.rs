@@ -67,6 +67,20 @@ async fn what_the_board_s_people_wrote_is_served_printable() {
 }
 
 #[tokio::test]
+async fn a_name_that_leads_nowhere_in_the_answer_is_not_served() {
+    let fake = listing_tickets();
+    answering(&fake, |tickets| {
+        tickets["epics"][0]["children"][0]["parent"] = json!("secret#1");
+        tickets["withoutEpic"][0]["milestone"] = json!("acme/secret/1");
+        tickets["withoutEpic"][0]["iteration"] = json!("acme/9/it-1");
+    });
+    let tickets = unkept().tickets(&fake.team("app")).await.unwrap();
+    assert_eq!(tickets.epics[0].children[0].parent, None);
+    assert_eq!(tickets.without_epic[0].milestone, None);
+    assert_eq!(tickets.without_epic[0].iteration, None);
+}
+
+#[tokio::test]
 async fn an_answer_of_another_team_or_that_fails_the_checks_is_refused() {
     let fake = listing_tickets();
     let error = unkept().tickets(&fake.team("other")).await.unwrap_err();

@@ -1,0 +1,28 @@
+/* The rows under an entry of the main menu (EntryRows.tsx): loaded with them, not with the first screen. */
+
+.nav-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The new replies of a conversation, in the red of the count that the entry carries. */
+.nav-row-count {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--seal);
+  color: var(--on-seal);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  animation: nav-row-count-come var(--time-change) var(--ease-move);
+}
+@keyframes nav-row-count-come { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .nav-row-count { animation: none; } }

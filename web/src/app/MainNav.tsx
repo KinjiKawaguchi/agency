@@ -86,11 +86,11 @@ interface EntryProps {
 }
 
 /** Reserve the last known height even before the code that reads the rows arrives. */
-function Waiting({ entry, label, isKnown, onNamed }: { entry: 'desk' | 'talk'; label: string; isKnown: boolean; onNamed: (named: boolean) => void }) {
+function Waiting({ entry, label, status, onNamed }: { entry: 'desk' | 'talk'; label: string; status: NavCount['status'] | undefined; onNamed: (named: boolean) => void }) {
   const [held] = useState(() => keptLines(entry))
   return (
     <Suspense fallback={held > 0 ? <SidebarMenuSubRoom lines={held} /> : null}>
-      <DesktopRows entry={entry} label={label} isKnown={isKnown} onNamed={onNamed} initialLines={held} />
+      <DesktopRows entry={entry} label={label} status={status} onNamed={onNamed} initialLines={held} />
     </Suspense>
   )
 }
@@ -117,7 +117,7 @@ function Entry({ group, to, isCurrent, counts }: EntryProps) {
       <Suspense fallback={null}>
         {isCurrent && !isPhone ? <PagesOf group={group} label={label} onNamed={setNamed} /> : null}
       </Suspense>
-      {isPhone || (group.key !== 'desk' && group.key !== 'talk') ? null : <Waiting entry={group.key} label={name ?? label} onNamed={setNamed} isKnown={count?.status === 'known'} />}
+      {isPhone || (group.key !== 'desk' && group.key !== 'talk') ? null : <Waiting entry={group.key} label={name ?? label} onNamed={setNamed} status={count?.status} />}
     </SidebarMenuItem>
   )
 }

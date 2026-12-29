@@ -11,6 +11,8 @@
             {
               "assignee": "alice",
               "effectivePriority": "high",
+              "milestone": "acme/app/1",
+              "parent": "app#10",
               "points": 3,
               "prioritizeWith": "app#12",
               "pullRequests": [],
@@ -22,6 +24,9 @@
             {
               "assignee": "bob",
               "effectivePriority": "high",
+              "iteration": "acme/3/it-12",
+              "milestone": "acme/app/1",
+              "parent": "app#10",
               "points": 5,
               "prioritizeWith": "app#13",
               "pullRequests": [
@@ -37,7 +42,13 @@
               "title": "Ask for a passkey on the sign-in page"
             },
             {
+              "blocked": {
+                "reason": "waitingOnPrevious",
+                "since": "2026-11-20"
+              },
               "effectivePriority": "low",
+              "iteration": "acme/3/it-13",
+              "parent": "app#13",
               "points": 1,
               "priority": "low",
               "pullRequests": [],
@@ -49,6 +60,7 @@
           ],
           "createWith": "app#10",
           "effectivePriority": "high",
+          "milestone": "acme/app/1",
           "prioritizeWith": "app#10",
           "priority": "high",
           "pullRequests": [],
@@ -59,10 +71,45 @@
         }
       ],
       "generatedAt": "2026-11-24T12:00:00Z",
+      "iterations": [
+        {
+          "end": "2026-11-29",
+          "id": "acme/3/it-12",
+          "start": "2026-11-16",
+          "tasks": {
+            "done": 4,
+            "total": 9
+          },
+          "title": "Iteration 12"
+        },
+        {
+          "end": "2026-12-13",
+          "id": "acme/3/it-13",
+          "start": "2026-11-30",
+          "title": "Iteration 13"
+        }
+      ],
+      "milestones": [
+        {
+          "due": "2027-01-15",
+          "id": "acme/app/1",
+          "tasks": {
+            "done": 6,
+            "total": 11
+          },
+          "title": "Version 1.0"
+        },
+        {
+          "id": "acme/app/2",
+          "title": "Someday"
+        }
+      ],
       "org": "acme",
       "team": "app",
+      "tracker": "github",
       "withoutEpic": [
         {
+          "iteration": "acme/3/it-12",
           "points": 1,
           "prioritizeWith": "app#20",
           "pullRequests": [],
@@ -73,6 +120,7 @@
         },
         {
           "effectivePriority": "deferred",
+          "milestone": "acme/app/2",
           "prioritizeWith": "app#21",
           "priority": "deferred",
           "pullRequests": [],

@@ -39,6 +39,7 @@
     "createTicket",
     "deviceCustody",
     "deviceRename",
+    "draftPresence",
     "effort",
     "firstDeviceApproval",
     "fundingForecast",

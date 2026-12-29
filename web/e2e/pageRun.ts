@@ -71,9 +71,9 @@ export const recordMessages = async (page: Page): Promise<void> => {
 
 export const messagesOf = (page: Page): Promise<Messages> => page.evaluate(() => (window as unknown as { __messages: Messages }).__messages)
 
-/** Opens the request with the page in the app, and waits for the page to be drawn. */
-export async function openInApp(page: Page, html: string): Promise<void> {
-  await withPage(page, html)
+/** Opens the request with the page in the app, under another title where one is given, and waits for the page to be drawn. */
+export async function openInApp(page: Page, html: string, title?: string): Promise<void> {
+  await withPage(page, html, undefined, title)
   await page.goto(`/desk?item=${REQUEST}`)
   // A page that moves its own frame is ended as soon as it is drawn: either the frame or the words that stand in its place are what is seen.
   await expect(page.locator(FRAME).or(page.getByText('What it says:', { exact: false }))).toBeVisible({ timeout: 15_000 })

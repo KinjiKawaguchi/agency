@@ -50,7 +50,9 @@ function Info({
     if (mark.current === null || box.current === null) return
     const opened = box.current
     opened.showPopover()
-    const { left, top } = placeOf(mark.current.getBoundingClientRect(), opened.offsetWidth, opened.offsetHeight, { width: document.documentElement.clientWidth, height: window.innerHeight })
+    // A stable scrollbar gutter reserves space even when the root's clientWidth includes it.
+    const width = document.documentElement.getBoundingClientRect().width
+    const { left, top } = placeOf(mark.current.getBoundingClientRect(), opened.offsetWidth, opened.offsetHeight, { width, height: window.innerHeight })
     opened.style.left = `${left}px`
     opened.style.top = `${top}px`
   }
@@ -117,7 +119,7 @@ function Info({
         onPointerLeave={leave}
         className={cn(
           "fixed inset-auto m-0 box-border w-max scale-95 rounded-xl bg-(--bg) p-3 text-[13px] leading-relaxed font-normal text-foreground opacity-0 shadow-(--shadow-float) ring-1 ring-border transition-[scale,opacity,display,overlay] transition-discrete duration-(--time-change) ease-(--ease-move) motion-reduce:transition-none open:scale-100 open:opacity-100 starting:open:scale-95 starting:open:opacity-0",
-          isWide ? "max-w-[min(460px,calc(100vw-16px))]" : "max-w-[min(320px,calc(100vw-16px))]"
+          isWide ? "max-w-[min(460px,calc(100%-16px))]" : "max-w-[min(320px,calc(100%-16px))]"
         )}
       >
         {children}

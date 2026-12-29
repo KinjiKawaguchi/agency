@@ -24,7 +24,7 @@ interface DecideMenuProps {
 const takeFocus = (menu: HTMLElement | null): void => menu?.focus({ preventScroll: true })
 
 /**
- * Decide in the head of the open request: a button with the check, and the menu it opens under it (at the foot of a phone's screen). The menu is the app's own; it holds the box to decide as it is
+ * Decide in the head of the open request: a button with the check, and the menu it opens under it. The menu is the app's own; it holds the box to decide as it is
  * everywhere, so what is signed and how is the box's. A press outside the menu or Escape closes it (but an Escape that ends a pick in the page).
  */
 export function DecideMenu({ id, isQuestion, isOpen, hasDraft, onOpenChange, isEscapeTaken, onApproach, children }: DecideMenuProps) {

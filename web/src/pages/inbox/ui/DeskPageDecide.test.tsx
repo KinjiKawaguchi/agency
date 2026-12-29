@@ -178,23 +178,6 @@ describe('the desk when only one request is left', () => {
 })
 
 describe('the confirmation before a decision is sent', () => {
-  it('says the org of the request too for someone who belongs to more than one, and the team alone for one org', async () => {
-    const user = userEvent.setup()
-    renderApp({ path: PROPOSAL_OPEN, confirmBefore: true, moreOrgs: true })
-    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
-    await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent(/Acme \/ App/)
-  })
-
-  it('names the team alone when the viewer belongs to one org', async () => {
-    const user = userEvent.setup()
-    renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
-    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
-    await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
-    const dialog = await screen.findByRole('alertdialog')
-    expect(dialog.querySelector('.inbox-summary-box .small')).toHaveTextContent(/^App$/)
-  })
-
   it('closes when it sends, also when the decision could not be signed, so that the failure is not hidden behind it', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
@@ -207,7 +190,7 @@ describe('the confirmation before a decision is sent', () => {
     vi.setSystemTime(Date.now() + 60_000)
     try {
       await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
-      await user.click(await screen.findByRole('button', { name: 'Sign and send' }))
+      await user.click(await screen.findByRole('button', { name: 'Decide' }))
       expect(await screen.findByText(/Could not send/)).toBeInTheDocument()
       expect(screen.queryByRole('alertdialog')).toBeNull()
     } finally {
