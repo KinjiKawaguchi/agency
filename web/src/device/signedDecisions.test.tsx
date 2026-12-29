@@ -7,6 +7,7 @@ import { memoryKeyStore, renderApp } from '../test/render'
 import { settledDeviceKey } from './useDeviceKey'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
 import { warmInbox } from '../test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -35,7 +36,7 @@ describe('deciding with the device key', () => {
     const node = createMockNode()
     const keyStore = memoryKeyStore()
     const deviceId = await enrol(node, keyStore)
-    renderApp({ node, keyStore })
+    renderApp({ path: PROPOSAL_OPEN, node, keyStore })
     await approve(user)
     await waitFor(() => expect(node.envelopes()).toHaveLength(1))
     const [signed] = node.envelopes()
@@ -50,7 +51,7 @@ describe('deciding with the device key', () => {
     const node = createMockNode()
     const keyStore = memoryKeyStore()
     await enrol(node, keyStore)
-    renderApp({ node, keyStore })
+    renderApp({ path: PROPOSAL_OPEN, node, keyStore })
     await user.type(await screen.findByLabelText(/^Comment/), 'Can we start in December instead?')
     await user.click(screen.getByRole('button', { name: 'Send a comment' }))
     await waitFor(() => expect(node.envelopes()).toHaveLength(1))
@@ -65,7 +66,7 @@ describe('deciding with the device key', () => {
     const node = createMockNode()
     const keyStore = memoryKeyStore()
     await enrol(node, keyStore)
-    renderApp({ node, keyStore })
+    renderApp({ path: PROPOSAL_OPEN, node, keyStore })
     await screen.findByRole('checkbox', { name: /Approve/ })
     node.restart()
     await approve(user)
@@ -77,7 +78,7 @@ describe('deciding with the device key', () => {
     const node = createMockNode({ earlierDecisions: false })
     const keyStore = memoryKeyStore()
     await enrol(node, keyStore)
-    renderApp({ node, keyStore })
+    renderApp({ path: PROPOSAL_OPEN, node, keyStore })
     await approve(user)
     const row = (await handled()).querySelector('li')
     expect(row).toHaveTextContent('Add a second frontend agent')
@@ -87,7 +88,7 @@ describe('deciding with the device key', () => {
   it('cannot decide while this device is not added: it says to add it, offers no send button, and keeps the draft', async () => {
     const user = userEvent.setup()
     const node = createMockNode()
-    renderApp({ node, enrolled: false })
+    renderApp({ path: PROPOSAL_OPEN, node, enrolled: false })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
     const prompt = await screen.findByText(ADD_IN_ORG)
@@ -100,7 +101,7 @@ describe('deciding with the device key', () => {
   it('says so when the shortcut is used while this device is not added, and sends nothing', async () => {
     const user = userEvent.setup()
     const node = createMockNode()
-    renderApp({ node, enrolled: false })
+    renderApp({ path: PROPOSAL_OPEN, node, enrolled: false })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await screen.findByText(ADD_IN_ORG)
     await user.keyboard('{Meta>}{Enter}{/Meta}')
@@ -115,7 +116,7 @@ describe('deciding with the device key', () => {
     const user = userEvent.setup()
     const node = createMockNode()
     const keyStore = memoryKeyStore()
-    renderApp({ node, keyStore })
+    renderApp({ path: PROPOSAL_OPEN, node, keyStore })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await screen.findByText(ADD_IN_ORG)
     await enrol(node, keyStore)
@@ -127,7 +128,7 @@ describe('deciding with the device key', () => {
   it('says the browser cannot sign when it cannot make keys, with no way to add a device', async () => {
     const generateKey = vi.spyOn(crypto.subtle, 'generateKey').mockRejectedValue(new Error('NotSupportedError'))
     try {
-      renderApp({ node: createMockNode(), enrolled: false })
+      renderApp({ path: PROPOSAL_OPEN, node: createMockNode(), enrolled: false })
       const user = userEvent.setup()
       const prompt = await screen.findByText(/This browser cannot make the key that signs decisions\./, { selector: '.doc-cannot-sign p' })
       expect(prompt.closest('.doc-cannot-sign')?.querySelector('a')).toBeNull()
@@ -145,7 +146,7 @@ describe('deciding with the device key', () => {
     const node = createMockNode({ refuseDecisionsWith: 'The team’s node says no.' })
     const keyStore = memoryKeyStore()
     await enrol(node, keyStore)
-    renderApp({ node, keyStore })
+    renderApp({ path: PROPOSAL_OPEN, node, keyStore })
     await approve(user)
     expect(await screen.findByText(/The team’s node says no\./)).toBeInTheDocument()
     expect(document.querySelector('.is-kept.is-failed')).toHaveTextContent('Could not be sent')

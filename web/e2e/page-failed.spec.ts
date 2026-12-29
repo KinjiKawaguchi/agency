@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { resetNode, showFirstRequest } from './helpers'
+import { resetNode, showFirstRequest, PROPOSAL_AT } from './helpers'
 
 // The service worker would answer for the file it keeps; here the network is what answers.
 test.use({ serviceWorkers: 'block' })
@@ -12,7 +12,7 @@ test('a part whose styles are lost leaves the menu and a way back, and a reload 
     asked += 1
     return isLost ? route.abort('internetdisconnected') : route.continue()
   })
-  await page.goto('/desk')
+  await page.goto(PROPOSAL_AT)
   const notice = page.getByRole('main').getByRole('alert').filter({ hasText: 'This page could not be loaded.' })
   await expect(notice).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Main menu' })).toBeVisible()

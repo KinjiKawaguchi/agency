@@ -9,6 +9,7 @@ import { ENVELOPE_MAX_AGE_SECONDS } from './expiry'
 import type { KeptDecision } from './entry'
 import { loadOutbox, OUTBOX_STORAGE_KEY } from './storage'
 import { warmInbox } from '../test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -52,7 +53,7 @@ describe('state: expired (a decision signed more than seven days ago)', () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const lost = clientWith(node, () => Promise.reject(new TypeError('Failed to fetch')))
-    const first = renderApp({ node, client: lost.client, enrolled: true })
+    const first = renderApp({ path: PROPOSAL_OPEN, node, client: lost.client, enrolled: true })
     await approve(user)
     await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('retrying'))
     first.unmount()
@@ -60,7 +61,7 @@ describe('state: expired (a decision signed more than seven days ago)', () => {
     const madeAt = new Date(Date.now() - (days * 86_400 + seconds) * 1000).toISOString().replace(/\.\d+Z$/, 'Z')
     window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([{ ...kept, nextAt: new Date(Date.now() - 1000).toISOString(), envelope: { ...kept.envelope, body: { ...kept.envelope.body, at: madeAt } } }]))
     const later = clientWith(node, () => undefined)
-    renderApp({ node, client: later.client, enrolled: true, locale })
+    renderApp({ path: PROPOSAL_OPEN, node, client: later.client, enrolled: true, locale })
     return { user, node, later }
   }
 
@@ -105,7 +106,7 @@ describe('state: sign-in paused', () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const { client, state, attempts } = clientWith(node, () => Promise.reject(new TypeError('Failed to fetch')))
-    renderApp({ node, client, enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await approve(user)
     await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('retrying'))
     state.signedOut = true
@@ -123,14 +124,14 @@ describe('state: sign-in paused', () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const { client, state } = clientWith(node, () => Promise.reject(new TypeError('Failed to fetch')))
-    const { unmount } = renderApp({ node, client, enrolled: true })
+    const { unmount } = renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await approve(user)
     await waitFor(() => expect(loadOutbox()).toHaveLength(1))
     // A second decision kept beside it: the same, made for another request.
     unmount()
     const first = keptDecision()
     window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([first, { ...first, id: 'second', itemKey: 'acme:app:second', itemTitle: 'A second request', envelope: { ...first.envelope, body: { ...first.envelope.body, id: 'second' } } }]))
-    renderApp({ node, client, enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await waitFor(() => expect(rows()).toHaveLength(2))
     state.signedOut = true
     await act(async () => {
@@ -149,14 +150,14 @@ describe('state: sign-in paused', () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const { client, state } = clientWith(node, () => Promise.reject(new TypeError('Failed to fetch')))
-    const { unmount } = renderApp({ node, client, enrolled: true })
+    const { unmount } = renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await approve(user)
     await waitFor(() => expect(loadOutbox()).toHaveLength(1))
     unmount()
     const waiting = keptDecision()
     const stopped = { ...waiting, id: 'second', itemKey: 'acme:app:second', itemTitle: 'A second request', phase: 'failed', reason: 'The node refused it.', envelope: { ...waiting.envelope, body: { ...waiting.envelope.body, id: 'second' } } }
     window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([waiting, stopped]))
-    renderApp({ node, client, enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await waitFor(() => expect(rows()).toHaveLength(2))
     state.signedOut = true
     await act(async () => {
@@ -174,7 +175,7 @@ describe('state: sign-in paused', () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const { client } = clientWith(node, () => Promise.reject(new TypeError('Failed to fetch')))
-    renderApp({ node, client, enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await approve(user)
     await waitFor(() => expect(rows()[0]).toHaveTextContent('Next try'))
     expect(screen.queryByText(SIGNED_OUT)).not.toBeInTheDocument()

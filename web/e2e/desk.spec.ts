@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { acceptedEnvelopes, decisionsTaken, enrolBrowser, resetNode, trackErrors, openHandled } from './helpers'
+import { acceptedEnvelopes, decisionsTaken, enrolBrowser, resetNode, trackErrors, openHandled, PROPOSAL_AT, settled } from './helpers'
 import { withStandInRecognition } from './standInRecognition'
 
 const PROPOSAL = 'Add a second frontend agent'
@@ -18,20 +18,24 @@ test.afterEach(() => {
   expect(errors()).toEqual([])
 })
 
-test('opens the most urgent request first, from a page that carries the node’s token and security headers', async ({ page }) => {
+test('lists the most urgent request first and opens none by itself, from a page that carries the node’s token and security headers', async ({ page }) => {
   const response = await page.goto('/desk')
   expect(response?.headers()['content-security-policy']).toContain("script-src 'self'")
   await expect(page.locator('meta[name="agency-token"]')).toHaveAttribute('content', 'mock-token')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inbox')
   await expect(page.getByRole('region', { name: 'Inbox' })).toBeVisible()
   await expect(page.getByText(/^Requests for you/)).toHaveCount(0)
+  const first = page.getByRole('region', { name: 'Inbox' }).getByRole('option').first()
+  await expect(first).toContainText(PROPOSAL)
+  await expect(page.getByRole('article')).toHaveCount(0)
+  await first.click()
   await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(PROPOSAL)
   await expect(page.getByRole('article').getByText(/^From Lead/)).toBeVisible()
 })
 
 test('decides a proposal: picks an option, moves on at once, and the node has it', async ({ page, request }) => {
   await enrolBrowser(page, request)
-  await page.goto('/desk')
+  await page.goto(PROPOSAL_AT)
   const paper = page.getByRole('article')
   await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await paper.getByRole('textbox', { name: /^Comment/ }).fill('Start next week.')
@@ -54,7 +58,7 @@ test('decides a proposal: picks an option, moves on at once, and the node has it
 
 test('works from the keyboard: j and k move, a number picks, Control+Enter sends', async ({ page, request }) => {
   await enrolBrowser(page, request)
-  await page.goto('/desk')
+  await page.goto(PROPOSAL_AT)
   await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(PROPOSAL)
   await page.keyboard.press('j')
   await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(QUESTION)
@@ -69,7 +73,7 @@ test('works from the keyboard: j and k move, a number picks, Control+Enter sends
 
 test('asks for an answer before sending anything', async ({ page, request }) => {
   await enrolBrowser(page, request)
-  await page.goto('/desk')
+  await page.goto(PROPOSAL_AT)
   // Nothing is picked or written: the button to decide is off, and says what is needed.
   await expect(page.getByRole('article').getByRole('button', { name: 'Decide' })).toBeDisabled()
   await expect(page.getByText('To decide, choose an option.')).toBeVisible()
@@ -80,7 +84,7 @@ test('asks for an answer before sending anything', async ({ page, request }) => 
 test('reports a decision the node queued for later', async ({ page, request }) => {
   await resetNode(request, { outcome: 'queued' })
   await enrolBrowser(page, request)
-  await page.goto('/desk')
+  await page.goto(PROPOSAL_AT)
   await page.getByRole('article').locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await page.getByRole('button', { name: 'Decide with “Approve”' }).click()
   // The node took it (queued): the node has it and the request does not come back while the log says it waits.
@@ -90,12 +94,34 @@ test('reports a decision the node queued for later', async ({ page, request }) =
   await expect((await openHandled(page)).getByRole('listitem').first()).not.toContainText(/delivered/i)
 })
 
+test('brings a request in as it is pressed, and not as the page opens on its address', async ({ page, request }) => {
+  await resetNode(request)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.addInitScript(() => {
+    const started: string[] = []
+    ;(window as unknown as { started: string[] }).started = started
+    document.addEventListener('animationstart', (event) => started.push(event.animationName))
+  })
+  const entries = () => page.evaluate(() => (window as unknown as { started: string[] }).started.filter((name) => name === 'inbox-enter').length)
+  const heading = page.getByRole('article').getByRole('heading', { level: 2 })
+  await page.goto(PROPOSAL_AT)
+  await expect(heading).toHaveText(PROPOSAL)
+  await settled(page)
+  // Neither the shape of the request while it was read nor the request that took its place came in.
+  expect(await entries()).toBe(0)
+  await page.getByRole('option', { name: /Drop support for the old export format/ }).click()
+  await expect(heading).toHaveText(PENDING)
+  await expect.poll(entries).toBeGreaterThan(0)
+})
+
 test('answers a pending decision in free text', async ({ page, request }) => {
   await enrolBrowser(page, request)
   await page.goto('/desk')
   await page.getByRole('option', { name: /Drop support for the old export format/ }).click()
+  await settled(page)
   await page.getByRole('textbox', { name: 'Your answer' }).fill('Drop it in the next release.')
-  await page.getByRole('button', { name: 'Decide' }).click()
+  // The box's own button: while the box is out of view a bar offers one of the same name.
+  await page.getByRole('article').locator('[data-slot="button"]').filter({ hasText: /^Decide$/ }).click()
   // The request leaves the pile at once; the node has the decision once it has been taken.
   await expect(page.getByRole('option', { name: /Drop support for the old export format/ })).toHaveCount(0)
   await decisionsTaken(page, request)
@@ -115,7 +141,7 @@ test('asks before it signs: a confirmation says what is sent, can be cancelled, 
   await enrolBrowser(page, request)
   // The confirmation is on, as it is until it is turned off.
   await page.evaluate(() => window.localStorage.setItem('agency.inbox.confirmBefore', 'on'))
-  await page.goto('/desk')
+  await page.goto(PROPOSAL_AT)
   const paper = page.getByRole('article')
   await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()

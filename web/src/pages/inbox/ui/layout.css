@@ -1,6 +1,7 @@
 /*
- * How the list and the open request sit, by the width of the window (the owner's mock v3): below 720px one screen at a time (the list, or the open request with a way back); from 720px the inbox
- * fills the window beside the main menu, edge to edge: the list, as wide as it was left (296px at first) and folded to a column of numbers, and the open request, each scrolling by itself. From 1400px the box to decide of a
+ * How the list and the open request sit, by the width of the window: below 720px one screen at a time (the list, or the open request with a way back); from 720px the inbox fills the window
+ * beside the main menu, edge to edge. With nothing open the list has the page; beside an open request it is as wide as it was left (296px at first) or folded to a column of numbers, and each
+ * of the two scrolls by itself. From 1400px the box to decide of a
  * request read as posts stands in a column of its own beside the posts (a request with a page keeps it in its header instead). The bar that keeps deciding in reach is for the narrower two.
  */
 .desk {
@@ -94,12 +95,49 @@
   }
 
   .desk {
+    display: flex;
     flex: 1;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
+    /* What comes in from the right starts past the window's edge: it is cut there, so that the page does not scroll sideways for that moment. */
+    overflow-x: clip;
     gap: 0;
     align-items: stretch;
     min-height: 0;
+  }
+
+  /* What stands beside the list takes the rest, and comes in from the right as it is opened. */
+  .desk > :not(.sidebar, .desk-pile) {
+    flex: 1 1 0;
+    min-width: 0;
+    animation: inbox-enter var(--time-appear) var(--ease-move);
+  }
+
+  /* What the address named as the page opened, its shape and then itself, stands still. */
+  .desk[data-still] > :not(.sidebar, .desk-pile) {
+    animation: none;
+  }
+
+  /* With nothing open the list has the page, its content no wider than a column of reading; it moves over as a request is opened. A drag of its edge follows the pointer at once. */
+  .desk > .sidebar:not(:has(.sidebar-edge:active)) {
+    transition: width var(--time-appear) var(--ease-move);
+  }
+
+  .desk[data-screen='alone'] > :is(.sidebar, .desk-pile) {
+    width: 100%;
+  }
+
+  .desk[data-screen='alone'] .sidebar-edge {
+    display: none;
+  }
+
+  .desk[data-screen='alone'] .desk-pile {
+    border-right: 0;
+  }
+
+  /* The column of reading holds at any width of the list, so that the words move with its edge as a request is opened and do not jump first. */
+  .desk .inbox {
+    width: 100%;
+    max-width: 768px;
+    margin-inline: auto;
   }
 
   /* The list folded: a column of the requests' numbers. Shown, it is as wide as it was left (the shared sidebar). */
@@ -135,6 +173,13 @@
     bottom: -28px;
     margin: auto -28px -28px;
     padding-inline: 28px;
+  }
+}
+
+@keyframes inbox-enter {
+  from {
+    opacity: 0;
+    translate: 24px 0;
   }
 }
 

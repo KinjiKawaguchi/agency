@@ -1,5 +1,5 @@
 import { expect, test, type Request } from '@playwright/test'
-import { decisionsTaken, enrolBrowser, resetNode, trackErrors } from './helpers'
+import { decisionsTaken, enrolBrowser, resetNode, trackErrors, PROPOSAL_AT } from './helpers'
 import { withStandInRecognition } from './standInRecognition'
 
 // A member the node hosts (a guest of it) may ask the node for their own decisions and their own devices, and nothing else: every other
@@ -68,7 +68,7 @@ test('every page of the owner’s leads a guest to the desk, and no request of t
 test('a guest decides a request and moves on, and every request is one of their own', async ({ page, request }) => {
   await withStandInRecognition(page)
   await enrolBrowser(page, request)
-  await page.goto('/desk')
+  await page.goto(PROPOSAL_AT)
   const paper = page.getByRole('article')
   await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()

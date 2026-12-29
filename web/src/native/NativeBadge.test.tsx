@@ -4,6 +4,7 @@ import { createApiClient } from '../api/client'
 import { createTestNode } from '../test/testDevice'
 import { renderApp } from '../test/render'
 import { warmInbox } from '../test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -60,7 +61,7 @@ describe('the app icon’s badge', () => {
   it('goes down when a decision is made', async () => {
     const user = userEvent.setup()
     const native = installApp()
-    renderApp()
+    renderApp({ path: PROPOSAL_OPEN })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await waitFor(() => expect(counts(native).at(-1)).toBe(2), { timeout: 5000 })

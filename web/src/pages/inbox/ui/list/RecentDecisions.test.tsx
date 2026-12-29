@@ -5,6 +5,7 @@ import { handled } from '@/test/inboxMenus'
 import { currentQueryClient, renderApp } from '@/test/render'
 import { createTestNode, decideAsTestDevice } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -46,7 +47,7 @@ describe('recently decided', () => {
 
   it('adds a decision to the top as soon as it is sent, under the request’s own title, with no word of how far it has got', async () => {
     const user = userEvent.setup()
-    renderApp({ earlierDecisions: false })
+    renderApp({ path: PROPOSAL_OPEN, earlierDecisions: false })
     await screen.findByRole('article')
     expect(screen.queryByRole('region', { name: 'Handled' })).not.toBeInTheDocument()
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
@@ -60,7 +61,7 @@ describe('recently decided', () => {
 
   it('shows a decision the node queued as any other: nothing of the wait', async () => {
     const user = userEvent.setup()
-    renderApp({ earlierDecisions: false, outcome: 'queued' })
+    renderApp({ path: PROPOSAL_OPEN, earlierDecisions: false, outcome: 'queued' })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await waitFor(async () => expect((await recent()).getAllByRole('listitem')).toHaveLength(1))
@@ -142,7 +143,7 @@ describe('recently decided', () => {
 
   it('opens a decision made here with the request it answered and the option chosen', async () => {
     const user = userEvent.setup()
-    renderApp({ earlierDecisions: false })
+    renderApp({ path: PROPOSAL_OPEN, earlierDecisions: false })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     const open = await waitFor(async () => (await recent()).getByRole('button', { name: /^Add a second frontend agent/ }))

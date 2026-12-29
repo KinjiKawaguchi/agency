@@ -9,6 +9,7 @@ import { createTestNode, decideAsTestDevice } from '../test/testDevice'
 import { deviceKeyOf, generateKeyPair } from '../device/deviceKey'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
 import { warmInbox } from '../test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -91,7 +92,7 @@ describe('what is new, said in the page', () => {
   it('does not tell the viewer that a decision they sent went through, and tells them when one they sent is refused', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
-    renderApp({ path: '/desk', node, enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node, enrolled: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     // The decision is sent in the background.

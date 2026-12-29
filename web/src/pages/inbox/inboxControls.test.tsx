@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { renderApp } from '@/test/render'
 import type { OnDemand } from '@/shared/lib/loading'
 import { fetchInbox } from './index'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 // How often files are asked for again by themselves is in askAgain.test.ts: here each load is one try.
 vi.mock('@/shared/lib/loading/askAgain', () => ({ askAgain: (load: () => Promise<unknown>) => load() }))
@@ -123,7 +124,7 @@ describe('the controls, when they come', () => {
 
   it('stand in the order the keyboard goes through: the filter, the order, the button that hides the list, the search, the kinds, what is in force, the list', async () => {
     keepLab()
-    renderApp({ path: '/desk', moreOrgs: true })
+    renderApp({ path: PROPOSAL_OPEN, moreOrgs: true })
     await row(OF_LAB)
     await idle()
     await end(0, 'arrive')
@@ -155,7 +156,7 @@ describe('the files of the controls', () => {
   })
 
   it('are asked for at once when the focus comes to their place', async () => {
-    renderApp({ path: '/desk' })
+    renderApp({ path: PROPOSAL_OPEN })
     await row(QUESTION)
     expect(held.loads).toHaveLength(0)
     act(() => screen.getByRole('button', { name: 'Hide the list' }).focus())

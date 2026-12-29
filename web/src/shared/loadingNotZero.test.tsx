@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { heldNode } from '../test/heldNode'
 import { renderApp } from '../test/render'
+import { PROPOSAL_OPEN } from '../test/views'
 import { createTestNode } from '../test/testDevice'
 import { warmInbox } from '../test/warmPages'
 
@@ -48,7 +49,7 @@ describe('a screen before the node has answered', () => {
   })
 
   it('has the shape of the open request, with no word of it, before the teams have answered', async () => {
-    const { release } = await held('/desk', [TEAM_VIEW])
+    const { release } = await held(PROPOSAL_OPEN, [TEAM_VIEW])
     const shape = await waitFor(() => {
       const found = document.querySelector('.inbox-item-shape')
       if (found === null) throw new Error('no shape of the open request yet')
