@@ -4,6 +4,7 @@ export const orgPages = {
   chart: 'Org chart',
   members: 'Members',
   /** The people who opened a claim link and wait for the owner: there only while someone does. */
+  history: 'History',
   approvals: 'Join approvals',
   waiting: (count: number) => `${count} waiting`,
   /** The mark on a page's row where something is wrong. */
