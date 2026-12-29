@@ -111,7 +111,7 @@ DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'j
 
 # The files of words the Android tools (android/tools/*-words.mjs) read from the web client, in every language: the tools import them, and the checks of the
 # Android inbox compare the generated copies with them. scripts/test/test_pick_checks_reach.py reads the tools and fails when one reads a file that is not here.
-ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'talkNative', 'icons', 'orgUnits', 'settingsScreen', 'settingsPlugins', 'notices', 'members', 'history', 'list', 'unitState', 'unitTasks', 'projectProgress', 'durationUnits', 'talkRefusal', 'unitBudget', 'unitGoal', 'unitTargetEditor', 'unitResults', 'outcomes', 'funding', 'costs', 'unitPerson', 'unitPlugins', 'devicesPage', 'deviceRemoval', 'metrics', 'convergence', 'pagePlaces', 'teamTalk')
+ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'talkNative', 'icons', 'orgUnits', 'settingsScreen', 'settingsPlugins', 'notices', 'members', 'history', 'list', 'unitState', 'unitTasks', 'projectProgress', 'durationUnits', 'talkRefusal', 'unitBudget', 'unitGoal', 'unitTargetEditor', 'unitResults', 'outcomes', 'funding', 'costs', 'unitPerson', 'whoCard', 'unitPlugins', 'devicesPage', 'deviceRemoval', 'metrics', 'convergence', 'pagePlaces', 'teamTalk')
 
 # The code each model of spec/ stands for, by the folder of the model: a change to that code checks the models, so that a model counts in pr-result for a
 # change to what it models and not only for a change to the model (agency#2013). The rules below that select `proofs` for code read their paths from here, and
@@ -241,9 +241,9 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('crates/**',), ('rust', 'mutation'), 'the Rust workspace'),
 
     # Web.
-    (('web/src/i18n/ja/inbox.ts', 'web/src/i18n/ja/requestText.ts', 'web/src/i18n/ja/shell.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
+    (('web/src/i18n/ja/inbox.ts', 'web/src/i18n/ja/requestText.ts', 'web/src/i18n/ja/nativeInbox.ts', 'web/src/i18n/ja/shell.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
      "Japanese words that the Android inbox, the desktop's word check, the iPhone tests and the word check read"),
-    (('web/src/i18n/*/inbox.ts', 'web/src/i18n/*/requestText.ts', 'web/src/i18n/*/shell.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
+    (('web/src/i18n/*/inbox.ts', 'web/src/i18n/*/requestText.ts', 'web/src/i18n/*/nativeInbox.ts', 'web/src/i18n/*/shell.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
      "words that the Android inbox, the desktop's word check and the word check read"),
     (('web/src/i18n/ja/rootChanges.ts',), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
      "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read"),
