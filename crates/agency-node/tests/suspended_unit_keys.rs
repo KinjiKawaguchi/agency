@@ -23,8 +23,8 @@ fn key(seed: u8) -> AccountKey {
 
 /// Delegates `dev`, its whole subtree, to scout's key of `seed`.
 fn hand_dev(alice: &Running, seed: u8) {
-    let dev = AgentDelegation::new(id("dev"), id("scout"), key(seed).public())
-        .with_whole_subtree(vec![]);
+    let dev =
+        AgentDelegation::new(id("dev"), id("scout"), key(seed).public()).with_whole_subtree(vec![]);
     set_agent_delegation(&alice.node, &acme(), dev).unwrap();
 }
 
@@ -62,7 +62,10 @@ async fn a_new_key_of_a_unit_is_marked_after_the_one_before_it_was_suspended() {
     let alice = nested_org().await;
     hand_dev(&alice, 1);
     set_suspended(&alice, "dev", true);
-    assert_eq!(status_of(&alice, "dev", 1, "w1").await, StatusCode::FORBIDDEN);
+    assert_eq!(
+        status_of(&alice, "dev", 1, "w1").await,
+        StatusCode::FORBIDDEN
+    );
 
     // Set anew over the delegation, and set after it was taken away.
     hand_dev(&alice, 2);
@@ -80,7 +83,10 @@ async fn a_suspended_key_that_is_named_again_stays_suspended() {
     set_suspended(&alice, "dev", true);
     remove_delegation(&alice.node, &acme(), &id("dev")).unwrap();
     hand_dev(&alice, 1);
-    assert_eq!(status_of(&alice, "dev", 1, "w1").await, StatusCode::FORBIDDEN);
+    assert_eq!(
+        status_of(&alice, "dev", 1, "w1").await,
+        StatusCode::FORBIDDEN
+    );
     assert_eq!(
         suspended_by(&alice.node, &current(&alice).body, &id("dev")).unwrap(),
         Some(id("dev"))
@@ -99,7 +105,10 @@ async fn a_resume_lets_only_the_key_the_unit_has_now() {
     set_suspended(&alice, "dev", false);
     assert_eq!(status_of(&alice, "dev", 2, "w1").await, StatusCode::OK);
     hand_dev(&alice, 1);
-    assert_eq!(status_of(&alice, "dev", 1, "w2").await, StatusCode::FORBIDDEN);
+    assert_eq!(
+        status_of(&alice, "dev", 1, "w2").await,
+        StatusCode::FORBIDDEN
+    );
 
     // Without a delegation the owner's word is about the unit: nothing of it stays suspended.
     remove_delegation(&alice.node, &acme(), &id("dev")).unwrap();
@@ -114,7 +123,10 @@ async fn a_suspension_stops_the_delegations_handed_on_from_the_key_and_not_the_o
     hand_dev(&alice, 1);
     hand_qa(&alice, 2);
     set_suspended(&alice, "dev", true);
-    assert_eq!(status_of(&alice, "qa", 2, "w1").await, StatusCode::FORBIDDEN);
+    assert_eq!(
+        status_of(&alice, "qa", 2, "w1").await,
+        StatusCode::FORBIDDEN
+    );
     assert_eq!(
         suspended_by(&alice.node, &current(&alice).body, &id("qa")).unwrap(),
         Some(id("dev")),
@@ -124,7 +136,10 @@ async fn a_suspension_stops_the_delegations_handed_on_from_the_key_and_not_the_o
     assert_eq!(status_of(&alice, "qa", 2, "w1").await, StatusCode::OK);
 
     set_suspended(&alice, "qa", true);
-    assert_eq!(status_of(&alice, "qa", 2, "w2").await, StatusCode::FORBIDDEN);
+    assert_eq!(
+        status_of(&alice, "qa", 2, "w2").await,
+        StatusCode::FORBIDDEN
+    );
     assert_eq!(status_of(&alice, "dev", 1, "w2").await, StatusCode::OK);
 }
 
@@ -141,7 +156,10 @@ async fn a_take_back_suspends_the_key_below_that_it_brings_back() {
     take_back(&alice.node, &acme(), &id("dev"), plan).unwrap();
 
     set_suspended(&alice, "dev", false);
-    assert_eq!(status_of(&alice, "qa", 2, "w1").await, StatusCode::FORBIDDEN);
+    assert_eq!(
+        status_of(&alice, "qa", 2, "w1").await,
+        StatusCode::FORBIDDEN
+    );
     set_suspended(&alice, "qa", false);
     assert_eq!(status_of(&alice, "qa", 2, "w1").await, StatusCode::OK);
 }
@@ -156,9 +174,15 @@ async fn a_take_back_suspends_the_key_below_that_it_replaces_too() {
     let plan = plan(&alice.node, &acme(), &id("dev"), Some(before)).unwrap();
     take_back(&alice.node, &acme(), &id("dev"), plan).unwrap();
     set_suspended(&alice, "dev", false);
-    assert_eq!(status_of(&alice, "qa", 2, "w1").await, StatusCode::FORBIDDEN);
+    assert_eq!(
+        status_of(&alice, "qa", 2, "w1").await,
+        StatusCode::FORBIDDEN
+    );
     hand_qa(&alice, 3);
-    assert_eq!(status_of(&alice, "qa", 3, "w1").await, StatusCode::FORBIDDEN);
+    assert_eq!(
+        status_of(&alice, "qa", 3, "w1").await,
+        StatusCode::FORBIDDEN
+    );
 }
 
 #[tokio::test]
@@ -167,7 +191,10 @@ async fn a_unit_an_earlier_release_suspended_stays_so_for_any_key_until_it_is_re
     std::fs::write(alice.data_dir().join(FILE), r#"{"acme":["dev"]}"#).unwrap();
     for seed in [1, 2] {
         hand_dev(&alice, seed);
-        assert_eq!(status_of(&alice, "dev", seed, "w1").await, StatusCode::FORBIDDEN);
+        assert_eq!(
+            status_of(&alice, "dev", seed, "w1").await,
+            StatusCode::FORBIDDEN
+        );
     }
     set_suspended(&alice, "dev", false);
     assert_eq!(status_of(&alice, "dev", 2, "w1").await, StatusCode::OK);

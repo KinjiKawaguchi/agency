@@ -66,10 +66,7 @@ async fn a_take_back_returns_the_reach_to_a_version_and_suspends_the_key_in_the_
     assert_eq!(doc.body.version, before + 3);
     assert_eq!(doc.unit, None, "the root key signed it");
     assert_eq!(agent_ids(&alice), ["scout"]);
-    assert_eq!(
-        suspended_units(&alice),
-        [id("dev")]
-    );
+    assert_eq!(suspended_units(&alice), [id("dev")]);
 }
 
 #[tokio::test]
@@ -163,10 +160,7 @@ async fn a_reach_that_is_as_it_was_signs_no_version_and_the_key_is_suspended_all
     let nothing = take_back(&alice.node, &acme(), &id("dev"), plan).unwrap();
     assert!(nothing.doc.is_none());
     assert_eq!(current(&alice).body.version, newest);
-    assert_eq!(
-        suspended_units(&alice),
-        [id("dev")]
-    );
+    assert_eq!(suspended_units(&alice), [id("dev")]);
 }
 
 fn plan_of_nothing(alice: &Running, version: u64) -> agency_core::unit_take_back::TakeBackPlan {
