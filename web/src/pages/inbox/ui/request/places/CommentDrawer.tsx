@@ -1,8 +1,5 @@
-import '@/i18n/areas/pagePlaces'
 import { useRef, type ReactNode } from 'react'
 import type { SigningState } from '@/device/useDecide'
-import { useI18n } from '@/i18n'
-import { IconButton } from '@/icons/IconButton'
 import { useReserveBottom } from '@/shared/reservedBottom'
 import type { Draft } from '@/entities/draft'
 import { canDecide, type DeskItem } from '@/entities/request'
@@ -13,8 +10,7 @@ import { CommentComposer } from '../../decide/CommentComposer'
 import { PlacePicker } from '../../decide/PlacePicker'
 import type { PlacedPost } from './posts'
 import type { PageLinks } from '../../../model/pageLinks'
-import { useNewestInView } from './useNewestInView'
-import './drawer.css'
+import { DrawerFrame } from './DrawerFrame'
 
 interface CommentDrawerProps {
   id: string
@@ -45,29 +41,19 @@ interface CommentDrawerProps {
  * begins with the rest of its explanation, for the page has the room of the request.
  */
 export default function CommentDrawer({ id, item, viewerId, draft, signing, isHeld, links, placed, marked, onMark, onShow, quotedBody, onChange, onSend, onClose, focusAsked }: CommentDrawerProps) {
-  const { t } = useI18n()
-  const words = t.pagePlaces
   const hasPage = links !== undefined
   const count = item.request.thread?.length ?? 0 /* stand-in-ok(optional): the node leaves the thread out when a request has none */
-  const isEmpty = count === 0
-  const { list, onScroll } = useNewestInView(count, item.request.thread?.at(-1)?.by === viewerId, marked !== undefined)
+  const foot =
+    !canDecide(item) || !actionsOf(item, draft).hasComment ? null : (
+      <DrawerFoot>
+        {links === undefined ? null : <PlacePicker links={links} place={draft.place} onChange={(place) => onChange({ place })} id={`${id}-place`} />}
+        <CommentComposer item={item} draft={draft} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} id={`${id}-words`} focusAsked={focusAsked} />
+      </DrawerFoot>
+    )
   return (
-    <aside id={id} className="page-drawer" aria-label={words.drawer}>
-      <div className="page-drawer-head">
-        <h3>{words.drawer}</h3>
-        <IconButton icon="close" className="request-icon is-quiet" label={words.close} onClick={onClose} />
-      </div>
-      <div className="page-drawer-body" ref={list} onScroll={onScroll}>
-        {isEmpty && !hasPage ? null : <Feed item={item} viewerId={viewerId} places={links?.places} onShow={links?.canPickInPage === true ? onShow : undefined} quotedBody={quotedBody} isPageApart={hasPage} hasFirst={hasPage} placed={placed} marked={marked} onMark={onMark} />}
-        {isEmpty ? <p className="page-empty">{words.noComments}</p> : null}
-      </div>
-      {!canDecide(item) || !actionsOf(item, draft).hasComment ? null : (
-        <DrawerFoot>
-          {links === undefined ? null : <PlacePicker links={links} place={draft.place} onChange={(place) => onChange({ place })} id={`${id}-place`} />}
-          <CommentComposer item={item} draft={draft} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} id={`${id}-words`} focusAsked={focusAsked} />
-        </DrawerFoot>
-      )}
-    </aside>
+    <DrawerFrame id={id} count={count} isNewestMine={item.request.thread?.at(-1)?.by === viewerId} hasMarked={marked !== undefined} onClose={onClose} foot={foot}>
+      {count === 0 && !hasPage ? null : <Feed item={item} viewerId={viewerId} places={links?.places} onShow={links?.canPickInPage === true ? onShow : undefined} quotedBody={quotedBody} isPageApart={hasPage} hasFirst={hasPage} placed={placed} marked={marked} onMark={onMark} />}
+    </DrawerFrame>
   )
 }
 

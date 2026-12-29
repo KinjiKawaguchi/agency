@@ -7,6 +7,7 @@ export const rootChanges: Messages['rootChanges'] = {
   item: (what, org, when) => `${what}（${org}、${when}にリクエスト）`,
   unknownChange: 'この画面では説明できない変更',
   addMember: (label, member) => `組織のメンバー ${label}（${member}）の追加`,
+  addMemberTitle: (label) => `${label}さんを組織に追加する`,
   addDevice: (label, member) => `${member} のブラウザやアプリ「${label}」の登録`,
   removeDevice: (device, member) => `${member} のブラウザやアプリ ${device} の登録解除`,
   renameDevice: (device, label, member) => `${member} のブラウザやアプリ ${device} の名前を「${label}」に変える`,
