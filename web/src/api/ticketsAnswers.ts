@@ -3,7 +3,11 @@
 // not know (a priority or a status a later release adds) is read as `unknown` and never fails the answer, and the text is made printable again, since
 // a screen draws it beside other text.
 import type { Priority, ReasonCode } from './clientApi'
-import type { WorkStatus } from './teamview'
+import type { BlockedReason, WorkStatus } from './teamview'
+import type { ChildCount as TicketCount } from '../../../bindings/ChildCount'
+import type { Iteration as ShownIteration } from '../../../bindings/Iteration'
+import type { Milestone as ShownMilestone } from '../../../bindings/Milestone'
+import type { Tracker } from '../../../bindings/Tracker'
 import { MalformedAnswer } from './malformedAnswer'
 import { printable } from '../shared/printable'
 import { peerText } from '../shared/peerText'
@@ -13,6 +17,13 @@ type Raw = Record<string, unknown>
 
 export type ShownPriority = Priority | 'unknown'
 export type ShownStatus = WorkStatus | 'unknown'
+export type { ShownIteration, ShownMilestone, TicketCount, Tracker }
+
+/** Why a ticket cannot go on, and since which day (`YYYY-MM-DD`). */
+export interface ShownBlocked {
+  reason: BlockedReason | 'unknown'
+  since: string
+}
 
 export interface ShownPullRequest {
   repo: string
@@ -30,6 +41,13 @@ export interface ShownTicket {
   priority?: ShownPriority
   effectivePriority?: ShownPriority
   prioritizeWith?: string
+  /** The ref of the ticket right above it, which is its epic or another child of the same epic; none where the runtime does not say. */
+  parent?: string
+  blocked?: ShownBlocked
+  /** The `id` of one of the team's `milestones`. */
+  milestone?: string
+  /** The `id` of one of the team's `iterations`. */
+  iteration?: string
   pullRequests: readonly ShownPullRequest[]
 }
 
@@ -47,6 +65,12 @@ export interface TeamTickets {
   createWith?: string
   epics: readonly ShownEpic[]
   withoutEpic: readonly ShownTicket[]
+  /** The milestones its tickets name. An empty list says that they name none; without one the runtime does not say, which is not none. */
+  milestones?: readonly ShownMilestone[]
+  /** The iterations its tickets name, under the same rule. */
+  iterations?: readonly ShownIteration[]
+  /** The service the board is on; none for one this page does not know. */
+  tracker?: Tracker
 }
 
 export interface OrgTicketsAnswer {
@@ -58,6 +82,8 @@ export interface OrgTicketsAnswer {
 }
 
 const PRIORITIES: readonly Priority[] = ['highest', 'high', 'medium', 'low', 'deferred']
+const BLOCKED_REASONS: readonly BlockedReason[] = ['needsDecision', 'external', 'waitingOnPrevious', 'timeOrEquipment']
+const TRACKERS: readonly Tracker[] = ['github', 'gitlab', 'linear', 'jira']
 const STATUSES: readonly WorkStatus[] = ['backlog', 'next', 'inProgress', 'release', 'done']
 
 const asObject = (value: unknown, what: string): Raw => {
@@ -91,6 +117,51 @@ const count = (value: unknown, what: string): number => {
 const priorityOf = (value: unknown): ShownPriority | undefined =>
   value === undefined ? undefined : (PRIORITIES.find((one) => one === value) ?? 'unknown')
 
+/** A calendar day, which a page works out days with. */
+const day = (value: unknown, what: string): string => {
+  const given = text(value, what)
+  const time = Date.parse(`${given}T00:00:00Z`)
+  if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== given) throw new MalformedAnswer(what)
+  return given
+}
+
+function blockedOf(raw: unknown): ShownBlocked {
+  const given = asObject(raw, 'ticket block')
+  return { reason: BLOCKED_REASONS.find((one) => one === given.reason) ?? 'unknown', since: day(given.since, 'day a ticket is blocked since') }
+}
+
+function countOf(raw: unknown): TicketCount {
+  const given = asObject(raw, 'count of tickets')
+  const total = count(given.total, 'count of tickets')
+  const done = count(given.done, 'count of closed tickets')
+  if (done > total) throw new MalformedAnswer('count of closed tickets')
+  return { total, done }
+}
+
+function milestone(raw: unknown): ShownMilestone {
+  const given = asObject(raw, 'milestone')
+  return {
+    id: text(given.id, 'milestone id'),
+    title: title(given.title, 'milestone title'),
+    ...(given.due === undefined ? {} : { due: day(given.due, 'milestone day') }),
+    ...(given.tasks === undefined ? {} : { tasks: countOf(given.tasks) }),
+  }
+}
+
+function iteration(raw: unknown): ShownIteration {
+  const given = asObject(raw, 'iteration')
+  const start = day(given.start, 'first day of an iteration')
+  const end = day(given.end, 'last day of an iteration')
+  if (end < start) throw new MalformedAnswer('last day of an iteration')
+  return {
+    id: text(given.id, 'iteration id'),
+    title: title(given.title, 'iteration title'),
+    start,
+    end,
+    ...(given.tasks === undefined ? {} : { tasks: countOf(given.tasks) }),
+  }
+}
+
 function pullRequest(raw: unknown): ShownPullRequest {
   const given = asObject(raw, 'pull request')
   const number = count(given.number, 'pull request number')
@@ -116,6 +187,10 @@ function ticket(raw: unknown): ShownTicket {
     ...(priority === undefined ? {} : { priority }),
     ...(effectivePriority === undefined ? {} : { effectivePriority }),
     ...(prioritizeWith === undefined ? {} : { prioritizeWith }),
+    ...(given.parent === undefined ? {} : { parent: text(given.parent, 'ticket above') }),
+    ...(given.blocked === undefined ? {} : { blocked: blockedOf(given.blocked) }),
+    ...(given.milestone === undefined ? {} : { milestone: text(given.milestone, 'ticket milestone') }),
+    ...(given.iteration === undefined ? {} : { iteration: text(given.iteration, 'ticket iteration') }),
     pullRequests: asList(given.pullRequests, 'pull requests').map(pullRequest),
   }
 }
@@ -131,6 +206,7 @@ function epic(raw: unknown): ShownEpic {
 function team(raw: unknown): TeamTickets {
   const given = asObject(raw, 'team')
   const createWith = placeOf(given.createWith)
+  const tracker = TRACKERS.find((one) => one === given.tracker)
   return {
     org: text(given.org, 'team org'),
     team: text(given.team, 'team'),
@@ -138,6 +214,9 @@ function team(raw: unknown): TeamTickets {
     ...(createWith === undefined ? {} : { createWith }),
     epics: asList(given.epics, 'epics').map(epic),
     withoutEpic: asList(given.withoutEpic, 'tickets in no epic').map(ticket),
+    ...(given.milestones === undefined ? {} : { milestones: asList(given.milestones, 'milestones').map(milestone) }),
+    ...(given.iterations === undefined ? {} : { iterations: asList(given.iterations, 'iterations').map(iteration) }),
+    ...(tracker === undefined ? {} : { tracker }),
   }
 }
 
