@@ -18,12 +18,14 @@ import { headStateOf, membershipsOf, urgentPresence } from './presence'
 import { WaitingForAnswer } from './WaitingForAnswer'
 import { Part } from '@/shared/Part'
 import { Loading, Skeleton } from '@/shared/Skeleton'
+import { askAgain } from '@/shared/lib/loading'
 import './person.css'
 import '@/i18n/areas/orgUnits'
 import '@/i18n/areas/unitPerson'
 import '@/i18n/areas/unitParticipants'
 import '@/i18n/areas/unitState'
 import '@/i18n/areas/talk'
+import '@/i18n/areas/timeline'
 
 interface Props {
   org: string
@@ -34,7 +36,9 @@ interface Props {
 }
 
 /** The tasks an agent holds are read with the tickets, which only an agent's page needs, so their code is loaded when one is shown. */
-const HeldTasks = lazy(() => import('./HeldTasks').then((module) => ({ default: module.HeldTasks })))
+const HeldTasks = lazy(() => askAgain(() => import('./HeldTasks')).then((module) => ({ default: module.HeldTasks })))
+/** An agent's timeline reads the node and draws its rows, which a person's page never does. */
+const PlanPart = lazy(() => askAgain(() => import('./PlanPart')).then((module) => ({ default: module.PlanPart })))
 
 /** The names an agent has in no team: the page of an agent no team names reads no events. */
 const NO_NAMES: ReadonlyMap<string, string> = new Map()
@@ -111,6 +115,11 @@ function Member({ org, chart, member, via }: { org: string; chart: OrgChart; mem
         </div>
         {isAgent ? <TalkToOrgAgent org={org} member={member.id} className="person-talk" /> : null}
       </header>
+      {isAgent ? (
+        <Suspense fallback={<PlanLoading />}>
+          <PlanPart identity={names} />
+        </Suspense>
+      ) : null}
       <MemberNow org={org} chart={chart} member={member} reading={reading} isTeamFailed={isTeamFailed} isStateAwaited={isStateAwaited} />
       {(isAgent || member.team !== undefined || reading !== undefined) && access !== 'none' ? (
         <Suspense fallback={<HeldLoading />}>
@@ -120,6 +129,18 @@ function Member({ org, chart, member, via }: { org: string; chart: OrgChart; mem
       <Places org={org} chart={chart} member={member} />
       <PermissionsPart org={org} chart={chart} member={member} />
     </>
+  )
+}
+
+/** What stands where the timeline is while its code is loaded. */
+function PlanLoading() {
+  const { t } = useI18n()
+  return (
+    <Part title={t.timeline.title} icon="timeline">
+      <Loading quiet>
+        <Skeleton kind="line" />
+      </Loading>
+    </Part>
   )
 }
 

@@ -207,7 +207,7 @@ struct UnitBudgetCaptureTests {
         let above = UnitBudgetDraft.Parent.budget(label: "Top", cap: 1_000, others: 200)
         let cases: [(String, Int?, UnitBudgetDraft.Parent, String?)] = [
             ("budget-sheet-edit", 500, above, nil), ("budget-sheet-set", nil, above, nil), ("budget-sheet-top", 500, .top, nil),
-            ("budget-sheet-unset-parent", nil, .unset(label: "Top"), nil), ("budget-sheet-failed", 500, above, "このノードは、この単位の予算を変えられません。"),
+            ("budget-sheet-unset-parent", nil, .unset(label: "Top"), nil), ("budget-sheet-failed", 500, above, "このノードは、このチームの予算を変えられません。"),
         ]
         for scheme in schemes {
             for width in widths {

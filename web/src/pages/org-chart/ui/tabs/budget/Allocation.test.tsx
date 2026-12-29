@@ -71,8 +71,8 @@ it('fills the whole bar for a child that spent past its budget', async () => {
 })
 it('says that more was given than the unit has, and then nothing is left to say', async () => {
   show(answer({ capUsd: 50, state: 'ok', givenUsd: 60, exceeded: true }))
-  expect(await screen.findByText('配った分が、この単位の予算を超えています')).toBeInTheDocument()
-  expect(screen.getByText('下の単位の予算の合計 $60、この単位の予算 $50。')).toBeInTheDocument()
+  expect(await screen.findByText('配った分が、このチームの予算を超えています')).toBeInTheDocument()
+  expect(screen.getByText('下のチームの予算の合計 $60、このチームの予算 $50。')).toBeInTheDocument()
   expect(screen.queryByText(/配っていない予算/)).toBeNull()
 })
 it('says nothing of what is left to give where the unit has no budget', async () => {

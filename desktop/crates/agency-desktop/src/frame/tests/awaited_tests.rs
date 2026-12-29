@@ -341,12 +341,27 @@ impl Harness<'_> {
         })
     }
 
+    /// The sentence at the top of the page that adds the app.
+    pub(super) fn add_says(&mut self) -> String {
+        self.visual.run_until_parked();
+        let add = self.frame.read_with(self.visual, |frame, _| {
+            frame.add.clone().expect("the frame has the page")
+        });
+        add.read_with(self.visual, |add, _| add.state_line())
+    }
+
     /// Leaves the open conversation for the one of `row`, and sends what is written there.
     pub(super) fn send_in(&mut self, row: &'static str) {
         self.click("conversation-back");
         self.click(row);
         self.click("composer-send");
     }
+}
+
+/// What the page says while it waits for `orgs`.
+fn waits_for(orgs: &[&str]) -> String {
+    let names: Vec<String> = orgs.iter().map(|org| (*org).to_owned()).collect();
+    Words::English.pairing_waiting_for(&names)
 }
 
 pub(super) fn taken(org: &str) -> (String, bool) {
@@ -374,6 +389,7 @@ fn the_page_waits_for_the_org_that_refused_the_app_and_the_other_org_signs_throu
             frame.is_adding() && frame.is_waiting(),
             "lab lists the key, and acme does not"
         );
+        assert_eq!(frame.add_says(), waits_for(&["acme"]));
     }
     frame.click("pair-back");
     frame.send_in("talk-row-1");
@@ -405,9 +421,11 @@ fn a_new_key_takes_the_old_ones_place_only_once_the_org_that_lists_the_old_one_l
     frame.click("pair-new-key");
     frame.click("pair-ask");
     assert!(frame.is_waiting());
+    assert_eq!(frame.add_says(), waits_for(&["acme", "lab"]));
     node.list("acme", &[2]);
     frame.wait(5);
     assert!(frame.is_waiting(), "lab lists the old key alone");
+    assert_eq!(frame.add_says(), waits_for(&["lab"]));
     assert_eq!(frame.device(), Some(device_of(1)));
     frame.click("pair-back");
     frame.send_in("talk-row-1");
@@ -443,6 +461,7 @@ fn a_page_that_waits_waits_for_the_org_it_was_last_wanted_for(cx: &mut TestAppCo
     for _ in 0..2 {
         frame.wait(5);
         assert!(frame.is_adding() && frame.is_waiting(), "lab does not");
+        assert_eq!(frame.add_says(), waits_for(&["lab"]));
     }
     node.list("lab", &[1]);
     frame.wait(5);

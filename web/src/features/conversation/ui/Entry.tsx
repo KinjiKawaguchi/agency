@@ -3,6 +3,7 @@ import type { ConversationAnswer, ShownItem } from '@/api/conversationAnswers'
 import { useI18n } from '@/i18n'
 import type { Messages } from '@/i18n/en'
 import { Bubble, BubbleContent } from '@/shared/ui/bubble'
+import { askAgain } from '@/shared/lib/loading'
 import { refusalOf } from '../model/refusalOf'
 import { writeAgain } from '../model/writeAgain'
 import { RefusalLine } from './refusal/RefusalLine'
@@ -12,7 +13,7 @@ import './thread.css'
 import '@/i18n/areas/talk'
 
 /** The Markdown renderer is large and only needed once a reply is shown. */
-const Markdown = lazy(() => import('@/markdown/Markdown').then((module) => ({ default: module.Markdown })))
+const Markdown = lazy(() => askAgain(() => import('@/markdown/Markdown')).then((module) => ({ default: module.Markdown })))
 
 /** After this long a delivered message with no reply says so, in words and never as a failure. */
 const NO_REPLY_AFTER_MS = 24 * 60 * 60 * 1000

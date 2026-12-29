@@ -20,7 +20,6 @@ export const pluginsRow: PageRow = {
   id: 'plugins',
   icon: 'plug',
   title: (t) => t.settingsScreen.rows.plugins,
-  about: (t) => t.settingsScreen.about.plugins,
   useOffer: (context) => useOwnerOffer(context, usePlugins()),
   Detail,
 }

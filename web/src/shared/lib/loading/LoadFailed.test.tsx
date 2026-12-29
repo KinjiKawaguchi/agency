@@ -4,6 +4,8 @@ import { lazyPage } from '../lazyPage'
 import { servedBuild, type Served } from './servedBuild'
 
 vi.mock('./servedBuild', () => ({ servedBuild: vi.fn() }))
+// What is said once the last try has failed: that files are asked for again by themselves before is in askAgain.test.ts and lazyPage.test.tsx.
+vi.mock('./askAgain', () => ({ askAgain: (load: () => Promise<unknown>) => load() }))
 
 function Greeting({ name }: { name: string }) {
   return <p>Hello, {name}</p>

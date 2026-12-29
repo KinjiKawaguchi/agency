@@ -14,7 +14,7 @@ const KIND_MEANINGS = {
   passed: 'the value is handed on to a component that draws it through `printable(`',
   type: 'a field declared in a type (the value is drawn through `printable(` where the component uses it)',
   route: 'a router location (`to` of a link or a route target): a path of the app, never a name',
-  period: 'a `from` of a range of days or times (the first day), never a name',
+  period: 'a `from` or a `to` of a range of days or times, never a name',
 } as const
 const KINDS = Object.keys(KIND_MEANINGS) as ReadonlyArray<keyof typeof KIND_MEANINGS>
 // Any `.from` or `.to` that is not a call, on any object (an alias of a request or an event cannot slip past by its name), a `from` or

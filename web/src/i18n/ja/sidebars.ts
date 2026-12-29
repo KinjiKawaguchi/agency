@@ -8,7 +8,7 @@ export const sidebars: Messages['sidebars'] = {
   keys: 'ドラッグか矢印キーで幅を変えます。Enter で隠します。',
   names: {
     inbox: '一覧',
-    units: '単位の木',
+    units: 'チームの木',
     drawer: 'スレッドとコメント',
     talk: 'チャット',
   },

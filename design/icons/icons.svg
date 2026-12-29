@@ -258,6 +258,10 @@
     <title>成果</title><desc>Results: what came of the work, as a line that climbs</desc>
     <path d="M4 4v16h16M7 15l4-5 4 3 5-7"/>
   </symbol>
+  <symbol id="i-timeline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>タイムライン</title><desc>Timeline: an agent's plan as steps, one after another</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M6 8.5v7M12 6h8M12 18h8"/>
+  </symbol>
   <symbol id="i-whole" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <title>全画面</title><desc>Full screen: gives one part of a page the whole window</desc>
     <path d="M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15"/>

@@ -112,6 +112,7 @@ fn each_view_says_what_ended_and_offers_the_next_step(cx: &mut TestAppContext) {
 fn the_start_names_no_connection_and_no_store() {
     let sources = [
         include_str!("capture_ended.rs"),
+        include_str!("capture_waiting.rs"),
         include_str!("pair/capture.rs"),
         include_str!("talk/capture.rs"),
         include_str!("talk/send/capture.rs"),

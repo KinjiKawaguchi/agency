@@ -8,6 +8,9 @@ import { createTestNode } from '@/test/testDevice'
 import { TabProviders } from './TabProviders'
 import { TasksView } from './TasksView'
 
+// How often files are asked for again by themselves is in askAgain.test.ts: here each load is one try.
+vi.mock('@/shared/lib/loading/askAgain', () => ({ askAgain: (load: () => Promise<unknown>) => load() }))
+
 // The files of the parts that the list does not wait for come, or do not, when the test says so.
 const held = vi.hoisted(() => ({ sources: new Map<string, unknown>(), loads: [] as Array<{ name: string; arrive: () => void; fail: () => void }>, served: (): Promise<string> => Promise.resolve('same') }))
 vi.mock('./parts', () => {

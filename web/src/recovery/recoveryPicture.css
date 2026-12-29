@@ -1,0 +1,43 @@
+/* One turn of 12 s: the words come up, are written down, and are typed in at a new machine. Standing still it shows the words in both places. */
+.rp-box { max-width: 520px; container-type: inline-size; }
+.rp { display: grid; grid-template-columns: minmax(0, 1fr) 36px minmax(0, 0.8fr); align-items: center; box-sizing: border-box;  padding: 16px; border-radius: 16px; background: var(--hover); user-select: none; }
+.rp figure { display: grid; justify-items: center; gap: 8px; min-width: 0; margin: 0; }
+.rp figcaption { font-size: 12px; font-weight: 600; text-align: center; white-space: nowrap; }
+.rp-turns { display: grid; }
+.rp-turns > * { grid-area: 1 / 1; }
+.rp-frame { width: 100%; height: 206px; overflow: hidden; border-radius: 10px; background: #1b1d22; color: #e8eaee; box-shadow: var(--shadow-float), 0 0 0 1px light-dark(transparent, #41454e); }
+.rp-bar { display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; background: #2a2d34; }
+.rp-bar i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #5a5f69; }
+.rp-bar em { flex: 1; margin-right: 26px; color: #b4b9c2; font-size: 10px; font-style: normal; text-align: center; }
+.rp-screen { padding: 9px 11px; }
+.rp code { display: block; overflow: hidden; font: 11px/19px var(--mono); white-space: nowrap; }
+.rp code i, .rp-paper i { display: inline-block; width: 24px; font-style: normal; opacity: 0.6; }
+.rp-screen b { display: flex; align-items: center; gap: 4px; margin-top: 2px; color: #7fd6a0; font-size: 11px; line-height: 16px; white-space: nowrap; }
+.rp-screen b .icon { width: 13px; height: 13px; }
+.rp [data-gap] { position: relative; margin-top: 7px; }
+.rp [data-gap]::before { content: '⋮'; position: absolute; top: -13px; left: 5px; opacity: 0.6; }
+.rp code[data-gap] { overflow: visible; }
+.rp-between { display: grid; place-items: center; height: 100%; padding-top: 24px; color: var(--ink-2); }
+.rp-between .icon { width: 18px; height: 18px; rotate: 180deg; animation: rp-turns-back 12s infinite; }
+.rp-paper { box-sizing: border-box; display: grid; align-content: start; width: 100%; max-width: 170px; height: 206px; padding: 18px 14px 0 18px; border-radius: 3px; background: #fdfcf6; color: #2c3a63; box-shadow: var(--shadow-float); rotate: 1.2deg; }
+.rp-paper span { display: block; border-bottom: 1px solid #dcdccb; font: 13px/21px 'Bradley Hand', 'Segoe Print', 'Comic Sans MS', cursive; white-space: nowrap; }
+.rp-paper b { display: inline-block; font-weight: 600; animation: rp-write 12s infinite backwards; animation-delay: calc(var(--at) * 0.28s); }
+.rp [data-turn='use'] { opacity: 0; animation: rp-use 12s infinite; }
+.rp [data-turn='make'] { animation: rp-make 12s infinite; }
+.rp [data-turn='make'] code + code { animation: rp-line 12s infinite; }
+.rp [data-turn='use'] code + code { animation: rp-type 12s infinite backwards; animation-delay: calc(var(--at) * 0.2s); }
+.rp [data-turn='use'] b { animation: rp-done 12s infinite; }
+@keyframes rp-make { 0%, 54% { opacity: 1; } 57%, 97% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes rp-use { 0%, 56% { opacity: 0; } 59%, 95% { opacity: 1; } 98%, 100% { opacity: 0; } }
+@keyframes rp-line { 0%, 6% { opacity: 0; } 8%, 100% { opacity: 1; } }
+@keyframes rp-write { 0%, 14% { clip-path: inset(0 100% 0 0); } 18%, 99% { clip-path: inset(0); } 100% { clip-path: inset(0 100% 0 0); } }
+@keyframes rp-type { 0%, 62% { opacity: 0; } 63%, 99% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rp-done { 0%, 77% { opacity: 0; transform: translateY(4px); } 80%, 95% { opacity: 1; transform: none; } 98%, 100% { opacity: 0; } }
+@keyframes rp-turns-back { 0%, 12% { opacity: 0; rotate: 180deg; } 15%, 48% { opacity: 1; rotate: 180deg; } 52% { opacity: 0; rotate: 180deg; } 58% { opacity: 0; rotate: 0deg; } 62%, 88% { opacity: 1; rotate: 0deg; } 92%, 100% { opacity: 0; rotate: 0deg; } }
+@container (max-width: 440px) {
+  .rp { grid-template-columns: minmax(0, 1.15fr) 22px minmax(0, 1fr); padding: 14px 8px; }
+  .rp-screen { padding: 8px; }
+  .rp code { font-size: 10px; letter-spacing: -0.02em; }
+  .rp-paper { padding-inline: 10px 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .rp * { animation: none !important; } }

@@ -5,7 +5,7 @@ import { PlainButton } from '@/shared/ui/plain-button'
 import type { FilterProps } from '@/features/conversation-list'
 import '@/i18n/areas/talk'
 
-const tree = onDemand(() => import('./FilterTree'))
+const tree = onDemand(() => import('./TalkFilterTree'))
 
 /** The button at the end of the heading, with the tree behind it. */
 export function Narrow(props: FilterProps) {
@@ -25,7 +25,7 @@ export function Narrow(props: FilterProps) {
         </LoadNotice>
       )}
     >
-      {({ FilterTree }) => <FilterTree {...props} />}
+      {({ TalkFilterTree }) => <TalkFilterTree {...props} />}
     </NarrowMenu>
   )
 }

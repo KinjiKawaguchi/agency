@@ -280,6 +280,19 @@ fn only_a_waiting_screen_has_a_list_and_an_old_key() {
 }
 
 #[test]
+fn only_a_waiting_screen_names_the_orgs_it_waits_for() {
+    let mut node = Node::new();
+    let asked = Screen::start(NAME).ask(&mut node, &key(1), "Desk app");
+    let waiting = asked.awaiting(&refused_by("lab")).read(&mut node);
+    assert_eq!(waiting.awaited_orgs(), [Id::parse("lab").unwrap()]);
+    node.open.clear();
+    let ended = waiting.read(&mut node);
+    assert!(matches!(ended, Screen::Ended { .. }));
+    assert!(ended.awaited_orgs().is_empty());
+    assert!(Screen::start(NAME).awaited_orgs().is_empty());
+}
+
+#[test]
 fn a_request_that_ended_keeps_the_list_and_the_old_key_and_shows_no_code() {
     let mut node = Node::new();
     node.listed = Ok(vec![public_of(2)]);

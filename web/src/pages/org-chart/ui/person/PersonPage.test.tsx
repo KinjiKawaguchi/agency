@@ -316,7 +316,7 @@ describe('the page of a person or an agent', () => {
   it('says it in Japanese, with the team’s name, when the activity of the team cannot be read', async () => {
     open('/org/acme/app?person=app-lead', 'ja', 503)
     expect(await screen.findByText(/^App(、App for iPhone)? を読めませんでした。最近の動きは分かりません。$/)).toBeInTheDocument()
-    expect(screen.queryByText('所属の単位の下に、動きを知らせるチームがありません。')).not.toBeInTheDocument()
+    expect(screen.queryByText('所属するチームの下に、動きを知らせるエージェントのチームがありません。')).not.toBeInTheDocument()
   })
 
   it('draws a bar for the feed while it is read, and neither "nothing happened" nor "cannot be read" before the answer', async () => {

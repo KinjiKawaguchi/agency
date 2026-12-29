@@ -12,6 +12,7 @@ import { createMockDevices, isRefusal } from './devices.ts'
 import { createMockHeldApprovals } from './heldApprovals.ts'
 import { startFeatures, type FeatureOptions } from './features/index.ts'
 import { failure, json } from './features/feature.ts'
+import { agentPartiesOf } from './features/timelines.ts'
 import { answererView, isRefusedToGuest, type MockGuest } from './guest.ts'
 import type { MeWithGuest } from '../guest/provisional.ts'
 import { withPlans } from './effort.ts'
@@ -228,7 +229,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   const mineOf = (view: TeamView): string[] => view.requests.filter((request) => (request.to ?? 'owner') === viewerName || options.relayedFor?.[request.id] !== undefined).map((request) => request.id)
   // And who waits on them: the people whose `waitingOn` names the viewer.
   const waitingOnViewerOf = (view: TeamView): string[] => view.people.filter((person) => person.waitingOn?.kind === 'person' && person.waitingOn.person === viewerName).map((person) => person.id)
-  const snapshotOf = (view: TeamView): TeamSnapshot => ({ view, viewer: viewerName, mine: mineOf(view), waitingOnViewer: waitingOnViewerOf(view), ...(Object.keys(relayedForOf(view)).length === 0 ? {} : { relayedFor: relayedForOf(view) }), source: sourceOf(view) })
+  const snapshotOf = (view: TeamView): TeamSnapshot => ({ view, viewer: viewerName, mine: mineOf(view), waitingOnViewer: waitingOnViewerOf(view), ...(Object.keys(relayedForOf(view)).length === 0 ? {} : { relayedFor: relayedForOf(view) }), ...(options.timelines === true ? { agentParties: agentPartiesOf(view) } : {}), source: sourceOf(view) })
 
   /** A write must carry the page's token and say it is JSON; answers the refusal, or the parsed body. */
   const readWrite = async (request: Request): Promise<Response | { body: unknown }> => {

@@ -58,7 +58,7 @@ extension Ja {
         public enum Recent {
             public static let title = "最近の動き"
             public static let empty = "直近 6 時間の動きは、ありません。"
-            public static let noTeam = "所属の単位の下に、動きを知らせるチームがありません。"
+            public static let noTeam = "所属するチームの下に、動きを知らせるエージェントのチームがありません。"
             public static func unread(_ teams: [String]) -> String { "\(teams.joined(separator: "、")) を読めませんでした。最近の動きは分かりません。" }
         }
 

@@ -2,6 +2,7 @@
 //! taking a delegation away with the ones handed on from it, and the refusal to remove what a delegation names.
 mod common;
 
+use agency_core::ports::SuspendedKey;
 use agency_core::unit_delegations::{
     remove_delegation, set_agent_delegation, set_delegation, suspend_delegations_of_key, whole_unit,
 };
@@ -126,7 +127,7 @@ async fn a_revoked_grants_key_suspends_the_delegations_it_is_the_key_of_on_the_r
     );
     assert_eq!(
         alice.node.store().suspended_unit_keys(&acme()).unwrap(),
-        [id("qa")]
+        [SuspendedKey::new(id("qa"), key)]
     );
 }
 

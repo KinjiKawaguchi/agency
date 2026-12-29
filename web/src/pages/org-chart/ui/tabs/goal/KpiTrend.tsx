@@ -7,7 +7,7 @@ import '@/i18n/areas/outcomes'
 import '@/i18n/areas/durationUnits'
 
 /** The shared chart has a zero floor; negative series keep every signed number in a list. */
-export function KpiTrend({ series, until, days }: { series: KpiSeries; until: string; days: number }) {
+export function KpiTrend({ series, until, days, mark, isJoined = false }: { series: Pick<KpiSeries, 'kpi' | 'points'>; until: string; days: number; mark?: { value: number; label: string }; isJoined?: boolean }) {
   const { t, locale, fmt } = useI18n()
   const { kpi, points } = series
   const show = (value: number) => formatKpiValue(value, kpi, locale, t.durationUnits)
@@ -17,12 +17,16 @@ export function KpiTrend({ series, until, days }: { series: KpiSeries; until: st
     </ul>
   )
   const dates = daysEnding(until, days)
+  // A mark under the chart's floor would be drawn outside the plot.
+  const drawnMark = mark !== undefined && mark.value >= 0 ? mark : undefined
   const byDate = new Map(points.map((point) => [point.date, point.value]))
   const values = dates.map((date) => byDate.get(date) ?? null)
   return <TrendChart
     dates={dates}
     lines={[{ key: kpi.id, label: kpi.label, color: 'var(--series-1)', values }]}
-    max={niceMax(Math.max(...points.map((point) => point.value)))}
+    max={niceMax(Math.max(...points.map((point) => point.value), mark?.value ?? 0 /* stand-in-ok(optional): a chart with no mark has nothing to make room for */))}
+    mark={drawnMark}
+    isJoined={isJoined}
     format={show}
     tickFormat={(value) => formatKpiAxis(value, kpi, locale, t.durationUnits)}
     label={t.outcomes.trend(kpi.label)}

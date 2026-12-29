@@ -22,11 +22,12 @@ import type { Group, PagePath } from './navGroups'
 import type { EntryCounts } from './useEntryCounts'
 import { useEntryRows, type EntryRow } from './useEntryRows'
 import { useMainMenu } from './useMainMenu'
+import { askAgain } from '../shared/lib/loading'
 import '../shared/ui/frame.css'
 import './shell.css'
 
 /** Loaded once something waits, with the looks of the rows, so that the first load does not carry them. The menu works without them: when they cannot be fetched, the entries and their counts stand alone. */
-const EntryRows = lazy(() => import('./EntryRows').catch(() => ({ default: () => null })))
+const EntryRows = lazy(() => askAgain(() => import('./EntryRows')).catch(() => ({ default: () => null })))
 
 /** The width below which the entries are a bar at the foot of the screen; from it they are a menu at the side. Width only, no device check. */
 export const PHONE = '(max-width: 719px)'

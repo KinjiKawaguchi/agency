@@ -32,8 +32,8 @@ use std::{ffi::OsString, process::ExitCode, sync::Arc, time::Duration};
 pub const FLAG: &str = "--capture-ended";
 
 /// The home node and the account of the samples. No node has this address, and none is asked.
-const NODE: &str = "https://home.example.com";
-const ACCOUNT: &str = "alice";
+pub const NODE: &str = "https://home.example.com";
+pub const ACCOUNT: &str = "alice";
 
 /// How often a view is looked at for the step it is waited for.
 const LOOK_EVERY: Duration = Duration::from_millis(100);
@@ -84,12 +84,20 @@ pub fn start_of(args: &[OsString]) -> std::result::Result<Option<Start>, &'stati
 
 /// Opens the window with the view of `start`, or ends the process with status 1 when it cannot.
 pub fn run(start: Start) -> ExitCode {
+    open(start.is_dark, move |window, cx| view_of(&start, window, cx))
+}
+
+/// Opens the window of a hosted capture with the view that `view_of` makes; `is_dark` overrides the system's appearance.
+pub fn open(
+    is_dark: Option<bool>,
+    view_of: impl FnOnce(&mut Window, &mut App) -> Option<AnyView> + 'static,
+) -> ExitCode {
     crate::standard_error::start();
     Application::new().run(move |cx| {
         gpui_component::init(cx);
         crate::inbox::bind_keys(cx);
         Theme::sync_system_appearance(None, cx);
-        if let Some(is_dark) = start.is_dark {
+        if let Some(is_dark) = is_dark {
             let theme = if is_dark {
                 ThemeMode::Dark
             } else {
@@ -99,7 +107,7 @@ pub fn run(start: Start) -> ExitCode {
         }
         let options = crate::window_options(cx);
         let opened = cx.open_window(options, |window, cx| {
-            let Some(view) = view_of(&start, window, cx) else {
+            let Some(view) = view_of(window, cx) else {
                 eprintln!("agency-desktop: no key could be made for the capture");
                 std::process::exit(1);
             };

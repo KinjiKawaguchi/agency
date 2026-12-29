@@ -64,6 +64,7 @@ extension Ja {
             case .target: "目標"
             case .budget: "予算"
             case .results: "成果"
+            case .timeline: "タイムライン"
             case .whole: "全画面"
             case .unwhole: "元の大きさ"
             case .seal: "決める"

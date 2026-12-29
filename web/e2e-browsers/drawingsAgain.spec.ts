@@ -8,8 +8,10 @@ import { join } from 'node:path'
 const source = (path: string): string => stripTypeScriptTypes(readFileSync(join(import.meta.dirname, '..', 'src', path), 'utf8'))
 const PAGE_ICONS = source('icons/pageIcons.ts')
   .replace("'@/shared/lib/loadOnce'", "'/loadOnce.js'")
+  .replace("'@/shared/lib/loading/askAgain'", "'/askAgain.js'")
   .replace("import('./pageDrawings')", "import('/pageDrawings.js')")
 const LOAD_ONCE = source('shared/lib/loadOnce.ts')
+const ASK_AGAIN = source('shared/lib/loading/askAgain.ts')
 const MAIN = `import { fetchPageIcons, pageDrawings } from '/pageIcons.js'
 const show = (word) => { document.getElementById('root').textContent = word }
 await fetchPageIcons().then(() => show(pageDrawings()), () => show('did not come'))`
@@ -25,6 +27,7 @@ async function open(page: Page, times: number): Promise<() => number> {
     if (pathname === '/main.js') return route.fulfill(script(MAIN))
     if (pathname === '/pageIcons.js') return route.fulfill(script(PAGE_ICONS))
     if (pathname === '/loadOnce.js') return route.fulfill(script(LOAD_ONCE))
+    if (pathname === '/askAgain.js') return route.fulfill(script(ASK_AGAIN))
     if (pathname !== '/pageDrawings.js') return route.fulfill({ status: 404, body: '' })
     asked += 1
     return asked <= times ? route.abort('connectionreset') : route.fulfill(script("export const drawings = 'came'"))
@@ -33,8 +36,10 @@ async function open(page: Page, times: number): Promise<() => number> {
   return () => asked
 }
 
-test('the drawings of the icons are asked for again when their file is dropped once', async ({ page }) => {
-  const asked = await open(page, 1)
-  await expect(page.locator('#root')).toHaveText('came')
-  expect(asked()).toBe(2)
-})
+for (const [times, word] of [[1, 'once'], [2, 'twice']] as const) {
+  test(`the drawings of the icons are asked for again when their file is dropped ${word}`, async ({ page }) => {
+    const asked = await open(page, times)
+    await expect(page.locator('#root')).toHaveText('came')
+    expect(asked()).toBe(times + 1)
+  })
+}

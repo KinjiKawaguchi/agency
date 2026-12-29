@@ -35,7 +35,10 @@ struct VoiceGuardTests {
         "AgencyKit/Sources/AgencyModel/Talk/Voice/VoiceSettingsStore.swift",
         "AgencyKit/Sources/AgencyModel/Talk/Voice/SpeechRunController.swift",
         "AgencyKit/Sources/AgencyUI/Talk/VoiceControls.swift",
+        "AgencyKit/Sources/AgencyUI/Talk/VoiceConsent.swift",
+        "AgencyKit/Sources/AgencyUI/Talk/VoiceConsentPicture.swift",
         "Shared/Native/PlatformSpeechInput.swift",
+        "AgencyKit/Sources/AgencyModel/Talk/Voice/StoredSpeechPreferences.swift",
         "Shared/Native/SpeechPreferencesDefaults.swift",
     ]
 
@@ -125,8 +128,8 @@ struct VoiceGuardTests {
             let found = forbidden.filter { code.contains($0) }
             #expect(found.isEmpty, Comment(rawValue: "\(path) holds \(found)"))
         }
-        let preferences = try Self.code("Shared/Native/SpeechPreferencesDefaults.swift")
-        #expect(!preferences.contains("transcript") && !preferences.contains("audio"), "the choices of the owner are the language and the servers, and nothing heard")
+        let preferences = try Self.code("AgencyKit/Sources/AgencyModel/Talk/Voice/StoredSpeechPreferences.swift")
+        #expect(!preferences.contains("transcript") && !preferences.contains("audio"), "the choices of the owner are on or off, the language and the servers, and nothing heard")
     }
 
     @Test("the project asks for the microphone and the speech recognition with words that are true, in both apps, in Japanese and in English, and the Mac gets only the audio input")

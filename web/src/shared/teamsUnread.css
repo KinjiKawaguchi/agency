@@ -1,0 +1,18 @@
+/* Where the one line about the teams that could not be read stands, and each team behind its mark. */
+.teams-unread {
+  margin: var(--space-8) 0;
+}
+
+/* The words are red, as the mark is: what stopped is said once, by these two. */
+.teams-unread [data-slot='info'] {
+  overflow-wrap: anywhere;
+}
+
+.teams-unread-team,
+.teams-unread-team > * {
+  display: block;
+}
+
+.teams-unread-team + .teams-unread-team {
+  margin-top: var(--space-8);
+}
