@@ -131,6 +131,25 @@ pub fn unit_in_reach(definition: &OrgDefinition, d: &AgentDelegation, unit: &Id)
         .contains(unit)
 }
 
+/// Existing units and agents reached in this definition. The holder is protected even
+/// when the delegation lists that agent or covers the whole subtree.
+pub fn editable_ids(definition: &OrgDefinition, d: &AgentDelegation) -> (Vec<Id>, Vec<Id>) {
+    let reached = reach(definition, d, &holders(definition, d));
+    let units = definition
+        .units
+        .iter()
+        .filter(|one| reached.units.contains(&one.id))
+        .map(|one| one.id.clone())
+        .collect();
+    let agents = definition
+        .agents()
+        .iter()
+        .filter(|one| one.id != d.agent && reached.agents.contains(&one.id))
+        .map(|one| one.id.clone())
+        .collect();
+    (units, agents)
+}
+
 /// The units below `unit` in `definition` and the agents in `unit` or below it: the reach of a delegation of the whole
 /// subtree, in that version.
 fn whole_subtree(definition: &OrgDefinition, unit: &Id) -> (HashSet<Id>, HashSet<Id>) {
@@ -231,7 +250,7 @@ fn masked(
 }
 
 /// The weekly budgets of the units of the subtree, a unit's plan's when it has a plan, in whole US dollars.
-fn budget_total(definition: &OrgDefinition, unit: &Id) -> u64 {
+pub fn budget_total(definition: &OrgDefinition, unit: &Id) -> u64 {
     let inside = subtree(definition, unit);
     definition
         .units
@@ -450,13 +469,7 @@ fn check_units(
         .filter(|one| !after.units.iter().any(|now| now.id == one.id))
         .count();
     verdict.removals += removed;
-    if after
-        .units
-        .iter()
-        .filter(|one| one.added_by() == Some(&d.agent))
-        .count()
-        > MAX_ADDED_UNITS
-    {
+    if added_units(after, d) > MAX_ADDED_UNITS {
         return Err(format!("a holder adds at most {MAX_ADDED_UNITS} units"));
     }
     Ok(())
@@ -524,15 +537,28 @@ fn check_agents(
         return Err("a version of an agent's key retires the ids of the agents it removes, and nothing else".into());
     }
     verdict.removals += removed.len();
-    let added = after
-        .agents()
-        .iter()
-        .filter(|one| one.added_by() == Some(&d.agent))
-        .count();
-    if added > MAX_ADDED_AGENTS {
+    if added_agents(after, d) > MAX_ADDED_AGENTS {
         return Err(format!("a holder adds at most {MAX_ADDED_AGENTS} agents"));
     }
     Ok(())
+}
+
+/// Units the holder added and that the version still has, wherever they are.
+pub fn added_units(definition: &OrgDefinition, d: &AgentDelegation) -> usize {
+    definition
+        .units
+        .iter()
+        .filter(|one| one.added_by() == Some(&d.agent))
+        .count()
+}
+
+/// Agents the holder added and that the version still has.
+pub fn added_agents(definition: &OrgDefinition, d: &AgentDelegation) -> usize {
+    definition
+        .agents()
+        .iter()
+        .filter(|one| one.added_by() == Some(&d.agent))
+        .count()
 }
 
 fn check_externals(
@@ -717,11 +743,16 @@ fn check_budget(
     d: &AgentDelegation,
 ) -> Result<(), String> {
     let (was, is) = (budget_total(before, &d.unit), budget_total(after, &d.unit));
-    if is > was && is > u64::from(d.weekly_budget_ceiling_usd) {
+    if is > budget_limit(was, d) {
         return Err(format!(
             "the weekly budgets of unit {} would total {is} dollars, past its ceiling of {}",
             d.unit, d.weekly_budget_ceiling_usd
         ));
     }
     Ok(())
+}
+
+/// A version already over the ceiling may leave the total alone or reduce it.
+pub fn budget_limit(was: u64, d: &AgentDelegation) -> u64 {
+    was.max(u64::from(d.weekly_budget_ceiling_usd))
 }

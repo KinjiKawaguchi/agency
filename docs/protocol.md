@@ -303,6 +303,121 @@ ChartSeat   { id, label, unit? }
 - **`GET /api/orgs/<org>`** keeps its answer (clientApi 1). An org written in units is served as the departments and teams it was before: a unit that is not a team is a department, a unit with a team is a team, and every place a unit is named (a team's department, a department's parent, a person's or a seat's department) is the nearest unit at or above it that is not a team, since a department is never a team there. A department's head is kept when it is a person and left out when it is an agent; the agents, the org's head, `shape`, `units`, a person's `unit` and the accounts that only host teams are left out. An app that decodes today's type keeps working.
 - **The directory and the members answer** name the same department for a member or a seat as that projection does: for an org written in units, the nearest unit at or above their place that is not a team, so that every `department` they give is one of the `departments` the directory lists, and one a client written for departments and teams knows.
 
+## Permissions for one person or agent
+
+`GET /api/orgs/<org>/permissions/<kind>/<id>` is for display on the
+org owner's page. The capability is `orgPermissions`. An earlier client
+ignores it. A client that does not see it leaves out this read. Clear a
+stale answer on any failure. Neither a client nor a node decides an
+action from these lines. The read signs nothing and spends no allowance.
+
+Only the owner on the root's node may read it, for any person or agent of
+that org. With sign-in configured, require that owner's sign-in even for
+a local client. Otherwise a direct local client admitted as owner suffices,
+including any process with that access. Guests, claimants and answerers
+are refused (403). There is no agent tool for it. An agent key gives no
+access. A missing membership, root key here or subject of the specified
+kind in this org gives the same 404. A node account, seat or external
+party is no subject. If the version changed during the read discard the
+answer (409). The reply is `no-store`.
+
+```
+OrgPermissions  { org, version, kind: "person" | "agent", id, asOf, groups: PermissionGroup[] }
+PermissionGroup { id: "see" | "work" | "change" | "org", lines: PermissionLine[], units?: PermissionUnit[] }
+PermissionLine  { action, scope, rule, level: "can" | "cannot" | "needsApproval" }
+```
+
+`id` names the member or agent in the signed definition, `version` its
+version number, `asOf` the UTC time the read began. The four groups come
+in the order above. Only `change` has an approval path. The `org` group
+is empty. A missing line or empty group says nothing. Ignore unknown
+lines or levels. The node splits an action by scope. `can` and `cannot`
+say whether the corresponding authority check passes for a valid call
+in that scope. Possession of a key is never implied.
+
+In `see` and `work` each scope is `{team, party?, custody?}` on a team
+served here. The offers are the ones the node's
+runtime port gives the decision handlers, which may be served from memory
+during a refresh. No replica stands in for the team's runtime. Missing or
+ambiguous evidence leaves that scope out. Every actual call still checks
+the current state, including the credential, target, input, available
+capacity and board. Even an unchanged org version can give a new answer.
+
+| Group | Actions | Rule and scope |
+| --- | --- | --- |
+| see | `readRequests` | `addressee` for a member the team addresses, including one who answers for another. |
+| see | `readTeam`, `readTickets`, `readUsage` | `member` for a full team view, the board or token usage under the team's signed read checks. A hosted member makes no signed read. |
+| work | `answerRequest`, `answerFor` | `addressee` for one's own or `relay` for the seat or external party named by `party`. Without `custody`, choosing an offered option without text. With `custody`, an answer or judgement with text from a device of that custody. |
+| work | `messageAgent` | `teamOwner` with `custody`, for offered agents on that team. |
+| work | `setStatus`, `prioritize`, `assign` | `teamOwner` for tasks with the corresponding target. |
+| work | `sendRequest`, `messageOtherAgent` | `agentKey` for filing a request or sending to another agent in this org. The latter describes only the sender's authority. The receiving team checks its own target and can refuse. |
+| work | `moveTicket` | `unitDelegation` for an agent moving tickets with a `moveWith` target. |
+| work | `answerRequest`, `prioritize`, `assign` for an agent | `memberDevice` because an agent signs no decision. An agent may follow up in its own thread. |
+
+Agent lines in these two groups require a live grant and an unambiguous participant of the
+team, with the same org id as for a ticket move. An actual call must
+still match the grant, caller restrictions, time, signature and audience.
+
+### Changes a key can authorize
+
+Only the person whose account matches the root on this node gets
+`inviteMember` with `rootNode` and `{org}`. This covers issuing an
+invitation. It says nothing about access to the root signing key.
+
+Other change lines are for a valid version signed at `asOf` by a key
+delegated in this definition. The signer must match the person's
+account or the agent id and the public key must verify the signature.
+An agent tool grant, team ownership and heading a unit confer no such
+authority. There is no test of private key possession. The sequencer
+store must report that it holds the named key. Only the writer tests
+readability, which can load key material. A valid signed version, the
+current chain, valid labels and ids, enough space, compatible peers and
+the checks on the exact before and after definitions remain necessary.
+
+A scope `{unit}` identifies the delegation. If the node refuses the
+key for every such version, the only line for that unit is
+`signUnitVersion` with `cannot` and one of `requestLimit`,
+`unitSuspended`, `pendingRecovery` or `delegationExpired`. The last request
+in an hour is free of that count exactly one hour later. Suspension
+and expiry apply up the chain. Signing exactly at the end is in time.
+No answer is inferred from unreadable state.
+
+For active keys the optional `units` array on the change group gives
+each unit's scope once. A person's entry names `unit`, `departments`,
+`teams`, `agents`, `unitQuota` and `agentQuota`. The latter two bound
+the total units below and agents in the subtree after the change.
+`editSubtree` covers department and agent edits within those quotas
+and moving existing team units within the subtree. It excludes removing
+a unit with a budget or target, changing budgets or targets, changing
+team settings and naming a head from outside.
+
+An agent's entry names `unit`, `wholeSubtree`, the actual `units` below
+in reach and the `agents` in reach except the holder. Both lists
+include what the holder and the holders below added. Named reach and
+whole subtree are distinct even when the lists agree. `additionalUnits`
+and `additionalAgents` give the holder's remaining additions without
+removals. `until`, `perHour`, `perDay`, `removalsPerVersion` and
+`removalsPerHour` are the terms of the delegation, null for no limit.
+The end cannot outlast the parent. A mark exactly one hour or day old
+still counts against the corresponding limit.
+
+| Action | Scope on an otherwise valid version |
+| --- | --- |
+| `changeDelegatedUnit` | Neither kind of unit key can rename the delegated unit or change its head. |
+| `editWithinReach` | Agent key, no removals and no arming. Covers agent and subunit edits, targets and open seats. Keep the holder, the owner's places, team parties, talk settings and the practices of the holder's own teams. |
+| `setWeeklyBudget`, `exceedBudgetLimit` | Only where the agent can reach a unit below. For a budget edit alone, compare the resulting subtree total with `weeklyBudgetLimitUsd`, the greater of `weeklyBudgetTotalUsd` and `weeklyBudgetCeilingUsd`. A raise beyond that limit is refused. |
+| `removeWithinReach` | Agent key, only standalone removals from `removableAgents` and `removableSeats`. At most `retirementSlots` agents. Scope `{unit, minimum, maximum}` gives the inclusive range for the total count in the version. Excludes heads, holders, named participants, seats with relays and changes requiring list pruning. |
+| `armUnitChange` | Agent key, a version the verifier classifies as arming, even with removals. This includes adding a member to the definition, adding or changing a device in reach, setting a delegation below, placing a team on a new origin and certain proof changes. Pruning removed ids alone does not arm. An invitation or a member's own device registration is a different operation. |
+
+`agentUnitKey` and `personUnitKey` name the kind of delegation.
+`budgetLimit` and `markLimit` identify refusals. `arming` and
+`removalLimit` require the owner to sign (`needsApproval`). A held
+version spends no mark. The read only offers a hold when the stored
+count for that signer and org, including expired entries, leaves room.
+It never releases an invite or removes a record. No line covers an
+unspecified mixed edit, removing a member, manipulating external parties
+or overriding a protected field. Never combine the lines to decide an edit.
+
 ## Members, devices, and open seats
 
 An org's owner manages its people through the CLI and the root's signed versions. The node knows all of it, so the owner's client reads it in one place:
@@ -2223,6 +2338,7 @@ The types are in `agency-proto` (`client.rs`) and generated into `bindings/`.
 | GET | `/api/about` | `About` (see "Discovery"): the node's release, the contract versions it speaks, its capabilities, `oldestApp` when it sets a floor, and `signOut` when a person can sign out of its host name |
 | GET | `/api/me` | `Me`: the account (id, label, key fingerprint), its orgs with their teams (`location` local or remote, the viewer's runtime name, and `repository`, see below), and its funding. An org whose recovery was started and waits has `recovery`: `takesEffectAt` (when this node takes the finish, absent when it kept no record of the start), `newRootKey` (the fingerprint of the root key it moves to, absent when it keeps the root key), and `replacesRecoveryKey` (`true`, or left out); a client shows it on the owner's desk with a way to cancel. Every org has `recoveryKey`: `isSet`, whether its definition names a recovery key (`root.recovery`), and `madeAt`, when the version that set the current one was signed. `madeAt` is left out when there is no key, or when this node keeps no version from before it (a member's node keeps the versions from its join on). It never carries the key, its fingerprint or its words, and a settings screen shows it as the key's backup. An older node leaves `recoveryKey` out, which means it did not say, never that there is no key; a guest's `Me` leaves it out too. `hidesTitles` is `true` when the node keeps titles and labels off every notification (`hideTitles`, see "Push notifications"), so a client that shows them outside the app, such as a widget, leaves them out too; it is left out, never `false`, when the node does not To the node's owner only (a direct local request, or Access signed in as `ownerEmail`), also `homeNodes`: the owner's other home nodes, for their other accounts, as `homeNodes` in `config.json` lists them (`{ "label", "url" }`), absent when there are none. A `url` is a node origin, `https://<host>[:<port>]` or `http://` on the loopback (`localhost`, `127.0.0.1`, `[::1]`), with no path. The host is dot-joined labels of letters, digits, and hyphens, and the port is 1 to 65535. The node writes each url one way (the host lowercased, the scheme's default port and a trailing `/` left out) and compares them so: an entry with a label that is not 1 to 80 characters, another url, this node's own url, or a url listed twice is left out, and the node says so when it starts. The list only says where those nodes are: a client signs in to each and keeps a device key for each on its own, and nothing is copied between them. `nodeId` is this node's id as its APNs pushes carry it (`agency.node`, see "Push notifications"): an app maps a push to the node it talks to by this id, and does not work it out from the address it signed in with, which may not be the node's own `url`; it is left out when the node's `url` is not a node origin. `teamNodeNotices`, to the owner only, is the nodes of the owner's teams that were silent for 24 hours or answer again after it (see "Push notifications", the kind `teamNode`). `guest` (`{ member, org }`) only for a guest (see "Guests"), and left out for everyone else. A guest also gets `supportsRequestGroups: true` when the node lists both `requestHolds` and `requestTalk` (see "Changed proposals"). A team's `repository` is the one repository (`owner/name`, on github.com) a team on this node delivers from (`delivery.repos`), so that a client links a bare `#123` in that team's text to the issue or pull request of that number, under the rules of any other link. It is left out for a team with no repository or with more than one, for one on another GitHub host, for a team on another node (this node does not know where it delivers from), and always in a guest's `Me`: a repository's name is the owner's to give out |
 | GET | `/api/orgs/<org>` | The org definition's body (`OrgDefinition`). An org written in units (shape 2) is served as the departments and teams it was before, which every client decodes (see "Org chart"); the units are read at `/chart` |
+| GET | `/api/orgs/<org>/permissions/<kind>/<id>` | `OrgPermissions` for the owner on the root's node (see "Permissions for one person or agent"). |
 | GET | `/api/orgs/<org>/chart` | `OrgChart` (see "Org chart"): the units, the people and agents in them, the seats placed in them, who reports to whom, and what waits in each team, worked out by the node. For an org written in either shape. 404 for an org this node's account is not a member of; a guest and a claimant get 403. Only on a node that lists the capability `orgChart` (one that does not answers 404) |
 | GET | `/api/orgs/<org>/convergence` | `OrgConvergence` (see "The owner's view: `GET /api/orgs/<org>/convergence`"): the version of the definition each node of the org holds, against the newest, and the state of each of its teams. **Owner only** (403 for anyone else); 404 for an org this node does not hold. Only on a node that lists the capability `convergence` |
 | GET | `/api/orgs/<org>/teams/<team>/view` | `TeamSnapshot`: `view`, `viewer`, `mine` (the ids of the requests that are the viewer's to decide; see "Requests"), `relayedFor` (for each of those addressed to a seat or an external party the viewer answers for, the request id and the label of whom it is for; left out when there is none), `waitingOnViewer` (the people who wait on the viewer; see "People"), `agentParties` (which of the view's `people` are agents of the org: `[{ name, id }]`, the participant's runtime name and the org agent's id, ordered by name; for a team on this node from the team's `people`, the view's participants and the definition, for one elsewhere only the parties its node named that this node's own definition places in the team's reach, and the pairs this node joined by name, as for `TalkableAgent.orgAgent`; an org agent that more than one participant names, and a participant that names more than one agent, is left out with all of them, and so is a name that `personParties` also gives to a person; left out when there is none, and for a guest). An agent in the team's reach that no participant names or matches gets a participant of its own in the snapshot's `view.people`, which the home node adds to the view after it has read and checked it (the replica keeps the team node's view as it came): `id` is the agent's id, `kind` `agent`, `state` `away`, `status` empty, no `talkWith` (so no message and no conversation can name it), with its own `agentParties` entry; it is added only while the id is no name of a participant, an entry or a person party, and only as many as fit under the 200 participants a view may hold, in the order of the agents' ids, `personParties` (the same for the people of the org: `[{ name, id }]`, from the team's `people` and the definition for a team on this node, and for one elsewhere only the persons this node's definition puts in that team; one that more than one participant names, and a participant that names more than one person, is left out with all of them, and so is a name that `agentParties` also gives to an agent; left out when there is none, for a guest, and for a team whose node does not say it), `ruleRequests` (the ids of the requests this node filed in the team for broken rules, by its own record; see "When a rule breaks"; left out when there is none and for a team on another node; capability `ruleActions`), `changed` (request ids, see "Changed proposals"), `held` (only with `?holds=apart`: see "Holding a request"; capability `requestHolds`), `inTalk` (only with `?talk=apart`: see "Requests in talk"; capability `requestTalk`). It is never in a snapshot served over federation, and a node drops it from one it reads from another node, and `source` (`local`, or `replica` with `fetchedAt`, `triedAt`, `error` and `errorCode`, the reason code of that error: "Reason codes"). 503 when there is no replica yet; 404 when there is none and the team's node answered the last read with 404, so that it runs no such team: reading again does not change that until the org places the team on a node that runs it |

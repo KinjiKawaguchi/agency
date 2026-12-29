@@ -60,7 +60,7 @@ pub async fn move_ticket(
 
 /// The org's id of the team's participant `name`: what the team's `people` maps it to, or the name itself when it is
 /// an id, as a team's runtime reports an agent of the org.
-fn org_id_of(hosted: &HostedTeam, name: &str) -> Option<Id> {
+pub(crate) fn org_id_of(hosted: &HostedTeam, name: &str) -> Option<Id> {
     hosted
         .people
         .get(name)

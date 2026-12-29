@@ -319,6 +319,12 @@ fn targets_below(
         .collect()
 }
 
+/// Whether the current subtree already satisfies the checks on every unchanged head and the quotas.
+/// A version that would have to repair something first needs a specific edit to judge.
+pub fn check_current_subtree(now: &OrgDefinition, delegation: &Delegation) -> Result<(), String> {
+    check_subtree_change(now, now, &delegation.unit, delegation)
+}
+
 /// The allowlist of a unit's key (agency#684): everything but the allowed parts below `unit` is as it was, the new
 /// heads below are of the subtree, and the subtree keeps within the delegation's quotas.
 fn check_subtree_change(
