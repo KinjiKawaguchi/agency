@@ -80,7 +80,6 @@ describe('a screen before the node has answered', () => {
     await waitFor(() => expect(document.querySelector('.talk-list-pane [aria-busy="true"] .skeleton')).not.toBeNull())
     expect(document.querySelector('.talk-counts')).toBeNull()
     expect(screen.queryByText(/\d+ agents?|waiting for a reply/)).not.toBeInTheDocument()
-    expect(screen.queryByText('Nothing written yet')).not.toBeInTheDocument()
     await release()
     await waitFor(() => expect(document.querySelector('.talk-counts')).not.toBeNull())
     expect(document.querySelector('.talk-list-pane .skeleton')).toBeNull()

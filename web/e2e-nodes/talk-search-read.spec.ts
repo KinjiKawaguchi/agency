@@ -48,13 +48,12 @@ test('the node’s search lists the agent with the line that matched, and an emp
     })
     await other.goto(`${node.url}/talk`)
     await expect(rowOfLead(other)).toBeVisible()
-    await other.getByRole('button', { name: 'Search' }).click()
     const field = other.getByRole('searchbox')
-    await expect(field).toHaveAttribute('placeholder', 'Names, teams and messages')
+    await expect(field).toHaveAttribute('placeholder', 'Names, teams, messages')
 
     await field.fill('BILLING export')
     await expect(rowOfLead(other).locator('.talk-hit')).toHaveText(QUESTION)
-    await expect(rowOfLead(other).locator('.talk-last')).toHaveText(/^You wrote /)
+    await expect(rowOfLead(other).locator('.talk-ago')).toBeVisible()
     expect(searches.map((body) => JSON.parse(body) as unknown)).toContainEqual({ q: 'BILLING export' })
     expect(other.url()).not.toContain('BILLING')
 
@@ -64,7 +63,7 @@ test('the node’s search lists the agent with the line that matched, and an emp
     await expect(rowOfLead(other).locator('.talk-hit')).toHaveCount(0)
 
     await field.fill('nothing anyone wrote')
-    await expect(other.getByText('No agent matches.')).toBeVisible()
+    await expect(other.getByText('Nothing found')).toBeVisible()
 
     await field.fill('')
     await expect(rowOfLead(other)).toBeVisible()

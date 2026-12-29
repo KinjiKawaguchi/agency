@@ -1,11 +1,14 @@
-import { unitsAbove } from './wayTo'
+import { alsoHeads, unitsAbove } from './wayTo'
 
 const unit = (id: string, label: string, parent?: string) => ({ id, label, ...(parent === undefined ? {} : { parent }), holds: { people: 0, agents: 0 } })
 const chart = { units: [unit('product', 'Product'), unit('dev', 'Development', 'product'), unit('app', 'App', 'dev')] }
 
 describe('the units above a team', () => {
-  it('are named from the top of the chart down, without the team', () => {
-    expect(unitsAbove(chart, 'app')).toEqual(['Product', 'Development'])
+  it('are given from the top of the chart down, without the team', () => {
+    expect(unitsAbove(chart, 'app')).toEqual([
+      { id: 'product', label: 'Product' },
+      { id: 'dev', label: 'Development' },
+    ])
   })
 
   it('are none for a team at the top', () => {
@@ -19,5 +22,17 @@ describe('the units above a team', () => {
   it('are not known where the chart leads to a unit it does not have, or round in a circle', () => {
     expect(unitsAbove({ units: [unit('app', 'App', 'gone')] }, 'app')).toBeUndefined()
     expect(unitsAbove({ units: [unit('app', 'App', 'dev'), unit('dev', 'Development', 'app')] }, 'app')).toBeUndefined()
+  })
+})
+
+describe('the units a member heads besides their own', () => {
+  const member = { id: 'lead', label: 'Lead', kind: 'agent' as const, unit: 'app', heads: ['dev', 'app'] }
+
+  it('are named, without the team and the unit they sit in', () => {
+    expect(alsoHeads({ ...chart, members: [member] }, 'lead', 'app')).toEqual(['Development'])
+  })
+
+  it('are none for one the chart does not have', () => {
+    expect(alsoHeads({ ...chart, members: [member] }, 'other', 'app')).toEqual([])
   })
 })

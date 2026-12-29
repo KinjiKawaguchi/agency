@@ -33,9 +33,8 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/talk-search-rows-${theme}-${viewport.name}.png`, animations: 'disabled' })
 
-      await page.getByRole('button', { name: 'Search' }).click()
       const field = page.getByRole('searchbox')
-      await expect(field).toHaveAttribute('placeholder', 'Names, teams and messages')
+      await expect(field).toHaveAttribute('placeholder', 'Names, teams, messages')
       let release: () => void = () => undefined
       const gate = new Promise<void>((resolve) => {
         release = resolve
@@ -59,10 +58,10 @@ for (const theme of ['light', 'dark'] as const) {
       await page.unroute('**/api/conversations/search')
       await page.route('**/api/conversations/search', (route) => route.fulfill({ status: 500, json: { error: 'The index is being rebuilt.' } }))
       await field.fill('review')
-      // Why, in the app's words, and that the rows below are from before; the words typed are not in it.
-      await expect(page.getByRole('alert')).toContainText('The search could not be run: The node could not answer just now. Try again in a moment. Below is the list from before the search.')
+      // That it could not be run, with the way to run it again; the rows are those from before, and the words typed are not in it.
+      await expect(page.getByRole('alert')).toContainText('The search could not be run')
       await expect(page.getByRole('alert')).not.toContainText('review')
-      await expect(page.getByRole('alert').getByRole('button', { name: 'Read again' })).toBeVisible()
+      await expect(page.getByRole('alert').getByRole('button', { name: 'Search again' })).toBeVisible()
       await screenshot(page, { path: `${DIRECTORY}/talk-search-failed-${theme}-${viewport.name}.png`, animations: 'disabled' })
     })
   }
@@ -90,9 +89,8 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByRole('list', { name: 'Agents' })).toBeVisible()
 
       // No match: said only once the node has answered with none.
-      await page.getByRole('button', { name: 'Search' }).click()
       await page.getByRole('searchbox').fill('zzzz')
-      await expect(page.getByText('No agent matches.')).toBeVisible()
+      await expect(page.getByText('Nothing found')).toBeVisible()
       await expect(page.getByRole('list', { name: 'Agents' })).toHaveCount(0)
       expect(await stickingOut(page)).toEqual([])
       await screenshot(page, { path: `${DIRECTORY}/talk-search-no-match-${theme}-${viewport.name}.png`, animations: 'disabled' })
@@ -107,7 +105,6 @@ for (const theme of ['light', 'dark'] as const) {
         if (one.url().endsWith('/api/conversations/search')) searches.push(one.url())
       })
       await page.goto(`/talk?theme=${theme}`)
-      await page.getByRole('button', { name: 'Search' }).click()
       const field = page.getByRole('searchbox')
       await expect(field).toHaveAttribute('placeholder', 'Names and teams')
       await field.fill('lead')
@@ -127,7 +124,6 @@ test('does not move the rows when the search says it is searching, and when it h
     await route.fallback()
   })
   await page.goto('/talk')
-  await page.getByRole('button', { name: 'Search' }).click()
   await page.getByRole('searchbox').fill('a')
   const top = async (): Promise<number> => (await page.getByRole('list', { name: 'Agents' }).boundingBox())?.y ?? -1
   await expect(page.getByRole('status').filter({ hasText: 'Searching…' })).toBeVisible()

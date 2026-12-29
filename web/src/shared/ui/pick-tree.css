@@ -1,0 +1,121 @@
+/* A tree to choose any number of lines from: what is in a line hangs from it, and a search stands over the tree. */
+.pick-search {
+  display: grid;
+  align-items: center;
+}
+
+.pick-search > * {
+  grid-area: 1 / 1;
+}
+
+.pick-search .icon {
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  margin-left: var(--space-12);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.pick-search > input {
+  padding-left: calc(var(--space-32) + var(--space-4));
+}
+
+.narrow-menu .pick-search {
+  position: sticky;
+  top: calc(-1 * var(--space-8));
+  z-index: 2;
+  margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-8)) var(--space-4);
+  padding: var(--space-8);
+  background: var(--bg);
+}
+
+.pick,
+.pick ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* What is in a line hangs from it. */
+.pick li {
+  position: relative;
+}
+
+.pick li li {
+  padding-left: var(--space-24);
+}
+
+.pick li li::before {
+  content: '';
+  position: absolute;
+  top: calc(-1 * var(--space-8));
+  left: var(--space-16);
+  box-sizing: border-box;
+  width: 12px;
+  height: calc(var(--height-normal) / 2 + var(--space-8));
+  border: solid var(--border-strong);
+  border-width: 0 0 1px 1px;
+}
+
+.pick li li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--space-16);
+  border-left: 1px solid var(--border-strong);
+}
+
+.pick-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  box-sizing: border-box;
+  min-height: var(--height-normal);
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-control);
+  font-size: var(--text-body);
+  cursor: pointer;
+}
+
+.pick-row:hover {
+  background: var(--hover);
+}
+
+.pick-row .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--ink-2);
+}
+
+.pick-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pick-none {
+  margin: 0;
+  padding: var(--space-16) var(--space-8);
+  color: var(--ink-2);
+  font-size: var(--text-support);
+}
+
+@media (max-width: 719px) {
+  .pick-row {
+    min-height: var(--height-large);
+  }
+
+  .pick li li::before {
+    height: calc(var(--height-large) / 2 + var(--space-8));
+  }
+}
+
+.pick-above {
+  color: var(--ink-2);
+  font-size: var(--text-support);
+}

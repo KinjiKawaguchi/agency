@@ -6,8 +6,10 @@ import { createTestNode } from '@/test/testDevice'
 import { FIRST, parseState, serializeState, type WindowState } from '../model/windowState'
 import { warmInbox } from '@/test/warmPages'
 import { PROPOSAL_OPEN } from '@/test/views'
+import { agentList } from './parts'
 
-beforeAll(() => warmInbox())
+// The list is here before a name is pressed, as it is once the window has stood for a moment: ListArrives.test.tsx has it come late.
+beforeAll(() => Promise.all([warmInbox(), agentList.load()]))
 
 const KEY = 'agency.talk.window.alice'
 const LEAD = { org: 'acme', team: 'app', talkWith: 'lead' }
@@ -74,7 +76,7 @@ describe('the window on a page', () => {
     const { node, client, calls } = watched({ chart: 'sample' })
     renderApp({ path: '/desk', node, client, enrolled: true })
     const lead = await within(await frame()).findByRole('button', { name: 'Open the conversation with Lead' })
-    expect(within(lead).getByText('Team App')).toBeInTheDocument()
+    expect(within(lead).getByText('App')).toBeInTheDocument()
     expect(calls.filter((call) => call.endsWith('/chart'))).toEqual([])
   })
 
