@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { agentNamed, WhoCard, WhoName } from '@/entities/participant'
 import { useI18n } from '../i18n'
 import { SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from '../shared/ui/sidebar-sub'
@@ -6,9 +6,7 @@ import { shownCount } from '../shared/lib/navCount'
 import { FIRST_ROWS } from './entryRoom'
 import type { EntryRow } from './useEntryRows'
 import '../shared/ui/theme.css'
-
-/** How many more rows a press brings. */
-const MORE = 10
+import './entryRows.css'
 
 /** The words of a row: a request's title, or the name of the agent of a conversation, with their card. */
 function Called({ row: { name, team, agent } }: { row: EntryRow }): ReactNode {
@@ -21,16 +19,26 @@ function Called({ row: { name, team, agent } }: { row: EntryRow }): ReactNode {
   )
 }
 
-/** What waits under an entry: the first few rows, and the open one wherever it stands, then a last one that brings more of them in place, until all are there and it takes them back. */
+/** What waits under an entry: the first few rows, and the open one wherever it stands, then a last one that brings all the rest in place. */
 export default function EntryRows({ label, rows, isRoomHeld = false }: { label: string; rows: readonly EntryRow[]; /** Their room was held while they were read, so they take it at once. */ isRoomHeld?: boolean }): ReactNode {
   const { t } = useI18n()
-  const [shown, setShown] = useState(FIRST_ROWS)
-  const drawn = rows.filter((row, at) => at < shown || row.isOpen)
+  const [isWhole, setWhole] = useState(false)
+  const drawn = rows.filter((row, at) => isWhole || at < FIRST_ROWS || row.isOpen)
   const rest = rows.length - drawn.length
-  // Rows go while they are unfolded, as each request is decided: the last row stays only as long as a press on it would take one back.
-  const canFold = shown > FIRST_ROWS && rows.some((row, at) => at >= FIRST_ROWS && !row.isOpen)
+  const list = useRef<HTMLUListElement>(null)
+  // The pressed row goes with the press: the focus goes to the first row it brought, so that a keyboard stays where it was.
+  const broughtFrom = useRef<number>(undefined)
+  useEffect(() => {
+    if (broughtFrom.current === undefined) return
+    list.current?.children[broughtFrom.current]?.querySelector<HTMLElement>('[data-slot=sidebar-menu-sub-button]')?.focus()
+    broughtFrom.current = undefined
+  }, [isWhole])
+  const bringAll = () => {
+    broughtFrom.current = rows.findIndex((row, at) => at >= FIRST_ROWS && !row.isOpen)
+    setWhole(true)
+  }
   return (
-    <SidebarMenuSub aria-label={label} isRoomHeld={isRoomHeld}>
+    <SidebarMenuSub ref={list} aria-label={label} isRoomHeld={isRoomHeld}>
       {drawn.map((row, at) => (
         <SidebarMenuSubItem key={row.key} isAdded={at >= FIRST_ROWS}>
           <SidebarMenuSubButton render={row.link} isActive={row.isOpen} aria-current={row.isOpen ? 'page' : undefined} title={row.title}>
@@ -47,11 +55,9 @@ export default function EntryRows({ label, rows, isRoomHeld = false }: { label: 
           </SidebarMenuSubButton>
         </SidebarMenuSubItem>
       ))}
-      {(rest > 0 || canFold) && (
+      {rest > 0 && (
         <SidebarMenuSubItem key="rest">
-          <SidebarMenuSubButton aria-expanded={rest <= 0} onClick={() => setShown(rest > 0 ? shown + MORE : FIRST_ROWS)}>
-            {rest > 0 ? t.nav.rest(rest) : t.nav.fewer}
-          </SidebarMenuSubButton>
+          <SidebarMenuSubButton onClick={bringAll}>{t.nav.rest(rest)}</SidebarMenuSubButton>
         </SidebarMenuSubItem>
       )}
     </SidebarMenuSub>
