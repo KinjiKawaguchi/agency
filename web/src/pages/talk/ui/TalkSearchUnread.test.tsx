@@ -174,7 +174,7 @@ describe('searching the talk list', () => {
     const { node, client } = withNode({ conversationSearch: true }, async (request, handle) => (isSearch(request) ? json({ error: 'down' }, 500) : handle(request)))
     renderApp({ path: '/talk', node, client, enrolled: true, locale: 'ja' })
     await user.type(await screen.findByRole('searchbox'), 'sign')
-    expect((await screen.findByRole('alert')).textContent).toBe(`${ja.talk.head.searchFailed}${ja.talk.head.searchAgain}`)
+    expect((await screen.findByRole('alert')).textContent).toBe(`${ja.talk.head.searchNotRun}${ja.talk.head.searchRetry}`)
   })
 
   it('takes a 404 of the search route as a node without the search: names and teams are filtered on this side, with no failure', async () => {

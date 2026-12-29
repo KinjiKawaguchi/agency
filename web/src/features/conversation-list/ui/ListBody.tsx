@@ -60,7 +60,7 @@ function Listed({ answer, shown, search, query, isNodeSearch, chosen, onChange, 
       <Chips chosen={chosen} onChange={onChange} />
       <Missing answer={answer} />
       {isNodeSearch && wordsOfSearch(query) !== '' ? <SearchLine search={search} /> : null}
-      {shown.length === 0 && !isUnanswered ? <p className="talk-no-match">{t.talk.head.noMatch}</p> : <Rows agents={shown} {...rows} />}
+      {shown.length === 0 && !isUnanswered ? <p className="talk-no-match">{t.talk.head.nothingFound}</p> : <Rows agents={shown} {...rows} />}
     </>
   )
 }

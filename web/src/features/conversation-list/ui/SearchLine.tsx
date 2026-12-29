@@ -18,9 +18,9 @@ export function SearchLine({ search }: { search: NodeSearch }) {
       {search.status === 'failed' ? (
         <div className="talk-trouble" role="alert">
           <AlertMark />
-          <b>{t.talk.head.searchFailed}</b>
+          <b>{t.talk.head.searchNotRun}</b>
           <PlainButton look="outline" onClick={search.retry}>
-            {t.talk.head.searchAgain}
+            {t.talk.head.searchRetry}
           </PlainButton>
         </div>
       ) : null}
