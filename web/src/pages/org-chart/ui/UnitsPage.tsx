@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
-import type { CSSProperties, ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import type { Me } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { aboutQuery, meQuery } from '@/api/queries'
@@ -24,6 +24,7 @@ import { ConvergenceShape } from './convergence/ConvergenceShape'
 import { PersonPageShape } from './person/PersonPageShape'
 import { UnitPage, type AskedTask } from './UnitPage'
 import { useMarkedUnits } from './plugins/useUnitPlugins'
+import { Editing } from './tree/Editable'
 import { UnitTree } from './tree/UnitTree'
 import { tabOf, type UnitTab } from '../model/unitTabs'
 import { useAgentStates } from '@/entities/presence'
@@ -91,7 +92,6 @@ function OrgTree({ org, open, tab, onOpened }: { org: string; open: Open | undef
   const { data: chart } = useSuspenseQuery(orgChartQuery(api, org))
   const agentStates = useAgentStates(org)
   const marked = useMarkedUnits(org)
-  if (chart.units.length === 0) return <NoUnits />
   const show = (unit: string | undefined, page: { person?: string; seat?: string }): void => {
     void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit }, search: { tab, ...page } })
     onOpened()
@@ -100,6 +100,7 @@ function OrgTree({ org, open, tab, onOpened }: { org: string; open: Open | undef
     <UnitTree
       org={org}
       chart={chart}
+      empty={chart.units.length === 0 ? <NoUnits /> : undefined}
       agentStates={agentStates}
       marked={marked}
       selected={open?.unit}
@@ -235,8 +236,9 @@ function OrgScreen({ head, org: named, unit, tab: namedTab, person: namedPerson,
   const { data: me } = useSuspenseQuery(meQuery(api))
   const { data: about } = useSuspenseQuery(aboutQuery(api))
   const choice = useOrgChoice(me, 'org')
+  const [editing, choose] = useState<string>()
   // The orgs chosen, or every org; and the org whose unit is open, which stays drawn though the choice leaves it out.
-  const shown = me.orgs.filter((one) => choice.shown.includes(one.id) || one.id === org)
+  const shown = me.orgs.filter((one) => choice.shown.includes(one.id) || one.id === org || one.id === editing)
   const over = (
     <>
       {head}
@@ -251,7 +253,9 @@ function OrgScreen({ head, org: named, unit, tab: namedTab, person: namedPerson,
       {me.orgs.length === 0 ? (
         <NoUnits />
       ) : hasTrees ? (
-        <Forest over={over} orgs={shown} isNamed={me.orgs.length > 1} named={org} open={{ unit, person: textOf(namedPerson), seat: textOf(namedSeat) }} tab={tab} assignee={textOf(namedAssignee)} asked={{ task: textOf(task), heldBy: textOf(heldBy), via: textOf(via) }} hasConvergence={showsConvergence(me, about)} />
+        <Editing value={{ org: editing, choose }}>
+          <Forest over={over} orgs={shown} isNamed={me.orgs.length > 1} named={org} open={{ unit, person: textOf(namedPerson), seat: textOf(namedSeat) }} tab={tab} assignee={textOf(namedAssignee)} asked={{ task: textOf(task), heldBy: textOf(heldBy), via: textOf(via) }} hasConvergence={showsConvergence(me, about)} />
+        </Editing>
       ) : (
         <OldNode />
       )}

@@ -34,6 +34,7 @@ export const SCREENS: Readonly<Record<string, readonly string[]>> = {
 
 /** The calls whose answer no address of the node's own screens draws in the test's setting, each with why. */
 export const NOT_SHOWN: Readonly<Record<string, string>> = {
+  draftBase: 'Only pressing Change the organization asks for this, never opening an address.',
   numberHistory: 'opened by a click on a KPI of the goals tab, which an address does not say, and the mock node does not serve it',
   unitBudgets: 'the mock node does not serve it (a 404 is no access, which the budget tab hides): `unitBudgets.test.ts` and the budget page tests drive it with a client of their own',
   funding: 'the mock node does not serve it (a 404 is no access, which the budget tab hides): `fundingAnswers.test.ts` and the budget page tests drive it with a client of their own',
