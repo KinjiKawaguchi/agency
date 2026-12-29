@@ -1,0 +1,55 @@
+/* The open request: its head over what the author wrote, which has the room, and the comments beside it. Each scrolls by itself; the request does not. */
+.desk > .inbox-item.is-request {
+  display: flex;
+  flex-direction: row;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
+.request-mid {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.request-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.request-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  max-width: 880px;
+  padding: var(--space-8) var(--space-16) var(--space-32);
+}
+
+.page-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.page-pane > .page-drawing {
+  margin: var(--space-16) var(--space-16);
+}
+
+/* A phone: the request is a screen of its own above the bar of the entries. */
+@media (max-width: 719px) {
+  .desk > .inbox-item.is-request {
+    flex-direction: column;
+    height: calc(100dvh - var(--tabbar-h));
+  }
+
+  .request-body {
+    padding: var(--space-4) var(--space-16) var(--space-24);
+  }
+}

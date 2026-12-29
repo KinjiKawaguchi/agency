@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { enrolBrowser, pageScrollsSideways, resetNode, showFirstRequest, stickingOut, trackErrors } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode, showFirstRequest, stickingOut, trackErrors, openDecide, openComments } from './helpers'
 
 // What a phone gets: no page that scrolls sideways at the widths of small and large phones, and no
 // advice about keys that a touch screen does not have.
@@ -45,8 +45,9 @@ test('a document opened from the pile stays inside the page, with its options an
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/desk')
   await page.getByRole('option', { name: /Which database should the app use in production/ }).click()
-  await page.locator('label.inbox-option').first().click()
-  await page.getByRole('textbox').first().fill('x'.repeat(200))
+  const box = await openDecide(page)
+  await box.locator('label.inbox-option').first().click()
+  await box.getByRole('textbox').first().fill('x'.repeat(200))
   expect(await pageScrollsSideways(page)).toBe(false)
   expect(await stickingOut(page)).toEqual([])
 })
@@ -56,7 +57,7 @@ test('the desk does not tell a touch screen about keys', async ({ page, request 
   await enrolBrowser(page, request)
   await page.goto('/desk')
   await showFirstRequest(page)
-  await expect(page.getByRole('button', { name: 'Decide', exact: true })).toBeVisible()
+  await openDecide(page)
   expect(await page.evaluate(() => matchMedia('(hover: none) and (pointer: coarse)').matches)).toBe(true)
   await expect(page.locator('.inbox-keys')).toHaveCount(1)
   await expect(page.locator('.inbox-keys')).toBeHidden()
@@ -69,7 +70,7 @@ test.describe('with a keyboard', () => {
     await enrolBrowser(page, request)
     await page.goto('/desk')
     await showFirstRequest(page)
-    await expect(page.locator('.inbox-keys')).toBeVisible()
+    await (await openDecide(page)).getByRole('button', { name: 'About deciding' }).click()
     await expect(page.getByText(/Choose an option with a number key/)).toBeVisible()
   })
 })
@@ -103,9 +104,9 @@ for (const route of ROUTES) {
   })
 }
 
-test('the open request holds a long id or path that cannot break, at 375px, with the bar and the sheet over it', async ({ page, request }) => {
+test('the open request holds a long id or path that cannot break, at 375px, with the menu and the comments over it', async ({ page, request }) => {
   await enrolBrowser(page, request)
-  // A short window, so that the posts reach past the box and the bar is drawn.
+  // A short window: what is written is longer than it, and the head with its buttons stays in reach.
   await page.setViewportSize({ width: 375, height: 380 })
   await page.goto('/desk')
   await showFirstRequest(page)
@@ -116,12 +117,10 @@ test('the open request holds a long id or path that cannot break, at 375px, with
   })
   expect(await stickingOut(page)).toEqual([])
   expect(await pageScrollsSideways(page)).toBe(false)
-  // Scrolled past the box, the bar is there, and it opens the box over the posts.
   await page.mouse.wheel(0, 2000)
-  const bar = page.getByRole('group', { name: 'Decide or comment' })
-  await expect(bar).toBeVisible()
+  await openDecide(page)
   expect(await pageScrollsSideways(page)).toBe(false)
-  await bar.getByRole('button').first().click()
-  await expect(page.getByRole('dialog', { name: 'Decide' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await openComments(page)
   expect(await pageScrollsSideways(page)).toBe(false)
 })

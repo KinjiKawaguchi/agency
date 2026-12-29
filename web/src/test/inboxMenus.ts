@@ -36,3 +36,42 @@ export function openMenu(name: string | RegExp): BoundFunctions<typeof queries> 
   menu.style.display = 'block'
   return within(menu)
 }
+
+/** The button of that place in the head of the open request; of the one with that title, when it is still on its way. */
+async function headButton(selector: string, title: string | undefined): Promise<HTMLButtonElement> {
+  return waitFor(() => {
+    const item = [...document.querySelectorAll('.inbox-item.is-request')].find((one) => title === undefined || one.querySelector('h2')?.textContent === title)
+    const found = item?.querySelector<HTMLButtonElement>(selector)
+    if (found === null || found === undefined) throw new Error(`The open request has no button at ${selector}.`)
+    return found
+  })
+}
+
+/** Presses a button as a pointer does: what closes at a press outside it hears the press before the click. */
+function press(button: HTMLElement): void {
+  fireEvent.pointerDown(button)
+  fireEvent.pointerUp(button)
+  fireEvent.click(button)
+}
+
+/** The menu to decide of the open request, opened from its head, with the box in it. */
+export async function openDecide(title?: string): Promise<BoundFunctions<typeof queries>> {
+  const button = await headButton('.inbox-decide > button', title)
+  if (button.getAttribute('aria-expanded') === 'false') press(button)
+  return waitFor(() => {
+    const box = document.querySelector<HTMLElement>('.inbox-decide-menu .inbox-box')
+    if (box === null) throw new Error('The menu to decide has no box yet.')
+    return within(box)
+  })
+}
+
+/** The comments of the open request, opened from its head. */
+export async function openComments(title?: string): Promise<BoundFunctions<typeof queries>> {
+  const button = await headButton('.request-comments > button', title)
+  if (button.getAttribute('aria-pressed') === 'false') press(button)
+  return waitFor(() => {
+    const drawer = document.querySelector<HTMLElement>('.page-drawer')
+    if (drawer === null) throw new Error('The comments are not drawn yet.')
+    return within(drawer)
+  })
+}

@@ -15,7 +15,7 @@ const metaLine = async () => {
   await userEvent.setup().click(await screen.findByRole('option', { name: new RegExp(PROPOSAL) }))
   const paper = await screen.findByRole('article')
   await within(paper).findByRole('heading', { level: 2, name: PROPOSAL })
-  return paper.querySelector('.inbox-item-meta span') as HTMLElement
+  return paper.querySelector('.request-from') as HTMLElement
 }
 
 describe.each([

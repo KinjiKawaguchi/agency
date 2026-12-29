@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { decisionsTaken, enrolBrowser, resetNode, waitOnClock, screenshot, openHandled, showFirstRequest } from './helpers'
+import { decisionsTaken, enrolBrowser, resetNode, waitOnClock, screenshot, openHandled, showFirstRequest, openDecide } from './helpers'
 
 // A tunnel serves the page under a named host, not the node's own address. `agency.localhost` reaches the
 // preview server as one while staying a secure context, which WebCrypto needs; `*.test` is mapped to this
@@ -22,7 +22,7 @@ test('says the sign-in expired when the session ends, keeps the decision, and se
   await page.goto(`${PAGE}/desk`)
   await showFirstRequest(page)
   const paper = page.getByRole('article')
-  await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+  await (await openDecide(page)).locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await paper.getByRole('textbox', { name: /^Comment/ }).fill('Start next week.')
 
   // The access session ends: every call is now redirected to a login on another origin.
@@ -49,7 +49,7 @@ test('does not show the sign-in notice, not even for a moment, when the session 
   await page.goto(`${PAGE}/desk`)
   await showFirstRequest(page)
   const paper = page.getByRole('article')
-  await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+  await (await openDecide(page)).locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await paper.getByRole('textbox', { name: /^Comment/ }).fill('Start next week.')
   // Told by the page itself, so that a notice that comes up for an instant cannot be missed between two looks.
   await page.evaluate(() => {
@@ -75,7 +75,7 @@ test('does not show the sign-in notice when the connection is out for longer tha
   await page.goto(`${PAGE}/desk`)
   await showFirstRequest(page)
   const paper = page.getByRole('article')
-  await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+  await (await openDecide(page)).locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await paper.getByRole('textbox', { name: /^Comment/ }).fill('Start next week.')
   await page.evaluate(() => {
     ;(window as unknown as { __noticeSeen: boolean }).__noticeSeen = false
