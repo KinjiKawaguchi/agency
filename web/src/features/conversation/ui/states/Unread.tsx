@@ -28,7 +28,8 @@ export function Unread({ org, team, talkWith, isInWindow, way, error, onAgain }:
       {isInWindow || agent === undefined ? null : <ConversationHead conversation={agent} org={org} team={team} way={way} />}
       {error === undefined ? <ReadingShape /> : <ReadFailed error={error} onAgain={onAgain} />}
       {agent === undefined ? null : (
-        <div className="talk-dock" inert>
+        // Out of the accessibility tree too, as an inert box is in a browser: the box to write in is the one that comes with the chat.
+        <div className="talk-dock" inert aria-hidden="true">
           <Composer org={org} team={team} talkWith={talkWith} label={agent.label} />
         </div>
       )}

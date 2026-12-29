@@ -81,14 +81,14 @@ describe('a conversation with an agent', () => {
   it('says there is no conversation when the node has none (404), not that the node cannot be reached, and says the other failures as unreachable', async () => {
     const missing = answering(() => json({ error: 'No such conversation.' }, 404))
     const { unmount } = renderApp({ path: PATH, node: missing.node, client: missing.client, enrolled: true })
-    expect(await screen.findByRole('alert')).toHaveTextContent('This chat was not found')
+    expect(await screen.findByRole('alert')).toHaveTextContent('This conversation was not found')
     expect(screen.getByRole('alert')).toHaveTextContent('The agent is no longer in the organization.')
-    expect(within(screen.getByRole('alert')).getByRole('link', { name: 'To the list of chats' })).toHaveAttribute('href', '/talk')
+    expect(within(screen.getByRole('alert')).getByRole('link', { name: 'To the list of conversations' })).toHaveAttribute('href', '/talk')
     expect(screen.queryByText(/cannot reach|could not be reached/i)).not.toBeInTheDocument()
     unmount()
     const down = answering(() => json({ error: 'The node is unavailable.' }, 503))
     renderApp({ path: PATH, node: down.node, client: down.client, enrolled: true })
-    expect(await screen.findByRole('alert')).not.toHaveTextContent('This chat was not found')
+    expect(await screen.findByRole('alert')).not.toHaveTextContent('This conversation was not found')
     expect(within(screen.getByRole('alert')).getByRole('button', { name: 'Read again' })).toBeEnabled()
   })
 
