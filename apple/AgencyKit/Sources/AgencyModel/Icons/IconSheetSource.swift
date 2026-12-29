@@ -57,6 +57,10 @@ enum IconSheetSource {
     <title>組織</title><desc>Organization entry</desc>
     <rect fill="currentColor" fill-opacity="0.13" x="9" y="3.5" width="6" height="5" rx="1.4"/><rect fill="currentColor" fill-opacity="0.13" x="3" y="15.5" width="6" height="5" rx="1.4"/><rect fill="currentColor" fill-opacity="0.13" x="15" y="15.5" width="6" height="5" rx="1.4"/><path d="M12 8.5V12M6 15.5V12h12v3.5"/>
   </symbol>
+  <symbol id="i-org-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>組織図</title><desc>Org chart, or a team in it: a box with two that hang from it</desc>
+    <rect fill="currentColor" fill-opacity="0.13" x="3.5" y="4" width="8" height="4.5" rx="1.3"/><path d="M7 8.5V16a2 2 0 0 0 2 2h3.5M7 12.2h5.5"/><rect x="12.5" y="10" width="8" height="4.3" rx="1.3"/><rect x="12.5" y="16.2" width="8" height="4.3" rx="1.3"/>
+  </symbol>
   <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <title>設定</title><desc>Settings entry</desc>
     <path d="M4 8h7M15.2 8H20M4 16h3M11.2 16H20"/><circle fill="currentColor" fill-opacity="0.13" cx="13" cy="8" r="2.2"/><circle fill="currentColor" fill-opacity="0.13" cx="9" cy="16" r="2.2"/>

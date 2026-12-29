@@ -16,6 +16,7 @@ export const icons = {
     [TALK_ICON]: 'Talk',
     inbox: 'Inbox',
     org: 'Organization',
+    'org-chart': 'Org chart',
     settings: 'Settings',
     edit: 'Edit',
     remove: 'Remove',
