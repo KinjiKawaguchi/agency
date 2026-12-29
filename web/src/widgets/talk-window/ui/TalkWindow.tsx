@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useRef } from 'react'
 import { useApi } from '@/api/context'
 import { conversationsQuery } from '@/api/queries'
 import type { Place } from '@/entities/conversation'
@@ -10,11 +10,8 @@ import { SIDEBARS, useSidebar } from '@/shared/sidebar'
 import type { WindowProps } from './Content'
 import { Frame } from './Frame'
 import { agentList } from './parts'
-import { Pill } from './Pill'
-import { Sheet } from './Sheet'
 import { useViewport } from '../model/useViewport'
-import { lowestBottom } from '../model/windowPlace'
-import { opened, reopened } from '../model/windowState'
+import { opened } from '../model/windowState'
 import './talkwindow.css'
 import '@/i18n/areas/talkWindow'
 import '@/i18n/areas/talk'
@@ -24,25 +21,6 @@ const PHONE = '(max-width: 719px)'
 
 /** How often the list is read again while the window is minimized or closed: the count its head shows is the node's, and nothing else reads the list then. */
 const TAB_READ_MS = 30_000
-
-/**
- * Tells the page how wide the window is docked (`--talk-docked-w`), for the place it docks into and the room it takes, and whether it is docked at its side now (`html[data-talk-docked]`),
- * so that the page leaves it that room.
- */
-function useDockedMark(isDocked: boolean, width: number): void {
-  useEffect(() => {
-    const root = document.documentElement
-    root.style.setProperty('--talk-docked-w', `${width}px`)
-    return () => {
-      root.style.removeProperty('--talk-docked-w')
-    }
-  }, [width])
-  useEffect(() => {
-    if (!isDocked) return undefined
-    document.documentElement.setAttribute('data-talk-docked', '')
-    return () => document.documentElement.removeAttribute('data-talk-docked')
-  }, [isDocked])
-}
 
 /**
  * The talk window: the conversation that stays on every page. Open, it floats at the bottom right (moved by its head, made bigger or smaller by its edges), or is docked at the side, or on
@@ -68,18 +46,11 @@ export function TalkWindow({ access, state, change, isChoosing, onChoosing }: Wi
     wasClosed.current = isClosed
     if (isClosed) isRestored.current = false
   }, [isClosed])
-  // A minimized docked window is its head alone: the page has its room back.
   const dock = useSidebar(SIDEBARS.talk)
-  useDockedMark(isOpen && state.layout === 'docked' && !isPhone, dock.width)
-  const lowest = lowestBottom(reserved)
-  if (isClosed) {
-    const style: CSSProperties = { bottom: `calc(var(--tabbar-h) + ${lowest}px)` }
-    return <Pill style={style} takesFocus={cameFromWindow} onPress={() => change(reopened)} />
-  }
   const pick = (place: Place): void => {
     change((now) => opened(now, place))
     onChoosing(false)
   }
   const frame = { access, state, change, isChoosing, onChoosing, pick, takesFocus: !isRestored.current }
-  return isPhone ? <Sheet {...frame} lowest={lowest} /> : <Frame {...frame} viewport={viewport} reserved={reserved} dock={dock} />
+  return <Frame {...frame} viewport={viewport} reserved={reserved} dock={dock} isPhone={isPhone} focusPill={cameFromWindow} />
 }

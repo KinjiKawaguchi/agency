@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import type { DecisionEntry, Me } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
@@ -26,14 +27,14 @@ interface DecidedDetailProps {
 /** A recent decision, opened: the request it answered as it was when it was decided, read only, with the option chosen marked and the words sent with it. */
 export function DecidedDetail({ me, id, views, onBack }: DecidedDetailProps) {
   const { t } = useI18n()
-  const text = t.desk.inbox.decided
+  const text = t.inboxPage.decided
   const api = useApi()
   const reading = useRead(decisionQuery(api, id))
   const back =
     onBack === undefined ? null : (
       <button type="button" className="inbox-back" onClick={onBack}>
         <span aria-hidden="true">‹ </span>
-        {t.desk.inbox.detail.back}
+        {t.inboxPage.detail.back}
       </button>
     )
   if (reading.status === 'unreadable') {
@@ -70,7 +71,7 @@ export function DecidedDetail({ me, id, views, onBack }: DecidedDetailProps) {
 
 function DecidedHead({ me, entry }: { me: Me; entry: DecisionEntry }) {
   const { t, fmt } = useI18n()
-  const text = t.desk.inbox.decided
+  const text = t.inboxPage.decided
   const isRefused = entry.state.kind === 'refused'
   return (
     <header className="inbox-item-head">
@@ -94,7 +95,7 @@ const titleOf = (entry: DecisionEntry): string => entry.request?.title ?? entry.
 /** What was decided: the request's options with the chosen one marked, and the words sent with it. */
 function DecidedBox({ entry }: { entry: DecisionEntry }) {
   const { t } = useI18n()
-  const text = t.desk.inbox.decided
+  const text = t.inboxPage.decided
   const options = entry.request?.options ?? [] /* stand-in-ok(optional): a decision whose request the node did not keep has no options to show; what was chosen is said below */
   const isChosenShown = options.some((option) => option.key === entry.choice)
   return (
@@ -113,7 +114,7 @@ function DecidedBox({ entry }: { entry: DecisionEntry }) {
 
 function ChosenOptions({ options, choice }: { options: readonly RequestOption[]; choice: string | undefined }) {
   const { t } = useI18n()
-  const text = t.desk.inbox
+  const text = t.inboxPage
   return (
     <ol className="inbox-options" aria-label={text.box.options}>
       {options.map((option, index) => {

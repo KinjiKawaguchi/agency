@@ -2,13 +2,13 @@
 import type { Messages } from '../en'
 
 export const deviceRemoval: Messages['deviceRemoval'] = {
-  title: (label) => `${label}の登録を解除しますか?`,
+  title: (label) => `${label}の登録を解除しますか？`,
   body: (label, code) => `${label}(照合コード ${code})は、二度と署名できなくなります。`,
   fromOrgs: (orgs) => `${orgs} での登録が解除されます。`,
   thisDevice: 'いま使っているブラウザです。登録を解除すると、このブラウザはこの鍵では署名できなくなり、この鍵をもう一度登録することもできません。そのあとブラウザは新しい鍵を作り、それは新しいブラウザとして登録する必要があります。',
   removedThis: 'このブラウザの登録を解除しました。このブラウザは新しい鍵を作りました。まだ登録されていません。このブラウザからまた決めるには、この画面で登録をリクエストしてください。',
   newKeyFailed: (reason) => `ブラウザやアプリの登録は解除しましたが、このブラウザは新しい鍵を作れませんでした: ${reason}`,
-  confirm: 'このブラウザの登録を解除',
+  confirm: '登録を解除',
   cancel: 'キャンセル',
   removing: '解除しています…',
   removed: (label) => `${label}の登録を解除しました。二度と署名できません。`,

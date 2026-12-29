@@ -14,6 +14,16 @@ struct WebWordsRuleTests {
     }
     """)
 
+    @Test("the inbox compares the frame and the details, and rejects missing or overlapping words")
+    func inboxParts() throws {
+        let desk = try WebWords(source: "const desk = { inbox: { title: '一覧' } }")
+        let details = try WebWords(source: "const inboxDetails = { detail: { back: '戻る' } }")
+        let inbox = try WebWords(inbox: details, desk: desk)
+        #expect(inbox.mismatches([("title", [], "一覧"), ("detail.back", [], "戻る")]).isEmpty)
+        #expect(throws: WebWords.ReadError.self) { try WebWords(inbox: details, desk: web) }
+        #expect(throws: WebWords.ReadError.self) { try WebWords(inbox: web, desk: desk) }
+    }
+
     @Test("a word the app says that is the web's is no difference, with a hole filled and a word in an object")
     func same() {
         #expect(web.mismatches([("title", [], "タスク"), ("group.more", ["20"], "さらに 20 件")]).isEmpty)

@@ -58,6 +58,11 @@ test('the tree of units is made wider by dragging its edge, hides to a strip, an
   await page.goto('/org')
   await expect(page.getByRole('group', { name: 'Tree of units' })).toBeVisible()
   const edge = page.getByRole('separator', { name: 'Width of the tree of units' })
+  // With nothing open the tree has the page: there is no edge until a page stands beside it.
+  await expect(edge).toHaveCount(0)
+  await page.getByRole('button', { name: 'App', exact: true }).click()
+  await expect(edge).toBeVisible()
+  await expect.poll(() => widthOf(page.locator('#units-list'))).toBe(320)
   await drag(page, edge, 80)
   expect(await widthOf(page.locator('#units-list'))).toBe(400)
   await screenshot(page, { path: `${DIRECTORY}/sidebar-units-wider.png`, animations: 'disabled' })

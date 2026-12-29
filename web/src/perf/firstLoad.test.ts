@@ -154,8 +154,11 @@ describe('what the script every page loads holds', () => {
       'claim/ClaimPage.tsx',
       'claim/useClaim.ts',
       'i18n/areas/claim.ts',
+      'i18n/areas/inboxPage.ts',
       'i18n/areas/rootChanges.ts',
       'i18n/en/rootChanges.ts',
+      'i18n/en/inbox.ts',
+      'i18n/ja/inbox.ts',
       'i18n/ja/rootChanges.ts',
     ]
     expect(loaded.filter((file) => lazy.includes(file))).toEqual([])

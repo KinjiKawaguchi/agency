@@ -25,7 +25,6 @@ export const signersRow: SettingsRow = {
   icon: 'devices',
   title: (t) => t.settingsScreen.rows.browsers,
   short: (t) => t.settingsSigners.short,
-  about: (t) => t.settingsScreen.about.browsers,
   useOffer: alwaysOffered,
   Detail,
 }

@@ -39,6 +39,21 @@ export function teamsOfUnit(tree: UnitTree, unit: string): readonly string[] {
   return teams
 }
 
+/** Those who sit in a unit and in every unit under it, each where they sit (a head drawn in another unit is not counted there). */
+export function peopleUnder(tree: UnitTree, unit: string): readonly Card[] {
+  const cards: Card[] = []
+  const seen = new Set<string>()
+  const walk = (id: string): void => {
+    // A unit is walked once: a cycle in a chart that is not well formed does not loop.
+    if (seen.has(id)) return
+    seen.add(id)
+    cards.push(...tree.peopleOf(id).filter((card) => !card.isCopy))
+    for (const child of tree.childrenOf(id)) walk(child)
+  }
+  walk(unit)
+  return cards
+}
+
 export function treeOf(chart: OrgChart): UnitTree {
   const areas = buildAreas(chart)
   const units = new Map(chart.units.map((unit) => [unit.id, unit]))
@@ -81,30 +96,66 @@ export type Row =
   | { kind: 'seat'; seat: ChartSeat; unit: string | undefined; depth: number }
   | { kind: 'more'; parent: string; depth: number; rest: number }
 
+/** What a search leaves of a tree. */
+export interface Narrowed {
+  /** The units found by their own name, which show all they hold. */
+  whole: ReadonlySet<string>
+  /** The units that are drawn: those found, and the ones above all that was found. */
+  on: ReadonlySet<string>
+  /** The members and the seats found, by id. */
+  people: ReadonlySet<string>
+  seats: ReadonlySet<string>
+}
+
+/** What is open beside a tree: the unit, and the member or the seat whose page it is. */
+export interface OpenBeside {
+  unit: string | undefined
+  person: string | undefined
+  seat: string | undefined
+}
+
+/**
+ * The unit a tree shows alone, of the one asked for: only while what is open beside the tree is under it, so that what is open is always on it. What is opened elsewhere
+ * brings the whole org back.
+ */
+export function rootOf(tree: UnitTree, only: string | undefined, open: OpenBeside): string | undefined {
+  if (only === undefined || !tree.units.has(only)) return undefined
+  const isUnder = (unit: string | undefined): boolean => unit !== undefined && tree.pathOf(unit).some((one) => one.id === only)
+  const under = (): readonly string[] => [...tree.units.keys()].filter(isUnder)
+  if (open.person !== undefined) return under().some((unit) => tree.peopleOf(unit).some((card) => card.member.id === open.person)) ? only : undefined
+  if (open.seat !== undefined) return under().some((unit) => tree.seatsOf(unit).some((seat) => seat.id === open.seat)) ? only : undefined
+  return open.unit === undefined || isUnder(open.unit) ? only : undefined
+}
+
 /**
  * The rows of the whole tree, as deep as the org is: a unit, then its people and agents (the head first), its seats and its children if it is open. Of many children the first `limit` show
  * (`PAGE` by default, more once asked for), then a row that says how many are left. A unit that is in no unit's way down from a top unit (a cycle) is not drawn.
+ * While a search has `narrowed` the tree, only what it left is drawn, all of it open: what was folded stays folded for afterwards.
+ * With a `root`, the tree is of that unit alone, at the left edge.
  */
-export function rowsOf(tree: UnitTree, folded: ReadonlySet<string>, limits: Readonly<Record<string, number>>): Row[] {
+export function rowsOf(tree: UnitTree, folded: ReadonlySet<string>, limits: Readonly<Record<string, number>>, narrowed?: Narrowed, root?: string): Row[] {
   const rows: Row[] = []
-  const walk = (id: string, depth: number, way: ReadonlySet<string>): void => {
+  const holdings = (unit: string | undefined, depth: number, isAll: boolean): void => {
+    for (const card of tree.peopleOf(unit)) if (isAll || narrowed?.people.has(card.member.id) === true) rows.push({ kind: 'person', card, unit, depth })
+    for (const seat of tree.seatsOf(unit)) if (isAll || narrowed?.seats.has(seat.id) === true) rows.push({ kind: 'seat', seat, unit, depth })
+  }
+  const walk = (id: string, depth: number, way: ReadonlySet<string>, isInWhole: boolean): void => {
     if (way.has(id)) return
+    const isAll = narrowed === undefined || isInWhole || narrowed.whole.has(id)
     const kids = tree.childrenOf(id)
-    const people = tree.peopleOf(id)
-    const seats = tree.seatsOf(id)
-    const isOpen = !folded.has(id)
-    rows.push({ kind: 'unit', id, depth, hasChildren: kids.length > 0 || people.length > 0 || seats.length > 0, isOpen })
+    const isOpen = narrowed !== undefined || !folded.has(id)
+    rows.push({ kind: 'unit', id, depth, hasChildren: kids.length > 0 || tree.peopleOf(id).length > 0 || tree.seatsOf(id).length > 0, isOpen })
     if (!isOpen) return
-    for (const card of people) rows.push({ kind: 'person', card, unit: id, depth: depth + 1 })
-    for (const seat of seats) rows.push({ kind: 'seat', seat, unit: id, depth: depth + 1 })
+    holdings(id, depth + 1, isAll)
+    const shown = isAll ? kids : kids.filter((kid) => narrowed?.on.has(kid) === true)
     const limit = limits[id] ?? PAGE
     const next = new Set(way).add(id)
-    for (const kid of kids.slice(0, limit)) walk(kid, depth + 1, next)
-    if (kids.length > limit) rows.push({ kind: 'more', parent: id, depth: depth + 1, rest: kids.length - limit })
+    for (const kid of shown.slice(0, limit)) walk(kid, depth + 1, next, narrowed !== undefined && isAll)
+    if (shown.length > limit) rows.push({ kind: 'more', parent: id, depth: depth + 1, rest: shown.length - limit })
   }
-  for (const card of tree.peopleOf(undefined)) rows.push({ kind: 'person', card, unit: undefined, depth: 0 })
-  for (const seat of tree.seatsOf(undefined)) rows.push({ kind: 'seat', seat, unit: undefined, depth: 0 })
-  for (const root of tree.roots) walk(root, 0, new Set())
+  // Those in no unit are under none, so a tree of one unit has none of them.
+  if (root === undefined) holdings(undefined, 0, narrowed === undefined)
+  for (const top of root === undefined ? tree.roots : [root]) if (narrowed === undefined || narrowed.on.has(top)) walk(top, 0, new Set(), false)
   return rows
 }
 
@@ -136,4 +187,4 @@ export function firstVisible(count: number, bottomOf: (index: number) => number,
 }
 
 /** How far each level steps to the right, in pixels. */
-export const INDENT = 16
+export const INDENT = 22

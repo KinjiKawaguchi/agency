@@ -71,7 +71,7 @@ type Member = OrgChart['members'][number]
 
 function StateLine({ head, isAgent, isStateAwaited }: { head: ReturnType<typeof headStateOf>; isAgent: boolean; isStateAwaited: boolean }) {
   const { t, fmt } = useI18n()
-  const kind = isAgent ? t.unitPerson.kinds.agent : t.unitPerson.kinds.person
+  const kind = isAgent ? t.orgUnits.personHeader.kinds.agent : t.orgUnits.personHeader.kinds.person
   if (head === undefined) {
     return (
       <>

@@ -14,7 +14,6 @@ struct UnitPageWordsTieTests {
             ("page.head", ["Alice"], W.head("Alice")),
             ("page.notFound.title", [], W.notFoundTitle),
             ("page.notFound.text", [], W.notFoundText),
-            ("page.choose", [], W.choose),
             ("page.tabs.state", [], UnitTab.state.title),
             ("page.tabs.tasks", [], UnitTab.tasks.title),
             ("page.tabs.budget", [], UnitTab.budget.title),
