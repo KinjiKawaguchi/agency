@@ -19,10 +19,9 @@ import { DETAIL_SHAPE, DetailWaiting, RowsShape } from './shapes'
 import { TaskList } from './TaskList'
 import { TasksHead } from './TasksHead'
 import { TaskTree } from './TaskTree'
-import type { TaskLayout, TasksOrProjects } from './TaskViews'
 import { rootsOf, statesOf, tasksInState, type StateChoice } from './treeModel'
 import { useAskedTasks } from './useAskedTasks'
-import { assigneesOf, hasFilters, NO_FILTERS, openCount, projectRows, projectsMatching, tasksMatching, type Filters } from './taskModel'
+import { assigneesOf, hasFilters, NO_FILTERS, projectRows, projectsMatching, tasksMatching, type Filters, type TaskView } from './taskModel'
 import { itemsOf, shortTitle, taskKeyOf, type Task } from '@/entities/task'
 import '@/shared/ui/theme.css'
 import '@/theme/flat.css'
@@ -58,7 +57,7 @@ function missingLine(t: Messages, one: MissingTeam, name: string): string {
 
 export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }: ViewProps) {
   const { t, locale } = useI18n()
-  const [view, setView] = useState<TasksOrProjects>('tasks')
+  const [view, setView] = useState<TaskView>('tree')
   // The priority and the project are the screen's own; the assignee is the address's where it is given, so that a link can open the tab narrowed to one person.
   const [chosen, setChosen] = useState<Filters>(NO_FILTERS)
   const filters = useMemo((): Filters => (onAssignee === undefined ? chosen : { ...chosen, assignee: assignee ?? 'all' }), [chosen, assignee, onAssignee])
@@ -66,7 +65,6 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
     setChosen(next)
     if (onAssignee !== undefined && next.assignee !== filters.assignee) onAssignee(next.assignee === 'all' ? undefined : next.assignee)
   }
-  const [layout, setLayout] = useState<TaskLayout>('tree')
   const [showDone, setShowDone] = useState(false)
   // The tree's own narrowing by state: the list groups by state and the board has a column for each.
   const [stateChoice, setStateChoice] = useState<StateChoice>('all')
@@ -118,13 +116,13 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
     [asked, unitTasks.teams, projects, t],
   )
   const shownTasks = useMemo(() => tasksMatching([...tasks, ...provisional], filters), [tasks, provisional, filters])
-  // The projects the tab lists: a project whose tasks are all done is in no list, nor in the count.
+  // The projects the tab lists: a project whose tasks are all done is in no list.
   const listedProjects = useMemo(() => projectRows(projects), [projects])
   const shownProjects = useMemo(() => projectsMatching(listedProjects, filters), [listedProjects, filters])
   const missing = unitTasks.unavailable
   // The assignee a link names is a choice even when none of the tasks has them (a person who holds nothing here): the list then says nothing matches, and the way out.
   const assigneeChoices = useMemo(() => {
-    const names = assigneesOf(view === 'tasks' ? tasks.map(({ ticket }) => ticket) : listedProjects.map(({ epic }) => epic))
+    const names = assigneesOf(view === 'projects' ? listedProjects.map(({ epic }) => epic) : tasks.map(({ ticket }) => ticket))
     return filters.assignee === 'all' || filters.assignee === 'none' || names.includes(filters.assignee) ? names : [...names, filters.assignee]
   }, [view, tasks, listedProjects, filters.assignee])
   const opened = trail.at(-1)
@@ -142,10 +140,10 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
   const back = (): void => (isAsked ? opening.back.go() : setTrail((was) => was.slice(0, -1)))
   // A task that was just asked for is something to show, so that it appears where it was asked from.
   const isEmpty = tasks.length === 0 && provisional.length === 0 && listedProjects.length === 0
-  const isTree = view === 'tasks' && layout === 'tree'
+  const isTree = view === 'tree'
   const treeTasks = useMemo(() => tasksInState(shownTasks, stateChoice), [shownTasks, stateChoice])
   const roots = useMemo(() => rootsOf(projects, treeTasks), [projects, treeTasks])
-  const shown = isTree ? treeTasks.length : view === 'tasks' ? shownTasks.length : shownProjects.length
+  const shown = isTree ? treeTasks.length : view === 'projects' ? shownProjects.length : shownTasks.length
   const isNarrowed = hasFilters(filters) || (isTree && stateChoice !== 'all')
   const widen = (): void => {
     setFilters(NO_FILTERS)
@@ -200,14 +198,10 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
             <TasksHead
               view={view}
               onView={setView}
-              openTasks={openCount(tasks)}
-              listedProjects={listedProjects.length}
               filters={filters}
               onFilters={setFilters}
               assignees={assigneeChoices}
               projects={projects.map(({ key, epic }) => ({ key, title: epic.title }))}
-              layout={layout}
-              onLayout={setLayout}
               showDone={showDone}
               onShowDone={setShowDone}
               stateRow={isTree ? { states: statesOf([...tasks, ...provisional], stateChoice), chosen: stateChoice, onChoose: setStateChoice } : undefined}
@@ -225,14 +219,12 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
               <div className="empty ut-none">{noTasks}</div>
             ) : isTree ? (
               <TaskTree roots={roots} selected={selected} onOpenTask={(key) => open({ kind: 'task', key }, 'list')} onOpenProject={(key) => open({ kind: 'project', key }, 'list')} />
-            ) : view === 'tasks' ? (
-              layout === 'board' ? (
-                <OnDemandPart key="board" source={taskBoard} shape={<RowsShape rows={3} />}>
-                  {({ TaskBoard }) => <TaskBoard tasks={shownTasks} showDone={showDone} teamName={teamName} selected={selected} onOpen={(key) => open({ kind: 'task', key }, 'list')} />}
-                </OnDemandPart>
-              ) : (
-                <TaskList tasks={shownTasks} teamName={teamName} selected={selected} onSelect={(key) => open({ kind: 'task', key }, 'list')} />
-              )
+            ) : view === 'board' ? (
+              <OnDemandPart key="board" source={taskBoard} shape={<RowsShape rows={3} />}>
+                {({ TaskBoard }) => <TaskBoard tasks={shownTasks} showDone={showDone} teamName={teamName} selected={selected} onOpen={(key) => open({ kind: 'task', key }, 'list')} />}
+              </OnDemandPart>
+            ) : view === 'list' ? (
+              <TaskList tasks={shownTasks} teamName={teamName} selected={selected} onSelect={(key) => open({ kind: 'task', key }, 'list')} />
             ) : (
               <OnDemandPart key="projects" source={projectsProgress} shape={<RowsShape rows={shownProjects.length} />}>
                 {({ ProjectsWithProgress }) => (

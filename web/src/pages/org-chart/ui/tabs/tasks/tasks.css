@@ -1,12 +1,14 @@
 /* The タスク tab of a unit's page: rows and cards stand apart by space, the one under the pointer and the one that is open by a light ground, never a line. */
 .ut { display: flex; flex-direction: column; gap: var(--space-16); min-width: 0; }
 .ut-main { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; }
-.ut-switch { flex-wrap: wrap; }
-/* The switch while its counts are read, in the place and the size it will have. */
-.ut-reading { display: flex; gap: var(--space-8); }
-.ut-reading > span { display: inline-flex; align-items: center; gap: var(--space-4); min-height: 36px; padding: 0 var(--space-16); color: var(--ink-2); font-size: var(--text-body); font-weight: var(--weight-strong); }
-.ut-reading .icon { width: 16px; height: 16px; }
-.ut-reading .skeleton { width: 2em; }
+/* The row of views, one of them on the ground of a panel, and the button that asks for a task at its end. The views stand on one line that scrolls sideways where they do not fit. */
+.ut-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-width: 0; }
+.ut-views { display: flex; flex-wrap: nowrap; gap: var(--space-2); min-width: 0; padding: var(--space-2); overflow-x: auto; border-radius: var(--radius-control); background: var(--hover); scrollbar-width: none; }
+.ut-views > * { display: inline-flex; flex: none; align-items: center; gap: 6px; box-sizing: border-box; height: var(--height-small); padding: 0 14px 0 10px; border-radius: var(--radius-control); background: none; color: var(--ink-2); font-size: var(--text-support); font-weight: 500; white-space: nowrap; transition: background-color var(--time-change) var(--ease-move), color var(--time-change); }
+.ut-views > :hover { color: var(--ink); }
+.ut-views > [aria-pressed='true'], .ut-views > [data-on] { background: var(--panel); box-shadow: 0 0 0 1px var(--border); color: var(--ink); }
+.ut-views > :focus-visible { outline-offset: -2px; }
+.ut-views > * > .icon { width: 18px; height: 18px; }
 /* The shapes of the controls over the list, in the sizes of the common parts' small toggles and chips: nothing moves when the controls come. */
 .ut-wait-group { display: flex; width: fit-content; max-width: 100%; gap: var(--space-8); }
 .ut-wait-group > span { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-4); box-sizing: border-box; height: 32px; padding: 0 var(--space-12); border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--ink-2); font-size: var(--text-body); font-weight: var(--weight-strong); white-space: nowrap; }
@@ -63,8 +65,10 @@
 .ut-node-title > .ut-ref { display: block; font-weight: var(--weight-normal); }
 .ut-node-progress { flex: none; color: var(--ink-3); font-size: var(--text-note); }
 .ut-node-holder { display: inline-flex; flex: none; }
-.ut-states { flex-wrap: wrap; }
-.ut-add { align-self: center; }
+.ut-states { flex: 1 1 16em; flex-wrap: wrap; }
+.ut-add { flex: none; }
+.ut-top > .ut-add > .icon { width: 16px; height: 16px; }
+.ut-tools > .ut-add { margin-left: auto; }
 .ut-none { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 
 .ut-projects { display: flex; flex-direction: column; }
@@ -76,6 +80,11 @@
 
 .ut-skeleton-row { padding: var(--space-12); }
 
+/* Where the row of views and the button's word do not fit side by side, the button is its icon. */
+@container (max-width: 520px) {
+  .ut-top > .ut-add { position: relative; min-width: var(--height-small); padding: 0; }
+  .ut-top > .ut-add > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 /* A row in a phone's width, which a detail beside the list has too. */
 @container (max-width: 480px) {
   .ut-row { flex-wrap: wrap; }
@@ -141,8 +150,10 @@
 .ut-events time { color: var(--ink-2); font-size: var(--text-note); }
 .ut-tally { color: var(--ink-2); font-size: var(--text-body); }
 
-.ut-tools { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 10px 16px; }
-.ut-layout { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; margin-left: auto; gap: 8px 16px; }
+/* The filters, and beside them what the view has of its own; open or with a choice in force, the filters have the line to themselves. Their button stands at the top beside states on two lines too, so that it stays under the pointer that presses it. */
+.ut-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px var(--space-12); }
+.ut-tools > .ut-filters { align-self: flex-start; }
+.ut-tools > .ut-filters:has(.ut-fpanel), .ut-tools > .ut-filters:has(.ut-fapplied) { flex-basis: 100%; }
 .ut-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-body); cursor: pointer; }
 .ut-note { flex-basis: 100%; font-size: var(--text-note); }
 
@@ -166,5 +177,13 @@
 .ut-project-progress .gauge { height: 26px; box-sizing: border-box; border: 2px dotted var(--border-strong); border-radius: 13px; overflow: hidden; background: none; }
 .ut-project-progress .gauge > i { background: var(--ink-3); opacity: 0.55; }
 
-@media (max-width: 719px) { .ut-group-head, .ut-more { min-height: 44px; } }
-@media (prefers-reduced-motion: reduce) { .ut-detail-body { animation: none; } .ut-group-head, .ut-group-head > .icon, .ut-row, .ut-card { transition: none; } }
+@media (max-width: 719px) {
+  .ut-group-head, .ut-more { min-height: 44px; }
+  /* The first line of the states stands level with the filters' button, which is as high as a finger needs. */
+  .ut-states { padding-block: 6px; }
+}
+@media (pointer: coarse) {
+  .ut-views > * { height: var(--height-large); }
+  .ut-top > .ut-add { min-width: var(--height-large); min-height: var(--height-large); }
+}
+@media (prefers-reduced-motion: reduce) { .ut-detail-body { animation: none; } .ut-group-head, .ut-group-head > .icon, .ut-row, .ut-card, .ut-views > * { transition: none; } }
