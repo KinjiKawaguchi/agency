@@ -62,6 +62,7 @@ export const icons = {
     target: 'Targets',
     budget: 'Budget',
     results: 'Results',
+    timeline: 'Timeline',
     whole: 'Full screen',
     unwhole: 'Usual size',
   },
