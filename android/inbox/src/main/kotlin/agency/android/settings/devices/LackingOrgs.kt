@@ -38,7 +38,7 @@ fun lackingOrgs(list: DeviceList, own: String?): LackingOrgs? {
 internal fun LackingOrgsBlock(lacking: LackingOrgs, orgNames: Map<String, String>, words: SettingsWords, code: String?, onAddTo: (String) -> Unit, modifier: Modifier = Modifier) {
     val orgs = orgsList(lacking.orgs, orgNames, words)
     Column(modifier.fillMaxWidth().testTag("lacking-orgs"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(words.text("devices.lacking.title"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(words.text("devices.lacking.title", "orgs" to orgs), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         if (lacking.isAsked) {
             Text(words.text("devices.lacking.waiting"), Modifier.testTag("lacking-waiting").semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
             if (code != null) {
@@ -47,7 +47,7 @@ internal fun LackingOrgsBlock(lacking: LackingOrgs, orgNames: Map<String, String
             }
         } else {
             Text(words.text("devices.lacking.lead", "orgs" to orgs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton(onClick = { onAddTo(lacking.orgs.first()) }, modifier = Modifier.testTag("lacking-add")) { Text(words.text("devices.lacking.ask")) }
+            OutlinedButton(onClick = { onAddTo(lacking.orgs.first()) }, modifier = Modifier.testTag("lacking-add")) { Text(words.text("devices.lacking.ask", "orgs" to orgs)) }
         }
     }
 }

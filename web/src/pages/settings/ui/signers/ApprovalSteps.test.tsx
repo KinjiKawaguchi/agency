@@ -1,4 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
+import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/react'
 import { createApiClient } from '@/api/client'
 import { ApiProvider } from '@/api/context'
@@ -51,19 +52,33 @@ const withFirst = (all: string[]) => [...all, 'firstDeviceApproval']
 /** The mock node as a node that offers `firstDeviceApproval` (the mock serves no `/api/devices/first`, which only a phone calls). */
 const offering = editing({ capabilities: withFirst })
 
+it('numbers the terminal steps and copies the exact command for this node', async () => {
+  const user = userEvent.setup()
+  const command = '/usr/local/bin/agency device-add'
+  steps({ ...list('acme', 'lab'), node: { command } } as unknown as DeviceList, offering)
+  await user.click(await screen.findByRole('button', { name: 'Copy the command' }))
+  expect(await navigator.clipboard.readText()).toBe(command)
+  const items = screen.getAllByRole('listitem')
+  expect(items).toHaveLength(3)
+  expect(items[0]).toHaveTextContent(command)
+  expect(items[1]).toHaveTextContent('0123-4567-89ab')
+  expect(items[2]).toHaveTextContent('Approve it there only if the codes match.')
+})
+
 describe('the ways to approve a first device', () => {
   it('name the phone that can approve it, and which org’s root key writes it, with the node’s machine as the other way', async () => {
     steps(firstIn(phone), offering)
-    expect(await screen.findByText(/^In Lab: Approve it from Phone, whose key is kept in hardware: .* adds it to Lab with your account key, and the root key of Lab writes it\./)).toBeInTheDocument()
-    expect(screen.getByText('Or approve it on the machine that runs this node. In a terminal there, run:')).toBeInTheDocument()
+    expect(await screen.findByText(/^In Lab: On Phone, open/)).toBeInTheDocument()
+    expect(screen.getByText(/adds the device to Lab with your account key, and the root key of Lab writes it/)).toBeInTheDocument()
+    expect(screen.getByText('If you don’t have your phone, you can also approve this way.')).toBeInTheDocument()
     expect(screen.queryByText(/You have no device yet/)).not.toBeInTheDocument()
   })
 
   it('say of the node’s command only how to confirm it, never that the machine is the only way, when a phone can approve', async () => {
     steps({ ...firstIn(phone), node: { command: '/usr/local/bin/agency device-add' } } as unknown as DeviceList, offering, 'ja')
     expect(await screen.findByText('/usr/local/bin/agency device-add')).toBeInTheDocument()
-    expect(screen.getByText(/^Lab では: Phone（Face ID などで守られた鍵）で Agency を開き/)).toBeInTheDocument()
-    expect(screen.getByText('コードが表示されます。このブラウザの照合コードと同じなら、そこで確認してください。')).toBeInTheDocument()
+    expect(screen.getByText(/^Lab では: 「Phone」のアプリで設定/)).toBeInTheDocument()
+    expect(screen.getByText('表示されたコードが、次のコードと同じか確かめます。')).toBeInTheDocument()
     expect(screen.queryByText(/このマシンでだけできます/)).not.toBeInTheDocument()
   })
 
@@ -75,16 +90,17 @@ describe('the ways to approve a first device', () => {
       const { container, unmount } = steps(of, offering, locale)
       // The node's step comes with the node's answers, and the picture is loaded.
       const [command, examples] = await waitFor(() => {
-        const found = [container.querySelector<HTMLElement>('.signers-command'), [...container.querySelectorAll('.ap-code')]] as const
+        const found = [container.querySelector<HTMLElement>('.signers-steps code'), [...container.querySelectorAll('.ap-code')]] as const
         expect(found[0]).not.toBeNull()
         expect(found[1].length).toBeGreaterThan(0)
         return [found[0]!, found[1]] as const
       })
-      const code = screen.getByText('0123-4567-89ab')
-      expect(code.compareDocumentPosition(command)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-      for (const example of examples) expect(example.compareDocumentPosition(code)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-      expect(command.parentElement).not.toHaveTextContent(place)
-      expect(command.parentElement).toHaveTextContent(locale === 'en' ? /pairing code of this device/ : /このブラウザの照合コード|このノード用のコマンド/)
+      const [code, comparison] = screen.getAllByText('0123-4567-89ab')
+      expect(command.compareDocumentPosition(comparison!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(code!.compareDocumentPosition(command)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      for (const example of examples) expect(example.compareDocumentPosition(code!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(command.closest('ol')).not.toHaveTextContent(place)
+      expect(command.closest('ol')).toHaveTextContent(locale === 'en' ? /pairing code of this device/ : /表示されたコードが、次のコードと同じか確かめます。/)
       unmount()
     }
   })
@@ -97,8 +113,8 @@ describe('the ways to approve a first device', () => {
     ]
     for (const { name, of, handle } of cases) {
       const { unmount } = steps(of, handle)
-      expect(await screen.findByText(/^In Lab: You have no device yet/), name).toBeInTheDocument()
-      expect(screen.queryByText(/whose key is kept in hardware/), name).not.toBeInTheDocument()
+      expect(await screen.findByText(/^In Lab: On the machine running your home node/), name).toBeInTheDocument()
+      expect(screen.queryByText(/The phone’s key is kept in hardware/), name).not.toBeInTheDocument()
       unmount()
     }
   })
@@ -118,7 +134,7 @@ describe('what the steps ask of the node', () => {
     ]) {
       const asked = recording(handle)
       const { unmount } = steps(of, asked.handle)
-      expect(await screen.findByText(/^In Lab: You have no device yet/), name).toBeInTheDocument()
+      expect(await screen.findByText(/^In Lab: On the machine running your home node/), name).toBeInTheDocument()
       expect(asked.paths, name).not.toContain('/api/about')
       unmount()
     }
@@ -127,36 +143,47 @@ describe('what the steps ask of the node', () => {
   it('ask what the node offers when a phone could approve', async () => {
     const asked = recording(offering)
     steps(firstIn(phone), asked.handle)
-    expect(await screen.findByText(/whose key is kept in hardware/)).toBeInTheDocument()
+    expect(await screen.findByText(/The phone’s key is kept in hardware/)).toBeInTheDocument()
     expect(asked.paths).toContain('/api/about')
   })
 })
 
 describe('the steps to approve a device, in each org', () => {
+  it('distinguishes same-name orgs when one requires the terminal and the other already has a device', async () => {
+    const me = await createApiClient((request) => node.handle(request)).me()
+    const orgs = me.orgs.map((org) => ({ ...org, label: 'Workshop' }))
+    steps(list('acme', 'lab'), async (request) =>
+      new URL(request.url).pathname === '/api/me' ? Response.json({ ...me, orgs }) : node.handle(request),
+    )
+    expect(await screen.findByText(/^In Workshop \(acme\): Approve it from one of your devices: Laptop\./)).toBeInTheDocument()
+    expect(screen.getByText(/^In Workshop \(lab\): On the machine running your home node/)).toBeInTheDocument()
+  })
+
   it('name an org by the label the node gives it', async () => {
     steps(list('acme', 'lab'), (request) => node.handle(request))
     expect(await screen.findByText(/^In Acme: Approve it from one of your devices: Laptop\./)).toBeInTheDocument()
-    expect(screen.getByText(/^In Lab: You have no device yet/)).toBeInTheDocument()
+    expect(screen.getByText(/^In Lab: On the machine running your home node/)).toBeInTheDocument()
   })
 
   it('name an org by its id when the node does not list it among the account’s', async () => {
     steps(list('acme', 'elsewhere'), (request) => node.handle(request))
     expect(await screen.findByText(/^In Acme: /)).toBeInTheDocument()
-    expect(screen.getByText(/^In elsewhere: You have no device yet/)).toBeInTheDocument()
+    expect(screen.getByText(/^In elsewhere: On the machine running your home node/)).toBeInTheDocument()
   })
 
   it('name an org by its id while the account is not read, and say no way for a first device until the node has said what it offers', async () => {
     steps(list('acme', 'lab'), failure)
     expect(await screen.findByText(/^In acme: Approve it from one of your devices: Laptop\./)).toBeInTheDocument()
-    expect(screen.queryByText(/You have no device yet/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/On the machine running your home node/)).not.toBeInTheDocument()
     expect(screen.queryByText(/approve it on the machine/i)).not.toBeInTheDocument()
   })
 
   it('name an org by its id when the account could not be read, and then give the node’s machine as the way', async () => {
     const refused = () => Promise.resolve(new Response(JSON.stringify({ error: 'no' }), { status: 404 }))
     steps(list('acme', 'lab'), refused)
-    expect(await screen.findByText(/^In lab: You have no device yet/)).toBeInTheDocument()
+    expect(await screen.findByText(/^In lab: On the machine running your home node/)).toBeInTheDocument()
+    expect(screen.queryByText(/You can only approve this request/)).not.toBeInTheDocument()
     expect(screen.getByText(/^In acme: Approve it from one of your devices: Laptop\./)).toBeInTheDocument()
-    expect(screen.queryByText(/whose key is kept in hardware/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/The phone’s key is kept in hardware/)).not.toBeInTheDocument()
   })
 })

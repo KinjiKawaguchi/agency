@@ -35,7 +35,7 @@ struct DeviceRemovalPlanTests {
         let removal = try plan(for: Keys.phone, in: list([("acme", both)]))
         #expect(removal.targets == [.init(org: "acme", deviceID: Keys.id(Keys.phone), signer: Keys.id(Keys.own))])
         #expect(!removal.isBlocked && removal.canConfirm && !removal.isThisDevice && removal.stillIn.isEmpty && removal.lastIn.isEmpty)
-        #expect(removal.title == "Old phoneの登録を解除しますか?")
+        #expect(removal.title == "Old phoneの登録を解除しますか？")
         #expect(removal.message == "Old phone(照合コード \(Keys.phone.publicKey.fingerprint.pairingCode))は、二度と署名できなくなります。")
     }
 
@@ -79,7 +79,7 @@ struct DeviceRemovalPlanTests {
     @Test("the words are the web's: the button, the states and what each outcome says")
     func words() {
         #expect(Ja.Devices.Remove.button == "登録を解除" && Ja.Devices.Remove.buttonFor("Old phone") == "Old phoneの登録を解除")
-        #expect(Ja.Devices.Remove.confirm == "このアプリの登録を解除" && Ja.Devices.Remove.cancel == "キャンセル" && Ja.Devices.Remove.removing == "解除しています…")
+        #expect(Ja.Devices.Remove.confirm == "登録を解除" && Ja.Devices.Remove.cancel == "キャンセル" && Ja.Devices.Remove.removing == "解除しています…")
         #expect(Ja.Devices.Remove.removed("Old phone") == "Old phoneの登録を解除しました。二度と署名できません。")
         #expect(Ja.Devices.Remove.failed == "ブラウザやアプリの登録を解除できませんでした。")
         #expect(Ja.Devices.Remove.failed(because: "no") == "ブラウザやアプリの登録を解除できませんでした。no", "what happened follows the sentence with no colon of its own")

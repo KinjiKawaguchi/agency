@@ -82,10 +82,15 @@ function Unsupported() {
   const found = deviceKeyCapabilities()
   const word = (has: boolean): string => (has ? t.devicesPage.yes : t.devicesPage.no)
   return (
-    <Section title={t.devicesPage.thisDevice} icon="display">
+    <Section title={t.devicesPage.thisDevice} icon="browser">
       <div className="signers-card" role="alert">
         <p className="signers-head">
-          <Trouble what={t.settingsSigners.cannotSign}>{t.devicesPage.capabilities(word(found.secureContext), word(found.webCrypto), word(found.indexedDb))}</Trouble>
+          <Trouble what={t.settingsSigners.cannotSign}>
+            <span className="signers-said">
+              <span>{t.devicesPage.keyUnavailable}</span>
+              <span>{t.devicesPage.capabilities(word(found.secureContext), word(found.webCrypto), word(found.indexedDb))}</span>
+            </span>
+          </Trouble>
         </p>
         <p className="signers-why">{t.devicesPage.unsupported}</p>
       </div>

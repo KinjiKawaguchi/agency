@@ -19,6 +19,7 @@ import { deviceWriteReason } from '@/device/deviceWriteFailure'
 import { labelOf, labelProblem, renameChangeFor, renamePlanOf, stillOldIn, type RenameOutcome } from '@/device/rename'
 import { useFailureHere } from '@/device/useFailureHere'
 import type { NoteWords } from './Note'
+import { orgNames } from './orgNames'
 import '@/i18n/areas/devicesPage'
 import '@/i18n/areas/settingsSigners'
 
@@ -42,13 +43,13 @@ export function RenameForm({ device, list, ownKey, onDone, onCancel }: RenameFor
   const toast = useToast()
   const me = useRead(meQuery(api))
   const viewer = completeOf(me)
+  const { name, names } = orgNames(viewer)
   const id = useId()
   const [failure, sayProblem] = useFailureHere()
   const [draft, setDraft] = useState(device.label)
   const label = labelOf(draft)
   const problem = labelProblem(label)
   const hasSomethingToSend = renamePlanOf(list, device.publicKey, ownKey.publicKey, label).signedIn.length > 0
-  const pendingWords = `${words.pendingRoot[0]}agency root-sign${words.pendingRoot[1]}`
   const rename = useMutation({
     mutationFn: async (): Promise<RenameOutcome> => {
       // Stryker disable next-line all: the button is disabled until the account is read, so a click cannot reach this; the guard types the value.
@@ -70,18 +71,18 @@ export function RenameForm({ device, list, ownKey, onDone, onCancel }: RenameFor
           failed.push({ org, message: deviceWriteReason(t, failure) })
         }
       }
-      if (renamed.length + held.length === 0 && failed.length > 0) throw new NowhereRenamed(failed.map((one) => words.failedIn(one.org, one.message)).join(' '))
+      if (renamed.length + held.length === 0 && failed.length > 0) throw new NowhereRenamed(failed.map((one) => words.failedIn(name(one.org), one.message)).join(' '))
       return { renamed, held, failed, notSigned: fresh.unsignedIn }
     },
     onSuccess: (outcome) => {
       const behind = stillOldIn(outcome)
       if (behind.length === 0) toast(words.renamed(label))
-      else if (outcome.renamed.length > 0) toast(words.renamedIn(label, outcome.renamed.join(', ')))
+      else if (outcome.renamed.length > 0) toast(words.renamedIn(label, names(outcome.renamed)))
       onDone([
-        ...(outcome.notSigned.length > 0 ? [{ what: words.notAddedIn(outcome.notSigned.join(', ')) }] : []),
-        ...(outcome.held.length > 0 ? [{ what: t.settingsSigners.renameWaits, more: pendingWords }] : []),
-        ...outcome.failed.map((one) => ({ what: words.failedIn(one.org, one.message), isTrouble: true })),
-        ...(behind.length > 0 ? [{ what: words.stillOld(behind.join(', ')) }] : []),
+        ...(outcome.notSigned.length > 0 ? [{ what: words.notAddedIn(names(outcome.notSigned)) }] : []),
+        ...(outcome.held.length > 0 ? [{ what: t.settingsSigners.renameWaits, more: t.settingsSigners.finishRename, command: 'agency root-sign' }] : []),
+        ...outcome.failed.map((one) => ({ what: words.failedIn(name(one.org), one.message), isTrouble: true })),
+        ...(behind.length > 0 ? [{ what: words.stillOld(names(behind)) }] : []),
       ])
     },
     onMutate: () => sayProblem(undefined),

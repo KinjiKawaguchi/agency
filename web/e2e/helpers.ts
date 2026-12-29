@@ -146,7 +146,7 @@ export async function enrolBrowser(page: Page, request: APIRequestContext, origi
     if (window.localStorage.getItem('agency.inbox.confirmBefore') === null) window.localStorage.setItem('agency.inbox.confirmBefore', 'off')
   })
   await page.goto(`${origin}/devices`)
-  await page.getByRole('button', { name: 'Add this device' }).click()
+  await page.getByRole('button', { name: 'Request registration' }).click()
   await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
   const code = (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
   expect((await request.post(`/__mock/device-add?code=${code}`)).status()).toBe(204)

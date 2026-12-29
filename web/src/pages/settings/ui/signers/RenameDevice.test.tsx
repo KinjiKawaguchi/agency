@@ -108,7 +108,7 @@ describe('renaming one of the account’s devices', () => {
     renderApp({ path: '/devices', node, client: clientOf(node, { unsignedIn: 'club' }), enrolled: true })
     await nameField(user, 'Work laptop', 'Kitchen tablet')
     await save(user)
-    expect(await screen.findByText('Renamed to Kitchen tablet in acme.')).toBeInTheDocument()
+    expect(await screen.findByText('Renamed to Kitchen tablet in Acme.')).toBeInTheDocument()
     expect(await screen.findByText('This browser is not added in club, so it cannot sign the new name there.')).toBeInTheDocument()
     expect(await screen.findByText('It still has its old name in club.')).toBeInTheDocument()
     expect(await listedBy(node)).toEqual([
@@ -124,8 +124,8 @@ describe('renaming one of the account’s devices', () => {
     await nameField(user, 'Work laptop', 'Kitchen tablet')
     await save(user)
     expect(await screen.findByText('Renamed to Kitchen tablet in club.')).toBeInTheDocument()
-    expect(await screen.findByText('Could not rename it in acme: The node could not answer just now. Try again in a moment.')).toBeInTheDocument()
-    expect(await screen.findByText('It still has its old name in acme.')).toBeInTheDocument()
+    expect(await screen.findByText('Could not rename it in Acme: The node could not answer just now. Try again in a moment.')).toBeInTheDocument()
+    expect(await screen.findByText('It still has its old name in Acme.')).toBeInTheDocument()
     expect(await listedBy(node)).toEqual([
       ['acme', ['Browser', 'Work laptop', 'Tablet']],
       ['club', ['Browser', 'Kitchen tablet', 'Tablet']],
@@ -133,9 +133,9 @@ describe('renaming one of the account’s devices', () => {
   })
 
   it.each([
-    { status: 403, error: 'Not yours.', says: 'Could not rename it in acme: The node does not allow this.' },
-    { status: 404, error: 'No such device.', says: 'Could not rename it in acme: It is no longer there. Open the page again to check.' },
-    { status: 409, error: 'A change of this device is already held.', says: 'Could not rename it in acme: The node did not accept it: “A change of this device is already held.”' },
+    { status: 403, error: 'Not yours.', says: 'Could not rename it in Acme: The node does not allow this.' },
+    { status: 404, error: 'No such device.', says: 'Could not rename it in Acme: It is no longer there. Open the page again to check.' },
+    { status: 409, error: 'A change of this device is already held.', says: 'Could not rename it in Acme: The node did not accept it: “A change of this device is already held.”' },
   ])('says an org’s failure the way the removal does, by what the node answered ($status), and quotes its reason only for a refusal of the change', async ({ status, error, says }) => {
     const user = userEvent.setup()
     const node = inTwoOrgs()
@@ -152,7 +152,7 @@ describe('renaming one of the account’s devices', () => {
     renderApp({ path: '/devices', node, client: clientOf(node, { unsignedIn: 'club' }), enrolled: true })
     await nameField(user, 'Work laptop', 'Kitchen tablet')
     await save(user)
-    expect(await screen.findByText('Its name differs between orgs: Kitchen tablet in acme; Work laptop in club.')).toBeInTheDocument()
+    expect(await screen.findByText('Its name differs between orgs: Kitchen tablet in Acme; Work laptop in club.')).toBeInTheDocument()
   })
 
   it('says the rename is held for the root key’s node when a key kept worse than the device’s renames it, and does not say it is done', async () => {
@@ -162,8 +162,8 @@ describe('renaming one of the account’s devices', () => {
     renderApp({ path: '/devices', node, enrolled: true })
     await nameField(user, 'Work phone', 'Kitchen phone')
     await save(user)
-    expect(await screen.findByText(/The new name is sent; it takes effect once the root key’s node signs it: run agency root-sign there\./)).toBeInTheDocument()
-    expect(await screen.findByText('It still has its old name in acme.')).toBeInTheDocument()
+    expect(await screen.findByText(/To change the name, run this command on the node that holds the root key\./)).toBeInTheDocument()
+    expect(await screen.findByText('It still has its old name in Acme.')).toBeInTheDocument()
     expect(screen.queryByText(/^Renamed to/)).not.toBeInTheDocument()
     expect(await listedBy(node)).toEqual([['acme', ['Browser', 'Work phone']]])
   })
@@ -247,7 +247,7 @@ describe('renaming one of the account’s devices', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled())
     isFailing = true
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Could not rename it in acme: The node could not answer just now. Try again in a moment.')).toHaveAttribute('role', 'alert')
+    expect(await screen.findByText('Could not rename it in Acme: The node could not answer just now. Try again in a moment.')).toHaveAttribute('role', 'alert')
     expect(screen.getByLabelText('Name')).toHaveValue('Kitchen tablet')
     expect(await screen.findByRole('button', { name: 'Save again' })).toBeEnabled()
     await user.type(screen.getByLabelText('Name'), ' 2')
@@ -276,7 +276,7 @@ describe('renaming one of the account’s devices', () => {
     await save(user)
     await waitFor(() => expect(screen.queryByLabelText('Name')).not.toBeInTheDocument())
     // The row folds away first, and what it said is then said as a notice.
-    expect(await screen.findByText('Could not rename it in acme: The node could not answer just now. Try again in a moment.')).toBeInTheDocument()
+    expect(await screen.findByText('Could not rename it in Acme: The node could not answer just now. Try again in a moment.')).toBeInTheDocument()
   })
 
   it('has nothing to save while the name is the one every org gives already', async () => {
@@ -311,7 +311,7 @@ describe('renaming one of the account’s devices', () => {
     await user.clear(field)
     await user.type(field, '台所のタブレット')
     await save(user, '保存')
-    expect(await screen.findByText('acmeで、名前を台所のタブレットに変えました。')).toBeInTheDocument()
+    expect(await screen.findByText('Acmeで、名前を台所のタブレットに変えました。')).toBeInTheDocument()
     expect(await screen.findByText('このブラウザはclubに登録されていないため、そこでは新しい名前に署名できません。')).toBeInTheDocument()
     expect(await screen.findByText('clubでは、まだ元の名前のままです。')).toBeInTheDocument()
   })
