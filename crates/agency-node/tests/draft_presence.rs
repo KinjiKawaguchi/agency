@@ -241,6 +241,24 @@ async fn an_approval_is_spent_before_its_prompt_goes_up_and_raises_no_other() {
     assert_eq!(error.message, "this approval was used already");
 }
 
+/// What a draft came to is told under its own org only, also on a node that holds the root key of another.
+#[tokio::test]
+async fn an_approved_draft_is_not_told_of_under_another_org() {
+    let (alice, phone, _) = with_a_key_that_prompts().await;
+    alice.root_keys.ask_presence(false);
+    orgs::create(&alice.node, id("beta"), "Beta".into()).unwrap();
+    alice.root_keys.ask_presence(true);
+    let next = renamed(&alice);
+    let approval = approved_by(&alice, &next, &phone);
+    let _prompt = ask(&alice, &next, &approval).await.unwrap();
+    assert_eq!(
+        stands(&alice, &approval.body.once).await["state"],
+        "waiting"
+    );
+    let path = format!("/api/orgs/beta/draft/asked/{}", approval.body.once);
+    assert_eq!(read(&alice, &path).await.0, 404);
+}
+
 /// Two drafts at once: the second is refused while the first prompt is up, its approval is not spent, and it signs
 /// nothing after the first, which it does not follow.
 #[tokio::test]

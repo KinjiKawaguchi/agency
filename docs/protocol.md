@@ -925,7 +925,7 @@ A root key that asks for the owner's presence never signs on a device's approval
 
   It is 404 for an approval the node asked nobody about, 15 minutes after the approval, and after the node started again: a node that stopped waits for nobody and signs nothing on that approval, so a client that gets 404 reads the newest version to see whether the draft is in it, and else offers to approve again.
 - **After the press** everything but the spending is checked again, under the lock of the org's versions and the node's write lock, against the version that is the newest then: this node holds the root key and it still asks for presence, the draft weighs as above, the node's words for it, the device and that it is listed and not revoked, its custody, and the approval's time. What the owner allowed then signs the draft as it was sent, onto the version it names, or nothing. An approval that ends while the prompt is up signs nothing.
-- **Who raises a prompt:** only the owner's sign-in. A request from the machine itself is refused (403) on all three routes, on a node with a sign-in or without one, since any process on the machine can send one.
+- **Who raises a prompt:** only the owner's sign-in. A request from the machine itself that says `presence=screen` is refused (403) on all three routes, on a node with a sign-in or without one, since any process on the machine can send one.
 - **The limits are shared with the prompt for a claim** (see "Claim link", "The node's own prompt"): one prompt up at a time, three in a minute, and none for an org for ten minutes after one of its prompts was refused or ran out of time. An approval refused by a limit is not spent.
 - **The answers**, for a root key that asks for presence:
 
@@ -936,7 +936,7 @@ A root key that asks for the owner's presence never signs on a device's approval
   | The key is in a passphrase file, asked for at a terminal only (whatever the query) | 409 `rootKeyAtTerminal`: the change is made at the terminal |
   | A prompt is on the screen already | 409 `promptUp` |
   | A prompt was refused lately, or three went up in the last minute | 409 `promptPaused`, with `Retry-After` |
-  | A request from the machine itself | 403 |
+  | A request from the machine itself, with `presence=screen` | 403 |
   | Anything the approval or the draft is refused for with any other key | As for that key, with no prompt |
 
 - **The model:** `HeldOwnerChange.tla` has the steps `AskDraft`, `AnswerDraft` and `SignDraft`, checked in `HeldOwnerDraftPresence.cfg` with two approvals, a held change, root-sign, commands, a device taken out and a node that stops at any step: beside what `HeldOwnerDraft.cfg` checks, every version signed on an approval was allowed at the prompt that named its draft, an approval raises one prompt at most, and one prompt is up at a time. The limits by time are left out of it and held by tests.
