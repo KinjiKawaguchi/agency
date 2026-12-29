@@ -53,7 +53,7 @@ for (const theme of ['light', 'dark'] as const) {
     await screenshot(page, { path: `${DIRECTORY}/unit-tasks-priority-cannot-task-${theme}.png`, animations: 'disabled' })
 
     await page.getByRole('button', { name: 'タスクを閉じる' }).click()
-    await list.getByRole('button', { name: /^プロジェクト \d+$/ }).click()
+    await list.getByRole('button', { name: 'プロジェクト', exact: true }).click()
     await list.getByRole('button', { name: /Sign in with a passkey/ }).click()
     await expect(page.locator('.units-side').getByText('（このボードは、ここからは変えられません）')).toBeVisible()
     await screenshot(page, { path: `${DIRECTORY}/unit-tasks-priority-cannot-project-${theme}.png`, animations: 'disabled' })

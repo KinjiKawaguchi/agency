@@ -77,14 +77,14 @@ describe('a new task', () => {
 
   it('is not asked for on a node that does not list the capability', async () => {
     show(oneTeam, 'top')
-    expect(await screen.findByRole('group', { name: 'Tasks or projects' })).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: 'View' })).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(screen.queryByRole('button', { name: 'Add a task' })).not.toBeInTheDocument()
   })
 
   it.each(['never', 'fails'] as const)('is not asked for while the node has not said what it lists, nor when it cannot say (/api/about %s)', async (aboutIs) => {
     show(oneTeam, 'top', answer, 'en', [], { createTicket: true }, false, false, undefined, aboutIs)
-    expect(await screen.findByRole('group', { name: 'Tasks or projects' })).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: 'View' })).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 250))
     expect(screen.queryByRole('button', { name: 'Add a task' })).not.toBeInTheDocument()
   })
@@ -93,7 +93,7 @@ describe('a new task', () => {
     const team = structuredClone(answer.teams[0]) as unknown as OrgTicketsAnswer['teams'][number]
     const { createWith: _own, ...without } = team
     show(oneTeam, 'top', { ...answer, teams: [{ ...without, epics: team.epics.map(({ createWith: _place, ...epic }) => epic) }] }, 'en', [], { createTicket: true })
-    expect(await screen.findByRole('group', { name: 'Tasks or projects' })).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: 'View' })).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(screen.queryByRole('button', { name: 'Add a task' })).not.toBeInTheDocument()
   })
@@ -153,10 +153,9 @@ describe('a new task', () => {
     expect(node.decisions()[0]).toMatchObject({ title: 'Fix the sign-in link', choice: 'high', choiceLabel: 'High' })
   })
 
-  it('draws the ticket in the backlog at once with a reference of its own, not opened and not counted, until the node has taken it', async () => {
+  it('draws the ticket in the backlog at once with a reference of its own, not opened, until the node has taken it', async () => {
     const user = userEvent.setup()
     show(oneTeam, 'top', answer, 'en', [], { createTicket: true }, true)
-    const countBefore = screen.getByRole('button', { name: /^Tasks \d+$/ }).textContent
     const sheet = within(await open(user))
     await user.type(sheet.getByLabelText('Title'), 'Write the changelog')
     await user.selectOptions(sheet.getByLabelText('Priority'), 'low')
@@ -165,7 +164,6 @@ describe('a new task', () => {
     expect(within(row).getByText(/^new-[0-9a-f]{6}$/)).toBeInTheDocument()
     expect(within(row).getByRole('img', { name: 'Priority Low' })).toBeInTheDocument()
     expect(row).toBeDisabled()
-    expect(screen.getByRole('button', { name: /^Tasks \d+$/ }).textContent).toBe(countBefore)
     expect(within(section('Tasks that are backlog')).getByText('Write the changelog')).toBeInTheDocument()
   })
 

@@ -1,6 +1,6 @@
 import sample from '../../../../../../../testdata/client/tickets.json' with { type: 'json' }
 import { readTickets, type ShownTicket, type TeamTickets } from '@/api/ticketsAnswers'
-import { assigneesOf, BOARD_MOST, BOARD_STATES, columnsOf, creatableOf, groupsOf, tasksOfProject, NO_FILTERS, openCount, pageOf, PAGE, isFinished, projectRows, projectsMatching, STATE_ORDER, tasksMatching } from './taskModel'
+import { assigneesOf, BOARD_MOST, BOARD_STATES, columnsOf, creatableOf, groupsOf, tasksOfProject, NO_FILTERS, pageOf, PAGE, isFinished, projectRows, projectsMatching, STATE_ORDER, tasksMatching } from './taskModel'
 import { itemsOf, keyOf, type Task } from '@/entities/task'
 
 const answer = readTickets(sample)
@@ -23,9 +23,9 @@ describe('an item that several teams of a unit list', () => {
     withoutEpic: [shown('app#6'), shown('app#8')],
   }
 
-  it('is counted once by the tab: the open tasks, the tasks of a project, and the projects', () => {
+  it('is listed once by the tab: the tasks, the tasks of a project, and the projects', () => {
     const { tasks, projects } = itemsOf([whole, own], 'merged')
-    expect(openCount(tasks)).toBe(5)
+    expect(tasks.filter((task) => task.ticket.status !== 'done')).toHaveLength(5)
     expect(tasksOfProject(tasks, 'dev/app#1').map(({ key }) => key)).toEqual(['dev/app#2', 'dev/app#3', 'mobile/app#7'])
     expect(projectRows(projects)).toHaveLength(2)
   })
@@ -101,12 +101,6 @@ describe('the filters', () => {
 
   it('list the people who hold something, once each, in the order they first appear', () => {
     expect(assigneesOf(tasks.map(({ ticket: one }) => one))).toEqual(['alice', 'bob'])
-  })
-})
-
-describe('the count of open tasks', () => {
-  it('is the tasks that are not done, a state this page does not know included', () => {
-    expect(openCount([ticket('a', { status: 'done' }), ticket('b', { status: 'unknown' }), ticket('c')])).toBe(2)
   })
 })
 

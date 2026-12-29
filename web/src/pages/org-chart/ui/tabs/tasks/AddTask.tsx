@@ -18,13 +18,13 @@ export function useCreatable(teams: UnitTasks['teams']): readonly Creatable[] {
   return useMemo(() => creatableOf(canCreate ? teams : [], 'merged'), [canCreate, teams])
 }
 
-/** The button that asks for a task, alone in the middle of a tab with no task or beside the choice of the view. It only asks: the sheet is the view's, so that what is typed in it outlives the button. */
+/** The button that asks for a task, alone in the middle of a tab with no task or at the end of the row of views, where a narrow tab leaves its word to a screen reader and the title. It only asks: the sheet is the view's, so that what is typed in it outlives the button. */
 export function AddTask({ isAlone = false, onAsk }: { isAlone?: boolean; onAsk: () => void }) {
   const { t } = useI18n()
   return (
-    <PlainButton look={isAlone ? 'outline' : 'ghost'} className="ut-add" aria-haspopup="dialog" onClick={onAsk}>
+    <PlainButton look={isAlone ? 'outline' : 'ghost'} className="ut-add" title={t.unitTasks.newTask.add} aria-haspopup="dialog" onClick={onAsk}>
       <Icon name="add" />
-      {t.unitTasks.newTask.add}
+      <span>{t.unitTasks.newTask.add}</span>
     </PlainButton>
   )
 }
