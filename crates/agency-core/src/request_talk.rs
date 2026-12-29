@@ -13,7 +13,7 @@ use agency_proto::client::TeamSnapshot;
 use agency_proto::clock;
 use agency_proto::org::OrgDefinition;
 use agency_proto::request_talk::{RequestInTalk, SeenInput};
-use agency_proto::view::{AnswersFor, Request, TeamView};
+use agency_proto::view::{AnswersFor, Request, TeamView, ThreadMessage};
 use agency_proto::{Id, Timestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -41,20 +41,26 @@ fn is_after(one: &Timestamp, other: &Timestamp) -> bool {
     )
 }
 
-/// Where `member` stands in the talk of `request`, or `None` when they are not in talk about it: their newest message
-/// is a comment (words with no option picked, on a request that has options) and no later message picks one.
-fn talk_of(request: &Request, member: &Id, seen: Option<&Timestamp>) -> Option<RequestInTalk> {
-    if request.options.is_empty() {
-        return None;
-    }
+/// The member last wrote without choosing an option and no one chose one after them.
+/// The proposal may since have lost all its options.
+pub(crate) fn since_message<'a>(request: &'a Request, member: &Id) -> Option<&'a [ThreadMessage]> {
     let thread = request.thread.as_deref()?;
     let own = thread
         .iter()
         .rposition(|one| one.by.as_ref() == Some(member))?;
     let since = &thread[own..];
-    if since.iter().any(|one| one.choice.is_some()) {
+    since
+        .iter()
+        .all(|one| one.choice.is_none())
+        .then_some(since)
+}
+
+/// A request with options is in talk from the member's last comment until somebody chooses.
+fn talk_of(request: &Request, member: &Id, seen: Option<&Timestamp>) -> Option<RequestInTalk> {
+    if request.options.is_empty() {
         return None;
     }
+    let since = since_message(request, member)?;
     let replied_at = since
         .iter()
         .rev()
@@ -67,6 +73,10 @@ fn talk_of(request: &Request, member: &Id, seen: Option<&Timestamp>) -> Option<R
         replied_at,
         is_unread,
     })
+}
+
+pub(crate) fn in_talk(request: &Request, member: &Id) -> bool {
+    talk_of(request, member, None).is_some()
 }
 
 /// A team with the requests of both turns, read for one person: only their `own` are ever answered.
@@ -185,15 +195,36 @@ pub async fn apart(
         true => crate::holds::holding(node, &whole.member, org, team)?,
         false => BTreeSet::new(),
     };
+    let snapshot = with_changes(node, &whole.member, org, team, snapshot);
     let in_talk: BTreeMap<String, RequestInTalk> = whole
         .own()
-        .filter(|one| !held.contains(&one.id))
+        .filter(|one| !held.contains(&one.id) && !snapshot.changed.contains(&one.id))
         .filter_map(|one| {
             let seen = seen.as_ref().and_then(|of_team| of_team.get(&one.id));
             Some((one.id.clone(), talk_of(one, &whole.member, seen)?))
         })
         .collect();
     Ok(set_apart(snapshot, &whole, in_talk))
+}
+
+fn with_changes(
+    node: &Node,
+    member: &Id,
+    org: &Id,
+    team: &Id,
+    mut snapshot: TeamSnapshot,
+) -> TeamSnapshot {
+    let comments =
+        crate::holds::changed::comments(node, member, org, team, &snapshot.view.requests);
+    for request in &snapshot.view.requests {
+        if snapshot.mine.contains(&request.id)
+            && !snapshot.changed.contains(&request.id)
+            && crate::holds::changed::since_comment(&comments, request)
+        {
+            snapshot.changed.push(request.id.clone());
+        }
+    }
+    snapshot
 }
 
 fn set_apart(
