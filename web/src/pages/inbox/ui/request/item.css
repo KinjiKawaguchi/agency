@@ -51,11 +51,6 @@
   font-size: var(--text-support);
 }
 
-/* What the mark of an agent key means, under the tags: as far from them as the title is. */
-.inbox-item-tags + .inbox-item-meta {
-  margin-top: var(--space-4);
-}
-
 /* The box to decide is a hairline above and space, no frame. */
 .inbox-box {
   display: flex;
@@ -339,14 +334,21 @@
   font-size: var(--text-body);
 }
 
-/* The place of the page a post is about, above its words. */
+/* The words of the page a post is about, quoted; pressed, they lead to the place. */
 .inbox-post-place {
-  display: inline-block;
-  margin-bottom: var(--space-4);
-  padding: 0 var(--space-8);
-  border-radius: var(--radius-control);
-  background: var(--raised);
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--ink-2);
+  font: inherit;
   font-size: var(--text-support);
-  font-weight: var(--weight-strong);
+  text-align: left;
+}
+
+button.inbox-post-place {
+  color: var(--flow);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

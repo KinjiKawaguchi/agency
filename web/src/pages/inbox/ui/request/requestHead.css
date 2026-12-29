@@ -1,3 +1,57 @@
+/* The head of the open request: its title and who raised it, and the buttons at the right. No line parts it from what is read under it. */
+.request-head {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-16) var(--space-8);
+}
+
+.request-head-row {
+  display: flex;
+  gap: var(--space-8) var(--space-12);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.request-head-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.request-head-text h2 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+  overflow-wrap: anywhere;
+}
+
+.request-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
+  align-items: center;
+  color: var(--ink-2);
+  font-size: var(--text-support);
+}
+
+/* The face stays beside its words where the line is short: the words fold, not the pair. */
+.request-who {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  min-width: 0;
+}
+
+.request-head-act {
+  display: flex;
+  flex: none;
+  gap: var(--space-4);
+  align-items: center;
+}
+
 /* A round button of one icon: its name is its label and its title. */
 .icon-button.request-icon {
   position: relative;
@@ -40,7 +94,50 @@
   outline-offset: 2px;
 }
 
+/* Why this device cannot sign, as one line where there is room for it. */
+.request-cannot-sign {
+  flex: none;
+  padding: 0 var(--space-16) var(--space-8);
+  font-size: var(--text-support);
+}
+
+.request-comments {
+  position: relative;
+}
+
+/* How many comments there are, on the button that opens them; the button's name says it too. */
+.request-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--ink-2);
+  color: var(--bg);
+  font-size: var(--text-note);
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.inbox-others .icon {
+  width: 16px;
+  height: 16px;
+  margin-right: var(--space-4);
+  vertical-align: -3px;
+}
+
 @media (max-width: 719px) {
+  .request-head {
+    padding: var(--space-8) var(--space-8);
+  }
+
+  .request-head-text h2 {
+    font-size: var(--text-title);
+  }
+
   .icon-button.request-icon {
     width: var(--height-large);
     height: var(--height-large);

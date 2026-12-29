@@ -71,6 +71,26 @@ export async function showFirstRequest(page: Page): Promise<void> {
   await settled(page)
 }
 
+/** Opens the menu to decide from the head of the open request, and gives the box in it. */
+export async function openDecide(page: Page): Promise<Locator> {
+  const button = page.locator('.inbox-decide > button')
+  await expect(button).toBeVisible()
+  if ((await button.getAttribute('aria-expanded')) === 'false') await button.click()
+  const box = page.locator('.inbox-decide-menu .inbox-box')
+  await expect(box).toBeVisible()
+  return box
+}
+
+/** Opens the comments from the head of the open request. */
+export async function openComments(page: Page): Promise<Locator> {
+  const button = page.locator('.request-comments > button')
+  await expect(button).toBeVisible()
+  if ((await button.getAttribute('aria-pressed')) === 'false') await button.click()
+  const drawer = page.getByRole('complementary', { name: 'Comments' })
+  await expect(drawer).toBeVisible()
+  return drawer
+}
+
 /** The group of what was handled in the inbox, unfolded: as given it is only its name and its count. */
 export async function openHandled(page: Page, name = 'Handled'): Promise<Locator> {
   const group = page.getByRole('region', { name })

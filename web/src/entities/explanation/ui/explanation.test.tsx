@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { sampleTeamView, type Explanation, type TeamView } from '@/api/teamview'
+import { openComments, openDecide } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
@@ -15,13 +15,13 @@ const explanationOf = (parts: unknown[], summary = 'Decide whether a second agen
 async function openProposal(options: Parameters<typeof createTestNode>[0] = {}) {
   renderApp({ node: createTestNode(options), path: PROPOSAL_OPEN })
   await screen.findByRole('heading', { level: 2, name: PROPOSAL })
-  const first = document.querySelector('.inbox-post.is-first') as HTMLElement
+  const first = document.querySelector('.request-body') as HTMLElement
   // The explanation is loaded when the request is opened: what is first drawn is `context`.
   if (options.richRequests === true) await waitFor(() => expect(first.querySelector('.inbox-explanation')).not.toBeNull())
   return first
 }
 
-describe('the first post of a request, on a node that lists `richRequests`', () => {
+describe('what the author wrote, on a node that lists `richRequests`', () => {
   it('draws the summary, the background with its headings in the viewer’s words, and every part', async () => {
     const first = await openProposal({ richRequests: true })
     const inside = within(first)
@@ -57,7 +57,7 @@ describe('the first post of a request, on a node that lists `richRequests`', () 
       expect(cells.map((cell) => cell.classList.contains('is-claim'))).toEqual(cells.map((_, index) => index === marked && index > 0))
     }
     // The sample's table recommends the first option column; the option marked as recommended is the one the controls name.
-    const group = screen.getByRole('group', { name: 'Options' })
+    const group = (await openDecide(PROPOSAL)).getByRole('group', { name: 'Options' })
     expect(within(group).getAllByText(/recommend/i)).toHaveLength(1)
   })
 
@@ -128,8 +128,8 @@ describe('the first post of a request, on a node that lists `richRequests`', () 
     expect(frame.tagName).toBe('IFRAME')
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
     expect(screen.queryByText('A list of two rows.')).toBeNull()
-    // The rest of the explanation is the first post's, in the thread the header opens; the page is not drawn there again.
-    await userEvent.setup().click(screen.getByRole('button', { name: /^Thread/ }))
+    // The rest of the explanation is the first post's, in the comments the head opens; the page is not drawn there again.
+    await openComments(PROPOSAL)
     const first = await waitFor(() => {
       const post = document.querySelector('.inbox-post.is-first') as HTMLElement | null
       expect(post?.querySelector('.inbox-explanation')).not.toBeNull()
@@ -170,7 +170,7 @@ describe('the first post of a request, on a node that lists `richRequests`', () 
   })
 })
 
-describe('the first post of a request, on a node that does not list `richRequests`', () => {
+describe('what the author wrote, on a node that does not list `richRequests`', () => {
   it('draws `context` and nothing of an explanation', async () => {
     const view = withExplanation(explanationOf([{ type: 'text', text: 'A part.' }]))
     const first = await openProposal({ view })

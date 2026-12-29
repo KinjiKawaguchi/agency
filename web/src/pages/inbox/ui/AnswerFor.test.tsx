@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
-import { handled, showOthers } from '@/test/inboxMenus'
+import { handled, openDecide, showOthers } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { teamOf, withRequestFor, PROPOSAL_OPEN } from '@/test/views'
@@ -51,7 +51,7 @@ describe('a request addressed to a seat or an external party the viewer answers 
     const user = userEvent.setup()
     const node = nodeFor('Erin (outside counsel)')
     renderApp({ node, path: `/desk?item=acme:app:${REQUEST}`, enrolled: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Include them/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Include them/ }))
     await user.click(screen.getByRole('button', { name: /Include them/ }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     // A client cannot say whom it answered for: nothing of it is in what was sent, and the node says it in the log.
@@ -65,7 +65,7 @@ describe('a request addressed to a seat or an external party the viewer answers 
     const user = userEvent.setup()
     const node = nodeFor('  ')
     renderApp({ node, path: `/desk?item=acme:app:${REQUEST}`, enrolled: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Include them/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Include them/ }))
     await user.click(screen.getByRole('button', { name: /Include them/ }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect((await createApiClient((request) => node.handle(request)).decisions(10)).entries[0]).toMatchObject({ relayedFor: { label: '  ' } })
@@ -78,7 +78,7 @@ describe('a request addressed to a seat or an external party the viewer answers 
     const user = userEvent.setup()
     const node = nodeFor('Erin')
     renderApp({ node, path: PROPOSAL_OPEN, enrolled: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     const log = await createApiClient((request) => node.handle(request)).decisions(10)
@@ -123,7 +123,7 @@ describe('a team on another node that does not address the viewer by a name, onl
     const user = userEvent.setup()
     const node = nodeFor('Erin (outside counsel)')
     renderApp({ node, client: throughSeatOnly(node), path: `/desk?item=acme:app:${REQUEST}`, enrolled: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Include them/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Include them/ }))
     await user.click(screen.getByRole('button', { name: /Include them/ }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(node.decisions()[0]).not.toHaveProperty('relayedFor')
