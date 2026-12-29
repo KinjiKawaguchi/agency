@@ -4,7 +4,7 @@ mod common;
 use agency_core::config::{FundingConfig, UsageCollector};
 use agency_proto::client::FundingKind;
 use agency_proto::clock::{self, Duration, OffsetDateTime};
-use common::{alice, id, Running};
+use common::{alice, amend_in_units, id, Running};
 use serde_json::Value;
 
 fn agency(alice: &Running, args: &[&str]) -> std::process::Output {
@@ -282,16 +282,9 @@ fn sign_threshold(alice: &Running, org: &str, percent: u8) {
     let entry = OrgNode::new(origin, "Alice's").with_funding(Some(
         NodeFundingRules::new().with_seven_day_threshold(Some(percent)),
     ));
-    agency_core::orgs::amend(&alice.node, &id(org), |body| {
-        let lifted = if body.is_in_units() {
-            body.clone()
-        } else {
-            agency_proto::org_units::lift(body).map_err(agency_core::Error::bad_request)?
-        };
-        *body = lifted.with_nodes(vec![entry]);
-        Ok(())
-    })
-    .unwrap();
+    amend_in_units(&alice.node, org, |body| {
+        *body = body.clone().with_nodes(vec![entry]);
+    });
 }
 
 fn thresholds(alice: &Running) -> Vec<u64> {

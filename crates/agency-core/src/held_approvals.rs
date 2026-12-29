@@ -175,7 +175,7 @@ async fn approve_held(
 
 /// The org, when this node may sign its held changes on an approval: approvals are on, this node holds the root key, and
 /// the key signs without asking for presence.
-fn signable_org(node: &Node, org: &Id) -> Result<SignedOrg> {
+pub(crate) fn signable_org(node: &Node, org: &Id) -> Result<SignedOrg> {
     if !is_on(node, org) {
         return Err(Error::new(
             ErrorKind::Conflict,
@@ -213,7 +213,7 @@ fn never_approved() -> Error {
 }
 
 /// Refused unless a device of `custody` may approve what needs `needed`.
-fn check_rank(custody: Custody, needed: Custody) -> Result<()> {
+pub(crate) fn check_rank(custody: Custody, needed: Custody) -> Result<()> {
     if custody.rank() >= needed.rank() {
         return Ok(());
     }

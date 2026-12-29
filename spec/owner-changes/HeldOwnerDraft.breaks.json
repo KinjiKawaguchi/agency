@@ -1,0 +1,42 @@
+[
+  {
+    "invariant": "DraftOnce",
+    "break": "an approval of a draft is taken again once its version is out: it binds no version and its spending is not looked at (each alone keeps it to one version)",
+    "edits": [
+      [
+        "    /\\ draft[d].after = Len(versions)\n    /\\ d \\notin spent\n",
+        ""
+      ]
+    ]
+  },
+  {
+    "invariant": "DraftSpent",
+    "break": "the approval of a draft is not spent before its version is published",
+    "edits": [
+      [
+        "    /\\ spent' = spent \\cup {run.via}\n",
+        "    /\\ spent' = spent\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "DraftBound",
+    "break": "an approval of a draft is taken from a device the newest version took out",
+    "edits": [
+      [
+        "    /\\ d \\notin spent\n    /\\ Last.dev\n",
+        "    /\\ d \\notin spent\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "DraftBound",
+    "break": "an approval of a draft is taken after another version than the one it binds",
+    "edits": [
+      [
+        "    /\\ draft[d].after = Len(versions)\n",
+        ""
+      ]
+    ]
+  }
+]
