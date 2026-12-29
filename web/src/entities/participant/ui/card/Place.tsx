@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { useState, type CSSProperties } from 'react'
 import type { ChartMember, OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
@@ -5,6 +6,8 @@ import { Icon } from '@/icons/Icon'
 import { Face } from '@/people/Face'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { placeRowsOf, type PlaceRow, type Post } from '../../model/placeRows'
+import '@/shared/ui/theme.css'
+import './place.css'
 import '@/i18n/areas/whoCard'
 
 const MOST_FACES = 4
@@ -39,10 +42,35 @@ function Self({ member, post }: { member: ChartMember; post: Post }) {
   )
 }
 
+/** A level of the branch. Where the org is given, one they stand in leads to its page. */
+function Level({ org, unit, name, isTop }: { org: string | undefined; unit: string; name: string | undefined; isTop: boolean }) {
+  const drawn = (
+    <>
+      {isTop ? <Icon name="org" /> : null}
+      <span>{name}</span>
+    </>
+  )
+  return org === undefined ? (
+    <span className="who-place-name">{drawn}</span>
+  ) : (
+    <Link to="/org/{-$org}/{-$unit}" params={{ org, unit }} className="who-place-name">
+      {drawn}
+    </Link>
+  )
+}
+
+interface PlaceProps {
+  chart: OrgChart
+  member: ChartMember
+  /** The org's id, where the levels they stand in lead to their pages. */
+  linkOrg?: string | undefined
+}
+
 /** The branch of the org chart someone stands on, from the top down, with who else is in their unit. */
-export function Place({ chart, member }: { chart: OrgChart; member: ChartMember }) {
+export function Place({ chart, member, linkOrg }: PlaceProps) {
   const { t } = useI18n()
   const [isWhole, setWhole] = useState(false)
+  const isTheirs = (unit: string): boolean => unit === member.unit || member.heads.includes(unit)
   return (
     <ol className="who-place" aria-label={t.whoCard.place}>
       {placeRowsOf(chart, member, isWhole).map(({ key, depth, up, name, left, post, mates }) => (
@@ -54,10 +82,7 @@ export function Place({ chart, member }: { chart: OrgChart; member: ChartMember 
               {t.whoCard.levels(left.length)}
             </PlainButton>
           ) : (
-            <span className="who-place-name">
-              {depth === 0 ? <Icon name="org" /> : null}
-              <span>{name}</span>
-            </span>
+            <Level org={isTheirs(key) ? linkOrg : undefined} unit={key} name={name} isTop={depth === 0} />
           )}
           <Mates mates={mates} />
         </li>

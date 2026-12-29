@@ -13,8 +13,6 @@ export const unitParticipants = {
   },
   person: {
     states: { 'needs-you': 'Needs your answer', waiting: 'Waiting' },
-    waitingForAnswer: (title: string) => `Waiting for your answer: “${title}”`,
-    moreRequests: (count: number) => `+${count} more`,
   },
 } as const
 

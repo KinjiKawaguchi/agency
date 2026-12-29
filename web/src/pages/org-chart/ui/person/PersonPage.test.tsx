@@ -31,7 +31,7 @@ describe('the page of a person or an agent', () => {
     await user.click(await within(await screen.findByRole('group', { name: 'Tree of units' })).findByRole('button', { name: 'App lead' }))
     await waitFor(() => expect(history.location.search).toContain('person=app-lead'))
     expect(await screen.findByRole('heading', { level: 2, name: /App lead/ })).toBeInTheDocument()
-    const head = document.querySelector('.person-head') as HTMLElement
+    const head = document.querySelector('.unit-head') as HTMLElement
     await waitFor(() => expect(head.textContent).toMatch(/Agent · Working/))
   })
 
@@ -46,7 +46,9 @@ describe('the page of a person or an agent', () => {
   it('goes back to the unit it was opened from', async () => {
     const user = userEvent.setup()
     const { history } = open('/org/acme/app?person=app-lead')
-    await user.click(await screen.findByRole('link', { name: '‹ App' }))
+    const heading = await screen.findByRole('heading', { level: 2, name: /App lead/ })
+    const header = heading.closest('header') as HTMLElement
+    await user.click(within(header).getByRole('link', { name: 'App' }))
     await waitFor(() => expect(history.location.search).not.toContain('person='))
     expect(history.location.pathname).toBe('/org/acme/app')
     expect(await screen.findByRole('heading', { level: 2, name: 'App' })).toBeInTheDocument()
@@ -67,7 +69,7 @@ describe('the page of a person or an agent', () => {
     open('/org/acme/app?person=app-lead')
     const where = await screen.findByText('Where they are')
     const section = where.closest('section') as HTMLElement
-    expect(within(section).getByRole('link', { name: 'App' })).toHaveAttribute('href', expect.stringContaining('/org/acme/app'))
+    expect(await within(section).findByRole('link', { name: 'App' })).toHaveAttribute('href', expect.stringContaining('/org/acme/app'))
     expect(section.textContent).toContain('Head')
   })
 
@@ -295,7 +297,7 @@ describe('the page of a person or an agent', () => {
     expect(await screen.findByText('いまやっていること')).toBeInTheDocument()
     expect(screen.getByText('最近の動き')).toBeInTheDocument()
     expect(screen.getByText('所属')).toBeInTheDocument()
-    expect(within(document.querySelector('.person-page') as HTMLElement).getByText('ライブ')).toBeInTheDocument()
+    expect(within(document.querySelector('.person-body') as HTMLElement).getByText('ライブ')).toBeInTheDocument()
   })
 
   it.each([503, 403])('says what they did lately is not known when the teams answer %s for their activity, never that nothing happened and never that no team reports it', async (status) => {
@@ -334,7 +336,7 @@ describe('the page of a person or an agent', () => {
     const client = createApiClient((request) => (/\/teams\/[^/]+\/view$/.test(new URL(request.url, 'http://mock.local').pathname) ? new Promise<Response>(() => undefined) : node.handle(request)))
     renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
     await screen.findByRole('heading', { level: 2, name: /App lead/ })
-    await waitFor(() => expect(document.querySelector('.person-head .skeleton')).not.toBeNull())
+    await waitFor(() => expect(document.querySelector('.unit-head .skeleton')).not.toBeNull())
     expect(screen.queryByText('The team does not report its state.')).not.toBeInTheDocument()
   })
 
@@ -351,7 +353,7 @@ describe('the page of a person or an agent', () => {
     open('/org/acme/product?person=alice')
     await screen.findByText('A member’s state is shown only when the team’s runtime gives it.')
     expect(screen.queryByText('Recent activity')).not.toBeInTheDocument()
-    expect(within(document.querySelector('.person-page') as HTMLElement).queryByText('Live')).not.toBeInTheDocument()
+    expect(within(document.querySelector('.person-body') as HTMLElement).queryByText('Live')).not.toBeInTheDocument()
   })
 
   it('says no team reports activity for an agent whose unit has no team under it, and not that nothing has happened', async () => {
@@ -371,10 +373,47 @@ describe('the page of a person or an agent', () => {
   it('names the unit a member sits in as their main one and the others they head as also', async () => {
     open('/org/acme/dev?person=dev-lead')
     const section = (await screen.findByText('Where they are')).closest('section') as HTMLElement
-    const placeOf = (name: string): string => within(section).getByRole('link', { name }).closest('.person-place')?.textContent ?? ''
-    expect(placeOf('Development')).toContain('Main')
-    expect(placeOf('Development')).not.toContain('Also')
-    expect(placeOf('Web')).toContain('Also')
-    expect(placeOf('Web')).not.toContain('Main')
+    // Their own line stands right under the level it is in.
+    const postUnder = async (name: string): Promise<string> => (await within(section).findByRole('link', { name })).closest('li')?.nextElementSibling?.textContent ?? ''
+    expect(await postUnder('Development')).toContain('Main')
+    expect(await postUnder('Development')).not.toContain('Also')
+    expect(await postUnder('Web')).toContain('Also')
+    expect(await postUnder('Web')).not.toContain('Main')
+  })
+
+  /** The bar over the page, once the member it is of stands on it. */
+  const bar = async (name: RegExp): Promise<HTMLElement> => {
+    await screen.findByRole('heading', { level: 2, name })
+    return document.querySelector('.unit-head') as HTMLElement
+  }
+
+  it('marks a head in the bar, and names the other unit they head', async () => {
+    open('/org/acme/dev?person=dev-lead')
+    const head = await bar(/Development lead/)
+    expect(within(head).getByText('Head')).toBeInTheDocument()
+    expect(within(head).getByText('Also heads Web')).toBeInTheDocument()
+  })
+
+  it('says how many more units they head where there are several', async () => {
+    const node = createTestNode({ chart: 'sample', activity: true, conversations: true })
+    const client = createApiClient(async (request) => {
+      const answer = await node.handle(request)
+      if (new URL(request.url, 'http://mock.local').pathname !== '/api/orgs/acme/chart') return answer
+      const chart = (await answer.json()) as { members: Array<{ id: string; heads: string[] }> }
+      const members = chart.members.map((one) => (one.id === 'dev-lead' ? { ...one, heads: ['dev', 'web', 'app'] } : one))
+      return new Response(JSON.stringify({ ...chart, members }), { status: answer.status, headers: answer.headers })
+    })
+    renderApp({ path: '/org/acme/dev?person=dev-lead', node, client, enrolled: true })
+    expect(within(await bar(/Development lead/)).getByText('Also heads 2 more')).toBeInTheDocument()
+  })
+
+  it('marks the head of the whole org, who sits in no unit', async () => {
+    open('/org/acme/product?person=alice')
+    expect(within(await bar(/Alice/)).getByText('Head')).toBeInTheDocument()
+  })
+
+  it('has no head mark for one who heads nothing', async () => {
+    open('/org/acme/web?person=carol')
+    expect(within(await bar(/Carol/)).queryByText('Head')).not.toBeInTheDocument()
   })
 })
