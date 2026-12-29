@@ -5,9 +5,11 @@ import SwiftUI
 /// The shape of one part of an icon on the 24 by 24 grid, scaled to the rectangle it is given.
 struct IconShape: Shape {
     let shape: IconPart.Shape
+    /// The width of the grid the shape is drawn on: the icon sheet's, unless a drawing of its own says another.
+    var grid: CGFloat = IconDrawing.grid
 
     func path(in rect: CGRect) -> Path {
-        let k = rect.width / IconDrawing.grid
+        let k = rect.width / grid
         var path = Path()
         switch shape {
         case .circle(let cx, let cy, let r):

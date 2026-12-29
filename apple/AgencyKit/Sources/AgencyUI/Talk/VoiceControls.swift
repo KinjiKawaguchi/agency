@@ -11,7 +11,7 @@ struct VoiceMicButton: View {
 
     var body: some View {
         IconButton(name: .mic, word: voice.micWord) { Task { await voice.press() } }
-            .foregroundStyle(voice.isListening ? Theme.danger : voice.settings.isOn ? Color.accentColor : Color.secondary)
+            .foregroundStyle(voice.isListening ? Theme.danger : voice.settings.isSwitchedOff ? Color.secondary : Color.accentColor)
             .modifier(ListeningPulse(isListening: voice.isListening))
             .haptic(trigger: voice.isListening) { HapticMoment.listening(from: $0, to: $1) }
     }
@@ -33,8 +33,8 @@ struct ListeningPulse: ViewModifier {
     }
 }
 
-/// What the voice says while it listens and when it cannot. The language, the choice of voice on or off and the agreement to send the audio to the platform maker's
-/// servers are in the voice row of the settings, not here. The voice writes into the field and nothing else: there is no send here, and what is heard is shown apart
+/// What the voice says while it listens and when it cannot, and the question before audio first leaves the device, asked here where the microphone was pressed. The
+/// language and the choice of voice on or off are in the voice row of the settings, not here. The voice writes into the field and nothing else: there is no send here, and what is heard is shown apart
 /// from the draft until it is written into it.
 struct VoiceControls: View {
     @Bindable var voice: VoiceInputStore
@@ -42,6 +42,7 @@ struct VoiceControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) { status }
+        .modifier(AsksVoiceConsent(isAsking: voice.isAsking, agree: { Task { await voice.agree() } }, cancel: { voice.cancel() }))
         .moves(with: voice.state)
         .moves(with: voice.interim.isEmpty)
         // Another app, the background, the window closing or leaving the page: it stops and lets the audio go.
