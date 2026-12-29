@@ -12,8 +12,8 @@ beforeAll(() => warmUnitPages())
 const isView = (request: Request): boolean => new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/teams/app/view'
 
 /** The node, with `agentParties` put in the answer of the app team's view as the home node would give it. */
-function nodeWith(parties: readonly object[], activityFailsWith?: number) {
-  const node = createTestNode({ chart: 'sample', activity: true, conversations: true, ...(activityFailsWith === undefined ? {} : { activityFailsWith }) })
+function nodeWith(parties: readonly object[]) {
+  const node = createTestNode({ chart: 'sample', activity: true, conversations: true })
   const client = createApiClient(async (request) => {
     const answer = await node.handle(request)
     if (!isView(request)) return answer
@@ -21,8 +21,8 @@ function nodeWith(parties: readonly object[], activityFailsWith?: number) {
   })
   return { node, client }
 }
-const open = (path: string, locale: 'en' | 'ja' = 'en', activityFailsWith?: number) =>
-  renderApp({ path, locale, ...nodeWith([{ name: 'lead', id: 'app-lead' }], activityFailsWith), enrolled: true })
+const open = (path: string, locale: 'en' | 'ja' = 'en') =>
+  renderApp({ path, locale, ...nodeWith([{ name: 'lead', id: 'app-lead' }]), enrolled: true })
 
 describe('the page of a person or an agent', () => {
   it('opens from the name in the tree, with the member’s name, kind and the state their team gives', async () => {
@@ -35,11 +35,11 @@ describe('the page of a person or an agent', () => {
     await waitFor(() => expect(head.textContent).toMatch(/Agent · Working/))
   })
 
-  it('has its parts in one order, each with its icon: what they do now, their tasks, where they are, and what they may do', async () => {
+  it('has its parts in one order, each with its icon: their tasks, where they are, and what they may do', async () => {
     const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
     renderApp({ path: '/org/acme/app?person=app-lead', node, client: createApiClient(node.handle), enrolled: true })
     const titles = (): string[] => screen.getAllByRole('heading', { level: 3 }).map((title) => title.textContent ?? '')
-    await waitFor(() => expect(titles()).toEqual(['What they are doing now', 'Tasks they hold', 'Where they are', 'Permissions']))
+    await waitFor(() => expect(titles()).toEqual(['Tasks they hold', 'Where they are', 'Permissions']))
     for (const title of titles()) expect(screen.getByRole('region', { name: title }).querySelector('.part-head > .icon'), title).not.toBeNull()
   })
 
@@ -52,17 +52,6 @@ describe('the page of a person or an agent', () => {
     await waitFor(() => expect(history.location.search).not.toContain('person='))
     expect(history.location.pathname).toBe('/org/acme/app')
     expect(await screen.findByRole('heading', { level: 2, name: 'App' })).toBeInTheDocument()
-  })
-
-  it('tells the recent activity of the agent by its runtime name, newest first, and none of another’s', async () => {
-    open('/org/acme/app?person=app-lead')
-    await screen.findByText('Recent activity')
-    await waitFor(() => expect(document.querySelectorAll('.person-now .person-event').length).toBeGreaterThan(0))
-    const rows = [...document.querySelectorAll('.person-now .person-event')]
-    expect(rows.length).toBeLessThanOrEqual(8)
-    const times = rows.map((row) => row.querySelector('time')?.getAttribute('datetime') ?? '')
-    expect([...times].sort().reverse()).toEqual(times)
-    expect(rows.every((row) => /lead/.test(row.textContent ?? '') || /A-|[A-Z]+-\d+/.test(row.textContent ?? ''))).toBe(true)
   })
 
   it('says where the member is, with the head marked, and links to the unit', async () => {
@@ -90,15 +79,11 @@ describe('the page of a person or an agent', () => {
         withoutEpic: team.withoutEpic.map((one) => ({ ...one, assignee: 'lead' })),
       })),
     }
-    const openWith = (ticketsAnswer: () => Response, options: { tickets?: boolean } = { tickets: true }, locale: 'en' | 'ja' = 'en', moves: readonly object[] = []) => {
+    const openWith = (ticketsAnswer: () => Response, options: { tickets?: boolean } = { tickets: true }, locale: 'en' | 'ja' = 'en') => {
       const node = createTestNode({ chart: 'sample', activity: true, conversations: true, ...options })
       const client = createApiClient(async (request) => {
         if (new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/tickets') return ticketsAnswer()
         const answer = await node.handle(request)
-        if (moves.length > 0 && new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/teams/app/activity') {
-          const feed = await answer.json()
-          return new Response(JSON.stringify({ ...feed, events: [...feed.events, ...moves] }), { status: answer.status, headers: { 'content-type': 'application/json' } })
-        }
         if (!isView(request)) return answer
         return new Response(JSON.stringify({ ...(await answer.json()), agentParties: [{ name: 'lead', id: 'app-lead' }] }), { status: answer.status, headers: { 'content-type': 'application/json' } })
       })
@@ -140,17 +125,6 @@ describe('the page of a person or an agent', () => {
       await waitFor(() => expect(history.location.search).toContain('person=app-lead'))
       expect(history.location.search).not.toContain('task=')
       expect(await screen.findByRole('region', { name: 'Tasks they hold' }, { timeout: 5000 })).toBeInTheDocument()
-    })
-
-    it('puts the moves of the tasks they hold in their recent activity, and the moves of no one else’s task', async () => {
-      const at = new Date(Date.now() - 60_000).toISOString()
-      openWith(ok(held), { tickets: true }, 'en', [
-        { id: 'move-held', at, kind: 'statusChanged', ref: 'app#13', title: 'Ask for a passkey on the sign-in page', from: 'next', to: 'inProgress' },
-        { id: 'move-other', at, kind: 'statusChanged', ref: 'app#999', title: 'A task of someone else', from: 'next', to: 'inProgress' },
-      ])
-      const now = await screen.findByRole('region', { name: 'What they are doing now' })
-      await waitFor(() => expect(within(now).getByText(/Ask for a passkey on the sign-in page/)).toBeInTheDocument(), { timeout: 5000 })
-      expect(within(now).queryByText(/A task of someone else/)).not.toBeInTheDocument()
     })
 
     it('says what the link of the backlog is for, in Japanese too, with no sentence around it', async () => {
@@ -212,7 +186,7 @@ describe('the page of a person or an agent', () => {
 
     it('draws no section at all for a viewer the node gives no tickets to: not "no tasks"', async () => {
       openWith(ok(held), {})
-      await screen.findByText('What they are doing now')
+      await screen.findByRole('region', { name: 'Where they are' })
       await new Promise((resolve) => setTimeout(resolve, 300))
       expect(screen.queryByRole('region', { name: 'Tasks they hold' })).not.toBeInTheDocument()
       expect(screen.queryByText('No tasks in progress, waiting for release or next.')).not.toBeInTheDocument()
@@ -238,8 +212,7 @@ describe('the page of a person or an agent', () => {
     await waitFor(() => expect(now.textContent).toContain('3 requests are waiting for your answer (3 in App).'))
     expect(within(now).getByRole('link', { name: 'See them in the Inbox' })).toHaveAttribute('href', '/desk')
     expect(now.textContent).not.toContain('A member’s state is shown only')
-    // What they are doing is a section of its own, as on every member's page, so the owner's page has both.
-    expect(screen.getByRole('region', { name: 'What you are doing now' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'What you are doing now' })).not.toBeInTheDocument()
   })
 
   it('says none waiting on the viewer’s own page when the teams have no request for them', async () => {
@@ -294,41 +267,9 @@ describe('the page of a person or an agent', () => {
 
   it('says it in Japanese, with the owner’s words', async () => {
     open('/org/acme/app?person=app-lead', 'ja')
-    expect(await screen.findByText('いまやっていること')).toBeInTheDocument()
-    expect(screen.getByText('最近の動き')).toBeInTheDocument()
-    expect(screen.getByText('所属')).toBeInTheDocument()
-    expect(within(document.querySelector('.person-body') as HTMLElement).getByText('ライブ')).toBeInTheDocument()
-  })
-
-  it.each([503, 403])('says what they did lately is not known when the teams answer %s for their activity, never that nothing happened and never that no team reports it', async (status) => {
-    open('/org/acme/app?person=app-lead', 'en', status)
-    expect(await screen.findByText(/^App(, App for iPhone)? could not be read, so what they did lately is not known\.$/)).toBeInTheDocument()
-    expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
-    expect(screen.queryByText('No team under their unit reports activity.')).not.toBeInTheDocument()
-  })
-
-  it('does not say that nothing happened, nor that the teams could not be read, when every team answers 404: they report no activity', async () => {
-    open('/org/acme/app?person=app-lead', 'en', 404)
-    await screen.findByText('Recent activity')
-    await waitFor(() => expect(document.querySelector('.person-now [aria-busy="true"]')).toBeNull())
-    expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
-    expect(screen.queryByText(/could not be read, so what they did lately/)).not.toBeInTheDocument()
-  })
-
-  it('says it in Japanese, with the team’s name, when the activity of the team cannot be read', async () => {
-    open('/org/acme/app?person=app-lead', 'ja', 503)
-    expect(await screen.findByText(/^App(、App for iPhone)? を読めませんでした。最近の動きは分かりません。$/)).toBeInTheDocument()
-    expect(screen.queryByText('所属するチームの下に、動きを知らせるエージェントのチームがありません。')).not.toBeInTheDocument()
-  })
-
-  it('draws a bar for the feed while it is read, and neither "nothing happened" nor "cannot be read" before the answer', async () => {
-    const node = createTestNode({ chart: 'sample', activity: true, conversations: true })
-    const client = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname.endsWith('/activity') ? new Promise<Response>(() => undefined) : node.handle(request)))
-    renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
-    await screen.findByText('Recent activity')
-    expect(document.querySelector('.person-now [aria-busy="true"] .skeleton')).not.toBeNull()
-    expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
-    expect(screen.queryByText(/cannot be read yet/)).not.toBeInTheDocument()
+    expect(await screen.findByText('所属')).toBeInTheDocument()
+    expect(screen.queryByText('最近の動き')).not.toBeInTheDocument()
+    expect(screen.queryByText('いまやっていること')).not.toBeInTheDocument()
   })
 
   it('draws a bar for the state in the head while the teams are read, and not "does not report its state"', async () => {
@@ -354,20 +295,6 @@ describe('the page of a person or an agent', () => {
     await screen.findByText('A member’s state is shown only when the team’s runtime gives it.')
     expect(screen.queryByText('Recent activity')).not.toBeInTheDocument()
     expect(within(document.querySelector('.person-body') as HTMLElement).queryByText('Live')).not.toBeInTheDocument()
-  })
-
-  it('says no team reports activity for an agent whose unit has no team under it, and not that nothing has happened', async () => {
-    const node = createTestNode({ chart: 'sample', activity: true, conversations: true })
-    const client = createApiClient(async (request) => {
-      const answer = await node.handle(request)
-      if (new URL(request.url, 'http://mock.local').pathname !== '/api/orgs/acme/chart') return answer
-      const chart = (await answer.json()) as { members: Array<{ id: string; kind: string; unit?: string }> }
-      const members = chart.members.map((one) => (one.id === 'carol' ? { ...one, kind: 'agent', unit: 'studio' } : one))
-      return new Response(JSON.stringify({ ...chart, members }), { status: answer.status, headers: answer.headers })
-    })
-    renderApp({ path: '/org/acme/studio?person=carol', node, client, enrolled: true })
-    expect(await screen.findByText('No team under their unit reports activity.')).toBeInTheDocument()
-    expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
   })
 
   it('names the unit a member sits in as their main one and the others they head as also', async () => {
