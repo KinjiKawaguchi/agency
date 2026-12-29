@@ -1,3 +1,4 @@
+import '@/i18n/areas/requestText'
 import '@/i18n/areas/requestParts'
 import '@/i18n/areas/pagePlaces'
 import type { ReactNode } from 'react'
@@ -36,7 +37,7 @@ interface DecideBoxProps {
 /** The keys that work the box, behind an info; where there is no keyboard there is no info either. */
 function AboutBox() {
   const { t } = useI18n()
-  const text = t.desk.inbox.box
+  const text = t.requestText.box
   return (
     <span className="inbox-keys">
       <Info label={t.requestParts.about}>{text.keys(sendKeyOf())}</Info>
@@ -47,9 +48,8 @@ function AboutBox() {
 /** The options of a request, each a toggle: pressing the chosen one again takes the choice back. */
 function Options({ item, draft, onChange, recommendedByPage }: { item: DeskItem; draft: Draft; onChange: (change: Partial<Draft>) => void; recommendedByPage: string | undefined }) {
   const { t } = useI18n()
-  const text = t.desk.inbox.box
   return (
-    <div className="inbox-options" role="group" aria-label={text.options}>
+    <div className="inbox-options" role="group" aria-label={t.desk.inbox.box.options}>
       {item.request.options.map((option) => (
         <label key={option.key} className={`inbox-option${draft.choice === option.key ? ' is-picked' : ''}`}>
           {/* A checkbox: pressing the chosen option again takes the choice back, and a screen reader says each option is chosen or not, as a toggle. */}
@@ -72,7 +72,7 @@ function Options({ item, draft, onChange, recommendedByPage }: { item: DeskItem;
 /** The words to send, with what is said of them: whether they are kept, who takes them, and how far over the node's limit they are. */
 function Words({ draft, itemKey, label, hint, id, isRequired = false, onChange }: { draft: Draft; itemKey: string; label: string; /** What the empty field says. */ hint: string; id: string; isRequired?: boolean; onChange: (change: Partial<Draft>) => void }) {
   const { t, fmt } = useI18n()
-  const text = t.desk.inbox.box
+  const text = t.requestText.box
   const overId = `${id}-over`
   const over = charactersOver(sentTextOf(draft))
   // Talk's voice: what is heard goes into the words for the owner to read and send. Sending (a button or the keys) stops it first, on the desk.
@@ -116,7 +116,7 @@ function SendRow({ word, name, isDisabled, onPress }: { word: string; name: stri
   const { t } = useI18n()
   return (
     <div className="inbox-send">
-      <PlainButton look="primary" aria-label={name} title={t.desk.inbox.box.withSendKey(name, sendKeyOf())} disabled={isDisabled} onClick={onPress}>
+      <PlainButton look="primary" aria-label={name} title={t.requestText.box.withSendKey(name, sendKeyOf())} disabled={isDisabled} onClick={onPress}>
         {word}
       </PlainButton>
       <AboutBox />
@@ -135,12 +135,12 @@ const placePickerOf = ({ item, draft, links, onChange }: DecideBoxProps): ReactN
 function AnswerBox(props: DecideBoxProps) {
   const { item, draft, signing, onChange, onSend, links, isHeld = false } = props
   const { t } = useI18n()
-  const text = t.desk.inbox.box
+  const text = t.requestText.box
   const { options } = item.request
   const actions = actionsOf(item, draft)
   const chosen = options.find((option) => option.key === draft.choice)
   const isQuestion = actions.primary === 'reply'
-  const verb = isQuestion ? text.reply : text.decide
+  const verb = isQuestion ? t.desk.inbox.box.reply : t.desk.inbox.box.decide
   const primaryText = chosen === undefined ? verb : isQuestion ? text.replyWith(chosen.text) : text.decideWith(chosen.text)
   return (
     <div className="inbox-box">
@@ -160,7 +160,7 @@ function AnswerBox(props: DecideBoxProps) {
 function ChoiceFirstBox(props: DecideBoxProps) {
   const { item, draft, signing, onChange, onSend, links, isHeld = false } = props
   const { t } = useI18n()
-  const text = t.desk.inbox.box
+  const text = t.requestText.box
   const actions = actionsOf(item, draft)
   const chosen = item.request.options.find((option) => option.key === draft.choice)
   const canSign = signing !== 'not-added' && signing !== 'unsupported'
@@ -174,7 +174,7 @@ function ChoiceFirstBox(props: DecideBoxProps) {
           {canSign ? null : <CannotSign signing={signing} org={item.view.org} />}
         </div>
       )}
-      {canSign ? <SendRow word={text.decide} name={chosen === undefined ? text.decide : text.decideWith(chosen.text)} isDisabled={isHeld || !actions.isPrimaryReady} onPress={() => onSend(false)} /> : null}
+      {canSign ? <SendRow word={t.desk.inbox.box.decide} name={chosen === undefined ? t.desk.inbox.box.decide : text.decideWith(chosen.text)} isDisabled={isHeld || !actions.isPrimaryReady} onPress={() => onSend(false)} /> : null}
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import '@/i18n/areas/requestText'
 import '@/i18n/areas/pagePlaces'
 import { useEffect, type KeyboardEvent } from 'react'
 import type { SigningState } from '@/device/useDecide'
@@ -41,7 +42,7 @@ export function CommentComposer(props: CommentComposerProps) {
 function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsked }: CommentComposerProps) {
   const { t, fmt } = useI18n()
   const words = t.pagePlaces
-  const box = t.desk.inbox.box
+  const box = t.requestText.box
   // Talk's voice: what is heard goes into the words for the owner to read and send. Sending stops it first, on the desk.
   const voice = useInboxVoice(draft.text, item.key, (spoken) => onChange({ text: spoken }))
   const field = voice.ref
@@ -98,7 +99,7 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
         />
         {voice.mic}
         {canSign ? (
-          <PlainButton look="bare" className="page-send" aria-label={box.comment} title={box.withSendKey(box.comment, sendKeyOf())} disabled={!canSend} onClick={() => onSend(true)}>
+          <PlainButton look="bare" className="page-send" aria-label={t.desk.inbox.box.comment} title={box.withSendKey(t.desk.inbox.box.comment, sendKeyOf())} disabled={!canSend} onClick={() => onSend(true)}>
             <Icon name="send" />
           </PlainButton>
         ) : null}
