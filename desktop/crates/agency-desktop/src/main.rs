@@ -11,6 +11,8 @@ mod app;
 mod capture_ended;
 #[cfg(feature = "capture-fixtures")]
 mod capture_fixtures;
+#[cfg(feature = "capture-fixtures")]
+mod capture_waiting;
 mod colors;
 mod ended;
 mod frame;
@@ -51,6 +53,15 @@ fn main() -> ExitCode {
     #[cfg(feature = "capture-fixtures")]
     match capture_ended::start_of(&args) {
         Ok(Some(start)) => return capture_ended::run(start),
+        Ok(None) => {}
+        Err(usage) => {
+            eprintln!("{usage}");
+            return ExitCode::from(2);
+        }
+    }
+    #[cfg(feature = "capture-fixtures")]
+    match capture_waiting::start_of(&args) {
+        Ok(Some(start)) => return capture_waiting::run(start),
         Ok(None) => {}
         Err(usage) => {
             eprintln!("{usage}");

@@ -6,7 +6,7 @@ extension Ja {
     /// the words the conversation and the desk already say (`Ja.Talk`, `Ja.Desk`).
     public enum UnitParticipants {
         public static let title = "メンバー"
-        public static let none = "この単位のチームに、メンバーの記載はありません。"
+        public static let none = "このチームに、メンバーの記載はありません。"
 
         /// The name of a lane: what the participants in it are doing for the viewer.
         public static func lane(_ presence: Presence) -> String {

@@ -2,13 +2,14 @@ import { lazy, Suspense, useState } from 'react'
 import type { ChartUnit } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { Part } from '@/shared/Part'
+import { askAgain } from '@/shared/lib/loading'
 import { attachableSpecs } from './attachable'
 import { PluginPanel } from './PluginPanel'
 import { usePluginSpecs, useUnitPlugins } from './useUnitPlugins'
 import './plugins.css'
 import '@/i18n/areas/unitPlugins'
 
-const AddPluginSheet = lazy(() => import('./AddPluginSheet').then((module) => ({ default: module.AddPluginSheet })))
+const AddPluginSheet = lazy(() => askAgain(() => import('./AddPluginSheet')).then((module) => ({ default: module.AddPluginSheet })))
 
 interface Props {
   org: string

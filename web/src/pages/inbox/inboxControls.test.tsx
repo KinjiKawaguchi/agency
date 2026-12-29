@@ -3,6 +3,9 @@ import { renderApp } from '@/test/render'
 import type { OnDemand } from '@/shared/lib/loading'
 import { fetchInbox } from './index'
 
+// How often files are asked for again by themselves is in askAgain.test.ts: here each load is one try.
+vi.mock('@/shared/lib/loading/askAgain', () => ({ askAgain: (load: () => Promise<unknown>) => load() }))
+
 // The files of the controls over the list (the search, the kinds, the filter and the order) come, or do not, when the test says so, and so does the browser's idle time.
 type Parts = typeof import('./ui/list/controls/InboxControls')
 const held = vi.hoisted(() => ({ source: undefined as unknown, loads: [] as Array<{ arrive: () => void; fail: () => void }>, idle: new Map<number, () => void>() }))

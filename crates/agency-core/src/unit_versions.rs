@@ -11,6 +11,7 @@ use crate::orgs::{
 };
 use crate::pending_root::{hold, RootChange};
 use crate::ports::UnitMark;
+use crate::unit_delegations::suspended_by;
 use crate::unseen;
 use agency_proto::about::Capability;
 use agency_proto::agent_unit_keys::{check_agent_change, delegation_of, verdict};
@@ -178,14 +179,10 @@ pub(crate) fn held_body(
             format!("unit {unit} is no longer delegated to an agent"),
         )
     })?;
-    if node
-        .store()
-        .suspended_unit_keys(&current.body.org)?
-        .contains(unit)
-    {
+    if let Some(suspended) = suspended_by(node, &current.body, unit)? {
         return Err(Error::new(
             ErrorKind::Conflict,
-            format!("the key of unit {unit} is suspended on this node"),
+            format!("the key of unit {suspended} is suspended on this node"),
         ));
     }
     check_agent_change(&current.body, &held.body, delegation).map_err(Error::bad_request)?;
@@ -312,10 +309,10 @@ fn check_signed(node: &Node, org: &Id, doc: &SignedOrg) -> Result<()> {
             "the version was signed more than {MARK_FRESH_SECONDS} seconds from this node's time: sign it again"
         )));
     }
-    if node.store().suspended_unit_keys(org)?.contains(unit) {
+    if let Some(suspended) = suspended_by(node, &current.body, unit)? {
         return Err(Error::new(
             ErrorKind::Forbidden,
-            format!("the key of unit {unit} is suspended on the root's node"),
+            format!("the key of unit {suspended} is suspended on the root's node"),
         ));
     }
     // Measured on the canonical JSON, a few percent under the bytes that travel (which carry nulls too), far under the

@@ -7,6 +7,7 @@ import agency.android.client.organization.*
 import agency.android.inbox.InboxTheme
 import agency.android.talk.TalkWords
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +29,10 @@ class HostShellTest {
         compose.runOnIdle { model.connect("http://127.0.0.1:4700") }
         return model
     }
-    @Test fun fourEntriesOpenTheirDestinationsAndKeepTheHomeAction() {
+    /** Waits for the screen that connects to a home node, where the app is once it has left one. */
+    private fun ComposeContentTestRule.waitForConnect() =
+        waitUntil(5_000) { lookOrNotYet { onAllNodesWithTag("connect").fetchSemanticsNodes().isNotEmpty() } }
+    @Test fun fourEntriesOpenTheirDestinations() {
         TalkTestNode().use { server ->
             val fake = FakeNode()
             val node = object : HomeNode by fake, ConversationHomeNode, OrganizationHomeNode {
@@ -51,9 +55,35 @@ class HostShellTest {
             compose.onNodeWithText("Agents").assertExists()
             compose.onNodeWithText(inbox).performClick()
             compose.onNodeWithText("Make a key?").assertExists()
-            compose.onNodeWithText("Change home node").assertExists()
             compose.runOnIdle { model.disconnect() }
             compose.onNodeWithText("Settings").assertDoesNotExist()
+        }
+    }
+    @Test fun theHomeNodeIsChangedFromItsRowInTheSettingsAndNotFromTheTopOfAScreen() {
+        TalkTestNode().use { server ->
+            val fake = FakeNode()
+            val node = object : HomeNode by fake, ConversationHomeNode, OrganizationHomeNode {
+                override val organizationSession = MutableStateFlow<Any>(Any())
+                override fun conversations() = server.client()
+                override fun organizations(): Organizations = object : Organizations {
+                    override val account = "owner"
+                    override val isGuest = false
+                    override val organizations = emptyList<OrganizationRef>()
+                    override fun chart(org: String): ChartRead = error("No organization to read")
+                }
+            }
+            val model = open(node)
+            compose.waitForText("Make a key?")
+            compose.onNodeWithText("Change home node").assertDoesNotExist()
+            listOf("Organization", "Settings", "Talk", inbox).forEach { entry ->
+                compose.onNodeWithText(entry).performClick()
+                compose.onNodeWithText("Change home node").assertDoesNotExist()
+            }
+            compose.onNodeWithText("Settings").performClick()
+            compose.onNodeWithText("Home node").performClick()
+            compose.onNodeWithText("Change home node").performScrollTo().performClick()
+            // Nothing is kept on the phone, so the node is left at once, with no question.
+            compose.waitForConnect()
         }
     }
     @Test fun aNodeThatSaysItsVersionHasItsRowInTheSettingsAndTheVersionIsReadWhenTheRowIsOpened() {
@@ -230,21 +260,42 @@ class HostShellTest {
         compose.onNodeWithText(TalkWords.forLanguage("en").text("voice.use")).assertExists()
         compose.onNodeWithText("Browsers and apps that sign").assertDoesNotExist()
     }
-    @Test fun aGuestHasNoNodeRowEvenOnANodeThatCanSayItsVersion() {
+    @Test fun aGuestHasTheNodeRowToLeaveByAndTheNodeIsNotAskedForItsVersion() {
         val fake = FakeNode()
         fake.snapshot = agency.android.client.inbox.InboxSnapshot(
             agency.android.client.inbox.Me(agency.android.client.inbox.Account("alice", "Alice"), emptyList(), emptyList(), true), emptyList())
-        val node = object : HomeNode by fake, NodeFactsHomeNode { override fun nodeVersion() = "0.8.0" }
+        var asked = 0
+        val node = object : HomeNode by fake, NodeFactsHomeNode { override fun nodeVersion(): String { asked++; return "0.8.0" } }
         open(node)
         compose.onNodeWithText("Settings").performClick()
-        compose.onNodeWithText(TalkWords.forLanguage("en").text("voice.use")).assertExists()
-        compose.onNodeWithText("Home node").assertDoesNotExist()
+        compose.onNodeWithText("Home node").performClick()
+        compose.onNodeWithText("Change home node").assertExists()
+        compose.onNodeWithText("Version").assertDoesNotExist()
+        assertEquals(0, asked)
     }
-    @Test fun aNodeThatCannotSayItsVersionHasNoNodeRowAndTheVoiceRowStays() {
+    @Test fun aNodeThatCannotSayItsVersionHasTheNodeRowWithNoVersionLine() {
         open(FakeNode())
         compose.onNodeWithText("Settings").performClick()
-        compose.onNodeWithText(TalkWords.forLanguage("en").text("voice.use")).assertExists()
-        compose.onNodeWithText("Home node").assertDoesNotExist()
+        compose.onNodeWithText("Home node").performClick()
+        compose.onNodeWithText("Change home node").assertExists()
+        compose.onNodeWithText("Version").assertDoesNotExist()
+    }
+    @Test fun theHomeNodeIsStillChangedFromItsRowWhereTheNodeCannotBeRead() {
+        val fake = FakeNode()
+        val model = open(fake)
+        compose.waitForText("Make a key?")
+        // Each look is taken on an idle app: a wait that only reads the model never runs the main looper, where the read is made.
+        compose.waitUntil(5_000) { compose.runOnIdle { !model.state.value.busy } }
+        compose.runOnIdle {
+            fake.onInbox = { throw agency.android.client.node.NodeFailure(agency.android.client.node.Failure.TRANSPORT) }
+            model.refresh()
+        }
+        compose.waitUntil(5_000) { compose.runOnIdle { (model.state.value.read as? agency.android.client.reading.Reading.Complete)?.refreshFailed != null } }
+        compose.onNodeWithText("Change home node").assertDoesNotExist()
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Home node").performClick()
+        compose.onNodeWithText("Change home node").performScrollTo().performClick()
+        compose.waitForConnect()
     }
     @Test fun leavingTalkNotifiesCaptureBeforeOpeningSettings() {
         TalkTestNode().use { server ->

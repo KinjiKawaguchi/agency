@@ -4,6 +4,7 @@ import { useI18n } from '@/i18n'
 import type { OutboxEntry } from '@/outbox/entry'
 import { useOutbox } from '@/outbox/OutboxProvider'
 import type { DeviceKey } from '@/device/deviceKey'
+import { askAgain } from '@/shared/lib/loading'
 import { Button } from '@/shared/ui/button'
 import { Note, withoutRepeats, type NoteWords } from './Note'
 import type { RemoveConfirmationProps } from './RemoveConfirmation'
@@ -13,7 +14,7 @@ import '@/i18n/areas/settingsSigners'
 
 /** The question and what carries the removal out, with the dialog it is asked in: loaded when the button is first pressed, so they are no part of the settings' weight. */
 const Confirmation = lazy(async () => {
-  const [{ RemoveConfirmation }, { ConfirmDialog }] = await Promise.all([import('./RemoveConfirmation'), import('@/shared/ui/confirm-dialog')])
+  const [{ RemoveConfirmation }, { ConfirmDialog }] = await Promise.all([askAgain(() => import('./RemoveConfirmation')), askAgain(() => import('@/shared/ui/confirm-dialog'))])
   return { default: (props: Omit<RemoveConfirmationProps, 'Dialog'>) => <RemoveConfirmation {...props} Dialog={ConfirmDialog} /> }
 })
 

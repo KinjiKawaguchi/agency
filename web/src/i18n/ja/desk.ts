@@ -1,10 +1,8 @@
 // The decision desk.
 import type { Messages } from '../en'
 import { inbox } from './inbox'
-import { rootChanges } from './rootChanges'
 
 export const desk: Messages['desk'] = {
-  rootChanges,
   draftNotKept: '下書きをこのブラウザに残せていません。このタブを閉じると、書いた内容は消えます。',
   draftUnreadable: 'このブラウザに残した下書きを読めませんでした。新しく書くと、置き換わります。',
   recovery: {

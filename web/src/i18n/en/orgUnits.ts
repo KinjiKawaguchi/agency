@@ -1,4 +1,4 @@
-// The org screen's unit tree. Its words follow the owner's mock v24 and docs/glossary.md ("Unit": 単位).
+// The org screen's unit tree. Its words follow the owner's mock v24 and docs/glossary.md ("Unit": チーム).
 export const orgUnits = {
   title: 'Units',
   treeLabel: 'Tree of units',
@@ -38,9 +38,6 @@ export const orgUnits = {
     notFound: { title: 'No such unit', text: 'This unit is not in the org.' },
     choose: 'Choose a unit.',
     settings: (name: string) => `Settings of ${name}`,
-    blockedMissing: 'These teams could not be read, so their blocked work is not here:',
-    /** Ends that sentence after the names of the teams; why they could not be read follows it. */
-    blockedMissingEnd: '. ',
     tabs: { state: 'State', tasks: 'Tasks', budget: 'Budget', goal: 'Targets', results: 'Results' },
   },
 } as const

@@ -5,7 +5,7 @@ export const unitPlugins: Messages['unitPlugins'] = {
   attach: {
     add: '＋ プラグインを足す',
     title: 'プラグインを足す',
-    scope: (unit) => `${unit} に付けます。下の単位にも出ます。`,
+    scope: (unit) => `${unit} に付けます。下のチームにも出ます。`,
     taken: (name) => `${name}（付いています）`,
     notAvailable: 'このノードにまだないプラグインは、ここでは足せません。ノードのマシンで config.json の「plugins」に書き足し、ノードを起動し直すと、設定の「入れられるもの」に出ます。エージェントが書いたプラグインはリクエストで届きますが、決めても足されません。',
     submit: '足す',
@@ -18,15 +18,15 @@ export const unitPlugins: Messages['unitPlugins'] = {
     open: '設定',
     title: 'プラグインの設定',
     interval: '読む間隔',
-    mark: '組織の木で、単位に印を付ける',
+    mark: '組織の木で、チームに印を付ける',
     save: '保存',
     failed: '設定を保存できませんでした。',
   },
   write: {
-    alreadyAttached: 'この単位には、すでに付いています。',
+    alreadyAttached: 'このチームには、すでに付いています。',
     changed: 'ほかで変更されたため、開き直してください。',
     notKnown: '反映されたかどうか分かりません。',
-    notRead: 'この単位のプラグインを、いま読めません。',
+    notRead: 'このチームのプラグインを、いま読めません。',
   },
   panel: {
     kind: 'プラグイン',
@@ -40,7 +40,7 @@ export const unitPlugins: Messages['unitPlugins'] = {
     uncounted: {
       nothingToCount: '数える対象がありません',
       countedElsewhere: '別のノードで数えています',
-      noTeamOrRepository: '付いている単位に、数えるチームかリポジトリがありません',
+      noTeamOrRepository: '付いているチームに、数える対象のエージェントのチームもリポジトリもありません',
       sharedRepository: 'リポジトリを共有しているため、数えられません',
     },
     stale: (when) => `${when} に読んだ内容です。いまは読めません。`,
@@ -56,7 +56,7 @@ export const unitPlugins: Messages['unitPlugins'] = {
   },
   rules: {
     title: '守る決まり',
-    scope: 'この単位の目標は、数字を伸ばすことではなく、プラグインの決まりを守り続けることです。',
+    scope: 'このチームの目標は、数字を伸ばすことではなく、プラグインの決まりを守り続けることです。',
     states: { kept: '守れています', broken: '守れていません', off: '決めていません', unknown: '読めていません' },
     now: (value) => `いま ${value}`,
     limit: { atMost: (value) => `上限 ${value}`, atLeast: (value) => `下限 ${value}` },

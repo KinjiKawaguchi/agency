@@ -4,6 +4,7 @@
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::orgs::{amend, refuse_departed_proof_key};
+use crate::ports::SuspendedKey;
 use crate::unit_delegations::root_only;
 use agency_proto::agent_unit_keys::{delegation_of, taken_back};
 use agency_proto::org::{OrgDefinition, SignedOrg};
@@ -18,7 +19,8 @@ pub struct TakeBackPlan {
     pub target: u64,
     /// The difference, as words: what the take-back adds, removes and changes. Empty when the reach is as it was.
     pub lines: Vec<String>,
-    /// The units whose keys are suspended with it: the unit and every unit below it that holds a delegation.
+    /// The units whose keys are suspended with it: the unit and every unit below it that holds a delegation, now or in
+    /// the version the reach returns to.
     pub suspends: Vec<Id>,
 }
 
@@ -49,16 +51,12 @@ pub fn plan(node: &Node, org: &Id, unit: &Id, version: Option<u64>) -> Result<Ta
     let restored = taken_back(current.body.clone(), &earlier.body, &since, delegation);
     // The owner reads the refusal before the key is asked for.
     refuse_departed_proof_key(&current.body, &restored)?;
-    let below = subtree(&current.body, unit);
-    let mut suspends: Vec<Id> = current
-        .body
-        .root
-        .agent_delegations
-        .iter()
-        .filter(|one| below.contains(&one.unit))
-        .map(|one| one.unit.clone())
+    let mut suspends: Vec<Id> = keys_in_reach(&current.body, &restored, unit)
+        .into_iter()
+        .map(|one| one.unit)
         .collect();
     suspends.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+    suspends.dedup();
     Ok(TakeBackPlan {
         target,
         lines: difference(&current.body, &restored),
@@ -66,7 +64,28 @@ pub fn plan(node: &Node, org: &Id, unit: &Id, version: Option<u64>) -> Result<Ta
     })
 }
 
-/// Signs the take-back `plan` names, and suspends the keys it lists. The keys are suspended first, so that the holder
+/// The keys a take-back of `unit` suspends: of the unit and of every delegation below it, as they are in `current` and as
+/// they are in `restored`, since the earlier version may bring back a delegation, or the key one had then.
+fn keys_in_reach(
+    current: &OrgDefinition,
+    restored: &OrgDefinition,
+    unit: &Id,
+) -> Vec<SuspendedKey> {
+    let in_one = |definition: &OrgDefinition| {
+        let below = subtree(definition, unit);
+        let delegations = definition.root.agent_delegations.iter();
+        delegations
+            .filter(|one| below.contains(&one.unit))
+            .map(|one| SuspendedKey::new(one.unit.clone(), one.public_key.clone()))
+            .collect::<Vec<_>>()
+    };
+    let now = in_one(current);
+    let brought_back = in_one(restored);
+    let others = brought_back.into_iter().filter(|one| !now.contains(one));
+    now.iter().cloned().chain(others).collect()
+}
+
+/// Signs the take-back `plan` names, and suspends the keys of the units it lists. The keys are suspended first, so that the holder
 /// cannot sign on the version before this one while it is signed; they are let again when the signing fails.
 pub fn take_back(node: &Node, org: &Id, unit: &Id, plan: TakeBackPlan) -> Result<TakenBack> {
     let current = root_only(node, org)?;
@@ -79,9 +98,9 @@ pub fn take_back(node: &Node, org: &Id, unit: &Id, plan: TakeBackPlan) -> Result
     let earlier = earlier_version(node, &current, plan.target)?;
     let since = versions_since(node, &current, plan.target)?;
     let was_suspended = node.store().suspended_unit_keys(org)?;
-    let newly: Vec<&Id> = plan
-        .suspends
-        .iter()
+    let restored = taken_back(current.body.clone(), &earlier.body, &since, &delegation);
+    let newly: Vec<SuspendedKey> = keys_in_reach(&current.body, &restored, unit)
+        .into_iter()
         .filter(|one| !was_suspended.contains(one))
         .collect();
     for key in &newly {
@@ -99,7 +118,7 @@ pub fn take_back(node: &Node, org: &Id, unit: &Id, plan: TakeBackPlan) -> Result
     match signed {
         Ok(doc) => Ok(TakenBack { doc, plan }),
         Err(error) => {
-            for key in newly {
+            for key in &newly {
                 let _ = node.store().set_unit_key_suspended(org, key, false);
             }
             Err(error)

@@ -9,6 +9,7 @@ import type { Conditions } from '../../model/conditions'
 import { DecideBar } from '../decide/DecideBar'
 import { DecideBox } from '../decide/DecideBox'
 import { DecideSheet } from '@/shared/sheet'
+import { askAgain } from '@/shared/lib/loading'
 import { deciderOf } from '../../model/entries'
 import { hasPageIn } from './explanation/hasPage'
 import { useRichRequests } from './explanation/useRichRequests'
@@ -39,7 +40,7 @@ export interface InboxItemProps {
 const WIDE = '(min-width: 720px)'
 
 /** The layout of a request with a page is loaded when one is opened: the script every page loads does not carry it. */
-const PageItem = lazy(() => import('./places/PageItem'))
+const PageItem = lazy(() => askAgain(() => import('./places/PageItem')))
 
 /** One open request. A request with a page that is drawn has the page in its main area and the rest in its header (`PageItem`); any other is read as posts. */
 export function InboxItem(props: InboxItemProps) {

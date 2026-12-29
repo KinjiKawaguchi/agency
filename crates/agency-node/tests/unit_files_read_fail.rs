@@ -3,7 +3,7 @@
 //! change that reads one before it writes does not write over it.
 mod common;
 
-use agency_core::ports::UnitMark;
+use agency_core::ports::{SuspendedKey, UnitMark};
 use agency_core::unit_delegations::{suspend, suspend_delegations_of_key};
 use common::agent_unit::{acme, delegated};
 use common::Running;
@@ -60,8 +60,9 @@ async fn a_change_that_reads_a_file_before_it_writes_does_not_write_over_one_it_
     let store = alice.node.store();
     break_file(&alice, SUSPENDED);
     let before = kept(&alice, SUSPENDED);
+    let key = common::agent_unit::agent_key().public();
     let error = store
-        .set_unit_key_suspended(&acme(), &common::id("dev"), true)
+        .set_unit_key_suspended(&acme(), &SuspendedKey::new(common::id("dev"), key), true)
         .unwrap_err();
     says_it_could_not_be_read(&error.message, SUSPENDED);
     assert_eq!(kept(&alice, SUSPENDED), before, "left as it was");

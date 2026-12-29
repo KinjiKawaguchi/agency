@@ -199,7 +199,7 @@ describe('a notice pushed by the node', () => {
     expect((await pushed(payload({ agency: rule, detail: 'App' }), [], 'ja-JP')).shown[0]?.options.body).toBe('App が決まりを守れていません')
     // A node that hides titles sends no label: the notice says only what happened.
     expect((await pushed(payload({ agency: rule }))).shown[0]?.options.body).toBe('A unit is not keeping a rule')
-    expect((await pushed(payload({ agency: rule }), [], 'ja-JP')).shown[0]?.options.body).toBe('決まりを守れていない単位があります')
+    expect((await pushed(payload({ agency: rule }), [], 'ja-JP')).shown[0]?.options.body).toBe('決まりを守れていないチームがあります')
     // Identifiers that are not plain lead to the desk; a label that hides how it reads becomes `?`, and a long one is cut.
     expect((await pushed(payload({ agency: { ...rule, unit: 'a/b' }, detail: 'App' }))).shown[0]?.options.data.url).toBe('/desk')
     expect((await pushed(payload({ agency: rule, detail: 'Ap\u202Ep' }))).shown[0]?.options.body).toBe('Ap?p is not keeping a rule')

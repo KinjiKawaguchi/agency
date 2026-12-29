@@ -1,5 +1,6 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
 import type { OrgChart } from '@/api/clientApi'
+import { askAgain } from '@/shared/lib/loading'
 import { UNIT_TABS, type UnitTab } from '../../model/unitTabs'
 
 /** What a tab of a unit's page is given: the org, its chart (units and members, already read) and the unit whose page it is. */
@@ -68,7 +69,7 @@ export const TAB_VIEWS: TabViews = Object.fromEntries(
     const tab = tabOfFile(path)
     if (tab === undefined) return []
     const useAccess = accessOfView(path, ACCESS_MODULES)
-    return [[tab, { view: lazy(load), ...(useAccess === undefined ? {} : { useAccess }) }] as const]
+    return [[tab, { view: lazy(() => askAgain(load)), ...(useAccess === undefined ? {} : { useAccess }) }] as const]
   }),
 )
 
@@ -87,7 +88,7 @@ export interface HeadAction {
 export const HEAD_ACTIONS: readonly HeadAction[] = Object.entries(HEAD_ACTION_LOADERS)
   .flatMap(([path, load]) => {
     const tab = tabOfFile(path)
-    return tab === undefined ? [] : [{ tab, path, view: lazy(load) }]
+    return tab === undefined ? [] : [{ tab, path, view: lazy(() => askAgain(load)) }]
   })
   .sort((a, b) => UNIT_TABS.indexOf(a.tab) - UNIT_TABS.indexOf(b.tab) || a.path.localeCompare(b.path))
   .map(({ tab, view }) => ({ tab, view }))
