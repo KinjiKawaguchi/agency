@@ -9,7 +9,7 @@ import { Narrow } from './Narrow'
 import { filterTree, sortChoice } from './menus'
 import { placeUnder } from './NarrowMenu'
 import { raisersOf, type Raiser } from './people'
-import { branchesWith, type Branch } from './PickTree'
+import { branchesWith, type Branch } from '@/shared/ui/pick-tree'
 
 beforeAll(() => Promise.all([filterTree.load(), sortChoice.load()]))
 

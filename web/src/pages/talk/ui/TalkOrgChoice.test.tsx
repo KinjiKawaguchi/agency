@@ -2,6 +2,7 @@ import listSample from '../../../../../testdata/conversation-list.sample.json' w
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
+import { openMenu } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 
@@ -24,7 +25,7 @@ describe('the agents of an account that belongs to more than one org', () => {
     renderApp({ path: '/talk', node, client, enrolled: true })
     expect(await rowNames()).toEqual(['Lead', 'SWE 1', 'Scout', 'Designer'])
     const scout = (await screen.findByRole('link', { name: 'Open the conversation with Scout' })).closest('li') as HTMLElement
-    expect(within(scout).getByText('Team Lab / Research')).toBeInTheDocument()
+    expect(within(scout).getByTitle('Lab \u203a Research')).toBeInTheDocument()
   })
 
   it('narrows the list to the org chosen in the filter, keeps the choice when the screen is opened again, and goes back to every org in one step', async () => {
@@ -32,14 +33,13 @@ describe('the agents of an account that belongs to more than one org', () => {
     const { node, client } = twoOrgs()
     const first = renderApp({ path: '/talk', node, client, enrolled: true })
     await rowNames()
-    await user.click(screen.getByRole('button', { name: 'Filter' }))
-    await user.click(within(screen.getByRole('group', { name: 'Organizations' })).getByRole('button', { name: 'Lab' }))
+    await user.click(await openMenu(/^Filter/).findByRole('checkbox', { name: 'Lab' }))
     expect(await rowNames()).toEqual(['Scout'])
     first.unmount()
 
     renderApp({ path: '/talk', node, client, enrolled: true })
     expect(await rowNames()).toEqual(['Scout'])
-    await user.click(await screen.findByRole('button', { name: 'Remove the organization filter Lab' }))
+    await user.click(await screen.findByRole('button', { name: 'Remove Lab' }))
     expect(await rowNames()).toEqual(['Lead', 'SWE 1', 'Scout', 'Designer'])
   })
 
@@ -48,8 +48,7 @@ describe('the agents of an account that belongs to more than one org', () => {
     const { node, client } = twoOrgs()
     const first = renderApp({ path: '/talk', node, client, enrolled: true })
     await rowNames()
-    await user.click(screen.getByRole('button', { name: 'Filter' }))
-    await user.click(within(screen.getByRole('group', { name: 'Organizations' })).getByRole('button', { name: 'Lab' }))
+    await user.click(await openMenu(/^Filter/).findByRole('checkbox', { name: 'Lab' }))
     expect(await rowNames()).toEqual(['Scout'])
     const kept = Object.keys(window.localStorage).filter((key) => key.startsWith('agency.orgs.chosen.'))
     expect(kept.map((key) => key.split('.').at(-1))).toEqual(['talk'])
