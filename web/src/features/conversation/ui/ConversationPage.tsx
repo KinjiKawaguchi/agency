@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { ApiError } from '@/api/errors'
 import { useApi } from '@/api/context'
 import type { ConversationAnswer } from '@/api/conversationAnswers'
 import { conversationQuery } from '@/api/queries'
+import { participantEntry, useTalkableAgents } from '@/entities/conversation'
 import { errorOf } from '@/reading/reading'
 import { useReadDetail } from '@/reading/useRead'
 import { isMessageIn, type KeptMessage } from '@/outbox/entry'
@@ -47,13 +48,22 @@ export function ConversationPage({ isInWindow = false, ...props }: PageProps) {
     refetchInterval: (query) => readInterval(query.state.data?.isAwaitingReply),
   })
   const readAgain = (): void => void queryClient.refetchQueries({ queryKey: options.queryKey })
-  const denied = failure instanceof ApiError && (failure.status === 403 || failure.status === 404)
-  if (read.status !== 'complete' || version === opened.version || denied) {
-    const error = read.status === 'unreadable' ? errorOf(read.failures) : failure
-    return <LaterState>{({ Unread }) => <Unread {...props} isInWindow={isInWindow} error={error} onAgain={readAgain} />}</LaterState>
-  }
-  // An outage after a successful read keeps this visit's entries on the screen, with a warning.
-  return <ConversationOf conversation={read.value} onStale={read.refreshFailed === undefined ? undefined : readAgain} isInWindow={isInWindow} {...props} />
+  const chat = useRef<HTMLDivElement>(null)
+  const listed = participantEntry(useTalkableAgents(), org, team, talkWith)
+  const error = read.status === 'unreadable' ? errorOf(read.failures) : failure
+  const waiting = <LaterState>{({ Unread }) => <Unread label={listed?.label} isInWindow={isInWindow} error={error} onAgain={readAgain} />}</LaterState>
+  if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return waiting
+  // Keep the same button and its open card as the list's name gives way to the conversation's.
+  const current = read.status === 'complete' && version !== opened.version ? read : undefined
+  const agent = current === undefined ? listed : current.value
+  return (
+    <div className="talk-chat" ref={chat}>
+      {isInWindow || agent === undefined ? null : <ConversationHead conversation={agent} org={org} team={team} way={props.way} />}
+      {current === undefined ? waiting : (
+        <ConversationOf chat={chat} conversation={current.value} onStale={current.refreshFailed === undefined ? undefined : readAgain} {...props} />
+      )}
+    </div>
+  )
 }
 
 /** The messages of this conversation that the owner wrote and the conversation does not hold yet, in the order they were written: the ones the node has not taken, and the ones it has taken whose copy is not read. */
@@ -66,7 +76,7 @@ function messagesAwaitingTheirCopy(outbox: Outbox, org: string, team: string, ta
  * The conversation as it was read, in the order of a chat: the oldest entry on top and the newest at the bottom, with the messages kept on this device that
  * the node has not taken yet after it, and the box to write fixed at the foot of the page. Opening it starts at the first new reply, or the end.
  */
-function ConversationOf({ conversation, onStale, org, team, talkWith, isInWindow, way }: PageProps & { conversation: ConversationAnswer; /** Given once a later read has failed: asks again. */ onStale: (() => void) | undefined; isInWindow: boolean }) {
+function ConversationOf({ conversation, onStale, org, team, talkWith, chat }: PageProps & { conversation: ConversationAnswer; /** Given once a later read has failed: asks again. */ onStale: (() => void) | undefined; chat: RefObject<HTMLDivElement | null> }) {
   const outbox = useOutbox()
   const known = new Set(conversation.entries.map((entry) => entry.id))
   // A message of the owner's stays where it was written from the moment it is sent: kept here while the node has not taken it, and after, until the conversation that was read holds it, which is where it is shown from then on.
@@ -79,25 +89,21 @@ function ConversationOf({ conversation, onStale, org, team, talkWith, isInWindow
   const place = `${org}/${team}/${talkWith}`
   const opening = useOpening(place, conversation)
   const total = conversation.entries.length + kept.length
-  const chat = useRef<HTMLDivElement>(null)
   // A message sent, and a reply that arrives while the owner is at the end take the owner there.
   const own = kept.length + conversation.entries.filter((entry) => entry.kind === 'message').length
   const { isAway: isAbove, hasNew, toNewest, judge } = useFollowEnd(chat, { place, total, own, isAwaiting: conversation.isAwaitingReply, isReady: conversation.readAt !== undefined })
   return (
-    <div className="talk-chat" ref={chat}>
-      <SendingProvider conversation={{ org, team, talkWith, label: conversation.label, teamLabel: conversation.teamLabel, isReading: conversation.readAt === undefined }}>
-        {isInWindow ? null : <ConversationHead conversation={conversation} org={org} team={team} way={way} />}
-        {conversation.readAt === undefined ? (
-          // Not read from the team's node yet: it is being read, which is not "no messages".
-          <LaterState>{({ ReadingShape }) => <ReadingShape />}</LaterState>
-        ) : total === 0 ? (
-          <LaterState>{({ Nothing }) => <Nothing name={conversation.label} state={presenceOf(conversation.state)} />}</LaterState>
-        ) : (
-          <ChatThread key={place} place={{ org, team, talkWith }} conversation={conversation} opening={opening} kept={kept} onShownAll={judge} />
-        )}
-        <Dock org={org} team={team} talkWith={talkWith} label={conversation.label} isAway={conversation.state === 'away'} onStale={onStale} toNewest={{ isOffered: isAbove, hasNew, go: toNewest }} />
-      </SendingProvider>
-    </div>
+    <SendingProvider conversation={{ org, team, talkWith, label: conversation.label, teamLabel: conversation.teamLabel, isReading: conversation.readAt === undefined }}>
+      {conversation.readAt === undefined ? (
+        // Not read from the team's node yet: it is being read, which is not "no messages".
+        <LaterState>{({ ReadingShape }) => <ReadingShape />}</LaterState>
+      ) : total === 0 ? (
+        <LaterState>{({ Nothing }) => <Nothing name={conversation.label} state={presenceOf(conversation.state)} />}</LaterState>
+      ) : (
+        <ChatThread key={place} place={{ org, team, talkWith }} conversation={conversation} opening={opening} kept={kept} onShownAll={judge} />
+      )}
+      <Dock org={org} team={team} talkWith={talkWith} label={conversation.label} isAway={conversation.state === 'away'} onStale={onStale} toNewest={{ isOffered: isAbove, hasNew, go: toNewest }} />
+    </SendingProvider>
   )
 }
 

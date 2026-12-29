@@ -94,6 +94,11 @@ test('the agent’s reply is counted in every client of the account, and reading
     await expect(page.getByText(REPLY)).toBeVisible()
     await expectCount(other, 0)
     await expectCount(page, 0)
+    // A read reply leaves its time visible in a search result, with no delivery warning.
+    await other.getByRole('searchbox').fill('export runs tonight')
+    await expect(rowOfLead(other).locator('.talk-hit')).toHaveText(REPLY)
+    await expect(rowOfLead(other).locator('.talk-ago')).toBeVisible()
+    await expect(rowOfLead(other).getByRole('img', { name: 'A message was not delivered' })).toHaveCount(0)
   } finally {
     await other.close()
   }

@@ -15,7 +15,7 @@ import '@/i18n/areas/talk'
 /** A status by itself can be a stale write token or an unknown target. Only the matching code rules out a retry. */
 function permanentReason(t: Messages, { status, code }: KeptMessage): string | undefined {
   if (status === 403 && code === 'messageNotAllowed') return t.talkRefusal.messageNotAllowed
-  if (status === 404 && code === 'agentGone') return t.talkRefusal.lines.agentGone
+  if (status === 404 && code === 'agentGone') return t.talkRefusal.agentGone
   if (status === 404 && code === 'teamGone') return t.talkRefusal.teamGone
   return undefined
 }

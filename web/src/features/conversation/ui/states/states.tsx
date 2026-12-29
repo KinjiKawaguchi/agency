@@ -53,7 +53,7 @@ export function Nothing({ name, state }: { name: string; state: StateKind | unde
 /** A chat that is not there, with the way back to the list where the page has no other. */
 export function NotThere({ isInWindow, code }: { isInWindow: boolean; code?: string | undefined }) {
   const { t } = useI18n()
-  const why = code === 'agentGone' ? t.talkRefusal.lines.agentGone : code === 'teamGone' ? t.talkRefusal.teamGone : t.chatState.notFoundWhy
+  const why = code === 'agentGone' ? t.talkRefusal.agentGone : code === 'teamGone' ? t.talkRefusal.teamGone : t.chatState.notFoundWhy
   return (
     <div className="talk-gone" role="alert">
       <p>

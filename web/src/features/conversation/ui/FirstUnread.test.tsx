@@ -1,6 +1,8 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import sample from '../../../../../testdata/conversation.client.sample.json' with { type: 'json' }
 import { createApiClient } from '@/api/client'
+import { playPopovers } from '@/test/popovers'
 import { refreshQueries, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 
@@ -13,7 +15,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const thread = () => screen.findByRole('list', { name: 'Conversation with Lead' })
 const mark = () => document.querySelector('.talk-new-mark')
 
-function open(read: () => Response) {
+function open(read: () => Response | Promise<Response>) {
   const node = createTestNode({ conversations: true, conversationUnread: true })
   const client = createApiClient(async (request) => {
     const path = new URL(request.url, 'http://mock.local').pathname
@@ -23,6 +25,29 @@ function open(read: () => Response) {
 }
 
 describe('the first new reply of this visit', () => {
+  it('keeps a card opened while waiting for the thread and removes it when the node later refuses the read', async () => {
+    playPopovers()
+    let release: () => void = () => undefined
+    const pending = new Promise<void>((resolve) => { release = resolve })
+    let allowed = true
+    open(async () => {
+      await pending
+      return allowed ? json(fresh) : json({ error: 'No access' }, 403)
+    })
+    const button = await screen.findByRole('button', { name: 'Lead' })
+    await userEvent.click(button)
+    const card = await screen.findByRole('dialog', { name: 'Lead' })
+    release()
+    const list = await thread()
+    expect(button).toBeInTheDocument()
+    expect(card).toBeVisible()
+    allowed = false
+    await refreshQueries(['conversations'])
+    await waitFor(() => expect(list).not.toBeInTheDocument())
+    expect(button).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Lead' })).toBeNull()
+  })
+
   it('shows an identical answer on a quick return even when the read timestamps match', async () => {
     const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now())
     try {

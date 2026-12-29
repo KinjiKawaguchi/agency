@@ -5,10 +5,10 @@ export const talkRefusal = {
   notSent: 'Not sent',
   messageNotAllowed: 'This home node does not allow this message.',
   teamGone: 'This team is no longer in the organization.',
+  agentGone: 'This agent is no longer in the organization.',
   /** The bold lead, with the space that parts it from the sentence after it (Japanese puts none). */
   lead: 'Not delivered. ',
   lines: {
-    agentGone: 'This agent is no longer in the organization.',
     custody: 'This browser’s key is not kept where this team takes it.',
     expired: 'It expired before the agent took it.',
     takesNone: 'This team is not taking messages now.',

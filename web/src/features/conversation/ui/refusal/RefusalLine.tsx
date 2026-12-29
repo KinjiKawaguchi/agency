@@ -32,6 +32,7 @@ function NextStep({ refusal, text, onWriteAgain }: Props) {
 function useRefusalSentence(refusal: Refusal): string {
   const { t } = useI18n()
   const words = t.talkRefusal
+  if (refusal.kind === 'agentGone') return words.agentGone
   if (refusal.kind === 'custody') return `${words.custodySheet.why} ${words.custodySheet.keep}`
   if (refusal.kind !== 'runtime' || !('reason' in refusal)) return words.lines[refusal.kind]
   if (refusal.reason === 'device') return t.chatState.registrationFailed
