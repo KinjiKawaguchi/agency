@@ -12,6 +12,7 @@ import { heldApprovalCalls } from '../../api/calls/heldApprovals'
 import { historyCalls } from '../../api/calls/history'
 import { membersCalls } from '../../api/calls/members'
 import { metricsCalls } from '../../api/calls/metrics'
+import { kpiSourcesCalls } from '../../api/calls/kpiSources'
 import { outcomesCalls } from '../../api/calls/outcomes'
 import { pluginsCalls } from '../../api/calls/plugins'
 import { seatClaimsCalls } from '../../api/calls/seatClaims'
@@ -77,6 +78,7 @@ export const SURFACES: readonly Surface[] = [
   },
   { name: 'usage', path: `/api/orgs/${ORG}/teams/${TEAM}/usage`, fixtures: [read('client/usage.json'), read('tokenusage.sample.json')], run: (api) => api.calls(usageCalls).usage(ORG, TEAM, 7) },
   { name: 'claimState', path: '/api/claim', fixtures: [{ state: 'waiting', seat: 'Frontend', org: 'acme', pairingCode: '123456' }, { state: 'in', seat: 'Frontend', org: 'acme', pairingCode: '123456' }], run: (api) => api.calls(claimCalls).claimState() },
+  { name: 'kpiSources', path: `/api/orgs/${ORG}/kpi-sources`, fixtures: [{ sources: [{ kpi: 'lead-time', unit: 'app', plugin: 'uptime', output: 'answers' }] }], run: (api) => api.calls(kpiSourcesCalls).kpiSources(ORG) },
   {
     name: 'numberHistory',
     path: `/api/orgs/${ORG}/outcomes/observations`,

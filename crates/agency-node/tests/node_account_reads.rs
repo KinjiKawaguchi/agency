@@ -56,7 +56,8 @@ async fn read(alice: &Running, reader: &Running, account: &str, path: &str) -> (
 /// The `/fed/v1/teams/<org>/<team>/<name>` reads a node account is refused, and the ones it is not: every GET route
 /// of that shape in the router is in one of the two, so a route added later (a conversation, say) is decided here
 /// when it is added, and cannot use `verify_read_once` unseen.
-const REFUSED_TO_A_NODE_ACCOUNT: [&str; 8] = [
+const REFUSED_TO_A_NODE_ACCOUNT: [&str; 9] = [
+    "requests-in-talk",
     "timelines",
     "view",
     "activity",
@@ -85,6 +86,7 @@ fn team_reads() -> Vec<(&'static str, String)> {
     let since = agency_proto::Timestamp::parse("2026-11-01T00:00:00Z").unwrap();
     vec![
         ("view", routes::view(&org, &team)),
+        ("requests-in-talk", routes::requests_in_talk(&org, &team)),
         ("usage", routes::usage(&org, &team, 7)),
         ("activity", routes::activity(&org, &team, &since, 10)),
         ("evaluation", routes::evaluation(&org, &team, 7)),

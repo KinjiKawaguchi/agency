@@ -103,7 +103,8 @@ describe('the plugins page of the organization', () => {
     expect(section('入れられるもの')).toHaveTextContent('使う鍵: Repository token（設定済み）')
     expect(section('入れられるもの')).toHaveTextContent('使う鍵を読めませんでした')
     expect(screen.getByRole('button', { name: 'Uptimeを外す' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'プラグイン' })).toHaveAttribute('aria-current', 'page')
+    // The rows of the menu come by themselves, before or after the page.
+    expect(await screen.findByRole('link', { name: 'プラグイン' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('says that none is on, and draws no second list where none is off', async () => {

@@ -56,6 +56,9 @@ const subscribe = (listener: () => void): (() => void) => {
   }
 }
 
+/** `isOsNoticeOn`, drawn again when the choice or the permission changes. The browser is asked for the permission only where the viewer asked for notices: it is slow to answer, and this is read at every draw. */
+export const useIsOsNoticeOn = (): boolean => useSyncExternalStore(subscribe, isOsNoticeOn)
+
 export interface OsNoticeChoice {
   support: OsSupport
   isOn: boolean

@@ -1,6 +1,6 @@
 //! What the check reads of a snapshot: everything the node keeps in a data directory, through the node's
 //! stores and its Client API, compared with what is on disk.
-use super::{counters, later_files};
+use super::{counters, later_files, release_book};
 use super::{
     file_name, id, json_files, parse_file, recovery_start_of, sorted_entries, stem, taken_of,
     version_of,
@@ -45,6 +45,8 @@ const READ_BELOW: &[&str] = &[
     "orgs",
     "own-origins.json",
     "push-retries.json",
+    // read in release_book
+    "releases.json",
     "replicas",
     "runtime-releases.json",
 ];
@@ -297,6 +299,7 @@ pub(super) async fn read_everything(data: &Path) -> Result<usize, String> {
     check_push_state(&store, data)?;
     later_files::check(&store, data)?;
     counters::check(&store, data)?;
+    release_book::check(&store, data)?;
     let decisions = check_decisions(&store, data)?;
     check_client_api(&opened, decisions).await?;
     Ok(decisions)

@@ -32,3 +32,8 @@ export async function warmInbox(): Promise<void> {
   await (await import('../pages/inbox')).fetchInbox()
   await Promise.all(Object.values(INBOX_CONTROLS).map(async (open) => (await open()).controls.load()))
 }
+
+/** The settings, for a file that opens them in the app. */
+export async function warmSettings(): Promise<void> {
+  await import('../pages/settings/ui/SettingsPage')
+}

@@ -20,6 +20,7 @@ import { approvalsToSay, EntryCountsProvider, useCountsOfEntries } from './Entry
 import { MainNav, PHONE } from './MainNav'
 import { NodeNoticeLine } from './NodeNoticeLine'
 import { PageFailed } from './PageFailed'
+import { isClaimPath } from './readAhead'
 import { ShellTop } from './ShellTop'
 import { lazyPage } from '../shared/lib/lazyPage'
 import { useMenuFold } from './useMenuFold'
@@ -27,9 +28,6 @@ import { UnitsPage as OrgPage } from '@/pages/org-chart'
 
 // Every page is fetched apart from the first script: the inbox ahead of its opening (inboxAhead.ts), as it is what a person opens first, and the others when they are opened.
 const ClaimPage = lazyPage(() => import('../claim/ClaimPage').then((page) => ({ default: page.ClaimPage })))
-
-/** The claim page is a person's first page, before there is anything of the app for them: it has none of the app's bar and notices. */
-const isClaimPath = (path: string): boolean => path === '/claim' || path.startsWith('/claim/')
 
 function Shell() {
   const path = useRouterState({ select: (state) => state.location.pathname })

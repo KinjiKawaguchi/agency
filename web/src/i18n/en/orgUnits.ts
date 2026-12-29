@@ -39,6 +39,8 @@ export const orgUnits = {
     choose: 'Choose a unit.',
     settings: (name: string) => `Settings of ${name}`,
     blockedMissing: 'These teams could not be read, so their blocked work is not here:',
+    /** Ends that sentence after the names of the teams; why they could not be read follows it. */
+    blockedMissingEnd: '. ',
     tabs: { state: 'State', tasks: 'Tasks', budget: 'Budget', goal: 'Targets', results: 'Results' },
   },
 } as const

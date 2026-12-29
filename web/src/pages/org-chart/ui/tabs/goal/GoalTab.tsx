@@ -8,7 +8,6 @@ import { isNotTheOwner } from './useOutcomesAccess'
 import { useResultsAccess } from './useResultsAccess'
 import { Icon } from '@/icons/Icon'
 import { Part } from '@/shared/Part'
-import { PlainButton } from '@/shared/ui/plain-button'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { errorOf, type Reading } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
@@ -21,6 +20,8 @@ import { heldLineId, TargetNotices } from './TargetNotices'
 import { useTargetChanges } from './useTargetChanges'
 import { ReadingsSection } from './ReadingsSection'
 import { OrgNumbers } from './OrgNumbers'
+import { AddGoal } from './AddGoal'
+import { useIsRuleless } from './useIsRuleless'
 import { TargetsBelow } from './TargetsBelow'
 import { useUnitFigures, type UnitStanding } from './useUnitFigures'
 import { toldBy } from './figureModel'
@@ -35,7 +36,9 @@ import './goal.css'
 import './kpiNumbers.css'
 
 const OrgProgress = lazy(() => import('./progress/OrgProgress').then((module) => ({ default: module.OrgProgress })))
-const TargetSheet = lazy(() => import('./TargetSheet'))
+// The forms of a target are fetched when one is drawn.
+const TargetSheet = lazy(() => import('./GoalForms').then((module) => ({ default: module.TargetSheet })))
+const GoalStart = lazy(() => import('./GoalForms').then((module) => ({ default: module.GoalStart })))
 // The plugins' panels are the owner's and draw what a plugin answers, which most viewers of the tab have no use for.
 const PluginsPart = lazy(() => import('../../plugins/PluginsPart').then((module) => ({ default: module.PluginsPart })))
 
@@ -92,9 +95,20 @@ export default function GoalTab(props: TabProps) {
     rules.length === 0 ? null : <RulesToKeep key="rules" rules={rules} units={chart.units} hasTargets={goals.length > 0} />,
     <Suspense key="plugins" fallback={null}><PluginsPart org={org} unit={unit} units={chart.units} /></Suspense>,
   ]
+  // The unit whose dialog of a new target is open. While it is, the tab does not turn into the start below, which would take the dialog and what is typed in it away.
+  const [addingTo, setAddingTo] = useState<string>()
+  // A dialog that has left the screen (another unit is shown, or no number is left to choose) is closed, so that it does not open by itself later.
+  if (addingTo !== undefined && (addingTo !== unit || changes.choices.length === 0)) setAddingTo(undefined)
+  // A unit with nothing to show of targets, but numbers to set one for, begins with the way to the first one. A unit that keeps to rules has no such start.
+  const isRuleless = useIsRuleless(unit, plugins.status, rules.length)
+  const isStart = goals.length === 0 && isRuleless && changes.choices.length > 0 && addingTo !== unit
   const targets = [
-    isKeptByRules && changes.choices.length === 0 ? null : (
-      <Part key="targets" title={t.unitGoal.title} icon="target" end={changes.choices.length === 0 ? null : <PlainButton look="outlineLarge" onClick={() => setSheet({ choices: changes.choices })}>{t.unitTargetEditor.setTarget}</PlainButton>}>
+    isStart ? (
+      <Suspense key="targets" fallback={<Loading><Skeleton /></Loading>}>
+        <GoalStart key={unit} org={org} unit={unit} kpis={changes.choices} numbers={numbers} onComplete={changes.completed} />
+      </Suspense>
+    ) : isKeptByRules && changes.choices.length === 0 ? null : (
+      <Part key="targets" title={t.unitGoal.title} icon="target" end={changes.choices.length === 0 ? null : <AddGoal key={unit} org={org} unit={unit} kpis={changes.choices} numbers={numbers} onComplete={changes.completed} isOpen={addingTo === unit} onOpen={() => setAddingTo(unit)} onClose={() => setAddingTo(undefined)} />}>
         {isKeptByRules ? null : <p className="muted unit-goal-scope">{t.unitGoal.scope}</p>}
         {goals.length === 0 && rules.length === 0 && plugins.status !== 'loading' ? <NoTargets /> : null}
         {goals.length === 0 ? null : <Goals org={org} goals={goals} numbers={numbers} of={cardUnit} editOf={editOf} />}

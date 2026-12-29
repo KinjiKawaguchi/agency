@@ -25,6 +25,15 @@ describe('the blocked work of a unit', () => {
     expect(screen.getByText(/Unassigned · Web · Needs a decision since Dec 1/)).toBeInTheDocument()
   })
 
+  it('draws a face for the one who holds the work, and an empty place where no one does', () => {
+    const { container } = show([blocked('app#1', { assignee: 'backend' }), blocked('app#2')])
+    const [held, open] = container.querySelectorAll('li')
+    expect(held?.querySelector('.face')).not.toBeNull()
+    expect(held?.querySelector('.seat-circle')).toBeNull()
+    expect(open?.querySelector('.face')).toBeNull()
+    expect(open?.querySelector('.seat-circle')).not.toBeNull()
+  })
+
   it('shows eight rows and folds the rest behind a button that says how many', async () => {
     show(Array.from({ length: 11 }, (_, index) => blocked(`app#${index}`)))
     expect(screen.getAllByRole('listitem')).toHaveLength(8)

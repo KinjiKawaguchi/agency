@@ -85,7 +85,7 @@
 }
 
 button.inbox-card:hover {
-  background: color-mix(in oklch, var(--hover) 60%, transparent);
+  background: color-mix(in oklab, var(--hover) 60%, transparent);
 }
 
 button.inbox-card.is-selected {

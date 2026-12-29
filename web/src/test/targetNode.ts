@@ -1,3 +1,4 @@
+import sample from '../../../testdata/plugins.sample.json' with { type: 'json' }
 import { createApiClient, type ApiClient } from '../api/client'
 import type { Me, OrgChart, RootChangeRef } from '../api/clientApi'
 import { chartOf } from '../mock/features/chart'
@@ -36,6 +37,12 @@ export interface TargetNodeOptions {
   meAfterWrite?: Promise<void> | number
   /** The target changes wait for this before they are answered. */
   wait?: Promise<void>
+  /** No unit has a signed target, so a unit's tab begins with none. */
+  unset?: boolean
+  /** The node lists `kpiSources`: one of the sample's KPIs takes its numbers from a plugin. With `unnamed`, the node serves no plugin list to name it by. */
+  linked?: boolean | 'unnamed'
+  /** The node serves plugins, and the read of a unit's answers (none, until `setPanels` says otherwise), fails, or is not answered until this is. */
+  panels?: 'read' | 'unreadable' | Promise<void>
 }
 
 export interface Write {
@@ -51,6 +58,10 @@ export interface TargetNode {
   writes: Write[]
   /** How many times the page read `/api/me`, the chart and the definition. */
   reads: { me: number; chart: number; definition: number; about: number }
+  /** A change of app's target of a KPI that someone else asked for, which `/api/me` lists from now on. */
+  hold: (kpi: string) => void
+  /** What the next reads of a unit's plugins answer: the sample's rules, or a failure. */
+  setPanels: (answer: 'rules' | 'failing') => void
   /** The owner rejects what is held, or lets it lapse: `/api/me` no longer lists it, and the chart is as it was. */
   drop: () => void
   /** The root key signs what is held: the chart now has it, and `/api/me` no longer lists it. */
@@ -67,12 +78,13 @@ const TARGETS_PATH = /^\/api\/orgs\/([^/]+)\/units\/([^/]+)\/targets(\/clear)?$/
  * routes, so a test of the screen has its own.
  */
 export function createTargetNode(options: TargetNodeOptions = {}): TargetNode {
-  const node = createTestNode({ chart: 'goals', now: new Date('2026-11-24T12:00:00Z'), ...(options.guest === true ? { guest: { member: 'bob', label: 'Bob' } } : {}) })
+  const node = createTestNode({ chart: 'goals', now: new Date('2026-11-24T12:00:00Z'), ...(options.linked === undefined || options.linked === false ? {} : { kpiSources: true, ...(options.linked === 'unnamed' ? {} : { plugins: 'sample' as const }) }), ...(options.guest === true ? { guest: { member: 'bob', label: 'Bob' } } : {}), ...(options.panels === undefined ? {} : { plugins: 'sample' as const, ...(options.panels === 'unreadable' ? { unitPluginsFailWith: 500 } : {}) }) })
   const writes: Write[] = []
   const reads = { me: 0, chart: 0, definition: 0, about: 0 }
   let held: readonly RootChangeRef[] = options.held ?? []
   let version = 1
-  const signedTargets = new Map<string, readonly Target[]>((chartOf('acme', 'goals')?.units ?? []).map((unit) => [unit.id, unit.targets ?? []]))
+  let panelsAnswer: 'rules' | 'failing' | undefined
+  const signedTargets = new Map<string, readonly Target[]>((chartOf('acme', 'goals')?.units ?? []).map((unit) => [unit.id, options.unset === true ? [] : unit.targets ?? []]))
   const targetsOf = (unit: string): readonly Target[] => signedTargets.get(unit) ?? []
   const withChange = (unit: string, change: { kpi: string; value?: string; by?: string }): readonly Target[] => [
     ...targetsOf(unit).filter((one) => one.kpi !== change.kpi),
@@ -104,6 +116,11 @@ export function createTargetNode(options: TargetNodeOptions = {}): TargetNode {
     const matched = TARGETS_PATH.exec(url.pathname)
     if (request.method === 'POST' && matched !== null) return asked(request, url, matched)
     if (request.method !== 'GET') return node.handle(request)
+    if (url.pathname === '/api/orgs/acme/units/app/plugins') {
+      if (typeof options.panels === 'object') await options.panels
+      if (panelsAnswer === 'failing') return Response.json({ error: 'The plugins of the unit could not be read.' }, { status: 500 })
+      if (panelsAnswer === 'rules') return Response.json({ org: 'acme', unit: 'app', panels: sample.unit.panels })
+    }
     if (url.pathname === '/api/about') {
       reads.about += 1
       const about = await json<{ capabilities: string[] }>(request)
@@ -139,5 +156,9 @@ export function createTargetNode(options: TargetNodeOptions = {}): TargetNode {
 
   const drop = (): void => { held = [] }
 
-  return { node, client: createApiClient(handle), writes, reads, drop, sign, targetsOf }
+  const setPanels = (answer: 'rules' | 'failing'): void => { panelsAnswer = answer }
+
+  const hold = (kpi: string): void => { held = [...held, heldChange('app', { kpi, value: '1', by: '2027-03-31' })] }
+
+  return { node, client: createApiClient(handle), writes, reads, drop, sign, targetsOf, setPanels, hold }
 }

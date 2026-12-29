@@ -6,11 +6,12 @@ import { printable } from '@/shared/printable'
 import { Sidebar } from '@/shared/sidebar'
 import { canDecide } from '@/entities/request'
 import { DecideBox } from '../../decide/DecideBox'
+import { DecideMenu } from '../../decide/DecideMenu'
+import '../requestHead.css'
 import { deciderOf, requestEntryOf } from '../../../model/entries'
 import { Feed } from '../Feed'
 import type { InboxItemProps } from '../InboxItem'
 import { CommentComposer } from '../../decide/CommentComposer'
-import { DecideMenu } from '../../decide/DecideMenu'
 import { PageDrawer } from './PageDrawer'
 import { PageHead } from './PageHead'
 import { placedPostsOf, PlacesComments } from './PlacesComments'
@@ -93,7 +94,7 @@ export default function PageItem({ me, item, draft, signing, onChange, onSend, i
     <article className="inbox-item is-page" aria-labelledby={titleId} data-drawer={drawer.tab ?? undefined}>
       <div className="page-mid">
         <PageHead item={item} titleId={titleId} author={raisedBy} isHeld={isHeld} onReadExplanation={onReadExplanation} onBack={onBack}>
-          <IconButton icon="chat" className="page-icon" label={words.openDrawer(threadCount, posts.length)} aria-pressed={drawer.tab !== null} aria-controls={drawerId} onClick={toggleDrawer} />
+          <IconButton icon="chat" className="request-icon" label={words.openDrawer(threadCount, posts.length)} aria-pressed={drawer.tab !== null} aria-controls={drawerId} onClick={toggleDrawer} />
           <DecideMenu id={`item-decide-${item.key}`} isQuestion={isQuestion} isOpen={isDeciding} onOpenChange={decideMenu} isEscapeTaken={isPicking}>
             {canDecide(item) ? (
               <DecideBox

@@ -41,6 +41,7 @@ export const orgUnits: Messages['orgUnits'] = {
     choose: '単位を選んでください。',
     settings: (name) => `${name}の設定`,
     blockedMissing: '次のチームを読めませんでした。止まっている仕事はここにありません:',
+    blockedMissingEnd: '。',
     tabs: { state: '状態', tasks: 'タスク', budget: '予算', goal: '目標', results: '成果' },
   },
 }

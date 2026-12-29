@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { StepOptions } from '@/shared/lib/steps'
 import { useMediaQuery } from '@/shared/useMediaQuery'
 import { setConfirmBefore, shouldConfirm, useConfirmBefore } from '@/features/confirm-before'
-import { ConfirmSheet } from './decide/ConfirmSheet'
 import { placeOf, requestEntryOf } from '../model/entries'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { writeFailureText } from '@/api/writeFailure'
@@ -18,7 +17,9 @@ import { ReplicaNotice } from '@/shared/ReplicaNotice'
 import { useToast } from '@/shared/Toasts'
 import { choiceAfterPress, draftFromKept, givenBack, draftOf, withDraft, withoutDraft, type Draft, DraftStorageProvider, useStoredDrafts } from '@/entities/draft'
 import { canDecide, openItems, resolveSelection, stepKey, stepSelection, type DeskItem } from '@/entities/request'
-import { actionsOf } from './decide/DecideBox'
+import { actionsOf } from './decide/actions'
+import { ConfirmPlace } from './decide/ConfirmPlace'
+import { decidedDetail } from './request/parts'
 import { explanationKey } from './request/explanation/explanationKey'
 import { useExplanationWatch } from './request/explanation/useExplanationWatch'
 import { useRichRequests } from './request/explanation/useRichRequests'
@@ -31,13 +32,13 @@ import { signEntryOf, type SignEntry } from '../model/entries'
 import { rootChangesOf } from '@/rootchange/changes'
 import { InboxItemSkeleton, InboxPageSkeleton, PHONE } from './InboxSkeleton'
 import { MissingRequest } from './request/MissingRequest'
-import { DecidedDetail } from './request/DecidedDetail'
 import { decidedIdOf } from '../model/decided'
 import { InboxList, InboxUnread } from './list/InboxList'
 import { asGiven } from '@/shared/printable'
 import { Sidebar, SIDEBARS, useSidebar } from '@/shared/sidebar'
 import { useDeskKeys } from './useDeskKeys'
 import { stopListening } from '@/shared/voice'
+import { OnDemandPart } from '@/shared/lib/loading'
 import './desk.css'
 import './layout.css'
 
@@ -121,6 +122,8 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   // On a phone the first screen is the list: nothing is open in it, so no card is selected, no reply is read as it is shown, and no request is drawn behind it.
   const isListScreen = isPhone && requested === undefined
   const current = isListScreen ? undefined : items.find((item) => item.key === selectedKey)
+  // The confirmation is about the open request and ends with it, whether another was opened or this one left the list: the check for a replaced explanation is the open request's.
+  if (confirming !== null && confirming.key !== current?.key) setConfirming(null)
   // Stryker disable next-line StringLiteral: with no request open nothing reads the signing state, so the org it is asked for can be any
   const signing = useSigningState(current?.view.org ?? '' /* stand-in-ok(routing): which org signs for the open request; there is none when no request is open */)
   // What the owner has been shown of the open request's explanation: a replaced one is shown before they decide, and holds what sends until they have read it.
@@ -203,6 +206,8 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
 
   useDeskKeys({
     onMove: (step) => {
+      // The confirmation holds the keys: the request it is about stays the open one.
+      if (confirming !== null) return
       // The list screen of a phone has no request open, though `selectedKey` falls back to the first.
       // Stryker disable next-line ConditionalExpression,EqualityOperator,ArrowFunction: the list tells its order as soon as it has drawn, so the items' own order stands in only for a key pressed before that
       const next = stepKey(order.current.length > 0 ? order.current : offered.map((item) => item.key), isListScreen ? undefined : selectedKey, step)
@@ -228,7 +233,6 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   const list = useSidebar(SIDEBARS.inbox)
   // The list is hidden only beside an open request: on a phone it is a screen of its own.
   const isListHidden = list.isHidden && !isPhone
-  const confirmingItem = confirming === null ? undefined : items.find((item) => item.key === confirming.key)
   const isConfirmingComment = confirming?.asComment === true
   // A request that is named and is not on the desk is not replaced by another: it is waited for while a team is still being read, and then it is said that it is not there.
   // Read only where no request, change or decision is drawn (the list screen of a phone names nothing).
@@ -257,7 +261,9 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
         {selectedSign !== undefined ? (
           <SignDetail key={selectedSign.key} me={me} entry={selectedSign} />
         ) : decidedId !== undefined && !isListScreen ? (
-          <DecidedDetail key={decidedId} me={me} id={decidedId} views={teams.map((team) => team.view)} onBack={isPhone ? () => onSelect(undefined) : undefined} />
+          <OnDemandPart source={decidedDetail} shape={<InboxItemSkeleton />}>
+            {(DecidedDetail) => <DecidedDetail key={decidedId} me={me} id={decidedId} views={teams.map((team) => team.view)} onBack={isPhone ? () => onSelect(undefined) : undefined} />}
+          </OnDemandPart>
         ) : current === undefined ? (
           openPlace
         ) : (
@@ -277,19 +283,19 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
           />
         )}
       </div>
-      {confirmingItem === undefined ? null : (
-        <ConfirmSheet
-          item={confirmingItem}
-          draft={isConfirmingComment ? { ...draftOf(drafts, confirmingItem.key), choice: null } : draftOf(drafts, confirmingItem.key)}
-          place={placeOf(requestEntryOf(me, confirmingItem), me.orgs.length > 1)}
+      {confirming === null || current === undefined ? null : (
+        <ConfirmPlace
+          item={current}
+          draft={isConfirmingComment ? { ...draftOf(drafts, current.key), choice: null } : draftOf(drafts, current.key)}
+          place={placeOf(requestEntryOf(me, current), me.orgs.length > 1)}
           onCancel={() => setConfirming(null)}
           onSend={(skipNext) => {
             setConfirming(null)
-            // An explanation replaced while the confirmation was up is not signed on: the sheet closes and the note is what is left.
+            // An explanation replaced while the confirmation was up is not signed on: the dialog closes and the note is what is left.
             // Stryker disable next-line ConditionalExpression: the effect above closes the confirmation as the explanation turns held, so its button is not pressed then; this line is the stop if it were
             if (watching.isHeld) return
             if (skipNext) setConfirmBefore(false)
-            void send(confirmingItem, isConfirmingComment)
+            void send(current, isConfirmingComment)
           }}
         />
       )}

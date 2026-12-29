@@ -100,7 +100,7 @@ async fn get_team(
             false => snapshot,
         };
         match is_talk_apart {
-            true => request_talk::apart(&api.node, &caller, &org, &team, snapshot).await,
+            true => request_talk::apart(&api.node, &caller, &org, &team, snapshot, is_apart).await,
             false => Ok(snapshot),
         }
     };
