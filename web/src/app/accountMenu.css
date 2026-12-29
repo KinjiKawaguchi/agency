@@ -108,6 +108,11 @@
   font-size: var(--text-note);
 }
 
+.account-when > :last-child {
+  margin-left: auto;
+  text-align: right;
+}
+
 .account-short {
   color: var(--hold);
 }

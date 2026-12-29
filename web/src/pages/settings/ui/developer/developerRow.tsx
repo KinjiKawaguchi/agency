@@ -1,5 +1,6 @@
 import { onDemand, OnDemandPart } from '@/shared/lib/loading'
-import { alwaysOffered, WaitingRows } from '@/widgets/page-rows'
+import { WaitingRows } from '@/shared/ui/waiting-rows'
+import { alwaysOffered } from '@/widgets/page-rows'
 import type { SettingsRow } from '../../model/row'
 import '@/i18n/areas/settingsScreen'
 

@@ -33,8 +33,10 @@ describe('the menu that opens from the person’s name', () => {
     expect(menu.getByRole('heading', { name: 'Plan limits' })).toBeInTheDocument()
     const personal = menu.getByRole('heading', { name: 'Personal plan' }).parentElement as HTMLElement
     expect(within(personal).getAllByRole('img').map((meter) => meter.getAttribute('aria-label'))).toEqual(['1 week: 52% used', '5 hours: 74% used'])
-    expect(within(personal).getAllByText(/^Resets /)).toHaveLength(2)
-    expect(within(personal).getAllByText(/^Runs out around /)).toHaveLength(1)
+    const [weekly, short] = within(personal).getAllByText(/^Resets /)
+    expect(weekly).toHaveTextContent(/^Resets [A-Za-z]+ \d+,? (at )?\d+ [AP]M$/)
+    expect(short).toHaveTextContent(/^Resets \d+ [AP]M$/)
+    expect(within(personal).getByText(/^Runs out around /)).toHaveTextContent(/^Runs out around \d+ [AP]M$/)
     expect(within(personal).getByText(/^Runs out around /).closest('.account-window')).toHaveTextContent('5 hours')
     const lab = menu.getByRole('heading', { name: 'Lab plan' }).parentElement as HTMLElement
     expect(within(lab).getAllByRole('img')).toHaveLength(1)

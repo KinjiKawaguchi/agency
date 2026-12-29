@@ -52,6 +52,14 @@ test("the person's face at the head of the settings opens the same menu under it
   await face.click()
   const period = menu.getByText('5 hours', { exact: true }).first()
   await expect(period).toBeVisible()
+  const alignment = await menu.locator('.account-when:visible').evaluateAll((lines) => lines.map((line) => {
+    const row = line.getBoundingClientRect()
+    const reset = line.lastElementChild!.getBoundingClientRect()
+    const forecast = line.querySelector('.account-short')?.getBoundingClientRect()
+    return Math.abs(row.right - reset.right) < 1 && (!forecast || (Math.abs(row.left - forecast.left) < 1 && forecast.top === reset.top))
+  }))
+  expect(alignment).toContain(true)
+  expect(alignment).not.toContain(false)
   expect(await period.evaluate((label) => {
     const range = document.createRange()
     range.selectNodeContents(label)

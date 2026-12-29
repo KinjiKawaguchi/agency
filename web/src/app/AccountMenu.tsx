@@ -22,6 +22,17 @@ import './accountMenu.css'
 /** Weekly first: it is the one that decides how much work fits. */
 const ORDER: ReadonlyArray<UsageWindow['name']> = ['sevenDay', 'fiveHour']
 
+/** The next 24 hours need only the hour. Keep the exact local time on the element. */
+function WindowTime({ at, label }: { at: string; label: (when: string) => string }) {
+  const { locale, fmt } = useI18n()
+  if (!fmt.isTime(at)) return <span>{label(fmt.dateTime(at))}</span>
+  const moment = Date.parse(at)
+  const until = moment - Date.now()
+  const withinDay = until >= 0 && until < 86_400_000
+  const options: Intl.DateTimeFormatOptions = withinDay ? { hour: 'numeric' } : { month: 'short', day: 'numeric', hour: 'numeric' }
+  return <time dateTime={at} title={fmt.dateTime(at)}>{label(new Intl.DateTimeFormat(locale, options).format(moment))}</time>
+}
+
 /** One window: how much of it is used, when it runs out if that is before its reset, and when it resets. Every number is the node's. */
 function Window({ reading }: { reading: UsageWindow }) {
   const { t, fmt } = useI18n()
@@ -40,8 +51,8 @@ function Window({ reading }: { reading: UsageWindow }) {
         {percent}
       </span>
       <span className="account-when">
-        {fullAt === undefined ? null : <span className="account-short">{text.runsOut(fmt.dateTime(fullAt))}</span>}
-        <span>{text.resets(fmt.dateTime(reading.resetsAt))}</span>
+        {fullAt === undefined ? null : <span className="account-short"><WindowTime at={fullAt} label={text.runsOut} /></span>}
+        <WindowTime at={reading.resetsAt} label={text.resets} />
       </span>
     </div>
   )

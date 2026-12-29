@@ -71,6 +71,16 @@ for (const locale of ['en', 'ja']) {
       expect(await overlaps(page), `at ${width}px`).toEqual([])
       expect(await hasNoSidewaysScroll(page), `at ${width}px`).toBe(true)
     }
+    // At the narrowest width for columns, even the last bucket must fit beside itself.
+    await page.locator('.latency').evaluate((page) => (page.style.width = '620px'))
+    await page.locator('.latency-row').first().evaluate((row) => {
+      row.style.fontFamily = '"DejaVu Sans", sans-serif'
+      for (const cell of [...row.querySelectorAll('.latency-main, .latency-more')].slice(0, 3)) {
+        cell.lastChild!.textContent = ' 30,000 ms'
+      }
+    })
+    await expect(page.locator('.latency-row .latency-more').first()).toBeVisible()
+    expect(await overlaps(page)).toEqual([])
   })
 }
 
