@@ -73,7 +73,7 @@ describe('the window on a page', () => {
     const { node, client, calls } = watched({ chart: 'sample' })
     renderApp({ path: '/desk', node, client, enrolled: true })
     const lead = await within(await frame()).findByRole('button', { name: 'Open the conversation with Lead' })
-    expect(within(lead).getByText('Team App')).toBeInTheDocument()
+    expect(within(lead).getByText('App')).toBeInTheDocument()
     expect(calls.filter((call) => call.endsWith('/chart'))).toEqual([])
   })
 

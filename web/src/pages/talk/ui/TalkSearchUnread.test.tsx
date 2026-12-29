@@ -2,6 +2,7 @@ import listSample from '../../../../../testdata/conversation-list.sample.json' w
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
+import { openMenu } from '@/test/inboxMenus'
 import { currentQueryClient, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { en } from '@/i18n/en'
@@ -26,8 +27,7 @@ const rowNames = (): string[] => within(screen.getByRole('list', { name: 'Agents
 
 describe('searching the talk list', () => {
   const search = async (user: ReturnType<typeof userEvent.setup>, words: string): Promise<void> => {
-    await user.click(await screen.findByRole('button', { name: 'Search' }))
-    await user.type(screen.getByRole('searchbox'), words)
+    await user.type(await screen.findByRole('searchbox'), words)
   }
 
   it('asks the node, after a pause, for what was typed, and shows the agents it answers with the line around the match and when that was', async () => {
@@ -40,19 +40,18 @@ describe('searching the talk list', () => {
     expect(calls).toHaveLength(1)
     expect(JSON.parse(calls[0]?.body ?? '{}')).toEqual({ q: 'sign-in' })
     const row = await rowOf('Lead')
-    // The newest entry that holds the words is Lead's reply, and its own line and kind are the row's, so that an old hit never reads as the last message.
+    // The newest entry that holds the words has its own line, and the time is that of the last message.
     expect(row.querySelector('.talk-hit')).toHaveTextContent('The sign-in page is in review (app#12).')
-    expect(row.querySelector('.talk-last')).toHaveTextContent(/^It replied /)
+    expect(row.querySelector('.talk-ago')).not.toBeNull()
     expect(row).not.toHaveTextContent('Done: the fix is in the next build.')
   })
 
   it('says what it searches in the hint, with the names, teams and messages', async () => {
-    const user = userEvent.setup()
     const { node, client } = withNode({ conversationSearch: true })
     renderApp({ path: '/talk', node, client, enrolled: true })
-    await user.click(await screen.findByRole('button', { name: 'Search' }))
+    await screen.findByRole('list', { name: 'Agents' })
     const field = screen.getByRole('searchbox')
-    expect(field).toHaveAttribute('placeholder', 'Names, teams and messages')
+    expect(field).toHaveAttribute('placeholder', 'Names, teams, messages')
     expect(field).toHaveAttribute('maxlength', '100')
   })
 
@@ -60,7 +59,7 @@ describe('searching the talk list', () => {
     const user = userEvent.setup()
     const { node, client, seen } = withNode({})
     renderApp({ path: '/talk', node, client, enrolled: true })
-    await user.click(await screen.findByRole('button', { name: 'Search' }))
+    await screen.findByRole('list', { name: 'Agents' })
     expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Names and teams')
     await user.type(screen.getByRole('searchbox'), 'design')
     expect(rowNames()).toEqual(['Designer'])
@@ -118,8 +117,7 @@ describe('searching the talk list', () => {
   it('does not ask the node for more than it takes: 100 characters', async () => {
     const { node, client, seen } = withNode({ conversationSearch: true })
     renderApp({ path: '/talk', node, client, enrolled: true })
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Search' }))
+    await screen.findByRole('list', { name: 'Agents' })
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'x'.repeat(101) } })
     await act(async () => new Promise((resolve) => setTimeout(resolve, 450)))
     expect(seen.filter((one) => isSearchPath(one.path))).toHaveLength(0)
@@ -132,10 +130,10 @@ describe('searching the talk list', () => {
     const { node, client } = withNode({ conversationSearch: true })
     renderApp({ path: '/talk', node, client, enrolled: true })
     await search(user, 'zzz')
-    expect(await screen.findByText('No agent matches.')).toBeInTheDocument()
+    expect(await screen.findByText('Nothing found')).toBeInTheDocument()
     await user.type(screen.getByRole('searchbox'), 'z')
     expect(screen.getByText('Searching…')).toBeInTheDocument()
-    expect(screen.queryByText('No agent matches.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Nothing found')).not.toBeInTheDocument()
   })
 
   it('keeps a team chosen from the whole list when the answer holds none of its agents: nothing matches there', async () => {
@@ -143,11 +141,9 @@ describe('searching the talk list', () => {
     const { node, client } = withNode({ conversationSearch: true })
     renderApp({ path: '/talk', node, client, enrolled: true })
     await screen.findByRole('list', { name: 'Agents' })
-    await user.click(screen.getByRole('button', { name: 'Filter' }))
-    await user.click(within(screen.getByRole('group', { name: 'Teams' })).getByRole('button', { name: 'Web' }))
-    await user.click(screen.getByRole('button', { name: 'Search' }))
-    await user.type(screen.getByRole('searchbox'), 'sign-in')
-    expect(await screen.findByText('No agent matches.')).toBeInTheDocument()
+    await user.click(await openMenu(/^Filter/).findByRole('checkbox', { name: 'Web' }))
+    await user.type(screen.getByRole('searchbox', { name: /^Search names/ }), 'sign-in')
+    expect(await screen.findByText('Nothing found')).toBeInTheDocument()
   })
 
   it('says no agent matches only after a search that was answered with none', async () => {
@@ -155,39 +151,37 @@ describe('searching the talk list', () => {
     const { node, client } = withNode({ conversationSearch: true })
     renderApp({ path: '/talk', node, client, enrolled: true })
     await search(user, 'nothing like this anywhere')
-    expect(await screen.findByText('No agent matches.')).toBeInTheDocument()
+    expect(await screen.findByText('Nothing found')).toBeInTheDocument()
   })
 
-  it('says why the search failed, in the words of the app, and that the rows below are the list from before, and keeps that list; the words typed are not in it', async () => {
+  it('says the search could not be run, with the way to run it again, and keeps the list from before; the words typed are not in it', async () => {
     const user = userEvent.setup()
     let isDown = true
     const { node, client } = withNode({ conversationSearch: true }, async (request, handle) => (isSearch(request) && isDown ? json({ error: 'The index is being rebuilt.' }, 500) : handle(request)))
     renderApp({ path: '/talk', node, client, enrolled: true })
     await search(user, 'sign-in')
     const failure = await screen.findByRole('alert')
-    expect(failure).toHaveTextContent('The search could not be run: The node could not answer just now. Try again in a moment. Below is the list from before the search.')
-    expect(failure).not.toHaveTextContent(/sign-in/)
+    expect(failure.textContent).toBe('The search could not be runSearch again')
     expect(rowNames()).toEqual(['Lead', 'SWE 1', 'Designer'])
     isDown = false
-    await user.click(within(failure).getByRole('button', { name: 'Read again' }))
+    await user.click(within(failure).getByRole('button', { name: 'Search again' }))
     await waitFor(() => expect(rowNames()).toEqual(['Lead']))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('says why a failed search failed in Japanese, with the list from before', async () => {
+  it('says it in Japanese when the search could not be run', async () => {
     const user = userEvent.setup()
-    const { node, client } = withNode({ conversationSearch: true }, async (request, handle) => (isSearch(request) ? json({ error: '索引を作り直しています。' }, 500) : handle(request)))
+    const { node, client } = withNode({ conversationSearch: true }, async (request, handle) => (isSearch(request) ? json({ error: 'down' }, 500) : handle(request)))
     renderApp({ path: '/talk', node, client, enrolled: true, locale: 'ja' })
-    await user.click(await screen.findByRole('button', { name: '検索' }))
-    await user.type(screen.getByRole('searchbox'), 'sign')
-    expect(await screen.findByRole('alert')).toHaveTextContent('検索できませんでした: ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。 下は検索前の一覧です。')
+    await user.type(await screen.findByRole('searchbox'), 'sign')
+    expect((await screen.findByRole('alert')).textContent).toBe(`${ja.talk.head.searchFailed}${ja.talk.head.searchAgain}`)
   })
 
   it('takes a 404 of the search route as a node without the search: names and teams are filtered on this side, with no failure', async () => {
     const user = userEvent.setup()
     const { node, client } = withNode({ conversationSearch: true }, async (request, handle) => (isSearch(request) ? json({ error: 'Not found.' }, 404) : handle(request)))
     renderApp({ path: '/talk', node, client, enrolled: true })
-    await user.click(await screen.findByRole('button', { name: 'Search' }))
+    await screen.findByRole('list', { name: 'Agents' })
     await user.type(screen.getByRole('searchbox'), 'design')
     await waitFor(() => expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Names and teams'))
     expect(rowNames()).toEqual(['Designer'])
@@ -195,48 +189,29 @@ describe('searching the talk list', () => {
     expect(screen.queryByText(/could not be run|not supported/i)).not.toBeInTheDocument()
   })
 
-  it('keeps one line for what the search says, from the first letter, so that the rows do not move when it speaks', async () => {
+  it('says it is searching to a screen reader alone, with no line that takes room', async () => {
     const user = userEvent.setup()
-    let release: () => void = () => undefined
-    const gate = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    const { node, client } = withNode({ conversationSearch: true }, async (request, handle) => {
-      if (isSearch(request)) await gate
-      return handle(request)
-    })
+    const { node, client } = withNode({ conversationSearch: true }, async (request, handle) => (isSearch(request) ? new Promise<Response>(() => undefined) : handle(request)))
     renderApp({ path: '/talk', node, client, enrolled: true })
-    await user.click(await screen.findByRole('button', { name: 'Search' }))
-    expect(document.querySelector('.talk-search-line')).toBeNull()
-    await user.type(screen.getByRole('searchbox'), 's')
-    const line = document.querySelector('.talk-search-line') as HTMLElement
-    expect(line).not.toBeNull()
-    const list = screen.getByRole('list', { name: 'Agents' })
-    const beforeList = line.nextElementSibling
-    expect(await within(line).findByRole('status')).toHaveTextContent('Searching…')
-    expect(beforeList).toBe(list)
-    release()
-    await waitFor(() => expect(within(line).queryByRole('status')).toBeNull())
-    expect(document.querySelector('.talk-search-line')).toBe(line)
-    expect(line.nextElementSibling).toBe(list)
+    await search(user, 's')
+    expect(await screen.findByText('Searching\u2026')).toHaveClass('sr-only')
   })
 
-  it('has no field to search in until the list has been answered, and none when it holds no agent', async () => {
+  it('has its search field while the list is read or could not be, and none when it holds no agent', async () => {
     const waiting = withNode({ conversationSearch: true }, async (request, handle) => (pathOf(request) === '/api/conversations' ? new Promise<Response>(() => undefined) : handle(request)))
     const first = renderApp({ path: '/talk', node: waiting.node, client: waiting.client, enrolled: true })
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 200)))
-    expect(document.querySelector('.talk-split')).not.toBeNull()
-    expect(screen.queryByRole('button', { name: 'Search' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('searchbox')).toBeInTheDocument()
+    expect(screen.getByText(en.talk.head.loading)).toBeInTheDocument()
     first.unmount()
     const failed = withNode({ conversationSearch: true }, async (request, handle) => (pathOf(request) === '/api/conversations' ? json({ error: 'The list is not there.' }, 400) : handle(request)))
     const second = renderApp({ path: '/talk', node: failed.node, client: failed.client, enrolled: true })
     await screen.findByRole('alert')
-    expect(screen.queryByRole('button', { name: 'Search' })).not.toBeInTheDocument()
+    expect(screen.getByRole('searchbox')).toBeInTheDocument()
     second.unmount()
     const none = withNode({ conversationSearch: true, conversationAnswers: { list: { agents: [], unavailable: [] } } })
     renderApp({ path: '/talk', node: none.node, client: none.client, enrolled: true })
     await screen.findByText(en.talk.empty)
-    expect(screen.queryByRole('button', { name: 'Search' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
   })
 
   it('counts the agents the node answered with, and still says that a team could not be read when the list was partly read', async () => {
@@ -255,8 +230,7 @@ describe('searching the talk list', () => {
     const { history } = renderApp({ path: '/talk', node, client, enrolled: true })
     await search(user, 'a')
     await waitFor(() => expect(rowNames().length).toBeGreaterThan(0))
-    await user.click(screen.getByRole('button', { name: 'Filter' }))
-    await user.click(within(screen.getByRole('group', { name: 'Teams' })).getByRole('button', { name: 'Web' }))
+    await user.click(await openMenu(/^Filter/).findByRole('checkbox', { name: 'Web' }))
     expect(rowNames()).toEqual(['Designer'])
     expect(history.location.search).not.toContain('a')
     expect(history.location.href).not.toMatch(/search|q=/)
@@ -265,10 +239,9 @@ describe('searching the talk list', () => {
   })
 
   it('says it in Japanese', async () => {
-    const user = userEvent.setup()
     const { node, client } = withNode({ conversationSearch: true })
     renderApp({ path: '/talk', node, client, enrolled: true, locale: 'ja' })
-    await user.click(await screen.findByRole('button', { name: '検索' }))
+    await screen.findByRole('list', { name: 'エージェント' })
     expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', '名前、チーム、メッセージ')
   })
 })
@@ -319,7 +292,6 @@ describe('the count of replies not read', () => {
     renderApp({ path: '/talk', node, client, enrolled: true })
     await rowOf('Lead')
     expect(document.querySelector('.talk-counts')).toHaveTextContent(en.desk.inbox.card.newReplies(3))
-    await user.click(screen.getByRole('button', { name: 'Search' }))
     await user.type(screen.getByRole('searchbox'), 'sign-in')
     await waitFor(() => expect(rowNames()).toEqual(['Lead']))
     expect(document.querySelector('.talk-counts')).toHaveTextContent(en.desk.inbox.card.newReplies(3))

@@ -115,6 +115,7 @@ export const time: Messages['time'] = {
   fromNow: (size, written, unit, isPast) =>
     unit === 'day' && size === 2 ? (isPast ? '一昨日' : '明後日') : `${written} ${{ minute: '分', hour: '時間', day: '日' }[unit]}${isPast ? '前' : '後'}`,
   unknown: '時刻は分かりません',
+  yesterday: '昨日',
 }
 
 export const loading: Messages['loading'] = {

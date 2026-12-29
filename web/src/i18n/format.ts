@@ -12,6 +12,8 @@ export interface Formatters {
   isTime: (iso: string) => boolean
   /** "3 hours ago", "in 2 days". Falls back to `justNow` under a minute. */
   relative: (iso: string, justNow: string) => string
+  /** When a thing of a list happened: `justNow` under a minute, "5 minutes ago", "2 hours ago" earlier today, "Yesterday", "Monday" within the week, then "Nov 25", with the year in another year. */
+  since: (iso: string, justNow: string) => string
   /** What is left until a time, in two units at most: "3 days 2 hours" (ja "3 日 2 時間") from a day on, "5 hours 5 minutes" under it; "0 minutes" for a time that has come. */
   remaining: (iso: string) => string
   /** How long ago, in the fewest words: "20 min", "3 hr", "2 days" (ja "20 分"); `justNow` under a minute. For a row that has no room for a sentence. */
@@ -54,8 +56,10 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
   const shortDateFormat = onFirstUse(() => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' }))
   const calendarDateFormat = onFirstUse(() => new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }))
   const dayWithYearFormat = onFirstUse(() => new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' }))
+  const weekdayFormat = onFirstUse(() => new Intl.DateTimeFormat(locale, { weekday: 'long' }))
+  const monthDayFormat = onFirstUse(() => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }))
 
-  const { unknown, fromNow } = locale === 'ja' ? jaTime : enTime
+  const { unknown, fromNow, yesterday } = locale === 'ja' ? jaTime : enTime
   /** The formatted time, or the word for one that cannot be read. */
   const when = (iso: string, format: (moment: number) => string): string => {
     const moment = instantOf(iso)
@@ -69,6 +73,18 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
     return fromNow(size, integer(size), unit, delta < 0)
   }
   const dayStart = (date: string): string => `${date}T00:00:00Z`
+  /** How many midnights of the viewer's clock lie between two moments (a day made shorter or longer by the clock change is still one). */
+  const daysBetween = (from: number, to: number): number => Math.round((new Date(to).setHours(0, 0, 0, 0) - new Date(from).setHours(0, 0, 0, 0)) / DAY)
+  const since = (moment: number, justNow: string): string => {
+    const delta = moment - now()
+    if (Math.abs(delta) < MINUTE) return justNow
+    if (Math.abs(delta) < HOUR) return relative(delta, MINUTE, 'minute')
+    const days = daysBetween(moment, now())
+    if (days === 0) return relative(delta, HOUR, 'hour')
+    if (days === 1) return yesterday
+    if (days > 1 && days < 7) return weekdayFormat().format(moment)
+    return new Date(moment).getFullYear() === new Date(now()).getFullYear() ? monthDayFormat().format(moment) : dayWithYearFormat().format(moment)
+  }
 
   return {
     isTime: (iso) => instantOf(iso) !== undefined,
@@ -81,6 +97,7 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
         if (size < 2 * DAY) return relative(delta, HOUR, 'hour')
         return relative(delta, DAY, 'day')
       }),
+    since: (iso, justNow) => when(iso, (moment) => since(moment, justNow)),
     remaining: (iso) =>
       when(iso, (moment) => {
         const left = Math.max(0, moment - now())

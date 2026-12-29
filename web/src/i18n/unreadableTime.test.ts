@@ -17,7 +17,7 @@ describe.each([
   const fmt = createFormatters(locale, () => now)
 
   it.each(BAD)('is the catalog’s word in every formatter of a time, and nothing throws: %j', (bad) => {
-    for (const read of [fmt.relative(bad, 'now'), fmt.short(bad, 'now'), fmt.dateTime(bad), fmt.clock(bad), fmt.day(bad), fmt.shortDate(bad), fmt.calendarDate(bad)]) {
+    for (const read of [fmt.relative(bad, 'now'), fmt.since(bad, 'now'), fmt.short(bad, 'now'), fmt.dateTime(bad), fmt.clock(bad), fmt.day(bad), fmt.shortDate(bad), fmt.calendarDate(bad)]) {
       expect(read).toBe(word)
       expect(read).not.toContain(bad === '' ? 'never' : bad)
     }
