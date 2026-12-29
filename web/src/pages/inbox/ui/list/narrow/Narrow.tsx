@@ -4,7 +4,6 @@ import { filterCount, type Conditions } from '../../../model/conditions'
 import { filterTree, sortChoice } from './menus'
 import { NarrowMenu } from './NarrowMenu'
 import type { Raiser } from './people'
-import './narrow.css'
 
 interface NarrowProps {
   me: Me

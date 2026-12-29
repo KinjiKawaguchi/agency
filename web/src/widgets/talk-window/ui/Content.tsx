@@ -1,6 +1,8 @@
 import type { Place, TalkAccess } from '@/entities/conversation'
-import { AgentList } from '@/features/conversation-list'
 import { ConversationPage } from '@/features/conversation'
+import { OnDemandPart } from '@/shared/lib/loading'
+import { agentList } from './parts'
+import { ListShape } from './ListShape'
 import { WindowHead } from './WindowHead'
 import { closed, docked, floated, isSamePlace, minimized, reopened, type WindowState } from '../model/windowState'
 
@@ -55,7 +57,9 @@ export function Content({ access, state, change, isChoosing, onChoosing, pick, l
         // Each view scrolls from its own top: a conversation read to its end does not leave the choice scrolled to where that was.
         <div className="tw-body" key={isListed || place === null ? 'choice' : `${place.org}/${place.team}/${place.talkWith}`}>
           {isListed || place === null ? (
-            <AgentList access={access} onChoose={(chosen) => pick({ org: chosen.org, team: chosen.team, talkWith: chosen.talkWith })} />
+            <OnDemandPart source={agentList} shape={<ListShape />}>
+              {(AgentList) => <AgentList access={access} onChoose={(chosen) => pick({ org: chosen.org, team: chosen.team, talkWith: chosen.talkWith })} />}
+            </OnDemandPart>
           ) : (
             <ConversationPage org={place.org} team={place.team} talkWith={place.talkWith} isInWindow />
           )}

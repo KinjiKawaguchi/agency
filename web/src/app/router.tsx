@@ -137,7 +137,7 @@ const orgRoute = createRoute({
   },
 })
 
-const talkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/talk', component: TalkPage })
+const talkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/talk', component: () => <TalkPage account={<AccountFace />} /> })
 /** The list alone: what stands beside it is chosen by the conversation route below, so the list keeps what was typed in its search as a conversation is opened. */
 const talkIndexRoute = createRoute({ getParentRoute: () => talkRoute, path: '/' })
 

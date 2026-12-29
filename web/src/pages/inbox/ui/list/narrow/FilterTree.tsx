@@ -5,7 +5,7 @@ import { Icon } from '@/icons/Icon'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { isSameFrom, type Conditions, type From } from '../../../model/conditions'
 import type { Raiser } from './people'
-import { PickTree, type Branch } from './PickTree'
+import { PickTree, type Branch } from '@/shared/ui/pick-tree'
 import './pick.css'
 
 interface FilterTreeProps {
