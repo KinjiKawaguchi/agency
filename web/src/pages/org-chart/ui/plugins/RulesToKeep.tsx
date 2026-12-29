@@ -47,8 +47,7 @@ export function RulesToKeep({ rules, units, hasTargets }: Props) {
   const text = t.unitPlugins.rules
   const unitLabel = (id: string): string => units.find((one) => one.id === id)?.label ?? id
   return (
-    <Part title={text.title} icon="plug">
-      {hasTargets ? null : <p className="muted plugin-rules-scope">{text.scope}</p>}
+    <Part title={text.title} icon="plug" about={hasTargets ? undefined : text.scope}>
       <ul className="plugin-rule-list">
         {rules.map((one) => (
           <li key={`${one.attachedTo}/${one.plugin}/${one.rule.rule}`} className={`plugin-rule is-${one.standing}`}>
