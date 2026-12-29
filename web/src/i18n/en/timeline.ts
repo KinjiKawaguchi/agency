@@ -17,7 +17,7 @@ export const timeline = {
   openRequest: 'Open the request',
   withheld: 'Not shown',
   unreadable: 'Its record cannot be read',
-  noPlan: 'No work plan',
+  noPlan: 'No steps',
   progress: (done: number, total: number) => `${done} of ${total} done`,
 }
 

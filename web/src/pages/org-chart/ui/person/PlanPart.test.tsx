@@ -58,9 +58,9 @@ describe('the timeline on an agent’s page', () => {
     expect(screen.getAllByRole('heading', { level: 3 })[0]).toHaveTextContent('Timeline')
   })
 
-  it('says an agent has no work plan', async () => {
+  it('says an agent with no plan has no steps', async () => {
     show({ timelines: () => answerOf([agentWith([])]), locale: 'ja' })
-    const timeline = await partSaying('作業計画はありません', 'タイムライン')
+    const timeline = await partSaying('手順はありません', 'タイムライン')
     expect(within(timeline).queryByRole('img')).not.toBeInTheDocument()
   })
 
@@ -74,7 +74,7 @@ describe('the timeline on an agent’s page', () => {
   it('says a record cannot be read, and not that there is no plan', async () => {
     show({ timelines: () => answerOf([agentWith([], { isUnreadable: true })]) })
     const timeline = await partSaying('Its record cannot be read')
-    expect(within(timeline).queryByText('No work plan')).not.toBeInTheDocument()
+    expect(within(timeline).queryByText('No steps')).not.toBeInTheDocument()
   })
 
   it('shows a read that failed, and reads again when asked', async () => {
@@ -83,7 +83,7 @@ describe('the timeline on an agent’s page', () => {
     const retry = await screen.findByRole('button', { name: 'Try again' }, { timeout: 5000 })
     const timeline = screen.getByRole('region', { name: 'Timeline' })
     expect(timeline).toContainElement(retry)
-    expect(within(timeline).queryByText('No work plan')).not.toBeInTheDocument()
+    expect(within(timeline).queryByText('No steps')).not.toBeInTheDocument()
     isDown = false
     await userEvent.click(retry)
     expect(await within(timeline).findByText('Step a')).toBeInTheDocument()

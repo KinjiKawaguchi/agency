@@ -61,12 +61,12 @@ describe('an agent’s plan', () => {
   it('says the record cannot be read, and not that there is no plan', async () => {
     show({ name: 'builder', steps: [], runs: [], requests: [], isUnreadable: true }, 'ja')
     expect(await screen.findByText('記録を読めません')).toBeInTheDocument()
-    expect(screen.queryByText('作業計画はありません')).not.toBeInTheDocument()
+    expect(screen.queryByText('手順はありません')).not.toBeInTheDocument()
   })
 
   it('says an agent with no step has no plan, and draws no ring', async () => {
     show({ name: 'builder', steps: [], runs: [], requests: [], isUnreadable: false }, 'ja')
-    expect(await screen.findByText('作業計画はありません')).toBeInTheDocument()
+    expect(await screen.findByText('手順はありません')).toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 })

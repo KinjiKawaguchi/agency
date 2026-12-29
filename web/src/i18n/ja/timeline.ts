@@ -18,6 +18,6 @@ export const timeline: Messages['timeline'] = {
   openRequest: 'リクエストを開く',
   withheld: '内容は表示しません',
   unreadable: '記録を読めません',
-  noPlan: '作業計画はありません',
+  noPlan: '手順はありません',
   progress: (done, total) => `${total}件のうち${done}件が完了`,
 }
