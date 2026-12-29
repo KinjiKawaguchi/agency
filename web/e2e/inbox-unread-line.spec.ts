@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { resetNode, PROPOSAL_AT, settled, withLongText } from './helpers'
+import { FRAME, REQUEST } from './pageHarness'
 
 // The line about the teams that could not be read comes at a later read and goes at a later one. What a person is reading stays where it is: the open request, and the rows of a list
 // that has been scrolled past where the line stands.
@@ -93,3 +94,26 @@ for (const viewport of VIEWPORTS) {
     expect(await open.boundingBox()).toEqual(before)
   })
 }
+
+test('leaves the foot of a page in sight on a phone, over the line', async ({ page, request }) => {
+  await resetNode(request, { richRequests: true })
+  await page.setViewportSize({ width: 390, height: 844 })
+  // The page of the request, and a copy of its team's requests that could not be refreshed.
+  await page.route('**/api/orgs/*/teams/*/view', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.json()) as { source: Record<string, unknown>; view: { requests: Array<{ explanation?: Record<string, unknown> }> } }
+    for (const { explanation } of body.view.requests) if (explanation !== undefined) explanation['page'] = { html: '<!doctype html><title>t</title><p>What to decide on.</p>', fallback: 'What to decide on.' }
+    await route.fulfill({ response, json: { ...body, source: { ...body.source, error: 'connection refused', errorCode: 'couldNotReach' } } })
+  })
+  await page.goto(`/desk?item=${REQUEST}`)
+  const line = page.locator('.node-notice')
+  await expect(line).not.toBeEmpty()
+  await expect(page.locator(FRAME)).toBeVisible()
+  await settled(page)
+  // The device is not added, which is said over the request: the screen is read to its end.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  const frame = (await page.locator(FRAME).boundingBox())!
+  const said = (await line.boundingBox())!
+  // The heights over it are no whole pixels.
+  expect(frame.y + frame.height).toBeLessThan(said.y + 1)
+})
