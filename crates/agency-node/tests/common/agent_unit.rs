@@ -19,6 +19,13 @@ pub fn current(running: &Running) -> SignedOrg {
     running.node.store().load_org(&acme()).unwrap().unwrap()
 }
 
+/// The units a key of which `running`'s node keeps suspended.
+#[allow(dead_code)]
+pub fn suspended_units(running: &Running) -> Vec<Id> {
+    let kept = running.node.store().suspended_unit_keys(&acme()).unwrap();
+    kept.into_iter().map(|one| one.unit).collect()
+}
+
 /// alice's org in units, with the unit `dev` and the agent `scout` in it, delegated to scout's key (`per_hour` marks an
 /// hour).
 pub async fn delegated(per_hour: u32) -> Running {

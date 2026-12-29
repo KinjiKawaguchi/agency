@@ -30,8 +30,7 @@ impl DataDir {
     /// Drops the suspensions of `org`'s unit keys, which name units of an org the node no longer has.
     fn drop_suspensions(&self, org: &Id) -> Result<()> {
         let path = self.0.join("suspended-unit-keys.json");
-        let all: std::collections::BTreeMap<Id, Vec<Id>> =
-            crate::strict_read::read_one_strict(&path)?.unwrap_or_default();
+        let all = self.suspended_unit_keys_of_all()?;
         if !all.contains_key(org) {
             return Ok(());
         }

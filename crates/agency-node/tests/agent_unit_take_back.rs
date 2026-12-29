@@ -11,7 +11,9 @@ use agency_core::{node_proofs, ErrorKind};
 use agency_proto::keys::{AccountKey, PublicKey};
 use agency_proto::org::Person;
 use agency_proto::org_nodes::{NodeProof, NodeProofMode};
-use common::agent_unit::{acme, agent_key, current, delegated_on_two_nodes as delegated};
+use common::agent_unit::{
+    acme, agent_key, current, delegated_on_two_nodes as delegated, suspended_units,
+};
 use common::{id, Running};
 use serde_json::json;
 
@@ -65,7 +67,7 @@ async fn a_take_back_returns_the_reach_to_a_version_and_suspends_the_key_in_the_
     assert_eq!(doc.unit, None, "the root key signed it");
     assert_eq!(agent_ids(&alice), ["scout"]);
     assert_eq!(
-        alice.node.store().suspended_unit_keys(&acme()).unwrap(),
+        suspended_units(&alice),
         [id("dev")]
     );
 }
@@ -112,12 +114,7 @@ async fn a_take_back_that_removes_a_member_whose_key_a_proof_names_is_refused_un
         );
     }
     assert_eq!(current(&alice).body.version, version, "nothing was signed");
-    assert!(alice
-        .node
-        .store()
-        .suspended_unit_keys(&acme())
-        .unwrap()
-        .is_empty());
+    assert!(suspended_units(&alice).is_empty());
 
     name(AccountKey::from_seed([0x62; 32]).public());
     let plan = plan(&alice.node, &acme(), &id("dev"), Some(before)).unwrap();
@@ -167,7 +164,7 @@ async fn a_reach_that_is_as_it_was_signs_no_version_and_the_key_is_suspended_all
     assert!(nothing.doc.is_none());
     assert_eq!(current(&alice).body.version, newest);
     assert_eq!(
-        alice.node.store().suspended_unit_keys(&acme()).unwrap(),
+        suspended_units(&alice),
         [id("dev")]
     );
 }
