@@ -398,6 +398,45 @@ async fn a_draft_after_which_another_version_was_signed_is_refused() {
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
 }
 
+/// A draft names the newest version twice, by its number and by its digest: one that has either wrong is refused.
+#[tokio::test]
+async fn a_draft_with_another_number_or_another_digest_of_the_newest_is_refused() {
+    let (alice, _, _, _) = ready().await;
+    let version = newest(&alice).body.version;
+    for (field, value) in [
+        ("version", json!(version + 2)),
+        ("prev", json!("0".repeat(64))),
+    ] {
+        let mut body = serde_json::to_value(budget_to(&alice, 300)).unwrap();
+        body[field] = value;
+        let next: OrgDefinition = serde_json::from_value(body).unwrap();
+        let error = draft_approvals::terms(&alice.node, &id("acme"), &next).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Conflict, "{field}: {error:?}");
+        assert!(
+            error.message.contains("does not follow the newest version"),
+            "{field}: {error:?}"
+        );
+    }
+}
+
+/// A draft's time may be ahead of the node's clock by the skew of a minute, and by no more.
+#[tokio::test]
+async fn a_draft_is_taken_within_a_minute_ahead_of_the_clock_and_not_beyond() {
+    let (alice, _, _, _) = ready().await;
+    let made = |seconds: i64| {
+        let now = agency_proto::clock::parse(&alice.node.now_text()).unwrap();
+        let at = now + agency_proto::clock::Duration::seconds(seconds);
+        let mut body = serde_json::to_value(budget_to(&alice, 300)).unwrap();
+        body["at"] = json!(agency_proto::clock::format(at));
+        let next: OrgDefinition = serde_json::from_value(body).unwrap();
+        draft_approvals::terms(&alice.node, &id("acme"), &next)
+    };
+    made(30).unwrap();
+    let error = made(180).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::BadRequest, "{error:?}");
+    assert_eq!(error.message, "the draft is made ahead of the node's clock");
+}
+
 /// What the node never signs on an approval: a draft of another org, one that changes nothing, one that changes the
 /// root's keys, and any draft while approvals are off.
 #[tokio::test]
@@ -435,10 +474,14 @@ async fn drafts_the_node_never_signs_on_an_approval() {
         "a draft that does not validate"
     );
     let next = renamed(&alice);
+    let approval = signed(approval_of(&terms(&next).unwrap(), &phone, &alice), &phone);
+    let before = newest(&alice);
     held_approvals::set(&alice.node, &id("acme"), false).unwrap();
     assert_eq!(terms(&next).unwrap_err().kind, ErrorKind::Conflict);
-    let error = approve(&alice, &next, &phone).await.unwrap_err();
+    // An approval a device made while they were on is not taken either.
+    let error = send(&alice, &next, approval).await.unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
+    assert_eq!(newest(&alice), before, "nothing signed");
 }
 
 /// While a recovery of the root waits, the next version the root signs ends it: that is the root's node's to sign, never
