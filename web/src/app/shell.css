@@ -127,7 +127,8 @@
 
 /*
  * The line that says what is shown is a copy whose refresh failed, or has not been read, or that the node cannot be reached. It is there only when there is trouble, and then it is one
- * line high and pushes the content down; empty, it takes no room. Quiet: the muted ink, the icon in it too, no border, no background. Words that do not fit are cut with an ellipsis.
+ * line high and pushes the content down (over a request that is open on a phone it stands at the foot: pages/inbox/ui/layout.css); empty, it takes no room. Quiet: the muted ink, the icon
+ * in it too, no border, no background. Words that do not fit are cut with an ellipsis.
  */
 .node-notice {
   display: flex;

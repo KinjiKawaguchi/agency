@@ -19,11 +19,12 @@ import { choiceAfterPress, draftFromKept, givenBack, draftOf, withDraft, without
 import { canDecide, openItems, stepKey, stepSelection, type DeskItem } from '@/entities/request'
 import { actionsOf } from './decide/actions'
 import { ConfirmPlace } from './decide/ConfirmPlace'
-import { decidedDetail } from './request/parts'
+import { decidedDetail, openRequest } from './request/parts'
+import type { SendPlaces } from './request/useSendPlaces'
 import { explanationKey } from './request/explanation/explanationKey'
 import { useExplanationWatch } from './request/explanation/useExplanationWatch'
 import { useRichRequests } from './request/explanation/useRichRequests'
-import { InboxItem } from './request/InboxItem'
+import { useRequestAhead } from './request/useRequestAhead'
 import { sentTextOf } from '../model/placedComment'
 import { SignDetail } from './request/SignDetail'
 import { NO_CONDITIONS, type Conditions } from '../model/conditions'
@@ -100,6 +101,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   // Nothing is opened by itself: the list has the page until a request is picked. On a phone the two are screens of their own; wider, the picked one stands beside the list.
   const isPhone = useMediaQuery(PHONE)
   const isListAlone = requested === undefined
+  useRequestAhead(!isListAlone)
   // What the address named as the page opened stands where it is: motion is for what a person opens after that.
   const [openedWith, setOpenedWith] = useState(requested)
   if (openedWith !== undefined && openedWith !== requested) setOpenedWith(undefined)
@@ -205,6 +207,8 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     setConfirming({ key: item.key, asComment })
   }
 
+  // What the open request has in view of what the key would send: only a key pressed reads it.
+  const sendPlaces = useRef<SendPlaces>(null)
   useDeskKeys({
     onMove: (step) => {
       // The confirmation holds the keys: the request it is about stays the open one.
@@ -218,6 +222,8 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
       // The confirmation says back what is about to be signed: a number key under it does not change it.
       if (confirming !== null) return
       if (current === undefined || !canDecide(current)) return
+      // A request whose files are still on their way shows no options, so a number chooses none of them.
+      if (sendPlaces.current === null) return
       const option = current.request.options[position - 1]
       if (option === undefined) return
       setDrafts((now) => withDraft(now, current.key, { choice: choiceAfterPress(draftOf(now, current.key).choice, option.key) }))
@@ -227,7 +233,10 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
       // The key sends what the box's button that names it sends, and only when that button could.
       const actions = actionsOf(current, draftOf(drafts, current.key))
       const asComment = actions.keySends === 'comment'
-      if (asComment ? actions.isCommentReady : actions.isPrimaryReady) requestSend(current, asComment)
+      if (!(asComment ? actions.isCommentReady : actions.isPrimaryReady)) return
+      // What is not in view is not sent: the press opens the place that holds it, and the next one sends. While the explanation is held nothing sends, and nothing opens over the note that says so.
+      if (!watching.isHeld && sendPlaces.current?.bringIntoView(asComment) !== true) return
+      requestSend(current, asComment)
     },
   })
 
@@ -258,26 +267,31 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
         {selectedSign !== undefined ? (
           <SignDetail key={selectedSign.key} me={me} entry={selectedSign} />
         ) : decidedId !== undefined ? (
-          <OnDemandPart source={decidedDetail} shape={<InboxItemSkeleton />}>
+          <OnDemandPart key="decided" source={decidedDetail} shape={<InboxItemSkeleton />}>
             {(DecidedDetail) => <DecidedDetail key={decidedId} me={me} id={decidedId} views={teams.map((team) => team.view)} onBack={isPhone ? () => onSelect(undefined) : undefined} />}
           </OnDemandPart>
         ) : current === undefined ? (
           openPlace
         ) : (
-          <InboxItem
-            key={current.key}
-            me={me}
-            item={current}
-            draft={draftOf(drafts, current.key)}
-            signing={signing}
-            conditions={conditions}
-            onConditionsChange={setConditions}
-            onChange={(change: Partial<Draft>) => setDrafts((now) => withDraft(now, current.key, change))}
-            onSend={(asComment) => requestSend(current, asComment)}
-            isHeld={watching.isHeld}
-            onReadExplanation={watching.read}
-            onBack={isPhone ? () => onSelect(undefined) : undefined}
-          />
+          <OnDemandPart key="request" source={openRequest} shape={<InboxItemSkeleton />}>
+            {(InboxItem) => (
+              <InboxItem
+                key={current.key}
+                me={me}
+                item={current}
+                draft={draftOf(drafts, current.key)}
+                signing={signing}
+                conditions={conditions}
+                onConditionsChange={setConditions}
+                onChange={(change: Partial<Draft>) => setDrafts((now) => withDraft(now, current.key, change))}
+                onSend={(asComment) => requestSend(current, asComment)}
+                isHeld={watching.isHeld}
+                onReadExplanation={watching.read}
+                sendPlaces={sendPlaces}
+                onBack={isPhone ? () => onSelect(undefined) : undefined}
+              />
+            )}
+          </OnDemandPart>
         )}
       </div>
       {confirming === null || current === undefined ? null : (

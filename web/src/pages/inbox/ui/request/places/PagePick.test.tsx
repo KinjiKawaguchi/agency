@@ -1,6 +1,8 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { flushSync } from 'react-dom'
 import { sampleTeamView, type Explanation, type TeamView } from '@/api/teamview'
+import { openComments, openDecide } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { watchForRelayListener } from '@/test/pageRelay'
 import { createTestNode } from '@/test/testDevice'
@@ -24,12 +26,11 @@ const view: TeamView = { ...sampleTeamView, requests: sampleTeamView.requests.ma
 const decideButton = (): HTMLElement => tools().getAllByRole('button', { name: 'Decide' })[0] as HTMLElement
 /** Opens the menu to decide and chooses an option: the words, and the place they are about, open under it. */
 async function openWords(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(decideButton())
-  await user.click(screen.getByRole('checkbox', { name: /Approve/ }))
+  await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
 }
 const frameOf = (): HTMLIFrameElement => screen.getByTitle('Lead’s page') as HTMLIFrameElement
 const say = (data: string): void => act(() => void window.dispatchEvent(new MessageEvent('message', { data, source: frameOf().contentWindow as MessageEventSource })))
-const tools = () => within(screen.getByRole('group', { name: 'The thread, the comments on the page and the decision' }))
+const tools = () => within(screen.getByRole('group', { name: 'Comment and decide' }))
 
 async function open() {
   const listening = watchForRelayListener()
@@ -59,6 +60,20 @@ describe('a place picked in the page', () => {
     expect(screen.getByRole('button', { name: 'Pick a place in the page' })).toBeVisible()
   })
 
+  it('ends at Escape, which leaves the menu to decide open for the next pick', async () => {
+    const { sent } = await open()
+    await openWords(userEvent.setup())
+    fireEvent.click(screen.getByRole('button', { name: 'Pick a place in the page' }))
+    // A browser draws what one listener changed before the next one has the key; a key dispatched from here would not: so the listeners run one after another.
+    const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    const drawNow = (): void => flushSync(() => undefined)
+    window.addEventListener('keydown', drawNow, true)
+    act(() => void document.body.dispatchEvent(key))
+    window.removeEventListener('keydown', drawNow, true)
+    expect(sent().at(-1)).toEqual({ kind: 'pick-end' })
+    expect(screen.getByRole('button', { name: 'Pick a place in the page' })).toBeVisible()
+  })
+
   it('is not taken for a place the relay did not list', async () => {
     const user = userEvent.setup()
     await open()
@@ -80,7 +95,7 @@ describe('a place picked in the page', () => {
     expect(sent().at(-1)).toEqual({ kind: 'pick-end' })
   })
 
-  it('shows a place of a comment in the page', async () => {
+  it('is shown in the page when the quoted words of a comment about it are pressed', async () => {
     const user = userEvent.setup()
     const thread = [{ from: 'alice', by: 'alice', text: '[place #cost: Cost per month]\nToo high.', at: '2026-12-10T09:00:00Z' }]
     const withThread: TeamView = { ...view, requests: view.requests.map((request) => (request.title === PROPOSAL ? { ...request, thread } : request)) }
@@ -94,9 +109,9 @@ describe('a place picked in the page', () => {
     say(FROM_RELAY.drawn)
     await act(async () => undefined)
     say(`${FROM_RELAY_ABOUT.places}${JSON.stringify(PLACES)}`)
-    await user.click(tools().getByRole('button', { name: /^Thread/ }))
-    await user.click(screen.getByRole('tab', { name: 'Comments on the page (1)' }))
-    await user.click(screen.getByRole('button', { name: 'Show it in the page' }))
+    const words = (await openComments()).getByRole('button', { name: '“Cost per month”' })
+    expect(words).toHaveAttribute('title', 'Show it in the page')
+    await user.click(words)
     expect(JSON.parse(toRelay.mock.calls.at(-1)?.[0] as string)).toEqual({ kind: 'show', place: 'cost' })
   })
 })
@@ -149,7 +164,7 @@ describe('the pins of the comments', () => {
     await openWithPins()
     say(`${FROM_RELAY_ABOUT.boxes}${JSON.stringify([['cost', 20, 100, 300, 50]])}`)
     await user.click(pins()[1] as HTMLElement)
-    expect(screen.getByRole('tab', { name: 'Comments on the page (3)' })).toHaveAttribute('aria-selected', 'true')
+    await openComments()
     const second = document.getElementById('page-comment-2') as HTMLElement
     expect(second).toHaveClass('is-marked')
     expect(pins()[1]).toHaveClass('is-marked')

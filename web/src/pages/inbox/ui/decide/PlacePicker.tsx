@@ -4,7 +4,7 @@ import { printable } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select'
 import type { Place } from '@/entities/explanation'
-import type { PageLinks } from './usePageLinks'
+import type { PageLinks } from '../../model/pageLinks'
 import './placePicker.css'
 
 interface PlacePickerProps {

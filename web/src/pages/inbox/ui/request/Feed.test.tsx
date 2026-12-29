@@ -33,9 +33,9 @@ const post = (text: string, change: Partial<Thread[number]> = {}): Thread[number
 /** `count` posts, the first the oldest: "post 1" is at the bottom of the newest-first list. */
 const posts = (count: number): Thread => Array.from({ length: count }, (_, index) => post(`post ${index + 1}`, { at: `2026-11-24T10:${String(index).padStart(2, '0')}:00Z` }))
 
-const shown = (item: FeedItem, extra: { places?: Parameters<typeof Feed>[0]['places']; isPageApart?: boolean; viewerId?: string } = {}) => (
+const shown = (item: FeedItem, extra: Partial<Omit<Parameters<typeof Feed>[0], 'item'>> = {}) => (
   <I18nProvider initial="en">
-    <Feed item={item} viewerId={extra.viewerId ?? 'owner'} {...(extra.places === undefined ? {} : { places: extra.places })} {...(extra.isPageApart === undefined ? {} : { isPageApart: extra.isPageApart })} />
+    <Feed item={item} viewerId="owner" {...extra} />
   </I18nProvider>
 )
 
@@ -59,23 +59,23 @@ describe('the place a post is about', () => {
 
   it('is the heading of the page as it is now, when the page still has the place', () => {
     render(shown(itemOf([post(text)]), { places: [{ id: 'p-0', heading: 'Other' }, { id: 'p-1', heading: 'New heading' }] }))
-    expect(screen.getByText('About “New heading”')).toBeInTheDocument()
+    expect(screen.getByText('“New heading”')).toBeInTheDocument()
     expect(screen.getByText('Looks fine.')).toBeInTheDocument()
   })
 
   it('is the heading the line names when the page no longer has the place, or the page is not known', () => {
     const view = render(shown(itemOf([post(text)]), { places: [{ id: 'p-0', heading: 'Other' }] }))
-    expect(screen.getByText('About “Old heading”')).toBeInTheDocument()
+    expect(screen.getByText('“Old heading”')).toBeInTheDocument()
     view.rerender(shown(itemOf([post(text)])))
-    expect(screen.getByText('About “Old heading”')).toBeInTheDocument()
+    expect(screen.getByText('“Old heading”')).toBeInTheDocument()
   })
 
   it('is not said of a post with no place line, and a place with no words says only the place', () => {
     const view = render(shown(itemOf([post('Plain words.')])))
-    expect(screen.queryByText(/^About/)).toBeNull()
+    expect(list().querySelector('.inbox-post-place')).toBeNull()
     expect(screen.getByText('Plain words.')).toBeInTheDocument()
     view.rerender(shown(itemOf([post('[place #p-1: Old heading]\n')])))
-    expect(screen.getByText('About “Old heading”')).toBeInTheDocument()
+    expect(screen.getByText('“Old heading”')).toBeInTheDocument()
     expect(list().querySelector('.inbox-post-text')).toBeNull()
   })
 })
@@ -140,6 +140,42 @@ describe('the posts of a request', () => {
     render(shown(itemOf(undefined)))
     expect(postTexts()).toEqual([])
     expect(screen.queryByRole('button')).toBeNull()
+  })
+})
+
+describe('the posts about a place of the page', () => {
+  const placed = (index: number, number: number) => ({ key: `k-${index}`, index, number, place: { id: 'p-1', heading: 'Cost' }, isMine: false })
+  const about = (text: string, at: string) => post(`[place #p-1: Cost]\n${text}`, { at })
+
+  it('lead to the place by their quoted words, where the page can be asked to show it, and only while it has the place', async () => {
+    const user = userEvent.setup()
+    const onShow = vi.fn()
+    const item = itemOf([about('too high', '2026-11-24T10:00:00Z')])
+    const view = render(shown(item, { places: [{ id: 'p-1', heading: 'Cost' }], onShow }))
+    await user.click(screen.getByRole('button', { name: '“Cost”' }))
+    expect(onShow).toHaveBeenCalledWith('p-1')
+    view.rerender(shown(item, { places: [], onShow }))
+    expect(screen.queryByRole('button', { name: '“Cost”' })).toBeNull()
+    expect(screen.getByText('Not a place of the page as it is now')).toBeInTheDocument()
+  })
+
+  it('have the id of their pin, are marked with it, and unfold the older ones when theirs is among them', () => {
+    const thread = [about('the oldest', '2026-11-24T09:00:00Z'), ...posts(7)]
+    const view = render(shown(itemOf(thread), { hasFirst: false, placed: [placed(0, 1)] }))
+    expect(screen.queryByText('the oldest')).toBeNull()
+    view.rerender(shown(itemOf(thread), { hasFirst: false, placed: [placed(0, 1)], marked: 'k-0' }))
+    const row = screen.getByText('the oldest').closest('li') as HTMLElement
+    expect(row.id).toBe('page-comment-1')
+    expect(row).toHaveClass('is-marked')
+    expect(document.querySelectorAll('.is-marked')).toHaveLength(1)
+  })
+
+  it('stand without the explanation where it is read beside them, with no way down to it', () => {
+    render(shown(itemOf(posts(8)), { hasFirst: false }))
+    const comments = screen.getByRole('list', { name: 'Comments, newest first' })
+    expect(comments.querySelector('.is-first')).toBeNull()
+    expect(screen.queryByTestId('first-body')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'To the first explanation ↓' })).toBeNull()
   })
 })
 

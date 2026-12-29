@@ -4,6 +4,7 @@ import ticketsSample from '../../../../../../testdata/client/tickets.json' with 
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
+import { openComments } from '@/test/inboxMenus'
 import { playPopovers } from '@/test/popovers'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
@@ -214,10 +215,10 @@ describe('the card in the inbox', () => {
 
   it('opens at a press on who raised the open request and on who wrote a post', async () => {
     show('/desk?item=acme:app:r-20261124-110000-a1b2')
-    const article = within(await screen.findByRole('article'))
-    const names = await article.findAllByRole('button', { name: 'Backend' })
-    // The head, the reply and the first post.
-    expect(names).toHaveLength(3)
+    await openComments()
+    const names = await within(screen.getByRole('article')).findAllByRole('button', { name: 'Backend' })
+    // The head and the reply.
+    expect(names).toHaveLength(2)
     await userEvent.click(names[1] as HTMLElement)
     const card = await cardOf('Backend')
     expect(await card.findByText(TITLE)).toBeInTheDocument()

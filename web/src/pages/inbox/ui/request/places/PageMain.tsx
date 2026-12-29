@@ -1,8 +1,8 @@
 import type { TeamRequest } from '@/api/teamview'
 import { modelOf, PageFrame, type PlaceBox, type PageBinding } from '@/entities/explanation'
 import { PagePins } from './PagePins'
-import type { PlacedPost } from './PlacesComments'
 import './page.css'
+import type { PlacedPost } from './posts'
 
 interface PageMainProps {
   request: TeamRequest
