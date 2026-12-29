@@ -6,7 +6,8 @@ use super::{genesis, successor};
 use agency_proto::canonical::canonical_of;
 use agency_proto::org::SignedOrg;
 use agency_proto::root_approval::{
-    approval_signing_text, check_root_approval, draft_digest, words_digest, HeldDraft, RootApproval,
+    approval_signing_text, check_root_approval, draft_code, draft_digest, words_digest, HeldDraft,
+    RootApproval,
 };
 use agency_proto::{AccountKey, Custody, Device, Kind, OrgDefinition, Signed, Timestamp};
 use base64::Engine;
@@ -121,4 +122,13 @@ pub fn root_approval_vectors(root: &AccountKey) -> serde_json::Value {
         "browser": entry(&newest, held, &by_browser, &browser.public_key),
         "phone": entry(&newest, held, &by_phone, &phone.public_key),
     })
+}
+
+/// The code of the draft of `rootApproval`, which the root key's prompt says and the app shows.
+pub fn draft_code_vector(root: &AccountKey) -> serde_json::Value {
+    let (newest, _, _) = newest(root);
+    let mut draft = OrgDefinition::successor_of(&newest, MADE.into());
+    draft.label = "Acme Inc.".into();
+    let digest = draft_digest(&draft).unwrap();
+    serde_json::json!({ "draft": digest, "code": draft_code(&digest) })
 }

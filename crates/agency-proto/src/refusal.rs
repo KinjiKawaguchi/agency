@@ -89,6 +89,12 @@ pub enum RefusalCode {
     ClaimEmailIsOwner,
     /// A claim link was asked for an address that is a guest already.
     ClaimEmailIsGuest,
+    /// The org's root key is asked for at a terminal only (a passphrase), so the change is made there.
+    RootKeyAtTerminal,
+    /// The machine that holds the root key shows a prompt already, of this or another change.
+    PromptUp,
+    /// The machine that holds the root key puts up no prompt for a while: one was refused, or many went up.
+    PromptPaused,
 }
 
 impl RefusalCode {
@@ -127,6 +133,9 @@ impl RefusalCode {
         Self::TeamMovedAway,
         Self::ClaimEmailIsOwner,
         Self::ClaimEmailIsGuest,
+        Self::RootKeyAtTerminal,
+        Self::PromptUp,
+        Self::PromptPaused,
     ];
 
     /// The HTTP status this code goes with: 400 for the codes of an input the node cannot take, 401 for those of a
@@ -163,7 +172,10 @@ impl RefusalCode {
             | Self::DeviceKeyRevoked
             | Self::TeamMovedAway
             | Self::ClaimEmailIsOwner
-            | Self::ClaimEmailIsGuest => 409,
+            | Self::ClaimEmailIsGuest
+            | Self::RootKeyAtTerminal
+            | Self::PromptUp
+            | Self::PromptPaused => 409,
         }
     }
 
@@ -213,6 +225,9 @@ impl RefusalCode {
             Self::TeamMovedAway => "teamMovedAway",
             Self::ClaimEmailIsOwner => "claimEmailIsOwner",
             Self::ClaimEmailIsGuest => "claimEmailIsGuest",
+            Self::RootKeyAtTerminal => "rootKeyAtTerminal",
+            Self::PromptUp => "promptUp",
+            Self::PromptPaused => "promptPaused",
         }
     }
 

@@ -119,7 +119,8 @@ ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'talkNative', 
 # does not select `proofs`.
 ANDROID_APP = 'android/app/src/main/kotlin/agency/android/app/'
 MODEL_CODE: dict[str, tuple[str, ...]] = {
-    'owner-changes': ('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs'),
+    'owner-changes': ('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs',
+                      'crates/agency-core/src/draft_approvals.rs', 'crates/agency-core/src/draft_presence.rs'),
     'claims': ('crates/agency-core/src/claims.rs', 'crates/agency-core/src/pending_root.rs'),
     'plugin-slots': ('crates/agency-adapters/src/plugin_runner/slots.rs', 'crates/agency-adapters/src/plugin_runner/process.rs',
                      'crates/agency-adapters/src/plugin_runner/reaper.rs'),

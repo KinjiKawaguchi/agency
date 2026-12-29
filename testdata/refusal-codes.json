@@ -131,6 +131,18 @@
     {
       "code": "claimEmailIsGuest",
       "status": 409
+    },
+    {
+      "code": "rootKeyAtTerminal",
+      "status": 409
+    },
+    {
+      "code": "promptUp",
+      "status": 409
+    },
+    {
+      "code": "promptPaused",
+      "status": 409
     }
   ]
 }
