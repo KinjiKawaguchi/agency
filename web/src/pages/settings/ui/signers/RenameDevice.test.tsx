@@ -275,7 +275,8 @@ describe('renaming one of the account’s devices', () => {
     await nameField(user, 'Work laptop', 'Kitchen tablet')
     await save(user)
     await waitFor(() => expect(screen.queryByLabelText('Name')).not.toBeInTheDocument())
-    expect(screen.getByText('Could not rename it in acme: The node could not answer just now. Try again in a moment.')).toBeInTheDocument()
+    // The row folds away first, and what it said is then said as a notice.
+    expect(await screen.findByText('Could not rename it in acme: The node could not answer just now. Try again in a moment.')).toBeInTheDocument()
   })
 
   it('has nothing to save while the name is the one every org gives already', async () => {

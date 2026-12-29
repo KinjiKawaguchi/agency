@@ -196,7 +196,7 @@ describe('the owner’s members, on a page of the organization', () => {
     renderApp({ path: '/org?page=members', node, client, enrolled: true })
     await screen.findByRole('alert')
     isDown = false
-    await user.click(screen.getByRole('button', { name: 'Read again' }))
+    await user.click(screen.getByRole('button', { name: 'Load again' }))
     expect(await screen.findByText('ALICE')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })

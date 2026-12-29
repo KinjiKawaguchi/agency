@@ -15,7 +15,6 @@ export function Goals({ goals }: { goals: readonly Objective[] }) {
   const text = t.latency
   const { ms } = useTimes()
   const id = useId()
-  if (goals.length === 0) return null
   return (
     <section className="latency-kind" aria-labelledby={id}>
       <header>

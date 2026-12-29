@@ -48,6 +48,8 @@ export const icons: Messages['icons'] = {
     leave: 'サインアウト',
     code: '開発者',
     latency: 'レイテンシ',
+    quota: '契約の枠',
+    browser: 'ブラウザ',
     'person-add': '招待',
     'person-check': '参加承認',
     joined: '参加済み',
