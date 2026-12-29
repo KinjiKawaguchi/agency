@@ -37,15 +37,16 @@ function HitLine({ hit, query }: { hit: Hit; query: string }) {
   )
 }
 
-/** What stops, for the viewer's own request: how many participants wait. For another member's, whose reply it waits for. */
+/** What stops, for the viewer's own request: how many wait, and under the pointer that their work stands until it is decided. For another member's, whose reply it waits for. */
 function Waits({ entry }: { entry: RequestEntry }) {
-  const text = useI18n().t.desk.inbox.card
+  const { inbox } = useI18n().t.desk
+  const text = inbox.card
   const decider = deciderOf(entry.item)
   if (entry.isMine && entry.waiting === 0) return null
   return (
-    <span className={entry.isMine ? 'inbox-waiting is-mine' : 'inbox-waiting'}>
+    <span className={entry.isMine ? 'inbox-waiting is-mine' : 'inbox-waiting'} title={entry.isMine ? text.waitsStop(entry.waiting) : undefined}>
       <Icon name="clock" />
-      <span>{entry.isMine ? text.waiting(entry.waiting) : decider === undefined ? text.othersLineUnnamed : text.othersLine(decider)}</span>
+      <span>{entry.isMine ? text.waits(entry.waiting) : decider === undefined ? inbox.others : text.waitsFor(decider)}</span>
     </span>
   )
 }
@@ -57,7 +58,7 @@ export function RequestCard({ entry, isSelected, isManyOrgs, query, unread, onSe
   const { request, relayedFor, drafter } = entry.item
   const hit = hitOf(entry, query, (name) => personOf(entry.item.view, name)?.label ?? printable(name))
   return (
-    <PlainButton look="bare" className={`inbox-card${isSelected ? ' is-selected' : ''}`} role="option" aria-selected={isSelected} onClick={onSelect}>
+    <PlainButton look="bare" className={`inbox-card${isSelected ? ' is-selected' : ''}${entry.isMine ? '' : ' is-quiet'}`} role="option" aria-selected={isSelected} onClick={onSelect}>
       <WhoFace who={{ name: entry.raisedBy, kind: drafter?.kind }} size="md" />
       <span className="inbox-card-words">
         <span className="inbox-title">
@@ -70,7 +71,7 @@ export function RequestCard({ entry, isSelected, isManyOrgs, query, unread, onSe
           {relayedFor === undefined ? null : (
             <span className="inbox-stand-in">
               <Icon name="stand-in" />
-              <span>{t.desk.pile.answerFor(relayedFor)}</span>
+              <span>{text.standIn(relayedFor)}</span>
             </span>
           )}
           <Waits entry={entry} />

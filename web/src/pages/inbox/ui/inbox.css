@@ -64,15 +64,14 @@
 }
 
 .inbox-rows {
-  container: inbox-rows / inline-size;
   animation: inbox-come var(--time-change) var(--ease-move);
 }
 
-/* A row: the face, the words, and the time at the end. The open one has a light fill. */
+/* A row: the face, the words, and the time at the end of the title's line, at every width of the list. The open one has a light fill. */
 .inbox-card {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-12);
+  gap: 14px;
   width: 100%;
   padding: var(--space-12);
   border: none;
@@ -95,22 +94,6 @@ button.inbox-card.is-selected {
 .inbox-card-words {
   flex: 1;
   min-width: 0;
-}
-
-/* In a narrow list the time would take the words' room: it stands under them, in line with them past the face (36px) and its gap. */
-@container inbox-rows (max-width: 319px) {
-  .inbox-card {
-    flex-wrap: wrap;
-    row-gap: var(--space-2);
-  }
-
-  .inbox-card-words {
-    flex-basis: calc(100% - 36px - var(--space-12));
-  }
-
-  .inbox-card > .inbox-when {
-    margin-left: calc(36px + var(--space-12));
-  }
 }
 
 /* A change to sign is no one's request: the mark of a signature stands where a face would. */
@@ -137,6 +120,11 @@ button.inbox-card.is-selected {
   overflow-wrap: anywhere;
 }
 
+/* A request that does not wait for the viewer is told more quietly. */
+.inbox-card.is-quiet .inbox-title {
+  font-weight: var(--weight-strong);
+}
+
 .inbox-new-dot {
   display: inline-block;
   width: 8px;
@@ -149,6 +137,7 @@ button.inbox-card.is-selected {
 
 .inbox-when {
   flex: none;
+  padding-top: var(--space-2);
   color: var(--ink-3);
   font-size: var(--text-note);
   line-height: var(--leading-body);
@@ -158,17 +147,33 @@ button.inbox-card.is-selected {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-8);
+  gap: 0 var(--space-12);
   color: var(--ink-2);
   font-size: var(--text-note);
-  line-height: var(--leading-body);
+  line-height: 20px;
 }
 
 .inbox-sub > * {
   min-width: 0;
 }
 
-.inbox-sub .icon,
+/* The name and the team stay on one line, cut at the end. */
+.inbox-sub > .participant-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inbox-sub > .participant-name small {
+  margin-left: var(--space-2);
+  font-size: 11px;
+}
+
+.inbox-sub .icon {
+  width: 14px;
+  height: 14px;
+}
+
 .inbox-via .icon {
   width: 12px;
   height: 12px;
@@ -285,8 +290,17 @@ button.inbox-card.is-selected {
 }
 
 @media (max-width: 719px) {
+  /* A screen of its own has the page's room at its sides: the rows reach into it, so that a face stands near the edge. */
+  .inbox > section {
+    margin-inline: calc(-1 * var(--space-12));
+  }
+
+  .inbox-card {
+    padding-inline: var(--space-8);
+  }
+
   .inbox-group-head {
-    margin-inline: 0;
+    margin-inline: var(--space-8);
   }
 
   .inbox-group-head button {
@@ -295,6 +309,7 @@ button.inbox-card.is-selected {
 
   .inbox-group-shape {
     height: var(--height-large);
+    margin-inline: var(--space-16);
   }
 }
 

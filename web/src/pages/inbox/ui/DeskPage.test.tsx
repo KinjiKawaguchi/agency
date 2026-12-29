@@ -320,7 +320,8 @@ describe('decision desk', () => {
     const { node } = renderApp({ view: withRequestFor('frontend') })
     await showOthers()
     await user.click(await screen.findByRole('option', { name: /nightly export include archived projects/ }))
-    expect(screen.getAllByText(/Waiting for Frontend’s reply/)).toHaveLength(2)
+    // Once short on its row of the list, and once in full on the open request.
+    expect(screen.getAllByText(/^Waiting for Frontend/)).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Reply' })).not.toBeInTheDocument()
     await user.keyboard('1')
     await user.keyboard('{Meta>}{Enter}{/Meta}')
