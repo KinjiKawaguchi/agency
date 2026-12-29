@@ -26,7 +26,7 @@ use crate::held_approvals::{check_rank, MOST_APPROVALS_PER_MINUTE};
 use crate::node::Node;
 use crate::orgs::VersionsHeld;
 use crate::ports::AllowedSigner;
-use agency_proto::clock;
+use agency_proto::clock::{self, OffsetDateTime};
 use agency_proto::org::{Custody, SignedOrg};
 use agency_proto::org_units::check_shape_change;
 use agency_proto::root_approval::{
@@ -341,7 +341,7 @@ fn check_draft_time(node: &Node, current: &SignedOrg, draft: &OrgDefinition) -> 
     let Some(at) = clock::parse(&draft.at) else {
         return Err(Error::bad_request("the draft's time does not read"));
     };
-    if (at - node.now()).whole_seconds() > APPROVAL_SKEW_SECONDS {
+    if is_too_far_ahead(at, node.now()) {
         return Err(Error::bad_request(
             "the draft is made ahead of the node's clock",
         ));
@@ -352,6 +352,11 @@ fn check_draft_time(node: &Node, current: &SignedOrg, draft: &OrgDefinition) -> 
         ));
     }
     Ok(())
+}
+
+/// Whether a time is further ahead of this node's clock than an approval may be. Exactly the skew ahead is not.
+fn is_too_far_ahead(at: OffsetDateTime, now: OffsetDateTime) -> bool {
+    (at - now).whole_seconds() > APPROVAL_SKEW_SECONDS
 }
 
 fn another_version() -> Error {
@@ -404,4 +409,18 @@ pub(crate) fn note_not_allowed(node: &Node, input: &DraftApproval, why: &str) {
             input.draft.org, input.approval.signer
         ),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agency_proto::clock::Duration;
+
+    #[test]
+    fn a_draft_exactly_the_skew_ahead_of_the_clock_is_taken_and_one_a_second_further_is_not() {
+        let now = clock::parse("2026-12-22T12:00:00Z").unwrap();
+        let ahead = |seconds: i64| is_too_far_ahead(now + Duration::seconds(seconds), now);
+        assert!(!ahead(APPROVAL_SKEW_SECONDS));
+        assert!(ahead(APPROVAL_SKEW_SECONDS + 1));
+    }
 }
