@@ -73,6 +73,42 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
+// The tree of a filter is one part that the chat and the inbox share: its search is worked by keyboard in both.
+const TREES = [
+  { name: 'chat', path: '/talk', field: 'Names and teams' },
+  { name: 'inbox', path: '/desk', field: 'Search by name or team' },
+] as const
+
+for (const { name, path, field } of TREES) {
+  test(`searches the tree of the ${name} filter by keyboard and closes it back to its button`, async ({ page, request }) => {
+    await resetNode(request, { chart: 'sample', conversations: true })
+    await withAgents(page)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(path)
+    const button = page.getByRole('button', { name: 'Filter', exact: true })
+    await button.click()
+    const menu = page.locator('.narrow-menu:popover-open')
+    const search = menu.getByRole('searchbox', { name: field })
+    const boxes = menu.getByRole('checkbox')
+    await expect(search).toBeVisible()
+    // The inbox has one choice of its own over its search, the chat none: Tab is pressed until the search has the focus.
+    for (let presses = 0; presses < 3 && !(await search.evaluate((element) => element === document.activeElement)); presses += 1) await page.keyboard.press('Tab')
+    await expect(search).toBeFocused()
+    await expect(search).not.toHaveCSS('outline-style', 'none')
+    const all = await boxes.count()
+    const lines = menu.locator('.pick .pick-row')
+    await search.fill('no such name')
+    await expect(lines).toHaveCount(0)
+    await expect(menu.locator('.pick-none')).toBeVisible()
+    await screenshot(page, { path: `${DIRECTORY}/filter-search-${name}.png`, animations: 'disabled' })
+    await search.fill('')
+    await expect(boxes).toHaveCount(all)
+    await page.keyboard.press('Escape')
+    await expect(search).toBeHidden()
+    await expect(button).toBeFocused()
+  })
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test(`draws the notice of teams that could not be read as a thin rule at the left, not a box, in ${theme}`, async ({ page, request }) => {
     await resetNode(request, { chart: 'sample', conversations: true })
