@@ -1,8 +1,9 @@
 import Foundation
 import Observation
 
-/// Speaking a message into the composer. A press listens, and writes what it hears into the draft: when voice is off, or the language is recognized by the platform
-/// maker's servers and the owner has not agreed to that, it opens the voice row of the settings instead, where both are chosen (`VoiceSettingsStore`), and asks for nothing.
+/// Speaking a message into the composer. A press listens, and writes what it hears into the draft. When voice is switched off it opens the voice row of the
+/// settings instead (`VoiceSettingsStore`). When the language is recognized by the platform maker's servers and the owner has not agreed to that, it asks where it
+/// is (`isAsking`), and listens only after the agreement.
 /// Otherwise it asks for the permission (the first time), listens where the platform recognizes the language, and writes what it hears. **It only writes the draft:**
 /// it holds no way to sign, keep or send, so what is sent is what the owner reads in the composer and sends with the same press, and the same signature, as
 /// typed words. The words it writes are checked as typed ones are, because they are the draft.
@@ -28,6 +29,8 @@ public final class VoiceInputStore {
     /// The words heard of the phrase being spoken, shown apart from the draft until the phrase is finished. Never part of the draft, never signed: a phrase that does not
     /// finish (the run ends, fails, is left or is sent) is let go, and the draft holds only what the recognizer said was final.
     public private(set) var interim = ""
+    /// A press found a language that goes to the servers with nothing agreed: the question stands over this screen until it is answered.
+    public private(set) var isAsking = false
     /// What the voice row of the settings holds: whether voice is on, the language, and the agreement to the servers. The same object as the row's, so a change made there is the
     /// next press's, in a conversation that is already open.
     public let settings: VoiceSettingsStore
@@ -47,7 +50,7 @@ public final class VoiceInputStore {
     /// - Parameters:
     ///   - canListen: whether listening may start now (not while a message is being signed).
     ///   - write: puts finished words at the end of the draft, after `separator` when the draft does not end in a space.
-    ///   - openSettings: shows the voice row of the settings, for a press that voice cannot answer until the owner has chosen there.
+    ///   - openSettings: shows the voice row of the settings, for a press while voice is switched off.
     public init(
         input: any SpeechInput, settings: VoiceSettingsStore, canListen: @escaping @MainActor () -> Bool,
         write: @escaping @MainActor (_ words: String, _ separator: String) -> Void, openSettings: @escaping @MainActor () -> Void = {}
@@ -61,15 +64,15 @@ public final class VoiceInputStore {
 
     public var isListening: Bool { state == .listening }
 
-    /// The microphone's name: what a press does now. Only voice being off changes it from "start" (the press shows the settings where voice is switched on, as on the web);
-    /// a language that still waits for the agreement keeps it, and the press shows the same row.
+    /// The microphone's name: what a press does now. Only voice being switched off changes it from "start" (the press shows the settings where voice is switched on, as
+    /// on the web); a language that still waits for the agreement keeps it, since the press asks and then listens.
     public var micWord: String {
         if isListening { return Ja.Talk.Voice.stop }
-        return settings.isOn ? Ja.Talk.Voice.start : Ja.Talk.Voice.off
+        return settings.isSwitchedOff ? Ja.Talk.Voice.off : Ja.Talk.Voice.start
     }
 
-    /// The button: starts listening, or stops it when it is on. When voice is off, or the language goes by the platform maker's servers and the owner has not agreed to that,
-    /// it opens the voice row of the settings and asks for nothing: nothing about voice is chosen under the field.
+    /// The button: starts listening, or stops it when it is on. When voice is switched off it opens the voice row of the settings; when the language goes by the platform
+    /// maker's servers and the owner has not agreed to that, it asks for the agreement and for nothing else yet.
     public func press() async {
         switch state {
         case .listening:
@@ -80,7 +83,7 @@ public final class VoiceInputStore {
         case .idle, .denied, .unavailable, .failed:
             break
         }
-        guard settings.isOn else {
+        guard !settings.isSwitchedOff else {
             openSettings()
             return
         }
@@ -92,7 +95,7 @@ public final class VoiceInputStore {
             state = .unavailable(why == .languageNotSupported ? Ja.Talk.Voice.languageNotSupported : Ja.Talk.Voice.notAvailableNow)
             return
         case .viaServers(isAgreed: false):
-            openSettings()
+            isAsking = true
             return
         case .viaServers(isAgreed: true), .onDevice:
             break
@@ -103,7 +106,7 @@ public final class VoiceInputStore {
         let permission = await input.permission()
         // The page was left (or another press began) while the owner was being asked, or a message began to be signed: nothing starts afterwards.
         guard mine == epoch, state == .asking else { return }
-        // What the owner chose while the question was open is read again: voice off, or the agreement for the language taken back, starts nothing.
+        // What the owner chose while the question was open is read again: voice off, or the agreement taken back, starts nothing.
         guard canListen(), settings.isOn, settings.place == place else {
             state = .idle
             return
@@ -115,6 +118,19 @@ public final class VoiceInputStore {
         listen(in: spoken, mayUseServers: place != .onDevice)
     }
 
+    /// The owner agrees at this microphone, and it goes on as a press: whether it may listen, the place and the permission are all read now, after the answer. Nothing
+    /// is agreed where nothing is asked, or when voice was switched off while the question stood.
+    public func agree() async {
+        guard isAsking else { return }
+        isAsking = false
+        guard !settings.isSwitchedOff else { return }
+        settings.recordAgreement()
+        await press()
+    }
+
+    /// The owner does not agree: nothing is kept and nothing listens.
+    public func cancel() { isAsking = false }
+
     /// Stops listening: what was heard is finished and written, then the state goes back to idle.
     public func stop() {
         guard state == .listening else { return }
@@ -123,9 +139,11 @@ public final class VoiceInputStore {
     }
 
     /// The screen is going away (another app, the background, the window closing, the screen locked): whatever is on stops at once and lets the audio go, a press that
-    /// is still asking starts nothing afterwards, and the words that are not finished are let go: only a finished phrase is ever written into the draft.
+    /// is still asking starts nothing afterwards, a question that stands is closed, and the words that are not finished are let go: only a finished phrase is ever
+    /// written into the draft.
     public func leave() {
         epoch += 1
+        isAsking = false
         switch state {
         case .asking:
             state = .idle

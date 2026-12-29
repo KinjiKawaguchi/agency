@@ -26,6 +26,7 @@ private final class FakeSpeech: SpeechInput, @unchecked Sendable {
     var listens: [(language: SpeechLanguage, mayUseServers: Bool)] { lock.withLock { _listens } }
     var stops: Int { lock.withLock { _stops } }
     func set(permission: SpeechPermission) { lock.withLock { answer = permission } }
+    func set(places next: [SpeechLanguage: SpeechAvailability]) { lock.withLock { places = next } }
 
     /// The next `count` permission questions wait for the owner, each until `answerPermission()` (the oldest first).
     func holdPermission(_ count: Int = 1) { lock.withLock { heldQuestions = count } }
@@ -163,94 +164,133 @@ struct VoiceInputStoreTests {
         #expect(page.written.last?.separator == " ")
     }
 
-    @Test("a language recognized by the maker's servers is not heard before the owner agrees in the settings: the press opens the settings and asks for nothing")
+    private static let away: [SpeechLanguage: SpeechAvailability] = [.japanese: .viaServers, .english: .viaServers]
+
+    @Test("a language recognized by the maker's servers is not heard before the owner agrees: the press asks where it is, and agreeing listens")
     func servers() async {
-        let speech = FakeSpeech(places: [.japanese: .viaServers, .english: .viaServers])
+        let speech = FakeSpeech(places: Self.away)
         let preferences = MemorySpeechPreferences()
         let (voice, page) = make(speech, preferences: preferences)
         await voice.press()
-        #expect(voice.state == .idle && speech.listens.isEmpty && speech.asked == 0 && page.opened == 1, "the audio is not heard, and the microphone is not asked for, before the owner says yes")
-        voice.settings.agree()
-        #expect(preferences.acceptsServers(for: .japanese))
-        await voice.press()
-        #expect(voice.state == .listening && speech.listens.map(\.mayUseServers) == [true] && page.opened == 1)
-        speech.finish()
-        await settle()
-        await voice.press()
-        #expect(voice.state == .listening && speech.listens.count == 2 && page.opened == 1, "it is not asked again for the language it was agreed for")
+        #expect(voice.isAsking && voice.state == .idle && speech.listens.isEmpty && speech.asked == 0 && page.opened == 0, "the audio is not heard, and the microphone is not asked for, before the owner says yes")
+        await voice.agree()
+        #expect(!voice.isAsking && preferences.acceptsServers() && voice.state == .listening && speech.listens.map(\.mayUseServers) == [true])
         speech.finish()
         await settle()
         voice.settings.choose(.english)
         await voice.press()
-        #expect(voice.state == .idle && speech.listens.count == 2 && page.opened == 2, "another language is agreed to by itself")
+        #expect(!voice.isAsking && voice.state == .listening && speech.listens.count == 2 && page.opened == 0, "one agreement is for every language")
     }
 
-    @Test("after the owner takes the agreement back, the microphone does not listen for the language until it is agreed again")
-    func withdrawnAgreement() async {
-        let speech = FakeSpeech(places: [.japanese: .viaServers, .english: .viaServers])
-        let (voice, page) = make(speech, preferences: MemorySpeechPreferences(isOn: true, language: .japanese, accepted: [.japanese]))
+    @Test("cancelling the microphone's question keeps nothing and listens to nothing, and the next press asks again")
+    func cancelled() async {
+        let speech = FakeSpeech(places: Self.away)
+        let preferences = MemorySpeechPreferences()
+        let (voice, _) = make(speech, preferences: preferences)
         await voice.press()
-        #expect(voice.state == .listening && speech.listens.count == 1)
-        speech.finish()
-        await settle()
-        voice.settings.withdraw()
+        voice.cancel()
+        await voice.agree()
+        #expect(!voice.isAsking && !preferences.acceptsServers() && speech.listens.isEmpty && speech.asked == 0)
         await voice.press()
-        #expect(voice.state == .idle && speech.listens.count == 1 && page.opened == 1, "the audio is not heard again: the press opens the settings")
-        voice.settings.agree()
-        await voice.press()
-        #expect(voice.state == .listening && speech.listens.count == 2)
+        #expect(voice.isAsking)
     }
 
-    @Test("taking the agreement back while the microphone listens ends the run at once, and does not leave it to the next press")
-    func withdrawEndsTheRun() async {
-        let speech = FakeSpeech(places: [.japanese: .viaServers, .english: .viaServers])
-        let (voice, _) = make(speech, preferences: MemorySpeechPreferences(isOn: true, language: .japanese, accepted: [.japanese]))
+    @Test("switched off while the microphone's question stands, agreeing keeps no agreement")
+    func offWhileTheQuestionStands() async {
+        let speech = FakeSpeech(places: Self.away)
+        let preferences = MemorySpeechPreferences()
+        let (voice, page) = make(speech, preferences: preferences)
+        await voice.press()
+        voice.settings.turn(false)
+        await voice.agree()
+        #expect(!voice.isAsking && !preferences.acceptsServers() && speech.listens.isEmpty && speech.asked == 0 && page.opened == 0)
+    }
+
+    @Test("a message that began to be signed while the question stood starts nothing after the agreement")
+    func busyAfterTheQuestion() async {
+        let speech = FakeSpeech(places: Self.away)
+        let (voice, page) = make(speech)
+        await voice.press()
+        page.isBusy = true
+        await voice.agree()
+        #expect(voice.state == .idle && speech.listens.isEmpty && speech.asked == 0)
+    }
+
+    @Test("a screen that was left closes its question: agreeing afterwards keeps nothing and starts nothing")
+    func leftWithTheQuestion() async {
+        let speech = FakeSpeech(places: Self.away)
+        let preferences = MemorySpeechPreferences()
+        let (voice, _) = make(speech, preferences: preferences)
+        await voice.press()
+        voice.leave()
+        #expect(!voice.isAsking)
+        await voice.agree()
+        #expect(!preferences.acceptsServers() && speech.listens.isEmpty && speech.asked == 0)
+    }
+
+    @Test("a language that cannot be recognized by the time of the agreement is said, and nothing listens")
+    func goneAfterTheQuestion() async {
+        let speech = FakeSpeech(places: Self.away)
+        let (voice, _) = make(speech)
+        await voice.press()
+        speech.set(places: [.japanese: .unavailable(.notAvailableNow)])
+        await voice.agree()
+        #expect(voice.state == .unavailable(Ja.Talk.Voice.notAvailableNow) && speech.listens.isEmpty && speech.asked == 0)
+    }
+
+    @Test("switching voice off while the microphone listens ends the run at once, and takes the agreement back")
+    func offEndsTheRun() async {
+        let speech = FakeSpeech(places: Self.away)
+        let preferences = MemorySpeechPreferences(acceptsServers: true)
+        let (voice, _) = make(speech, preferences: preferences)
         await voice.press()
         #expect(voice.state == .listening)
-        voice.settings.withdraw()
+        voice.settings.turn(false)
         await settle()
-        #expect(speech.leaves == 1 && voice.state == .idle, "the audio does not go on to the servers after the owner said no")
-        voice.settings.withdraw()
-        #expect(speech.leaves == 1, "nothing to take back ends nothing")
+        #expect(speech.leaves == 1 && voice.state == .idle && !preferences.acceptsServers(), "the audio does not go on to the servers after the owner said no")
     }
 
-    @Test("an agreement taken back while the owner is asked for the microphone is read again after the answer: nothing listens")
-    func withdrawDuringTheQuestion() async {
-        let speech = FakeSpeech(places: [.japanese: .viaServers, .english: .viaServers])
+    @Test("switched off while the owner is asked for the microphone, nothing listens when the answer comes, though voice was turned on again")
+    func offAndOnDuringThePermission() async {
+        let speech = FakeSpeech(places: Self.away)
         speech.holdPermission()
-        let (voice, page) = make(speech, preferences: MemorySpeechPreferences(isOn: true, language: .japanese, accepted: [.japanese]))
+        let preferences = MemorySpeechPreferences(acceptsServers: true)
+        let (voice, page) = make(speech, preferences: preferences)
         let press = Task { await voice.press() }
-        while !speech.isAsking { await Task.yield() }
-        voice.settings.withdraw()
+        await waitUntil { speech.isAsking }
+        voice.settings.turn(false)
+        voice.settings.turn(true)
         speech.answerPermission()
         await press.value
-        #expect(voice.state == .idle && speech.listens.isEmpty && page.opened == 0, "the press that was in the question starts nothing")
+        #expect(voice.state == .idle && speech.listens.isEmpty && page.opened == 0 && !preferences.acceptsServers(), "the agreement was taken back: it is not the one the press read")
     }
 
-    @Test("with voice off a press opens the settings and asks for nothing, and switching it on again listens")
+    @Test("with voice switched off a press opens the settings and asks for nothing, and switching it on again listens")
     func off() async {
         let speech = FakeSpeech()
         let (voice, page) = make(speech)
-        voice.settings.setOn(false)
+        voice.settings.turn(false)
         await voice.press()
-        #expect(voice.state == .idle && speech.listens.isEmpty && speech.asked == 0 && page.opened == 1)
-        voice.settings.setOn(true)
+        #expect(voice.state == .idle && !voice.isAsking && speech.listens.isEmpty && speech.asked == 0 && page.opened == 1)
+        voice.settings.turn(true)
         await voice.press()
         #expect(voice.state == .listening && page.opened == 1)
     }
 
-    @Test("the microphone is named by what a press does: start, stop, or (only with voice off) the settings; a language waiting for the agreement keeps the start name")
+    @Test("the microphone is named by what a press does: start, stop, or (only with voice switched off) the settings; a language waiting for the agreement keeps the start name")
     func micWord() async {
         let speech = FakeSpeech(places: [.japanese: .viaServers, .english: .onDevice])
-        let (voice, _) = make(speech)
-        #expect(voice.micWord == Ja.Talk.Voice.start && voice.settings.place == .viaServers(isAgreed: false), "waiting for the agreement is not named")
-        voice.settings.setOn(false)
+        let (voice, _) = make(speech, preferences: MemorySpeechPreferences(language: .english))
+        voice.settings.choose(.japanese)
+        voice.settings.cancel()
+        let waiting = make(speech).0
+        #expect(waiting.micWord == Ja.Talk.Voice.start && waiting.settings.place == .viaServers(isAgreed: false), "waiting for the agreement is not named")
+        voice.settings.turn(false)
         #expect(voice.micWord == Ja.Talk.Voice.off)
-        voice.settings.setOn(true)
-        voice.settings.choose(.english)
+        voice.settings.turn(true)
         await voice.press()
         #expect(voice.isListening && voice.micWord == Ja.Talk.Voice.stop)
-        voice.settings.setOn(false)
+        voice.settings.turn(false)
         #expect(voice.micWord == Ja.Talk.Voice.stop, "it is still stopped by the press while it listens")
     }
 
@@ -261,7 +301,7 @@ struct VoiceInputStoreTests {
         let (voice, _) = make(speech)
         let pressing = Task { await voice.press() }
         await waitUntil { speech.isAsking }
-        voice.settings.setOn(false)
+        voice.settings.turn(false)
         speech.answerPermission()
         await pressing.value
         #expect(voice.state == .idle && speech.listens.isEmpty)
@@ -402,7 +442,7 @@ struct VoiceInputStoreTests {
         let servers = FakeSpeech(places: [.japanese: .viaServers])
         let busyPage = Page()
         busyPage.isBusy = true
-        let (second, _) = make(servers, preferences: MemorySpeechPreferences(accepted: [.japanese]), page: busyPage)
+        let (second, _) = make(servers, preferences: MemorySpeechPreferences(acceptsServers: true), page: busyPage)
         await second.press()
         #expect(second.state == .idle && servers.listens.isEmpty && servers.asked == 0, "not while a message is being signed")
         busyPage.isBusy = false
