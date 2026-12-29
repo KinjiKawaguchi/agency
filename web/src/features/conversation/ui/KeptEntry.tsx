@@ -5,6 +5,8 @@ import type { Messages } from '@/i18n/en'
 import { MESSAGE_ANCHOR, type KeptMessage } from '@/outbox/entry'
 import { useOutbox } from '@/outbox/OutboxProvider'
 import { PlainButton } from '@/shared/ui/plain-button'
+import { SignIn } from './DockNotice'
+import '@/i18n/areas/chatState'
 import { NotGone, OwnText, Said } from './Said'
 import './thread.css'
 import '@/i18n/areas/talk'
@@ -27,6 +29,11 @@ export function KeptEntry({ entry, isAfterPause }: { entry: KeptMessage; isAfter
   const row = useRef<HTMLLIElement>(null)
   const words = t.talk.keptState
   const isStopped = entry.phase === 'failed'
+  const isTaken = outbox.takenMessages.some((one) => one.id === entry.id)
+  const isPaused = outbox.isPaused && !isStopped && !isTaken
+  const sending = entry.phase === 'sending'
+    ? { state: 'sending', what: words.sending, why: words.sendingWhy } as const
+    : { state: 'sending', what: t.chatState.notSent, why: t.chatState.reconnect } as const
   // A link to a message that did not go opens its conversation at it.
   useEffect(() => {
     if (window.location.hash === `#${MESSAGE_ANCHOR}${entry.id}`) row.current?.scrollIntoView?.({ block: 'nearest' })
@@ -34,7 +41,13 @@ export function KeptEntry({ entry, isAfterPause }: { entry: KeptMessage; isAfter
   return (
     <li ref={row} id={`${MESSAGE_ANCHOR}${entry.id}`} className={`talk-item is-mine is-kept is-${entry.phase}`}>
       <Said who={t.talk.youWrote} isMine at={entry.createdAt} isAfterPause={isAfterPause}>
-        <OwnText text={entry.signed.body.text} waiting={isStopped ? undefined : { state: 'sending', what: words.sending, why: `${words.sending} ${words.sendingWhy}` }} />
+        <OwnText text={entry.signed.body.text} isPaused={isPaused} waiting={isStopped || isPaused ? undefined : sending} />
+        {isPaused ? (
+          <div className="talk-refusal">
+            <NotGone state="failed" what={t.chatState.signedOut}>{t.chatState.resume}</NotGone>
+            <SignIn />
+          </div>
+        ) : null}
         {isStopped ? (
           <div className="talk-refusal">
             <NotGone state="failed" what={words.failed}>
@@ -42,7 +55,7 @@ export function KeptEntry({ entry, isAfterPause }: { entry: KeptMessage; isAfter
             </NotGone>
             <span className="talk-actions">
               <PlainButton look="outline" onClick={() => outbox.sendAgain(entry.id)}>
-                {t.desk.tray.sendAgain}
+                {t.chatState.sendAgain}
               </PlainButton>
               <PlainButton look="ghost" onClick={() => outbox.discard(entry.id)}>
                 {t.desk.tray.discard}

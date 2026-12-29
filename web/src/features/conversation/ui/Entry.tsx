@@ -1,3 +1,4 @@
+import '@/i18n/areas/chatState'
 import { lazy, Suspense } from 'react'
 import type { ConversationAnswer, ShownItem } from '@/api/conversationAnswers'
 import { useI18n } from '@/i18n'
@@ -7,7 +8,8 @@ import { askAgain } from '@/shared/lib/loading'
 import { refusalOf } from '../model/refusalOf'
 import { writeAgain } from '../model/writeAgain'
 import { RefusalLine } from './refusal/RefusalLine'
-import { OwnText, Said } from './Said'
+import { SendAgain } from './Sending'
+import { NotGone, OwnText, Said } from './Said'
 import { LaterState } from './states/LaterState'
 import './thread.css'
 import '@/i18n/areas/talk'
@@ -36,16 +38,22 @@ type OwnItem = Extract<ShownItem, { kind: 'message' }>
 
 function OwnEntry({ entry, conversation, isAfterPause }: EntryProps<OwnItem>) {
   const { t } = useI18n()
-  const line = lineOf(t, entry, conversation)
+  const showAgain = hasNoReply(entry, conversation)
   return (
     <li className="talk-item is-mine">
       <Said who={t.talk.youWrote} isMine at={entry.at} isAfterPause={isAfterPause}>
         <OwnText text={entry.text} waiting={waitingOf(t, entry, conversation)} />
-        {line === undefined ? null : <p className={`talk-status is-${entry.state}`}>{line}</p>}
+        {showAgain ? (
+          <div className="talk-refusal">
+            <NotGone state="waiting" what={t.talk.noReplyYet}>{t.chatState.noReplyWhy}</NotGone>
+            <SendAgain text={entry.text} />
+          </div>
+        ) : null}
         {entry.state === 'expired' || entry.state === 'refused' ? (
           // The line stays as the record of what happened; an expired message's words go back into the box as a new message.
           <RefusalLine
             state={entry.state}
+            text={entry.text}
             refusal={entry.state === 'expired' ? { kind: 'expired' } : refusalOf(entry.reason)}
             onWriteAgain={() => writeAgain({ org: conversation.org, team: conversation.team, talkWith: conversation.talkWith, text: entry.text })}
           />
@@ -84,22 +92,15 @@ function AgentEntry({ entry, conversation, isAfterPause, isComing }: EntryProps<
 }
 
 /** What a message that waits for its agent waits for, and what comes of it when the agent does not start. */
-function waitingOf(t: Messages, message: OwnItem, conversation: ConversationAnswer): { state: 'queued'; what: string; why: string } | undefined {
+function waitingOf(t: Messages, message: OwnItem, conversation: ConversationAnswer): { state: 'queued' | 'unknown'; what: string; why: string } | undefined {
+  if (message.state === 'unknown') return { state: 'unknown', what: t.chatState.checking, why: t.chatState.checkingWhy }
   if (message.state !== 'queued') return undefined
-  const words = t.talk.message
-  const what = words.queued(conversation.label)
-  return { state: 'queued', what, why: conversation.state === 'away' ? words.queuedAway(conversation.label) : what }
+  const what = t.chatState.queued(conversation.label)
+  return { state: 'queued', what, why: conversation.state === 'away' ? t.chatState.queuedAway : what }
 }
 
-/**
- * What the line under a message of the owner's says, in the glossary's words: nothing for a delivered one (it shows as written, as every message does at once), "no reply yet"
- * for a delivered one that has waited a day, and that it is not known where one of another state is. One that waits says so in its own mark, and one that did not arrive
- * has a line of its own (`RefusalLine`).
- */
-function lineOf(t: Messages, message: OwnItem, conversation: ConversationAnswer): string | undefined {
-  if (message.state === 'unknown') return t.talk.message.unknown
-  if (message.state !== 'delivered') return undefined
+function hasNoReply(message: OwnItem, conversation: ConversationAnswer): boolean {
+  if (message.state !== 'delivered') return false
   const isAnswered = conversation.entries.some((entry) => entry.kind !== 'message' && entry.inReplyTo.includes(message.id))
-  const hasWaitedADay = Date.now() - Date.parse(message.at) > NO_REPLY_AFTER_MS
-  return isAnswered || !hasWaitedADay ? undefined : t.talk.noReplyYet
+  return !isAnswered && Date.now() - Date.parse(message.at) >= NO_REPLY_AFTER_MS
 }

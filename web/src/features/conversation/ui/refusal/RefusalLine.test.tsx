@@ -1,5 +1,4 @@
 import { screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { createTestNode } from '@/test/testDevice'
 import { renderApp } from '@/test/render'
@@ -19,23 +18,23 @@ const NODE_WORDS = {
   node: "the team's node refused the message",
 }
 
-/** What each refusal says under the message, in each language, and the one next step it has. `next`: a word button, an icon link, or none. */
-const CASES: ReadonlyArray<{ said: string; en: string; ja: string; next: { word?: string; icon?: string } }> = [
-  { said: NODE_WORDS.custody, en: 'This browser’s key is not kept where this team takes it.', ja: 'このブラウザの鍵は、このチームが受け付ける場所にありません。', next: { word: 'How to fix' } },
+/** What each refusal says under the message, in each language, and the one next step it has. `next`: a word button, a settings link, or none. */
+const CASES: ReadonlyArray<{ said: string; en: string; ja: string; next: { word?: string; link?: string } }> = [
+  { said: NODE_WORDS.custody, en: 'This team takes messages only from an iPhone or Mac app that keeps its key in hardware. This team’s setting does not take a browser’s key.', ja: 'このチームがメッセージを受け取るのは、鍵をハードウェアに置いた iPhone や Mac のアプリからだけです。ブラウザの鍵は、このチームの設定では受け付けません。', next: {} },
   { said: NODE_WORDS.expired, en: 'It expired before the agent took it.', ja: 'エージェントが受け取る前に、期限が切れました。', next: { word: 'Write again' } },
-  { said: NODE_WORDS.takesNone, en: 'This team is not taking messages now.', ja: 'このチームは、いま、メッセージを受け付けていません。', next: {} },
+  { said: NODE_WORDS.takesNone, en: 'This team is not taking messages now.', ja: 'このチームは、いま、メッセージを受け付けていません。', next: { word: 'Send again' } },
   { said: NODE_WORDS.ownerOnly, en: 'Only the team owner can write to this team’s agents.', ja: 'このチームのエージェントに書けるのは、既定の回答者だけです。', next: {} },
-  { said: NODE_WORDS.noAgent, en: 'This agent is not taking messages now.', ja: 'このエージェントは、いま、メッセージを受け付けていません。', next: { icon: 'See the agents you can talk to' } },
-  { said: NODE_WORDS.runtime, en: 'The team’s runtime did not take it.', ja: 'チームのランタイムが受け付けませんでした。', next: {} },
-  { said: `${REASON}signature`, en: 'The team’s runtime did not take it (the signature does not match).', ja: 'チームのランタイムが受け付けませんでした（署名が合いません）。', next: {} },
-  { said: `${REASON}device`, en: 'The team’s runtime did not take it (the browser or app that signs does not match its registration).', ja: 'チームのランタイムが受け付けませんでした（署名に使うブラウザとアプリが、登録と合いません）。', next: {} },
-  { said: `${REASON}definition`, en: 'The team’s runtime did not take it (it does not match the team’s definition).', ja: 'チームのランタイムが受け付けませんでした（チームの定義と合いません）。', next: {} },
-  { said: `${REASON}malformed`, en: 'The team’s runtime did not take it (the message is not in the right form).', ja: 'チームのランタイムが受け付けませんでした（メッセージの形が正しくありません）。', next: {} },
-  { said: `${REASON}custody`, en: 'This browser’s key is not kept where this team takes it.', ja: 'このブラウザの鍵は、このチームが受け付ける場所にありません。', next: { word: 'How to fix' } },
+  { said: NODE_WORDS.noAgent, en: 'This agent is not taking messages now.', ja: 'このエージェントは、いま、メッセージを受け付けていません。', next: { word: 'Send again' } },
+  { said: NODE_WORDS.runtime, en: 'The team’s runtime did not take it.', ja: 'チームのランタイムが受け付けませんでした。', next: { word: 'Send again' } },
+  { said: `${REASON}signature`, en: 'The team’s runtime did not take it (the signature does not match).', ja: 'チームのランタイムが受け付けませんでした（署名が合いません）。', next: { word: 'Send again' } },
+  { said: `${REASON}device`, en: 'This browser is no longer registered in the organization. Register it again to send messages.', ja: 'このブラウザは、組織への登録がなくなっています。登録し直すと送れます。', next: { link: 'Register this browser again' } },
+  { said: `${REASON}definition`, en: 'The team’s runtime did not take it (it does not match the team’s definition).', ja: 'チームのランタイムが受け付けませんでした（チームの定義と合いません）。', next: { word: 'Send again' } },
+  { said: `${REASON}malformed`, en: 'The team’s runtime did not take it (the message is not in the right form).', ja: 'チームのランタイムが受け付けませんでした（メッセージの形が正しくありません）。', next: { word: 'Send again' } },
+  { said: `${REASON}custody`, en: 'This team takes messages only from an iPhone or Mac app that keeps its key in hardware. This team’s setting does not take a browser’s key.', ja: 'このチームがメッセージを受け取るのは、鍵をハードウェアに置いた iPhone や Mac のアプリからだけです。ブラウザの鍵は、このチームの設定では受け付けません。', next: {} },
   { said: `${REASON}owner`, en: 'Only the team owner can write to this team’s agents.', ja: 'このチームのエージェントに書けるのは、既定の回答者だけです。', next: {} },
   { said: `${REASON}expired`, en: 'It expired before the agent took it.', ja: 'エージェントが受け取る前に、期限が切れました。', next: { word: 'Write again' } },
-  { said: NODE_WORDS.misplaced, en: 'The team’s node did not take it.', ja: 'チームのノードが受け付けませんでした。', next: {} },
-  { said: NODE_WORDS.node, en: 'The team’s node did not take it.', ja: 'チームのノードが受け付けませんでした。', next: {} },
+  { said: NODE_WORDS.misplaced, en: 'The team’s node did not take it.', ja: 'チームのノードが受け付けませんでした。', next: { word: 'Send again' } },
+  { said: NODE_WORDS.node, en: 'The team’s node did not take it.', ja: 'チームのノードが受け付けませんでした。', next: { word: 'Send again' } },
 ]
 
 const json = (body: unknown): Response => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
@@ -57,17 +56,17 @@ describe('the line under a message the team’s node refused', () => {
     showRefused(said, 'en')
     const row = await rowOf()
     expect(row.querySelector('.talk-status')).toHaveTextContent(`Not delivered. ${en}`)
-    expect(within(row).getByText('Not delivered.').tagName).toBe('STRONG')
+    expect(within(row).getByRole('button', { name: 'Not delivered.' }).firstElementChild?.tagName).toBe('svg')
     expect(row).not.toHaveTextContent(said)
     expect(actionsOf(row)).toEqual(next.word === undefined ? [] : [next.word])
-    if (next.icon !== undefined) expect(within(row).getByRole('link', { name: next.icon })).toHaveAttribute('href', '/talk')
+    if (next.link !== undefined) expect(within(row).getByRole('link', { name: next.link })).toHaveAttribute('href', '/settings?item=browsers#add-to-orgs')
     else expect(within(row).queryByRole('link')).not.toBeInTheDocument()
   })
 
   it.each(CASES)('says $said in Japanese, and none of it in the node’s English', async ({ said, ja }) => {
     showRefused(said, 'ja')
     const row = await rowOf()
-    expect(row.querySelector('.talk-status')).toHaveTextContent(`届きませんでした。${ja}`)
+    expect(row.querySelector('.talk-status')).toHaveTextContent(`届きませんでした${ja}`)
     expect(row).not.toHaveTextContent(/the (team|message|node)|this (team|device)|only the owner|no agent/i)
   })
 
@@ -83,41 +82,9 @@ describe('the line under a message the team’s node refused', () => {
     showRefused(NODE_WORDS.ownerOnly, 'en')
     const row = await rowOf()
     expect(row.querySelector('.talk-status.is-refused')).not.toBeNull()
-    const marks = within(row).getAllByRole('button', { name: /Details$/ })
-    expect(marks.map((mark) => mark.getAttribute('aria-label'))).toEqual(['Not delivered. Details'])
+    const marks = within(row).getAllByRole('button', { name: 'Not delivered.' })
+    expect(marks).toHaveLength(1)
     const why = document.getElementById(marks[0]?.getAttribute('aria-controls') ?? '')
     expect(why?.textContent).toBe('Only the team owner can write to this team’s agents.')
-  })
-})
-
-describe('"How to fix", for a key this team does not take', () => {
-  const SHEET = 'This browser cannot write to agents'
-
-  it('opens the sheet that says why, and never offers to remove the browser, and closes by its icon or Escape', async () => {
-    const user = userEvent.setup()
-    showRefused(NODE_WORDS.custody, 'en')
-    const row = await rowOf()
-    await user.click(within(row).getByRole('button', { name: 'How to fix' }))
-    const sheet = await screen.findByRole('dialog', { name: SHEET })
-    expect(sheet).toHaveTextContent('This team takes messages only from an iPhone or Mac app that keeps its key in hardware. This team’s setting does not take a browser’s key.')
-    expect(sheet).toHaveTextContent('There is no need to remove this browser.')
-    expect(within(sheet).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Close'])
-    await user.click(within(sheet).getByRole('button', { name: 'Close' }))
-    expect(screen.queryByRole('dialog', { name: SHEET })).not.toBeInTheDocument()
-    await user.click(within(row).getByRole('button', { name: 'How to fix' }))
-    await screen.findByRole('dialog', { name: SHEET })
-    await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog', { name: SHEET })).not.toBeInTheDocument()
-  })
-
-  it('says it in Japanese', async () => {
-    const user = userEvent.setup()
-    showRefused(NODE_WORDS.custody, 'ja')
-    const row = await rowOf()
-    await user.click(within(row).getByRole('button', { name: '直し方' }))
-    const sheet = await screen.findByRole('dialog', { name: 'このブラウザでは、エージェントに書けません' })
-    expect(sheet).toHaveTextContent('ブラウザの鍵は、このチームの設定では受け付けません。')
-    expect(sheet).toHaveTextContent('このブラウザの登録を解除する必要はありません。ほかの操作は、これまでどおりです。')
-    expect(sheet).not.toHaveTextContent('「登録を解除」')
   })
 })

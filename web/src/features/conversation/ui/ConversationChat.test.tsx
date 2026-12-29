@@ -275,12 +275,12 @@ describe('a conversation read as a chat', () => {
     const { node, client } = answering(() => ({ ...sample, state: 'away', entries: [queued] }))
     renderApp({ path: PATH, node, client, enrolled: true, locale: 'ja' })
     const line = (await screen.findByText('待っています')).closest('li')?.querySelector('.talk-status')
-    expect(line).toHaveTextContent('Leadに届くのを待っています。起動する前に 1 時間たつと、期限切れになります。')
+    expect(line).toHaveTextContent('相手が起動すると届きます。1時間以内に起動しなければ、届きません。')
     expect(line?.textContent).not.toMatch(/\. /)
     // The state in the head and the notice over the box are one word.
     expect(document.querySelector('.talk-head .talk-state')).toHaveTextContent('起動していません')
     // The notice reads as the owner worded it: the title and the body together, each sentence with its stop.
-    expect(document.querySelector('.talk-away')).toHaveTextContent(/^Leadは起動していません。 ?送ったメッセージは、起動するまで待ちます。1 時間たつと期限切れになり、あとから届くことはありません。$/)
+    expect(document.querySelector('.talk-away')).toHaveTextContent(/^Leadは起動していません ?1時間以内に起動しなければ、メッセージは届きません。$/)
   })
 
   it('puts the box to write in the dock at the foot of the page, after the thread, with the keys it sends by', async () => {
@@ -290,7 +290,7 @@ describe('a conversation read as a chat', () => {
     const dock = document.querySelector('.talk-dock') as HTMLElement
     expect(dock).not.toBeNull()
     expect(thread.compareDocumentPosition(dock) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(within(dock).getByRole('textbox', { name: 'Message to Lead' })).toHaveAttribute('placeholder', 'Write what you want Lead to know or do.')
+    expect(within(dock).getByRole('textbox', { name: 'Message to Lead' })).toHaveAttribute('placeholder', 'Message to Lead')
   })
 
   it('names the agent in the head, and links to the org screen of its team', async () => {

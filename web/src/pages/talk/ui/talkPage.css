@@ -8,13 +8,14 @@ html:has(.talk-detail) { scroll-padding-top: calc(var(--talk-head) + var(--space
 .talk-detail { scroll-padding-top: calc(var(--talk-head) + var(--space-12)); }
 @media (min-width: 720px) {
   .talk-split[data-open] { grid-template-columns: 296px minmax(0, 1fr); }
-  .talk-split[data-open] .talk-list-pane { display: block; padding-right: var(--space-12); border-right: 1px solid var(--border); }
-  .talk-split[data-open] .talk-detail { padding-left: var(--space-24); }
+  .talk-split[data-open] .talk-list-pane { display: block; padding: 16px 12px 24px; border-right: 1px solid var(--border); }
+  .talk-split[data-open] .talk-head { padding-left: 24px; }
+  .talk-detail .talk-chat > :where(:not(.talk-head)) { padding-inline: 24px; }
   .talk-detail > .talk-back { display: none; }
   /* Side by side, the list and the open conversation each scroll by themselves, in a page as tall as the screen that does not scroll: the search and the filters stay at the top
      of the list, and the box to write at the foot of the conversation. */
   body:has(main.page .talk-split) .shell-body { display: flex; flex-direction: column; height: 100dvh; }
-  body:has(main.page .talk-split) .shell-body > main.page { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; padding-bottom: 0; }
+  body:has(main.page .talk-split) .shell-body > main.page { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; padding: 0; }
   .talk-split { min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
   .talk-list-pane, .talk-detail { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   /* With the page to itself, the list keeps a width that is easy to read, in the middle. */
@@ -22,6 +23,8 @@ html:has(.talk-detail) { scroll-padding-top: calc(var(--talk-head) + var(--space
 }
 /* On a phone the way back to the list stands at the start of the head's row, and stays in sight with it. It is there before the conversation is read, and where it cannot be: it has the row to itself then. */
 @media (max-width: 719px) {
+  html:has(main.page .talk-split[data-open]) { scrollbar-gutter: auto; }
+  .talk-detail :is(.talk-back, .talk-head .icon-button) .icon { width: 16px; height: 16px; }
   .talk-detail > .talk-back { position: sticky; top: 0; z-index: calc(var(--layer-header) + 1); align-self: flex-start; margin-left: calc(-1 * var(--space-12)); translate: 0 var(--space-8); }
   .talk-detail:has(.talk-head) > .talk-back { margin-bottom: calc(-1 * var(--height-large)); }
   .talk-detail .talk-head { margin-inline: calc(-1 * var(--space-16)); padding: 0 var(--space-8) 0 calc(var(--height-large) + var(--space-8)); }

@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createApiClient } from '@/api/client'
+import { createApiClient, SIGN_IN_AGAIN } from '@/api/client'
 import { MAX_MESSAGE_CHARACTERS } from '@/device/messageText'
 import { OUTBOX_STORAGE_KEY } from '@/outbox/storage'
 import sample from '../../../../../testdata/conversation.client.sample.json' with { type: 'json' }
@@ -55,16 +55,16 @@ describe('writing to an agent', () => {
     fireEvent.change(box, { target: { value: 'a'.repeat(3_599) } })
     expect(count()).toBeNull()
     fireEvent.change(box, { target: { value: 'a'.repeat(3_600) } })
-    expect(count()).toHaveTextContent('3,600 / 4,000')
+    expect(count()).toHaveTextContent('400 characters left')
     expect(count()).not.toHaveClass('is-over')
     await sendIsOn()
     fireEvent.change(box, { target: { value: 'a'.repeat(MAX_MESSAGE_CHARACTERS) } })
-    expect(count()).toHaveTextContent('4,000 / 4,000')
+    expect(count()).toHaveTextContent('0 characters left')
     expect(count()).not.toHaveClass('is-over')
     expect(send()).toBeEnabled()
     fireEvent.change(box, { target: { value: 'a'.repeat(MAX_MESSAGE_CHARACTERS + 1) } })
-    expect(count()).toHaveTextContent('4,001 / 4,000')
-    expect(count()).toHaveClass('is-over')
+    expect(count()).toBeNull()
+    expect(within(box.closest('form')!).getByRole('alert')).toHaveTextContent('Remove 1 character')
     expect(send()).toBeDisabled()
   })
 
@@ -73,14 +73,39 @@ describe('writing to an agent', () => {
     renderApp({ path: PATH, node, enrolled: true })
     const box = await field()
     fireEvent.change(box, { target: { value: 'ok \uD800' } })
-    expect(await screen.findByRole('alert')).toHaveTextContent('A character here cannot be sent. This message holds a character that cannot be sent: a control character or one that hides or reorders text.')
+    expect(await within(box.closest('form')!).findByRole('alert')).toHaveTextContent('A character here cannot be sent. This message holds a character that cannot be sent: a control character or one that hides or reorders text.')
     expect(box).toHaveAttribute('aria-invalid', 'true')
     expect(send()).toBeDisabled()
     fireEvent.change(box, { target: { value: 'ok \u{1F44D}' } })
-    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    await waitFor(() => expect(within(box.closest('form')!).queryByRole('alert')).not.toBeInTheDocument())
     expect(box).not.toHaveAttribute('aria-invalid', 'true')
     await sendIsOn()
     expect(node.messages()).toHaveLength(0)
+  })
+
+  it('removes just the hidden characters and leaves the cleaned draft for review', async () => {
+    const node = createTestNode({ conversations: true })
+    renderApp({ path: PATH, node, enrolled: true })
+    const box = await field()
+    fireEvent.change(box, { target: { value: 'ok\t?\u202e\uD800\n👍' } })
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Remove them' }))
+    expect(box).toHaveValue('ok\t?\n👍')
+    await sendIsOn()
+    expect(node.messages()).toHaveLength(0)
+  })
+
+  it('sends a refused message as a fresh signature without removing the current draft', async () => {
+    const node = createTestNode({ conversations: true })
+    renderApp({ path: PATH, node, enrolled: true })
+    const user = userEvent.setup()
+    await user.type(await field(), 'my draft')
+    await sendIsOn()
+    const row = screen.getByText('Who is on call?').closest('li') as HTMLElement
+    await user.click(within(row).getByRole('button', { name: 'Send again' }))
+    await waitFor(() => expect(node.messages()).toHaveLength(1))
+    expect(node.messages()[0]?.body.text).toBe('Who is on call?')
+    expect(node.messages()[0]?.body.id).not.toBe(sample.entries.find((one) => one.text === 'Who is on call?')?.id)
+    expect(await field()).toHaveValue('my draft')
   })
 
   it('signs what is written as a message to the agent by its target and keeps it until the node has it, then shows it in the conversation as the node says', async () => {
@@ -173,11 +198,34 @@ describe('writing to an agent', () => {
     const mine = await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('Please pause the deploy.')
     await waitFor(() => expect(sends).toBeGreaterThanOrEqual(1))
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'retrying' }))
-    expect(mine.closest('li')).toHaveTextContent('Sending…')
-    expect(mine.closest('li')).not.toHaveTextContent(/Not sent|Next try/)
+    expect(mine.closest('li')).toHaveTextContent('Not sent yet')
+    expect(mine.closest('li')).not.toHaveTextContent(/Not sent\.|Next try/)
     expect(actionsOf(mine.closest('li') as HTMLElement)).toEqual([])
     expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
     expect(node.messages()).toHaveLength(0)
+  })
+
+  it('offers sign-in beside a paused message and above the field, keeping the pending signature', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode({ conversations: true })
+    let expired = false
+    const client = createApiClient(async (request) => {
+      if (expired) return json({ error: SIGN_IN_AGAIN }, 401)
+      if (isSend(request)) throw new TypeError('Failed to fetch')
+      return node.handle(request)
+    }, undefined, { confirmAfterMs: 0 })
+    renderApp({ path: PATH, node, client, enrolled: true })
+    const box = await field()
+    await user.type(box, 'Only send once')
+    await sendNow(user)
+    await waitFor(() => expect(window.localStorage.getItem(OUTBOX_STORAGE_KEY)).toContain('retrying'))
+    expired = true
+    await act(async () => { await client.me().catch(() => undefined) })
+    const row = screen.getByText('Only send once').closest('li') as HTMLElement
+    expect(await within(row).findByRole('button', { name: 'Sign in' })).toBeEnabled()
+    expect(within(box.closest('form')!).getByRole('button', { name: 'Sign in' })).toBeEnabled()
+    expect(send()).toBeDisabled()
+    expect(window.localStorage.getItem(OUTBOX_STORAGE_KEY)).toContain('Only send once')
   })
 
   it('takes any 2xx as taken, also an outcome this page does not know', async () => {
@@ -196,7 +244,7 @@ describe('writing to an agent', () => {
     await waitFor(() => expect(sends).toBe(1))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument())
     expect(await field()).toHaveValue('')
-    expect(screen.queryByText(/Not sent/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Not sent\./)).not.toBeInTheDocument()
   })
 
   it('treats the node’s limit on waiting messages (503 with Retry-After) as a moment to wait: it is kept and tried again after the wait, with no error', async () => {
@@ -215,7 +263,7 @@ describe('writing to an agent', () => {
     const mine = await inThread.findByText('One more')
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'retrying' }))
     expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
-    expect(mine.closest('li')).not.toHaveTextContent(/Not sent|Next try/)
+    expect(mine.closest('li')).not.toHaveTextContent(/Not sent\.|Next try/)
     expect(screen.queryByText(/^Not sent\. /)).not.toBeInTheDocument()
     const kept = JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]') as Array<{ nextAt: string }>
     expect(Date.parse(kept[0]?.nextAt ?? '') - Date.now()).toBeGreaterThanOrEqual(4_000)
@@ -302,12 +350,12 @@ describe('writing to an agent', () => {
       expect(await field()).toHaveValue('Stop the release.\n\nand another thing')
     })
 
-    it('leaves a refused one in the thread as it is: the node refused it for good, so there is nothing to write again or to discard', async () => {
+    it('leaves a refused one in the thread as it is: the node refused it for good, so sending again makes another message', async () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       const refused = await rowOf('Who is on call?')
       expect(refused).toHaveTextContent('Not delivered. The team’s node did not take it.')
       expect(refused).not.toHaveTextContent('this device cannot write to agents')
-      expect(actionsOf(refused)).toEqual([])
+      expect(actionsOf(refused)).toEqual(['Send again'])
     })
 
     it('puts the words in the box of their own conversation only', async () => {
@@ -397,7 +445,7 @@ describe('writing to an agent', () => {
       await waitFor(() => expect(row).toHaveTextContent('Not sent. The node does not allow this.'))
       isRefusing = false
       await user.click(within(row).getByRole('button', { name: 'Send again' }))
-      await waitFor(() => expect(row).not.toHaveTextContent('Not sent'))
+      await waitFor(() => expect(row).not.toHaveTextContent('Not sent.'))
     })
 
     it('gives the row of the message its own anchor in the conversation', async () => {
@@ -414,7 +462,7 @@ describe('writing to an agent', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: /^送る/ })).toBeEnabled())
       await user.click(screen.getByRole('button', { name: /^送る/ }))
       const row = (await within(screen.getByRole('list', { name: 'Leadとのチャット' })).findByText('お願いします')).closest('li') as HTMLElement
-      await waitFor(() => expect(within(row).getByRole('button', { name: '再送信' })).toBeInTheDocument())
+      await waitFor(() => expect(within(row).getByRole('button', { name: 'もう一度送る' })).toBeInTheDocument())
       expect(within(row).getByRole('button', { name: '破棄' })).toBeInTheDocument()
       expect(row).toHaveTextContent('送れませんでした')
       expect(screen.queryByRole('region', { name: '送信中のメッセージ' })).not.toBeInTheDocument()
@@ -506,9 +554,9 @@ describe('writing to an agent', () => {
     const listing = (...agents: unknown[]) => ({ conversationAnswers: { list: { agents, unavailable: [] } } })
 
     it('names what the team takes, before anything is typed, when this device’s key is not one of them: a device that said nothing counts as a file', async () => {
-      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
-      expect(await screen.findByRole('note')).toHaveTextContent('This team takes messages only from a key kept in hardware. This device’s key is kept in a file')
-      expect(screen.getByRole('textbox', { name: 'Message to Lead' })).toHaveValue('')
+      renderApp({ path: PATH, node: createTestNode({ conversations: true, ...listing(lead(['hardware'])) }), enrolled: true })
+      expect(await screen.findByRole('note')).toHaveTextContent('Use the iPhone or Mac app to write to agents on App.')
+      expect(screen.queryByRole('textbox', { name: 'Message to Lead' })).not.toBeInTheDocument()
     })
 
     it('names every custody the team takes', async () => {
@@ -526,7 +574,7 @@ describe('writing to an agent', () => {
     it('takes the custodies of this agent’s team and not of another team’s agent with the same target', async () => {
       const elsewhere = { ...lead(['file']), team: 'web' }
       renderApp({ path: PATH, node: createTestNode({ conversations: true, ...listing(elsewhere, lead(['hardware'])) }), enrolled: true })
-      expect(await screen.findByRole('note')).toHaveTextContent('only from a key kept in hardware.')
+      expect(await screen.findByRole('note')).toHaveTextContent('only accepts messages from apps that keep their key in hardware.')
     })
 
     it('says nothing for a hardware key when the list has no word of the agent', async () => {
@@ -545,7 +593,7 @@ describe('writing to an agent', () => {
 
     it('says that messages to the team are off when the node names no custody it takes, whatever the device’s key is kept in', async () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'hardware', ...listing(lead()) }), enrolled: true })
-      expect(await screen.findByRole('note')).toHaveTextContent('Messages to this team are off')
+      expect(await screen.findByRole('note')).toHaveTextContent('You can’t send messages to agents on App right now.')
     })
 
     it('says the general thing for a key that is not in hardware when the list has no word of the agent', async () => {
@@ -560,7 +608,7 @@ describe('writing to an agent', () => {
 
     it('still lets the owner write: the note warns, it does not stop', async () => {
       const user = userEvent.setup()
-      const node = createTestNode({ conversations: true })
+      const node = createTestNode({ conversations: true, ...listing() })
       renderApp({ path: PATH, node, enrolled: true })
       await screen.findByRole('note')
       await user.type(await field(), 'Hello')

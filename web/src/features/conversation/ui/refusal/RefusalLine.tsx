@@ -1,73 +1,50 @@
+import '@/i18n/areas/chatState'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { MISSING_ORGS_ID } from '@/device/missingOrgs'
 import { useI18n } from '@/i18n'
-import { Icon } from '@/icons/Icon'
-import { LoadFailed, onDemand, useOnDemand } from '@/shared/lib/loading'
-import { PlainButton } from '@/shared/ui/plain-button'
+import { plainLook, PlainButton } from '@/shared/ui/plain-button'
 import { NotGone } from '../Said'
+import { SendAgain, useMessageSending } from '../Sending'
 import type { Refusal } from '../../model/refusalOf'
 import '@/i18n/areas/talkRefusal'
 
-/** The sheet is seldom opened, so its files come once its button is pointed at, focused or pressed. */
-const custodySheet = onDemand(() => import('./CustodySheet').then((module) => module.CustodySheet))
-
-/** The sentence for a refusal, in the glossary's words and never the node's own. */
-export function useRefusalSentence(refusal: Refusal): string {
-  const words = useI18n().t.talkRefusal
-  if (refusal.kind !== 'runtime') return words.lines[refusal.kind]
-  return 'reason' in refusal ? words.runtimeBecause(words.runtimeReasons[refusal.reason]) : words.lines.runtime
-}
-
 interface Props {
   refusal: Refusal
-  /** Whether the node holds the message as expired, or as refused. */
   state: 'expired' | 'refused'
-  /** The words go back into the box as a new message. */
+  text: string
   onWriteAgain: () => void
 }
 
-/** The one next step a refusal has, if it has one: how to fix a key this team does not take, to write an expired message again, or to see the agents there are to talk to. */
-function NextStep({ refusal, onWriteAgain, onOpenSheet, onNearSheet }: { refusal: Refusal; onWriteAgain: () => void; onOpenSheet: () => void; onNearSheet: () => void }) {
-  const words = useI18n().t.talkRefusal
-  if (refusal.kind === 'custody') {
-    return (
-      <PlainButton look="outline" onClick={onOpenSheet} onPointerEnter={onNearSheet} onFocus={onNearSheet}>
-        {words.howToFix}
-      </PlainButton>
-    )
+function NextStep({ refusal, text, onWriteAgain }: Props) {
+  const { t } = useI18n()
+  const { note } = useMessageSending()
+  if (refusal.kind === 'custody' || refusal.kind === 'ownerOnly') return null
+  if (refusal.kind === 'runtime' && 'reason' in refusal && refusal.reason === 'device') {
+    return <Link className={plainLook('outline')} to="/settings" search={{ item: 'browsers' }} hash={MISSING_ORGS_ID}>{t.chatState.registerAgain}</Link>
   }
-  if (refusal.kind === 'expired') return <PlainButton look="outline" onClick={onWriteAgain}>{words.writeAgain}</PlainButton>
-  if (refusal.kind === 'noAgent') {
-    return (
-      <Link to="/talk" className="icon-button" title={words.seeAgents} aria-label={words.seeAgents}>
-        <Icon name="agent" />
-      </Link>
-    )
+  if (refusal.kind === 'expired') {
+    return <PlainButton look="outline" disabled={note?.kind === 'off' || note?.kind === 'takes'} onClick={onWriteAgain}>{t.talkRefusal.writeAgain}</PlainButton>
   }
-  return null
+  return <SendAgain text={text} />
 }
 
-/**
- * The line under a message that did not arrive: that it did not, one plain sentence for the cause behind its ⓘ, and the one next step beside it. A refusal the node made
- * stays in the thread as it is: there is nothing to discard.
- */
-export function RefusalLine({ refusal, state, onWriteAgain }: Props) {
+function useRefusalSentence(refusal: Refusal): string {
   const { t } = useI18n()
-  const sentence = useRefusalSentence(refusal)
-  const [isSheetOpen, setIsSheetOpen] = useState(false)
-  const { part: Sheet, failures, ask, warm } = useOnDemand(custodySheet)
-  const openSheet = (): void => {
-    setIsSheetOpen(true)
-    ask()
-  }
+  const words = t.talkRefusal
+  if (refusal.kind === 'custody') return words.custodySheet.why
+  if (refusal.kind !== 'runtime' || !('reason' in refusal)) return words.lines[refusal.kind]
+  if (refusal.reason === 'device') return t.chatState.removed
+  return words.runtimeBecause(words.runtimeReasons[refusal.reason])
+}
+
+/** A node-held message stays in the thread. The next step never discards it. */
+export function RefusalLine(props: Props) {
+  const { t } = useI18n()
+  const sentence = useRefusalSentence(props.refusal)
   return (
     <div className="talk-refusal">
-      <NotGone state={state} what={t.talkRefusal.lead}>
-        {sentence}
-      </NotGone>
-      <NextStep refusal={refusal} onWriteAgain={onWriteAgain} onOpenSheet={openSheet} onNearSheet={warm} />
-      {isSheetOpen && Sheet !== undefined ? <Sheet onClose={() => setIsSheetOpen(false)} /> : null}
-      {isSheetOpen && Sheet === undefined && failures > 0 ? <LoadFailed failures={failures} onTryAgain={ask} waiting={null} isPart /> : null}
+      <NotGone state={props.state} what={t.chatState.notDelivered}>{sentence}</NotGone>
+      <NextStep {...props} />
     </div>
   )
 }
