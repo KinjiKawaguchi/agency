@@ -2,8 +2,13 @@
 import type { Messages } from '../en'
 
 export const talkRefusal: Messages['talkRefusal'] = {
+  undelivered: '届いていないメッセージがあります',
+  notSent: '送れませんでした',
+  messageNotAllowed: 'このホームノードでは許可されていません。',
+  teamGone: 'このチームは、もう組織にありません。',
   lead: '届きませんでした。',
   lines: {
+    agentGone: 'このエージェントは、もう組織にいません。',
     custody: 'このブラウザの鍵は、このチームが受け付ける場所にありません。',
     expired: 'エージェントが受け取る前に、期限が切れました。',
     takesNone: 'このチームは、いま、メッセージを受け付けていません。',

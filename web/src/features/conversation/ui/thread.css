@@ -7,6 +7,9 @@
 .talk-thread > .talk-end { height: 0; padding: 0; margin: 0; border: 0; list-style: none; }
 .talk-pause { padding: 14px 0 var(--space-12); font-variant-numeric: tabular-nums; }
 .talk-item:first-child .talk-pause { padding-top: 0; }
+.talk-new-mark { padding: 14px 0 var(--space-12); font-size: var(--text-note); font-weight: 600; color: var(--seal); }
+.talk-pause + .talk-new-mark { padding-top: 0; }
+.talk-new-mark::before, .talk-new-mark::after { content: ''; height: 1px; flex: 1; background: var(--seal); opacity: 0.35; }
 .talk-note { font-size: var(--text-note); }
 
 .talk-own { display: flex; flex-direction: row-reverse; align-items: center; gap: 6px; width: 100%; }

@@ -24,7 +24,8 @@ interface Props {
 export function Unread({ org, team, talkWith, isInWindow, way, error, onAgain }: Props) {
   const { t } = useI18n()
   const agent = participantEntry(useTalkableAgents(), org, team, talkWith)
-  if (error instanceof ApiError && error.status === 404) return <NotThere isInWindow={isInWindow} />
+  if (error instanceof ApiError && error.status === 403) return <ReadFailed error={error} onAgain={onAgain} />
+  if (error instanceof ApiError && error.status === 404) return <NotThere isInWindow={isInWindow} code={error.code} />
   return (
     <div className="talk-chat">
       {isInWindow || agent === undefined ? null : <ConversationHead conversation={agent} org={org} team={team} way={way} />}

@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ApiError } from '@/api/errors'
 import { useApi } from '@/api/context'
 import type { ConversationAnswer } from '@/api/conversationAnswers'
 import { conversationQuery } from '@/api/queries'
 import { errorOf } from '@/reading/reading'
-import { useRead } from '@/reading/useRead'
+import { useReadDetail } from '@/reading/useRead'
 import { isMessageIn, type KeptMessage } from '@/outbox/entry'
 import { useOutbox, type Outbox } from '@/outbox/OutboxProvider'
 import { ChatThread } from './ChatThread'
@@ -34,13 +35,24 @@ export function ConversationPage({ isInWindow = false, ...props }: PageProps) {
   const { org, team, talkWith } = props
   const queryClient = useQueryClient()
   const options = conversationQuery(api, org, team, talkWith)
-  const read = useRead({ ...options, refetchInterval: (query) => readInterval(query.state.data?.isAwaitingReply) })
+  // The cache may still hold the unread line of a previous visit, or a notification's read. Ask on every open, even a quick return.
+  const place = JSON.stringify(options.queryKey)
+  const version = queryClient.getQueryState(options.queryKey)?.dataUpdateCount
+  const [opened, setOpened] = useState({ place, version })
+  if (opened.place !== place) setOpened({ place, version })
+  const { reading: read, failure } = useReadDetail({
+    ...options, staleTime: 0,
+    // An identical answer can share both its data and timestamp with the cache. Observe completion even then.
+    notifyOnChangeProps: 'all',
+    refetchInterval: (query) => readInterval(query.state.data?.isAwaitingReply),
+  })
   const readAgain = (): void => void queryClient.refetchQueries({ queryKey: options.queryKey })
-  if (read.status !== 'complete') {
-    const error = read.status === 'unreadable' ? errorOf(read.failures) : undefined
+  const denied = failure instanceof ApiError && (failure.status === 403 || failure.status === 404)
+  if (read.status !== 'complete' || version === opened.version || denied) {
+    const error = read.status === 'unreadable' ? errorOf(read.failures) : failure
     return <LaterState>{({ Unread }) => <Unread {...props} isInWindow={isInWindow} error={error} onAgain={readAgain} />}</LaterState>
   }
-  // What was read stays on the screen when a later read fails, and says so.
+  // An outage after a successful read keeps this visit's entries on the screen, with a warning.
   return <ConversationOf conversation={read.value} onStale={read.refreshFailed === undefined ? undefined : readAgain} isInWindow={isInWindow} {...props} />
 }
 
@@ -52,7 +64,7 @@ function messagesAwaitingTheirCopy(outbox: Outbox, org: string, team: string, ta
 
 /**
  * The conversation as it was read, in the order of a chat: the oldest entry on top and the newest at the bottom, with the messages kept on this device that
- * the node has not taken yet after it, and the box to write fixed at the foot of the page. Opening it, a message sent and a reply that comes go to the bottom.
+ * the node has not taken yet after it, and the box to write fixed at the foot of the page. Opening it starts at the first new reply, or the end.
  */
 function ConversationOf({ conversation, onStale, org, team, talkWith, isInWindow, way }: PageProps & { conversation: ConversationAnswer; /** Given once a later read has failed: asks again. */ onStale: (() => void) | undefined; isInWindow: boolean }) {
   const outbox = useOutbox()
@@ -65,9 +77,10 @@ function ConversationOf({ conversation, onStale, org, team, talkWith, isInWindow
   }, [heldIds.join(','), outbox.settle])
   // The page is not drawn anew for another agent, so what belongs to one chat is kept by it. The box to write is not: a box drawn anew while a message is signed would keep the words sent.
   const place = `${org}/${team}/${talkWith}`
+  const opening = useOpening(place, conversation)
   const total = conversation.entries.length + kept.length
   const chat = useRef<HTMLDivElement>(null)
-  // The first time the thread is drawn, a message sent, and a reply that arrives while the owner is at the end take the owner there.
+  // A message sent, and a reply that arrives while the owner is at the end take the owner there.
   const own = kept.length + conversation.entries.filter((entry) => entry.kind === 'message').length
   const { isAway: isAbove, hasNew, toNewest, judge } = useFollowEnd(chat, { place, total, own, isAwaiting: conversation.isAwaitingReply, isReady: conversation.readAt !== undefined })
   return (
@@ -80,10 +93,18 @@ function ConversationOf({ conversation, onStale, org, team, talkWith, isInWindow
         ) : total === 0 ? (
           <LaterState>{({ Nothing }) => <Nothing name={conversation.label} state={presenceOf(conversation.state)} />}</LaterState>
         ) : (
-          <ChatThread key={place} place={{ org, team, talkWith }} conversation={conversation} kept={kept} onShownAll={judge} />
+          <ChatThread key={place} place={{ org, team, talkWith }} conversation={conversation} opening={opening} kept={kept} onShownAll={judge} />
         )}
         <Dock org={org} team={team} talkWith={talkWith} label={conversation.label} isAway={conversation.state === 'away'} onStale={onStale} toNewest={{ isOffered: isAbove, hasNew, go: toNewest }} />
       </SendingProvider>
     </div>
   )
+}
+
+/** Keep just the opening answer's boundary, including its absence. A mark or poll must not move it. */
+function useOpening(place: string, { firstUnread, unread }: ConversationAnswer) {
+  const opening = firstUnread !== undefined && unread !== undefined ? { id: firstUnread, count: unread } : undefined
+  const [at, setAt] = useState({ place, opening })
+  if (at.place !== place) setAt({ place, opening })
+  return at.opening
 }

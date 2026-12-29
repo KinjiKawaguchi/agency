@@ -19,7 +19,7 @@ interface Props {
 function NextStep({ refusal, text, onWriteAgain }: Props) {
   const { t } = useI18n()
   const { note } = useMessageSending()
-  if (refusal.kind === 'custody' || refusal.kind === 'ownerOnly') return null
+  if (refusal.kind === 'agentGone' || refusal.kind === 'custody' || refusal.kind === 'ownerOnly') return null
   if (refusal.kind === 'runtime' && 'reason' in refusal && refusal.reason === 'device') {
     return <Link className={plainLook('outline')} to="/settings" search={{ item: 'browsers' }} hash={MISSING_ORGS_ID}>{t.chatState.registerAgain}</Link>
   }
