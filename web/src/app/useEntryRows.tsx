@@ -2,6 +2,7 @@ import { Link, useRouterState } from '@tanstack/react-router'
 import { lazy, Suspense, useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { askAgain } from '../shared/lib/loading'
 import { SidebarMenuSubRoom } from '../shared/ui/sidebar'
+import type { NavCount } from '../shared/lib/navCount'
 import { keepLines, linesOf } from './entryRoom'
 import { lastAtOf, openItems } from '../entities/request'
 import { compareNewestFirst } from '../i18n/instant'
@@ -31,7 +32,7 @@ const EntryRows = lazy(() => askAgain(() => import('./EntryRows')).catch(() => (
 interface RowsProps {
   entry: 'desk' | 'talk'
   label: string
-  isKnown: boolean
+  status: NavCount['status'] | undefined
   initialLines: number
   onNamed: (named: boolean) => void
 }
@@ -55,24 +56,38 @@ function TalkRows({ location, ...props }: RowsProps & { location: Place }) {
   return <Waiting {...props} rows={useTalkRows(location)} />
 }
 
-function Waiting({ entry, label, rows, isKnown, initialLines, onNamed }: RowsProps & { rows: readonly EntryRow[] | undefined }) {
+/** A conversation that is open has its row with no new reply too; the next visit does not find it there. */
+const lastingRows = (entry: string, rows: readonly EntryRow[]): readonly EntryRow[] => (entry === 'talk' ? rows.filter((row) => row.unread !== undefined) : rows)
+
+/**
+ * What waits under an entry. While it is read, the room it took the last time is held, so that the entries below stay where they are when it comes. Where a part of it cannot be read, that room
+ * stays for this visit under the rows that are there. The next visit holds what the rows took, so that no room is left for good for a team that never answers.
+ */
+function Waiting({ entry, label, rows, status, initialLines, onNamed }: RowsProps & { rows: readonly EntryRow[] | undefined }) {
   const [held, setHeld] = useState(initialLines)
-  const lines = rows === undefined ? held : linesOf(rows.length)
   const isNamed = rows?.some((row) => row.isOpen) === true
   useEffect(() => {
     onNamed(isNamed)
     return () => onNamed(false)
   }, [isNamed, onNamed])
-  if (rows?.length === 0 && held > 0) setHeld(0)
+  const lines = rows === undefined ? held : linesOf(rows)
+  const kept = rows === undefined || (status !== 'known' && status !== 'unreadable') ? undefined : linesOf(lastingRows(entry, rows))
+  // Once every part was read, no more room is held than the rows take: what comes later grows into its place, and a later read that fails opens no gap.
+  if (rows !== undefined && status !== 'unreadable' && held > lines) setHeld(lines)
   useEffect(() => {
-    if (rows !== undefined && isKnown) keepLines(entry, lines)
-  }, [entry, rows === undefined, isKnown, lines])
+    if (kept !== undefined) keepLines(entry, kept)
+  }, [entry, kept])
   const room = held > 0 ? <SidebarMenuSubRoom lines={lines} /> : null
   if (rows === undefined) return room
-  return rows.length === 0 ? null : (
-    <Suspense fallback={room}>
-      <EntryRows label={label} rows={rows} isRoomHeld={held > 0} />
-    </Suspense>
+  return (
+    <>
+      {rows.length === 0 ? null : (
+        <Suspense fallback={room}>
+          <EntryRows label={label} rows={rows} isRoomHeld={held > 0} />
+        </Suspense>
+      )}
+      {status === 'unreadable' && held > lines ? <SidebarMenuSubRoom lines={held - lines} /> : null}
+    </>
   )
 }
 

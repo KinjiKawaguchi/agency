@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// The settings' words are the web's (`web/src/i18n/ja/settingsScreen.ts`), and the devices screen's are the web's with the app in the place of the browser
-/// (`devicesPage.ts`): each is read from the web's file, so that a change on either side fails here, and a word the web adds that the app does not draw yet does not fail here: the part that draws it compares it.
+/// (`devicesPage.ts`, `deviceRemoval.ts`): each is read from the web's file, so that a change on either side fails here, and a word the web adds that the app does not draw yet does not fail here: the part that draws it compares it.
 @Suite("The settings' and the devices' words are the web's")
 struct SettingsWordsTieTests {
     private static func settingsPairs() -> [(key: String, args: [String], app: String)] {
@@ -49,22 +49,29 @@ struct SettingsWordsTieTests {
             ("plan.adds", ["acme、beta"], W.Plan.adds(["acme", "beta"])), ("plan.waits", ["acme、beta"], W.Plan.waits(["acme", "beta"])),
             ("ask", [], Ja.Device.add), ("lacking.ask", ["acme、beta"], W.Lacking.ask(["acme", "beta"])),
             ("lacking.title", ["acme、beta"], W.Lacking.title(["acme", "beta"])), ("lacking.lead", ["acme、beta"], W.Lacking.lead(["acme", "beta"])),
-            ("remove.button", [], W.Remove.button), ("remove.buttonFor", ["Pixel"], W.Remove.buttonFor("Pixel")), ("remove.title", ["Pixel"], W.Remove.title("Pixel")),
-            ("remove.body", ["Pixel", "A-B"], W.Remove.body("Pixel", code: "A-B")), ("remove.fromOrgs", ["acme"], W.Remove.fromOrgs("acme")),
-            ("remove.thisDevice", [], W.Remove.thisDevice), ("remove.removedThis", [], W.Remove.thisDeviceRemoved),
-            ("remove.newKeyFailed", ["no"], W.Remove.keyNotMade("no")), ("remove.confirm", [], W.Remove.confirm), ("remove.cancel", [], W.Remove.cancel),
-            ("remove.removing", [], W.Remove.removing), ("remove.removed", ["Pixel"], W.Remove.removed("Pixel")),
-            ("remove.last", ["Pixel", "acme"], W.Remove.last("Pixel", orgs: "acme")),
-            ("remove.failed", [], W.Remove.failed),
+            ("remove.button", [], W.Remove.button), ("remove.buttonFor", ["Pixel"], W.Remove.buttonFor("Pixel")), ("remove.last", ["Pixel", "acme"], W.Remove.last("Pixel", orgs: "acme")),
+        ]
+    }
+
+    /// What the question before a removal says: the web keeps it in a file of its own (`deviceRemoval.ts`).
+    private static func removalPairs() -> [(key: String, args: [String], app: String)] {
+        typealias W = Ja.Devices
+        return [
+            ("title", ["Pixel"], W.Remove.title("Pixel")), ("body", ["Pixel", "A-B"], W.Remove.body("Pixel", code: "A-B")), ("fromOrgs", ["acme"], W.Remove.fromOrgs("acme")),
+            ("thisDevice", [], W.Remove.thisDevice), ("removedThis", [], W.Remove.thisDeviceRemoved), ("newKeyFailed", ["no"], W.Remove.keyNotMade("no")),
+            ("confirm", [], W.Remove.confirm), ("cancel", [], W.Remove.cancel), ("removing", [], W.Remove.removing),
+            ("removed", ["Pixel"], W.Remove.removed("Pixel")), ("failed", [], W.Remove.failed),
         ]
     }
 
     @Test("each word of the devices screen is the web's, with this app in the place of this browser")
     func devices() throws {
-        let web = try WebWords.named("devicesPage")
-        for (key, args, app) in Self.devicePairs() {
-            let word = try #require(web.text(key, args), "the web has no \(key)")
-            #expect(app == Self.asApp(word), "\(key): the app says \(app), the web says \(word)")
+        for (file, pairs) in [("devicesPage", Self.devicePairs()), ("deviceRemoval", Self.removalPairs())] {
+            let web = try WebWords.named(file)
+            for (key, args, app) in pairs {
+                let word = try #require(web.text(key, args), "the web's \(file).ts has no \(key)")
+                #expect(app == Self.asApp(word), "\(file) \(key): the app says \(app), the web says \(word)")
+            }
         }
     }
 }
