@@ -28,7 +28,7 @@ describe('the page of a person or an agent', () => {
   it('opens from the name in the tree, with the member’s name, kind and the state their team gives', async () => {
     const user = userEvent.setup()
     const { history } = open('/org/acme/app')
-    await user.click(await screen.findByRole('button', { name: 'App lead' }))
+    await user.click(await within(await screen.findByRole('group', { name: 'Tree of units' })).findByRole('button', { name: 'App lead' }))
     await waitFor(() => expect(history.location.search).toContain('person=app-lead'))
     expect(await screen.findByRole('heading', { level: 2, name: /App lead/ })).toBeInTheDocument()
     const head = document.querySelector('.person-head') as HTMLElement

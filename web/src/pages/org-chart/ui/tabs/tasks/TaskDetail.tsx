@@ -3,6 +3,7 @@ import { Loading, Skeleton } from '@/shared/Skeleton'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { DetailShell, Property } from './DetailShell'
 import { StateIcon, type Project, type Task } from '@/entities/task'
+import { HolderName } from './HolderName'
 import { PriorityRow } from './PriorityRow'
 import { eventsOf, isNotReported, useTeamEvents } from './useTaskEvents'
 import '@/i18n/areas/unitTasks'
@@ -46,7 +47,7 @@ export function TaskDetail({ org, task, project, teamName, backTo, onOpenProject
             <PriorityRow org={org} team={task.team} ticket={ticket} isInProject={task.project !== undefined} />
           </Property>
           <Property name={text.assignee}>
-            <span className="ut-tag">{ticket.assignee ?? t.unitTasks.row.unassigned}</span>
+            <HolderName org={org} team={task.team} teamName={teamName} holder={ticket.assignee} />
           </Property>
           <Property name={text.project}>
             {project === undefined ? (

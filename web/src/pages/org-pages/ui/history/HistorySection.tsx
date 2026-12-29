@@ -76,7 +76,7 @@ function OrgHistory({ org, looked }: { org: string; looked: Looked }) {
         <div key={dayKey(day.lines[0])} className="hs-day">
           {day.at === undefined ? null : <p className="hs-date">{fmt.dayWithYear(day.at)}</p>}
           <ol className="hs-list">
-            {day.lines.map((line) => ('gap' in line ? <GapRow key={`gap-${line.gap.last}`} {...line.gap} /> : <HistoryRow key={line.entry.version} entry={line.entry} looked={looked} />))}
+            {day.lines.map((line) => ('gap' in line ? <GapRow key={`gap-${line.gap.last}`} {...line.gap} /> : <HistoryRow key={line.entry.version} org={org} entry={line.entry} looked={looked} />))}
           </ol>
         </div>
       ))}

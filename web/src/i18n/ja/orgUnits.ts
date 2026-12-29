@@ -16,6 +16,7 @@ export const orgUnits: Messages['orgUnits'] = {
   level: (level) => `${level} 段目`,
   loading: 'チームを読み込み中です。',
   badges: { head: '責任者', also: '兼務', alsoOf: (unit) => `${unit}に所属し、ここの責任者も兼ねています` },
+  brokenRule: { title: 'プラグインの決まりを守れていません', label: '決まりを守れていません' },
   whole: { chart: '組織図を全画面にする', page: 'このページを全画面にする', leave: '元の大きさに戻す' },
   place: { show: (way) => `${way}。組織の中の場所を見る`, title: (name) => `${name}の組織の中の場所` },
   seat: { about: 'まだ誰も参加していません。', noUnit: 'チームに入っていません。', notFound: { title: 'この人は見つかりません', text: 'まだ参加していない人の中にいません。もう参加したのかもしれません。' } },

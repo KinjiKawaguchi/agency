@@ -148,6 +148,7 @@ export function UnitTree({ org, chart, selected, onSelect, onOpenPerson, openedP
     target?.querySelector<HTMLElement>('.unit-node, .unit-person-name')?.focus({ preventScroll: true })
   }, [found, scrollToRow])
   const actions: RowActions = {
+    org,
     tree,
     selected,
     openedPerson,
@@ -162,7 +163,7 @@ export function UnitTree({ org, chart, selected, onSelect, onOpenPerson, openedP
     talkTo: (agent) => <TalkToOrgAgent org={org} member={agent} className="unit-talk" />,
   }
   return (
-    <TreeSearch chart={chart} tree={tree} onOpen={openHit}>
+    <TreeSearch org={org} chart={chart} tree={tree} onOpen={openHit}>
     <div className="unit-tree pane-scroll" ref={scroller} style={{ '--ind': `${INDENT}px` } as CSSProperties}>
       <div className="unit-stack-slot">
       <div className="unit-stack" ref={stackBox} role="group" aria-label={text.above}>

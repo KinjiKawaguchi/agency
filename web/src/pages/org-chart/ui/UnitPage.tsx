@@ -1,6 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { OrgChart } from '@/api/clientApi'
+import { memberNamed, WhoCard } from '@/entities/participant'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import type { IconName } from '@/icons/names'
@@ -15,7 +16,6 @@ import { treeOf } from '../model/unitModel'
 import { UNIT_TABS, type UnitTab } from '../model/unitTabs'
 import './units.css'
 import '@/i18n/areas/orgUnits'
-import '@/i18n/areas/unitPlugins'
 
 // Each is drawn only for some units or some viewers, and is fetched after the page.
 const UnitBlocked = lazy(() => askAgain(() => import('./blocked/UnitBlocked')))
@@ -116,7 +116,7 @@ export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
               <Link key={one} to="/org/{-$org}/{-$unit}" params={{ org, unit }} search={{ tab: one }} replace aria-current={one === tab ? 'page' : undefined}>
                 <Icon name={TAB_ICONS[one]} />
                 {text.tabs[one]}
-                {one === 'goal' && marked.has(unit) ? <span className="unit-mark" role="img" title={t.unitPlugins.mark.title} aria-label={t.unitPlugins.mark.label}>!</span> : null}
+                {one === 'goal' && marked.has(unit) ? <span className="unit-mark" role="img" title={t.orgUnits.brokenRule.title} aria-label={t.orgUnits.brokenRule.label}>!</span> : null}
               </Link>
             ))}
           </nav>
@@ -177,8 +177,10 @@ function UnitHead({ org, chart, unit, isOverBlocked }: { org: string; chart: Org
       </Suspense>
       {head === undefined ? null : (
         <div className="unit-answers" role="group" aria-label={t.orgUnits.page.head(head.label)}>
-          <Face label={head.label} kind={head.kind === 'agent' ? 'agent' : 'human'} size="xs" />
-          <span className="unit-name">{head.label}</span>
+          <WhoCard isPressed side="bottom" className="unit-answerer" who={memberNamed(org, head)}>
+            <Face label={head.label} kind={head.kind === 'agent' ? 'agent' : 'human'} size="xs" />
+            <span className="unit-name">{head.label}</span>
+          </WhoCard>
           <HeadBadge isAlso={head.unit !== unit.id} sitsIn={chart.units.find((one) => one.id === head.unit)?.label} />
         </div>
       )}
