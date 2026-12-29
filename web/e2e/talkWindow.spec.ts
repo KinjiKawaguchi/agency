@@ -49,7 +49,11 @@ async function openCommentBox(page: Page): Promise<void> {
 }
 
 const boxOf = async (page: Page, selector: string) => {
-  const box = await page.locator(selector).first().boundingBox()
+  const element = page.locator(selector).first()
+  await element.evaluate(async (node) => {
+    await Promise.allSettled(node.getAnimations().map((motion) => motion.finished))
+  })
+  const box = await element.boundingBox()
   expect(box, selector).not.toBeNull()
   return box as NonNullable<typeof box>
 }
@@ -82,6 +86,7 @@ test('docks at the right edge, and the page is narrower by the room it takes and
   await expect(page.locator('.tw-window.is-docked')).toBeVisible()
   const window = await boxOf(page, '.tw-window')
   expect(window.x + window.width).toBeCloseTo(WIDE.width, 0)
+  expect(window.width).toBe(360)
   expect(window.y).toBe(0)
   expect(window.height).toBeCloseTo(WIDE.height, 0)
   const body = await boxOf(page, '.shell-body')
@@ -149,16 +154,16 @@ test('is made bigger by dragging a corner and smaller by an edge or the arrow ke
   await page.mouse.down()
   await page.mouse.move(side.x + 900, side.y + side.height / 2, { steps: 8 })
   await page.mouse.up()
-  expect((await boxOf(page, '.tw-window')).width).toBeCloseTo(280, 0)
+  expect((await boxOf(page, '.tw-window')).width).toBeCloseTo(300, 0)
   // With the keyboard: the left side takes the arrow keys.
   await page.locator('.tw-resize-w').focus()
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('ArrowLeft')
-  expect((await boxOf(page, '.tw-window')).width).toBeCloseTo(312, 0)
+  expect((await boxOf(page, '.tw-window')).width).toBeCloseTo(332, 0)
   // Kept for the account in the browser: another page finds it as big.
   await page.getByRole('link', { name: 'Settings' }).first().click()
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
-  expect((await boxOf(page, '.tw-window')).width).toBeCloseTo(312, 0)
+  expect((await boxOf(page, '.tw-window')).width).toBeCloseTo(332, 0)
   expect((await boxOf(page, '.tw-window')).height).toBeCloseTo(before.height + 120, 0)
 })
 
@@ -192,7 +197,7 @@ test('docks when its head is let go at the right edge, showing where it goes whi
   await expect(page.locator('html')).not.toHaveAttribute('data-talk-docked', '')
 })
 
-test('on a phone is a head above the box to comment and the bar of the entries when minimized, and opens as a sheet from below, 76% high, over the bar of the entries', async ({ page, request }) => {
+test('on a phone is a head above the box to comment and the bar of the entries when minimized, and opens as a sheet from below, 86% of the available height, over the bar of the entries', async ({ page, request }) => {
   await start(page, request, PHONE, { layout: 'floating', presence: 'minimized', place: LEAD, position: null })
   await openCommentBox(page)
   const over = await boxOf(page, '.tw-sheet.is-minimized')
@@ -220,9 +225,13 @@ test('on a phone is a head above the box to comment and the bar of the entries w
   const rail = await boxOf(page, '[data-slot="sidebar"]')
   // The sheet rises into place: it is measured once it is there.
   await expect.poll(async () => (await boxOf(page, '.tw-sheet')).y + (await boxOf(page, '.tw-sheet')).height).toBeCloseTo(rail.y, 0)
-  expect((await boxOf(page, '.tw-sheet')).height).toBeCloseTo(PHONE.height * 0.76, 0)
+  expect((await boxOf(page, '.tw-sheet')).height).toBeCloseTo(rail.y * 0.86, 0)
   await expect(page.locator('.tw-window')).toHaveCount(0)
   await screenshot(page, { path: `${DIRECTORY}/talk-window-sheet-light-phone.png`, animations: 'disabled' })
+  const location = page.url()
+  await page.mouse.click(rail.x + rail.width * 0.875, rail.y + rail.height / 2)
+  await expect(page.locator('.tw-sheet.is-minimized')).toBeVisible()
+  expect(page.url()).toBe(location)
 })
 
 test('keeps its conversation over a page change and is not on the talk page', async ({ page, request }) => {
@@ -234,4 +243,26 @@ test('keeps its conversation over a page change and is not on the talk page', as
   await expect(page.locator('.tw-window')).toHaveCount(0)
   await page.getByRole('link', { name: 'Inbox' }).first().click()
   await expect(page.getByRole('textbox', { name: 'Message to Lead' })).toBeVisible()
+})
+
+test('the tab leaves a full-screen request clear, and returns at the usual size', async ({ page, request }) => {
+  await start(page, request, WIDE, { presence: 'closed' })
+  await showFirstRequest(page)
+  const pill = page.locator('.tw-pill')
+  await expect(pill).toBeVisible()
+  expect(await boxOf(page, '.tw-frame')).toMatchObject({ width: 124, height: 44 })
+  await page.getByRole('button', { name: 'Show this request in full screen' }).click()
+  await expect(pill).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(pill).toBeVisible()
+})
+
+test('the list docks and minimizes to a head inside the right corner', async ({ page, request }) => {
+  await start(page, request, WIDE, { presence: 'closed' })
+  await page.locator('.tw-pill').click()
+  expect(await boxOf(page, '.tw-window')).toMatchObject({ width: 372, height: 540 })
+  await page.getByRole('button', { name: 'Dock to the side' }).click()
+  expect(await boxOf(page, '.tw-window')).toMatchObject({ width: 360, height: WIDE.height })
+  await page.getByRole('button', { name: 'Minimize' }).click()
+  expect(await boxOf(page, '.tw-window')).toEqual({ x: WIDE.width - 316, y: 16, width: 300, height: 56 })
 })

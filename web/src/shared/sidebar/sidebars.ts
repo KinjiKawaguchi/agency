@@ -8,5 +8,5 @@ export const SIDEBARS: Readonly<Record<SidebarName, SidebarSpec>> = {
   inbox: { name: 'inbox', side: 'left', initial: 296, min: 180, max: 420, isInitiallyHidden: false },
   units: { name: 'units', side: 'left', initial: 320, min: 240, max: 560, isInitiallyHidden: false },
   drawer: { name: 'drawer', side: 'right', initial: 320, min: 280, max: 640, isInitiallyHidden: true },
-  talk: { name: 'talk', side: 'right', initial: 330, min: 280, max: 640, isInitiallyHidden: false },
+  talk: { name: 'talk', side: 'right', initial: 360, min: 300, max: 640, isInitiallyHidden: false },
 }
