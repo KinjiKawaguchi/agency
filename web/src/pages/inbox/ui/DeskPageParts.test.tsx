@@ -76,7 +76,7 @@ describe('the confirmation and the open request', () => {
     const node = createTestNode()
     renderApp({ path: PROPOSAL_OPEN, node, enrolled: true, confirmBefore: true })
     await pressDecide(user)
-    await screen.findByRole('alertdialog', { name: 'Send this?' })
+    await screen.findByRole('alertdialog', { name: 'Decide on “Approve”?' })
     // Decided from another device: the request is not there at the next read.
     const api = createApiClient((request) => node.handle(request))
     await decideAsTestDevice(api, { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: PROPOSAL_ID }, title: PROPOSAL, text: 'x' })
@@ -101,9 +101,8 @@ describe('files that do not come', () => {
     expect(node.decisions()).toHaveLength(0)
     files.come()
     await user.click(within(await place()).getByRole('button', { name: 'Load again' }))
-    const sheet = await screen.findByRole('alertdialog', { name: 'Send this?' })
-    expect(sheet).toHaveTextContent('You chose “Approve”.')
-    expect(sheet).toHaveTextContent('Note: Fine.')
+    const sheet = await screen.findByRole('alertdialog', { name: 'Decide on “Approve”?' })
+    expect(sheet.querySelector('.confirm-note')).toHaveTextContent(/^Fine\.$/)
     expect(node.decisions()).toHaveLength(0)
   })
 

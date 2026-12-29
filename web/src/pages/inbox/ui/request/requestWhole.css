@@ -5,8 +5,8 @@
   /* Out of sight and out of reach, with its size: the list keeps its place, which a part that is not laid out loses. */
   [data-whole] .desk:has(> .is-request) > :not(.is-request) { position: absolute; inset-block: 0; left: 0; visibility: hidden; }
 
-  /* What is read keeps a line that can be read. */
-  [data-whole] .request-body { width: 100%; box-sizing: border-box; margin-inline: auto; }
+  /* A request's page fills the window to its edges: nothing of the app's lies over what it shows. The button of the chat is back when the full screen is left. */
+  [data-whole]:has(.page-pane) .tw-pill { display: none; }
 }
 
 [data-whole-moves] .desk > :not(.is-request) { view-transition-name: desk-list; }

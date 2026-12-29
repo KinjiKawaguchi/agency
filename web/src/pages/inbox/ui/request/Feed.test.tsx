@@ -30,7 +30,7 @@ function itemOf(thread: Thread | undefined, change: Partial<FeedItem> = {}): Fee
 
 const post = (text: string, change: Partial<Thread[number]> = {}): Thread[number] => ({ from: 'alice', text, at: '2026-11-24T10:00:00Z', ...change })
 
-/** `count` posts, the first the oldest: "post 1" is at the bottom of the newest-first list. */
+/** `count` posts, the first the oldest: "post 1" is at the top of the list. */
 const posts = (count: number): Thread => Array.from({ length: count }, (_, index) => post(`post ${index + 1}`, { at: `2026-11-24T10:${String(index).padStart(2, '0')}:00Z` }))
 
 const shown = (item: FeedItem, extra: Partial<Omit<Parameters<typeof Feed>[0], 'item'>> = {}) => (
@@ -39,18 +39,19 @@ const shown = (item: FeedItem, extra: Partial<Omit<Parameters<typeof Feed>[0], '
   </I18nProvider>
 )
 
-const list = () => screen.getByRole('list', { name: 'The explanation and the replies, newest first' })
+const list = () => screen.getByRole('list', { name: 'The explanation and the replies, oldest first' })
 const postTexts = () => within(list()).queryAllByText(/^post \d+$/).map((element) => element.textContent)
 
 describe('whose card the name of a post gets', () => {
   it('is that of the member the post gives, and not of whoever the team calls by the same name', () => {
     render(shown(itemOf([post('decided', { from: 'backend', by: 'bob' }), post('written', { from: 'backend' })])))
     const cards = within(list()).getAllByTestId('card')
-    // The newest first, and the first post last.
-    expect(cards[0]).toHaveAttribute('data-participant', 'backend')
-    expect(cards[0]).not.toHaveAttribute('data-member')
+    // The first post's, then theirs, the oldest first.
+    expect(cards).toHaveLength(3)
     expect(cards[1]).toHaveAttribute('data-member', 'bob')
     expect(cards[1]).not.toHaveAttribute('data-participant')
+    expect(cards[2]).toHaveAttribute('data-participant', 'backend')
+    expect(cards[2]).not.toHaveAttribute('data-member')
   })
 })
 
@@ -81,10 +82,11 @@ describe('the place a post is about', () => {
 })
 
 describe('the posts of a request', () => {
-  it('are listed newest first, then the first post, raised by the drafter or else by the one it is from', () => {
+  it('are listed oldest first, under the first post, raised by the drafter or else by the one it is from', () => {
     const view = render(shown(itemOf(posts(3))))
-    expect(postTexts()).toEqual(['post 3', 'post 2', 'post 1'])
+    expect(postTexts()).toEqual(['post 1', 'post 2', 'post 3'])
     const first = list().querySelector('.is-first') as HTMLElement
+    expect(list().firstElementChild).toBe(first)
     expect(first.id).toBe('first-post-acme:app:r-1')
     expect(within(first).getByTestId('first-body')).toHaveAttribute('data-author', proposal().from)
     view.rerender(shown(itemOf(posts(1), { drafter: { label: 'Dana' } as FeedItem['drafter'] })))
@@ -170,20 +172,21 @@ describe('the posts about a place of the page', () => {
     expect(document.querySelectorAll('.is-marked')).toHaveLength(1)
   })
 
-  it('stand without the explanation where it is read beside them, with no way down to it', () => {
+  it('stand without the explanation where it is read beside them, in the same order', () => {
     render(shown(itemOf(posts(8)), { hasFirst: false }))
-    const comments = screen.getByRole('list', { name: 'Comments, newest first' })
+    const comments = screen.getByRole('list', { name: 'Comments, oldest first' })
     expect(comments.querySelector('.is-first')).toBeNull()
     expect(screen.queryByTestId('first-body')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'To the first explanation ↓' })).toBeNull()
+    expect(comments.lastElementChild).toHaveTextContent(/post 8$/)
   })
 })
 
 describe('the older posts', () => {
-  it('show the newest six, and the rest on request, which can be folded again', async () => {
+  it('are behind a button over the newest six, and can be folded again', async () => {
     const user = userEvent.setup()
     render(shown(itemOf(posts(8))))
-    expect(postTexts()).toEqual(['post 8', 'post 7', 'post 6', 'post 5', 'post 4', 'post 3'])
+    expect(postTexts()).toEqual(['post 3', 'post 4', 'post 5', 'post 6', 'post 7', 'post 8'])
+    expect(screen.getByRole('button', { name: 'Show 2 older' }).closest('li')?.nextElementSibling).toHaveTextContent(/post 3$/)
     await user.click(screen.getByRole('button', { name: 'Show 2 older' }))
     expect(postTexts()).toHaveLength(8)
     expect(screen.queryByRole('button', { name: /^Show/ })).toBeNull()
@@ -202,62 +205,9 @@ describe('the older posts', () => {
     expect(screen.queryByRole('button', { name: /^Show/ })).toBeNull()
   })
 
-  it('have no button at all with six posts, and the one that jumps to the first post only with more', () => {
-    const view = render(shown(itemOf(posts(6))))
+  it('have no button at all with six posts', () => {
+    render(shown(itemOf(posts(6))))
     expect(screen.queryByRole('button')).toBeNull()
-    view.rerender(shown(itemOf(posts(7))))
-    expect(screen.getByRole('button', { name: 'To the first explanation ↓' })).toBeInTheDocument()
-  })
-})
-
-describe('the button to the first explanation', () => {
-  const scroll = vi.fn()
-  const matchMedia = (isReduced: boolean) =>
-    Object.defineProperty(window, 'matchMedia', {
-      value: (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' && isReduced, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }),
-      configurable: true,
-    })
-
-  beforeEach(() => {
-    scroll.mockReset()
-    Object.defineProperty(Element.prototype, 'scrollIntoView', { value: scroll, configurable: true, writable: true })
-  })
-  afterEach(() => {
-    Reflect.deleteProperty(window, 'matchMedia')
-    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
-  })
-
-  it('scrolls the first post into view, smoothly', async () => {
-    const user = userEvent.setup()
-    matchMedia(false)
-    render(shown(itemOf(posts(8))))
-    await user.click(screen.getByRole('button', { name: 'To the first explanation ↓' }))
-    expect(scroll).toHaveBeenCalledTimes(1)
-    expect(scroll).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
-    expect(scroll.mock.contexts[0]).toBe(list().querySelector('.is-first'))
-  })
-
-  it('does not animate for someone who asked for less motion', async () => {
-    const user = userEvent.setup()
-    matchMedia(true)
-    render(shown(itemOf(posts(8))))
-    await user.click(screen.getByRole('button', { name: 'To the first explanation ↓' }))
-    expect(scroll).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' })
-  })
-
-  it('scrolls smoothly in a browser that cannot say what motion is wanted', async () => {
-    const user = userEvent.setup()
-    render(shown(itemOf(posts(8))))
-    await user.click(screen.getByRole('button', { name: 'To the first explanation ↓' }))
-    expect(scroll).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
-  })
-
-  it('does nothing in a browser that cannot scroll an element into view', async () => {
-    const user = userEvent.setup()
-    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
-    render(shown(itemOf(posts(8))))
-    await user.click(screen.getByRole('button', { name: 'To the first explanation ↓' }))
-    expect(scroll).not.toHaveBeenCalled()
   })
 })
 

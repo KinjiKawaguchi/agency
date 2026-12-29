@@ -59,7 +59,7 @@ describe('the key that sends, with its place closed', () => {
     await openMenu()
     expect(screen.queryByRole('alertdialog')).toBeNull()
     await pressKey(user)
-    expect(await screen.findByRole('alertdialog', { name: 'Send this?' })).toBeInTheDocument()
+    expect(await screen.findByRole('alertdialog', { name: 'Decide on “Approve”?' })).toBeInTheDocument()
     expect(node.envelopes()).toHaveLength(0)
   })
 
