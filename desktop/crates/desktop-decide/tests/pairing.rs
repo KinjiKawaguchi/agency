@@ -737,6 +737,34 @@ fn where_to_approve_is_the_orgs_that_do_not_list_the_key_with_the_labels_of_thei
     );
 }
 
+/// The page says which orgs it waits for, and where to approve is said for those: an org that lacks the key and is not waited
+/// for would send the person to a device where nothing is needed.
+#[test]
+fn where_to_approve_is_said_only_for_the_orgs_that_are_waited_for() {
+    let of_approval = |pairing: &Pairing| -> Vec<Id> {
+        let approval = pairing.approval().expect("a list that was read");
+        approval.orgs.into_iter().map(|org| org.org).collect()
+    };
+    let refused = after_acme_refused(
+        7,
+        &[("club", vec![9]), ("lab", vec![IN_USE]), ("acme", vec![])],
+    );
+    assert_eq!(of_approval(&refused), [id("lab"), id("acme")]);
+    let refused = after_acme_refused(IN_USE, &[("club", vec![9]), ("acme", vec![9])]);
+    assert_eq!(of_approval(&refused), [id("acme")]);
+    let replacing = replacing_after(&[("lab", vec![9]), ("acme", vec![IN_USE])]);
+    assert_eq!(of_approval(&replacing), [id("acme")]);
+    // It follows what is waited for as soon as that is known, not only with the next list.
+    let mut node = FakeNode::new(here())
+        .listing("acme", &[IN_USE])
+        .listing("lab", &[9]);
+    let any = waiting(&mut node, 7);
+    assert_eq!(of_approval(&any), [id("acme"), id("lab")]);
+    let signing = public(&signing_key(IN_USE)).device_id();
+    let known = any.awaiting(Awaited::Replacing { signing });
+    assert_eq!(of_approval(&known), [id("acme")]);
+}
+
 #[test]
 fn a_list_that_cannot_be_read_says_nothing_of_where_to_approve_and_the_request_still_waits() {
     let mut node = FakeNode::new(here()).listing("acme", &[1]);
