@@ -122,6 +122,7 @@ describe('the confirmation before deciding', () => {
     await waitFor(() => expect(node.decisions()).toHaveLength(2))
     expect(window.localStorage.getItem('agency.inbox.confirmBefore')).toBe('off')
     // Now a decision is signed and sent when the button is pressed.
+    await user.click(await screen.findByRole('button', { name: 'Next request' }))
     const box = await openDecide(PENDING)
     await user.type(box.getByRole('textbox', { name: 'Your answer' }), 'Drop it.')
     await user.click(box.getByRole('button', { name: 'Decide' }))

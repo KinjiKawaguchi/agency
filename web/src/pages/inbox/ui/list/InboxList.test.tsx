@@ -146,7 +146,7 @@ describe('the inbox, narrowed by the filters', () => {
     renderApp({ path: '/desk' })
     await ready()
     const orders = openMenu('Sort')
-    expect(orders.getAllByRole('radio').map((one) => one.closest('label')?.textContent)).toEqual(['Newest post first', 'Most participants waiting first'])
+    expect(orders.getAllByRole('radio').map((one) => one.closest('label')?.textContent)).toEqual(['Newest first', 'Oldest first', 'Most participants waiting first'])
     expect(screen.getByRole('button', { name: 'Sort' })).not.toHaveClass('is-on')
     await user.click(orders.getByRole('radio', { name: 'Most participants waiting first' }))
     // The button says the order, and no chip does: the order takes nothing out of the list.
@@ -216,12 +216,13 @@ describe('a new reply', () => {
     expect(JSON.parse(window.localStorage.getItem('agency.inbox.seen') ?? '{}')[KEY]).toBe(2)
   })
 
-  it('is not told of a request that is met for the first time, and is told of the replies after it', async () => {
+  it('marks a new request without counting the existing thread as new replies', async () => {
     window.localStorage.removeItem('agency.inbox.seen')
     renderApp({ path: '/desk', node: createTestNode({ view }) })
     const card = await screen.findByRole('option', { name: /Which database/ })
-    expect(card.querySelector('.inbox-new-dot')).toBeNull()
-    await waitFor(() => expect(JSON.parse(window.localStorage.getItem('agency.inbox.seen') ?? '{}')[KEY]).toBe(2))
+    expect(card.querySelector('.inbox-new-dot')).toBeInTheDocument()
+    expect(card).not.toHaveTextContent('2 new replies')
+    expect(window.localStorage.getItem('agency.inbox.seen')).toBeNull()
   })
 })
 

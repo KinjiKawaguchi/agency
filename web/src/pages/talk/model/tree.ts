@@ -1,3 +1,4 @@
+import { selectionFor } from '@/shared/lib/treeSelection'
 import type { ShownAgent } from '@/api/conversationAnswers'
 import { agentKey, orgKey, unitKey, type Choice, type PlaceOf } from '@/features/conversation-list'
 
@@ -41,33 +42,5 @@ export function treeOf(agents: readonly ShownAgent[], placeOf: PlaceOf, orgs: re
   return under(spots, 0)
 }
 
-const keysUnder = (node: Node): readonly string[] => [node.key, ...node.under.flatMap(keysUnder)]
-const choiceOf = ({ key, name, kind }: Node): Choice => ({ key, name, kind })
-
-export type Stand = 'all' | 'some' | 'none'
-
-/** How much of a line the choices take in: all of it where it is chosen itself or all under it is. */
-export function standOf(node: Node, chosen: ReadonlySet<string>): Stand {
-  if (chosen.has(node.key)) return 'all'
-  const stands = node.under.map((one) => standOf(one, chosen))
-  if (stands.every((one) => one === 'none')) return 'none'
-  return stands.every((one) => one === 'all') ? 'all' : 'some'
-}
-
-const without = (chosen: readonly Choice[], node: Node): readonly Choice[] => {
-  const keys = new Set(keysUnder(node))
-  return chosen.filter((choice) => !keys.has(choice.key))
-}
-
-/** A line taken in: it stands for all under it. */
-export const taking = (chosen: readonly Choice[], node: Node): readonly Choice[] => [...without(chosen, node), choiceOf(node)]
-
-/** A line taken out. Where a line over it was chosen, the rest of that one stays chosen. `top` holds the line. */
-export function leavingOut(chosen: readonly Choice[], top: readonly Node[], node: Node): readonly Choice[] {
-  const holding = top.find((one) => keysUnder(one).includes(node.key))
-  if (holding === undefined) return chosen
-  if (holding.key === node.key) return without(chosen, node)
-  const isWhole = chosen.some((choice) => choice.key === holding.key)
-  const opened = isWhole ? [...chosen.filter((choice) => choice.key !== holding.key), ...holding.under.map(choiceOf)] : chosen
-  return leavingOut(opened, holding.under, node)
-}
+export { standOf, type Stand } from '@/shared/lib/treeSelection'
+export const { taking, leavingOut } = selectionFor<Choice, Node>(({ key, name, kind }) => ({ key, name, kind }))

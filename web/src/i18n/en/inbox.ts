@@ -13,6 +13,8 @@ const inboxDetails = {
     froms: 'Raised by',
     sort: 'Order',
     sortRecent: 'Newest post first',
+    sortNewest: 'Newest first',
+    sortOldest: 'Oldest first',
     sortWaiting: 'Most participants waiting first',
     /** The button of the order, while it is not the usual one. */
     withChoice: (word: string, choice: string) => `${word}: ${choice}`,
@@ -45,7 +47,7 @@ const inboxDetails = {
     revokedAgentKeyTitle: 'Raised with an agent key that has been revoked since. The request is still open.',
   },
   empty: { title: 'No requests', text: 'New ones from your teams appear here.', line: 'No request needs your reply.' },
-  noMatch: { title: 'No request matches', text: 'Change the words or the filters, or remove them.', clear: 'Remove all conditions' },
+  noMatch: { title: 'No request matches', line: 'No request matches', text: 'Change the words or the filters, or remove them.', clear: 'Remove all conditions' },
   failed: {
     title: 'Requests could not be read',
     retry: 'Read again',
@@ -57,6 +59,9 @@ const inboxDetails = {
     other: 'The node could not give the requests just now. Try again in a moment.',
   },
   detail: {
+    gone: 'This request is not in the inbox',
+    goneWhy: 'It was decided elsewhere or the sender withdrew it.',
+    backToList: 'Back to the Inbox',
     back: 'Inbox',
     from: (name: string, when: string) => `From ${name} · ${when}`,
     blocked: (count: number) => (count === 1 ? '1 participant cannot go on until this is decided' : `${count} participants cannot go on until this is decided`),

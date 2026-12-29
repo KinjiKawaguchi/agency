@@ -1,6 +1,24 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '@/icons/Icon'
 import { PlainButton } from '@/shared/ui/plain-button'
+
+/** Keep rows for the closing animation only. They stop accepting input as soon as the heading folds. */
+export function GroupBody({ folded, children }: { folded: boolean; children: ReactNode }) {
+  const [shown, setShown] = useState(!folded)
+  const body = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!folded) setShown(true)
+    else if (!body.current?.getAnimations?.().length) setShown(false)
+  }, [folded])
+  if (folded && !shown) return null
+  return (
+    <div ref={body} className="inbox-fold" inert={folded} onAnimationEnd={(event) => {
+      if (folded && event.target === event.currentTarget) setShown(false)
+    }}>
+      <div>{children}</div>
+    </div>
+  )
+}
 
 interface GroupHeadProps {
   /** The group's picture, beside its name. */

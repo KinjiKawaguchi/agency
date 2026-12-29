@@ -14,6 +14,8 @@ const inboxDetails: Omit<Messages['inboxPage'], keyof typeof desk.inbox> = {
     froms: '起案したエージェント',
     sort: '並び順',
     sortRecent: '新しい投稿が上',
+    sortNewest: '新しい順',
+    sortOldest: '古い順',
     sortWaiting: '待っている人が多い順',
     withChoice: (word, choice) => `${word}：${choice}`,
     tree: 'チームと起案者',
@@ -38,7 +40,7 @@ const inboxDetails: Omit<Messages['inboxPage'], keyof typeof desk.inbox> = {
     revokedAgentKeyTitle: 'あとから取り消されたエージェントの鍵で起案したリクエストです。まだ答えていません。',
   },
   empty: { title: 'リクエストはありません', text: 'チームから届くと、ここに表示されます。', line: '返信が必要なリクエストはありません' },
-  noMatch: { title: '条件に合うリクエストはありません', text: '言葉や絞り込みを変えるか、解除してください。', clear: '条件をすべて外す' },
+  noMatch: { title: '条件に合うリクエストはありません', line: '見つかりませんでした', text: '言葉や絞り込みを変えるか、解除してください。', clear: '条件をすべて外す' },
   failed: {
     title: 'リクエストを読み込めませんでした',
     retry: 'もう一度読み込む',
@@ -47,6 +49,9 @@ const inboxDetails: Omit<Messages['inboxPage'], keyof typeof desk.inbox> = {
     other: 'ノードがいま、リクエストを返せませんでした。少し待って、もう一度試してください。',
   },
   detail: {
+    gone: 'このリクエストはありません',
+    goneWhy: 'ほかの場所で決めたか、送った人が取り下げました。',
+    backToList: '一覧に戻る',
     back: 'インボックス',
     from: (name, when) => `${name} から · ${when}`,
     blocked: (count) => `メンバー ${count} 人が、これが決まるまで先に進めません`,

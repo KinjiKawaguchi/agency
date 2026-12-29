@@ -15,10 +15,10 @@ import { RecoveryNotice } from '@/recovery/RecoveryNotice'
 import { hasReplicaNotice } from '@/shared/replicaNotice'
 import { useToast } from '@/shared/Toasts'
 import { choiceAfterPress, draftFromKept, givenBack, draftOf, withDraft, withoutDraft, type Draft, DraftStorageProvider, useStoredDrafts } from '@/entities/draft'
-import { canDecide, isWaiting, openItems, stepKey, stepSelection, type DeskItem } from '@/entities/request'
+import { canDecide, isWaiting, openItems, stepKey, type DeskItem } from '@/entities/request'
 import { actionsOf } from './decide/actions'
 import { ConfirmPlace } from './decide/ConfirmPlace'
-import { decidedDetail, openRequest, signDetail } from './request/parts'
+import { decidedDetail, openRequest, receipt, signDetail } from './request/parts'
 import type { SendPlaces } from './request/useSendPlaces'
 import { explanationKey } from './request/explanation/explanationKey'
 import { useExplanationWatch } from './request/explanation/useExplanationWatch'
@@ -76,6 +76,9 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   // Stryker disable next-line ArrayDeclaration,ObjectLiteral,StringLiteral: the query client is the same for the page's life, so a callback that depends on it is made once either way; which queries are read again (the ones with a screen, or every one kept) shows on no screen, as a kept one is read when its screen opens
   const retry = useCallback(() => void queryClient.refetchQueries({ type: 'active' }), [queryClient])
   const outbox = useOutbox()
+  const [answer, setAnswer] = useState<{ item: DeskItem; id: string; choice: string | undefined; note: string }>()
+  if (answer !== undefined && answer.item.key !== requested) setAnswer(undefined)
+  useEffect(() => outbox.onDiscard(({ id }) => setAnswer((now) => now?.id === id ? undefined : now)), [outbox])
   const toast = useToast()
   const [drafts, setDrafts, draftStorage] = useStoredDrafts()
   // The requests being signed at this moment: a second press on one of them does nothing. It is not drawn: signing takes a moment and holds nothing up.
@@ -126,7 +129,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   // A recent decision may be the open one: it is opened by its key, which no request has.
   const decidedId = decidedIdOf(requested)
   // The key of a change to sign or of a recent decision is no request's, so none is current then.
-  const current = items.find((item) => item.key === requested)
+  const current = answer === undefined ? items.find((item) => item.key === requested) : undefined
   // The confirmation is about the open request and ends with it, whether another was opened or this one left the list: the check for a replaced explanation is the open request's.
   if (confirming !== null && confirming.key !== current?.key) setConfirming(null)
   // Stryker disable next-line StringLiteral: with no request open nothing reads the signing state, so the org it is asked for can be any
@@ -159,7 +162,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
         const signed = await sign({ org: item.view.org, team: item.view.team, answerWith: item.request.answerWith, title: asGiven(item.request, 'title') ?? item.request.title, text: sentTextOf(draft), ...chosen })
         // Stryker disable next-line ConditionalExpression,OptionalChaining: a key that is not an option's finds none, as an absent key does, and a chosen key is always an option's
         const chosenLabel = chosen.choice === undefined ? undefined : item.request.options.find((one) => one.key === chosen.choice)?.text
-        // The decision is signed and kept: the request leaves the pile and the next one is open at once, and it is sent in the background.
+        // The request leaves the pile while the signed decision is sent in the background.
         outbox.enqueue({
           kind: 'answer',
           id: signed.envelope.body.id,
@@ -180,21 +183,14 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
           phase: 'sending',
         })
         setDrafts((current) => withoutDraft(current, item.key))
-        // On a phone the list is where a decision goes back to; wider, the next request opens at once.
-        if (isPhone) onSelect(undefined)
-        else {
-          const after = stepSelection(offered, item.key, 1)
-          const next = after !== item.key ? after : stepSelection(offered, item.key, -1)
-          // After the last one nothing is named any more: the key of what was just decided would be said not to be there.
-          onSelect(next === item.key ? undefined : next)
-        }
+        if (!asComment) setAnswer({ item, id: signed.envelope.body.id, choice: chosenLabel, note: sentTextOf(draft) })
       } catch (failure) {
         toast(sendFailureText(t, failure), 'error')
       } finally {
         signingNow.current.delete(item.key)
       }
     },
-    [drafts, isPhone, offered, onSelect, outbox, sign, t, toast],
+    [drafts, outbox, sign, t, toast],
   )
 
   /** What pressing the button to decide does: asks first while the confirmation is on, and signs and sends at once when it is off. A comment decides nothing and is sent at once. */
@@ -243,14 +239,14 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   })
 
   // What is open can have the whole window, which it keeps as the next one opens in its place.
-  const whole = useWhole(current !== undefined || selectedSign !== undefined || decidedId !== undefined)
+  const whole = useWhole(current !== undefined || answer !== undefined || selectedSign !== undefined || decidedId !== undefined)
   const list = useSidebar(SIDEBARS.inbox)
   // The list is hidden only beside an open request: alone it is the page, and on a phone it is a screen of its own.
   const isListHidden = list.isHidden && !isPhone && !isListAlone
   const isConfirmingComment = confirming?.asComment === true
   // A request that is named and is not on the desk is not replaced by another: it is waited for while a team is still being read, and then it is said that it is not there.
   // Read only where no request, change or decision is drawn.
-  const openPlace = isListAlone ? null : isLoading ? <InboxItemSkeleton /> : <MissingRequest isUnread={unreadTeams.length > 0} onBack={isPhone ? () => onSelect(undefined) : undefined} />
+  const openPlace = isListAlone ? null : isLoading ? <InboxItemSkeleton /> : <MissingRequest isUnread={unreadTeams.length > 0} onBack={() => onSelect(undefined)} />
   // Before the viewer is known the page keeps the frame it stood in while its files came, so that nothing moves; a failure to read them is said in its place.
   const unread = error ?? failing
   if (me === undefined) {
@@ -265,15 +261,19 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     )
   }
   const copies = teams.flatMap(({ view, source }) => (hasReplicaNotice(source) ? [{ org: view.org, team: view.team, label: view.label, source }] : []))
+  const listVisible = !isListHidden && (!isPhone || isListAlone)
   const pile = (
     <div className="desk-pile">
-      {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} isNoneOpen={isListAlone} /> : <InboxList me={me} items={items} selected={requested} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} copies={copies} isSeen={!isPhone || requested === undefined} onRetry={retry} fold={isPhone || isListAlone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
+      <div className="inbox-stage">
+        {listVisible ? <RecoveryNotice me={me} /> : null}
+        {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} isNoneOpen={isListAlone} /> : <InboxList me={me} items={items} selected={requested} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} copies={copies} isSeen={!isPhone || requested === undefined} onRetry={retry} fold={isPhone || isListAlone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
+      </div>
     </div>
   )
 
   return (
     <DraftStorageProvider value={draftStorage}>
-      <RecoveryNotice me={me} />
+      {listVisible ? null : <RecoveryNotice me={me} />}
       <div className="desk" data-screen={isPhone ? (isListAlone ? 'list' : 'detail') : isListAlone ? 'alone' : undefined} data-list={isListHidden ? 'hidden' : undefined} data-still={openedWith === undefined ? undefined : ''}>
         <Sidebar sidebar={isListAlone ? { ...list, isHidden: false } : list} id="desk-list" folded={pile} hasOwnHide>
           {pile}
@@ -285,6 +285,10 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
         ) : decidedId !== undefined ? (
           <OnDemandPart key="decided" source={decidedDetail} shape={<InboxItemSkeleton />}>
             {(DecidedDetail) => <DecidedDetail key={decidedId} me={me} id={decidedId} views={teams.map((team) => team.view)} whole={whole} onBack={isPhone ? () => onSelect(undefined) : undefined} />}
+          </OnDemandPart>
+        ) : answer !== undefined ? (
+          <OnDemandPart key="receipt" source={receipt} shape={<InboxItemSkeleton />}>
+            {(Receipt) => <Receipt {...answer} me={me} whole={whole} onNext={nextWaiting === undefined ? undefined : () => onSelect(nextWaiting.key)} onBack={isPhone ? () => onSelect(undefined) : undefined} />}
           </OnDemandPart>
         ) : current === undefined ? (
           openPlace

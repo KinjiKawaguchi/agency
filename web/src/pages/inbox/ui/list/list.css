@@ -1,9 +1,23 @@
+.inbox-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .inbox-fold { animation: inbox-unfold var(--time-change) var(--ease-move); }
+  .inbox-fold[inert] { animation-name: inbox-fold; }
+  .inbox-fold > div { min-height: 0; overflow: clip; }
+}
+
+@keyframes inbox-unfold { from { grid-template-rows: 0fr; } }
+@keyframes inbox-fold { to { grid-template-rows: 0fr; } }
+
 /* What only the list itself draws, never its skeleton: what is in force, files that did not come, and the numbers of the folded list. It comes with the list, so it does not weigh on every page. */
 /* The files of the search, or of a menu, did not come: said where they would be. */
 .inbox-not-loaded {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4) var(--space-8);
+  gap: 6px;
   align-items: center;
   justify-content: space-between;
   min-height: var(--height-normal);
@@ -13,9 +27,15 @@
 
 .inbox-applied {
   display: flex;
-  flex-wrap: wrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
   align-items: center;
   gap: var(--space-4) var(--space-8);
+}
+
+.inbox-applied > * {
+  flex: none;
 }
 
 .inbox-achip {
@@ -31,7 +51,11 @@
   color: var(--ink);
   font: inherit;
   font-size: var(--text-note);
-  animation: inbox-come var(--time-change) var(--ease-move);
+  animation: inbox-rise var(--time-change) var(--ease-move);
+}
+
+@keyframes inbox-rise {
+  from { opacity: 0; translate: 0 var(--space-8); }
 }
 
 .inbox-achip:hover {
@@ -50,7 +74,7 @@
 }
 
 .inbox-results {
-  flex-basis: 100%;
+  flex: none;
   color: var(--ink-2);
   font-size: var(--text-support);
 }

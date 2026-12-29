@@ -17,7 +17,7 @@ import { RecentDecisions } from './RecentDecisions'
 import { isNarrowed, matchesRequest, matchesSign, needleOf, NO_CONDITIONS, sortedEntries, type Conditions } from '../../model/conditions'
 import { controls } from './controls/controls'
 import { requestEntryOf, signEntryOf, type InboxEntry } from '../../model/entries'
-import { GroupHead } from './GroupHead'
+import { GroupBody, GroupHead } from './GroupHead'
 import { RequestCard, SignCard } from './InboxCard'
 import { InboxTop } from './InboxTop'
 import { InboxSkeleton, NarrowShape } from '../InboxSkeleton'
@@ -63,12 +63,10 @@ type FoldKey = 'handled' | 'others' | 'talk' | 'held'
 function NothingMatches({ onClear }: { onClear: () => void }) {
   const text = useI18n().t.inboxPage.noMatch
   return (
-    <div className="inbox-nothing">
-      <strong>{text.title}</strong>
-      <span>{text.text}</span>
-      <PlainButton look="outline" onClick={onClear}>
-        {text.clear}
-      </PlainButton>
+    <div className="inbox-no-match">
+      <span>{text.line}</span>
+      <span className="sr-only">{text.text}</span>
+      <IconButton icon="close" label={text.clear} onClick={onClear} />
     </div>
   )
 }
@@ -191,7 +189,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
     entry.type === 'sign' ? (
       <SignCard key={entry.key} entry={entry} isSelected={entry.key === selected} query={conditions.query} isManyOrgs={isManyOrgs} onSelect={() => onSelect(entry.key)} />
     ) : (
-      <RequestCard status={labels && <labels.RequestStatus item={entry.item} />} key={entry.key} entry={entry} isSelected={entry.key === selected} isManyOrgs={isManyOrgs} query={conditions.query} unread={unreadOf(entry, seen)} onSelect={() => onSelect(entry.key)} />
+      <RequestCard status={labels && <labels.RequestStatus item={entry.item} />} key={entry.key} entry={entry} isSelected={entry.key === selected} isManyOrgs={isManyOrgs} query={conditions.query} isNew={seen[entry.key] === undefined && isWaiting(entry.item)} unread={unreadOf(entry, seen)} onSelect={() => onSelect(entry.key)} />
     )
   const rows = (list: readonly InboxEntry[], label: string) => (
     <div className="inbox-rows" role="listbox" aria-label={label}>
@@ -208,7 +206,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
     const numbered = [...waiting, ...inTalk, ...held, ...others].map((entry) =>
       entry.type === 'sign'
         ? { key: entry.key, title: titleOfChange(entry.change, t.rootChanges, names), isUnread: false }
-        : { key: entry.key, title: entry.item.request.title, isUnread: entry.item.inTalk?.isUnread ?? unreadOf(entry, seen) > 0 },
+        : { key: entry.key, title: entry.item.request.title, isUnread: entry.item.inTalk?.isUnread ?? ((seen[entry.key] === undefined && isWaiting(entry.item)) || unreadOf(entry, seen) > 0) },
     )
     return <FoldedList entries={numbered} selected={selected} onSelect={onSelect} onUnfold={() => fold.onFold(false)} />
   }
@@ -251,7 +249,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
       {others.length === 0 ? null : (
         <section>
           <GroupHead mark={<Icon name="person" />} label={text.others} count={others.length} isFolded={isFolded('others')} onToggle={toggle('others')} />
-          {isFolded('others') ? null : rows(others, text.others)}
+          <GroupBody folded={isFolded('others')}>{rows(others, text.others)}</GroupBody>
         </section>
       )}
       <RecentDecisions me={me} conditions={conditions} isFolded={folded.handled} onFold={(isShut) => setFolded((now) => ({ ...now, handled: isShut }))} selected={selected} onOpen={onSelect} />

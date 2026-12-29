@@ -25,6 +25,7 @@ interface RequestCardProps {
   query: string
   /** How many replies of the team the viewer has not read. */
   unread: number
+  isNew?: boolean
   onSelect: () => void
 }
 
@@ -57,7 +58,7 @@ function Waits({ entry }: { entry: RequestEntry }) {
 }
 
 /** A request of the list: the face of who raised it, its title, their name and team, and what has to be known before it is opened. */
-export function RequestCard({ entry, status, isSelected, isManyOrgs, query, unread, onSelect }: RequestCardProps) {
+export function RequestCard({ entry, status, isSelected, isManyOrgs, query, unread, isNew, onSelect }: RequestCardProps) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox.card
   const { request, relayedFor, drafter, held, inTalk } = entry.item
@@ -69,7 +70,7 @@ export function RequestCard({ entry, status, isSelected, isManyOrgs, query, unre
         <WhoFace who={{ name: entry.raisedBy, kind: drafter?.kind }} size="md" />
         <span className="inbox-card-words">
           <span className="inbox-title">
-            {hasReply ? <span className="inbox-new-dot" aria-hidden="true" /> : null}
+            {isNew || hasReply ? <span className="inbox-new-dot" aria-hidden="true" /> : null}
             <Marked text={request.title} query={query} />
           </span>
           {hit === undefined ? null : <HitLine hit={hit} query={query} />}

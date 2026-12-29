@@ -1,20 +1,20 @@
 .recovery-notice {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin: 12px 0 20px;
-  padding: 14px 16px;
-  border: 2px solid var(--seal);
-  border-radius: var(--radius-panel);
-  background: var(--seal-soft);
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 10px;
+  margin: 4px 12px 12px;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid var(--destructive-text);
+  border-radius: 18px;
   color: var(--ink);
-  font-size: 14.5px;
-  line-height: 1.5;
+  font-size: var(--text-body);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .recovery-mark {
-  flex: none;
-  color: var(--seal);
+  color: var(--destructive-text);
   font-size: 20px;
   line-height: 1.3;
 }
@@ -34,3 +34,15 @@
   background: var(--accent-soft);
   font-size: 13px;
 }
+
+/* Keep the alert mounted while the skeleton yields to the list. The heading stays above it. */
+.inbox-stage { display: contents; }
+.inbox-stage:has(> .recovery-notice) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-width: 768px;
+  margin-inline: auto;
+}
+.inbox-stage > .recovery-notice + .inbox { display: contents; }
+.inbox-stage > .recovery-notice + .inbox > .inbox-head { order: -1; }
