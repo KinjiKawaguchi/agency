@@ -1,6 +1,7 @@
 import type { ShownAgent } from '@/api/conversationAnswers'
 import { Way } from '@/entities/participant'
-import { AgentList, usePlaceOf, useWayOf } from '@/features/conversation-list'
+import { AgentList } from '@/features/conversation-list'
+import { usePlaceOf, useWayOf } from '@/entities/agent-place'
 import type { Available, FrameProps } from './Content'
 
 /** The same charts as the talk page, asked for only when the list or the name is shown. */

@@ -2,10 +2,22 @@ import { useApi } from '@/api/context'
 import type { ShownAgent } from '@/api/conversationAnswers'
 import { orgChartQuery } from '@/api/lazyQueries/chart'
 import { alsoHeads, unitsAbove } from '@/api/chartWay'
-import type { PlaceOf } from './place'
 import { completeOf } from '@/reading/reading'
 import { useCapability } from '@/reading/useCapability'
 import { useReadParts } from '@/reading/useReadParts'
+
+export interface Unit {
+  id: string
+  label: string
+}
+
+/** A missing chart or team leaves the units above the agent unknown. */
+export interface Place {
+  above: readonly Unit[] | undefined
+  also: readonly string[]
+}
+
+export type PlaceOf = (agent: ShownAgent) => Place
 
 /**
  * Where each agent stands in its org, from the chart of every org of the list (`agents`). It is the read of the organization's page, so the two share one answer. The charts

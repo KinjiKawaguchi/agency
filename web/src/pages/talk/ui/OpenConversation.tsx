@@ -1,6 +1,6 @@
 import { participantEntry, useTalkableAgents } from '@/entities/conversation'
 import { ConversationPage } from '@/features/conversation'
-import { useWayOf } from '@/features/conversation-list'
+import { useWayOf } from '@/entities/agent-place'
 
 /** The conversation open on the talk page, with where the agent is in the org from the chart the list reads. */
 export function OpenConversation(place: { org: string; team: string; talkWith: string }) {
