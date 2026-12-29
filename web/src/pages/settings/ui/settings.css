@@ -28,3 +28,5 @@
   }
   .settings[data-in-menu] { gap: 0; }
 }
+/* Under the picture of the confirmation: when it is asked although it is off. */
+.settings-except { display: block; margin-top: 10px; color: var(--ink-2); }
