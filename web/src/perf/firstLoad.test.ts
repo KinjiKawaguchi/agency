@@ -80,7 +80,7 @@ describe('what the inbox waits for before it is drawn', () => {
   })
 
   it('does not hold the controls, nor what their two menus show', () => {
-    const after = ['pages/inbox/ui/list/controls/InboxControls.ts', 'pages/inbox/ui/list/controls/SearchAndKinds.tsx', 'pages/inbox/ui/list/narrow/Narrow.tsx', 'pages/inbox/ui/list/narrow/FilterTree.tsx', 'pages/inbox/ui/list/narrow/PickTree.tsx', 'pages/inbox/ui/list/narrow/SortChoice.tsx', 'pages/inbox/ui/list/narrow/pick.css', 'shared/ui/checkbox.tsx', 'shared/ui/radio-group.tsx']
+    const after = ['pages/inbox/ui/list/controls/InboxControls.ts', 'pages/inbox/ui/list/controls/SearchAndKinds.tsx', 'pages/inbox/ui/list/narrow/Narrow.tsx', 'pages/inbox/ui/list/narrow/FilterTree.tsx', 'pages/inbox/ui/list/narrow/SortChoice.tsx', 'pages/inbox/ui/list/narrow/pick.css', 'shared/ui/pick-tree.tsx', 'shared/ui/pick-tree.css', 'shared/ui/checkbox.tsx', 'shared/ui/radio-group.tsx']
     expect(files.filter((file) => after.includes(file))).toEqual([])
   })
 })
@@ -169,6 +169,13 @@ describe('what the talk waits for before it is drawn', () => {
 })
 
 describe('what the talk window holds', () => {
+  it('is not the choice of a conversation, which is fetched once the window stands', () => {
+    const files = [...firstLoad(join(SRC, 'widgets/talk-window/ui/TalkWindow.tsx'))].map((file) => relative(SRC, file))
+    expect(files.filter((file) => file.startsWith('features/conversation-list/'))).toEqual([])
+    // The walk reaches the conversation.
+    expect(files).toContain('features/conversation/ui/ConversationPage.tsx')
+  })
+
   it('is no reading of the org’s chart, which the talk page alone does', () => {
     const chart = join(SRC, 'api/lazyQueries/chart.ts')
     expect([...firstLoad(join(SRC, 'widgets/talk-window/ui/TalkWindow.tsx'))]).not.toContain(chart)

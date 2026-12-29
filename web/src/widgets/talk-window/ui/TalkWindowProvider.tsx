@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useRouterState } from '@tanstack/react-router'
 import { useApi } from '@/api/context'
 import { meQuery } from '@/api/queries'
@@ -8,6 +8,7 @@ import { TalkWindowControlProvider, useTalkAccess, type TalkWindowControl } from
 import { askAgain } from '@/shared/lib/loading'
 import { opened } from '../model/windowState'
 import { useWindowState } from '../model/windowStore'
+import { agentList } from './parts'
 
 /** The window's own files are fetched after the first screen, not with it: the conversation it holds is the talk page's. */
 class WindowLoadFailed extends Error {}
@@ -51,6 +52,11 @@ export function TalkWindowProvider({ children }: { children: ReactNode }) {
   const [isChoosing, setIsChoosing] = useState(false)
   // The one place that says whether there is a window: with the list of conversations it holds, or none.
   const offered = me !== undefined && !isTalkPage(path) && access.status === 'available' ? access : null
+  // A window that is found open on the choice of a conversation has the choice fetched with it, not after it.
+  const opensOnChoice = offered !== null && state.presence === 'open' && state.place === null
+  useEffect(() => {
+    if (opensOnChoice) void agentList.load().catch(() => undefined)
+  }, [opensOnChoice])
   const control = useMemo<TalkWindowControl>(
     () => ({
       open: (place) => {

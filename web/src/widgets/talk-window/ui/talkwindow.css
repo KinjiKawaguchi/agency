@@ -257,23 +257,62 @@ button.tw-who:focus-visible {
   background: var(--panel);
 }
 
-.tw-body .talk-bar {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  padding: 0.5rem 0;
+.tw-body .talk-seek {
   background: var(--panel);
 }
 
 /* The rows reach into the window's own space at the sides, so that their words are in line with the head. */
 .tw-body .talk-list {
   --participant-ground: var(--panel);
-  margin: 0 -12px;
 }
 
-.tw-body :is(.talk-rule.talk-missing, .talk-search-line, .talk-no-match) {
+/* What has a space of its own at the sides reaches into the window's, so that its words are in line with the head. */
+.tw-body :is(.talk-list-head, .talk-chips, .talk-loading-row, .talk-list, .talk-no-match) {
+  margin-right: -12px;
+  margin-left: -12px;
+}
+
+.tw-body :is(.talk-rule.talk-missing, .talk-trouble) {
   margin-right: 0;
   margin-left: 0;
+}
+
+/* The choice while its files come. Its sizes are the list's own (conversationList.css), which comes with those files: the room of the counts over the search, a group's heading and rows of 52 px. */
+.tw-list-shape > .skeleton.box {
+  height: 36px;
+  margin: calc(var(--height-normal) + var(--space-8)) 0 var(--space-8);
+  border-radius: var(--radius-control);
+}
+
+/* The heading of the first group: one line, its space in padding: a margin would run together with the one under the search. */
+.tw-list-shape > div {
+  box-sizing: content-box;
+  display: flex;
+  align-items: center;
+  height: calc(var(--text-support) * var(--leading-row));
+  padding: var(--space-16) 0 var(--space-4);
+}
+
+.tw-list-shape > div .skeleton {
+  width: 30%;
+}
+
+.tw-list-shape > .tw-list-shape-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+}
+
+.tw-list-shape-row .skeleton.box {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 28%;
+}
+
+.tw-list-shape-row .skeleton.line {
+  width: 40%;
 }
 
 /* A row of the choice is a button here (the list's rows are links on the talk page). */

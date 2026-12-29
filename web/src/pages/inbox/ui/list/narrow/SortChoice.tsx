@@ -4,6 +4,7 @@ import { Icon } from '@/icons/Icon'
 import type { IconName } from '@/icons/registry'
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/radio-group'
 import { SORTS, type Conditions, type Sort } from '../../../model/conditions'
+import '@/shared/ui/pick-tree.css'
 import './pick.css'
 
 /** The order by time, and the one by the participants who wait. */

@@ -292,7 +292,9 @@ export const readWeb = webRoot => Promise.all(locales.map(async locale => {
   const { app, settings, time, nav } = await import(new URL(`src/i18n/${locale}/shell.ts`, webRoot))
   const { rootChanges } = await import(new URL(`src/i18n/${locale}/rootChanges.ts`, webRoot))
   const { desk } = await import(new URL(`src/i18n/${locale}/desk.ts`, webRoot))
-  const { talk } = await import(new URL(`src/i18n/${locale}/talk.ts`, webRoot))
+  const { talk: webTalk } = await import(new URL(`src/i18n/${locale}/talk.ts`, webRoot))
+  const { talkNative } = await import(new URL(`src/i18n/${locale}/talkNative.ts`, webRoot))
+  const talk = { ...webTalk, ...talkNative, head: { ...webTalk.head, ...talkNative.head } }
   const { talkRefusal } = await import(new URL(`src/i18n/${locale}/talkRefusal.ts`, webRoot))
   const { notices } = await import(new URL(`src/i18n/${locale}/notices.ts`, webRoot))
   return { ...inbox, app, settings, time, nav, rootChanges, desk, talk, talkRefusal, notices }
