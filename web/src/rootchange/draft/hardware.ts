@@ -4,6 +4,7 @@ import { adds, entriesOf } from './change'
 import { above, entry } from './apply'
 import type { ParticipantChange } from './participants'
 import { conflicts } from './names'
+import { settingNeedsHardware } from './settingHardware'
 
 /** A move may take a whole subtree with it. Its boundary crosses exactly the ancestors gained or lost by its root. */
 function movedAcross(org: OrgDefinition, from: string | undefined, to: string | undefined): boolean {
@@ -35,6 +36,11 @@ function newAudience(org: OrgDefinition, participants: readonly ParticipantChang
 export function hardwareHint(before: OrgDefinition, after: OrgDefinition, change: OrgChange, facts: DraftFacts, participants: readonly ParticipantChange[]): boolean {
   if (adds(change) && facts.pastIds === undefined) return true
   switch (change.kind) {
+    case 'renameTeam':
+    case 'setTeamNode':
+    case 'removeBrowserAccess':
+    case 'endDelegation':
+    case 'deleteEmptyTeam': return settingNeedsHardware(before, change)
     case 'moveTeam': return movedAcross(before, entry(before.units, change.id).parent, change.parent)
       || holderMoves(before, after) || newAudience(before, participants)
     case 'moveAgent':

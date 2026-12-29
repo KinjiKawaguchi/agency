@@ -1,6 +1,8 @@
 import type { OrgDefinition } from '@/api/clientApi'
+import type { TeamSetting } from './settings'
 
 export type OrgChange =
+  | TeamSetting
   /** An entry on the chart only. No runtime, owner or participants are assigned to a new unit. */
   | { kind: 'addTeam'; id: string; label: string; parent?: string }
   /** Assign a runtime name only when supplied explicitly. */
