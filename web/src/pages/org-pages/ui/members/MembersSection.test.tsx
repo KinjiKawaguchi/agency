@@ -2,9 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import sampleMembers from '../../../../../../testdata/client/org-members.json' with { type: 'json' }
 import { createApiClient } from '@/api/client'
+import { ORG_DEFINITION } from '@/mock/fixtures'
 import { phoneWidth } from '@/test/phoneWidth'
-import { renderApp } from '@/test/render'
-import { createTestNode } from '@/test/testDevice'
+import { refreshQueries, renderApp } from '@/test/render'
+import { createTestNode, TEST_DEVICE_ID } from '@/test/testDevice'
 
 /** The page's row under the organization in the main menu. */
 const membersRow = () => screen.queryByRole('link', { name: 'Members' })
@@ -28,19 +29,20 @@ describe('the owner’s members, on a page of the organization', () => {
   it('draws everyone the node gives in one list, each with how they stand in the org, and what waits for the root key', async () => {
     renderApp({ path: '/org?page=members', node: createTestNode({ members: true }), enrolled: true })
     expect(await shown()).toEqual(['ALICE', 'BOB', 'Carol', 'Dan (finance)', 'Erin (outside counsel)'])
-    // Alice's three devices, with the kind of key each holds (a browser's key is Ed25519, an app's P-256).
-    const alice = await rowOf('ALICE')
-    expect(alice.getByText(/^Laptop, browser or CLI key, added /)).toBeInTheDocument()
-    expect(alice.getByText(/^iPad, phone or app key, added /)).toBeInTheDocument()
-    expect((await rowOf('BOB')).getByText('No browser or app yet.')).toBeInTheDocument()
+    // What Alice signs with, one line each, with when it was added.
+    const signsWith = [...(await rowOf('ALICE')).getByText('Laptop').closest('ul')!.children]
+    expect(signsWith).toHaveLength(sampleMembers.members.find(({ id }) => id === 'alice')!.devices.length)
+    for (const line of signsWith) expect(line).toHaveTextContent(/Added .+ ago$/)
+    expect((await rowOf('BOB')).getByText('No browser or app')).toBeInTheDocument()
     const seat = await rowOf('Dan (finance)')
     expect(seat.getByText('Not joined')).toBeInTheDocument()
     expect(seat.getByText('Ask about: invoices')).toBeInTheDocument()
     const outside = await rowOf('Erin (outside counsel)')
     expect(outside.getByText('Outside')).toBeInTheDocument()
-    expect(outside.getByText('Answered by ALICE')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Waiting for the root key' })).toBeInTheDocument()
-    expect(screen.getByText(/^Remove device d-2ad2694ace04 of carol, received /)).toBeInTheDocument()
+    expect(outside.getByText('Erin (outside counsel) is not a member of the org: ALICE asks them and answers.')).toBeInTheDocument()
+    const waits = within(await screen.findByRole('list', { name: 'Waiting for the root key' }))
+    expect(await waits.findByText('Remove device Laptop of Carol')).toBeInTheDocument()
+    expect(waits.getByText(/^It takes effect in Acme once it is approved there\. Received: .+ ago\.$/)).toBeInTheDocument()
   })
 
   it('opens and folds a member in their place', async () => {
@@ -71,26 +73,53 @@ describe('the owner’s members, on a page of the organization', () => {
     await people()
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search: Name or unit' }), 'dan')
     expect(await shown()).toEqual(['Dan (finance)'])
-    expect(screen.queryByText('Nothing found.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Nothing found')).not.toBeInTheDocument()
     await pressFilter('Joined')
-    expect(screen.getByText('Nothing found.')).toBeInTheDocument()
+    expect(screen.getByText('Nothing found')).toBeInTheDocument()
   })
 
-  it('lists the agents of the chart with their units a press away, asks for the chart only then, and says nothing of what they are doing', async () => {
-    const node = createTestNode({ members: true, chart: 'sample' })
-    const asked: string[] = []
-    const client = createApiClient((request) => {
-      asked.push(new URL(request.url, 'http://mock.local').pathname)
-      return node.handle(request)
-    })
-    renderApp({ path: '/org?page=members', node, client, enrolled: true })
+  it('lists the agents of the chart a press away, each with where they are and what they head', async () => {
+    renderApp({ path: '/org?page=members', node: createTestNode({ members: true, chart: 'sample' }), enrolled: true })
     await people()
-    expect(asked.some((path) => path.endsWith('/chart'))).toBe(false)
     await userEvent.click(screen.getByRole('button', { name: 'Agents' }))
     const agents = within(await screen.findByRole('list', { name: 'Agents' }))
-    expect(agents.getAllByRole('listitem').map((row) => [...row.querySelectorAll('b, .mb-place')].map((part) => part.textContent))).toEqual([['Development lead', 'Development'], ['App lead', 'App']])
+    expect(agents.getAllByRole('listitem').map((row) => [...row.querySelectorAll('b, .participant-way, .mb-place > :not(.participant-way)')].map((part) => part.getAttribute('title') ?? part.textContent))).toEqual([
+      ['Development lead', 'Product › Development', 'Web', 'Head'],
+      ['App lead', 'Product › Development › App', 'Head'],
+    ])
+    expect(agents.getByText('Also heads Web')).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'People' })).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Standing' })).not.toBeInTheDocument()
+  })
+
+  it('marks at the face what an agent is doing, offers a filter for each state there is, and keeps the words that were looked for', async () => {
+    renderApp({ path: '/org?page=members', node: createTestNode({ members: true, chart: 'sample', timelines: true }), enrolled: true })
+    await people()
+    await userEvent.type(screen.getByRole('searchbox'), 'lead')
+    await userEvent.click(screen.getByRole('button', { name: 'Agents' }))
+    const agents = within(await screen.findByRole('list', { name: 'Agents' }))
+    const row = (name: string) => within(agents.getByText(name).closest('li') as HTMLElement)
+    expect(await row('App lead').findByRole('img', { name: 'Working' })).toBeInTheDocument()
+    // No team of the sample has the development lead: nothing is known of them, which is not that they are idle.
+    expect(row('Development lead').queryByRole('img')).not.toBeInTheDocument()
+    const filters = within(await screen.findByRole('group', { name: 'State' }))
+    expect(filters.getAllByRole('button').map((button) => button.textContent)).toEqual(['All', 'Working'].map((word) => expect.stringContaining(word)))
+    await userEvent.click(filters.getByRole('button', { name: 'Working' }))
+    expect(agents.getAllByRole('listitem').map((one) => one.querySelector('b')?.textContent)).toEqual(['App lead'])
+    expect(agents.getByText('Development lead').closest('[inert]')).not.toBeNull()
+    expect(screen.getByRole('searchbox')).toHaveValue('lead')
+  })
+
+  it('marks no agent and offers no filter while the teams cannot be read, and still lists them', async () => {
+    const node = createTestNode({ members: true, chart: 'sample', timelines: true })
+    const client = createApiClient((request) => (/\/teams\/[^/]+\/view$/.test(new URL(request.url, 'http://mock.local').pathname) ? refused(500)() : node.handle(request)))
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
+    await people()
+    await userEvent.click(screen.getByRole('button', { name: 'Agents' }))
+    const agents = within(await screen.findByRole('list', { name: 'Agents' }))
+    expect(agents.getAllByRole('listitem')).toHaveLength(2)
+    expect(agents.queryByRole('img')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'State' })).not.toBeInTheDocument()
   })
 
   it('says why the agents cannot be listed when the chart cannot be read', async () => {
@@ -103,12 +132,23 @@ describe('the owner’s members, on a page of the organization', () => {
     expect(screen.queryByText('This org has no agents.')).not.toBeInTheDocument()
   })
 
-  it('says a hosted member is hosted by this node, with whether a sign-in is set, and never an address', async () => {
+  it('says nothing of a sign-in that is set, and never an address', async () => {
     const { container } = renderApp({ path: '/org?page=members', node: createTestNode({ members: true }), enrolled: true })
-    const carol = await rowOf('Carol')
-    expect(carol.getByText('Hosted by this node')).toBeInTheDocument()
-    expect(carol.getByText('A sign-in is set')).toBeInTheDocument()
+    await rowOf('Carol')
+    expect(screen.queryByText('Cannot sign in yet')).not.toBeInTheDocument()
     expect(container.textContent).not.toMatch(/@/)
+  })
+
+  it('marks this browser on the viewer’s own row alone, at the device its key is', async () => {
+    const addedAt = new Date(Date.now() - 5_000).toISOString()
+    const devices = [{ id: TEST_DEVICE_ID, label: 'Here', keyKind: 'ed25519', addedAt }, { id: 'd-000000000000', label: 'Elsewhere', keyKind: 'ed25519', addedAt }]
+    const { node, client } = answering({ org: 'acme', members: ['alice', 'bob'].map((id) => ({ id, label: id, role: 'member', isHosted: false, devices })), seats: [], externals: [] }, { chart: 'sample' })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
+    // The chart says that the viewer is Bob.
+    const mark = await (await rowOf('bob')).findByText('This browser')
+    expect(screen.getAllByText('This browser')).toEqual([mark])
+    expect(mark.closest('li')).toHaveTextContent('Here')
+    expect(mark.closest('li')).toHaveTextContent('Added just now')
   })
 
   it('is a page under the organization in the menu for the owner, and the one that is open', async () => {
@@ -169,7 +209,7 @@ describe('the owner’s members, on a page of the organization', () => {
     })
     renderApp({ path: '/org?page=members', node, client, enrolled: true })
     expect(await screen.findByText('This org has no members.')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Waiting for the root key' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Waiting for the root key' })).not.toBeInTheDocument()
   })
 
   it('refuses an answer with a role it cannot say, in place, and draws no one', async () => {
@@ -187,9 +227,114 @@ describe('the owner’s members, on a page of the organization', () => {
     const { node, client } = answering({ org: 'acme', members: [{ id: 'carol', label: 'Carol', role: 'member', isHosted: true, hasSignIn: false, devices: [] }], seats: [], externals: [] })
     renderApp({ path: '/org?page=members', node, client, enrolled: true })
     const carol = await rowOf('Carol')
-    expect(carol.getByText('No sign-in is set yet')).toBeInTheDocument()
+    expect(carol.getByText('Cannot sign in yet')).toBeInTheDocument()
     expect(carol.getByText('Email not set')).toBeInTheDocument()
-    expect(screen.queryByText(/A sign-in is set/)).not.toBeInTheDocument()
+  })
+
+  /** Three of the sample chart's people: the head of a unit at the top, someone in a unit, and one in none; the viewer is BOB. */
+  const placed = { org: 'acme', members: [['alice', 'Alice', 'product'], ['bob', 'Bob', 'studio'], ['erin', 'Erin']].map(([id, label, unit]) => ({ id, label, role: 'member', isHosted: false, devices: [], ...(unit === undefined ? {} : { unit }) })), seats: [], externals: [{ id: 'fay', label: 'Fay', askAbout: [], answeredBy: [] }] }
+
+  it('says where each one is and what they head, and which one the viewer is', async () => {
+    const { node, client } = answering(placed, { chart: 'sample' })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
+    expect(await (await rowOf('Bob')).findByText('You')).toBeInTheDocument()
+    expect((await rowOf('Bob')).getByTitle('Product › Studio')).toBeInTheDocument()
+    expect((await rowOf('Bob')).queryByText('Head')).not.toBeInTheDocument()
+    expect((await rowOf('Alice')).getByTitle('Product')).toBeInTheDocument()
+    expect((await rowOf('Alice')).getByText('Head')).toBeInTheDocument()
+    expect(screen.getAllByText('You')).toHaveLength(1)
+    // One in no unit stands at the top of the org.
+    expect((await rowOf('Erin')).getByTitle('Acme')).toBeInTheDocument()
+    // Someone outside stands nowhere in it, and is not found by its name.
+    expect((await rowOf('Fay')).queryByTitle('Acme')).not.toBeInTheDocument()
+    await userEvent.type(screen.getByRole('searchbox'), 'acme')
+    expect(await shown()).toEqual(['Erin'])
+  })
+
+  it('looks through the whole way to the unit, and a row that does not fit folds away with what is in it', async () => {
+    const { node, client } = answering(placed, { chart: 'sample' })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
+    await (await rowOf('Bob')).findByText('You')
+    await userEvent.type(screen.getByRole('searchbox'), 'product')
+    expect(await shown()).toEqual(['Alice', 'Bob'])
+    const erin = (await people()).getByText('Erin').closest('li')
+    expect(erin).toHaveAttribute('aria-hidden', 'true')
+    expect(erin?.firstElementChild).toHaveAttribute('inert')
+  })
+
+  it('offers a filter only for how someone stands, and lets go of one that nobody fits any more', async () => {
+    const seat = { id: 'dan', label: 'Dan', askAbout: [], answeredBy: [] }
+    const node = createTestNode({ members: true })
+    let seats = [seat]
+    const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname.endsWith('/members') ? Response.json({ ...placed, seats }) : node.handle(request)))
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
+    await people()
+    const offered = () => within(screen.getByRole('group', { name: 'Standing' })).getAllByRole('button').map((button) => button.textContent)
+    expect(offered()).toEqual(['All', 'Joined', 'Not joined', 'Outside'])
+    await pressFilter('Not joined')
+    expect(await shown()).toEqual(['Dan'])
+    seats = []
+    await refreshQueries(['members'])
+    await waitFor(() => expect(offered()).toEqual(['All', 'Joined', 'Outside']))
+    expect(await shown()).toEqual(['Alice', 'Bob', 'Erin', 'Fay'])
+  })
+
+  describe('whom and what a waiting change is about', () => {
+    const at = '2026-01-01T00:00:00Z'
+    const devicesOf = (...listed: ReadonlyArray<readonly [string, string]>) => listed.map(([id, label]) => ({ id, label, keyKind: 'ed25519', addedAt: at }))
+    const member = (id: string, label: string, devices: ReturnType<typeof devicesOf> = []) => ({ id, label, role: 'member', isHosted: false, devices })
+    const removal = (id: string, account: string, device: string) => ({ id, org: 'acme', kind: 'removeDevice', member: account, device, what: `remove ${device}`, receivedAt: at })
+    /** Opens the page where the org's definition has these people, or cannot be read. */
+    const openWith = (answer: { members: ReturnType<typeof member>[]; seats?: unknown[]; held: unknown[] }, people?: ReadonlyArray<{ id: string; account: string }>, locale: 'en' | 'ja' = 'en') => {
+      const node = createTestNode({ members: true })
+      const client = createApiClient(async (request) => {
+        const { pathname } = new URL(request.url, 'http://mock.local')
+        if (pathname === '/api/orgs/acme/members') return Response.json({ org: 'acme', seats: [], externals: [], ...answer })
+        if (pathname !== '/api/orgs/acme') return node.handle(request)
+        if (people === undefined) return refused(500)()
+        return Response.json({ ...ORG_DEFINITION, people: people.map(({ id, account }) => ({ id, account, label: id, department: null, role: 'member' })) })
+      })
+      renderApp({ path: '/org?page=members', node, client, enrolled: true, locale })
+    }
+    const waits = /^(Waiting for the root key|組織の鍵の署名待ち)$/
+    const lines = async () => within(await screen.findByRole('list', { name: waits })).getAllByRole('listitem').map((line) => line.querySelector('.mb-change')?.textContent)
+    const marks = () => within(screen.getByRole('list', { name: waits })).getAllByRole('listitem').map((line) => line.querySelector('.kind-mark')?.getAttribute('data-kind'))
+    const ALICE = member('owner', 'Alice', devicesOf(['d-1', 'Laptop'], ['d-2', 'Laptop'], ['d-3', 'Phone']))
+    const joiner = { id: 'h5', org: 'acme', kind: 'addMember', member: 'owner', label: 'Someone new', what: 'add', receivedAt: at }
+
+    it('is said by name, with the id where two have the same name and by the id alone where the page has none', async () => {
+      openWith({ members: [ALICE], held: [removal('h1', 'alice', 'd-3'), removal('h2', 'alice', 'd-2'), removal('h3', 'alice', 'd-9'), removal('h4', 'zoe', 'd-3'), joiner] }, [{ id: 'owner', account: 'alice' }])
+      await waitFor(async () => expect(await lines()).toEqual([
+        'Remove device Phone of Alice',
+        'Remove device Laptop (d-2) of Alice',
+        'Remove device d-9 of Alice',
+        'Remove device d-3 of zoe',
+        'Add member Someone new (owner)',
+      ]))
+      expect(marks()).toEqual(['removed', 'removed', 'removed', 'removed', 'added'])
+    })
+
+    it('is never somebody else, whose id reads like the account', async () => {
+      const other = member('alice', 'Alina', devicesOf(['d-3', 'Tablet']))
+      openWith({ members: [other, ALICE], held: [removal('h1', 'alice', 'd-3')] }, [{ id: 'alice', account: 'alina' }, { id: 'owner', account: 'alice' }])
+      await waitFor(async () => expect(await lines()).toEqual(['Remove device Phone of Alice']))
+    })
+
+    it('stays as the node sent it where the org’s definition cannot be read', async () => {
+      openWith({ members: [member('alice', 'Alina', devicesOf(['d-3', 'Tablet'])), ALICE], held: [removal('h1', 'alice', 'd-3')] })
+      await waitFor(() => expect(screen.getByRole('list', { name: 'Waiting for the root key' })).toBeInTheDocument())
+      await refreshQueries(['org-definition'])
+      expect(await lines()).toEqual(['Remove device d-3 of alice'])
+    })
+
+    it('names a seat among the seats, whoever has the same id, and marks an aim that moves as a change', async () => {
+      const claim = { id: 'h1', org: 'acme', kind: 'claimSeat', member: 'dan', label: 'Firefox', device: 'd-7', what: 'claim', receivedAt: at }
+      const aim = (id: string, moved: object) => ({ id, org: 'acme', kind: 'setAim', member: 'alice', team: 'app', epic: 'Launch', kpi: 'signups', what: 'aim', receivedAt: at, ...moved })
+      openWith({ members: [member('dan', 'Daniel')], seats: [{ id: 'dan', label: 'Dan (finance)', askAbout: [], answeredBy: [] }], held: [claim, aim('h2', {}), aim('h3', { replaces: 'revenue' })] }, [{ id: 'dan', account: 'dan' }], 'ja')
+      await waitFor(async () => expect((await lines())[0]).toContain('Dan (finance)'))
+      expect((await lines())[0]).not.toContain('Daniel')
+      expect(marks()).toEqual(['added', 'added', 'changed'])
+    })
   })
 
   it('says who answers for a seat by name, and that the team’s owner answers when it names no one', async () => {
@@ -200,23 +345,21 @@ describe('the owner’s members, on a page of the organization', () => {
       externals: [],
     })
     renderApp({ path: '/org?page=members', node, client, enrolled: true })
-    expect((await rowOf('Dan (finance)')).getByText('Answered by BOB')).toBeInTheDocument()
+    expect((await rowOf('Dan (finance)')).getByText('Until Dan (finance) joins, BOB answers for them.')).toBeInTheDocument()
     const eve = await rowOf('Eve (legal)')
-    expect(eve.getByText('The team’s owner answers.')).toBeInTheDocument()
+    expect(eve.getByText('Until Eve (legal) joins, the team’s owner answers for them.')).toBeInTheDocument()
     expect(eve.getByText('Nothing to ask about is stated.')).toBeInTheDocument()
   })
 
-  it('says of a seat placed in a unit the unit’s name alone, no place where the chart lacks the unit, and the department of a seat in none', async () => {
+  it('says the way to a seat’s unit, no place where the chart lacks the unit, and never an id in place of a name', async () => {
     const seat = (id: string, unit?: string) => ({ id, label: id, department: 'ops', ...(unit === undefined ? {} : { unit }), askAbout: [], answeredBy: [] })
     const { node, client } = answering({ org: 'acme', members: [], seats: [seat('dan', 'dev'), seat('eve', 'gone'), seat('fay')], externals: [] }, { chart: 'sample' })
     renderApp({ path: '/org?page=members', node, client, enrolled: true })
     const seats = await people()
     const placeOf = (label: string) => within(seats.getByText(label).closest('li') as HTMLElement)
-    expect(await placeOf('dan').findByText('Development')).toBeInTheDocument()
-    expect(placeOf('dan').queryByText('Department ops')).toBeNull()
-    expect(placeOf('eve').queryByText('Department ops')).toBeNull()
+    expect(await placeOf('dan').findByTitle('Product › Development')).toBeInTheDocument()
+    for (const seat of ['eve', 'fay']) expect(placeOf(seat).getByText(seat).parentElement).toHaveTextContent(new RegExp(`^${seat}$`))
     expect(document.querySelector('[aria-busy="true"]')).toBeNull()
-    expect(placeOf('fay').getByText('Department ops')).toBeInTheDocument()
   })
 
   it('holds the place of a seat in a unit while the chart that names it is read', async () => {
@@ -230,7 +373,6 @@ describe('the owner’s members, on a page of the organization', () => {
     renderApp({ path: '/org?page=members', node, client, enrolled: true })
     const row = (await (await people()).findByText('dan')).closest('li') as HTMLElement
     expect(row.querySelector('[aria-busy="true"]')).not.toBeNull()
-    expect(within(row).queryByText('Department ops')).toBeNull()
   })
 
   it('says why a seat’s unit cannot be named when the chart cannot be read, and names no place for it', async () => {
@@ -244,7 +386,6 @@ describe('the owner’s members, on a page of the organization', () => {
     renderApp({ path: '/org?page=members', node, client, enrolled: true })
     const seats = await people()
     expect(await screen.findByRole('alert')).toHaveTextContent('the units')
-    expect(seats.queryByText('Department ops')).toBeNull()
     expect(seats.getByText('dan').closest('li')?.querySelector('[aria-busy="true"]')).toBeNull()
   })
 
@@ -310,8 +451,8 @@ describe('the owner’s members, on a page of the organization', () => {
   it('says it in Japanese', async () => {
     renderApp({ path: '/org?page=members', node: createTestNode({ members: true }), enrolled: true, locale: 'ja' })
     expect(await screen.findByRole('link', { name: 'メンバー' })).toBeInTheDocument()
-    expect(await screen.findByText('組織の鍵の署名待ち')).toBeInTheDocument()
-    expect(screen.getByText('このノードが預かっています')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'メール未設定' })).toBeInTheDocument()
+    expect(await screen.findByText('このノードを動かしているマシンでの承認待ち')).toBeInTheDocument()
+    expect(screen.getByText('ブラウザもアプリもありません')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '未参加' })).toBeInTheDocument()
   })
 })

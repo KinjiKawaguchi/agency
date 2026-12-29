@@ -29,13 +29,7 @@
 .hs-change { display: flex; align-items: flex-start; gap: var(--space-8); color: var(--ink-2); }
 .hs-change b { color: var(--ink); font-weight: var(--weight-strong); }
 .hs-change small { margin-left: var(--space-4); color: var(--ink-3); font-size: var(--text-note); }
-.hs-kind { display: inline-flex; flex: none; }
-.hs-kind > .icon { width: 16px; height: 16px; }
-.hs-change > .hs-kind { margin-top: var(--space-4); }
-.hs-kind[data-kind='added'] { color: var(--ok); }
-.hs-kind[data-kind='changed'] { color: var(--flow); }
-.hs-kind[data-kind='removed'] { color: var(--destructive-text); }
-.find-filters button[aria-pressed='true'] .hs-kind { color: inherit; }
+.hs-change > .kind-mark { margin-top: var(--space-4); }
 .hs-none { margin: var(--space-4) 0 0; font-size: var(--text-support); }
 
 .hs-gap { position: relative; padding: 0 0 var(--space-24) 40px; color: var(--ink-2); font-size: var(--text-support); }

@@ -19,6 +19,7 @@ const NAMES: HeldNames = {
   unit: (org, id) => (org === 'acme' ? UNITS[id] : undefined),
   team: (org, id) => (org === 'acme' ? TEAMS[id] : undefined),
   kpi: (org, id) => (org === 'acme' ? KPIS[id] : undefined),
+  memberOf: () => undefined,
   target: (org, unit, kpi) => (org === 'acme' && unit === 'web' && kpi === 'signups' ? { value: '300', by: '2026-12-01' } : undefined),
   budget: (org, unit) => (org === 'acme' && unit === 'web' ? 300 : undefined),
   isReading: () => false,

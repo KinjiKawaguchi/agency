@@ -1,23 +1,39 @@
 import type { WaitingClaim } from '@/api/calls/seatClaims'
 import { useApi } from '@/api/context'
 import { waitingClaimsQuery } from '@/api/lazyQueries/members'
-import { useRead } from '@/reading/useRead'
-import { useMembersAccess } from '../members/useMembersAccess'
+import { meQuery, POLL_MS } from '@/api/queries'
+import { guestOf } from '@/guest/provisional'
+import { completeOf, errorOf } from '@/reading/reading'
+import { useCapability } from '@/reading/useCapability'
+import { isNotTheOwner } from '@/reading/useOwnerAccess'
+import { useRead, useReadDetail } from '@/reading/useRead'
 
 /**
- * The people who wait for this owner's approval, in the orgs whose people the owner can read. The node is asked only for an owner it has answered about the people of an org, so nobody else
- * asks. They are read as the page is opened and as it is refreshed; only a page that shows them (`isFollowed`) goes on asking while it is open. `unread` is a list that could not be read: the members page says so, with the way to read it again.
+ * The people who wait for this owner's approval. A claim is kept where the org's root key is, so the node is asked only where it says that it holds one, and never for a member it hosts. `none` is
+ * a viewer or a node that has no such list, and `unread` a list that could not be read, which is not an empty one.
  */
-export type WaitingClaims = { status: 'loading' | 'none' | 'unread' } | { status: 'read'; claims: readonly WaitingClaim[] }
+export type WaitingClaims = { status: 'loading' | 'none' } | { status: 'unread'; error: Error } | { status: 'read'; claims: readonly WaitingClaim[] }
 
-export function useWaitingClaims({ isFollowed = false } = {}): WaitingClaims {
+interface Follow {
+  /** Who goes on asking while it is open: the page that shows them, more often while the node asks its owner, or the menu, once a minute. Anything else takes what is read. */
+  as?: 'page' | 'menu'
+}
+
+export function useWaitingClaims({ as }: Follow = {}): WaitingClaims {
   const api = useApi()
-  const access = useMembersAccess()
-  const isOwner = access.status === 'available'
+  const me = useRead(meQuery(api))
+  const viewer = completeOf(me)
+  const holdsRoot = viewer !== undefined && guestOf(viewer) === undefined && viewer.orgs.some((org) => org.isRoot === true)
+  const capability = useCapability('members', { enabled: holdsRoot })
   const query = waitingClaimsQuery(api)
-  const claims = useRead({ ...query, enabled: isOwner, refetchInterval: isFollowed && query.refetchInterval })
-  if (!isOwner) return { status: access.status === 'loading' ? 'loading' : 'none' }
-  if (claims.status === 'unreadable') return { status: 'unread' }
-  if (claims.status !== 'complete') return { status: 'loading' }
-  return { status: 'read', claims: claims.value.claims.filter((claim) => access.orgs.includes(claim.org)) }
+  // A detail that opens on a failed read must keep its retry button until the owner retries or the next poll succeeds.
+  const { reading, failure } = useReadDetail({ ...query, retryOnMount: false, enabled: holdsRoot && completeOf(capability) === true, refetchInterval: as === 'page' ? query.refetchInterval : as === 'menu' && 2 * POLL_MS })
+  if (me.status === 'unreadable') return { status: 'unread', error: errorOf(me.failures) }
+  if (viewer === undefined) return { status: 'loading' }
+  if (!holdsRoot || completeOf(capability) === false || isNotTheOwner(failure)) return { status: 'none' }
+  if (capability.status === 'unreadable') return { status: 'unread', error: errorOf(capability.failures) }
+  if (reading.status === 'unreadable') return { status: 'unread', error: errorOf(reading.failures) }
+  if (reading.status !== 'complete') return { status: 'loading' }
+  const claims = reading.value.claims.filter((claim) => viewer.orgs.some((org) => org.id === claim.org && org.isRoot === true))
+  return { status: 'read', claims: claims.length === reading.value.claims.length ? reading.value.claims : claims }
 }

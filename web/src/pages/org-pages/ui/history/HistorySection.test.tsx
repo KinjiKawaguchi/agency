@@ -116,7 +116,7 @@ describe('the owner’s history, on a page of the organization', () => {
       expect(versionsShown()).toEqual(found)
       expect(screen.queryByText('No record of #2')).not.toBeInTheDocument()
     }
-    expect(screen.getByText('Nothing found.')).toBeInTheDocument()
+    expect(screen.getByText('Nothing found')).toBeInTheDocument()
     await userEvent.clear(box)
     expect(screen.getByText('No record of #2')).toBeInTheDocument()
   })

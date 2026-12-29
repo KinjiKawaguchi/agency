@@ -34,8 +34,8 @@ describe('Escape in the form of a claim link', () => {
 
   it('closes it, gives the keyboard back to the button that opened it, and goes no further', async () => {
     const { form } = await openForm()
-    await userEvent.type(form.getByLabelText('Email address'), 'dan@example.com{Escape}')
-    expect(form.queryByLabelText('Email address')).not.toBeInTheDocument()
+    await userEvent.type(form.getByLabelText('Their email address'), 'dan@example.com{Escape}')
+    expect(form.queryByLabelText('Their email address')).not.toBeInTheDocument()
     expect(await opener()).toHaveFocus()
     expect(escapes()).toHaveLength(0)
   })
@@ -48,22 +48,22 @@ describe('Escape in the form of a claim link', () => {
           answer = resolve
         }),
     )
-    await userEvent.type(form.getByLabelText('Email address'), 'dan@example.com')
-    await userEvent.click(form.getByRole('button', { name: 'Create claim link' }))
-    expect(form.getByLabelText('Email address')).toBeDisabled()
+    await userEvent.type(form.getByLabelText('Their email address'), 'dan@example.com')
+    await userEvent.click(form.getByRole('button', { name: 'Invite' }))
+    expect(form.getByLabelText('Their email address')).toBeDisabled()
     await userEvent.keyboard('{Escape}')
-    expect(form.queryByLabelText('Email address')).not.toBeInTheDocument()
+    expect(form.queryByLabelText('Their email address')).not.toBeInTheDocument()
     expect(await opener()).toHaveFocus()
     await act(async () => answer(Response.json({ link: LINK, email: 'dan@example.com', localOnly: false })))
     expect(sent).toHaveLength(1)
     await userEvent.click(await opener())
-    expect(form.getByLabelText('Email address')).toHaveValue('')
+    expect(form.getByLabelText('Their email address')).toHaveValue('')
     expect(screen.queryByText(LINK)).not.toBeInTheDocument()
   })
 
   it('closes first an explanation that is open in the row, and then the form', async () => {
     const { form } = await openForm()
-    await userEvent.type(form.getByLabelText('Email address'), 'dan@example.com{Enter}')
+    await userEvent.type(form.getByLabelText('Their email address'), 'dan@example.com{Enter}')
     const link = await form.findByText(LINK)
     const mark = form.getByRole('button', { name: 'About Dan (finance)' })
     const box = document.getElementById(mark.getAttribute('aria-controls') ?? '') as HTMLElement
@@ -81,6 +81,6 @@ describe('Escape in the form of a claim link', () => {
     await userEvent.keyboard('{Escape}')
     expect(escapes()).toHaveLength(1)
     await userEvent.click(screen.getByRole('heading', { level: 2, name: 'Members' }))
-    expect(form.getByLabelText('Email address')).toBeInTheDocument()
+    expect(form.getByLabelText('Their email address')).toBeInTheDocument()
   })
 })

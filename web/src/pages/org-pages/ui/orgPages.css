@@ -18,6 +18,10 @@
 /* The parts of a page, one under the other. */
 .org-parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-32); padding-top: var(--space-12); }
 
+/* A page that is one list: its search and its rows reach 12 px beside the column, so that what stands in a row begins where the page's name does. */
+.org-list { display: flex; flex-direction: column; gap: var(--space-12); margin-inline: calc(-1 * var(--space-12)); }
+.org-list .empty { margin-inline: var(--space-12); }
+
 /* Its place on the page is given by the name's: the browser draws it over everything, from the page's own corner. */
 .org-pages-list { position: absolute; inset: auto; width: 232px; max-width: calc(100vw - 32px); transform-origin: top left; }
 .org-pages-list ul { margin: 0; padding: 0; list-style: none; }

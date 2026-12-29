@@ -1,19 +1,3 @@
-/* ── Desk: the list and the open request; see inbox/layout.css for how they sit by width ── */
-.desk-pile {
-  min-width: 0;
-}
-
-.empty {
-  padding: var(--space-24) 0;
-  color: var(--ink-3);
-}
-
-/* ── The open request: see inbox/item.css; what is kept here is shared with it ── */
-.hint {
-  color: var(--ink-3);
-  font-size: var(--text-note);
-}
-
 .doc-body {
   margin-top: var(--space-24);
   padding-top: var(--space-16);
