@@ -18,7 +18,7 @@ public enum IconName: String, CaseIterable, Sendable {
     case standIn = "stand-in"
     case handled, newest
     case head
-    case activity, tasks, target, budget, results
+    case activity, tasks, target, budget, results, timeline
     case whole, unwhole
     case seal, comment, resend, discard
 

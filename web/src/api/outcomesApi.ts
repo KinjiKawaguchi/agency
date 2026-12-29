@@ -95,3 +95,33 @@ export interface Readings {
   generatedAt: string
   readings: Reading[]
 }
+
+/** Whether a target has a figure of its unit's own. `unknown` is a state a newer node may add. */
+export type FigureState = 'notLinked' | 'noNumber' | 'known' | 'unknown'
+
+/** Where one target of a unit stands, by the unit's own numbers. A number is here only when the node gave it. */
+export interface TargetFigure {
+  kpi: string
+  figure: FigureState
+  /** With `known`: the first number the unit's plugin gave, and the latest. */
+  first?: NumberOnDay
+  latest?: NumberOnDay
+  /** The unit's numbers of the node's last 90 days, oldest first. */
+  points: NumberOnDay[]
+  unread?: boolean
+  uncounted?: Uncounted
+  /** The finished work of the unit and the units below it that was aimed at this KPI, read against the unit's numbers. */
+  work: Reading[]
+}
+
+export interface UnitFigures {
+  unit: string
+  targets: TargetFigure[]
+}
+
+/** A unit and each unit below it that has a target (`GET /api/orgs/{org}/units/{unit}/readings`, the capability `unitReadings`). */
+export interface UnitReadings {
+  org: string
+  generatedAt: string
+  units: UnitFigures[]
+}

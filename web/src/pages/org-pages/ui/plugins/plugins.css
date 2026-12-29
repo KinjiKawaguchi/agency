@@ -1,53 +1,36 @@
-/* The plugins of the node: two lists with a hairline between lines, no cards; a plugin's name over what it reads, and its switch at the end of the line. */
-.plugins {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
+/* The plugins of the node: a row each, and what a plugin needs and who uses it hanging from its mark. */
+.plugins, .plugin-uses { margin: 0; padding: 0; list-style: none; }
+/* The first row has room over it already. */
+.plugins { margin-top: calc(-1 * var(--space-4)); }
+.plugin { padding: var(--space-4) 0; }
+.plugin-head { display: flex; align-items: center; gap: var(--space-8); min-height: 48px; font-size: var(--text-body); }
+.plugin-head > b { min-width: 0; font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+.plugin-head > [data-slot='switch'] { margin-left: auto; }
+.plugin-head > [aria-busy='true'] { opacity: 0.5; }
+.plugin-face { display: grid; flex: none; place-items: center; width: 36px; height: 36px; margin-right: 6px; border-radius: 12px; background: var(--hover); color: var(--ink); transition: color var(--time-change); }
+.plugin-face > .icon { width: 20px; height: 20px; }
+.plugin[data-off] .plugin-face { color: var(--ink-3); }
+.plugin-failed { margin: 0 0 var(--space-4) 50px; color: var(--hold); font-size: var(--text-support); overflow-wrap: anywhere; }
 
-.plugins-group h2 {
-  margin: 0 0 4px;
-  font-size: var(--text-body);
-}
+/* Each row hangs on a line from the middle of the mark. */
+.plugin-uses { padding: 0 0 var(--space-4) 46px; transition: opacity var(--time-change); }
+.plugin[data-off] .plugin-uses { opacity: 0.5; }
+.plugin-uses > li { position: relative; display: flex; align-items: center; gap: var(--space-8); min-height: 40px; font-size: var(--text-body); overflow-wrap: anywhere; }
+.plugin-uses > li::before { content: ''; position: absolute; top: -8px; left: -29px; width: 20px; height: 28px; border: solid var(--border); border-width: 0 0 1px 1px; border-bottom-left-radius: 8px; }
+.plugin-uses > li:not(:last-child)::after { content: ''; position: absolute; top: 10px; bottom: 0; left: -29px; border-left: 1px solid var(--border); }
+.plugin-uses .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
+.plugin-uses > li > .icon { margin-left: 10px; }
+.plugin-uses [data-slot='badge'] > .icon { width: 12px; height: 12px; color: inherit; }
+.plugin-uses .to-do { border-color: transparent; background: color-mix(in srgb, var(--hold) 14%, transparent); color: var(--hold); }
+.plugin-team { display: flex; align-items: center; gap: var(--space-8); box-sizing: border-box; width: 100%; min-height: 36px; padding: 0 10px; border-radius: 12px; color: var(--ink); text-decoration: none; }
+.plugin-team:hover { background: var(--hover); }
+.plugin-team > span { min-width: 0; }
+/* The bar of a name that is still read: the name's own box is as wide as what is in it, so a share of that would be nothing. */
+.plugin-team .skeleton { width: 96px; }
+/* The way on: the arrow back, turned around. */
+.plugin-team > .icon:last-child { width: 12px; height: 12px; margin-left: auto; rotate: 180deg; }
+.plugin-broken { display: inline-flex; flex: none; }
+.plugin-broken > .icon { color: var(--destructive-text); }
 
-.plugin-line {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 0;
-  border-top: 1px solid var(--border);
-}
-
-.plugin-line-shape {
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.plugin-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.plugin-name {
-  overflow-wrap: anywhere;
-}
-
-.plugin-quiet,
-.plugin-failed {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: var(--text-support);
-  overflow-wrap: anywhere;
-}
-
-.plugin-failed {
-  color: var(--hold);
-}
-
-.plugins-hint {
-  margin: 0;
-  font-size: var(--text-support);
-}
+@media (pointer: coarse) { .plugin-team { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .plugin-face, .plugin-uses { transition: none; } }

@@ -5,7 +5,7 @@ import { useOfferOfEach, type MenuPage, type PageRow, type RowContext, type RowM
 import { useReadPeopleWhenGone } from './approvals/useClaimAnswers'
 import { useWaitingClaims } from './approvals/useWaitingClaims'
 import { ROWS, rowOf } from './rows'
-import { useMissingKey } from './rows/recoveryKey'
+import { useKeyMark } from './rows/recoveryKey'
 import '@/i18n/areas/orgPages'
 
 export interface OrgPagesNow {
@@ -23,7 +23,7 @@ export function useOrgPages(selected: unknown, org?: string): OrgPagesNow {
   const { t } = useI18n()
   const context: RowContext = { isMember: useStanding().status === 'member', org }
   const offers = useOfferOfEach(ROWS, context)
-  const missingKey = useMissingKey()
+  const keyMark = useKeyMark()
   const claims = useWaitingClaims()
   useReadPeopleWhenGone(claims.status === 'read' ? claims.claims : undefined)
   const offerOf = (row: PageRow) => offers[ROWS.indexOf(row)]
@@ -46,5 +46,5 @@ export function useOrgPages(selected: unknown, org?: string): OrgPagesNow {
     link: <Link to="/org/{-$org}/{-$unit}" params={{ org: undefined, unit: undefined }} search={{ page: row.id }} activeOptions={{ exact: true }} />,
     isOpen: row === open,
   }))
-  return { pages: [chart, ...rows], marks: [waiting, missingKey].filter((mark) => mark !== undefined), open, context }
+  return { pages: [chart, ...rows], marks: [waiting, keyMark].filter((mark) => mark !== undefined), open, context }
 }

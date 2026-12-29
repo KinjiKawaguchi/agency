@@ -18,8 +18,10 @@ import { listedFeature } from './listed.ts'
 import { progressFeature } from './progress.ts'
 import { pushTokensFeature } from './pushTokens.ts'
 import { telemetryFeature } from './telemetry.ts'
+import { unitReadingsFeature } from './unitReadings.ts'
 import { webPushFeature } from './webPush.ts'
 import { ticketsFeature } from './tickets.ts'
+import { timelinesFeature } from './timelines.ts'
 import { usageFeature } from './usage.ts'
 
 /** What a node that ties a push registration to a device, and one that tells a team's node gone, say of themselves: the capabilities, which no route of its own goes with. */
@@ -42,7 +44,7 @@ const conversationSearchFeature = listedFeature('conversationSearch', 'conversat
 const conversationUnreadFeature = listedFeature('conversationUnread', 'conversationUnread')
 
 /** The features, each with what it says of itself. */
-const FEATURES = [activityFeature, budgetFeature, chartFeature, convergenceFeature, conversationsFeature, conversationSearchFeature, conversationUnreadFeature, createTicketFeature, deviceRenameFeature, evaluationFeature, historyFeature, kpiSourcesFeature, membersFeature, outcomesFeature, pluginsFeature, prioritizeFeature, progressFeature, projectDoneWindowsFeature, projectProgressFeature, pushDeviceFeature, pushTokensFeature, richRequestsFeature, teamNodeNoticesFeature, telemetryFeature, ticketsFeature, unitNoticesFeature, ruleActionsFeature, usageFeature, webPushFeature] as const
+const FEATURES = [activityFeature, budgetFeature, chartFeature, convergenceFeature, conversationsFeature, conversationSearchFeature, conversationUnreadFeature, createTicketFeature, deviceRenameFeature, evaluationFeature, historyFeature, kpiSourcesFeature, membersFeature, outcomesFeature, pluginsFeature, prioritizeFeature, progressFeature, projectDoneWindowsFeature, projectProgressFeature, pushDeviceFeature, pushTokensFeature, richRequestsFeature, teamNodeNoticesFeature, telemetryFeature, ticketsFeature, timelinesFeature, unitNoticesFeature, unitReadingsFeature, ruleActionsFeature, usageFeature, webPushFeature] as const
 
 /** The options of every feature, as one object type (each module declares its own). */
 type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never

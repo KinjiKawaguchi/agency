@@ -64,6 +64,7 @@ export const icons: Messages['icons'] = {
     target: '目標',
     budget: '予算',
     results: '成果',
+    timeline: 'タイムライン',
     whole: '全画面',
     unwhole: '元の大きさ',
   },
