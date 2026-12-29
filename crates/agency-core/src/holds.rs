@@ -14,6 +14,8 @@ use agency_proto::{EnvelopeKind, Id, Timestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub(crate) mod changed;
+
 /// The longest a hold with a time lasts.
 pub const MAX_HOLD_DAYS: i64 = 366;
 /// The most holds one person has in one team at once.
@@ -41,6 +43,8 @@ pub struct KeptHold {
     #[serde(flatten)]
     pub hold: RequestHold,
     pub answer_with: AnswerWith,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposal: Option<String>,
 }
 
 /// `request-holds.json`: for each person and team (`<member>/<org>/<team>`), the held requests by id.
@@ -182,6 +186,7 @@ pub async fn hold(
     let kept = KeptHold {
         hold: hold.clone(),
         answer_with: found.answer_with.clone(),
+        proposal: Some(changed::proposal(found)),
     };
     keep(&setting, &scope, request, kept)?;
     Ok(hold)
@@ -351,18 +356,30 @@ fn set_apart(
     holds: &BTreeMap<String, KeptHold>,
     now: OffsetDateTime,
 ) -> TeamSnapshot {
+    let changed: Vec<_> = snapshot
+        .view
+        .requests
+        .iter()
+        .filter(|one| {
+            snapshot.mine.contains(&one.id)
+                && holds.get(&one.id).is_some_and(|kept| kept.changed(one))
+        })
+        .map(|one| one.id.clone())
+        .collect();
     let held: BTreeMap<String, RequestHold> = snapshot
         .mine
         .iter()
         .filter_map(|id| {
             let kept = holds.get(id)?;
-            is_holding(&kept.hold, now).then(|| (id.clone(), kept.hold.clone()))
+            (!changed.contains(id) && is_holding(&kept.hold, now))
+                .then(|| (id.clone(), kept.hold.clone()))
         })
         .collect();
     let mine = snapshot.mine.iter();
     TeamSnapshot {
         mine: mine.filter(|id| !held.contains_key(*id)).cloned().collect(),
         held,
+        changed,
         ..snapshot
     }
 }
@@ -400,39 +417,55 @@ pub(crate) async fn on_push(
     org: &Id,
     team: &Id,
     listing: Listing<'_>,
+    requests: &[Request],
     candidates: Vec<Candidate>,
 ) -> Vec<Candidate> {
     let scope = scope(member, org, team);
-    let Ok(mut all) = node.store().request_holds() else {
-        return candidates;
-    };
-    let Some(holds) = all.teams.remove(&scope) else {
-        return candidates;
-    };
-    let now = node.now();
-    // A record that cannot be written keeps a hold of a request that is gone, which lists nothing.
-    let _ = drop_gone(node, &scope, listing).await;
+    let holds = node
+        .store()
+        .request_holds()
+        .ok()
+        .and_then(|mut all| all.teams.remove(&scope));
+    if holds.is_some() {
+        let _ = drop_gone(node, &scope, listing).await;
+    }
+    let comments = changed::comments(node, member, org, team, requests);
     let prefix = format!("{org}/{team}/");
+    let now = node.now();
     candidates
         .into_iter()
         .filter_map(|one| {
-            let held = one
-                .key
-                .strip_prefix(&prefix)
-                .and_then(|request| holds.get(request));
-            let Some(kept) = held else {
-                return Some(one);
-            };
-            if is_holding(&kept.hold, now) {
+            let id = one.key.strip_prefix(&prefix)?;
+            let request = requests.iter().find(|request| request.id == id)?;
+            let held = holds.as_ref().and_then(|of_team| of_team.get(id));
+            if held.is_some_and(|kept| kept.changed(request)) {
+                return Some(updated(one, request));
+            }
+            if held.is_some_and(|kept| is_holding(&kept.hold, now)) {
                 return None;
             }
-            let ended = kept.hold.until.as_ref().map_or("", Timestamp::as_str);
-            Some(Candidate {
-                key: format!("{}@{ended}", one.key),
-                ..one
-            })
+            if changed::since_comment(&comments, request) {
+                return Some(updated(one, request));
+            }
+            if crate::request_talk::in_talk(request, member) {
+                return None;
+            }
+            match held.and_then(|kept| kept.hold.until.as_ref()) {
+                Some(until) => Some(Candidate {
+                    key: format!("{}@{}", one.key, until.as_str()),
+                    ..one
+                }),
+                None => Some(one),
+            }
         })
         .collect()
+}
+
+fn updated(one: Candidate, request: &Request) -> Candidate {
+    Candidate {
+        key: format!("{}@changed-{}", one.key, changed::proposal(request)),
+        ..one
+    }
 }
 
 #[cfg(test)]

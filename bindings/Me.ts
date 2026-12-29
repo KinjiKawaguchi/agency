@@ -52,4 +52,8 @@ teamNodeNotices?: Array<TeamNodeNotice>,
  * Present only when the caller is a guest: a member this node hosts, signed in as itself. A client then
  * shows no funding, home nodes or owner settings, which are not the guest's to see.
  */
-guest?: GuestRef, };
+guest?: GuestRef, 
+/**
+ * Present only for a hosted member when both requestHolds and requestTalk are available.
+ */
+supportsRequestGroups?: boolean, };

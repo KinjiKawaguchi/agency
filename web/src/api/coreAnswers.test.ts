@@ -43,6 +43,21 @@ describe('what the node says of the account and of itself', () => {
     expect(readMe(raw)).toBe(raw)
   })
 
+  it('reads a guest from an older node without assuming support for request groups', () => {
+    const guest = { member: 'guest', org: 'acme' }
+    const viewer = readMe({ ...fixture('client/me-member.json'), guest })
+    expect(viewer.guest).toEqual(guest)
+    expect(viewer.supportsRequestGroups).toBeUndefined()
+  })
+
+  it('reads the optional request groups flag only as a boolean', () => {
+    const reads = (value: unknown) => !isRefused(readMe, changed('client/me.json', (me) => (me.supportsRequestGroups = value)))
+    expect(reads(true)).toBe(true)
+    expect(reads(false)).toBe(true)
+    expect(reads('true')).toBe(false)
+    expect(reads(null)).toBe(false)
+  })
+
   it('refuses a me without what the shell starts from, and one that has it as another type', () => {
     expect(isRefused(readMe, changed('client/me.json', (me) => delete me.orgs))).toBe(true)
     expect(isRefused(readMe, changed('client/me.json', (me) => delete me.account))).toBe(true)
@@ -89,7 +104,7 @@ describe('what the node says of the account and of itself', () => {
 })
 
 describe('a team’s snapshot', () => {
-  it.each(['client/team-snapshot-local.json', 'client/team-snapshot-replica.json'])('takes the fixture %s', (file) => {
+  it.each(['client/team-snapshot-local.json', 'client/team-snapshot-replica.json', 'request-groups.json'])('takes the fixture %s', (file) => {
     expect(isRefused(readTeamSnapshot, fixture(file))).toBe(false)
   })
 
@@ -109,6 +124,13 @@ describe('a team’s snapshot', () => {
 
   it('refuses a replica that does not say when it tried', () => {
     expect(isRefused(readTeamSnapshot, changed('client/team-snapshot-replica.json', (snapshot) => delete snapshot.source.triedAt))).toBe(true)
+  })
+
+  it('reads the ids of changed requests and refuses any other shape', () => {
+    const reads = (ids: unknown) => !isRefused(readTeamSnapshot, changed('client/team-snapshot-local.json', (snapshot) => (snapshot.changed = ids)))
+    expect(reads(['r-1'])).toBe(true)
+    expect(reads([1])).toBe(false)
+    expect(reads({})).toBe(false)
   })
 
   it('takes a snapshot with or without held requests, and refuses a hold in another form', () => {
