@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
 import { sampleTeamView, type TeamRequest } from '@/api/teamview'
 import { I18nProvider } from '@/i18n'
 import { Feed, type FeedItem } from './Feed'
@@ -7,6 +8,15 @@ import { Feed, type FeedItem } from './Feed'
 // What the first post draws is FirstPostBody's matter (its own tests); here it is only told what Feed passes to it.
 vi.mock('./explanation/FirstPostBody', () => ({
   FirstPostBody: ({ author, isPageApart }: { author: string; isPageApart?: boolean }) => <p data-testid="first-body" data-author={author} data-apart={String(isPageApart)} />,
+}))
+
+// The card itself has its own tests; here it is only told whose card a name gets.
+vi.mock('../CardOf', () => ({
+  CardOf: ({ who, children }: { who?: { member?: string; participant?: string }; children: ReactNode }) => (
+    <span data-testid="card" data-member={who?.member} data-participant={who?.participant}>
+      {children}
+    </span>
+  ),
 }))
 
 type Thread = NonNullable<TeamRequest['thread']>
@@ -31,6 +41,18 @@ const shown = (item: FeedItem, extra: { places?: Parameters<typeof Feed>[0]['pla
 
 const list = () => screen.getByRole('list', { name: 'The explanation and the replies, newest first' })
 const postTexts = () => within(list()).queryAllByText(/^post \d+$/).map((element) => element.textContent)
+
+describe('whose card the name of a post gets', () => {
+  it('is that of the member the post gives, and not of whoever the team calls by the same name', () => {
+    render(shown(itemOf([post('decided', { from: 'backend', by: 'bob' }), post('written', { from: 'backend' })])))
+    const cards = within(list()).getAllByTestId('card')
+    // The newest first, and the first post last.
+    expect(cards[0]).toHaveAttribute('data-participant', 'backend')
+    expect(cards[0]).not.toHaveAttribute('data-member')
+    expect(cards[1]).toHaveAttribute('data-member', 'bob')
+    expect(cards[1]).not.toHaveAttribute('data-participant')
+  })
+})
 
 describe('the place a post is about', () => {
   const text = '[place #p-1: Old heading]\nLooks fine.'
@@ -81,6 +103,8 @@ describe('the posts of a request', () => {
     render(shown(item))
     const whoOf = (text: string): string => (screen.getByText(text).closest('li') as HTMLElement).querySelector('.inbox-who b')?.textContent ?? ''
     expect(whoOf('mine')).toBe('You')
+    // Whose card it would be is known to the reader.
+    expect(within(screen.getByText('mine').closest('li') as HTMLElement).queryByTestId('card')).toBeNull()
     expect(whoOf('his')).toBe('Backend')
     expect(whoOf('agent’s')).toBe('stranger')
   })
@@ -99,7 +123,7 @@ describe('the posts of a request', () => {
   it('say the option a post chose by its words, by its key when the request has no such option, and nothing when it chose none', () => {
     const [approve] = proposal().options
     render(shown(itemOf([post('chose well', { choice: (approve as { key: string }).key }), post('chose oddly', { choice: 'zzz' }), post('chose nothing')])))
-    const choiceOf = (text: string): string | null => (screen.getByText(text).closest('li') as HTMLElement).querySelector('.inbox-who span:not(:last-child)')?.textContent ?? null
+    const choiceOf = (text: string): string | null => (screen.getByText(text).closest('li') as HTMLElement).querySelector('.inbox-who > span:not([data-testid]):not(:last-child)')?.textContent ?? null
     expect(choiceOf('chose well')).toBe(`chose “${(approve as { text: string }).text}”`)
     expect(choiceOf('chose oddly')).toBe('chose “zzz”')
     expect(choiceOf('chose nothing')).toBeNull()

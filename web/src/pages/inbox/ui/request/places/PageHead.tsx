@@ -4,6 +4,8 @@ import { useI18n } from '@/i18n'
 import { IconButton } from '@/icons/IconButton'
 import type { DeskItem } from '@/entities/request'
 import { ExplanationChanged } from '../explanation/ExplanationChanged'
+import { namedIn } from '../../../model/entries'
+import { CardOf } from '../../CardOf'
 import { ViaMark } from '../../ViaMark'
 
 interface PageHeadProps {
@@ -35,7 +37,10 @@ export function PageHead({ item, titleId, author, isHeld, onReadExplanation, onB
           <h2 id={titleId}>{item.request.title}</h2>
           <p className="page-head-meta">
             <span>
-              {author} · {when}
+              <CardOf isPressed who={namedIn(item.view, item.drafter)}>
+                {author}
+              </CardOf>{' '}
+              · {when}
             </span>
             <ViaMark request={item.request} />
           </p>
