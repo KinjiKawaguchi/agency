@@ -34,7 +34,7 @@ export function useOrgPages(selected: unknown, org?: string): OrgPagesNow {
   const waiting: RowMarkOf | undefined = count === 0 ? undefined : { id: 'approvals', count, label: t.orgPages.waiting(count) }
   const chart: MenuPage = {
     id: 'chart',
-    icon: 'org',
+    icon: 'org-chart',
     title: t.orgPages.chart,
     link: <Link to="/org/{-$org}/{-$unit}" params={{ org: undefined, unit: undefined }} activeOptions={{ exact: true }} />,
     isOpen: open === 'chart',
