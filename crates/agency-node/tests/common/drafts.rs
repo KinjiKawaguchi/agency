@@ -116,14 +116,14 @@ pub fn draft(alice: &Running, edit: impl FnOnce(&mut Value)) -> OrgDefinition {
     serde_json::from_value(body).unwrap()
 }
 
-/// A draft that lowers product's weekly budget to `usd`: a browser's to approve.
+/// A draft that sets product's weekly budget to `usd`: raising it requires hardware.
 pub fn budget_to(alice: &Running, usd: u32) -> OrgDefinition {
     draft(alice, |body| {
         body["units"][0]["weeklyBudgetUsd"] = json!(usd)
     })
 }
 
-/// A draft that renames the team: the hardware's to approve.
+/// A draft that renames the team: a browser may approve it.
 pub fn renamed(alice: &Running) -> OrgDefinition {
     draft(alice, |body| {
         body["units"][1]["label"] = json!("Mobile app")

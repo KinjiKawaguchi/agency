@@ -4,8 +4,8 @@
 //! something it did not have, so only the owner's version carries it), or refused. docs/protocol.md, "An agent-held
 //! delegation", is the specification.
 mod change;
-mod labels;
-mod placement;
+pub(crate) mod labels;
+pub(crate) mod placement;
 mod practices;
 mod restore;
 mod seats;

@@ -28,7 +28,7 @@ async fn the_phone_approves_a_draft_over_the_routes_and_the_node_signs_exactly_i
     let (status, terms) = call(&alice, "/api/orgs/acme/draft", &json!(next)).await;
     assert_eq!(status, 200, "{terms}");
     let terms: DraftApprovalTerms = serde_json::from_value(terms).unwrap();
-    assert_eq!(terms.custody, Custody::Hardware);
+    assert_eq!(terms.custody, Custody::Browser);
     assert_eq!(terms.after, before);
     assert_eq!(terms.words, [r#"units[app].label: "App" → "Mobile app""#]);
     let approval = signed(approval_of(&terms, &phone, &alice), &phone);
@@ -126,7 +126,8 @@ async fn a_client_makes_a_draft_from_what_the_base_route_gives_it() {
     assert_eq!(status, 409, "{refused}");
 }
 
-/// A browser approves what the table lets it (a budget made lower), and nothing it does not (a label); a file key
+/// A browser approves what the table lets it (a budget made lower), and nothing it does not (a team's
+/// practices); a file key
 /// approves nothing.
 #[tokio::test]
 async fn a_browser_approves_only_what_the_draft_lets_a_browser_and_a_file_key_nothing() {
@@ -137,10 +138,11 @@ async fn a_browser_approves_only_what_the_draft_lets_a_browser_and_a_file_key_no
     let error = approve(&alice, &lower, &laptop).await.unwrap_err();
     assert_eq!(error.kind, ErrorKind::Forbidden, "a file key: {error:?}");
     let before = newest(&alice).body.version;
-    let error = approve(&alice, &renamed(&alice), &browser)
-        .await
-        .unwrap_err();
-    assert_eq!(error.kind, ErrorKind::Forbidden, "a label: {error:?}");
+    let practices = draft(&alice, |body| {
+        body["units"][1]["team"]["practices"] = json!("Be brief")
+    });
+    let error = approve(&alice, &practices, &browser).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Forbidden, "practices: {error:?}");
     assert_eq!(
         error.message,
         "this change is approved only from a device whose key is kept as hardware"

@@ -1,6 +1,7 @@
 //! The wire of a draft that the root key's presence prompt signs (docs/protocol.md, "A draft where the root key asks for
 //! the owner's presence"): what a client is told before a device approves the draft, and where the prompt stands after.
 use super::custody::{approval_custody_needed, NeverApproved};
+use super::past::OrgPast;
 use super::words::differences;
 use crate::claim::ScreenPrompt;
 use crate::ids::Id;
@@ -23,11 +24,12 @@ pub fn draft_code(digest: &str) -> String {
 pub fn draft_words_by_custody(
     newest: &OrgDefinition,
     draft: &OrgDefinition,
+    past: &OrgPast,
 ) -> Result<Vec<(String, Custody)>, NeverApproved> {
-    let whole = approval_custody_needed(newest, draft)?;
+    let whole = approval_custody_needed(newest, draft, past)?;
     let custody_of = |alone: Option<OrgDefinition>| {
         alone
-            .and_then(|body| approval_custody_needed(newest, &body).ok())
+            .and_then(|body| approval_custody_needed(newest, &body, past).ok())
             .filter(|custody| custody.rank() < whole.rank())
             .unwrap_or(whole)
     };
