@@ -11,7 +11,6 @@ struct OrgUnitsWordsTieTests {
         return [
             ("title", [], W.title),
             ("treeLabel", [], W.treeLabel),
-            ("count", ["3", "12"], W.count(units: 3, members: 12)),
             ("above", [], W.above),
             ("moreAbove", ["4"], W.moreAbove(4)),
             ("showMore", ["20", "280"], W.showMore(20, rest: 280)),
@@ -26,7 +25,6 @@ struct OrgUnitsWordsTieTests {
             ("oldNode.text", [], W.oldNodeText),
             ("notJoined", [], W.notJoined),
             ("seatLabel", ["Frank"], W.seatLabel("Frank")),
-            ("seatsCount", ["3"], W.seatsCount(3)),
         ]
     }
 

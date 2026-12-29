@@ -1,5 +1,5 @@
 import type { OrgChart } from '@/api/clientApi'
-import { firstVisible, PAGE, rowsOf, shiftOf, stackOf, treeOf } from './unitModel'
+import { firstVisible, PAGE, rootOf, rowsOf, shiftOf, stackOf, treeOf } from './unitModel'
 
 type ChartUnit = OrgChart['units'][number]
 const unit = (id: string, parent?: string): ChartUnit => ({ id, label: id.toUpperCase(), ...(parent === undefined ? {} : { parent }), holds: { people: 0, agents: 0 } })
@@ -60,6 +60,55 @@ describe('the rows of the tree', () => {
     expect(rows).toHaveLength(100)
     expect(rows.at(-1)).toMatchObject({ id: 'u99', depth: 99 })
     expect(deep.pathOf('u99')).toHaveLength(100)
+  })
+})
+
+describe('a tree that shows one unit alone', () => {
+  const chart = withMembers(chartOf(unit('a'), unit('b', 'a'), unit('c', 'a'), unit('d', 'b'), unit('e')), member('m-a', 'a'), member('m-d', 'd'), member('m-e', 'e'), member('nobody'))
+  const tree = treeOf({ ...chart, seats: [{ id: 's-d', label: 'S', unit: 'd' }, { id: 's-c', label: 'T', unit: 'c' }] })
+  const ids = (rows: ReturnType<typeof rowsOf>) => rows.map((row) => (row.kind === 'unit' ? `${row.id}@${row.depth}` : row.kind === 'person' ? `~${row.card.member.id}@${row.depth}` : row.kind === 'seat' ? `o${row.seat.id}@${row.depth}` : `+${row.parent}@${row.depth}`))
+  const open = (more: { unit?: string; person?: string; seat?: string } = {}) => ({ unit: more.unit, person: more.person, seat: more.seat })
+
+  it('has that unit at the left edge, what is under it, and nothing else: none above, none beside, none in no unit', () => {
+    expect(ids(rowsOf(tree, new Set(), {}, undefined, 'b'))).toEqual(['b@0', 'd@1', '~m-d@2', 'os-d@2'])
+  })
+
+  it('keeps the unit while what is open is under it', () => {
+    for (const beside of [open(), open({ unit: 'b' }), open({ unit: 'd' }), open({ person: 'm-d' }), open({ unit: 'a', person: 'm-d' }), open({ seat: 's-d' })]) expect(rootOf(tree, 'b', beside)).toBe('b')
+  })
+
+  it('gives the whole org back when what is open is not under it, or the chart no longer has the unit', () => {
+    for (const beside of [open({ unit: 'a' }), open({ unit: 'c' }), open({ person: 'm-a' }), open({ person: 'm-e' }), open({ person: 'nobody' }), open({ seat: 's-c' })]) expect(rootOf(tree, 'b', beside)).toBeUndefined()
+    expect(rootOf(tree, 'gone', open())).toBeUndefined()
+    expect(rootOf(tree, undefined, open({ unit: 'b' }))).toBeUndefined()
+  })
+})
+
+describe('the rows of a tree a search has narrowed', () => {
+  const seat = (id: string, unit?: string) => ({ id, label: id, ...(unit === undefined ? {} : { unit }) })
+  const chart = { ...withMembers(chartOf(unit('a'), unit('b', 'a'), unit('c', 'a'), unit('d', 'b'), unit('e')), member('m1', 'a'), member('m2', 'b'), member('m3', 'd'), member('m0')), seats: [seat('s1', 'b'), seat('s0')] }
+  const tree = treeOf(chart)
+  const ids = (rows: ReturnType<typeof rowsOf>) => rows.map((row) => (row.kind === 'unit' ? row.id : row.kind === 'person' ? `~${row.card.member.id}` : row.kind === 'seat' ? `o${row.seat.id}` : `+${row.parent}`))
+  const narrowed = (shown: { whole?: string[]; on?: string[]; people?: string[]; seats?: string[] }) => ({ whole: new Set(shown.whole), on: new Set(shown.on), people: new Set(shown.people), seats: new Set(shown.seats) })
+
+  it('shows the way to what was found and nothing beside it, open though it was folded', () => {
+    expect(ids(rowsOf(tree, new Set(['a', 'b']), {}, narrowed({ on: ['a', 'b', 'd'], people: ['m3'] })))).toEqual(['a', 'b', 'd', '~m3'])
+  })
+
+  it('shows all that a unit found by its own name holds', () => {
+    expect(ids(rowsOf(tree, new Set(['d']), {}, narrowed({ whole: ['b'], on: ['a', 'b'] })))).toEqual(['a', 'b', '~m2', 'os1', 'd', '~m3'])
+  })
+
+  it('shows those placed in no unit only when they were found', () => {
+    expect(ids(rowsOf(tree, new Set(), {}, narrowed({ people: ['m0'], seats: ['s0'] })))).toEqual(['~m0', 'os0'])
+    expect(ids(rowsOf(tree, new Set(), {}, narrowed({})))).toEqual([])
+  })
+
+  it('counts "show more" over the units that are shown', () => {
+    const kids = Array.from({ length: PAGE + 5 }, (_, index) => `k${index}`)
+    const many = treeOf(chartOf(unit('top'), ...kids.map((id) => unit(id, 'top')), unit('other', 'top')))
+    const rows = rowsOf(many, new Set(), {}, narrowed({ whole: kids, on: ['top', ...kids] }))
+    expect(rows.at(-1)).toEqual({ kind: 'more', parent: 'top', depth: 1, rest: 5 })
   })
 })
 

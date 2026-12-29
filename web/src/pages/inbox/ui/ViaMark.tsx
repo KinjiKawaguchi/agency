@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import type { TeamRequest } from '@/api/teamview'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
@@ -12,7 +13,7 @@ export function ViaMark({ request }: { request: Pick<TeamRequest, 'via'> }) {
   const { t } = useI18n()
   const mark = viaMarkOf(request)
   if (mark === undefined) return null
-  const text = t.desk.inbox.via
+  const text = t.inboxPage.via
   return (
     <span className={`inbox-via${mark === 'revokedAgentKey' ? ' is-revoked' : ''}`} title={mark === 'revokedAgentKey' ? text.revokedAgentKeyTitle : text.agentKeyTitle}>
       <Icon name={mark === 'revokedAgentKey' ? 'key-revoked' : 'key'} />
@@ -26,6 +27,6 @@ export function ViaLine({ request }: { request: Pick<TeamRequest, 'via'> }) {
   const { t } = useI18n()
   const mark = viaMarkOf(request)
   if (mark === undefined) return null
-  const text = t.desk.inbox.via
+  const text = t.inboxPage.via
   return <p className="inbox-item-meta">{mark === 'revokedAgentKey' ? text.revokedAgentKeyTitle : text.agentKeyTitle}</p>
 }

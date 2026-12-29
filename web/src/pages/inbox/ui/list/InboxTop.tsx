@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import type { ComponentType } from 'react'
 import type { Me } from '@/api/clientApi'
 import { WhoFace } from '@/entities/participant'
@@ -36,7 +37,7 @@ function placeName(me: Me, key: string): string {
  */
 function Applied({ me, raisers, conditions, onChange, shownCount, allCount }: AppliedProps) {
   const { t } = useI18n()
-  const text = t.desk.inbox
+  const text = t.inboxPage
   const isLess = isNarrowed(conditions)
   if (!isLess && !conditions.hasOthers) return null
   const chips = [

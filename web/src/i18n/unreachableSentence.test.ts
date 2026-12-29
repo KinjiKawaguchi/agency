@@ -8,7 +8,7 @@ describe.each(['en', 'ja'] as const)('the sentence for a node that cannot be rea
 
   it('is the same in the frame, the inbox and the claim page', () => {
     expect(words.app.unreachable).not.toBe('')
-    expect(words.desk.inbox.failed.unreachable).toBe(words.app.unreachable)
+    expect(words.inboxPage.failed.unreachable).toBe(words.app.unreachable)
     expect(words.claim.problems.unreachable).toBe(words.app.unreachable)
   })
 })

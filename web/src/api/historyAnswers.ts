@@ -4,7 +4,7 @@
 // that reorders a line), so that none is drawn as the node gave it. The signer's and each change's fields are read where the node gives them,
 // under the same rule, and are left out where it does not.
 import { printable } from '../shared/printable'
-import type { ChangeKind, ChangeSubject, HistoryChange, HistoryEntry, HistorySigner, OrgHistory, SignatureCheck, SignerKey } from './clientApi'
+import type { ChangeKind, ChangeOutcome, ChangeSubject, HistoryChange, HistoryEntry, HistorySigner, OrgHistory, SignatureCheck, SignerKey } from './clientApi'
 import { MalformedAnswer } from './malformedAnswer'
 
 type Raw = Record<string, unknown>
@@ -53,6 +53,38 @@ function signerOf(raw: unknown): HistorySigner {
   }
 }
 
+const ROLES = ['member', 'answerer'] as const
+const ROOT_STEPS = ['newKey', 'recoveryStarted', 'recoveryCancelled'] as const
+
+/** One of the words this app knows, or nothing: a node may say one that came later, and the change is then drawn as without it. */
+const knownOf = <T extends string>(words: readonly T[], value: unknown, what: string): T | undefined => {
+  if (typeof value !== 'string') throw new MalformedAnswer(what)
+  return words.find((word) => word === value)
+}
+
+// What a change became is one named value. A name that this app does not know is left out, as a word it does not know is.
+function outcomeOf(raw: unknown): ChangeOutcome | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new MalformedAnswer('outcome of a change')
+  const given = raw as Raw
+  if (Object.keys(given).length > 1) throw new MalformedAnswer('multiple outcomes of a change')
+  if (given.weeklyBudgetUsd !== undefined) {
+    const usd = given.weeklyBudgetUsd
+    if (typeof usd !== 'number' || !Number.isSafeInteger(usd) || usd < 0) throw new MalformedAnswer('budget a change set')
+    return { weeklyBudgetUsd: usd }
+  }
+  const unit = optionalName(given.unit, 'unit something moved to')
+  if (unit !== undefined) return { unit }
+  const node = optionalName(given.node, 'node something moved to')
+  if (node !== undefined) return { node }
+  if (given.role !== undefined) {
+    const role = knownOf(ROLES, given.role, 'role a change gave')
+    return role === undefined ? undefined : { role }
+  }
+  if (given.root === undefined) return undefined
+  const root = knownOf(ROOT_STEPS, given.root, 'change of the root')
+  return root === undefined ? undefined : { root }
+}
+
 function changeOf(raw: unknown): HistoryChange {
   const given = asObject(raw)
   // A subject this app does not know is kept as the node gave it (docs/protocol.md): a screen draws it as a change of something else.
@@ -61,12 +93,16 @@ function changeOf(raw: unknown): HistoryChange {
   const id = optionalId(given.id, 'id of a change')
   const name = optionalName(given.name, 'name of a change')
   const member = optionalId(given.member, 'member of a change')
+  const place = optionalName(given.place, 'place of a change')
+  const became = given.became === undefined ? undefined : outcomeOf(given.became)
   return {
     kind: oneOf(CHANGE_KINDS, given.kind, 'kind of a change'),
     about: about as ChangeSubject,
     ...(id === undefined ? {} : { id }),
     ...(name === undefined ? {} : { name }),
     ...(member === undefined ? {} : { member }),
+    ...(place === undefined ? {} : { place }),
+    ...(became === undefined ? {} : { became }),
   }
 }
 

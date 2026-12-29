@@ -1,0 +1,17 @@
+/* One unit alone in the tree: the button that asks for it, at the end of the unit's row, and the way back over the tree. */
+.unit-only { display: grid; flex: none; place-items: center; width: 36px; height: 36px; padding: 0; border: none; border-radius: 10px; background: none; color: var(--ink-3); cursor: pointer; }
+.unit-only > .icon { width: 18px; height: 18px; }
+.unit-only:hover { background: var(--hover); color: var(--ink); }
+/* A pointer that can rest on a row finds the button there; a finger has it in sight. */
+@media (hover: hover) {
+  .unit-only { opacity: 0; transition: opacity var(--time-touch); }
+  .unit-row:hover > .unit-only, .unit-only:focus-visible { opacity: 1; }
+}
+@media (max-width: 719px) { .unit-only { width: 44px; height: 44px; } }
+.unit-way { display: flex; flex-wrap: wrap; align-items: center; margin: 4px 0; padding: 0 4px 0 12px; border-radius: 14px; background: var(--hover); font-size: var(--text-note); line-height: 1.6; animation: unit-way-come var(--time-change) var(--ease-move); }
+.unit-way i { padding: 0 6px; color: var(--ink-3); font-style: normal; }
+.unit-way span > button { min-height: 36px; padding: 0; border: none; background: none; color: var(--ink-2); font: inherit; cursor: pointer; }
+.unit-way span > button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.unit-way > .icon-button { margin-left: auto; }
+@keyframes unit-way-come { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .unit-only { transition: none; } .unit-way { animation: none; } }

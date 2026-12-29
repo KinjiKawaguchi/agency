@@ -303,7 +303,7 @@ async function setUp(node: TestNode, steps: () => Promise<void>): Promise<TestNo
  * code is read after that.
  */
 export async function askToBeAdded(page: Page): Promise<string> {
-  await page.getByRole('button', { name: 'Add this device' }).click()
+  await page.getByRole('button', { name: 'Request registration' }).click()
   await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
   return (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
 }

@@ -70,7 +70,7 @@ public enum Ja {
     public enum Device {
         public static let heading = "このアプリを登録してください"
         public static let why = "決めたり、コメントしたりするには、このアプリの鍵をあなたの組織に登録する必要があります。読むだけなら、今のままでも使えます。"
-        public static let add = "このアプリを登録する"
+        public static let add = "登録をリクエスト"
         public static let adding = "申し込み中…"
         public static let ready = "このアプリは登録されています。"
         public static let label = "iPhone"

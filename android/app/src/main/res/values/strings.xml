@@ -10,7 +10,7 @@
     <string name="device_label">Android app</string>
     <string name="pairing_checking">Checking this device…</string>
     <string name="pairing_prompt">Add this device to sign decisions.</string>
-    <string name="add_device">Add this device</string>
+    <string name="add_device">Request registration</string>
     <string name="pairing_waiting">Waiting for device approval</string>
     <string name="pairing_compare">Compare this code with the device request on your home node. Approve it from an existing device, or add your first device at the node.</string>
     <string name="pairing_ready">This device is approved for this org.</string>

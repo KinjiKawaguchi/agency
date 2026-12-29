@@ -23,7 +23,8 @@ extension Ja {
         public static let earlierKeyExplain = "鍵を移す前にこのアプリが使っていた鍵です。もう使いません。この行で登録を解除してください。"
         public static let requests = "登録を待っているブラウザやアプリ"
         public static let noRequests = "登録を待っているブラウザやアプリはありません。"
-        public static let compare = "このコードを新しいブラウザやアプリのコードと見比べてください。1 文字でも違えば、登録しないでください。"
+        public static func compareCode(_ label: String) -> String { "\(label)に表示されたコードが、次のコードと同じか確かめます。" }
+        public static let compare = "1文字でも違うときや、心当たりがないときは、承認しないでください。知らない人が、あなたとして署名できるようになります。"
         public static let confirm = "コードが一致したので承認する"
         public static let confirming = "登録しています…"
         public static let nowhereToAdd = "新しいブラウザやアプリを登録できる組織に、このアプリは登録されていません。"
@@ -97,14 +98,14 @@ extension Ja {
 
         /// This app's own key in some of the account's orgs and not in the others (agency#2733), in the web's words (`devicesPage.lacking`).
         public enum Lacking {
-            public static let title = "まだ登録されていない組織"
+            public static func title(_ orgs: [String]) -> String { "\(Plan.list(orgs))には、まだ登録されていません" }
             public static func lead(_ orgs: [String]) -> String {
-                "このアプリは、\(Plan.list(orgs)) にはまだ登録されていません。そこで決めたり、メッセージを送ったりするには、そこにも登録してください。"
+                "\(Plan.list(orgs))で決定したりメッセージを送ったりするには、\(Plan.list(orgs))でも登録が必要です。"
             }
             public static func waiting(_ orgs: [String]) -> String {
                 "\(Plan.list(orgs)) への登録を待っています。承認されると、この画面は自動で切り替わります。"
             }
-            public static func ask(_ orgs: [String]) -> String { "\(Plan.list(orgs)) にも登録を求める" }
+            public static func ask(_ orgs: [String]) -> String { "\(Plan.list(orgs))への登録をリクエスト" }
             public static let asking = "登録を求めています…"
         }
 
@@ -122,7 +123,7 @@ extension Ja {
         public enum Remove {
             public static let button = "登録を解除"
             public static func buttonFor(_ label: String) -> String { "\(label)の登録を解除" }
-            public static func title(_ label: String) -> String { "\(label)の登録を解除しますか?" }
+            public static func title(_ label: String) -> String { "\(label)の登録を解除しますか？" }
             public static func body(_ label: String, code: String?) -> String {
                 code.map { "\(label)(照合コード \($0))は、二度と署名できなくなります。" } ?? "\(label)は、二度と署名できなくなります。"
             }
@@ -138,7 +139,7 @@ extension Ja {
             /// Said when the list the node gave just before the removal is not the one the person confirmed.
             public static let listChanged = "署名に使うブラウザとアプリの一覧が、確認したときと変わっていました。一覧を読み直したので、もう一度確認してください。"
             public static func keyNotMade(_ reason: String) -> String { "ブラウザやアプリの登録は解除しましたが、このアプリは新しい鍵を作れませんでした: \(reason)" }
-            public static let confirm = "このアプリの登録を解除"
+            public static let confirm = "登録を解除"
             public static let cancel = "キャンセル"
             public static let removing = "解除しています…"
             public static func removed(_ label: String) -> String { "\(label)の登録を解除しました。二度と署名できません。" }

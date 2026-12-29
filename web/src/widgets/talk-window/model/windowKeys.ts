@@ -32,25 +32,25 @@ export function useCloseOnEscape(inside: RefObject<HTMLElement | null>, close: (
  * Where the keyboard goes as the window opens and minimizes. Opened from a tab or from a button of a page, what the keyboard was on is behind it, so it goes to the window; minimized with the
  * keyboard in it, the keyboard goes to the button that opens it again (the one that was pressed is gone), and opened again from the head it goes back into the window.
  */
-export function useFocusOnPresence(inside: RefObject<HTMLElement | null>, isMinimized: boolean, takesFocus: boolean): void {
-  const was = useRef<boolean | null>(null)
+export function useFocusOnPresence(inside: RefObject<HTMLElement | null>, presence: WindowState['presence'], takesFocus: boolean): void {
+  const was = useRef<WindowState['presence'] | null>(null)
   const takesFocusFirst = useRef(takesFocus)
   useEffect(() => {
     const before = was.current
-    was.current = isMinimized
+    was.current = presence
     const element = inside.current
-    if (element === null) return
+    if (element === null || presence === 'closed') return
     if (before === null) {
-      if (takesFocusFirst.current && !isMinimized) element.focus()
+      if (takesFocusFirst.current && presence === 'open') element.focus({ preventScroll: true })
       return
     }
-    if (before === isMinimized) return
-    if (!isMinimized) {
-      element.focus()
+    if (before === presence) return
+    if (presence === 'open') {
+      element.focus({ preventScroll: true })
       return
     }
     // The keyboard was in the window, or on what was taken away with it (the open sheet): it is not left on nothing.
     const active = document.activeElement
     if (active === null || active === document.body || element.contains(active)) element.querySelector<HTMLElement>('.tw-restore')?.focus()
-  }, [inside, isMinimized])
+  }, [inside, presence])
 }

@@ -72,7 +72,10 @@ for (const language of ['en', 'ja']) {
     'goal.kpi.lower': '低いほどよい',
     'goal.kpi.waiting': 'KPI「{label}」を足す変更が、組織の鍵の署名を待っています。',
     'goal.kpi.notAdded': 'KPI は追加されませんでした。',
+    // What stands beside the tree on a wide screen while no unit is open; the web draws the tree alone there.
+    'page.choose': 'チームを選んでください。',
   } : {
+    'page.choose': 'Choose a unit.',
     'plugins.settings.onBroken': 'When a rule is not kept',
     'plugins.settings.notify': 'Notify me',
     'plugins.settings.request': 'File a request in the inbox',
@@ -155,8 +158,8 @@ for (const language of ['en', 'ja']) {
       .map(key => [`plugins.uncounted.${key}`, plugins.panel.uncounted[key]])),
     'plugins.rules.prefix': rulesPrefix, 'plugins.rules.separator': rulesSeparator, 'plugins.rules.suffix': rulesSuffix,
     ...Object.fromEntries(['seconds', 'minutes', 'hours', 'days'].flatMap(unit => Object.entries(counted(`plugins.every.${unit}`, count => plugins.panel.every[unit](count))))),
-    'person.back': person.back('{unit}'), 'person.notFound.title': person.notFound.title, 'person.notFound.text': person.notFound.text,
-    'person.kinds.agent': person.kinds.agent, 'person.kinds.person': person.kinds.person,
+    'person.back': words.personHeader.back('{unit}'), 'person.notFound.title': person.notFound.title, 'person.notFound.text': person.notFound.text,
+    'person.kinds.agent': words.personHeader.kinds.agent, 'person.kinds.person': words.personHeader.kinds.person,
     ...Object.fromEntries(['title', 'decides', 'signs', 'reads', 'orgChanges', 'none', 'holdsNoKey', 'ownTeam', 'addressedToThem', 'rootKeyHere']
       .map(key => [`person.permissions.${key}`, person.permissions[key]])),
     'person.permissions.line': person.permissions.line('{label}', '{value}'),
@@ -213,7 +216,7 @@ for (const language of ['en', 'ja']) {
     ...counted('progress.doneSegment', count => progress.doneSegment('{window}', count)),
     ...counted('progress.doneBefore', count => progress.doneBefore(count)),
     ...Object.fromEntries(Object.entries(durationUnits).map(([key, value]) => [`duration.${key}`, value])),
-    ...Object.fromEntries(['page.back', 'page.choose', 'page.notFound.title', 'page.notFound.text', 'page.tabs.state']
+    ...Object.fromEntries(['page.back', 'page.notFound.title', 'page.notFound.text', 'page.tabs.state']
       .map(key => [key, lookup(words, key)])),
     'page.head': words.page.head('{name}'), 'page.tabsLabel': words.page.tabsLabel('{name}'),
     ...Object.fromEntries(['title', 'live', 'agents.title', 'agents.none', 'agents.unreadable', 'flow.title', 'flow.empty', 'flow.messageTo']
