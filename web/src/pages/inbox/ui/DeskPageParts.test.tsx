@@ -7,6 +7,7 @@ import { createTestNode, decideAsTestDevice } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
 import { confirmSend } from './decide/parts'
 import { decidedDetail } from './request/parts'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 vi.mock('@/shared/lib/loading/servedBuild', () => ({ servedBuild: () => Promise.resolve('same') }))
 
@@ -18,7 +19,6 @@ afterEach(() => vi.restoreAllMocks())
 const PROPOSAL = 'Add a second frontend agent'
 const PROPOSAL_ID = 'r-20261124-113000-c3d4'
 const QUESTION = 'Which database should the app use in production?'
-const PENDING = 'Drop support for the old export format?'
 
 const place = () => screen.findByRole('dialog', { name: 'Confirm sending' })
 const heading = (name: string) => screen.findByRole('heading', { level: 2, name })
@@ -34,7 +34,7 @@ describe('the confirmation and the open request', () => {
   it('ends when another request is opened while its files are on their way: it does not come later, nor when the first is opened again', async () => {
     const files = holdFiles(confirmSend, 'late')
     const user = userEvent.setup()
-    const { node } = renderApp({ confirmBefore: true })
+    const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await pressDecide(user)
     expect(within(await place()).getByRole('status')).toHaveTextContent('Loading…')
     await user.click(screen.getByRole('option', { name: new RegExp(QUESTION) }))
@@ -54,7 +54,7 @@ describe('the confirmation and the open request', () => {
   it('is cancelled by Escape while its files are on their way: it does not come later, and what was picked and written stays', async () => {
     const files = holdFiles(confirmSend, 'late')
     const user = userEvent.setup()
-    const { node } = renderApp({ confirmBefore: true })
+    const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await pressDecide(user)
     await place()
     await user.keyboard('{Escape}')
@@ -72,17 +72,17 @@ describe('the confirmation and the open request', () => {
   it('ends when its request leaves the list, and the keys move again', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
-    renderApp({ node, enrolled: true, confirmBefore: true })
+    renderApp({ path: PROPOSAL_OPEN, node, enrolled: true, confirmBefore: true })
     await pressDecide(user)
     await screen.findByRole('alertdialog', { name: 'Send this?' })
     // Decided from another device: the request is not there at the next read.
     const api = createApiClient((request) => node.handle(request))
     await decideAsTestDevice(api, { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: PROPOSAL_ID }, title: PROPOSAL, text: 'x' })
     await refreshQueries()
-    // With none named the first request left opens: the decisions come before the questions, though the list has the newest first.
-    await heading(PENDING)
+    // No other request opens in its place: it is said that this one is not there, and a key opens the first of the list.
+    expect(await screen.findByText(/This request is not in the inbox/)).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
-    await user.keyboard('k')
+    await user.keyboard('j')
     await heading(QUESTION)
     expect(node.decisions()).toHaveLength(1)
   })
@@ -92,7 +92,7 @@ describe('files that do not come', () => {
   it('are said in the place of the confirmation, which signs nothing, keeps what was picked and written, and comes when asked again', async () => {
     const files = holdFiles(confirmSend, 'refused')
     const user = userEvent.setup()
-    const { node } = renderApp({ confirmBefore: true })
+    const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await pressDecide(user)
     expect(await within(await place()).findByRole('alert')).toHaveTextContent('This part could not be loaded.')
     expect(await heading(PROPOSAL)).toBeInTheDocument()
@@ -108,7 +108,7 @@ describe('files that do not come', () => {
   it('leave a way to cancel the confirmation, after which the keys move again', async () => {
     holdFiles(confirmSend, 'refused')
     const user = userEvent.setup()
-    const { node } = renderApp({ confirmBefore: true })
+    const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await pressDecide(user)
     await user.click(within(await place()).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog', { name: 'Confirm sending' })).toBeNull()

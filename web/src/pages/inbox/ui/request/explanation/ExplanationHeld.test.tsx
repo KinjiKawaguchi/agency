@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { refreshQueries, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -42,7 +43,7 @@ function nodeWithReplaceableExplanation() {
 async function openWithAnOptionPicked(confirmBefore = false) {
   const user = userEvent.setup()
   const { node, replaceBy } = nodeWithReplaceableExplanation()
-  renderApp({ node, enrolled: true, confirmBefore })
+  renderApp({ path: PROPOSAL_OPEN, node, enrolled: true, confirmBefore })
   await screen.findByRole('heading', { level: 2, name: PROPOSAL })
   await waitFor(() => expect(document.querySelector('.inbox-explanation')).not.toBeNull())
   await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))

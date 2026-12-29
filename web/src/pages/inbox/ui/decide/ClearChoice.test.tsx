@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
 import { warmInbox } from '@/test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -11,7 +12,7 @@ const NEED_OPTION = 'To decide, choose an option.'
 describe('taking a choice back before deciding', () => {
   it('clears the chosen option when it is pressed again, and the button to decide is off again, as before anything was chosen', async () => {
     const user = userEvent.setup()
-    renderApp()
+    renderApp({ path: PROPOSAL_OPEN })
     const approve = await screen.findByRole('checkbox', { name: /Approve/ })
     expect(approve).not.toBeChecked()
     expect(screen.getByRole('button', { name: 'Decide' })).toBeDisabled()
@@ -30,7 +31,7 @@ describe('taking a choice back before deciding', () => {
 
   it('moves the choice, and does not clear it, when another option is pressed', async () => {
     const user = userEvent.setup()
-    renderApp()
+    renderApp({ path: PROPOSAL_OPEN })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('checkbox', { name: /Reject/ }))
     expect(screen.getByRole('checkbox', { name: /Approve/ })).not.toBeChecked()
@@ -39,7 +40,7 @@ describe('taking a choice back before deciding', () => {
 
   it('clears it with the chosen option’s number key too, and the key picks it again after that', async () => {
     const user = userEvent.setup()
-    renderApp()
+    renderApp({ path: PROPOSAL_OPEN })
     const reject = await screen.findByRole('checkbox', { name: /Reject/ })
     await user.keyboard('2')
     expect(reject).toBeChecked()
@@ -52,7 +53,7 @@ describe('taking a choice back before deciding', () => {
 
   it('moves the choice with the key of another option, and clears it with that option’s key', async () => {
     const user = userEvent.setup()
-    renderApp()
+    renderApp({ path: PROPOSAL_OPEN })
     await screen.findByRole('article')
     await user.keyboard('1')
     await user.keyboard('2')
@@ -64,7 +65,7 @@ describe('taking a choice back before deciding', () => {
 
   it('is a toggle for the keyboard too: Space on the focused option chooses it and clears it', async () => {
     const user = userEvent.setup()
-    renderApp()
+    renderApp({ path: PROPOSAL_OPEN })
     const approve = await screen.findByRole('checkbox', { name: /Approve/ })
     approve.focus()
     await user.keyboard(' ')
@@ -75,7 +76,7 @@ describe('taking a choice back before deciding', () => {
 
   it('sends what is chosen after it was cleared and chosen again, and never a choice that was taken back', async () => {
     const user = userEvent.setup()
-    const { node } = renderApp()
+    const { node } = renderApp({ path: PROPOSAL_OPEN })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('checkbox', { name: /Reject/ }))
@@ -97,7 +98,7 @@ describe('taking a choice back before deciding', () => {
 
   it('keeps the words written when the option is cleared, and a comment can still be sent without it', async () => {
     const user = userEvent.setup()
-    const { node } = renderApp()
+    const { node } = renderApp({ path: PROPOSAL_OPEN })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Not yet.')
     await user.click(screen.getByRole('checkbox', { name: /Approve/ }))

@@ -51,7 +51,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-thumb: var(--thumb);
-  /* The app's two corners: fully round for what is pressed or typed on one line, and the panel's for what holds more. */
+  /* The corners the common parts take: fully round for what is pressed or typed on one line, and the panel's for what holds more. */
   --radius-sm: var(--radius-control);
   --radius-md: var(--radius-control);
   --radius-lg: var(--radius-control);

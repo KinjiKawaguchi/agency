@@ -4,7 +4,7 @@ import { createApiClient } from '@/api/client'
 import { handled, showOthers } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
-import { teamOf, withRequestFor } from '@/test/views'
+import { teamOf, withRequestFor, PROPOSAL_OPEN } from '@/test/views'
 import { toTeam } from '@/api/teams'
 import { openItems } from '@/entities/request'
 import { warmInbox } from '@/test/warmPages'
@@ -77,7 +77,7 @@ describe('a request addressed to a seat or an external party the viewer answers 
   it('has no one in the log for a decision that is the viewer’s own', async () => {
     const user = userEvent.setup()
     const node = nodeFor('Erin')
-    renderApp({ node, path: '/desk', enrolled: true })
+    renderApp({ node, path: PROPOSAL_OPEN, enrolled: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))

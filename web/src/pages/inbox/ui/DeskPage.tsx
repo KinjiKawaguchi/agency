@@ -16,7 +16,7 @@ import { RecoveryNotice } from '@/recovery/RecoveryNotice'
 import { hasReplicaNotice } from '@/shared/replicaNotice'
 import { useToast } from '@/shared/Toasts'
 import { choiceAfterPress, draftFromKept, givenBack, draftOf, withDraft, withoutDraft, type Draft, DraftStorageProvider, useStoredDrafts } from '@/entities/draft'
-import { canDecide, openItems, resolveSelection, stepKey, stepSelection, type DeskItem } from '@/entities/request'
+import { canDecide, openItems, stepKey, stepSelection, type DeskItem } from '@/entities/request'
 import { actionsOf } from './decide/actions'
 import { ConfirmPlace } from './decide/ConfirmPlace'
 import { decidedDetail } from './request/parts'
@@ -97,10 +97,14 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   // Stryker disable next-line ArrayDeclaration: the outbox's `onDiscard` keeps its listeners in a ref, so the one registered first still hears every discard
   useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).draftReturnsTo === 'desk' ? setDrafts((now) => withDraft(now, entry.itemKey, givenBack(draftOf(now, entry.itemKey), draftFromKept(entry.draft)))) : undefined)), [outbox])
 
-  /** Opens the document; where the paper sits below the pile, brings it into view so the tap visibly does something. */
-  // On a phone the list and the open request are two screens, one at a time; wider, they are side by side and a request is always open.
+  // Nothing is opened by itself: the list has the page until a request is picked. On a phone the two are screens of their own; wider, the picked one stands beside the list.
   const isPhone = useMediaQuery(PHONE)
-  const pick = useCallback((key: string) => onSelect(key, { isStep: isPhone }), [onSelect, isPhone])
+  const isListAlone = requested === undefined
+  // What the address named as the page opened stands where it is: motion is for what a person opens after that.
+  const [openedWith, setOpenedWith] = useState(requested)
+  if (openedWith !== undefined && openedWith !== requested) setOpenedWith(undefined)
+  // Opening from the list alone is a step that going back undoes; wider, opening another beside the list only replaces the entry.
+  const pick = useCallback((key: string) => onSelect(key, { isStep: isPhone || isListAlone }), [onSelect, isPhone, isListAlone])
   // Stryker disable ArrayDeclaration: the list tells its order as soon as it has drawn, before a key can be pressed
   // The order the list shows the requests in; none is a list that has not drawn yet. Only a key pressed reads it, so it is held without a second draw of the page.
   const order = useRef<readonly string[]>([])
@@ -110,18 +114,15 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   // Stryker restore ArrayDeclaration
 
   const items = useMemo(() => openItems(teams), [teams])
-  // What the page opens by itself: only what the list shows as given or by the filter. A request that a link names is looked up among all of them.
+  // Where the keys and a decision go on to: only what the list shows as given or by the filter. A request that a link names is looked up among all of them.
   const offered = useMemo(() => items.filter((item) => item.isMine || conditions.hasOthers), [items, conditions.hasOthers])
   const signs = useMemo(() => (me === undefined ? NO_SIGNS : rootChangesOf(me).map((change) => signEntryOf(me, change))), [me])
   // A change that waits for the root key's signature may be the open one: it is opened by its key, which no request has.
   const selectedSign = signs.find((entry) => entry.key === requested)
   // A recent decision may be the open one: it is opened by its key, which no request has.
   const decidedId = decidedIdOf(requested)
-  // The key of a change to sign or of a recent decision is no request's, so it resolves to none.
-  const selectedKey = resolveSelection(requested === undefined ? offered : items, requested)
-  // On a phone the first screen is the list: nothing is open in it, so no card is selected, no reply is read as it is shown, and no request is drawn behind it.
-  const isListScreen = isPhone && requested === undefined
-  const current = isListScreen ? undefined : items.find((item) => item.key === selectedKey)
+  // The key of a change to sign or of a recent decision is no request's, so none is current then.
+  const current = items.find((item) => item.key === requested)
   // The confirmation is about the open request and ends with it, whether another was opened or this one left the list: the check for a replaced explanation is the open request's.
   if (confirming !== null && confirming.key !== current?.key) setConfirming(null)
   // Stryker disable next-line StringLiteral: with no request open nothing reads the signing state, so the org it is asked for can be any
@@ -208,10 +209,10 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     onMove: (step) => {
       // The confirmation holds the keys: the request it is about stays the open one.
       if (confirming !== null) return
-      // The list screen of a phone has no request open, though `selectedKey` falls back to the first.
       // Stryker disable next-line ConditionalExpression,EqualityOperator,ArrowFunction: the list tells its order as soon as it has drawn, so the items' own order stands in only for a key pressed before that
-      const next = stepKey(order.current.length > 0 ? order.current : offered.map((item) => item.key), isListScreen ? undefined : selectedKey, step)
-      if (next !== undefined) onSelect(next)
+      const next = stepKey(order.current.length > 0 ? order.current : offered.map((item) => item.key), current?.key, step)
+      // From the list alone the keys open a request as a press does: by a step that going back undoes.
+      if (next !== undefined) onSelect(next, { isStep: isListAlone })
     },
     onPick: (position) => {
       // The confirmation says back what is about to be signed: a number key under it does not change it.
@@ -231,34 +232,32 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   })
 
   const list = useSidebar(SIDEBARS.inbox)
-  // The list is hidden only beside an open request: on a phone it is a screen of its own.
-  const isListHidden = list.isHidden && !isPhone
+  // The list is hidden only beside an open request: alone it is the page, and on a phone it is a screen of its own.
+  const isListHidden = list.isHidden && !isPhone && !isListAlone
   const isConfirmingComment = confirming?.asComment === true
   // A request that is named and is not on the desk is not replaced by another: it is waited for while a team is still being read, and then it is said that it is not there.
-  // Read only where no request, change or decision is drawn (the list screen of a phone names nothing).
-  const isNamed = requested !== undefined
-  const isWaiting = isLoading && (items.length === 0 || isNamed)
-  const openPlace = isWaiting ? <InboxItemSkeleton /> : isNamed ? <MissingRequest isUnread={unreadTeams.length > 0} onBack={isPhone ? () => onSelect(undefined) : undefined} /> : null
+  // Read only where no request, change or decision is drawn.
+  const openPlace = isListAlone ? null : isLoading ? <InboxItemSkeleton /> : <MissingRequest isUnread={unreadTeams.length > 0} onBack={isPhone ? () => onSelect(undefined) : undefined} />
   // Before the viewer is known the page keeps the frame it stood in while its files came, so that nothing moves; a failure to read them is said in its place.
   const unread = error ?? failing
-  if (me === undefined) return unread === null ? <InboxPageSkeleton selected={requested} /> : <InboxUnread error={unread} onRetry={retry} />
+  if (me === undefined) return unread === null ? <InboxPageSkeleton selected={requested} /> : <InboxUnread error={unread} onRetry={retry} isNoneOpen={isListAlone} />
   const copies = teams.flatMap(({ view, source }) => (hasReplicaNotice(source) ? [{ org: view.org, team: view.team, label: view.label, source }] : []))
   const pile = (
     <div className="desk-pile">
-      {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? (decidedId === undefined ? selectedKey : requested))} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} copies={copies} isSeen={!isPhone || requested === undefined} onRetry={retry} fold={isPhone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
+      {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} isNoneOpen={isListAlone} /> : <InboxList me={me} items={items} selected={requested} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} copies={copies} isSeen={!isPhone || requested === undefined} onRetry={retry} fold={isPhone || isListAlone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
     </div>
   )
 
   return (
     <DraftStorageProvider value={draftStorage}>
       <RecoveryNotice me={me} />
-      <div className="desk" data-screen={isPhone ? (requested === undefined ? 'list' : 'detail') : undefined} data-list={isListHidden ? 'hidden' : undefined}>
-        <Sidebar sidebar={list} id="desk-list" folded={pile} hasOwnHide>
+      <div className="desk" data-screen={isPhone ? (isListAlone ? 'list' : 'detail') : isListAlone ? 'alone' : undefined} data-list={isListHidden ? 'hidden' : undefined} data-still={openedWith === undefined ? undefined : ''}>
+        <Sidebar sidebar={isListAlone ? { ...list, isHidden: false } : list} id="desk-list" folded={pile} hasOwnHide>
           {pile}
         </Sidebar>
         {selectedSign !== undefined ? (
           <SignDetail key={selectedSign.key} me={me} entry={selectedSign} />
-        ) : decidedId !== undefined && !isListScreen ? (
+        ) : decidedId !== undefined ? (
           <OnDemandPart source={decidedDetail} shape={<InboxItemSkeleton />}>
             {(DecidedDetail) => <DecidedDetail key={decidedId} me={me} id={decidedId} views={teams.map((team) => team.view)} onBack={isPhone ? () => onSelect(undefined) : undefined} />}
           </OnDemandPart>

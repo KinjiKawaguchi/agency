@@ -1,6 +1,9 @@
 import type { Team } from '../api/teams'
 import { sampleTeamView, type TeamRequest, type TeamView } from '../api/teamview'
 
+/** A link to the sample's proposal, for the tests about an open request: the desk opens none by itself. */
+export const PROPOSAL_OPEN = '/desk?item=acme%3Aapp%3Ar-20261124-113000-c3d4'
+
 /** A local team whose viewer goes by `viewer` (the owner, unless said otherwise). `mine` is what the node lists as the viewer's, by default the requests addressed to them or to no one. */
 export const teamOf = (view: TeamView, viewer = 'owner', mine?: readonly string[], relayedFor: Readonly<Record<string, string>> = {}): Team => ({
   view,

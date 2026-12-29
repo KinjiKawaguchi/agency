@@ -68,6 +68,7 @@ test.describe('with a keyboard', () => {
   test('the desk still advises the keys', async ({ page, request }) => {
     await enrolBrowser(page, request)
     await page.goto('/desk')
+    await showFirstRequest(page)
     await expect(page.locator('.inbox-keys')).toBeVisible()
     await expect(page.getByText(/Choose an option with a number key/)).toBeVisible()
   })

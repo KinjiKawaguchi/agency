@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -22,7 +23,7 @@ afterEach(() => {
 })
 
 it.each([
-  { name: 'a comment on a request', path: '/desk', field: () => screen.findByRole('textbox', { name: /^Comment/ }) },
+  { name: 'a comment on a request', path: PROPOSAL_OPEN, field: () => screen.findByRole('textbox', { name: /^Comment/ }) },
   { name: 'a message in a conversation', path: '/talk/acme/app/lead', field: () => screen.findByRole('textbox', { name: 'Message to Lead' }) },
 ])('keeps what was written in $name through the reload that a new version offers', async ({ path, field }) => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined)

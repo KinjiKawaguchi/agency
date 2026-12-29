@@ -6,6 +6,7 @@ import { createTestNode } from '../test/testDevice'
 import { loadOutbox } from '../outbox/storage'
 import { renderApp } from '../test/render'
 import { warmInbox } from '../test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -57,7 +58,7 @@ describe('an expired sign-in', () => {
   it('keeps the decision while the sign-in is gone, tells the viewer so, and sends it when a call works again', async () => {
     const user = userEvent.setup()
     const { client, state, node } = clientWithSignIn()
-    renderApp({ client, node, enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, client, node, enrolled: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
     state.isExpired = true

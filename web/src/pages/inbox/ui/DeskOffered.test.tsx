@@ -25,12 +25,17 @@ const openTitle = () => screen.queryByRole('article')?.querySelector('h2')?.text
 const settled = () => new Promise((resolve) => setTimeout(resolve, 100))
 
 describe('what the page opens by itself while the filter leaves out what waits for another member', () => {
-  it('is nothing when none waits for the viewer, and the first of the others once the filter lists them', async () => {
+  it('is nothing, also once the filter lists the others, until one of them is picked', async () => {
+    const user = userEvent.setup()
     renderApp({ path: '/desk', view: viewWith() })
     expect(await screen.findByText(EMPTY)).toBeInTheDocument()
     await settled()
     expect(screen.queryByRole('article')).toBeNull()
     await showOthers()
+    const row = await screen.findByRole('option', { name: (name) => name.includes(OTHERS) })
+    await settled()
+    expect(screen.queryByRole('article')).toBeNull()
+    await user.click(row)
     await waitFor(() => expect(openTitle()).toBe(OTHERS))
     expect(screen.getByRole('option', { selected: true })).toHaveTextContent(OTHERS)
   })
