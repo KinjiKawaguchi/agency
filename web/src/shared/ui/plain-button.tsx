@@ -22,6 +22,10 @@ const LOOKS = {
   bare: undefined,
 }
 
+/** The classes of a look, for a link that is drawn as a button. */
+const plainLook = (look: keyof typeof LOOKS, className?: string): string =>
+  cn(look === "bare" ? undefined : "inline-flex items-center rounded-md text-foreground transition-colors", LOOKS[look], className)
+
 /**
  * The button (button.tsx) for what must stay light, such as the rows that come with the main menu: neither Base UI nor the cn package. Its looks are those a page needs before
  * anything else is loaded. A class given here says where it stands, and does not replace one of the look's own.
@@ -31,10 +35,10 @@ function PlainButton({ className, look, ...props }: React.ComponentProps<"button
     <button
       type="button"
       data-slot="button"
-      className={cn(look === "bare" ? undefined : "inline-flex items-center rounded-md text-foreground transition-colors", LOOKS[look], className)}
+      className={plainLook(look, className)}
       {...props}
     />
   )
 }
 
-export { PlainButton }
+export { PlainButton, plainLook }

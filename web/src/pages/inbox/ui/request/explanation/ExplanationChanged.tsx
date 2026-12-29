@@ -1,4 +1,5 @@
 import { useI18n } from '@/i18n'
+import { PlainButton } from '@/shared/ui/plain-button'
 
 /**
  * Said when the runtime has replaced the explanation while the owner has the request open: the signature does not cover what the owner read, so the change is shown before they
@@ -11,9 +12,9 @@ export function ExplanationChanged({ onRead }: { onRead: () => void }) {
   return (
     <p className="inbox-exp-changed" role="status">
       <span>{text.changed}</span>
-      <button type="button" className="btn quiet" onClick={onRead}>
+      <PlainButton look="outline" onClick={onRead}>
         {text.changedRead}
-      </button>
+      </PlainButton>
     </p>
   )
 }

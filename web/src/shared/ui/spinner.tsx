@@ -1,4 +1,4 @@
-import { cn } from "cn"
+import { cn } from "./plain-cn"
 
 /** Something is being done. It is a picture: the words beside it say what, so it has none of its own. */
 function Spinner({ className, ...props }: React.ComponentProps<"svg">) {

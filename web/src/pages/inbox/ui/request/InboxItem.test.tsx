@@ -8,7 +8,7 @@ import { withRequestFor } from '@/test/views'
 import { EMPTY_DRAFT } from '@/entities/draft'
 import { openItems } from '@/entities/request'
 import { teamOf } from '@/test/views'
-import { actionsOf } from '../decide/DecideBox'
+import { actionsOf } from '../decide/actions'
 import { warmInbox } from '@/test/warmPages'
 import { filterTree } from '../list/narrow/menus'
 
