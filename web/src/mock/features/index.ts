@@ -17,6 +17,7 @@ import { projectProgressFeature } from './projectProgress.ts'
 import { listedFeature } from './listed.ts'
 import { progressFeature } from './progress.ts'
 import { pushTokensFeature } from './pushTokens.ts'
+import { requestHoldsFeature } from './requestHolds.ts'
 import { telemetryFeature } from './telemetry.ts'
 import { unitReadingsFeature } from './unitReadings.ts'
 import { webPushFeature } from './webPush.ts'
@@ -43,8 +44,11 @@ const createTicketFeature = listedFeature('createTicket', 'createTicket')
 const conversationSearchFeature = listedFeature('conversationSearch', 'conversationSearch')
 const conversationUnreadFeature = listedFeature('conversationUnread', 'conversationUnread')
 
+/** The node lists the requests in talk apart with the held ones: `requestHoldsFeature` answers the calls of both. */
+const requestTalkFeature = listedFeature('requestTalk', 'requestHolds')
+
 /** The features, each with what it says of itself. */
-const FEATURES = [activityFeature, budgetFeature, chartFeature, convergenceFeature, conversationsFeature, conversationSearchFeature, conversationUnreadFeature, createTicketFeature, deviceRenameFeature, evaluationFeature, historyFeature, kpiSourcesFeature, membersFeature, outcomesFeature, pluginsFeature, prioritizeFeature, progressFeature, projectDoneWindowsFeature, projectProgressFeature, pushDeviceFeature, pushTokensFeature, richRequestsFeature, teamNodeNoticesFeature, telemetryFeature, ticketsFeature, timelinesFeature, unitNoticesFeature, unitReadingsFeature, ruleActionsFeature, usageFeature, webPushFeature] as const
+const FEATURES = [activityFeature, budgetFeature, chartFeature, convergenceFeature, conversationsFeature, conversationSearchFeature, conversationUnreadFeature, createTicketFeature, deviceRenameFeature, evaluationFeature, historyFeature, kpiSourcesFeature, membersFeature, outcomesFeature, pluginsFeature, prioritizeFeature, progressFeature, projectDoneWindowsFeature, projectProgressFeature, pushDeviceFeature, pushTokensFeature, requestHoldsFeature, requestTalkFeature, richRequestsFeature, teamNodeNoticesFeature, telemetryFeature, ticketsFeature, timelinesFeature, unitNoticesFeature, unitReadingsFeature, ruleActionsFeature, usageFeature, webPushFeature] as const
 
 /** The options of every feature, as one object type (each module declares its own). */
 type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never

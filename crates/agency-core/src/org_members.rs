@@ -94,7 +94,7 @@ pub fn org_members(node: &Node, org: &Id) -> Result<OrgMembers> {
     let held = pending_root::waiting(node)?
         .iter()
         .filter(|change| &change.org == org)
-        .map(|change| change.as_ref_for_desk())
+        .map(|change| change.as_ref_in(&doc.body))
         .collect();
     Ok(OrgMembers {
         org: org.clone(),

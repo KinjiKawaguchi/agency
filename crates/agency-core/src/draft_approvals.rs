@@ -26,13 +26,13 @@ use crate::held_approvals::{check_rank, MOST_APPROVALS_PER_MINUTE};
 use crate::node::Node;
 use crate::orgs::VersionsHeld;
 use crate::ports::AllowedSigner;
-use agency_proto::clock;
+use agency_proto::clock::{self, OffsetDateTime};
 use agency_proto::org::{Custody, SignedOrg};
 use agency_proto::org_units::check_shape_change;
 use agency_proto::root_approval::{
     approval_custody_needed, check_root_approval, draft_digest, draft_words,
     draft_words_by_custody, words_digest, DraftApproval, DraftApprovalTerms, DraftApproved,
-    DraftBase, HeldDraft, APPROVAL_SKEW_SECONDS,
+    DraftBase, HeldDraft, OrgPast, APPROVAL_SKEW_SECONDS,
 };
 use agency_proto::{Id, OrgDefinition};
 use serde::{Deserialize, Serialize};
@@ -57,6 +57,7 @@ struct Weighed {
     draft: String,
     words: Vec<String>,
     custody: Custody,
+    past: OrgPast,
 }
 
 /// What a client makes a draft of `org` from: the newest version as it was signed. Refused where no draft would be taken
@@ -202,7 +203,7 @@ fn ask(
     weighed: &Weighed,
     spent: &BTreeMap<String, SpentDraftApproval>,
 ) -> Result<DraftPrompt> {
-    let lines = draft_words_by_custody(&current.body, &input.draft)
+    let lines = draft_words_by_custody(&current.body, &input.draft, &weighed.past)
         .map_err(|why| Error::new(ErrorKind::Forbidden, why.to_string()))?;
     let prompt = draft_presence::raise(node, current, input, &weighed.draft, lines)?;
     if let Err(error) = node.store().save_draft_approvals(spent) {
@@ -324,7 +325,8 @@ fn weigh(node: &Node, current: &SignedOrg, draft: &OrgDefinition) -> Result<Weig
     if words.is_empty() {
         return Err(Error::bad_request("the draft changes nothing"));
     }
-    let custody = approval_custody_needed(&current.body, draft)
+    let past = crate::org_past::past_for(node, current, draft)?;
+    let custody = approval_custody_needed(&current.body, draft, &past)
         .map_err(|why| Error::new(ErrorKind::Forbidden, why.to_string()))?;
     let draft =
         draft_digest(draft).ok_or_else(|| Error::bad_request("the draft cannot be read"))?;
@@ -332,6 +334,7 @@ fn weigh(node: &Node, current: &SignedOrg, draft: &OrgDefinition) -> Result<Weig
         draft,
         words,
         custody,
+        past,
     })
 }
 
@@ -341,7 +344,7 @@ fn check_draft_time(node: &Node, current: &SignedOrg, draft: &OrgDefinition) -> 
     let Some(at) = clock::parse(&draft.at) else {
         return Err(Error::bad_request("the draft's time does not read"));
     };
-    if (at - node.now()).whole_seconds() > APPROVAL_SKEW_SECONDS {
+    if is_too_far_ahead(at, node.now()) {
         return Err(Error::bad_request(
             "the draft is made ahead of the node's clock",
         ));
@@ -352,6 +355,11 @@ fn check_draft_time(node: &Node, current: &SignedOrg, draft: &OrgDefinition) -> 
         ));
     }
     Ok(())
+}
+
+/// Whether a time is further ahead of this node's clock than an approval may be. Exactly the skew ahead is not.
+fn is_too_far_ahead(at: OffsetDateTime, now: OffsetDateTime) -> bool {
+    (at - now).whole_seconds() > APPROVAL_SKEW_SECONDS
 }
 
 fn another_version() -> Error {
@@ -404,4 +412,18 @@ pub(crate) fn note_not_allowed(node: &Node, input: &DraftApproval, why: &str) {
             input.draft.org, input.approval.signer
         ),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agency_proto::clock::Duration;
+
+    #[test]
+    fn a_draft_exactly_the_skew_ahead_of_the_clock_is_taken_and_one_a_second_further_is_not() {
+        let now = clock::parse("2026-12-22T12:00:00Z").unwrap();
+        let ahead = |seconds: i64| is_too_far_ahead(now + Duration::seconds(seconds), now);
+        assert!(!ahead(APPROVAL_SKEW_SECONDS));
+        assert!(ahead(APPROVAL_SKEW_SECONDS + 1));
+    }
 }

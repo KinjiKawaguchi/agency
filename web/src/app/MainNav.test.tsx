@@ -133,13 +133,18 @@ describe('the counts on the entries', () => {
     const { client, release } = heldNode(node, [/\/teams\/app\/view$/])
     renderApp({ path: '/org', node, client, enrolled: true })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
-    await waitFor(() => expect(main.querySelector('.nav-count.skeleton-count')).not.toBeNull())
-    expect(entry(main, 'Inbox')).not.toHaveAttribute('aria-label')
-    expect(badgeOf(entry(main, 'Organization'))).toBeNull()
-    expect(main.querySelector('.skeleton-count')?.getAttribute('aria-hidden')).toBe('true')
+    // The join count loads independently of the held team view.
+    await waitFor(() => expect(badgeOf(entry(main, 'Organization'))).toBeNull())
+    const inbox = entry(main, 'Inbox')
+    expect(inbox).not.toHaveAttribute('aria-label')
+    const placeholder = badgeOf(inbox)
+    expect(placeholder).toHaveClass('skeleton-count')
+    expect(placeholder).toHaveAttribute('aria-hidden', 'true')
+    expect(placeholder).toBeEmptyDOMElement()
     await act(() => release())
     const link = await waitFor(() => {
       const found = within(main).getByRole('link', { name: /^Inbox, \d+ waiting for your answer$/ })
+      expect(badgeOf(found)).not.toHaveClass('skeleton-count')
       expect(badgeOf(found)?.textContent).toMatch(/^\d+\+?$/)
       return found
     })

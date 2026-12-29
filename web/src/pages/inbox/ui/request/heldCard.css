@@ -1,0 +1,47 @@
+.request-held {
+  --side: var(--space-24);
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+  box-sizing: border-box;
+  width: calc(min(100%, 880px) - 2 * var(--side));
+  margin: 20px auto 0;
+  padding: var(--space-12) var(--space-12) var(--space-12) var(--space-16);
+  border-radius: var(--radius-row);
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--border);
+  font-size: var(--text-body);
+}
+
+.page-pane > .request-held {
+  margin-bottom: var(--space-12);
+}
+
+.request-held > .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--ink-2);
+}
+
+.request-held > span {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--weight-strong);
+}
+
+.request-held > button:first-of-type {
+  margin-left: auto;
+}
+
+@media (max-width: 719px) {
+  .request-held {
+    --side: var(--space-16);
+  }
+
+  .request-held > span {
+    flex-basis: calc(100% - 40px);
+  }
+}
