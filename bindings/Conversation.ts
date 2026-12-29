@@ -19,4 +19,14 @@ readAt?: Timestamp, isAwaitingReply: boolean,
  * `isAwaitingReply` is false, and the message will not be answered. Left out when false. A client says it from this
  * field and never counts held replies itself.
  */
-hasStoppedAsking?: boolean, entries: Array<ConversationItem>, };
+hasStoppedAsking?: boolean, 
+/**
+ * How many of `entries` are replies the account has not read, held ones included: the list's `unread`. Left out by
+ * a node that keeps no read marks (or cannot read them now), so a missing one never means 0.
+ */
+unread?: number, 
+/**
+ * The id of the first of those replies, in the order of `entries`: where a client draws the line of the new
+ * replies. Left out when there is none, and with `unread`.
+ */
+firstUnread?: string, entries: Array<ConversationItem>, };

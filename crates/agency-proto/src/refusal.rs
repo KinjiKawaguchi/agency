@@ -1,12 +1,14 @@
 //! The code a refusal carries beside its sentence (docs/protocol.md, "Refusals"): a 400, a 401 or a 409 of the Client
-//! API names why in a closed list, so that a client says the reason in the viewer's language and keeps the node's
-//! sentence only for a code it does not know. The names are protocol, not screen words.
+//! API names why in a closed list, and so do a few refusals with a 403 or a 404, so that a client says the reason in the
+//! viewer's language and keeps the node's sentence only for a code it does not know. The names are protocol, not screen
+//! words.
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// Why a request was refused with a 400, a 401 or a 409. `Invalid` and `Conflict` are the codes of every 400 and 409
+/// Why a request was refused. `Invalid` and `Conflict` are the codes of every 400 and 409
 /// that has no reason of its own in this list; the others are the reasons the clients' screens show today. Every 401
-/// has a reason of its own, so that a client tells a sign-in that is gone from a signature it cannot take.
+/// has a reason of its own, so that a client tells a sign-in that is gone from a signature it cannot take. A 403 or a 404
+/// has a code only for the reasons listed here, all of them about a message to an agent, and any other has none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -36,6 +38,16 @@ pub enum RefusalCode {
     DeviceNotListed,
     /// A signed body's signature does not verify with the key of the device it names. Signing in again changes nothing.
     SignatureDoesNotMatch,
+    // 403
+    /// This node does not send the message: whoever is signed in is not the node's owner, or the message is another
+    /// account's. Sending it again changes nothing.
+    MessageNotAllowed,
+    // 404
+    /// The agent has left the org: a version of the org this node keeps had it, and the current one does not.
+    AgentGone,
+    /// The team has left the org (a version of the org this node keeps had it, and the current one does not), or this
+    /// node holds no such org.
+    TeamGone,
     // 409
     /// Any 409 with no reason of its own below.
     Conflict,
@@ -92,6 +104,9 @@ impl RefusalCode {
         Self::SignInAgain,
         Self::DeviceNotListed,
         Self::SignatureDoesNotMatch,
+        Self::MessageNotAllowed,
+        Self::AgentGone,
+        Self::TeamGone,
         Self::Conflict,
         Self::ObservationsFull,
         Self::BudgetAlreadySet,
@@ -115,7 +130,8 @@ impl RefusalCode {
     ];
 
     /// The HTTP status this code goes with: 400 for the codes of an input the node cannot take, 401 for those of a
-    /// sign-in or a signature it cannot take, 409 for those of a state it cannot change from.
+    /// sign-in or a signature it cannot take, 403 for what the caller may not do, 404 for what is gone, 409 for those of a
+    /// state it cannot change from.
     pub const fn status(self) -> u16 {
         match self {
             Self::Invalid
@@ -126,6 +142,8 @@ impl RefusalCode {
             | Self::NumberDateOutOfRange
             | Self::BudgetAboveLimit => 400,
             Self::SignInAgain | Self::DeviceNotListed | Self::SignatureDoesNotMatch => 401,
+            Self::MessageNotAllowed => 403,
+            Self::AgentGone | Self::TeamGone => 404,
             Self::Conflict
             | Self::ObservationsFull
             | Self::BudgetAlreadySet
@@ -172,6 +190,9 @@ impl RefusalCode {
             Self::SignInAgain => "signInAgain",
             Self::DeviceNotListed => "deviceNotListed",
             Self::SignatureDoesNotMatch => "signatureDoesNotMatch",
+            Self::MessageNotAllowed => "messageNotAllowed",
+            Self::AgentGone => "agentGone",
+            Self::TeamGone => "teamGone",
             Self::Conflict => "conflict",
             Self::ObservationsFull => "observationsFull",
             Self::BudgetAlreadySet => "budgetAlreadySet",
@@ -201,7 +222,7 @@ impl RefusalCode {
     }
 }
 
-/// The body of a 400, a 401 or a 409: the node's sentence, and the code. `code` is a text, not a `RefusalCode`, so that a
+/// The body of a refusal: the node's sentence, and the code when it has one. `code` is a text, not a `RefusalCode`, so that a
 /// client that reads a code a newer node added still has the sentence: it takes the text as a `RefusalCode` only
 /// when it is one it knows.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

@@ -41,6 +41,18 @@
       "status": 401
     },
     {
+      "code": "messageNotAllowed",
+      "status": 403
+    },
+    {
+      "code": "agentGone",
+      "status": 404
+    },
+    {
+      "code": "teamGone",
+      "status": 404
+    },
+    {
       "code": "conflict",
       "status": 409
     },

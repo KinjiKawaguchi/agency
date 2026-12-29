@@ -3,9 +3,9 @@
 //! words come from its runtime and its node, so every label passes through `printable` (RED-67); a message's words are
 //! this node's own records of what its member signed, never the team node's (RED-73).
 use super::last_line::last_line;
-use super::reads::{unread_of, ConversationReads};
+use super::reads::{count, id_of, new_replies, unread_of, ConversationReads};
 use super::search::Needle;
-use super::{ConversationRecord, MessageState, RecordEntry};
+use super::{gone, refusal, ConversationRecord, MessageState, RecordEntry};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::views::{self, Replica};
@@ -14,6 +14,7 @@ use agency_proto::conversation_answers::{
     UnreadTeam,
 };
 use agency_proto::org::{printable, TeamPlace};
+use agency_proto::refusal::RefusalCode;
 use agency_proto::view::AgentParty;
 use agency_proto::view::PersonStatus;
 use agency_proto::OrgDefinition;
@@ -262,10 +263,15 @@ fn last_entry(records: &[&ConversationRecord]) -> Option<LastEntry> {
         RecordEntry::Message { text, .. } | RecordEntry::Reply { text, .. } => last_line(text),
         RecordEntry::Held { .. } => None,
     };
+    let state = match &last.entry {
+        RecordEntry::Message { state, .. } => Some(wire_state(*state)),
+        RecordEntry::Reply { .. } | RecordEntry::Held { .. } => None,
+    };
     Some(LastEntry {
         at: Timestamp::parse(&last.at).ok()?,
         kind,
         text,
+        state,
     })
 }
 
@@ -282,39 +288,38 @@ fn is_awaiting_reply(records: &[&ConversationRecord]) -> bool {
 }
 
 /// One conversation of the account, oldest entry first. Owner only (403 otherwise); an agent the team does not offer and
-/// that the account never wrote to is not found.
+/// that the account never wrote to is not found, with a code when it or its team has left the org (`gone`).
 pub async fn conversation(
     node: &Node,
     org: &Id,
     team: &Id,
     talk_with: &str,
 ) -> Result<Conversation> {
-    let unknown = || Error::not_found("no such conversation");
-    let doc = crate::orgs::load(node, org).map_err(|_| unknown())?;
-    let me = doc
-        .body
-        .member(&node.account())
-        .map(|person| person.id.clone())
-        .ok_or_else(unknown)?;
-    let place = doc.body.team(team).ok_or_else(unknown)?;
-    let people = match team_read(node, &doc.body, &me, &place, None).await {
-        TeamRead::NotOwned => {
-            return Err(Error::new(
-                ErrorKind::Forbidden,
-                "only the owner of this team writes to its agents",
-            ))
-        }
-        TeamRead::Unread => vec![],
-        TeamRead::Read(team) => team.people,
-    };
+    const UNKNOWN: &str = "no such conversation";
+    let unknown = || Error::not_found(UNKNOWN);
+    let doc = gone::definition(node, org, UNKNOWN)?;
+    let me = &doc.body.member(&node.account()).ok_or_else(unknown)?.id;
+    let place = gone::place(node, &doc.body, team, UNKNOWN)?;
+    let people = conversation_people(team_read(node, &doc.body, me, &place, None).await)?;
     let agent = people
         .iter()
+        .flatten()
         .find(|person| person.talk_target() == Some(talk_with));
+    let is_gone = || {
+        let is_offered = people.is_some().then_some(agent.is_some());
+        gone::is_agent_gone(node, &doc.body, team, talk_with, is_offered)
+    };
     let records = node.store().conversation(org, team)?;
-    let theirs = of_conversation(&records, &me, talk_with);
+    let theirs = of_conversation(&records, me, talk_with);
     if agent.is_none() && theirs.is_empty() {
-        return Err(unknown());
+        return Err(if is_gone() {
+            unknown().with_code(RefusalCode::AgentGone)
+        } else {
+            unknown()
+        });
     }
+    let is_agent_gone = theirs.iter().any(|record| found_no_agent(record)) && is_gone();
+    let (unread, first_unread) = unread_summary(node, org, team, talk_with, &theirs);
     let read_at = node.store().conversation_marks(org, team)?.read_at;
     Ok(Conversation {
         org: org.clone(),
@@ -326,16 +331,63 @@ pub async fn conversation(
         read_at: read_at.and_then(|at| Timestamp::parse(&at).ok()),
         is_awaiting_reply: is_awaiting_reply(&theirs),
         has_stopped_asking: super::has_stopped_asking(&theirs),
-        entries: items_of(&theirs),
+        unread,
+        first_unread,
+        entries: items_of(&theirs, is_agent_gone),
     })
 }
 
-/// The entries a client reads of one conversation, oldest first: each with the entries before it.
-fn items_of(theirs: &[&ConversationRecord]) -> Vec<ConversationItem> {
+fn conversation_people(read: TeamRead) -> Result<Option<Vec<PersonStatus>>> {
+    match read {
+        TeamRead::NotOwned => Err(Error::new(
+            ErrorKind::Forbidden,
+            "only the owner of this team writes to its agents",
+        )),
+        TeamRead::Unread => Ok(None),
+        TeamRead::Read(team) => Ok(Some(team.people)),
+    }
+}
+
+/// A conversation can be read even when its read marks cannot.
+fn unread_summary(
+    node: &Node,
+    org: &Id,
+    team: &Id,
+    talk_with: &str,
+    theirs: &[&ConversationRecord],
+) -> (Option<u32>, Option<String>) {
+    let new = node
+        .store()
+        .conversation_reads()
+        .ok()
+        .flatten()
+        .map(|reads| new_replies(&reads, org, team, talk_with, theirs));
+    let first = new
+        .as_deref()
+        .and_then(|new| new.first())
+        .map(|record| id_of(&record.entry).to_owned());
+    (new.as_deref().map(count), first)
+}
+
+/// Whether `record` is a message that was refused because the team had no such agent.
+fn found_no_agent(record: &ConversationRecord) -> bool {
+    matches!(
+        &record.entry,
+        RecordEntry::Message { state: MessageState::Refused, reason: Some(reason), .. }
+            if reason == refusal::NO_AGENT
+    )
+}
+
+/// The entries a client reads of one conversation, oldest first: each with the entries before it, and with whether the
+/// agent has left the org.
+fn items_of(theirs: &[&ConversationRecord], is_agent_gone: bool) -> Vec<ConversationItem> {
     theirs
         .iter()
         .enumerate()
-        .filter_map(|(at, record)| item_of(record, &theirs[..at]))
+        .filter_map(|(at, record)| {
+            let code = (is_agent_gone && found_no_agent(record)).then_some(RefusalCode::AgentGone);
+            item_of(record, &theirs[..at], code)
+        })
         .collect()
 }
 
@@ -347,10 +399,12 @@ fn is_written_again(in_reply_to: &[EnvelopeId], earlier: &[&ConversationRecord])
     })
 }
 
-/// The entry a client reads of `record`, with the entries `earlier` in its conversation.
+/// The entry a client reads of `record`, with the entries `earlier` in its conversation, and for a message the `code`
+/// that says why sending it again would change nothing.
 fn item_of(
     record: &ConversationRecord,
     earlier: &[&ConversationRecord],
+    code: Option<RefusalCode>,
 ) -> Option<ConversationItem> {
     let at = Timestamp::parse(&record.at).ok()?;
     Some(match &record.entry {
@@ -365,6 +419,7 @@ fn item_of(
             text: text.clone(),
             state: wire_state(*state),
             reason: reason.clone(),
+            code: code.map(|code| code.as_str().to_owned()),
         },
         RecordEntry::Reply {
             id,
@@ -470,7 +525,7 @@ mod tests {
             ..held.clone()
         };
         let marks = |records: &[&ConversationRecord]| -> Vec<bool> {
-            items_of(records)
+            items_of(records, false)
                 .into_iter()
                 .filter_map(|item| match item {
                     ConversationItem::Reply {
