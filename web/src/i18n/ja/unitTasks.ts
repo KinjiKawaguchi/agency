@@ -36,6 +36,8 @@ export const unitTasks: Messages['unitTasks'] = {
     pullRequest: (number) => `PR ${number}`,
     unassigned: '担当なし',
     heldBy: (name) => `担当: ${name}`,
+    blocked: 'ブロック中',
+    under: (done, total) => `子タスク ${total}件のうち${done}件が完了`,
   },
   list: (state) => `${state}のタスク`,
   projectHeads: { project: 'プロジェクト', owner: '優先度・責任者', done: '完了したタスク' },

@@ -1,0 +1,25 @@
+/* A tree of tasks (Lineage.tsx). The path of the one that is pressed is drawn in ink, up to the top. */
+.lineage, .lineage ul { margin: 0; padding: 0; list-style: none; }
+.lineage { margin-inline: -6px; }
+.lineage > li + li { margin-top: var(--space-8); }
+.lineage li { position: relative; }
+.lineage li li { padding-left: 24px; }
+.lineage li li::before { content: ''; position: absolute; top: 0; left: 13px; box-sizing: border-box; width: 13px; height: 18px; border: 0 solid var(--border-strong); border-width: 0 0 2px 2px; border-bottom-left-radius: 10px; transition: border-color var(--time-change); }
+.lineage li li:not(:last-child)::after { content: ''; position: absolute; top: 0; bottom: 0; left: 13px; border-left: 2px solid var(--border-strong); transition: border-color var(--time-change); }
+.lineage li li[data-on]::before, .lineage li li:has(~ li[data-on])::after { z-index: 1; border-color: var(--ink); }
+.lineage-row { display: flex; align-items: center; gap: var(--space-8); min-height: 34px; padding: 0 6px; border-radius: 10px; color: var(--ink-3); transition: background-color var(--time-touch), color var(--time-change); }
+.lineage :is([data-own], [data-on]) > .lineage-row { color: var(--ink); }
+.lineage [data-chosen] > .lineage-row { background: var(--hover); }
+.lineage-title { flex: 1; min-width: 0; overflow: hidden; padding: 6px 0; font-size: var(--text-body); line-height: 22px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.lineage [data-own] > .lineage-row .lineage-title { font-weight: var(--weight-strong); }
+.lineage [data-chosen] > .lineage-row .lineage-title { white-space: normal; overflow-wrap: anywhere; }
+.lineage-title small { display: block; color: var(--ink-3); font-size: var(--text-note); font-weight: var(--weight-normal); line-height: 16px; }
+.lineage-blank { flex: none; width: 16px; height: 16px; }
+.lineage-blocked { flex: none; color: var(--hold); font-size: var(--text-note); }
+.lineage-holder { display: inline-grid; flex: none; font-size: var(--text-note); }
+@media (hover: hover) { .lineage-row:hover { background: var(--hover); } }
+/* As tall as a finger needs, and the line still turns at the middle of the row. */
+@media (pointer: coarse) {
+  .lineage-title { padding-block: 11px; }
+  .lineage li li::before { height: 23px; }
+}

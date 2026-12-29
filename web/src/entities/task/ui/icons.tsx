@@ -14,18 +14,17 @@ export function PriorityIcon({ priority, isFromParent = false }: { priority: Sho
   const level = levelOf(priority)
   const own = t.unitTasks.priorityOf(t.unitTasks.priorities[priorityWord(priority)])
   const label = isFromParent ? t.unitTasks.fromParent(own) : own
+  const className = `ut-icon ut-priority ut-priority-${priorityWord(priority)}`
   if (level >= 4) {
     return (
-      <svg className="ut-icon ut-priority" role="img" aria-label={label} viewBox="0 0 16 16" width="16" height="16">
+      <svg className={className} role="img" aria-label={label} viewBox="0 0 16 16" width="16" height="16">
         <title>{label}</title>
-        <rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="currentColor" />
-        <path d="M8 4.2v5" stroke="var(--bg)" strokeWidth="1.8" strokeLinecap="round" />
-        <circle cx="8" cy="11.7" r="1" fill="var(--bg)" />
+        <path fill="currentColor" fillRule="evenodd" d="M3.5 1.5h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM7.1 4v5.4h1.8V4zM7 10.7v2h2v-2z" />
       </svg>
     )
   }
   return (
-    <svg className="ut-icon ut-priority" role="img" aria-label={label} viewBox="0 0 16 16" width="16" height="16">
+    <svg className={className} role="img" aria-label={label} viewBox="0 0 16 16" width="16" height="16">
       <title>{label}</title>
       {[0, 1, 2].map((bar) => (
         <rect key={bar} x={2 + bar * 4.5} y={10 - bar * 3.5} width="3" height={4 + bar * 3.5} rx="0.6" fill="currentColor" opacity={bar < Math.max(0, level) ? 1 : 0.25} />
