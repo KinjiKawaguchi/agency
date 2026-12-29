@@ -45,14 +45,14 @@ const ANSWERS: ReadonlyArray<[string, Answer, string, boolean]> = [
 ]
 
 /** What a removal says when its answer did not come and the list read again still has the device: not a failure, since the change may have been written. */
-const REMOVAL_NOT_KNOWN = 'The node’s answer did not come back, so it is not known whether the removal took effect. The list shows the devices as they are now.'
+const REMOVAL_NOT_KNOWN = 'The home node did not answer. The list shows the devices as they are now.'
 
 /** This browser asks the node to add it, and the node answers the ask as `answer` says. */
 async function ask(answer: Answer, locale: 'en' | 'ja' = 'en'): Promise<void> {
   const node = createMockNode()
   const client = createApiClient(async (request) => (isWrite(request, '/api/devices/requests') ? answer() : node.handle(request)))
   renderApp({ path: '/devices', node, client, keyStore: memoryKeyStore(), locale })
-  await userEvent.setup().click(await screen.findByRole('button', { name: locale === 'ja' ? 'このブラウザを登録' : 'Add this device' }))
+  await userEvent.setup().click(await screen.findByRole('button', { name: locale === 'ja' ? '登録をリクエスト' : 'Request registration' }))
 }
 
 /** Another device asks to be added, and this one approves it; the node answers the change as `answer` says. */
@@ -76,7 +76,7 @@ async function remove(answer: Answer, locale: 'en' | 'ja' = 'en'): Promise<void>
   renderApp({ path: '/devices', node, client, enrolled: true, locale })
   const user = userEvent.setup()
   await user.click(await screen.findByRole('button', { name: locale === 'ja' ? 'Work laptopの登録を解除' : 'Remove Work laptop' }))
-  const button = await screen.findByRole('button', { name: locale === 'ja' ? 'このブラウザの登録を解除' : 'Remove this device' })
+  const button = await screen.findByRole('button', { name: locale === 'ja' ? '登録を解除' : 'Remove' })
   await waitFor(() => expect(button).toBeEnabled())
   await user.click(button)
 }
@@ -88,22 +88,30 @@ const WRITES: ReadonlyArray<[string, (answer: Answer) => Promise<void>, string, 
   ['removing a device', remove, 'Could not remove the device.', REMOVAL_NOT_KNOWN],
 ]
 
+async function expectFailure(write: typeof approve, message: string) {
+  if (write === approve) {
+    await waitFor(() => expect(document.querySelector('.signers-card [role="alert"].signers-error')).toHaveTextContent(message))
+    return
+  }
+  expect(await screen.findByText(message)).toBeInTheDocument()
+}
+
 describe.each(WRITES)('what the devices screen says when %s failed', (_name, write, head, lostSays) => {
   it.each(ANSWERS)('says what the node answered in the app’s words (%s), and nothing of its own', async (_status, answer, words, isLost) => {
     await write(answer)
     const said = isLost && lostSays !== undefined ? lostSays : `${head} ${words}`
-    expect(await screen.findByText(said)).toBeInTheDocument()
+    await expectFailure(write, said)
     expect(everythingSaid()).not.toContain(PROBE)
   })
 
   it.each([400, 409])('says the node’s reason, quoted, when it refused the change with a %s', async (status) => {
     await write(() => json({ error: PROBE }, status))
-    expect(await screen.findByText(`${head} The node did not accept it: “${PROBE}”`)).toBeInTheDocument()
+    await expectFailure(write, `${head} The node did not accept it: “${PROBE}”`)
   })
 
   it('says only that the node did not accept it when a refusal came with no reason', async () => {
     await write(() => json({ error: '' }, 409))
-    expect(await screen.findByText(`${head} ${WORDS.notAccepted}`)).toBeInTheDocument()
+    await expectFailure(write, `${head} ${WORDS.notAccepted}`)
   })
 })
 
@@ -111,10 +119,10 @@ describe('the same in Japanese', () => {
   it.each([
     ['asking to add this device', ask, 'ノードにリクエストできませんでした。ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。'],
     ['approving another device', approve, 'ブラウザやアプリを登録できませんでした。ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。'],
-    ['removing a device', remove, 'ノードの答えが届かなかったため、登録を解除できたかどうか分かりません。一覧は、いまの状態を示しています。'],
+    ['removing a device', remove, 'ホームノードの返事が届きませんでした。この一覧は、いまの状態を示しています。'],
   ] as const)('says it in Japanese when %s failed, and the node’s English nowhere', async (_name, write, said) => {
     await write(() => json({ error: PROBE }, 503), 'ja')
-    expect(await screen.findByText(said)).toBeInTheDocument()
+    await expectFailure(write, said)
     expect(everythingSaid()).not.toContain(PROBE)
   })
 

@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { useState } from 'react'
 import type { DecisionEntry, DecisionState, Me } from '@/api/clientApi'
@@ -62,7 +63,7 @@ function DecidedRow({ entry, teamLabel, isOpen, onOpen }: { entry: DecisionEntry
         ) : (
           <span className="decided-title">{title}</span>
         )}
-        {isRefused ? <span className="decided-tag tag-failed">{t.desk.inbox.decided.failed}</span> : null}
+        {isRefused ? <span className="decided-tag tag-failed">{t.inboxPage.decided.failed}</span> : null}
       </div>
       <p className="decided-answer">
         {entry.kind === 'prioritize' ? (
@@ -90,7 +91,7 @@ function DecidedRow({ entry, teamLabel, isOpen, onOpen }: { entry: DecisionEntry
 /** A decision of this browser that the node has not taken: told as the other decisions are, at once, with nothing of how far it has got; only one that cannot go is said: that the node refused it, with its reason, and that discarding it gives the request back. Sending the same decision again would be refused again, so it is not offered. */
 function KeptRow({ entry, teamLabel, saysPause }: { entry: KeptDecision; teamLabel: string; saysPause: boolean }) {
   const { t, fmt } = useI18n()
-  const text = t.desk.inbox.decided
+  const text = t.inboxPage.decided
   const outbox = useOutbox()
   const isFailed = entry.phase === 'failed'
   const retryLine = (when: string | null): string => (when === null ? text.retryingNow : text.retryingAt(when))
@@ -197,11 +198,11 @@ export function RecentDecisions({ me, conditions, isFolded, onFold, selected, on
   const hasFailed = kept.some((entry) => entry.phase === 'failed') || entries.some((entry) => entry.state.kind === 'refused')
   const shown = isExpanded ? entries : entries.slice(0, Math.max(FOLD_AT - kept.length, 1))
   return (
-    <section className="recent" aria-label={t.desk.inbox.decided.title}>
-      <GroupHead mark={<Icon name="handled" />} label={t.desk.inbox.decided.title} count={count} isFolded={isShut} onToggle={() => onFold(!isShut)}>
-        {isShut && hasFailed ? <span className="decided-tag tag-failed">{t.desk.inbox.decided.failed}</span> : null}
+    <section className="recent" aria-label={t.inboxPage.decided.title}>
+      <GroupHead mark={<Icon name="handled" />} label={t.inboxPage.decided.title} count={count} isFolded={isShut} onToggle={() => onFold(!isShut)}>
+        {isShut && hasFailed ? <span className="decided-tag tag-failed">{t.inboxPage.decided.failed}</span> : null}
       </GroupHead>
-      {isShut || pause.where !== 'head' ? null : <p className="decided-detail decided-pause" role="status">{t.desk.inbox.decided.signInEnded}</p>}
+      {isShut || pause.where !== 'head' ? null : <p className="decided-detail decided-pause" role="status">{t.inboxPage.decided.signInEnded}</p>}
       {isShut ? null : (
       <ol className="decided-list">
         {kept.map((entry) => (

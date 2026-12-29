@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import type { Me, OrgRef } from '@/api/clientApi'
 import { WhoFace } from '@/entities/participant'
 import { useI18n } from '@/i18n'
@@ -22,7 +23,7 @@ const toggledFrom = (list: readonly From[], { org, team, name }: From): From[] =
 /** Whether what waits for another member is listed too, and the places and the people the list can be narrowed to, as one tree: the orgs (for someone who belongs to more than one), their teams, and in a team whoever raised a request. */
 export function FilterTree({ me, raisers, conditions, onChange }: FilterTreeProps) {
   const { t } = useI18n()
-  const text = t.desk.inbox.filters
+  const text = t.inboxPage.filters
   const place = (id: string, name: string, under: readonly Branch[]): Branch => ({
     id,
     name,

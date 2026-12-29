@@ -49,31 +49,33 @@ describe('the タスク tab of a unit’s page', () => {
   it('reads the owner’s tickets of the org and draws the unit’s tasks', async () => {
     tab(() => json(sample))
     expect(await screen.findByText('Ask for a passkey on the sign-in page')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Tasks 4' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'View' })).toBeInTheDocument()
   })
 
   it('keeps the words it has while the answer is read, and bars where the values will be', async () => {
     const waiting: Array<(response: Response) => void> = []
     tab(() => new Promise<Response>((resolve) => waiting.push(resolve)))
-    expect(await screen.findByText(/^Tasks/)).toBeInTheDocument()
-    expect(screen.getByText('Reading the tasks.')).toBeInTheDocument()
-    expect(screen.queryByText(/Tasks \d/)).not.toBeInTheDocument()
+    expect(await screen.findByText('Reading the tasks.')).toBeInTheDocument()
+    expect([...document.querySelectorAll('.ut-views > *')].map((one) => one.textContent)).toEqual(['Tree', 'Board', 'Projects', 'List'])
+    // They stand, and are not yet controls.
+    expect(screen.queryByRole('button', { name: 'Board' })).not.toBeInTheDocument()
+    expect(document.querySelectorAll('.ut-skeleton-row .skeleton').length).toBeGreaterThan(0)
     await waitFor(() => expect(waiting.length).toBeGreaterThan(0))
     for (const release of waiting) release(json(sample))
     expect(await screen.findByText('Ask for a passkey on the sign-in page')).toBeInTheDocument()
   })
 
-  it('says it could not read, with the way to try again, and draws no count', async () => {
+  it('says it could not read, with the way to try again, and draws no view of what it did not read', async () => {
     tab(() => json({ error: 'The node is unavailable.' }, 503))
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
-    expect(screen.queryByText(/Tasks \d/)).not.toBeInTheDocument()
+    expect(document.querySelector('.ut-views')).toBeNull()
     expect(screen.queryByText('No tasks')).not.toBeInTheDocument()
   })
 
   it('says the same in Japanese', async () => {
     tab(() => json(sample), 'ja')
-    expect(await screen.findByRole('button', { name: 'タスク 4' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'プロジェクト' })).toBeInTheDocument()
   })
 
   it('is the region’s failure, with its retry, for its own org’s failed read beside an org that reads', async () => {

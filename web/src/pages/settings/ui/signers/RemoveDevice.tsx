@@ -9,6 +9,7 @@ import { Button } from '@/shared/ui/button'
 import { Note, withoutRepeats, type NoteWords } from './Note'
 import type { RemoveConfirmationProps } from './RemoveConfirmation'
 import { isRemovable, removalPlanOf, type RemovalPlan } from '@/device/removal'
+import { useRowNames } from './orgNames'
 import '@/i18n/areas/devicesPage'
 import '@/i18n/areas/settingsSigners'
 
@@ -31,6 +32,7 @@ interface Props {
  */
 export function RemoveDevice({ device, list, ownKey }: Props) {
   const { t } = useI18n()
+  const { names } = useRowNames()
   const words = t.devicesPage.remove
   const short = t.settingsSigners
   const plan = removalPlanOf(list, device.publicKey, ownKey.publicKey)
@@ -39,10 +41,10 @@ export function RemoveDevice({ device, list, ownKey }: Props) {
   const [told, setTold] = useState<readonly NoteWords[]>([]) /* stand-in-ok(device): what this click was told by the node, kept in this row */
   const kept = keptBy(plan, useOutbox().entries)
   if (kept > 0) return <Note note={{ what: short.unsent(kept), more: words.keptFirst(kept) }} />
-  if (plan.lastIn.length > 0) return <Note note={{ what: plan.orgs.length > 1 ? short.onlyOneIn(plan.lastIn.join(', ')) : short.onlyOne, more: words.last(device.label, plan.lastIn.join(', ')) }} />
+  if (plan.lastIn.length > 0) return <Note note={{ what: plan.orgs.length > 1 ? short.onlyOneIn(names(plan.lastIn)) : short.onlyOne, more: words.last(device.label, names(plan.lastIn)) }} />
   if (!isRemovable(plan)) {
     // Listed only where this browser cannot sign: it cannot be removed from here, and the row says where it stays listed (also right after a removal that left it there).
-    const stays = plan.unsignedIn.join(', ')
+    const stays = names(plan.unsignedIn)
     return withoutRepeats([...told, ...(plan.unsignedIn.length > 0 ? [{ what: short.stillIn(stays), more: words.stillIn(stays) }] : [])]).map((note) => <Note key={`${note.what}${note.more}`} note={note} />)
   }
   return (

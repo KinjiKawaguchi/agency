@@ -57,6 +57,56 @@ describe('a change in words', () => {
   })
 })
 
+describe('a change of which the node says what became', () => {
+  const at = (fields: HistoryChange, words: typeof ja = ja) => sayingOf(fields, names, words)
+  const WEB = { about: 'team', id: 'web', name: 'Web' } as const
+  const ROOT = { kind: 'changed', about: 'root' } as const
+
+  it.each([
+    [{ kind: 'changed', about: 'weeklyBudget', id: 'docs', name: 'Docs', became: { weeklyBudgetUsd: 50 } }, 'Docsの週次予算を50ドルに変更', 'Docs: weekly budget changed to $50'],
+    [{ kind: 'added', about: 'weeklyBudget', id: 'docs', name: 'Docs', became: { weeklyBudgetUsd: 1200 } }, 'Docsの週次予算を1,200ドルに設定', 'Docs: weekly budget set to $1,200'],
+    [{ kind: 'changed', ...WEB, became: { unit: '画面' } }, 'Webを「画面」の下に移動', 'Web moved under “画面”'],
+    [{ kind: 'changed', about: 'department', id: 'qa', name: 'QA', became: { unit: '画面' } }, 'QAを「画面」の下に移動', 'QA moved under “画面”'],
+    [{ kind: 'changed', about: 'agent', id: 'scout', name: 'Scout', became: { unit: 'Web' } }, 'Scoutを「Web」に移動', 'Scout moved to “Web”'],
+    [{ kind: 'changed', about: 'member', id: 'bob', name: 'Bob', became: { unit: 'Web' } }, 'Bobを「Web」に移動', 'Bob moved to “Web”'],
+    [{ kind: 'changed', about: 'seat', id: 'designer', name: 'Designer', became: { unit: 'Web' } }, 'Designerを「Web」に移動', 'Designer moved to “Web”'],
+    [{ kind: 'changed', ...WEB, became: { node: 'Lab' } }, 'Webをノード「Lab」に移動', 'Web moved to the node “Lab”'],
+    [{ kind: 'changed', ...WEB, place: 'Lab' }, 'Webをノード「Lab」に配置', 'Web placed on the node “Lab”'],
+    [{ kind: 'changed', about: 'member', id: 'carol', name: 'Carol', became: { role: 'answerer' } }, 'Carolを「回答のみ」に変更', 'Carol changed to “Answers only”'],
+    [{ kind: 'changed', about: 'member', id: 'carol', name: 'Carol', became: { role: 'member' } }, 'Carolの「回答のみ」を解除', 'Carol is no longer “Answers only”'],
+    [{ ...ROOT, became: { root: 'newKey' } }, '組織の鍵を新しい鍵に変更', 'Root key replaced by a new one'],
+    [{ ...ROOT, became: { root: 'recoveryStarted' } }, '組織の鍵の復旧を開始', 'Root key: recovery started'],
+    [{ ...ROOT, became: { root: 'recoveryCancelled' } }, '組織の鍵の復旧を取り消し', 'Root key: recovery cancelled'],
+  ] as const satisfies readonly (readonly [HistoryChange, string, string])[])('says %o whole, with nothing beside it', (fields, japanese, english) => {
+    for (const [words, expected] of [[ja, japanese], [en as unknown as typeof ja, english]] as const) {
+      const saying = at(fields, words)
+      expect(`${saying?.name}${saying?.rest}`).toBe(expected)
+      expect(saying).toMatchObject({ aside: undefined, isWhole: true })
+    }
+  })
+
+  it('says beside something added what it was put in, and whose a browser is, by the name that the version itself gives', () => {
+    expect(said({ kind: 'added', about: 'agent', id: 'scout', name: 'Scout', place: 'Web' })).toEqual(['Scoutを追加', 'Web'])
+    expect(said({ kind: 'added', ...WEB, place: '画面' })).toEqual(['Webを追加', '画面'])
+    expect(said({ kind: 'added', about: 'device', id: 'd-1', name: 'Laptop', member: 'bob', place: 'Robert' })).toEqual(['Laptopを追加', 'Robert'])
+    expect(said({ kind: 'added', about: 'agent', id: 'scout', name: 'Scout', place: '' })).toEqual(['Scoutを追加', 'エージェント'])
+    const carol = at({ kind: 'added', about: 'member', id: 'carol', name: 'Carol', place: 'Web', became: { role: 'answerer' } })
+    expect(carol).toEqual({ name: 'Carol', rest: 'を「回答のみ」として追加', aside: 'Web', isWhole: true })
+  })
+
+  it('says a change as without it where the fields go together in a way it does not know', () => {
+    const plain = at({ kind: 'changed', ...WEB })
+    for (const became of [{ weeklyBudgetUsd: 5 }, { role: 'answerer' }, { root: 'newKey' }, { unit: '' }, { node: '' }] as const) expect(at({ kind: 'changed', ...WEB, became })).toEqual(plain)
+    const agent = { kind: 'changed', about: 'agent', id: 'scout', name: 'Scout' } as const
+    expect(at({ ...agent, became: { node: 'Lab' } })).toEqual(at(agent))
+    const org = { kind: 'changed', about: 'org', name: 'Acme' } as const
+    expect(at({ ...org, became: { unit: 'Web' } })).toEqual(at(org))
+    for (const kind of ['added', 'removed'] as const) for (const became of [{ unit: 'Web' }, { node: 'Lab' }] as const) expect(at({ kind, ...WEB, became })).toEqual(at({ kind, ...WEB }))
+    expect(at({ kind: 'removed', about: 'weeklyBudget', id: 'web', name: 'Web', became: { weeklyBudgetUsd: 5 } })?.rest).toBe('の週次予算を削除')
+    expect(at({ ...ROOT, became: { unit: 'Web' } })).toBeUndefined()
+  })
+})
+
 describe('the node’s sentence beside a change', () => {
   const BOB = { about: 'member', id: 'bob', name: 'Bob' } as const
   const APP = { about: 'team', id: 'app', name: 'App' } as const

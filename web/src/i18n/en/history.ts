@@ -43,6 +43,18 @@ export const history = {
     revokedKeys: { added: ' no longer revoked', changed: ' changed', removed: ' revoked' },
     weeklyBudget: { added: ': weekly budget set', changed: ': weekly budget changed', removed: ': weekly budget removed' },
   },
+  /** The same where the node says what became of it. A name is another's own words, so it stands in quotation marks. */
+  became: {
+    budgetSet: (usd: string) => `: weekly budget set to $${usd}`,
+    budgetChanged: (usd: string) => `: weekly budget changed to $${usd}`,
+    movedUnder: (unit: string) => ` moved under “${unit}”`,
+    movedTo: (unit: string) => ` moved to “${unit}”`,
+    movedToNode: (node: string) => ` moved to the node “${node}”`,
+    placedOnNode: (node: string) => ` placed on the node “${node}”`,
+    addedAsAnswerer: ' added as “Answers only”',
+    role: { answerer: ' changed to “Answers only”', member: ' is no longer “Answers only”' },
+    root: { newKey: ' replaced by a new one', recoveryStarted: ': recovery started', recoveryCancelled: ': recovery cancelled' },
+  },
   /** What a change is about: small beside its name, or in the place of a name. */
   subjects: {
     org: 'Organization',

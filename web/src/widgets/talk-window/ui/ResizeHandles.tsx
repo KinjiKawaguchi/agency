@@ -70,8 +70,8 @@ export function ResizeHandles({ at, viewport, reserved, onLive, onResized }: Han
               'aria-label': t.talkWindow.name,
               'aria-orientation': name === 'w' ? ('vertical' as const) : ('horizontal' as const),
               'aria-valuenow': Math.round(name === 'w' ? at.width : at.height),
-              'aria-valuemin': name === 'w' ? LEAST_WIDTH : LEAST_HEIGHT,
-              'aria-valuemax': name === 'w' ? MOST_WIDTH : Math.round(mostHeight(viewport, reserved)),
+              'aria-valuemin': name === 'w' ? LEAST_WIDTH : Math.min(LEAST_HEIGHT, at.height),
+              'aria-valuemax': name === 'w' ? MOST_WIDTH : Math.round(Math.max(at.height, mostHeight(viewport, reserved))),
               onKeyDown: onKeyDown(name),
             }
           : { 'aria-hidden': true }

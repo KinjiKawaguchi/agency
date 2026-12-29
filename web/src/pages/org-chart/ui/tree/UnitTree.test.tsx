@@ -1,10 +1,11 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, vi } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
 import type { OrgChart } from '@/api/clientApi'
 import { I18nProvider } from '@/i18n'
 import { PAGE } from '../../model/unitModel'
 import { UnitTree } from './UnitTree'
+import { FOLD_MS } from './useFoldMotion'
 import type { AgentStates } from '@/entities/presence'
 
 // The talk bubble reads the node, which a tree drawn alone has none of; the page test has it.
@@ -45,9 +46,37 @@ async function scrolledTo(index: number, below = 90): Promise<void> {
 describe('the tree of units', () => {
   const chart = chartOf(unit('a'), unit('b', 'a'), unit('c', 'a'), unit('d', 'b'), unit('e'))
 
+  it('folds the organization without opening a page or losing a unit fold', async () => {
+    const user = userEvent.setup()
+    const onSelect = vi.fn()
+    show(chart, { onSelect })
+    await user.click(screen.getByRole('button', { name: 'Fold Unit a' }))
+    const org = screen.getByRole('button', { name: 'Fold Acme', expanded: true })
+    await user.click(org)
+    expect(screen.queryByRole('button', { name: 'Unit a' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Open Acme', expanded: false })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: 'Open Unit a' })).toBeInTheDocument()
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
   it('draws every unit, a parent before its children', () => {
     show(chart)
     expect(within(tree()).getAllByRole('button', { name: /^Unit / }).map((button) => button.textContent)).toEqual(['Unit a', 'Unit b', 'Unit d', 'Unit c', 'Unit e'])
+  })
+
+  it('reveals search matches in a folded organization and restores the fold when cleared', async () => {
+    const user = userEvent.setup()
+    show(chart)
+    await user.click(screen.getByRole('button', { name: 'Fold Acme' }))
+    const field = screen.getByRole('searchbox')
+    await user.type(field, 'Unit b')
+    expect(screen.getByRole('button', { name: 'Fold Acme' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Unit b' })).toBeInTheDocument()
+    await user.type(field, 'x')
+    expect(screen.queryByRole('button', { name: 'Fold Acme' })).toBeNull()
+    await user.clear(field)
+    expect(screen.getByRole('button', { name: 'Open Acme' })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('folds a unit and opens it again, saying which it can do', async () => {
@@ -91,7 +120,7 @@ describe('the tree of units', () => {
     const deep = chartOf(unit('u0'), ...Array.from({ length: 6 }, (_, index) => unit(`u${index + 1}`, `u${index}`)))
     show(deep)
     await scrolledTo(5)
-    await waitFor(() => expect(tree().style.getPropertyValue('--shift')).toBe('64px'))
+    await waitFor(() => expect(tree().style.getPropertyValue('--shift')).toBe('88px'))
     const above = screen.getByLabelText('Units above')
     // u5 is at level 5: its ancestors are u0 to u4; three stay on top and the two above them are counted.
     expect(within(above).getByRole('button', { name: '… 2 more levels up' })).toBeInTheDocument()
@@ -125,28 +154,148 @@ describe('the tree of units', () => {
       members: ['w', 'i', 'a', 'u', 'n'].map((id) => ({ id, label: `Agent ${id}`, kind: 'agent' as const, unit: 'top', heads: [] })),
     })
     const rowOf = (label: string): HTMLElement => screen.getByText(label).closest('.unit-person') as HTMLElement
-    const dotOf = (label: string): HTMLElement | null => rowOf(label).querySelector('.unit-dot')
+    const markOf = (label: string): Element | null => rowOf(label).querySelector('.state-mark, .unit-state-waiting')
 
-    it('is a dot for each state the teams gave, in the words of the talk screen, and none for one that is unknown or not told', () => {
+    it('is a mark on the face for each state the teams gave, in the words of the talk screen, and none for one that is unknown or not told', () => {
       show(agents(), { agentStates: { states: new Map([['w', 'working'], ['i', 'idle'], ['a', 'away'], ['u', 'unknown']]), isLoading: false } })
       expect(within(rowOf('Agent w')).getByRole('img', { name: 'Working' })).toHaveClass('is-working')
       expect(within(rowOf('Agent i')).getByRole('img', { name: 'Idle' })).toHaveClass('is-idle')
       expect(within(rowOf('Agent a')).getByRole('img', { name: 'Not running' })).toHaveClass('is-away')
       // Never drawn as idle when the node did not say.
-      expect(dotOf('Agent u')).toBeNull()
-      expect(dotOf('Agent n')).toBeNull()
+      expect(markOf('Agent u')).toBeNull()
+      expect(markOf('Agent n')).toBeNull()
     })
 
     it('is a placeholder for an agent without a state while the teams are read, and not for one that has it', () => {
       show(agents(), { agentStates: { states: new Map([['w', 'working']]), isLoading: true } })
-      expect(dotOf('Agent n')).toHaveClass('is-loading')
-      expect(dotOf('Agent w')).toHaveClass('is-working')
+      expect(markOf('Agent n')).toHaveClass('unit-state-waiting')
+      expect(markOf('Agent w')).toHaveClass('is-working')
     })
 
     it('is on no person', () => {
       show({ ...chartOf(unit('top')), members: [{ id: 'p', label: 'Pat', kind: 'person', unit: 'top', heads: [] }] }, { agentStates: { states: new Map([['p', 'working']]), isLoading: true } })
-      expect(dotOf('Pat')).toBeNull()
+      expect(markOf('Pat')).toBeNull()
     })
+  })
+})
+
+describe('a unit that opens and closes where motion is welcome', () => {
+  const chart = chartOf(unit('a'), unit('b', 'a'), unit('c'))
+  const row = (name: string) => within(tree()).queryByRole('button', { name })?.closest('.unit-row')
+  beforeEach(() => {
+    vi.useFakeTimers()
+    Object.defineProperty(window, 'matchMedia', { value: () => ({ matches: false }), configurable: true })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    Reflect.deleteProperty(window, 'matchMedia')
+  })
+  const press = (name: string) => act(() => void fireEvent.click(screen.getByRole('button', { name })))
+  const wait = () => act(() => void vi.advanceTimersByTime(FOLD_MS))
+
+  it('keeps the rows of what closes until they have shrunk away, with the arrow turned at once', () => {
+    show(chart)
+    press('Fold Unit a')
+    expect(row('Unit b')).toHaveAttribute('data-motion', 'go')
+    expect(screen.getByRole('button', { name: 'Open Unit a' })).toHaveAttribute('aria-expanded', 'false')
+    expect(row('Unit c')).not.toHaveAttribute('data-motion')
+    wait()
+    expect(row('Unit b')).toBeUndefined()
+  })
+
+  it('grows the rows of what opens, and takes a close back on a second press', () => {
+    show(chart)
+    press('Fold Unit a')
+    press('Open Unit a')
+    wait()
+    expect(row('Unit b')).not.toHaveAttribute('data-motion')
+    press('Fold Unit a')
+    wait()
+    press('Open Unit a')
+    expect(row('Unit b')).toHaveAttribute('data-motion', 'come')
+    wait()
+    expect(row('Unit b')).not.toHaveAttribute('data-motion')
+  })
+
+  it('keeps a close that is under way when another unit is opened', () => {
+    show(chartOf(unit('a'), unit('b', 'a'), unit('c'), unit('d', 'c')))
+    press('Fold Unit c')
+    wait()
+    press('Fold Unit a')
+    press('Open Unit c')
+    wait()
+    expect(screen.getByRole('button', { name: 'Open Unit a' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fold Unit c' })).toBeInTheDocument()
+  })
+
+  it('takes a close back when only that unit is asked for while it closes', () => {
+    show(chart)
+    press('Fold Unit a')
+    press('Show only Unit a')
+    wait()
+    expect(row('Unit b')).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Fold Unit a' })).toBeInTheDocument()
+  })
+})
+
+describe('one unit shown alone', () => {
+  const chart = chartOf(unit('a'), unit('b', 'a'), unit('c', 'a'), unit('d', 'b'), unit('e'))
+  const shown = () => within(tree()).getAllByRole('button', { name: /^Unit / }).map((button) => button.textContent)
+  const way = () => screen.queryByRole('navigation', { name: 'What is shown' })
+
+  it('is asked for on the row of a unit that has something under it, and leaves only that unit and what is under it, open', async () => {
+    const user = userEvent.setup()
+    show(chart)
+    expect(screen.queryByRole('button', { name: 'Show only Unit c' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Fold Unit b' }))
+    await user.click(screen.getByRole('button', { name: 'Show only Unit b' }))
+    expect(shown()).toEqual(['Unit b', 'Unit d'])
+    expect(screen.queryByRole('button', { name: 'Show only Unit b' })).not.toBeInTheDocument()
+  })
+
+  it('says the way down to it, each step of which shows that much again', async () => {
+    const user = userEvent.setup()
+    show(chart)
+    await user.click(screen.getByRole('button', { name: 'Show only Unit b' }))
+    const nav = way() as HTMLElement
+    expect(within(nav).getByText('Unit b')).toHaveAttribute('aria-current', 'true')
+    await user.click(within(nav).getByRole('button', { name: 'Unit a' }))
+    expect(shown()).toEqual(['Unit a', 'Unit b', 'Unit d', 'Unit c'])
+    await user.click(within(way() as HTMLElement).getByRole('button', { name: 'Acme' }))
+    expect(shown()).toEqual(['Unit a', 'Unit b', 'Unit d', 'Unit c', 'Unit e'])
+    expect(way()).not.toBeInTheDocument()
+  })
+
+  it('gives the whole org back at the button of the way, and when what is open is elsewhere', async () => {
+    const user = userEvent.setup()
+    const view = show(chart)
+    await user.click(screen.getByRole('button', { name: 'Show only Unit b' }))
+    await user.click(screen.getByRole('button', { name: 'Show the whole org' }))
+    expect(way()).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Show only Unit b' }))
+    view.rerender(
+      <I18nProvider initial="en">
+        <UnitTree org="acme" chart={chart} selected="e" onSelect={() => undefined} onOpenPerson={() => undefined} onOpenSeat={() => undefined} agentStates={noStates} />
+      </I18nProvider>,
+    )
+    expect(way()).not.toBeInTheDocument()
+    expect(shown()).toEqual(['Unit a', 'Unit b', 'Unit d', 'Unit c', 'Unit e'])
+  })
+})
+
+describe('who is in a folded unit', () => {
+  const member = (id: string, place: string): OrgChart['members'][number] => ({ id, label: `Person ${id}`, kind: 'person', unit: place, heads: [] })
+  const chart: OrgChart = { ...chartOf(unit('top'), unit('low', 'top')), members: [...['1', '2', '3'].map((id) => member(id, 'top')), ...['4', '5', '6'].map((id) => member(id, 'low'))] }
+
+  it('is shown on its row as faces, four at most and the rest as a number, with every name to read', async () => {
+    const user = userEvent.setup()
+    show(chart)
+    expect(tree().querySelector('.unit-mates')).toBeNull()
+    await user.click(within(tree()).getByRole('button', { name: 'Fold Unit top' }))
+    const mates = tree().querySelector('.unit-mates') as HTMLElement
+    expect(mates.querySelectorAll('.face')).toHaveLength(4)
+    expect(mates).toHaveTextContent('+2')
+    expect(mates).toHaveAttribute('title', [1, 2, 3, 4, 5, 6].map((id) => `Person ${id}`).join(', '))
   })
 })
 
@@ -170,14 +319,32 @@ describe('the badge of the one who answers for a unit', () => {
 describe('the seats in the tree', () => {
   const chart: OrgChart = { ...chartOf(unit('a')), seats: [{ id: 'dan', label: 'Dan', unit: 'a' }] }
 
-  it('draws a seat as a dashed circle, its name and that no one has joined, and opens its page from the unit it is under', async () => {
+  it('draws a seat with a person inside a dashed circle, its name and that no one has joined, and opens its page from the unit it is under', async () => {
     const onOpenSeat = vi.fn()
     show(chart, { onOpenSeat })
     const row = tree().querySelector('[data-seat="dan"]') as HTMLElement
-    expect(row.querySelector('.seat-circle')).not.toBeNull()
+    expect(row.querySelector('.unit-seat > .seat-circle')).toHaveAttribute('aria-hidden', 'true')
+    expect(row.querySelector('.unit-seat > .seat-circle use')).toHaveAttribute('href', '#i-person')
+    expect(row.querySelector('.unit-badge .seat-circle use')).toBeNull()
     expect(within(row).getByText('Not joined')).toBeInTheDocument()
     await userEvent.setup().click(within(row).getByRole('button', { name: 'Dan, not joined' }))
     expect(onOpenSeat.mock.calls).toEqual([['dan', 'a']])
+  })
+
+  it('marks only the row of what is open: not the unit of a seat or of a person as well', () => {
+    const marked = (props: { openedSeat?: string; openedPerson?: string }): string[] => {
+      const view = render(
+        <I18nProvider initial="en">
+          <UnitTree org="acme" chart={{ ...chart, members: [{ id: 'bob', label: 'Bob', kind: 'person', unit: 'a', heads: [] }] }} selected="a" {...props} onSelect={() => undefined} onOpenPerson={() => undefined} onOpenSeat={() => undefined} agentStates={noStates} />
+        </I18nProvider>,
+      )
+      const rows = Array.from(tree().querySelectorAll('[aria-current="true"]')).map((row) => row.getAttribute('aria-label') ?? row.textContent ?? '')
+      view.unmount()
+      return rows
+    }
+    expect(marked({})).toEqual(['Unit a'])
+    expect(marked({ openedSeat: 'dan' })).toEqual(['Dan, not joined'])
+    expect(marked({ openedPerson: 'bob' })).toEqual(['Bob'])
   })
 
   it('stacks the unit of a seat that is the row being read, as it does of a person', async () => {

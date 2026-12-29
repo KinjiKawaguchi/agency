@@ -8,7 +8,6 @@ import { approvalPlanOf, approveRequest } from '@/device/approve'
 import { claimOf, holdFor } from '@/device/custody'
 import type { DeviceKey } from '@/device/deviceKey'
 import { deviceWriteFailure } from '@/device/deviceWriteFailure'
-import { useOrgLabel } from '@/device/orgLabel'
 import { viaOf } from '@/device/via'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
@@ -17,10 +16,12 @@ import { useRead } from '@/reading/useRead'
 import { isHeldFor } from '@/rootchange/held'
 import { useToast } from '@/shared/Toasts'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
-import { Button } from '@/shared/ui/button'
+import { Command } from '@/shared/ui/command'
+import { SaveButton } from '@/shared/ui/save-button'
 import { Info } from '@/shared/ui/info'
 import { Trouble } from '../parts/Trouble'
 import { LoadedPicture } from './LoadedPicture'
+import { useOrgNames } from './orgNames'
 import { PairingCode } from './PairingCode'
 import '@/i18n/areas/deviceCustody'
 import '@/i18n/areas/devicesPage'
@@ -34,13 +35,14 @@ function CameFrom({ request }: { request: DeviceRequest }) {
 }
 
 /** What else is told of a request: when it came, and what the new device says about where it keeps its key, as its word only. */
-function AboutRequest({ request }: { request: DeviceRequest }) {
+function AboutRequest({ request, isHeld }: { request: DeviceRequest; isHeld: boolean }) {
   const { t, fmt } = useI18n()
   const text = t.deviceCustody
   const claim = claimOf(request)
   return (
     <Info label={t.settingsSigners.aboutRequest(request.label)}>
       <span className="signers-said">
+        {isHeld ? <span>{text.codeIsTheCheck}</span> : null}
         <span>{t.devicesPage.requestedAt(fmt.relative(request.requestedAt, t.time.justNow))}</span>
         {claim.status === 'unknown' ? null : <span>{claim.status === 'claims' ? text.claims(text.where[claim.custody]) : text.claimsNothing}</span>}
       </span>
@@ -63,23 +65,26 @@ function Beforehand({ request, deviceKey, list }: { request: DeviceRequest; devi
 }
 
 /** Before the tap: the orgs this approval adds the device to, and the orgs where it will still wait for a device of theirs. */
-function ApprovalPlan({ list, request, deviceKey }: { list: DeviceList; request: DeviceRequest; deviceKey: DeviceKey }) {
+function ApprovalPlan({ list, request, deviceKey, isHeld }: Props & { isHeld: boolean }) {
   const { t } = useI18n()
-  const labelOf = useOrgLabel()
+  const { names } = useOrgNames()
   const plan = approvalPlanOf(list, request, deviceKey.publicKey)
-  const names = (orgs: readonly string[]): string => orgs.map(labelOf).join(', ')
-  // One org holds no choice to tell: the plan is said when the account has several.
-  if (list.orgs.length < 2) return null
+  const added = names(plan.adds.map((one) => one.org))
   return (
     <>
-      {plan.adds.length === 0 ? null : <p className="signers-why">{t.devicesPage.plan.adds(names(plan.adds.map((one) => one.org)))}</p>}
+      {isHeld || plan.adds.length === 0 ? null : <p className="signers-why">{plan.waits.length > 0 ? t.devicesPage.plan.adds(added) : t.settingsSigners.effect(added, request.label)}</p>}
       {plan.waits.length === 0 ? null : <p className="signers-why">{t.devicesPage.plan.waits(names(plan.waits))}</p>}
     </>
   )
 }
 
-/** One that asks to be added: how the codes are compared, its code, and the button that approves it. */
-export function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; deviceKey: DeviceKey; list: DeviceList }) {
+interface Props {
+  request: DeviceRequest
+  deviceKey: DeviceKey
+  list: DeviceList
+}
+
+function useApproval({ request, deviceKey, list }: Props) {
   const { t } = useI18n()
   const api = useApi()
   const queryClient = useQueryClient()
@@ -110,38 +115,60 @@ export function RequestCard({ request, deviceKey, list }: { request: DeviceReque
     onError: (failure) => toast(deviceWriteFailure(t, t.devicesPage.confirmFailed, failure), 'error'),
     onSettled: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
+  return { confirm, held, viewer, pendingWords }
+}
+
+function Held({ messages, pendingWords }: { messages: readonly string[]; pendingWords: string }) {
+  const { t } = useI18n()
+  return (
+    <>
+      <div role="status">
+        {[...new Set(messages)].map((message) => (
+          <p key={message}>{message === pendingWords ? t.settingsSigners.finish : message}</p>
+        ))}
+      </div>
+      {messages.includes(pendingWords) ? <Command>agency root-sign</Command> : null}
+    </>
+  )
+}
+
+/** A code stays with its warning and confirmation until the request has been approved. */
+export function RequestCard({ request, deviceKey, list }: Props) {
+  const { t } = useI18n()
+  const { confirm, held, viewer, pendingWords } = useApproval({ request, deviceKey, list })
   const claim = claimOf(request)
   return (
     <div className="signers-card">
       <div>
         <h4 className="signers-head">
-          <span>{t.settingsSigners.asks(request.label)}</span>
-          <AboutRequest request={request} />
+          <span>{held.includes(pendingWords) ? t.settingsSigners.waitingRoot(request.label) : t.settingsSigners.asks(request.label)}</span>
+          <AboutRequest request={request} isHeld={held.length > 0} />
         </h4>
         <CameFrom request={request} />
-        <ApprovalPlan list={list} request={request} deviceKey={deviceKey} />
+        <ApprovalPlan list={list} request={request} deviceKey={deviceKey} isHeld={held.length > 0} />
       </div>
-      <LoadedPicture asks={{ name: request.label, shape: claim.status === 'claims' && claim.custody === 'hardware' ? 'phone' : 'browser' }} agrees={{ shape: 'browser' }} />
-      <div>
-        <p>{t.devicesPage.compare}</p>
-        <PairingCode code={request.pairingCode} label={t.devicesPage.codeOf(request.label)} />
-      </div>
-      <Alert>
-        <Icon name="info" />
-        <AlertDescription>{t.deviceCustody.codeIsTheCheck}</AlertDescription>
-      </Alert>
-      {held.length === 0 ? (
-        <Beforehand request={request} deviceKey={deviceKey} list={list} />
-      ) : (
-        <div role="status">
-          {[...new Set(held)].map((message) => (
-            <p key={message}>{message}</p>
-          ))}
-        </div>
+      {held.length > 0 ? <Held messages={held} pendingWords={pendingWords} /> : (
+        <>
+          <LoadedPicture asks={{ name: request.label, shape: claim.status === 'claims' && claim.custody === 'hardware' ? 'phone' : 'browser' }} agrees={{ shape: 'browser' }} />
+          <div>
+            <p>{t.settingsSigners.compare(request.label)}</p>
+            <PairingCode code={request.pairingCode} label={t.devicesPage.codeOf(request.label)} />
+          </div>
+          <Alert>
+            <Icon name="info" />
+            <AlertDescription><p>{t.devicesPage.compare}</p><p>{t.deviceCustody.codeIsTheCheck}</p></AlertDescription>
+          </Alert>
+          <Beforehand request={request} deviceKey={deviceKey} list={list} />
+          <SaveButton
+            type="button"
+            status={confirm.status}
+            words={{ idle: t.devicesPage.confirm, pending: t.devicesPage.confirming, success: t.settingsSigners.approved, error: t.settingsSigners.retry }}
+            disabled={confirm.isPending || confirm.isSuccess || viewer === undefined || held.length > 0 || claim.status === 'unknown'}
+            onClick={() => confirm.mutate()}
+          />
+        </>
       )}
-      <Button type="button" disabled={confirm.isPending || viewer === undefined || held.length > 0 || claim.status === 'unknown'} onClick={() => confirm.mutate()}>
-        {confirm.isPending ? t.devicesPage.confirming : t.devicesPage.confirm}
-      </Button>
+      {confirm.error === null ? null : <p className="signers-error" role="alert">{deviceWriteFailure(t, t.devicesPage.confirmFailed, confirm.error)}</p>}
     </div>
   )
 }

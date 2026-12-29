@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import { lazy, Suspense, useState } from 'react'
 import type { Me } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
@@ -17,7 +18,7 @@ const HeldApprovalBox = lazy(() => askAgain(() => import('./held/HeldApprovalBox
  */
 export function SignDetail({ me, entry }: { me: Me; entry: SignEntry }) {
   const { t, fmt } = useI18n()
-  const text = t.desk.inbox
+  const text = t.inboxPage
   const names = useHeldNames([entry.change])
   const [isCopied, setIsCopied] = useState(false)
   const copy = () => {

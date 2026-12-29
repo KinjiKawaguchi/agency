@@ -10,7 +10,7 @@
     <string name="device_label">Android アプリ</string>
     <string name="pairing_checking">このアプリを確認中…</string>
     <string name="pairing_prompt">決定に署名するには、このアプリを登録してください。</string>
-    <string name="add_device">このアプリを登録</string>
+    <string name="add_device">登録をリクエスト</string>
     <string name="pairing_waiting">このアプリの承認を待っています</string>
     <string name="pairing_compare">ホームノードの登録申請に表示された照合コードと比べてください。登録済みのブラウザやアプリで承認するか、初めて登録する場合はノードのターミナルで登録してください。</string>
     <string name="pairing_ready">このアプリは、この組織で承認済みです。</string>
