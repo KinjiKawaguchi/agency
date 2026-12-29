@@ -205,7 +205,8 @@ async fn a_draft_after_which_another_version_was_signed_is_refused() {
         .unwrap();
     let error = send(&alice, &next, approval).await.unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
-    let error = draft_approvals::terms(&alice.node, &id("acme"), &next, Asker::default()).unwrap_err();
+    let error =
+        draft_approvals::terms(&alice.node, &id("acme"), &next, Asker::default()).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
 }
 
@@ -221,7 +222,8 @@ async fn a_draft_with_another_number_or_another_digest_of_the_newest_is_refused(
         let mut body = serde_json::to_value(budget_to(&alice, 300)).unwrap();
         body[field] = value;
         let next: OrgDefinition = serde_json::from_value(body).unwrap();
-        let error = draft_approvals::terms(&alice.node, &id("acme"), &next, Asker::default()).unwrap_err();
+        let error =
+            draft_approvals::terms(&alice.node, &id("acme"), &next, Asker::default()).unwrap_err();
         assert_eq!(error.kind, ErrorKind::Conflict, "{field}: {error:?}");
         assert!(
             error.message.contains("does not follow the newest version"),
@@ -253,7 +255,9 @@ async fn a_draft_is_taken_within_a_minute_ahead_of_the_clock_and_not_beyond() {
 #[tokio::test]
 async fn drafts_the_node_never_signs_on_an_approval() {
     let (alice, phone, _, _) = ready().await;
-    let terms = |draft: &OrgDefinition| draft_approvals::terms(&alice.node, &id("acme"), draft, Asker::default());
+    let terms = |draft: &OrgDefinition| {
+        draft_approvals::terms(&alice.node, &id("acme"), draft, Asker::default())
+    };
     let other = draft(&alice, |body| body["org"] = json!("other"));
     assert_eq!(terms(&other).unwrap_err().kind, ErrorKind::BadRequest);
     let same = draft(&alice, |_| {});
@@ -308,7 +312,8 @@ async fn no_draft_is_taken_while_a_recovery_of_the_root_waits() {
     let signed = Signed::sign(Kind::Org, waiting, id("alice"), alice.node.key()).unwrap();
     alice.node.store().save_org(&signed).unwrap();
     let next = renamed(&alice);
-    let error = draft_approvals::terms(&alice.node, &id("acme"), &next, Asker::default()).unwrap_err();
+    let error =
+        draft_approvals::terms(&alice.node, &id("acme"), &next, Asker::default()).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
     let error = approve(&alice, &next, &phone).await.unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
@@ -325,7 +330,8 @@ async fn a_draft_that_leaves_the_units_is_refused() {
     held_approvals::set(&alice.node, &id("acme"), true).unwrap();
     let before = newest(&alice);
     let back = as_next(&alice, flat);
-    let error = draft_approvals::terms(&alice.node, &id("acme"), &back, Asker::default()).unwrap_err();
+    let error =
+        draft_approvals::terms(&alice.node, &id("acme"), &back, Asker::default()).unwrap_err();
     assert_eq!(error.kind, ErrorKind::BadRequest, "{error:?}");
     let error = approve(&alice, &renamed(&alice), &phone).await;
     assert!(error.is_ok(), "a draft in units is signed: {error:?}");
@@ -342,7 +348,8 @@ async fn a_draft_moves_an_org_to_units_and_changes_nothing_else_with_it() {
     let lifted = as_next(&alice, agency_proto::org_units::lift(&before.body).unwrap());
     let mut more = lifted.clone();
     more.label = "Acme Inc".into();
-    let error = draft_approvals::terms(&alice.node, &id("acme"), &more, Asker::default()).unwrap_err();
+    let error =
+        draft_approvals::terms(&alice.node, &id("acme"), &more, Asker::default()).unwrap_err();
     assert_eq!(error.kind, ErrorKind::BadRequest, "{error:?}");
     approve(&alice, &lifted, &phone).await.unwrap();
     assert!(agency_proto::org::verify_successor(&before, &newest(&alice)).is_ok());
@@ -370,7 +377,8 @@ async fn what_signing_would_refuse_is_refused_before_a_device_approves_it() {
     let hidden = draft(&alice, |body| {
         body["units"][1]["label"] = json!("Mobile\u{202e} app")
     });
-    let error = draft_approvals::terms(&alice.node, &id("acme"), &hidden, Asker::default()).unwrap_err();
+    let error =
+        draft_approvals::terms(&alice.node, &id("acme"), &hidden, Asker::default()).unwrap_err();
     assert_eq!(error.kind, ErrorKind::BadRequest, "{error:?}");
     unit_delegations::set_sequencer_key(&alice.node, &id("acme")).unwrap();
     let delegation = Delegation {
@@ -384,7 +392,8 @@ async fn what_signing_would_refuse_is_refused_before_a_device_approves_it() {
     let removed = draft(&alice, |body| {
         body["units"].as_array_mut().unwrap().remove(1);
     });
-    let error = draft_approvals::terms(&alice.node, &id("acme"), &removed, Asker::default()).unwrap_err();
+    let error =
+        draft_approvals::terms(&alice.node, &id("acme"), &removed, Asker::default()).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
     assert!(error.message.contains("unit-key-remove"), "{error:?}");
 }

@@ -47,7 +47,12 @@ async fn post_approval(
     draft: &OrgDefinition,
     approval: &Signed<RootApproval>,
 ) -> (u16, Value) {
-    call(alice, APPROVE, &json!({ "draft": draft, "approval": approval })).await
+    call(
+        alice,
+        APPROVE,
+        &json!({ "draft": draft, "approval": approval }),
+    )
+    .await
 }
 
 /// Takes the place of the prompt for `draft`, through the use case.
@@ -222,7 +227,10 @@ async fn an_approval_is_spent_before_its_prompt_goes_up_and_raises_no_other() {
     let next = renamed(&alice);
     let approval = approved_by(&alice, &next, &phone);
     let prompt = ask(&alice, &next, &approval).await.unwrap();
-    assert!(draft_prompts(&alice).is_empty(), "nothing on the screen yet");
+    assert!(
+        draft_prompts(&alice).is_empty(),
+        "nothing on the screen yet"
+    );
     let spent = alice.node.store().draft_approvals().unwrap();
     assert!(spent.contains_key(&approval.body.once));
     alice.root_keys.refuse(true);
@@ -422,7 +430,10 @@ async fn a_key_under_a_passphrase_takes_no_draft_and_says_where_to_change_the_or
         read(&alice, "/api/orgs/acme/draft").await,
         call(&alice, DRAFT, &next).await,
     ] {
-        assert_eq!((status, &refused["code"]), (409, &json!("rootKeyAtTerminal")));
+        assert_eq!(
+            (status, &refused["code"]),
+            (409, &json!("rootKeyAtTerminal"))
+        );
     }
 }
 
