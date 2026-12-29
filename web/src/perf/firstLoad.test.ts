@@ -169,6 +169,13 @@ describe('what the talk waits for before it is drawn', () => {
 })
 
 describe('what the talk window holds', () => {
+  it('is not the choice of a conversation, which is fetched once the window stands', () => {
+    const files = [...firstLoad(join(SRC, 'widgets/talk-window/ui/TalkWindow.tsx'))].map((file) => relative(SRC, file))
+    expect(files.filter((file) => file.startsWith('features/conversation-list/'))).toEqual([])
+    // The walk reaches the conversation.
+    expect(files).toContain('features/conversation/ui/ConversationPage.tsx')
+  })
+
   it('is no reading of the org’s chart, which the talk page alone does', () => {
     const chart = join(SRC, 'api/lazyQueries/chart.ts')
     expect([...firstLoad(join(SRC, 'widgets/talk-window/ui/TalkWindow.tsx'))]).not.toContain(chart)

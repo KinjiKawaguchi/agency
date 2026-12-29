@@ -4,10 +4,12 @@ import { conversationsQuery } from '@/api/queries'
 import type { Place } from '@/entities/conversation'
 import { useRead } from '@/reading/useRead'
 import { useMediaQuery } from '@/shared/useMediaQuery'
+import { whenIdle } from '@/shared/lib/loading'
 import { useReservedBottom } from '@/shared/reservedBottom'
 import { SIDEBARS, useSidebar } from '@/shared/sidebar'
 import type { WindowProps } from './Content'
 import { Frame } from './Frame'
+import { agentList } from './parts'
 import { Pill } from './Pill'
 import { Sheet } from './Sheet'
 import { useViewport } from '../model/useViewport'
@@ -54,6 +56,8 @@ export function TalkWindow({ access, state, change, isChoosing, onChoosing }: Wi
   const reserved = useReservedBottom()
   const isOpen = state.presence === 'open'
   const isClosed = state.presence === 'closed'
+  // The choice of a conversation is fetched once the window stands, so that it is here before it is asked for, though the connection may be gone by then.
+  useEffect(() => whenIdle(() => void agentList.load().catch(() => undefined)), [])
   // Nothing else reads the list while the window is minimized or closed, and its head carries a count that the node gives.
   useRead({ ...conversationsQuery(api), refetchInterval: isOpen ? false : TAB_READ_MS })
   const wasClosed = useRef(isClosed)

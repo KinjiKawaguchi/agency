@@ -1,7 +1,8 @@
 import type { Place, TalkAccess } from '@/entities/conversation'
 import { ConversationPage } from '@/features/conversation'
-import { onDemand, OnDemandPart } from '@/shared/lib/loading'
-import { Loading, Skeleton } from '@/shared/Skeleton'
+import { OnDemandPart } from '@/shared/lib/loading'
+import { agentList } from './parts'
+import { ListShape } from './ListShape'
 import { WindowHead } from './WindowHead'
 import { closed, docked, floated, isSamePlace, minimized, reopened, type WindowState } from '../model/windowState'
 
@@ -22,18 +23,6 @@ export interface FrameProps extends WindowProps {
 }
 
 type ContentProps = FrameProps & Pick<Parameters<typeof WindowHead>[0], 'layout' | 'grip'>
-
-// The list of agents is drawn only while one is being chosen, so the window does not wait for its files. They are asked for beside it, and a choice opened later finds them here.
-const list = onDemand(() => import('@/features/conversation-list'))
-void list.load().catch(() => undefined)
-
-const listShape = (
-  <Loading>
-    <Skeleton />
-    <Skeleton />
-    <Skeleton />
-  </Loading>
-)
 
 /**
  * What is in the window, whatever its shape: the head, and the conversation or the choice of one. Minimized, it is the head alone: the conversation is not on the screen, so nothing of it is
@@ -68,8 +57,8 @@ export function Content({ access, state, change, isChoosing, onChoosing, pick, l
         // Each view scrolls from its own top: a conversation read to its end does not leave the choice scrolled to where that was.
         <div className="tw-body" key={isListed || place === null ? 'choice' : `${place.org}/${place.team}/${place.talkWith}`}>
           {isListed || place === null ? (
-            <OnDemandPart source={list} shape={listShape}>
-              {({ AgentList }) => <AgentList access={access} onChoose={(chosen) => pick({ org: chosen.org, team: chosen.team, talkWith: chosen.talkWith })} />}
+            <OnDemandPart source={agentList} shape={<ListShape />}>
+              {(AgentList) => <AgentList access={access} onChoose={(chosen) => pick({ org: chosen.org, team: chosen.team, talkWith: chosen.talkWith })} />}
             </OnDemandPart>
           ) : (
             <ConversationPage org={place.org} team={place.team} talkWith={place.talkWith} isInWindow />
