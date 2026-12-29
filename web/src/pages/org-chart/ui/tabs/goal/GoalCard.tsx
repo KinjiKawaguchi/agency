@@ -1,17 +1,24 @@
 import { useState } from 'react'
-import type { KpiSeries, Outcomes } from '@/api/outcomesApi'
+import type { KpiSeries, Outcomes, TargetFigure } from '@/api/outcomesApi'
 import { useI18n } from '@/i18n'
 import { IconButton } from '@/icons/IconButton'
+import { Info } from '@/shared/ui/info'
 import { OnDemandPart } from '@/shared/lib/loading'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import type { Goal } from './goalModel'
+import { KpiGap } from './KpiGap'
 import { KpiNow } from './KpiNow'
 import { KpiTrend } from './KpiTrend'
 import { kpiNumbers } from './parts'
 import { useShownTarget } from './shownTarget'
+import { FigureValues, Moved, Way } from './figureParts'
+import type { UnitStanding } from './useUnitFigures'
+import { WorkEffects } from './WorkEffects'
+import '@/i18n/areas/unitFigures'
 import '@/i18n/areas/unitGoal'
 import '@/i18n/areas/unitTargetEditor'
 import '@/i18n/areas/outcomes'
+import '@/i18n/areas/unitPlugins'
 
 /** What is known of the numbers: asked, answered, not the viewer's to read (said nowhere), or failed (said once, above). */
 export type Numbers = { state: 'loading' } | { state: 'ready'; outcomes: Outcomes } | { state: 'none' } | { state: 'failed' }
@@ -38,18 +45,29 @@ function EnterShape() {
   )
 }
 
+/** The unit the cards are of, its standing by its own numbers, and what the units are called. */
+export interface CardUnit {
+  unit: string
+  standing: UnitStanding
+  teamLabels: ReadonlyMap<string, string>
+}
+
 /**
  * A KPI of the unit: its target, the one of the unit above, and the course of its numbers. For the owner, whose numbers these are, the head line also opens the
  * numbers entered and enters one; for anyone else neither is there. `edit`, when given, is the owner's button that changes the unit's own target.
- * The numbers are the whole org's, so how far the unit has come toward its target is not worked out from them.
+ * Where the node says where the unit stands by numbers of its own, a card of the unit's own target shows those and nothing of the whole org's. Elsewhere the numbers are
+ * the whole org's, so how far the unit has come toward its target is not worked out from them.
  */
-export function GoalCard({ org, goal, numbers, edit }: { org: string; goal: Goal; numbers: Numbers; edit?: CardEdit | undefined }) {
+export function GoalCard({ org, goal, numbers, of, edit }: { org: string; goal: Goal; numbers: Numbers; of: CardUnit; edit?: CardEdit | undefined }) {
   const { t, fmt } = useI18n()
   const show = useShownTarget(goal.kpi)
   const { own, above } = goal
   const [isEntering, setIsEntering] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
   const owned = numbers.state === 'ready' ? ownedOf(numbers.outcomes, goal.kpi.id) : undefined
+  const isByUnit = own !== undefined && of.standing.state !== 'none'
+  const figure = isByUnit && of.standing.state === 'ready' ? of.standing.of(of.unit, goal.kpi.id) : undefined
+  const orgs = isByUnit ? undefined : owned
   return (
     <article className="unit-goal-kpi" aria-label={goal.kpi.label}>
       <div className="unit-goal-head">
@@ -62,18 +80,24 @@ export function GoalCard({ org, goal, numbers, edit }: { org: string; goal: Goal
         )}
         {edit === undefined ? null : <IconButton icon="edit" label={t.unitTargetEditor.editTarget} disabled={edit.isDisabled} aria-describedby={edit.describedBy} onClick={edit.onEdit} />}
       </div>
-      <div className="unit-goal-now">
-        {own === undefined ? <p className="muted">{t.unitGoal.noTarget}</p> : <p className="unit-goal-target">{t.unitGoal.target(show(own.value), fmt.calendarDate(own.by))}</p>}
-        {above === undefined ? null : <p className="muted">{t.unitGoal.above(above.unit.label, show(above.target.value), fmt.calendarDate(above.target.by))}</p>}
-        {numbers.state === 'loading' ? <div aria-busy="true" className="unit-goal-course"><Skeleton kind="title" /><Skeleton kind="box" /></div> : null}
-        {owned === undefined ? null : (
-          <div className="unit-goal-course">
-            <p className="muted">{t.unitGoal.wholeOrg}</p>
-            <KpiNow series={owned.series} />
+      {own !== undefined && figure !== undefined && owned !== undefined ? (
+        <UnitCourse goal={goal} own={own} figure={figure} today={owned.today} days={owned.days} />
+      ) : (
+        <>
+          <div className="unit-goal-now">
+            {own === undefined ? <p className="muted">{t.unitGoal.noTarget}</p> : <p className="unit-goal-target">{t.unitGoal.target(show(own.value), fmt.calendarDate(own.by))}</p>}
+            {above === undefined ? null : <p className="muted">{t.unitGoal.above(above.unit.label, show(above.target.value), fmt.calendarDate(above.target.by))}</p>}
+            {numbers.state === 'loading' || (isByUnit && of.standing.state === 'loading') ? <div aria-busy="true" className="unit-goal-course"><Skeleton kind="title" /><Skeleton kind="box" /></div> : null}
+            {orgs === undefined ? null : (
+              <div className="unit-goal-course">
+                <p className="muted">{t.unitGoal.wholeOrg}</p>
+                <KpiNow series={orgs.series} />
+              </div>
+            )}
           </div>
-        )}
-      </div>
-      {owned === undefined || owned.series.points.length === 0 ? null : <div className="unit-goal-trend"><KpiTrend series={owned.series} until={owned.today} days={owned.days} /></div>}
+          {orgs === undefined || orgs.series.points.length === 0 ? null : <div className="unit-goal-trend"><KpiTrend series={orgs.series} until={orgs.today} days={orgs.days} /></div>}
+        </>
+      )}
       {owned !== undefined && isEntering ? (
         <OnDemandPart source={kpiNumbers} shape={<EnterShape />}>
           {({ EnterLine }) => <EnterLine org={org} kpi={owned.series.kpi} today={owned.today} onClose={() => setIsEntering(false)} />}
@@ -84,7 +108,35 @@ export function GoalCard({ org, goal, numbers, edit }: { org: string; goal: Goal
           {({ History }) => <History org={org} kpi={owned.series.kpi} />}
         </OnDemandPart>
       ) : null}
+      {figure === undefined ? null : <WorkEffects kpi={goal.kpi} works={figure.work} teamLabels={of.teamLabels} />}
     </article>
+  )
+}
+
+/**
+ * Where the unit's target stands by the unit's own numbers: the latest against the target, how far that is, how it moved since the first, its course, and why its
+ * plugin gives none now. The day of the latest number is behind the mark beside it; with no number in the period to draw, the card writes it out.
+ */
+function UnitCourse({ goal, own, figure, today, days }: { goal: Goal; own: NonNullable<Goal['own']>; figure: TargetFigure; today: string; days: number }) {
+  const { t, fmt } = useI18n()
+  const show = useShownTarget(goal.kpi)
+  const { first, latest, points } = figure
+  const { above } = goal
+  return (
+    <>
+      <div className="unit-goal-now">
+        <FigureValues kpi={goal.kpi} target={own} figure={figure}>
+          {latest === undefined || points.length === 0 ? null : <Info label={t.unitFigures.workAboutLabel(goal.kpi.label)}>{t.outcomes.lastNumberIn(fmt.shortDate(latest.date))}</Info>}
+        </FigureValues>
+        <Way kpi={goal.kpi} target={own} figure={figure} today={today} above={above === undefined ? undefined : t.unitFigures.aboveTarget(above.unit.label, show(above.target.value))} />
+        {first === undefined || latest === undefined || first.date === latest.date ? null : (
+          <p className="unit-goal-since"><Moved kpi={goal.kpi} from={first.value} to={latest.value} /><small className="muted">{t.unitFigures.since(fmt.shortDate(first.date))}</small></p>
+        )}
+        {latest === undefined || points.length > 0 ? null : <p className="muted">{t.outcomes.lastNumberIn(fmt.shortDate(latest.date))}</p>}
+        <KpiGap series={figure} words={t.unitPlugins.panel} />
+      </div>
+      {points.length === 0 ? null : <div className="unit-goal-trend"><KpiTrend series={{ kpi: goal.kpi, points }} until={today} days={days} mark={{ value: Number(own.value), label: t.unitFigures.targetLine(show(own.value)) }} isJoined /></div>}
+    </>
   )
 }
 

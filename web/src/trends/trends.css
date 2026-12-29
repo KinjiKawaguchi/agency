@@ -194,3 +194,7 @@
   border-top: 1px solid var(--border);
   font-weight: 700;
 }
+
+/* A value the lines are read against: a dashed line across the days, with its words above its end. */
+.ev-mark { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--ink-3); pointer-events: none; }
+.ev-mark > span { position: absolute; right: 0; bottom: 2px; color: var(--ink-3); font-size: var(--text-note); line-height: 1.2; white-space: nowrap; }
