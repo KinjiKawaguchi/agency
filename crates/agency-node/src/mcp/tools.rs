@@ -119,7 +119,7 @@ fn ask_owner() -> Value {
 fn my_requests() -> Value {
     json!({
         "name": MY_REQUESTS,
-        "description": "Read your own requests, with their threads, and the messages members wrote to you. Use it to see whether the requests you filed with ask_owner were answered: an answer, and any question a person asked back, is in the request's thread. A request no longer listed is closed. The messages are those written to you in a conversation, each with its id and whether you answered it.",
+        "description": "Read your own requests, with their threads, and the messages members wrote to you. Use it to see whether the requests you filed with ask_owner were answered: an answer, and any question a person asked back, is in the request's thread. A request no longer listed is closed. If heldUntil lists your request, the person put it off until that time, or without a time for null. The messages are those written to you in a conversation, each with its id and whether you answered it.",
         "inputSchema": { "type": "object", "properties": {} }
     })
 }
