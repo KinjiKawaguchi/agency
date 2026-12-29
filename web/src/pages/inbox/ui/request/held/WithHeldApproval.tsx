@@ -39,24 +39,11 @@ export function WithHeldApproval({ me, change, orgLabel, children }: WithHeldApp
   const custody = useDeviceCustody(change.org)
   const offer = approvalOfferOf(me, change, signing === 'not-added' ? 'notAdded' : signing === 'ready' && custody !== undefined ? custody : 'checking')
   const { state, start, confirm, cancel } = useHeldApproval(change.org, change.id)
-  const [isMenuOpen, setMenuOpen] = useState(false)
-  const button = useRef<HTMLSpanElement>(null)
-  // The menu goes as the sheet comes, with the button that opened it: the focus goes back to the head's button when the sheet is left.
-  const wasOnSheet = useRef(false)
-  const isSheetOpen = isOnSheet(state)
-  useEffect(() => {
-    if (wasOnSheet.current && !isSheetOpen) button.current?.querySelector('button')?.focus()
-    wasOnSheet.current = isSheetOpen
-  }, [isSheetOpen])
-  const leaveMenu = (act: () => void) => (): void => {
-    setMenuOpen(false)
-    act()
-  }
   const isOffered = offer === 'offered' && state.step !== 'signed' && state.step !== 'needsHardware'
   // Only while the device's own state is read: where that could not be read, the offer is not known either, and the command is the way that is left.
   const isFindingOut = offer === 'checking' && signing === 'checking'
   const isCommandNeeded = state.step !== 'signed' && !isFindingOut && (!isOffered || state.step === 'failed')
-  const isMenuShown = isMenuOpen && !isSheetOpen
+  const { button, isMenuShown, setMenuOpen, leaveMenu } = useApprovalMenu(isOnSheet(state))
   const failure =
     state.step === 'failed' ? (
       <p className="held-approval-failed" role="alert">
@@ -80,7 +67,7 @@ export function WithHeldApproval({ me, change, orgLabel, children }: WithHeldApp
   return (
     <>
       {children({ act, said: isMenuShown && failure !== null ? null : (saidOf() ?? failure), isCommandNeeded })}
-      {state.step === 'confirm' || state.step === 'sending' ? <HeldApprovalSheet terms={state.terms} orgLabel={orgLabel} isSending={state.step === 'sending'} onConfirm={leaveMenu(confirm)} onCancel={leaveMenu(cancel)} /> : null}
+      {isOffered && (state.step === 'confirm' || state.step === 'sending') ? <HeldApprovalSheet terms={state.terms} orgLabel={orgLabel} isSending={state.step === 'sending'} onConfirm={leaveMenu(confirm)} onCancel={leaveMenu(cancel)} /> : null}
     </>
   )
 
@@ -93,4 +80,20 @@ export function WithHeldApproval({ me, change, orgLabel, children }: WithHeldApp
     const isKnownNotToBe = offer === 'off' || offer === 'notApprovable' || signing === 'unsupported'
     return isKnownNotToBe ? <p className="hint">{text.notFromHere}</p> : undefined
   }
+}
+
+function useApprovalMenu(isSheetOpen: boolean) {
+  const [isMenuOpen, setMenuOpen] = useState(false)
+  const button = useRef<HTMLSpanElement>(null)
+  // The menu goes as the sheet comes, with the button that opened it: the focus goes back to the head's button when the sheet is left.
+  const wasOnSheet = useRef(false)
+  useEffect(() => {
+    if (wasOnSheet.current && !isSheetOpen) button.current?.querySelector('button')?.focus()
+    wasOnSheet.current = isSheetOpen
+  }, [isSheetOpen])
+  const leaveMenu = (act: () => void) => (): void => {
+    setMenuOpen(false)
+    act()
+  }
+  return { button, isMenuShown: isMenuOpen && !isSheetOpen, setMenuOpen, leaveMenu }
 }

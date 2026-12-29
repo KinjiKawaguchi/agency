@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { Custody } from '@/api/clientApi'
+import type { Custody, DeviceList } from '@/api/clientApi'
+import { DEVICES_KEY } from '@/api/queries'
 import { createApiClient } from '@/api/client'
-import { renderApp } from '@/test/render'
+import { currentQueryClient, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
 
@@ -58,6 +59,19 @@ describe('approving a held change from this browser', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Approve' }))
     expect((await screen.findByText('The root’s node signed the change as version 3 of Acme.')).closest('[role="status"]')).not.toBeNull()
     expect(command()).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+  })
+
+  it('withdraws an open confirmation if the device can no longer approve', async () => {
+    const { user } = await opened()
+    await askToApprove(user)
+    await screen.findByRole('dialog', { name: 'Approve this change' })
+    currentQueryClient().setQueryData<DeviceList>(DEVICES_KEY, (list) => list && ({
+      ...list,
+      orgs: list.orgs.map((org) => ({ ...org, devices: org.devices.map((device) => ({ ...device, custody: 'file' as const })) })),
+    }))
+    await waitFor(() => expect(command()).toHaveTextContent('agency root-sign'))
+    expect(sheetNow()).toBeNull()
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
   })
 
