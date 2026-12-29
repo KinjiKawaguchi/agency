@@ -1,6 +1,6 @@
 import type { talkNative as english } from '../en/talkNative'
 
-// What the chats of the iPhone, Android and desktop apps say and the web's do not. Their tools and tests read this file beside talk.ts; no screen of the web loads it.
+// What the chats of the iPhone, Android and desktop apps say and the chats of the web do not. Their tools and tests read this file beside talk.ts; no screen of the web loads it.
 export const talkNative: typeof english = {
   awaitingReply: '返信待ち',
   head: {

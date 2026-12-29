@@ -34,7 +34,8 @@ const NO_AGENTS: readonly ShownAgent[] = []
  * place through all of that, so that what was typed into it while the list was read stays there.
  */
 export function AgentList({ access, title, end, onChoose, placeOf = NO_PLACE, Filter }: Props) {
-  const { canSearch } = useTalkCapabilities()
+  // Not before the list is here: whoever the list is not for (a member the node hosts) is never asked what it can do.
+  const { canSearch } = useTalkCapabilities({ enabled: access.status === 'available' })
   // stand-in-ok(device): the words typed in the search of the list
   const [query, setQuery] = useState('')
   const answer = access.status === 'available' ? access.list : undefined
