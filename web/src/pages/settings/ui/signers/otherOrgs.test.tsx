@@ -53,6 +53,21 @@ describe('a browser that is a device of one org of the account', () => {
 })
 
 describe('approving from a device that belongs to some of the orgs', () => {
+  it('distinguishes same-name orgs for the approval, the wait and the registration request', async () => {
+    const node = nodeWith([browser(['acme']), phone(['lab'])])
+    const me = await createApiClient((request) => node.handle(request)).me()
+    const orgs = me.orgs.map((org) => ({ ...org, label: 'Workshop' }))
+    const client = createApiClient(async (request) =>
+      new URL(request.url).pathname === '/api/me' ? Response.json({ ...me, orgs }) : node.handle(request),
+    )
+    const key = await deviceKeyOf(await generateKeyPair())
+    await client.calls(deviceChangeCalls).requestDevice({ label: 'Tablet', publicKey: key.publicKey })
+    renderApp({ path: '/devices', node, client, keyStore: testKeyStore() })
+    expect(await screen.findByText('Approving adds it in Workshop (acme).')).toBeInTheDocument()
+    expect(screen.getByText('It still waits in Workshop (lab): approve it there from a device that is added in Workshop (lab).')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Request registration in Workshop (lab)' })).toBeInTheDocument()
+  })
+
   it('keeps the safety advice and the remaining organization after approval is held', async () => {
     const node = nodeWith([browser(['acme']), phone(['lab'])])
     const client = createApiClient(async (request) => {

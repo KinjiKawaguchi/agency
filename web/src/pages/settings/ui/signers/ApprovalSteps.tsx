@@ -13,6 +13,7 @@ import { Command } from '@/shared/ui/command'
 import { Info } from '@/shared/ui/info'
 import type { Signer } from './ApprovingPicture'
 import { LoadedPicture } from './LoadedPicture'
+import { useOrgNames } from './orgNames'
 import { PairingCode } from './PairingCode'
 import '@/i18n/areas/devicesPage'
 import '@/i18n/areas/settingsSigners'
@@ -26,15 +27,12 @@ function pictured(list: DeviceList, label: string | undefined): Signer {
 /** What to do next for a device that waits to be added: from which of the account's devices, or on the node's machine with which command; then the code to compare, and what a code that differs means. */
 export function ApprovalSteps({ list, publicKey, code }: { list: DeviceList; publicKey: string; code: string }) {
   const { t } = useI18n()
-  const api = useApi()
-  const me = useRead(meQuery(api))
+  const { names } = useOrgNames()
   const approval = approvalOf(list, publicKey)
   const text = t.devicesPage.approval
-  // An org is named by its id until the node has said its label (or when it could not): the id is a name too, not a stand-in for a value.
-  const labelOf = (org: string): string => completeOf(me)?.orgs.find((one) => one.id === org)?.label ?? org
   // Orgs are named only when the two ways differ between them.
   const isMixed = approval.deviceOrgs.length > 0 && approval.nodeOrgs.length > 0
-  const where = (orgs: readonly string[]): string => (isMixed ? `${text.inOrgs(orgs.map(labelOf).join(', '))} ` : '')
+  const where = (orgs: readonly string[]): string => (isMixed ? `${text.inOrgs(names(orgs))} ` : '')
   // Show the real code after the picture (whose code is an example) and in the terminal comparison step.
   const theCode = <PairingCode code={code} label={t.devicesPage.codeLabel} />
   return (
@@ -51,7 +49,7 @@ export function ApprovalSteps({ list, publicKey, code }: { list: DeviceList; pub
           </p>
         </>
       )}
-      {approval.nodeOrgs.length === 0 ? theCode : <FirstDeviceWays list={list} orgs={approval.nodeOrgs} where={where(approval.nodeOrgs)} labelOf={labelOf} isPictured={approval.deviceOrgs.length > 0} code={theCode} />}
+      {approval.nodeOrgs.length === 0 ? theCode : <FirstDeviceWays list={list} orgs={names(approval.nodeOrgs)} where={where(approval.nodeOrgs)} isPictured={approval.deviceOrgs.length > 0} code={theCode} />}
       <Alert>
         <Icon name="info" />
         <AlertDescription>{text.why}</AlertDescription>
@@ -66,7 +64,7 @@ export function ApprovalSteps({ list, publicKey, code }: { list: DeviceList; pub
  * node has said which root keys it holds, and, when the account has such a phone, what it offers, the region is loading: it
  * never names the machine as the only way before it knows.
  */
-function FirstDeviceWays({ list, orgs, where, labelOf, isPictured, code }: { list: DeviceList; orgs: readonly string[]; where: string; labelOf: (org: string) => string; isPictured: boolean; code: ReactNode }) {
+function FirstDeviceWays({ list, orgs, where, isPictured, code }: { list: DeviceList; orgs: string; where: string; isPictured: boolean; code: ReactNode }) {
   const { t } = useI18n()
   const api = useApi()
   const me = useRead(meQuery(api))
@@ -87,7 +85,7 @@ function FirstDeviceWays({ list, orgs, where, labelOf, isPictured, code }: { lis
     <>
       {hasPhone && !isPictured ? <LoadedPicture asks={{ shape: 'browser' }} agrees={{ name: phones[0], shape: 'phone' }} /> : null}
       {hasPhone ? (
-        <p>{where}{text.fromPhone(phones)} <Info label={t.settingsSigners.whyRootToo}>{text.phoneDetail(orgs.map(labelOf).join(', '))}</Info></p>
+        <p>{where}{text.fromPhone(phones)} <Info label={t.settingsSigners.whyRootToo}>{text.phoneDetail(orgs)}</Info></p>
       ) : null}
       {hasPhone || isPictured ? code : null}
       {hasPhone ? <p className="signers-why">{text.onNodeToo}</p> : null}

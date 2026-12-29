@@ -10,7 +10,6 @@ import type { DeviceKey } from '@/device/deviceKey'
 import { enrollmentOf } from '@/device/enrollment'
 import { useKeyKeeping, type Keeping } from '@/device/keyKeeping'
 import { MISSING_ORGS_ID } from '@/device/missingOrgs'
-import { useOrgLabel } from '@/device/orgLabel'
 import { isKeyRevoked } from '@/device/revokedKey'
 import { useReplaceDeviceKey } from '@/device/useDeviceKey'
 import { useI18n } from '@/i18n'
@@ -22,6 +21,7 @@ import { SaveButton } from '@/shared/ui/save-button'
 import { Section } from '../parts/Section'
 import { Trouble } from '../parts/Trouble'
 import { ApprovalSteps } from './ApprovalSteps'
+import { useOrgNames } from './orgNames'
 import { PairingCode } from './PairingCode'
 import '@/i18n/areas/deviceCustody'
 import '@/i18n/areas/devicesPage'
@@ -144,8 +144,7 @@ export function OwnBrowser({ deviceKey, list }: { deviceKey: DeviceKey; list: De
 /** The orgs that do not hold this browser's key yet, where it can neither decide nor send: asking to be added there (one request, approved from a device of those orgs), or the wait for it. */
 export function MissingOrgs({ deviceKey, list, orgs, isAsked, onAsk }: { deviceKey: DeviceKey; list: DeviceList; orgs: readonly string[]; isAsked: boolean; onAsk: () => void }) {
   const { t } = useI18n()
-  const labelOf = useOrgLabel()
-  const names = orgs.map(labelOf).join(', ')
+  const names = useOrgNames().names(orgs)
   const heading = (
     <div>
       <h4 className="signers-head">

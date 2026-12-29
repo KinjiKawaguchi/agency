@@ -8,7 +8,6 @@ import { approvalPlanOf, approveRequest } from '@/device/approve'
 import { claimOf, holdFor } from '@/device/custody'
 import type { DeviceKey } from '@/device/deviceKey'
 import { deviceWriteFailure } from '@/device/deviceWriteFailure'
-import { useOrgLabel } from '@/device/orgLabel'
 import { viaOf } from '@/device/via'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
@@ -22,6 +21,7 @@ import { SaveButton } from '@/shared/ui/save-button'
 import { Info } from '@/shared/ui/info'
 import { Trouble } from '../parts/Trouble'
 import { LoadedPicture } from './LoadedPicture'
+import { useOrgNames } from './orgNames'
 import { PairingCode } from './PairingCode'
 import '@/i18n/areas/deviceCustody'
 import '@/i18n/areas/devicesPage'
@@ -67,9 +67,8 @@ function Beforehand({ request, deviceKey, list }: { request: DeviceRequest; devi
 /** Before the tap: the orgs this approval adds the device to, and the orgs where it will still wait for a device of theirs. */
 function ApprovalPlan({ list, request, deviceKey, isHeld }: Props & { isHeld: boolean }) {
   const { t } = useI18n()
-  const labelOf = useOrgLabel()
+  const { names } = useOrgNames()
   const plan = approvalPlanOf(list, request, deviceKey.publicKey)
-  const names = (orgs: readonly string[]): string => orgs.map(labelOf).join(', ')
   const added = names(plan.adds.map((one) => one.org))
   return (
     <>

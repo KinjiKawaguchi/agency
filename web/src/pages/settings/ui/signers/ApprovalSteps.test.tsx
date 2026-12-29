@@ -149,6 +149,16 @@ describe('what the steps ask of the node', () => {
 })
 
 describe('the steps to approve a device, in each org', () => {
+  it('distinguishes same-name orgs when one requires the terminal and the other already has a device', async () => {
+    const me = await createApiClient((request) => node.handle(request)).me()
+    const orgs = me.orgs.map((org) => ({ ...org, label: 'Workshop' }))
+    steps(list('acme', 'lab'), async (request) =>
+      new URL(request.url).pathname === '/api/me' ? Response.json({ ...me, orgs }) : node.handle(request),
+    )
+    expect(await screen.findByText(/^In Workshop \(acme\): Approve it from one of your devices: Laptop\./)).toBeInTheDocument()
+    expect(screen.getByText(/^In Workshop \(lab\): On the machine running your home node/)).toBeInTheDocument()
+  })
+
   it('name an org by the label the node gives it', async () => {
     steps(list('acme', 'lab'), (request) => node.handle(request))
     expect(await screen.findByText(/^In Acme: Approve it from one of your devices: Laptop\./)).toBeInTheDocument()
