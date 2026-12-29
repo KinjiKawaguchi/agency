@@ -1,10 +1,11 @@
 //! The org definitions, the history of their versions and when each was taken, the marks and suspensions of unit keys,
 //! and the start of a recovery.
 use super::{write_json, DataDir};
-use agency_core::ports::OrgStore;
+use agency_core::ports::{OrgStore, SuspendedKey};
 use agency_core::Result;
 use agency_proto::org::SignedOrg;
 use agency_proto::Id;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -31,8 +32,8 @@ impl DataDir {
         self.dir("orgs").join(format!("{org}.json"))
     }
 
-    /// The units whose keys are suspended, by org: none when the file is not there, an error when it cannot be read.
-    fn suspended_unit_keys_of_all(&self) -> Result<std::collections::BTreeMap<Id, Vec<Id>>> {
+    /// The suspended unit keys, by org: none when the file is not there, an error when it cannot be read.
+    pub(super) fn suspended_unit_keys_of_all(&self) -> Result<BTreeMap<Id, Vec<SuspendedKey>>> {
         Ok(
             crate::strict_read::read_one_strict(&self.0.join("suspended-unit-keys.json"))?
                 .unwrap_or_default(),
@@ -69,7 +70,7 @@ impl OrgStore for DataDir {
         crate::org_versions::lock(&self.dir("orgs"), org, wait, self.2)
     }
 
-    fn suspended_unit_keys(&self, org: &Id) -> Result<Vec<Id>> {
+    fn suspended_unit_keys(&self, org: &Id) -> Result<Vec<SuspendedKey>> {
         let all = self.suspended_unit_keys_of_all()?;
         Ok(all.get(org).cloned().unwrap_or_default())
     }
@@ -103,15 +104,20 @@ impl OrgStore for DataDir {
         )
     }
 
-    fn set_unit_key_suspended(&self, org: &Id, unit: &Id, is_suspended: bool) -> Result<()> {
+    fn set_unit_key_suspended(
+        &self,
+        org: &Id,
+        key: &SuspendedKey,
+        is_suspended: bool,
+    ) -> Result<()> {
         let path = self.0.join("suspended-unit-keys.json");
         let mut all = self.suspended_unit_keys_of_all()?;
-        let units = all.entry(org.clone()).or_default();
-        units.retain(|one| one != unit);
+        let keys = all.entry(org.clone()).or_default();
+        keys.retain(|one| one != key);
         if is_suspended {
-            units.push(unit.clone());
+            keys.push(key.clone());
         }
-        all.retain(|_, units| !units.is_empty());
+        all.retain(|_, keys| !keys.is_empty());
         write_json(&path, &all)
     }
 
