@@ -15,9 +15,9 @@ use agency_proto::{Id, TeamView, Timestamp};
 use std::collections::BTreeMap;
 
 /// An aim of a team's plan with what is known of its epic.
-struct Planned<'a> {
-    team: Id,
-    aim: PlannedAim,
+pub(crate) struct Planned<'a> {
+    pub(crate) team: Id,
+    pub(crate) aim: PlannedAim,
     title: Option<&'a str>,
     ship: Ship,
 }
@@ -46,7 +46,7 @@ fn ship_of(
     }
 }
 
-fn planned_aims<'a>(
+pub(crate) fn planned_aims<'a>(
     node: &Node,
     definition: &'a agency_proto::OrgDefinition,
     views: &'a BTreeMap<Id, Option<TeamView>>,
@@ -75,7 +75,7 @@ fn planned_aims<'a>(
 
 /// The reading of `planned[index]` against the KPI's numbers, with the other aims of the same KPI whose ship
 /// day is known as the epics it cannot be told apart from.
-fn read_one(
+pub(crate) fn read_one(
     planned: &[Planned<'_>],
     index: usize,
     numbers: &[Observation],

@@ -39,6 +39,7 @@ extension RouteTemplates {
         "GET /api/orgs/{org}/teams/{team}/usage",
         "GET /api/orgs/{org}/teams/{team}/view",
         "GET /api/orgs/{org}/tickets",
+        "GET /api/orgs/{org}/units/{unit}/readings",
         "GET /api/push/subscriptions",
         "GET /api/push/tokens",
         "GET /api/push/vapid",

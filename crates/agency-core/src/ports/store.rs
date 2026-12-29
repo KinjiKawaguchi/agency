@@ -488,6 +488,10 @@ pub trait PluginStore {
     /// one is kept that cannot be read, which must never be written over.
     fn kpi_sources(&self) -> Result<crate::plugins::KpiSources>;
     fn save_kpi_sources(&self, sources: &crate::plugins::KpiSources) -> Result<()>;
+    /// Since when each linked KPI's numbers are its attachment's: empty when none was ever kept, and an error when one
+    /// is kept that cannot be read, which must never be written over or read as empty.
+    fn kpi_link_starts(&self) -> Result<crate::plugins::LinkStarts>;
+    fn save_kpi_link_starts(&self, starts: &crate::plugins::LinkStarts) -> Result<()>;
 }
 
 /// The timelines of the agents of the teams this node runs (`timeline`), one record for each agent.

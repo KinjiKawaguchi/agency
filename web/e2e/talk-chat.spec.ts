@@ -89,7 +89,7 @@ const scrollTo = (page: Page, part: number) =>
     scroller.scrollTop = (scroller.scrollHeight - scroller.clientHeight) * part
   }, part)
 
-/** The head against what is around it: where it should stand, how many entries are behind it, and whether anything but the head is met on its face. */
+/** The head against what is around it: where it should stand, how many entries are behind it, and whether anything but the head, and the way back in its row, is met on its face. */
 const headOf = (page: Page) =>
   page.evaluate(() => {
     const head = document.querySelector('.talk-head') as HTMLElement
@@ -102,7 +102,7 @@ const headOf = (page: Page) =>
       shouldBeAt: getComputedStyle(detail).overflowY === 'auto' ? detail.getBoundingClientRect().top : 0,
       ground: getComputedStyle(head).backgroundColor,
       behind: [...document.querySelectorAll('.talk-thread > .talk-item')].filter((one) => one.getBoundingClientRect().top < box.bottom && one.getBoundingClientRect().bottom > box.top).length,
-      isAloneOnItsFace: met.every((one) => one !== null && head.contains(one)),
+      isAloneOnItsFace: met.every((one) => one?.closest('.talk-head, .talk-back') != null),
     }
   })
 
@@ -141,3 +141,44 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 700 }]) 
     expect(top - bottom).toBeLessThan(24)
   })
 }
+
+test('keeps the way back to the list in the row of the head on a phone, before the conversation is read too', async ({ page, request }) => {
+  await open(page, request, 40, { width: 390, height: 700 })
+  await page.getByRole('button', { name: 'Show the 32 earlier entries' }).click()
+  await scrollTo(page, 0.5)
+  const back = page.locator('.talk-back')
+  const place = async () => {
+    const box = await back.boundingBox()
+    if (box === null) throw new Error('the way back is not drawn')
+    return box
+  }
+  const head = await headOf(page)
+  const at = await place()
+  expect(at.y).toBeCloseTo(head.top, 0)
+  expect(at.height).toBe(44)
+  // It is beside the face, and not over it.
+  const face = await page.locator('.talk-head > :first-child').boundingBox()
+  expect(at.x + at.width).toBeLessThanOrEqual(face?.x ?? 0)
+  expect(await pageScrollsSideways(page)).toBe(false)
+  await back.click()
+  await expect(page.getByRole('list', { name: 'Agents' })).toBeVisible()
+
+  // While the conversation is read there is no head: the way back is where it will be with one.
+  let letThrough = (): void => undefined
+  const held = new Promise<void>((resolve) => (letThrough = resolve))
+  await page.route('**/api/orgs/acme/teams/app/conversations/lead', async (route) => {
+    await held
+    await route.fulfill({ json: conversation(2) })
+  })
+  await page.goto('/talk/acme/app/lead')
+  // It stands above the page, and comes by a read of its own.
+  await expect(page.locator('.device-notice')).toBeVisible()
+  await expect(back).toBeVisible()
+  await expect(page.locator('.talk-head')).toHaveCount(0)
+  const before = await place()
+  letThrough()
+  await expect(page.locator('.talk-head')).toBeVisible()
+  expect(await place()).toEqual(before)
+  // One row for both, with nothing scrolled.
+  expect((await headOf(page)).top).toBeCloseTo(before.y, 0)
+})

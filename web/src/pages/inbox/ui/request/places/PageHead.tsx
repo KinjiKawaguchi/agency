@@ -29,7 +29,7 @@ export function PageHead({ item, titleId, author, isHeld, onReadExplanation, onB
     <header className="page-head">
       <div className="page-head-row">
         {onBack === undefined ? null : (
-          <IconButton icon="back" className="page-icon page-back" label={text.detail.back} onClick={onBack} />
+          <IconButton icon="back" className="request-icon is-quiet" label={text.detail.back} onClick={onBack} />
         )}
         <div className="page-head-text">
           <h2 id={titleId}>{item.request.title}</h2>

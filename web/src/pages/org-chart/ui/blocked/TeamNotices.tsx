@@ -27,7 +27,9 @@ export function TeamNotices({ lines }: { lines: readonly TeamLine[] }) {
       {failed.length === 0 ? null : (
         <div className="unit-blocked-notice is-failed" role="status">
           <p>
-            {t.orgUnits.page.blockedMissing} <b>{failed.map((line) => line.label).join(', ')}</b>. {causes.join(' ')}
+            {t.orgUnits.page.blockedMissing} <b>{failed.map((line) => line.label).join(', ')}</b>
+            {t.orgUnits.page.blockedMissingEnd}
+            {causes.join(' ')}
           </p>
         </div>
       )}

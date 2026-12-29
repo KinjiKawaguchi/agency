@@ -3,7 +3,7 @@
 .talk-group h2 { display: flex; align-items: center; gap: var(--space-8); margin: var(--space-16) var(--space-12) var(--space-4); font-size: var(--text-support); font-weight: var(--weight-heading); line-height: var(--leading-row); }
 .talk-group .icon { width: 18px; height: 18px; color: var(--ink-2); }
 .talk-link { box-sizing: border-box; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: var(--space-8) var(--space-12); border-radius: 16px; color: inherit; font-size: var(--text-body); text-align: left; text-decoration: none; transition: background-color var(--time-touch); }
-.talk-link:hover, .talk-link:focus-visible { background: color-mix(in oklch, var(--hover) 60%, transparent); }
+.talk-link:hover, .talk-link:focus-visible { background: color-mix(in oklab, var(--hover) 60%, transparent); }
 .talk-link:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 /* The ring round the mark of a state is the ground of the row, which on the open one is the soft accent over the page. */
 .talk-link[aria-current='page'] { --participant-ground: color-mix(in oklch, var(--ink) 7%, var(--bg)); background: var(--accent-soft); }
