@@ -15,12 +15,13 @@ interface SaidProps {
   /** The entry was written after a pause: its time stands over it. */
   isAfterPause: boolean
   note?: string | undefined
+  unread?: number | undefined
   children: ReactNode
 }
 
 /** What one entry says, at the side of whoever wrote it. Who that is and when are said to a screen reader; the eye has the side, and the time after a pause. */
-export function Said({ who, isMine, at, isAfterPause, note, children }: SaidProps) {
-  const { fmt, locale } = useI18n()
+export function Said({ who, isMine, at, isAfterPause, note, unread, children }: SaidProps) {
+  const { fmt, locale, t } = useI18n()
   const time = <time className="talk-time" dateTime={at}>{saidAt(at, { fmt, locale })}</time>
   return (
     <>
@@ -29,6 +30,11 @@ export function Said({ who, isMine, at, isAfterPause, note, children }: SaidProp
           <MarkerContent>{time}</MarkerContent>
         </Marker>
       ) : null}
+      {unread === undefined ? null : (
+        <Marker className="talk-new-mark">
+          <MarkerContent>{t.talk.newReplies(unread)}</MarkerContent>
+        </Marker>
+      )}
       <Message align={isMine ? 'end' : 'start'}>
         <MessageContent className="talk-body">
           <div className={note === undefined ? 'talk-h sr-only' : 'talk-h'}>

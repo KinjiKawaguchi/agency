@@ -96,6 +96,15 @@ describe('whether the viewer has conversations with agents to show', () => {
     await waitFor(() => expect(result.current).toEqual({ status: 'none' }))
   })
 
+  it('stops showing the cached list when the node refuses the next read', async () => {
+    let allowed = true
+    const { result, queryClient } = accessOn(talkNode(), (_request, path) => path === '/api/conversations' && !allowed ? Promise.resolve(failure(403)) : undefined)
+    await waitFor(() => expect(result.current.status).toBe('available'))
+    allowed = false
+    await act(async () => queryClient.refetchQueries({ queryKey: ['conversations'] }))
+    await waitFor(() => expect(result.current.status).toBe('none'))
+  })
+
   it.each([500, 502, 503])('is not known, rather than gone, when the list fails with %s', async (status) => {
     const { result } = accessOn(talkNode(), (_request, path) => (path === '/api/conversations' ? Promise.resolve(failure(status)) : undefined))
     await waitFor(() => expect(result.current.status).toBe('unknown'))

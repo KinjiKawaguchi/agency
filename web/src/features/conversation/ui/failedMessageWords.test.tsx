@@ -14,10 +14,10 @@ const everythingSaid = (): string =>
   [document.body.textContent ?? '', ...Array.from(document.querySelectorAll('[aria-label],[title]')).flatMap((element) => [element.getAttribute('aria-label') ?? '', element.getAttribute('title') ?? ''])].join('\n')
 
 /** A message written to the agent and answered by the node with `status` and a sentence of its own: the row of the message in the conversation, once it has stopped. */
-async function stoppedWith(status: number, locale: 'en' | 'ja', text: string): Promise<HTMLElement> {
+async function stoppedWith(status: number, locale: 'en' | 'ja', text: string, code?: string): Promise<HTMLElement> {
   const user = userEvent.setup()
   const node = createTestNode({ conversations: true })
-  const client = createApiClient(async (request) => (isSend(request) ? json({ error: PROBE }, status) : node.handle(request)))
+  const client = createApiClient(async (request) => (isSend(request) ? json({ error: PROBE, code }, status) : node.handle(request)))
   renderApp({ path: PATH, node, client, enrolled: true, locale })
   await user.type(await screen.findByRole('textbox', { name: locale === 'ja' ? 'Leadへのメッセージ' : 'Message to Lead' }), text)
   const sendName = locale === 'ja' ? /^送る/ : /^Send \(/
@@ -28,6 +28,26 @@ async function stoppedWith(status: number, locale: 'en' | 'ja', text: string): P
 }
 
 describe('what a message that did not go says of why', () => {
+  it.each([
+    [403, 'messageNotAllowed', 'This home node does not allow this message.'],
+    [404, 'agentGone', 'This agent is no longer in the organization.'],
+    [404, 'teamGone', 'This team is no longer in the organization.'],
+  ] as const)('offers only discard after %s %s', async (status, code, reason) => {
+    const row = await stoppedWith(status, 'en', 'Please look at #12', code)
+    await waitFor(() => expect(row).toHaveTextContent(reason))
+    expect(within(row).queryByRole('button', { name: 'Send again' })).toBeNull()
+    await userEvent.click(within(row).getByRole('button', { name: 'Discard' }))
+    await waitFor(() => expect(row).not.toBeInTheDocument())
+  })
+
+  it.each([
+    [403, undefined], [404, undefined], [404, 'later'], [404, 'messageNotAllowed'], [403, 'teamGone'], [409, 'agentGone'],
+  ] as const)('keeps both options after %s without a matching code (%s)', async (status, code) => {
+    const row = await stoppedWith(status, 'en', 'Please look at #12', code)
+    expect(await within(row).findByRole('button', { name: 'Send again' })).toBeEnabled()
+    expect(within(row).getByRole('button', { name: 'Discard' })).toBeEnabled()
+  })
+
   it.each([
     [403, 'Not sent. The node does not allow this.'],
     [404, 'Not sent. It is no longer there. Open the page again to check.'],

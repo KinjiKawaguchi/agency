@@ -71,7 +71,7 @@ export function useFollowEnd(content: RefObject<HTMLElement | null>, { place, to
     if (total > before.total) setNewIn(place)
     return false
   }
-  useScrollToEnd(`${place} ${total} ${isAwaiting}`, isReady, content, shouldFollow, place)
+  useScrollToEnd(`${place} ${total} ${isAwaiting}`, isReady, content, shouldFollow, place, judge)
   useEffect(() => {
     if (!isAway) setNewIn(undefined)
   }, [isAway])
