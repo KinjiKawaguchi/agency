@@ -8,7 +8,10 @@ The owner edits the org in an app as a draft, and approves it with a device; the
 
 On 2026-12-25 the owner chose that **a browser may approve changes to teams and agents too**, over keeping the draft on the root's node for a phone, and over an editor in each app. The question said what this weakens: a program that runs as the same operating-system user as the browser can use the browser's key, and could then approve a team's move or a new agent.
 
-The choice names teams and agents. It names no person, no device, no delegation and no setting of who may write, so those stay as they are.
+The choice names teams and agents. It names no person, no device, no delegation and no setting of who may write, so those stay as they are, with two points of 2026-12-29:
+
+- **A seat**, a place that nobody has taken yet, may be added in the browser with its name and its unit, and a seat may be renamed there. Nothing else about a seat may.
+- **Delegations:** the owner chose that they too are made and changed in the browser. That rule is designed in agency#5611, with what it opens. Until it is built, a delegation needs the hardware, and the exceptions below that speak of one hold.
 
 ## What is signed, and who may do it
 
@@ -16,7 +19,7 @@ Nothing new is signed. The device signs the same `Signed<RootApproval>`, over th
 
 ## The rule
 
-In an org written in units, `browser` or better is enough when every difference between the newest version and the draft is in the first table, and none of the exceptions below holds. Units, teams and agents are compared by id.
+In an org written in units, `browser` or better is enough when every difference between the newest version and the draft is in the first table, and none of the exceptions below holds. Units, teams, agents and seats are compared by id.
 
 | The draft changes | Today | Proposed |
 | --- | --- | --- |
@@ -26,23 +29,26 @@ In an org written in units, `browser` or better is enough when every difference 
 | An agent the org has: removed, relabeled, moved to another unit; its `job` | `hardware` | `browser` |
 | A unit or a team added under a new id, with no field but `id`, `label`, `parent`, `head`, `team.node`, `team.owner` and `team.participants` | `hardware` | `browser` |
 | An agent added under a new id, with no field but `id`, `label`, `unit` and `job` | `hardware` | `browser` |
+| The label of a seat the org has | `hardware` | `browser` |
+| A seat added under a new id, with no field but `id`, `label` and `unit` | `hardware` | `browser` |
 
-**A new id** is one that no earlier version of the org had for a unit, a team or an agent. A version that the root's node did not keep, or cannot read, counts as one that had it. A unit the org has that is given a team has a team added: it needs the hardware when an earlier version ran a team there, and its owner and participants are those of a team the org has.
+**A new id** is one that no version of the org, the newest among them, had for a unit, a team, an agent, a person, a seat (one that was taken too) or an external party. The kind does not matter: a seat added under the id of an agent that left would be what the agent's old records and participant names point to. A version that the root's node did not keep, or cannot read, counts as one that had it. A unit the org has that is given a team has a team added: it needs the hardware when an earlier version ran a team there, and its owner and participants are those of a team the org has.
 
 These stay `hardware`:
 
 | The draft changes | Why |
 | --- | --- |
-| A unit, a team or an agent added under an id an earlier version had | Removed in one version and added in the next, it would lose its settings or its place with no draft that says so |
+| A unit, a team, an agent or a seat added under an id that is not new | Removed in one version and added in the next, it would lose its settings or its place with no draft that says so |
 | A person, or a person's place; a device added, or changed beyond its label | A stolen browser key could list a better key for itself, and outlive its own removal. The owner's choice names no person |
 | Who decides in a team the org has: its owner named, changed or cleared; a participant that stands for a person, a seat or an external party added, changed or taken out | The team's owner decides its requests and writes to its agents |
+| Of a seat: who takes it, its unit when the org has it already, its removal, what it is asked about (`askAbout`) and who answers for it (`relays`); the last two on an added seat too | They decide who comes into the org, and who answers in the name of another |
 | Who may write to a team's agents, when it lets browsers write | It widens what the browser's own key may do |
 | An agent's `brief` and `runsOn`, a team's `practices` and `workingSettings` | The agents work by them, so changing them writes to agents around `talk.custody` |
 | A team on a node that runs no team of the org | It brings a new machine into the org. An agent's unit key may not do it either |
 | A delegation made or changed | It gives another key the right to sign versions (agency#5611) |
 | A weekly budget raised, given or taken away | Decided on agency#4612 |
 | The order of a list: two entries that both versions have, the other way round | No screen says it, so no one would know what they approve |
-| `nodes`, `retiredAgents`, seats, external parties, KPIs, the org's label and head, and any field the first table does not name, on an added entry too | The rule stays an allow-list, so a field a later release adds needs the hardware |
+| `nodes`, `retiredAgents`, external parties, KPIs, the org's label and head, and any field the first table does not name, on an added entry too | The rule stays an allow-list, so a field a later release adds needs the hardware |
 
 A change of the root's account or keys is still approved by no device. The changes a browser approves today, and the rule for removing or renaming a device, stay as they are. An org written with departments and teams is judged as it is today.
 
@@ -62,7 +68,7 @@ A move, or a list of participants, can have the effect of a change in the second
 
 The root's node works the custody out itself, from the newest version it keeps, the draft, and the ids the org has had, when it answers a draft's terms, and again under the lock of the org's versions just before it signs. It never takes the kind of a change from a client. A device below the custody is refused with 403, and nothing is signed.
 
-`approval_custody_needed` stays a pure function: the node reads the versions it keeps and hands it the set of ids of units, teams and agents they had. Where a version is missing or cannot be read, the node hands over that the set is not known, and every added unit, team and agent then needs the hardware.
+`approval_custody_needed` stays a pure function: the node reads the versions it keeps and hands it the set of ids they had, of every kind that "a new id" names. Where a version is missing or cannot be read, the node hands over that the set is not known, and every added unit, team, agent and seat then needs the hardware.
 
 A **held change** is asked the same rule over the version it would sign, and the higher of that and its own table counts, so no held change needs less than it does today: `addMember`, `claimSeat` and `addDevice` stay `hardware` by their table.
 
@@ -73,7 +79,8 @@ A program that has the browser's key can, within the rule:
 - remove teams and agents, or move a team between the nodes the org already has, where the node it moves to receives the team's requests from then on. A later version puts the team back, and not what a node received meanwhile;
 - add teams and agents, in a unit with no budget too. An added agent has no brief, and works by the practices of its team;
 - write a label or a `job`: one printable line of at most 80 characters each, which a screen or a runtime shows as data;
-- name the owner of a team it adds, who is a person of the org.
+- name the owner of a team it adds, who is a person of the org;
+- add seats, and give a seat another name, one that was invited already too. It brings nobody in: confirming who takes a seat is a step of its own that this rule does not change, where the owner compares the pairing code of the person's key and not only the name of the seat.
 
 Every version is in the org's history with the node's words, the approval is limited to six a minute for an org, and removing the browser's device ends all of it.
 
@@ -83,7 +90,7 @@ Nothing on the wire changes, so there is no capability. Only the root's node rea
 
 ## Property and proof
 
-**The property of one approval.** When the rule answers `browser`, the draft differs from the newest version only in rows a browser approves, and for the units and agents both versions have: no delegated unit is above one that was not above it before, and every unit with a budget that was above one still is. No team is on a node outside the org, none leaves its proof, no team the org has changed who decides in it, no team that takes messages from browsers gained a participant, no holder of a delegation came into a team, and no added entry has an id the org had or a field its row does not name.
+**The property of one approval.** When the rule answers `browser`, the draft differs from the newest version only in rows a browser approves, and for the units and agents both versions have: no delegated unit is above one that was not above it before, and every unit with a budget that was above one still is. No team is on a node outside the org, none leaves its proof, no team the org has changed who decides in it, no team that takes messages from browsers gained a participant, no holder of a delegation came into a team, no seat the org has changed but in its label, and no added entry has an id the org had for anything or a field its row does not name.
 
 **The property of a run.** For any run of versions that a browser approved one after the other, the rule asked over the first and the last, with the ids the org had had at the first, answers `browser` too. So a browser reaches by several approvals nothing that one approval would refuse.
 
@@ -93,7 +100,7 @@ Nothing on the wire changes, so there is no capability. Only the root's node rea
 
 ## Left to the owner
 
-Two changes stay `hardware` until the owner says otherwise, since the choice of 2026-12-25 names teams and agents: whether a browser may add a place that nobody has taken yet, with a name and a unit alone, and whether it may move a person to another unit (agency#5889 asks for both on the chart).
+One change stays `hardware` until the owner says otherwise, since the choice of 2026-12-25 names teams and agents: moving a person to another unit, which agency#5889 asks for on the chart.
 
 ## Work
 
