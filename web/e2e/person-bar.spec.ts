@@ -106,8 +106,16 @@ for (const one of CASES) {
       await expect(page.locator('.person-also')).toBeHidden()
       expect(await overlaps(page)).toEqual([])
       expect(await isStateWhole(page)).toBe(true)
+      const first = page.locator('.person-where .place-name').first()
+      await expect(first).toHaveText('Product')
+      expect(await first.evaluate((name) => name.scrollWidth <= name.clientWidth &&
+        name.getBoundingClientRect().right <= name.parentElement!.getBoundingClientRect().right + 0.5)).toBe(true)
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/person-bar-${one.id}-${locale}.png`, animations: 'disabled' })
+      await page.setViewportSize({ width: 320, height: 740 })
+      expect(await isStateWhole(page)).toBe(true)
+      expect(await overlaps(page)).toEqual([])
+      expect(await pageScrollsSideways(page)).toBe(false)
       expect(errors()).toEqual([])
     })
   }

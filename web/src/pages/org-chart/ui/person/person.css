@@ -7,12 +7,19 @@
 .unit-title:has(> .person-where) h2 { font-size: var(--text-body); }
 .unit-title:has(> .person-where) + .unit-badge { flex: none; }
 
-/* Under the name: where they are, the other units they head, and what they are doing. One line under the name. Where there is no room the units above are cut first, and what still has none is cut at the edge, so that nothing lies over what stands beside the name. The padding leaves the place line its own room around it. */
+/* The padding leaves room around the place button and its focus ring. */
 .person-where { display: flex; align-items: center; gap: var(--space-8); min-width: 0; margin-inline: calc(var(--space-8) * -1); padding-inline: var(--space-8); overflow-x: clip; color: var(--ink-2); font-size: var(--text-note); white-space: nowrap; }
 .person-where > :not(.place-line) { flex: none; }
 .person-where > .place-line { min-width: 0; }
 /* The units they head besides stand under "where they are" too. */
 @media (max-width: 719px) { .person-also { display: none; } }
+/* Keep the beginning of the path readable and let a long state use the next line. */
+@container (max-width: 480px) {
+  .person-where { flex-wrap: wrap; row-gap: 0; }
+  .person-where .place-name:first-child { flex-shrink: 0; max-width: 6em; }
+  .person-where .place-mark + .place-end { max-width: 45%; }
+  .person-state { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+}
 .person-state[data-state='working'] { color: var(--flow); }
 /* "Talk to" with its word is as low as a button where there is a pointer. It is 44 px across where a finger presses it, and where the bar has no room for the word and the icon is all there is. */
 .person-talk { flex: none; }
