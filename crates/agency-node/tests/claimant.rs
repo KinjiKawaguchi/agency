@@ -280,7 +280,7 @@ async fn the_owner_and_a_guest_are_never_claimants_and_a_stranger_is_nobody() {
 }
 
 #[tokio::test]
-async fn every_route_outside_the_claimant_table_answers_a_claimant_403() {
+async fn every_route_outside_the_claimant_table_refuses_a_claimant() {
     let (alice, _) = with_a_link().await;
     let table = agency_adapters::client_api::claimant_routes();
     let others: Vec<(&str, &str)> = agency_adapters::client_api::routes_behind_the_guard()
@@ -296,7 +296,8 @@ async fn every_route_outside_the_claimant_table_answers_a_claimant_403() {
             let (status, answer) =
                 call(&alice, method.clone(), &path, CAROL, body, with_token).await;
             assert_eq!(
-                status, 403,
+                status,
+                common::claims::refused_status(method.as_str(), pattern),
                 "a claimant: {method} {path} (token {with_token}): {answer}"
             );
         }

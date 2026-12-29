@@ -108,3 +108,34 @@ proptest! {
         prop_assert_eq!(kept.clone().kept_at(now()), kept, "the record changed when it was kept again");
     }
 }
+
+// The same generated records also check the invitation read. The state depends only on the record's phase
+// and its own deadline. In particular, losing the address never changes the answer.
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(2048))]
+
+    #[test]
+    fn the_owner_sees_an_open_invitation_exactly_until_its_applicable_deadline(kind in kind(), expires in offset(), redeemed in offset()) {
+        use agency_proto::claim::ClaimLinkStatus;
+        let claim = record(kind, expires, redeemed);
+        let status = link_status::status_at(&claim, now());
+        let scrubbed = ClaimRecord { email: String::new(), ..claim };
+        prop_assert_eq!(&status, &link_status::status_at(&scrubbed, now()));
+        let until = |seconds: i64| Timestamp::parse(&text(Some(seconds))).unwrap();
+        let deadline = match kind {
+            Kind::Open => expires,
+            Kind::Redeemed => redeemed.map(|seconds| seconds + WEEK),
+            Kind::Confirmed => {
+                prop_assert!(status.is_err());
+                return Ok(());
+            }
+        };
+        let expected = match deadline {
+            Some(seconds) if seconds > 0 && matches!(kind, Kind::Open) =>
+                ClaimLinkStatus::Waiting { until: until(seconds) },
+            Some(seconds) if seconds > 0 => ClaimLinkStatus::Used { until: until(seconds) },
+            _ => ClaimLinkStatus::Ended { until: deadline.map(until) },
+        };
+        prop_assert_eq!(status, Ok(expected));
+    }
+}
