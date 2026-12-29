@@ -15,7 +15,8 @@ import { PlainButton } from '@/shared/ui/plain-button'
 import { Textarea } from '@/shared/ui/textarea'
 import { useSpokenCursor } from '@/shared/voice'
 import { CannotSignNote } from './CannotSignNote'
-import { Microphone, useDictation, VoiceNotice } from './ComposerVoice'
+import { ComposerMic } from './ComposerMic'
+import type { VoicePreview } from './ComposerVoice'
 import { DockNotice, SignIn } from './DockNotice'
 import { CustodyNotice } from './states/CustodyNotice'
 import { useMessageSending } from './Sending'
@@ -126,13 +127,14 @@ function Writing({ org, label, draft }: Props & { draft: Draft }) {
   const { t, fmt } = useI18n()
   const { text, cursor, change, clearSent, storage } = draft
   const { canSign, isSigning, failed, send } = useMessageSending()
-  const dictation = useDictation(draft.key, (words, language) => change(cursor.put(words, language)))
+  const [preview, setPreview] = useState<VoicePreview>()
+  const [notice, setNotice] = useState<HTMLDivElement | null>(null)
   const words = t.talk.composer
   const remaining = MAX_MESSAGE_CHARACTERS - [...text.trim()].length
   const problem = messageTextProblem(text)
   const [editing, setEditing] = useState(false)
   // Only preview a guess while the keyboard is away. Focusing restores the editable draft before typing.
-  const shown = editing ? text : cursor.preview(dictation.voice.interim, dictation.language)
+  const shown = editing || !preview ? text : cursor.preview(preview.interim, preview.language)
   const submit = async () => {
     if (await send({ text, fromDraft: true })) clearSent()
     cursor.ref.current?.focus()
@@ -141,7 +143,7 @@ function Writing({ org, label, draft }: Props & { draft: Draft }) {
   return (
     <form className="talk-composer" onSubmit={(event) => { event.preventDefault(); void submit() }}>
       <SigningNotice org={org} retry={retry} />
-      <VoiceNotice {...dictation} />
+      <div ref={setNotice} className="talk-composer-note" />
       <DraftNotice text={text} storage={storage} />
       <div id="talk-composer-note" className="talk-composer-note"><TextNotice draft={draft} /></div>
       <div className="talk-composer-row">
@@ -149,7 +151,7 @@ function Writing({ org, label, draft }: Props & { draft: Draft }) {
           ref={cursor.ref}
           className="talk-field"
           aria-label={words.field(label)}
-          placeholder={dictation.voice.state === 'listening' ? t.chatState.speak : words.field(label)}
+          placeholder={preview?.listening ? t.chatState.speak : words.field(label)}
           rows={1}
           value={shown}
           onFocus={() => setEditing(true)}
@@ -160,7 +162,7 @@ function Writing({ org, label, draft }: Props & { draft: Draft }) {
           aria-invalid={problem === 'tooLong' || problem === 'hidden'}
           aria-describedby="talk-composer-note"
         />
-        <Microphone {...dictation} />
+        <ComposerMic place={draft.key} onWords={(words, language) => change(cursor.put(words, language))} onInterim={setPreview} notice={notice} />
         <IconButton icon="send" type="submit" className="talk-send" label={isSigning ? words.sending : words.sendWith(sendKeyOf())} disabled={!canSign || problem !== null} aria-busy={isSigning} />
       </div>
       {remaining >= 0 && remaining <= 400 ? <span className="muted talk-count">{t.chatState.left(fmt.integer(remaining))}</span> : null}
