@@ -438,7 +438,7 @@ pub fn lift(definition: &crate::org::OrgDefinition) -> Result<crate::org::OrgDef
 /// version that moves it to units, which is exactly its lift with the next version, link and time. Only the root
 /// key signs it: a version the recovery key signs must equal what a recovery may change (`succession`), which
 /// keeps the shape, so a move signed so is refused there, before this.
-pub(crate) fn check_shape_change(
+pub fn check_shape_change(
     now: &crate::org::OrgDefinition,
     next: &crate::org::OrgDefinition,
 ) -> Result<(), String> {

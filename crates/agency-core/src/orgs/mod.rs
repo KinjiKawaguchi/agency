@@ -12,7 +12,7 @@ mod sign;
 
 pub use forget::{forget, still_used, Forgotten, KeyArchived};
 pub use lifecycle::{add_team, amend, create, move_team, rotate_root};
-pub(crate) use lifecycle::{amend_with_held, hold_versions, VersionsHeld};
+pub(crate) use lifecycle::{amend_with_held, hold_versions, refuse_next_version, VersionsHeld};
 pub(crate) use origins::refuse_new_local_origins;
 pub use placement::{
     addressees_that_sign_nothing, misplaced_teams, teams_owned_by_node_accounts,
@@ -24,8 +24,8 @@ pub use receive::{
     recovery_takes_effect, INVITE_CODE_IN_QUERY_UNTIL, VERSIONS_ANSWER_BYTES, VERSIONS_PER_ANSWER,
 };
 pub(crate) use sign::{
-    identities, refuse_departed_proof_key, refuse_new_hidden_labels, refuse_new_reserved_ids, sign,
-    sign_by,
+    identities, refuse_departed_proof_key, refuse_new_hidden_labels, refuse_new_reserved_ids,
+    refuse_to_sign, sign, sign_by,
 };
 pub use sign::{is_root, MAX_VERSION_BYTES};
 
