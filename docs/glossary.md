@@ -215,9 +215,9 @@ What an agent plans, does now, and did in the last day (`docs/protocol.md`, "Tim
   - `claimEmailIsGuest`: "That address already belongs to a guest." (「そのアドレスは、すでにゲストとして登録されています。」)
   - `deviceKeyRevoked`: "This browser's key was removed from an org of your account, so it cannot be added again. Make a new key for this browser and ask with that." (「このブラウザの鍵は、アカウントのある組織で登録を解除されたため、もう一度登録することはできません。このブラウザで新しい鍵を作り、その鍵で登録を頼んでください。」)
   - `teamMovedAway`: "The team now runs on another node, so this node no longer takes decisions for it." (「このチームは今は別のノードで動いているため、このノードはもう、このチームへの決定を受け付けません。」)
-  - `rootKeyAtTerminal`: "The root key is asked for at a terminal only: change the org with the agency commands." (「組織の鍵は端末でしか確認できません。agency コマンドで組織を変更してください。」)
-  - `promptUp`: "The root key's machine shows another prompt. Answer that one first." (「組織の鍵のマシンに別の確認画面が出ています。先にそちらに答えてください。」)
-  - `promptPaused`: "The root key's machine asks for nothing for a while. Try again later." (「組織の鍵のマシンは、しばらく確認画面を出しません。時間をおいてやり直してください。」)
+  - `rootKeyAtTerminal`: "The root key is asked for at a terminal only: change the org there, with the agency commands." (「組織の鍵はターミナルでしか使えません。組織は、ターミナルで agency コマンドを使って変更してください。」)
+  - `promptUp`: "Answer the other prompt on the root key's machine first." (「先に、組織の鍵のマシンに出ている別の確認に答えてください。」)
+  - `promptPaused`: "The root key's machine asks for nothing for a while. Try again later." (「組織の鍵のマシンは、しばらく確認を出しません。時間をおいてやり直してください。」)
 - **Outbox**. A node's queue of envelopes, device changes, and org versions that are not delivered yet; it retries with backoff. A client's decision is put in it before the node answers, also for a team on the node itself, and a background task applies or sends it: the node says `queued` and never waits for a runtime or a peer. No UI name of its own; the decision log shows a decision it holds as `queued` (保存済み・未配達). It is not the client's list of kept decisions (see **Kept decision**).
 - **Convergence** (反映状況 *(proposed)*). Which version (版) of the org definition each node of an org holds against the newest one any of them holds, when it took it, and what each of its teams' runtimes made of it (`GET /api/orgs/<org>/convergence`). A node that still holds an older version ten minutes after the first node took the newest is **late** (遅れている), drawn in red with what it holds.
 - **Federation** (連合). Nodes reading and writing each other's data through the `/fed/v1` routes, authenticated by signatures.
