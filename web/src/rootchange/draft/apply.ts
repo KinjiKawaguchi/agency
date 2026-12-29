@@ -2,6 +2,7 @@ import type { OrgDefinition } from '@/api/clientApi'
 import { printable } from '@/shared/printable'
 import { adds, entriesOf, type DraftFacts, type OrgChange } from './change'
 import { availableName, checkNewId } from './id'
+import { applySetting } from './settings'
 
 type Unit = NonNullable<OrgDefinition['units']>[number]
 
@@ -48,6 +49,11 @@ export function apply(org: OrgDefinition, edit: OrgChange, facts: DraftFacts): O
   if (adds(edit)) checkNewId(org, edit.id, facts.pastIds)
   if ('unit' in edit) entry(org.units, edit.unit)
   switch (edit.kind) {
+    case 'renameTeam': return applySetting(org, { ...edit, label: checked(edit.label) })
+    case 'setTeamNode':
+    case 'removeBrowserAccess':
+    case 'endDelegation':
+    case 'deleteEmptyTeam': return applySetting(org, edit)
     case 'addTeam':
     case 'moveTeam':
     case 'setHead': {
