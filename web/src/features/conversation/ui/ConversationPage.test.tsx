@@ -82,7 +82,7 @@ describe('a conversation with an agent', () => {
     const missing = answering(() => json({ error: 'No such conversation.' }, 404))
     const { unmount } = renderApp({ path: PATH, node: missing.node, client: missing.client, enrolled: true })
     expect(await screen.findByRole('alert')).toHaveTextContent('This conversation was not found')
-    expect(screen.getByRole('alert')).toHaveTextContent('The agent is no longer in the organization.')
+    expect(screen.getByRole('alert')).toHaveTextContent('The team does not offer a conversation with this agent, or its node could not be read.')
     expect(within(screen.getByRole('alert')).getByRole('link', { name: 'To the list of conversations' })).toHaveAttribute('href', '/talk')
     expect(screen.queryByText(/cannot reach|could not be reached/i)).not.toBeInTheDocument()
     unmount()

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useApi } from '@/api/context'
 import type { ConversationAnswer } from '@/api/conversationAnswers'
 import { conversationQuery } from '@/api/queries'
@@ -7,16 +7,13 @@ import { errorOf } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
 import { isMessageIn, type KeptMessage } from '@/outbox/entry'
 import { useOutbox, type Outbox } from '@/outbox/OutboxProvider'
+import { ChatThread } from './ChatThread'
 import { ConversationHead } from './ConversationHead'
 import { Dock } from './Dock'
 import { LaterState } from './states/LaterState'
-import { Thread } from './Thread'
 import { presenceOf } from '../model/presence'
 import { readInterval } from '../model/readInterval'
 import { useFollowEnd } from '../model/useFollowEnd'
-import { useOnScreen } from '../model/useOnScreen'
-import { useReadMark } from '../model/useReadMark'
-import { useTalkCapabilities } from '@/entities/conversation'
 import '@/shared/ui/theme.css'
 import './conversation.css'
 
@@ -65,18 +62,13 @@ function ConversationOf({ conversation, onStale, org, team, talkWith, isInWindow
   useEffect(() => {
     if (heldIds.length > 0) outbox.settle(heldIds)
   }, [heldIds.join(','), outbox.settle])
-  const [isAllShown, setIsAllShown] = useState(false)
+  // The page is not drawn anew for another agent, so what belongs to one chat is kept by it. The box to write is not: a box drawn anew while a message is signed would keep the words sent.
+  const place = `${org}/${team}/${talkWith}`
   const total = conversation.entries.length + kept.length
   const chat = useRef<HTMLDivElement>(null)
   // The first time the thread is drawn, a message sent, and a reply that arrives while the owner is at the end take the owner there.
   const own = kept.length + conversation.entries.filter((entry) => entry.kind === 'message').length
-  const { isAway: isAbove, hasNew, toNewest } = useFollowEnd(chat, { total, own, isReady: conversation.readAt !== undefined })
-  // The newest entry of the conversation that the node holds, once it has been on the screen, is what the owner has read: the node counts the replies after it, and keeps the mark for every client.
-  const [end, setEnd] = useState<HTMLLIElement | null>(null)
-  const { canCountUnread } = useTalkCapabilities()
-  const isEndOnScreen = useOnScreen(end)
-  // Only the open conversation is marked, and only once its thread is drawn: entries the node holds while the team's node has not been read are shown as a skeleton, and a skeleton is not seen.
-  useReadMark({ place: { org, team, talkWith }, newest: conversation.entries.at(-1)?.id, isOnScreen: isEndOnScreen && conversation.readAt !== undefined, isOffered: canCountUnread })
+  const { isAway: isAbove, hasNew, toNewest } = useFollowEnd(chat, { place, total, own, isAwaiting: conversation.isAwaitingReply, isReady: conversation.readAt !== undefined })
   return (
     <div className="talk-chat" ref={chat}>
       {isInWindow ? null : <ConversationHead conversation={conversation} org={org} team={team} way={way} />}
@@ -86,7 +78,7 @@ function ConversationOf({ conversation, onStale, org, team, talkWith, isInWindow
       ) : total === 0 ? (
         <LaterState>{({ Nothing }) => <Nothing name={conversation.label} state={presenceOf(conversation.state)} />}</LaterState>
       ) : (
-        <Thread conversation={conversation} kept={kept} isAllShown={isAllShown} onShowAll={() => setIsAllShown(true)} onEnd={setEnd} />
+        <ChatThread key={place} place={{ org, team, talkWith }} conversation={conversation} kept={kept} />
       )}
       <Dock org={org} team={team} talkWith={talkWith} label={conversation.label} isAway={conversation.state === 'away'} onStale={onStale} toNewest={{ isOffered: isAbove, hasNew, go: toNewest }} />
     </div>

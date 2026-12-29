@@ -29,14 +29,14 @@ export function toEnd(content: HTMLElement | null, isGliding = false): void {
 /**
  * Takes the conversation to its end each time `moment` changes (while `isReady`), and keeps it there for a short while as `content` grows, until the owner scrolls or
  * presses a key themselves: what is drawn late must not leave the newest entry below the fold. The first time it is there at once, and after that it glides. `shouldFollow`
- * is asked at each moment, and where it says no the conversation stays where the owner reads it.
+ * is asked at each moment, and where it says no the conversation stays where the owner reads it. `of` names whose content it is: another one is first shown at once.
  */
-export function useScrollToEnd(moment: unknown, isReady: boolean, content: RefObject<HTMLElement | null>, shouldFollow: () => boolean = () => true): void {
-  const hasStood = useRef(false)
+export function useScrollToEnd(moment: unknown, isReady: boolean, content: RefObject<HTMLElement | null>, shouldFollow: () => boolean = () => true, of = ''): void {
+  const stoodFor = useRef<string | undefined>(undefined)
   useEffect(() => {
     if (!isReady || !shouldFollow()) return
-    const isGliding = hasStood.current
-    hasStood.current = true
+    const isGliding = stoodFor.current === of
+    stoodFor.current = of
     toEnd(content.current, isGliding)
     let isHeld = true
     const release = (): void => {
@@ -51,5 +51,5 @@ export function useScrollToEnd(moment: unknown, isReady: boolean, content: RefOb
       observer?.disconnect()
       for (const kind of BY_HAND) window.removeEventListener(kind, release)
     }
-  }, [moment, isReady, content])
+  }, [moment, isReady, content, of])
 }

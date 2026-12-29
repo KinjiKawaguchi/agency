@@ -5,7 +5,7 @@ export const chatState = {
   notShown: 'This reply is not shown',
   notShownWhy: 'It held text that looked like a secret.',
   notFound: 'This conversation was not found',
-  notFoundWhy: 'The agent is no longer in the organization.',
+  notFoundWhy: 'The team does not offer a conversation with this agent, or its node could not be read.',
   toList: 'To the list of conversations',
   latestFailed: 'Could not load the latest replies',
   toNewest: 'To the newest',

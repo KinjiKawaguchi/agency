@@ -7,7 +7,7 @@ export const chatState: Messages['chatState'] = {
   notShown: 'この返信は表示していません',
   notShownWhy: 'シークレットのような文字列が含まれていました。',
   notFound: 'このチャットは見つかりません',
-  notFoundWhy: 'エージェントがもう組織にいません。',
+  notFoundWhy: 'チームがこのエージェントとのチャットを受け付けていないか、チームのノードを読めませんでした。',
   toList: 'チャットの一覧へ',
   latestFailed: '最新の返信を読み込めませんでした',
   toNewest: '最新へ',
