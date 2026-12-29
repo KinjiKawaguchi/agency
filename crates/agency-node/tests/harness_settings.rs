@@ -7,7 +7,7 @@ use agency_core::harness_settings::{hand_due, Outcome};
 use agency_proto::org::{Allocation, TeamPlan};
 use agency_proto::runtime::{Describe, RuntimeError};
 use agency_proto::team_settings::{AGENT_SETTINGS_FEATURE, APPLY_SETTINGS_OP};
-use common::{alice, id};
+use common::{alice, amend_in_units, id};
 
 fn describing(ops: &[&str]) -> Describe {
     Describe {
@@ -202,16 +202,12 @@ async fn the_started_node_hands_a_teams_harness_its_settings_unasked() {
 
 /// Signs a version of acme written in units, whose team `app` works by `practices`.
 fn give_app_practices(node: &agency_core::node::Node, practices: &str) {
-    agency_core::orgs::amend(node, &id("acme"), |body| {
+    amend_in_units(node, "acme", |body| {
         let app = agency_proto::org_units::OrgUnit::new(id("app"), "app")
             .with_team(node.config().url)
             .with_practices(Some(practices.to_owned()));
-        *body = agency_proto::org_units::lift(body)
-            .unwrap()
-            .with_units(vec![app]);
-        Ok(())
-    })
-    .unwrap();
+        *body = body.clone().with_units(vec![app]);
+    });
 }
 
 #[tokio::test]

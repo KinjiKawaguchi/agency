@@ -816,3 +816,14 @@ fn a_file_of_seats_is_shown_with_where_each_goes_and_counted() {
         ]
     );
 }
+
+/// What the root's node refuses to publish leaves the newest version as it was.
+#[tokio::test]
+async fn a_refused_version_leaves_nothing_behind() {
+    let (alice, _) = alice().await;
+    let (_, before) = common::recovery::started(&alice).await;
+    let error =
+        reorganize::move_to_units(&alice.node, &acme(), &Reorganization::default()).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
+    assert_eq!(current(&alice), before);
+}

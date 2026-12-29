@@ -30,6 +30,15 @@ pub trait PendingRootStore {
     /// Every join that waits, or an error when the folder or a file in it cannot be read.
     fn waiting_joins(&self) -> Result<Vec<crate::pending_root::WaitingJoin>>;
     fn remove_waiting_join(&self, org: &Id) -> Result<()>;
+    /// The approvals of drafts this node spent (`draft_approvals`), by their `once`. No file is none spent; one that
+    /// cannot be read or parsed is an error, so that no approval passes for one not spent.
+    fn draft_approvals(
+        &self,
+    ) -> Result<BTreeMap<String, crate::draft_approvals::SpentDraftApproval>>;
+    fn save_draft_approvals(
+        &self,
+        spent: &BTreeMap<String, crate::draft_approvals::SpentDraftApproval>,
+    ) -> Result<()>;
 }
 
 pub trait OrgStore {
