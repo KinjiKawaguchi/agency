@@ -1,4 +1,4 @@
-import type { WebPushBrowser } from '../pwa/useWebPush'
+import type { WebPushBrowser } from '../pwa/pushRegistration'
 import { keyBytes } from '../pwa/webPush'
 import { MOCK_VAPID_KEY } from '../mock/webPush'
 

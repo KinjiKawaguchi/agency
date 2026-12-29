@@ -124,18 +124,9 @@ for (const language of ['en', 'ja']) {
     'members.org': members.org,
     'members.heading': members.members,
     'members.none': members.noMembers,
-    'members.hosted': members.hosted,
-    'members.device': members.device('{label}', '{kind}', '{added}'),
-    'members.keyKinds.ed25519': members.keyKinds.ed25519,
-    'members.keyKinds.p256': members.keyKinds.p256,
-    'members.department': members.department('{id}'),
-    'members.askAbout': members.askAbout('{topics}'),
-    'members.noTopics': members.noTopics,
-    'members.answeredBy': members.answeredBy('{names}'),
-    'members.ownerAnswers': members.ownerAnswers,
     // The claim link and the waiting claims (agency#5552): the web's words.
-    ...Object.fromEntries(['code', 'reject', 'failed', 'unread', 'onMac'].map(key => [`members.claims.${key}`, members.claims[key]])),
-    ...Object.fromEntries(['make', 'email', 'copy', 'failed', 'emailInvalid', 'localOnly'].map(key => [`members.link.${key}`, members.link[key]])),
+    ...Object.fromEntries(['reject', 'unread', 'onMac'].map(key => [`members.claims.${key}`, members.claims[key]])),
+    'members.link.localOnly': members.link.localOnly,
     'rows.history': words.rows.history,
     'history.signedBy': history.signedBy('{key}'),
     'history.noChanges': history.noChanges,
@@ -169,7 +160,6 @@ for (const language of ['en', 'ja']) {
     'members.link.emailIsOwner': app.writeRefusal.claimEmailIsOwner,
     'members.link.emailIsGuest': app.writeRefusal.claimEmailIsGuest,
     'members.held': members.held,
-    'members.heldAt': members.heldAt('{what}', '{when}'),
     // The list of the browsers and apps and their removal (agency#3635 row 10, the owner's answers to t945, lhja and xweg): the web's words, with 「この端末」 (xweg) where the web says this browser.
     // Counts are said exactly or as a floor ("以上"), which the web's sentence chooses by a flag: each is made both ways.
     'devices.addedOn': devicesPage.addedOn('{when}'),

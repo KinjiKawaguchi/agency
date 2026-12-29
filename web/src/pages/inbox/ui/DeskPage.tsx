@@ -37,9 +37,11 @@ import { decidedIdOf } from '../model/decided'
 import { InboxList, InboxUnread } from './list/InboxList'
 import { asGiven } from '@/shared/printable'
 import { Sidebar, SIDEBARS, useSidebar } from '@/shared/sidebar'
+import { useWhole } from '@/shared/whole'
 import { useDeskKeys } from './useDeskKeys'
 import { stopListening } from '@/shared/voice'
 import { OnDemandPart } from '@/shared/lib/loading'
+import './request/item.css'
 import './desk.css'
 import './layout.css'
 
@@ -214,7 +216,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
       // The confirmation holds the keys: the request it is about stays the open one.
       if (confirming !== null) return
       // Stryker disable next-line ConditionalExpression,EqualityOperator,ArrowFunction: the list tells its order as soon as it has drawn, so the items' own order stands in only for a key pressed before that
-      const next = stepKey(order.current.length > 0 ? order.current : offered.map((item) => item.key), current?.key, step)
+      const next = stepKey(order.current.length > 0 ? order.current : offered.map((item) => item.key), requested, step)
       // From the list alone the keys open a request as a press does: by a step that going back undoes.
       if (next !== undefined) onSelect(next, { isStep: isListAlone })
     },
@@ -240,6 +242,8 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     },
   })
 
+  // The open request can have the whole window, which it keeps as the next one opens in its place.
+  const whole = useWhole(current !== undefined)
   const list = useSidebar(SIDEBARS.inbox)
   // The list is hidden only beside an open request: alone it is the page, and on a phone it is a screen of its own.
   const isListHidden = list.isHidden && !isPhone && !isListAlone
@@ -249,7 +253,17 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   const openPlace = isListAlone ? null : isLoading ? <InboxItemSkeleton /> : <MissingRequest isUnread={unreadTeams.length > 0} onBack={isPhone ? () => onSelect(undefined) : undefined} />
   // Before the viewer is known the page keeps the frame it stood in while its files came, so that nothing moves; a failure to read them is said in its place.
   const unread = error ?? failing
-  if (me === undefined) return unread === null ? <InboxPageSkeleton selected={requested} /> : <InboxUnread error={unread} onRetry={retry} isNoneOpen={isListAlone} />
+  if (me === undefined) {
+    if (unread === null) return <InboxPageSkeleton selected={requested} />
+    // With no viewer known there is nothing to open: the failure has the page, as the list would.
+    return (
+      <div className="desk" data-screen={isPhone ? 'list' : 'alone'}>
+        <div className="desk-pile">
+          <InboxUnread error={unread} onRetry={retry} isNoneOpen />
+        </div>
+      </div>
+    )
+  }
   const copies = teams.flatMap(({ view, source }) => (hasReplicaNotice(source) ? [{ org: view.org, team: view.team, label: view.label, source }] : []))
   const pile = (
     <div className="desk-pile">
@@ -287,6 +301,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
                 onSend={(asComment) => requestSend(current, asComment)}
                 isHeld={watching.isHeld}
                 onReadExplanation={watching.read}
+                whole={whole}
                 sendPlaces={sendPlaces}
                 onBack={isPhone ? () => onSelect(undefined) : undefined}
               />

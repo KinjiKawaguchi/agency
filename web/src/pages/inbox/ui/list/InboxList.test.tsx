@@ -157,16 +157,12 @@ describe('the inbox, narrowed by the filters', () => {
 })
 
 describe('the groups of the inbox', () => {
-  it('fold, keep their count, and open while words are searched', async () => {
+  it('have none of a kind: what waits is one list, which the words narrow', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk' })
     await ready()
-    const head = within(screen.getByRole('heading', { level: 2, name: /Needs a reply/ })).getByRole('button')
-    expect(head).toHaveAttribute('aria-expanded', 'true')
-    await user.click(head)
-    expect(head).toHaveAttribute('aria-expanded', 'false')
-    expect(head).toHaveTextContent('Needs a reply3')
-    expect(cardTitles()).toEqual([])
+    expect(screen.queryByRole('heading', { level: 2, name: /Needs a/ })).not.toBeInTheDocument()
+    expect(cardTitles().toSorted()).toEqual([PENDING, PROPOSAL, QUESTION].toSorted())
     await user.type(screen.getByRole('searchbox', { name: 'Search requests' }), 'frontend')
     expect(cardTitles()).toEqual([PROPOSAL])
   })
@@ -194,7 +190,7 @@ describe('the groups of the inbox', () => {
     renderApp({ path: '/desk' })
     await ready()
     const kinds = screen.getByRole('group', { name: 'Kind' })
-    expect(within(kinds).getAllByRole('button').map((button) => button.textContent)).toEqual(['All', 'Needs a reply', 'Needs a signature'])
+    expect(within(kinds).getAllByRole('button').map((button) => button.textContent)).toEqual(['All', 'Reply', 'Sign'])
     await user.click(within(kinds).getByRole('button', { name: 'Needs a reply' }))
     expect(cardTitles().toSorted()).toEqual([PENDING, PROPOSAL, QUESTION].toSorted())
     await user.click(within(kinds).getByRole('button', { name: 'Needs a signature' }))

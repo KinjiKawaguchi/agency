@@ -93,24 +93,20 @@ export function SignCard({ entry, query, isManyOrgs, isSelected, onSelect }: { e
   const { t, fmt } = useI18n()
   const description = describeChange(entry.change, t.rootChanges, useHeldNames([entry.change]))
   return (
-    <li>
-      <PlainButton look="bare" className={`inbox-card inbox-sign${isSelected ? ' is-selected' : ''}`} aria-current={isSelected ? 'true' : undefined} onClick={onSelect}>
-        <span className="inbox-sign-mark">
-          <Icon name="sign" />
+    <PlainButton look="bare" className={`inbox-card inbox-sign${isSelected ? ' is-selected' : ''}`} role="option" aria-selected={isSelected} onClick={onSelect}>
+      <span className="inbox-sign-mark">
+        <Icon name="sign" />
+      </span>
+      <span className="inbox-card-words">
+        <span className="inbox-title">
+          <Marked text={description} query={query} />
         </span>
-        <span className="inbox-card-words">
-          <span className="inbox-title">
-            <Marked text={description} query={query} />
-          </span>
-          <span className="inbox-sub">
-            {isManyOrgs ? <span>{entry.orgLabel}</span> : null}
-            <span>
-              {t.desk.inbox.card.signOnRoot}: <code>agency root-sign</code>
-            </span>
-          </span>
+        <span className="inbox-sub">
+          {isManyOrgs ? <span>{entry.orgLabel}</span> : null}
+          <span>{t.desk.inbox.card.signOnRoot}</span>
         </span>
-        <span className="inbox-when">{fmt.relative(entry.change.receivedAt, t.time.justNow)}</span>
-      </PlainButton>
-    </li>
+      </span>
+      <span className="inbox-when">{fmt.relative(entry.change.receivedAt, t.time.justNow)}</span>
+    </PlainButton>
   )
 }

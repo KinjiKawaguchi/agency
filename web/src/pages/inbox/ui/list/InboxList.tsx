@@ -9,19 +9,17 @@ import { rootChangesOf } from '@/rootchange/changes'
 import { describeChange } from '@/rootchange/describe'
 import { useHeldNames } from '@/rootchange/useHeldNames'
 import { Loading, Skeleton } from '@/shared/Skeleton'
-import { useOnDemand, whenIdle } from '@/shared/lib/loading'
+import { LoadNotice, useOnDemand, whenIdle } from '@/shared/lib/loading'
 import type { DeskItem } from '@/entities/request'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { RecentDecisions } from './RecentDecisions'
 import { isNarrowed, matchesRequest, matchesSign, needleOf, NO_CONDITIONS, sortedEntries, type Conditions } from '../../model/conditions'
 import { controls } from './controls/controls'
-import { requestEntryOf, signEntryOf, type RequestEntry } from '../../model/entries'
+import { requestEntryOf, signEntryOf, type InboxEntry } from '../../model/entries'
 import { GroupHead } from './GroupHead'
 import { RequestCard, SignCard } from './InboxCard'
 import { InboxTop } from './InboxTop'
 import { InboxSkeleton, NarrowShape } from '../InboxSkeleton'
-import { KIND_ICONS } from './kindIcons'
-import { LIST_KINDS, type ListKind } from '../../model/kinds'
 import { raisersOf } from './narrow/people'
 import { unreadOf, useSeen } from './seen'
 import { TeamsUnread, type TroubledTeam } from '@/shared/TeamsUnread'
@@ -40,7 +38,7 @@ interface InboxListProps {
   /** What narrows the inbox, kept by the page so that the open request can narrow it too (its team's tag). */
   conditions: Conditions
   onConditionsChange: (next: Conditions) => void
-  /** The keys of the requests as the list shows them (the ones the viewer is asked for, in their open groups), for the keys that move through it. */
+  /** The keys of what waits for the viewer, in the order the list shows it, for the keys that move through it. */
   onOrder: (keys: readonly string[]) => void
   /** Some team has not answered yet: what is told of them all is not known. */
   isLoading: boolean
@@ -57,7 +55,7 @@ interface InboxListProps {
   fold?: { isFolded: boolean; onFold: (isFolded: boolean) => void } | undefined
 }
 
-type FoldKey = ListKind | 'handled' | 'others'
+type FoldKey = 'handled' | 'others'
 
 /** Conditions narrow the list and nothing meets them: what to do about it, and the way to take them all off. */
 function NothingMatches({ onClear }: { onClear: () => void }) {
@@ -93,19 +91,31 @@ export function InboxFailed({ error, onRetry, isSeen = true }: { error: Error; o
   // A node that cannot be reached is said here, with the button to try again, and not a second time at the top of the pane.
   useSaysHere('node', isSeen)
   return (
-    <div className="inbox-failed" role="alert">
-      <strong>{t.desk.inbox.failed.title}</strong>
-      <span>{failureText(t, error)}</span>
+    <LoadNotice className="inbox-failed" line={failureText(t, error)}>
+      {/* What could not be read, for who does not see the list's place. */}
+      <span className="sr-only">{t.desk.inbox.failed.title}</span>
       <PlainButton look="outline" onClick={onRetry}>
         {t.desk.inbox.failed.retry}
       </PlainButton>
-    </div>
+    </LoadNotice>
   )
 }
 
 /** Before the viewer is known there is nothing of the inbox to draw but its shape; if the viewer cannot be read, that is said instead. */
 export function InboxUnread({ error, onRetry, isNoneOpen }: { error: Error | null; onRetry: () => void; isNoneOpen: boolean }) {
-  return error === null ? <InboxSkeleton isNoneOpen={isNoneOpen} /> : <InboxFailed error={error} onRetry={onRetry} />
+  const { t } = useI18n()
+  if (error === null) return <InboxSkeleton isNoneOpen={isNoneOpen} />
+  return (
+    <div className="inbox">
+      <header className="inbox-head">
+        <h1>
+          <Icon name="inbox" />
+          {t.desk.inbox.title}
+        </h1>
+      </header>
+      <InboxFailed error={error} onRetry={onRetry} />
+    </div>
+  )
 }
 
 /** The list folded: each request (and each change to sign) as its number in the list, the open one marked, with its title as its name. */
@@ -159,6 +169,8 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   const visibleMine = visible.filter((entry) => entry.isMine)
   const others = conditions.hasOthers ? visible.filter((entry) => !entry.isMine) : []
   const ownCount = visibleMine.length + visibleSigns.length
+  // With nothing read there is nothing to search or narrow: the failure has the list.
+  const isListLost = error !== null && requests.length === 0 && signs.length === 0
   // What the list shows, out of what it would show with no other condition: what waits for another member is in both only while it is listed.
   const shownCount = ownCount + others.length
   const allCount = requests.filter((entry) => entry.isMine || conditions.hasOthers).length + signs.length
@@ -166,39 +178,29 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   const raisers = useMemo(() => raisersOf(requests.filter((entry) => entry.isMine || conditions.hasOthers)), [requests, conditions.hasOthers])
   const isFolded = (key: FoldKey): boolean => folded[key] === true && needle === ''
   const toggle = (key: FoldKey) => () => setFolded((now) => ({ ...now, [key]: now[key] !== true }))
-  const cards = (list: readonly RequestEntry[], label: string) => (
+  const card = (entry: InboxEntry) =>
+    entry.type === 'sign' ? (
+      <SignCard key={entry.key} entry={entry} isSelected={entry.key === selected} query={conditions.query} isManyOrgs={isManyOrgs} onSelect={() => onSelect(entry.key)} />
+    ) : (
+      <RequestCard key={entry.key} entry={entry} isSelected={entry.key === selected} isManyOrgs={isManyOrgs} query={conditions.query} unread={unreadOf(entry, seen)} onSelect={() => onSelect(entry.key)} />
+    )
+  const rows = (list: readonly InboxEntry[], label: string) => (
     <div className="inbox-rows" role="listbox" aria-label={label}>
-      {list.map((entry) => (
-        <RequestCard key={entry.key} entry={entry} isSelected={entry.key === selected} isManyOrgs={isManyOrgs} query={conditions.query} unread={unreadOf(entry, seen)} onSelect={() => onSelect(entry.key)} />
-      ))}
+      {list.map(card)}
     </div>
   )
-  const group = (kind: ListKind) => {
-    const count = kind === 'sign' ? visibleSigns.length : visibleMine.length
-    if (count === 0) return null
-    return (
-      <section key={kind}>
-        <GroupHead mark={<Icon name={KIND_ICONS[kind]} />} label={text.kinds[kind]} count={count} isFolded={isFolded(kind)} onToggle={toggle(kind)} />
-        {isFolded(kind) ? null : kind === 'sign' ? (
-          <ul className="inbox-rows inbox-signs">
-            {visibleSigns.map((entry) => (
-              <SignCard key={entry.key} entry={entry} isSelected={entry.key === selected} query={conditions.query} isManyOrgs={isManyOrgs} onSelect={() => onSelect(entry.key)} />
-            ))}
-          </ul>
-        ) : cards(visibleMine, text.kinds[kind])}
-      </section>
-    )
-  }
-  const orderKeys = isFolded('request') ? [] : visibleMine.map((entry) => entry.key)
+  // What waits for the viewer is one list: answers and signatures together.
+  const waiting = sortedEntries<InboxEntry>([...visibleMine, ...visibleSigns], conditions.sort)
+  const orderKeys = waiting.map((entry) => entry.key)
   const orderId = orderKeys.join('\u0000')
   // The keys are told when the order changes, which `orderId` (their joined text) says; `onOrder` is a state setter and `orderKeys` is made anew at each draw.
   useEffect(() => onOrder(orderKeys), [orderId])
   if (fold?.isFolded === true) {
-    const numbered = [
-      ...visibleMine.map((entry) => ({ key: entry.key, title: entry.item.request.title, isUnread: unreadOf(entry, seen) > 0 })),
-      ...visibleSigns.map((entry) => ({ key: entry.key, title: describeChange(entry.change, t.rootChanges, names), isUnread: false })),
-      ...others.map((entry) => ({ key: entry.key, title: entry.item.request.title, isUnread: unreadOf(entry, seen) > 0 })),
-    ]
+    const numbered = [...waiting, ...others].map((entry) =>
+      entry.type === 'sign'
+        ? { key: entry.key, title: describeChange(entry.change, t.rootChanges, names), isUnread: false }
+        : { key: entry.key, title: entry.item.request.title, isUnread: unreadOf(entry, seen) > 0 },
+    )
     return <FoldedList entries={numbered} selected={selected} onSelect={onSelect} onUnfold={() => fold.onFold(false)} />
   }
   return (
@@ -208,17 +210,17 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
           <Icon name="inbox" />
           {text.title}
         </h1>
-        {head.part === undefined ? <NarrowShape /> : <head.part.Narrow me={me} raisers={raisers} conditions={conditions} onChange={setConditions} />}
+        {isListLost ? null : head.part === undefined ? <NarrowShape /> : <head.part.Narrow me={me} raisers={raisers} conditions={conditions} onChange={setConditions} />}
         {fold === undefined ? null : <IconButton icon="dock" label={text.sidebar.hide} aria-expanded onClick={() => fold.onFold(true)} />}
       </header>
-      <InboxTop SearchAndKinds={head.part?.SearchAndKinds} failures={head.failures} onTryAgain={ask} onPointerEnter={atTheirPlace?.onPointerEnter} me={me} raisers={raisers} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null && !isSomeUnknown ? allCount : undefined} />
+      {isListLost ? null : <InboxTop SearchAndKinds={head.part?.SearchAndKinds} failures={head.failures} onTryAgain={ask} onPointerEnter={atTheirPlace?.onPointerEnter} me={me} raisers={raisers} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null && !isSomeUnknown ? allCount : undefined} />}
       {/* When no team was read, the list's own failure says it once; otherwise one line says which teams could not be read. */}
       {error === null ? (
         <TeamsUnread about="requests" isSeen={isSeen} teams={troubled} />
       ) : (
         <InboxFailed error={error} onRetry={onRetry} isSeen={isSeen} />
       )}
-      {LIST_KINDS.map(group)}
+      {waiting.length === 0 ? null : <section>{rows(waiting, text.title)}</section>}
       {ownCount === 0 && !isLoading && error === null ? (
         isNarrowed(conditions) ? (
           shownCount > 0 ? null : <NothingMatches onClear={() => setConditions(NO_CONDITIONS)} />
@@ -235,7 +237,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
       {others.length === 0 ? null : (
         <section>
           <GroupHead mark={<Icon name="person" />} label={text.others} count={others.length} isFolded={isFolded('others')} onToggle={toggle('others')} />
-          {isFolded('others') ? null : cards(others, text.others)}
+          {isFolded('others') ? null : rows(others, text.others)}
         </section>
       )}
       <RecentDecisions me={me} conditions={conditions} isFolded={folded.handled} onFold={(isShut) => setFolded((now) => ({ ...now, handled: isShut }))} selected={selected} onOpen={onSelect} />

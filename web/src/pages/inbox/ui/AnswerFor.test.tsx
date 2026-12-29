@@ -108,8 +108,8 @@ describe('a team on another node that does not address the viewer by a name, onl
     expect(within(await pileRow()).getByText('Answer for Erin (outside counsel)')).toBeInTheDocument()
     const heading = await screen.findByRole('heading', { level: 2, name: TITLE })
     expect(within(heading.parentElement as HTMLElement).getByText('Answer for Erin (outside counsel)')).toBeInTheDocument()
-    // The seat's request is the only one in the viewer's group; every other request waits on someone else, with no "Answer for" line.
-    const mine = groupOf(/^Needs a reply/)
+    // The seat's request is the only one in the list of what waits for the viewer; every other request waits on someone else, with no "Answer for" line.
+    const mine = screen.getByRole('listbox', { name: 'Inbox' })
     expect(within(mine).getAllByRole('option')).toHaveLength(1)
     expect(within(mine).getByText(TITLE)).toBeInTheDocument()
     await showOthers()

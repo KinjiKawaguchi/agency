@@ -42,6 +42,42 @@ const watchHeading = (page: Page): Promise<unknown> =>
     requestAnimationFrame(look)
   })
 
+/** The same for the menu, which on a phone is the bar at the foot of the screen. */
+const watchBar = (page: Page): Promise<unknown> =>
+  page.addInitScript(() => {
+    const places: string[] = []
+    Object.assign(window, { barPlaces: places })
+    const look = (): void => {
+      const box = document.querySelector('[data-slot="sidebar"]')?.getBoundingClientRect()
+      const place = box === undefined ? '' : [box.left, box.top, box.width, box.height].map(Math.round).join(' ')
+      if (place !== '' && places.at(-1) !== place) places.push(place)
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+
+test('the bar at the foot stands in one place, whichever page opens over it and however long that page grows', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', members: true, history: 230 })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await enrolBrowser(page, request)
+  await watchBar(page)
+  const seen: string[] = []
+  for (const [address, isThere] of [
+    ['/', () => expect(page.getByRole('region', { name: 'Inbox' })).toBeVisible()],
+    ['/org', () => expect(page.getByRole('group', { name: 'Tree of units' })).toBeVisible()],
+    ['/org?page=members', () => expect(page.getByRole('button', { name: /^Carol/ })).toBeVisible()],
+    ['/org?page=history', () => expect(page.getByText(/^#\d+$/).last()).toHaveText('#1')],
+  ] as const) {
+    await page.goto(address)
+    await isThere()
+    const places = await page.evaluate(() => (window as unknown as { barPlaces: string[] }).barPlaces)
+    expect(places, address).toHaveLength(1)
+    seen.push(...places)
+  }
+  expect(new Set(seen).size).toBe(1)
+})
+
 for (const { name, gutter, ...size } of SIZES) {
   for (const [id, whole] of PAGES) {
     test(`the page ${id} stands in the middle and does not move while it is read, at ${name} width`, async ({ page, request }) => {

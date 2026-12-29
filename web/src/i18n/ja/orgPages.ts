@@ -7,5 +7,5 @@ export const orgPages: Messages['orgPages'] = {
   waiting: (count) => `${count} 件待っています`,
   toCheck: '確認が必要です',
   pages: '組織のページ',
-  find: { by: (through) => `検索: ${through}`, none: '見つかりませんでした。' },
+  find: { by: (through) => `検索: ${through}`, none: '見つかりませんでした' },
 }

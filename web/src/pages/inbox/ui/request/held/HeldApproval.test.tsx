@@ -26,7 +26,7 @@ async function opened({ change = CLEAR_TARGET, rootApprovals = true, deviceCusto
   })
   renderApp({ node, client, path: '/desk', enrolled: true, locale })
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: /agency root-sign/ }))
+  await user.click(await screen.findByRole('option', { name: locale === 'ja' ? /組織の鍵のノードで署名します/ : /Signed on the root key’s node/ }))
   await screen.findByRole('heading', { level: 2, name: locale === 'ja' ? /KPI|チーム/ : /take the target|Add device/ })
   return { node, user }
 }
@@ -111,12 +111,12 @@ async function openedBehind(changes: readonly object[], between: (request: Reque
   const client = createApiClient((request) => between(request, (one) => node.handle(one)))
   renderApp({ node, client, path: '/desk', enrolled: true, locale: 'en' })
   const user = userEvent.setup()
-  const cards = await screen.findAllByRole('button', { name: /agency root-sign/ })
+  const cards = await screen.findAllByRole('option', { name: /Signed on the root key’s node/ })
   expect(cards).toHaveLength(changes.length)
   await user.click(cards.find((card) => card.textContent?.includes('made-up-kpi') !== true) as HTMLElement)
   await screen.findByRole('button', { name: 'Approve here' })
   const openSecond = async (): Promise<void> => {
-    await user.click(screen.getAllByRole('button', { name: /agency root-sign/ }).find((card) => card.textContent?.includes('made-up-kpi') === true) as HTMLElement)
+    await user.click(screen.getAllByRole('option', { name: /Signed on the root key’s node/ }).find((card) => card.textContent?.includes('made-up-kpi') === true) as HTMLElement)
     await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: /made-up-kpi/ })).toBeInTheDocument())
   }
   const signedByNode = async (): Promise<number> => ((await (await node.handle(new Request('http://mock.local/api/me'))).json()) as { rootApprovals: unknown[] }).rootApprovals.length

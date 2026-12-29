@@ -1,5 +1,8 @@
 import { Link, useRouterState } from '@tanstack/react-router'
-import type { ReactElement } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactElement, type ReactNode } from 'react'
+import { askAgain } from '../shared/lib/loading'
+import { SidebarMenuSubRoom } from '../shared/ui/sidebar'
+import { keepLines, linesOf } from './entryRoom'
 import { lastAtOf, openItems } from '../entities/request'
 import { compareNewestFirst } from '../i18n/instant'
 import { useCapability } from '../reading/useCapability'
@@ -23,15 +26,54 @@ export interface EntryRow {
   unread?: number
 }
 
+const EntryRows = lazy(() => askAgain(() => import('./EntryRows')).catch(() => ({ default: () => null })))
+
+interface RowsProps {
+  entry: 'desk' | 'talk'
+  label: string
+  isKnown: boolean
+  initialLines: number
+  onNamed: (named: boolean) => void
+}
+
 /**
  * What waits for the viewer under the inbox and under talk: the requests that are theirs to decide, the newest post first as the inbox lists them, and the conversations with replies they
  * have not read. A conversation that is open keeps its row, though opening it reads its replies: a row that is pressed does not go from under the pointer.
  * They are read from the same answers as the entries' counts, so nothing more is asked. While those are read the rows are not known (undefined), and the entry's badge says that it is being read; when a
  * part of them cannot be read, the rest is shown and the badge carries the warning.
  */
-export function useEntryRows(): { inbox: readonly EntryRow[] | undefined; talk: readonly EntryRow[] | undefined } {
+export default function DesktopRows(props: RowsProps): ReactNode {
   const location = useRouterState({ select: (state) => state.location })
-  return { inbox: useInboxRows(location), talk: useTalkRows(location) }
+  return props.entry === 'desk' ? <InboxRows {...props} location={location} /> : <TalkRows {...props} location={location} />
+}
+
+function InboxRows({ location, ...props }: RowsProps & { location: Place }) {
+  return <Waiting {...props} rows={useInboxRows(location)} />
+}
+
+function TalkRows({ location, ...props }: RowsProps & { location: Place }) {
+  return <Waiting {...props} rows={useTalkRows(location)} />
+}
+
+function Waiting({ entry, label, rows, isKnown, initialLines, onNamed }: RowsProps & { rows: readonly EntryRow[] | undefined }) {
+  const [held, setHeld] = useState(initialLines)
+  const lines = rows === undefined ? held : linesOf(rows.length)
+  const isNamed = rows?.some((row) => row.isOpen) === true
+  useEffect(() => {
+    onNamed(isNamed)
+    return () => onNamed(false)
+  }, [isNamed, onNamed])
+  if (rows?.length === 0 && held > 0) setHeld(0)
+  useEffect(() => {
+    if (rows !== undefined && isKnown) keepLines(entry, lines)
+  }, [entry, rows === undefined, isKnown, lines])
+  const room = held > 0 ? <SidebarMenuSubRoom lines={lines} /> : null
+  if (rows === undefined) return room
+  return rows.length === 0 ? null : (
+    <Suspense fallback={room}>
+      <EntryRows label={label} rows={rows} isRoomHeld={held > 0} />
+    </Suspense>
+  )
 }
 
 interface Place {

@@ -1,5 +1,4 @@
 /* The plugins of a unit's page (shared/part.css): the rules to keep, and a panel for each plugin. How wide a table is drawn goes by the width of the tab that holds them, its container. */
-.plugin-rules-scope { margin: 0; font-size: var(--text-support); line-height: var(--leading-body); }
 .plugin-rule-list { margin: 0; padding: 0; list-style: none; }
 .plugin-rule { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-12) 0; border-top: 1px solid var(--border); font-size: var(--text-body); }
 .plugin-rule:first-child { border-top: 0; }

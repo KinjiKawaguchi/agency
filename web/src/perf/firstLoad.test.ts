@@ -79,6 +79,15 @@ describe('what the inbox waits for before it is drawn', () => {
     expect([...packages]).toContain('react')
   })
 
+  it('loads the request controls with the inbox and keeps the skeleton in the first stylesheet', () => {
+    const frame = firstLoad(join(SRC, 'main.tsx'))
+    expect(frame).toContain(join(SRC, 'pages/inbox/ui/frame.css'))
+    for (const item of ['pages/inbox/ui/request/item.css', 'pages/inbox/ui/desk.css']) {
+      expect(frame).not.toContain(join(SRC, item))
+      expect(files).toContain(item)
+    }
+  })
+
   it('does not hold the controls, nor what their two menus show', () => {
     const after = ['pages/inbox/ui/list/controls/InboxControls.ts', 'pages/inbox/ui/list/controls/SearchAndKinds.tsx', 'pages/inbox/ui/list/narrow/Narrow.tsx', 'pages/inbox/ui/list/narrow/FilterTree.tsx', 'pages/inbox/ui/list/narrow/SortChoice.tsx', 'pages/inbox/ui/list/narrow/pick.css', 'shared/ui/pick-tree.tsx', 'shared/ui/pick-tree.css', 'shared/ui/checkbox.tsx', 'shared/ui/radio-group.tsx']
     expect(files.filter((file) => after.includes(file))).toEqual([])
@@ -114,6 +123,12 @@ describe('what the script every page loads holds', () => {
     expect([...packages].filter((name) => name.startsWith('@base-ui/') || ['cn', 'class-variance-authority'].includes(name))).toEqual([])
     // The walk does read packages: one that the frame is built on is there.
     expect([...packages]).toContain('react')
+  })
+
+  it('keeps push registration in the frame and loads the subscription controls with settings', () => {
+    expect(loaded).toContain('pwa/WebPushRegistration.tsx')
+    expect(loaded).not.toContain('pwa/useWebPush.ts')
+    expect(firstLoad(join(SRC, 'pages/settings/ui/SettingsPage.tsx'))).toContain(join(SRC, 'pwa/useWebPush.ts'))
   })
 
   it('leaves the unit budget calls and rendering in the lazy tab', () => {
@@ -233,6 +248,11 @@ describe('what the organization page waits for before it is drawn', () => {
 
   it('is not what only a press shows: the levels of a place, and the page of a seat', () => {
     expect(loaded.filter((file) => ['pages/org-chart/ui/place/PlaceLevels.tsx', 'pages/org-chart/ui/SeatPage.tsx'].includes(file))).toEqual([])
+  })
+
+  it('is not what only the owner of the node sees under the tree, which version each node holds, but its room', () => {
+    expect(loaded.filter((file) => file.startsWith('pages/org-chart/ui/convergence/') && file.endsWith('.tsx'))).toEqual(['pages/org-chart/ui/convergence/ConvergenceShape.tsx'])
+    expect(loaded).not.toContain('i18n/areas/convergence.ts')
   })
 
   it('is the tree and the page of a unit', () => {

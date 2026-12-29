@@ -7,7 +7,7 @@ import type { RequestKind } from '@/api/teamview'
  */
 export type ListKind = 'request' | 'sign'
 
-/** The kinds in the order the inbox lists them. */
+/** The kinds in the order of the buttons that narrow the list to one. */
 export const LIST_KINDS: readonly ListKind[] = ['request', 'sign']
 
 /**

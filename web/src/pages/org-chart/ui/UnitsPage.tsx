@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useRouterState } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
 import type { Me, OrgChart } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { aboutQuery, meQuery } from '@/api/queries'
@@ -9,14 +10,16 @@ import { Icon } from '@/icons/Icon'
 import { OrgFilter } from '@/shared/OrgFilter'
 import { useOrgChoice } from '@/shared/orgChoice'
 import { lazyPage } from '@/shared/lib/lazyPage'
+import { onDemand, OnDemandPart } from '@/shared/lib/loading'
 import { Region } from '@/shared/Region'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { Sidebar, SIDEBARS, useSidebar } from '@/shared/sidebar'
 import { useWhole, WholeButton } from '@/shared/whole'
+import { useStartAtTop } from './bar/useStartAtTop'
 import { SeatCircle } from './SeatCircle'
 import { INDENT } from '../model/unitModel'
 import { showsConvergence } from './convergence/access'
-import { OrgConvergence } from './convergence/OrgConvergence'
+import { ConvergenceShape } from './convergence/ConvergenceShape'
 import { PersonPageShape } from './person/PersonPageShape'
 import { UnitPage, type AskedTask } from './UnitPage'
 import { useMarkedUnits } from './plugins/useUnitPlugins'
@@ -30,11 +33,15 @@ import '@/i18n/areas/orgUnits'
 /** The page of a member, and that of a seat, are read only once one is opened, so their files come then. */
 const PersonPage = lazyPage(() => import('./person/PersonPage').then((module) => ({ default: module.PersonPage })), PersonPageShape)
 const SeatPage = lazyPage(() => import('./SeatPage').then((module) => ({ default: module.SeatPage })))
+/** Which version each node of an org holds is shown to the node's owner alone, under the tree, so nothing waits for its files. */
+const convergence = onDemand(() => import('./convergence/OrgConvergence'))
 
 /** A search parameter of the address that is text, or nothing: the address is the viewer's to write, so what is not text, or is empty, names nothing. */
 const textOf = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
 
 interface Props {
+  /** The way to the other pages of the organization, over the trees, where the main menu does not show them. */
+  head?: ReactNode
   /** The org to draw; the account's first when none is named. */
   org: unknown
   /** The unit that is open. */
@@ -158,6 +165,8 @@ function NoUnits() {
 }
 
 interface ForestProps {
+  /** What stands over the trees: the way to the other pages, and the orgs to choose from. */
+  over: ReactNode
   /** The orgs to draw, each with its name, in the order of the account's list. */
   orgs: Me['orgs']
   /** Whether each tree has its org's name above it: an account of one org has nothing to tell its org from. */
@@ -176,10 +185,12 @@ interface ForestProps {
 const stay = (): void => undefined
 
 /** One tree for each org shown, one under the other, each under its org's name; beside them, the page of the unit that is open (agency#2716). */
-function Forest({ orgs, isNamed, named, open, tab, assignee, asked, hasConvergence }: ForestProps) {
+function Forest({ over, orgs, isNamed, named, open, tab, assignee, asked, hasConvergence }: ForestProps) {
   const { t } = useI18n()
   const isOpen = open.unit !== undefined || open.person !== undefined || open.seat !== undefined
   const { whole, toggle, leave } = useWhole(isOpen)
+  const step = useRouterState({ select: (state) => state.location.state.__TSR_index })
+  const detail = useStartAtTop(isOpen ? JSON.stringify([named, open.unit, open.person, open.seat, tab]) : undefined, step)
   const words = t.orgUnits.whole
   const sidebar = useSidebar(SIDEBARS.units)
   // Wide, the list and the page are side by side; on a phone one is shown at a time, the page once a unit is open.
@@ -188,23 +199,31 @@ function Forest({ orgs, isNamed, named, open, tab, assignee, asked, hasConvergen
       <Sidebar sidebar={sidebar} id="units-list">
         <div className="units-list">
           <WholeButton className="units-whole" isWhole={whole === 'list'} words={{ enter: words.chart, leave: words.leave }} onToggle={() => toggle('list')} />
+          {over}
           {orgs.map((one) => (
             <section key={one.id} className="units-of-org" aria-label={isNamed ? one.label : undefined}>
               {isNamed ? <h2 className="units-org-name">{one.label}</h2> : null}
               <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
                 <OrgTree org={one.id} open={named === one.id ? open : undefined} tab={tab} onOpened={whole === 'list' ? leave : stay} />
               </Region>
-              {hasConvergence ? <OrgConvergence org={one.id} /> : null}
+              {hasConvergence ? (
+                <OnDemandPart source={convergence} shape={<ConvergenceShape />}>
+                  {({ OrgConvergence }) => <OrgConvergence org={one.id} />}
+                </OnDemandPart>
+              ) : null}
             </section>
           ))}
         </div>
       </Sidebar>
-      <div className="units-detail">
+      <div ref={detail} className="units-detail">
         {named === undefined || !isOpen ? (
           <ChooseUnit />
         ) : (
           <>
-            <WholeButton className="units-whole" isWhole={whole === 'page'} words={{ enter: words.page, leave: words.leave }} onToggle={() => toggle('page')} />
+            {/* Not the page's own: it is there while the page is read and where it cannot be, since the list and the menu are away then. */}
+            <div className="units-tools">
+              <WholeButton isWhole={whole === 'page'} words={{ enter: words.page, leave: words.leave }} onToggle={() => toggle('page')} />
+            </div>
             <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
               <OpenPage org={named} open={open} tab={tab} assignee={assignee} asked={asked} />
             </Region>
@@ -238,7 +257,7 @@ export function UnitsPage(props: Props) {
   )
 }
 
-function OrgScreen({ org: named, unit, tab: namedTab, person: namedPerson, seat: namedSeat, assignee: namedAssignee, task, heldBy, via }: Props) {
+function OrgScreen({ head, org: named, unit, tab: namedTab, person: namedPerson, seat: namedSeat, assignee: namedAssignee, task, heldBy, via }: Props) {
   const org = textOf(named)
   const tab = tabOf(namedTab)
   const { t } = useI18n()
@@ -248,14 +267,21 @@ function OrgScreen({ org: named, unit, tab: namedTab, person: namedPerson, seat:
   const choice = useOrgChoice(me, 'org')
   // The orgs chosen, or every org; and the org whose unit is open, which stays drawn though the choice leaves it out.
   const shown = me.orgs.filter((one) => choice.shown.includes(one.id) || one.id === org)
+  const over = (
+    <>
+      {head}
+      <OrgFilter orgs={me.orgs} chosen={choice.chosen} label={t.orgUnits.chooseOrg} onChoose={choice.choose} className="units-orgs" />
+    </>
+  )
+  const hasTrees = me.orgs.length > 0 && about.capabilities.includes('orgChart')
   return (
     <section className="units-page" aria-label={t.orgUnits.title}>
       <h1 className="sr-only">{t.orgUnits.title}</h1>
-      <OrgFilter orgs={me.orgs} chosen={choice.chosen} label={t.orgUnits.chooseOrg} onChoose={choice.choose} className="units-orgs" />
+      {hasTrees ? null : over}
       {me.orgs.length === 0 ? (
         <NoUnits />
-      ) : about.capabilities.includes('orgChart') ? (
-        <Forest orgs={shown} isNamed={me.orgs.length > 1} named={org} open={{ unit, person: textOf(namedPerson), seat: textOf(namedSeat) }} tab={tab} assignee={textOf(namedAssignee)} asked={{ task: textOf(task), heldBy: textOf(heldBy), via: textOf(via) }} hasConvergence={showsConvergence(me, about)} />
+      ) : hasTrees ? (
+        <Forest over={over} orgs={shown} isNamed={me.orgs.length > 1} named={org} open={{ unit, person: textOf(namedPerson), seat: textOf(namedSeat) }} tab={tab} assignee={textOf(namedAssignee)} asked={{ task: textOf(task), heldBy: textOf(heldBy), via: textOf(via) }} hasConvergence={showsConvergence(me, about)} />
       ) : (
         <OldNode />
       )}

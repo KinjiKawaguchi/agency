@@ -1,0 +1,6 @@
+.kind-mark { display: inline-flex; flex: none; }
+.kind-mark > .icon { width: 16px; height: 16px; }
+.kind-mark[data-kind='added'] { color: var(--ok); }
+.kind-mark[data-kind='changed'] { color: var(--flow); }
+.kind-mark[data-kind='removed'] { color: var(--destructive-text); }
+.find-filters button[aria-pressed='true'] .kind-mark { color: inherit; }

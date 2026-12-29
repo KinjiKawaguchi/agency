@@ -19,7 +19,7 @@ export function SearchAndKinds({ conditions, onChange }: SearchAndKindsProps) {
     <>
       <div className="inbox-search">
         <Icon name="search" />
-        <Input type="search" value={conditions.query} placeholder={text.search} aria-label={text.search} autoComplete="off" onChange={(event) => onChange({ ...conditions, query: event.target.value })} />
+        <Input type="search" value={conditions.query} placeholder={text.searchHint} aria-label={text.search} autoComplete="off" onChange={(event) => onChange({ ...conditions, query: event.target.value })} />
       </div>
       <ToggleGroup
         className="inbox-kinds"
@@ -33,10 +33,11 @@ export function SearchAndKinds({ conditions, onChange }: SearchAndKindsProps) {
         }}
       >
         <ToggleGroupItem value="all">{text.kinds.all}</ToggleGroupItem>
+        {/* A button shows its kind in a word; its name says the kind whole, apart from the button that replies. */}
         {LIST_KINDS.map((kind) => (
-          <ToggleGroupItem key={kind} value={kind}>
+          <ToggleGroupItem key={kind} value={kind} aria-label={text.kinds[kind]}>
             <Icon name={KIND_ICONS[kind]} />
-            {text.kinds[kind]}
+            {text.chips[kind]}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
