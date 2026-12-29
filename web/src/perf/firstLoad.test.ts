@@ -79,6 +79,15 @@ describe('what the inbox waits for before it is drawn', () => {
     expect([...packages]).toContain('react')
   })
 
+  it('loads the request controls with the inbox and keeps the skeleton in the first stylesheet', () => {
+    const frame = firstLoad(join(SRC, 'main.tsx'))
+    expect(frame).toContain(join(SRC, 'pages/inbox/ui/frame.css'))
+    for (const item of ['pages/inbox/ui/request/item.css', 'pages/inbox/ui/desk.css']) {
+      expect(frame).not.toContain(join(SRC, item))
+      expect(files).toContain(item)
+    }
+  })
+
   it('does not hold the controls, nor what their two menus show', () => {
     const after = ['pages/inbox/ui/list/controls/InboxControls.ts', 'pages/inbox/ui/list/controls/SearchAndKinds.tsx', 'pages/inbox/ui/list/narrow/Narrow.tsx', 'pages/inbox/ui/list/narrow/FilterTree.tsx', 'pages/inbox/ui/list/narrow/SortChoice.tsx', 'pages/inbox/ui/list/narrow/pick.css', 'shared/ui/pick-tree.tsx', 'shared/ui/pick-tree.css', 'shared/ui/checkbox.tsx', 'shared/ui/radio-group.tsx']
     expect(files.filter((file) => after.includes(file))).toEqual([])

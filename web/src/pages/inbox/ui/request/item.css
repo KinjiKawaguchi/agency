@@ -1,23 +1,7 @@
-/* What is open beside the list (a request, a change to sign, a decision made): its head, the box to decide, and the posts newest first. */
-.inbox-item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-16);
-  min-width: 0;
-  padding: var(--space-24) var(--space-24) var(--space-24);
-}
-
 .inbox-item-head h2 {
   margin: var(--space-4) 0 var(--space-4);
   font-size: var(--text-heading);
   line-height: var(--leading-heading);
-}
-
-.inbox-item-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-8);
-  align-items: center;
 }
 
 .inbox-kind {
@@ -49,15 +33,6 @@
   margin: 0;
   color: var(--ink-3);
   font-size: var(--text-support);
-}
-
-/* The box to decide is a hairline above and space, no frame. */
-.inbox-box {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  padding: var(--space-12) 0 0;
-  border-top: 1px solid var(--border);
 }
 
 .inbox-options {
@@ -281,12 +256,6 @@
 
 .inbox-cmd code {
   white-space: nowrap;
-}
-
-@media (max-width: 719px) {
-  .inbox-item {
-    padding: var(--space-16) var(--space-16) var(--space-24);
-  }
 }
 
 .inbox-summary-box {
