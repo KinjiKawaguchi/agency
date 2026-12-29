@@ -44,11 +44,19 @@ function teamEdit(org: OrgDefinition, edit: Extract<OrgChange, { kind: 'addTeam'
   return { ...org, units: units.map((one) => one === unit ? moved : one) }
 }
 
+function setAgentJob(org: OrgDefinition, edit: Extract<OrgChange, { kind: 'setAgentJob' }>): OrgDefinition {
+  const agent = entry(org.agents, edit.id)
+  const { job: _job, ...rest } = agent
+  const next = edit.job === undefined ? rest : { ...rest, job: checked(edit.job) }
+  return { ...org, agents: org.agents?.map((one) => one === agent ? next : one) }
+}
+
 /** Pick just the fields an addition writes. A caller may also have form data such as a product or instructions. */
 export function apply(org: OrgDefinition, edit: OrgChange, facts: DraftFacts): OrgDefinition {
   if (adds(edit)) checkNewId(org, edit.id, facts.pastIds)
   if ('unit' in edit) entry(org.units, edit.unit)
   switch (edit.kind) {
+    case 'setAgentJob': return setAgentJob(org, edit)
     case 'renameTeam': return applySetting(org, { ...edit, label: checked(edit.label) })
     case 'setTeamNode':
     case 'removeBrowserAccess':

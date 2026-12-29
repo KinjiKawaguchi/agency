@@ -36,6 +36,7 @@ function newAudience(org: OrgDefinition, participants: readonly ParticipantChang
 export function hardwareHint(before: OrgDefinition, after: OrgDefinition, change: OrgChange, facts: DraftFacts, participants: readonly ParticipantChange[]): boolean {
   if (adds(change) && facts.pastIds === undefined) return true
   switch (change.kind) {
+    case 'setAgentJob': return false
     case 'renameTeam':
     case 'setTeamNode':
     case 'removeBrowserAccess':

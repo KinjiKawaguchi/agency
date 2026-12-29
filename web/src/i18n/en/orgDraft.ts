@@ -1,4 +1,5 @@
 export const orgDraft = {
+  job: (agent: string, from?: string, to?: string) => `Change the job of ${agent} from ${from ?? 'the node’s choice'} to ${to ?? 'the node’s choice'}.`,
   renameTeam: (team: string, label: string) => `Rename the team ${team} to ${label}.`,
   node: (team: string, from: string, to: string) => `Run ${team} on ${to} in place of ${from}.`,
   apps: (team: string) => `Stop browsers from sending messages to the agents of ${team}.`,
