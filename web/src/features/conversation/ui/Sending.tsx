@@ -13,10 +13,10 @@ import { stopListening } from '@/shared/voice'
 import { custodyNote } from '../model/custodyNote'
 import '@/i18n/areas/chatState'
 
-type Target = Pick<ConversationAnswer, 'org' | 'team' | 'talkWith' | 'label' | 'teamLabel'>
+type Target = Pick<ConversationAnswer, 'org' | 'team' | 'talkWith' | 'label' | 'teamLabel'> & { isReading: boolean }
 type Attempt = { text: string; fromDraft: boolean }
 
-function useSending({ org, team, talkWith, label, teamLabel }: Target) {
+function useSending({ org, team, talkWith, label, teamLabel, isReading }: Target) {
   const { t } = useI18n()
   const outbox = useOutbox()
   const sign = useSignMessage()
@@ -28,6 +28,9 @@ function useSending({ org, team, talkWith, label, teamLabel }: Target) {
   const [isSigning, setSigning] = useState(false)
   const [failed, setFailed] = useState<{ target: string; attempt: Attempt; error: unknown }>()
   const target = JSON.stringify([org, team, talkWith])
+  // A send can finish before the thread first appears. Its refusal is new even on the first read.
+  const [early, setEarly] = useState<{ target: string; ids: ReadonlySet<string> }>()
+  if (early !== undefined && early.target !== target) setEarly(undefined)
   const canSign = !isClosed && !isSigning && !outbox.isPaused && signing === 'ready'
   const send = async (attempt: Attempt): Promise<boolean> => {
     if (busy.current || !canSign || messageTextProblem(attempt.text) !== null) return false
@@ -43,6 +46,8 @@ function useSending({ org, team, talkWith, label, teamLabel }: Target) {
         itemTitle: t.talk.composer.messageTo(label), text, draft: { text, choice: null },
         signed, talkWith, agentLabel: label, createdAt: new Date().toISOString(), attempts: 0, phase: 'sending',
       })
+      // stand-in-ok(device): IDs enqueued by this page before the first read of the conversation
+      if (isReading) setEarly((previous) => ({ target, ids: new Set([...(previous?.ids ?? []), id]) }))
       return true
     } catch (error) {
       setFailed({ target, attempt, error })
@@ -52,7 +57,7 @@ function useSending({ org, team, talkWith, label, teamLabel }: Target) {
       setSigning(false)
     }
   }
-  return { signing, note, teamLabel, canSign, isSigning, isPaused: outbox.isPaused, send, failed: failed?.target === target ? failed : undefined }
+  return { signing, note, sentBeforeRead: early?.ids, teamLabel, canSign, isSigning, isPaused: outbox.isPaused, send, failed: failed?.target === target ? failed : undefined }
 }
 
 const Sending = createContext<ReturnType<typeof useSending> | undefined>(undefined)

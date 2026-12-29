@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { writeTail } from '@/api/writeFailure'
 import { useI18n } from '@/i18n'
 import type { Messages } from '@/i18n/en'
@@ -23,12 +23,15 @@ function whyNotSent(t: Messages, entry: KeptMessage): string {
  * conversation to hold it. It shows as written, in its place at the end, and paler until the node's copy takes its place; when the sending stopped it says so instead,
  * with the way to send it again or to discard it.
  */
-export function KeptEntry({ entry, isAfterPause }: { entry: KeptMessage; isAfterPause: boolean }) {
+export function KeptEntry({ entry, isAfterPause, isComing }: { entry: KeptMessage; isAfterPause: boolean; isComing: boolean }) {
   const { t } = useI18n()
   const outbox = useOutbox()
   const row = useRef<HTMLLIElement>(null)
   const words = t.talk.keptState
   const isStopped = entry.phase === 'failed'
+  const [wasStopped, setWasStopped] = useState(!isComing && isStopped)
+  // Sending the same signed message again can fail afresh.
+  if (wasStopped && !isStopped) setWasStopped(false)
   const isTaken = outbox.takenMessages.some((one) => one.id === entry.id)
   const isPaused = outbox.isPaused && !isStopped && !isTaken
   const sending = entry.phase === 'sending'
@@ -50,7 +53,7 @@ export function KeptEntry({ entry, isAfterPause }: { entry: KeptMessage; isAfter
         ) : null}
         {isStopped ? (
           <div className="talk-refusal">
-            <NotGone state="failed" what={words.failed}>
+            <NotGone announce={!wasStopped} state="failed" what={words.failed}>
               {whyNotSent(t, entry)}
             </NotGone>
             <span className="talk-actions">

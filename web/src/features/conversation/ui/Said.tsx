@@ -69,6 +69,8 @@ export function OwnText({ text, waiting, isPaused }: OwnTextProps & { isPaused?:
 }
 
 interface NotGoneProps {
+  /** Announce a new failure once, without reading out old failures when the chat opens. */
+  announce?: boolean
   state: 'expired' | 'refused' | 'failed' | 'waiting'
   /** What happened, in a few words. */
   what: string
@@ -77,10 +79,10 @@ interface NotGoneProps {
 }
 
 /** The line under a message that did not go or did not arrive. */
-export function NotGone({ state, what, children }: NotGoneProps) {
+export function NotGone({ state, what, children, announce = false }: NotGoneProps) {
   const { t } = useI18n()
   return (
-    <p className={`talk-status is-${state}`} role={state === 'waiting' ? 'status' : 'alert'}>
+    <p className={`talk-status is-${state}`} role={state === 'waiting' ? 'status' : announce ? 'alert' : undefined}>
       <Info said={what} label={t.talk.more(what.trim())} isTrouble={state !== 'waiting'}>
         {children}
       </Info>

@@ -72,7 +72,7 @@ function ConversationOf({ conversation, onStale, org, team, talkWith, isInWindow
   const { isAway: isAbove, hasNew, toNewest, judge } = useFollowEnd(chat, { place, total, own, isAwaiting: conversation.isAwaitingReply, isReady: conversation.readAt !== undefined })
   return (
     <div className="talk-chat" ref={chat}>
-      <SendingProvider conversation={{ org, team, talkWith, label: conversation.label, teamLabel: conversation.teamLabel }}>
+      <SendingProvider conversation={{ org, team, talkWith, label: conversation.label, teamLabel: conversation.teamLabel, isReading: conversation.readAt === undefined }}>
         {isInWindow ? null : <ConversationHead conversation={conversation} org={org} team={team} way={way} />}
         {conversation.readAt === undefined ? (
           // Not read from the team's node yet: it is being read, which is not "no messages".

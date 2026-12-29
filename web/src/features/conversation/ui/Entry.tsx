@@ -1,5 +1,5 @@
 import '@/i18n/areas/chatState'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import type { ConversationAnswer, ShownItem } from '@/api/conversationAnswers'
 import { useI18n } from '@/i18n'
 import type { Messages } from '@/i18n/en'
@@ -30,14 +30,17 @@ interface EntryProps<Item extends ShownItem = ShownItem> {
 
 /** An entry of the conversation as the node holds it: the owner's message, the agent's reply, or a reply held back. */
 export function Entry({ entry, isComing = false, ...rest }: EntryProps) {
-  if (entry.kind === 'message') return <OwnEntry entry={entry} {...rest} />
+  if (entry.kind === 'message') return <OwnEntry entry={entry} isComing={isComing} {...rest} />
   return <AgentEntry entry={entry} isComing={isComing} {...rest} />
 }
 
 type OwnItem = Extract<ShownItem, { kind: 'message' }>
 
-function OwnEntry({ entry, conversation, isAfterPause }: EntryProps<OwnItem>) {
+function OwnEntry({ entry, conversation, isAfterPause, isComing }: EntryProps<OwnItem>) {
   const { t } = useI18n()
+  const { state } = entry
+  const failed = state === 'expired' || state === 'refused'
+  const [wasFailed] = useState(!isComing && failed)
   const showAgain = hasNoReply(entry, conversation)
   return (
     <li className="talk-item is-mine">
@@ -49,12 +52,13 @@ function OwnEntry({ entry, conversation, isAfterPause }: EntryProps<OwnItem>) {
             <SendAgain text={entry.text} />
           </div>
         ) : null}
-        {entry.state === 'expired' || entry.state === 'refused' ? (
+        {failed ? (
           // The line stays as the record of what happened; an expired message's words go back into the box as a new message.
           <RefusalLine
-            state={entry.state}
+            announce={!wasFailed}
+            state={state}
             text={entry.text}
-            refusal={entry.state === 'expired' ? { kind: 'expired' } : refusalOf(entry.reason)}
+            refusal={state === 'expired' ? { kind: 'expired' } : refusalOf(entry.reason)}
             onWriteAgain={() => writeAgain({ org: conversation.org, team: conversation.team, talkWith: conversation.talkWith, text: entry.text })}
           />
         ) : null}

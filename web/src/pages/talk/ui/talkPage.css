@@ -8,7 +8,8 @@ html:has(.talk-detail) { scroll-padding-top: calc(var(--talk-head) + var(--space
 .talk-detail { scroll-padding-top: calc(var(--talk-head) + var(--space-12)); }
 @media (min-width: 720px) {
   .talk-split[data-open] { grid-template-columns: 296px minmax(0, 1fr); }
-  .talk-split[data-open] .talk-list-pane { display: block; padding: 16px 12px 24px; border-right: 1px solid var(--border); }
+  .talk-split[data-open] .talk-list-pane { display: block; padding: 0 12px 24px; border-right: 1px solid var(--border); }
+  .talk-split[data-open] .talk-list-head { margin-top: 16px; }
   .talk-split[data-open] .talk-head { padding-left: 24px; }
   .talk-detail .talk-chat > :where(:not(.talk-head)) { padding-inline: 24px; }
   .talk-detail > .talk-back { display: none; }

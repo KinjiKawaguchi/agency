@@ -9,6 +9,7 @@ import type { Refusal } from '../../model/refusalOf'
 import '@/i18n/areas/talkRefusal'
 
 interface Props {
+  announce: boolean
   refusal: Refusal
   state: 'expired' | 'refused'
   text: string
@@ -43,7 +44,7 @@ export function RefusalLine(props: Props) {
   const sentence = useRefusalSentence(props.refusal)
   return (
     <div className="talk-refusal">
-      <NotGone state={props.state} what={t.chatState.notDelivered}>{sentence}</NotGone>
+      <NotGone announce={props.announce} state={props.state} what={t.chatState.notDelivered}>{sentence}</NotGone>
       <NextStep {...props} />
     </div>
   )
