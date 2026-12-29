@@ -24,7 +24,8 @@ import { KIND_ICONS } from './kindIcons'
 import { LIST_KINDS, type ListKind } from '../../model/kinds'
 import { raisersOf } from './narrow/people'
 import { unreadOf, useSeen } from './seen'
-import { UnreadTeams } from './UnreadTeams'
+import { TeamsUnread, type TroubledTeam } from '@/shared/TeamsUnread'
+import { useSaysHere } from '@/shared/saidByPage'
 import '@/shared/ui/theme.css'
 import './list.css'
 import './nothing.css'
@@ -46,6 +47,10 @@ interface InboxListProps {
   error: Error | null
   /** The teams that could not be read while others were: each is said by its name, and what is counted is of the others only. */
   unreadTeams: readonly UnreadTeam[]
+  /** The teams shown as a copy that could not be refreshed: said in the same line as those that could not be read. */
+  copies: readonly TroubledTeam[]
+  /** Whether the list is on the screen, not behind a request a phone has open. */
+  isSeen: boolean
   onRetry: () => void
   /** Whether the list is folded to a column of numbers beside the open request, and the way to fold or unfold it; none on a phone, where the list is a screen of its own. */
   fold?: { isFolded: boolean; onFold: (isFolded: boolean) => void } | undefined
@@ -82,8 +87,10 @@ function NothingWaits() {
 }
 
 /** The requests could not be read: said, and offered again. */
-export function InboxFailed({ error, onRetry }: { error: Error; onRetry: () => void }) {
+export function InboxFailed({ error, onRetry, isSeen = true }: { error: Error; onRetry: () => void; isSeen?: boolean }) {
   const { t } = useI18n()
+  // A node that cannot be reached is said here, with the button to try again, and not a second time at the top of the pane.
+  useSaysHere('node', isSeen)
   return (
     <div className="inbox-failed" role="alert">
       <strong>{t.desk.inbox.failed.title}</strong>
@@ -126,11 +133,15 @@ function FoldedList({ entries, selected, onSelect, onUnfold }: { entries: Readon
   )
 }
 
-export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, isLoading, error, unreadTeams, onRetry, fold }: InboxListProps) {
+export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, isLoading, error, unreadTeams, copies, isSeen, onRetry, fold }: InboxListProps) {
   const { t } = useI18n()
   const text = t.desk.inbox
   const [folded, setFolded] = useState<Readonly<Partial<Record<FoldKey, boolean>>>>({})
   const isManyOrgs = me.orgs.length > 1
+  const inOrg = (one: TroubledTeam): TroubledTeam => (isManyOrgs ? { ...one, label: `${me.orgs.find((org) => org.id === one.org)?.label ?? one.org} / ${one.label}` } : one)
+  const troubled = [...unreadTeams.map(({ org, team, label, failure }) => ({ org, team, label, error: failure.error })), ...copies].map(inOrg)
+  // Nothing of a team's requests is known while it could not be read, or is a copy that was never read.
+  const isSomeUnknown = unreadTeams.length > 0 || copies.some((one) => 'source' in one && one.source.fetchedAt === undefined)
   // The controls over the list are asked for once the list has been painted and the browser is idle, so that no request waits for them, or at once when a pointer or the focus comes to their place.
   const head = useOnDemand(controls)
   const { ask } = head
@@ -199,18 +210,18 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
         {head.part === undefined ? <NarrowShape /> : <head.part.Narrow me={me} raisers={raisers} conditions={conditions} onChange={setConditions} />}
         {fold === undefined ? null : <IconButton icon="dock" label={text.sidebar.hide} aria-expanded onClick={() => fold.onFold(true)} />}
       </header>
-      <InboxTop SearchAndKinds={head.part?.SearchAndKinds} failures={head.failures} onTryAgain={ask} onPointerEnter={atTheirPlace?.onPointerEnter} me={me} raisers={raisers} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null && unreadTeams.length === 0 ? allCount : undefined} />
-      {/* When no team was read, the list's own failure says it once; otherwise each team that could not be read is said by its name. */}
+      <InboxTop SearchAndKinds={head.part?.SearchAndKinds} failures={head.failures} onTryAgain={ask} onPointerEnter={atTheirPlace?.onPointerEnter} me={me} raisers={raisers} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null && !isSomeUnknown ? allCount : undefined} />
+      {/* When no team was read, the list's own failure says it once; otherwise one line says which teams could not be read. */}
       {error === null ? (
-        <UnreadTeams teams={unreadTeams} isManyOrgs={isManyOrgs} orgLabel={(org) => me.orgs.find((one) => one.id === org)?.label ?? org} />
+        <TeamsUnread about="requests" isSeen={isSeen} teams={troubled} />
       ) : (
-        <InboxFailed error={error} onRetry={onRetry} />
+        <InboxFailed error={error} onRetry={onRetry} isSeen={isSeen} />
       )}
       {LIST_KINDS.map(group)}
       {ownCount === 0 && !isLoading && error === null ? (
         isNarrowed(conditions) ? (
           shownCount > 0 ? null : <NothingMatches onClear={() => setConditions(NO_CONDITIONS)} />
-        ) : unreadTeams.length > 0 ? null : (
+        ) : isSomeUnknown ? null : (
           // Nothing waits only when every team was read: a team that could not be read is said above, and may hold requests.
           <NothingWaits />
         )

@@ -23,6 +23,21 @@ const keys = [
   'explanation.pageDrawing', 'explanation.pageNotDrawn', 'explanation.pageEnded', 'explanation.pageMoved', 'explanation.pageSlow',
   'explanation.pageLoadAgain',
 ]
+// The web says which teams could not be read in one line; this app says it for each team, in words of its own.
+const replicaWords = {
+  en: {
+    'replica.staleCopy': 'Showing a copy of this team from {when}. Its node could not be reached: {reason}',
+    'replica.neverRead': 'This team’s node has not been read yet: {reason}',
+    'replica.staleCopyFor': 'Showing a copy of this team from {when}. {cause}',
+    'replica.neverReadFor': 'This team has not been read yet. {cause}',
+  },
+  ja: {
+    'replica.staleCopy': 'このチームは {when} に読んだ写しを表示しています。チームのノードに接続できません: {reason}',
+    'replica.neverRead': 'このチームのノードはまだ読めていません: {reason}',
+    'replica.staleCopyFor': 'このチームは {when} に読んだ写しを表示しています。{cause}',
+    'replica.neverReadFor': 'このチームは、まだ読めていません。{cause}',
+  },
+}
 const templates = {
   'box.overLimit': ['{most}', '{over}'],
   'confirm.chose': ['{choice}'], 'confirm.note': ['{text}'],
@@ -126,11 +141,8 @@ for (const locale of ['en', 'ja']) {
       [`card.${key}.one`, inbox.card[key](1)], [`card.${key}.many`, inbox.card[key]('{count}')],
     ]),
     ['detail.blocked.one', inbox.detail.blocked(1)], ['detail.blocked.many', inbox.detail.blocked('{count}')],
-    ['replica.staleCopy', app.replica.staleCopy('{when}', '{reason}')],
-    ['replica.neverRead', app.replica.neverRead('{reason}')],
     // When the node gave a code the app knows, the cause is the code's own sentence (`app.reasonCodes`) and none of the node's text is drawn.
-    ['replica.staleCopyFor', app.replica.staleCopyFor('{when}', '{cause}')],
-    ['replica.neverReadFor', app.replica.neverReadFor('{cause}')],
+    ...Object.entries(replicaWords[locale]),
     ...reasonCodes.map(code => [`reasonCode.${code}`, app.reasonCodes[code]]),
     ['places.label', pagePlaces.placeLabel],
     ['places.wholeRequest', pagePlaces.wholeRequest],

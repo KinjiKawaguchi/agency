@@ -25,6 +25,7 @@ function Info({
   label,
   isWide = false,
   isTrouble = false,
+  said,
   children,
 }: {
   /** What the mark is called: "About the confirmation". */
@@ -33,6 +34,8 @@ function Info({
   isWide?: boolean
   /** It stands at the end of a line that says what went wrong, and has that line's colour. */
   isTrouble?: boolean
+  /** Words that are part of the mark: it stands before them, mark and words are one button, and they are its name. `label` then names only what it opens. */
+  said?: string
   children: React.ReactNode
 }) {
   const id = React.useId()
@@ -75,7 +78,7 @@ function Info({
         ref={mark}
         type="button"
         data-slot="info"
-        aria-label={label}
+        aria-label={said === undefined ? label : undefined}
         aria-expanded={isOpen}
         aria-controls={id}
         // The browser closes an open one at a press outside, and the mark is outside: told that the mark is its own, it leaves the press to the mark.
@@ -87,13 +90,17 @@ function Info({
         onPointerEnter={enter}
         onPointerLeave={leave}
         className={cn(
-          "relative z-1 -mx-1 -my-0.5 grid size-6 place-items-center rounded-full transition-colors after:absolute after:-inset-2.5 hover:bg-muted aria-expanded:bg-muted [&_svg]:size-4.25",
+          "relative z-1 rounded-full transition-colors after:absolute hover:bg-muted aria-expanded:bg-muted [&_svg]:size-4.25",
+          said === undefined
+            ? "-mx-1 -my-0.5 grid size-6 place-items-center after:-inset-2.5"
+            : "-mx-2 inline-flex min-w-0 items-center gap-1.5 rounded-[14px] px-2 py-1 text-left font-semibold after:-inset-y-1.5 after:inset-x-0 [&_svg]:shrink-0",
           isTrouble
             ? "text-(--destructive-text)"
             : "text-(--ink-3) hover:text-foreground aria-expanded:text-foreground"
         )}
       >
         <Icon name="info" />
+        {said === undefined ? null : <span>{said}</span>}
       </button>
       <span
         ref={box}

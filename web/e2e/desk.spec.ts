@@ -105,7 +105,10 @@ test('answers a pending decision in free text', async ({ page, request }) => {
 test('warns when a team’s data is a stale copy', async ({ page, request }) => {
   await resetNode(request, { siteError: 'connection refused' })
   await page.goto('/desk')
-  await expect(page.getByText(/Showing a copy of this team from .*connection refused/)).toBeVisible()
+  const line = page.locator('.teams-unread')
+  await expect(line).toContainText('could not be read')
+  await line.locator('[data-slot="info"]').click()
+  await expect(page.getByText('Its node could not be reached: connection refused')).toBeVisible()
 })
 
 test('asks before it signs: a confirmation says what is sent, can be cancelled, and is turned off by "do not ask again", which the settings turn back on', async ({ page, request }) => {
