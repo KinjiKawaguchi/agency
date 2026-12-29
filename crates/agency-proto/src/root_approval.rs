@@ -17,11 +17,15 @@ use crate::timestamp::Timestamp;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+mod browser_rows;
 mod custody;
 mod draft;
+mod exceptions;
+mod past;
 mod words;
 pub use custody::{approval_custody_needed, NeverApproved};
 pub use draft::{DraftApproval, DraftApprovalTerms, DraftApproved, DraftBase};
+pub use past::OrgPast;
 pub use words::draft_words;
 
 /// The longest an approval lives: from `at` to `ends`, checked on the node's clock.
@@ -196,5 +200,9 @@ pub fn approval_signing_text(approval: &RootApproval) -> serde_json::Result<Vec<
     Signed::signing_text(Kind::RootApproval, approval)
 }
 
+#[cfg(test)]
+mod browser_properties;
+#[cfg(test)]
+mod browser_tests;
 #[cfg(test)]
 mod tests;
