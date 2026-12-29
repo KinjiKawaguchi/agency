@@ -21,7 +21,7 @@ let errors: () => string[]
 test.beforeEach(async ({ page, request }) => {
   mkdirSync(DIRECTORY, { recursive: true })
   errors = trackErrors(page)
-  await resetNode(request, { chart: 'sample', conversations: true, tickets: true })
+  await resetNode(request, { chart: 'sample', conversations: true, tickets: true, timelines: true })
   await page.route('**/api/orgs/acme/teams/app/view', async (route) => {
     const team = await (await route.fetch()).json()
     const people = team.view.people.map((one: { id: string }) => (one.id === 'lead' ? { ...one, talkWith: 'lead' } : one))
@@ -69,6 +69,7 @@ test('opens beside a chat when the pointer rests on it, stays while the pointer 
   const card = cardOf(page, 'Lead')
   await settled(card)
   await expect(card.getByRole('list', { name: 'Place in the organization' })).toBeVisible()
+  await expect(card.getByRole('heading', { name: /Timeline/ })).toBeVisible()
   await expect(card.getByRole('heading', { name: /Assigned tasks/ })).toBeVisible()
   await isWhole(page, card)
   expect(overlap(await boxOf(card), await boxOf(row.getByText('Lead', { exact: true })))).toBe(false)
