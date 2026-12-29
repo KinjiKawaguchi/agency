@@ -3,6 +3,8 @@ import { useEffect, type KeyboardEvent } from 'react'
 import type { SigningState } from '@/device/useDecide'
 import { charactersOver, MAX_MESSAGE_CHARACTERS } from '@/device/messageText'
 import { useI18n } from '@/i18n'
+import '@/i18n/areas/requestParts'
+import { Icon } from '@/icons/Icon'
 import { printable } from '@/shared/printable'
 import { isSendKey, sendKeyOf } from '@/shared/sendKey'
 import { PlainButton } from '@/shared/ui/plain-button'
@@ -73,10 +75,7 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
           </PlainButton>
         </p>
       )}
-      <label className="inbox-note-label" htmlFor={id}>
-        {words.commentLabel}
-      </label>
-      <p id={reachesId} className="hint">
+      <p id={reachesId} className="sr-only">
         {words.commentReaches(author)}
       </p>
       <div className="page-composer-row">
@@ -84,7 +83,9 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
           id={id}
           ref={field}
           className="inbox-note"
-          rows={2}
+          rows={1}
+          aria-label={words.commentLabel}
+          placeholder={t.requestParts.commentTo(author)}
           value={draft.text}
           aria-invalid={over > 0}
           aria-describedby={over > 0 ? `${reachesId} ${overId}` : reachesId}
@@ -97,8 +98,8 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
         />
         {voice.mic}
         {canSign ? (
-          <PlainButton look="primary" title={box.withSendKey(box.comment, sendKeyOf())} disabled={!canSend} onClick={() => onSend(true)}>
-            {box.comment}
+          <PlainButton look="bare" className="page-send" aria-label={box.comment} title={box.withSendKey(box.comment, sendKeyOf())} disabled={!canSend} onClick={() => onSend(true)}>
+            <Icon name="send" />
           </PlainButton>
         ) : null}
       </div>

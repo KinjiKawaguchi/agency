@@ -5,6 +5,7 @@ import type { Me } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
+import { Info } from '@/shared/ui/info'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { WhoFace } from '@/entities/participant'
 import { canDecide, type DeskItem } from '@/entities/request'
@@ -15,13 +16,12 @@ import { ExplanationChanged } from './explanation/ExplanationChanged'
 import { ViaLine, ViaMark } from '../ViaMark'
 import './requestHead.css'
 
-/** Where the name stands in the words, so that it can be drawn as a name with a card. It is no part of any name. */
-const NAME = '{name}'
-
 interface RequestHeadProps {
   me: Me
   item: DeskItem
   titleId: string
+  /** Takes the title, to tell whether it is drawn whole. */
+  titleRef: (heading: HTMLElement | null) => void
   /** What narrows the inbox: the team's tag narrows it to this team, and takes that off again. */
   conditions: Conditions
   onConditionsChange: (next: Conditions) => void
@@ -33,32 +33,54 @@ interface RequestHeadProps {
   children: ReactNode
 }
 
-/** The one bar over the open request: its title, who raised it and when, its team, and what has to be known before it is decided; the buttons at the right. What holds the owner back is said under it. */
-export function RequestHead({ me, item, titleId, conditions, onConditionsChange, isHeld, onReadExplanation, onBack, children }: RequestHeadProps) {
+/** The one bar over the open request: its title, who raised it, its team and when; the buttons at the right. What has to be known before it is decided, and what holds the owner back, is said under it. */
+export function RequestHead({ me, item, titleId, titleRef, conditions, onConditionsChange, isHeld, onReadExplanation, onBack, children }: RequestHeadProps) {
   const { t } = useI18n()
   const text = t.inboxPage
-  const decider = deciderOf(item)
   return (
     <header className="request-head">
       <div className="request-head-row">
         {onBack === undefined ? null : <IconButton icon="back" className="request-icon is-quiet" label={text.detail.back} onClick={onBack} />}
         <div className="request-head-text">
-          <h2 id={titleId}>{item.request.title}</h2>
+          <h2 id={titleId} ref={titleRef}>
+            {item.request.title}
+          </h2>
           <RequestMeta me={me} item={item} conditions={conditions} onConditionsChange={onConditionsChange} />
-          <ViaLine request={item.request} />
         </div>
         <div className="request-head-act" role="group" aria-label={t.openRequest.tools}>
           {children}
         </div>
       </div>
-      {canDecide(item) ? null : (
-        <p className="inbox-others">
-          <Icon name="clock" />
-          {decider === undefined ? text.card.othersLineUnnamed : text.card.othersLine(decider)}
+      <div className="request-lines">
+        <ViaLine request={item.request} />
+        <WhoAnswers item={item} />
+        {isHeld ? <ExplanationChanged onRead={onReadExplanation} /> : null}
+      </div>
+    </header>
+  )
+}
+
+/** Whom the viewer answers for, and whose answer a request waits for that is not the viewer's to decide. */
+function WhoAnswers({ item }: Pick<RequestHeadProps, 'item'>) {
+  const { t } = useI18n()
+  const text = t.openRequest
+  const decider = deciderOf(item)
+  return (
+    <>
+      {item.relayedFor === undefined ? null : (
+        <p className="request-line">
+          <Icon name="stand-in" />
+          {text.insteadOf(item.relayedFor)}
+          <Info label={text.aboutInsteadOf}>{text.whyInsteadOf(item.relayedFor)}</Info>
         </p>
       )}
-      {isHeld ? <ExplanationChanged onRead={onReadExplanation} /> : null}
-    </header>
+      {canDecide(item) ? null : (
+        <p className="request-line is-others">
+          <Icon name="clock" />
+          {decider === undefined ? text.waitsForOther : text.waitsFor(decider)}
+        </p>
+      )}
+    </>
   )
 }
 
@@ -69,35 +91,17 @@ function RequestMeta({ me, item, conditions, onConditionsChange }: Pick<RequestH
   const entry = requestEntryOf(me, item)
   const place = `${entry.org}/${entry.team}`
   const isOnlyHere = conditions.places.includes(place)
-  const [before, after] = text.detail.from(NAME, fmt.relative(item.request.createdAt, t.time.justNow)).split(NAME)
   return (
     <div className="request-meta">
-      <div className="request-who">
-        <WhoFace who={{ name: entry.raisedBy, kind: item.drafter?.kind }} size="xs" />
-        {/* A time that cannot be read is said as the word alone: "From X · Time not known" would put the word where a time stands. */}
-        {fmt.isTime(item.request.createdAt) ? (
-          <span className="request-from">
-            {before}
-            <CardOf isPressed who={namedIn(item.view, item.drafter)}>
-              {entry.raisedBy}
-            </CardOf>
-            {after}
-          </span>
-        ) : (
-          <span className="request-from">{t.time.unknown}</span>
-        )}
-      </div>
-      <PlainButton look="bare" className="inbox-tag as-button" aria-pressed={isOnlyHere} title={text.detail.onlyThisTeam} onClick={() => onConditionsChange({ ...conditions, places: isOnlyHere ? conditions.places.filter((one) => one !== place) : [...conditions.places.filter((one) => one !== entry.org), place] })}>
+      <WhoFace who={{ name: entry.raisedBy, kind: item.drafter?.kind }} size="xs" />
+      <CardOf isPressed who={namedIn(item.view, item.drafter)}>
+        <b className="request-from">{entry.raisedBy}</b>
+      </CardOf>
+      <PlainButton look="bare" className="request-team" aria-pressed={isOnlyHere} title={text.detail.onlyThisTeam} onClick={() => onConditionsChange({ ...conditions, places: isOnlyHere ? conditions.places.filter((one) => one !== place) : [...conditions.places.filter((one) => one !== entry.org), place] })}>
         {placeOf(entry, me.orgs.length > 1)}
       </PlainButton>
+      <span className="request-when">{fmt.isTime(item.request.createdAt) ? fmt.relative(item.request.createdAt, t.time.justNow) : t.time.unknown}</span>
       <ViaMark request={item.request} />
-      {item.relayedFor === undefined ? null : (
-        <span className="pile-for">
-          <Icon name="stand-in" />
-          {t.desk.pile.answerFor(item.relayedFor)}
-        </span>
-      )}
-      {entry.waiting > 0 ? <span>{text.detail.blocked(entry.waiting)}</span> : null}
     </div>
   )
 }

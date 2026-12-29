@@ -212,7 +212,7 @@ async fn remote_tickets(
     // What another node says is read as untrusted: it is the team's own answer within the limits, and what
     // people wrote in it is printable, however the other node served it.
     match answer.check(org, &place.id) {
-        Ok(()) => Ok(answer.printable()),
+        Ok(()) => Ok(answer.settled().printable()),
         Err(_) => Err(Unreached::coded(NODE_WRONG, ReasonCode::BadAnswer)),
     }
 }

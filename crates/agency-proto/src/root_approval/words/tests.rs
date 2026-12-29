@@ -16,9 +16,9 @@ fn org() -> OrgDefinition {
 }
 
 fn words(before: &Value, after: &Value) -> Vec<String> {
-    let mut lines = vec![];
-    value_words("", before, after, &mut lines);
-    lines
+    let mut found = vec![];
+    values(&Place::default(), before, after, &mut found);
+    found.into_iter().map(|one| one.line).collect()
 }
 
 #[test]

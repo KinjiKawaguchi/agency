@@ -719,7 +719,7 @@ impl Inner {
             tickets
                 .check(&team.org, &team.team)
                 .map_err(|message| unavailable(format!("the team runtime {message}")))?;
-            Ok(tickets.printable())
+            Ok(tickets.settled().printable())
         };
         let result = run.await;
         self.observe(team, &result);

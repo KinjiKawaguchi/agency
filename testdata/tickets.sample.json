@@ -3,6 +3,15 @@
   "team": "app",
   "generatedAt": "2026-11-24T12:00:00Z",
   "createWith": "app",
+  "tracker": "github",
+  "milestones": [
+    { "id": "acme/app/1", "title": "Version 1.0", "due": "2027-01-15", "tasks": { "total": 11, "done": 6 } },
+    { "id": "acme/app/2", "title": "Someday" }
+  ],
+  "iterations": [
+    { "id": "acme/3/it-12", "title": "Iteration 12", "start": "2026-11-16", "end": "2026-11-29", "tasks": { "total": 9, "done": 4 } },
+    { "id": "acme/3/it-13", "title": "Iteration 13", "start": "2026-11-30", "end": "2026-12-13" }
+  ],
   "epics": [
     {
       "ref": "app#10",
@@ -13,6 +22,7 @@
       "priority": "high",
       "effectivePriority": "high",
       "prioritizeWith": "app#10",
+      "milestone": "acme/app/1",
       "pullRequests": [],
       "createWith": "app#10",
       "children": [
@@ -25,6 +35,8 @@
           "points": 3,
           "effectivePriority": "high",
           "prioritizeWith": "app#12",
+          "parent": "app#10",
+          "milestone": "acme/app/1",
           "pullRequests": []
         },
         {
@@ -36,6 +48,9 @@
           "points": 5,
           "effectivePriority": "high",
           "prioritizeWith": "app#13",
+          "parent": "app#10",
+          "milestone": "acme/app/1",
+          "iteration": "acme/3/it-12",
           "pullRequests": [
             { "repo": "acme/app", "number": 41, "title": "feat(web): ask for a passkey on the sign-in page" }
           ]
@@ -48,6 +63,9 @@
           "points": 1,
           "priority": "low",
           "effectivePriority": "low",
+          "parent": "app#13",
+          "blocked": { "reason": "waitingOnPrevious", "since": "2026-11-20" },
+          "iteration": "acme/3/it-13",
           "pullRequests": []
         }
       ]
@@ -61,6 +79,7 @@
       "team": "App",
       "points": 1,
       "prioritizeWith": "app#20",
+      "iteration": "acme/3/it-12",
       "pullRequests": []
     },
     {
@@ -71,6 +90,7 @@
       "priority": "deferred",
       "effectivePriority": "deferred",
       "prioritizeWith": "app#21",
+      "milestone": "acme/app/2",
       "pullRequests": []
     }
   ]

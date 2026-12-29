@@ -85,18 +85,20 @@
   --space-32: 32px;
   --space-48: 48px;
 
-  /* Text: a time or a count; a quieter explanation; what is read and what is pressed; the title of a section; the heading of a screen; a figure that stands alone. Four things keep a size of their own: the approval code in large, the initials in a face, code inside a sentence, and a field on a touch screen, which stays at 16px or more (base.css). */
+  /* Text: a time or a count; a quieter explanation; what is read and what is pressed; the words of a request, read at length; the title of a section; the heading of a screen; a figure that stands alone. Four things keep a size of their own: the approval code in large, the initials in a face, code inside a sentence, and a field on a touch screen, which stays at 16px or more (base.css). */
   --text-note: 12px;
   --text-support: 13px;
   --text-body: 14px;
+  --text-read: 15px;
   --text-title: 16px;
   --text-heading: 20px;
   --text-figure: 28px;
 
-  /* Line height: a heading, a row of a list, running text. */
+  /* Line height: a heading, a row of a list, running text, the words of a request. */
   --leading-heading: 1.4;
   --leading-row: 1.5;
   --leading-body: 1.7;
+  --leading-read: 1.9;
 
   /* The corner of a row of a list that is filled under the pointer or where it is open: the third corner, beside the two above. */
   --radius-row: 16px;

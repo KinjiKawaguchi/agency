@@ -62,13 +62,13 @@ describe('an open request', () => {
   it('has the button to decide when it waits for the viewer, and not the line of who it waits for', () => {
     render(open(itemFor(PROPOSAL)))
     expect(screen.getByRole('button', { name: 'Decide' })).toHaveAttribute('aria-expanded', 'false')
-    expect(document.querySelector('.inbox-others')).toBeNull()
+    expect(document.querySelector('.request-line')).toBeNull()
   })
 
   it('says whom a request waits for when it waits for someone else, and has no button to decide', () => {
     const item = { ...itemFor(PENDING), isMine: false, decider: { ...(itemFor(PROPOSAL).decider as NonNullable<DeskItem['decider']>), label: 'Dana' } }
     render(open(item))
-    expect(document.querySelector('.inbox-others')).toHaveTextContent('Waiting for Dana’s reply. You can read it, but not answer it.')
+    expect(document.querySelector('.request-line')).toHaveTextContent(/^Waiting for Dana’s reply$/)
     expect(screen.queryByRole('button', { name: 'Decide' })).toBeNull()
   })
 
@@ -76,7 +76,7 @@ describe('an open request', () => {
     const pending = itemFor(PENDING)
     const item: DeskItem = { ...pending, isMine: false, decider: undefined, request: { ...pending.request, to: undefined } }
     render(open(item))
-    expect(document.querySelector('.inbox-others')).toHaveTextContent('Waiting for another member’s reply. You can read it, but not answer it.')
+    expect(document.querySelector('.request-line')).toHaveTextContent(/^Waiting for another member’s reply$/)
   })
 })
 

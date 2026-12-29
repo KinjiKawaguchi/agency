@@ -19,9 +19,13 @@ use ts_rs::TS;
 
 mod custody;
 mod draft;
+mod presence;
 mod words;
 pub use custody::{approval_custody_needed, NeverApproved};
 pub use draft::{DraftApproval, DraftApprovalTerms, DraftApproved, DraftBase};
+pub use presence::{
+    draft_code, draft_words_by_custody, DraftAsked, DraftAskedState, DraftPresence,
+};
 pub use words::draft_words;
 
 /// The longest an approval lives: from `at` to `ends`, checked on the node's clock.
