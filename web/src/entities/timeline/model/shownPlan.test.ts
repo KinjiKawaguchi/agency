@@ -1,0 +1,103 @@
+import type { AgentTimeline, Step, StepState } from '@/api/calls/timelines'
+import { shownPlan, type Fold, type ShownStep } from './shownPlan'
+
+const NOW = '2026-11-24T12:00:00Z'
+const at = (time: string): string => `2026-11-24T${time}:00Z`
+const MINUTE = 60_000
+
+const step = (id: string, state: StepState, over: Partial<Step> = {}): Step => ({ id, title: id, state, isWithheld: false, changedAt: at('11:00'), isUnchanged: false, spans: [], steps: [], ...over })
+const agent = (over: Partial<AgentTimeline>): AgentTimeline => ({ name: 'builder', steps: [], runs: [], requests: [], isUnreadable: false, ...over })
+const rows = (steps: Step[]): ShownStep[] => shownPlan(agent({ steps }), NOW).rows as ShownStep[]
+const done = (id: string): Step => step(id, 'done', { spans: [{ state: 'doing', from: at('10:00'), to: at('10:05') }] })
+
+describe('the times of a step, worked out against the time of the answer', () => {
+  it('counts a step being done from when it began to the answer', () => {
+    const [one] = rows([step('a', 'doing', { spans: [{ state: 'doing', from: at('11:20') }] })])
+    expect([one?.ms, one?.begunAt, one?.endedAt, one?.heldMs]).toEqual([40 * MINUTE, at('11:20'), undefined, undefined])
+  })
+
+  it('counts a done step from its first time to its last', () => {
+    const spans = [{ state: 'doing' as const, from: at('10:00'), to: at('10:05') }, { state: 'doing' as const, from: at('10:30'), to: at('10:40') }]
+    const [one] = rows([step('a', 'done', { spans })])
+    expect([one?.ms, one?.endedAt]).toEqual([40 * MINUTE, at('10:40')])
+  })
+
+  it('says how long a waiting step has waited, from the wait that has not ended', () => {
+    const spans = [{ state: 'waiting' as const, from: at('10:00'), to: at('10:10') }, { state: 'waiting' as const, from: at('11:30') }]
+    const [one] = rows([step('a', 'waiting', { spans, changedAt: at('11:50') })])
+    expect([one?.kind, one?.heldMs]).toEqual(['waiting', 30 * MINUTE])
+  })
+
+  it('counts a waiting step with no wait still going from its last change', () => {
+    const spans = [{ state: 'waiting' as const, from: at('10:00'), to: at('10:10') }]
+    const [one] = rows([step('a', 'waiting', { spans, changedAt: at('11:50') })])
+    expect(one?.heldMs).toBe(10 * MINUTE)
+  })
+
+  it('calls a doing step the node finds unchanged so, and keeps its line', () => {
+    const [one] = rows([step('a', 'doing', { isUnchanged: true, line: 'reading', changedAt: at('11:15') })])
+    expect([one?.kind, one?.line, one?.heldMs]).toEqual(['unchanged', 'reading', 45 * MINUTE])
+  })
+
+  it('counts a pause from the last change', () => {
+    expect(rows([step('a', 'paused', { changedAt: at('11:55') })])[0]?.heldMs).toBe(5 * MINUTE)
+  })
+
+  it('gives a step made of steps no time of its own until it is over, and no line or wait', () => {
+    const parts = [step('b', 'doing', { spans: [{ state: 'doing', from: at('11:00') }] })]
+    const [one] = rows([step('a', 'waiting', { line: 'x', spans: [{ state: 'doing', from: at('11:00') }], steps: parts })])
+    expect([one?.ms, one?.line, one?.heldMs]).toEqual([undefined, undefined, undefined])
+  })
+
+  it('has no time for a step that has not begun', () => {
+    const [one] = rows([step('a', 'todo')])
+    expect([one?.ms, one?.begunAt]).toEqual([undefined, undefined])
+  })
+})
+
+describe('what of a plan is on the screen', () => {
+  it('leaves out a step given up before it began, and keeps one with time spent on it', () => {
+    const spent = step('b', 'dropped', { spans: [{ state: 'doing', from: at('10:00'), to: at('10:40') }] })
+    const plan = shownPlan(agent({ steps: [step('a', 'dropped'), spent, step('c', 'todo')] }), NOW)
+    expect(plan.rows.map((row) => row.id)).toEqual(['b', 'c'])
+    expect(plan.progress).toEqual({ done: 0, total: 1 })
+  })
+
+  it.each([
+    [['a', 'b', 'c'], false, ['a', 'b', 'c', 'z']],
+    [['a', 'b', 'c', 'd'], false, ['fold:a', 'd', 'z']],
+  ])('folds four or more done steps at the head, all but the last: %j', (ids, _isFolded, shown) => {
+    expect(rows([...ids.map(done), step('z', 'todo')]).map((row) => row.id)).toEqual(shown)
+  })
+
+  it('folds a list of only done steps from four', () => {
+    expect(rows(['a', 'b', 'c'].map(done))).toHaveLength(3)
+    expect(rows(['a', 'b', 'c', 'd'].map(done)).map((row) => row.id)).toEqual(['fold:a', 'd'])
+  })
+
+  it('counts the folded steps in the progress', () => {
+    const plan = shownPlan(agent({ steps: [...['a', 'b', 'c', 'd'].map(done), step('z', 'todo')] }), NOW)
+    expect((plan.rows[0] as unknown as Fold).steps).toHaveLength(3)
+    expect(plan.progress).toEqual({ done: 4, total: 5 })
+  })
+
+  it('puts a run and an open request on their step, at any depth', () => {
+    const plan = shownPlan(
+      agent({
+        steps: [step('a', 'doing', { steps: [step('b', 'doing')] })],
+        runs: [{ id: 'r1', text: 'tests', step: 'b', from: at('11:50') }, { id: 'r2', step: 'b', from: at('11:00'), to: at('11:03') }],
+        requests: [{ id: 'r-9', step: 'b' }],
+      }),
+      NOW,
+    )
+    const inner = (plan.rows[0] as ShownStep).steps[0] as ShownStep
+    expect(inner.runs).toEqual([{ id: 'r1', text: 'tests', isRunning: true, ms: 10 * MINUTE }, { id: 'r2', isRunning: false, ms: 3 * MINUTE }])
+    expect(inner.requests).toEqual(['r-9'])
+    expect(plan.runs).toEqual([])
+  })
+
+  it('keeps a run of no step on the screen apart', () => {
+    const plan = shownPlan(agent({ steps: [step('a', 'dropped')], runs: [{ id: 'r1', from: at('11:59') }, { id: 'r2', step: 'a', from: at('11:58') }] }), NOW)
+    expect(plan.runs.map((run) => run.id)).toEqual(['r1', 'r2'])
+  })
+})

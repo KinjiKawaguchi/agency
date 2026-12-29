@@ -17,6 +17,7 @@ import { pluginsCalls } from '../../api/calls/plugins'
 import { seatClaimsCalls } from '../../api/calls/seatClaims'
 import { WAITING_CLAIM } from '../../mock/features/members'
 import { ticketsCalls } from '../../api/calls/tickets'
+import { timelinesCalls } from '../../api/calls/timelines'
 import { unitPluginsCalls } from '../../api/calls/unitPlugins'
 import { usageCalls } from '../../api/calls/usage'
 import { at } from '../../api/routes'
@@ -67,6 +68,7 @@ export const SURFACES: readonly Surface[] = [
   { name: 'devices', path: '/api/devices', fixtures: [read('client/device-list.json'), read('client/device-list-p256.json')], run: (api) => api.devices() },
   { name: 'orgChart', path: `/api/orgs/${ORG}/chart`, fixtures: [read('client/org-chart.json'), read('client/org-chart-in-units.json'), read('orgchart.sample.json')], run: (api) => api.calls(chartCalls).orgChart(ORG) },
   { name: 'budget', path: `/api/orgs/${ORG}/teams/${TEAM}/budget`, fixtures: [read('budget.sample.json')], run: (api) => api.calls(budgetCalls).budget(ORG, TEAM) },
+  { name: 'timelines', path: `/api/orgs/${ORG}/teams/${TEAM}/timelines`, fixtures: [read('timelines.sample.json')], run: (api) => api.calls(timelinesCalls).timelines(ORG, TEAM) },
   { name: 'conversations', path: '/api/conversations', fixtures: [read('conversation-list.sample.json')], run: (api) => api.conversations() },
   {
     name: 'conversation',
