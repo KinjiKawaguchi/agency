@@ -1,7 +1,7 @@
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { Item, ItemContent, ItemTitle } from '@/shared/ui/item'
 
-/** The lines of a section while the node is asked: as many as it usually has, with a bar where the name goes. */
+/** The lines of a page while the node is asked: as many as it usually has, with a bar where the name goes. */
 export function WaitingRows({ count }: { count: number }) {
   return (
     <Loading quiet>
@@ -9,7 +9,9 @@ export function WaitingRows({ count }: { count: number }) {
         <Item key={at}>
           <ItemContent>
             <ItemTitle>
-              <Skeleton kind="short" />
+              <span className="w-28 max-w-full">
+                <Skeleton />
+              </span>
             </ItemTitle>
           </ItemContent>
         </Item>

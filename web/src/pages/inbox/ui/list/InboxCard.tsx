@@ -13,6 +13,7 @@ import { deciderOf, namedIn, placeOf } from '../../model/entries'
 import { Marked } from './Marked'
 import { ViaMark } from '../ViaMark'
 import '@/i18n/areas/rootChanges'
+import '@/i18n/areas/inboxPage'
 
 interface RequestCardProps {
   entry: RequestEntry
@@ -40,7 +41,7 @@ function HitLine({ hit, query }: { hit: Hit; query: string }) {
 
 /** What stops, for the viewer's own request: how many wait, and under the pointer that their work stands until it is decided. For another member's, whose reply it waits for. */
 function Waits({ entry }: { entry: RequestEntry }) {
-  const { inbox } = useI18n().t.desk
+  const inbox = useI18n().t.inboxPage
   const text = inbox.card
   const decider = deciderOf(entry.item)
   if (entry.isMine && entry.waiting === 0) return null

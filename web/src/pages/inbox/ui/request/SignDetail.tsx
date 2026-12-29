@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import '@/i18n/areas/heldApproval'
 import '@/i18n/areas/openRequest'
 import '@/i18n/areas/rootChanges'
@@ -81,7 +82,7 @@ function NotFromHere() {
 /** The command that signs every change that waits, on the root key's node. */
 function Command() {
   const { t } = useI18n()
-  const text = t.desk.inbox.detail
+  const text = t.inboxPage.detail
   const [isCopied, setIsCopied] = useState(false)
   const copy = (): void => {
     void navigator.clipboard?.writeText('agency root-sign').then(() => setIsCopied(true), () => undefined)

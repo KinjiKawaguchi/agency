@@ -35,6 +35,11 @@ pub(crate) fn addresses(
             .any(|id| id != member && answerers(definition, &hosted, id).contains(&member))
 }
 
+fn supports_request_groups(about: &agency_proto::about::About) -> bool {
+    use agency_proto::about::Capability;
+    about.lists(Capability::RequestHolds) && about.lists(Capability::RequestTalk)
+}
+
 /// The guest's `/api/me`: its member, its org, and the teams here that address it.
 pub fn me(node: &Node, guest: &Guest) -> Result<Me> {
     let caller = Caller::Guest(guest.clone());
@@ -67,6 +72,7 @@ pub fn me(node: &Node, guest: &Guest) -> Result<Me> {
         root_changes: None,
         root_approvals: None,
         team_node_notices: None,
+        supports_request_groups: supports_request_groups(&crate::about::this_node()),
         guest: Some(GuestRef {
             member: guest.member.clone(),
             org: guest.org.clone(),
@@ -113,6 +119,7 @@ pub async fn team_snapshot(
         // The node's rule requests are addressed to the owner, so none is in a guest's view.
         rule_requests: vec![],
         held: Default::default(),
+        changed: Vec::new(),
         in_talk: Default::default(),
         view,
         viewer,
@@ -241,5 +248,22 @@ mod tests {
         assert!(!view_names_library(&named, &other));
         assert!(!view_names_library(&view(vec![request(None)]), &react));
         assert!(!view_names_library(&view(vec![]), &react));
+    }
+}
+
+#[cfg(test)]
+mod request_groups {
+    use super::supports_request_groups;
+    use agency_proto::about::Capability;
+
+    #[test]
+    fn a_guest_needs_both_capabilities_to_read_the_groups() {
+        let about = crate::about::this_node();
+        assert!(supports_request_groups(&about));
+        for missing in [Capability::RequestHolds, Capability::RequestTalk] {
+            let mut one = about.clone();
+            one.capabilities.retain(|name| name != missing.name());
+            assert!(!supports_request_groups(&one));
+        }
     }
 }

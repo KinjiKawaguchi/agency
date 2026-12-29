@@ -1,0 +1,19 @@
+/* After the resizable tree, leave the list at least 320 px beside the 360 px panel. On a phone the panel covers the page. */
+.units-main { position: relative; display: flex; min-width: 0; min-height: 0; container: units-main / inline-size; }
+.units-main > .units-detail { flex: 1 1 0; min-width: 0; }
+.units-side { box-sizing: border-box; flex: none; width: 360px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; border-left: 1px solid var(--border); background: var(--bg); }
+.units-side:empty { display: none; }
+.units-side > * { animation: side-enters var(--time-appear) var(--ease-move); }
+@keyframes side-enters { from { opacity: 0; transform: translateX(24px); } }
+
+@container units-main (width < 680px) {
+  .units-side { position: absolute; inset: 0 0 0 auto; z-index: calc(var(--layer-header) + 1); width: min(380px, 100%); box-shadow: var(--shadow-float); }
+}
+@media (max-width: 719px) {
+  /* A container may hold what is fixed in it, which is to cover the window here. */
+  .units-main { container-type: normal; }
+  .units-side { position: fixed; inset: 0 0 var(--tabbar-h) 0; width: auto; border: 0; box-shadow: none; }
+  /* Out of reach under what covers it, with its size: the window keeps its place. */
+  .units-main:has(> .units-side > *) > .units-detail { visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .units-side > * { animation: none; } }

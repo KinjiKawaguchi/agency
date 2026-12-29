@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import { useEffect, useMemo, useState } from 'react'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
@@ -59,7 +60,7 @@ type FoldKey = 'handled' | 'others'
 
 /** Conditions narrow the list and nothing meets them: what to do about it, and the way to take them all off. */
 function NothingMatches({ onClear }: { onClear: () => void }) {
-  const text = useI18n().t.desk.inbox.noMatch
+  const text = useI18n().t.inboxPage.noMatch
   return (
     <div className="inbox-nothing">
       <strong>{text.title}</strong>
@@ -80,7 +81,7 @@ function NothingWaits() {
         <circle cx="24" cy="24" r="18" />
         <path d="m16 24.5 5.5 5.5 11-11.5" />
       </svg>
-      <p>{t.desk.inbox.empty.line}</p>
+      <p>{t.inboxPage.empty.line}</p>
     </div>
   )
 }
@@ -93,9 +94,9 @@ export function InboxFailed({ error, onRetry, isSeen = true }: { error: Error; o
   return (
     <LoadNotice className="inbox-failed" line={failureText(t, error)}>
       {/* What could not be read, for who does not see the list's place. */}
-      <span className="sr-only">{t.desk.inbox.failed.title}</span>
+      <span className="sr-only">{t.inboxPage.failed.title}</span>
       <PlainButton look="outline" onClick={onRetry}>
-        {t.desk.inbox.failed.retry}
+        {t.inboxPage.failed.retry}
       </PlainButton>
     </LoadNotice>
   )
@@ -110,7 +111,7 @@ export function InboxUnread({ error, onRetry, isNoneOpen }: { error: Error | nul
       <header className="inbox-head">
         <h1>
           <Icon name="inbox" />
-          {t.desk.inbox.title}
+          {t.inboxPage.title}
         </h1>
       </header>
       <InboxFailed error={error} onRetry={onRetry} />
@@ -121,7 +122,7 @@ export function InboxUnread({ error, onRetry, isNoneOpen }: { error: Error | nul
 /** The list folded: each request (and each change to sign) as its number in the list, the open one marked, with its title as its name. */
 function FoldedList({ entries, selected, onSelect, onUnfold }: { entries: ReadonlyArray<{ key: string; title: string; isUnread: boolean }>; selected: string | undefined; onSelect: (key: string) => void; onUnfold: () => void }) {
   const { t } = useI18n()
-  const text = t.desk.inbox
+  const text = t.inboxPage
   return (
     <section className="inbox is-folded" aria-labelledby="inbox-title">
       <header className="inbox-head">
@@ -146,7 +147,7 @@ function FoldedList({ entries, selected, onSelect, onUnfold }: { entries: Readon
 
 export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, isLoading, error, unreadTeams, copies, isSeen, onRetry, fold }: InboxListProps) {
   const { t } = useI18n()
-  const text = t.desk.inbox
+  const text = t.inboxPage
   const [folded, setFolded] = useState<Readonly<Partial<Record<FoldKey, boolean>>>>({})
   const isManyOrgs = me.orgs.length > 1
   const inOrg = (one: TroubledTeam): TroubledTeam => (isManyOrgs ? { ...one, label: `${me.orgs.find((org) => org.id === one.org)?.label ?? one.org} / ${one.label}` } : one)

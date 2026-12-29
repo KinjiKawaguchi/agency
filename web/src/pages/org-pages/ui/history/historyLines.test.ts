@@ -1,9 +1,10 @@
 import type { HistoryChange, HistoryEntry } from '@/api/clientApi'
-import { daysOf, fits, fittingOf, linesOf, signerOf, type Looked } from './historyLines'
+import { changesOf, daysOf, fits, fittingOf, isFirstKept, linesOf, type Looked, type OwnWords } from './historyLines'
+import { signerOf } from './signer'
 
 const kept = (version: number, more: Partial<HistoryEntry> = {}): HistoryEntry => ({ version, changes: [], isKept: true, ...more })
 const gone = (version: number): HistoryEntry => ({ version, changes: [], isKept: false })
-const own = { subjectOf: (about: string) => (about === 'member' ? 'Member' : undefined), recovery: 'recovery key used' }
+const own: OwnWords = { sayingOf: ({ about, name }) => (about === 'member' ? { name: name ?? '', rest: ' put in or out', aside: 'Member' } : undefined), recovery: 'recovery key used' }
 const looking = (words: string, kind: Looked['kind'] = 'all'): Looked => ({ words, kind })
 const dayOf = (at: string) => at.slice(0, 10)
 
@@ -12,9 +13,37 @@ describe('the lines of a history', () => {
     expect(linesOf([kept(6), gone(5), gone(4), kept(3), gone(2), kept(1)])).toEqual([{ entry: kept(6) }, { gap: { first: 4, last: 5 } }, { entry: kept(3) }, { gap: { first: 2, last: 2 } }, { entry: kept(1) }])
   })
 
+  it('say of a gap where its changes are listed, only where the entry right after it was counted from before it', () => {
+    const gapIn = (after: Partial<HistoryEntry>) => linesOf([kept(4, after), gone(3), gone(2), kept(1)])[1]
+    expect(gapIn({ comparedWith: 1 })).toEqual({ gap: { first: 2, last: 3, summedUpAt: 4 } })
+    expect(gapIn({})).toEqual({ gap: { first: 2, last: 3 } })
+    expect(linesOf([gone(3), gone(2), kept(1)])[0]).toEqual({ gap: { first: 2, last: 3 } })
+    // Entries that a search left out stand between: the one above the gap is then another.
+    expect(linesOf([kept(6, { comparedWith: 1 }), gone(3)])[1]).toEqual({ gap: { first: 3, last: 3 } })
+  })
+
   it('stand under the day they were signed on; one with no time stays with the day over it, and has none when it is the first', () => {
     const days = daysOf(linesOf([gone(4), kept(3, { at: '2026-11-25T10:00:00Z' }), gone(2), kept(1, { at: '2026-11-24T10:00:00Z' })]), dayOf)
     expect(days.map((day) => [day.at, day.lines.length])).toEqual([[undefined, 1], ['2026-11-25T10:00:00Z', 2], ['2026-11-24T10:00:00Z', 1]])
+  })
+})
+
+describe('the first entry that a node keeps', () => {
+  const unchecked = { signature: 'notChecked', changes: ['create the org Acme'] } satisfies Partial<HistoryEntry>
+
+  it('has no known changes where it is not the first of all, and is found by its number alone', () => {
+    const entry = kept(7, unchecked)
+    expect(isFirstKept(entry)).toBe(true)
+    expect(changesOf(entry)).toEqual([])
+    expect(fits(entry, looking('create'), own)).toBe(false)
+    expect(fits(entry, looking('#7'), own)).toBe(true)
+  })
+
+  it('is not one that was compared with another, nor the first of all, nor one that is not kept', () => {
+    expect(isFirstKept(kept(7, { ...unchecked, comparedWith: 4 }))).toBe(false)
+    expect(isFirstKept(kept(7, { ...unchecked, signature: 'valid' }))).toBe(false)
+    expect(isFirstKept(kept(1, unchecked))).toBe(false)
+    expect(isFirstKept(gone(7))).toBe(false)
   })
 })
 
@@ -49,6 +78,7 @@ describe('the changes that fit', () => {
     expect(found(looking('', 'added'))).toEqual(['one', 'three'])
     expect(found(looking('carol'))).toEqual(['two'])
     expect(found(looking('member'))).toEqual(['one', 'two'])
+    expect(found(looking('put in or out'))).toEqual(['one', 'two'])
     expect(found(looking('carol', 'added'))).toEqual([])
   })
 

@@ -57,7 +57,7 @@ async function confirmInTerminal(request: APIRequestContext, code: string): Prom
 async function askToBeAdded(page: Page, label: string): Promise<string> {
   await page.goto('/devices')
   await page.getByRole('textbox', { name: 'Name for this device' }).fill(label)
-  await page.getByRole('button', { name: 'Add this device' }).click()
+  await page.getByRole('button', { name: 'Request registration' }).click()
   await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
   return (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
 }
@@ -143,11 +143,11 @@ for (const view of VIEWS) {
       screenshot(target, { path: `e2e-screenshots/devices-${state}-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
     await page.setViewportSize({ width: view.width, height: view.height })
     await page.goto(`/settings?item=browsers&theme=${view.theme}`)
-    await expect(page.getByRole('button', { name: 'Add this device' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Request registration' })).toBeVisible()
     await shoot('not-added', page)
 
     await page.getByRole('textbox', { name: 'Name for this device' }).fill('Work laptop')
-    await page.getByRole('button', { name: 'Add this device' }).click()
+    await page.getByRole('button', { name: 'Request registration' }).click()
     await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
     await shoot('waiting', page)
 

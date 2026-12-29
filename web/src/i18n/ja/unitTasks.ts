@@ -51,6 +51,8 @@ export const unitTasks: Messages['unitTasks'] = {
   board: { label: 'タスクのボード', more: (rest) => `ほか ${rest} 件` },
   detail: {
     back: 'タスク',
+    closeTask: 'タスクを閉じる',
+    closeProject: 'プロジェクトを閉じる',
     backTo: (where) => `‹ ${where}`,
     textOnBoard: '本文は、ボード（GitHub の issue）にあります。',
     activity: '動き',

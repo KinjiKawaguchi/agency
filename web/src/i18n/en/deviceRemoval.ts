@@ -8,7 +8,7 @@ export const deviceRemoval = {
   thisDevice: 'This is the device you are using. After it is removed, this browser can no longer sign with this key, and the key cannot be added again. The browser then makes a new key, which has to be added as a new device.',
   removedThis: 'This device is removed. This browser made a new key, which is not added yet: ask to add it on this screen to decide from this browser again.',
   newKeyFailed: (reason: string) => `The device is removed, but this browser could not make a new key: ${reason}`,
-  confirm: 'Remove this device',
+  confirm: 'Remove',
   cancel: 'Cancel',
   removing: 'Removing…',
   removed: (label: string) => `${label} is removed. It can never sign again.`,

@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import '@/i18n/areas/openRequest'
 import type { ReactNode } from 'react'
 import type { Me } from '@/api/clientApi'
@@ -74,7 +75,7 @@ function WhoAnswers({ item }: Pick<RequestHeadProps, 'item'>) {
 /** The line under the title. */
 function RequestMeta({ me, item, conditions, onConditionsChange }: Pick<RequestHeadProps, 'me' | 'item' | 'conditions' | 'onConditionsChange'>) {
   const { t, fmt } = useI18n()
-  const text = t.desk.inbox
+  const text = t.inboxPage
   const entry = requestEntryOf(me, item)
   const place = `${entry.org}/${entry.team}`
   const isOnlyHere = conditions.places.includes(place)

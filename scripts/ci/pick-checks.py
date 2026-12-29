@@ -241,9 +241,9 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('crates/**',), ('rust', 'mutation'), 'the Rust workspace'),
 
     # Web.
-    (('web/src/i18n/ja/inbox.ts', 'web/src/i18n/ja/shell.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
+    (('web/src/i18n/ja/inbox.ts', 'web/src/i18n/ja/requestText.ts', 'web/src/i18n/ja/shell.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
      "Japanese words that the Android inbox, the desktop's word check, the iPhone tests and the word check read"),
-    (('web/src/i18n/*/inbox.ts', 'web/src/i18n/*/shell.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
+    (('web/src/i18n/*/inbox.ts', 'web/src/i18n/*/requestText.ts', 'web/src/i18n/*/shell.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
      "words that the Android inbox, the desktop's word check and the word check read"),
     (('web/src/i18n/ja/rootChanges.ts',), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
      "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read"),

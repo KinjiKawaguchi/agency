@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import '@/i18n/areas/openRequest'
 import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n'
@@ -22,7 +23,7 @@ export function HeadBar({ titleId, title, titleRef, meta, onBack, children }: He
   const { t } = useI18n()
   return (
     <div className="request-head-row">
-      {onBack === undefined ? null : <IconButton icon="back" className="request-icon is-quiet" label={t.desk.inbox.detail.back} onClick={onBack} />}
+      {onBack === undefined ? null : <IconButton icon="back" className="request-icon is-quiet" label={t.inboxPage.detail.back} onClick={onBack} />}
       <div className="request-head-text">
         <h2 id={titleId} ref={titleRef}>
           {title}

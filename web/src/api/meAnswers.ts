@@ -39,6 +39,7 @@ const meShape = obj<Me>({
   teamNodeNotices: maybe(anything()),
   // A guest is taken as one in whatever shape the node says it (`guest/provisional.ts`), so only that it is there is asked.
   guest: maybe(anything()),
+  supportsRequestGroups: maybe(flag),
 })
 
 // Of the node's own words only what the client reads is asked for: the capabilities it checks before it relies on something newer, and where it signs out. The release, the contracts

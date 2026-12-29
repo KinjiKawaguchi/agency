@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import '@/i18n/areas/openRequest'
 import '@/i18n/areas/requestParts'
 import type { DecisionEntry, Me } from '@/api/clientApi'
@@ -44,7 +45,7 @@ interface DecidedDetailProps {
 /** A recent decision, opened: what was decided, over the request it answered as it was then, read only; the comments are beside it, as an open request's are. */
 export function DecidedDetail({ me, id, views, whole, onBack }: DecidedDetailProps) {
   const { t } = useI18n()
-  const text = t.desk.inbox.decided
+  const text = t.inboxPage.decided
   const api = useApi()
   const reading = useRead(decisionQuery(api, id))
   if (reading.status === 'unreadable') {
@@ -54,7 +55,7 @@ export function DecidedDetail({ me, id, views, whole, onBack }: DecidedDetailPro
         {onBack === undefined ? null : (
           <button type="button" className="inbox-back" onClick={onBack}>
             <span aria-hidden="true">‹ </span>
-            {t.desk.inbox.detail.back}
+            {t.inboxPage.detail.back}
           </button>
         )}
         <p className="inbox-others" role="alert">
@@ -97,7 +98,7 @@ function Decided({ me, entry, views, whole, onBack }: Omit<DecidedDetailProps, '
           {wholeTitle.line}
           <div className="request-body has-card">
             <DecidedCard entry={entry} />
-            {item === undefined ? <p className="inbox-others">{t.desk.inbox.decided.noRequest}</p> : <FirstPost request={item.request} author={authorOf(item)} />}
+            {item === undefined ? <p className="inbox-others">{t.inboxPage.decided.noRequest}</p> : <FirstPost request={item.request} author={authorOf(item)} />}
           </div>
         </div>
       </div>

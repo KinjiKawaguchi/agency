@@ -21,7 +21,7 @@ async function confirmInTerminal(request: APIRequestContext, code: string): Prom
 /** Adds this browser through the node's terminal, as the owner's first device is added. */
 async function addThisBrowser(page: Page, request: APIRequestContext, theme: string): Promise<void> {
   await page.goto(`/settings?item=browsers&theme=${theme}`)
-  await page.getByRole('button', { name: 'Add this device' }).click()
+  await page.getByRole('button', { name: 'Request registration' }).click()
   await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
   await confirmInTerminal(request, (await page.getByLabel('Pairing code of this device').textContent()) ?? '')
   await page.reload()

@@ -55,10 +55,10 @@ export function Content({ access, state, change, isChoosing, onChoosing, pick, l
       />
       {isMinimized ? null : (
         // Each view scrolls from its own top: a conversation read to its end does not leave the choice scrolled to where that was.
-        <div className="tw-body" key={isListed || place === null ? 'choice' : `${place.org}/${place.team}/${place.talkWith}`}>
+        <div className={isListed ? 'tw-body tw-list' : 'tw-body tw-talk'} key={isListed || place === null ? 'choice' : `${place.org}/${place.team}/${place.talkWith}`}>
           {isListed || place === null ? (
             <OnDemandPart source={agentList} shape={<ListShape />}>
-              {(AgentList) => <AgentList access={access} onChoose={(chosen) => pick({ org: chosen.org, team: chosen.team, talkWith: chosen.talkWith })} />}
+              {(AgentList) => <AgentList access={access} current={agent} onChoose={(chosen) => pick({ org: chosen.org, team: chosen.team, talkWith: chosen.talkWith })} />}
             </OnDemandPart>
           ) : (
             <ConversationPage org={place.org} team={place.team} talkWith={place.talkWith} isInWindow />

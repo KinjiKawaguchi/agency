@@ -48,6 +48,8 @@ extension Ja {
             case .leave: "サインアウト"
             case .code: "開発者"
             case .latency: "レイテンシ"
+            case .quota: "契約の枠"
+            case .browser: "ブラウザ"
             case .personAdd: "招待"
             case .personCheck: "参加承認"
             case .joined: "参加済み"

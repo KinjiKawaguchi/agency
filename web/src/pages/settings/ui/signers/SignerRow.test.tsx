@@ -42,7 +42,7 @@ describe('the line of a browser or an app that signs', () => {
     // Another press does not close it: only Cancel does, which waits for a save that is on its way.
     await user.click(pencil)
     expect(pencil).toHaveAttribute('aria-expanded', 'true')
-    expect((await rowOf('Work laptop')).getByRole('textbox', { name: 'Name' })).toHaveValue('Work laptop')
+    expect(await (await rowOf('Work laptop')).findByRole('textbox', { name: 'Name' })).toHaveValue('Work laptop')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('textbox', { name: 'Name' })).not.toBeInTheDocument()
     expect(pencil).toHaveFocus()

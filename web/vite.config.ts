@@ -12,7 +12,12 @@ export default defineConfig({
   // Keep initial code together while shared lazy helpers get independent chunks,
   // so importing a chart helper does not also load the unit and person screens.
   build: { rolldownOptions: { output: { codeSplitting: {
-    groups: [{ name: 'initial', tags: ['$initial'] }],
+    groups: [
+      { name: 'initial', tags: ['$initial'] },
+      // The first post and the desk both read the explanation capability and comment locations.
+      // Keep those helpers independent so the post does not import the entire desk.
+      { name: 'requestReading', test: /\/inbox\/.*\/(useRichRequests|placedComment)\.ts$/, includeDependenciesRecursively: false },
+    ],
   } } } },
   // The icons are one file shared with the iPhone and Android apps (design/icons), outside this folder: this folder and that one are what the dev server and the tests may read.
   server: { fs: { allow: ['.', '../design/icons'] } },
