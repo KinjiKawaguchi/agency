@@ -20,5 +20,4 @@ export const settingsPlugins: Messages['settingsPlugins'] = {
     couldNotAnswer: '切り替えられませんでした。ノードがいま、答えを返せませんでした。',
   },
   attachHint: 'プラグインをチームに付けるのは、組織の画面のチームの「状態」からです。',
-  attachAtTargets: 'プラグインをチームに付けるのは、組織の画面のチームの「目標」からです。',
 }

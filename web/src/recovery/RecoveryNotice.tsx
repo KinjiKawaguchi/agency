@@ -1,11 +1,7 @@
 import type { Me } from '../api/clientApi'
 import { useI18n } from '../i18n'
-import { isId, recoveriesOf, type Recovery } from './recoveries'
+import { cancelCommandOf, isId, recoveriesOf, type Recovery } from './recoveries'
 import './recovery.css'
-
-/** What the owner takes from `agency root-cancel-recovery`: the org's id, since the command asks for the id and not the label. */
-const cancelCommand = (orgId: string): string => `agency root-cancel-recovery --org ${orgId}`
-const COMMAND_NAME = 'agency root-cancel-recovery'
 
 /**
  * A started recovery of an org that waits, at the top of the desk. The root's owner is told to cancel it, with the command; a
@@ -36,13 +32,13 @@ export function RecoveryNotice({ me }: { me: Me }) {
               <p>
                 {isId(one.org.id) ? (
                   <>
-                    {recovery.ifNotYou} <code>{cancelCommand(one.org.id)}</code>
+                    {recovery.ifNotYou} <code>{cancelCommandOf(one.org.id)}</code>
                   </>
                 ) : (
-                  // An id the node would not have made is never put into a command to paste into a terminal: only the command's name is shown.
+                  // Only the command's name is given, so the sentence says for which org.
                   <>
                     {recovery.cancelByName[0]}
-                    <code>{COMMAND_NAME}</code>
+                    <code>{cancelCommandOf(one.org.id)}</code>
                     {recovery.cancelByName[1]}
                   </>
                 )}

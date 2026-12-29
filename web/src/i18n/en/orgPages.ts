@@ -6,6 +6,8 @@ export const orgPages = {
   /** The people who opened a claim link and wait for the owner: there only while someone does. */
   approvals: 'Join approvals',
   waiting: (count: number) => `${count} waiting`,
+  /** The mark on a page's row where something is wrong. */
+  toCheck: 'Needs to be checked',
   /** What opens from the page's name where the menu does not show the pages. */
   pages: 'Pages of the organization',
   /** The search over the list of a page. */
