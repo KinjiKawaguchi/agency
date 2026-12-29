@@ -79,6 +79,16 @@ pub async fn team_usage(node: &Node, org: &Id, team: &Id, days: Option<u32>) -> 
     }
 }
 
+pub(crate) fn check_reader(role: Role) -> Result<()> {
+    if role == Role::Answerer {
+        return Err(Error::new(
+            ErrorKind::Forbidden,
+            "an answerer does not read the team's usage",
+        ));
+    }
+    Ok(())
+}
+
 /// The token usage of a team on this node, for a signed read by a member of its org. The signature
 /// must cover the path with this `days`.
 pub async fn hosted_usage(
@@ -100,12 +110,7 @@ pub async fn hosted_usage(
     )?;
     let hosted =
         hosted.ok_or_else(|| unseen::refused("a read of a team that does not run here"))?;
-    if reader.role == Role::Answerer {
-        return Err(Error::new(
-            ErrorKind::Forbidden,
-            "an answerer does not read the team's usage",
-        ));
-    }
+    check_reader(reader.role)?;
     let usage = runtime_usage(node, &hosted, check_days(days)?).await?;
     // An account that only hosts teams reads the cost, for the org's weekly budget its node enforces for its own
     // teams, and no more: not who spent it, nor how many tokens.

@@ -24,6 +24,7 @@ pub use gather::{
     org_copies, OrgCopies, OrgMessage, TeamRead, ORG_COPIES_DEFAULT, ORG_COPIES_MOST,
 };
 pub use retell::{retell_due, Retold, KEY_GONE};
+pub(crate) use send::check_rate;
 pub use send::{send, send_with_key, Outgoing, Sent};
 pub use serve::read_back;
 pub use take::accept_notice;

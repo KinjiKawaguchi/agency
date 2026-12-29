@@ -217,6 +217,16 @@ async fn remote_tickets(
     }
 }
 
+pub(crate) fn check_reader(role: Role) -> Result<()> {
+    if role == Role::Answerer {
+        return Err(Error::new(
+            ErrorKind::Forbidden,
+            "an answerer does not read the team's tickets",
+        ));
+    }
+    Ok(())
+}
+
 /// The tickets of a team on this node, for a signed read by a member of its org. The signature covers the
 /// path (`routes::tickets`, which has no query). An answerer does not read them.
 pub async fn hosted_tickets(node: &Node, org: &Id, team: &Id, auth: &ReadAuth) -> Result<Tickets> {
@@ -232,12 +242,7 @@ pub async fn hosted_tickets(node: &Node, org: &Id, team: &Id, auth: &ReadAuth) -
     )?;
     let hosted =
         hosted.ok_or_else(|| unseen::refused("a read of a team that does not run here"))?;
-    if reader.role == Role::Answerer {
-        return Err(Error::new(
-            ErrorKind::Forbidden,
-            "an answerer does not read the team's tickets",
-        ));
-    }
+    check_reader(reader.role)?;
     node.runtime()
         .tickets(&hosted)
         .await
