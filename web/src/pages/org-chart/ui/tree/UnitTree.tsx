@@ -135,9 +135,10 @@ function TreeView({ props, state, edit }: { props: Props; state: ReturnType<type
   const { tree, root, rows, lines, query, setQuery, scroller, narrowed, showOnly, foldedOrg, toggleOrg } = state
   const { canvas, stackBox, scrollTo, hidden, shown, hiddenUpTo } = useStack(tree, root, rows, scroller)
   const actions = { ...actionsOf(props, state), edit }
-  const branches = rows.map((row, index) => (
+  const views = rows.map((row, index) => (
     <TreeRow key={keyOfRow(row)} row={row} lines={lines[index] as readonly number[]} actions={actions} />
   ))
+  const branches = edit ? edit.ordered(rows, views) : views
   const isNothing = narrowed !== undefined && rows.length === 0
   return (
     <>

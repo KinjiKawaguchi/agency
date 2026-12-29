@@ -37,7 +37,7 @@ function Target({ unit, children }: { unit?: string; children: ReactNode }) {
 
 function Undo({ change, label }: { change: OrgChange; label: string }) {
   const { undo } = useDraft()
-  return <IconButton icon="back" label={label} onClick={() => undo(change)} />
+  return <IconButton icon="undo" label={label} onClick={() => undo(change)} />
 }
 
 function Hardware() {
@@ -88,10 +88,7 @@ function Coming({ unit, depth }: { unit?: string; depth: number }) {
 
 function Root({ children }: { children: ReactNode }) {
   const { definition } = useDraft()
-  return <>
-    <Target>{children}<Add name={printable(definition.label)} /></Target>
-    <Coming depth={1} />
-  </>
+  return <Target>{children}<Add name={printable(definition.label)} /></Target>
 }
 
 function Handle({ row }: { row: Row }) {
@@ -117,29 +114,31 @@ function EditedRow({ row, children }: { row: Row; children: ReactNode }) {
     const name = printable(unit.label)
     const moved = draft.changes.find((one) => one.kind === 'moveTeam' && one.id === row.id)
     const changed = draft.marked.has(row.id)
-    return <>
+    return (
       <Target unit={row.id}>
         {children}
         {changed && <small className="chart-mark" data-gone={moved ? '' : undefined}>{w.changed}</small>}
         <Add name={name} unit={row.id} />
         {moved ? <Undo change={moved} label={w.restore(name)} /> : <TeamTools unit={row.id} name={name} />}
       </Target>
-      {(row.isOpen || !row.hasChildren) && <Coming unit={row.id} depth={row.depth + 2} />}
-    </>
+    )
   }
   if (row.kind === 'seat') {
-    const rename = draft.changes.find((one) => one.kind === 'renameSeat' && one.id === row.seat.id)
+    const detail = draft.rows.find(({ change }) => change.kind === 'renameSeat' && change.id === row.seat.id)
+    const rename = detail?.change
     return <div className="chart-tools">{children}
       {rename?.kind === 'renameSeat' && <small className="chart-mark">{rename.label}</small>}
+      {detail?.needsHardware && <Hardware />}
       <Rename seat={row.seat} />
     </div>
   }
   if (row.kind !== 'person' || row.card.isCopy || row.card.member.kind !== 'agent') return children
   const { id, label } = row.card.member
-  const gone = draft.changes.find((one) => one.id === id && (one.kind === 'takeOut' || one.kind === 'moveAgent'))
+  const gone = draft.rows.find(({ change }) => change.id === id && (change.kind === 'takeOut' || change.kind === 'moveAgent'))
   return <div className="chart-tools" data-gone={gone ? '' : undefined}>
     {children}
-    {gone ? <Undo change={gone} label={w.restore(label)} /> : row.unit !== undefined &&
+    {gone?.needsHardware && <Hardware />}
+    {gone ? <Undo change={gone.change} label={w.restore(label)} /> : row.unit !== undefined &&
       <IconButton icon="close" label={w.remove(label)} onClick={() => draft.put({ kind: 'takeOut', id })} />}
   </div>
 }
@@ -151,25 +150,33 @@ export function newPlace(draft: ReturnType<typeof useDraft>, id: string, unit: s
   return { isAlso: actual !== unit, sitsIn: label === undefined ? undefined : printable(label) }
 }
 
+// Each open unit gets its additions after the last descendant, before its next sibling.
+const ordered: RowEditor['ordered'] = (rows, views) => {
+  let open: readonly { depth: number; unit: string }[] = []
+  return rows.flatMap((row, index) => {
+    if (row.kind === 'unit' && (row.isOpen || !row.hasChildren)) open = [{ depth: row.depth, unit: row.id }, ...open]
+    const next = rows[index + 1]
+    const tail = open.filter(({ depth }) => !next || depth >= next.depth)
+      .map(({ depth, unit }) => <Coming key={'end-' + unit} unit={unit} depth={depth + 2} />)
+    open = open.slice(tail.length)
+    return [views[index], ...tail]
+  })
+}
+
 export const editRows: RowEditor = {
+  ordered,
+  end: () => <Coming depth={1} />,
   grip: (row) => <Handle row={row} />,
   wrap: (row, children) => <EditedRow row={row}>{children}</EditedRow>,
   root: (children) => <Root>{children}</Root>,
 }
 
-export function DraftBar() {
+export function DraftBar({ check }: { check: () => void }) {
   const { rows } = useDraft()
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const w = t.chartEdit
-  const [open, toggle] = useState(false)
   if (!rows.length) return null
   return <footer className="chart-draft">
-    <div><span role="status">{w.count(rows.length)}</span><PlainButton look="primary" aria-expanded={open} onClick={() => toggle(!open)}>{w.check}</PlainButton></div>
-    {open && <ul>{rows.map((row) => (
-      <li key={row.change.kind + row.change.id}>
-        <span>{row[locale]}{row.needsHardware && <small><Hardware />{w.hardware}</small>}</span>
-        <Undo change={row.change} label={w.undo(row.change.id)} />
-      </li>
-    ))}</ul>}
+    <div><span role="status">{w.count(rows.length)}</span><PlainButton look="primary" aria-haspopup="dialog" onClick={check}>{w.check}</PlainButton></div>
   </footer>
 }
