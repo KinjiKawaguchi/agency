@@ -1,6 +1,12 @@
 /* The page of a person or an agent: the bar over it, as a unit's page has (bar/bar.css), then its parts one under the other (shared/part.css), told apart by space. */
 .person-body p { margin: 0; overflow-wrap: anywhere; }
 
+/* The head badge follows the wider of the two lines. A short name and path need none of the space a unit reserves beside its controls. */
+.unit-head:has(.person-where) { gap: 10px; }
+.unit-title:has(> .person-where) { min-width: 0; margin-left: var(--space-4); }
+.unit-title:has(> .person-where) h2 { font-size: var(--text-body); }
+.unit-title:has(> .person-where) + .unit-badge { flex: none; }
+
 /* Under the name: where they are, the other units they head, and what they are doing. One line under the name. Where there is no room the units above are cut first, and what still has none is cut at the edge, so that nothing lies over what stands beside the name. The padding leaves the place line its own room around it. */
 .person-where { display: flex; align-items: center; gap: var(--space-8); min-width: 0; margin-inline: calc(var(--space-8) * -1); padding-inline: var(--space-8); overflow-x: clip; color: var(--ink-2); font-size: var(--text-note); white-space: nowrap; }
 .person-where > :not(.place-line) { flex: none; }

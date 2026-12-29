@@ -40,27 +40,30 @@ const CASES = [
   { who: 'an agent that heads another unit too', path: '/org/acme/dev?person=dev-lead', id: 'dev-lead', label: 'Development lead' },
 ] as const
 
-test('the head badge follows the name even when the path below it is longer', async ({ page, request }) => {
-  await resetNode(request, { chart: 'sample', conversations: true, activity: true })
-  await atWorkWithAChat(page, 'app-lead', 'App lead')
-  await page.goto('/org/acme/app?person=app-lead&lang=en')
+test('the head badge stays beside a short name and path at both widths', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample' })
+  await page.goto('/org/acme/product?person=alice&lang=en')
   const bar = page.locator('.unit-head')
   const badge = bar.locator('.unit-badge')
   await expect(badge).toBeVisible()
+  await expect(bar.locator('.place-line')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 })
-    const name = await bar.locator('h2').evaluate((heading) => {
-      const range = document.createRange()
-      range.selectNodeContents(heading)
-      const { right, top, height } = range.getBoundingClientRect()
+    const name = await bar.locator('.unit-title').evaluate((title) => {
+      const { top, height } = title.getBoundingClientRect()
+      const right = Math.max(...Array.from(title.querySelectorAll('h2, .place-line'), (line) => {
+        const range = document.createRange()
+        range.selectNodeContents(line)
+        return range.getBoundingClientRect().right
+      }))
       return { right, middle: top + height / 2 }
     })
     const mark = await badge.evaluate((element) => {
       const { left, top, height } = element.getBoundingClientRect()
       return { left, middle: top + height / 2 }
     })
-    expect(mark.left - name.right).toBeGreaterThanOrEqual(0)
+    expect(mark.left - name.right).toBeGreaterThanOrEqual(9)
     expect(mark.left - name.right).toBeLessThanOrEqual(11)
     expect(Math.abs(mark.middle - name.middle)).toBeLessThan(3)
   }
