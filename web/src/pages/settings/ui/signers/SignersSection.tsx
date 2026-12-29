@@ -59,7 +59,7 @@ function WithDeviceKey({ deviceKey }: { deviceKey: DeviceKey }) {
   if (devices.status !== 'complete') {
     return (
       <Section title={t.settingsSigners.listed} icon="devices">
-        <WaitingRows count={2} />
+        <WaitingRows count={3} />
       </Section>
     )
   }
@@ -80,7 +80,12 @@ function Unsupported() {
     <Section title={t.devicesPage.thisDevice} icon="display">
       <div className="signers-card" role="alert">
         <p className="signers-head">
-          <Trouble what={t.settingsSigners.cannotSign}>{t.devicesPage.capabilities(word(found.secureContext), word(found.webCrypto), word(found.indexedDb))}</Trouble>
+          <Trouble what={t.settingsSigners.cannotSign}>
+            <span className="signers-said">
+              <span>{t.devicesPage.keyUnavailable}</span>
+              <span>{t.devicesPage.capabilities(word(found.secureContext), word(found.webCrypto), word(found.indexedDb))}</span>
+            </span>
+          </Trouble>
         </p>
         <p className="signers-why">{t.devicesPage.unsupported}</p>
       </div>

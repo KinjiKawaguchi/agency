@@ -163,9 +163,9 @@ for (const language of ['en', 'ja']) {
     // Counts are said exactly or as a floor ("以上"), which the web's sentence chooses by a flag: each is made both ways.
     'devices.addedOn': devicesPage.addedOn('{when}'),
     // The orgs that do not hold this app's key while others do (agency#2478): the web's words, with 「この端末」 for this browser. The button is the web's "add this device".
-    'devices.lacking.title': devicesPage.lacking.title,
+    'devices.lacking.title': devicesPage.lacking.title('{orgs}'),
     'devices.lacking.lead': thisDevice(devicesPage.lacking.lead('{orgs}')),
-    'devices.lacking.ask': thisDevice(devicesPage.ask),
+    'devices.lacking.ask': devicesPage.lacking.ask('{orgs}'),
     'devices.lacking.code': thisDevice(devicesPage.codeLabel),
     'devices.remove.button': remove.button,
     'devices.remove.buttonFor': remove.buttonFor('{label}'),

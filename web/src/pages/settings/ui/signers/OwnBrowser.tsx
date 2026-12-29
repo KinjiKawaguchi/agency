@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { deviceChangeCalls } from '@/api/calls/deviceChanges'
 import type { DeviceList } from '@/api/clientApi'
 import { useApi } from '@/api/context'
@@ -51,7 +51,7 @@ function RevokedKey({ onNewKey }: { onNewKey: () => void }) {
 }
 
 /** The name this browser asks to be added under, and the button that asks. */
-function AskToBeAdded({ deviceKey, onAsk }: { deviceKey: DeviceKey; onAsk: () => void }) {
+function AskToBeAdded({ deviceKey, onAsk, children, word }: { deviceKey: DeviceKey; onAsk: () => void; children: ReactNode; word: string }) {
   const { t } = useI18n()
   const api = useApi()
   const queryClient = useQueryClient()
@@ -61,21 +61,22 @@ function AskToBeAdded({ deviceKey, onAsk }: { deviceKey: DeviceKey; onAsk: () =>
     mutationFn: () => api.calls(deviceChangeCalls).requestDevice({ label: label.trim(), publicKey: deviceKey.publicKey, custody: THIS_BROWSER_CUSTODY }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
-  const isRevoked = isKeyRevoked(ask.error)
+  if (isKeyRevoked(ask.error)) return <RevokedKey onNewKey={() => ask.reset()} />
   return (
     <>
+      {children}
       <div className="signers-form">
         <Field>
           <FieldLabel htmlFor={id}>{t.devicesPage.labelField}</FieldLabel>
           <Input id={id} value={label} maxLength={80} readOnly={ask.isPending} onChange={(event) => setLabel(event.target.value)} />
         </Field>
-        {ask.error === null || isRevoked ? null : <FieldError>{writeFailureText(t, t.devicesPage.askFailed, ask.error)}</FieldError>}
+        {ask.error === null ? null : <FieldError>{writeFailureText(t, t.devicesPage.askFailed, ask.error)}</FieldError>}
         <div>
           <SaveButton
             type="button"
-            status={isRevoked ? 'idle' : ask.status}
-            words={{ idle: t.devicesPage.ask, pending: t.devicesPage.asking, success: t.devicesPage.asked, error: t.devicesPage.askAgain }}
-            disabled={isRevoked || label.trim() === ''}
+            status={ask.status}
+            words={{ idle: word, pending: t.devicesPage.asking, success: t.devicesPage.asked, error: t.devicesPage.askAgain }}
+            disabled={label.trim() === ''}
             onClick={() => {
               // The click is what asks the browser to keep the key: some browsers show a prompt for it.
               onAsk()
@@ -84,7 +85,6 @@ function AskToBeAdded({ deviceKey, onAsk }: { deviceKey: DeviceKey; onAsk: () =>
           />
         </div>
       </div>
-      {isRevoked ? <RevokedKey onNewKey={() => ask.reset()} /> : null}
     </>
   )
 }
@@ -115,22 +115,27 @@ export function OwnBrowser({ deviceKey, list }: { deviceKey: DeviceKey; list: De
   const text = t.settingsSigners
   const isAsked = enrollmentOf(deviceKey.publicKey, list).status === 'pending'
   const kept = useKeyKeeping({ isEnrolled: false })
+  const heading = (
+    <div>
+      <h4 className="signers-head">
+        {kept.isLost && !isAsked ? (
+          <span role="alert"><Trouble what={text.keyGone}>{t.devicesPage.keyKeeping.lost}</Trouble></span>
+        ) : <span role={isAsked ? 'status' : undefined}>{isAsked ? text.asked : text.notAdded}</span>}
+        <AboutKey keeping={kept.keeping} code={isAsked ? undefined : deviceKey.pairingCode} />
+      </h4>
+      <p className="signers-why">{isAsked ? text.updates : kept.isLost ? text.keyReady : text.whyAdd}</p>
+    </div>
+  )
   return (
     <Section title={t.devicesPage.thisDevice} icon="display">
       <div className="signers-card">
-        {kept.isLost ? (
-          <p className="signers-head" role="alert">
-            <Trouble what={text.keyGone}>{t.devicesPage.keyKeeping.lost}</Trouble>
-          </p>
-        ) : null}
-        <div>
-          <h4 className="signers-head">
-            <span role={isAsked ? 'status' : undefined}>{isAsked ? text.asked : text.notAdded}</span>
-            <AboutKey keeping={kept.keeping} code={isAsked ? undefined : deviceKey.pairingCode} />
-          </h4>
-          <p className="signers-why">{isAsked ? text.updates : text.whyAdd}</p>
-        </div>
-        {isAsked ? <ApprovalSteps list={list} publicKey={deviceKey.publicKey} code={deviceKey.pairingCode} /> : <AskToBeAdded deviceKey={deviceKey} onAsk={kept.ask} />}
+        {isAsked ? (
+          <>
+            {kept.isLost ? <p role="alert"><Trouble what={text.keyGone}>{t.devicesPage.keyKeeping.lost}</Trouble></p> : null}
+            {heading}
+            <ApprovalSteps list={list} publicKey={deviceKey.publicKey} code={deviceKey.pairingCode} />
+          </>
+        ) : <AskToBeAdded deviceKey={deviceKey} word={t.devicesPage.ask} onAsk={kept.ask}>{heading}</AskToBeAdded>}
       </div>
     </Section>
   )
@@ -141,15 +146,22 @@ export function MissingOrgs({ deviceKey, list, orgs, isAsked, onAsk }: { deviceK
   const { t } = useI18n()
   const labelOf = useOrgLabel()
   const names = orgs.map(labelOf).join(', ')
+  const heading = (
+    <div>
+      <h4 className="signers-head">
+        <span role={isAsked ? 'status' : undefined}>{isAsked ? t.settingsSigners.askedIn(names) : t.devicesPage.lacking.title(names)}</span>
+      </h4>
+      <p className="signers-why">{isAsked ? t.settingsSigners.updates : t.devicesPage.lacking.lead(names)}</p>
+    </div>
+  )
   return (
     <div id={MISSING_ORGS_ID} className="signers-card">
-      <div>
-        <h4 className="signers-head">
-          <span role={isAsked ? 'status' : undefined}>{isAsked ? t.settingsSigners.askedIn(names) : t.devicesPage.lacking.title}</span>
-        </h4>
-        <p className="signers-why">{isAsked ? t.settingsSigners.updates : t.devicesPage.lacking.lead(names)}</p>
-      </div>
-      {isAsked ? <ApprovalSteps list={list} publicKey={deviceKey.publicKey} code={deviceKey.pairingCode} /> : <AskToBeAdded deviceKey={deviceKey} onAsk={onAsk} />}
+      {isAsked ? (
+        <>
+          {heading}
+          <ApprovalSteps list={list} publicKey={deviceKey.publicKey} code={deviceKey.pairingCode} />
+        </>
+      ) : <AskToBeAdded deviceKey={deviceKey} word={t.devicesPage.lacking.ask(names)} onAsk={onAsk}>{heading}</AskToBeAdded>}
     </div>
   )
 }

@@ -9,6 +9,7 @@ import { completeOf } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
+import { Command } from '@/shared/ui/command'
 import { Info } from '@/shared/ui/info'
 import type { Signer } from './ApprovingPicture'
 import { LoadedPicture } from './LoadedPicture'
@@ -34,7 +35,7 @@ export function ApprovalSteps({ list, publicKey, code }: { list: DeviceList; pub
   // Orgs are named only when the two ways differ between them.
   const isMixed = approval.deviceOrgs.length > 0 && approval.nodeOrgs.length > 0
   const where = (orgs: readonly string[]): string => (isMixed ? `${text.inOrgs(orgs.map(labelOf).join(', '))} ` : '')
-  // It stands over the step on the node's machine, which compares with it, and under every picture, whose code is an example.
+  // Show the real code after the picture (whose code is an example) and in the terminal comparison step.
   const theCode = <PairingCode code={code} label={t.devicesPage.codeLabel} />
   return (
     <>
@@ -44,7 +45,7 @@ export function ApprovalSteps({ list, publicKey, code }: { list: DeviceList; pub
           <p>
             <span>
               {where(approval.deviceOrgs)}
-              {text.fromDevices(approval.deviceLabels.join(', '))}
+              {text.fromDevices(approval.deviceLabels)}
             </span>{' '}
             <Info label={t.settingsSigners.aboutTerminal}>{text.notTerminal}</Info>
           </p>
@@ -80,21 +81,26 @@ function FirstDeviceWays({ list, orgs, where, labelOf, isPictured, code }: { lis
   const offersFirst = completeOf(about)?.capabilities.includes('firstDeviceApproval') === true
   // A phone is named only from both answers; after a failed read the terminal is the one way given.
   const phones = asksAbout && offersFirst ? candidates : undefined
-  const fromPhone = phones === undefined || phones.length === 0 ? undefined : text.fromPhone(phones.join(', '), orgs.map(labelOf).join(', '))
-  const hasPhone = fromPhone !== undefined
+  const hasPhone = phones !== undefined && phones.length > 0
+  const onlyNode = !hasPhone && account !== undefined && (!asksAbout || about.status === 'complete')
   return (
     <>
-      {hasPhone && !isPictured ? <LoadedPicture asks={{ shape: 'browser' }} agrees={{ name: phones?.[0], shape: 'phone' }} /> : null}
-      {hasPhone ? <p>{where}{fromPhone}</p> : null}
-      {code}
-      <div className="signers-way">
-        <p>
-          {hasPhone ? null : where}
-          {hasPhone ? text.onNodeToo : text.onNode}
-        </p>
-        <code className="signers-command">{command ?? text.fallbackCommand}</code>
-        <p className="signers-why">{command === undefined ? text.fallbackNote : hasPhone ? text.codeNote : text.onNodeNote}</p>
-      </div>
+      {hasPhone && !isPictured ? <LoadedPicture asks={{ shape: 'browser' }} agrees={{ name: phones[0], shape: 'phone' }} /> : null}
+      {hasPhone ? (
+        <p>{where}{text.fromPhone(phones)} <Info label={t.settingsSigners.whyRootToo}>{text.phoneDetail(orgs.map(labelOf).join(', '))}</Info></p>
+      ) : null}
+      {hasPhone || isPictured ? code : null}
+      {hasPhone ? <p className="signers-why">{text.onNodeToo}</p> : null}
+      <ol className="signers-steps">
+        <li>
+          <span>{hasPhone ? null : where}{text.onNode}</span>
+          {onlyNode ? <Info label={t.settingsSigners.aboutTerminal}>{text.onlyNode}</Info> : null}
+          <Command>{command ?? text.fallbackCommand}</Command>
+          {command === undefined ? <p className="signers-why">{text.fallbackNote}</p> : null}
+        </li>
+        <li>{text.codeNote}{code}</li>
+        <li>{text.onNodeNote}</li>
+      </ol>
     </>
   )
 }

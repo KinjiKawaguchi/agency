@@ -17,7 +17,8 @@ import { useRead } from '@/reading/useRead'
 import { isHeldFor } from '@/rootchange/held'
 import { useToast } from '@/shared/Toasts'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
-import { Button } from '@/shared/ui/button'
+import { Command } from '@/shared/ui/command'
+import { SaveButton } from '@/shared/ui/save-button'
 import { Info } from '@/shared/ui/info'
 import { Trouble } from '../parts/Trouble'
 import { LoadedPicture } from './LoadedPicture'
@@ -68,18 +69,22 @@ function ApprovalPlan({ list, request, deviceKey }: { list: DeviceList; request:
   const labelOf = useOrgLabel()
   const plan = approvalPlanOf(list, request, deviceKey.publicKey)
   const names = (orgs: readonly string[]): string => orgs.map(labelOf).join(', ')
-  // One org holds no choice to tell: the plan is said when the account has several.
-  if (list.orgs.length < 2) return null
+  const added = names(plan.adds.map((one) => one.org))
   return (
     <>
-      {plan.adds.length === 0 ? null : <p className="signers-why">{t.devicesPage.plan.adds(names(plan.adds.map((one) => one.org)))}</p>}
+      {plan.adds.length === 0 ? null : <p className="signers-why">{plan.waits.length > 0 ? t.devicesPage.plan.adds(added) : t.settingsSigners.effect(added, request.label)}</p>}
       {plan.waits.length === 0 ? null : <p className="signers-why">{t.devicesPage.plan.waits(names(plan.waits))}</p>}
     </>
   )
 }
 
-/** One that asks to be added: how the codes are compared, its code, and the button that approves it. */
-export function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; deviceKey: DeviceKey; list: DeviceList }) {
+interface Props {
+  request: DeviceRequest
+  deviceKey: DeviceKey
+  list: DeviceList
+}
+
+function useApproval({ request, deviceKey, list }: Props) {
   const { t } = useI18n()
   const api = useApi()
   const queryClient = useQueryClient()
@@ -110,38 +115,68 @@ export function RequestCard({ request, deviceKey, list }: { request: DeviceReque
     onError: (failure) => toast(deviceWriteFailure(t, t.devicesPage.confirmFailed, failure), 'error'),
     onSettled: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
-  const claim = claimOf(request)
+  return { confirm, held, viewer, pendingWords }
+}
+
+function Held({ request, messages, pendingWords }: { request: DeviceRequest; messages: readonly string[]; pendingWords: string }) {
+  const { t } = useI18n()
+  const waits = messages.includes(pendingWords)
   return (
-    <li className="signers-card">
+    <>
       <div>
         <h4 className="signers-head">
-          <span>{t.settingsSigners.asks(request.label)}</span>
+          <span>{waits ? t.settingsSigners.waitingRoot(request.label) : t.settingsSigners.asks(request.label)}</span>
           <AboutRequest request={request} />
         </h4>
         <CameFrom request={request} />
-        <ApprovalPlan list={list} request={request} deviceKey={deviceKey} />
       </div>
-      <LoadedPicture asks={{ name: request.label, shape: claim.status === 'claims' && claim.custody === 'hardware' ? 'phone' : 'browser' }} agrees={{ shape: 'browser' }} />
-      <div>
-        <p>{t.devicesPage.compare}</p>
-        <PairingCode code={request.pairingCode} label={t.devicesPage.codeOf(request.label)} />
+      <div role="status">
+        {[...new Set(messages)].map((message) => (
+          <p key={message}>{message === pendingWords ? t.settingsSigners.finish : message}</p>
+        ))}
       </div>
-      <Alert>
-        <Icon name="info" />
-        <AlertDescription>{t.deviceCustody.codeIsTheCheck}</AlertDescription>
-      </Alert>
-      {held.length === 0 ? (
-        <Beforehand request={request} deviceKey={deviceKey} list={list} />
-      ) : (
-        <div role="status">
-          {[...new Set(held)].map((message) => (
-            <p key={message}>{message}</p>
-          ))}
-        </div>
+      {waits ? <Command>agency root-sign</Command> : null}
+    </>
+  )
+}
+
+/** A code stays with its warning and confirmation until the request has been approved. */
+export function RequestCard({ request, deviceKey, list }: Props) {
+  const { t } = useI18n()
+  const { confirm, held, viewer, pendingWords } = useApproval({ request, deviceKey, list })
+  const claim = claimOf(request)
+  return (
+    <li className="signers-card">
+      {held.length > 0 ? <Held request={request} messages={held} pendingWords={pendingWords} /> : (
+        <>
+          <div>
+            <h4 className="signers-head">
+              <span>{t.settingsSigners.asks(request.label)}</span>
+              <AboutRequest request={request} />
+            </h4>
+            <CameFrom request={request} />
+            <ApprovalPlan list={list} request={request} deviceKey={deviceKey} />
+          </div>
+          <LoadedPicture asks={{ name: request.label, shape: claim.status === 'claims' && claim.custody === 'hardware' ? 'phone' : 'browser' }} agrees={{ shape: 'browser' }} />
+          <div>
+            <p>{t.settingsSigners.compare(request.label)}</p>
+            <PairingCode code={request.pairingCode} label={t.devicesPage.codeOf(request.label)} />
+          </div>
+          <Alert>
+            <Icon name="info" />
+            <AlertDescription><p>{t.devicesPage.compare}</p><p>{t.deviceCustody.codeIsTheCheck}</p></AlertDescription>
+          </Alert>
+          <Beforehand request={request} deviceKey={deviceKey} list={list} />
+          <SaveButton
+            type="button"
+            status={confirm.status}
+            words={{ idle: t.devicesPage.confirm, pending: t.devicesPage.confirming, success: t.settingsSigners.approved, error: t.settingsSigners.retry }}
+            disabled={confirm.isPending || viewer === undefined || held.length > 0 || claim.status === 'unknown'}
+            onClick={() => confirm.mutate()}
+          />
+        </>
       )}
-      <Button type="button" disabled={confirm.isPending || viewer === undefined || held.length > 0 || claim.status === 'unknown'} onClick={() => confirm.mutate()}>
-        {confirm.isPending ? t.devicesPage.confirming : t.devicesPage.confirm}
-      </Button>
+      {confirm.error === null ? null : <p className="signers-error" role="alert">{deviceWriteFailure(t, t.devicesPage.confirmFailed, confirm.error)}</p>}
     </li>
   )
 }

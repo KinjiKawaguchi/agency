@@ -12,7 +12,7 @@ describe('the notice to add this device', () => {
 
   it('is not on the devices screen, which has the way to add the device itself', async () => {
     renderApp({ path: '/devices', node: createMockNode(), enrolled: false, keyStore: memoryKeyStore() })
-    expect(await screen.findByRole('button', { name: 'Add this device' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Request registration' })).toBeInTheDocument()
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument()
   })
 })

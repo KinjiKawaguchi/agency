@@ -25,8 +25,8 @@ const STRUCTURED = [
   { id: 's3', org: 'acme', what: 'remove device d-1234 of bob', receivedAt: AGO(10), kind: 'removeDevice', member: 'bob', device: 'd-1234' },
   { id: 's4', org: 'acme', what: 'rename device d-1234 of bob to Kitchen tablet', receivedAt: AGO(5), kind: 'renameDevice', member: 'bob', device: 'd-1234', label: 'Kitchen tablet' },
 ]
-const PENDING_EN = 'Approved here; it takes effect once the root key’s node signs it: run agency root-sign there.'
-const PENDING_JA = 'ここでは承認しました。組織の鍵のノードが署名すると有効になります。そのノードで agency root-sign を実行してください。'
+const PENDING_EN = 'Approved here. To register it, run this command on the node that holds the root key.'
+const PENDING_JA = 'ここでの承認は済みました。組織の鍵を持つノードで、次のコマンドを実行すると登録されます。'
 /** The rows of the inbox's list that are changes waiting for the root key's signature. */
 const signRows = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('.inbox-sign'))
 /** The rows, once they are there. */
@@ -167,8 +167,9 @@ describe('an approval of a device that the root key’s node holds', () => {
     expect(screen.queryByText(/root key's node signs it/)).not.toBeInTheDocument()
     expect(screen.queryByText('Phone is added.')).not.toBeInTheDocument()
     expect(screen.queryByText(/Could not add the device/)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'The codes match: approve it' })).toBeDisabled()
-    expect(await screen.findByLabelText('Pairing code of Phone')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'The codes match: approve it' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Pairing code of Phone')).not.toBeInTheDocument()
+    expect(screen.getByText('agency root-sign', { selector: '.signers-card code' })).toBeInTheDocument()
   })
 
   it('is said in Japanese in the page’s Japanese, and the node’s English message is not shown', async () => {
@@ -203,14 +204,14 @@ describe('an approval the root key’s node holds, after the page is read again'
     const node = createTestNode({ rootChanges: changes({ id: deviceIdOf(other.pairingCode) }) as never })
     await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Phone', publicKey: other.publicKey })
     renderApp({ node, path: '/devices', enrolled: true, locale })
-    return await screen.findByRole('button', { name: locale === 'ja' ? 'コードが一致したので承認する' : 'The codes match: approve it' })
+    return () => screen.queryByRole('button', { name: locale === 'ja' ? 'コードが一致したので承認する' : 'The codes match: approve it' })
   }
   const held = (over: object) => ({ id: 'h1', org: 'acme', receivedAt: AGO(5), kind: 'addDevice', member: 'alice', label: 'Phone', ...over })
 
   it('keeps the approve button off, and says why, for a request whose device id the node names', async () => {
     const approve = await opened((device) => [held({ device: device.id, label: 'Other name' })])
-    expect(approve).toBeDisabled()
     expect(await screen.findByText(PENDING_EN)).toBeInTheDocument()
+    expect(approve()).not.toBeInTheDocument()
   })
 
   it('says it in Japanese', async () => {
@@ -220,8 +221,8 @@ describe('an approval the root key’s node holds, after the page is read again'
 
   it('knows it by the label and the account when the node names no device', async () => {
     const approve = await opened(() => [held({})])
-    expect(approve).toBeDisabled()
     expect(await screen.findByText(PENDING_EN)).toBeInTheDocument()
+    expect(approve()).not.toBeInTheDocument()
   })
 
   it.each([
@@ -232,7 +233,7 @@ describe('an approval the root key’s node holds, after the page is read again'
     ['nothing held', () => []],
   ])('leaves the approve button on for %s', async (_name, changes) => {
     const approve = await opened(changes)
-    expect(approve).toBeEnabled()
+    await waitFor(() => expect(approve()).toBeEnabled())
     expect(screen.queryByText(PENDING_EN)).not.toBeInTheDocument()
   })
 })

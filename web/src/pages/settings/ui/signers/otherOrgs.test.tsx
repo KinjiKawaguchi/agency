@@ -5,6 +5,7 @@ import { createMockNode } from '@/mock/node'
 import { refreshQueries, renderApp } from '@/test/render'
 import { TEST_DEVICE, TEST_DEVICE_ID, testKeyStore } from '@/test/testDevice'
 import { deviceKeyOf, generateKeyPair } from '@/device/deviceKey'
+import { orgNames } from './orgNames'
 import { deviceChangeCalls } from '@/api/calls/deviceChanges'
 
 const OTHER_KEY = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
@@ -14,15 +15,22 @@ const phone = (inOrgs: readonly string[]) => ({ id: 'd-phone', label: 'Phone', p
 /** An account of two orgs, Acme and Lab. */
 const nodeWith = (devices: ReturnType<typeof browser>[]) => createMockNode({ moreOrgs: true, deviceOrgs: ['acme', 'lab'], devices })
 
+it('keeps orgs with the same name distinct and uses the id for an unknown org', async () => {
+  const node = nodeWith([])
+  const viewer = await createApiClient((request) => node.handle(request)).me()
+  const { names } = orgNames({ ...viewer, orgs: viewer.orgs.map((org) => ({ ...org, label: 'Workshop' })) })
+  expect(names(['acme', 'lab', 'other'])).toBe('Workshop (acme), Workshop (lab), other')
+})
+
 describe('a browser that is a device of one org of the account', () => {
   it('lists the org that lacks its key, and asks for it with one request that the pairing code checks', async () => {
     const user = userEvent.setup()
     const node = nodeWith([browser(['acme']), phone(['lab'])])
     renderApp({ path: '/devices', node, keyStore: testKeyStore() })
     expect(await screen.findByText('this device')).toBeInTheDocument()
-    expect(await screen.findByText('Not added everywhere yet')).toBeInTheDocument()
+    expect(await screen.findByText('This device is not yet registered in Lab')).toBeInTheDocument()
     expect(screen.getByText(/This device is not added in Lab\./)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Add this device' }))
+    await user.click(screen.getByRole('button', { name: 'Request registration in Lab' }))
     expect(await screen.findByText(/Waiting for you to approve this device in Lab/)).toBeInTheDocument()
     const { requests } = await createApiClient((request) => node.handle(request)).devices()
     expect(requests.map((one) => one.publicKey)).toEqual([TEST_DEVICE.publicKey])
@@ -33,14 +41,14 @@ describe('a browser that is a device of one org of the account', () => {
   it('shows no ask once every org holds its key', async () => {
     renderApp({ path: '/devices', node: nodeWith([browser(['acme', 'lab'])]), keyStore: testKeyStore() })
     expect(await screen.findByText('this device')).toBeInTheDocument()
-    expect(screen.queryByText('Not added everywhere yet')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Add this device' })).not.toBeInTheDocument()
+    expect(screen.queryByText('This device is not yet registered in Lab')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Request registration in Lab' })).not.toBeInTheDocument()
   })
 
   it('is told in Japanese which org lacks it', async () => {
     renderApp({ path: '/devices', node: nodeWith([browser(['acme']), phone(['lab'])]), keyStore: testKeyStore(), locale: 'ja' })
-    expect(await screen.findByText('まだ登録されていない組織')).toBeInTheDocument()
-    expect(screen.getByText(/このブラウザは、Lab にはまだ登録されていません。/)).toBeInTheDocument()
+    expect(await screen.findByText('Labには、まだ登録されていません')).toBeInTheDocument()
+    expect(screen.getByText(/Labで決定したりメッセージを送ったりするには、Labでも登録が必要です。/)).toBeInTheDocument()
   })
 })
 
