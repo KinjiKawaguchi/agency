@@ -77,8 +77,22 @@
 (*                  the draft is signed as it is, spent (`RunSpend`, in    *)
 (*                  the `before_publish` of `amend_with_held`), and        *)
 (*                  published                                              *)
+(*   DraftsAsk      the root key asks for the owner's presence on the      *)
+(*                  node's screen, so a draft is asked about first         *)
+(*                  (`draft_presence`, agency#5954)                        *)
+(*   AskDraft       one `draft_approvals::approve` for such a key: under   *)
+(*                  the lock, the checks of ApproveDraft, the one place    *)
+(*                  for a prompt, and the approval spent on disk; the lock *)
+(*                  is given back before the prompt goes up                *)
+(*   draft[d].prompt where the prompt for it stands: "up", "allowed" once  *)
+(*                  the owner pressed, "over" once it was refused, ran out *)
+(*                  of time, signed, or was lost with a node that stopped  *)
+(*   draft[d].asked how many prompts it raised: a ghost variable           *)
+(*   draft[d].pressed whether the owner allowed it: a ghost variable       *)
+(*   SignDraft      `draft_approvals::sign_allowed`: under the lock again, *)
+(*                  the checks again, then signed as it is and published   *)
 (*                                                                         *)
-(* What it leaves out: signatures and the presence prompt (every version   *)
+(* What it leaves out: signatures and the prompt of root-sign (each version *)
 (* is the root key's; what it checks is that a held change gets into one   *)
 (* only through a run the owner listed it in), the outbox and the other    *)
 (* nodes (they take versions as they are kept), the words of the prompt,   *)
@@ -98,7 +112,8 @@ CONSTANTS
     MaxVersions,      \* bound on the versions, for TLC
     RootAsksPresence, \* the root key asks for presence: changes are held
     Approvals,        \* the approvals the owner's devices may sign, 1..N; {} leaves them out
-    DraftApprovals    \* the approvals of drafts they may sign, apart from Approvals; {} leaves them out
+    DraftApprovals,   \* the approvals of drafts they may sign, apart from Approvals; {} leaves them out
+    DraftsAsk         \* the root key asks for the owner's presence before it signs a draft
 
 (* No budget: a change to None takes the budget away. Budgets are whole dollars above 0. *)
 None == 0
@@ -160,7 +175,8 @@ Init ==
     /\ lock = "free"
     /\ listed = {}
     /\ approval = [a \in Approvals |-> [h |-> 0, after |-> 0]]
-    /\ draft = [d \in DraftApprovals |-> [made |-> FALSE, budget |-> None, after |-> 0]]
+    /\ draft = [d \in DraftApprovals |-> [made |-> FALSE, budget |-> None, after |-> 0,
+                                       prompt |-> "none", asked |-> 0, pressed |-> FALSE]]
     /\ spent = {}
 
 ----------------------------------------------------------------------------
@@ -305,12 +321,13 @@ CliRevoke ==
 MakeDraft(d, c) ==
     /\ ~draft[d].made
     /\ Applies(c, Last)
-    /\ draft' = [draft EXCEPT ![d] = [made |-> TRUE, budget |-> c, after |-> Len(versions)]]
+    /\ draft' = [draft EXCEPT ![d].made = TRUE, ![d].budget = c, ![d].after = Len(versions)]
     /\ UNCHANGED <<versions, held, req, run, lock, listed, approval, spent>>
 
 (* draft_approvals::approve: under the lock, the draft still follows the newest version and changes something, the
    approval binds that version and is unspent, and its device is listed in the newest; then the draft is signed as it is. *)
 ApproveDraft(d) ==
+    /\ ~DraftsAsk
     /\ run.pc = "idle"
     /\ lock = "free"
     /\ draft[d].made
@@ -331,6 +348,47 @@ RunSpend ==
     /\ spent' = spent \cup {run.via}
     /\ run' = [run EXCEPT !.todo = <<[Next1 EXCEPT !.step = "publish"]>> \o Tail(run.todo)]
     /\ UNCHANGED <<versions, held, req, lock, listed, approval, draft>>
+
+(* With a root key that asks for presence (agency#5954): what `ApproveDraft` checks but the spending, against the newest
+   version as it is when this is asked. *)
+Fits(d) ==
+    /\ Len(versions) = draft[d].after
+    /\ Last.dev
+    /\ Applies(draft[d].budget, Last)
+
+(* The approval is taken and spent, and the prompt goes up. No lock is held from here to `SignDraft`. *)
+AskDraft(d) ==
+    /\ DraftsAsk
+    /\ run.pc = "idle"
+    /\ lock = "free"
+    /\ draft[d].made
+    /\ d \notin spent \* one prompt for one approval
+    /\ \A o \in DraftApprovals : draft[o].prompt \notin {"up", "allowed"}
+    /\ Fits(d) \* before the prompt
+    /\ spent' = spent \cup {d}
+    /\ draft' = [draft EXCEPT ![d].prompt = "up", ![d].asked = @ + 1]
+    /\ UNCHANGED <<versions, held, req, run, lock, listed, approval>>
+
+(* The owner allows it, or refuses, or lets the time run out, at any moment. *)
+AnswerDraft(d) ==
+    /\ draft[d].prompt = "up"
+    /\ \/ draft' = [draft EXCEPT ![d].prompt = "allowed", ![d].pressed = TRUE]
+       \/ draft' = [draft EXCEPT ![d].prompt = "over"]
+    /\ UNCHANGED <<versions, held, req, run, lock, listed, approval, spent>>
+
+(* Everything is checked again under the lock; then the draft is signed, or nothing is. The prompt is over either way. *)
+SignDraft(d) ==
+    /\ run.pc = "idle"
+    /\ lock = "free"
+    /\ draft[d].prompt = "allowed"
+    /\ draft' = [draft EXCEPT ![d].prompt = "over"]
+    /\ IF Fits(d) \* after the press
+       THEN LET next == [budget |-> draft[d].budget, unit |-> Last.unit, from |-> 0, dev |-> Last.dev, via |-> d]
+            IN /\ run' = [pc |-> "publishing", todo |-> <<[h |-> 0, doc |-> next, step |-> "publish"]>>,
+                          dropped |-> {}, via |-> d]
+               /\ lock' = "run"
+       ELSE UNCHANGED <<run, lock>>
+    /\ UNCHANGED <<versions, held, req, listed, approval, spent>>
 
 ----------------------------------------------------------------------------
 (* What else happens on the root's node. *)
@@ -356,14 +414,17 @@ Expire(h) ==
     /\ held' = [held EXCEPT ![h].state = "gone"]
     /\ UNCHANGED <<versions, req, run, lock, listed, approval, draft, spent>>
 
-(* The node stops: the requests and the run in memory are lost, and so is the lock; the files stay. *)
+(* The node stops: the requests, the run and the draft that waits in memory are lost, and so is the lock; the files stay. *)
 Crash ==
     /\ \/ run.pc # "idle"
        \/ \E r \in Requesters : req[r].pc # "idle"
+       \/ \E d \in DraftApprovals : draft[d].prompt \in {"up", "allowed"}
     /\ req' = [r \in Requesters |-> IdleReq]
     /\ run' = IdleRun
     /\ lock' = "free"
-    /\ UNCHANGED <<versions, held, listed, approval, draft, spent>>
+    /\ draft' = [d \in DraftApprovals |->
+                  IF draft[d].prompt \in {"up", "allowed"} THEN [draft[d] EXCEPT !.prompt = "over"] ELSE draft[d]]
+    /\ UNCHANGED <<versions, held, listed, approval, spent>>
 
 Next ==
     \/ \E r \in Requesters, c \in Changes : AtOnce(r, c) \/ RequestCheck(r, c)
@@ -375,7 +436,7 @@ Next ==
     \/ \E a \in Approvals, h \in Handles : MakeApproval(a, h)
     \/ \E a \in Approvals : Approve(a)
     \/ \E d \in DraftApprovals, c \in Changes : MakeDraft(d, c)
-    \/ \E d \in DraftApprovals : ApproveDraft(d)
+    \/ \E d \in DraftApprovals : ApproveDraft(d) \/ AskDraft(d) \/ AnswerDraft(d) \/ SignDraft(d)
     \/ RunSpend
     \/ CliRevoke
     \/ \E h \in Handles : Refuse(h) \/ Expire(h)
@@ -445,6 +506,18 @@ DraftBound ==
             /\ versions[i].budget = draft[versions[i].via].budget
             /\ versions[i].unit = versions[i - 1].unit
             /\ versions[i].from = 0
+
+(* With a root key that asks for presence, an approval alone signs nothing: every version signed on an approval of a draft
+   is one the owner allowed at the prompt that named it. *)
+DraftAllowed ==
+    DraftsAsk => \A i \in 1..Len(versions) :
+        versions[i].via \in DraftApprovals => draft[versions[i].via].pressed
+
+(* An approval raises one prompt at most, whatever the owner answered and wherever the node stopped. *)
+DraftAskedOnce == \A d \in DraftApprovals : draft[d].asked <= 1
+
+(* One prompt is on the screen at a time. *)
+OnePrompt == Cardinality({d \in DraftApprovals : draft[d].prompt = "up"}) <= 1
 
 (* A held change is applied in one version at most: a repeat answered with its handle, a run that stopped before it
    settled, and a run of the same list again do not apply it twice. *)
