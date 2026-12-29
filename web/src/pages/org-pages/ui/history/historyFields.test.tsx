@@ -14,6 +14,7 @@ const open = (entries: readonly object[], locale: 'en' | 'ja' = 'en') => {
   return renderApp({ path: '/org?page=history', node, client, enrolled: true, locale })
 }
 const entryOf = async (number: string) => (await screen.findByText(number)).closest<HTMLElement>('.hs-entry') as HTMLElement
+const changesShown = () => [...document.querySelectorAll('.hs-change')].map((line) => line.textContent)
 const numbers = () => screen.queryAllByText(/^#\d+$/).map((one) => one.textContent)
 
 const staffing = {
@@ -30,19 +31,34 @@ const staffing = {
 }
 
 describe('the history of a node that gives its words as fields', () => {
-  it('says what was done to what, in the viewer’s language, and keeps the node’s sentence, which may say more', async () => {
+  it('says what was done to what, in the viewer’s language, and keeps the node’s sentences, which may say more, in the record of the entry', async () => {
     open([staffing], 'ja')
     const lines = [...(await entryOf('#1')).querySelectorAll<HTMLElement>('.hs-change')]
     expect(lines.map((line) => within(line).getByRole('img').getAttribute('aria-label'))).toEqual(['追加', '変更', '削除', '変更'])
     expect(lines.map((line) => line.querySelector('b')?.textContent)).toEqual(['Bob', 'App', 'scout', 'リカバリーキー'])
-    expect(lines[0]).toHaveTextContent('Bob 組織のメンバー add member bob (Bob) as answerer')
-    expect(lines.map((line) => line.querySelector('small')?.textContent)).toEqual(staffing.changes)
+    expect(lines.map((line) => line.textContent)).toEqual(['Bobを追加組織のメンバーadd member bob (Bob) as answerer', 'Appの週次予算を変更', 'scoutを削除エージェント', 'リカバリーキーを変更'])
+    const record = within(await entryOf('#1')).getByLabelText('ノードの記録', { selector: '[role="dialog"]' })
+    expect([...record.querySelectorAll('[lang="en"]')].map((line) => line.textContent)).toEqual(staffing.changes)
   })
 
-  it('draws a change of something it does not know by its name and the node’s sentence', async () => {
+  it('says a recovery that starts, one that is cancelled and a new root key each in the node’s sentence, which its fields do not tell apart', async () => {
+    const sentences = ['start a recovery', 'cancel the waiting recovery', 'move the root to a new key']
+    open([{ version: 1, ...kept, changes: sentences, changeDetails: sentences.map(() => ({ kind: 'changed', about: 'root' })) }], 'ja')
+    await entryOf('#1')
+    expect(changesShown()).toEqual(sentences)
+  })
+
+  it('does not say that the organization was made where the node keeps nothing from before the entry', async () => {
+    open([{ version: 6, changes: [], isKept: false }, { version: 7, at: kept.at, signature: 'notChecked', changes: ['create the org Acme'], changeDetails: [{ kind: 'added', about: 'org', name: 'Acme' }], isKept: true }])
+    const entry = await entryOf('#7')
+    expect(within(entry).getByText('Nothing from before this is kept on this node, so what changed is not known.')).toBeInTheDocument()
+    expect(entry).not.toHaveTextContent('Acme')
+  })
+
+  it('says a change of something it does not know in the node’s sentence alone: a name may be the one of what it is on', async () => {
     open([{ version: 1, ...kept, changes: ['add gadget g1'], changeDetails: [{ kind: 'added', about: 'toString', id: 'g1', name: 'Gadget' }] }])
     const line = (await entryOf('#1')).querySelector('.hs-change')
-    expect(line?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Gadget add gadget g1')
+    expect(line?.textContent).toBe('add gadget g1')
   })
 
   it('names who signed, keeps the node’s line on the key behind the mark, and says that it was the recovery key', async () => {
@@ -57,12 +73,14 @@ describe('the history of a node that gives its words as fields', () => {
     ])
     await entryOf('#4')
     expect([...document.querySelectorAll('[data-signer]')].map((one) => [one.getAttribute('data-signer'), one.textContent])).toEqual([
-      ['recovery', 'Signed with the recovery key'],
-      ['agent', 'ScoutAgent'],
+      ['agent', 'Scout'],
       ['unit', 'Bob'],
       ['root', 'Alice'],
     ])
+    expect(within(await entryOf('#4')).getByText('Signed with the recovery key')).toBeInTheDocument()
+    expect(screen.getAllByText('Signed with the recovery key')).toHaveLength(1)
     expect(document.querySelectorAll('.hs-entry .face.agent')).toHaveLength(1)
+    expect(within(await entryOf('#3')).getByText('Agent')).toHaveClass('sr-only')
     for (const line of [unit, agent, 'root key aaaa', 'recovery key 9a9a']) expect(screen.getByText(`by ${line}`)).toBeInTheDocument()
   })
 
@@ -72,6 +90,27 @@ describe('the history of a node that gives its words as fields', () => {
     expect(within(entry).getByText('Who made the change is unknown')).toBeInTheDocument()
     expect(entry).not.toHaveTextContent('Alice')
     expect(entry).not.toHaveTextContent('root key')
+  })
+
+  it('shows what an agent was asked behind a mark at its name, and only of an agent whose signature is right', async () => {
+    const note = 'Please add one more agent for the search.'
+    const asked = { changes: [], changeDetails: [], signedBy: 'agent scout', unit: 'dev', agent: 'scout', note }
+    open([
+      { version: 1, ...kept, ...asked, signer: { key: 'agent', name: 'Scout' } },
+      { version: 2, ...kept, ...asked, signer: { key: 'agent', name: 'Scout' }, signature: 'invalid' },
+      { version: 3, ...kept, ...asked, signer: { key: 'unit', member: 'bob', name: 'Bob' } },
+    ])
+    const card = within(await entryOf('#1')).getByLabelText('What the agent was asked', { selector: '[role="dialog"]' })
+    expect(card).toHaveTextContent(note)
+    expect(screen.getAllByText(note)).toHaveLength(1)
+  })
+
+  it('names the person a browser is of as the history does, and not by a name that a version with a wrong signature gave them', async () => {
+    const device = (version: number, member: string) => ({ version, ...kept, changes: ['add device'], changeDetails: [{ kind: 'added', about: 'device', id: 'd-1', name: 'Laptop', member }] })
+    const member = (version: number, name: string, more: object = {}) => ({ version, ...kept, changes: ['add member'], changeDetails: [{ kind: 'added', about: 'member', id: 'bob', name }], ...more })
+    open([member(1, 'Bob'), member(2, 'Alice', { signature: 'invalid' }), device(3, 'bob'), device(4, 'carol')])
+    expect((await entryOf('#3')).querySelector('.hs-change')).toHaveTextContent('Laptop addedBob')
+    expect((await entryOf('#4')).querySelector('.hs-change')).toHaveTextContent('Laptop addedcarol')
   })
 
   it('draws a name without a character that reorders the line', async () => {
@@ -87,15 +126,14 @@ describe('the history of a node that gives its words as fields', () => {
     const kinds = within(await screen.findByRole('group', { name: 'Kind of change' }))
     await userEvent.click(kinds.getByRole('button', { name: 'Removed' }))
     expect(numbers()).toEqual(['#1'])
-    expect(screen.getByText('remove agent scout')).toBeInTheDocument()
-    expect(screen.queryByText(/add member bob/)).not.toBeInTheDocument()
+    expect(changesShown()).toEqual(['scout removedAgent'])
     await userEvent.click(screen.getByRole('button', { name: '3 more' }))
-    expect(screen.getByText(/add member bob/)).toBeInTheDocument()
+    expect(changesShown()).toEqual([`Bob addedMember${staffing.changes[0]}`, 'App: weekly budget changed', 'scout removedAgent', 'Recovery key changed'])
     await userEvent.click(kinds.getByRole('button', { name: 'Added' }))
     expect(numbers()).toEqual(['#2', '#1'])
-    expect(screen.queryByText('remove agent scout')).not.toBeInTheDocument()
+    expect(changesShown()).toEqual(['Carol addedMember', `Bob addedMember${staffing.changes[0]}`])
     await userEvent.click(kinds.getByRole('button', { name: 'All' }))
-    expect(screen.getByText('remove agent scout')).toBeInTheDocument()
+    expect(changesShown()).toContain('scout removedAgent')
   })
 })
 

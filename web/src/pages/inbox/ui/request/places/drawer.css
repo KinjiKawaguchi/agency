@@ -4,7 +4,7 @@
   flex-direction: column;
   min-height: 0;
   border-left: 1px solid var(--border);
-  background: var(--panel);
+  background: var(--bg);
 }
 
 .page-drawer-head {
@@ -12,15 +12,14 @@
   gap: var(--space-8);
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-8) var(--space-8) var(--space-8) var(--space-16);
+  box-sizing: border-box;
+  min-height: 64px;
+  padding: 0 var(--space-12) 0 20px;
 }
 
 .page-drawer-head h3 {
-  display: flex;
-  gap: var(--space-8);
-  align-items: center;
   margin: 0;
-  font-size: var(--text-title);
+  font-size: var(--text-read);
 }
 
 .page-drawer-body {
@@ -29,13 +28,67 @@
   flex-direction: column;
   gap: var(--space-12);
   min-height: 0;
-  padding: 0 var(--space-16) var(--space-12);
+  padding: 0 20px var(--space-16);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-.page-drawer .inbox-post:first-child {
-  border-top: 0;
+/* One's own words stand at the right on a ground of their own, everyone else's as plain text over the width. */
+.page-drawer .inbox-thread {
+  gap: var(--space-24);
+  padding-top: var(--space-16);
+}
+
+.page-drawer .inbox-post {
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  font-size: var(--text-body);
+}
+
+.page-drawer .inbox-who {
+  gap: 0;
+  color: var(--ink-3);
+  font-size: var(--text-note);
+}
+
+/* Who, what was chosen and when, on one line with a dot between them. */
+.page-drawer .inbox-who > :not(:last-child)::after {
+  content: ' · ';
+  white-space: pre;
+}
+
+.page-drawer .inbox-who:lang(ja) > :not(:last-child)::after {
+  content: '・';
+}
+
+.page-drawer .inbox-who b {
+  font-weight: inherit;
+}
+
+.page-drawer .inbox-post.is-mine {
+  align-items: flex-end;
+}
+
+.page-drawer .is-mine .inbox-who b {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.page-drawer .is-mine .inbox-post-text {
+  max-width: 80%;
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-row);
+  background: var(--accent-soft);
+  overflow-wrap: anywhere;
+}
+
+.page-drawer .is-mine .inbox-post-place {
+  align-self: flex-end;
 }
 
 .page-drawer .inbox-post.is-marked {
@@ -45,17 +98,11 @@
 }
 
 .page-empty {
-  display: grid;
-  gap: var(--space-8);
-  justify-items: center;
-  padding: var(--space-24) 0;
+  margin: 0;
+  padding-top: var(--space-24);
   color: var(--ink-2);
   font-size: var(--text-support);
   text-align: center;
-}
-
-.page-empty p {
-  margin: 0;
 }
 
 .page-drawer-foot {
@@ -63,8 +110,7 @@
   flex: none;
   flex-direction: column;
   gap: var(--space-8);
-  padding: var(--space-8) var(--space-16) calc(var(--space-12) + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--border);
+  padding: var(--space-8) var(--space-12) calc(var(--space-12) + env(safe-area-inset-bottom, 0px));
 }
 
 /* The box to comment. */
@@ -85,32 +131,63 @@
   font-size: var(--text-support);
 }
 
+/* One box: the words, the microphone and the button that sends. */
 .page-composer-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8);
+  gap: var(--space-2);
   align-items: flex-end;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+.page-composer-row:focus-within {
+  border-color: var(--ink);
 }
 
 .page-composer-row > .inbox-note[data-slot='textarea'] {
-  flex: 1 1 180px;
-  min-height: calc(2lh + 2 * var(--space-8));
+  min-height: 0;
+  padding: 4px var(--space-12);
+  border: 0;
+  outline: none;
 }
 
-.page-composer-row > [data-slot='button'] {
-  height: var(--height-normal);
-  padding-inline: var(--space-16);
+.page-send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 2px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
-.page-composer-row > [data-slot='button']:disabled {
-  opacity: 0.5;
-  pointer-events: none;
+.page-send .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.page-send:disabled {
+  opacity: 0.35;
 }
 
 @media (max-width: 719px) {
   .page-composer [data-slot='button'],
   .inbox-fold [data-slot='button'] {
     height: var(--height-large);
+  }
+
+  .page-composer .page-send[data-slot='button'] {
+    width: var(--height-large);
+    height: var(--height-large);
+    margin: 0;
+  }
+
+  .page-composer-row > .inbox-note[data-slot='textarea'] {
+    padding-block: 10px;
   }
 
   .page-drawer {

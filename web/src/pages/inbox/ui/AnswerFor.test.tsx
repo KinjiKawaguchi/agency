@@ -24,8 +24,11 @@ describe('a request addressed to a seat or an external party the viewer answers 
     const row = within(await pileRow())
     expect(row.getByText('Answer for Erin (outside counsel)')).toBeInTheDocument()
     const heading = await screen.findByRole('heading', { level: 2, name: TITLE })
-    expect(within(heading.parentElement as HTMLElement).getByText('Answer for Erin (outside counsel)')).toBeInTheDocument()
-    expect(screen.getAllByText(/^Answer for /)).toHaveLength(2)
+    const head = within(heading.closest('header') as HTMLElement)
+    expect(head.getByText('You answer for Erin (outside counsel)')).toBeInTheDocument()
+    expect(head.getByRole('button', { name: 'About answering for someone' })).toBeInTheDocument()
+    expect(head.getByText('Erin (outside counsel) does not answer in Agency, so this came to you, who answers for them.')).toBeInTheDocument()
+    expect(screen.getAllByText(/^Answer for /)).toHaveLength(1)
   })
 
   it('says it in Japanese in the short words of a row, 代理', async () => {
@@ -107,7 +110,7 @@ describe('a team on another node that does not address the viewer by a name, onl
     renderApp({ node, client: throughSeatOnly(node), path: `/desk?item=acme:app:${REQUEST}`, enrolled: true })
     expect(within(await pileRow()).getByText('Answer for Erin (outside counsel)')).toBeInTheDocument()
     const heading = await screen.findByRole('heading', { level: 2, name: TITLE })
-    expect(within(heading.parentElement as HTMLElement).getByText('Answer for Erin (outside counsel)')).toBeInTheDocument()
+    expect(within(heading.closest("header") as HTMLElement).getByText("You answer for Erin (outside counsel)")).toBeInTheDocument()
     // The seat's request is the only one in the list of what waits for the viewer; every other request waits on someone else, with no "Answer for" line.
     const mine = screen.getByRole('listbox', { name: 'Inbox' })
     expect(within(mine).getAllByRole('option')).toHaveLength(1)

@@ -1,0 +1,56 @@
+{
+  "org": "acme",
+  "team": "app",
+  "teamLabel": "App",
+  "talkWith": "lead",
+  "label": "lead",
+  "readAt": "2026-11-29T12:20:00Z",
+  "isAwaitingReply": false,
+  "unread": 2,
+  "firstUnread": "c-0003",
+  "entries": [
+    {
+      "kind": "message",
+      "id": "a0b1c2d3e4f5061728394a5b6c7d8e9f",
+      "at": "2026-11-29T12:00:00Z",
+      "text": "Where are we on the sign-in page?",
+      "state": "delivered"
+    },
+    {
+      "kind": "reply",
+      "id": "c-0002",
+      "at": "2026-11-29T12:01:30Z",
+      "text": "It is in review.",
+      "inReplyTo": [
+        "a0b1c2d3e4f5061728394a5b6c7d8e9f"
+      ]
+    },
+    {
+      "kind": "held",
+      "id": "c-0003",
+      "at": "2026-11-29T12:10:00Z",
+      "inReplyTo": [
+        "a0b1c2d3e4f5061728394a5b6c7d8e9f"
+      ]
+    },
+    {
+      "kind": "reply",
+      "id": "c-0004",
+      "at": "2026-11-29T12:12:00Z",
+      "text": "It is on main now.",
+      "inReplyTo": [
+        "a0b1c2d3e4f5061728394a5b6c7d8e9f"
+      ],
+      "isWrittenAgain": true
+    },
+    {
+      "kind": "message",
+      "id": "0123456789abcdef0123456789abcdef",
+      "at": "2026-11-29T12:15:00Z",
+      "text": "Send me the link.",
+      "state": "refused",
+      "reason": "no agent of this team takes messages at that target",
+      "code": "agentGone"
+    }
+  ]
+}

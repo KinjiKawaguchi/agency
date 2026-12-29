@@ -161,7 +161,20 @@ def compiles_the_written_patterns(device: Device) -> None:
 
 
 def report(device: Device) -> None:
-    device.capture("failed")
+    try:
+        device.capture("failed")
+    except (OSError, subprocess.TimeoutExpired) as failure:
+        print(f"no screenshot: {failure}", flush=True)
+    # Keep the hierarchy, including parent/child relationships, in a file the job uploads.
+    # A broken final dump must not wipe the last usable tree or hide the failed step.
+    try:
+        device.screen()
+    except subprocess.TimeoutExpired as failure:
+        print(f"no fresh screen: {failure}", flush=True)
+    if device.last_tree:
+        (device.output / "screen.txt").write_text(device.last_tree)
+    if device.dump_failures:
+        (device.output / "screen-error.txt").write_text(f"{device.dump_failures} failed dumps. Last error: {device.last_dump_error}\n")
     for name, command in [("jobs", "dumpsys jobscheduler"), ("notifications", "dumpsys notification --noredact"),
                           # Which window holds the focus, when a screen did not take what was done to it.
                           ("windows", "dumpsys window"), ("input", "dumpsys input"), ("events", "logcat -d -b events")]:
@@ -170,7 +183,6 @@ def report(device: Device) -> None:
             (device.output / f"{name}.txt").write_text(device.shell(command))
         except (Failed, subprocess.TimeoutExpired) as failure:
             print(f"no {name}: {failure}", flush=True)
-    (device.output / "screen.txt").write_text("\n".join(str(node) for node in device.screen()))
 
 
 def main(app: Path, tests: Path, output: Path, adb: list[str]) -> int:

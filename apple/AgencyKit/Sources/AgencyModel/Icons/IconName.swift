@@ -9,7 +9,7 @@ public enum IconName: String, CaseIterable, Sendable {
     case key
     case keyRevoked = "key-revoked"
     case dock, float, minimize, up
-    case display, devices, home, people, history, shield, info, leave, code, latency
+    case display, devices, home, people, history, shield, info, leave, code, latency, quota, browser
     case personAdd = "person-add"
     case personCheck = "person-check"
     case joined, mail

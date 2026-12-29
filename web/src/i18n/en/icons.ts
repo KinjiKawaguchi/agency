@@ -46,6 +46,8 @@ export const icons = {
     leave: 'Sign out',
     code: 'Developer',
     latency: 'Latency',
+    quota: 'Subscription limits',
+    browser: 'Browser',
     'person-add': 'Invite',
     'person-check': 'Join approvals',
     joined: 'Joined',

@@ -89,7 +89,7 @@ describe('locale', () => {
   it('says a comment is a comment in Japanese, on the button, and sends it as one', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ path: PROPOSAL_OPEN, locale: 'ja' })
-    await user.type((await openComments()).getByLabelText(/^コメント/), '十二月からにできませんか。')
+    await user.type((await openComments()).getByRole('textbox', { name: /^コメント/ }), '十二月からにできませんか。')
     await user.click(screen.getByRole('button', { name: 'コメントを送る' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(node.decisions()[0]).toMatchObject({ text: '十二月からにできませんか。' })

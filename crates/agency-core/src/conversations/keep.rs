@@ -3,7 +3,7 @@
 //! runtime (a team on this node) or to the team's node. For a team on another node, the home node keeps its own copy of
 //! what its member signed, so that the member's record is never the team node's word (RED-73).
 use super::{
-    accept_message, refusal, store, with_state, ConversationRecord, MessageState, RecordEntry,
+    accept_message, gone, refusal, store, with_state, ConversationRecord, MessageState, RecordEntry,
 };
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
@@ -83,7 +83,8 @@ fn checked(node: &Node, org: &Id, team: &Id, signed: &Signed<Message>) -> Result
         return Err(Error::new(
             ErrorKind::Forbidden,
             "this node sends only its own account's messages",
-        ));
+        )
+        .with_code(RefusalCode::MessageNotAllowed));
     }
     if &message.org != org || &message.team != team {
         return Err(Error::bad_request(refusal::MISPLACED));
@@ -92,7 +93,7 @@ fn checked(node: &Node, org: &Id, team: &Id, signed: &Signed<Message>) -> Result
     if !message.is_fresh(node.now()) {
         return Err(Error::bad_request(refusal::NOT_FRESH));
     }
-    let doc = crate::orgs::load(node, org).map_err(|_| Error::not_found("not found"))?;
+    let doc = gone::definition(node, org, "not found")?;
     let key = doc
         .body
         .device(&message.account, &signed.signer)
@@ -109,11 +110,7 @@ fn checked(node: &Node, org: &Id, team: &Id, signed: &Signed<Message>) -> Result
             RefusalCode::SignatureDoesNotMatch,
         ));
     }
-    let place = doc
-        .body
-        .team(team)
-        .ok_or_else(|| Error::not_found("not found"))?;
-    Ok(place.node.clone())
+    Ok(gone::place(node, &doc.body, team, "not found")?.node)
 }
 
 /// What this node has of a message it is sent again.

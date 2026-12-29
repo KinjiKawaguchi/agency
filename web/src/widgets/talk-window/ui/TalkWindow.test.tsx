@@ -386,7 +386,7 @@ describe('the states of the window', () => {
 })
 
 describe('"Talk to" on another page', () => {
-  const agentOf = { org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'App lead', orgAgent: 'app-lead', isAwaitingReply: false }
+  const agentOf = { org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'App lead', orgAgent: 'app-lead', isAwaitingReply: false, takesCustody: ['hardware', 'browser', 'file'] }
   const orgNode = () => nodeWith({ chart: 'sample', conversationAnswers: { list: { agents: [agentOf], unavailable: [] } } })
 
   it('opens the conversation in the window and leaves the page where it is', async () => {

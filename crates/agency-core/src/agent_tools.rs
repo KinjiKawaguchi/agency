@@ -249,9 +249,9 @@ fn talk_target_of(view: &TeamView, name: &str) -> Option<String> {
 
 /// `name`'s own requests, with their threads, and the messages members wrote to it that reached its session.
 pub async fn inbox(node: &Node, org: &Id, team: &Id, name: &str, by: &By) -> Result<AgentInbox> {
-    let (_, view) = agent_of(node, org, team, name, by).await?;
+    let (hosted, view) = agent_of(node, org, team, name, by).await?;
     let target = talk_target_of(&view, name);
-    let requests = view
+    let requests: Vec<_> = view
         .requests
         .into_iter()
         .filter(|request| request.from == name)
@@ -261,7 +261,12 @@ pub async fn inbox(node: &Node, org: &Id, team: &Id, name: &str, by: &By) -> Res
         Some(target) => messages_to(&records, target),
         None => Vec::new(),
     };
-    Ok(AgentInbox { requests, messages })
+    let held_until = crate::holds::changed::for_author(node, &hosted, &requests);
+    Ok(AgentInbox {
+        requests,
+        messages,
+        held_until,
+    })
 }
 
 /// The messages written to the target `name` that its session has, oldest first, each with whether it is answered (a

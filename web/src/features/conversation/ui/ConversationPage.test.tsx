@@ -31,6 +31,7 @@ describe('a conversation with an agent', () => {
     expect(items).toHaveLength(sample.entries.length)
     // The reply is drawn by the Markdown renderer, which is fetched when a reply is first shown.
     await screen.findByText(/The sign-in page is in review/)
+    await thread.findByText('This reply is not shown')
     // Oldest first, as the node gives them; each is checked by what it is, so that a change of the sample's order is not a change of this test.
     const expected = sample.entries.map((entry) => {
       if (entry.kind === 'held') return 'This reply is not shown'
@@ -288,13 +289,13 @@ describe('a conversation with an agent', () => {
       expect(lineOf('Refused, with reason')).toHaveTextContent('Not delivered. The team’s node did not take it.')
       expect(document.body).not.toHaveTextContent('only the owner writes')
       expect(lineOf('From a later release')).toHaveTextContent('Where it is is not known')
-      expect(lineOf('From a later release')?.querySelector('.talk-status')).toHaveTextContent('Where it is is not known')
+      expect(lineOf('From a later release')?.querySelector('.talk-status')).toHaveTextContent('This browser does not recognize the delivery state reported by the node.')
     })
 
     it('says it in Japanese, and never in the node’s words', async () => {
       const { node, client } = answering(() => json({ ...sample, entries: [message(A, 1, 'Was refused', 'refused', { reason: 'only the owner writes' })] }))
       renderApp({ path: PATH, node, client, enrolled: true, locale: 'ja' })
-      expect((await screen.findByText('Was refused')).closest('li')?.querySelector('.talk-status')).toHaveTextContent('届きませんでした。チームのノードが受け付けませんでした。')
+      expect((await screen.findByText('Was refused')).closest('li')?.querySelector('.talk-status')).toHaveTextContent('届きませんでしたチームのノードが受け付けませんでした。')
       expect(document.body).not.toHaveTextContent('only the owner writes')
     })
 

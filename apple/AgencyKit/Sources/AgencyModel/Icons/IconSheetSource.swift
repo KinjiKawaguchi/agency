@@ -197,6 +197,14 @@ enum IconSheetSource {
     <title>レイテンシ</title><desc>Latency: a pulse between angle brackets, for the times that were measured</desc>
     <path d="M6.5 5.5L2 12l4.5 6.5M17.5 5.5L22 12l-4.5 6.5"/><path d="M7.5 12.5h2l1.7-5 2.3 9 1.5-4h1.5"/>
   </symbol>
+  <symbol id="i-quota" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>契約の枠</title><desc>Limits of the subscriptions: a gauge, for how much of each is used</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M4.2 17.5a9 9 0 1 1 15.6 0z"/><path d="M12 13.5l3.8-4.2M12 13.5v.01"/>
+  </symbol>
+  <symbol id="i-browser" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>ブラウザ</title><desc>Browser: a window with its bar, for this browser and what it did</desc>
+    <rect fill="currentColor" fill-opacity="0.13" x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 9.5h17M6.5 7.3h.01M9 7.3h.01"/>
+  </symbol>
   <symbol id="i-person-add" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <title>招待</title><desc>Invite: a person to be let in</desc>
     <circle fill="currentColor" fill-opacity="0.13" cx="10" cy="8.3" r="3.5"/><path d="M3.5 19.5c0-3.4 2.9-5.6 6.5-5.6 1.2 0 2.3.2 3.2.7M18 14v6M15 17h6"/>

@@ -1,4 +1,4 @@
-/* Decide's menu, under its button in the head of the open request; at the foot of a phone's screen. */
+/* Decide's menu, under its button in the head of the open request; as wide as the screen on a phone. */
 .inbox-decide {
   position: relative;
 }
@@ -10,10 +10,11 @@
 
 .inbox-decide-menu {
   position: absolute;
-  top: calc(var(--space-12) + var(--height-normal) + var(--space-8));
+  top: calc(50% + var(--height-normal) / 2 + var(--space-4));
   right: min(var(--space-16), 100% - 300px - var(--space-16));
   z-index: 25;
-  width: max(300px, min(400px, 100% - 2 * var(--space-16)));
+  box-sizing: border-box;
+  width: max(300px, min(380px, 100% - 2 * var(--space-16)));
   max-height: min(70dvh, 640px);
   padding: var(--space-12);
   overflow-y: auto;
@@ -21,7 +22,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
   outline: none;
-  background: var(--panel);
+  background: var(--bg);
   box-shadow: var(--shadow-float);
   transform-origin: top right;
   transition: opacity var(--time-change), scale var(--time-change) var(--ease-move);
@@ -34,11 +35,6 @@
   }
 }
 
-.inbox-decide-menu .inbox-box {
-  border: none;
-  padding: 0;
-}
-
 @media (max-width: 719px) {
   /* Over the button of the talk window (25), which would cover what decides, and under the sheets. */
   .request-head:has(.inbox-decide-menu) {
@@ -46,11 +42,10 @@
   }
 
   .inbox-decide-menu {
-    position: fixed;
-    inset: auto 10px calc(var(--tabbar-h) + 12px);
-    z-index: 35;
+    top: calc(50% + var(--height-large) / 2 + var(--space-4));
+    right: var(--space-12);
+    left: var(--space-12);
     width: auto;
-    transform-origin: bottom;
   }
 }
 

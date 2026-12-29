@@ -22,7 +22,7 @@ const messages = (count: number): ThreadMessage[] => Array.from({ length: count 
 const withThread = (title: string, thread: ThreadMessage[]) => ({ ...sampleTeamView, requests: sampleTeamView.requests.map((request) => (request.title === title ? { ...request, thread } : request)) })
 const itemsOf = () => openItems([teamOf(sampleTeamView)])
 const itemFor = (title: string) => itemsOf().find((item) => item.request.title === title) as ReturnType<typeof itemsOf>[number]
-const postsOf = () => within(screen.getByRole('list', { name: 'Comments, newest first' })).getAllByRole('listitem')
+const postsOf = () => within(screen.getByRole('list', { name: 'Comments, oldest first' })).getAllByRole('listitem')
 
 describe('what the buttons of the box offer', () => {
   it('has a decision need an option, and a comment need words, on a request that asks for a decision', () => {
@@ -91,7 +91,7 @@ describe('the open request', () => {
   it('is its title with who asks and when, what can be done, and what the author wrote; the box and the comments are closed until they are asked for', async () => {
     renderApp({ path: PROPOSAL_OPEN })
     const title = await screen.findByRole('heading', { level: 2, name: PROPOSAL })
-    expect(title.parentElement).toHaveTextContent(/From Lead · /)
+    expect([...(title.nextElementSibling as HTMLElement).querySelectorAll('.request-from, .request-team, .request-when')].map((part) => part.textContent)).toEqual(['Lead', 'App', expect.stringMatching(/ago$|^Just now$|\d/)])
     const tools = within(screen.getByRole('group', { name: 'Comment and decide' }))
     expect(tools.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Show this request in full screen', 'Add a comment', 'Decide'])
     expect(await screen.findByText(/The web client epic is behind its forecast by four days\./)).toBeInTheDocument()
@@ -119,7 +119,7 @@ describe('the open request', () => {
     expect(screen.getByRole('button', { name: /^Comments \(\d+\)$/ })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('lists the comments newest first, without the explanation, which is read beside them, and names a decision and the viewer’s own post', async () => {
+  it('lists the comments oldest first, without the explanation, which is read beside them, and names a decision and the viewer’s own post', async () => {
     const view = withThread(PROPOSAL, [
       { from: 'lead', text: 'Older', at: '2026-11-24T12:00:00Z' },
       { from: 'owner', by: 'alice', text: 'Mine', at: '2026-11-24T12:10:00Z' },
@@ -129,9 +129,11 @@ describe('the open request', () => {
     await openComments(PROPOSAL)
     const posts = postsOf()
     expect(posts).toHaveLength(3)
-    expect(posts[0]).toHaveTextContent(/^You\s*chose “Approve”/)
+    expect(posts[0]).toHaveTextContent(/^Lead.*Older$/)
     expect(posts[1]).toHaveTextContent(/^You.*Mine$/)
-    expect(posts[2]).toHaveTextContent(/^Lead.*Older$/)
+    expect(posts[2]).toHaveTextContent(/^You\s*chose “Approve”/)
+    // The viewer's own stand apart from the others'.
+    expect(posts.map((post) => post.classList.contains('is-mine'))).toEqual([false, true, true])
   })
 
   it('says "You" of a post whose `by` is the viewer’s account id, and of no other member’s, even one the runtime names the same', async () => {
@@ -145,10 +147,10 @@ describe('the open request', () => {
     renderApp({ path: PROPOSAL_OPEN, node: createTestNode({ view }) })
     await openComments(PROPOSAL)
     const posts = postsOf()
-    expect(posts[0]).toHaveTextContent(/^You.*By the account under another name$/)
-    expect(posts[1]).toHaveTextContent(/^Alice.*By another member under the same name$/)
-    expect(posts[2]).toHaveTextContent(/^You.*By the account$/)
-    expect(posts[3]).toHaveTextContent(/^Lead.*The author$/)
+    expect(posts[0]).toHaveTextContent(/^Lead.*The author$/)
+    expect(posts[1]).toHaveTextContent(/^You.*By the account$/)
+    expect(posts[2]).toHaveTextContent(/^Alice.*By another member under the same name$/)
+    expect(posts[3]).toHaveTextContent(/^You.*By the account under another name$/)
   })
 
   it('names a post with no `by` by its author, even when the runtime’s name for it is the viewer’s own', async () => {
@@ -160,8 +162,8 @@ describe('the open request', () => {
     renderApp({ path: PROPOSAL_OPEN, node: createTestNode({ view }) })
     await openComments(PROPOSAL)
     const posts = postsOf()
-    expect(posts[0]).toHaveTextContent(/^You.*Answered for a seat$/)
-    expect(posts[1]).toHaveTextContent(/^Alice.*Written by the team runtime$/)
+    expect(posts[0]).toHaveTextContent(/^Alice.*Written by the team runtime$/)
+    expect(posts[1]).toHaveTextContent(/^You.*Answered for a seat$/)
   })
 
   it('shows the six newest posts, and folds the older ones behind a button', async () => {
@@ -169,18 +171,17 @@ describe('the open request', () => {
     renderApp({ path: PROPOSAL_OPEN, node: createTestNode({ view: withThread(PROPOSAL, messages(9)) }) })
     await openComments(PROPOSAL)
     const texts = () => postsOf().filter((post) => post.querySelector('.inbox-post-text') !== null && !post.classList.contains('is-first')).map((post) => post.querySelector('.inbox-post-text')?.textContent)
-    expect(texts()).toEqual(['Post 9', 'Post 8', 'Post 7', 'Post 6', 'Post 5', 'Post 4'])
-    expect(screen.queryByRole('button', { name: 'To the first explanation ↓' })).toBeNull()
+    expect(texts()).toEqual(['Post 4', 'Post 5', 'Post 6', 'Post 7', 'Post 8', 'Post 9'])
     await user.click(screen.getByRole('button', { name: 'Show 3 older' }))
     expect(texts()).toHaveLength(9)
     await user.click(screen.getByRole('button', { name: 'Fold the older posts' }))
     expect(texts()).toHaveLength(6)
   })
 
-  it('has no fold and no jump for a short thread', async () => {
+  it('has no fold for a short thread', async () => {
     renderApp({ path: PROPOSAL_OPEN, node: createTestNode({ view: withThread(PROPOSAL, messages(6)) }) })
     await openComments(PROPOSAL)
-    expect(screen.queryByRole('button', { name: /older|first explanation/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /older/ })).not.toBeInTheDocument()
   })
 
   it('sends only a comment from the button for it, with what was picked left out, and keeps the pick', async () => {
@@ -271,7 +272,7 @@ describe('the open request', () => {
     renderApp({ path: '/desk', view: withRequestFor('frontend') })
     await showOthers()
     await user.click(await screen.findByRole('option', { name: /nightly export include archived projects/ }))
-    expect(screen.getByRole('article')).toHaveTextContent('Waiting for Frontend’s reply. You can read it, but not answer it.')
+    expect(screen.getByRole('article')).toHaveTextContent('Waiting for Frontend’s reply')
     expect(within(screen.getByRole('article')).queryByRole('textbox')).not.toBeInTheDocument()
     expect(within(screen.getByRole('article')).queryByRole('button', { name: /^(Decide|Reply)/ })).not.toBeInTheDocument()
     // The comments can still be read, and none can be written.

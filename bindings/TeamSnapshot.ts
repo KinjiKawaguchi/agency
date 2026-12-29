@@ -56,4 +56,8 @@ held?: { [key in string]: RequestHold },
  * in the view's requests too (see "Requests in talk" in docs/protocol.md). Only when the client asks for them
  * apart; left out when there is none.
  */
-inTalk?: { [key in string]: RequestInTalk }, source: SnapshotSource, };
+inTalk?: { [key in string]: RequestInTalk }, 
+/**
+ * Requests returned to the inbox after a change to the proposal or options, by id.
+ */
+changed?: Array<string>, source: SnapshotSource, };
