@@ -1,16 +1,21 @@
-import type { ChangeSubject } from '@/api/clientApi'
+import { useMemo } from 'react'
+import type { HistoryEntry } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { KindIcon } from '../kind/KindIcon'
 import type { KindFilter, OwnWords } from './historyLines'
+import { namesIn, sayingOf } from './sayings'
 import '@/i18n/areas/history'
 
 const FILTERS: readonly KindFilter[] = ['all', 'added', 'changed', 'removed']
 
-/** The words the page itself says of an entry. A subject this app does not know has none: the node's sentence then says it alone. */
-export function useOwnWords(): OwnWords {
-  const { subjects, usedRecovery } = useI18n().t.history
-  return { subjectOf: (about) => (Object.hasOwn(subjects, about) ? subjects[about as ChangeSubject] : undefined), recovery: usedRecovery }
+/** The words the page itself says of the entries of a history. */
+export function useOwnWords(entries: readonly HistoryEntry[]): OwnWords {
+  const words = useI18n().t.history
+  return useMemo(() => {
+    const names = namesIn(entries)
+    return { sayingOf: (fields) => sayingOf(fields, names, words), recovery: words.usedRecovery }
+  }, [entries, words])
 }
 
 export function KindFilters({ kind, onKind }: { kind: KindFilter; onKind: (kind: KindFilter) => void }) {

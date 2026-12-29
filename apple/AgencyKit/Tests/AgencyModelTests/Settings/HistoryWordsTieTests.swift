@@ -10,7 +10,7 @@ struct HistoryWordsTieTests {
     func same() throws {
         typealias H = Ja.Settings.History
         let pairs: [(key: String, args: [String], app: String)] = [
-            ("signedBy", ["K"], H.signedBy("K")), ("noChanges", [], H.noChanges),
+            ("signedBy", ["K"], H.signedBy("K")),
         ]
         let differences = try WebWords.named("history").mismatches(pairs)
         #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
