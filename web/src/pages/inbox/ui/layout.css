@@ -35,6 +35,14 @@
   main.page:has(.desk[data-screen='detail'] > .inbox-item.is-request) {
     padding: 0;
   }
+
+  /* The line about the node would push down what is being read, which scrolls inside the request: it stands at the foot, over the bar. */
+  .shell-body:has(.desk[data-screen='detail'] > .inbox-item.is-request) > .node-notice {
+    position: fixed;
+    z-index: 2;
+    inset: auto 0 var(--tabbar-h);
+    background: var(--bg);
+  }
 }
 
 @media (min-width: 720px) {
