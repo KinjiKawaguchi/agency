@@ -71,6 +71,16 @@ for (const locale of ['en', 'ja']) {
       expect(await overlaps(page), `at ${width}px`).toEqual([])
       expect(await hasNoSidewaysScroll(page), `at ${width}px`).toBe(true)
     }
+    // At the narrowest width for columns, even the last bucket must fit beside itself.
+    await page.locator('.latency').evaluate((page) => (page.style.width = '620px'))
+    await page.locator('.latency-row').first().evaluate((row) => {
+      row.style.fontFamily = '"DejaVu Sans", sans-serif'
+      for (const cell of [...row.querySelectorAll('.latency-main, .latency-more')].slice(0, 3)) {
+        cell.lastChild!.textContent = ' 30,000 ms'
+      }
+    })
+    await expect(page.locator('.latency-row .latency-more').first()).toBeVisible()
+    expect(await overlaps(page)).toEqual([])
   })
 }
 
@@ -81,7 +91,12 @@ for (const [theme, width, height] of [...SIZES, ['light', 320, 700] as const]) {
     await page.setViewportSize({ width, height })
     await page.goto(`/latency?theme=${theme}`)
     const reads = page.getByRole('region', { name: READS })
-    await reads.getByRole('button', { name: /^Teams/ }).click()
+    const teams = reads.getByRole('button', { name: /^Teams/ })
+    // The slowest group comes first in this fixture, so its hours are open on arrival.
+    await expect(teams).toHaveAttribute('aria-expanded', 'true')
+    await teams.click()
+    await expect(teams).toHaveAttribute('aria-expanded', 'false')
+    await teams.click()
     const hours = reads.getByRole('slider', { name: '95% of each hour of Teams' })
     await expect(hours).toBeVisible()
     await inWideFont(page)

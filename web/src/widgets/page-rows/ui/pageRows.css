@@ -14,9 +14,6 @@
 .page-row-open { display: none; color: var(--ink-3); }
 .page-rows-mark { position: absolute; right: 0; left: 0; z-index: -1; border-radius: var(--radius-control); background: var(--accent-soft); transition: top var(--time-change) var(--ease-move), height var(--time-change) var(--ease-move); }
 
-/* Under what could not be read. */
-.page-read-again { margin-top: var(--space-4); }
-
 /* The open page. */
 .open-page { display: flex; flex-direction: column; gap: 14px; min-width: 0; animation: page-comes var(--time-change) var(--ease-move); }
 .open-page > header { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 4px; }

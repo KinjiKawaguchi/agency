@@ -33,8 +33,10 @@ describe('the menu that opens from the person’s name', () => {
     expect(menu.getByRole('heading', { name: 'Plan limits' })).toBeInTheDocument()
     const personal = menu.getByRole('heading', { name: 'Personal plan' }).parentElement as HTMLElement
     expect(within(personal).getAllByRole('img').map((meter) => meter.getAttribute('aria-label'))).toEqual(['1 week: 52% used', '5 hours: 74% used'])
-    expect(within(personal).getAllByText(/^Resets /)).toHaveLength(2)
-    expect(within(personal).getAllByText(/^Runs out around /)).toHaveLength(1)
+    const [weekly, short] = within(personal).getAllByText(/^Resets /)
+    expect(weekly).toHaveTextContent(/^Resets [A-Za-z]+ \d+,? (at )?\d+ [AP]M$/)
+    expect(short).toHaveTextContent(/^Resets \d+ [AP]M$/)
+    expect(within(personal).getByText(/^Runs out around /)).toHaveTextContent(/^Runs out around \d+ [AP]M$/)
     expect(within(personal).getByText(/^Runs out around /).closest('.account-window')).toHaveTextContent('5 hours')
     const lab = menu.getByRole('heading', { name: 'Lab plan' }).parentElement as HTMLElement
     expect(within(lab).getAllByRole('img')).toHaveLength(1)
@@ -152,6 +154,20 @@ describe('the person’s face on a phone', () => {
     renderApp({ path: '/desk', enrolled: true })
     await screen.findByRole('link', { name: /^Settings/ })
     expect(screen.queryByRole('button', { name: 'Alice' })).not.toBeInTheDocument()
+  })
+
+  it('says that the limits could not be read, and reads them again at a press', async () => {
+    const node = createTestNode()
+    let isDown = true
+    const client = createApiClient(async (request) => (isDown && new URL(request.url, 'http://mock.local').pathname === '/api/me' ? new Response(JSON.stringify({ error: 'The node is unavailable.' }), { status: 400, headers: { 'content-type': 'application/json' } }) : node.handle(request)))
+    renderApp({ path: '/settings', node, client, enrolled: true })
+    await userEvent.click(await screen.findByRole('button', { name: 'Account' }))
+    const failed = await within(await screen.findByRole('dialog', { name: 'Account' })).findByRole('alert')
+    isDown = false
+    await userEvent.click(within(failed).getByRole('button', { name: 'Load again' }))
+    const menu = within(await screen.findByRole('dialog', { name: 'Alice' }))
+    expect(await menu.findByRole('heading', { name: 'Personal plan' })).toBeInTheDocument()
+    expect(menu.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('keeps the way out where the viewer could not be read, under a name that is not theirs and with no face', async () => {

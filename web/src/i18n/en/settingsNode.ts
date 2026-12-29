@@ -23,6 +23,9 @@ export const settingsNode = {
     'not-an-address': 'This is not an address. Enter it as https://agency.example.com.',
     'needs-https': 'Enter an address that starts with https. Only a node on this machine may use http.',
     'has-credentials': 'Leave any name and password out of the address.',
+    own: 'This is the home node you have open.',
+    'from-node': 'This home node is in the list already.',
+    full: 'The list is full. Remove a home node before you add another.',
   },
 }
 

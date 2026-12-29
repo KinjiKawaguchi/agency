@@ -112,7 +112,7 @@ export function RequestCard({ request, deviceKey, list }: { request: DeviceReque
   })
   const claim = claimOf(request)
   return (
-    <li className="signers-card">
+    <div className="signers-card">
       <div>
         <h4 className="signers-head">
           <span>{t.settingsSigners.asks(request.label)}</span>
@@ -142,6 +142,6 @@ export function RequestCard({ request, deviceKey, list }: { request: DeviceReque
       <Button type="button" disabled={confirm.isPending || viewer === undefined || held.length > 0 || claim.status === 'unknown'} onClick={() => confirm.mutate()}>
         {confirm.isPending ? t.devicesPage.confirming : t.devicesPage.confirm}
       </Button>
-    </li>
+    </div>
   )
 }

@@ -1,23 +1,37 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import type { Funding, UsageWindow } from '../api/clientApi'
 import { useApi } from '../api/context'
 import { meQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { Icon } from '../icons/Icon'
+import { readAgain } from '../reading/readAgain'
+import { errorOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
 import { Fold } from '../shared/ui/fold'
 import { Popover } from '../shared/ui/popover'
+import { ReadFailed } from '../shared/ui/read-failed'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { useSignOut } from '../signout/useSignOut'
 import { inOrder } from './limits'
 import '../i18n/areas/accountMenu'
 import '../i18n/areas/claim'
-import '../i18n/areas/unitBudget'
 import '../shared/ui/theme.css'
 import './accountMenu.css'
 
 /** Weekly first: it is the one that decides how much work fits. */
 const ORDER: ReadonlyArray<UsageWindow['name']> = ['sevenDay', 'fiveHour']
+
+/** The next 24 hours need only the hour. Keep the exact local time on the element. */
+function WindowTime({ at, label }: { at: string; label: (when: string) => string }) {
+  const { locale, fmt } = useI18n()
+  if (!fmt.isTime(at)) return <span>{label(fmt.dateTime(at))}</span>
+  const moment = Date.parse(at)
+  const until = moment - Date.now()
+  const withinDay = until >= 0 && until < 86_400_000
+  const options: Intl.DateTimeFormatOptions = withinDay ? { hour: 'numeric' } : { month: 'short', day: 'numeric', hour: 'numeric' }
+  return <time dateTime={at} title={fmt.dateTime(at)}>{label(new Intl.DateTimeFormat(locale, options).format(moment))}</time>
+}
 
 /** One window: how much of it is used, when it runs out if that is before its reset, and when it resets. Every number is the node's. */
 function Window({ reading }: { reading: UsageWindow }) {
@@ -37,8 +51,8 @@ function Window({ reading }: { reading: UsageWindow }) {
         {percent}
       </span>
       <span className="account-when">
-        {fullAt === undefined ? null : <span className="account-short">{text.runsOut(fmt.dateTime(fullAt))}</span>}
-        <span>{text.resets(fmt.dateTime(reading.resetsAt))}</span>
+        {fullAt === undefined ? null : <span className="account-short"><WindowTime at={fullAt} label={text.runsOut} /></span>}
+        <WindowTime at={reading.resetsAt} label={text.resets} />
       </span>
     </div>
   )
@@ -80,21 +94,25 @@ function Plans({ sources }: { sources: readonly Funding[] }) {
 function Limits() {
   const { t } = useI18n()
   const me = useRead(meQuery(useApi()))
+  const queries = useQueryClient()
   if (me.status === 'complete' && me.value.funding.length === 0) return null
   return (
     <section className="account-limits">
       <h2>
-        <Icon name="clock" />
+        <Icon name="quota" />
         {t.accountMenu.limits}
       </h2>
       {me.status === 'complete' ? (
         <Plans sources={me.value.funding} />
       ) : me.status === 'unreadable' ? (
-        <p className="account-quiet">{t.unitBudget.unavailable}</p>
+        <ReadFailed error={errorOf(me.failures)} onRetry={() => void readAgain(queries, ['me'])} />
       ) : (
         <Loading quiet>
-          <Skeleton kind="line" />
-          <Skeleton kind="short" />
+          <div className="account-waiting">
+            <Skeleton />
+            <Skeleton />
+            <Skeleton />
+          </div>
         </Loading>
       )}
     </section>
